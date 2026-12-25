@@ -11,7 +11,7 @@ use crate::answer::Failure;
 use crate::builds::{self, Pushed};
 use crate::pages::view::reading;
 use crate::people::PersonId;
-use crate::projects::ProjectId;
+use crate::projects::{Closed, ProjectId, ProjectRow, Unarchived};
 use crate::server::Server;
 use crate::session::{id_of, now, random};
 use crate::sign_in::Renewed;
@@ -51,7 +51,11 @@ impl Host for Git {
 
 impl Server {
     /// A new write token of the repository of a project: a key of a sign-in.
-    pub async fn git_token(&self, project: &ProjectId, sign_in: i64) -> Result<String, Failure> {
+    pub async fn git_token(
+        &self,
+        project: &Unarchived<ProjectRow>,
+        sign_in: i64,
+    ) -> Result<String, Failure> {
         let (token, now) = (random()?, now()?);
         let (id, expires_at) = (id_of(&token), now + TOKEN_SECONDS);
         sqlx::query!("DELETE FROM git_tokens WHERE expires_at <= ?", now)
@@ -61,7 +65,7 @@ impl Server {
             "INSERT INTO git_tokens (id, sign_in, project, expires_at) VALUES (?, ?, ?, ?)",
             id,
             sign_in,
-            project,
+            project.id,
             expires_at,
         )
         .execute(&self.database)
@@ -74,11 +78,13 @@ impl Server {
         address: &str,
         token: Option<&str>,
     ) -> Result<Access, Failure> {
-        let Some(project) = self.project_at(address).await? else { return Ok(Access::Missing) };
-        let Some(token) = token else { return Ok(Access::Expired) };
-        if project.archived {
-            return Ok(Access::Archived);
+        // Also for an admin: a clone is the start of a push.
+        let project = self.unarchived(address).await?;
+        if matches!(project, Err(Closed::Missing)) {
+            return Ok(Access::Missing);
         }
+        let Some(token) = token else { return Ok(Access::Expired) };
+        let Ok(project) = project else { return Ok(Access::Archived) };
         let (id, now) = (id_of(token), now()?);
         let sign_in = sqlx::query_scalar!(
             "SELECT sign_in FROM git_tokens WHERE id = ? AND project = ? AND expires_at > ?",
@@ -121,8 +127,8 @@ impl Server {
     /// Does what follows a push or a publish for each branch that misses it: a crash can lose it. Call it
     /// at the start.
     pub async fn take_lost_pushes(self: &Arc<Self>) -> Result<(), Failure> {
-        for row in self.projects().await? {
-            let Some(project) = self.open_project(row)? else { continue };
+        for row in self.unarchived_projects().await? {
+            let Some(project) = row.open(self)? else { continue };
             let id = &project.id;
             let names = self.draft_names(id).await?;
             if let Some(version) = project.versions()?.first() {
@@ -131,7 +137,7 @@ impl Server {
                     let (source, main) = (&version.source, &version.commit);
                     if let Some(person) = self.person_of(&version.published_by, main).await? {
                         let draft = &version.draft;
-                        builds::copy_to_main(self, id, source, main, draft, &person).await?;
+                        builds::copy_to_main(self, &project, source, main, draft, &person).await?;
                     }
                 }
             }

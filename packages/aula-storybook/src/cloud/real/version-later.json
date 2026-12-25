@@ -10,6 +10,8 @@
     "user": "lucas@example.com",
     "level": "admin",
     "codeMode": false,
+    "showArchived": false,
+    "archived": false,
     "about": {
       "name": "aula-cloud",
       "version": "0.43.2",

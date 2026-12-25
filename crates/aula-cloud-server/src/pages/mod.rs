@@ -38,7 +38,7 @@ use url::Url;
 use self::view::{SIGN_IN, bar_below_projects, bar_of_stranger, reading};
 use crate::answer::{Failure, text};
 use crate::media::{UNLISTED, put};
-use crate::projects::Address;
+use crate::projects::{Address, Closed, ProjectRow, Unarchived};
 use crate::server::Server;
 use crate::session;
 use crate::sign_in::{Person, Renewed};
@@ -67,6 +67,18 @@ impl WebApp {
             }
             Renewed::Ended => Ok(None),
         }
+    }
+
+    /// The project that `address` opens for who sends `request`. A stranger never gets an archived one.
+    async fn readable(
+        &self,
+        request: &aula_inertia::Request,
+        address: &str,
+    ) -> Result<Result<ProjectRow, Closed>, Reply> {
+        Ok(match self.visitor(request).await? {
+            Some(person) => self.server.readable(address, person.in_web_app()).await?,
+            None => self.server.unarchived(address).await?.map(Unarchived::into_inner),
+        })
     }
 
     /// The sign-in, and then the page of `request`.
@@ -139,6 +151,7 @@ pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
         SET_LEVEL: action_handler(actions::set_level),
         RETRY_BUILD: action_handler(actions::retry),
         SET_CODE_MODE: action_handler(actions::code_mode),
+        SET_SHOW_ARCHIVED: action_handler(actions::show_archived),
         SIGN_OUT: action_handler(session::sign_out),
     };
     web_app(pages, actions)
@@ -244,23 +257,22 @@ async fn answer(server: Arc<Server>, request: Request) -> Result<Response, Failu
     let request = aula_inertia::Request::new(&app, &parts);
     let path = parts.uri.path();
     if let Some(asked) = Asked::of(path)
-        && let Some(project) = app.server.project_at(&asked.address).await?
+        // When the issuer is down, the guard below gives the answer.
+        && let Ok(project) = app.readable(&request, &asked.address).await
     {
-        // A link of an archived project is gone. With no sign-in, the answer is that of no project.
-        if project.archived && asked.start == LINKS {
-            let gone = format!("the project {} is archived", asked.address);
-            let reply = match app.guard(&request).await {
-                Ok(()) => failure(StatusCode::NOT_FOUND, gone),
-                Err(reply) => reply,
-            };
-            return Ok(PAGES.reply(&app, &request, reply).await?);
-        }
         let reads = request.method == Method::GET || request.method == Method::HEAD;
-        if !project.archived && project.address.as_str() != asked.address && reads {
-            let reply = match app.guard(&request).await {
-                Ok(()) => redirect(asked.at(&project.address, parts.uri.query())),
-                Err(reply) => reply,
-            };
+        let to = match project {
+            // The link of an archived project is gone. With no sign-in, the answer is that of no project.
+            Err(Closed::Archived) if asked.start == LINKS => {
+                Some(failure(StatusCode::NOT_FOUND, Closed::Archived.why(&asked.address)))
+            }
+            Ok(project) if project.address.as_str() != asked.address && reads => {
+                Some(redirect(asked.at(&project.address, parts.uri.query())))
+            }
+            _ => None,
+        };
+        if let Some(to) = to {
+            let reply = app.guard(&request).await.err().unwrap_or(to);
             return Ok(PAGES.reply(&app, &request, reply).await?);
         }
     }
@@ -277,8 +289,10 @@ async fn answer(server: Arc<Server>, request: Request) -> Result<Response, Failu
         if request.method != Method::GET && request.method != Method::HEAD {
             return Ok(StatusCode::METHOD_NOT_ALLOWED.into_response());
         }
-        if let Some(answer) = still(&app.server, picture).await? {
-            return Ok(answer);
+        match still(&app, &request, picture).await {
+            Ok(Some(answer)) => return Ok(answer),
+            Ok(None) => {}
+            Err(reply) => return Ok(PAGES.reply(&app, &request, reply).await?),
         }
     }
     let reply = failure(StatusCode::NOT_FOUND, "not found");
@@ -331,16 +345,20 @@ impl Asked {
 }
 
 /// The picture of a video: `<address>/<name>`. Its name has a hash of its bytes.
-async fn still(server: &Server, path: &str) -> Result<Option<Response>, Failure> {
+async fn still(
+    app: &WebApp,
+    request: &aula_inertia::Request,
+    path: &str,
+) -> Result<Option<Response>, Reply> {
     let Some((address, name)) = path.split_once('/') else { return Ok(None) };
     let decoded = |part| percent_decode_str(part).decode_utf8().ok();
     let (Some(address), Some(name)) = (decoded(address), decoded(name)) else {
         return Ok(None);
     };
-    let Some(project) = server.project_at(&address).await? else { return Ok(None) };
+    let Ok(project) = app.readable(request, &address).await? else { return Ok(None) };
     let key = format!("stills/{}/{name}", project.id.key());
     let bytes = reading(|| {
-        let Some(mut file) = server.files.read(&key)? else {
+        let Some(mut file) = app.server.files.read(&key)? else {
             return Ok(None);
         };
         let mut bytes = Vec::new();

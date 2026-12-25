@@ -6,6 +6,7 @@ import { Playlist, type PlaylistStrings } from "aula-ui/playlist";
 import type { ReactNode } from "react";
 
 import type { ProjectCounts as Counts, ProjectRow } from "./generated/contract.ts";
+import { ArchivedBadge } from "./archived-badge.tsx";
 import { countLine, plural } from "./page-texts.ts";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { LostComments } from "./comments.tsx";
@@ -66,7 +67,7 @@ function DraftsLink({
 
 /** The playlists of a project, one row for each, with a line between two rows. The title of a playlist is
  * the link of its page. Each playlist and each
- * video has the menu of its prompts. A project of one video has no playlist: its row has only the
+ * video has the menu of its prompts: they ask an agent for work, so an archived project has none. A project of one video has no playlist: its row has only the
  * video. */
 export function PlaylistRows({
   capabilities,
@@ -75,6 +76,7 @@ export function PlaylistRows({
   name,
   kind,
   series,
+  archived,
   headingLevel,
 }: Omit<ProjectRow, "openDrafts"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
@@ -107,6 +109,7 @@ export function PlaylistRows({
       }}
       renderNote={(video) => <LostComments count={lost.get(video.id) ?? 0} />}
       renderMenu={(one, video) => {
+        if (archived) return null;
         const playlist = `the playlist ${quoted(one.title)}`;
         const last = quoted(one.videos.at(-1)?.title ?? "");
         const ofPlaylist = kind === "video" ? "" : ` of ${playlist}`;
@@ -135,13 +138,14 @@ export function PlaylistRows({
 export function ProjectBox({
   capabilities,
   codeMode,
-  project: { address, name, kind, series },
+  project: { address, name, kind, series, archived },
   actions,
   children,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
   readonly project: Pick<ProjectRow, "address" | "name" | "kind"> & {
+    readonly archived?: boolean | null | undefined;
     readonly series: readonly { readonly videos: readonly unknown[] }[];
   };
   readonly actions?: ReactNode | null | undefined;
@@ -156,15 +160,20 @@ export function ProjectBox({
     <div className={`overflow-hidden rounded-xl ${SURFACE}`}>
       <div className="flex items-start gap-2 p-6 pr-4 upto640:p-4 upto640:pr-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 className="m-0 text-[24px] leading-8 font-bold tracking-tight wrap-anywhere upto640:text-[22px]">
+          <h2 className="m-0 flex flex-wrap items-center gap-x-3 text-[24px] leading-8 font-bold tracking-tight wrap-anywhere upto640:text-[22px]">
             <Link
               capabilities={capabilities}
               to="/projects/{address}"
               params={{ address }}
-              className="text-kumo-default no-underline hover:underline"
+              className="min-w-0 text-kumo-default no-underline hover:underline"
             >
               {name}
             </Link>
+            {archived === true && (
+              <span className="inline-flex tracking-normal">
+                <ArchivedBadge />
+              </span>
+            )}
           </h2>
           <ProjectCounts codeMode={codeMode} address={address} counts={counts} />
         </div>

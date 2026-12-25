@@ -10,7 +10,9 @@ CREATE TABLE people (
   email TEXT NOT NULL,
   -- Not the level of the forced admin: src/levels.rs.
   level TEXT NOT NULL DEFAULT 'write' CHECK (level IN ('write', 'admin')),
-  code_mode INTEGER NOT NULL DEFAULT 0
+  code_mode INTEGER NOT NULL DEFAULT 0,
+  -- Whether the web app shows the archived projects. It counts only for an admin.
+  show_archived INTEGER NOT NULL DEFAULT 0
 );
 
 -- A project has an id that never changes and one or more addresses.
