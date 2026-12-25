@@ -3,7 +3,7 @@
 use std::error::Error;
 use std::fmt;
 
-use aula_cloud_build::causes;
+use aula_diagnostic::causes;
 use aula_inertia::Reply;
 use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};

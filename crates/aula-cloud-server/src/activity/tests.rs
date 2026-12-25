@@ -1,8 +1,9 @@
 //! The JSON of the rows that an install has.
 
+use aula_cloud_store::activity::Action;
 use serde_json::{Value, json};
 
-use super::Action;
+use super::text;
 
 /// Each variant, as a row has it, and its text. When this test fails, a variant or its fields changed: put it
 /// back, and add a new variant (see `Action`).
@@ -102,9 +103,9 @@ fn a_stored_action_never_changes() {
             "archived a comment on the draft Fix the intro in Finance course",
         ),
     ];
-    for (row, text) in stored {
+    for (row, says) in stored {
         let action: Action = serde_json::from_str(row).unwrap();
-        assert_eq!(action.text(), text);
+        assert_eq!(text(&action), says);
         assert_eq!(json!(action), serde_json::from_str::<Value>(row).unwrap());
     }
 }

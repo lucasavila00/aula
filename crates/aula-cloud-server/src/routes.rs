@@ -9,6 +9,7 @@ use std::io;
 use std::sync::Arc;
 
 use aula_cloud_contract::{Credential, Guards, Handlers, Visibility, who};
+use aula_cloud_store::projects::Project;
 use aula_inertia::{
     Inertia, Let, Lets, Params, Reply, Request, action_handler, endpoint_handler, failure,
     page_handler,
@@ -25,7 +26,6 @@ use crate::pages::{
     Visitor, WebApp, actions, activity, build_log, builds, code, drafts, history, people, playlist,
     projects, still, video, watch,
 };
-use crate::projects::Project;
 use crate::server::{Server, health};
 use crate::strangers::Opened;
 use crate::{artifacts, cdn, git, mcp, media, oauth, session, web_app};

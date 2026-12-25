@@ -11,6 +11,12 @@ use aula_cloud_contract::{
     ClosedComment, ClosedComments, Comment, CommentAnswer, CommentPlace, DraftComment, DraftSays,
     OpenComment, VideoSentence,
 };
+use aula_cloud_store::activity::{Action, Actor, OnVideo, platform, record};
+use aula_cloud_store::iso;
+use aula_cloud_store::people::PersonId;
+use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
+use aula_cloud_store::records::DraftRow;
+use aula_cloud_store::stored::{Said, SaidVideo};
 use aula_contract::{Snapshot, SnapshotVideo, Starts};
 use aula_git_server::CommitId;
 use aula_site::snapshot::{Place, find_paragraph, paragraph_at, paragraph_instead, paragraphs};
@@ -18,16 +24,11 @@ use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, Result};
 use uuid::Uuid;
 
-use crate::activity::{Action, Actor, OnVideo, platform, record};
 use crate::answer::Failure;
 use crate::pages::changes::Before;
-use crate::pages::view::{iso, video_at};
+use crate::pages::view::video_at;
 use crate::paging::page;
-use crate::people::PersonId;
-use crate::projects::{Project, ProjectId, Unarchived};
-use crate::records::DraftRow;
 use crate::server::Server;
-use crate::stored::{Said, SaidVideo};
 
 /// A row of `comments`.
 struct Row {
@@ -249,26 +250,6 @@ pub fn sentences_of(video: SaidVideo<'_>) -> Vec<VideoSentence> {
     paragraphs(video.video).into_iter().map(sentence).collect()
 }
 
-/// Closes the open comments in the list of the draft that the commit `version` of `main` published.
-pub async fn close_fixed(
-    database: &mut PgConnection,
-    project: &ProjectId,
-    draft: &str,
-    version: &str,
-) -> Result<()> {
-    sqlx::query!(
-        "UPDATE comments SET closed_in = $3, closed_at = now()
-         WHERE closed_at IS NULL AND archived_at IS NULL
-           AND id IN (SELECT comment FROM fixes WHERE project = $1 AND branch = $2)",
-        project.key(),
-        draft,
-        version,
-    )
-    .execute(database)
-    .await?;
-    Ok(())
-}
-
 impl Server {
     async fn open_rows(&self, project: &ProjectId) -> Result<Vec<Row>> {
         let rows = comments!(
@@ -276,7 +257,7 @@ impl Server {
              ORDER BY created_at, id",
             project.key(),
         );
-        rows.fetch_all(&self.database).await
+        rows.fetch_all(&self.store.database).await
     }
 
     /// The open comments of a project, the oldest first, with their places in `said`, and their times with the voice
@@ -332,7 +313,7 @@ impl Server {
                  GROUP BY video",
                 project.id.key(),
             );
-            let counts = counts.fetch_all(&self.database).await?;
+            let counts = counts.fetch_all(&self.store.database).await?;
             let count: i64 = counts.iter().filter(|one| has(&one.video)).map(|one| one.count).sum();
             return Ok(Ok(ClosedComments { count: usize::try_from(count)?, page: None }));
         };
@@ -348,7 +329,7 @@ impl Server {
                ORDER BY closed_at DESC, id"#,
             project.id.key(),
         );
-        let rows = rows.fetch_all(&self.database).await?;
+        let rows = rows.fetch_all(&self.store.database).await?;
         let mut items = Vec::new();
         for row in rows.into_iter().filter(|row| has(&row.video)) {
             let answer = match row.closed_in {
@@ -420,7 +401,7 @@ impl Server {
             project.key(),
             branch,
         );
-        let rows = rows.fetch_all(&self.database).await?;
+        let rows = rows.fetch_all(&self.store.database).await?;
         Ok(rows.into_iter().map(Comment::from).collect())
     }
 
@@ -475,7 +456,7 @@ impl Server {
             branch,
             closed_in,
         );
-        let mut fixed = fixed.fetch_all(&self.database).await?;
+        let mut fixed = fixed.fetch_all(&self.store.database).await?;
         let others = match video {
             None if version.is_some() => Vec::new(),
             None => {
@@ -557,7 +538,7 @@ impl Server {
         let Some((sentence, video_title)) = found else { return Ok(None) };
         let platform = by.column();
         let (id, number) = (Uuid::new_v4().to_string(), i64::try_from(number)?);
-        let mut change = self.database.begin().await?;
+        let mut change = self.store.database.begin().await?;
         sqlx::query!(
             r#"INSERT INTO comments
                  (id, project, video, chapter, number, sentence, "commit", text, created_by, platform, created_at)
@@ -594,9 +575,11 @@ impl Server {
             id,
             project.id.key(),
         );
-        let Some(comment) = comment.fetch_optional(&self.database).await? else { return Ok(()) };
+        let Some(comment) = comment.fetch_optional(&self.store.database).await? else {
+            return Ok(());
+        };
         let on = self.on_comment(project, id, &comment.video, &comment.commit).await?;
-        let mut change = self.database.begin().await?;
+        let mut change = self.store.database.begin().await?;
         let closed = sqlx::query!(
             "UPDATE comments SET closed_by = $1, closed_text = $2, closed_at = now()
              WHERE id = $3 AND project = $4 AND closed_at IS NULL AND archived_at IS NULL",
@@ -640,7 +623,7 @@ impl Server {
         ids: &'a BTreeSet<String>,
     ) -> Result<Result<(), &'a str>> {
         let project = &project.id;
-        let mut change = self.database.begin().await?;
+        let mut change = self.store.database.begin().await?;
         // Two lists at the same time would mix.
         sqlx::query!("SELECT id FROM projects WHERE id = $1 FOR UPDATE", project.key())
             .fetch_one(&mut *change)

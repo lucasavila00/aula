@@ -48,7 +48,7 @@ pub async fn page(server: &Server, key: &str) -> Result<Option<Response>, Failur
         comment: false,
         fills: true,
     };
-    let lite = players::pages(&server.bucket, &video.aula).await?.lite;
+    let lite = players::pages(&server.store.bucket, &video.aula).await?.lite;
     let html = players::page(server, &video.aula, &lite, "aula-lite", &start).await?;
     let mut answer = html.into_response();
     put(&mut answer, HEADERS);

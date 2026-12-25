@@ -4,14 +4,14 @@
 //! A thread is not a comment on a published video: `comments.rs` has those.
 
 use aula_cloud_contract::{DraftState, Message, Thread, ThreadChange};
+use aula_cloud_store::activity::{Action, Actor, Draft, OnDraft, platform, record};
+use aula_cloud_store::iso;
+use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
 use aula_git_server::CommitId;
 use sqlx::Result;
 use uuid::Uuid;
 
-use crate::activity::{Action, Actor, Draft, OnDraft, platform, record};
 use crate::answer::Failure;
-use crate::pages::view::iso;
-use crate::projects::{Project, ProjectId, Unarchived};
 use crate::server::Server;
 
 /// The most characters of a message.
@@ -61,7 +61,7 @@ impl Server {
             project.key(),
             branch,
         )
-        .fetch_all(&self.database)
+        .fetch_all(&self.store.database)
         .await?;
         let mut threads: Vec<Thread> = Vec::new();
         for row in rows {
@@ -89,19 +89,6 @@ impl Server {
         Ok(threads)
     }
 
-    /// The number of the open threads of a draft.
-    pub async fn open_threads(&self, project: &ProjectId, branch: &str) -> Result<usize> {
-        let count = sqlx::query_scalar!(
-            r#"SELECT COUNT(*) AS "count!" FROM draft_threads WHERE project = $1 AND branch = $2
-               AND open AND archived_at IS NULL"#,
-            project.key(),
-            branch,
-        )
-        .fetch_one(&self.database)
-        .await?;
-        Ok(usize::try_from(count).unwrap_or_default())
-    }
-
     /// Writes a message of a person, or of their agent, on the draft `branch` of `project`: the id of the thread, or
     /// why not.
     pub async fn write_message(
@@ -115,9 +102,9 @@ impl Server {
         let refused = |why: String| Ok(Err(Refused::Rule(why)));
         // A publish has the same lock. The draft is read after the lock: it can be published now.
         let _turn = self.threads.lock().await;
-        let project = self.unarchived_now(&project.id).await?;
+        let project = self.store.unarchived_now(&project.id).await?;
         let draft = match &project {
-            Some(project) => self.draft(&project.id, branch).await?,
+            Some(project) => self.store.draft(&project.id, branch).await?,
             None => None,
         };
         let Some((project, draft)) = project.as_ref().zip(draft) else {
@@ -156,7 +143,7 @@ impl Server {
                     project.id.key(),
                     branch,
                 );
-                let found = found.fetch_optional(&self.database).await?;
+                let found = found.fetch_optional(&self.store.database).await?;
                 if found.as_ref().is_some_and(|found| found.archived_at.is_some()) {
                     return refused("it is archived: nobody writes in it".to_owned());
                 }
@@ -184,7 +171,7 @@ impl Server {
         {
             return refused(why);
         }
-        let draft = Draft::of(&self.database, &project.id, branch).await?;
+        let draft = Draft::of(&self.store.database, &project.id, branch).await?;
         let on = OnDraft { draft, thread: thread.clone() };
         let (did, action) = match write {
             Write::Start => (Some("open"), Some(Action::ThreadStarted(on))),
@@ -194,7 +181,7 @@ impl Server {
             }
             Write::Reopen(_) => (Some("open"), Some(Action::ThreadReopened(on))),
         };
-        let mut change = self.database.begin().await?;
+        let mut change = self.store.database.begin().await?;
         if let Some(did) = did {
             let open = did == "open";
             sqlx::query!(
@@ -250,7 +237,7 @@ impl Server {
                ORDER BY id DESC LIMIT 1"#,
             thread,
         )
-        .fetch_one(&self.database)
+        .fetch_one(&self.store.database)
         .await?;
         Ok((commit == opened).then(|| {
             format!(

@@ -1,5 +1,7 @@
 //! Each key of a sign-in, with each answer of the issuer. The refresh tokens of this issuer work one time.
 
+use aula_cloud_store::activity::Actor;
+use aula_cloud_store::projects::Owner;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use serde_json::{Value, json};
@@ -8,14 +10,12 @@ use tower::ServiceExt as _;
 use url::Url;
 
 use super::*;
-use crate::activity::Actor;
 use crate::grants::card_url;
 use crate::oauth::sign_ins::{
     CALLBACK, Got, LATE, Provider, Says, VERIFIER, answer, callback_url, consent_page, count, form,
     give, install, new_key, open, register, send,
 };
 use crate::pages::tests::ana;
-use crate::projects::Owner;
 use crate::server::router;
 use crate::session::parameter;
 
@@ -68,7 +68,7 @@ async fn sign_out(server: &Arc<Server>, session: &str) -> Got {
 }
 
 fn random_code() -> String {
-    crate::session::random().unwrap()
+    aula_cloud_store::random().unwrap()
 }
 
 /// The tokens of the MCP client `client` after its sign-in: the access token and the refresh token.
@@ -94,7 +94,10 @@ fn tokens(got: &Got) -> (String, String) {
 }
 
 async fn newest(server: &Server) -> i64 {
-    sqlx::query_scalar("SELECT MAX(id) FROM sign_ins").fetch_one(&server.database).await.unwrap()
+    sqlx::query_scalar("SELECT MAX(id) FROM sign_ins")
+        .fetch_one(&server.store.database)
+        .await
+        .unwrap()
 }
 
 /// Makes the last yes of each sign-in `seconds` older.
@@ -103,7 +106,7 @@ async fn pass(server: &Server, seconds: i64) {
         "UPDATE sign_ins SET confirmed_at = confirmed_at - make_interval(secs => $1::BIGINT)",
     )
     .bind(seconds)
-    .execute(&server.database)
+    .execute(&server.store.database)
     .await
     .unwrap();
 }
@@ -122,7 +125,7 @@ impl Keys {
         let client = register(server).await;
         let (access, refresh) = chat(server, &client).await;
         let mcp = newest(server).await;
-        let finance = server.owner("finance").await.unwrap().and_then(Owner::open).unwrap();
+        let finance = server.store.owner("finance").await.unwrap().and_then(Owner::open).unwrap();
         Self {
             ids: [web, mcp],
             session,
@@ -221,13 +224,13 @@ async fn row(server: &Server, id: i64) -> Option<i64> {
         "SELECT EXTRACT(EPOCH FROM confirmed_at)::BIGINT FROM sign_ins WHERE id = $1",
     )
     .bind(id);
-    row.fetch_optional(&server.database).await.unwrap()
+    row.fetch_optional(&server.store.database).await.unwrap()
 }
 
 /// An install with the project `finance`, and a build of it that has the site `SITE`.
 async fn start(issuer: &Provider) -> crate::pages::tests::Install {
     let install = install(issuer).await;
-    let finance = crate::projects::Address::parse("finance").unwrap();
+    let finance = aula_cloud_store::projects::Address::parse("finance").unwrap();
     assert!(install.server.create_project(&finance, "finance", Actor::web(&ana())).await.unwrap());
     install.passed("ana/bonds", &SITE.repeat(5), "2026-12-01T10:00:00.000Z", json!([])).await;
     let text = "the picture of bonds";
@@ -236,7 +239,7 @@ async fn start(issuer: &Provider) -> crate::pages::tests::Install {
     sqlx::query("UPDATE site_videos SET files = $1 WHERE site = $2")
         .bind(json!({ PICTURE: file }))
         .bind(SITE)
-        .execute(&install.server.database)
+        .execute(&install.server.store.database)
         .await
         .unwrap();
     install
@@ -473,7 +476,7 @@ async fn a_sign_in_ends_when_the_person_ends_it_or_does_not_use_it() {
     open(server, &callback_url(&allowed, &random_code()), &allowed.cookies).await;
     let unused = newest(server).await;
     sqlx::query("UPDATE oauth_grants SET code_ends = 'epoch'")
-        .execute(&server.database)
+        .execute(&server.store.database)
         .await
         .unwrap();
     browser(server, "").await;
@@ -485,12 +488,12 @@ async fn a_sign_in_ends_when_the_person_ends_it_or_does_not_use_it() {
     sqlx::raw_sql(
         "INSERT INTO people (id, subject, email) VALUES ('bob', 'bob', 'bob@example.com')",
     )
-    .execute(&server.database)
+    .execute(&server.store.database)
     .await
     .unwrap();
     sqlx::query("UPDATE sign_ins SET person = 'bob' WHERE id = $1")
         .bind(keys.ids[1])
-        .execute(&server.database)
+        .execute(&server.store.database)
         .await
         .unwrap();
     keys.ended(server, "token").await;

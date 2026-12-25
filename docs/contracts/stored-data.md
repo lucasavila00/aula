@@ -35,7 +35,7 @@ The bucket has [the files that the viewers load](#the-bucket). The volumes have 
 
 ## The database
 
-The database is Postgres 18. The file `crates/aula-cloud-server/migrations/0001_tables.sql` makes its tables ([the rule for a change](../adr/46-cloud-server.md#the-migrations)).
+The database is Postgres 18. The file `crates/aula-cloud-store/migrations/0001_tables.sql` makes its tables ([the rule for a change](../adr/46-cloud-server.md#the-migrations)).
 
 A time is a `TIMESTAMPTZ`. A `BIGINT` primary key gets its value from the database (`GENERATED ALWAYS AS IDENTITY`).
 
@@ -103,7 +103,7 @@ One row for each action of a person or an agent in a project: a push, a publish,
 | `at` | `TIMESTAMPTZ` | No | The time of the action. |
 | `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool. A push is `mcp`: its token comes from the tool `remote`. |
-| `action` | `TEXT` | No | An [`Action`](../../crates/aula-cloud-server/src/activity.rs), serde JSON, with the names of the time of the action. |
+| `action` | `TEXT` | No | An [`Action`](../../crates/aula-cloud-store/src/activity.rs), serde JSON, with the names of the time of the action. |
 
 A kind and its fields never change and are never removed, because rows have them: an action that needs other data gets a new kind, such as `projectRenamedV2`.
 
@@ -200,7 +200,7 @@ One row for each video of a site: what a viewer loads. A row never changes.
 
 The primary key is (`site`, `video`). Index `site_videos_project_picture` on `project`, `picture`.
 
-An item of `files` is a [`StoredFile`](../../crates/aula-cloud-server/src/sites.rs):
+An item of `files` is a [`StoredFile`](../../crates/aula-cloud-store/src/sites.rs):
 
 ```json
 { "first-week/index.html": { "hash": "5d1c…", "size": 8120, "type": "text/html; charset=utf-8" } }
@@ -389,7 +389,7 @@ A stop of the server before the rows leaves only objects that no row names.
 
 ## The result of a build
 
-`result` of `builds` is a [`BuildResult`](../../crates/aula-cloud-server/src/stored.rs), [serde JSON](README.md#the-rules). The statement that ends the build writes it, and it never changes.
+`result` of `builds` is a [`BuildResult`](../../crates/aula-cloud-store/src/stored.rs), [serde JSON](README.md#the-rules). The statement that ends the build writes it, and it never changes.
 
 | The build | What its result has |
 | --- | --- |

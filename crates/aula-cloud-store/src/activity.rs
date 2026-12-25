@@ -1,0 +1,223 @@
+//! The actions of persons and agents in the projects: the rows of the table `activity`.
+
+use aula_cloud_contract::{Platform, Visibility};
+use serde::{Deserialize, Serialize};
+use sqlx::{PgConnection, PgExecutor, Result};
+
+use crate::Failure;
+use crate::people::PersonId;
+use crate::projects::ProjectId;
+
+/// Who does an action: a person on a page, or the agent of the person.
+#[derive(Clone, Copy)]
+pub struct Actor<'a> {
+    /// The person.
+    pub person: &'a PersonId,
+    /// Who did it: the person, or their agent.
+    pub platform: Platform,
+}
+
+impl<'a> Actor<'a> {
+    /// The person, on a page.
+    pub fn web(person: &'a PersonId) -> Self {
+        Self { person, platform: Platform::Web }
+    }
+
+    /// The agent of the person, with a tool.
+    pub fn agent(person: &'a PersonId) -> Self {
+        Self { person, platform: Platform::Mcp }
+    }
+
+    /// The text of a column `platform`.
+    pub fn column(self) -> &'static str {
+        match self.platform {
+            Platform::Web => "web",
+            Platform::Mcp => "mcp",
+        }
+    }
+}
+
+/// The platform of a column `platform`.
+pub fn platform(column: &str) -> Platform {
+    if column == "mcp" { Platform::Mcp } else { Platform::Web }
+}
+
+/// One action, as the column `action` of `activity` has it in JSON. It has the names of the time of the
+/// action.
+///
+/// A variant and its fields never change, and are never removed: rows have them. An action that needs other
+/// data gets a new variant, such as `ProjectRenamedV2`.
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Action {
+    /// A new project.
+    ProjectCreated {
+        /// The id of the project.
+        project: String,
+        /// The name of the project.
+        name: String,
+    },
+    /// A new name of a project.
+    ProjectRenamed {
+        /// The id of the project.
+        project: String,
+        /// The old value.
+        was: String,
+        /// The new value.
+        became: String,
+    },
+    /// A new main address of a project.
+    ProjectAddressChanged {
+        /// The id of the project.
+        project: String,
+        /// The name of the project.
+        name: String,
+        /// The old value.
+        was: String,
+        /// The new value.
+        became: String,
+    },
+    /// The end of a project.
+    ProjectArchived {
+        /// The id of the project.
+        project: String,
+        /// The name of the project.
+        name: String,
+    },
+    /// Who can watch the published videos of a project.
+    ProjectVisibilityChanged {
+        /// The id of the project.
+        project: String,
+        /// The name of the project.
+        name: String,
+        /// The new value.
+        visibility: Visibility,
+    },
+    /// The first push of a draft.
+    DraftCreated(Draft),
+    /// A later push of a draft.
+    DraftPushed(Draft),
+    /// A new name of a draft.
+    DraftRenamed {
+        /// The id of the project.
+        project: String,
+        /// The name of the project.
+        project_name: String,
+        /// The branch of the draft.
+        branch: String,
+        /// The old value.
+        was: String,
+        /// The new value.
+        became: String,
+    },
+    /// A new version.
+    DraftPublished(Draft),
+    /// A draft that nobody publishes.
+    DraftClosed(Draft),
+    /// The next build of a commit.
+    BuildRetried(Draft),
+    /// A build that a person stopped.
+    BuildStopped(Draft),
+    /// A build that is now the first of the queue.
+    BuildMovedToTop(Draft),
+    /// A new comment on a video.
+    CommentCreated(OnVideo),
+    /// A comment that a person closed.
+    CommentClosed {
+        /// The comment.
+        #[serde(flatten)]
+        on: OnVideo,
+        /// Why the person closed it.
+        closed_text: String,
+    },
+    /// A comment that its agent took back.
+    CommentArchived(OnVideo),
+    /// A new thread on a draft.
+    ThreadStarted(OnDraft),
+    /// The end of a thread.
+    ThreadClosed(OnDraft),
+    /// A closed thread that is open again.
+    ThreadReopened(OnDraft),
+    /// A thread that its agent took back.
+    ThreadArchived(OnDraft),
+}
+
+/// The draft of an action. Its fields are fields of the variant, with the same rule.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Draft {
+    /// The id of the project.
+    pub project: String,
+    /// The name of the project.
+    pub project_name: String,
+    /// `main` for an action on a build of `main`.
+    pub branch: String,
+    /// The name of the draft.
+    pub draft_name: String,
+}
+
+/// The comment of an action, and its video. Its fields are fields of the variant, with the same rule.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OnVideo {
+    /// The id of the project.
+    pub project: String,
+    /// The name of the project.
+    pub project_name: String,
+    /// The id of the video.
+    pub video: String,
+    /// The title of the video.
+    pub video_title: String,
+    /// The id of the comment.
+    pub comment: String,
+}
+
+/// The thread of an action, and its draft. Its fields are fields of the variant, with the same rule.
+#[derive(Serialize, Deserialize)]
+pub struct OnDraft {
+    /// The draft.
+    #[serde(flatten)]
+    pub draft: Draft,
+    /// The id of the thread.
+    pub thread: String,
+}
+
+impl Draft {
+    /// The draft `branch` of a project, with the names that it has now.
+    pub async fn of(
+        database: impl PgExecutor<'_>,
+        project: &ProjectId,
+        branch: &str,
+    ) -> Result<Self> {
+        sqlx::query_as!(
+            Self,
+            r#"SELECT projects.id AS project, projects.name AS project_name, $2 AS "branch!",
+                 COALESCE(drafts.name, $2) AS "draft_name!"
+               FROM projects LEFT JOIN drafts ON drafts.project = projects.id AND drafts.branch = $2
+               WHERE projects.id = $1"#,
+            project.key(),
+            branch,
+        )
+        .fetch_one(database)
+        .await
+    }
+}
+
+/// Writes the row of an action of `by`. `connection` is the transaction of the action.
+pub async fn record(
+    connection: &mut PgConnection,
+    by: Actor<'_>,
+    action: &Action,
+) -> Result<(), Failure> {
+    let (action, platform) = (serde_json::to_string(action)?, by.column());
+    sqlx::query!(
+        "INSERT INTO activity (at, person, platform, action)
+         VALUES (now(), $1, $2, $3)",
+        by.person.key(),
+        platform,
+        action,
+    )
+    .execute(connection)
+    .await?;
+    Ok(())
+}

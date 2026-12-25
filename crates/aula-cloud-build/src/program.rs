@@ -1,14 +1,13 @@
 //! The aula program of a version, from its GitHub release ("The program" of
 //! `docs/contracts/build-play.md`).
 
-use std::error::Error;
 use std::fs::{File, Permissions};
 use std::io::{self, BufReader, ErrorKind};
-use std::iter::successors;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use aula_diagnostic::causes;
 use flate2::read::GzDecoder;
 use reqwest::{Client, ClientBuilder, StatusCode};
 use sha2::{Digest as _, Sha256};
@@ -99,12 +98,6 @@ fn unpack(archive: &Path, program: &Path) -> io::Result<()> {
 /// was idle for more than one second.
 pub fn client() -> ClientBuilder {
     Client::builder().pool_idle_timeout(Duration::from_secs(1))
-}
-
-/// An error and its causes, in one line.
-pub fn causes(error: &dyn Error) -> String {
-    let causes = successors(Some(error), |&error| error.source());
-    causes.map(ToString::to_string).collect::<Vec<_>>().join(": ")
 }
 
 /// Writes the answer of `url` to the new file `to`, and gives its bytes to `see`.

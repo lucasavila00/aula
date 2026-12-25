@@ -134,7 +134,7 @@ async fn signed_in(
         r#"SELECT "grant" FROM oauth_tokens WHERE id = $1 AND expires_at > now()"#,
         id,
     )
-    .fetch_optional(&server.database)
+    .fetch_optional(&server.store.database)
     .await?;
     let renewed = match sign_in {
         Some(sign_in) => server.renew(sign_in).await?,

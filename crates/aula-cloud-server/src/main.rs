@@ -1,6 +1,8 @@
 //! The server of aula-cloud: one program with the web app, the sign-in, the OAuth server of the MCP
 //! clients, MCP, git, the database and the files. `docs/adr/46-cloud-server.md` has its design.
 //!
+//! The tables, the rows that more than one part needs and the bucket are in `crates/aula-cloud-store`.
+//!
 //! The web app is `packages/aula-cloud-client`. The player is in the package `@beff/aula-cli` of the
 //! version that a repository pins.
 //!
@@ -32,7 +34,7 @@
 //!
 //! `data` has what nobody can make again: back it up. `builds` has what a build can make again: it
 //! needs no backup. The database is in Postgres: back it up with `data`. The files that the viewers load are in the
-//! S3 bucket (`src/bucket.rs`): a build can make them again too. `database` and
+//! S3 bucket: a build can make them again too. `database` and
 //! `repositoriesFolderName` are settings: with new names, the server starts with no data, and the old data stays.
 //!
 //! | Volume | Path | What it is |
@@ -45,9 +47,14 @@
 //!
 //! # The builds
 //!
-//! `src/builds.rs` makes the row of a build, `src/queue.rs` runs the rows, `src/making.rs` makes one build,
-//! `src/sites.rs` checks the kinds of its files, puts them in the bucket and writes its rows, and `src/media.rs` serves it. The
-//! server that speaks the voices of Phonon is another program: `speech` of the settings has its URL.
+//! `src/git_build/` has all of git and of the builds, and the other files are the pages, the tools of the agent and the
+//! sign-in. The two sides share the rows and the bucket. `src/git_build/mod.rs` lists the few calls of the pages to git
+//! and the builds: write no other one.
+//!
+//! In that folder, `pushes.rs` does what follows a push, `drafts.rs` and `versions.rs` write the rows of a draft and of a
+//! publish, `queue.rs` runs the builds that wait, `making.rs` makes one build, and `sites.rs` checks the kinds of its
+//! files, puts them in the bucket and writes its rows. `src/media.rs` serves them. `src/builds.rs` has what a person does
+//! with a build: Retry, Stop, Restart and Move to top. The server that speaks the voices of Phonon is another program: `speech` of the settings has its URL.
 //!
 //! # A new page
 //!
@@ -59,8 +66,8 @@
 //!
 //! # What a person does
 //!
-//! `src/projects.rs` has the projects and their addresses. `src/records.rs` has the rows of their drafts and versions,
-//! and `src/project_git.rs` each other read of git. `src/pages/actions.rs` has the actions of the web app: a project, a draft, Publish, Retry, Stop and Restart. Publish
+//! `src/projects.rs` has the projects and their addresses. `src/git_build/project_git.rs` has the reads of git
+//! that the rows do not have. `src/pages/actions.rs` has the actions of the web app: a project, a draft, Publish, Retry, Stop and Restart. Publish
 //! makes no build: the new commit of `main` has the files of the draft, so it takes the build of the draft.
 //!
 //! `src/people.rs` has the persons who signed in, and `src/levels.rs` what the level of a person lets them do.
@@ -79,23 +86,10 @@
 //! `src/mcp.rs` has the tools of the agent, and `src/card.rs` the cards that the tool `show` puts in a
 //! chat. `src/limits.rs` counts the calls of the tools.
 //!
-//! # Change a query or a table
-//!
-//! `migrations/0001_tables.sql` has the tables: `docs/adr/46-cloud-server.md`, "The migrations", says how to
-//! change it. The build checks each query with the data in `.sqlx/`. After a change of a query or of the
-//! tables, write the data again, with `sqlx-cli` 0.9:
-//!
-//! ```sh
-//! docker compose up --detach --wait postgres s3
-//! export DATABASE_URL=postgres://aula:the-password-of-the-tests@127.0.0.1:5432/aula-cloud-queries
-//! cargo sqlx database reset -y
-//! cargo sqlx prepare
-//! ```
-//!
 //! # Tests
 //!
 //! The tests use the Postgres and the S3 server of `compose.yaml`: run `docker compose up --detach --wait postgres s3`
-//! first. Each test has a database (`src/database/tests.rs`) and a bucket (`src/bucket/tests.rs`) of its own.
+//! first. Each test has a database and a bucket of its own (`crates/aula-cloud-store/tests/support/mod.rs`).
 //!
 //! `src/pages/tests.rs` sends the requests of the web app to a project with a version and a draft.
 //!
@@ -109,21 +103,18 @@
 mod activity;
 mod answer;
 mod artifacts;
-mod bucket;
 mod builds;
 mod card;
 mod cdn;
 mod comments;
-mod database;
 mod embed;
-mod files;
 mod git;
+mod git_build;
 mod grants;
 mod issuer;
 mod levels;
 mod limits;
 mod log;
-mod making;
 mod mcp;
 mod media;
 mod oauth;
@@ -131,9 +122,7 @@ mod pages;
 mod paging;
 mod people;
 mod players;
-mod project_git;
 mod projects;
-mod queue;
 mod records;
 mod routes;
 mod sealed;
@@ -142,14 +131,14 @@ mod session;
 mod settings;
 mod sign_in;
 mod sites;
-mod speech;
-mod starts;
-mod steps;
-mod stored;
 mod strangers;
 mod threads;
 mod undo;
 mod web_app;
+
+#[cfg(test)]
+#[path = "../../aula-cloud-store/tests/support/mod.rs"]
+mod stores;
 
 use std::env;
 use std::path::PathBuf;
@@ -187,7 +176,7 @@ async fn run() -> Result<(), Failure> {
     let program = env::current_exe()?;
     let web_app = WebApp::read(program.parent().ok_or("the program has no folder")?)?;
     let server = Server::open(settings, web_app).await?;
-    server.follow_git().await?;
+    server.git_build.follow_git().await?;
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;
     println!("aula-cloud is ready at {}", server.settings.app.url);
     serve(&server, listener).await
@@ -199,7 +188,7 @@ pub async fn serve(server: &Arc<Server>, listener: TcpListener) -> Result<(), Fa
     let mut stop = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
     let app = router(server)?;
-    let queue = queue::start(server);
+    let queue = git_build::queue::start(&server.git_build);
     let stopped = server.clone();
     axum::serve(listener, app)
         .with_graceful_shutdown(async move {
@@ -208,6 +197,6 @@ pub async fn serve(server: &Arc<Server>, listener: TcpListener) -> Result<(), Fa
         })
         .await?;
     queue.await?;
-    server.database.close().await;
+    server.store.database.close().await;
     Ok(())
 }

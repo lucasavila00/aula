@@ -1,144 +1,20 @@
-//! The actions of persons and agents in the projects: the table `activity`, and the page that lists it.
+//! The page of the activity: the actions of persons and agents in the projects. `aula_cloud_store::activity` writes them.
 
-use aula_cloud_contract::{ActivityRow, Page, Platform, Visibility};
-use serde::{Deserialize, Serialize};
-use sqlx::{PgConnection, PgExecutor, Result};
+use aula_cloud_contract::{ActivityRow, Page, Visibility};
+use aula_cloud_store::activity::{Action, Draft, OnVideo, platform};
+use aula_cloud_store::iso;
+use aula_cloud_store::projects::Project;
+use sqlx::Result;
 
 use crate::answer::Failure;
 use crate::levels::Reader;
 use crate::pages::drafts::draft_href;
-use crate::pages::view::{iso, project_href};
+use crate::pages::view::project_href;
 use crate::paging::page;
-use crate::people::PersonId;
-use crate::projects::{Project, ProjectId};
 use crate::server::Server;
 
 /// The most rows that the page shows at a time.
 const ROWS_OF_PAGE: usize = 10;
-
-/// Who does an action: a person on a page, or the agent of the person.
-#[derive(Clone, Copy)]
-pub struct Actor<'a> {
-    pub person: &'a PersonId,
-    pub platform: Platform,
-}
-
-impl<'a> Actor<'a> {
-    /// The person, on a page.
-    pub fn web(person: &'a PersonId) -> Self {
-        Self { person, platform: Platform::Web }
-    }
-
-    /// The agent of the person, with a tool.
-    pub fn agent(person: &'a PersonId) -> Self {
-        Self { person, platform: Platform::Mcp }
-    }
-
-    /// The text of a column `platform`.
-    pub fn column(self) -> &'static str {
-        match self.platform {
-            Platform::Web => "web",
-            Platform::Mcp => "mcp",
-        }
-    }
-}
-
-/// The platform of a column `platform`.
-pub fn platform(column: &str) -> Platform {
-    if column == "mcp" { Platform::Mcp } else { Platform::Web }
-}
-
-/// One action, as the column `action` of `activity` has it in JSON. It has the names of the time of the
-/// action.
-///
-/// A variant and its fields never change, and are never removed: rows have them. An action that needs other
-/// data gets a new variant, such as `ProjectRenamedV2`.
-#[derive(Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum Action {
-    ProjectCreated {
-        project: String,
-        name: String,
-    },
-    ProjectRenamed {
-        project: String,
-        was: String,
-        became: String,
-    },
-    ProjectAddressChanged {
-        project: String,
-        name: String,
-        was: String,
-        became: String,
-    },
-    ProjectArchived {
-        project: String,
-        name: String,
-    },
-    ProjectVisibilityChanged {
-        project: String,
-        name: String,
-        /// The new value.
-        visibility: Visibility,
-    },
-    DraftCreated(Draft),
-    DraftPushed(Draft),
-    DraftRenamed {
-        project: String,
-        project_name: String,
-        branch: String,
-        was: String,
-        became: String,
-    },
-    DraftPublished(Draft),
-    DraftClosed(Draft),
-    BuildRetried(Draft),
-    BuildStopped(Draft),
-    BuildMovedToTop(Draft),
-    CommentCreated(OnVideo),
-    CommentClosed {
-        #[serde(flatten)]
-        on: OnVideo,
-        /// Why the person closed it.
-        closed_text: String,
-    },
-    CommentArchived(OnVideo),
-    ThreadStarted(OnDraft),
-    ThreadClosed(OnDraft),
-    ThreadReopened(OnDraft),
-    ThreadArchived(OnDraft),
-}
-
-/// The draft of an action. Its fields are fields of the variant, with the same rule.
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Draft {
-    pub project: String,
-    pub project_name: String,
-    /// `main` for an action on a build of `main`.
-    pub branch: String,
-    pub draft_name: String,
-}
-
-/// The comment of an action, and its video. Its fields are fields of the variant, with the same rule.
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct OnVideo {
-    pub project: String,
-    pub project_name: String,
-    pub video: String,
-    pub video_title: String,
-    pub comment: String,
-}
-
-/// The thread of an action, and its draft. Its fields are fields of the variant, with the same rule.
-#[derive(Serialize, Deserialize)]
-pub struct OnDraft {
-    #[serde(flatten)]
-    pub draft: Draft,
-    /// The id of the thread.
-    pub thread: String,
-}
 
 /// What an action names, in its project.
 enum Target<'a> {
@@ -149,143 +25,102 @@ enum Target<'a> {
     Video(&'a str),
 }
 
-impl Action {
-    /// The id of the project of the action, and what the action names there.
-    fn target(&self) -> (&str, Target<'_>) {
-        match self {
-            Self::ProjectCreated { project, .. }
-            | Self::ProjectRenamed { project, .. }
-            | Self::ProjectAddressChanged { project, .. }
-            | Self::ProjectArchived { project, .. }
-            | Self::ProjectVisibilityChanged { project, .. } => (project, Target::Project),
-            Self::BuildRetried(Draft { project, branch, .. })
-            | Self::BuildStopped(Draft { project, branch, .. })
-            | Self::BuildMovedToTop(Draft { project, branch, .. })
-                if branch == "main" =>
-            {
-                (project, Target::Project)
-            }
-            Self::DraftRenamed { project, branch, .. }
-            | Self::DraftCreated(Draft { project, branch, .. })
-            | Self::DraftPushed(Draft { project, branch, .. })
-            | Self::DraftPublished(Draft { project, branch, .. })
-            | Self::DraftClosed(Draft { project, branch, .. })
-            | Self::BuildRetried(Draft { project, branch, .. })
-            | Self::BuildStopped(Draft { project, branch, .. })
-            | Self::BuildMovedToTop(Draft { project, branch, .. }) => {
-                (project, Target::Draft(branch))
-            }
-            Self::ThreadStarted(on)
-            | Self::ThreadClosed(on)
-            | Self::ThreadReopened(on)
-            | Self::ThreadArchived(on) => (&on.draft.project, Target::Draft(&on.draft.branch)),
-            Self::CommentCreated(on)
-            | Self::CommentArchived(on)
-            | Self::CommentClosed { on, .. } => (&on.project, Target::Video(&on.video)),
+/// The id of the project of the action, and what the action names there.
+fn target(action: &Action) -> (&str, Target<'_>) {
+    match action {
+        Action::ProjectCreated { project, .. }
+        | Action::ProjectRenamed { project, .. }
+        | Action::ProjectAddressChanged { project, .. }
+        | Action::ProjectArchived { project, .. }
+        | Action::ProjectVisibilityChanged { project, .. } => (project, Target::Project),
+        Action::BuildRetried(Draft { project, branch, .. })
+        | Action::BuildStopped(Draft { project, branch, .. })
+        | Action::BuildMovedToTop(Draft { project, branch, .. })
+            if branch == "main" =>
+        {
+            (project, Target::Project)
         }
+        Action::DraftRenamed { project, branch, .. }
+        | Action::DraftCreated(Draft { project, branch, .. })
+        | Action::DraftPushed(Draft { project, branch, .. })
+        | Action::DraftPublished(Draft { project, branch, .. })
+        | Action::DraftClosed(Draft { project, branch, .. })
+        | Action::BuildRetried(Draft { project, branch, .. })
+        | Action::BuildStopped(Draft { project, branch, .. })
+        | Action::BuildMovedToTop(Draft { project, branch, .. }) => {
+            (project, Target::Draft(branch))
+        }
+        Action::ThreadStarted(on)
+        | Action::ThreadClosed(on)
+        | Action::ThreadReopened(on)
+        | Action::ThreadArchived(on) => (&on.draft.project, Target::Draft(&on.draft.branch)),
+        Action::CommentCreated(on)
+        | Action::CommentArchived(on)
+        | Action::CommentClosed { on, .. } => (&on.project, Target::Video(&on.video)),
     }
+}
 
-    /// What the page shows after the person.
-    fn text(&self) -> String {
-        match self {
-            Self::ProjectCreated { name, .. } => format!("created the project {name}"),
-            Self::ProjectRenamed { was, became, .. } => {
-                format!("renamed the project {was} to {became}")
-            }
-            Self::ProjectAddressChanged { name, was, became, .. } => {
-                format!("changed the address of the project {name} from {was} to {became}")
-            }
-            Self::ProjectArchived { name, .. } => format!("archived the project {name}"),
-            Self::ProjectVisibilityChanged { name, visibility, .. } => {
-                let became = match visibility {
-                    Visibility::Private => "private",
-                    Visibility::PublicUnlisted => "public, unlisted",
-                    Visibility::PublicListed => "public, listed",
-                };
-                format!("made the project {name} {became}")
-            }
-            Self::DraftCreated(draft) => format!("created {}", draft.text()),
-            Self::DraftPushed(draft) => format!("pushed to {}", draft.text()),
-            Self::DraftRenamed { project_name, was, became, .. } => {
-                format!("renamed the draft {was} to {became} in {project_name}")
-            }
-            Self::DraftPublished(draft) => format!("published {}", draft.text()),
-            Self::DraftClosed(draft) => format!("closed {}", draft.text()),
-            Self::BuildRetried(Draft { branch, project_name, .. }) if branch == "main" => {
-                format!("retried a build of {project_name}")
-            }
-            Self::BuildRetried(draft) => format!("retried a build of {}", draft.text()),
-            Self::BuildStopped(Draft { branch, project_name, .. }) if branch == "main" => {
-                format!("stopped a build of {project_name}")
-            }
-            Self::BuildStopped(draft) => format!("stopped a build of {}", draft.text()),
-            Self::BuildMovedToTop(Draft { branch, project_name, .. }) if branch == "main" => {
-                format!("moved a build of {project_name} to the top of the queue")
-            }
-            Self::BuildMovedToTop(draft) => {
-                format!("moved a build of {} to the top of the queue", draft.text())
-            }
-            Self::ThreadStarted(on) => format!("commented on {}", on.draft.text()),
-            Self::ThreadClosed(on) => format!("closed a comment on {}", on.draft.text()),
-            Self::ThreadReopened(on) => format!("opened a comment again on {}", on.draft.text()),
-            Self::ThreadArchived(on) => format!("archived a comment on {}", on.draft.text()),
-            Self::CommentCreated(OnVideo { video_title, project_name, .. }) => {
-                format!("commented on the video {video_title} in {project_name}")
-            }
-            Self::CommentArchived(OnVideo { video_title, project_name, .. }) => {
-                format!("archived a comment on the video {video_title} in {project_name}")
-            }
-            Self::CommentClosed { on: OnVideo { video_title, project_name, .. }, closed_text } => {
-                format!(
-                    "closed a comment on the video {video_title} in {project_name}: \"{closed_text}\""
-                )
-            }
+/// What the page shows after the person.
+fn text(action: &Action) -> String {
+    match action {
+        Action::ProjectCreated { name, .. } => format!("created the project {name}"),
+        Action::ProjectRenamed { was, became, .. } => {
+            format!("renamed the project {was} to {became}")
+        }
+        Action::ProjectAddressChanged { name, was, became, .. } => {
+            format!("changed the address of the project {name} from {was} to {became}")
+        }
+        Action::ProjectArchived { name, .. } => format!("archived the project {name}"),
+        Action::ProjectVisibilityChanged { name, visibility, .. } => {
+            let became = match visibility {
+                Visibility::Private => "private",
+                Visibility::PublicUnlisted => "public, unlisted",
+                Visibility::PublicListed => "public, listed",
+            };
+            format!("made the project {name} {became}")
+        }
+        Action::DraftCreated(draft) => format!("created {}", text_of(draft)),
+        Action::DraftPushed(draft) => format!("pushed to {}", text_of(draft)),
+        Action::DraftRenamed { project_name, was, became, .. } => {
+            format!("renamed the draft {was} to {became} in {project_name}")
+        }
+        Action::DraftPublished(draft) => format!("published {}", text_of(draft)),
+        Action::DraftClosed(draft) => format!("closed {}", text_of(draft)),
+        Action::BuildRetried(Draft { branch, project_name, .. }) if branch == "main" => {
+            format!("retried a build of {project_name}")
+        }
+        Action::BuildRetried(draft) => format!("retried a build of {}", text_of(draft)),
+        Action::BuildStopped(Draft { branch, project_name, .. }) if branch == "main" => {
+            format!("stopped a build of {project_name}")
+        }
+        Action::BuildStopped(draft) => format!("stopped a build of {}", text_of(draft)),
+        Action::BuildMovedToTop(Draft { branch, project_name, .. }) if branch == "main" => {
+            format!("moved a build of {project_name} to the top of the queue")
+        }
+        Action::BuildMovedToTop(draft) => {
+            format!("moved a build of {} to the top of the queue", text_of(draft))
+        }
+        Action::ThreadStarted(on) => format!("commented on {}", text_of(&on.draft)),
+        Action::ThreadClosed(on) => format!("closed a comment on {}", text_of(&on.draft)),
+        Action::ThreadReopened(on) => format!("opened a comment again on {}", text_of(&on.draft)),
+        Action::ThreadArchived(on) => format!("archived a comment on {}", text_of(&on.draft)),
+        Action::CommentCreated(OnVideo { video_title, project_name, .. }) => {
+            format!("commented on the video {video_title} in {project_name}")
+        }
+        Action::CommentArchived(OnVideo { video_title, project_name, .. }) => {
+            format!("archived a comment on the video {video_title} in {project_name}")
+        }
+        Action::CommentClosed { on: OnVideo { video_title, project_name, .. }, closed_text } => {
+            format!(
+                "closed a comment on the video {video_title} in {project_name}: \"{closed_text}\""
+            )
         }
     }
 }
 
-impl Draft {
-    /// The draft `branch` of a project, with the names that it has now.
-    pub async fn of(
-        database: impl PgExecutor<'_>,
-        project: &ProjectId,
-        branch: &str,
-    ) -> Result<Self> {
-        sqlx::query_as!(
-            Self,
-            r#"SELECT projects.id AS project, projects.name AS project_name, $2 AS "branch!",
-                 COALESCE(drafts.name, $2) AS "draft_name!"
-               FROM projects LEFT JOIN drafts ON drafts.project = projects.id AND drafts.branch = $2
-               WHERE projects.id = $1"#,
-            project.key(),
-            branch,
-        )
-        .fetch_one(database)
-        .await
-    }
-
-    fn text(&self) -> String {
-        format!("the draft {} in {}", self.draft_name, self.project_name)
-    }
-}
-
-/// Writes the row of an action of `by`. `connection` is the transaction of the action.
-pub async fn record(
-    connection: &mut PgConnection,
-    by: Actor<'_>,
-    action: &Action,
-) -> Result<(), Failure> {
-    let (action, platform) = (serde_json::to_string(action)?, by.column());
-    sqlx::query!(
-        "INSERT INTO activity (at, person, platform, action)
-         VALUES (now(), $1, $2, $3)",
-        by.person.key(),
-        platform,
-        action,
-    )
-    .execute(connection)
-    .await?;
-    Ok(())
+/// A draft in the text of an action.
+fn text_of(draft: &Draft) -> String {
+    format!("the draft {} in {}", draft.draft_name, draft.project_name)
 }
 
 impl Server {
@@ -303,7 +138,7 @@ impl Server {
                ), pairs AS (SELECT same, LAG(same) OVER (ORDER BY id) AS before FROM actions)
                SELECT COUNT(*) AS "count!" FROM pairs WHERE same IS DISTINCT FROM before"#
         )
-        .fetch_one(&self.database)
+        .fetch_one(&self.store.database)
         .await?;
         let mut asked = 0..0;
         let page = page(cursor, ROWS_OF_PAGE, usize::try_from(total)?, |range| {
@@ -329,7 +164,7 @@ impl Server {
             count,
             start,
         )
-        .fetch_all(&self.database)
+        .fetch_all(&self.store.database)
         .await?;
         let projects = self.readable_projects(reader).await?;
         let mut items = Vec::new();
@@ -339,7 +174,7 @@ impl Server {
                 href: self.href_of(&action, &projects).await?,
                 person: row.email,
                 platform: platform(&row.platform),
-                text: action.text(),
+                text: text(&action),
                 times: usize::try_from(row.times)?,
                 time: iso(row.at),
             });
@@ -353,7 +188,7 @@ impl Server {
         action: &Action,
         projects: &[Project],
     ) -> Result<Option<String>, Failure> {
-        let (id, target) = action.target();
+        let (id, target) = target(action);
         let Some(project) = projects.iter().find(|project| project.id.key() == id) else {
             return Ok(None);
         };

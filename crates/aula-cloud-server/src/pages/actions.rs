@@ -4,15 +4,18 @@
 //! Publish and Close can be refused because the page is old: the page of the draft then says why.
 
 use aula_cloud_contract::{
-    ArchiveProject, BranchPath, BuildPath, BuildState, CloseComment, CloseDraft, CommitVideoPath,
+    ArchiveProject, BranchPath, BuildPath, CloseComment, CloseDraft, CommitVideoPath,
     CreateProject, MoveBuildToTop, ProjectErrors, ProjectPath, PublishDraft, RenameDraft,
     RenameProject, RestartBuild, RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility,
     ShowActivity, ShowBuilds, ShowClosedComments, ShowCommits, ShowPeople, ShowProjects,
     ShowWarnings, StartThread, StopBuild, TextErrors, ThreadChange, VideoPath, VideoQuery,
     WriteComment, WriteMessage, is_page,
 };
-use aula_diagnostic::plural;
-use aula_git_server::{CommitId, Publish as Publishing};
+use aula_cloud_store::activity::Actor;
+use aula_cloud_store::new_build::Refused;
+use aula_cloud_store::projects::{Address, Owner, Project, ProjectId};
+use aula_cloud_store::records::BuildId;
+use aula_git_server::CommitId;
 use aula_inertia::{Reply, Request, failure, page_again, page_at, page_here, redirect};
 use axum::http::{HeaderMap, StatusCode};
 
@@ -26,14 +29,12 @@ use super::projects::videos_page;
 use super::video::{VideoAt, no_video, video_page};
 use super::view::{View, drafts_href, home, missing, project_href};
 use super::{Visitor, WebApp};
-use crate::activity::Actor;
 use crate::answer::Failure;
-use crate::builds::{self, Cause, Refused};
+use crate::builds;
 use crate::comments::{ClosedPage, NewComment};
+use crate::git_build::versions::Publishing;
 use crate::levels::Allowed;
-use crate::projects::{Address, Owner, Project, ProjectId};
-use crate::queue;
-use crate::records::{Build, BuildId, clean_name, current, newest};
+use crate::records::clean_name;
 use crate::server::Server;
 use crate::threads::Write;
 
@@ -50,9 +51,9 @@ async fn project_errors(
 ) -> Result<ProjectErrors, Failure> {
     let address = match address {
         None => Some("Type an address with 1 to 63 letters, digits and hyphens."),
-        Some(address) => match server.owner(address.as_str()).await? {
+        Some(address) => match server.store.owner(address.as_str()).await? {
             None => None,
-            Some(Owner::Archived) => Some("An archived project has this address. Change it."),
+            Some(Owner::Archived(_)) => Some("An archived project has this address. Change it."),
             Some(Owner::Open(owner)) if Some(&owner.id) == of => None,
             Some(Owner::Open(_)) => Some("Another project has this address. Change it."),
         },
@@ -185,80 +186,17 @@ pub async fn publish(
             Some(base.ok_or_else(|| bad("Publish needs the whole commit id of the base"))?)
         }
     };
-    let server = &app.server;
-    let aula = match built(server, &project.id, &commit).await? {
-        Ok(aula) => aula,
-        Err(why) => return refused_publish(&view, &project, branch, &why).await,
-    };
-    let title = server.branch_name(&project.id, &branch).await?;
-    let publishing = Publishing {
+    let asked = Publishing {
         draft: &branch,
         commit: &commit,
         base: base.as_ref(),
-        title: &title,
-        published_by: &view.person.email,
-        aula: &aula,
+        person: &view.person.id,
+        email: &view.person.email,
     };
-    // A new thread has the same lock: it is counted here, or it finds a published draft. The next publish waits
-    // until this version has its build.
-    let _turn = server.threads.lock().await;
-    let published = match server.open_threads(&project.id, &branch).await? {
-        0 => server.git.publish(&project.id, &publishing).await?,
-        open => Err(format!(
-            "the draft has {}: close each one, then publish",
-            plural(open, "open comment", "open comments")
-        )),
-    };
-    match published {
-        Ok(version) => {
-            let by = Actor::web(&view.person.id);
-            let copied =
-                builds::copy_to_main(server, &project.id, &version, by, Cause::Moved).await?;
-            copied.map_err(Failure::from)?;
-            Ok(redirect(draft_href(&project.address, &branch)))
-        }
-        Err(why) => refused_publish(&view, &project, branch, &why).await,
+    match app.server.git_build.publish(&project, &asked).await.map_err(Failure::from)? {
+        Ok(()) => Ok(redirect(draft_href(&project.address, &branch))),
+        Err(why) => refused(&view, &project, branch, format!("Publish refused: {why}")).await,
     }
-}
-
-async fn refused_publish(
-    view: &View,
-    project: &Project,
-    branch: String,
-    why: &str,
-) -> Result<Reply, Reply> {
-    refused(view, project, branch, format!("Publish refused: {why}")).await
-}
-
-/// The version of aula of the build of a draft, or why the draft cannot be published.
-async fn built(
-    server: &Server,
-    project: &ProjectId,
-    commit: &CommitId,
-) -> Result<Result<String, String>, Failure> {
-    let builds = server.builds_of(project, commit.as_str()).await?;
-    if let Some(build) = current(&builds) {
-        return match server.said_of(Some(build)).await? {
-            Some(said) => Ok(Ok(said.snapshot.aula)),
-            None => {
-                Err(format!("the build {} passed, and has no result of it", build.id.key()).into())
-            }
-        };
-    }
-    let why = match newest(&builds) {
-        Some(Build { state: BuildState::Refused, error, .. }) => {
-            let error = error.as_deref().unwrap_or_default();
-            return Ok(Err(format!("the build of the draft was refused: {error}")));
-        }
-        Some(Build { state: BuildState::Stopped, .. }) => {
-            "the build of the draft stopped: retry it, and publish the draft when its build passes"
-        }
-        Some(build) if !build.is_active() => {
-            "the build of the draft failed: publish the draft when a new push fixes its errors"
-        }
-        _ => "the build of the draft has not ended: publish the draft when its build passes",
-    };
-    Ok(Err(why.to_owned()))
 }
 
 /// Writes a comment on a sentence of a version. The page `back` shows that the text is missing.
@@ -275,7 +213,7 @@ pub async fn write_comment(
     if text.is_empty() {
         return Ok(text_refused(back, "Write the comment.".to_owned()));
     }
-    let versions = app.server.versions(&project.id).await?;
+    let versions = app.server.store.versions(&project.id).await?;
     let commit = CommitId::parse(&commit).filter(|commit| version_at(&versions, commit).is_some());
     let commit = commit.ok_or_else(|| bad("a comment is on a published version"))?;
     let number = whole(number).ok_or_else(|| bad("number is the number of a sentence"))?;
@@ -514,7 +452,7 @@ async fn started(
     if let Some(back) = back {
         return Ok(redirect(back));
     }
-    let build = server.build(next).await?.ok_or_else(|| missing("not found"))?;
+    let build = server.store.build(next).await?.ok_or_else(|| missing("not found"))?;
     let n = f64::from(u32::try_from(build.n)?);
     let path = BuildPath { address: project.address.to_string(), commit, n };
     Ok(redirect(aula_cloud_contract::BUILD.href(&path, &())))
@@ -539,7 +477,7 @@ pub async fn move_to_top(
     let MoveBuildToTop { address, commit, n, back } = body;
     let back = page_of(&app, &back)?;
     let (_, build) = at(&view, &BuildPath { address, commit, n }).await?;
-    queue::move_to_top(&app.server, &build, Actor::web(&view.person.id)).await?;
+    builds::move_to_top(&app.server, &build, Actor::web(&view.person.id)).await?;
     Ok(redirect(back))
 }
 
@@ -566,7 +504,13 @@ pub async fn close(app: WebApp, view: View, _: Request, body: CloseDraft) -> Res
     let project = view.unarchived(&address).await?;
     is_draft(&branch)?;
     let commit = CommitId::parse(&commit).ok_or_else(|| bad("Close needs the whole commit id"))?;
-    match app.server.close_draft(&project, &branch, &commit, &view.person.id).await? {
+    match app
+        .server
+        .git_build
+        .close_draft(&project, &branch, &commit, &view.person.id)
+        .await
+        .map_err(Failure::from)?
+    {
         Ok(()) => Ok(redirect(drafts_href(&project.address))),
         Err(why) => refused(&view, &project, branch, format!("Close refused: {why}")).await,
     }

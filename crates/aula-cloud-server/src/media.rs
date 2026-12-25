@@ -8,6 +8,8 @@ use aula_cloud_contract::{
     CARD_FILE, CardFilePath, KeyFilePath, PlayerPath, SITE_FILE, STILL, SiteFilePath, WATCH_FILE,
     WatchPath,
 };
+use aula_cloud_store::bucket::{Bucket, Object};
+use aula_cloud_store::sites::{StoredFile, key};
 use aula_contract::{FullStart, HOST_FILE, HostData, MIX_FOLDER, PrebuiltSite};
 use aula_site::{View, content_type};
 use axum::body::Body;
@@ -19,14 +21,13 @@ use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 use tokio_util::io::ReaderStream;
 
 use crate::answer::{Failure, SAME_ORIGIN, text};
-use crate::bucket::{Bucket, Object};
 use crate::embed;
 use crate::grants::{self, Access};
 use crate::pages::WebApp;
 use crate::players;
 use crate::server::Server;
 use crate::sign_in::Person;
-use crate::sites::{self, StoredFile, VideoPage};
+use crate::sites::VideoPage;
 use crate::strangers::OpenedFile;
 
 /// The headers of a file for anyone: a page of another origin can read it.
@@ -98,7 +99,7 @@ pub async fn watch_file(
             host_data(&app.server, &site, Viewer::Stranger { video: &video }).await?
         }
         Some(OpenedFile::Stored(file)) => {
-            stored(&app.server.bucket, &headers, &path, &file, false).await?
+            stored(&app.server.store.bucket, &headers, &path, &file, false).await?
         }
         None => return Ok(not_found()),
     };
@@ -174,7 +175,7 @@ async fn with_access(
             host_data(server, id, Viewer::Person { archived }).await?
         }
         Access::Open { .. } => match server.site_file(id, path).await? {
-            Some(file) => stored(&server.bucket, headers, path, &file, true).await?,
+            Some(file) => stored(&server.store.bucket, headers, path, &file, true).await?,
             None => not_found(),
         },
         Access::Denied => text(StatusCode::FORBIDDEN, denied),
@@ -211,7 +212,7 @@ async fn video_page(
     VideoPage { aula, page }: VideoPage,
 ) -> Result<Response, Failure> {
     let start = FullStart { site: format!("{}{folder}", server.settings.app.url), page };
-    let full = players::pages(&server.bucket, &aula).await?.full;
+    let full = players::pages(&server.store.bucket, &aula).await?.full;
     let html = players::page(server, &aula, &full, "aula-full", &start).await?;
     let mut answer = html.into_response();
     put(&mut answer, PAGE);
@@ -225,7 +226,9 @@ async fn player(
     version: &str,
     path: &str,
 ) -> Result<Response, Failure> {
-    let Some(mut answer) = whole(&server.bucket, headers, &players::key(version, path)).await?
+    let Some(mut answer) =
+        whole(&server.store.bucket, headers, &aula_cloud_store::players::key(version, path))
+            .await?
     else {
         return Ok(not_found());
     };
@@ -281,7 +284,7 @@ async fn host_data(server: &Server, id: &str, viewer: Viewer<'_>) -> Result<Resp
         id,
         only,
     )
-    .fetch_all(&server.database)
+    .fetch_all(&server.store.database)
     .await?;
     let videos = videos.into_iter().map(|row| (row.video, row.player)).collect();
     let data = HostData {
@@ -336,7 +339,7 @@ async fn ranged(
         Tag::New(tag) => tag,
     };
     let object = async |range| {
-        let object = bucket.get(&sites::key(hash), range).await?;
+        let object = bucket.get(&key(hash), range).await?;
         object.ok_or_else(|| Failure::from(format!("the bucket has no file {hash}")))
     };
     let asked = request.get(header::RANGE).and_then(|range| range.to_str().ok());

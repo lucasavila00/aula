@@ -9,6 +9,7 @@ use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 
 use aula_cloud_build::{Failure as Unbuilt, download};
 use aula_cloud_contract::FilePath;
+use aula_diagnostic::causes;
 use axum::extract::Request;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::Response;
@@ -38,7 +39,8 @@ fn url(server: &Server, key: &str) -> Option<Url> {
 /// Makes sure that the bucket has the CDN file `key`, whose SHA-256 is `sha256`. A key never gets other
 /// bytes, so a file that is there is that file.
 async fn mirror(server: &Server, key: &str, sha256: &str) -> Result<(), Unbuilt> {
-    if server.bucket.has(&stored(key)).await.map_err(Unbuilt::stopped)? {
+    let lost = |error: aula_cloud_store::Failure| Unbuilt::stopped(causes(&*error));
+    if server.store.bucket.has(&stored(key)).await.map_err(lost)? {
         return Ok(());
     }
     let mut hash = DefaultHasher::new();
@@ -46,20 +48,20 @@ async fn mirror(server: &Server, key: &str, sha256: &str) -> Result<(), Unbuilt>
     let locks = &server.mirrors;
     let _turn = locks[hash.finish() as usize % locks.len()].lock().await;
     // Another request got it while this one waited.
-    if server.bucket.has(&stored(key)).await.map_err(Unbuilt::stopped)? {
+    if server.store.bucket.has(&stored(key)).await.map_err(lost)? {
         return Ok(());
     }
     let Some(url) = url(server, key) else {
         return Err(Unbuilt::failed(format!("{key} is not a key of aula's CDN")));
     };
-    let folder = server.files.work()?;
+    let folder = tempfile::tempdir()?;
     let file = folder.path().join("file");
     let mut hash = Sha256::new();
-    download(&server.install.http, &url, &file, |bytes| hash.update(bytes)).await?;
+    download(&server.cdn, &url, &file, |bytes| hash.update(bytes)).await?;
     if format!("{:x}", hash.finalize()) != sha256 {
         return Err(Unbuilt::failed(format!("{url} does not have its SHA-256")));
     }
-    server.bucket.put_file(&stored(key), &file).await.map_err(Unbuilt::stopped)
+    server.store.bucket.put_file(&stored(key), &file).await.map_err(lost)
 }
 
 /// `/aula-cdn/<key>`. The first request of a file gets it from aula's CDN.
@@ -74,7 +76,7 @@ pub async fn file(
         return Ok(text(StatusCode::NOT_FOUND, "not found"));
     };
     let kept = HeaderValue::from_static(aula_cdn::cache_control(&key, false));
-    if !server.bucket.has(&stored(&key)).await? {
+    if !server.store.bucket.has(&stored(&key)).await? {
         // A client that goes away does not stop this: the next one has the file.
         let (got, name) = (server.clone(), key.clone());
         let got = tokio::spawn(async move { mirror(&got, &name, sha256).await });
@@ -83,7 +85,7 @@ pub async fn file(
             return Ok(text(StatusCode::NOT_FOUND, refused));
         }
     }
-    let Some(mut answer) = whole(&server.bucket, &parts.headers, &stored(&key)).await? else {
+    let Some(mut answer) = whole(&server.store.bucket, &parts.headers, &stored(&key)).await? else {
         return Err(format!("the bucket lost the CDN file {key}").into());
     };
     put(&mut answer, OPEN);
