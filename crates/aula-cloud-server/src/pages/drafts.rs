@@ -1,8 +1,6 @@
 //! The drafts of a project and their commits: the list, the page of a draft, the diff of a video of
 //! it, the history of a branch, and the page of a commit.
 
-use std::collections::HashMap;
-
 use aula_cloud_contract::{
     BranchPath, BranchProps, BranchRow, BranchVideo, BranchVideoPath, BranchesProps, CommitDetail,
     CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, DiffFromKind, ProjectPath,
@@ -14,8 +12,8 @@ use aula_inertia::{Reply, Request, redirect};
 use super::WebApp;
 use super::changes::base_of;
 use super::view::{
-    Project, View, drafts_href, iso_time, links_of, missing, project_href, reading, relative_time,
-    squashed_of,
+    Project, View, drafts_href, info, iso_time, links_of, missing, project_href, reading,
+    relative_time, squashed_of,
 };
 use crate::projects::Address;
 use crate::records::{Build, current, name_of, newest};
@@ -120,24 +118,23 @@ pub async fn draft_page(
         Some(_) => None,
         None => server.newest_passed(id, branch).await?,
     };
-    let shown = passed.or(older.as_ref());
-    let current_videos = match shown {
-        Some(build) => server.tab_videos(address, build)?,
-        None => None,
+    let shown = server.passed(passed.or(older.as_ref()))?;
+    let said = server.said_of(shown.as_ref().map(|shown| &shown.build))?;
+    let current_videos = shown.as_ref().zip(said.as_ref());
+    let current_videos =
+        current_videos.map(|(shown, said)| server.tab_videos(address, shown, said)).transpose()?;
+    // An older build of the draft is not of this commit.
+    let of_head = shown.as_ref().filter(|_| passed.is_some());
+    let said = said.as_ref().filter(|_| passed.is_some());
+    let published = server.published(&project).await?;
+    let main = |video: &str| {
+        published.as_ref()?.site.video(video).map(|_| server.video_link(address, None, video))
     };
-    let published = match project.refs.main() {
-        Some(main) => server.builds_of(id, main.as_str()).await?,
-        None => Vec::new(),
-    };
-    let published: HashMap<_, _> = server
-        .videos(address, current(&published), None)?
-        .into_iter()
-        .map(|video| (video.video, video.link))
-        .collect();
-    let videos = server.videos(address, passed, Some(commit))?.into_iter();
+    let videos = of_head.into_iter().flat_map(|passed| &passed.site.videos);
+    let videos = server.videos(address, videos, Some(commit)).into_iter();
     let href = |video: &str| Some(video_href(address, branch, video));
     let base = base_of(&project, &versions, head)?;
-    let changes = server.changes(&project, &base, commit, None, href).await?;
+    let changes = server.changes(&project, &base, said, commit, href).await?;
     let author = reading(|| project.commit(head))?.map(|commit| commit.author);
     let squashed = reading(|| project.squashed(head, &versions))?;
     let version = versions.iter().find(|version| version.draft == branch);
@@ -154,17 +151,15 @@ pub async fn draft_page(
         retryable: retryable(&project, &builds),
         builds: View::rows_of(&project, &builds, &versions),
         commits: squashed.iter().map(squashed_of).collect(),
-        videos: videos
-            .map(|video| BranchVideo { main: published.get(&video.video).cloned(), video })
-            .collect(),
+        videos: videos.map(|video| BranchVideo { main: main(&video.video), video }).collect(),
         current: current_videos,
         changes,
         base,
         fixes: server.fixes(id, branch).await?,
-        removed: server.removed_comments(&project, branch, head).await?,
+        removed: server.removed_comments(&project, branch, head, said).await?,
         threads: server.threads(id, branch).await?,
         refused,
-        info: server.info(shown)?,
+        info: shown.as_ref().map(|shown| info(&shown.site)),
         branch: branch.to_owned(),
     })
 }
@@ -186,7 +181,8 @@ pub async fn video(
     let versions = project.versions()?;
     let href = |video: &str| Some(video_href(address, branch, video));
     let base = base_of(&project, &versions, head)?;
-    let changes = app.server.changes(&project, &base, head.as_str(), None, href).await?;
+    let said = app.server.said(&project.id, head.as_str()).await?;
+    let changes = app.server.changes(&project, &base, said.as_ref(), head.as_str(), href).await?;
     let changes = changes.ok_or_else(|| missing("the changes show when the build passes"))?;
     let video = changes.videos.iter().find(|video| video.id == path.video).cloned();
     let video = video.ok_or_else(|| missing(format!("this draft has no video {}", path.video)))?;
@@ -277,26 +273,28 @@ pub async fn commit(
     let commit = commit.ok_or_else(|| missing("no commit at this link"))?;
     let versions = project.versions()?;
     let builds = server.builds_of(&project.id, id.as_str()).await?;
-    let passed = current(&builds);
+    let passed = server.passed(current(&builds))?;
+    let said = server.said_of(current(&builds))?;
     let branch = newest(&builds).map(|build| build.branch.clone());
     let name = match &branch {
         Some(branch) => Some(server.branch_name(&project.id, branch).await?),
         None => None,
     };
     let base = base_of(&project, &versions, &id)?;
-    let changes = server.changes(&project, &base, id.as_str(), None, |_| None).await?;
+    let changes = server.changes(&project, &base, said.as_ref(), id.as_str(), |_| None).await?;
+    let videos = passed.iter().flat_map(|passed| &passed.site.videos);
     Ok(CommitProps {
         bar: view.bar_in_project(&project, project_href(&project.address)),
         name,
         branch,
         commit: CommitDetail {
             commit: row_of(&commit, server.check(&builds)?),
-            videos: links_of(server.videos(&project.address, passed, Some(id.as_str()))?),
+            videos: links_of(server.videos(&project.address, videos, Some(id.as_str()))),
             builds: View::rows_of(&project, &builds, &versions),
         },
         changes,
         base,
-        info: server.info(passed)?,
+        info: passed.as_ref().map(|passed| info(&passed.site)),
         retryable: retryable(&project, &builds),
         address: project.address.to_string(),
     })

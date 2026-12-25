@@ -23,7 +23,7 @@ use crate::making::mix_file;
 use crate::players;
 use crate::server::Server;
 use crate::stored::Site;
-use crate::strangers;
+use crate::strangers::{self, OpenedSite};
 
 /// The headers of a file for anyone: a page of another origin can read it.
 pub const OPEN: [(HeaderName, HeaderValue); 2] = [
@@ -96,9 +96,13 @@ pub async fn answer(
             }
         };
         match access {
-            Access::Open { archived } => {
-                site(&server, &headers, id, file, Viewer::Person { archived }).await?
-            }
+            Access::Open { archived } => match server.files.site(id)? {
+                Some(site) => {
+                    let viewer = Viewer::Person { archived };
+                    in_site(&server, &headers, id, &site, file, viewer).await?
+                }
+                None => no_site(),
+            },
             Access::Granted(redirect) => redirect,
             Access::Denied => text(StatusCode::FORBIDDEN, denied),
             Access::Unavailable => text(StatusCode::SERVICE_UNAVAILABLE, server.try_again()),
@@ -136,12 +140,13 @@ async fn watched(
         return Ok(None);
     };
     let file = percent_decode_str(path).decode_utf8_lossy();
-    let Some(video) = server.opens_file(key, id, &file).await? else { return Ok(None) };
+    let opened = server.opens_file(key, id, &file).await?;
+    let Some(OpenedSite { site, video }) = opened else { return Ok(None) };
     if let Some(file) = path.strip_prefix(PLAYER_FOLDER) {
-        let Some(site) = server.files.site(id)? else { return Ok(None) };
         return player(server, headers, &site.aula, file).map(Some);
     }
-    let mut answer = site(server, headers, id, path, Viewer::Stranger { video: &video }).await?;
+    let viewer = Viewer::Stranger { video: &video };
+    let mut answer = in_site(server, headers, id, &site, path, viewer).await?;
     // The player of `/embed/<key>` loads these files, and its origin is opaque. A request has no cookie.
     // A file that the video does not have gets the answer of a closed one.
     if answer.status() != StatusCode::NOT_FOUND {
@@ -188,15 +193,15 @@ enum Viewer<'a> {
     Person { archived: bool },
 }
 
-/// A file of the site `id`, its host data or its audio, for a browser that has access.
-async fn site(
+/// A file of the site `site`, whose id is `id`, its host data or its audio, for a browser that has access.
+async fn in_site(
     server: &Server,
     headers: &HeaderMap,
     id: &str,
+    site: &Site,
     path: &str,
     viewer: Viewer<'_>,
 ) -> Result<Response, Failure> {
-    let Some(site) = server.files.site(id)? else { return Ok(no_site()) };
     let path = percent_decode_str(path).decode_utf8_lossy();
     if path == HOST_FILE {
         return host_data(server, id, viewer).await;
@@ -226,7 +231,7 @@ async fn site(
     let index = if path.is_empty() || path.ends_with('/') { "index.html" } else { "" };
     let path = format!("{path}{index}");
     let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, signed));
-    let Some(mut answer) = file(&server.files, headers, &site, id, &path)? else {
+    let Some(mut answer) = file(&server.files, headers, site, id, &path)? else {
         return Ok(text(StatusCode::NOT_FOUND, "not found"));
     };
     put(&mut answer, [SAME_ORIGIN]);

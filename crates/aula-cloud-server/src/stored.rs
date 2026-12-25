@@ -2,11 +2,11 @@
 //! and its site `sites/<site id>.json`. `docs/contracts/stored-data.md` has all the files.
 
 use std::collections::BTreeMap;
-use std::io::{self, BufReader};
+use std::io::{self, Read as _};
 
 use aula_cloud_contract::BuildStep;
 use aula_contract::{
-    BuildSite, BuildVideo, BuildWarning, Snapshot, SnapshotVideo, Starts, VideoMix,
+    BuildSeries, BuildSite, BuildVideo, BuildWarning, Snapshot, SnapshotVideo, Starts, VideoMix,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -62,6 +62,14 @@ pub enum End {
 }
 
 impl End {
+    /// What the videos of a build that passed say.
+    pub fn said(self) -> Option<Said> {
+        match self {
+            Self::Passed { said, .. } => Some(said),
+            Self::Failed { .. } | Self::Refused { .. } | Self::Stopped { .. } => None,
+        }
+    }
+
     /// Why the build has no site.
     pub fn errors(&self) -> Option<&str> {
         match self {
@@ -140,12 +148,26 @@ impl Site {
     pub fn video(&self, id: &str) -> Option<&BuildVideo> {
         self.videos.iter().find(|video| video.id == id)
     }
+
+    /// The videos of `series`, in order.
+    pub fn videos_of(&self, series: &BuildSeries) -> Vec<&BuildVideo> {
+        series.videos.iter().filter_map(|id| self.video(id)).collect()
+    }
+
+    /// Each series that has a video, with its videos, in order.
+    pub fn series(&self) -> impl Iterator<Item = (&BuildSeries, Vec<&BuildVideo>)> {
+        let series = self.site.series.iter().map(|series| (series, self.videos_of(series)));
+        series.filter(|(_, videos)| !videos.is_empty())
+    }
 }
 
 impl Files {
     fn json<T: DeserializeOwned>(&self, key: &str) -> io::Result<Option<T>> {
-        let Some(file) = self.read(key)? else { return Ok(None) };
-        Ok(Some(serde_json::from_reader(BufReader::new(file))?))
+        let Some(mut file) = self.read(key)? else { return Ok(None) };
+        // From bytes, the parse takes about half of the time that it takes from a reader.
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes)?;
+        Ok(Some(serde_json::from_slice(&bytes)?))
     }
 
     /// The result of the build `id`, or `None` while it is not ended.

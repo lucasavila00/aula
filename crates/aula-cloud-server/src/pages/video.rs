@@ -18,13 +18,12 @@ use aula_site::snapshot::paragraph_at;
 
 use super::WebApp;
 use super::playlist::{bar_of, playlist_of, shown_build};
-use super::view::{Project, View, missing, project_href};
+use super::view::{Passed, Project, View, missing, project_href};
 use crate::answer::Failure;
 use crate::comments::sentences_of;
 use crate::embed::code;
 use crate::grants::frame_url;
 use crate::server::Server;
-use crate::stored::End;
 
 pub async fn video(
     app: WebApp,
@@ -42,14 +41,10 @@ pub async fn video(
     }
     let (commit, page) = split(rest);
     let video = page.strip_suffix('/').ok_or_else(no_video)?;
-    let build = shown_build(&view, &project, commit.as_ref()).await?;
-    let result = app.server.result(&build)?.ok_or_else(no_video)?;
-    let End::Passed { videos, said, .. } = result.end else { return Err(no_video()) };
-    let site = app.server.site(&build)?.ok_or_else(no_video)?;
-    let known = site.video(video).filter(|_| videos.iter().any(|one| one == video));
-    let known = known.ok_or_else(no_video)?;
+    let Passed { build, id, site } = shown_build(&view, &project, commit.as_ref()).await?;
+    let known = site.video(video).ok_or_else(no_video)?;
+    let said = app.server.said_of(Some(&build))?.ok_or_else(no_video)?;
     let playlist = playlist_of(&site.site, address, commit.as_ref(), video);
-    let id = build.site.as_deref().unwrap_or_default();
     let spoken = said.video(video).ok_or_else(no_video)?;
     let bar = bar_of(&view, &project, &build, commit.as_ref());
     // A place that the video does not have does not count.
@@ -69,7 +64,7 @@ pub async fn video(
         commit: build.commit.clone(),
         video: video.to_owned(),
         title: known.title.clone(),
-        frame: frame_url(&app.server, view.person.sign_in, id, &known.page).await? + &start,
+        frame: frame_url(&app.server, view.person.sign_in, &id, &known.page).await? + &start,
         playlist: playlist.map(|(playlist, _)| playlist),
         share,
         sentences: sentences_of(spoken),

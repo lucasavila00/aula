@@ -9,7 +9,7 @@
 
 use aula_cloud_contract::{
     COMMIT_PLAYLIST, CommitPlaylistPath, PLAYLIST, PlaylistPath, PlaylistProps, Share, TopBarData,
-    Video, VideoPlaylist, Visibility,
+    VideoPlaylist, Visibility,
 };
 use aula_contract::{BuildRoot, BuildSeries, BuildSite};
 use aula_git_server::CommitId;
@@ -19,7 +19,7 @@ use axum::http::HeaderMap;
 use super::WebApp;
 use super::drafts::draft_of;
 use super::listed::playlist_page;
-use super::view::{Project, View, drafts_href, missing, project_href};
+use super::view::{Passed, Project, View, drafts_href, missing, project_href};
 use crate::projects::Address;
 use crate::records::{Build, current};
 use crate::server::Server;
@@ -62,14 +62,10 @@ async fn page(
 ) -> Result<PlaylistProps, Reply> {
     let view = View::of(app, request).await?;
     let project = view.project(address).await?;
-    let build = shown_build(&view, &project, commit).await?;
-    let site = app.server.site(&build)?.ok_or_else(no_playlist)?.site;
-    let series = playlists(&site).iter().find(|series| series.id == playlist);
+    let Passed { build, site, .. } = shown_build(&view, &project, commit).await?;
+    let series = playlists(&site.site).iter().find(|series| series.id == playlist);
     let series = series.ok_or_else(no_playlist)?;
-    let videos = videos_of(
-        series,
-        &app.server.videos(&project.address, Some(&build), commit.map(CommitId::as_str))?,
-    );
+    let videos = site.videos_of(series);
     if videos.is_empty() {
         return Err(no_playlist());
     }
@@ -86,19 +82,13 @@ async fn page(
                 &playlist_href(&project.address, None, playlist),
             ),
         },
-        videos,
+        videos: app.server.videos(&project.address, videos, commit.map(CommitId::as_str)),
     })
 }
 
 /// The playlists of a site. A site of one video has none.
 pub fn playlists(site: &BuildSite) -> &[BuildSeries] {
     if site.root == BuildRoot::Video { &[] } else { &site.series }
-}
-
-/// The videos of `series`, in order. `videos` are those of its build.
-pub fn videos_of(series: &BuildSeries, videos: &[Video]) -> Vec<Video> {
-    let known = |id: &String| videos.iter().find(|video| video.video == *id).cloned();
-    series.videos.iter().filter_map(known).collect()
 }
 
 /// The link of a playlist of the build of `commit`, or of the published one when it is `None`.
@@ -148,11 +138,12 @@ pub async fn shown_build(
     view: &View,
     project: &Project,
     commit: Option<&CommitId>,
-) -> Result<Build, Reply> {
+) -> Result<Passed, Reply> {
     let at = commit.or_else(|| project.refs.main());
     let at = at.ok_or_else(|| missing(format!("{} has no published video", project.address)))?;
     let builds = view.server.builds_of(&project.id, at.as_str()).await?;
-    current(&builds).cloned().ok_or_else(|| missing("this version has no build yet"))
+    let passed = view.server.passed(current(&builds))?;
+    passed.ok_or_else(|| missing("this version has no build yet"))
 }
 
 /// The top bar of a page of the videos of `build`: the project, and the draft for a commit of a draft.

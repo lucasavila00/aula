@@ -10,7 +10,7 @@ use axum::http::StatusCode;
 
 use super::WebApp;
 use super::drafts::whole;
-use super::view::{View, links_of, missing, project_href, relative_time};
+use super::view::{View, info, links_of, missing, project_href, relative_time};
 use crate::builds::warnings as warnings_page;
 use crate::records::{BuildId, newest};
 
@@ -84,21 +84,23 @@ pub async fn build_page(
     let versions = project.versions()?;
     let all = server.builds_of(&project.id, commit).await?;
     let result = server.result(&build)?;
+    let passed = server.passed(Some(&build))?;
     let errors = result.as_ref().and_then(|result| result.end.errors()).or(build.error.as_deref());
     let warnings = result.as_ref().map_or(&[][..], |result| &result.warnings);
     let warnings = warnings_page(warnings, None, None, cursor, WARNINGS_OF_PAGE)
         .map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
+    let videos = passed.iter().flat_map(|passed| &passed.site.videos);
     Ok(BuildProps {
         bar: view.bar_in_project(&project, project_href(&project.address)),
         name: server.branch_name(&project.id, &build.branch).await?,
-        info: server.info(Some(&build))?,
+        info: passed.as_ref().map(|passed| info(&passed.site)),
         warnings,
         retryable: !project.archived && newest(&all).is_none_or(|build| !build.is_active()),
         build: BuildDetail {
             build: View::row_of(&project.address, &project.name, &build, &versions),
             ended_time: build.ended_at.as_deref().map(relative_time),
             errors: errors.map(ToOwned::to_owned),
-            videos: links_of(server.videos(&project.address, Some(&build), Some(commit))?),
+            videos: links_of(server.videos(&project.address, videos, Some(commit))),
             steps: result.into_iter().flat_map(|result| result.steps).map(Into::into).collect(),
         },
     })
