@@ -1,0 +1,272 @@
+//! The handler of each row of the table of the routes (`aula-cloud-contract/src/routes.rs`), the guard of each kind of
+//! row, and the answer of a request.
+//!
+//! A new row needs its handler here, or [`Handlers`] does not compile. The first argument after the app is what the
+//! guard gives for the row, so the handler of a row for anyone gets a [`Visitor`], and must answer a person with no
+//! sign-in.
+
+use std::io;
+use std::sync::Arc;
+
+use aula_cloud_contract::{Credential, Guards, Handlers, Visibility, who};
+use aula_inertia::{
+    Inertia, Let, Lets, Params, Reply, Request, action_handler, endpoint_handler, failure,
+    page_handler,
+};
+use axum::extract;
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::Response;
+
+use crate::answer::{Failure, SAME_ORIGIN, text};
+use crate::levels::Allowed;
+use crate::media::UNLISTED;
+use crate::pages::view::{Project, View, missing};
+use crate::pages::{
+    Visitor, WebApp, actions, activity, builds, code, drafts, history, people, playlist, projects,
+    still, video, watch,
+};
+use crate::server::{Server, health};
+use crate::strangers::Opened;
+use crate::{artifacts, cdn, git, mcp, media, oauth, session, web_app};
+
+/// The two origins of an install.
+pub struct Origins {
+    web_app: WebApp,
+    app: Inertia<WebApp>,
+    media: Inertia<WebApp>,
+}
+
+impl Origins {
+    pub fn new(server: &Arc<Server>) -> io::Result<Self> {
+        let handlers = Handlers::<WebApp> {
+            VIDEOS: page_handler(projects::videos),
+            PROJECT: page_handler(projects::project),
+            DRAFTS: page_handler(drafts::drafts),
+            DRAFT: page_handler(drafts::draft),
+            DRAFT_VIDEO: page_handler(drafts::video),
+            COMMITS: page_handler(drafts::commits),
+            COMMIT: page_handler(drafts::commit),
+            PLAYLIST: page_handler(playlist::playlist),
+            COMMIT_PLAYLIST: page_handler(playlist::commit_playlist),
+            HISTORY: page_handler(history::history),
+            VERSION: page_handler(history::version),
+            VERSION_VIDEO: page_handler(history::video),
+            PROJECT_SETTINGS: page_handler(projects::settings),
+            TREE_ROOT: page_handler(code::root),
+            TREE: page_handler(code::folder),
+            BLOB: page_handler(code::file),
+            PROJECT_BUILDS: page_handler(builds::project_builds),
+            BUILD: page_handler(builds::build),
+            BUILDS: page_handler(builds::builds),
+            ACTIVITY: page_handler(activity::activity),
+            PEOPLE: page_handler(people::people),
+            VIDEO: page_handler(video::video),
+            COMMIT_VIDEO: page_handler(video::commit_video),
+            WATCH: page_handler(watch::watch),
+
+            CREATE_PROJECT: action_handler(actions::create),
+            RENAME_PROJECT: action_handler(actions::rename),
+            ARCHIVE_PROJECT: action_handler(actions::archive),
+            SET_VISIBILITY: action_handler(actions::set_visibility),
+            RENAME_DRAFT: action_handler(actions::rename_draft),
+            PUBLISH_DRAFT: action_handler(actions::publish),
+            CLOSE_DRAFT: action_handler(actions::close),
+            WRITE_COMMENT: action_handler(actions::write_comment),
+            CLOSE_COMMENT: action_handler(actions::close_comment),
+            START_THREAD: action_handler(actions::start_thread),
+            WRITE_MESSAGE: action_handler(actions::write_message),
+            SHOW_CLOSED_COMMENTS: action_handler(actions::show_closed_comments),
+            SHOW_COMMITS: action_handler(actions::show_commits),
+            SHOW_WARNINGS: action_handler(actions::show_warnings),
+            SHOW_ACTIVITY: action_handler(actions::show_activity),
+            SHOW_PEOPLE: action_handler(actions::show_people),
+            SHOW_PROJECTS: action_handler(actions::show_projects),
+            SET_LEVEL: action_handler(actions::set_level),
+            RETRY_BUILD: action_handler(actions::retry),
+            SET_CODE_MODE: action_handler(actions::code_mode),
+            SET_SHOW_ARCHIVED: action_handler(actions::show_archived),
+            SIGN_OUT: action_handler(session::sign_out),
+
+            HEALTH: endpoint_handler(health),
+            APP_FILE: endpoint_handler(web_app::file),
+            CDN_FILE: endpoint_handler(cdn::file),
+            STILL: endpoint_handler(still),
+            ARTIFACTS: endpoint_handler(artifacts::answer),
+            LOGIN: endpoint_handler(session::login),
+            CALLBACK: endpoint_handler(session::callback),
+            AUTHORIZE: endpoint_handler(oauth::authorize),
+            OAUTH_SERVER: endpoint_handler(oauth::authorization_server),
+            OAUTH_RESOURCE: endpoint_handler(oauth::protected_resource),
+            REGISTER: endpoint_handler(oauth::register),
+            TOKEN: endpoint_handler(oauth::token),
+            MCP: endpoint_handler(oauth::tools),
+            GIT: endpoint_handler(git::answer),
+            EMBED: endpoint_handler(media::embed),
+            WATCH_FILE: endpoint_handler(media::watch_file),
+            PLAYER_FILE: endpoint_handler(media::player_file),
+            SITE: endpoint_handler(media::site),
+            SITE_FILE: endpoint_handler(media::site_file),
+            CARD: endpoint_handler(media::card),
+            CARD_FILE: endpoint_handler(media::card_file),
+        };
+        let web_app = WebApp {
+            server: server.clone(),
+            git: git::router(server)?,
+            tools: mcp::service(server.clone()),
+        };
+        let (app, media) = handlers.origins();
+        Ok(Self { web_app, app, media })
+    }
+
+    /// The answer of the media origin.
+    pub async fn media(&self, request: extract::Request) -> Result<Response, Failure> {
+        let answer = self.media.fetch(&self.web_app, request).await?;
+        Ok(answer.unwrap_or_else(|| {
+            let mut answer = text(StatusCode::NOT_FOUND, "not found");
+            answer.headers_mut().extend([UNLISTED]);
+            answer
+        }))
+    }
+
+    /// The answer of the app origin.
+    pub async fn app(&self, request: extract::Request) -> Result<Response, Failure> {
+        let (parts, body) = request.into_parts();
+        let asked = Request::new(&self.web_app, &parts);
+        let request = extract::Request::from_parts(parts, body);
+        let mut answer = match self.app.fetch(&self.web_app, request).await? {
+            Some(answer) => answer,
+            None => {
+                let reply = failure(StatusCode::NOT_FOUND, "not found");
+                aula_inertia::answer(&self.web_app, &asked, reply).await?
+            }
+        };
+        let (name, value) = SAME_ORIGIN;
+        answer.headers_mut().entry(name).or_insert(value);
+        Ok(answer)
+    }
+}
+
+impl Guards for WebApp {}
+
+impl Lets<who::Anyone> for WebApp {
+    type Asker = ();
+
+    async fn let_in(&self, _: &who::Anyone, _: &Request, _: &Params) -> Result<Let<()>, Reply> {
+        Ok(Let::new(()))
+    }
+}
+
+impl Lets<who::Visitor> for WebApp {
+    type Asker = Visitor;
+
+    async fn let_in(
+        &self,
+        _: &who::Visitor,
+        request: &Request,
+        _: &Params,
+    ) -> Result<Let<Visitor>, Reply> {
+        Ok(Let::new(self.visitor(request).await?.map_or(Visitor::Stranger(()), Visitor::Person)))
+    }
+}
+
+impl Lets<who::Listed> for WebApp {
+    type Asker = Visitor<Project>;
+
+    async fn let_in(
+        &self,
+        _: &who::Listed,
+        request: &Request,
+        params: &Params,
+    ) -> Result<Let<Visitor<Project>>, Reply> {
+        if let Some(view) = self.visitor(request).await? {
+            let main = main_address(&view, params).await?;
+            return Ok(Let { main, ..Let::new(Visitor::Person(view)) });
+        }
+        let address = params.get("address").ok_or_else(|| self.sign_in(request))?;
+        let project = self.server.listed(address).await?.ok_or_else(|| self.sign_in(request))?;
+        let main =
+            Some(("address", project.address.to_string())).filter(|(_, main)| main != address);
+        Ok(Let { main, ..Let::new(Visitor::Stranger(project)) })
+    }
+}
+
+impl Lets<who::Person> for WebApp {
+    type Asker = View;
+
+    async fn let_in(
+        &self,
+        _: &who::Person,
+        request: &Request,
+        params: &Params,
+    ) -> Result<Let<View>, Reply> {
+        let view = self.view(request).await?;
+        let main = main_address(&view, params).await?;
+        Ok(Let { main, ..Let::new(view) })
+    }
+}
+
+impl Lets<who::Admin> for WebApp {
+    type Asker = (View, Allowed);
+
+    async fn let_in(
+        &self,
+        who: &who::Admin,
+        request: &Request,
+        _: &Params,
+    ) -> Result<Let<(View, Allowed)>, Reply> {
+        let view = self.view(request).await?;
+        let allowed = view.person.allow(who.0)?;
+        Ok(Let::new((view, allowed)))
+    }
+}
+
+impl Lets<who::Key> for WebApp {
+    type Asker = Opened;
+
+    /// It never reads who asks, so a signed-in person gets the same answer. A search engine can list only a video of a
+    /// listed project.
+    async fn let_in(
+        &self,
+        _: &who::Key,
+        _: &Request,
+        params: &Params,
+    ) -> Result<Let<Opened>, Reply> {
+        let unlisted = || HeaderMap::from_iter([UNLISTED]);
+        let opened = self.server.opens(params.get("key").unwrap_or_default()).await?;
+        let opened = opened.ok_or_else(|| missing("no video at this link").with(unlisted()))?;
+        let headers = match opened.project.visibility {
+            Visibility::PublicListed => HeaderMap::new(),
+            Visibility::PublicUnlisted | Visibility::Private => unlisted(),
+        };
+        Ok(Let { headers, ..Let::new(opened) })
+    }
+}
+
+impl Lets<who::Own> for WebApp {
+    type Asker = ();
+
+    async fn let_in(&self, who: &who::Own, _: &Request, _: &Params) -> Result<Let<()>, Reply> {
+        let headers = match who.0 {
+            Credential::Key => HeaderMap::from_iter([UNLISTED]),
+            Credential::Session
+            | Credential::Grant
+            | Credential::CardToken
+            | Credential::Bearer
+            | Credential::Client
+            | Credential::GitToken => HeaderMap::new(),
+        };
+        Ok(Let { headers, ..Let::new(()) })
+    }
+}
+
+/// The main address of the project of `{address}`, when `{address}` is another one of a project that the person can
+/// read.
+async fn main_address(
+    view: &View,
+    params: &Params,
+) -> Result<Option<(&'static str, String)>, Failure> {
+    let Some(address) = params.get("address") else { return Ok(None) };
+    let project = view.server.readable(address, view.person.in_web_app()).await?;
+    let main = project.ok().map(|project| project.address.to_string());
+    Ok(main.filter(|main| main != address).map(|main| ("address", main)))
+}

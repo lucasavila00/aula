@@ -3,11 +3,9 @@
 //! The id of a client is its registration, sealed: the server keeps nothing. A registration has no end,
 //! because a client cannot see that its id ended before it sends a person to `/authorize`.
 
-use std::sync::Arc;
-
+use aula_cloud_contract::REGISTER;
 use axum::Json;
 use axum::body::Body;
-use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse as _, Response};
 use serde::{Deserialize, Serialize};
@@ -22,8 +20,6 @@ use crate::session::{id_of, now, random};
 /// How a client can prove who it is at `/token`, the preferred one first.
 pub const AUTH_METHODS: [&str; 3] = ["client_secret_basic", "client_secret_post", "none"];
 
-/// The most bytes of the body of a registration.
-pub const MOST_BYTES: usize = 16 * 1024;
 /// The most bytes of what the id of a client has: each URL of a sign-in has the id, and a proxy can refuse a
 /// long one.
 const MOST_SEALED: usize = 2048;
@@ -75,12 +71,9 @@ struct Display {
     contacts: Option<Vec<String>>,
 }
 
-/// `/register`: gives the client its id and its secret.
-pub async fn register(
-    State(server): State<Arc<Server>>,
-    body: Body,
-) -> Result<Response, OAuthError> {
-    let body = read(body, MOST_BYTES).await?;
+/// Gives the client its id and its secret.
+pub async fn register(server: &Server, body: Body) -> Result<Response, OAuthError> {
+    let body = read(body, REGISTER.most()).await?;
     let json: serde_json::Value = serde_json::from_slice(&body)
         .map_err(|_| OAuthError::new("invalid_request", "Invalid JSON payload"))?;
     let asked: Registration =

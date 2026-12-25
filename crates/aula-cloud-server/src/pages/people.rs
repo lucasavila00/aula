@@ -7,8 +7,14 @@ use axum::http::StatusCode;
 use super::WebApp;
 use super::view::View;
 
-pub async fn people(app: WebApp, request: Request, (): (), (): ()) -> Result<PeopleProps, Reply> {
-    people_page(&View::of(&app, &request).await?, None).await
+pub async fn people(
+    _: WebApp,
+    view: View,
+    _: Request,
+    (): (),
+    (): (),
+) -> Result<PeopleProps, Reply> {
+    people_page(&view, None).await
 }
 
 /// The page at `cursor` of the people.

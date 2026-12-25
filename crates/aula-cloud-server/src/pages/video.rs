@@ -7,52 +7,97 @@
 //!
 //! `?at=<chapter id>.<number>` is the sentence where the video starts, and `?at=<chapter id>` is the start of the
 //! chapter (ADR 57). The page gives the place to the frame.
-//!
-//! `/r/<address>/` goes to the page of the project.
 
-use aula_cloud_contract::{Share, VideoPath, VideoProps, VideoQuery, Visibility};
+use aula_cloud_contract::{
+    COMMIT_VIDEO, CommitVideoPath, Share, VIDEO, VideoPath, VideoProps, VideoQuery, Visibility,
+    WATCH,
+};
 use aula_contract::SnapshotVideo;
 use aula_git_server::CommitId;
-use aula_inertia::{Reply, Request, failure, redirect};
+use aula_inertia::{Reply, Request, failure};
 use aula_site::snapshot::paragraph_at;
 use axum::http::StatusCode;
 
 use super::WebApp;
 use super::changes::base_of;
 use super::playlist::{bar_of, playlist_of, shown_build};
-use super::view::{Passed, Project, View, missing, project_href};
+use super::view::{Passed, Project, View, missing, video_href};
 use crate::answer::Failure;
 use crate::comments::{ClosedOf, ClosedPage, DraftSaid, sentences_of};
 use crate::embed::code;
 use crate::grants::frame_url;
+use crate::projects::Closed;
 use crate::server::Server;
 
+/// The published video.
 pub async fn video(
-    app: WebApp,
-    request: Request,
+    _: WebApp,
+    view: View,
+    _: Request,
     path: VideoPath,
     query: VideoQuery,
 ) -> Result<VideoProps, Reply> {
-    video_page(&View::of(&app, &request).await?, &path, query, None).await
+    let VideoPath { address, video } = path;
+    page(&view, VideoAt { address, commit: None, video }, &query).await
+}
+
+/// The video of the build of a commit.
+pub async fn commit_video(
+    _: WebApp,
+    view: View,
+    _: Request,
+    path: CommitVideoPath,
+    query: VideoQuery,
+) -> Result<VideoProps, Reply> {
+    let CommitVideoPath { address, commit, video } = path;
+    let commit = Some(CommitId::parse(&commit).ok_or_else(no_video)?);
+    page(&view, VideoAt { address, commit, video }, &query).await
+}
+
+async fn page(view: &View, asked: VideoAt, query: &VideoQuery) -> Result<VideoProps, Reply> {
+    let project = view.server.readable(&asked.address, view.person.in_web_app()).await?;
+    if let Err(Closed::Archived) = project {
+        return Err(missing(Closed::Archived.why(&asked.address)));
+    }
+    video_page(view, &asked, query, None).await
+}
+
+/// The video of a video link.
+pub struct VideoAt {
+    /// An address of the project.
+    pub address: String,
+    /// `None`: the published version.
+    pub commit: Option<CommitId>,
+    /// The id of the video.
+    pub video: String,
+}
+
+impl VideoAt {
+    /// The video of the link with the path `path`, or `None` when it is not a video link.
+    pub fn read(path: &str) -> Option<Self> {
+        if let Some(VideoPath { address, video }) = VIDEO.read(path) {
+            return Some(Self { address, commit: None, video });
+        }
+        let CommitVideoPath { address, commit, video } = COMMIT_VIDEO.read(path)?;
+        Some(Self { address, commit: Some(CommitId::parse(&commit)?), video })
+    }
+}
+
+pub fn no_video() -> Reply {
+    missing("no video at this link")
 }
 
 /// The page of a video, with the page `shown` of its closed comments.
 pub async fn video_page(
     view: &View,
-    path: &VideoPath,
-    query: VideoQuery,
+    asked: &VideoAt,
+    query: &VideoQuery,
     shown: Option<ClosedPage<'_>>,
 ) -> Result<VideoProps, Reply> {
     let server = &view.server;
-    let no_video = || missing("no video at this link");
-    let (address, rest) = path.link.split_once('/').ok_or_else(no_video)?;
-    let project = view.project(address).await?;
+    let VideoAt { commit, video, .. } = asked;
+    let project = view.project(&asked.address).await?;
     let address = &project.address;
-    if rest.is_empty() {
-        return Err(redirect(project_href(address)));
-    }
-    let (commit, page) = split(rest);
-    let video = page.strip_suffix('/').ok_or_else(no_video)?;
     let Passed { build, id, site } = shown_build(view, &project, commit.as_ref()).await?;
     let known = site.video(video).ok_or_else(no_video)?;
     let said = server.said_of(Some(&build))?.ok_or_else(no_video)?;
@@ -60,13 +105,13 @@ pub async fn video_page(
     let spoken = said.video(video).ok_or_else(no_video)?;
     let bar = bar_of(view, &project, &build, commit.as_ref());
     // A place that the video does not have does not count.
-    let start = query.at.and_then(|at| start_of(spoken.video, &at)).unwrap_or_default();
+    let start = query.at.as_ref().and_then(|at| start_of(spoken.video, at)).unwrap_or_default();
     let draft = bar.draft.as_ref().map(|_| build.branch.clone());
     let threads = match &draft {
         Some(branch) => server.threads(&project.id, branch).await?,
         None => Vec::new(),
     };
-    let (comments, draft_comments) = match (&draft, &commit) {
+    let (comments, draft_comments) = match (&draft, commit) {
         (Some(branch), Some(commit)) => {
             let versions = project.versions()?;
             let base = base_of(&project, &versions, commit)?;
@@ -91,7 +136,7 @@ pub async fn video_page(
     Ok(VideoProps {
         address: address.to_string(),
         commit: build.commit.clone(),
-        video: video.to_owned(),
+        video: video.clone(),
         title: known.title.clone(),
         frame: frame_url(server, view.person.sign_in, &id, &known.page).await? + &start,
         playlist: playlist.map(|(playlist, _)| playlist),
@@ -100,7 +145,7 @@ pub async fn video_page(
         comments,
         draft_comments,
         closed,
-        link: path.link.clone(),
+        link: video_href(address, commit.as_ref().map(CommitId::as_str), video),
         threads,
         draft,
         bar,
@@ -120,7 +165,8 @@ async fn share_of(
         Visibility::PublicUnlisted | Visibility::PublicListed => {
             let link = server.links_of(&project.id).await?.remove(video);
             let link = link.ok_or_else(|| format!("the published video {video} has no key"))?;
-            (format!("{}{link}", server.settings.app.url), Some(code(server, &link, title)))
+            let url = format!("{}{}", server.settings.app.url, WATCH.href(&link, &()));
+            (url, Some(code(server, &link, title)))
         }
     };
     Ok(Share { link, embed, visibility })
@@ -134,12 +180,4 @@ fn start_of(video: &SnapshotVideo, at: &str) -> Option<String> {
     let Some(number) = number else { return Some(format!("&chapterNumber={chapter}")) };
     let number = number.parse().ok()?;
     paragraph_at(video, id, number).map(|_| format!("&chapterNumber={chapter}&sentence={number}"))
-}
-
-/// The commit of a link, and the rest of its path.
-fn split(path: &str) -> (Option<CommitId>, &str) {
-    let commit = path.strip_prefix('@').and_then(|path| path.split_once('/'));
-    commit
-        .and_then(|(commit, page)| Some((Some(CommitId::parse(commit)?), page)))
-        .unwrap_or((None, path))
 }

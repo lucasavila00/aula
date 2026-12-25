@@ -3,34 +3,43 @@
 use std::collections::HashMap;
 
 use aula_cloud_contract::{
-    ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow, ProjectSettingsProps,
+    LOGIN, ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow, ProjectSettingsProps,
     Published, PublishedVideo, Series, SiteRoot, VideosProps, WelcomeProps,
 };
 use aula_contract::{BuildRoot, BuildSite};
 use aula_inertia::{Reply, Request, failure, page_here};
 use axum::http::{HeaderMap, StatusCode};
 
-use super::WebApp;
 use super::listed::{home_page, project_page};
 use super::playlist::{playlist_href, playlists, share_of_page};
-use super::view::{Passed, Project, SIGN_IN, View, project_href};
+use super::view::{Passed, Project, View, project_href};
+use super::{Visitor, WebApp};
 use crate::answer::Failure;
 use crate::comments::{ClosedOf, ClosedPage};
 use crate::media::UNLISTED;
 use crate::server::Server;
 use crate::stored::Said;
 
-pub async fn videos(app: WebApp, request: Request, (): (), (): ()) -> Result<VideosProps, Reply> {
-    let Some(person) = app.visitor(&request).await? else {
-        return Err(match home_page(&app.server, None).await? {
-            Some(listed) => page_here(&request, &listed, HeaderMap::new()),
-            None => {
-                let props = WelcomeProps { sign_in: SIGN_IN };
+pub async fn videos(
+    app: WebApp,
+    visitor: Visitor,
+    request: Request,
+    (): (),
+    (): (),
+) -> Result<VideosProps, Reply> {
+    let view = match visitor {
+        Visitor::Person(view) => view,
+        Visitor::Stranger(()) => {
+            let listed = app.server.listed_projects().await?;
+            return Err(if listed.is_empty() {
+                let props = WelcomeProps { sign_in: LOGIN.href(&()) };
                 page_here(&request, &props, HeaderMap::from_iter([UNLISTED]))
-            }
-        });
+            } else {
+                let page = home_page(&app.server, listed, None).await?;
+                page_here(&request, &page, HeaderMap::new())
+            });
+        }
     };
-    let view = View { server: app.server.clone(), person };
     let mut projects = Vec::new();
     for row in app.server.readable_projects(view.person.in_web_app()).await? {
         let Some(project) = app.server.open_project(row)? else { continue };
@@ -50,20 +59,18 @@ pub async fn videos(app: WebApp, request: Request, (): (), (): ()) -> Result<Vid
 
 pub async fn project(
     app: WebApp,
+    visitor: Visitor<Project>,
     request: Request,
     path: ProjectPath,
     (): (),
 ) -> Result<ProjectProps, Reply> {
-    if app.visitor(&request).await?.is_none() {
-        let project = app.server.listed(&path.address).await?;
-        let project = project.ok_or_else(|| app.sign_in(&request))?;
-        return Err(page_here(
-            &request,
-            &project_page(&app.server, &project).await?,
-            HeaderMap::new(),
-        ));
+    match visitor {
+        Visitor::Stranger(project) => {
+            let page = project_page(&app.server, &project).await?;
+            Err(page_here(&request, &page, HeaderMap::new()))
+        }
+        Visitor::Person(view) => videos_page(&view, &path, None).await,
     }
-    videos_page(&View::of(&app, &request).await?, &path, None).await
 }
 
 /// The page of a project, with the page `shown` of the closed comments of its deleted videos.
@@ -96,11 +103,11 @@ pub async fn videos_page(
 /// archived project has no such page.
 pub async fn settings(
     app: WebApp,
-    request: Request,
+    view: View,
+    _: Request,
     path: ProjectPath,
     (): (),
 ) -> Result<ProjectSettingsProps, Reply> {
-    let view = View::of(&app, &request).await?;
     let project = view.unarchived(&path.address).await?;
     Ok(ProjectSettingsProps {
         bar: view.bar_of_project(&project),

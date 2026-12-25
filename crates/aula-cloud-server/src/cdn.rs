@@ -6,11 +6,11 @@
 //! by one request, and another key is not found.
 
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};
-use std::sync::Arc;
 
 use aula_cloud_build::{Failure as Unbuilt, download};
-use axum::extract::{Path, State};
-use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
+use aula_cloud_contract::FilePath;
+use axum::extract::Request;
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::Response;
 use reqwest::Url;
 use sha2::{Digest as _, Sha256};
@@ -19,6 +19,7 @@ use tempfile::TempPath;
 use crate::answer::{Failure, text};
 use crate::making::{failed, stopped};
 use crate::media::{OPEN, put, whole};
+use crate::pages::WebApp;
 use crate::server::Server;
 
 fn stored(key: &str) -> String {
@@ -66,14 +67,12 @@ async fn mirror(server: &Server, key: &str, sha256: &str) -> Result<(), Unbuilt>
 
 /// `/aula-cdn/<key>`. The first request of a file gets it from aula's CDN.
 pub async fn file(
-    State(server): State<Arc<Server>>,
-    Path(key): Path<String>,
-    method: Method,
-    headers: HeaderMap,
+    WebApp { server, .. }: WebApp,
+    (): (),
+    request: Request,
+    FilePath { path: key }: FilePath,
 ) -> Result<Response, Failure> {
-    if method != Method::GET && method != Method::HEAD {
-        return Ok(text(StatusCode::METHOD_NOT_ALLOWED, "get a CDN file with GET"));
-    }
+    let (parts, _) = request.into_parts();
     let Some(sha256) = aula_cdn::hosted_sha256(&key) else {
         return Ok(text(StatusCode::NOT_FOUND, "not found"));
     };
@@ -88,7 +87,7 @@ pub async fn file(
             return Ok(text(StatusCode::NOT_FOUND, refused));
         }
     }
-    let Some(mut answer) = whole(&server.files, &headers, &stored(&key))? else {
+    let Some(mut answer) = whole(&server.files, &parts.headers, &stored(&key))? else {
         return Err(format!("the store lost the CDN file {key}").into());
     };
     put(&mut answer, OPEN);
@@ -98,6 +97,7 @@ pub async fn file(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use axum::Router;

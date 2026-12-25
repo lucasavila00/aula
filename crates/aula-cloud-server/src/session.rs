@@ -8,9 +8,10 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aula_cloud_contract::SignOut;
+use aula_cloud_contract::{CALLBACK, SignOut};
 use aula_inertia::{Reply, Request, away};
-use axum::extract::{RawQuery, State};
+use axum::extract;
+use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::Response;
 use base64::Engine as _;
@@ -23,6 +24,7 @@ use crate::answer::{Failure, found};
 use crate::issuer::{Issuer, Refused};
 use crate::oauth;
 use crate::pages::WebApp;
+use crate::pages::view::{View, home};
 use crate::sealed::{self, Use};
 use crate::server::Server;
 use crate::sign_in::Renewed;
@@ -47,29 +49,34 @@ struct Login {
 
 /// `/login?next=<path>`: sends the browser to the issuer.
 pub async fn login(
-    State(server): State<Arc<Server>>,
-    RawQuery(query): RawQuery,
+    WebApp { server, .. }: WebApp,
+    (): (),
+    request: extract::Request,
+    (): (),
 ) -> Result<Response, Failure> {
+    let (Parts { uri, .. }, _) = request.into_parts();
     let state = random()?;
     let verifier = random()?;
     let issuer = Issuer::discover(&server).await?;
     let mut answer = found(issuer.sign_in(&state, &verifier).as_str())?;
-    let next = back_to(parameter(query.as_deref(), "next").as_deref());
+    let next = back_to(parameter(uri.query(), "next").as_deref());
     let login = Login { verifier, next, expires_at: now()? + LOGIN_SECONDS };
     let login = sealed::seal_value(&server.settings.client_secret, Use::Login, &state, &login)?;
     let name = login_name(&state);
-    set_cookie(&server, answer.headers_mut(), &name, &login, "/callback", LOGIN_SECONDS)?;
+    set_cookie(&server, answer.headers_mut(), &name, &login, &CALLBACK.href(&()), LOGIN_SECONDS)?;
     Ok(answer)
 }
 
 /// `/callback?code=…&state=…`: takes the tokens of the code, and starts the sign-in. When the browser has no
 /// cookie of this state, or the cookie is late, the state can be of the sign-in of an MCP client.
 pub async fn callback(
-    State(server): State<Arc<Server>>,
-    RawQuery(query): RawQuery,
-    headers: HeaderMap,
+    WebApp { server, .. }: WebApp,
+    (): (),
+    request: extract::Request,
+    (): (),
 ) -> Result<Response, Failure> {
-    let query = query.as_deref();
+    let (Parts { uri, headers, .. }, _) = request.into_parts();
+    let query = uri.query();
     let state = parameter(query, "state").unwrap_or_default();
     let secret = &server.settings.client_secret;
     let name = login_name(&state);
@@ -100,22 +107,22 @@ pub async fn callback(
     started.write(&mut change, Some(&id_of(&session))).await?;
     change.commit().await?;
     let mut answer = found(&login.next)?;
-    set_cookie(&server, answer.headers_mut(), SESSION, &session, "/", SESSION_SECONDS)?;
-    set_cookie(&server, answer.headers_mut(), &name, "", "/callback", 0)?;
+    set_cookie(&server, answer.headers_mut(), SESSION, &session, &home(), SESSION_SECONDS)?;
+    set_cookie(&server, answer.headers_mut(), &name, "", &CALLBACK.href(&()), 0)?;
     Ok(answer)
 }
 
 /// The action **Sign out** of the web app: ends the sign-in of the browser here, then sends the browser to the
 /// issuer to sign out there. It comes back to `/`. With an issuer that has no sign-out, it goes to `/` at once.
-pub async fn sign_out(app: WebApp, request: Request, _: SignOut) -> Result<Reply, Reply> {
+pub async fn sign_out(app: WebApp, _: View, request: Request, _: SignOut) -> Result<Reply, Reply> {
     let server = &app.server;
     if let Some(id) = server.session(&request.headers).await? {
         server.end(id).await?;
     }
     let mut headers = HeaderMap::new();
-    set_cookie(server, &mut headers, SESSION, "", "/", 0)?;
+    set_cookie(server, &mut headers, SESSION, "", &home(), 0)?;
     let end = Issuer::discover(server).await?.sign_out();
-    Ok(away(end.map_or_else(|| "/".to_owned(), String::from), headers))
+    Ok(away(end.map_or_else(home, String::from), headers))
 }
 
 impl Server {
@@ -197,11 +204,11 @@ fn set_cookie(
 /// The path of the app where the browser goes after a sign-in: `next` when it is one, else `/`. The
 /// query is written again, so that it is right in a header.
 fn back_to(next: Option<&str>) -> String {
-    let next = next.unwrap_or("/");
+    let next = next.unwrap_or_default();
     let (path, query) = next.split_once('?').unwrap_or((next, ""));
     let safe = |byte: u8| byte.is_ascii_alphanumeric() || b"/_.~@%+-".contains(&byte);
     if !path.starts_with('/') || path.starts_with("//") || !path.bytes().all(safe) {
-        return "/".to_owned();
+        return home();
     }
     let query = form_urlencoded::Serializer::new(String::new())
         .extend_pairs(form_urlencoded::parse(query.as_bytes()))

@@ -37,7 +37,8 @@ import { Link, navigate, useAction } from "aula-inertia/react";
 import { useId, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
-import { appArtifactsUrl, ARTIFACTS_API } from "./artifacts.ts";
+import { appArtifactsUrl } from "./artifacts.ts";
+import { ARTIFACTS_API } from "./generated/contract.ts";
 import type {
   ActivityProps,
   ActivityRow,
