@@ -494,6 +494,9 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
+      '@beff/aula-method':
+        specifier: workspace:*
+        version: link:../aula-method
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39

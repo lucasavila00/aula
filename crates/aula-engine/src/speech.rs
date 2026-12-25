@@ -30,9 +30,9 @@ use crate::lexicon::{FrontEnd, Project};
 const RATE: f64 = aula_voice_tts::SAMPLE_RATE as f64;
 
 /// The frames from the start of the first token of a sentence to the sound that a person hears, and from the end of
-/// its last token to the end of that sound: 2 frames are 25 ms. The lengths that the voices learned have the first
-/// sound from the first frame where a window of 50 ms has sound in it, so the token starts before the sound. On
-/// 1,000 sentences of the three voices, the median is 18 to 27 ms at the start, and 4 to 46 ms at the end.
+/// its last token to the end of that sound: 2 frames are 25 ms. The speech that the voices learned from has it: there,
+/// the first token starts at the first frame whose window of 50 ms has sound, and that sound starts 24 ms (English)
+/// or 32 ms (Spanish) after the start of the token, for a vowel, a plosive or a hiss.
 const EDGE_FRAMES: i64 = 2;
 
 /// The speech of a sentence: its samples, with its margins, and the start of each of its words.
