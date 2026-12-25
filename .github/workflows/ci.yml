@@ -238,7 +238,7 @@ jobs:
         with:
           target: aarch64-apple-darwin
       - if: needs.changes.outputs.rust == 'true'
-        run: bash packages/dev-scripts/pack-program.sh macos-arm64 "$RUNNER_TEMP/program"
+        run: bash packages/dev-scripts/pack-program.sh darwin-arm64 "$RUNNER_TEMP/program"
         timeout-minutes: 7
 
   # The formatting, the lint, `aula check` and the npm packages. The benchmark
@@ -310,7 +310,7 @@ jobs:
       # lint step failed.
       - name: Pack the npm packages and check the tarballs
         if: ${{ !cancelled() && needs.changes.outputs.pack == 'true' }}
-        run: bash packages/dev-scripts/pack-check.sh "$RUNNER_TEMP/pack"
+        run: bash packages/dev-scripts/pack-check.sh "$RUNNER_TEMP/pack" "$RUNNER_TEMP/program/aula-cli-linux-x64.tgz"
         timeout-minutes: 6
       # Every app ships the one Tailwind stylesheet (packages/dev-scripts/check-stylesheet.ts). It reads
       # the builds of the setup, of the Storybook step and of the pack step.

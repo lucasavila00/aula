@@ -53,4 +53,3 @@ cpSync(join(toolchain, "share/doc/rust/COPYRIGHT-library.html"), join(out, "rust
 if (target.endsWith("-musl")) {
   cpSync(join(root, "packages/aula-engine/licenses/musl-1.2.5/COPYRIGHT"), join(out, "musl-COPYRIGHT.txt"));
 }
-cpSync(join(root, "LICENSE"), join(out, "aula-LICENSE.txt"));

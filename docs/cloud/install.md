@@ -25,8 +25,7 @@ The server must reach these addresses:
 | Postgres | The database. |
 | The S3 server | The files that the viewers load. |
 | The speech server | The audio of the videos. |
-| `registry.npmjs.org` | The packages of a repository, and the player. |
-| `github.com`, and the hosts to which it redirects a download | The `aula` program of each version. |
+| `registry.npmjs.org` | The packages of a repository, and the program and the player of each version of aula. |
 | aula's CDN: the constant `HOSTED_ORIGIN` in [`lib.rs`](../../crates/aula-cdn/src/lib.rs) | The voice files and the music. |
 
 ## Install it

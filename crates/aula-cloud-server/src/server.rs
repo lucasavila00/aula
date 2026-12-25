@@ -80,10 +80,8 @@ impl Server {
         fs::create_dir_all(&programs)?;
         let http = aula_cloud_build::client().redirect(Policy::none()).build()?;
         let install = Install {
-            // The release of a program redirects.
-            http: aula_cloud_build::client().build()?,
+            http: http.clone(),
             registry: settings.sources.npm.clone(),
-            releases: settings.sources.releases.clone(),
             programs,
             app: settings.app.root.clone(),
             language: settings.language.clone(),

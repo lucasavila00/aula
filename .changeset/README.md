@@ -1,6 +1,6 @@
 # Changesets
 
-Add a changeset with `pnpm changeset` in each PR that changes a published package. The published packages (`@beff/aula`, `@beff/aula-cli` and `@beff/aula-method`) are one fixed version group: they always release together with the same version. The CLI holds the web player of its version.
+Add a changeset with `pnpm changeset` in each PR that changes a published package. The published packages (`@beff/aula`, `@beff/aula-cli` and `@beff/aula-method`) are one fixed version group: they always release together with the same version. The release also makes one package with the `aula` program for each system (`@beff/aula-cli-linux-x64`, `@beff/aula-cli-linux-arm64` and `@beff/aula-cli-darwin-arm64`), at this version. They have no folder and no changeset. The CLI holds the web player of its version.
 
 Each command of the CLI stops when the three installed versions are different (ADR 15). A change to a private package that the CLI bundles is a change to `@beff/aula-cli`. Write each changeset for the user, in STE100.
 
@@ -20,16 +20,15 @@ Each command of the CLI stops when the three installed versions are different (A
 | --- | --- |
 | Check | The commit is in `main`, the tag is `v` and the version of the three packages, and the version is newer than each version on npm and each GitHub release. ghcr.io has no image of it (`release-check.sh`). |
 | Engine | Builds the engine components one time, for all the steps below. |
-| Programs | Builds and packs the `aula` program for each system (`pack-program.sh`), and starts those for Linux. Linux builds the one for macOS too, and `macos-test.yml` tests it on a Mac each day, on `main`. |
-| Packages | Packs and checks the npm packages (`pack-check.sh`). |
+| Programs | Builds the `aula` program for each system and packs it as an npm package (`pack-program.sh`), and installs and starts those for Linux. Linux builds the one for macOS too, and `macos-test.yml` tests it on a Mac each day, on `main`. |
+| Packages | Packs and checks the other npm packages (`pack-check.sh`). |
 | Image build | Builds the image of aula-cloud, for Linux x64, as CI does (`pnpm build:cloud-image`). |
-| Draft | Makes a draft GitHub release with generated notes, the programs, their checksums and their build attestations. |
 | Image push | Pushes the image of aula-cloud to `ghcr.io/lucasavila00/aula-cloud:<version>`, with its build attestation. |
-| npm | Publishes the three packages with OIDC. |
-| Release | Publishes the draft. |
+| npm | Publishes the packages with OIDC: first the three of the program, then the others. It skips a version that npm has. |
+| Release | Makes the GitHub release, with generated notes and no file. |
 | Last check | npm, GitHub and ghcr.io have this version, and npm has it from the commit of the tag (`release-versions-check.ts`). It tries again for about 7 minutes. |
 
-There is no dry run: fix a bad release with a new version. When a release stops after the draft, delete the draft. An image that a stopped release pushed can stay: no public release names it.
+There is no dry run: fix a bad release with a new version. When a release stops for a reason that is not in the files, for example the network, run the failed job again. An image or a package that a stopped release pushed can stay: no GitHub release names it.
 
 ### When the last check is red
 
@@ -47,11 +46,23 @@ A person can get the image only when its package is public. After the first rele
 
 [docs/cloud/install.md](../docs/cloud/install.md) is the page for the person who installs the image. The speech server [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) has its own repository and image.
 
-The files of a GitHub release:
+### A new npm package
 
-| File | What is in it |
-| --- | --- |
-| `aula-<version>-<system>.tar.gz`, where the system is `linux-x64`, `linux-arm64` or `macos-arm64` | The program `aula-<version>`, and its licenses in the folder `aula-<version>-licenses` |
-| `SHA256SUMS` | The SHA-256 of each `.tar.gz` file, as `sha256sum` writes it |
+The workflow can publish only a package that npm has already, and that trusts the workflow. For each new name, the owner does this one time, with npm 11.15 or later and `npm login`:
+
+1. Publish an empty version from an empty folder:
+
+   ```bash
+   echo '{ "name": "@beff/<name>", "version": "0.0.0", "license": "MIT" }' > package.json
+   npm publish --access public
+   ```
+
+2. Trust the workflow:
+
+   ```bash
+   npm trust github @beff/<name> --file publish.yml --repository lucasavila00/aula --allow-publish
+   ```
+
+3. Release in the next 2 days: npm drops a trust with no publish after [2 days](https://docs.npmjs.com/trusted-publishers). If it dropped it, delete it on the settings page of the package and do step 2 again.
 
 `packages/dev-scripts/pack-check.sh` builds, packs and checks the three tarballs: no tests or sources, only types in `@beff/aula`, the changelogs, the licenses, an install with an example kit, version skew and the types. CI's lint job runs it on each PR.

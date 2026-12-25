@@ -304,6 +304,7 @@ export default defineConfig({
           "packages/aula-project/src/bundle.ts",
           "packages/aula-player/src/webaudio.ts",
           "packages/aula-player/src/isolation/register.ts",
+          "packages/aula-cli/src/proxy.ts#installed",
           "packages/aula-cli/src/program.ts",
           "packages/aula-cli/src/commands.ts",
           "packages/aula-cli/src/problems.ts",

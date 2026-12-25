@@ -47,9 +47,5 @@ uuid = { version = "1", features = ["v4"] }
 [dev-dependencies]
 ssri = "9"
 
-# The tests use it in a file of crates/aula-cloud-build, which cargo-shear does not read.
-[package.metadata.cargo-shear]
-ignored = ["ssri"]
-
 [lints]
 workspace = true
