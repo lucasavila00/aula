@@ -67,39 +67,38 @@ pub async fn build(
     Ok(metadata)
 }
 
-/// Runs `aula narrate` for `missing`: the folder of the audio.
+/// Runs `aula narrate` for `missing`: it writes the audio in `folder`.
 pub async fn narrate(
     install: &Install,
     program: &Path,
     work: &Path,
     missing: &[MissingSpeech],
     speech: &Url,
+    folder: &Path,
     say: Say<'_>,
-) -> Result<PathBuf, Failure> {
+) -> Result<(), Failure> {
     let cache = cache(work);
     check_cache(&cache)?;
-    // A new folder: the code of the videos wrote no file in it.
-    let folder = work.join("narration");
-    fs::create_dir(&folder)?;
+    // The program names its files by paths with no link.
+    let folder = &folder.canonicalize()?;
     let list = folder.join("missing.json");
     fs::write(&list, serde_json::to_vec(missing).map_err(io::Error::from)?)?;
-    let out = folder.join("speech");
     let args = [
         "narrate".as_ref(),
         list.as_os_str(),
-        out.as_os_str(),
+        folder.as_os_str(),
         "--narrator-url".as_ref(),
         speech.as_str().as_ref(),
     ];
     let name = "aula narrate";
-    let run = Run { name, program, folder: &folder, temp: &folder, cache: &cache, origin: speech };
+    let run = Run { name, program, folder, temp: folder, cache: &cache, origin: speech };
     run.aula(install, args, say).await?;
     for MissingSpeech { hash, .. } in missing {
-        if !fs::metadata(out.join(hash)).is_ok_and(|file| file.len() > 0) {
+        if !fs::metadata(folder.join(hash)).is_ok_and(|file| file.len() > 0) {
             return Err(Failure::failed(format!("missing speech {hash}")));
         }
     }
-    Ok(out)
+    Ok(())
 }
 
 /// Runs `aula mix` for `site`, with the speech that `speech` gives by its name. The code of the videos runs, so nothing of
