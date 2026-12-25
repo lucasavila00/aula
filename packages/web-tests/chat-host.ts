@@ -59,7 +59,7 @@ window.parent.postMessage({ jsonrpc: "2.0", method: "ui/notifications/sandbox-pr
 </script></body></html>`;
 
 /** The content blocks of a request of the view. */
-type Content = { text?: string | null | undefined }[];
+type Content = { type: string; text?: string | null | undefined }[];
 
 /** The text of `content`. */
 const textOf = (content: Content | null | undefined): string =>
