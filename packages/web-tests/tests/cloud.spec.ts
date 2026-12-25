@@ -1,5 +1,5 @@
 import { execFile, spawnSync } from "node:child_process";
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { cp, mkdtempDisposable, readFile, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -2423,9 +2423,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const failedBuild = `WHERE id = '${financeId}@${broken}/1'`;
     // Builds of no project have all the places, and no lock that expires: the server does not start the build that waits.
     const places = HIGH_LIMITS.buildsAtOnce;
+    const noProject = randomUUID();
     await local.run(`INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(places)})
-       SELECT 'places-fill@' || i || '/1', 'places-fill', 'main', 'fill' || i, 1, 'running', '${await personId("alice@example.com")}', 'mcp', '${new Date().toISOString()}' FROM k`);
+       SELECT '${noProject}@fill' || i || '/1', '${noProject}', 'main', 'fill' || i, 1, 'running', '${await personId("alice@example.com")}', 'mcp', '${new Date().toISOString()}' FROM k`);
     await local.run(`UPDATE builds SET state = 'queued' ${failedBuild}`);
     await page.reload();
     const queue = page.getByRole("region", { name: "Queue" });
@@ -2435,12 +2436,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("region", { name: "Builds" }).getByText(broken.slice(0, 7))).toHaveCount(0);
     await linkOf(waits, "Queued, 1st").click();
     await page.waitForURL(`${APP}/projects/finance/builds/${broken}/1`);
-    await expect(page.getByRole("status")).toContainText("It is the next one that starts.");
+    await expect(page.getByRole("status")).toContainText("Queued, 1st");
     await page.getByRole("link", { name: "See the queue", exact: true }).click();
     await page.waitForURL(`${APP}/builds`);
     await expect(waits).toHaveCount(1);
     await local.run(`UPDATE builds SET state = 'failed' ${failedBuild}`);
-    await local.run("DELETE FROM builds WHERE project = 'places-fill'");
+    await local.run(`DELETE FROM builds WHERE project = '${noProject}'`);
     await expect(queue).toHaveCount(0);
     await expect(failedRow).toContainText("Failed");
 
@@ -3230,9 +3231,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const steps = page.getByRole("region", { name: "Steps" });
     await expect(steps.getByText("<b>a line of the code</b>", { exact: true })).toBeVisible({ timeout: 180_000 });
     await expect(steps.getByRole("button", { name: /^aula build running/ })).toBeVisible();
-    await expect(page.getByText("This build is running")).toBeVisible();
+    await expect(page.getByRole("status")).toHaveText(/^Running/);
     // The build ends: the page has the last lines, and no step runs.
-    await expect(page.getByText("This build is running")).toHaveCount(0, { timeout: 180_000 });
+    await expect(page.getByRole("status")).toHaveText(/^Passed/, { timeout: 180_000 });
     await steps.getByRole("button", { name: /^aula mix passed/ }).click();
     await expect(steps).toContainText(/aula mix: \d+ files/);
     await page.goto(`${APP}/projects/finance/drafts/frank/log`);
