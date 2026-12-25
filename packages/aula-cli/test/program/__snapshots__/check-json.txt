@@ -13,6 +13,7 @@
         "line": 8,
         "col": 20
       },
+      "chapter": 1,
       "stack": [],
       "hint": "start the paragraph first: paragraph()",
       "related": []
@@ -26,6 +27,7 @@
         "line": 8,
         "col": 20
       },
+      "chapter": 2,
       "stack": [],
       "hint": "each paragraph is one narration cue: give it at least one say",
       "related": [
@@ -48,6 +50,7 @@
         "line": 8,
         "col": 39
       },
+      "chapter": 3,
       "stack": [],
       "hint": "a move starts on the first word of the say above it: put this show below the first say",
       "related": []
@@ -100,6 +103,7 @@
         "line": 12,
         "col": 5
       },
+      "chapter": 6,
       "stack": [],
       "hint": "import the file at the top of the module, and give its default export: import file from \"./clips/demo.mp4\"",
       "related": []
@@ -135,6 +139,7 @@
         "line": 12,
         "col": 15
       },
+      "chapter": 1,
       "stack": [],
       "related": []
     },
@@ -147,6 +152,7 @@
         "line": 15,
         "col": 17
       },
+      "chapter": 2,
       "stack": [],
       "related": []
     },
@@ -159,6 +165,7 @@
         "line": 14,
         "col": 13
       },
+      "chapter": 3,
       "stack": [
         {
           "function": "thing",
@@ -180,6 +187,7 @@
         "line": 12,
         "col": 15
       },
+      "chapter": 4,
       "stack": [],
       "hint": "each argument and each {{ }} group must be LaTeX that parses alone (MathJax); colour parts with setColorByTex",
       "related": []
@@ -193,6 +201,7 @@
         "line": 13,
         "col": 7
       },
+      "chapter": 5,
       "stack": [],
       "hint": "items are the entries of the list that timeline returns; a move only changes the picture",
       "related": []
@@ -206,6 +215,7 @@
         "line": 13,
         "col": 15
       },
+      "chapter": 6,
       "stack": [],
       "hint": "import the file at the top of the module, and give its default export: import file from \"./pictures/photo.png\"",
       "related": []
@@ -219,6 +229,7 @@
         "line": 14,
         "col": 15
       },
+      "chapter": 7,
       "stack": [],
       "hint": "give m.Image a picture: PNG, JPEG, WebP, GIF or SVG",
       "related": []
@@ -232,6 +243,7 @@
         "line": 14,
         "col": 15
       },
+      "chapter": 8,
       "stack": [],
       "related": []
     },
@@ -244,6 +256,7 @@
         "line": 16,
         "col": 15
       },
+      "chapter": 9,
       "stack": [],
       "hint": "add the file, or correct the path of its import",
       "related": []
@@ -278,6 +291,7 @@
         "line": 10,
         "col": 11
       },
+      "chapter": 2,
       "stack": [],
       "related": []
     }
