@@ -101,7 +101,7 @@ One SQL file, `crates/aula-cloud-store/migrations/0001_tables.sql`, has all the 
 | Before aula v1 | Edit the file in place. Do not add a second file. Each install then needs a [reset](27-cloud-reset-before-v1.md). |
 | From aula v1 | The file never changes. Each change is a new numbered file, and it goes only forward. An install upgrades from each 1.x release to each later 1.x release, and keeps all its data. |
 
-A server does not start on a database that another text of the file made, also when only a comment is different. Its error says to write new names in the settings `database` and `repositoriesFolderName`. The folder `data` stays the same, so a backup of it that is already set up continues to work.
+A server does not start on a database that another text of the file made, also when only a comment is different. Its error says to write new names in the settings `databaseUrl` and `repositoriesFolderName`. The folder `data` stays the same, so a backup of it that is already set up continues to work.
 
 ## Two changes at the same time
 
@@ -125,7 +125,7 @@ A stop of the git + build server ends its builds. After their locks expire, the 
 
 ## The speech is another server
 
-The setting `speech` has the URL of [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en), which speaks the English voices of Phonon. It has its own repository and its own image, because it can need another computer. Its voices are English, so aula-cloud supports only English for now ([#2589](https://github.com/lucasavila00/aula/issues/2589)): a server does not start when its setting `language` is not `en`. An install has one language, and the build of a repository in another language fails before its packages are installed.
+The setting `speechServerUrl` has the URL of [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en), which speaks the English voices of Phonon. It has its own repository and its own image, because it can need another computer. Its voices are English, so aula-cloud supports only English for now ([#2589](https://github.com/lucasavila00/aula/issues/2589)): a server does not start when its setting `videoLanguage` is not `en`. An install has one language, and the build of a repository in another language fails before its packages are installed.
 
 ## The types of the pages
 

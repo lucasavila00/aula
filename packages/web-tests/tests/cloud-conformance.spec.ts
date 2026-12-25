@@ -33,7 +33,7 @@ const VERSIONS = ["2025-11-25", "2026-07-28"];
 /** The port where the command `authorization` waits for the browser. */
 const CALLBACK_PORT = "8790";
 
-const LIMITS = { ...LOW_LIMITS, toolCallsPerPersonPerHour: 1000 };
+const LIMITS = { ...LOW_LIMITS, mcpToolCallsPerPersonPerHour: 1000 };
 
 /** Why some checks do not apply to aula-cloud, and those checks (`<scenario>:<check>`). Every other check must
  * pass, and a check of this list that passes fails the test. */

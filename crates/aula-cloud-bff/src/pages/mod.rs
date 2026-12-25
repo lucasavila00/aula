@@ -94,7 +94,7 @@ impl App for WebApp {
     }
 
     fn url(&self) -> &Url {
-        &self.server.settings.app.root
+        &self.server.settings.app_url.root
     }
 
     fn document(&self, page: &str) -> String {

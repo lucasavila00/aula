@@ -32,7 +32,7 @@ const LONGEST: Duration = Duration::from_secs(30);
 /// The git + build server.
 pub struct GitBuild {
     pub http: Client,
-    /// `gitBuild` of the settings.
+    /// `gitBuildUrl` of the settings.
     pub url: Url,
     /// The token of the table `s2s`.
     pub token: String,
@@ -52,7 +52,7 @@ impl GitBuild {
         let answer = request.send().await.map_err(|error| down(causes(&error)))?;
         match answer.status() {
             StatusCode::UNAUTHORIZED => Err(down(
-                "aula-cloud-git-build has another token: the two servers must have the same `database`",
+                "aula-cloud-git-build has another token: the two servers must have the same `databaseUrl`",
             )),
             StatusCode::CONFLICT => {
                 let git_build = &answer.text().await.map_err(|error| down(causes(&error)))?;
@@ -263,6 +263,6 @@ pub fn forwarded(answer: Response) -> axum::response::Response {
 /// The git + build server gives no answer because of `why`.
 fn down(why: impl ToString) -> Failure {
     let causes =
-        format!("the git + build server (`gitBuild` of the settings): {}", why.to_string());
+        format!("the git + build server (`gitBuildUrl` of the settings): {}", why.to_string());
     Down { again: AGAIN.to_owned(), causes }.into()
 }

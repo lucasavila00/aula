@@ -26,7 +26,7 @@ use url::Url;
 
 use crate::builds::tests::{access, git_settings, listens, origin};
 use crate::server::{Server, router};
-use crate::settings::{Limits, Settings, Sources};
+use crate::settings::{Limits, Settings};
 use crate::stores::bucket::TestBucket;
 use crate::stores::database::Databases;
 use crate::web_app::WebApp;
@@ -58,21 +58,21 @@ pub fn ana() -> PersonId {
 
 const OF_AULA: &str = "1.10.0";
 
-fn settings(access: Access, git_build: Url) -> Settings {
+fn settings(access: Access, git_build_url: Url) -> Settings {
     Settings {
-        app: origin("http://app.test"),
-        issuer: "http://issuer.test".to_owned(),
-        client_id: "aula".to_owned(),
+        app_url: origin("http://app.test"),
+        oidc_issuer_url: "http://issuer.test".to_owned(),
+        oidc_client_id: "aula".to_owned(),
         client_secret: "secret".to_owned(),
         forced_admin: ANA.to_owned(),
-        language: "en".to_owned(),
+        video_language: "en".to_owned(),
         access,
-        git_build,
+        git_build_url,
         limits: Limits {
-            tokens_per_person_per_hour: NonZeroU32::MIN,
-            tool_calls_per_person_per_hour: NonZeroU32::MIN,
+            git_tokens_per_person_per_hour: NonZeroU32::MIN,
+            mcp_tool_calls_per_person_per_hour: NonZeroU32::MIN,
         },
-        sources: Sources::default(),
+        cdn_url: Url::parse(aula_cdn::HOSTED_ORIGIN).unwrap(),
     }
 }
 
@@ -102,7 +102,7 @@ impl Install {
         let database = databases.url("054");
         let mut of_git =
             git_settings(folder.path(), &fakes, 1, "054", 80, database.clone(), &bucket.0);
-        of_git.app = origin("http://app.test");
+        of_git.app_url = origin("http://app.test");
         let git_build = GitBuild::open(of_git).await.unwrap();
         let (url, git_listens) = listens(&git_build).await;
         let mut settings = settings(access(database, &bucket.0), url);
@@ -778,7 +778,7 @@ async fn a_project_with_a_version_and_a_draft() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_page_of_a_draft_compares_the_sentence_of_each_comment() {
     let install = Install::with(|settings| {
-        settings.limits.tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
     })
     .await;
     install.agent().await;
@@ -854,7 +854,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     const FAST: &str = "Now the same thing happens each year.";
     const NEW: &str = "The bank pays interest on 110.";
     let install = Install::with(|settings| {
-        settings.limits.tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
     })
     .await;
     install.agent().await;
@@ -1110,7 +1110,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
 async fn an_open_thread_of_a_draft_stops_the_publish() {
     const SEE: StatusCode = StatusCode::SEE_OTHER;
     let install = Install::with(|settings| {
-        settings.limits.tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
     })
     .await;
     install.finance().await;
@@ -1375,7 +1375,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
 async fn an_agent_archives_only_the_threads_that_it_wrote() {
     const PAGE: &str = "/projects/finance/drafts/ana/homework";
     let install = Install::with(|settings| {
-        settings.limits.tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
     })
     .await;
     install.agent().await;
@@ -1482,7 +1482,7 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
     const PAYS: &str = "The bank pays interest on 100.";
     const AGAIN: &str = "The bank pays interest on 110.";
     let install = Install::with(|settings| {
-        settings.limits.tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
     })
     .await;
     install.agent().await;

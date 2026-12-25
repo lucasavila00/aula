@@ -122,8 +122,8 @@ const HOST_DATA = {
 const HIGH_LIMITS = {
   buildsPerPersonPerHour: 1000,
   buildsAtOnce: 16,
-  tokensPerPersonPerHour: 1000,
-  toolCallsPerPersonPerHour: 1_000_000,
+  gitTokensPerPersonPerHour: 1000,
+  mcpToolCallsPerPersonPerHour: 1_000_000,
 };
 
 /** The environment of a process with no route to aula's host, nor to any host but this
@@ -3993,16 +3993,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         .toContain(`@${afterHour}, pushed by alice@example.com: the build failed`);
       expect(await listed("finance", "limits/refused")).toContain("the repository is in pt-BR");
 
-      // A write token of remote over tokensPerPersonPerHour gets an error with the time: fill the
+      // A write token of remote over gitTokensPerPersonPerHour gets an error with the time: fill the
       // starts of the last hour up to the limit, as the builds above.
-      const tokens = HIGH_LIMITS.tokensPerPersonPerHour;
+      const tokens = HIGH_LIMITS.gitTokensPerPersonPerHour;
       await local.run(`INSERT INTO starts (kind, person, at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(tokens)})
        SELECT 'token', '${alice}', now() FROM k`);
       const tokenRefused = await tool(bearer, "remote", { address: "finance" });
       expect(tokenRefused.refused, tokenRefused.text).toBe(true);
       expect(tokenRefused.text).toContain(
-        `Token limit reached: ${String(tokens)} write tokens in one hour (tokensPerPersonPerHour) for ${email}.`,
+        `Token limit reached: ${String(tokens)} write tokens in one hour (gitTokensPerPersonPerHour) for ${email}.`,
       );
       expect(tokenRefused.text).toMatch(/Try again after \d\d:\d\d\./);
     },

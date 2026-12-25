@@ -49,7 +49,7 @@ impl Server {
                 .redirect(Policy::none())
                 .connect_timeout(Duration::from_secs(5))
                 .build()?,
-            url: settings.git_build.clone(),
+            url: settings.git_build_url.clone(),
             token: store.s2s_token().await?,
             contract: aula_cloud_s2s_contract::contract(),
         };

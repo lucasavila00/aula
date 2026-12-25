@@ -108,7 +108,7 @@ pub async fn watch(
         return Err(format!("the site {id} has no video {}", linked.video).into());
     };
     let player = players::pages(&server.store.bucket, &video.aula).await?.lite;
-    let origin = &server.settings.app.url;
+    let origin = &server.settings.app_url.url;
     let player = PLAYER_FILE.href(&PlayerPath { version: video.aula.clone(), path: player });
     let player = format!("{origin}{player}");
     let (site, page) = (card_url(server, person.sign_in, &id, "")?, video.page.clone());
@@ -139,7 +139,7 @@ async fn read(
     person: &Person,
     link: &str,
 ) -> Result<Result<Linked, String>, Failure> {
-    let app = &server.settings.app;
+    let app = &server.settings.app_url;
     let no = |why: String| Ok(Err(format!("{link} {why}")));
     let url = Url::parse(link).ok().filter(|url| {
         let more = [url.query(), url.fragment()];

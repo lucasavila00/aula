@@ -17,16 +17,17 @@ const FORCED_ADMIN: &str = "FORCED_ADMIN_EMAIL";
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct File {
-    app: Url,
-    issuer: String,
-    client_id: String,
-    language: String,
-    database: Url,
+    app_url: Url,
+    oidc_issuer_url: String,
+    oidc_client_id: String,
+    video_language: String,
+    database_url: Url,
     s3: Place,
-    git_build: Url,
+    git_build_url: Url,
     limits: Limits,
-    #[serde(default)]
-    sources: Sources,
+    /// Only the tests give one.
+    #[serde(default = "cdn")]
+    cdn_url: Url,
 }
 
 /// The limits of the requests.
@@ -34,64 +35,56 @@ struct File {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Limits {
     /// The write tokens of git that the tool `remote` gives one person in one hour.
-    pub tokens_per_person_per_hour: NonZeroU32,
+    pub git_tokens_per_person_per_hour: NonZeroU32,
     /// The MCP tool calls of one person in one hour.
-    pub tool_calls_per_person_per_hour: NonZeroU32,
+    pub mcp_tool_calls_per_person_per_hour: NonZeroU32,
 }
 
-/// The servers of other people. The tests have their own.
-#[derive(Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct Sources {
-    /// The origin of aula's CDN.
-    pub cdn: Url,
-}
-
-impl Default for Sources {
-    fn default() -> Self {
-        Self { cdn: Url::parse(aula_cdn::HOSTED_ORIGIN).expect("a constant is a URL") }
-    }
+/// The origin of aula's CDN.
+fn cdn() -> Url {
+    Url::parse(aula_cdn::HOSTED_ORIGIN).expect("a constant is a URL")
 }
 
 /// What the server reads of the install.
 pub struct Settings {
     /// The web app, the videos, MCP and git.
-    pub app: Origin,
+    pub app_url: Origin,
     /// The OIDC issuer of the sign-in.
-    pub issuer: String,
+    pub oidc_issuer_url: String,
     /// The client of the app at the issuer.
-    pub client_id: String,
+    pub oidc_client_id: String,
     /// The secret of that client.
     pub client_secret: String,
     /// The email of the person who is always an admin, in lower case.
     pub forced_admin: String,
     /// The language of the repositories that the app builds: a tag of `aula.json`.
-    pub language: String,
+    pub video_language: String,
     /// The database and the bucket.
     pub access: Access,
     /// The URL of the git + build server.
-    pub git_build: Url,
+    pub git_build_url: Url,
     pub limits: Limits,
-    pub sources: Sources,
+    /// The origin of aula's CDN.
+    pub cdn_url: Url,
 }
 
 impl Settings {
     /// The settings of the file at `path`, and of the variables that `variable` gives.
     pub fn read(path: &Path, variable: impl Fn(&str) -> Option<String>) -> Result<Self, Failure> {
         let file: File = read(path)?;
-        let app = Origin::of(&file.app)?;
-        check_language(path, &file.language)?;
+        let app_url = Origin::of(&file.app_url)?;
+        check_language(path, &file.video_language)?;
         Ok(Self {
-            app,
-            issuer: file.issuer,
-            client_id: file.client_id,
+            app_url,
+            oidc_issuer_url: file.oidc_issuer_url,
+            oidc_client_id: file.oidc_client_id,
             client_secret: necessary(&variable, SECRET)?,
             forced_admin: necessary(&variable, FORCED_ADMIN)?.to_lowercase(),
-            language: file.language,
-            access: Access::of(path, file.database, file.s3, &variable)?,
-            git_build: file.git_build,
+            video_language: file.video_language,
+            access: Access::of(path, file.database_url, file.s3, &variable)?,
+            git_build_url: file.git_build_url,
             limits: file.limits,
-            sources: file.sources,
+            cdn_url: file.cdn_url,
         })
     }
 }

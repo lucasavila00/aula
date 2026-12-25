@@ -24,7 +24,7 @@ People share some links of aula-cloud, and other programs keep some of its paths
 
 | Term             | Meaning                                                                                                    | Example                                       |
 | ---------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `<app>`          | The origin of the web app: the setting `app` of the install.                                               | `https://videos.example.com`                  |
+| `<app>`          | The origin of the web app: the setting `appUrl` of the install.                                            | `https://videos.example.com`                  |
 | `<address>`      | An address of a project ([Addresses](#addresses)).                                                         | `finance`                                     |
 | `<commit>`       | A commit id: 40 lowercase hexadecimal characters.                                                          | `3f2a…`                                       |
 | `<video>`        | The id of a video (`BuildVideo.id`, `docs/contracts/build-play.md`).                                       | `first-week`                                  |
