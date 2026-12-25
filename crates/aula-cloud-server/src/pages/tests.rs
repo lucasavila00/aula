@@ -943,7 +943,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     assert_eq!(write(fast, "It is slower now.", json!("close")).await, done);
     let id = fast.as_str().unwrap();
     for does in [json!(null), json!("close")] {
-        let why = format!("it is closed: a person opens it again on the page of the draft");
+        let why = "it is closed: a person opens it again on the page of the draft".to_owned();
         assert_eq!(not_written(&write(fast, "Again", does).await), why);
     }
     // A person opens it again.
@@ -1025,7 +1025,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     let said = format!("Closed the thread {id} with the commit {head}. {on_draft} 1 open thread.");
     assert_eq!(answer(id, "I split the chapter.", Some(&head)).await, (false, said));
     let why =
-        format!("answer refused: it is closed: a person opens it again on the page of the draft");
+        "answer refused: it is closed: a person opens it again on the page of the draft".to_owned();
     assert_eq!(answer(id, "Done", Some(&head)).await, (true, why));
     let all = text(&install.tool("list", json!({})).await);
     assert!(all.contains(&line("1 open thread stops")), "{all}");
@@ -1230,7 +1230,7 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
     // Nobody writes in an archived thread, and no thread is open.
     let why = format!("archive refused: the thread {mistake} is archived already");
     assert_eq!(archive("ana", &mistake).await, why);
-    let why = format!("it is archived: nobody writes in it");
+    let why = "it is archived: nobody writes in it".to_owned();
     for does in [json!(null), json!("close"), json!("open")] {
         let (_, page) = write("thread/write", json!({ "thread": mistake, "does": does })).await;
         assert_eq!(page["props"]["errors"]["text"], why);
