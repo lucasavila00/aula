@@ -31,11 +31,11 @@ import { narrateScript } from "aula-voice";
 import { plainFrames, texts } from "aula-video";
 import type { FsCapability } from "aula-voice/program";
 import { writtenBundle } from "aula-project/program";
+import { nodeBundle } from "aula-project/test";
 
 import type { NarratorAnswer, NarratorRequest } from "../../src/narrator/protocol.ts";
 import { type BuildWorkerIo, buildHost } from "../../src/build/host.ts";
 import { portNarrator } from "../../src/narrator/port.ts";
-import { nodeBundle } from "../../../aula-project/test/node-bundle.ts";
 import { manifestText } from "../fixtures/manifest.ts";
 import { pageEngine } from "aula-engine/test";
 

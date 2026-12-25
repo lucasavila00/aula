@@ -6,7 +6,8 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./program": "./src/program.ts"
+    "./program": "./src/program.ts",
+    "./test": "./test/node-bundle.ts"
   },
   "scripts": {
     "prepare": "beff -p beff.json",
