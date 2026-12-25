@@ -1643,6 +1643,11 @@ export const watchListed: WatchProps = {
   playlist: { title: "Getting started", href: playlistHref("demo-videos", "start"), position: 1, count: 2 },
   next: { title: "Publish a video", link: "/v/3q2-7wAAECk0NTY3ODkxMw" },
 };
+export const watchLongNames: WatchProps = {
+  ...watchListed,
+  playlist: { title: LONG_PLAYLIST, href: playlistHref(longAddress, "catalog"), position: 12, count: 120 },
+  next: { title: longTitle, link: "/v/3q2-7wAAECk0NTY3ODkxMw" },
+};
 /** The page of a listed project, for a person with no sign-in. */
 const listed = (videos: ProjectProps["series"][number]["videos"]): ListedVideo[] =>
   videos.map((one) => ({
@@ -1746,9 +1751,19 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
   comments: [],
   threads: [],
 });
-export const videoOfOpenDraft: VideoProps = videoOfDraft("open");
-export const videoOfPublishedDraft: VideoProps = videoOfDraft("published");
-export const videoOfClosedDraft: VideoProps = videoOfDraft("closed");
+/** With a playlist of six videos. */
+const inLongerPlaylist = (of: VideoProps): VideoProps => ({
+  ...of,
+  playlist: of.playlist == null ? null : { ...of.playlist, position: 2, count: 6 },
+});
+export const videoOfOpenDraft: VideoProps = inLongerPlaylist(videoOfDraft("open"));
+/** The only video of its playlist. */
+export const videoOneInPlaylist: VideoProps = {
+  ...videoTypical,
+  playlist: { title: "Publishing", href: playlistHref("demo-videos", "publishing"), position: 1, count: 1 },
+};
+export const videoOfPublishedDraft: VideoProps = inLongerPlaylist(videoOfDraft("published"));
+export const videoOfClosedDraft: VideoProps = inLongerPlaylist(videoOfDraft("closed"));
 export const videoLongNames: VideoProps = {
   ...page(inDrafts(longAddress), { user: LONG_AUTHOR, draft: videoOfOpenDraft.bar.draft }),
   ...VIDEO_DATA,
@@ -1756,7 +1771,7 @@ export const videoLongNames: VideoProps = {
   address: longAddress,
   title: longTitle,
   frame: "about:blank",
-  playlist: { title: LONG_PLAYLIST, href: playlistHref(longAddress, "catalog"), position: 12, count: 24 },
+  playlist: { title: LONG_PLAYLIST, href: playlistHref(longAddress, "catalog"), position: 12, count: 120 },
   comments: [],
   threads: [],
 };
