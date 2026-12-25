@@ -15,12 +15,14 @@
 
 use std::collections::BTreeMap;
 
+use crate::sound::SECOND;
+
 /// The seconds of the video after the position that the player loads.
 pub const AHEAD: f64 = 60.0;
 /// The seconds of the video before the position that the player keeps.
 pub const BEHIND: f64 = 60.0;
 /// The most bytes of a request with more than one part: 10 seconds of a final sound.
-pub const REQUEST: u32 = 480_000;
+pub const REQUEST: u32 = 10 * SECOND;
 /// The most requests in work.
 const REQUESTS: usize = 2;
 /// The seconds after [`AHEAD`] that the player keeps: a request can have parts there, up to its length.
@@ -48,7 +50,8 @@ pub struct Part {
     pub first: u32,
     /// The byte after its last one.
     pub after: u32,
-    /// The seconds of the video where each of its places starts and ends, in order.
+    /// The seconds of the video where each of its places starts and ends, in order. A player needs the part for each second
+    /// there.
     pub places: Vec<(f64, f64)>,
 }
 
@@ -123,7 +126,8 @@ impl Loader {
                 ((start <= at, next <= at), |index: usize| self.parts[index].kind);
             let first = if here && there {
                 // Where two files of sound meet, the one that starts there is first.
-                kind(a).cmp(&kind(b)).then(b.cmp(&a))
+                let file = |index: usize| self.parts[index].file;
+                kind(a).cmp(&kind(b)).then(file(b).cmp(&file(a))).then(a.cmp(&b))
             } else {
                 start.total_cmp(&next)
             };

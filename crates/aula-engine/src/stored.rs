@@ -10,7 +10,6 @@ use aula_contract::{
     SPEECH_FOLDER, SPEECH_START, SpeechClock, SpeechKey, SpokenSentence, speech_hash,
 };
 use aula_diagnostic as d;
-use aula_stage::saved;
 use serde::{Deserialize, Serialize};
 
 use crate::bindings::aula::engine::types::{Diagnostic, NarrationLanguage};
@@ -24,6 +23,8 @@ use crate::speech::Speech;
 /// The folder of the predicted times in the cache. It has one folder for each version of aula, which only that
 /// version reads: two versions on one computer can have two forms of the file.
 const TIMES_FOLDER: &str = "aula-times/";
+/// The value of a sample of 1 in a stored speech.
+const FULL: f32 = 32_767.0;
 
 fn failure(message: String) -> Diagnostic {
     crate::convert::diagnostic(&d::Diagnostic::error(message))
@@ -105,7 +106,8 @@ pub(crate) fn bytes(speech: &SentenceSpeech) -> Vec<u8> {
     out.extend_from_slice(SPEECH_START);
     out.extend_from_slice(&(head.len() as u32).to_le_bytes());
     out.extend_from_slice(&head);
-    out.extend(saved::bytes(&speech.samples));
+    let pcm = |sample: &f32| ((sample.clamp(-1.0, 1.0) * FULL).round() as i16).to_le_bytes();
+    out.extend(speech.samples.iter().flat_map(pcm));
     out
 }
 
@@ -114,7 +116,9 @@ pub(crate) fn read(bytes: &[u8]) -> Result<SentenceSpeech, Diagnostic> {
     let bad = |why: &str| failure(format!("the bytes are not the speech of a sentence: {why}"));
     let mut data = bytes;
     let clock = SpeechClock::read(&mut data).map_err(|error| bad(&error.to_string()))?;
-    let samples = saved::samples(data);
+    let pcm = data.as_chunks::<2>().0;
+    let samples: Vec<f32> =
+        pcm.iter().map(|sample| f32::from(i16::from_le_bytes(*sample)) / FULL).collect();
     if clock.samples as usize != samples.len() {
         return Err(bad("the clock and the samples differ"));
     }

@@ -149,6 +149,7 @@ export class SavedVideo {
   make(): VideoPiece | null | undefined {
     const e = this.#exports;
     const length = e.saved_make();
+    this.#check(length);
     if (length === 0) return null;
     const at = e.saved_piece_ptr();
     return {

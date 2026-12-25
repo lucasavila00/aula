@@ -2341,8 +2341,8 @@ interface music {
   /// A file that `aula mix` makes (`MIX_FOLDER` of the contract): its name and its bytes.
   record mixed-file { name: string, bytes: list<u8> }
   /// The file of the final sound of a chapter: `samples` (`chapter-mix.mix` at the rate of the narration and at
-  /// speed 1) as signed 16-bit PCM.
-  sound-file: func(samples: list<f32>) -> mixed-file;
+  /// speed 1) as Opus packets (crates/aula-stage/src/sound.rs). An error when the encoder refuses them.
+  sound-file: func(samples: list<f32>) -> result<mixed-file, diagnostic>;
   /// The file of the times of a video by a voice, from their JSON (`VideoTimes` of the contract). An error when the
   /// JSON is not of the contract.
   times-file: func(times: string) -> result<mixed-file, diagnostic>;
