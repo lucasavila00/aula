@@ -6,39 +6,9 @@
 //! It gives the same bits on every machine: only additions, multiplications, divisions, literal
 //! coefficients, and its own polynomial for the logarithm.
 
-use crate::music::{RATE, decibels};
+use aula_kernels::{Biquad, Filter, decibels};
 
-/// A biquad filter: `y[n] = b0 x[n] + b1 x[n-1] + b2 x[n-2] - a1 y[n-1] - a2 y[n-2]`.
-#[derive(Clone, Copy, Debug)]
-pub struct Biquad {
-    /// `b0`, `b1`, `b2`.
-    pub b: [f64; 3],
-    /// `a1`, `a2` (`a0` is 1).
-    pub a: [f64; 2],
-}
-
-/// A [`Biquad`] that runs, with its last two inputs and outputs.
-pub(crate) struct Filter {
-    biquad: Biquad,
-    x: [f64; 2],
-    y: [f64; 2],
-}
-
-impl Filter {
-    /// The filter at rest.
-    pub(crate) fn new(biquad: Biquad) -> Filter {
-        Filter { biquad, x: [0.0; 2], y: [0.0; 2] }
-    }
-
-    /// The output for the next input `x`.
-    pub(crate) fn next(&mut self, x: f64) -> f64 {
-        let Biquad { b: [b0, b1, b2], a: [a1, a2] } = self.biquad;
-        let y = b0 * x + b1 * self.x[0] + b2 * self.x[1] - a1 * self.y[0] - a2 * self.y[1];
-        self.x = [x, self.x[0]];
-        self.y = [y, self.y[0]];
-        y
-    }
-}
+use crate::music::RATE;
 
 /// The first stage of the K-weighting at [`RATE`]: a high shelf. The coefficients of both stages
 /// come from the analog prototype of BS.1770, as in libebur128.

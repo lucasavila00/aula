@@ -4,11 +4,11 @@
 //! Publish and Close can be refused because the page is old: the page of the draft then says why.
 
 use aula_cloud_contract::{
-    AfterRetry, ArchiveProject, BranchPath, BuildPath, BuildState, CloseComment, CloseDraft,
-    CommitPath, CommitVideoPath, CreateProject, ProjectErrors, ProjectPath, PublishDraft,
-    RenameDraft, RenameProject, RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility,
-    ShowActivity, ShowClosedComments, ShowCommits, ShowPeople, ShowProjects, ShowWarnings,
-    StartThread, TextErrors, ThreadChange, VideoPath, VideoQuery, WriteComment, WriteMessage,
+    ArchiveProject, BranchPath, BuildPath, BuildState, CloseComment, CloseDraft, CommitVideoPath,
+    CreateProject, ProjectErrors, ProjectPath, PublishDraft, RenameDraft, RenameProject,
+    RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity,
+    ShowClosedComments, ShowCommits, ShowPeople, ShowProjects, ShowWarnings, StartThread,
+    TextErrors, ThreadChange, VideoPath, VideoQuery, WriteComment, WriteMessage,
 };
 use aula_git_server::{CommitId, Error, Publish as Publishing};
 use aula_inertia::{Reply, Request, failure, page_again, page_at, page_here, redirect};
@@ -26,11 +26,11 @@ use super::view::{Project, View, drafts_href, home, missing, project_href, readi
 use super::{Visitor, WebApp};
 use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
-use crate::builds;
+use crate::builds::{self, Cause, Refused};
 use crate::comments::{ClosedPage, NewComment};
 use crate::levels::Allowed;
 use crate::projects::{Address, Closed, ProjectId, Unarchived};
-use crate::records::{Build, BuildId, clean_name, current, newest};
+use crate::records::{Build, clean_name, current, newest};
 use crate::server::Server;
 use crate::threads::Write;
 
@@ -205,21 +205,23 @@ pub async fn publish(
         published_by: &view.person.email,
         aula: &aula,
     };
-    let published = {
-        // A new thread has the same lock: it is counted here, or it finds a published draft.
-        let _turn = server.threads.lock().await;
-        match server.open_threads(&project.id, &branch).await? {
-            0 => reading(|| server.repositories.publish(project.id.repository(), &publishing)),
-            open => Err(Error::Refused(format!(
-                "the draft has {}: close each one, then publish",
-                plural(open, "open comment", "open comments")
-            ))),
-        }
+    // A new thread has the same lock: it is counted here, or it finds a published draft. The next publish waits
+    // until this version has its build.
+    let _turn = server.threads.lock().await;
+    let published = match server.open_threads(&project.id, &branch).await? {
+        0 => reading(|| server.repositories.publish(project.id.repository(), &publishing)),
+        open => Err(Error::Refused(format!(
+            "the draft has {}: close each one, then publish",
+            plural(open, "open comment", "open comments")
+        ))),
     };
     match published {
-        Ok(published) => {
-            let (main, person) = (&published.commit, &view.person.id);
-            builds::copy_to_main(server, &project, &commit, main, &branch, person).await?;
+        Ok(_) => {
+            if let Some(project) = server.unarchived_now(&project.id).await? {
+                let by = Actor::web(&view.person.id);
+                let followed = builds::follow(server, &project, "main", by, Cause::Moved).await?;
+                followed.map_err(Failure::from)?;
+            }
             Ok(redirect(draft_href(&project.address, &branch)))
         }
         Err(Error::Refused(why)) => refused_publish(&view, &project, branch, &why).await,
@@ -472,34 +474,29 @@ pub async fn set_level(
     Ok(page_at(&aula_cloud_contract::PEOPLE, &(), &(), &page))
 }
 
-/// Builds the commit of a build again.
+/// Builds a commit again, or makes the first build of a commit that has none.
 pub async fn retry(app: WebApp, view: View, _: Request, body: RetryBuild) -> Result<Reply, Reply> {
-    let RetryBuild { address, commit, n, redirect: after } = body;
+    let RetryBuild { address, commit, back } = body;
     let server = &app.server;
     let project = server.unarchived(&address).await?.map_err(|_| missing("not found"))?;
-    let asked = whole(n).and_then(|n| i64::try_from(n).ok());
-    let asked = asked.ok_or_else(|| missing("not found"))?;
-    if server.build(&BuildId::of(&project.id, &commit, asked)).await?.is_none() {
-        return Err(missing("not found"));
-    }
-    // The page offers Retry only when it is possible: this page is old.
+    let back = back.map(|back| page_of(&app, &back)).transpose()?;
     let next = builds::retry(server, &project, &commit, Actor::web(&view.person.id)).await?;
-    let next = next.map_err(|_| {
-        let message = "this build cannot run again now: load its page again";
+    let next = next.map_err(|refused| {
+        let message = match refused {
+            // The page offers Retry only when it is possible: this page is old.
+            Refused::Old(_) => "this build cannot run again now: load its page again".to_owned(),
+            Refused::Draft(why) => why,
+        };
         failure(StatusCode::CONFLICT, message)
     })?;
-    // The page of a build does not reload: it opens when the build is ended.
-    let build = builds::ended(server, &next).await?;
-    let address = project.address.to_string();
-    Ok(redirect(match after {
-        AfterRetry::Commit => {
-            aula_cloud_contract::COMMIT.href(&CommitPath { address, commit }, &())
-        }
-        AfterRetry::Build => {
-            let n = f64::from(u32::try_from(build.n)?);
-            aula_cloud_contract::BUILD.href(&BuildPath { address, commit, n }, &())
-        }
-    }))
+    // The build runs now. Each page loads again until it ends.
+    if let Some(back) = back {
+        return Ok(redirect(back));
+    }
+    let build = server.build(&next).await?.ok_or_else(|| missing("not found"))?;
+    let n = f64::from(u32::try_from(build.n)?);
+    let path = BuildPath { address: project.address.to_string(), commit, n };
+    Ok(redirect(aula_cloud_contract::BUILD.href(&path, &())))
 }
 
 /// Closes a draft at its head. The page of the draft shows why it cannot.

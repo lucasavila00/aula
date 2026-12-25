@@ -6,7 +6,8 @@
 // `LEAD_MARGIN` before its first sound and `TRAIL_MARGIN` after its last sound. The same sentence gives
 // the same samples and word times in a new narrator. A wait
 // for the first word of a later sentence (#1084) comes before the margin of that sentence, so the
-// silence never splits a soft onset from its word.
+// silence never splits a soft onset from its word. The voice of aula has no equalizer here: the
+// equalizer is after the cut, and it changes each sample.
 //
 // It gets the models as the CLI does (assets.ts: the asset cache, downloaded on first use). It
 // runs the models. `pnpm test` runs it with the narration tests.
@@ -21,6 +22,7 @@ import {
   catalogVoice,
   getCatalogMemoized,
   memoryStorage,
+  type RunStorage,
   type RunStorageCapability,
   type ScriptCue,
 } from "aula-engine";
@@ -35,7 +37,7 @@ import {
   type PhononCapability,
   phononLanguage,
 } from "aula-voice";
-import { PHONON_TEST_VOICE, sharedStorage, voiceBag } from "../assets.ts";
+import { PHONON_TEST_VOICE, sharedStorage, type VoiceBag, voiceBag, withoutEqualizer } from "../assets.ts";
 import { spokenSamples } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -93,6 +95,17 @@ function soundSpan(audio: Float32Array): { start: number; end: number } | null |
   return start < 0 ? null : { start, end };
 }
 
+/** The bag of a voice of aula with no equalizer (`withoutEqualizer`). */
+function plainVoice(runStorage: RunStorage): VoiceBag {
+  const bag = voiceBag(runStorage);
+  const hosted: typeof bag.assets.hosted = async (file) => {
+    const got = await bag.assets.hosted(file);
+    if (got._tag === "Left" || !file.name.endsWith(".avw")) return got;
+    return { ...got, right: withoutEqualizer(got.right) };
+  };
+  return { ...bag, assets: { ...bag.assets, hosted } };
+}
+
 /** The raw audio of one sentence of each voice, from its own model: aula-voice's model calls for
  * the token batches of the sentence (with the pad token at both ends, one after the other), or
  * Phonon's sound. */
@@ -133,7 +146,8 @@ test.each(["aula/george", PHONON_TEST_VOICE] as const)(
   { timeout: 600_000 },
   async (voice) => {
     await using _run = await videoRun(await pageEngine());
-    const bag = voiceBag(sharedStorage);
+    await using ownStorage = memoryStorage();
+    const bag = voice === "aula/george" ? plainVoice(ownStorage) : voiceBag(sharedStorage);
     /** The model sound of each sentence, from a narrator (Phonon) or the raw model call (aula). */
     let audioOf: (sentence: string) => Promise<Float32Array>;
     if (voice === "aula/george") {
@@ -183,7 +197,9 @@ test.each(["aula/george", PHONON_TEST_VOICE] as const)(
     const sentence = { words: ["Shapes", "move."], plain: "Shapes move." };
     const speech = await narrator.speak(sentence);
     await using other = memoryStorage();
-    const again = await voiceNarrator(voiceBag(other), voice, "en").speak(sentence);
+    const again = await voiceNarrator(voice === "aula/george" ? plainVoice(other) : voiceBag(other), voice, "en").speak(
+      sentence,
+    );
     expect(hash(again.samples)).toBe(hash(speech.samples));
     expect(again.words).toEqual(speech.words);
   },
@@ -194,7 +210,9 @@ test.each(["aula/george", PHONON_TEST_VOICE] as const)(
   { timeout: 600_000 },
   async (voice) => {
     await using _run = await videoRun(await pageEngine());
-    const narrator = voiceNarrator(voiceBag(sharedStorage), voice, "en");
+    await using ownStorage = memoryStorage();
+    const bag = voice === "aula/george" ? plainVoice(ownStorage) : voiceBag(sharedStorage);
+    const narrator = voiceNarrator(bag, voice, "en");
     const lead = Math.round(LEAD_MARGIN * RATE);
     // Two sentences with soft onsets: the wait placement is the same for every sentence.
     for (const second of SENTENCES.slice(0, 2)) {

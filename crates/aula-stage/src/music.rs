@@ -75,9 +75,11 @@
 
 use std::sync::Arc;
 
+use aula_kernels::{Biquad, Filter, decibels};
+
 use crate::chapter::FPS;
 use crate::clock::Clock;
-use crate::loudness::{Biquad, Filter, loudness};
+use crate::loudness::loudness;
 
 /// Samples per second of the bed: the rate of the stems and of the narration. The coefficients
 /// of [`DIP`] are for this rate.
@@ -612,35 +614,6 @@ fn fractions(spans: &[Span], total: usize, clock: &Clock, mix: &Mix) -> (Vec<f64
     (speech, card)
 }
 
-/// The amplitude of `db` decibels: 10^(db / 20), as 2^x with a polynomial for the fraction, so
-/// every machine gives the same bits.
-pub fn decibels(db: f64) -> f64 {
-    // log2(10) / 20
-    let x = db * 0.166_096_404_744_368_1;
-    let whole = x.floor();
-    let fraction = x - whole;
-    // 2^f = e^(f ln 2), with the Taylor series to the 12th power: the error is below 1e-15 on
-    // 0 <= f < 1.
-    let t = fraction * std::f64::consts::LN_2;
-    let mut term = 1.0;
-    let mut sum = 1.0;
-    for k in 1..=12 {
-        term = term * t / f64::from(k);
-        sum += term;
-    }
-    let mut scale = 1.0;
-    let mut e = whole as i64;
-    while e > 0 {
-        scale *= 2.0;
-        e -= 1;
-    }
-    while e < 0 {
-        scale *= 0.5;
-        e += 1;
-    }
-    sum * scale
-}
-
 /// lowbias32 (Chris Wellons' integer hash): a fixed 32-bit mix that is the same in every
 /// language.
 pub fn lowbias32(mut x: u32) -> u32 {
@@ -717,15 +690,6 @@ mod tests {
 
     fn close(a: f64, b: f64) -> bool {
         (a - b).abs() < 1e-5
-    }
-
-    #[test]
-    fn decibels_match_powers_of_ten() {
-        for db in [-60.0, -20.0, -15.0, -6.0, -0.5, 0.0, 3.0, 6.0, 20.0] {
-            let want = 10f64.powf(db / 20.0);
-            assert!((decibels(db) - want).abs() / want < 1e-12, "{db}");
-        }
-        assert_eq!(decibels(0.0), 1.0);
     }
 
     #[test]

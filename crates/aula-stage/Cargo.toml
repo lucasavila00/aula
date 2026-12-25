@@ -12,6 +12,7 @@ license.workspace = true
 test-support = []
 
 [dependencies]
+aula-kernels.workspace = true
 aula-mobject.workspace = true
 aula-diagnostic.workspace = true
 

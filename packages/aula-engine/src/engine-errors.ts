@@ -3,7 +3,7 @@
 // one place, so that it throws that diagnostic as an AulaError with its text: a new call of the
 // WIT gets it too. The same place finds the trap that stops the engine.
 import { AulaError, Problems } from "./errors.ts";
-import { takePanic } from "./host.ts";
+import { type EngineHost, isFullStack } from "./host.ts";
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 
 function isDiagnostic(value: unknown): value is Diagnostic {
@@ -37,13 +37,25 @@ const diagnostic = (code: string, message: string, hint: string): Diagnostic => 
   related: [],
 });
 
-/** The diagnostic of the error `first`, which stopped an engine that holds `bytes` of memory. */
-function stopDiagnostic(first: Error, bytes: number): Diagnostic {
-  const panic = takePanic();
-  const range = first instanceof RangeError ? first : first.cause;
-  if (range instanceof RangeError) {
+/** The error of a call of the engine that ran a callback which failed: `cause` is what the callback threw, and the
+ * stack is that of the call, which is near the chapter. */
+export class CallbackError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.name = "CallbackError";
+  }
+}
+
+/** The `RangeError` of a trap: the error, or its cause. */
+const rangeOf = (first: Error | null | undefined): RangeError | null | undefined =>
+  [first, first?.cause].find((error) => error instanceof RangeError);
+
+/** The diagnostic of the error `first`, which stopped an engine that holds `bytes` of memory, after `panic`. */
+function stopDiagnostic(first: Error, bytes: number, panic: string | null | undefined): Diagnostic {
+  const range = rangeOf(first);
+  if (range != null) {
     // The same error as a function of the chapter that calls itself with no call of the engine.
-    return range.message.includes("call stack")
+    return isFullStack(range)
       ? diagnostic("range-error", range.message, "too much recursion or a loop that never ends")
       : diagnostic(
           "limit-memory",
@@ -68,11 +80,14 @@ function stopDiagnostic(first: Error, bytes: number): Diagnostic {
 export class EngineStop {
   #first: Error | null | undefined;
   #error: AulaError | null | undefined;
+  readonly #host: Pick<EngineHost, "takePanic">;
   readonly #bytes: () => number;
   readonly #end: () => void;
 
-  /** `bytes` gives the memory that the instance holds, and `end` ends it: it then frees no handle. */
-  constructor(bytes: () => number, end: () => void) {
+  /** `host` is the host of the instance, `bytes` gives the memory that it holds, and `end` ends it: it then frees no
+   * handle. */
+  constructor(host: Pick<EngineHost, "takePanic">, bytes: () => number, end: () => void) {
+    this.#host = host;
     this.#bytes = bytes;
     this.#end = end;
   }
@@ -82,7 +97,7 @@ export class EngineStop {
     if (this.#first == null) return undefined;
     // Made at the first read: when the call stack was full, there was no room for it before. Its stack has the
     // line of the call.
-    this.#error ??= new AulaError(stopDiagnostic(this.#first, this.#bytes()));
+    this.#error ??= new AulaError(stopDiagnostic(this.#first, this.#bytes(), this.#host.takePanic()));
     return this.#error;
   }
 
@@ -93,27 +108,51 @@ export class EngineStop {
     return this.#error;
   }
 
-  /** Takes `thrown`, an error of a call of the engine: true when it stopped the engine. */
-  take(thrown: unknown): boolean {
-    if (!(thrown instanceof WebAssembly.RuntimeError || thrown instanceof RangeError)) return false;
-    if (this.#first == null) {
-      this.#first = thrown;
-      this.#end();
-    }
-    return true;
+  /** The error of a full call stack that stopped the engine. */
+  get fullStack(): Error | null | undefined {
+    const range = rangeOf(this.#first);
+    return isFullStack(range) ? range : undefined;
+  }
+
+  /** Takes `thrown`, an error of a call of the engine: a trap stops the engine. */
+  take(thrown: unknown): void {
+    if (this.#first != null) return;
+    if (!(thrown instanceof WebAssembly.RuntimeError || thrown instanceof RangeError)) return;
+    // The end is first: with a full call stack it can fail, and a call farther out then does it.
+    this.#end();
+    this.#first = thrown;
+  }
+
+  /** Takes `thrown`, an error of the code of the chapter: a full call stack stops the engine there too, so that it
+   * has one result. True when the engine is stopped. */
+  ends(thrown: unknown): boolean {
+    if (isFullStack(thrown)) this.take(thrown);
+    return this.#first != null;
   }
 }
 
 /** The interfaces of the engine with each call wrapped: the wrapped call throws a thrown
  * diagnostic as an AulaError, and adds it to `thrown`; a thrown list of diagnostics goes up as
- * Problems. A trap goes to `stop`, and that call and each later one throw its error. A function of an
+ * Problems. A trap goes to `stop`, and that call and each later one throw its error. The error of a callback that
+ * `host` kept is a CallbackError of the call that the chapter made. A function of an
  * interface is wrapped in a new object; the methods and the static functions of a resource are wrapped
  * in its class, which is this instance's own, and its constructor in a Proxy of the class. Any other
  * throw goes up as it is. */
-export function diagnosticErrors(thrown: WeakSet<AulaError>, stop: EngineStop): <T extends object>(exports: T) => T {
+export function diagnosticErrors(
+  thrown: WeakSet<AulaError>,
+  stop: EngineStop,
+  host: Pick<EngineHost, "takeKept">,
+): <T extends object>(exports: T) => T {
+  /** Throws the error that ended the engine, else the error of a callback. */
+  const check = (): void => {
+    if (stop.error != null) throw stop.error;
+    const kept = host.takeKept();
+    if (kept != null) throw new CallbackError(kept.error);
+  };
   /** Throws what `error`, an error of a call, is for the caller. */
   const fail = (error: unknown): never => {
-    if (stop.take(error)) throw stop.error;
+    stop.take(error);
+    check();
     if (isDiagnostic(error)) {
       const surfaced = new AulaError(error);
       thrown.add(surfaced);
@@ -124,22 +163,28 @@ export function diagnosticErrors(thrown: WeakSet<AulaError>, stop: EngineStop): 
   };
   const wrapped = (call: Function) =>
     function (this: unknown, ...args: unknown[]): unknown {
-      if (stop.error != null) throw stop.error;
+      check();
+      let value: unknown;
       try {
-        return Reflect.apply(call, this, args);
+        value = Reflect.apply(call, this, args);
       } catch (error: unknown) {
         return fail(error);
       }
+      check();
+      return value;
     };
   /** A resource class with its constructor wrapped. */
   const constructed: ProxyHandler<Function> = {
     construct: (target, args): object => {
-      if (stop.error != null) throw stop.error;
+      check();
+      let made: object;
       try {
-        return Reflect.construct(target, args);
+        made = Reflect.construct(target, args);
       } catch (error: unknown) {
         return fail(error);
       }
+      check();
+      return made;
     },
   };
   const wrapOwn = (target: object): void => {

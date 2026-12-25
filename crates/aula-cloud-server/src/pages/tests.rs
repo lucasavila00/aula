@@ -848,7 +848,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
         .sql("DELETE FROM builds WHERE rowid = (SELECT MAX(rowid) FROM builds WHERE branch = 'main')")
         .await;
     install.sql("UPDATE comments SET closed_at = NULL, closed_in = NULL").await;
-    install.server.take_lost_pushes().await.unwrap();
+    install.server.follow_lost().await.unwrap();
     let closed: Vec<(String, Option<String>)> =
         sqlx::query_as("SELECT id, closed_by FROM comments WHERE closed_in = ?")
             .bind(&main)
@@ -1779,7 +1779,7 @@ async fn the_activity_of_all_projects() {
     let mut commit = String::new();
     for text in ["Intro", "second", "third"] {
         commit = install.commit("intro", text);
-        install.server.take_lost_pushes().await.unwrap();
+        install.server.follow_lost().await.unwrap();
         let build = BuildId::of(&project, &commit, 1);
         crate::builds::ended(&install.server, &build).await.unwrap();
     }
@@ -1787,7 +1787,7 @@ async fn the_activity_of_all_projects() {
         let to = json!({ "address": "course", "branch": "intro", "name": "Fix the intro" });
         assert_eq!(install.act("draft/rename", to).await.0, SEE);
     }
-    let again = json!({ "address": "course", "commit": commit, "n": 1, "redirect": "build" });
+    let again = json!({ "address": "course", "commit": commit });
     assert_eq!(install.act("build/retry", again).await.0, SEE);
     let ready = install.commit("intro", "fourth");
     let chapters = json!([chapter("one", "a")]);

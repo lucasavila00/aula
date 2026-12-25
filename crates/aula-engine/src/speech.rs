@@ -4,7 +4,8 @@
 //! the frames of each token. A sentence that is too long for one call is an error. The frames give each
 //! phoneme its samples, and the sounds of each word read alone are aligned to them
 //! (`aula_voice_tts::align_words`). A word starts at a sample: the frames of its first sound times the hop
-//! of the model. `aula_script::pace` cuts the audio to its sound and its margins.
+//! of the model. `aula_script::pace` cuts the audio to its sound and its margins. The equalizer of the voice
+//! (`aula_voice_tts::Engine::equalize`) is the last step: it does not change the cut or the times of the words.
 //!
 //! The predicted clock (`time`) is the same path with the duration predictor alone: no sound. A
 //! voice that reads text has no durations, so it gets its word starts from the speech of
@@ -62,6 +63,8 @@ pub(crate) trait Voice {
     fn speak(&mut self, ids: &[u32]) -> Result<(Vec<f32>, Vec<u32>), Diagnostic>;
     /// The frames of each token, with no audio.
     fn durations(&mut self, ids: &[u32]) -> Result<Vec<u32>, Diagnostic>;
+    /// The equalizer of the voice on `samples`, the whole speech of a sentence.
+    fn equalize(&self, samples: &mut [f32]);
 }
 
 thread_local! {
@@ -225,7 +228,8 @@ pub(crate) fn speak(
     let (audio, durations) = voice.speak(&padded(&read.ids))?;
     let words =
         word_starts(reader, &sentence.words, &phones(&read.known, &durations, voice.hop()))?;
-    let (samples, sound) = cut_sentence(&audio, &sentence.plain, RATE).map_err(no_sound)?;
+    let (mut samples, sound) = cut_sentence(&audio, &sentence.plain, RATE).map_err(no_sound)?;
+    voice.equalize(&mut samples);
     Ok(Ok(Speech { samples, words: sound.clock(&words, RATE).words }))
 }
 
@@ -293,7 +297,8 @@ mod tests {
     }
 
     /// A voice that gives each token `frames` frames of 1,200 samples (a multiple of the 10 ms of
-    /// the level scan), loud for a sound and silent for any other token. It counts its calls.
+    /// the level scan), loud for a sound and silent for any other token. Its equalizer makes the
+    /// speech too quiet for the cut. It counts its calls.
     struct Tones {
         frames: u32,
         calls: usize,
@@ -325,6 +330,9 @@ mod tests {
         fn durations(&mut self, ids: &[u32]) -> Result<Vec<u32>, Diagnostic> {
             Ok(vec![self.frames; ids.len()])
         }
+        fn equalize(&self, samples: &mut [f32]) {
+            samples.iter_mut().for_each(|sample| *sample *= 0.001);
+        }
     }
 
     fn sentence(text: &str) -> Sentence {
@@ -340,6 +348,8 @@ mod tests {
         assert_eq!(speech.words, clock.words);
         assert_eq!(speech.samples.len() as i64, clock.samples);
         assert_eq!(spoken, 2);
+        // The equalizer is after the cut.
+        assert_eq!(speech.samples.iter().copied().fold(0.0, f32::max), 0.5 * 0.001);
         // A word starts at a sample of the grid of its frames: "Hi" at its first sound, after the
         // lead margin, and "you" after "hi" and the space: three tokens of two frames.
         let lead = (aula_script::pace::LEAD_MARGIN * RATE) as i64;

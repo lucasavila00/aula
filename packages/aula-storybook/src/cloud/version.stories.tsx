@@ -10,6 +10,7 @@ import {
   designVersion,
   versionBuilding,
   versionNoChange,
+  versionNotBuilt,
   versionTypicalWriter,
   versionWholeAndRemoved,
 } from "./fixtures.ts";
@@ -34,4 +35,5 @@ export const Changes: Story = { args: versionTypicalWriter };
 export const WholeAndRemoved: Story = { args: versionWholeAndRemoved };
 export const NoChange: Story = { args: versionNoChange };
 export const Building: Story = { args: versionBuilding };
+export const NotBuilt: Story = { args: versionNotBuilt };
 export const Design: Story = { args: designVersion };

@@ -228,6 +228,9 @@ export function openVideoOf(
   return errorOf(builds);
 }
 
+/** Whether a build is not ended. */
+const isActive = ({ state }: BuildRow): boolean => state === "accepted" || state === "queued" || state === "running";
+
 /** How often a page with a running build reloads its data. */
 const RELOAD_WHILE_BUILDING_MS = 2000;
 
@@ -844,14 +847,104 @@ function BranchDiff({ address, base, head }: { address: string; base: string; he
 /** Why Retry is disabled. The build that runs can be a newer one than the build of the page. */
 const RETRY_LATER = "A build of this commit is not finished yet.";
 
-/** The body of a Retry of a build by hand: a new build of the same commit, then the page of the
- * new build or of the commit. */
-const retryOf = ({ address, commit, n }: Pick<BuildRow, "address" | "commit" | "n">, redirect: "build" | "commit") => ({
+/** The button Retry: a new build of the commit, or its first one. It shows the page `back`, or the page of the new
+ * build, while the build runs. */
+function RetryButton({
+  capabilities,
   address,
   commit,
-  n,
-  redirect,
-});
+  back,
+  retryable,
+  size,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly address: string;
+  readonly commit: string;
+  readonly back?: string | null | undefined;
+  readonly retryable: boolean;
+  readonly size?: "sm" | null | undefined;
+}) {
+  const retry = useAction(capabilities, "/actions/build/retry");
+  return (
+    <Button
+      variant="secondary"
+      {...(size == null ? {} : { size })}
+      onClick={() => void retry.submit({ address, commit, back })}
+      loading={retry.pending}
+      disabled={!retryable}
+      title={retryable ? undefined : RETRY_LATER}
+    >
+      Retry
+    </Button>
+  );
+}
+
+/** The color of the title and of the icon of a `StateBanner`. */
+const TONE_COLOR = { error: "text-kumo-danger", alert: "text-kumo-warning", default: "text-kumo-info" } as const;
+
+/** The banner of the state of a build, on the page of a draft, of a version and of a build. */
+function StateBanner({
+  tone,
+  action,
+  children,
+}: {
+  readonly tone: "error" | "alert" | "default";
+  readonly action?: ReactNode | null | undefined;
+  readonly children: ReactNode;
+}) {
+  return (
+    <Banner
+      role="status"
+      variant={tone}
+      className="text-[14px] leading-5 text-kumo-default"
+      icon={
+        <svg viewBox="0 0 16 16" aria-hidden="true" className={`mt-0.5 size-4 shrink-0 ${TONE_COLOR[tone]}`}>
+          {tone === "default" ? (
+            <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="30 12" />
+          ) : (
+            <>
+              <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M8 4.5v4M8 11v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </>
+          )}
+        </svg>
+      }
+      description={<span>{children}</span>}
+      action={action}
+    />
+  );
+}
+
+/** The banner of a draft or of a version whose commit has no build, with Retry when the commit can get one. */
+function NoBuildBanner({
+  capabilities,
+  title,
+  address,
+  commit,
+  retryable,
+  children,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly title: string;
+  readonly address: string;
+  readonly commit: string;
+  readonly retryable: boolean;
+  readonly children?: ReactNode | null | undefined;
+}) {
+  const { url } = usePage();
+  return (
+    <StateBanner
+      tone="default"
+      action={
+        retryable && (
+          <RetryButton capabilities={capabilities} address={address} commit={commit} back={url} retryable size="sm" />
+        )
+      }
+    >
+      <span className={`font-medium ${TONE_COLOR.default}`}>{title}</span>.{children}
+    </StateBanner>
+  );
+}
 
 /** The newest build of a list: the one with the greatest number. */
 const newestBuild = (builds: readonly BuildRow[]): BuildRow | null | undefined =>
@@ -945,6 +1038,9 @@ type DraftView = PageView | "comments";
  * link to its page, and, on the Videos tab, the build whose videos the list shows. */
 function HeadBanner({
   capabilities,
+  address,
+  commit,
+  retryable,
   check,
   builds,
   current,
@@ -953,6 +1049,9 @@ function HeadBanner({
   archived,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
+  address: string;
+  commit: string;
+  retryable: boolean;
   check: Check;
   builds: readonly BuildRow[];
   current: TabVideos | null | undefined;
@@ -968,12 +1067,10 @@ function HeadBanner({
   const title =
     warnings > 0
       ? `The newest build passed with ${plural(warnings, "warning", "warnings")}`
-      : check.state === "none"
-        ? "The newest push has no build"
-        : check.state === "building"
-          ? "Building the newest push"
-          : `The newest build ${check.state === "failed" ? "failed" : check.state === "refused" ? "was refused" : "stopped"}`;
-  const color = failed ? "text-kumo-danger" : passed ? "text-kumo-warning" : "text-kumo-info";
+      : check.state === "building"
+        ? "Building the newest push"
+        : `The newest build ${check.state === "failed" ? "failed" : check.state === "refused" ? "was refused" : "stopped"}`;
+  const tone = failed ? "error" : passed ? "alert" : "default";
   const below =
     videos && !passed && current != null ? (
       <>
@@ -988,42 +1085,32 @@ function HeadBanner({
         .
       </>
     ) : null;
+  if (newest == null) {
+    return (
+      <NoBuildBanner
+        capabilities={capabilities}
+        title="The newest push has no build"
+        address={address}
+        commit={commit}
+        retryable={retryable}
+      >
+        {below}
+      </NoBuildBanner>
+    );
+  }
   return (
-    <Banner
-      role="status"
-      variant={failed ? "error" : passed ? "alert" : "default"}
-      className="text-[14px] leading-5 text-kumo-default"
-      icon={
-        <svg viewBox="0 0 16 16" aria-hidden="true" className={`mt-0.5 size-4 shrink-0 ${color}`}>
-          {failed || passed ? (
-            <>
-              <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M8 4.5v4M8 11v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </>
-          ) : (
-            <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="30 12" />
-          )}
-        </svg>
-      }
-      description={
-        <span>
-          {newest == null ? (
-            <span className={`font-medium ${color}`}>{title}</span>
-          ) : (
-            <Link
-              capabilities={capabilities}
-              to="/projects/{address}/builds/{commit}/{n}"
-              params={{ address: newest.address, commit: newest.commit, n: newest.n }}
-              className={`font-medium underline underline-offset-2 ${color}`}
-            >
-              {title}
-            </Link>
-          )}
-          .{failed && !archived && " Publish is possible when a build passes."}
-          {below}
-        </span>
-      }
-    />
+    <StateBanner tone={tone}>
+      <Link
+        capabilities={capabilities}
+        to="/projects/{address}/builds/{commit}/{n}"
+        params={{ address: newest.address, commit: newest.commit, n: newest.n }}
+        className={`font-medium underline underline-offset-2 ${TONE_COLOR[tone]}`}
+      >
+        {title}
+      </Link>
+      .{failed && !archived && " Publish is possible when a build passes."}
+      {below}
+    </StateBanner>
   );
 }
 
@@ -1112,6 +1199,7 @@ export function Branch({
   state,
   version,
   check,
+  retryable,
   builds,
   commits,
   current,
@@ -1205,6 +1293,9 @@ export function Branch({
           <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={tabs} onTab={setView} />
           <HeadBanner
             capabilities={capabilities}
+            address={address}
+            commit={commit}
+            retryable={retryable}
             check={check}
             builds={builds}
             current={current}
@@ -1530,8 +1621,7 @@ export function Commit({
   // in Info.
   const text = commitBody(commit.message);
   const body = branch !== "main" ? text : bar.codeMode ? text.replace(/^Aula: .*\n?/m, "") : "";
-  const latest = newestBuild(commit.builds);
-  const retry = useAction(capabilities, "/actions/build/retry");
+  const { url } = usePage();
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <div className="flex flex-wrap items-center gap-3">
@@ -1547,7 +1637,7 @@ export function Commit({
           {info != null && <InfoMenu name={commitSubject(commit.message)} info={info} app={bar.about.version} />}
         </span>
       </div>
-      {commit.check.state === "building" && <ReloadWhileBuilding />}
+      {commit.builds.some(isActive) && <ReloadWhileBuilding />}
       {body !== "" && (
         <pre className="m-0 font-app text-[14px] leading-5 break-words whitespace-pre-wrap text-kumo-subtle">
           {body}
@@ -1589,17 +1679,15 @@ export function Commit({
         <section aria-label="Builds" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <Text variant="heading">Builds</Text>
-            {latest != null && !bar.archived && (
-              <Button
-                variant="secondary"
+            {(retryable || commit.builds.length > 0) && !bar.archived && (
+              <RetryButton
+                capabilities={capabilities}
+                address={address}
+                commit={commit.hash}
+                back={url}
+                retryable={retryable}
                 size="sm"
-                onClick={() => void retry.submit(retryOf(latest, "commit"))}
-                loading={retry.pending}
-                disabled={!retryable}
-                title={retryable ? undefined : RETRY_LATER}
-              >
-                Retry
-              </Button>
+              />
             )}
           </div>
           {commit.builds.length === 0 ? (
@@ -1978,7 +2066,8 @@ function BuildSubject({
 
 /** The page of one build. For the person, the build is one item: its draft or its version, its
  * state, the step that failed, its errors, its warnings, its video links, and one Retry that builds
- * the commit again. Code mode adds the ids and the time of each step. */
+ * the commit again. Code mode adds the ids and the time of each step. A build that is not ended has no
+ * result: the page says so, and loads again until it ends. */
 export function Build({
   capabilities,
   bar,
@@ -1988,8 +2077,7 @@ export function Build({
   info,
   retryable,
 }: BuildProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const retry = useAction(capabilities, "/actions/build/retry");
-  const active = build.state === "accepted" || build.state === "queued" || build.state === "running";
+  const active = isActive(build);
   const shownStep = build.step != null && (bar.codeMode || !active) ? build.step : null;
   return (
     <Shell capabilities={capabilities} bar={bar}>
@@ -2001,15 +2089,12 @@ export function Build({
         {bar.codeMode && <CodeId>{`${build.commit.slice(0, 7)} #${String(build.n)}`}</CodeId>}
         <span className="ml-auto flex items-center gap-2">
           {!bar.archived && (
-            <Button
-              variant="secondary"
-              onClick={() => void retry.submit(retryOf(build, "build"))}
-              loading={retry.pending}
-              disabled={!retryable}
-              title={retryable ? undefined : RETRY_LATER}
-            >
-              Retry
-            </Button>
+            <RetryButton
+              capabilities={capabilities}
+              address={build.address}
+              commit={build.commit}
+              retryable={retryable}
+            />
           )}
           {info != null && <InfoMenu name={`the build of ${name}`} info={info} app={bar.about.version} />}
         </span>
@@ -2053,42 +2138,55 @@ export function Build({
           )}
         </dl>
       )}
-      {bar.codeMode && (
-        <section aria-label="Steps" className="flex flex-col gap-2">
-          <Text variant="heading">Steps</Text>
-          {build.steps.length === 0 ? (
-            <p className="text-kumo-subtle">No steps to show.</p>
-          ) : (
-            <ul className="flex flex-col gap-1">
-              {build.steps.map((step, at) => (
-                <li key={`${step.step}-${String(at)}`} className="flex gap-2">
-                  <span>{step.step}</span>
-                  <span className="text-kumo-subtle">{String(Math.round(step.ms / 1000))} s</span>
-                </li>
-              ))}
-            </ul>
+      {active ? (
+        <>
+          <ReloadWhileBuilding />
+          <StateBanner tone="default">
+            <span className={`font-medium ${TONE_COLOR.default}`}>
+              {build.state === "running" ? "This build is running" : "This build waits for its turn"}
+            </span>
+            . Its result shows here when it ends.
+          </StateBanner>
+        </>
+      ) : (
+        <>
+          {bar.codeMode && (
+            <section aria-label="Steps" className="flex flex-col gap-2">
+              <Text variant="heading">Steps</Text>
+              {build.steps.length === 0 ? (
+                <p className="text-kumo-subtle">No steps to show.</p>
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {build.steps.map((step, at) => (
+                    <li key={`${step.step}-${String(at)}`} className="flex gap-2">
+                      <span>{step.step}</span>
+                      <span className="text-kumo-subtle">{String(Math.round(step.ms / 1000))} s</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           )}
-        </section>
+          {build.errors != null && <CheckText>{build.errors}</CheckText>}
+          <Warnings capabilities={capabilities} build={build} warnings={warnings} />
+          <section aria-label="Videos" className="flex flex-col gap-2">
+            <Text variant="heading">Videos</Text>
+            {build.videos.length === 0 ? (
+              <p className="text-kumo-subtle">No videos to show.</p>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {build.videos.map((video) => (
+                  <li key={video.video}>
+                    <Link capabilities={capabilities} {...pageLink(video.link)} className={LINK}>
+                      {video.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
       )}
-      {build.errors != null && <CheckText>{build.errors}</CheckText>}
-      <Warnings capabilities={capabilities} build={build} warnings={warnings} />
-      <section aria-label="Videos" className="flex flex-col gap-2">
-        <Text variant="heading">Videos</Text>
-        {build.videos.length === 0 ? (
-          <p className="text-kumo-subtle">No videos to show.</p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {build.videos.map((video) => (
-              <li key={video.video}>
-                <Link capabilities={capabilities} {...pageLink(video.link)} className={LINK}>
-                  {video.title}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      {active && <p className="text-kumo-subtle">The build is not finished yet.</p>}
     </Shell>
   );
 }
@@ -2360,6 +2458,8 @@ export function Version({
   address,
   version,
   draftName,
+  check,
+  retryable,
   current,
   changes,
   base,
@@ -2368,6 +2468,7 @@ export function Version({
   const [view, setView] = useState<PageView>("changes");
   return (
     <Shell capabilities={capabilities} bar={bar}>
+      {check.state === "building" && <ReloadWhileBuilding />}
       <PageHeader
         title={`Version ${String(version.number)}`}
         below={
@@ -2410,6 +2511,20 @@ export function Version({
       <div className={REVIEW}>
         <div className="flex flex-col gap-4">
           <PageTabs capabilities={capabilities} label="Version views" current={view} tabs={VIEW_TABS} onTab={setView} />
+          {check.state === "building" && (
+            <StateBanner tone="default">
+              <span className={`font-medium ${TONE_COLOR.default}`}>Building this version</span>.
+            </StateBanner>
+          )}
+          {check.state === "none" && (
+            <NoBuildBanner
+              capabilities={capabilities}
+              title="This version has no build"
+              address={address}
+              commit={version.commit}
+              retryable={retryable}
+            />
+          )}
           {view === "videos" ? (
             <VideoList capabilities={capabilities} current={current} codeMode={bar.codeMode} build={false} />
           ) : (

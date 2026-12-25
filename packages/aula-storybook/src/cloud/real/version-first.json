@@ -23,6 +23,8 @@
     "signIn": "/login"
   },
   "address": "test123",
+  "check": { "state": "passed" },
+  "retryable": true,
   "version": {
     "number": 1,
     "title": "aula 0.43.0",

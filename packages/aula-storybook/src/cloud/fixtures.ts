@@ -1179,6 +1179,14 @@ export const commitCodeModeOff: CommitProps = {
     builds: [typicalCommitBuild],
   },
 };
+/** The head of a draft when the server lost what follows the push. */
+export const commitNotBuilt: CommitProps = {
+  ...commitTypicalWriter,
+  name: null,
+  branch: null,
+  info: null,
+  commit: { ...commitTypicalWriter.commit, check: none, videos: [], builds: [] },
+};
 export const commitChanges: CommitProps = { ...commitTypicalWriter, changes: scriptChanges };
 export const commitLongNames: CommitProps = {
   info: INFO,
@@ -1493,6 +1501,11 @@ export const buildBuilding: BuildProps = {
   name: "Add the docs page and its screenshots",
   retryable: false,
 };
+/** A running build outside code mode: what a person sees after Retry. */
+export const buildBuildingPlain: BuildProps = {
+  ...buildBuilding,
+  ...page(inVideos("demo-videos"), { codeMode: false }),
+};
 export const buildLongNames: BuildProps = {
   info: null,
   ...page(inVideos(longAddress), {
@@ -1555,6 +1568,8 @@ export const versionTypicalWriter: VersionProps = {
   address: "demo-videos",
   version: version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2),
   draftName: "Add the doubling example",
+  check: passed,
+  retryable: true,
   current: draftCurrent(DEMO_MAIN, [
     { id: "compound-interest", title: "Compound interest", chapters: ["The doubling example", "The formula"] },
   ]),
@@ -1570,10 +1585,14 @@ export const versionWholeAndRemoved: VersionProps = {
 export const versionNoChange: VersionProps = { ...versionTypicalWriter, changes: noChanges };
 export const versionBuilding: VersionProps = {
   ...versionTypicalWriter,
+  check: building,
+  retryable: false,
   current: null,
   changes: null,
   info: null,
 };
+/** The published version when the server lost what follows the publish. */
+export const versionNotBuilt: VersionProps = { ...versionBuilding, check: none, retryable: true };
 
 // The profile menu's code mode off: the project tabs leave out Code.
 export const projectCodeModeOff: ProjectProps = {
@@ -1984,6 +2003,8 @@ export const designVersion: VersionProps = {
     commit: DEMO_MAIN,
   },
   draftName: LIQUIDITY,
+  check: passed,
+  retryable: true,
   current: liquidityVideos(DEMO_MAIN, 3, "2026-12-21T15:02:00Z"),
   changes: scriptChanges,
   base: { kind: "version", number: 2, commit: DEMO_MAIN },

@@ -206,6 +206,16 @@ impl Server {
         })
     }
 
+    /// The project `id` with the refs that its repository has now, when it is not archived.
+    pub async fn unarchived_now(
+        &self,
+        id: &ProjectId,
+    ) -> Result<Option<Unarchived<Project>>, Failure> {
+        let mut projects = self.unarchived_projects().await?.into_iter();
+        let project = projects.find(|project| project.id == *id);
+        Ok(project.map(|project| project.open(self)).transpose()?.flatten())
+    }
+
     /// The project that `address` opens, when `reader` can read it.
     pub async fn readable(
         &self,

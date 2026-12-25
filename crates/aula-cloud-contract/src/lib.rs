@@ -257,21 +257,13 @@ pub enum Level {
     Admin,
 }
 
-/// Starts a new build of the commit of a build.
+/// Starts a new build of a commit. The commit can have no build when it is the head of a draft or of `main`.
 #[derive(Deserialize, TS)]
 pub struct RetryBuild {
     pub address: String,
     pub commit: String,
-    pub n: f64,
-    pub redirect: AfterRetry,
-}
-
-/// The page to show after a retry.
-#[derive(Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub enum AfterRetry {
-    Build,
-    Commit,
+    /// The page to show while the build runs. `null`: the page of the new build.
+    pub back: Option<String>,
 }
 
 /// Turns code mode on or off.
@@ -1111,7 +1103,7 @@ data! {
         pub check: Check,
         /// The builds of the head commit, newest first.
         pub builds: Vec<BuildRow>,
-        /// Whether the newest build of the commit is ended: Retry is enabled then.
+        /// Whether the newest build of the commit is ended, or the commit has none: Retry is enabled then.
         pub retryable: bool,
         /// The commits that Publish squashes, oldest first.
         pub commits: Vec<Squashed>,
@@ -1159,7 +1151,8 @@ data! {
         pub base: Base,
         /// Null when no build has videos to show.
         pub info: Option<Info>,
-        /// Whether the newest build of the commit is ended: Retry is enabled then.
+        /// Whether the newest build of the commit is ended, or the commit has none and is the head of a draft or of
+        /// `main`: Retry is enabled then.
         pub retryable: bool,
     }
     /// The History tab: the versions of main, newest first.
@@ -1182,6 +1175,10 @@ data! {
         pub version: Version,
         /// The name of the draft that the version published.
         pub draft_name: String,
+        pub check: Check,
+        /// Whether Retry is possible: the newest build of the commit is ended, or the commit has none and is the
+        /// published one.
+        pub retryable: bool,
         /// The videos of the version, or null until its build passes.
         pub current: Option<TabVideos>,
         /// Null until the build passes.

@@ -1,7 +1,7 @@
 // Manim CE's helper functions and constants, for points with two numbers: `bezier`, `paths`,
 // `simple_functions`, the 2D part of `space_ops`, and the constants of `constants.py` that
 // engine.ts does not have.
-import { engine } from "./run-engine.ts";
+import { engine, register } from "./run-engine.ts";
 import { type PathFunc, PI, RIGHT, TAU } from "./engine.ts";
 import type { Point } from "aula-engine";
 import {
@@ -12,7 +12,6 @@ import {
   MED_LARGE_BUFF as ENGINE_MED_LARGE_BUFF,
   MED_SMALL_BUFF as ENGINE_MED_SMALL_BUFF,
   fault,
-  register,
 } from "aula-engine";
 
 // --- constants -------------------------------------------------------------------------

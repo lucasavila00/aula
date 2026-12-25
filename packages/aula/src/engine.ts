@@ -6,7 +6,7 @@
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
 // (manim.ts), AulaVideo and AulaChapter.
 
-import { currentEngine, currentRun, engine, runTex, seededRandom } from "./run-engine.ts";
+import { currentEngine, currentRun, engine, register, runTex, seededRandom } from "./run-engine.ts";
 import {
   AulaError,
   fault,
@@ -23,7 +23,6 @@ import {
   engineCall,
   READING_FORM,
   readingProblem,
-  register,
   type Animation as RawAnimation,
   type Mobject as RawMobject,
   type Rate as RawRate,
