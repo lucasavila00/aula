@@ -2,9 +2,9 @@
 
 ## Decision
 
-Git is the only source of the drafts and the versions: the commits of each draft, each publish and each close. No table is a source of them.
+Git is the only source of the drafts and the versions: the commits of each draft, each publish and each close.
 
-The table [`activity`](../contracts/stored-data.md#activity) is not a source of them. It has a row for each action of a person or an agent, also for a push, a publish and a close. Only the page **Activity** reads it, to show who did what and when.
+The table [`activity`](../contracts/stored-data.md#activity) also has a row for each push, publish and close, as for each other action of a person or an agent. Only the page **Activity** reads it, to show who did what and when.
 
 | Activity        | Where git records it                                                        |
 | --------------- | --------------------------------------------------------------------------- |
