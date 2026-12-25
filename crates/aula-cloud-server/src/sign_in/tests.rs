@@ -106,7 +106,7 @@ async fn newest(server: &Server) -> i64 {
 
 /// Makes the last yes of each sign-in `seconds` older.
 async fn pass(server: &Server, seconds: i64) {
-    sqlx::query("UPDATE sign_ins SET confirmed_at = confirmed_at - ?")
+    sqlx::query("UPDATE sign_ins SET confirmed_at = confirmed_at - $1")
         .bind(seconds)
         .execute(&server.database)
         .await
@@ -231,7 +231,7 @@ impl Keys {
 }
 
 async fn row(server: &Server, id: i64) -> Option<i64> {
-    let row = sqlx::query_scalar("SELECT confirmed_at FROM sign_ins WHERE id = ?").bind(id);
+    let row = sqlx::query_scalar("SELECT confirmed_at FROM sign_ins WHERE id = $1").bind(id);
     row.fetch_optional(&server.database).await.unwrap()
 }
 
@@ -484,7 +484,7 @@ async fn a_sign_in_ends_when_the_person_ends_it_or_does_not_use_it() {
     .execute(&server.database)
     .await
     .unwrap();
-    sqlx::query("UPDATE sign_ins SET person = 'bob' WHERE id = ?")
+    sqlx::query("UPDATE sign_ins SET person = 'bob' WHERE id = $1")
         .bind(keys.ids[1])
         .execute(&server.database)
         .await

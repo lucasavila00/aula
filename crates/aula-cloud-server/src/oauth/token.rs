@@ -18,13 +18,11 @@ use url::{Url, form_urlencoded};
 use super::client::Client;
 use super::{NOT_KEPT, OAuthError, read};
 use crate::server::Server;
-use crate::session::{id_of, now, random};
+use crate::session::{id_of, random};
 use crate::sign_in::Renewed;
 
 /// An access token lasts one hour. A refresh token has no end of its own.
 const ACCESS_SECONDS: i64 = 3600;
-/// How long a client that lost the answer of a refresh can send the same refresh token again.
-const AGAIN_SECONDS: i64 = 60;
 
 type Form = HashMap<String, String>;
 
@@ -143,12 +141,11 @@ async fn of_code(
     let code = form.get("code");
     let code =
         code.ok_or_else(|| OAuthError::new("invalid_request", "Authorization code is required"))?;
-    let (code, now) = (id_of(code), now()?);
+    let code = id_of(code);
     let grant = sqlx::query!(
         "SELECT id, client, redirect_uri, scope, code_challenge, code_used FROM oauth_grants
-           WHERE code = ? AND (code_used = 1 OR code_ends > ?)",
+           WHERE code = $1 AND (code_used OR code_ends > now())",
         code,
-        now,
     )
     .fetch_optional(&server.database)
     .await?;
@@ -158,7 +155,7 @@ async fn of_code(
     if grant.client != client.key {
         return refused("Client ID mismatch");
     }
-    if grant.code_used != 0 {
+    if grant.code_used {
         server.end(grant.id).await?;
         return refused(CODE_USED);
     }
@@ -182,7 +179,7 @@ async fn of_code(
     let kept_refresh = id_of(&refresh);
     let mut change = server.database.begin().await?;
     let moved = sqlx::query!(
-        "UPDATE oauth_grants SET code_used = 1 WHERE id = ? AND code_used = 0",
+        "UPDATE oauth_grants SET code_used = TRUE WHERE id = $1 AND NOT code_used",
         grant.id,
     )
     .execute(&mut *change)
@@ -194,18 +191,18 @@ async fn of_code(
         return refused(CODE_USED);
     }
     sqlx::query!(
-        r#"INSERT INTO oauth_refresh_tokens (id, "grant") VALUES (?, ?)"#,
+        r#"INSERT INTO oauth_refresh_tokens (id, "grant") VALUES ($1, $2)"#,
         kept_refresh,
         grant.id,
     )
     .execute(&mut *change)
     .await?;
-    let (kept_access, access_ends) = (id_of(&access), now + ACCESS_SECONDS);
+    let kept_access = id_of(&access);
     sqlx::query!(
-        r#"INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES (?, ?, ?)"#,
+        r#"INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES ($1, $2, now() + make_interval(secs => $3::BIGINT))"#,
         kept_access,
         grant.id,
-        access_ends,
+        ACCESS_SECONDS,
     )
     .execute(&mut *change)
     .await?;
@@ -235,7 +232,7 @@ async fn renewed(server: &Arc<Server>, sign_in: i64) -> Result<(), OAuthError> {
 
 /// New tokens for a refresh token.
 ///
-/// The newest refresh token works, and also the one before it for `AGAIN_SECONDS`. When that one comes
+/// The newest refresh token works, and also the one before it for 60 seconds, for a client that lost the answer. When that one comes
 /// again, its new tokens take the place of those that it gave before. Each other one is old: when it
 /// comes, two clients have the tokens of one sign-in, and the sign-in ends.
 async fn of_refresh(
@@ -249,27 +246,31 @@ async fn of_refresh(
     let given = id_of(given);
     let refused = |reason: &str| OAuthError::new("invalid_grant", reason);
     let unknown = || refused("Invalid refresh token");
-    let id = sqlx::query_scalar!(r#"SELECT "grant" FROM oauth_refresh_tokens WHERE id = ?"#, given)
+    let id = sqlx::query_scalar!(r#"SELECT "grant" FROM oauth_refresh_tokens WHERE id = $1"#, given)
         .fetch_optional(&server.database)
         .await?;
-    renewed(server, id.ok_or_else(unknown)?).await?;
+    let id = id.ok_or_else(unknown)?;
+    renewed(server, id).await?;
 
-    // IMMEDIATE: two refreshes with the same token do not read the same state of it.
-    let mut change = server.database.begin_with("BEGIN IMMEDIATE").await?;
-    let now = now()?;
-    let grant = sqlx::query!(
-        r#"SELECT oauth_grants.id, client, scope, accepted_until
-             FROM oauth_refresh_tokens JOIN oauth_grants ON oauth_grants.id = "grant"
-             WHERE oauth_refresh_tokens.id = ?"#,
-        given,
-    )
-    .fetch_optional(&mut *change)
-    .await?;
+    // One refresh of a grant at a time. The token is read after the lock: two refreshes with the same token do not
+    // read the same state of it.
+    let mut change = server.database.begin().await?;
+    let grant =
+        sqlx::query!("SELECT id, client, scope FROM oauth_grants WHERE id = $1 FOR UPDATE", id)
+            .fetch_optional(&mut *change)
+            .await?;
     let grant = grant.ok_or_else(unknown)?;
     if grant.client != client.key {
         return Err(refused("Client ID mismatch"));
     }
-    if grant.accepted_until.is_some_and(|until| until <= now) {
+    let given_now = sqlx::query!(
+        r#"SELECT accepted_until IS NOT NULL AS "again!", COALESCE(accepted_until <= now(), FALSE) AS "old!"
+             FROM oauth_refresh_tokens WHERE id = $1"#,
+        given,
+    )
+    .fetch_one(&mut *change)
+    .await?;
+    if given_now.old {
         change.rollback().await?;
         server.end(grant.id).await?;
         return Err(refused("The refresh token was used before: sign in again"));
@@ -277,39 +278,35 @@ async fn of_refresh(
     let scope = scope(form, &grant.scope)?;
     let (refresh, access) = (random()?, random()?);
     let (kept_refresh, kept_access) = (id_of(&refresh), id_of(&access));
-    let access_ends = now + ACCESS_SECONDS;
-    let again = grant.accepted_until.is_some();
     sqlx::query!(
-        r#"DELETE FROM oauth_tokens WHERE expires_at <= ? OR ("grant" = ? AND ?)"#,
-        now,
+        r#"DELETE FROM oauth_tokens WHERE expires_at <= now() OR ("grant" = $1 AND $2)"#,
         grant.id,
-        again,
+        given_now.again,
     )
     .execute(&mut *change)
     .await?;
-    let until = now + AGAIN_SECONDS;
     sqlx::query!(
         r#"UPDATE oauth_refresh_tokens
-             SET accepted_until = CASE id WHEN ? THEN COALESCE(accepted_until, ?) ELSE 0 END
-             WHERE "grant" = ?"#,
+             SET accepted_until = CASE id WHEN $1 THEN COALESCE(accepted_until, now() + interval '60 seconds')
+               ELSE '-infinity' END
+             WHERE "grant" = $2"#,
         given,
-        until,
         grant.id,
     )
     .execute(&mut *change)
     .await?;
     sqlx::query!(
-        r#"INSERT INTO oauth_refresh_tokens (id, "grant") VALUES (?, ?)"#,
+        r#"INSERT INTO oauth_refresh_tokens (id, "grant") VALUES ($1, $2)"#,
         kept_refresh,
         grant.id,
     )
     .execute(&mut *change)
     .await?;
     sqlx::query!(
-        r#"INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES (?, ?, ?)"#,
+        r#"INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES ($1, $2, now() + make_interval(secs => $3::BIGINT))"#,
         kept_access,
         grant.id,
-        access_ends,
+        ACCESS_SECONDS,
     )
     .execute(&mut *change)
     .await?;
@@ -323,8 +320,8 @@ async fn end(server: &Server, client: &Client, token: &str) -> Result<(), OAuthE
     let token = id_of(token);
     let owner = sqlx::query_scalar!(
         r#"SELECT client FROM oauth_grants WHERE id IN
-             (SELECT "grant" FROM oauth_refresh_tokens WHERE id = ?1
-              UNION SELECT "grant" FROM oauth_tokens WHERE id = ?1)"#,
+             (SELECT "grant" FROM oauth_refresh_tokens WHERE id = $1
+              UNION SELECT "grant" FROM oauth_tokens WHERE id = $1)"#,
         token,
     )
     .fetch_optional(&server.database)
@@ -334,12 +331,12 @@ async fn end(server: &Server, client: &Client, token: &str) -> Result<(), OAuthE
     }
     sqlx::query!(
         r#"DELETE FROM sign_ins
-             WHERE id IN (SELECT "grant" FROM oauth_refresh_tokens WHERE id = ?)"#,
+             WHERE id IN (SELECT "grant" FROM oauth_refresh_tokens WHERE id = $1)"#,
         token,
     )
     .execute(&server.database)
     .await?;
-    sqlx::query!("DELETE FROM oauth_tokens WHERE id = ?", token).execute(&server.database).await?;
+    sqlx::query!("DELETE FROM oauth_tokens WHERE id = $1", token).execute(&server.database).await?;
     Ok(())
 }
 

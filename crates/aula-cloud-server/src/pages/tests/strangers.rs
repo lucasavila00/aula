@@ -780,7 +780,7 @@ impl Finance {
         let build = BuildId::of(&id, &self.main, 1);
         sqlx::query(
             r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at)
-               SELECT ?, ?, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at FROM builds WHERE id = ?"#,
+               SELECT $1, $2, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at FROM builds WHERE id = $3"#,
         )
         .bind(&build)
         .bind(&id)

@@ -30,8 +30,8 @@ impl fmt::Display for Down {
 
 impl Error for Down {}
 
-/// An error that no route handles. A request gets 503 for `Down` and 500 for each other one, and the log of the
-/// server gets the error. A visit of the web app gets it on the error page.
+/// An error that no route handles. A request gets 503 for `Down`, 409 when another change came at the same time, and
+/// 500 for each other one. The log of the server gets the error. A visit of the web app gets it on the error page.
 #[derive(Debug)]
 pub struct Failure(pub Box<dyn Error + Send + Sync>);
 
@@ -53,11 +53,25 @@ impl Failure {
         eprintln!("aula-cloud error: {self}");
         match self.0.downcast_ref::<Down>() {
             Some(down) => (StatusCode::SERVICE_UNAVAILABLE, down.again.clone()),
+            None if self.is_overtaken() => (
+                StatusCode::CONFLICT,
+                "another change came at the same time, and nothing of this one is kept: try again".to_owned(),
+            ),
             None => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "aula-cloud failed: its log has the error".to_owned(),
             ),
         }
+    }
+}
+
+impl Failure {
+    /// Whether Postgres refused the transaction because of another one: a row that is there already, or two
+    /// transactions that wait for each other.
+    fn is_overtaken(&self) -> bool {
+        let code = self.0.downcast_ref::<sqlx::Error>();
+        let code = code.and_then(|error| error.as_database_error()?.code());
+        matches!(code.as_deref(), Some("23505" | "40P01"))
     }
 }
 

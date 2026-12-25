@@ -14,13 +14,14 @@ use aula_cloud_contract::{
 use aula_contract::{Snapshot, SnapshotVideo, Starts};
 use aula_git_server::{CommitId, DraftState, Version};
 use aula_site::snapshot::{Place, find_paragraph, paragraph_at, paragraph_instead, paragraphs};
-use sqlx::{Result, SqliteConnection};
+use chrono::{DateTime, Utc};
+use sqlx::{PgConnection, Result};
 use uuid::Uuid;
 
 use crate::activity::{Action, Actor, OnVideo, platform, record};
 use crate::answer::Failure;
 use crate::pages::changes::Before;
-use crate::pages::view::{Project, video_at};
+use crate::pages::view::{Project, iso, video_at};
 use crate::paging::page;
 use crate::people::PersonId;
 use crate::projects::{ProjectId, Unarchived};
@@ -38,7 +39,7 @@ struct Row {
     /// The email of the person who wrote it.
     person: String,
     platform: String,
-    created_at: String,
+    created_at: DateTime<Utc>,
 }
 
 impl Row {
@@ -73,7 +74,7 @@ impl From<Row> for Comment {
     fn from(row: Row) -> Self {
         let Row { id, video, chapter, sentence, text, person, created_at, .. } = row;
         let platform = platform(&row.platform);
-        Self { id, video, chapter, sentence, text, person, platform, time: created_at }
+        Self { id, video, chapter, sentence, text, person, platform, time: iso(created_at) }
     }
 }
 
@@ -83,7 +84,7 @@ macro_rules! comments {
         sqlx::query_as!(
             Row,
             r#"SELECT id, video, chapter, number, sentence, text,
-                 (SELECT email FROM people WHERE people.id = created_by) AS "person!: String",
+                 (SELECT email FROM people WHERE people.id = created_by) AS "person!",
                  platform, created_at FROM comments "#
                 + $end,
             $($value),+
@@ -246,16 +247,16 @@ pub fn sentences_of(video: SaidVideo<'_>) -> Vec<VideoSentence> {
 
 /// Closes the open comments in the list of the draft that the commit `version` of `main` published.
 pub async fn close_fixed(
-    database: &mut SqliteConnection,
+    database: &mut PgConnection,
     project: &ProjectId,
     draft: &str,
     version: &str,
 ) -> Result<()> {
     sqlx::query!(
-        "UPDATE comments SET closed_in = ?3, closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        "UPDATE comments SET closed_in = $3, closed_at = now()
          WHERE closed_at IS NULL AND archived_at IS NULL
-           AND id IN (SELECT comment FROM fixes WHERE project = ?1 AND branch = ?2)",
-        project,
+           AND id IN (SELECT comment FROM fixes WHERE project = $1 AND branch = $2)",
+        project.key(),
         draft,
         version,
     )
@@ -267,9 +268,9 @@ pub async fn close_fixed(
 impl Server {
     async fn open_rows(&self, project: &ProjectId) -> Result<Vec<Row>> {
         let rows = comments!(
-            "WHERE project = ? AND closed_at IS NULL AND archived_at IS NULL
+            "WHERE project = $1 AND closed_at IS NULL AND archived_at IS NULL
              ORDER BY created_at, id",
-            project,
+            project.key(),
         );
         rows.fetch_all(&self.database).await
     }
@@ -322,10 +323,10 @@ impl Server {
         };
         let Some(ClosedPage { cursor }) = shown else {
             let counts = sqlx::query!(
-                "SELECT video, COUNT(*) AS count FROM comments
-                 WHERE project = ? AND closed_at IS NOT NULL AND archived_at IS NULL
+                "SELECT video, COUNT(*) AS \"count!\" FROM comments
+                 WHERE project = $1 AND closed_at IS NOT NULL AND archived_at IS NULL
                  GROUP BY video",
-                project.id,
+                project.id.key(),
             );
             let counts = counts.fetch_all(&self.database).await?;
             let count: i64 = counts.iter().filter(|one| has(&one.video)).map(|one| one.count).sum();
@@ -333,13 +334,13 @@ impl Server {
         };
         let rows = sqlx::query!(
             r#"SELECT id, video, chapter, number, sentence, text,
-                 (SELECT email FROM people WHERE people.id = created_by) AS "person!: String",
+                 (SELECT email FROM people WHERE people.id = created_by) AS "person!",
                  platform, created_at, closed_at AS "closed_at!", closed_in, closed_text,
-                 (SELECT email FROM people WHERE people.id = closed_by) AS "closed_by: String"
+                 (SELECT email FROM people WHERE people.id = closed_by) AS closed_by
                FROM comments
-               WHERE project = ? AND closed_at IS NOT NULL AND archived_at IS NULL
+               WHERE project = $1 AND closed_at IS NOT NULL AND archived_at IS NULL
                ORDER BY closed_at DESC, id"#,
-            project.id,
+            project.id.key(),
         );
         let rows = rows.fetch_all(&self.database).await?;
         let versions = project.versions()?;
@@ -370,7 +371,7 @@ impl Server {
                 created_at: row.created_at,
             };
             let comment = comment.placed(said, None);
-            items.push(ClosedComment { comment, answer, closed: row.closed_at });
+            items.push(ClosedComment { comment, answer, closed: iso(row.closed_at) });
         }
         let count = items.len();
         let page = page(cursor, CLOSED_OF_PAGE, count, |range| {
@@ -409,10 +410,10 @@ impl Server {
     /// The comments that the draft `branch` fixes.
     pub async fn fixes(&self, project: &ProjectId, branch: &str) -> Result<Vec<Comment>> {
         let rows = comments!(
-            "WHERE id IN (SELECT comment FROM fixes WHERE project = ? AND branch = ?)
+            "WHERE id IN (SELECT comment FROM fixes WHERE project = $1 AND branch = $2)
                AND archived_at IS NULL
              ORDER BY created_at, id",
-            project,
+            project.key(),
             branch,
         );
         let rows = rows.fetch_all(&self.database).await?;
@@ -472,10 +473,10 @@ impl Server {
         // the closed ones in `closed_comments`.
         let closed_in = version.filter(|_| video.is_none());
         let fixed = comments!(
-            "WHERE id IN (SELECT comment FROM fixes WHERE project = ? AND branch = ?)
-               AND archived_at IS NULL AND (closed_at IS NULL OR closed_in = ?)
+            "WHERE id IN (SELECT comment FROM fixes WHERE project = $1 AND branch = $2)
+               AND archived_at IS NULL AND (closed_at IS NULL OR closed_in = $3)
              ORDER BY created_at, id",
-            project.id,
+            project.id.key(),
             branch,
             closed_in,
         );
@@ -564,16 +565,16 @@ impl Server {
         sqlx::query!(
             r#"INSERT INTO comments
                  (id, project, video, chapter, number, sentence, "commit", text, created_by, platform, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"#,
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())"#,
             id,
-            project.id,
+            project.id.key(),
             video,
             chapter,
             number,
             sentence,
             commit,
             text,
-            by.person,
+            by.person.key(),
             platform,
         )
         .execute(&mut *change)
@@ -593,20 +594,20 @@ impl Server {
         person: &PersonId,
     ) -> Result<(), Failure> {
         let comment = sqlx::query!(
-            r#"SELECT video, "commit" FROM comments WHERE id = ? AND project = ?"#,
+            r#"SELECT video, "commit" FROM comments WHERE id = $1 AND project = $2"#,
             id,
-            project.id,
+            project.id.key(),
         );
         let Some(comment) = comment.fetch_optional(&self.database).await? else { return Ok(()) };
         let on = self.on_comment(project, id, &comment.video, &comment.commit).await?;
         let mut change = self.database.begin().await?;
         let closed = sqlx::query!(
-            "UPDATE comments SET closed_by = ?, closed_text = ?, closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-             WHERE id = ? AND project = ? AND closed_at IS NULL AND archived_at IS NULL",
-            person,
+            "UPDATE comments SET closed_by = $1, closed_text = $2, closed_at = now()
+             WHERE id = $3 AND project = $4 AND closed_at IS NULL AND archived_at IS NULL",
+            person.key(),
             text,
             id,
-            project.id,
+            project.id.key(),
         )
         .execute(&mut *change)
         .await?;
@@ -644,7 +645,11 @@ impl Server {
     ) -> Result<Result<(), &'a str>> {
         let project = &project.id;
         let mut change = self.database.begin().await?;
-        sqlx::query!("DELETE FROM fixes WHERE project = ? AND branch = ?", project, branch)
+        // Two lists at the same time would mix.
+        sqlx::query!("SELECT id FROM projects WHERE id = $1 FOR UPDATE", project.key())
+            .execute(&mut *change)
+            .await?;
+        sqlx::query!("DELETE FROM fixes WHERE project = $1 AND branch = $2", project.key(), branch)
             .execute(&mut *change)
             .await?;
         for id in ids {
@@ -671,16 +676,16 @@ fn on_video(project: &Project, video: &str, video_title: String, id: &str) -> On
 /// Adds a comment of the project to the list of a draft. `false` when the project has no such comment, or
 /// the list has it.
 async fn add_fix(
-    database: &mut SqliteConnection,
+    database: &mut PgConnection,
     project: &ProjectId,
     branch: &str,
     id: &str,
 ) -> Result<bool> {
     let added = sqlx::query!(
         "INSERT INTO fixes (project, branch, comment)
-         SELECT ?1, ?2, id FROM comments
-           WHERE id = ?3 AND project = ?1 AND archived_at IS NULL ON CONFLICT DO NOTHING",
-        project,
+         SELECT $1, $2, id FROM comments
+           WHERE id = $3 AND project = $1 AND archived_at IS NULL ON CONFLICT DO NOTHING",
+        project.key(),
         branch,
         id,
     )

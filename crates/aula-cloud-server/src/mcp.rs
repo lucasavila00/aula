@@ -958,8 +958,7 @@ fn building(build: &Build) -> String {
         BuildState::Queued => "in the queue",
         _ => build.step.as_deref().unwrap_or("starting"),
     };
-    let since = DateTime::parse_from_rfc3339(&build.created_at)
-        .map_or(0, |at| Utc::now().signed_duration_since(at).num_seconds());
+    let since = Utc::now().signed_duration_since(build.created_at).num_seconds();
     format!("building: {doing}, {since} s")
 }
 

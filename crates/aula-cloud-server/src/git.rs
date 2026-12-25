@@ -20,13 +20,11 @@ use crate::people::PersonId;
 use crate::projects::{ProjectId, Unarchived};
 use crate::records::build_name;
 use crate::server::Server;
-use crate::session::{id_of, now, random};
+use crate::session::{id_of, random};
 use crate::sign_in::Renewed;
 
 /// The start of the ref of a draft.
 const BRANCH: &str = "refs/heads/";
-/// How long a token of `remote` works: one hour.
-const TOKEN_SECONDS: i64 = 3600;
 
 /// The answer of a path of git.
 pub async fn answer(app: WebApp, (): (), request: Request, _: FilePath) -> Response {
@@ -64,23 +62,22 @@ impl Host for Git {
 }
 
 impl Server {
-    /// A new write token of the repository of a project: a key of a sign-in.
+    /// A new write token of the repository of a project: a key of a sign-in. It works for one hour.
     pub async fn git_token(
         &self,
         project: &Unarchived<Project>,
         sign_in: i64,
     ) -> Result<String, Failure> {
-        let (token, now) = (random()?, now()?);
-        let (id, expires_at) = (id_of(&token), now + TOKEN_SECONDS);
-        sqlx::query!("DELETE FROM git_tokens WHERE expires_at <= ?", now)
+        let token = random()?;
+        let id = id_of(&token);
+        sqlx::query!("DELETE FROM git_tokens WHERE expires_at <= now()")
             .execute(&self.database)
             .await?;
         sqlx::query!(
-            "INSERT INTO git_tokens (id, sign_in, project, expires_at) VALUES (?, ?, ?, ?)",
+            "INSERT INTO git_tokens (id, sign_in, project, expires_at) VALUES ($1, $2, $3, now() + interval '1 hour')",
             id,
             sign_in,
-            project.id,
-            expires_at,
+            project.id.key(),
         )
         .execute(&self.database)
         .await?;
@@ -96,12 +93,11 @@ impl Server {
         let Some(owner) = self.owner(address).await? else { return Ok(Access::Missing) };
         let Some(token) = token else { return Ok(Access::Expired) };
         let Some(project) = owner.open() else { return Ok(Access::Archived) };
-        let (id, now) = (id_of(token), now()?);
+        let id = id_of(token);
         let sign_in = sqlx::query_scalar!(
-            "SELECT sign_in FROM git_tokens WHERE id = ? AND project = ? AND expires_at > ?",
+            "SELECT sign_in FROM git_tokens WHERE id = $1 AND project = $2 AND expires_at > now()",
             id,
-            project.id,
-            now,
+            project.id.key(),
         )
         .fetch_optional(&self.database)
         .await?;

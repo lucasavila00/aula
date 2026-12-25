@@ -193,7 +193,7 @@ impl Install {
         let id = BuildId::of(&project, commit, 1);
         sqlx::query(
             r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at)
-               VALUES (?, ?, ?, ?, 1, 'passed', ?, 'ana', 'mcp', ?, ?)"#,
+               VALUES ($1, $2, $3, $4, 1, 'passed', $5, 'ana', 'mcp', $6, $7)"#,
         )
         .bind(&id)
         .bind(&project)
@@ -898,7 +898,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     install.sql("UPDATE comments SET closed_at = NULL, closed_in = NULL").await;
     install.server.follow_lost().await.unwrap();
     let closed: Vec<(String, Option<String>)> =
-        sqlx::query_as("SELECT id, closed_by FROM comments WHERE closed_in = ?")
+        sqlx::query_as("SELECT id, closed_by FROM comments WHERE closed_in = $1")
             .bind(&main)
             .fetch_all(&install.server.database)
             .await
@@ -1765,7 +1765,7 @@ async fn the_addresses_of_a_project() {
     // Back to the first address: no new row, and the other one stays.
     assert_eq!(rename("money-course", "finance", "/").await, (SEE, json!("/")));
     let rows: Vec<(String, bool)> = sqlx::query_as(
-        "SELECT address, main FROM project_addresses WHERE project = ? ORDER BY address",
+        "SELECT address, main FROM project_addresses WHERE project = $1 ORDER BY address",
     )
     .bind(finance.as_str())
     .fetch_all(&install.server.database)
