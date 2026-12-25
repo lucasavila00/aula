@@ -326,15 +326,14 @@ async fn copy_to_main(
     Ok(Ok(true))
 }
 
-/// The build `id` when it is ended. When the server stops or the queue is paused, a build that waits comes as it is.
+/// The build `id` when it is ended. When the server stops, a build that waits comes as it is: the next server makes it.
 pub async fn ended(server: &Server, id: &BuildId) -> Result<Build, Failure> {
     let stopping = server.stopping.subscribe();
     loop {
         let stops = *stopping.borrow();
         let build = server.build(id).await?;
         let build = build.ok_or_else(|| format!("there is no build {}", id.key()))?;
-        let waits = build.state == BuildState::Queued;
-        if !build.is_active() || waits && (stops || queue::paused(server).await?.is_some()) {
+        if !build.is_active() || (stops && build.state == BuildState::Queued) {
             return Ok(build);
         }
         sleep(LOOK).await;

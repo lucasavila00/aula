@@ -402,7 +402,6 @@ test("the log of a build: a request that fails changes nothing, and an error of 
     subject: "Add the docs page",
     attempts: [],
     retryable: false,
-    paused: null,
   };
   /** The parts of the log, by the place where they start. The build ends when the page has the second one. */
   const parts: Record<string, BuildLog["lines"]> = {

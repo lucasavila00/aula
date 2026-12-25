@@ -1,14 +1,13 @@
 // The lists of the builds, and the queue. In a list, a commit is one row, with its newest build.
 import type { Capabilities } from "@beff/diy";
-import { Button, Empty, LayerCard, Link, Table, Text } from "@cloudflare/kumo";
-import { ClockIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react";
-import { Link as InertiaLink, navigate, useAction } from "aula-inertia/react";
+import { Empty, LayerCard, Link, Table, Text } from "@cloudflare/kumo";
+import { ClockIcon } from "@phosphor-icons/react";
+import { Link as InertiaLink, navigate } from "aula-inertia/react";
 import type { ReactNode } from "react";
 
 import { BuildMenu } from "./active-build.tsx";
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { FactsLine } from "./facts-line.tsx";
-import { QueuePaused } from "./queue-paused.tsx";
 import type { BuildsProps, ListedBuild, QueuedBuild } from "./generated/contract.ts";
 import { BranchRef, BuildState, CommitRef, StateIcon, stateText, WarningCount } from "./git-parts.tsx";
 import { LocalTime } from "./local-time.tsx";
@@ -292,31 +291,7 @@ export function BranchBuilds({
 /** The page of the queue. */
 const BUILDS = "/builds";
 
-/** The button that pauses or continues the queue. */
-function PauseButton({
-  capabilities,
-  paused,
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly paused: boolean;
-}) {
-  const pause = useAction(capabilities, "/actions/queue/pause");
-  const Icon = paused ? PlayIcon : PauseIcon;
-  return (
-    <Button
-      variant="secondary"
-      size="sm"
-      icon={<Icon size={14} aria-hidden="true" />}
-      loading={pause.pending}
-      onClick={() => void pause.submit({ paused: !paused })}
-    >
-      {paused ? "Continue" : "Pause"}
-    </Button>
-  );
-}
-
-/** The queue, then the builds that ended, of all the projects. There is no queue when no build runs or waits and no person
- * paused it. */
+/** The queue, then the builds that ended, of all the projects. With no build that runs or waits, there is no queue. */
 export function QueueAndBuilds({
   capabilities,
   queue,
@@ -324,55 +299,46 @@ export function QueueAndBuilds({
 }: Pick<BuildsProps, "queue" | "builds"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
 }) {
-  const { paused } = queue;
-  if (queue.builds.length === 0 && paused == null) {
-    return <BuildsPage capabilities={capabilities} builds={builds} address={null} />;
-  }
+  if (queue.builds.length === 0) return <BuildsPage capabilities={capabilities} builds={builds} address={null} />;
   // A reload gives the first page of the builds, so the other pages load only the queue again.
   const only = builds.previousCursor == null ? null : ["queue"];
   return (
     <>
       <ReloadWhileBuilding key={String(only)} only={only} />
       <section aria-label="Queue" className="flex flex-col gap-2">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <Text variant="heading" as="h2">
             Queue
           </Text>
-          <span className="ml-auto">
-            <Text variant="secondary" as="span">
-              {queue.inUse} of {plural(queue.places, "place", "places")} in use
-            </Text>
-          </span>
-          <PauseButton capabilities={capabilities} paused={paused != null} />
+          <Text variant="secondary" as="span">
+            {queue.inUse} of {plural(queue.places, "place", "places")} in use
+          </Text>
         </div>
-        {paused != null && <QueuePaused by={paused} />}
-        {queue.builds.length > 0 && (
-          <BuildsTable scope="all" menus>
-            {queue.builds.map((queued, at) =>
-              queued.kind === "shown" ? (
-                <BuildItem
-                  key={queued.build.id}
-                  capabilities={capabilities}
-                  build={queued.build}
-                  scope="all"
-                  attempts={queued.build.n}
-                  menu={
-                    <BuildMenu
-                      capabilities={capabilities}
-                      name={queued.build.subject}
-                      build={queued.build}
-                      archived={queued.archived}
-                      back={BUILDS}
-                      afterRestart={BUILDS}
-                    />
-                  }
-                />
-              ) : (
-                <HiddenItem key={at} build={queued} />
-              ),
-            )}
-          </BuildsTable>
-        )}
+        <BuildsTable scope="all" menus>
+          {queue.builds.map((queued, at) =>
+            queued.kind === "shown" ? (
+              <BuildItem
+                key={queued.build.id}
+                capabilities={capabilities}
+                build={queued.build}
+                scope="all"
+                attempts={queued.build.n}
+                menu={
+                  <BuildMenu
+                    capabilities={capabilities}
+                    name={queued.build.subject}
+                    build={queued.build}
+                    archived={queued.archived}
+                    back={BUILDS}
+                    afterRestart={BUILDS}
+                  />
+                }
+              />
+            ) : (
+              <HiddenItem key={at} build={queued} />
+            ),
+          )}
+        </BuildsTable>
       </section>
       <section aria-label="Builds" className="flex flex-col gap-2">
         <Text variant="heading" as="h2">

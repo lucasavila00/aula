@@ -45,7 +45,7 @@ use crate::server::Server;
 use crate::sign_in::Person;
 use crate::stored::{BuildResult, End, Said, StepTime};
 use crate::threads::Write;
-use crate::{builds, card, limits, queue};
+use crate::{builds, card, limits};
 
 const ADDRESS_RULE: &str =
     "An address has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
@@ -602,13 +602,9 @@ impl Tools {
         let result = server.result(&build).await?;
         let (address, id) = (&project.address, build.name(&project.address));
         if build.is_active() {
-            let why = match queue::paused(server).await? {
-                Some(DoneBy { person, .. }) => format!(
-                    "{person} paused the queue. It starts by itself when a person continues the queue in the web app"
-                ),
-                None => "the app stops, for example in a deploy. It starts by itself when the app is on again".to_owned(),
-            };
-            return Ok(Ok(format!("the build {id} waits: {why}: call list, and do not retry it")));
+            return Ok(Ok(format!(
+                "the build {id} waits: the app stops, for example in a deploy. It starts by itself when the app is on again: call list, and do not retry it"
+            )));
         }
         let of = format!("build {} of {address}@{}", build.n, build.commit);
         if let Some(BuildResult { end: End::Passed { videos, .. }, .. }) = &result {

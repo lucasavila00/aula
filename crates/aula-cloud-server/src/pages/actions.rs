@@ -5,11 +5,11 @@
 
 use aula_cloud_contract::{
     ArchiveProject, BranchPath, BuildPath, BuildState, CloseComment, CloseDraft, CommitVideoPath,
-    CreateProject, MoveBuildToTop, PauseQueue, ProjectErrors, ProjectPath, PublishDraft,
-    RenameDraft, RenameProject, RestartBuild, RetryBuild, SetCodeMode, SetLevel, SetShowArchived,
-    SetVisibility, ShowActivity, ShowBuilds, ShowClosedComments, ShowCommits, ShowPeople,
-    ShowProjects, ShowWarnings, StartThread, StopBuild, TextErrors, ThreadChange, VideoPath,
-    VideoQuery, WriteComment, WriteMessage, is_page,
+    CreateProject, MoveBuildToTop, ProjectErrors, ProjectPath, PublishDraft, RenameDraft,
+    RenameProject, RestartBuild, RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility,
+    ShowActivity, ShowBuilds, ShowClosedComments, ShowCommits, ShowPeople, ShowProjects,
+    ShowWarnings, StartThread, StopBuild, TextErrors, ThreadChange, VideoPath, VideoQuery,
+    WriteComment, WriteMessage, is_page,
 };
 use aula_diagnostic::plural;
 use aula_git_server::{CommitId, Error, Publish as Publishing};
@@ -544,22 +544,6 @@ pub async fn move_to_top(
     let (_, build) = at(&view, &BuildPath { address, commit, n }).await?;
     queue::move_to_top(&app.server, &build, Actor::web(&view.person.id)).await?;
     Ok(redirect(back))
-}
-
-/// Pauses the queue of the builds, or continues it.
-pub async fn pause_queue(
-    app: WebApp,
-    view: View,
-    _: Request,
-    body: PauseQueue,
-) -> Result<Reply, Reply> {
-    let by = Actor::web(&view.person.id);
-    if body.paused {
-        queue::pause(&app.server, by).await?;
-    } else {
-        queue::resume(&app.server, by).await?;
-    }
-    Ok(redirect(aula_cloud_contract::BUILDS.href(&(), &())))
 }
 
 /// Stops a build, and starts the next one of its commit.

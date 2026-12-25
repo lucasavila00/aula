@@ -87,7 +87,6 @@ impl Origins {
             STOP_BUILD: action_handler(actions::stop),
             RESTART_BUILD: action_handler(actions::restart),
             MOVE_BUILD_TO_TOP: action_handler(actions::move_to_top),
-            PAUSE_QUEUE: action_handler(actions::pause_queue),
             SET_CODE_MODE: action_handler(actions::code_mode),
             SET_SHOW_ARCHIVED: action_handler(actions::show_archived),
             SIGN_OUT: action_handler(session::sign_out),

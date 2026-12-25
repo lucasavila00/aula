@@ -307,13 +307,6 @@ pub struct MoveBuildToTop {
     pub back: String,
 }
 
-/// Pauses the queue of the builds, or continues it, and shows the page of the queue. While it is paused, no new build
-/// starts, and those that run continue.
-#[derive(Deserialize, TS)]
-pub struct PauseQueue {
-    pub paused: bool,
-}
-
 /// Turns code mode on or off.
 #[derive(Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -696,8 +689,6 @@ data! {
         pub places: u32,
         /// How many builds run.
         pub in_use: usize,
-        /// Who paused the queue. Null: it is not paused.
-        pub paused: Option<DoneBy>,
         /// Those that run, then those that wait, in the order in which they start.
         pub builds: Vec<QueuedBuild>,
     }
@@ -1468,8 +1459,6 @@ data! {
         pub info: Option<Info>,
         /// Whether the newest build of the commit is ended: Retry is enabled then.
         pub retryable: bool,
-        /// Who paused the queue in which the build waits. Null: it does not wait, or the queue is not paused.
-        pub paused: Option<DoneBy>,
     }
     /// The consent page of the OAuth server of the MCP clients: the name that the client registered (not
     /// verified), the host that gets the tokens, whether that host is this computer, and the handle that

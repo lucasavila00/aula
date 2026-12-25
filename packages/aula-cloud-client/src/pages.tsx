@@ -94,7 +94,6 @@ import {
 import { Annotations, DraftErrors } from "./annotations.tsx";
 import { BuildReport } from "./build-report.tsx";
 import { DoneBy, Person } from "./done-by.tsx";
-import { QueuePaused } from "./queue-paused.tsx";
 import { BranchBuilds, BuildsList, BuildTime, QueueAndBuilds } from "./builds-table.tsx";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar } from "./top-bar.tsx";
@@ -2110,7 +2109,7 @@ function BuiltVideos({
 }
 
 /** The page of one build. For the person, the build is one item: its draft or its version, its state, its errors, its
- * warnings, its videos, **Ask agent**, and one Retry that builds the commit again, or Stop, Restart and Move to top while it is not ended. Code mode adds the commit, the branch,
+ * warnings, its videos, **Ask agent**, and one Retry that builds the commit again, or Move to top, Restart and Stop while it is not ended. Code mode adds the commit, the branch,
  * the attempts, and the steps with their log. A build that is not ended has no result: the page loads again until it
  * ends. */
 export function Build({
@@ -2125,7 +2124,6 @@ export function Build({
   newest,
   info,
   retryable,
-  paused,
 }: BuildProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability | CalendarCapability> }) {
   const { codeMode } = bar;
   const { state, address, commit } = build;
@@ -2259,7 +2257,6 @@ export function Build({
           </StateBanner>
         </>
       )}
-      {paused != null && <QueuePaused by={paused} />}
       {(state === "stopped" || state === "refused") && (
         <NotTheCommit state={state} errors={build.errors} stoppedBy={build.stoppedBy} codeMode={codeMode} />
       )}

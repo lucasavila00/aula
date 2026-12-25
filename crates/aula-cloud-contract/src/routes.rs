@@ -277,7 +277,6 @@ routes! {
         STOP_BUILD: "/actions/build/stop" (StopBuild), Person;
         RESTART_BUILD: "/actions/build/restart" (RestartBuild), Person;
         MOVE_BUILD_TO_TOP: "/actions/build/move-to-top" (MoveBuildToTop), Person;
-        PAUSE_QUEUE: "/actions/queue/pause" (PauseQueue), Person;
         SET_CODE_MODE: "/actions/code-mode" (SetCodeMode), Person;
         SET_SHOW_ARCHIVED: "/actions/archived-projects" (SetShowArchived), Admin(Right::ShowArchived);
         SIGN_OUT: "/actions/sign-out" (SignOut), Person;

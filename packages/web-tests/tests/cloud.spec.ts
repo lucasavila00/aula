@@ -1071,7 +1071,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step("the queue shows a build while it is building", async () => {
     await expect
       .poll(() => writerHtml(session, "/builds"), { timeout: 180_000, intervals: [1000] })
-      .toMatch(/"queue":\{"places":16,"inUse":\d+,"paused":null,"builds":\[\{"kind":"shown"/);
+      .toMatch(/"queue":\{"places":16,"inUse":\d+,"builds":\[\{"kind":"shown"/);
   });
   await step("each push is built: list gives its step while it runs, then its links or its errors", async () => {
     const names = [
@@ -2436,13 +2436,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(queue).toContainText(`${String(places)} of ${String(places)} places in use`);
     const waits = queue.getByRole("row").filter({ hasText: broken.slice(0, 7) });
     await expect(waits).toContainText("Queued, 1st");
-    // A person pauses the queue, and continues it.
-    await queue.getByRole("button", { name: "Pause", exact: true }).click();
-    await expect(queue.getByRole("status")).toContainText("Queue paused by alice@example.com");
-    await queue.getByRole("button", { name: "Continue", exact: true }).click();
-    await expect(queue.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
-    await expect(queue.getByRole("status")).toHaveCount(0);
-    await local.run("DELETE FROM activity WHERE action::JSON ->> 'kind' IN ('queuePaused', 'queueContinued')");
     await expect(page.getByRole("region", { name: "Builds" }).getByText(broken.slice(0, 7))).toHaveCount(0);
     await linkOf(waits, "Queued, 1st").click();
     await page.waitForURL(`${APP}/projects/finance/builds/${broken}/1`);

@@ -9,8 +9,6 @@ import {
   allBuildsLongNames,
   allBuildsLongQueue,
   allBuildsNoQueue,
-  allBuildsPaused,
-  allBuildsPausedEmpty,
   allBuildsOneRuns,
 } from "./builds.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
@@ -41,7 +39,5 @@ export const MenuOpen: Story = {
     if (third != null) await userEvent.click(third);
   },
 };
-export const Paused: Story = { args: allBuildsPaused };
-export const PausedEmpty: Story = { args: allBuildsPausedEmpty };
 export const NoQueue: Story = { args: allBuildsNoQueue };
 export const LongNames: Story = { args: allBuildsLongNames };

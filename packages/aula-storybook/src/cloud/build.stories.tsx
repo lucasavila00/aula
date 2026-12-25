@@ -20,8 +20,8 @@ import {
   buildManyWarningsPlain,
   buildOlder,
   buildPassed,
-  buildPaused,
   buildQueued,
+  buildQueuedThird,
   buildRefused,
   buildRefusedPlain,
   buildRetried,
@@ -87,8 +87,7 @@ export const StoppedByPerson: Story = { args: buildStoppedByPerson };
 /** The person started too many builds in one hour. */
 export const Refused: Story = { args: buildRefused };
 export const Queued: Story = { args: buildQueued };
-/** A person paused the queue, and two builds are before this one. */
-export const Paused: Story = { args: buildPaused };
+export const QueuedThird: Story = { args: buildQueuedThird };
 export const RunningAtStart: Story = { args: buildAtStart };
 export const RunningInCheck: Story = { args: buildInCheck };
 export const RunningInNarration: Story = { args: buildInNarration };

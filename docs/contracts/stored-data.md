@@ -146,16 +146,6 @@ The number `n` is unique for each project and commit.
 | `builds_pushed_by_queued_at` | `pushed_by`, `queued_at` | No |
 | `builds_site` | `site` | No |
 
-### `queue_pause`
-
-The pause of the queue. While it has its one row, no new build starts ([ADR 39](../adr/39-cloud-build-states.md#the-controls-of-the-queue)).
-
-| Column | Type | Null | Meaning |
-| --- | --- | --- | --- |
-| `one` | `BOOLEAN`, primary key | No | Always `TRUE`: the table has one row at most. |
-| `paused_by` | `TEXT`, foreign key of `people` | No | The person who paused the queue. |
-| `paused_at` | `TIMESTAMPTZ` | No | When. |
-
 ### `build_log`
 
 One row for each line of the log of a build: what each step said. A published version has none: it has the build of its draft. A row never changes.

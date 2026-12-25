@@ -1,6 +1,6 @@
 //! The actions of persons and agents in the projects: the table `activity`, and the page that lists it.
 
-use aula_cloud_contract::{ActivityRow, BUILDS, Page, Platform, Visibility};
+use aula_cloud_contract::{ActivityRow, Page, Platform, Visibility};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgExecutor, Result};
 
@@ -95,8 +95,6 @@ pub enum Action {
     BuildRetried(Draft),
     BuildStopped(Draft),
     BuildMovedToTop(Draft),
-    QueuePaused,
-    QueueContinued,
     CommentCreated(OnVideo),
     CommentClosed {
         #[serde(flatten)]
@@ -152,10 +150,9 @@ enum Target<'a> {
 }
 
 impl Action {
-    /// The id of the project of the action, and what the action names there. `None`: it is of the queue.
-    fn target(&self) -> Option<(&str, Target<'_>)> {
-        Some(match self {
-            Self::QueuePaused | Self::QueueContinued => return None,
+    /// The id of the project of the action, and what the action names there.
+    fn target(&self) -> (&str, Target<'_>) {
+        match self {
             Self::ProjectCreated { project, .. }
             | Self::ProjectRenamed { project, .. }
             | Self::ProjectAddressChanged { project, .. }
@@ -185,7 +182,7 @@ impl Action {
             Self::CommentCreated(on)
             | Self::CommentArchived(on)
             | Self::CommentClosed { on, .. } => (&on.project, Target::Video(&on.video)),
-        })
+        }
     }
 
     /// What the page shows after the person.
@@ -228,8 +225,6 @@ impl Action {
             Self::BuildMovedToTop(draft) => {
                 format!("moved a build of {} to the top of the queue", draft.text())
             }
-            Self::QueuePaused => "paused the queue of the builds".to_owned(),
-            Self::QueueContinued => "continued the queue of the builds".to_owned(),
             Self::ThreadStarted(on) => format!("commented on {}", on.draft.text()),
             Self::ThreadClosed(on) => format!("closed a comment on {}", on.draft.text()),
             Self::ThreadReopened(on) => format!("opened a comment again on {}", on.draft.text()),
@@ -358,7 +353,7 @@ impl Server {
         action: &Action,
         projects: &[ProjectRow],
     ) -> Result<Option<String>, Failure> {
-        let Some((id, target)) = action.target() else { return Ok(Some(BUILDS.href(&(), &()))) };
+        let (id, target) = action.target();
         let Some(project) = projects.iter().find(|project| project.id.key() == id) else {
             return Ok(None);
         };

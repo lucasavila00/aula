@@ -127,7 +127,6 @@ impl Examples<'_> {
             Name::STOP_BUILD => action!(STOP_BUILD),
             Name::RESTART_BUILD => action!(RESTART_BUILD),
             Name::MOVE_BUILD_TO_TOP => action!(MOVE_BUILD_TO_TOP),
-            Name::PAUSE_QUEUE => action!(PAUSE_QUEUE),
             Name::SET_CODE_MODE => action!(SET_CODE_MODE),
             Name::SET_SHOW_ARCHIVED => action!(SET_SHOW_ARCHIVED),
             Name::SIGN_OUT => action!(SIGN_OUT),

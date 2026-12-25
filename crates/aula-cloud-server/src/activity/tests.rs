@@ -73,8 +73,6 @@ fn a_stored_action_never_changes() {
             r#"{"kind":"buildMovedToTop","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro"}"#,
             "moved a build of the draft Fix the intro in Finance course to the top of the queue",
         ),
-        (r#"{"kind":"queuePaused"}"#, "paused the queue of the builds"),
-        (r#"{"kind":"queueContinued"}"#, "continued the queue of the builds"),
         (
             r#"{"kind":"commentCreated","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","comment":"c"}"#,
             "commented on the video Bonds in Finance course",

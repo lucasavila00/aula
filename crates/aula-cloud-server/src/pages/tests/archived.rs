@@ -385,7 +385,6 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         // The two work on a build of an archived project, which has a place in the queue.
         "build/stop",
         "build/move-to-top",
-        "queue/pause",
         "builds/show",
         "activity/show",
         "people/show",

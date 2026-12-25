@@ -104,13 +104,6 @@ CREATE INDEX builds_project_created_at ON builds (project, created_at);
 CREATE INDEX builds_pushed_by_queued_at ON builds (pushed_by, queued_at);
 CREATE INDEX builds_site ON builds (site);
 
--- The pause of the queue: no new build starts while it has its one row.
-CREATE TABLE queue_pause (
-  one BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (one),
-  paused_by TEXT NOT NULL REFERENCES people (id),
-  paused_at TIMESTAMPTZ NOT NULL
-);
-
 -- The logs of the builds: a row for each line. A row never changes.
 CREATE TABLE build_log (
   build TEXT NOT NULL REFERENCES builds (id) ON DELETE CASCADE,
