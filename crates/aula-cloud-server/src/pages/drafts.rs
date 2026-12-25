@@ -191,9 +191,9 @@ pub async fn draft_page(
         Some(version) => version.squashed.clone(),
         None => reading(|| project.squashed(head, &versions))?,
     };
-    let (commits, mut newest_builds) =
+    let (commits, mut listed_builds) =
         view.squashed_commits(&project, &versions, &squashed).await?;
-    newest_builds.sort_by(|a, b| b.build.created_at.cmp(&a.build.created_at));
+    listed_builds.sort_by(|a, b| b.build.created_at.cmp(&a.build.created_at));
     let name = server.branch_name(id, branch).await?;
     Ok(BranchProps {
         head: titled(&[&name, &project.name]),
@@ -208,7 +208,7 @@ pub async fn draft_page(
         version: version.map(|version| version.number),
         check: server.check(&builds)?,
         retryable: retryable(&project, head, &builds),
-        builds: newest_builds,
+        builds: listed_builds,
         commits,
         commit_count: squashed.len(),
         videos: videos.map(|video| BranchVideo { main: main(&video.video), video }).collect(),
@@ -301,28 +301,28 @@ pub async fn commits_page(
     })
 }
 
-/// The rows of `commits`, and the newest build of each one that has a build.
+/// The rows of `commits`, and all their builds.
 async fn with_builds(
     server: &Server,
     project: &Project,
     versions: &[Version],
     commits: &[Commit],
 ) -> Result<(Vec<CommitRow>, Vec<ListedBuild>), Failure> {
-    let (mut rows, mut newest_builds) = (Vec::new(), Vec::new());
+    let (mut rows, mut listed_builds) = (Vec::new(), Vec::new());
     for commit in commits {
         let builds = server.builds_of(&project.id, commit.id.as_str()).await?;
         let row = row_of(commit, versions, server.check(&builds)?);
-        newest_builds.extend(newest(&builds).map(|build| ListedBuild {
+        listed_builds.extend(builds.iter().map(|build| ListedBuild {
             build: View::row_of(&project.address, &project.name, build, versions),
             subject: row.subject.clone(),
         }));
         rows.push(row);
     }
-    Ok((rows, newest_builds))
+    Ok((rows, listed_builds))
 }
 
 impl View {
-    /// The newest commits of `squashed`, newest first, and the newest build of each one. Nothing with code mode off:
+    /// The newest commits of `squashed`, newest first, and all their builds. Nothing with code mode off:
     /// the page does not show them.
     pub async fn squashed_commits(
         &self,

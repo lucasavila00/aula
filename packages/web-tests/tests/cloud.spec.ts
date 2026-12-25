@@ -3275,7 +3275,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(diff).toContainText("Two Columns by Bob");
     // The row of a build opens the page of the build.
     await page.getByRole("tab", { name: "Builds", exact: true }).click();
-    await page.getByRole("region", { name: "Builds", exact: true }).getByRole("link", { name: "bob/columns" }).click();
+    // The last row is the first build.
+    const draftBuilds = page.getByRole("region", { name: "Builds", exact: true });
+    await draftBuilds.getByRole("link", { name: "bob/columns" }).last().click();
     await page.waitForURL(`${APP}/projects/finance/builds/${bob}/1`);
     await page.goBack();
     // A hash opens the page of the commit.
@@ -3291,10 +3293,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     await draftCommits.getByRole("link", { name: bob.slice(0, 7) }).click();
     await page.waitForURL(`${APP}/projects/finance/commit/${bob}`);
-    // A version has the build of its commit of main.
+    // A version has the builds of its commit of main.
     await page.goto(`${APP}/projects/finance/history/1`);
     await page.getByRole("tab", { name: "Builds", exact: true }).click();
-    await expect(page.getByRole("region", { name: "Builds", exact: true }).getByRole("row")).toHaveCount(2);
+    await expect(
+      page.getByRole("region", { name: "Builds", exact: true }).getByRole("link", { name: "version 1" }).first(),
+    ).toBeVisible();
   });
 
   await step("the Code tab shows the files and the commits in a browser with an ad blocker", async () => {

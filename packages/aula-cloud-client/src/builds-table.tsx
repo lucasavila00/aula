@@ -64,10 +64,13 @@ function BuildItem({
   capabilities,
   build,
   scope,
+  attempts,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly build: ListedBuild;
   readonly scope: Scope;
+  /** The number of the builds of the commit. */
+  readonly attempts: number;
 }) {
   const { address, commit, n, version, warningCount } = build;
   const link = { to: "/projects/{address}/builds/{commit}/{n}", params: { address, commit, n } } as const;
@@ -119,7 +122,7 @@ function BuildItem({
           <FactsLine
             facts={[
               { id: "commit", fact: <CommitRef capabilities={capabilities} address={address} commit={commit} /> },
-              ...(n > 1 ? [{ id: "attempt", fact: `Attempt ${String(n)} of ${String(n)}` }] : []),
+              ...(attempts > 1 ? [{ id: "attempt", fact: `Attempt ${String(n)} of ${String(attempts)}` }] : []),
               ...(version == null
                 ? []
                 : [
@@ -247,7 +250,13 @@ export function BranchBuilds({
     <section aria-label="Builds">
       <BuildsTable scope="branch">
         {builds.map((build) => (
-          <BuildItem key={build.id} capabilities={capabilities} build={build} scope="branch" />
+          <BuildItem
+            key={build.id}
+            capabilities={capabilities}
+            build={build}
+            scope="branch"
+            attempts={builds.filter(({ commit }) => commit === build.commit).length}
+          />
         ))}
       </BuildsTable>
     </section>
@@ -280,7 +289,13 @@ export function QueueAndBuilds({
         <BuildsTable scope="all">
           {queue.builds.map((queued, at) =>
             queued.kind === "shown" ? (
-              <BuildItem key={queued.build.id} capabilities={capabilities} build={queued.build} scope="all" />
+              <BuildItem
+                key={queued.build.id}
+                capabilities={capabilities}
+                build={queued.build}
+                scope="all"
+                attempts={queued.build.n}
+              />
             ) : (
               <HiddenItem key={at} build={queued} />
             ),
@@ -342,7 +357,7 @@ function BuildsPage({
     <>
       <BuildsTable scope={scope}>
         {builds.items.map((build) => (
-          <BuildItem key={build.id} capabilities={capabilities} build={build} scope={scope} />
+          <BuildItem key={build.id} capabilities={capabilities} build={build} scope={scope} attempts={build.n} />
         ))}
       </BuildsTable>
       <PageControls

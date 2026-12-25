@@ -671,15 +671,24 @@ async fn a_project_with_a_version_and_a_draft() {
         let of = |rows: &str, field: &str| -> Vec<_> {
             props[rows].as_array().unwrap().iter().map(|row| row[field].clone()).collect()
         };
-        json!([of("commits", "hash"), of("builds", "commit")])
+        json!([of("commits", "hash"), of("builds", "commit"), of("builds", "n")])
     };
+    // A retry of `second` that failed: it is newer than the build of `third`.
+    install
+        .sql(
+            r#"INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at, ended_at)
+               SELECT replace(id, '/1', '/2'), project, branch, "commit", 2, 'failed', 'ana', 'web',
+                      '2026-12-04T11:00:00.000Z', '2026-12-04T11:00:00.000Z'
+               FROM builds WHERE branch = 'ana/more-bonds' AND created_at < '2026-12-04T10:00:00.000Z'"#,
+        )
+        .await;
     let props = install.page("/projects/finance/drafts/ana/more-bonds").await.1;
-    assert_eq!(shown(&props), json!([[third, second], [third, second]]));
+    assert_eq!(shown(&props), json!([[third, second], [second, third, second], [2, 1, 1]]));
     assert_eq!(props["commitCount"], 2);
     let props = install.page("/projects/finance/drafts/ana/bonds").await.1;
-    assert_eq!(shown(&props), json!([[first], []]));
+    assert_eq!(shown(&props), json!([[first], [], []]));
     let props = install.page("/projects/finance/history/1").await.1;
-    assert_eq!(shown(&props), json!([[first], [main]]));
+    assert_eq!(shown(&props), json!([[first], [main], [1]]));
 
     // An archived project is gone.
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;

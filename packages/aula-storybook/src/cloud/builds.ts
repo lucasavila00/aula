@@ -932,11 +932,7 @@ const draftPage = ({ draft, commit }: Place): BranchProps => {
     closed: null,
     version: null,
     check,
-    builds: commits.toReversed().flatMap((one) =>
-      rowsOf(draft, one)
-        .slice(0, 1)
-        .map((row) => ({ ...row, subject: one.subject })),
-    ),
+    builds: byTime(commits.flatMap((one) => rowsOf(draft, one).map((row) => ({ ...row, subject: one.subject })))),
     retryable: commit.runs.every((run) => !isActive(run)),
     commits: commits.toReversed().map((one) => {
       const { hash, subject, time } = one;

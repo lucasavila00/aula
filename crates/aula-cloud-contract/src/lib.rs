@@ -1228,7 +1228,7 @@ data! {
         pub version: Option<usize>,
         /// Null when the commit has no build.
         pub check: Option<Check>,
-        /// The newest build of each of `commits`, newest first.
+        /// All the builds of `commits`, retries included, newest first.
         pub builds: Vec<ListedBuild>,
         /// Whether the newest build of the commit is ended, or the commit has none: Retry is enabled then.
         pub retryable: bool,
@@ -1315,7 +1315,7 @@ data! {
         pub check: Option<Check>,
         /// The newest of the commits that the version squashed, newest first. Empty with code mode off.
         pub commits: Vec<CommitRow>,
-        /// The newest build of the version, or none.
+        /// All the builds of the commit of the version, retries included, newest first.
         pub builds: Vec<ListedBuild>,
         /// Whether Retry is possible: the newest build of the commit is ended, or the commit has none and is the
         /// published one.
