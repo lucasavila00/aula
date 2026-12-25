@@ -18,12 +18,16 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
+use crate::chapter::FPS;
+use crate::clock::Clock;
 use crate::loader::{AHEAD, BEHIND, Kind, Loader, Part, Plan};
 use crate::music::RATE;
 use crate::resample::Resampler;
 use crate::stretch::Stretch;
-use crate::timeline::sound_start;
+use crate::timeline::{sound_start, spans};
 
+/// The clock of the times and of the final sounds of a saved video.
+pub const CLOCK: Clock = Clock { rate: RATE, fps: FPS };
 /// The value of a sample of 1 in a file.
 const FULL: f32 = 32_767.0;
 /// The blocks of the stretch in a piece: about a quarter of a second of sound.
@@ -166,9 +170,11 @@ impl SavedVideo {
     /// speed 1. The sound of chapter `n` is file `n`, and `files` are the files after the sounds. An error when a file is
     /// empty or its chapter is not there.
     pub fn new(chapters: &[Chapter], files: &[File]) -> Result<SavedVideo, String> {
-        let mut length = 0;
-        let (mut starts, mut sounds) = (Vec::new(), Vec::new());
-        for (file, chapter) in (0..).zip(chapters) {
+        let spans = spans(&CLOCK, chapters.iter().map(|chapter| chapter.samples.into()));
+        let starts: Vec<usize> = spans.iter().map(|(start, _)| start.sample as usize).collect();
+        let length = spans.last().map_or(0, |(_, end)| end.sample as usize);
+        let mut sounds = Vec::new();
+        for ((file, chapter), &start) in (0..).zip(chapters).zip(&starts) {
             let own = chapter.samples as usize + chapter.tail as usize;
             for first in (0..own).step_by(LENGTH) {
                 let after = (first + LENGTH).min(own);
@@ -177,15 +183,13 @@ impl SavedVideo {
                     file,
                     first: 2 * first as u32,
                     after: 2 * after as u32,
-                    places: vec![(second(length + first), second(length + after))],
+                    places: vec![(second(start + first), second(start + after))],
                 });
             }
-            starts.push(length);
-            length += chapter.samples as usize;
         }
         let place = |&chapter: &u32| {
-            let start = *starts.get(chapter as usize)?;
-            Some((second(start), second(start + chapters[chapter as usize].samples as usize)))
+            let (start, end) = spans.get(chapter as usize)?;
+            Some((start.seconds, end.seconds))
         };
         // The scenes and the pictures come before the sound of the same second.
         let mut parts = Vec::new();
@@ -342,7 +346,7 @@ impl SavedVideo {
 
 /// The second of the video of its sample `sample`.
 fn second(sample: usize) -> f64 {
-    sample as f64 / RATE
+    CLOCK.seconds(sample as i64)
 }
 
 #[cfg(test)]

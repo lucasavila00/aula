@@ -12,7 +12,9 @@ import {
   fault,
   getSamplerMemoized,
   type RunStorageCapability,
+  type SamplerModule,
   type SceneFile,
+  type Time,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability } from "aula-engine/capability";
 import type { ChapterTimes, PrebuiltSite, PrebuiltVideo, VideoTimes } from "aula-engine/contract";
@@ -24,34 +26,45 @@ import { statePost } from "../build/state-post.ts";
 import { transferables } from "../pool/transfer.ts";
 import type { SlideChapterBytes } from "../render/protocol.ts";
 import { getTimesMemoized, readScene } from "./files.ts";
-import { SAMPLE_RATE, type VideoLoader, videoLoader } from "./loader.ts";
+import { type VideoLoader, videoLoader } from "./loader.ts";
 
 /** The bag of the worker of a prebuilt page. */
 export type SavedIo = AssetsCapability | ClockCapability | HttpCapability | RunStorageCapability;
 
-const time = (sample: number): { sample: number; seconds: number } => ({ sample, seconds: sample / SAMPLE_RATE });
+/** The start of a video. */
+const START: Time = { sample: 0, seconds: 0 };
 
-/** The timeline of the video with the times `times`, as the engine gives it for a drawn video. */
-function playedVideo({ outlines, chapters }: VideoTimes): PlayedVideo {
-  let end = 0;
-  const played = chapters.map(({ samples, cues, clips, captions }) => {
-    const start = end;
-    end += samples;
+/** The timeline of the video with the times `times`, as the engine gives it for a drawn video. The module of the sampler
+ * makes each second (ADR 13). */
+function playedVideo(module: SamplerModule, { outlines, chapters }: VideoTimes): PlayedVideo {
+  const samples = chapters.flatMap(({ cues, clips, captions }) => [
+    ...[...cues, ...clips, ...captions].flatMap(({ start, end }) => [start, end]),
+    ...captions.flatMap(({ words }) => words.flatMap(({ start }) => (start == null ? [] : [start]))),
+  ]);
+  const timeline = module.timeline(
+    chapters.map((chapter) => chapter.samples),
+    new Set(samples),
+  );
+  const time = (sample: number): Time => timeline.times.get(sample) ?? fault("the timeline has no such sample", "report it");
+  const played = timeline.chapters.flatMap((span, index) => {
+    const chapter = chapters[index];
+    if (chapter == null) return [];
+    const { cues, clips, captions } = chapter;
     return {
-      start: time(start),
-      end: time(end),
+      ...span,
       cues: cues.map((cue) => ({ start: time(cue.start), end: time(cue.end) })),
       clips: clips.map((clip) => ({ ...clip, start: time(clip.start), end: time(clip.end) })),
-      captions: captions.map(({ start: from, end: to, lines, words, shape }) => ({
-        start: time(from),
-        end: time(to),
+      captions: captions.map(({ start, end, lines, words, shape }) => ({
+        start: time(start),
+        end: time(end),
         lines: [...lines],
         words: words.map((word) => ({ text: word.text, start: word.start == null ? undefined : time(word.start) })),
         shape: Int32Array.from(shape),
       })),
     };
   });
-  return { sampleRate: SAMPLE_RATE, end: time(end), chapters: played, outlines: Int32Array.from(outlines) };
+  const end = played.at(-1)?.end ?? START;
+  return { sampleRate: timeline.sampleRate, end, chapters: played, outlines: Int32Array.from(outlines) };
 }
 
 /** The video that the page watches, by one voice. */
@@ -134,7 +147,7 @@ export function savedHost(
     if (watched == null || (open == null && held.length > 0)) return;
     const none = { stems: null, errors: [], warnings: [], place: { ...place }, speed };
     if (open == null) {
-      const video = { sampleRate: 1, end: time(0), chapters: [], outlines: new Int32Array() };
+      const video = { sampleRate: 1, end: START, chapters: [], outlines: new Int32Array() };
       const empty = { timeline: [], duration: 0, soundStarts: [], paragraphs: [], chapters: [], speeches: [] };
       const state = { ...none, ...empty, building: true, video, voice: "", theme: null, markdown: "", pieces: [] };
       states.send(watched.watch, state, []);
@@ -169,7 +182,7 @@ export function savedHost(
 
   /** The second of the video at the position of the player. */
   const position = (video: PlayedVideo): number => {
-    const { start, end } = video.chapters[place.chapter] ?? { start: time(0), end: video.end };
+    const { start, end } = video.chapters[place.chapter] ?? { start: START, end: video.end };
     return Math.min(start.seconds + Math.max(place.seconds, 0), end.seconds);
   };
 
@@ -195,8 +208,9 @@ export function savedHost(
     open = null;
     const [times, module] = await Promise.all([timesOf(name), getSamplerMemoized(capabilities)]);
     if (number !== loads) return;
-    const video = playedVideo(times);
-    const loader = videoLoader(capabilities, module, site.mixFolder, times.chapters, position(video), () => {
+    const video = playedVideo(module, times);
+    const { seconds } = video.end;
+    const loader = videoLoader(capabilities, module, site.mixFolder, times.chapters, seconds, position(video), () => {
       if (number === loads) changed();
     });
     if (speed !== 1) loader.speed(speed);
