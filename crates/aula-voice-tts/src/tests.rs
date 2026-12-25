@@ -108,7 +108,7 @@ fn golden_hashes() {
 }
 
 /// The hash of the audio of the inputs of [`GOLDEN`] with the network that samples the pitch, and its random weights.
-const GOLDEN_FLOW: &str = "01cde5f6c7f6cd0e3a52be43aa0afac8505b61df36449c0ecb91360ef02dc06b";
+const GOLDEN_FLOW: &str = "c18b0cb46081c2bee8c4ca8d5e05e78d227ac5df8506f01fc434508a42b5c033";
 
 #[test]
 fn a_model_can_sample_its_pitch_from_the_tokens() {

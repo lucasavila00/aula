@@ -1,6 +1,6 @@
 //! The network that samples the pitch, the voicing and the energy of a call (aula-voice's `flow.py`, the
-//! setting `prosody` "flow"). It goes from noise to one contour in [`STEPS`] steps (flow matching), where
-//! `prosody_head` gives the average of the ways to say a text.
+//! setting `prosody` "flow"). It goes from noise to one contour (flow matching) in [`STEPS`] steps of
+//! DPM-Solver++ (2M), where `prosody_head` gives the average of the ways to say a text.
 //!
 //! The noise is a function of the tokens only ([`text_key`]), so the same tokens give the same audio on every
 //! run and on every target.
@@ -28,28 +28,30 @@ const STEPS: usize = TIMES.len();
 const PAD: u32 = 0;
 const FLOW_SEED: u32 = SEED.wrapping_add(2_000_003);
 
-/// The time of the flow at each step, 0 to 1: `shift(linspace(0, 1, 9))` in float32. The last time, 1, has no step.
+/// The time of the flow at each step, 0 to 1: `grid(8)` of `flow.py` in float32. The last time, 1, has no step.
 const TIMES: [u32; 8] = [
     0x0000_0000,
-    0x3d88_8889,
-    0x3e12_4925,
-    0x3e6c_4ec5,
-    0x3eaa_aaab,
-    0x3ee8_ba2f,
-    0x3f19_999a,
-    0x3f47_1c72,
+    0x3db5_f350,
+    0x3e42_8f60,
+    0x3e9c_71c8,
+    0x3ee0_0000,
+    0x3f16_343f,
+    0x3f40_0000,
+    0x3f68_f5c2,
 ];
-/// The part of the way to the end of the flow that each step goes: (next - now) / (1 - now), in
-/// float64 from the times, then in float32.
-const PARTS: [u32; STEPS] = [
-    0x3d88_8889,
-    0x3da7_2f06,
-    0x3dd2_0d20,
-    0x3e08_8889,
-    0x3e3a_2e8c,
-    0x3e88_8889,
-    0x3ee3_8e39,
-    0x3f80_0000,
+/// How each step moves the sample x, from the answer `end` of the network and the one of the step before
+/// (DPM-Solver++ 2M): `x = rest * x + gain * (end + turn * (end - before))`. A row is `[rest, gain, turn]`. The
+/// numbers depend on the times only: `walk` of `flow.py` in float64, then in float32. The first two steps and the
+/// last one have no turn.
+const MOVES: [[u32; 3]; STEPS] = [
+    [0x3f69_4196, 0x3db5_f350, 0],
+    [0x3f63_942a, 0x3de3_5eb2, 0],
+    [0x3f5b_7a8f, 0x3e12_15c4, 0x3eb7_7114],
+    [0x3f4f_5c29, 0x3e42_8f5a, 0x3ee7_d72c],
+    [0x3f3c_14e5, 0x3e87_d635, 0x3f07_3840],
+    [0x3f1a_dd3c, 0x3eca_4587, 0x3f1f_1fcc],
+    [0x3eb8_51f0, 0x3f23_d708, 0x3f4f_e1e0],
+    [0x0000_0000, 0x3f80_0000, 0],
 ];
 /// 2 ** linspace(0, 10, 32), as PyTorch gives it in float32.
 const FREQUENCIES: [u32; 32] = [
@@ -171,6 +173,8 @@ pub(crate) struct FlowWork {
     qkv: Vec<f32>,
     inner: Vec<f32>,
     end: Vec<f32>,
+    /// The answer of the network at the step before.
+    before: Vec<f32>,
     zeros: Vec<f32>,
 }
 
@@ -184,6 +188,7 @@ impl FlowWork {
             + self.qkv.capacity()
             + self.inner.capacity()
             + self.end.capacity()
+            + self.before.capacity()
             + self.zeros.capacity()
     }
 }
@@ -259,7 +264,10 @@ impl Flow {
         let qkv = take(&mut s.qkv, rows * 3 * WIDTH);
         let inner = take(&mut s.inner, rows * INNER);
         let end = take(&mut s.end, rows * CURVES);
-        for (step, part) in PARTS.into_iter().map(f32::from_bits).enumerate() {
+        let before = take(&mut s.before, rows * CURVES);
+        for (step, [rest, gain, turn]) in
+            MOVES.map(|m| m.map(f32::from_bits)).into_iter().enumerate()
+        {
             x.copy_from_slice(from);
             linear(out, rows, CURVES, &w[2], &w[3], WIDTH, x, true, &mut work.gemm);
             for b in 0..BLOCKS {
@@ -290,8 +298,10 @@ impl Flow {
                 false,
                 &mut work.gemm,
             );
-            for (v, &e) in out.iter_mut().zip(&*end) {
-                *v += part * (e - *v);
+            for ((v, &e), old) in out.iter_mut().zip(&*end).zip(&mut *before) {
+                let goal = if turn == 0.0 { e } else { e + turn * (e - *old) };
+                *v = rest * *v + gain * goal;
+                *old = e;
             }
         }
         let (mean, scale) = (&w[AFTER + 4], &w[AFTER + 5]);

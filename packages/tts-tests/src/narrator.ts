@@ -37,4 +37,4 @@ export const GOLDEN: Readonly<{ durations: string; audio: string }> = {
 };
 
 /** `GOLDEN.audio` of a model with the network that samples the pitch (`prosody` "flow"). */
-export const GOLDEN_FLOW = "01cde5f6c7f6cd0e3a52be43aa0afac8505b61df36449c0ecb91360ef02dc06b";
+export const GOLDEN_FLOW = "c18b0cb46081c2bee8c4ca8d5e05e78d227ac5df8506f01fc434508a42b5c033";
