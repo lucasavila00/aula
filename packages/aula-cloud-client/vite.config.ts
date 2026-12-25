@@ -5,32 +5,29 @@
 // dist/app/, and Vite's manifest, which gives their names to the image of the server. The git views are Cloudflare's Kumo (`src/kumo/`), which
 // is not compiled. It writes in the version of aula as AULA_CLOUD_VERSION, for the bug
 // report of the error screen (src/main.tsx).
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { inlinedPackages } from "aula-engine/npm-licenses";
 import { nameFiles, reactCompiler } from "aula-engine/web";
 import { defineConfig, type Plugin } from "vite";
+
+import { writeLicenses } from "./scripts/licenses.ts";
 
 const PACKAGE = fileURLToPath(new URL(".", import.meta.url));
 const aula: unknown = JSON.parse(readFileSync(join(PACKAGE, "../aula/package.json"), "utf8"));
 const version: unknown = Reflect.get(Object(aula), "version");
 if (typeof version !== "string") throw new Error("the package.json of @beff/aula has no version");
 
-/** The license of each package that the app inlines (`inlinedPackages`), in a file of dist/licenses/. */
+/** The license of each package that the app inlines (`writeLicenses`), in a file of dist/licenses/. */
 function licenses(): Plugin {
   return {
     name: "aula-cloud-client-licenses",
     apply: "build",
     generateBundle(_, bundle) {
       const inputs = Object.values(bundle).flatMap((file) => (file.type === "chunk" ? file.moduleIds : []));
-      const out = join(PACKAGE, "dist/licenses");
-      mkdirSync(out, { recursive: true });
       // The id of a module is an absolute path.
-      for (const { name, license } of inlinedPackages("/", inputs)) {
-        writeFileSync(join(out, `${name.replace(/^@/, "").replace("/", "-")}-LICENSE.txt`), license);
-      }
+      writeLicenses("/", inputs);
     },
   };
 }

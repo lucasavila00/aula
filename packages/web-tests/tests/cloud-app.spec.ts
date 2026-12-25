@@ -23,6 +23,7 @@ import type {
 } from "../../aula-cloud-client/src/generated/contract.ts";
 import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
 import { clockOf } from "../../aula-cloud-client/src/clock.ts";
+import { showInChat } from "../chat-host.ts";
 import { pickSetting, press, twiceSpeed } from "../controls.ts";
 import { ALL_SOUNDS, type Has, mediaServer, NO_SOUND, PREBUILT, VIDEO } from "../hosted-media.ts";
 import { FULL_PLAYER, playerChunk, PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
@@ -30,7 +31,7 @@ import { plainHeaders, sendFile, siteServer } from "../site-server.ts";
 import { HOSTED_SITE } from "../sites.ts";
 
 // The web app and the card of aula-cloud when a file is missing (ADR 43). The server here is only
-// the Inertia protocol, the files of the web app and the host of a chat, with the pages of the
+// the Inertia protocol, the files of the web app, with the pages of the
 // Storybook. The media origin is a second server, with a built site and its real player.
 // cloud.spec.ts tests the real server.
 
@@ -946,45 +947,23 @@ test("the web app ignores the message of a player from another window and from a
   expect(app.visits).toEqual([]);
 });
 
-/** A chat with the card of one video: `watch` answers each call of the tool. The card is in a frame,
- * and the host answers its JSON-RPC. */
-async function openChat(page: Page, url: string, watch: () => unknown) {
+/** A chat with the card of one video: `watch` answers each call of the tool. With `holdsMessages`, the chat answers a
+ * message only at `takeMessage`. */
+async function openChat(page: Page, media: string, watch: () => Watched | object, holdsMessages = false) {
   let watches = 0;
-  // The card of a public chat reads a public media origin; here both are on loopback.
-  await page.context().grantPermissions(["local-network-access"]);
-  await page.exposeFunction("watch", () => {
-    watches += 1;
-    return watch();
+  const { view, ...chat } = await showInChat(page, {
+    html: readFileSync(join(CLIENT, "dist/card.html"), "utf8"),
+    input: {},
+    result: { content: [], structuredContent: { cards: [publishedCard] } },
+    media: new URL(media).origin,
+    holdsMessages,
+    call: () => {
+      watches += 1;
+      return { content: [], structuredContent: watch() };
+    },
   });
-  await page.route("**/chat", (route) =>
-    route.fulfill({
-      contentType: "text/html",
-      body: `<!doctype html><script>
-addEventListener("message", async (event) => {
-  const card = document.querySelector("iframe").contentWindow;
-  if (event.source !== card) return;
-  const { id, method } = event.data;
-  const answer = (result) => card.postMessage({ jsonrpc: "2.0", id, result }, "*");
-  if (method === "ui/initialize") {
-    answer({});
-    card.postMessage({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: { cards: [${JSON.stringify(publishedCard)}] } } }, "*");
-  }
-  if (method === "tools/call") answer({ structuredContent: await window.watch() });
-  // The chat answers only when the test calls this function. The card has the answer when its scheme is light.
-  if (method === "ui/message") document.takeMessage = () => {
-    answer({});
-    card.postMessage({ jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: { theme: "light" } }, "*");
-  };
-});
-</script><iframe src="/card" style="width:800px;height:700px"></iframe>`,
-    }),
-  );
-  const html = readFileSync(join(CLIENT, "dist/card.html"), "utf8");
-  await page.route("**/card", (route) => route.fulfill({ contentType: "text/html", body: html }));
-  await page.goto(`${url}chat`);
-  const card = page.frameLocator("iframe");
-  await card.getByRole("button", { name: "Play" }).click();
-  return { card, watches: () => watches };
+  await view.getByRole("button", { name: "Play" }).click();
+  return { card: view, watches: () => watches, ...chat };
 }
 
 /** What `watch` answers for the video of the site at `media`. */
@@ -1140,7 +1119,8 @@ test("the card: Cancel works while the chat does not answer, and a late answer d
     () => true,
     ALL_SOUNDS,
   );
-  const { card } = await openChat(page, media.url, () => ({ ...watched(media.url), sentences: [LATE] }));
+  const late = () => ({ ...watched(media.url), sentences: [LATE] });
+  const { card, takeMessage, setTheme } = await openChat(page, media.url, late, true);
   const text = card.getByRole("textbox", { name: "Comment" });
   const comment = async () => {
     await card
@@ -1162,10 +1142,9 @@ test("the card: Cancel works while the chat does not answer, and a late answer d
 
   await comment();
   await text.fill("The second text.");
-  await page.evaluate(() => {
-    const take: unknown = Reflect.get(document, "takeMessage");
-    if (typeof take === "function") take();
-  });
+  await takeMessage();
+  // The card has the answer when its scheme is light.
+  await setTheme("light");
   await expect(card.locator("html")).toHaveCSS("color-scheme", "light");
   await expect(text).toHaveValue("The second text.");
   await expect(card.getByRole("button", { name: "Send to the chat" })).toBeEnabled();
@@ -1179,7 +1158,8 @@ test("the card: the text box is as high as the row, shows the sentence on a pres
     () => true,
     ALL_SOUNDS,
   );
-  const { card } = await openChat(page, media.url, () => ({ ...watched(media.url), sentences: [LATE] }));
+  const late = () => ({ ...watched(media.url), sentences: [LATE] });
+  const { card, takeMessage } = await openChat(page, media.url, late, true);
   await expect(card.locator("article iframe")).toHaveCount(1);
   const height = () => card.getByRole("article").evaluate((article) => article.getBoundingClientRect().height);
   const closed = await height();
@@ -1200,11 +1180,7 @@ test("the card: the text box is as high as the row, shows the sentence on a pres
   await text.fill("Say it sooner.");
   await card.getByRole("button", { name: "Send to the chat" }).click();
   await expect(text).toHaveJSProperty("readOnly", true);
-  await expect.poll(() => page.evaluate(() => typeof Reflect.get(document, "takeMessage"))).toBe("function");
-  await page.evaluate(() => {
-    const take: unknown = Reflect.get(document, "takeMessage");
-    if (typeof take === "function") take();
-  });
+  await takeMessage();
   await expect(card.getByRole("status")).toHaveText("Sent to the chat");
   await expect(card.locator("article iframe")).toBeFocused();
   expect(await height()).toBe(closed);
