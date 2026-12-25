@@ -463,7 +463,7 @@ Ela parou? água fria! ótima ideia… êxito.	ˌɛlɐ paɾˈow? ˈaɡwɐ fɾˈi
 Um pais com til escrito separado: São Paulo, coração, à noite, você, À noite, Ênio.	ũ pˈajs kõ ʧˈiw eskɾˈitʊ sepaɾˈadʊ: sɐ̃w̃ pˈawlʊ, koɾasˈɐ̃w̃, a nˈojʧɪ, vosˈe, a nˈojʧɪ, ˈenjʊ.	
 Muito   espaço   aqui .	mˈũj̃tʊ espˈasʊ akˈi .	
 “É isso?” “É!” … “Bom.”	“ɛ ˈisʊ?” “ˈɛ!” … “bˈõ.”	
-Gosto de 日本語 e de Привет, e de emoji 🙂 também.	ɡˈɔstʊ ʤɪ ˌɛˈɛ i ʤɪ jˈɔs, i ʤɪ emˈoʒɪ ˈe tɐ̃bˈẽj̃.	new 日本語 ˌɛˈɛ|new Привет jˈɔs
+Gosto de 日本語 e de Привет, e de emoji 🙂 também.	ɡˈɔstʊ ʤɪ ˌɛˈɛ i ʤɪ ajˈɔs, i ʤɪ emˈoʒɪ tɐ̃bˈẽj̃.	new 日本語 ˌɛˈɛ|new Привет ajˈɔs
 Quanto é x² + y³? São 5 °C, ½ de R$ 3,50 ou € 20, uns 50%.	kwˈɐ̃tʊ ɛ ʃˈiz aw kwadɾˈadʊ mˈajz ˈipsilõ aw kˈubʊ? sɐ̃w̃ sˈĩkʊ ɡɾˈaws sˈɛwsjʊs, mˈejʊ ʤɪ tɾˈez xeˈajz i sĩkwˈẽtɐ sẽtˈavʊz ow vˈĩʧɪ ˈewɾʊs, ũs sĩkwˈẽtɐ por sˈẽtʊ.	
 O Sr. Silva e a Sra. Souza chegaram às 9h30. O Dr. Lima não veio.	ʊ seɲˈor sˈiwvɐ i a seɲˈɔɾɐ sˈowzɐ ʃeɡˈaɾɐ̃w̃ az nˈɔvɪ i tɾˈĩtɐ. ʊ dowtˈor lˈimɐ nˌɐ̃w̃ vˈejʊ.	
 O McDonald's abriu. O app do Let's Encrypt renova o certificado.	ʊ mˌɛkdˈonawʤɪz abɾˈiw. ʊ ˈɛpɪ dʊ lˈɛɪz ẽkɾjpʧɪ xenˈɔvɐ ʊ serʧifikˈadʊ.	new Let's lˈɛɪz|new Encrypt ẽkɾjpʧɪ
@@ -498,7 +498,7 @@ O Kubernetes, o PostgreSQL e o nginx rodam no servidor.	ʊ kubernˈɛʧɪs, ʊ p
 Faça o deploy com o Docker, o Terraform e o GitHub Actions.	fˈasɐ ʊ deplˈɔj kõ ʊ dˈɔker, ʊ texafˈɔrm i ʊ ɡˌiʧɪxˈabɪ akʧiˈõs.	new Actions akʧiˈõs
 O TypeScript, o Rust e o WebAssembly rodam no navegador.	ʊ tˌajpɪiskɾˈipʧɪ, ʊ xˈasʧɪ i ʊ wˌɛbɪasˈẽblɪ xˈɔdɐ̃w̃ nʊ naveɡadˈor.	
 Rode pnpm install, abra o package.json e edite o tsconfig.json.	xˈɔʤɪpˌeˌenɪpˌeˈemɪ ĩstˈɔw, ˈabɾɐ ʊ pˈɛkeʤɪ pˈõtʊ ʤˈejzõ i eʤˈiʧɪ ʊ tiskõfˈiɡɪ pˈõtʊ ʤˈejzõ.	unsure Rode xˈɔʤɪpˌeˌenɪpˌeˈemɪ|unsure pnpm xˈɔʤɪpˌeˌenɪpˌeˈemɪ|new tsconfig tiskõfˈiɡɪ
-O endpoint GET /users devolve um JSON de 12 KB.	ʊ ˌẽʤɪpˈõj̃ʧɪ ɡˈɛʧɪ ˈiˈuzerz devˈɔwvɪ ũ ʤˈejzõ ʤɪ dˈozɪ kˌilʊbˈajʧɪs.	unsure users ˈiˈuzerz
+O endpoint GET /users devolve um JSON de 12 KB.	ʊ ˌẽʤɪpˈõj̃ʧɪ ɡˈɛʧɪ iˈuzerz devˈɔwvɪ ũ ʤˈejzõ ʤɪ dˈozɪ kˌilʊbˈajʧɪs.	
 O LLM usa embeddings, tokens e um prompt de sistema.	ʊˌɛlɪˌɛlɪˈemɪ ˈuzɐ ẽbˈɛʤĩs, tˈokẽj̃z i ũ pɾˈõpʧɪ ʤɪ sistˈemɐ.	
 A thread trava o mutex, e o garbage collector espera.	a tɾˈɛʤɪ tɾˈavɐ ʊ miutˈɛks, i ʊ ɡˈarbiʤɪ kolektˈor espˈɛɾɐ.	new collector kolektˈor
 A FFT custa O(n log n), e a DFT custa O(n²).	a ˌɛfɪˌɛfɪtˈe kˈustɐ ˌɔ(ˈenɪ lˈɔɡɪ ˈenɪ), i a dˌeˌɛfɪtˈe kˈustɐ ˌɔ(ˈenɪ aw kwadɾˈadʊ ).	

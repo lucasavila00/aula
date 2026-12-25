@@ -94,7 +94,8 @@ test("a file name is said with dot between its parts, and a full stop does not c
   `);
 });
 
-// The lexicon keeps a word joined to another word (`x(Noether`, `a/Noether`) as the G2P reads it.
+// The lexicon keeps a word joined to another word (`x(Noether`) as the G2P reads it. A sign that no rule reads is a gap,
+// so `a/Noether` is two words.
 test("a word of the lexicon is read once in context: marks, a possessive, a new line", async () => {
   await using _run = await videoRun(engineCapabilities);
   const cases = [
@@ -122,7 +123,7 @@ test("a word of the lexicon is read once in context: marks, a possessive, a new 
     Noether on the next": "wˈʌn lˈaɪn nˈɜːtə ɒn ðə nˈɛkst",
       "Open package.json's keys.": "ˈəʊpən pˈækɪʤ dˈɒt ʤˈeɪsənz kˈiːz.",
       "The JSON's keys.": "ðə ʤˈeɪsənz kˈiːz.",
-      "a/Noether": "əʃnˈəʊðə",
+      "a/Noether": "ə nˈɜːtə",
       "the WASM-based file": "ðə wˈɒzəm bˈeɪst fˈaɪl",
       "x(Noether": "ˈɛks(nəʊðə",
       "“WASM”": "“wˈɒzəm”",
@@ -155,7 +156,7 @@ test("symbols, units, maths, times and dates are said as words", async () => {
   expect(readings).toMatchInlineSnapshot(`
     {
       ".ts": "dˈɒt tˌiːˈɛs",
-      "03/04": "zˈɪəɹəʊ θɹˈiːˈæʃzˈɪəɹəʊ fˈɔː",
+      "03/04": "zˈɪəɹəʊ θɹˈiː zˈɪəɹəʊ fˈɔː",
       "2026-12-02": "tˈuː dɪsˈɛmbə twˈɛnti twˈɛnti sˈɪks",
       "25°C": "twˈɛnti fˈaɪv dɪɡɹˈiːz sˈɛlsiəs",
       "3/4": "θɹˈiː kwˈɔːtəz",

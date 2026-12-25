@@ -208,9 +208,14 @@ interface engine {
   /// One node of the picture tree, shared: handles of one node point at the same node.
   resource mobject {
     children: func() -> list<mobject>;
+    /// The version of `children`: another number after each change of the list. The caller keeps the
+    /// list, and reads it again only when the version is another one: a list makes one handle for each child.
+    children-version: func() -> f64;
     add: func(m: borrow<mobject>) -> result<_, diagnostic>;
     remove: func(m: borrow<mobject>) -> result<_, diagnostic>;
     family: func() -> list<mobject>;
+    /// The version of `family`, as `children-version`.
+    family-version: func() -> f64;
     has-points: func() -> bool;
     id: func() -> u32;
     copy: func() -> mobject;
@@ -1975,10 +1980,8 @@ interface engine {
     /// A check of `videos` (the result of `run-videos`) with the repository `label`: their ids,
     /// in order. With `json`, each result is one JSON object; with
     /// `warnings-are-errors`, each warning of the series checks becomes an error. With `site`,
-    /// these are the checks of `aula build`: they draw no thumbnail.
+    /// these are the checks of a plain `aula build`: they print no `next:` line.
     constructor(label: string, videos: list<string>, json: bool, warnings-are-errors: bool, site: bool);
-    /// True when the run draws the thumbnail of each video: false for `aula build`.
-    thumbnails: func() -> bool;
     /// True when the run found no error so far.
     ok: func() -> bool;
     /// The progress line of video `index`. None when the run has one video.

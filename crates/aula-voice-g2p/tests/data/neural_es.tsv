@@ -449,7 +449,7 @@ Ella paró… es cierto que paró. A veces… a veces no. ¡Único! es eso.	ˈe�
 ¿Paró? árbol caído. ¡última idea! ñandú… éxito.	¿paɾˈo? ˈaɾbol kaˈido. ¡ˈultima idˈea! ɲandˈu… ˈeksito.	
 Un texto con marcas separadas: pingüino, mañana, canción, Ángel, Ñandú.	ˈun tˈeksto kon mˈaɾkas sepaɾˈadas: pinɡwˈino, maɲˈana, kansjˈon, ˈanxel, ɲandˈu.	
 Mucho   espacio   aquí .	mˈuʧo espˈasjo akˈi .	
-Me gusta 日本語 y Привет, y el emoji 🙂 también.	me ɡˈusta ˌeˈa i ˌaˈa, i el emˈoʝi ˈe tambjˈen.	new 日本語 ˌeˈa|new Привет ˌaˈa
+Me gusta 日本語 y Привет, y el emoji 🙂 también.	me ɡˈusta ˌe i ˌaˈa, i el emˈoʝi tambjˈen.	new 日本語 ˌe|new Привет ˌaˈa
 ¿Cuánto es x² + y³? Son 5 °C, ½ de $ 3,50 o € 20, unos 50%.	¿kwˈanto ˈes ˈekis al kwadɾˈado mˈas i al kˈubo? sˈon sˈinko ɡɾˈados sˈelsjus, mˈedjo de tɾˈes pˈesos kon sinkwˈenta sentˈabos o bˈejnte ˈewɾos, ˈunos sinkwˈenta poɾ sjˈento.	
 El Sr. García y la Sra. López llegaron a las 9:30. El Dr. Lima no vino.	el seɲˈoɾ ɡaɾsˈia i la seɲˈoɾa lˈopes ʝeɡˈaɾon a las nwˈebe i tɾˈejnta. el doktˈoɾ lˈima nˈo bˈino.	
 El McDonald's abrió. Let's Encrypt renueva el certificado.	el mkdonˈalds abɾjˈo. lˈets enkɾipt renwˈeba el seɾtifikˈado.	new McDonald's mkdonˈalds|new Let's lˈets|new Encrypt enkɾipt
@@ -473,7 +473,7 @@ Kubernetes, PostgreSQL y nginx corren en el servidor.	kubeɾnˈetes, pˌostɡɾe
 Haz el deploy con Docker, Terraform y GitHub Actions.	ˈas el deplˈoj kon dˈokeɾ, tˈerafoɾm i ɡˌitxˈab ˈaktons.	new Actions ˈaktons
 TypeScript, Rust y WebAssembly corren en el navegador.	tˈajpskɾipt, rˈast i wˌebasˈembli kˈoren en el nabeɡadˈoɾ.	
 Ejecuta pnpm install, abre package.json y edita tsconfig.json.	exekˈuta pˌeˌenepˌeˈeme instˈol, ˈabɾe pˈakeʃ pˈunto ʝˈejson i edˈita tskˈonfiɡ pˈunto ʝˈejson.	new tsconfig tskˈonfiɡ
-El endpoint GET /users devuelve un JSON de 12 KB.	el ˈendpojnt ɡˈet ʝˈuseɾs debwˈelbe ˈun ʝˈejson de dˈose kilobˈajts.	unsure users ʝˈuseɾs
+El endpoint GET /users devuelve un JSON de 12 KB.	el ˈendpojnt ɡˈet ʝˈuseɾs debwˈelbe ˈun ʝˈejson de dˈose kilobˈajts.	
 El LLM usa embeddings, tokens y un prompt de sistema.	el ˌeleˌeleˈeme ˈusa embˈedins, tˈokens i ˈun pɾˈompt de sistˈema.	
 El hilo bloquea el mutex, y el garbage collector espera.	el ˈilo blokˈea el mjˈuteks, i el ɡˈaɾbiʧ koʝektˈoɾ espˈeɾa.	new collector koʝektˈoɾ
 La FFT cuesta O(n log n), y la DFT cuesta O(n²).	la ˌefeˌefetˈe kwˈesta ˈo(ne lˈoɡ ˈene), i la dˌeˌefetˈe kwˈesta ˈo(ˈene al kwadɾˈado ).	
