@@ -13,10 +13,11 @@ use sqlx::{PgConnection, Result};
 use uuid::Uuid;
 
 use crate::answer::Failure;
+use crate::comments::CommentText;
 use crate::server::Server;
 
-/// The most characters of a message.
-const TEXT: usize = 10_000;
+/// Why a message with no text is refused.
+pub const NO_MESSAGE: &str = "a message needs a text";
 
 /// What a message does. Each one but the first names its thread.
 #[derive(Clone, Copy)]
@@ -30,24 +31,6 @@ pub enum Write<'a> {
         commit: &'a str,
     },
     Reopen(&'a str),
-}
-
-/// Why a message is not written.
-pub enum Refused {
-    /// The text is wrong.
-    Text(&'static str),
-    /// The draft or the thread does not take the message now.
-    Rule(String),
-}
-
-impl Refused {
-    /// The text of the refusal.
-    pub fn why(self) -> String {
-        match self {
-            Self::Text(why) => why.to_owned(),
-            Self::Rule(why) => why,
-        }
-    }
 }
 
 impl Server {
@@ -97,10 +80,10 @@ impl Server {
         project: &Unarchived<Project>,
         branch: &str,
         write: Write<'_>,
-        text: &str,
+        text: &CommentText,
         by: Actor<'_>,
-    ) -> Result<Result<String, Refused>, Failure> {
-        let refused = |why: String| Ok(Err(Refused::Rule(why)));
+    ) -> Result<Result<String, String>, Failure> {
+        let refused = |why: String| Ok(Err(why));
         let mut change = self.store.database.begin().await?;
         // A publish has the same lock. The draft is read after the lock: it can be published now.
         let project = lock(&mut change, &project.id).await?;
@@ -123,13 +106,6 @@ impl Server {
                         .to_owned(),
                 );
             }
-        }
-        let text = text.trim();
-        if text.is_empty() {
-            return Ok(Err(Refused::Text("a message needs a text")));
-        }
-        if text.chars().count() > TEXT {
-            return Ok(Err(Refused::Text("the text has more than 10,000 characters")));
         }
         let thread = match write {
             Write::Start => Uuid::new_v4().to_string(),
@@ -203,7 +179,7 @@ impl Server {
             thread,
             by.person.key(),
             platform,
-            text,
+            text.as_str(),
             commit,
             did,
         )
