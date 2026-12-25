@@ -26,7 +26,7 @@ import {
   type DrawnTimeline,
   narrationScript,
   savedScript,
-  type ScriptCue,
+  type NarrationScript,
   type AssetsCapability,
   type RunStorageCapability,
   type SceneFile,
@@ -89,8 +89,9 @@ export interface LocalVideo {
   walk?: ((index: number) => void) | null | undefined;
   /** The narration script with the pauses `pauses` (the pauses of the theme by default): from the
    * script file of the bundle of the video, or, in a command, from the chapters' texts. A Left has the
-   * diagnostics of the texts. */
-  script(pauses?: Pauses | null | undefined): Either<Diagnostic[], { script: ScriptCue[][] }>;
+   * diagnostics of the texts. The project makes the script with the pauses of the theme one time and keeps it: each
+   * caller gets the same value, so its type is read-only. */
+  script(pauses?: Pauses | null | undefined): Either<Diagnostic[], { script: NarrationScript }>;
   /** The files that the video plays: the clip and the picture of each `embed`, by their paths from the repository. A
    * Left has the diagnostics of the chapters. */
   clips(): Either<Diagnostic[], string[]>;
@@ -309,7 +310,7 @@ export async function entryVideos(
 }
 
 /** The text of each paragraph of the chapters of `script`, by index, the title card first with none. */
-export const paragraphsOf = (script: readonly ScriptCue[][]): string[][] =>
+export const paragraphsOf = (script: NarrationScript): string[][] =>
   script.map((cues) => cues.filter((cue) => cue.kind === "paragraph").map((cue) => cue.text));
 
 /** The text of the first paragraph of `project`, or null when it has none (or its text does not
@@ -388,9 +389,7 @@ export function localProject(
    * engine's `slideLayout` of all its paragraphs in the body face of the theme, computed for the
    * first chapter and kept for the rest. */
   let slideLayout: { size: number; lines: Map<string, string[]> } | undefined | null;
-  const script: LocalVideo["script"] = (pauses) => {
-    const { theme } = definition;
-    const narration = pauses == null ? theme.narration : { ...theme.narration, ...pauses };
+  const scriptWith = (narration: Engine.Theme["narration"]): ReturnType<LocalVideo["script"]> => {
     if (saved != null) return { _tag: "Right", right: { script: savedScript(capabilities, saved, narration) } };
     const read = reads();
     if (read._tag === "Left") return read;
@@ -400,6 +399,14 @@ export function localProject(
       read.right,
     );
     return { _tag: "Right", right: { script: made } };
+  };
+  /** The script with the pauses of the theme, after its first use. */
+  let themeScript: ReturnType<LocalVideo["script"]> | null | undefined;
+  const script: LocalVideo["script"] = (pauses) => {
+    const { narration } = definition.theme;
+    if (pauses != null) return scriptWith({ ...narration, ...pauses });
+    themeScript ??= scriptWith(narration);
+    return themeScript;
   };
   const place = definedAt(definition, host);
   return {

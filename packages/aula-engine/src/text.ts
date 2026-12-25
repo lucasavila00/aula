@@ -43,6 +43,10 @@ export function videoMarkdown(
   return getEngine(capabilities).engine.videoMarkdown(title, [...chapters], notice == null ? undefined : notice);
 }
 
+/** The narration script of a video: the cues of each chapter, the title card first. More than one step reads the same
+ * value, so nothing changes it. */
+export type NarrationScript = readonly (readonly Readonly<ScriptCue>[])[];
+
 /** The narration script, one list of cues for each chapter: the title card (the title), then
  * each chapter (its heading and paragraphs). `project` is the project (`AulaVideo`), or the
  * parts of its title and the narration of its theme. The spoken text of the title has the
@@ -80,7 +84,7 @@ export function narrationScript(
 
 /** The narration script `chapters` of a video (`narrationScript`) as the bundle of the video has it: with no
  * pauses, which the viewer can change. */
-export const videoScript = (chapters: readonly ScriptCue[][]): VideoScript => ({
+export const videoScript = (chapters: NarrationScript): VideoScript => ({
   chapters: chapters.map((cues) =>
     cues.map(({ kind, text, words, plain, sentences }) => ({ kind, text, words, plain, sentences: [...sentences] })),
   ),

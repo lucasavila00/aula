@@ -159,13 +159,16 @@ async function prepare(
   if (engine.planCommand(command).narrates) void startVoice(capabilities, cwd, repository);
 }
 
+/** A command that `runCommand` runs: `install` is the entry's, and `narrate` needs no repository. */
+type RepositoryRun = Exclude<CommandName, "install" | "narrate">;
+
 /** What an entry gives to a command, next to its bag. */
 export interface CommandEntry {
   readonly output: RunLog;
   /** The request of the latest version (`refreshLatest`). */
   readonly fetchLatest: FetchLatest;
-  /** Runs the command after the checks: the exit code. */
-  readonly run: () => Promise<number>;
+  /** Runs the command `command` after the checks: the exit code. */
+  readonly run: (command: RepositoryRun) => Promise<number>;
 }
 
 /** Runs the command `command` with its arguments `args`: `narrate`, or a command of a repository with
@@ -182,7 +185,7 @@ export async function startCommand(
     | SiteCapability
   >,
   cwd: string,
-  command: CommandName,
+  command: Exclude<CommandName, "install">,
   args: Args,
   { output, fetchLatest, run: runHere }: CommandEntry,
 ): Promise<number> {
@@ -203,11 +206,11 @@ export async function startCommand(
   const outdated = latest == null ? undefined : engine.updateNotice(command, latest, version);
   if (outdated != null) output.notice(outdated);
   await prepare(capabilities, cwd, command, args, version);
-  if (latest == null) return runHere();
+  if (latest == null) return runHere(command);
   // The request of the latest version runs next to the command, and ends when the command ends.
   const { promise: ended, resolve: end } = Promise.withResolvers<void>();
   const [code] = await Promise.all([
-    runHere().finally(end),
+    runHere(command).finally(end),
     refreshLatest(capabilities, fetchLatest, capabilities.clock.wall(), latest, ended),
   ]);
   return code;
@@ -218,7 +221,7 @@ export async function startCommand(
 export async function runCommand(
   capabilities: Capabilities<CommandCapability>,
   cwd: string,
-  command: CommandName,
+  command: RepositoryRun,
   args: Args,
   lines: () => AsyncIterable<string>,
 ): Promise<number> {
