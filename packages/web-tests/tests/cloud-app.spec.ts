@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { expect, type Frame, type Page, test } from "@playwright/test";
+import { PAGE_STYLE, PAGE_TOKENS } from "aula-engine/page-tokens";
 
 import type {
   ActivityProps,
@@ -167,7 +168,7 @@ async function appServer(
       const visit = request.headers["x-inertia-version"];
       if (visit == null) {
         const data = JSON.stringify(page).replaceAll("<", "\\u003c");
-        html(`<head><script>${MODE_SCRIPT}</script><link rel="stylesheet" href="/app/${style}"><script type="module" src="/app/${script}"></script></head>
+        html(`<head><script>${MODE_SCRIPT}</script><style>${PAGE_STYLE}</style><link rel="stylesheet" href="/app/${style}"><script type="module" src="/app/${script}"></script></head>
 <body><script data-page="app" type="application/json">${data}</script><div id="app"></div></body>`);
         return;
       }
@@ -355,6 +356,61 @@ test("the tabs of a draft and of a version, and those of the code, ask the serve
   await expect(page.locator(".shiki").first()).toBeVisible();
   expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(CODE);
   expect(app.visits).toEqual([]);
+});
+
+/** The colours around the element with the focus, 1 px out of the middle of each side, in a screenshot of `page`. */
+async function colorsAround(page: Page): Promise<number[][]> {
+  const shot = (await page.screenshot({ scale: "css" })).toString("base64");
+  return page.evaluate(async (base64) => {
+    const image = document.createElement("img");
+    image.src = `data:image/png;base64,${base64}`;
+    await image.decode();
+    const copy = document.createElement("canvas").getContext("2d");
+    const box = document.activeElement?.getBoundingClientRect();
+    if (copy == null || box == null) return [];
+    copy.canvas.width = image.naturalWidth;
+    copy.canvas.height = image.naturalHeight;
+    copy.drawImage(image, 0, 0);
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    return [
+      [x, box.top - 1],
+      [box.right + 1, y],
+      [x, box.bottom + 1],
+      [box.left - 1, y],
+    ].map(([left = 0, top = 0]) => [...copy.getImageData(Math.floor(left), Math.floor(top), 1, 1).data.subarray(0, 3)]);
+  }, shot);
+}
+
+test("the focus ring of each tab has its four sides, in light and dark, on a wide screen and on a phone", async ({
+  page,
+}) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  const draft = "/projects/demo-videos/drafts/a";
+  await using server = await appServer(
+    app,
+    { [draft]: { component: "Branch", props: () => branchChanges } },
+    () => true,
+  );
+  for (const width of [1280, 320]) {
+    for (const colorScheme of ["light", "dark"] as const) {
+      const accent = [...Buffer.from(PAGE_TOKENS[colorScheme]["--aula-accent"].slice(1), "hex")];
+      // Less than 5 from the accent: a row that scrolls fades a little at its end.
+      const ring = accent.map((channel) => expect.closeTo(channel, -1));
+      await page.setViewportSize({ width, height: 800 });
+      await page.emulateMedia({ colorScheme });
+      await page.goto(new URL(draft, server.url).href);
+      const tabs = page.getByRole("tablist", { name: "Draft views" }).getByRole("tab");
+      await tabs.first().focus();
+      await page.keyboard.press("End");
+      await expect(tabs.last()).toBeFocused();
+      await page.keyboard.press("Home");
+      for (const tab of await tabs.all()) {
+        await expect(tab).toBeFocused();
+        await expect.poll(() => colorsAround(page)).toEqual([ring, ring, ring, ring]);
+        await page.keyboard.press("ArrowRight");
+      }
+    }
+  }
 });
 
 /** A line of the log of a build. Null: the step starts. */
