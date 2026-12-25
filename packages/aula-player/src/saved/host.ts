@@ -45,7 +45,8 @@ function playedVideo(module: SamplerModule, { outlines, chapters }: VideoTimes):
     chapters.map((chapter) => chapter.samples),
     new Set(samples),
   );
-  const time = (sample: number): Time => timeline.times.get(sample) ?? fault("the timeline has no such sample", "report it");
+  const time = (sample: number): Time =>
+    timeline.times.get(sample) ?? fault("the timeline has no such sample", "report it");
   const played = timeline.chapters.flatMap((span, index) => {
     const chapter = chapters[index];
     if (chapter == null) return [];

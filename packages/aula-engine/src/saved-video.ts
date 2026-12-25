@@ -32,7 +32,11 @@ export interface SavedTimeline {
 }
 
 /** The timeline of the video whose chapters have `lengths` samples, with the times of its samples `samples`. */
-export function savedTimeline(e: SamplerExports, lengths: readonly number[], samples: ReadonlySet<number>): SavedTimeline {
+export function savedTimeline(
+  e: SamplerExports,
+  lengths: readonly number[],
+  samples: ReadonlySet<number>,
+): SavedTimeline {
   stage(e, new Uint32Array([lengths.length, ...lengths, ...samples]));
   const length = e.saved_timeline();
   const numbers = new Float64Array(e.memory.buffer, e.saved_seconds_ptr(), length).values();
