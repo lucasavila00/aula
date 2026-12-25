@@ -131,6 +131,13 @@ impl Commit {
         let version = versions.iter().find(|version| version.commit == self.id);
         version.map_or(&self.committer.email, |version| &version.published_by)
     }
+
+    /// The first line of its message, and the other lines.
+    pub fn subject_and_body(&self) -> (String, String) {
+        let (subject, body) = self.message.split_once('\n').unwrap_or((&self.message, ""));
+        let subject = Some(subject.trim()).filter(|subject| !subject.is_empty());
+        (subject.unwrap_or("(no message)").to_owned(), body.trim().to_owned())
+    }
 }
 
 /// What an entry of a folder is.

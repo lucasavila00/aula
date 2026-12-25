@@ -5,8 +5,8 @@
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use aula_cloud_build::causes;
 use aula_cloud_contract::CALLBACK;
+use aula_diagnostic::causes;
 use axum::http::StatusCode;
 use openidconnect::core::{
     CoreAuthenticationFlow, CoreClient, CoreErrorResponseType, CoreIdToken, CoreTokenResponse,

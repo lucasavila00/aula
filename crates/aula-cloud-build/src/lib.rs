@@ -124,7 +124,7 @@ use aula_contract::{BuildBuilt, MissingSpeech, VideoMix};
 use reqwest::Client;
 use url::Url;
 
-pub use registry::{causes, client, download, package};
+pub use registry::{client, download, package};
 pub use steps::{Event, Failure, Report, Say, State, Step, StepTime, text};
 pub use work::Work;
 

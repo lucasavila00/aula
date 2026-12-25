@@ -10,21 +10,23 @@ use aula_cloud_contract::{
     TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, VIDEO, Video,
     VideoLink, VideoPath, VideoQuery,
 };
+use aula_cloud_store::activity::platform;
+use aula_cloud_store::projects::{Address, Project, Unarchived};
+use aula_cloud_store::records::{Build, current};
+use aula_cloud_store::stored::Said;
+use aula_cloud_store::{iso, time_of};
 use aula_git_server::Version;
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
-use chrono::{DateTime, SecondsFormat, Utc};
-use sqlx::types::Json;
+use chrono::{DateTime, Utc};
 
 use super::drafts::draft_href;
 use super::projects::head_of;
-use crate::activity::platform;
 use crate::builds::errors;
-use crate::projects::{Address, Closed, Project, Unarchived};
-use crate::records::{Build, current};
+use crate::projects::Closed;
 use crate::server::Server;
 use crate::sign_in::Person;
-use crate::stored::{BuildResult, Said, Site, SiteVideo};
+use crate::sites::{Site, SiteVideo};
 
 /// What a request reads first: who asks.
 pub struct View {
@@ -32,22 +34,10 @@ pub struct View {
     pub person: Person,
 }
 
-/// Reads the disk or runs git. The other requests go on.
-pub fn reading<T>(read: impl FnOnce() -> T) -> T {
-    tokio::task::block_in_place(read)
-}
-
 /// The head of a page with the title `parts`: the name of the thing first, then the project.
 pub fn head(parts: &[&str]) -> PageHead {
     let title = parts.iter().chain(&["aula-cloud"]).copied().collect::<Vec<_>>().join(" · ");
     PageHead { title, description: None }
-}
-
-/// The first line of the message of a commit, and the other lines.
-pub fn subject_and_body(message: &str) -> (String, String) {
-    let (subject, body) = message.split_once('\n').unwrap_or((message, ""));
-    let subject = Some(subject.trim()).filter(|subject| !subject.is_empty());
-    (subject.unwrap_or("(no message)").to_owned(), body.trim().to_owned())
 }
 
 /// The answer of a page that does not exist.
@@ -73,16 +63,6 @@ pub fn project_href(address: &Address) -> String {
 /// The link of the drafts of a project.
 pub fn drafts_href(address: &Address) -> String {
     aula_cloud_contract::DRAFTS.href(&path_of(address), &())
-}
-
-/// A time of git, in seconds since 1970-01-01 UTC.
-pub fn time_of(seconds: i64) -> DateTime<Utc> {
-    DateTime::from_timestamp(seconds, 0).unwrap_or_default()
-}
-
-/// A time as the web app reads it: `2026-12-18T14:05:00.000Z`.
-pub fn iso(time: DateTime<Utc>) -> String {
-    time.to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
 /// A time of git as the web app reads it.
@@ -269,16 +249,6 @@ pub struct Passed {
 
 /// The reads of the stored files of the builds.
 impl Server {
-    /// The result of a build that is ended.
-    pub async fn result(&self, build: &Build) -> sqlx::Result<Option<BuildResult>> {
-        let result = sqlx::query_scalar!(
-            r#"SELECT result AS "result: Json<BuildResult>" FROM builds WHERE id = $1"#,
-            build.id.key(),
-        );
-        let result = result.fetch_optional(&self.database).await?;
-        Ok(result.flatten().map(|Json(result)| result))
-    }
-
     /// The build `build` with its site, when it passed.
     pub async fn passed(&self, build: Option<&Build>) -> sqlx::Result<Option<Passed>> {
         let Some((build, id)) = build.and_then(|build| Some((build, build.site.clone()?))) else {
@@ -291,14 +261,14 @@ impl Server {
     /// The published version of a project: the build that passed of the commit `main`.
     pub async fn published(&self, project: &Project) -> sqlx::Result<Option<Passed>> {
         let Some(main) = self.latest(&project.id).await? else { return Ok(None) };
-        let builds = self.builds_of(&project.id, main.commit.as_str()).await?;
+        let builds = self.store.builds_of(&project.id, main.commit.as_str()).await?;
         self.passed(current(&builds)).await
     }
 
     /// What the videos of the build `build` say, when it passed.
     pub async fn said_of(&self, build: Option<&Build>) -> sqlx::Result<Option<Said>> {
         let Some(build) = build else { return Ok(None) };
-        Ok(self.result(build).await?.and_then(|result| result.end.said()))
+        Ok(self.store.result(build).await?.and_then(|result| result.end.said()))
     }
 
     /// The check of a commit: its newest build that passed, or else its newest build. `None`: it has no build.
@@ -307,7 +277,7 @@ impl Server {
         let (step, errors) = if shown.state == BuildState::Passed || shown.is_active() {
             (None, Vec::new())
         } else {
-            (shown.step.clone(), errors(self.result(shown).await?.as_ref()).to_vec())
+            (shown.step.clone(), errors(self.store.result(shown).await?.as_ref()).to_vec())
         };
         Ok(Some(Check {
             commit: shown.commit.clone(),

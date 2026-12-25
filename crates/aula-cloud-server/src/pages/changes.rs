@@ -4,6 +4,9 @@
 use aula_cloud_contract::{
     Base, BeforeAfter, Changes, ChapterChange, HeadChange, ParagraphChange, VideoChange,
 };
+use aula_cloud_store::projects::{Project, ProjectId};
+use aula_cloud_store::records::{VersionRow, current};
+use aula_cloud_store::stored::Said;
 use aula_contract::{ChangeState, SnapshotChapter};
 use aula_diagnostic::plural;
 use aula_git_server::CommitId;
@@ -11,10 +14,7 @@ use aula_site::snapshot::{SnapshotDiff, VideoDiff, diff_snapshots};
 
 use super::view::video_at;
 use crate::answer::Failure;
-use crate::projects::{Project, ProjectId};
-use crate::records::{VersionRow, current};
 use crate::server::Server;
-use crate::stored::Said;
 
 /// What a draft changes: the published version, and the base of the draft. They are often the same version, and the
 /// server then reads it one time.
@@ -105,7 +105,7 @@ impl Server {
 
     /// What the videos of the current build of a commit say.
     pub async fn said(&self, project: &ProjectId, commit: &str) -> Result<Option<Said>, Failure> {
-        let builds = self.builds_of(project, commit).await?;
+        let builds = self.store.builds_of(project, commit).await?;
         Ok(self.said_of(current(&builds)).await?)
     }
 }

@@ -1,10 +1,11 @@
 //! The undo of an agent: it archives a comment on a video or a thread of a draft that it wrote. `docs/adr/55-an-agent-can-undo-only-its-own-action.md`
 //! has the rules.
 
-use crate::activity::{Action, Actor, Draft, OnDraft, record};
+use aula_cloud_store::activity::{Action, Actor, Draft, OnDraft, record};
+use aula_cloud_store::people::PersonId;
+use aula_cloud_store::projects::{Project, Unarchived};
+
 use crate::answer::Failure;
-use crate::people::PersonId;
-use crate::projects::{Project, Unarchived};
 use crate::server::Server;
 
 /// Who wrote a text: the columns `person` and `platform`.
@@ -52,7 +53,7 @@ impl Server {
                 "the {what} {id} has a text that you did not write: you can archive only what you wrote for the same person"
             )));
         }
-        let mut change = self.database.begin().await?;
+        let mut change = self.store.database.begin().await?;
         // An id is a UUID: only one of the two tables has it.
         sqlx::query!("UPDATE comments SET archived_at = now() WHERE id = $1", id,)
             .execute(&mut *change)
@@ -73,7 +74,7 @@ impl Server {
             id,
             project.id.key(),
         );
-        if let Some(comment) = comment.fetch_optional(&self.database).await? {
+        if let Some(comment) = comment.fetch_optional(&self.store.database).await? {
             let on = self.on_comment(project, id, &comment.video, &comment.commit).await?;
             return Ok(Some(Written {
                 what: "comment",
@@ -87,15 +88,17 @@ impl Server {
             id,
             project.id.key(),
         );
-        let Some(thread) = thread.fetch_optional(&self.database).await? else { return Ok(None) };
+        let Some(thread) = thread.fetch_optional(&self.store.database).await? else {
+            return Ok(None);
+        };
         let texts = sqlx::query_as!(
             Author,
             r#"SELECT person AS "person: PersonId", platform FROM draft_messages WHERE thread = $1"#,
             id
         )
-        .fetch_all(&self.database)
+        .fetch_all(&self.store.database)
         .await?;
-        let draft = Draft::of(&self.database, &project.id, &thread.branch).await?;
+        let draft = Draft::of(&self.store.database, &project.id, &thread.branch).await?;
         Ok(Some(Written {
             what: "thread",
             archived: thread.archived_at.is_some(),

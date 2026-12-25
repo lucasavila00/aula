@@ -9,13 +9,12 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use aula_cloud_contract::{CALLBACK, SignOut};
+use aula_cloud_store::random;
 use aula_inertia::{Reply, Request, away};
 use axum::extract;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::Response;
-use base64::Engine as _;
-use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use url::form_urlencoded;
@@ -96,7 +95,7 @@ pub async fn callback(
         Err(Refused(reason)) => return Ok(server.web_app.say(StatusCode::FORBIDDEN, &reason)),
     };
     let session = random()?;
-    let mut change = server.database.begin().await?;
+    let mut change = server.store.database.begin().await?;
     // The new sign-in of a browser ends the one before it.
     if let Some(old) = cookie(&headers, SESSION).map(id_of) {
         sqlx::query!("DELETE FROM sign_ins WHERE cookie = $1", old).execute(&mut *change).await?;
@@ -135,7 +134,7 @@ impl Server {
     async fn session(&self, headers: &HeaderMap) -> Result<Option<i64>, Failure> {
         let Some(session) = cookie(headers, SESSION).map(id_of) else { return Ok(None) };
         let id = sqlx::query_scalar!("SELECT id FROM sign_ins WHERE cookie = $1", session);
-        Ok(id.fetch_optional(&self.database).await?)
+        Ok(id.fetch_optional(&self.store.database).await?)
     }
 }
 
@@ -148,19 +147,6 @@ fn login_name(state: &str) -> String {
 pub fn id_of(secret: &str) -> String {
     format!("{:x}", Sha256::digest(secret))
 }
-
-/// A new secret of 256 bits.
-pub fn random() -> Result<String, Failure> {
-    secret::<32>()
-}
-
-/// A new secret of `BYTES` random bytes, of characters that a URL and a cookie can have.
-pub fn secret<const BYTES: usize>() -> Result<String, Failure> {
-    let mut bytes = [0; BYTES];
-    getrandom::fill(&mut bytes)?;
-    Ok(BASE64_URL_SAFE_NO_PAD.encode(bytes))
-}
-
 /// The time, in seconds since 1970-01-01 UTC.
 pub fn now() -> Result<i64, Failure> {
     Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs().try_into()?)

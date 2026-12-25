@@ -2,12 +2,12 @@
 //! `/api/artifacts/` (`artifacts.rs`). The page only says where it is.
 
 use aula_cloud_contract::{CodeLocation, CodePath, CodeProps, ProjectPath};
+use aula_cloud_store::projects::Project;
+use aula_cloud_store::records::DraftRow;
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
 use super::view::{View, head, missing};
-use crate::projects::Project;
-use crate::records::DraftRow;
 
 pub async fn root(
     app: WebApp,

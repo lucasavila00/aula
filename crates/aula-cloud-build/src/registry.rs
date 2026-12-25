@@ -1,10 +1,9 @@
 //! npm's registry: a package at an exact version, and each tarball with its integrity.
 
-use std::error::Error;
-use std::iter::successors;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use aula_diagnostic::causes;
 use reqwest::{Client, ClientBuilder, StatusCode};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -83,12 +82,6 @@ pub async fn tarball(
 /// was idle for more than one second.
 pub fn client() -> ClientBuilder {
     Client::builder().pool_idle_timeout(Duration::from_secs(1))
-}
-
-/// An error and its causes, in one line.
-pub fn causes(error: &dyn Error) -> String {
-    let causes = successors(Some(error), |&error| error.source());
-    causes.map(ToString::to_string).collect::<Vec<_>>().join(": ")
 }
 
 /// Writes the answer of `url` to the new file `to`, and gives its bytes to `see`.

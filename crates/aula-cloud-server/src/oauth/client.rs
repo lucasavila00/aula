@@ -4,6 +4,7 @@
 //! because a client cannot see that its id ended before it sends a person to `/authorize`.
 
 use aula_cloud_contract::REGISTER;
+use aula_cloud_store::random;
 use axum::Json;
 use axum::body::Body;
 use axum::http::StatusCode;
@@ -15,7 +16,7 @@ use url::{Host, Url};
 use super::{NOT_KEPT, OAuthError, read};
 use crate::sealed::{self, Use};
 use crate::server::Server;
-use crate::session::{id_of, now, random};
+use crate::session::{id_of, now};
 
 /// How a client can prove who it is at `/token`, the preferred one first.
 pub const AUTH_METHODS: [&str; 3] = ["client_secret_basic", "client_secret_post", "none"];

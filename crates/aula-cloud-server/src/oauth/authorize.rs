@@ -14,6 +14,7 @@
 use std::collections::HashSet;
 
 use aula_cloud_contract::{AUTHORIZE, AuthorizeProps};
+use aula_cloud_store::random;
 use aula_inertia::{answer, page_here};
 use axum::body::to_bytes;
 use axum::extract::Request;
@@ -28,7 +29,7 @@ use crate::issuer::{Issuer, Pending, Refused, SignInUrl};
 use crate::pages::WebApp;
 use crate::sealed::{self, Use};
 use crate::server::Server;
-use crate::session::{cookie, id_of, now, parameter, random};
+use crate::session::{cookie, id_of, now, parameter};
 
 /// How long the person has for the consent page, then for the issuer, and the client for its code.
 pub const STEP_SECONDS: i64 = 600;
@@ -274,7 +275,7 @@ async fn signed_in(
     let SignIn { asked, consent, pending, .. } = sign_in;
     // The issuer can end the tokens of a code that comes again.
     let used = sqlx::query_scalar!("SELECT id FROM oauth_consents WHERE id = $1", consent)
-        .fetch_optional(&server.database)
+        .fetch_optional(&server.store.database)
         .await?;
     if used.is_some() {
         return Err(USED);
@@ -292,7 +293,7 @@ async fn signed_in(
     let code = random()?;
     let kept_code = id_of(&code);
     let redirect_uri = asked.redirect_uri.as_str();
-    let mut change = server.database.begin().await?;
+    let mut change = server.store.database.begin().await?;
     sqlx::query!("DELETE FROM oauth_consents WHERE expires_at <= now()")
         .execute(&mut *change)
         .await?;

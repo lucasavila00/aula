@@ -63,7 +63,7 @@ The server reads the result of a build each time a person opens the page of the 
 
 ## The migrations
 
-One SQL file, `crates/aula-cloud-server/migrations/0001_tables.sql`, has all the tables. The program has the file in it. When it starts, it makes the database when Postgres does not have it, and the tables of a new database.
+One SQL file, `crates/aula-cloud-store/migrations/0001_tables.sql`, has all the tables. The program has the file in it. When it starts, it makes the database when Postgres does not have it, and the tables of a new database.
 
 | When | How the tables change |
 | --- | --- |

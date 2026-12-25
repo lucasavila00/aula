@@ -6,6 +6,11 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 
+use aula_cloud_store::activity::Actor;
+use aula_cloud_store::people::PersonId;
+use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived};
+use aula_cloud_store::records::BuildId;
+use aula_cloud_store::stored::BuildResult;
 use aula_git_server::{CommitId, Publish, RepositoryId};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, Response, StatusCode, header};
@@ -15,16 +20,11 @@ use tempfile::TempDir;
 use tower::ServiceExt as _;
 use url::Url;
 
-use crate::activity::Actor;
-use crate::bucket::tests::{TestBucket, key, place};
-use crate::database::tests::{Databases, password};
-use crate::people::PersonId;
-use crate::projects::{Address, Owner, Project, ProjectId, Unarchived};
-use crate::records::BuildId;
+use crate::git_build::versions::make_keys;
 use crate::server::{Server, router};
 use crate::settings::{Limits, Origin, Settings, Sources};
-use crate::stored::BuildResult;
-use crate::strangers::make_keys;
+use crate::stores::bucket::{TestBucket, key, place};
+use crate::stores::database::{Databases, password};
 use crate::web_app::WebApp;
 
 mod archived;
@@ -106,7 +106,7 @@ impl Install {
     }
 
     async fn sql(&self, text: &'static str) {
-        sqlx::raw_sql(text).execute(&self.server.database).await.unwrap();
+        sqlx::raw_sql(text).execute(&self.server.store.database).await.unwrap();
     }
 
     /// Signs in a browser of a new person, with the cookie `name`. The issuer said yes at a later time than
@@ -120,7 +120,7 @@ impl Install {
                VALUES ('{name}', '', '2255-01-01', '{id}');"
         );
         let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
-        rows.execute(&self.server.database).await.unwrap();
+        rows.execute(&self.server.store.database).await.unwrap();
     }
 
     /// Signs in the MCP clients of Ana and Bruno, with the tokens `ana` and `bruno`.
@@ -139,7 +139,7 @@ impl Install {
                      VALUES ('{id}', {sign_in}, '2255-01-01');"#
             );
             let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
-            rows.execute(&self.server.database).await.unwrap();
+            rows.execute(&self.server.store.database).await.unwrap();
         }
     }
 
@@ -157,7 +157,7 @@ impl Install {
     }
 
     async fn project(&self, address: &str) -> Unarchived<Project> {
-        self.server.owner(address).await.unwrap().and_then(Owner::open).unwrap()
+        self.server.store.owner(address).await.unwrap().and_then(Owner::open).unwrap()
     }
 
     /// Makes the project `finance`, with a clone: its repository.
@@ -193,7 +193,7 @@ impl Install {
     async fn sets_draft(&self, draft: &str) {
         let project = self.server.unarchived_projects().await.unwrap();
         for project in project {
-            self.server.set_draft(&project.id, draft).await.unwrap();
+            self.server.git_build.set_draft(&project.id, draft).await.unwrap();
         }
     }
 
@@ -207,7 +207,7 @@ impl Install {
             .bind(&main[..8])
             .bind(project.key())
             .bind(playlists)
-            .execute(&self.server.database)
+            .execute(&self.server.store.database)
             .await
             .unwrap();
         sqlx::query(
@@ -222,7 +222,7 @@ impl Install {
         .bind(&main[..8])
         .bind(&version.title)
         .bind(&version.published_by)
-        .execute(&self.server.database)
+        .execute(&self.server.store.database)
         .await
         .unwrap();
         main
@@ -288,7 +288,7 @@ impl Install {
         .bind(at)
         .bind(&result)
         .bind(subject)
-        .execute(&self.server.database)
+        .execute(&self.server.store.database)
         .await
         .unwrap();
         let playlists = json!({ "root": "series", "series": [
@@ -301,7 +301,7 @@ impl Install {
             .bind(site)
             .bind(project.key())
             .bind(playlists)
-            .execute(&self.server.database)
+            .execute(&self.server.store.database)
             .await
             .unwrap();
         sqlx::query(
@@ -315,13 +315,13 @@ impl Install {
         .bind(i64::try_from(count).unwrap())
         .bind(result["audio"]["bonds"]["starts"]["nova"]["end"].as_f64())
         .bind(PICTURE)
-        .execute(&self.server.database)
+        .execute(&self.server.store.database)
         .await
         .unwrap();
         if branch == "main" {
             // As the end of a build of `main` does.
             let end = serde_json::from_value::<BuildResult>(result.clone()).unwrap().end;
-            let mut database = self.server.database.acquire().await.unwrap();
+            let mut database = self.server.store.database.acquire().await.unwrap();
             make_keys(&mut database, &project, &end).await.unwrap();
         }
     }
@@ -857,7 +857,8 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     // How many rows of the activity have a comment, and the text of the newest row.
     let activity = async || {
         let sql = "SELECT COUNT(*) FROM activity WHERE action LIKE '%\"kind\":\"comment%'";
-        let count: i64 = sqlx::query_scalar(sql).fetch_one(&install.server.database).await.unwrap();
+        let count: i64 =
+            sqlx::query_scalar(sql).fetch_one(&install.server.store.database).await.unwrap();
         let (_, props) = install.page("/activity").await;
         (count, props["activity"]["items"][0]["text"].as_str().unwrap().to_owned())
     };
@@ -988,11 +989,11 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
         )
         .await;
     install.sql("UPDATE comments SET closed_at = NULL, closed_in = NULL").await;
-    install.server.follow_git().await.unwrap();
+    install.server.git_build.follow_git().await.unwrap();
     let closed: Vec<(String, Option<String>)> =
         sqlx::query_as("SELECT id, closed_by FROM comments WHERE closed_in = $1")
             .bind(&main)
-            .fetch_all(&install.server.database)
+            .fetch_all(&install.server.store.database)
             .await
             .unwrap();
     assert_eq!(closed, [(ana.as_str().unwrap().to_owned(), None)]);
@@ -1023,7 +1024,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     assert_eq!((comments(VIDEO).await, lost().await), (json!([]), json!(0)));
     let answers: Vec<(String, Option<String>)> =
         sqlx::query_as("SELECT id, closed_text FROM comments ORDER BY created_at")
-            .fetch_all(&install.server.database)
+            .fetch_all(&install.server.store.database)
             .await
             .unwrap();
     let id = |comment: &Value| comment.as_str().unwrap().to_owned();
@@ -1867,7 +1868,7 @@ async fn the_addresses_of_a_project() {
         "SELECT address, main FROM project_addresses WHERE project = $1 ORDER BY address",
     )
     .bind(finance.as_str())
-    .fetch_all(&install.server.database)
+    .fetch_all(&install.server.store.database)
     .await
     .unwrap();
     assert_eq!(rows, [("finance".to_owned(), true), ("money-course".to_owned(), false)]);
@@ -1928,13 +1929,13 @@ async fn the_activity_of_all_projects() {
     }
 
     // Three pushes, and what follows each one.
-    crate::queue::start(&install.server);
+    crate::git_build::queue::start(&install.server.git_build);
     install.clone_of("course").await;
     let project = install.id("course").await;
     let mut commit = String::new();
     for text in ["Intro", "second", "third"] {
         commit = install.push("intro", text);
-        install.server.follow_git().await.unwrap();
+        install.server.git_build.follow_git().await.unwrap();
         let build = BuildId::of(&project, &commit, 1);
         crate::builds::ended(&install.server, &build).await.unwrap();
     }
@@ -2023,7 +2024,7 @@ async fn the_health_of_the_server() {
     for host in ["10.1.2.3:8787", "app.test"] {
         assert_eq!(health(host).await, StatusCode::OK);
     }
-    install.server.database.close().await;
+    install.server.store.database.close().await;
     assert_eq!(health("10.1.2.3:8787").await, StatusCode::SERVICE_UNAVAILABLE);
 }
 

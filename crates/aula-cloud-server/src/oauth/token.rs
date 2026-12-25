@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use aula_cloud_contract::{MCP, TOKEN};
+use aula_cloud_store::random;
 use axum::Json;
 use axum::body::Body;
 use axum::http::{HeaderMap, StatusCode, header};
@@ -18,7 +19,7 @@ use url::{Url, form_urlencoded};
 use super::client::Client;
 use super::{NOT_KEPT, OAuthError, read};
 use crate::server::Server;
-use crate::session::{id_of, random};
+use crate::session::id_of;
 use crate::sign_in::Renewed;
 
 /// An access token lasts one hour. A refresh token has no end of its own.
@@ -147,7 +148,7 @@ async fn of_code(
            WHERE code = $1 AND (code_used OR code_ends > now())",
         code,
     )
-    .fetch_optional(&server.database)
+    .fetch_optional(&server.store.database)
     .await?;
     let Some(grant) = grant else {
         return refused("Grant not found or authorization code expired");
@@ -177,7 +178,7 @@ async fn of_code(
 
     let (refresh, access) = (random()?, random()?);
     let kept_refresh = id_of(&refresh);
-    let mut change = server.database.begin().await?;
+    let mut change = server.store.database.begin().await?;
     let moved = sqlx::query!(
         "UPDATE oauth_grants SET code_used = TRUE WHERE id = $1 AND NOT code_used",
         grant.id,
@@ -248,14 +249,14 @@ async fn of_refresh(
     let unknown = || refused("Invalid refresh token");
     let id =
         sqlx::query_scalar!(r#"SELECT "grant" FROM oauth_refresh_tokens WHERE id = $1"#, given)
-            .fetch_optional(&server.database)
+            .fetch_optional(&server.store.database)
             .await?;
     let id = id.ok_or_else(unknown)?;
     renewed(server, id).await?;
 
     // One refresh of a grant at a time. The token is read after the lock: two refreshes with the same token do not
     // read the same state of it.
-    let mut change = server.database.begin().await?;
+    let mut change = server.store.database.begin().await?;
     let grant =
         sqlx::query!("SELECT id, client, scope FROM oauth_grants WHERE id = $1 FOR UPDATE", id)
             .fetch_optional(&mut *change)
@@ -325,7 +326,7 @@ async fn end(server: &Server, client: &Client, token: &str) -> Result<(), OAuthE
               UNION SELECT "grant" FROM oauth_tokens WHERE id = $1)"#,
         token,
     )
-    .fetch_optional(&server.database)
+    .fetch_optional(&server.store.database)
     .await?;
     if owner.is_some_and(|owner| owner != client.key) {
         return Err(OAuthError::new("invalid_grant", "Client ID mismatch"));
@@ -335,9 +336,11 @@ async fn end(server: &Server, client: &Client, token: &str) -> Result<(), OAuthE
              WHERE id IN (SELECT "grant" FROM oauth_refresh_tokens WHERE id = $1)"#,
         token,
     )
-    .execute(&server.database)
+    .execute(&server.store.database)
     .await?;
-    sqlx::query!("DELETE FROM oauth_tokens WHERE id = $1", token).execute(&server.database).await?;
+    sqlx::query!("DELETE FROM oauth_tokens WHERE id = $1", token)
+        .execute(&server.store.database)
+        .await?;
     Ok(())
 }
 

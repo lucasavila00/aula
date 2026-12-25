@@ -7,6 +7,9 @@ use aula_cloud_contract::{
     DiffFromKind, DraftState, ListedBuild, ProjectPath, Squashed, TopBarDraft, TopBarLevel,
     VideoDiffProps,
 };
+use aula_cloud_store::iso;
+use aula_cloud_store::projects::{Address, Project};
+use aula_cloud_store::records::{Build, DraftRow, current, newest};
 use aula_git_server::{Commit, CommitId, Version};
 use aula_inertia::{Reply, Request, redirect};
 
@@ -15,14 +18,12 @@ use super::builds::listed;
 use super::changes::base_of;
 use super::history::history_href;
 use super::view::{
-    View, drafts_href, head as titled, info, iso, iso_time, links_of, missing, project_href,
-    relative_time, subject_and_body,
+    View, drafts_href, head as titled, info, iso_time, links_of, missing, project_href,
+    relative_time,
 };
 use crate::answer::Failure;
 use crate::builds::errors;
 use crate::comments::DraftSaid;
-use crate::projects::{Address, Project};
-use crate::records::{Build, DraftRow, current, newest};
 use crate::server::Server;
 
 /// The commits of the page of the commits of a branch, those that **Show more** adds, and the most commits of the page of
@@ -46,7 +47,7 @@ pub async fn draft_of(
     project: &Project,
     branch: &str,
 ) -> sqlx::Result<Option<TopBarDraft>> {
-    let draft = server.draft(&project.id, branch).await?;
+    let draft = server.store.draft(&project.id, branch).await?;
     let href = draft_href(&project.address, branch);
     Ok(draft.map(|draft| TopBarDraft { state: draft.state(), href }))
 }
@@ -75,7 +76,7 @@ async fn branch_with(
     if let Some(version) = versions.iter().find(has) {
         return Ok(Some(version.draft.clone()));
     }
-    server.git.branch_with(&project.id, commit).await
+    server.git.branch_with(&project.id, commit).await.map_err(Failure::from)
 }
 
 /// Whether the page of a commit offers Retry: its newest build is ended, or it has none and is the head of a branch.
@@ -96,7 +97,7 @@ pub async fn drafts(
     let project = view.project(&path.address).await?;
     let mut branches = Vec::new();
     for draft in app.server.drafts(&project.id).await? {
-        let builds = app.server.builds_of(&project.id, draft.head.as_str()).await?;
+        let builds = app.server.store.builds_of(&project.id, draft.head.as_str()).await?;
         branches.push(BranchRow {
             state: draft.state(),
             check: app.server.check(&builds).await?,
@@ -138,12 +139,12 @@ pub async fn draft_page(
     if branch == "main" {
         return Err(redirect(project_href(address)));
     }
-    let draft = server.draft(id, branch).await?;
+    let draft = server.store.draft(id, branch).await?;
     let draft = draft.ok_or_else(|| missing("no draft at this link"))?;
     let (head, state) = (&draft.head, draft.state());
     let commit = head.as_str();
-    let versions = server.versions(id).await?;
-    let builds = server.builds_of(id, commit).await?;
+    let versions = server.store.versions(id).await?;
+    let builds = server.store.builds_of(id, commit).await?;
     let passed = current(&builds);
     let older = match passed {
         Some(_) => None,
@@ -180,11 +181,11 @@ pub async fn draft_page(
     // The commits of a published draft are in its version.
     let squashed = match version {
         Some((_, main)) => {
-            let mut versions = server.git.versions(id).await?.into_iter();
+            let mut versions = server.git.versions(id).await.map_err(Failure::from)?.into_iter();
             let version = versions.find(|version| version.commit == *main);
             version.ok_or_else(|| Failure::from(format!("git has no version {main}")))?.squashed
         }
-        None => server.git.squashed(id, head).await?,
+        None => server.git.squashed(id, head).await.map_err(Failure::from)?,
     };
     let (commits, mut listed_builds) = view.squashed_commits(&project, &squashed).await?;
     listed_builds.sort_by(|a, b| b.build.created_at.cmp(&a.build.created_at));
@@ -229,9 +230,9 @@ pub async fn video(
     if branch == "main" {
         return Err(redirect(project_href(address)));
     }
-    let draft = app.server.draft(&project.id, branch).await?;
+    let draft = app.server.store.draft(&project.id, branch).await?;
     let DraftRow { head, name, .. } = draft.ok_or_else(|| missing("no draft at this link"))?;
-    let versions = app.server.versions(&project.id).await?;
+    let versions = app.server.store.versions(&project.id).await?;
     let href = |video: &str| Some(video_href(address, branch, video));
     let base = base_of(&app.server, &project, &versions, &head).await?;
     let said = app.server.said(&project.id, head.as_str()).await?;
@@ -271,13 +272,14 @@ pub async fn commits_page(
     let project = view.project(&path.address).await?;
     let name = match path.branch.as_str() {
         "main" => server.latest(&project.id).await?.map(|_| "main".to_owned()),
-        branch => server.draft(&project.id, branch).await?.map(|draft| draft.name),
+        branch => server.store.draft(&project.id, branch).await?.map(|draft| draft.name),
     };
     let name = name.ok_or_else(|| missing("no draft at this link"))?;
     let count = shown.saturating_add(COMMITS);
-    let log = server.git.log(&project.id, &path.branch, 0, usize::MAX).await?;
+    let log =
+        server.git.log(&project.id, &path.branch, 0, usize::MAX).await.map_err(Failure::from)?;
     let first = log.get(..count).unwrap_or(&log);
-    let versions = server.git.versions(&project.id).await?;
+    let versions = server.git.versions(&project.id).await.map_err(Failure::from)?;
     let (commits, _) = with_builds(server, &project, &versions, first).await?;
     let title = match path.branch.as_str() {
         "main" => "Published versions".to_owned(),
@@ -304,7 +306,7 @@ async fn with_builds(
 ) -> Result<(Vec<CommitRow>, Vec<ListedBuild>), Failure> {
     let (mut rows, mut listed_builds) = (Vec::new(), Vec::new());
     for commit in commits {
-        let builds = server.builds_of(&project.id, commit.id.as_str()).await?;
+        let builds = server.store.builds_of(&project.id, commit.id.as_str()).await?;
         let row = row_of(commit, versions, server.check(&builds).await?);
         listed_builds.extend(builds.iter().map(|build| listed(project, build)));
         rows.push(row);
@@ -334,7 +336,7 @@ impl View {
 }
 
 fn row_of(commit: &Commit, versions: &[Version], check: Option<Check>) -> CommitRow {
-    let (subject, body) = subject_and_body(&commit.message);
+    let (subject, body) = commit.subject_and_body();
     CommitRow {
         hash: commit.id.to_string(),
         subject,
@@ -366,9 +368,9 @@ pub async fn commit(
     let server = &app.server;
     let project = view.project(&path.address).await?;
     let id = CommitId::parse(&path.commit).ok_or_else(|| missing("not found"))?;
-    let commit = server.git.commit(&project.id, &id).await?;
+    let commit = server.git.commit(&project.id, &id).await.map_err(Failure::from)?;
     let commit = commit.ok_or_else(|| missing("no commit at this link"))?;
-    let builds = server.builds_of(&project.id, id.as_str()).await?;
+    let builds = server.store.builds_of(&project.id, id.as_str()).await?;
     let passed = server.passed(current(&builds)).await?;
     let said = server.said_of(current(&builds)).await?;
     let branch = match newest(&builds) {
@@ -377,9 +379,9 @@ pub async fn commit(
             .await?
             .ok_or_else(|| missing("no commit at this link"))?,
     };
-    let draft = server.draft(&project.id, &branch).await?;
+    let draft = server.store.draft(&project.id, &branch).await?;
     let name = draft.as_ref().map_or(&branch, |draft| &draft.name).clone();
-    let versions = server.versions(&project.id).await?;
+    let versions = server.store.versions(&project.id).await?;
     let is_head = match &draft {
         Some(draft) => draft.head == id,
         None => versions.first().is_some_and(|version| version.commit == id),
@@ -391,13 +393,16 @@ pub async fn commit(
     let base = base_of(server, &project, &versions, &id).await?;
     let changes = server.changes(&project, &base, said.as_ref(), id.as_str(), |_| None).await?;
     let videos = passed.iter().flat_map(|passed| &passed.site.videos);
-    let of_git = server.git.versions(&project.id).await?;
+    let of_git = server.git.versions(&project.id).await.map_err(Failure::from)?;
     let row = row_of(&commit, &of_git, server.check(&builds).await?);
     let mut attempts = Vec::new();
     for (row, build) in View::rows_of(&project, &builds).into_iter().zip(&builds) {
         let ended = build.state != BuildState::Passed && !build.is_active();
-        let errors =
-            if ended { errors(server.result(build).await?.as_ref()).to_vec() } else { Vec::new() };
+        let errors = if ended {
+            errors(server.store.result(build).await?.as_ref()).to_vec()
+        } else {
+            Vec::new()
+        };
         attempts.push(CommitBuild { build: row, errors });
     }
     Ok(CommitProps {

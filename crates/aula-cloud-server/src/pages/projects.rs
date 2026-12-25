@@ -6,6 +6,8 @@ use aula_cloud_contract::{
     LOGIN, ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow, ProjectSettingsProps,
     Published, PublishedVideo, Series, SiteRoot, VideosProps, WelcomeProps,
 };
+use aula_cloud_store::projects::Project;
+use aula_cloud_store::stored::Said;
 use aula_contract::{BuildRoot, BuildSite};
 use aula_inertia::{Reply, Request, failure, page_here};
 use axum::http::{HeaderMap, StatusCode};
@@ -17,9 +19,7 @@ use super::{Visitor, WebApp};
 use crate::answer::Failure;
 use crate::comments::{ClosedOf, ClosedPage};
 use crate::media::UNLISTED;
-use crate::projects::Project;
 use crate::server::Server;
-use crate::stored::Said;
 
 pub async fn videos(
     app: WebApp,

@@ -5,6 +5,7 @@ use aula_cloud_contract::{
     ListedHomeProps, ListedPlaylistProps, ListedProject, ListedProjectProps, ListedSeries,
     ListedVideo, Page, PageHead, SiteRoot, TopBarData, TopBarUp, WATCH,
 };
+use aula_cloud_store::projects::Project;
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 
@@ -13,9 +14,8 @@ use super::projects::kind_of;
 use super::view::{bar_of_stranger, project_href, still_url};
 use crate::answer::Failure;
 use crate::paging::page;
-use crate::projects::Project;
 use crate::server::Server;
-use crate::stored::Site;
+use crate::sites::Site;
 
 /// The most projects that the home page shows at a time.
 const PROJECTS_OF_PAGE: usize = 10;

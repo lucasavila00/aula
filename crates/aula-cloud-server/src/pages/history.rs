@@ -4,6 +4,8 @@ use aula_cloud_contract::{
     Base, DiffFrom, DiffFromKind, HistoryProps, ProjectPath, VersionPath, VersionProps, VersionRow,
     VersionVideoPath, VideoDiffProps,
 };
+use aula_cloud_store::projects::Address;
+use aula_cloud_store::records::current;
 use aula_git_server::Version;
 use aula_inertia::{Reply, Request};
 
@@ -12,8 +14,6 @@ use super::builds::listed;
 use super::drafts::retryable;
 use super::view::{View, head, info, missing, path_of, project_href, version_of};
 use crate::answer::Failure;
-use crate::projects::Address;
-use crate::records::current;
 
 /// A number of a version, as a link has it.
 #[expect(clippy::cast_precision_loss, reason = "a project has fewer than 2^53 versions")]
@@ -60,7 +60,7 @@ pub async fn history(
     (): (),
 ) -> Result<HistoryProps, Reply> {
     let project = view.project(&path.address).await?;
-    let versions = app.server.git.versions(&project.id).await?;
+    let versions = app.server.git.versions(&project.id).await.map_err(Failure::from)?;
     let drafts = app.server.drafts(&project.id).await?;
     let mut rows = Vec::new();
     for version in &versions {
@@ -93,10 +93,10 @@ pub async fn version(
     (): (),
 ) -> Result<VersionProps, Reply> {
     let project = view.project(&path.address).await?;
-    let versions = app.server.git.versions(&project.id).await?;
+    let versions = app.server.git.versions(&project.id).await.map_err(Failure::from)?;
     let version = find(&versions, &project.address, path.version)?;
     let commit = version.commit.as_str();
-    let builds = app.server.builds_of(&project.id, commit).await?;
+    let builds = app.server.store.builds_of(&project.id, commit).await?;
     let passed = app.server.passed(current(&builds)).await?;
     let said = app.server.said_of(current(&builds)).await?;
     let videos = passed.as_ref().zip(said.as_ref());
@@ -115,7 +115,7 @@ pub async fn version(
         builds: listed.collect(),
         retryable: retryable(&project, &builds, version.number == versions.len()),
         version: version_of(version),
-        draft_name: app.server.branch_name(&project.id, &version.draft).await?,
+        draft_name: app.server.store.branch_name(&project.id, &version.draft).await?,
         current: videos.transpose()?,
         changes,
         base,
@@ -133,7 +133,7 @@ pub async fn video(
     (): (),
 ) -> Result<VideoDiffProps, Reply> {
     let project = view.project(&path.address).await?;
-    let versions = app.server.git.versions(&project.id).await?;
+    let versions = app.server.git.versions(&project.id).await.map_err(Failure::from)?;
     let version = find(&versions, &project.address, path.version)?;
     let commit = version.commit.as_str();
     let href = |video: &str| Some(video_href(&project.address, version, video));

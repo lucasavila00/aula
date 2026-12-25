@@ -4,6 +4,7 @@
 //! has a type that is not HTML, and tells the browser to keep it.
 
 use aula_cloud_contract::{BuildLog, BuildPath, LogLine};
+use aula_cloud_store::log::ORDER;
 use aula_inertia::{Reply, failure};
 use axum::Json;
 use axum::extract::Request;
@@ -17,7 +18,6 @@ use super::builds;
 use super::view::View;
 use crate::answer::{Failure, text};
 use crate::session::parameter;
-use crate::steps::ORDER;
 
 /// The lines after `?after=<next>`, or from the first one.
 pub async fn lines(

@@ -11,19 +11,18 @@ license.workspace = true
 aula-cdn.workspace = true
 aula-cloud-build.workspace = true
 aula-cloud-contract.workspace = true
+aula-cloud-store.workspace = true
 aula-contract.workspace = true
 aula-diagnostic.workspace = true
 aula-git-server.workspace = true
 aula-inertia.workspace = true
 aula-site.workspace = true
-aws-sdk-s3 = { version = "1.167", default-features = false, features = ["default-https-client", "rt-tokio"] }
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }
 base64 = "0.23"
 flate2.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
-getrandom = "0.4"
 hmac = "0.12"
 jsonc-parser = { version = "0.34", features = ["serde"] }
 openidconnect = { version = "4", default-features = false }

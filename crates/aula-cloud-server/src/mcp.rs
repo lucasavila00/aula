@@ -12,6 +12,10 @@ use aula_cloud_contract::{
     BuildErrors, BuildState, BuildWarnings, Comment, DoneBy, DraftThreads, FilePath, GIT, MCP,
     ProjectComments, Visibility,
 };
+use aula_cloud_store::activity::Actor;
+use aula_cloud_store::projects::{Address, Owner, Project, Unarchived};
+use aula_cloud_store::records::{Build, DraftRow, VersionRow, build_name, current};
+use aula_cloud_store::stored::{BuildResult, End, Said, StepTime};
 use aula_contract::ChangeState;
 use aula_diagnostic::plural;
 use aula_git_server::{CommitId, remote};
@@ -33,16 +37,14 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::activity::Actor;
 use crate::answer::Failure;
 use crate::comments::{Named, NewComment, fixed_list, sentence, voice_of};
 use crate::pages::changes::{base_of, commit_of};
 use crate::paging::page;
-use crate::projects::{Address, Closed, Owner, Project, Unarchived};
-use crate::records::{Build, DraftRow, VersionRow, build_name, clean_name, current};
+use crate::projects::Closed;
+use crate::records::clean_name;
 use crate::server::Server;
 use crate::sign_in::Person;
-use crate::stored::{BuildResult, End, Said, StepTime};
 use crate::threads::Write;
 use crate::{builds, card, limits};
 
@@ -443,7 +445,7 @@ impl Tools {
         }
         let mut lines = Vec::new();
         for project in projects {
-            let versions = server.versions(&project.id).await?;
+            let versions = server.store.versions(&project.id).await?;
             let latest = versions.first().map_or_else(
                 || "no version yet".to_owned(),
                 |latest| {
@@ -481,7 +483,7 @@ impl Tools {
                 let by = draft.pushed_by.as_deref().unwrap_or_default();
                 lines.push(format!("  {name} ({branch}) @{head}, pushed by {by}: {state}"));
                 lines.extend(self.comments_of_draft(&project, &draft, said.as_ref()).await?);
-                let open = server.open_threads(&project.id, branch).await?;
+                let open = server.store.open_threads(&project.id, branch).await?;
                 if open > 0 {
                     let stop = if open == 1 { "stops" } else { "stop" };
                     lines.push(format!(
@@ -509,7 +511,7 @@ impl Tools {
         draft: bool,
     ) -> Result<(String, Option<Said>), Failure> {
         let (server, commit) = (&self.server, at.as_str());
-        let builds = server.builds_of(&project.id, commit).await?;
+        let builds = server.store.builds_of(&project.id, commit).await?;
         let Some(shown) = current(&builds).or_else(|| builds.first()) else {
             let first = build_name(&project.address, commit, 1);
             let retry = if project.archived.is_some() {
@@ -520,7 +522,7 @@ impl Tools {
             return Ok((format!("not built{retry}"), None));
         };
         let id = shown.name(&project.address);
-        let result = server.result(shown).await?;
+        let result = server.store.result(shown).await?;
         let steps = result.as_ref().map(|result| step_line(&result.steps)).unwrap_or_default();
         let mut text = if shown.is_active() {
             building(shown)
@@ -594,7 +596,7 @@ impl Tools {
             Err(reason) => return refused(reason.why()),
         };
         let build = builds::ended(server, &id).await?;
-        let result = server.result(&build).await?;
+        let result = server.store.result(&build).await?;
         let (address, id) = (&project.address, build.name(&project.address));
         if build.is_active() {
             return Ok(Ok(format!(
@@ -648,7 +650,7 @@ impl Tools {
             Ok(ended) => ended,
             Err(reason) => return Ok(Err(reason)),
         };
-        let result = self.server.result(&build).await?;
+        let result = self.server.store.result(&build).await?;
         let all = builds::errors(result.as_ref());
         let cursor = input.cursor.as_deref();
         let errors = match page(cursor, FINDINGS_OF_PAGE, all.len(), |range| all[range].to_vec()) {
@@ -665,7 +667,7 @@ impl Tools {
             Ok(ended) => ended,
             Err(reason) => return Ok(Err(reason)),
         };
-        let result = self.server.result(&build).await?;
+        let result = self.server.store.result(&build).await?;
         let all = result.ok_or_else(|| format!("the build {id} has no result"))?.warnings;
         let WarningsInput { video, rule, cursor, .. } = &input;
         let (video, rule, cursor) = (video.as_deref(), rule.as_deref(), cursor.as_deref());
@@ -712,7 +714,7 @@ impl Tools {
             Ok(project) => project,
             Err(reason) => return refused(&reason),
         };
-        let draft = self.server.draft(&project.id, branch).await?;
+        let draft = self.server.store.draft(&project.id, branch).await?;
         if let Some(why) = fixed_list(draft.as_ref()) {
             return refused(why);
         }
@@ -736,7 +738,7 @@ impl Tools {
             Ok(project) => project,
             Err(reason) => return Ok(Err(reason)),
         };
-        if self.server.draft(&project.id, branch).await?.is_none() {
+        if self.server.store.draft(&project.id, branch).await?.is_none() {
             return Ok(Err("the project has no such draft".to_owned()));
         }
         let mut all = self.server.threads(&project.id, branch).await?;
@@ -846,7 +848,7 @@ impl Tools {
 
     /// How many threads stop the publish of a draft.
     async fn open_threads(&self, project: &Project, branch: &str) -> Result<String, Failure> {
-        let open = self.server.open_threads(&project.id, branch).await?;
+        let open = self.server.store.open_threads(&project.id, branch).await?;
         Ok(format!("The draft {branch} has {}.", plural(open, "open thread", "open threads")))
     }
 
@@ -898,8 +900,8 @@ impl Tools {
         }
         // Two calls can ask for the same address at the same time: one makes the project.
         let new_name = name.as_deref().unwrap_or(address.as_str());
-        let owner = server.owner(address.as_str()).await?;
-        if matches!(owner, Some(Owner::Archived)) && !person.in_chat().reads_archived() {
+        let owner = server.store.owner(address.as_str()).await?;
+        if matches!(owner, Some(Owner::Archived(_))) && !person.in_chat().reads_archived() {
             return Ok(Err(format!(
                 "the address {address} is taken: call remote with another address"
             )));
