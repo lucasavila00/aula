@@ -17,7 +17,7 @@ export function ReloadWhileBuilding({
     {
       onHttpException: ({ status }) => status < 500,
       onNetworkError: () => false,
-      onFinish: () => onReloaded?.(),
+      onSuccess: () => onReloaded?.(),
     },
     { autoStart: true },
   );
