@@ -248,7 +248,7 @@ impl ServerHandler for Tools {
             // Only a card calls it: the model never sees its token.
             tool::<WatchInput>(
                 "watch",
-                "Gives the URL of the files of the video of a link, with a token of one hour, and the URL of its player; or says that the build of the link is loading or failed. Only the card of show calls it, on a click on Play.",
+                "Gives the URL of the files of the video of a link, with a token that works while the client is signed in, and the URL of its player; or says that the build of the link is loading or failed. Only the card of show calls it, on a click on Play.",
             )
             .with_meta(meta(of_card)),
         ]))

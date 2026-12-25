@@ -9,7 +9,7 @@ The app origin serves the web app, Git, MCP and video links. A video link opens 
 The [media access checks](../../crates/aula-cloud-server/src/grants.rs) for a signed-in person have two paths.
 
 - The app issues a short-lived grant for one site. The media origin exchanges it once for a cookie scoped to that site and redirects to a URL without the grant. The cookie has no fixed end, so a page that stays open plays.
-- A chat card cannot use that cookie. The `watch` tool supplies a signed path for one site. That path can be used repeatedly for one hour.
+- A chat card cannot use that cookie. The `watch` tool supplies a signed path for one site. That path has no fixed end, so a card that stays open plays.
 
 Each one is a key of a sign-in, and stops with it: [ADR 28](28-cloud-own-oauth-for-mcp.md#a-sign-in-and-its-keys) has the rule. With each request, the media origin also asks if the project of the site is archived. If it is, the key opens the site only while the person can [read the project](#who-reads-an-archived-project).
 

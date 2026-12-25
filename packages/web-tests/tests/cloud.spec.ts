@@ -1627,17 +1627,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         `this app cannot get this CDN file: ${cloud.host.url}/${CDN_FOLDER}${wrong} does not have its SHA-256\n`,
       ]);
       expect(await local.hasFile(`cdn/${wrong}`)).toBe(false);
-      // A changed token, an expired token and a token of another site get 403.
+      // The token has no end of its own. A changed token and a token of another site get 403.
       const [payload = "", signature = ""] = token.split(".");
       const changed = `${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
-      const now = Math.floor(Date.now() / 1000);
       const claims: unknown = JSON.parse(Buffer.from(payload, "base64url").toString());
-      const good = { kind: "media-card", site, sign_in: Reflect.get(Object(claims), "sign_in"), exp: now + 3600 };
-      const expired = signedToken({ ...good, exp: now - 60 });
+      const good = { kind: "media-card", site, sign_in: Reflect.get(Object(claims), "sign_in") };
+      expect(claims).toEqual(good);
       const otherSite = signedToken({ ...good, site: "nosuchlinkxx" });
       const grantKind = signedToken({ ...good, kind: "media-session" });
       const otherSignIn = signedToken({ ...good, sign_in: 1_000_000 });
-      for (const bad of [changed, expired, otherSite, grantKind, otherSignIn]) {
+      for (const bad of [changed, otherSite, grantKind, otherSignIn]) {
         const answer = await fetch(`${MEDIA}/card/${bad}/s/${site}/two-columns/${manifestName}`, {
           headers: { Origin: "null" },
         });

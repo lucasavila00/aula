@@ -4,7 +4,7 @@
 //! | --- | --- | --- |
 //! | A grant | The URL of the frame of a video page | A browser changes it for a cookie, one time, in 60 seconds. |
 //! | The cookie `aula-media` | The browser | It opens one site. It has no end of its own. |
-//! | A card token | The path of the card of a chat, which has no cookie | It opens one site for one hour. |
+//! | A card token | The path of the card of a chat, which has no cookie | It opens one site. It has no end of its own. |
 //!
 //! Each one is a key of a sign-in, and `Server::renew` says if it still works. It opens a site of an archived
 //! project only while the person can read that project. A grant is a row of
@@ -32,7 +32,6 @@ use crate::sign_in::{Person, Renewed};
 const COOKIE: &str = "aula-media";
 const GRANT: &str = "grant";
 const GRANT_SECONDS: i64 = 60;
-const TOKEN_SECONDS: i64 = 3600;
 
 /// What a signed token opens.
 #[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -47,8 +46,6 @@ struct Claims {
     kind: Kind,
     site: String,
     sign_in: i64,
-    /// The end, in seconds since 1970-01-01 UTC. The cookie has none.
-    exp: Option<i64>,
 }
 
 /// What the media origin does with a request.
@@ -93,8 +90,8 @@ pub async fn frame_url(
 /// The URL of `path` of a site, for the card of a chat. The token is in the path, so each file of the
 /// site has it.
 pub fn card_url(server: &Server, sign_in: i64, site: &str, path: &str) -> Result<String, Failure> {
-    let (site, exp) = (site.to_owned(), Some(now()? + TOKEN_SECONDS));
-    let token = sign(server, &Claims { kind: Kind::MediaCard, site: site.clone(), sign_in, exp })?;
+    let site = site.to_owned();
+    let token = sign(server, &Claims { kind: Kind::MediaCard, site: site.clone(), sign_in })?;
     let file = CARD_FILE.href(&CardFilePath { token, site, path: path.to_owned() });
     Ok(format!("{}{file}", server.settings.media.url))
 }
@@ -170,7 +167,7 @@ fn cookie_of(server: &Server, uri: &Uri, sign_in: i64, site: &str) -> Result<Res
     let path = uri.path();
     let url = if query.is_empty() { path.to_owned() } else { format!("{path}?{query}") };
     let mut answer = found(&url)?;
-    let claims = Claims { kind: Kind::MediaSession, site: site.to_owned(), sign_in, exp: None };
+    let claims = Claims { kind: Kind::MediaSession, site: site.to_owned(), sign_in };
     let token = sign(server, &claims)?;
     // The frame is on another site than the page: such a cookie needs these attributes. It ends with the
     // browser: each video page gives a new one.
@@ -194,7 +191,7 @@ fn sign(server: &Server, claims: &Claims) -> Result<String, Failure> {
     Ok(format!("{payload}.{signature}"))
 }
 
-/// The sign-in of `token`, when this server signed it for `site` and it has not ended.
+/// The sign-in of `token`, when this server signed it for `site`.
 fn signed(server: &Server, token: &str, kind: Kind, site: &str) -> Result<Option<i64>, Failure> {
     let Some((payload, signature)) = token.split_once('.') else { return Ok(None) };
     let Ok(signature) = BASE64_URL_SAFE_NO_PAD.decode(signature) else { return Ok(None) };
@@ -204,9 +201,6 @@ fn signed(server: &Server, token: &str, kind: Kind, site: &str) -> Result<Option
     // A token of another use of the secret can have other claims.
     let claims = BASE64_URL_SAFE_NO_PAD.decode(payload).ok();
     let claims = claims.and_then(|claims| serde_json::from_slice::<Claims>(&claims).ok());
-    let now = now()?;
-    let good = |claims: &Claims| {
-        claims.kind == kind && claims.site == site && claims.exp.is_none_or(|exp| exp > now)
-    };
+    let good = |claims: &Claims| claims.kind == kind && claims.site == site;
     Ok(claims.filter(good).map(|claims| claims.sign_in))
 }
