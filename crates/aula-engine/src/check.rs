@@ -1247,10 +1247,6 @@ impl CheckRun {
         check_lines(vec![], vec![])
     }
 
-    fn thumbnails(&self) -> bool {
-        !self.site
-    }
-
     fn ok(&self) -> bool {
         self.ok
     }
@@ -1312,10 +1308,6 @@ impl GuestCheckRun for CheckRunRes {
             series: vec![],
             ok: true,
         }))
-    }
-
-    fn thumbnails(&self) -> bool {
-        self.0.borrow().thumbnails()
     }
 
     fn ok(&self) -> bool {

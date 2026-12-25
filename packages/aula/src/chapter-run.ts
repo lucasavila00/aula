@@ -1,15 +1,7 @@
 // Running a project's chapters on the engine, for the commands and the web app's
 // in-browser build alike: reading one chapter and drawing it, with every failure turned into a
 // diagnostic at its chapter line (`run.ts` of aula-engine).
-import {
-  currentEngine,
-  currentRun,
-  engine,
-  runLexicon,
-  runPart,
-  type VideoPart,
-  writtenLexicon,
-} from "./run-engine.ts";
+import { currentEngine, currentRun, engine, runLexicon, openPass, writtenLexicon } from "./run-engine.ts";
 import {
   type AulaChapter,
   type ChapterRun,
@@ -62,40 +54,33 @@ import {
 // The frames of this module are never the line of a use of a file.
 ownModule(new Error("chapter-run.ts"));
 
+/** What a pass over the code of a chapter or of a thumbnail gives: `T`, and whether that code made a formula. */
+export type Passed<T> = T & { formula: boolean };
+
 /** Runs one pass of a chapter (`renderChapter`, `readChapter`, `checkChapter`); a throw is a
- * diagnostic at the line of the chapter file `file`. At its end, also after an error, the
+ * diagnostic at the line of the chapter file `file`, with the prefix `where`. At its end, also after an error, the
  * engine frees the chapter and the objects of the pass (`closeRun`). */
 function attempt<T extends { diagnostics: Diagnostic[] }>(
   file: string,
   host: Host,
-  { where, id, part }: PassPart,
+  where: string,
   f: () => T,
-): ChapterResult<T> {
-  using _pass = openRun();
-  using _run = runPart(id, part);
+): ChapterResult<Passed<T>> {
+  using _objects = openRun();
+  using pass = openPass();
   const run = runUserCode(f);
   if (run._tag === "Left") {
     const thrown = diagnosticOf(currentRun().capabilities, run.left, file, host);
     return { ok: false, diagnostics: [{ ...thrown, message: `${where}: ${thrown.message}` }] };
   }
-  return { ok: !run.right.diagnostics.some(isError), diagnostics: run.right.diagnostics, value: run.right };
+  const { diagnostics } = run.right;
+  return { ok: !diagnostics.some(isError), diagnostics, value: { ...run.right, formula: pass.formula } };
 }
 
-/** Whose code a pass runs: a part of the video `id`, and the prefix of the diagnostic of an error that it
- * throws. */
-interface PassPart {
-  id: string;
-  part: VideoPart;
-  where: string;
-}
-
-/** The part of a pass of chapter `index` of `project`: the number that the commands take and the
+/** The prefix of an error that chapter `index` of `project` throws: the number that the commands take and the
  * chapter list shows (0 is the title card). */
-const chapterPart = ({ id }: Pick<ResolvedVideo, "id">, index: number): PassPart => ({
-  id,
-  part: "chapters",
-  where: `video ${id}, chapter ${String(index)}`,
-});
+const chapterPart = ({ id }: Pick<ResolvedVideo, "id">, index: number): string =>
+  `video ${id}, chapter ${String(index)}`;
 
 /** Chapter `index` (from 1) of `project`. */
 function chapterOf(project: Pick<ResolvedVideo, "title" | "chapters">, index: number): AulaChapter | Diagnostic {
@@ -469,7 +454,7 @@ export function renderThumbnail(
   video: Pick<ResolvedVideo, "id" | "theme" | "language" | "call">,
   module: unknown,
   options: ReadOptions,
-): ChapterResult<SceneRun> {
+): ChapterResult<Passed<SceneRun>> {
   const host = options.host ?? stackHost(currentRun().capabilities);
   const thumbnail: unknown = typeof module === "object" && module != null ? Reflect.get(module, "default") : undefined;
   if (!isAulaThumbnail(thumbnail)) {
@@ -484,7 +469,7 @@ export function renderThumbnail(
   const project = { theme: video.theme, language: video.language, call: thumbnail.call, chapters: [] };
   const slot = projectSlot(project, 0, host, false);
   return withProjectFonts(project, host, () =>
-    attempt(slot.source, host, { id: video.id, part: "thumbnail", where: `video ${video.id}, thumbnail` }, () => ({
+    attempt(slot.source, host, `video ${video.id}, thumbnail`, () => ({
       ...drawThumbnail(thumbnail, video.theme, slot),
       diagnostics: [],
     })),
@@ -545,7 +530,7 @@ export function renderChapter(
   project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "call" | "language">,
   index: number,
   options: RenderOptions,
-): ChapterResult<ChapterRun> {
+): ChapterResult<Passed<ChapterRun>> {
   const host = options.host ?? stackHost(currentRun().capabilities);
   const drawOnly = options.drawOnly ?? false;
   const { theme } = drawOnly ? unruled(project) : project;

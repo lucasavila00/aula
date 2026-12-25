@@ -71,8 +71,8 @@ export {
   walkChapter,
   withProjectFonts,
 } from "./chapter-run.ts";
-export { drewFormula, videoRun } from "./run-engine.ts";
-export type { RunCapabilities, VideoPart } from "./run-engine.ts";
+export { videoRun } from "./run-engine.ts";
+export type { RunCapabilities } from "./run-engine.ts";
 export type {
   Either,
   Assets,
@@ -195,7 +195,7 @@ export type {
   StillEmbed,
   WordReading,
 } from "aula-engine";
-export type { ChapterCheckOptions, FontProject, ReadOptions, RenderOptions } from "./chapter-run.ts";
+export type { ChapterCheckOptions, FontProject, Passed, ReadOptions, RenderOptions } from "./chapter-run.ts";
 export type { Lexicon, FamilyPhonemes, Reading } from "aula-engine";
 export { checkThemePart, themePartProblems } from "./theme.ts";
 export type { Captions, Theme, ThemePart, Track } from "./theme.ts";
