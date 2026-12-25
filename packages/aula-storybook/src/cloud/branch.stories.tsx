@@ -31,7 +31,18 @@ import {
   designMain,
   designSeveral,
 } from "./fixtures.ts";
-import { draft, draftClosedByAgent, draftInReview, draftNoThread, published } from "../happy-path/data.ts";
+import {
+  codeMode,
+  draft,
+  draftClosedByAgent,
+  draftInReview,
+  draftNoComment,
+  draftNoThread,
+  draftOneComment,
+  draftOnlyLost,
+  draftTenComments,
+  published,
+} from "../happy-path/data.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { realDraftBuilding, realDraftFailed, realDraftPassed, realDraftPublished } from "./real.ts";
 
@@ -101,11 +112,24 @@ export const FirstVersion: Story = { args: branchFirstVersion };
 export const ChangesCodeMode: Story = { args: branchChangesCodeMode };
 export const ChangesWholeAndRemoved: Story = { args: branchChangesWholeAndRemoved };
 export const Warnings: Story = { args: branchWarnings };
+/** Shows the tab Comments. */
+const showComments: NonNullable<Story["play"]> = async ({ canvas, userEvent }) => {
+  await userEvent.click(canvas.getByRole("tab", { name: /^Comments/ }));
+};
+/** One comment that the draft closes, and one whose sentence it changes. */
+export const Comments: Story = { args: draft, play: showComments };
+export const CommentsCodeMode: Story = { args: codeMode, play: showComments };
+export const OneComment: Story = { args: draftOneComment, play: showComments };
+export const TenComments: Story = { args: draftTenComments, play: showComments };
+export const OnlyLostSentences: Story = { args: draftOnlyLost, play: showComments };
+export const CommentsOfPublished: Story = { args: published, play: showComments };
+export const NoComment: Story = { args: draftNoComment, play: showComments };
 /** The prompt about a comment whose sentence the draft removes. */
 export const AskAgentOpen: Story = {
-  args: draft,
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "Ask agent" }));
+  args: draftOnlyLost,
+  play: async (context) => {
+    await showComments(context);
+    await context.userEvent.click(context.canvas.getByRole("button", { name: "Ask agent" }));
   },
 };
 

@@ -1,8 +1,14 @@
 // The comments on the video of the happy path. Two are on version 2: the draft fixes the one of Ben, and it
 // changes the sentence of the one of Clara. The team then watches version 3 and writes the others.
-import type { Comment, Platform, VideoComment } from "../../../aula-cloud-client/src/generated/contract.ts";
+import type {
+  Comment,
+  DraftComment,
+  DraftSays,
+  Platform,
+  VideoComment,
+} from "../../../aula-cloud-client/src/generated/contract.ts";
 import { NARRATOR, SENTENCES } from "./sentences.ts";
-import { ANA, BEN, CLARA, DIEGO, VIDEO } from "./team.ts";
+import { ANA, BEN, CLARA, DIEGO, VIDEO, VIDEO_TITLE } from "./team.ts";
 
 /** The sentence `number` of the chapter `chapterNumber`. */
 function sentenceOf(chapterNumber: number, number: number) {
@@ -64,6 +70,24 @@ export const whichLimit: Comment = {
   ]),
   sentence:
     "These deposit networks split one large balance into pieces at many banks, each under that bank's own limit. The money spreads out, and the limit stays the same.",
+};
+/** The comments of the page of the draft: `link` is the page of the video of the draft. */
+export const commentsOfPage = (link: string): readonly DraftComment[] => {
+  const sentence = sentenceOf(3, 4);
+  return [
+    {
+      ...moneyAbove,
+      title: VIDEO_TITLE,
+      closes: true,
+      says: { kind: "same", link: `${link}?at=${moneyAbove.chapter}.1` },
+    },
+    {
+      ...whichLimit,
+      title: VIDEO_TITLE,
+      closes: false,
+      says: { kind: "changed", text: sentence.text, link: `${link}?at=${sentence.chapter}.4` },
+    },
+  ];
 };
 export const lostComment: VideoComment = { ...whichLimit, place: null, fixed: false };
 
@@ -182,3 +206,21 @@ export const longEmail: readonly VideoComment[] = [
     "mcp",
   ]),
 ];
+
+/** Ten comments of a draft, on three videos: the draft closes eight of them. */
+export const tenOfDraft = (link: string): readonly DraftComment[] => {
+  const titles = [VIDEO_TITLE, "What Is a Bond?", "How a Central Bank Sets a Rate"];
+  return [...AFTER_VERSION_3, ...MORE].slice(0, 10).map((told, at): DraftComment => {
+    const comment = commentOf(told);
+    const closes = at < 8;
+    const video = closes ? Math.floor(at / 3) : at - 7;
+    const place = `${link}?at=${comment.chapter}.${String(told[3][1])}`;
+    const says: DraftSays =
+      at % 3 === 2
+        ? { kind: "gone" }
+        : at % 3 === 1 || !closes
+          ? { kind: "changed", text: `Now, slowly: ${comment.sentence}`, link: place }
+          : { kind: "same", link: place };
+    return { ...comment, video: `video-${String(video)}`, title: titles[video] ?? VIDEO_TITLE, closes, says };
+  });
+};

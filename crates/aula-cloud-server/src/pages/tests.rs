@@ -615,6 +615,57 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(install.get(&raw).await.0, StatusCode::NOT_FOUND);
 }
 
+/// The page of a draft says what the draft has in the place of the sentence of each comment.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_page_of_a_draft_compares_the_sentence_of_each_comment() {
+    let install = Install::new().await;
+    install.agent().await;
+    install.finance().await;
+    let day = "2026-12-01T10:00:00.000Z";
+    let first = install.commit("ana/first", "first");
+    let chapters = json!([
+        chapter("one", "Hello."),
+        chapter("two", "It is 100."),
+        chapter("three", "Goodbye.")
+    ]);
+    install.passed("ana/first", &first, day, chapters).await;
+    let publish =
+        json!({ "address": "finance", "branch": "ana/first", "commit": first, "base": "none" });
+    assert_eq!(install.act("draft/publish", publish).await.0, StatusCode::SEE_OTHER);
+    install.git(&["fetch", "-q", "origin", "main"]);
+    let main = install.git(&["rev-parse", "FETCH_HEAD"]);
+    for (chapter, text) in [("one", "Same"), ("two", "Changed"), ("three", "Gone")] {
+        let body = json!({ "address": "finance", "video": "bonds", "commit": main, "back": "/",
+            "chapter": chapter, "number": 1, "text": text });
+        assert_eq!(install.act("comment/write", body).await.0, StatusCode::SEE_OTHER);
+    }
+    let fix = install.commit("ana/fix", "fix");
+    let comments = async || {
+        let (_, page) = install.page("/projects/finance/drafts/ana/fix").await;
+        let comments = page["comments"].as_array().unwrap().iter();
+        let facts =
+            comments.map(|one| json!([one["text"], one["title"], one["closes"], one["says"]]));
+        facts.collect::<Vec<_>>()
+    };
+    let open = install.tool("comments", json!({ "address": "finance" })).await;
+    let same = &open["structuredContent"]["comments"]["items"][0]["id"];
+    let list = json!({ "address": "finance", "branch": "ana/fix", "comments": [same] });
+    install.tool("fixes", list).await;
+    // No build of the draft passed: nobody knows what it says.
+    assert_eq!(comments().await, [json!(["Same", "Bonds", true, null])]);
+    let chapters = json!([chapter("one", "Hello."), chapter("two", "It is 110.")]);
+    install.passed("ana/fix", &fix, day, chapters).await;
+    let link = |at: &str| format!("http://app.test/r/finance/@{fix}/bonds/?at={at}");
+    assert_eq!(
+        comments().await,
+        [
+            json!(["Same", "Bonds", true, { "kind": "same", "link": link("one.1") }]),
+            json!(["Changed", "Bonds", false, { "kind": "changed", "text": "It is 110.", "link": link("two.1") }]),
+            json!(["Gone", "Bonds", false, { "kind": "gone" }]),
+        ]
+    );
+}
+
 /// A person comments on two sentences. A draft fixes the first comment and removes the sentence of the
 /// second: the publish closes the first, and the second stays with a warning until a person closes it.
 #[tokio::test(flavor = "multi_thread")]
@@ -726,7 +777,12 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     };
     let lists = async || {
         let (_, page) = install.page(DRAFT).await;
-        (ids(&page["fixes"]), ids(&page["removed"]))
+        let part = |closes: bool| -> Vec<Value> {
+            let mut part = page["comments"].as_array().unwrap().clone();
+            part.retain(|one| one["closes"] == closes);
+            ids(&json!(part))
+        };
+        (part(true), part(false))
     };
     assert_eq!(lists().await, (vec![ana.clone()], vec![bruno.clone()]));
     // The video of the draft has no chapter one: its time is of the base, and it has no link.

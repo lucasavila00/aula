@@ -97,7 +97,7 @@ import type {
 } from "./capabilities.ts";
 import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
 import { changesHeading, versionName, VideoChapterChanges, VideoChanges } from "./changes.tsx";
-import { DeletedVideoComments, DraftComments, useWayBack, VideoComments } from "./comments.tsx";
+import { DeletedVideoComments, DraftComments, DraftCommentsLine, useWayBack, VideoComments } from "./comments.tsx";
 import { InfoMenu } from "./info-menu.tsx";
 import { pageLink, visitHref } from "./links.ts";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
@@ -935,8 +935,8 @@ const VIEW_TABS: readonly TabItem<PageView>[] = [
   { id: "videos", label: "Videos" },
 ];
 
-/** A tab of a draft page: a version page has no threads. */
-type DraftView = PageView | "threads";
+/** A tab of a draft page: a version page has no comments and no threads. */
+type DraftView = PageView | "comments" | "threads";
 
 /** The banner of a draft whose head build did not pass, or passed with warnings: what the head build does, as a
  * link to its page, and, on the Videos tab, the build whose videos the list shows. */
@@ -1090,8 +1090,8 @@ function DraftActions({
 }
 
 /** The page of a draft, in the order of a review: its name with its actions, why
- * an action was refused, its errors in code mode, the comments that it fixes and those whose sentence it removes, its tabs (Changes from its base, the first one,
- * the Videos of its newest passed build, and its Threads), and in code mode the commits that Publish squashes.
+ * an action was refused, its errors in code mode, its tabs (Changes from its base, the first one,
+ * the Videos of its newest passed build, its Comments and its Threads), and in code mode the commits that Publish squashes.
  * Code mode adds the ids, the commit hash and the code diff against its reviewed base. */
 export function Branch({
   capabilities,
@@ -1111,8 +1111,7 @@ export function Branch({
   changes,
   base,
   refused,
-  fixes,
-  removed,
+  comments,
   threads,
   info,
 }: BranchProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
@@ -1121,6 +1120,12 @@ export function Branch({
   const openThreads = threads.filter((thread) => thread.open).length;
   const tabs: readonly TabItem<DraftView>[] = [
     ...VIEW_TABS,
+    {
+      id: "comments",
+      label: "Comments",
+      counter:
+        comments.length === 0 ? null : { count: comments.length, name: plural(comments.length, "comment", "comments") },
+    },
     {
       id: "threads",
       label: "Threads",
@@ -1133,6 +1138,10 @@ export function Branch({
       {dayTime(time)}
     </time>
   );
+  const show = (next: DraftView): void => {
+    setView(next);
+    views.current?.focus();
+  };
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <PageHeader
@@ -1159,24 +1168,24 @@ export function Branch({
         title={name}
         stacked
         below={
-          <FactsLine
-            facts={[
-              ...(bar.codeMode ? [{ id: "branch", fact: <FactId>{branch}</FactId> }] : []),
-              { id: "author", fact: author },
-              { id: "time", fact: when },
-              ...(bar.codeMode ? [{ id: "commit", fact: <FactId title={commit}>{commit.slice(0, 7)}</FactId> }] : []),
-            ]}
-          />
+          <>
+            <FactsLine
+              facts={[
+                ...(bar.codeMode ? [{ id: "branch", fact: <FactId>{branch}</FactId> }] : []),
+                { id: "author", fact: author },
+                { id: "time", fact: when },
+                ...(bar.codeMode ? [{ id: "commit", fact: <FactId title={commit}>{commit.slice(0, 7)}</FactId> }] : []),
+              ]}
+            />
+            {state !== "published" && <DraftCommentsLine comments={comments} onComments={() => show("comments")} />}
+          </>
         }
       >
         <DraftActions
           capabilities={capabilities}
           draft={{ bar, address, branch, commit, name, state, check, base, info }}
           openThreads={openThreads}
-          onThreads={() => {
-            setView("threads");
-            views.current?.focus();
-          }}
+          onThreads={() => show("threads")}
         />
       </PageHeader>
       <div className={REVIEW}>
@@ -1187,11 +1196,6 @@ export function Branch({
             <pre className="m-0 overflow-x-auto text-xs whitespace-pre-wrap">{check.errors}</pre>
           </Part>
         )}
-        <DraftComments
-          capabilities={capabilities}
-          codeMode={bar.codeMode}
-          draft={{ address, branch, state, fixes, removed }}
-        />
         <div ref={views} tabIndex={-1} className="flex flex-col gap-4">
           <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={tabs} onTab={setView} />
           <HeadBanner
@@ -1202,7 +1206,13 @@ export function Branch({
             videos={view === "videos"}
             codeMode={bar.codeMode}
           />
-          {view === "threads" ? (
+          {view === "comments" ? (
+            <DraftComments
+              capabilities={capabilities}
+              codeMode={bar.codeMode}
+              draft={{ address, branch, state, comments }}
+            />
+          ) : view === "threads" ? (
             <Threads capabilities={capabilities} codeMode={bar.codeMode} draft={{ address, branch, state, threads }} />
           ) : view === "videos" ? (
             <VideoList

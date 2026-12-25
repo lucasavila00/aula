@@ -1,14 +1,22 @@
 // The comments on the videos: the list below a video, the comments of the deleted videos, and
 // what a draft does to the comments.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Banner, Button, Empty, Text } from "@cloudflare/kumo";
+import { Badge, Button, Empty, Text } from "@cloudflare/kumo";
 import { Icon } from "aula-ui/icon";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
 import { type MouseEvent, type ReactNode, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
-import type { BranchProps, Comment, VideoComment, VideoProps, VideoSentence } from "./generated/contract.ts";
+import type {
+  BranchProps,
+  Comment,
+  DraftComment,
+  VideoComment,
+  VideoProps,
+  VideoSentence,
+} from "./generated/contract.ts";
+import { Watch } from "./changes.tsx";
 import { placeOf, startOf } from "./clock.ts";
 import { ITEM, LIST, ListHeading, MessageAction, MessageText } from "./message.tsx";
 import { plural } from "./page-texts.ts";
@@ -16,6 +24,10 @@ import { goTo, playerFrame } from "./player-messages.ts";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { commentPrompt } from "./prompts.ts";
 import { ONLY_COMMENTS, ReasonDialog } from "./reason-dialog.tsx";
+import { LINK } from "./videos.tsx";
+
+/** What a draft does to a comment that it fixes. */
+const CLOSES = "Closes when you publish";
 
 /** The warning of a published video whose open comments lost their sentences. */
 export function LostComments({ count }: { readonly count: number }) {
@@ -29,54 +41,102 @@ const oldSentence = ({ sentence }: Comment): string => `The sentence was: “${s
 /** The id of `comment`, in code mode. */
 const idIn = (codeMode: boolean, { id }: Comment): string | null | undefined => (codeMode ? id : null);
 
-/** The comments that a draft fixes, then the warning of the comments whose sentence it removes. Only the
+/** What the publish of a draft does to the comments, in one line below its title. Each part goes to the tab
+ * **Comments**. */
+export function DraftCommentsLine({
+  comments,
+  onComments,
+}: {
+  readonly comments: readonly DraftComment[];
+  /** Shows the tab. */
+  readonly onComments: () => void;
+}) {
+  const closes = comments.filter((one) => one.closes).length;
+  const lost = comments.length - closes;
+  const parts = [
+    ...(closes === 0 ? [] : [`Publishing closes ${plural(closes, "comment", "comments")}.`]),
+    ...(lost === 0 ? [] : [plural(lost, "comment loses its sentence.", "comments lose their sentences.")]),
+  ];
+  if (parts.length === 0) return null;
+  return (
+    <p className="m-0 flex flex-wrap gap-x-1.5">
+      {parts.map((part) => (
+        <button
+          key={part}
+          type="button"
+          className={`cursor-pointer border-0 bg-transparent p-0 text-left pointer-coarse:min-h-10 ${LINK}`}
+          onClick={onComments}
+        >
+          {part}
+        </button>
+      ))}
+    </p>
+  );
+}
+
+/** The sentence of a comment before the draft, and what the draft says in its place. */
+function DraftSaid({
+  capabilities,
+  comment: { sentence, says },
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly comment: DraftComment;
+}) {
+  return (
+    <div className="flex flex-col items-start gap-1 border-l-2 border-kumo-hairline pl-3">
+      {says?.kind === "changed" ? (
+        <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1">
+          <dt>Before</dt>
+          <dd className="m-0">“{sentence}”</dd>
+          <dt>After</dt>
+          <dd className="m-0 text-kumo-default">“{says.text}”</dd>
+        </dl>
+      ) : (
+        <p className="m-0">“{sentence}”</p>
+      )}
+      {says?.kind === "gone" && <p className="m-0 text-kumo-default">The draft does not say this any more.</p>}
+      {says != null && says.kind !== "gone" && <Watch capabilities={capabilities} link={says.link} />}
+    </div>
+  );
+}
+
+/** The tab **Comments** of a draft: the comments that its publish closes, and those whose sentence it removes. Only the
  * agent changes the list, with the MCP tool `fixes`. */
 export function DraftComments({
   capabilities,
   codeMode,
-  draft: { address, branch, state, fixes, removed },
+  draft: { address, branch, state, comments },
 }: {
-  readonly capabilities: Capabilities<ClipboardCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
-  readonly draft: Pick<BranchProps, "address" | "branch" | "state" | "fixes" | "removed">;
+  readonly draft: Pick<BranchProps, "address" | "branch" | "state" | "comments">;
 }) {
+  const parts = Map.groupBy(comments, ({ closes }) => {
+    if (!closes) return "Stays open, but its sentence is gone";
+    return state === "published" ? "Closed by this version" : CLOSES;
+  });
   return (
-    <>
-      {fixes.length > 0 && (
-        <section className="flex max-w-[880px] flex-col gap-2">
-          <ListHeading>
-            {fixes.length === 1 ? "This draft fixes a comment" : `This draft fixes ${String(fixes.length)} comments`}
-          </ListHeading>
-          <ul aria-label="Comments that this draft fixes" className={LIST}>
-            {fixes.map((comment) => (
-              <li key={comment.id} className={`px-4 py-3 ${ITEM}`}>
-                <MessageText text={comment.text} said={comment} id={idIn(codeMode, comment)} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {removed.length > 0 && (
-        <Banner
-          variant="alert"
-          className="max-w-[880px] text-[14px] leading-5 text-kumo-default"
-          description={
-            <div className="flex flex-col gap-3">
-              <p className="m-0 font-medium text-kumo-warning">
-                {removed.length === 1
-                  ? "This draft removes a sentence that has an open comment."
-                  : `This draft removes the sentences of ${String(removed.length)} open comments.`}
-              </p>
-              <ul className="flex flex-col gap-3">
-                {removed.map((comment) => (
-                  <li key={comment.id}>
+    <section aria-label="Comments" className="flex max-w-[880px] flex-col gap-6">
+      {comments.length === 0 && <Empty title="No comment" description="This draft closes no comment." />}
+      {[...parts].map(([title, part]) => (
+        <div key={title} className="flex flex-col gap-4">
+          <Text variant="heading" as="h2">
+            {title} ({String(part.length)})
+          </Text>
+          {[...Map.groupBy(part, ({ video }) => video)].map(([video, own]) => (
+            <div key={video} className="flex flex-col gap-2">
+              <ListHeading>{own[0]?.title}</ListHeading>
+              <ul className={LIST}>
+                {own.map((comment) => (
+                  <li key={comment.id} className={`px-4 py-3 ${ITEM}`}>
                     <MessageText
                       text={comment.text}
                       said={comment}
                       id={idIn(codeMode, comment)}
-                      below={oldSentence(comment)}
+                      below={<DraftSaid capabilities={capabilities} comment={comment} />}
                       actions={
-                        state === "open" && (
+                        state === "open" &&
+                        !comment.closes && (
                           <AskAgent
                             capabilities={capabilities}
                             prompt={commentPrompt({ address, branch }, comment, "gone")}
@@ -87,14 +147,11 @@ export function DraftComments({
                   </li>
                 ))}
               </ul>
-              <p className="m-0">
-                You can publish the draft. A comment that it does not fix then stays open, and its video gets a warning.
-              </p>
             </div>
-          }
-        />
-      )}
-    </>
+          ))}
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -208,7 +265,7 @@ export function VideoComments({
       text={comment.text}
       said={comment}
       id={idIn(codeMode, comment)}
-      mark={comment.fixed ? <Badge variant="success">This draft fixes it</Badge> : null}
+      mark={comment.fixed ? <Badge variant="success">{CLOSES}</Badge> : null}
       below={comment.place == null ? oldSentence(comment) : null}
       actions={
         <>

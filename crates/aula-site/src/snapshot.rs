@@ -302,6 +302,31 @@ fn changed_paragraphs(before: &[Paragraph], after: &[Paragraph]) -> Vec<Paragrap
     paragraphs
 }
 
+/// The paragraph of `head` in the place of the paragraph `place` of `base`: the one that the diff pairs with it.
+/// `None`: the diff has it as removed.
+#[must_use]
+pub fn paragraph_instead(
+    base: &SnapshotVideo,
+    place: Place,
+    head: &SnapshotVideo,
+) -> Option<(Place, String)> {
+    let old = &base.chapters[place.chapter];
+    let chapter = head.chapters.iter().position(|one| one.id == old.id)?;
+    let after = paragraphs_of(&head.chapters[chapter].items);
+    let (mut olds, mut news) = (0, 0);
+    let states = changed_paragraphs(&paragraphs_of(&old.items), &after);
+    let state = states.into_iter().map(|paragraph| paragraph.state).find(|state| {
+        olds += usize::from(*state != ChangeState::New);
+        news += usize::from(*state != ChangeState::Removed);
+        olds == place.number
+    })?;
+    if state == ChangeState::Removed {
+        return None;
+    }
+    let Paragraph { seconds, text } = after.into_iter().nth(news - 1)?;
+    Some((Place { chapter, number: news, seconds }, text))
+}
+
 /// True when the narration of `before` and `after` differs.
 fn narration_changed(before: &[SnapshotItem], after: &[SnapshotItem]) -> bool {
     let old = paragraphs_of(before);

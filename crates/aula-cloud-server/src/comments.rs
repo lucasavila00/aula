@@ -7,16 +7,18 @@
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 
-use aula_cloud_contract::{Comment, CommentPlace, OpenComment, VideoComment, VideoSentence};
+use aula_cloud_contract::{
+    Comment, CommentPlace, DraftComment, DraftSays, OpenComment, VideoComment, VideoSentence,
+};
 use aula_contract::{Snapshot, SnapshotVideo, Starts};
 use aula_git_server::{CommitId, DraftState};
-use aula_site::snapshot::{Place, find_paragraph, paragraph_at, paragraphs};
+use aula_site::snapshot::{Place, find_paragraph, paragraph_at, paragraph_instead, paragraphs};
 use sqlx::{Result, SqliteConnection};
 use uuid::Uuid;
 
 use crate::activity::{Action, Actor, OnVideo, platform, record};
 use crate::answer::Failure;
-use crate::pages::view::Project;
+use crate::pages::view::{Project, video_at};
 use crate::people::PersonId;
 use crate::projects::ProjectId;
 use crate::server::Server;
@@ -303,6 +305,11 @@ impl Server {
 
     /// The comments that the draft `branch` fixes.
     pub async fn fixes(&self, project: &ProjectId, branch: &str) -> Result<Vec<Comment>> {
+        let rows = self.fixed_rows(project, branch).await?;
+        Ok(rows.into_iter().map(Comment::from).collect())
+    }
+
+    async fn fixed_rows(&self, project: &ProjectId, branch: &str) -> Result<Vec<Row>> {
         let rows = comments!(
             "WHERE id IN (SELECT comment FROM fixes WHERE project = ? AND branch = ?)
                AND archived_at IS NULL
@@ -310,8 +317,7 @@ impl Server {
             project,
             branch,
         );
-        let rows = rows.fetch_all(&self.database).await?;
-        Ok(rows.into_iter().map(Comment::from).collect())
+        rows.fetch_all(&self.database).await
     }
 
     /// The open comments that the draft `branch` does not fix, and whose sentence is in the published
@@ -322,6 +328,16 @@ impl Server {
         branch: &str,
         head: &CommitId,
     ) -> Result<Vec<Comment>, Failure> {
+        let rows = self.removed_rows(project, branch, head).await?;
+        Ok(rows.into_iter().map(Comment::from).collect())
+    }
+
+    async fn removed_rows(
+        &self,
+        project: &Project,
+        branch: &str,
+        head: &CommitId,
+    ) -> Result<Vec<Row>, Failure> {
         let mut rows = self.open_rows(&project.id).await?;
         let fixes = self.fixes(&project.id, branch).await?;
         rows.retain(|row| fixes.iter().all(|fixed| fixed.id != row.id));
@@ -336,7 +352,61 @@ impl Server {
         let Some((published, draft)) = published.zip(draft) else { return Ok(Vec::new()) };
         let has = |said: &Said, row: &Row| row.find(&said.snapshot).is_some();
         rows.retain(|row| has(&published, row) && !has(&draft, row));
-        Ok(rows.into_iter().map(Comment::from).collect())
+        Ok(rows)
+    }
+
+    /// The comments of the page of the draft `branch`: those that it fixes, then the open ones whose sentence it
+    /// removes. Each part is in the order of the videos. `base` is the commit that the changes of the draft are from.
+    pub async fn draft_comments(
+        &self,
+        project: &Project,
+        branch: &str,
+        head: &CommitId,
+        base: Option<&str>,
+    ) -> Result<Vec<DraftComment>, Failure> {
+        let fixed = self.fixed_rows(&project.id, branch).await?;
+        let removed = self.removed_rows(project, branch, head).await?;
+        let draft = self.said(&project.id, head.as_str()).await?.map(|said| said.snapshot);
+        let base = match base {
+            Some(base) => self.said(&project.id, base).await?.map(|said| said.snapshot),
+            None => None,
+        };
+        // A video that the draft removes is only in the base.
+        let videos: Vec<_> =
+            [&draft, &base].into_iter().flatten().flat_map(|one| &one.videos).collect();
+        let says = |row: &Row, draft: &Snapshot| {
+            let link = |video: &SnapshotVideo, place: Place| {
+                let page = self.video_link(&project.address, Some(head.as_str()), &video.id);
+                video_at(&page, &video.chapters[place.chapter].id, Some(place.number))
+            };
+            if let Some((video, place)) = row.find(draft) {
+                return DraftSays::Same { link: link(video, place) };
+            }
+            let instead = || {
+                let (before, place) = row.find(base.as_ref()?)?;
+                let video = draft.videos.iter().find(|video| video.id == row.video)?;
+                let (place, text) = paragraph_instead(before, place, video)?;
+                Some(DraftSays::Changed { text, link: link(video, place) })
+            };
+            instead().unwrap_or(DraftSays::Gone)
+        };
+        let part = |rows: Vec<Row>, closes: bool| {
+            let mut part: Vec<_> = rows
+                .into_iter()
+                .map(|row| {
+                    let at = videos.iter().position(|video| video.id == row.video);
+                    let title = at.map_or(&row.video, |at| &videos[at].title).clone();
+                    let says = draft.as_ref().map(|draft| says(&row, draft));
+                    (
+                        at.unwrap_or(usize::MAX),
+                        DraftComment { title, closes, says, comment: row.into() },
+                    )
+                })
+                .collect();
+            part.sort_by_key(|(at, _)| *at);
+            part.into_iter().map(|(_, comment)| comment)
+        };
+        Ok(part(fixed, true).chain(part(removed, false)).collect())
     }
 
     /// Writes a comment on a sentence of the build of a commit, and gives its id. `None` when the commit has

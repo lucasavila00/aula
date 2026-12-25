@@ -619,9 +619,8 @@ export const branchEmptyWriter: BranchProps = {
   name: "Add the docs page and its screenshots",
   changes: null,
   base: VERSION_3,
-  fixes: [],
   threads: [],
-  removed: [],
+  comments: [],
   refused: null,
 };
 const branchTypicalWriter: BranchProps = {
@@ -638,9 +637,8 @@ const branchTypicalWriter: BranchProps = {
   name: "Add the docs page and its screenshots",
   changes: null,
   base: VERSION_3,
-  fixes: [],
   threads: [],
-  removed: [],
+  comments: [],
   refused: null,
 };
 export const branchLongNames: BranchProps = {
@@ -668,9 +666,8 @@ export const branchLongNames: BranchProps = {
   name: "Add the docs page and its screenshots",
   changes: null,
   base: VERSION_3,
-  fixes: [],
   threads: [],
-  removed: [],
+  comments: [],
   refused: null,
 };
 /** A draft whose build stopped: the cause is the install, and Retry builds it. */
@@ -723,9 +720,8 @@ export const branchPublishRefused: BranchProps = {
   name: "Add the docs page and its screenshots",
   changes: null,
   base: VERSION_3,
-  fixes: [],
   threads: [],
-  removed: [],
+  comments: [],
   refused: "Publish refused: main moved: merge main into the draft, then review the new diff",
 };
 
@@ -1898,9 +1894,8 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   current: liquidityVideos(LIQUIDITY_HEAD, count, "2026-12-21T14:04:00Z"),
   changes: scriptChanges,
   base: { kind: "version", number: 2, commit: DEMO_MAIN },
-  fixes: [],
   threads: [],
-  removed: [],
+  comments: [],
   refused: null,
 });
 const liquidityFailed = (codeMode: boolean): BranchProps => ({

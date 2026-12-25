@@ -25,7 +25,16 @@ import type {
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { storyHttpOf } from "../cloud/fixtures.ts";
-import { comments, commentsOfDraft, longEmail, manyComments, lostComment, moneyAbove, whichLimit } from "./comments.ts";
+import {
+  comments,
+  commentsOfDraft,
+  longEmail,
+  manyComments,
+  lostComment,
+  moneyAbove,
+  commentsOfPage,
+  tenOfDraft,
+} from "./comments.ts";
 import { SENTENCES } from "./sentences.ts";
 import {
   ADDRESS,
@@ -535,12 +544,23 @@ export const draft: BranchProps = {
   current: videosOf(HEAD, TIME, draftLink),
   changes: changesWith(draftLink),
   base: VERSION_2,
-  fixes: [moneyAbove],
+  comments: commentsOfPage(draftLink(VIDEO)),
   threads: finishedReview,
-  removed: [whichLimit],
   refused: null,
 };
-export const published: BranchProps = { ...draft, state: "published", version: 3, removed: [] };
+/** A published draft keeps its list, and no sentence of `main` is lost. */
+export const published: BranchProps = {
+  ...draft,
+  state: "published",
+  version: 3,
+  comments: draft.comments.filter(({ closes }) => closes),
+};
+/** The draft closes one comment. */
+export const draftOneComment: BranchProps = { ...draft, comments: published.comments };
+/** The draft closes no comment, and it removes the sentence of one. */
+export const draftOnlyLost: BranchProps = { ...draft, comments: draft.comments.filter(({ closes }) => !closes) };
+export const draftNoComment: BranchProps = { ...draft, comments: [] };
+export const draftTenComments: BranchProps = { ...draft, comments: tenOfDraft(draftLink(VIDEO)) };
 /** The draft in the review: an open thread stops the publish. */
 export const draftInReview: BranchProps = { ...draft, threads: review };
 /** The draft just after its first push. */

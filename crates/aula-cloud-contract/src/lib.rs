@@ -955,6 +955,27 @@ data! {
         /// The draft of the page fixes it.
         pub fixed: bool,
     }
+    /// A comment on the page of a draft.
+    pub struct DraftComment {
+        #[serde(flatten)]
+        pub comment: Comment,
+        /// The title of its video.
+        pub title: String,
+        /// The draft fixes it: the publish closes it. If not, it stays open, and the draft removes its sentence.
+        pub closes: bool,
+        /// Null until the build of the draft passes.
+        pub says: Option<DraftSays>,
+    }
+    /// What a draft says in the place of the sentence of a comment. `link` plays the draft from there.
+    #[serde(tag = "kind")]
+    pub enum DraftSays {
+        /// The same sentence.
+        Same { link: String },
+        /// This sentence.
+        Changed { text: String, link: String },
+        /// Nothing.
+        Gone,
+    }
     /// A sentence of a video: a paragraph of narration.
     pub struct VideoSentence {
         /// The id of its chapter.
@@ -1146,11 +1167,9 @@ data! {
         /// Null until the build passes.
         pub changes: Option<Changes>,
         pub base: Base,
-        /// The comments that the draft fixes: its publish closes them.
-        pub fixes: Vec<Comment>,
-        /// The open comments that the draft does not fix, and whose sentence it removes from the published
-        /// video.
-        pub removed: Vec<Comment>,
+        /// The comments that the publish of the draft closes, then the open ones whose sentence it removes. Each part
+        /// is in the order of the videos of the project.
+        pub comments: Vec<DraftComment>,
         /// All the threads of the draft, the oldest first. An open one stops Publish.
         pub threads: Vec<Thread>,
         /// Which action was refused, and why: "Publish refused: …", or null.
