@@ -1029,9 +1029,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(comment(&link).await, json!(false));
     assert_eq!(comment(&format!("{app}/r/finance/one/")).await, json!(true));
 
-    // A crash after git moved main: the next start gives main its build.
-    let lost = sqlx::query("DELETE FROM builds WHERE branch = 'main'");
-    lost.execute(&server.database).await.unwrap();
+    // A crash after git moved main: the next start gives main its version and its build.
+    install.sql("DELETE FROM versions; DELETE FROM builds WHERE branch = 'main'").await;
     server.follow_git().await.unwrap();
     assert_eq!(of(&main).await.site, built.site);
 

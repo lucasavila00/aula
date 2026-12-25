@@ -972,7 +972,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
 
     // The publish closes the comment of the list. Nobody did anything for the other one: it stays.
     let main = publish("ana/fix", &fix, &main).await;
-    assert_eq!(activity().await, (2, "published the draft ana/fix in finance".to_owned()));
+    assert_eq!(activity().await, (2, "published the draft fix in finance".to_owned()));
     let shown = comments(VIDEO).await;
     assert_eq!((ids(&shown), &shown[0]["place"]), (vec![bruno.clone()], &Value::Null));
     assert_eq!(shown[0]["sentence"], FAST);
@@ -982,9 +982,13 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     assert_eq!(of_video().await, both[1..]);
     assert!(text(&list(&[]).await).contains("the draft is published"));
 
-    // A server that stops after git moved main: the next start gives main its build and closes the comment.
+    // A server that stops after git moved main: the next start gives main its version and its build, and closes
+    // the comment.
     install
-        .sql("DELETE FROM builds WHERE id = (SELECT id FROM builds WHERE branch = 'main' ORDER BY created_at DESC LIMIT 1)")
+        .sql(
+            r#"DELETE FROM versions WHERE number = (SELECT max(number) FROM versions);
+               DELETE FROM builds WHERE branch = 'main' AND "commit" NOT IN (SELECT "commit" FROM versions)"#,
+        )
         .await;
     install.sql("UPDATE comments SET closed_at = NULL, closed_in = NULL").await;
     install.server.follow_git().await.unwrap();
@@ -1275,7 +1279,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
         .iter()
         .map(|item| (item["platform"].as_str().unwrap(), item["text"].as_str().unwrap()))
         .collect();
-    let on = |did: &str| format!("{did} on the draft ana/homework in finance");
+    let on = |did: &str| format!("{did} on the draft homework in finance");
     let (started, closed) = (on("commented"), on("closed a comment"));
     let again = on("opened a comment again");
     assert_eq!(
@@ -1442,7 +1446,7 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
         (
             &json!(ANA),
             &json!("mcp"),
-            &json!("archived a comment on the draft ana/homework in finance")
+            &json!("archived a comment on the draft homework in finance")
         )
     );
 
@@ -1973,7 +1977,7 @@ async fn the_activity_of_all_projects() {
     let (_, props) = install.page("/activity").await;
     let first = [
         "archived the project Other",
-        "closed the draft old in Finance course",
+        "closed the draft fifth in Finance course",
         "published the draft Fix the intro in Finance course",
         "retried a build of the draft Fix the intro in Finance course",
         "renamed the draft Intro to Fix the intro in Finance course",
