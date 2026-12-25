@@ -241,7 +241,7 @@ const page = (up: TopBarData["up"]): { readonly bar: TopBarData } => ({
         href: "https://github.com/lucasavila00/aula/commit/0123456789abcdef0123456789abcdef01234567",
       },
     },
-    signIn: null,
+    signIn: "/login",
   },
 });
 export const homePage = page(null);

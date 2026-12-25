@@ -5,7 +5,7 @@ use std::fmt;
 use std::mem;
 use std::path::Path;
 
-use aula_contract::{BuildBuilt, BuildFailed, BuildMetadata, BuildVideo, CONTRACT, Finding};
+use aula_contract::{BuildBuilt, BuildFailed, BuildMetadata, BuildVideo, BuildWarning, CONTRACT};
 use serde_json::Value;
 
 use crate::{Failure, Step, StepTime};
@@ -51,7 +51,7 @@ impl Read {
     }
 
     /// Takes the warnings of the check.
-    pub fn take_warnings(&mut self) -> Vec<Finding> {
+    pub fn take_warnings(&mut self) -> Vec<BuildWarning> {
         match &mut self.0 {
             BuildMetadata::Built(BuildBuilt { warnings, .. })
             | BuildMetadata::Failed(BuildFailed { warnings, .. }) => mem::take(warnings),

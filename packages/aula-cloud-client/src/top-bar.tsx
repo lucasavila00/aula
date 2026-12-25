@@ -4,7 +4,7 @@
 //
 // The link has the type of the level and its name. Below 640 px the type is above the name, and
 // the state and the button of an open draft have their own line. The avatar opens the profile menu:
-// who is signed in, the Appearance (automatic, light or dark), the Code mode switch, About (about-dialog.tsx) and, when the host has it, sign out.
+// who is signed in, the Appearance (automatic, light or dark), the Code mode switch, About (about-dialog.tsx) and sign out.
 
 import { DropdownMenu, LinkButton, Switch } from "@cloudflare/kumo";
 import type { Capabilities } from "@beff/diy";
@@ -22,7 +22,7 @@ export interface TopBarProps {
   readonly data: TopBarData;
   /** Follows a link of the bar in the app (an Inertia visit). With no handler, a link loads the page. */
   readonly onNavigate?: ((href: string) => void) | null | undefined;
-  readonly onSignOut?: (() => void) | null | undefined;
+  readonly onSignOut: () => void;
   readonly onCodeModeChange?: ((codeMode: boolean) => void) | null | undefined;
   /** Puts the text of the About dialog on the clipboard. */
   readonly onCopy: (text: string) => Promise<void>;
@@ -116,14 +116,14 @@ function Profile({
   readonly onAbout: () => void;
 }) {
   if (data.user == null) {
-    return data.signIn != null ? (
+    return (
       <a
         className="inline-flex h-8 flex-none items-center rounded-md px-3 text-kumo-default no-underline hover:bg-kumo-tint"
         href={data.signIn}
       >
         Sign in
       </a>
-    ) : null;
+    );
   }
   return (
     <DropdownMenu>
@@ -164,7 +164,7 @@ function Profile({
             </DropdownMenu.Item>
             <DropdownMenu.Separator />
             <DropdownMenu.Item onClick={onAbout}>About</DropdownMenu.Item>
-            {onSignOut == null ? null : <DropdownMenu.Item onClick={onSignOut}>Sign out</DropdownMenu.Item>}
+            <DropdownMenu.Item onClick={onSignOut}>Sign out</DropdownMenu.Item>
           </DropdownMenu.Popup>
         </DropdownMenu.Positioner>
       </DropdownMenu.Portal>

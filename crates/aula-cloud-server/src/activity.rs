@@ -233,7 +233,7 @@ impl Draft {
         sqlx::query_as!(
             Self,
             r#"SELECT projects.id AS project, projects.name AS project_name, ?2 AS "branch!: String",
-                 COALESCE(NULLIF(drafts.name, ''), ?2) AS "draft_name!: String"
+                 COALESCE(drafts.name, ?2) AS "draft_name!: String"
                FROM projects LEFT JOIN drafts ON drafts.project = projects.id AND drafts.branch = ?2
                WHERE projects.id = ?1"#,
             project,

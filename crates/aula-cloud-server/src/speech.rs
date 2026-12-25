@@ -36,7 +36,7 @@ pub fn check(metadata: &BuildBuilt, language: &str) -> Result<(), String> {
         if let Some(error) = catalog::not_on_cloud(id, &video.prebuilt_voices, language) {
             // As the check of `aula build` gives it.
             let (message, fix) = (error.message, error.hint);
-            let finding = Finding { video: None, chapter_number: None, message, fix, rule: None };
+            let finding = Finding { video: None, chapter_number: None, message, fix };
             return Err(finding.to_string());
         }
     }

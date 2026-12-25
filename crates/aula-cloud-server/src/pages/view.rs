@@ -147,7 +147,7 @@ fn bar_of(server: &Server, person: Option<&Person>, up: Option<TopBarUp>) -> Top
                 href: format!("https://github.com/lucasavila00/aula/commit/{}", web_app.commit),
             },
         },
-        sign_in: None,
+        sign_in: SIGN_IN,
     }
 }
 
@@ -159,9 +159,9 @@ pub fn bar_below_projects(server: &Server, person: &Person) -> TopBarData {
 /// The path of the sign-in. After it, the browser goes to the home page, or to the path in `next`.
 pub const SIGN_IN: &str = "/login";
 
-/// The top bar of a page for anyone: it names nothing of the install, and has the link to sign in.
+/// The top bar of a page for anyone: it names nothing of the install.
 pub fn bar_of_stranger(server: &Server) -> TopBarData {
-    TopBarData { sign_in: Some(SIGN_IN.to_owned()), ..bar_of(server, None, None) }
+    bar_of(server, None, None)
 }
 
 impl View {

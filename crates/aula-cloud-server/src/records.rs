@@ -139,8 +139,7 @@ impl Server {
         .fetch_all(&self.database)
         .await?;
         let heads = rows.into_iter().filter_map(|row| {
-            let name = row.name.filter(|name| !name.is_empty());
-            let name = name.unwrap_or_else(|| row.branch.clone());
+            let name = row.name.unwrap_or_else(|| row.branch.clone());
             Some(Head { commit: CommitId::parse(&row.commit)?, draft: row.branch, name })
         });
         Ok(heads.collect())
@@ -184,7 +183,7 @@ impl Server {
         Ok(rows.into_iter().map(|row| (row.branch, row.name)).collect())
     }
 
-    /// The name of a branch: that of its draft, or the branch when the draft has none.
+    /// The name of a branch: that of its draft, or the branch when it has no draft.
     pub async fn branch_name(&self, project: &ProjectId, branch: &str) -> Result<String> {
         let name = sqlx::query_scalar!(
             "SELECT name FROM drafts WHERE project = ? AND branch = ?",
@@ -193,7 +192,7 @@ impl Server {
         )
         .fetch_optional(&self.database)
         .await?;
-        Ok(name.filter(|name| !name.is_empty()).unwrap_or_else(|| branch.to_owned()))
+        Ok(name.unwrap_or_else(|| branch.to_owned()))
     }
 
     /// Changes the name of a draft. `name` is one line (`clean_name`).
@@ -231,9 +230,9 @@ impl Server {
     }
 }
 
-/// The name of the draft `branch`: the one of `names`, or the branch when it has none.
+/// The name of the draft `branch`: the one of `names`, or the branch when it is not there.
 pub fn name_of(names: &HashMap<String, String>, branch: &str) -> String {
-    names.get(branch).filter(|name| !name.is_empty()).map_or(branch, String::as_str).to_owned()
+    names.get(branch).map_or(branch, String::as_str).to_owned()
 }
 
 /// A name as one line.

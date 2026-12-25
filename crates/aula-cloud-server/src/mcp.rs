@@ -12,7 +12,7 @@ use aula_cloud_contract::{
     BuildState, BuildStep, BuildWarnings, Comment, DraftThreads, ProjectComments, Visibility,
     WarningCount,
 };
-use aula_contract::{ChangeState, Finding};
+use aula_contract::{BuildWarning, ChangeState};
 use aula_git_server::{CommitId, DraftState, Version};
 use aula_site::catalog;
 use axum::http::request::Parts;
@@ -913,9 +913,9 @@ const COMMENTS_OF_PAGE: usize = 50;
 const THREADS_OF_PAGE: usize = 50;
 
 /// How many warnings have each video and rule, most first.
-fn summary_of(warnings: &[Finding]) -> Vec<WarningCount> {
+fn summary_of(warnings: &[BuildWarning]) -> Vec<WarningCount> {
     let mut counts = BTreeMap::new();
-    for Finding { video, rule, .. } in warnings {
+    for BuildWarning { video, rule, .. } in warnings {
         *counts.entry((video, rule)).or_default() += 1;
     }
     let mut summary: Vec<_> = counts

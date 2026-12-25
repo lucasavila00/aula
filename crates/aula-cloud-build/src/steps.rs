@@ -5,7 +5,7 @@ use std::future::Future;
 use std::io;
 use std::time::{Duration, Instant};
 
-use aula_contract::Finding;
+use aula_contract::BuildWarning;
 use serde::{Deserialize, Serialize};
 
 /// A step of a build.
@@ -64,7 +64,7 @@ pub struct Report<T> {
     /// The steps that ran, in order. When the result is a failure, the last one failed.
     pub steps: Vec<StepTime>,
     /// The warnings of the check. A build that failed after its check has them too.
-    pub warnings: Vec<Finding>,
+    pub warnings: Vec<BuildWarning>,
     /// What it made, or why it made nothing.
     pub result: Result<T, Failure>,
 }
@@ -127,7 +127,7 @@ pub(crate) struct Steps<F> {
     times: Vec<StepTime>,
     phases: Option<Vec<StepTime>>,
     /// The warnings of the check.
-    pub warnings: Vec<Finding>,
+    pub warnings: Vec<BuildWarning>,
 }
 
 impl<F: FnMut(Step)> Steps<F> {

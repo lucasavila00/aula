@@ -187,7 +187,7 @@ CREATE TABLE oauth_grants (
   client TEXT NOT NULL,
   redirect_uri TEXT NOT NULL,
   scope TEXT NOT NULL,
-  code_challenge TEXT,
+  code_challenge TEXT NOT NULL,
   code TEXT NOT NULL UNIQUE,
   -- 1 when the client used the code.
   code_used INTEGER NOT NULL DEFAULT 0,

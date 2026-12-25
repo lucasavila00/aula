@@ -534,8 +534,8 @@ data! {
         /// Whether the signed-in person sees the code of the videos: off by default.
         pub code_mode: bool,
         pub about: TopBarAbout,
-        /// The link to sign in, when there is no user and the host has a sign-in.
-        pub sign_in: Option<String>,
+        /// The link to sign in. The bar shows it when there is no user.
+        pub sign_in: &'static str,
     }
     /// The level above a page: a project, or the list of the projects.
     pub struct TopBarUp {
@@ -687,15 +687,15 @@ data! {
         /// How to correct it.
         pub fix: Option<String>,
         /// The name of the rule.
-        pub rule: Option<String>,
+        pub rule: String,
     }
     /// The number of the warnings of a build that have this video and this rule.
     #[derive(JsonSchema)]
     pub struct WarningCount {
         /// The id of the video. `null`: the warnings are of the repository.
         pub video: Option<String>,
-        /// The name of the rule. `null`: the warnings have no rule.
-        pub rule: Option<String>,
+        /// The name of the rule.
+        pub rule: String,
         pub count: usize,
     }
     /// The `structuredContent` of the tool `warnings`.
@@ -1319,7 +1319,7 @@ data! {
         /// The id of the video.
         pub video: String,
         pub title: String,
-        /// The URL of the frame, with a single-use grant when the install or the visitor needs one.
+        /// The URL of the frame, with a single-use grant.
         pub frame: String,
         /// The playlist of the video in the build of the page. Null for a project of one video.
         pub playlist: Option<VideoPlaylist>,

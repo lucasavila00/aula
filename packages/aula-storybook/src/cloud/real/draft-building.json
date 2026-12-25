@@ -18,7 +18,7 @@
         "href": "https://github.com/lucasavila00/aula/commit/0123456789abcdef0123456789abcdef01234567"
       }
     },
-    "signIn": null
+    "signIn": "/login"
   },
   "address": "test123",
   "branch": "lucas-aula-0-43-0-1220",
