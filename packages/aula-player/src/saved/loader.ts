@@ -17,8 +17,8 @@ import type { HeardPiece } from "aula-project";
 
 import { readFile, unpacked } from "./files.ts";
 
-/** The pieces that the loader makes before it tells it. */
-const PIECES = 20;
+/** The pieces that the loader makes before it tells it: 2.4 seconds at speed 1. The player starts when 2 seconds are ready. */
+const PIECES = 10;
 
 /** The loaded part of a saved video. */
 export interface VideoLoader extends Disposable {
