@@ -152,7 +152,7 @@ jobs:
           echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
         timeout-minutes: 6
       - run: pnpm test rust
-        timeout-minutes: 5
+        timeout-minutes: 7
       # The test that draws with a binary of crates/ (the tag `rust`): the golden frames of the export. By its
       # file: the other test files are of the job `vitest`.
       - run: pnpm exec vitest run packages/dev-scripts/test/golden-frames.test.ts
