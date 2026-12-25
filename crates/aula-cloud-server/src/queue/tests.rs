@@ -10,7 +10,7 @@ use serde_json::json;
 use tokio::time::sleep;
 use url::Url;
 
-use super::{Lock, hold, show, start};
+use super::{Lock, hold, move_to_top, show, start};
 use crate::activity::Actor;
 use crate::builds::tests::support::{processes, until, video};
 use crate::builds::tests::{Install, settings, web_app};
@@ -362,7 +362,7 @@ async fn a_stopped_server_answers_a_call_that_waits_for_a_build() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_builds_start_in_the_order_of_their_places() {
-    let mut install = Install::new(10).await;
+    let mut install = Install::new(4).await;
     install.occupy().await;
     // Each build fails at once.
     install.narrator("phonon/debora");
@@ -377,17 +377,29 @@ async fn the_builds_start_in_the_order_of_their_places() {
         let builds = install.server.queue().await.unwrap().into_iter();
         builds.filter_map(|build| Some((build.place?, build.commit, build.n))).collect()
     };
-    let expected = |builds: [(&String, i64); 3]| -> Vec<_> {
-        (1..).zip(builds).map(|(place, (commit, n))| (place, commit.clone(), n)).collect()
+    let expected = |builds: &[(&String, i64)]| -> Vec<_> {
+        (1..).zip(builds).map(|(place, (commit, n))| (place, (*commit).clone(), *n)).collect()
     };
-    assert_eq!(waiting().await, expected([(one, 1), (two, 1), (three, 1)]));
+    assert_eq!(waiting().await, expected(&[(one, 1), (two, 1), (three, 1)]));
 
     // The second one ran and lost its lock: its next build is at the top.
     let lost = r#"UPDATE builds SET state = 'running', lock_token = 'lost', lock_until = '2026-01-01' WHERE "commit" = $1"#;
     sqlx::query(lost).bind(two).execute(&install.server.database).await.unwrap();
     install.server.queue.notify_one();
     install.ended(&install.build(two, 1).await).await;
-    let places = expected([(two, 2), (one, 1), (three, 1)]);
+    assert_eq!(waiting().await, expected(&[(two, 2), (one, 1), (three, 1)]));
+
+    // A person moves two builds to the top: the newest move is the first one.
+    let person = ana();
+    let by = Actor::web(&person);
+    for (commit, n) in [(two, 2), (three, 1)] {
+        let build = install.build_row(commit, n).await;
+        move_to_top(&install.server, &build, by).await.unwrap();
+    }
+    // The build that the queue made does not count for the hour, also after the move: the person has one more.
+    install.fakes.files.insert("push.txt".to_owned(), "3".to_owned());
+    let four = &install.push().await;
+    let places = expected(&[(three, 1), (two, 2), (one, 1), (four, 1)]);
     assert_eq!(waiting().await, places);
 
     install.free().await;
@@ -400,6 +412,12 @@ async fn the_builds_start_in_the_order_of_their_places() {
         sqlx::query_as(started).fetch_all(&install.server.database).await.unwrap();
     let places: Vec<_> = places.into_iter().map(|(_, commit, n)| (commit, n)).collect();
     assert_eq!(started, places);
+
+    // A build that does not wait does not move.
+    let ended = install.build_row(one, 1).await;
+    move_to_top(&install.server, &ended, by).await.unwrap();
+    let kinds = install.activity().await.into_iter().map(|(_, _, kind)| kind);
+    assert_eq!(kinds.filter(|kind| kind == "buildMovedToTop").count(), 2);
 }
 
 #[tokio::test(flavor = "multi_thread")]

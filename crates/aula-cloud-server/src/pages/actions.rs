@@ -5,11 +5,11 @@
 
 use aula_cloud_contract::{
     ArchiveProject, BranchPath, BuildPath, BuildState, CloseComment, CloseDraft, CommitVideoPath,
-    CreateProject, ProjectErrors, ProjectPath, PublishDraft, RenameDraft, RenameProject,
-    RestartBuild, RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity,
-    ShowBuilds, ShowClosedComments, ShowCommits, ShowPeople, ShowProjects, ShowWarnings,
-    StartThread, StopBuild, TextErrors, ThreadChange, VideoPath, VideoQuery, WriteComment,
-    WriteMessage, is_page,
+    CreateProject, MoveBuildToTop, ProjectErrors, ProjectPath, PublishDraft, RenameDraft,
+    RenameProject, RestartBuild, RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility,
+    ShowActivity, ShowBuilds, ShowClosedComments, ShowCommits, ShowPeople, ShowProjects,
+    ShowWarnings, StartThread, StopBuild, TextErrors, ThreadChange, VideoPath, VideoQuery,
+    WriteComment, WriteMessage, is_page,
 };
 use aula_diagnostic::plural;
 use aula_git_server::{CommitId, Publish as Publishing};
@@ -32,6 +32,7 @@ use crate::builds::{self, Cause, Refused};
 use crate::comments::{ClosedPage, NewComment};
 use crate::levels::Allowed;
 use crate::projects::{Address, Owner, Project, ProjectId};
+use crate::queue;
 use crate::records::{Build, BuildId, clean_name, current, newest};
 use crate::server::Server;
 use crate::threads::Write;
@@ -525,6 +526,20 @@ pub async fn stop(app: WebApp, view: View, _: Request, body: StopBuild) -> Resul
     let back = page_of(&app, &back)?;
     let (_, build) = at(&view, &BuildPath { address, commit, n }).await?;
     builds::stop(&app.server, &build, Actor::web(&view.person.id)).await?;
+    Ok(redirect(back))
+}
+
+/// Puts a build that waits at the top of the queue, also of an archived project.
+pub async fn move_to_top(
+    app: WebApp,
+    view: View,
+    _: Request,
+    body: MoveBuildToTop,
+) -> Result<Reply, Reply> {
+    let MoveBuildToTop { address, commit, n, back } = body;
+    let back = page_of(&app, &back)?;
+    let (_, build) = at(&view, &BuildPath { address, commit, n }).await?;
+    queue::move_to_top(&app.server, &build, Actor::web(&view.person.id)).await?;
     Ok(redirect(back))
 }
 

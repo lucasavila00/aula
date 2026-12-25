@@ -293,6 +293,21 @@ pub async fn stop(
     Ok(Some(result))
 }
 
+/// Puts `build` at the top of the queue, when it waits.
+pub async fn move_to_top(server: &Server, build: &Build, by: Actor<'_>) -> Result<(), Failure> {
+    let mut change = server.database.begin().await?;
+    let moved = sqlx::query!(
+        "UPDATE builds SET moved_at = now() WHERE id = $1 AND state = 'queued'",
+        build.id.key(),
+    );
+    if moved.execute(&mut *change).await?.rows_affected() == 1 {
+        let draft = Draft::of(&mut *change, &build.project, &build.branch).await?;
+        record(&mut change, by, &Action::BuildMovedToTop(draft)).await?;
+        change.commit().await?;
+    }
+    Ok(())
+}
+
 /// Ends each build whose lock expired. The one that started first is the last one, so its next build is the first of
 /// the queue.
 async fn end_expired(server: &Server) -> Result<(), Failure> {
@@ -373,8 +388,8 @@ async fn end_stopped(
         let next = BuildId::of(&build.project, &build.commit, n);
         let stalled = build.stalled + i64::from(lost);
         sqlx::query!(
-            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, stalled, pushed_by, platform, created_at, queued_at, moved_at)
-               SELECT $1, project, branch, "commit", subject, $2, 'queued', $4, pushed_by, platform, now(), now(), now()
+            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, stalled, pushed_by, platform, created_at, queued_at, moved_at, by_queue)
+               SELECT $1, project, branch, "commit", subject, $2, 'queued', $4, pushed_by, platform, now(), now(), now(), TRUE
                FROM builds WHERE id = $3"#,
             next.key(),
             n,
