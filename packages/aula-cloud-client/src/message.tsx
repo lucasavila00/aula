@@ -1,11 +1,12 @@
 // The one look of what a person wrote: a comment on a video, and a message of a thread. The text is first. The
 // person and the day are below it, small and grey. The actions are icons at the end of the row.
-import { Button, Text } from "@cloudflare/kumo";
+import { Button } from "@cloudflare/kumo";
 import type { Icon } from "@phosphor-icons/react";
 import type { MouseEvent, ReactNode } from "react";
 
 import type { Message } from "./generated/contract.ts";
 import { day, shortTime } from "./page-texts.ts";
+import { CodeId } from "./videos.tsx";
 
 /** One item of a list of messages. */
 export const ITEM = "border-b border-kumo-hairline last:border-b-0";
@@ -42,7 +43,7 @@ export function Byline({
       {did != null && <span>· {did}</span>}
       {id != null && (
         <span>
-          · <Text variant="mono-secondary">{`#${id.slice(0, 8)}`}</Text>
+          · <CodeId>{`#${id.slice(0, 8)}`}</CodeId>
         </span>
       )}
       {mark}

@@ -197,11 +197,7 @@ function Chapter({
       <li className={CHAPTER_ROW}>
         <Text variant="secondary" aria-label={`Chapter ${chapter.heading}`}>
           {chapter.heading} — unchanged
-          {codeMode && (
-            <span className="ml-2">
-              <Text variant="mono-secondary">{chapter.id}</Text>
-            </span>
-          )}
+          {codeMode && <code className="ml-2 text-[12px]">{chapter.id}</code>}
         </Text>
       </li>
     );
@@ -217,11 +213,11 @@ function Chapter({
         <span className="font-medium text-kumo-strong">{chapter.heading}</span>
       )}
       <ChapterMarks chapter={chapter} many={many} />
-      {codeMode && <Text variant="mono-secondary">{chapter.id}</Text>}
+      {codeMode && <code className="text-[12px] text-kumo-subtle">{chapter.id}</code>}
       {codeMode && chapter.state === "changed" && (
-        <Text variant="mono-secondary">
+        <code className="text-[12px] text-kumo-subtle">
           {short(chapter.fingerprint.before)} → {short(chapter.fingerprint.after)}
-        </Text>
+        </code>
       )}
       {chapter.link != null && ((chapter.picture && chapter.state === "changed") || many) && (
         <Link
@@ -283,11 +279,9 @@ function VideoBody({
         <Text variant="secondary">
           The title, the description, the voice, the music, the title card or the thumbnail changed.
           {codeMode && (
-            <span className="ml-2">
-              <Text variant="mono-secondary">
-                {short(video.head.before)} → {short(video.head.after)}
-              </Text>
-            </span>
+            <code className="ml-2 text-[12px]">
+              {short(video.head.before)} → {short(video.head.after)}
+            </code>
           )}
         </Text>
       )}
@@ -333,7 +327,7 @@ function VideoRow({
             <span className="sr-only">{`${open ? "Hide" : "Show"} ${video.title}`}</span>
           </Collapsible.DefaultTrigger>
           {!many && <Badge variant={BADGE[video.state]}>{STATE[video.state]}</Badge>}
-          {codeMode && <Text variant="mono-secondary">{video.id}</Text>}
+          {codeMode && <code className="text-[12px] text-kumo-subtle">{video.id}</code>}
           <span className="min-w-0 flex-1" />
           <span className="text-sm text-kumo-subtle">{videoRowLine(video, many)}</span>
           {video.link != null && <Watch capabilities={capabilities} link={video.link} />}
@@ -396,7 +390,7 @@ export function VideoChanges({
         <Text variant="heading">
           {codeMode && base.kind === "version" ? (
             <>
-              Changes from <Text variant="mono-secondary">{short(base.commit)}</Text>
+              Changes from <code>{short(base.commit)}</code>
             </>
           ) : (
             changesHeading(base)

@@ -92,33 +92,33 @@ export interface App<D extends Decl = Decl> {
 
 type Part =
   | { readonly kind: "text"; readonly text: string }
-  | { readonly kind: "param"; readonly name: string }
+  | { readonly kind: "param"; readonly before: string; readonly name: string; readonly after: string }
   | { readonly kind: "rest"; readonly name: string };
 
 const DECIMAL = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
 
+/** Whether a path of `pattern` ends with `/`. */
+function isFolder(pattern: string): boolean {
+  return pattern.length > 1 && pattern.endsWith("/");
+}
+
 /** The parts of a path pattern. A rest parameter is only at the end. */
 function partsOf(pattern: string): readonly Part[] | null | undefined {
-  const raw = pattern.startsWith("/") ? pattern.slice(1) : pattern;
+  const raw = pattern.slice(pattern.startsWith("/") ? 1 : 0, isFolder(pattern) ? -1 : undefined);
   if (raw === "") return [];
   const segments = raw.split("/");
   const parts: Part[] = [];
   for (const [index, segment] of segments.entries()) {
-    if (segment.startsWith("{...") && segment.endsWith("}")) {
-      if (index !== segments.length - 1) return null;
-      const name = segment.slice(4, -1);
-      if (name === "") return null;
+    const [, before, dots, name, after] = /^([^{}]*)\{(\.\.\.)?([^{}.]+)\}([^{}]*)$/.exec(segment) ?? [];
+    if (before == null || name == null || after == null) {
+      if (segment.includes("{") || segment.includes("}")) return null;
+      parts.push({ kind: "text", text: segment });
+    } else if (dots == null) {
+      parts.push({ kind: "param", before, name, after });
+    } else {
+      if (index !== segments.length - 1 || isFolder(pattern) || before !== "" || after !== "") return null;
       parts.push({ kind: "rest", name });
-      continue;
     }
-    if (segment.startsWith("{") && segment.endsWith("}")) {
-      const name = segment.slice(1, -1);
-      if (name === "" || name.startsWith("...")) return null;
-      parts.push({ kind: "param", name });
-      continue;
-    }
-    if (segment.includes("{") || segment.includes("}")) return null;
-    parts.push({ kind: "text", text: segment });
   }
   return parts;
 }
@@ -197,46 +197,44 @@ function matchPath(pattern: string, pathname: string): Record<string, string> | 
   const parts = partsOf(pattern);
   if (parts == null) return null;
   const path = pathname.startsWith("/") ? pathname.slice(1) : pathname;
-  if (parts.length === 0) return path === "" ? {} : null;
   const values: Record<string, string> = {};
-  let rest = path;
-  for (const [index, part] of parts.entries()) {
+  // What is left of the path: null after its last segment, and an empty text after a `/` at its end.
+  let left = path === "" ? null : path;
+  for (const part of parts) {
+    if (left == null) return null;
     if (part.kind === "rest") {
-      if (rest === "") return null;
-      const decoded = decode(rest);
+      const decoded = decode(left);
       if (decoded == null || decoded === "") return null;
       values[part.name] = decoded;
       return values;
     }
-    const slash = rest.indexOf("/");
-    const last = index === parts.length - 1;
-    // A parameter or a fixed segment is one segment: the last one has no `/`.
-    const segment = last ? (slash < 0 ? rest : null) : slash < 0 ? null : rest.slice(0, slash);
-    if (segment == null || segment === "") return null;
+    const slash = left.indexOf("/");
+    const segment = slash < 0 ? left : left.slice(0, slash);
+    left = slash < 0 ? null : left.slice(slash + 1);
     if (part.kind === "text") {
       if (segment !== part.text) return null;
-    } else {
-      const decoded = decode(segment);
-      if (decoded == null || decoded === "") return null;
-      values[part.name] = decoded;
+      continue;
     }
-    rest = last ? "" : rest.slice(slash + 1);
+    const { before, name, after } = part;
+    const decoded = decode(segment);
+    if (decoded?.startsWith(before) !== true || !decoded.endsWith(after)) return null;
+    if (decoded.length <= before.length + after.length) return null;
+    values[name] = decoded.slice(before.length, decoded.length - after.length);
   }
-  return rest === "" ? values : null;
+  return left === (isFolder(pattern) ? "" : null) ? values : null;
 }
 
 function writePath(pattern: string, params: object | null | undefined): string {
   const parts = partsOf(pattern);
   if (parts == null) throw new Error(`the path ${pattern} is not valid`);
-  if (parts.length === 0) return "/";
   const written = parts.map((part) => {
     if (part.kind === "text") return part.text;
     const value = params == null ? undefined : field(params, part.name);
     const text = textOf(value);
     if (text == null) throw new Error(`the link of ${pattern} has no parameter ${part.name}`);
-    return part.kind === "rest" ? encodeRest(text) : encodeSegment(text);
+    return part.kind === "rest" ? encodeRest(text) : `${part.before}${encodeSegment(text)}${part.after}`;
   });
-  return `/${written.join("/")}`;
+  return `/${written.join("/")}${isFolder(pattern) ? "/" : ""}`;
 }
 
 function writeSearch(search: object | null | undefined): string {

@@ -33,12 +33,14 @@ import {
 import { MODE_FRAME } from "aula-engine/contract";
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
 import { usePage, usePoll } from "@inertiajs/react";
+import { WarningCircleIcon } from "@phosphor-icons/react";
 import type { Link as LinkOf } from "aula-inertia";
 import { Link as InertiaLink, navigate, useAction } from "aula-inertia/react";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
-import { appArtifactsUrl, ARTIFACTS_API } from "./artifacts.ts";
+import { appArtifactsUrl } from "./artifacts.ts";
+import { ARTIFACTS_API } from "./generated/contract.ts";
 import type {
   ActivityProps,
   ActivityRow,
@@ -121,7 +123,7 @@ import { Part } from "./part.tsx";
 import { Share } from "./share.tsx";
 import { VISIBILITY } from "./visibility.ts";
 import { SURFACE } from "aula-ui/surface";
-import { VideoList } from "./videos.tsx";
+import { CodeId, VideoList } from "./videos.tsx";
 
 /** The namespace of the git views, as the server names it. */
 const NAMESPACE = "default";
@@ -436,6 +438,15 @@ function ProjectShell({
       <PageTabs capabilities={capabilities} label="Project tabs" current={tab} tabs={tabs} />
       {children}
     </Shell>
+  );
+}
+
+/** An id in the grey line, in code mode. `title` is the whole of a short hash. */
+function FactId({ children, title }: { readonly children: string; readonly title?: string | null | undefined }) {
+  return (
+    <span className="font-mono text-[13px]" {...(title == null ? {} : { title })}>
+      {children}
+    </span>
   );
 }
 
@@ -776,15 +787,13 @@ export function Branches({
                           )}
                         </span>
                         {bar.codeMode && (
-                          <span className="hidden upto640:inline">
-                            <Text variant="mono-secondary">{draft.branch}</Text>
-                          </span>
+                          <span className="hidden font-mono text-kumo-subtle upto640:inline">{draft.branch}</span>
                         )}
                       </span>
                     </Table.Cell>
                     {bar.codeMode && (
                       <Table.Cell className="upto640:hidden">
-                        <Text variant="mono-secondary">{draft.branch}</Text>
+                        <span className="font-mono text-kumo-subtle">{draft.branch}</span>
                       </Table.Cell>
                     )}
                     <Table.Cell>
@@ -860,13 +869,16 @@ function RetryButton({
 /** The color of the title and of the icon of a `StateBanner`. */
 const TONE_COLOR = { error: "text-kumo-danger", alert: "text-kumo-warning", default: "text-kumo-info" } as const;
 
-/** The banner of the state of a build, on the page of a draft, of a version and of a build. */
+/** The banner of the state of a build, on the page of a draft, of a version and of a build. `building`: the build
+ * waits or runs, and the icon is a spinner. */
 function StateBanner({
   tone,
+  building,
   action,
   children,
 }: {
   readonly tone: "error" | "alert" | "default";
+  readonly building?: boolean | null | undefined;
   readonly action?: ReactNode | null | undefined;
   readonly children: ReactNode;
 }) {
@@ -876,16 +888,13 @@ function StateBanner({
       variant={tone}
       className="text-[14px] leading-5 text-kumo-default"
       icon={
-        <svg viewBox="0 0 16 16" aria-hidden="true" className={`mt-0.5 size-4 shrink-0 ${TONE_COLOR[tone]}`}>
-          {tone === "default" ? (
-            <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="30 12" />
-          ) : (
-            <>
-              <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M8 4.5v4M8 11v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </>
-          )}
-        </svg>
+        building === true ? (
+          <span aria-hidden="true" className={`mt-0.5 block shrink-0 ${TONE_COLOR[tone]}`}>
+            <Loader size="sm" />
+          </span>
+        ) : (
+          <WarningCircleIcon size={16} aria-hidden="true" className={`mt-0.5 shrink-0 ${TONE_COLOR[tone]}`} />
+        )
       }
       description={<span>{children}</span>}
       action={action}
@@ -976,9 +985,9 @@ function CommitsRow({
             <ul className="flex flex-col gap-1 border-t border-kumo-hairline px-4 pt-2 pb-3">
               {commits.map((one) => (
                 <li key={one.commit} className="flex min-w-0 gap-2">
-                  <Text variant="mono-secondary" title={one.commit}>
+                  <span className="font-mono text-[13px] text-kumo-subtle" title={one.commit}>
                     {one.commit.slice(0, 7)}
-                  </Text>
+                  </span>
                   <Link
                     variant="plain"
                     className="min-w-0"
@@ -1062,7 +1071,7 @@ function HeadBanner({
         {codeMode && (
           <>
             {" ("}
-            <Text variant="mono-secondary">{current.commit.slice(0, 7)}</Text>)
+            <CodeId>{current.commit.slice(0, 7)}</CodeId>)
           </>
         )}
         .
@@ -1082,7 +1091,7 @@ function HeadBanner({
     );
   }
   return (
-    <StateBanner tone={tone}>
+    <StateBanner tone={tone} building={check.state === "building"}>
       <InertiaLink
         capabilities={capabilities}
         to="/projects/{address}/builds/{commit}/{n}"
@@ -1249,21 +1258,10 @@ export function Branch({
           <>
             <FactsLine
               facts={[
-                ...(bar.codeMode ? [{ id: "branch", fact: <Text variant="mono-secondary">{branch}</Text> }] : []),
+                ...(bar.codeMode ? [{ id: "branch", fact: <FactId>{branch}</FactId> }] : []),
                 { id: "author", fact: author },
                 { id: "time", fact: when },
-                ...(bar.codeMode
-                  ? [
-                      {
-                        id: "commit",
-                        fact: (
-                          <Text variant="mono-secondary" title={commit}>
-                            {commit.slice(0, 7)}
-                          </Text>
-                        ),
-                      },
-                    ]
-                  : []),
+                ...(bar.codeMode ? [{ id: "commit", fact: <FactId title={commit}>{commit.slice(0, 7)}</FactId> }] : []),
               ]}
             />
             {state !== "published" && !bar.archived && (
@@ -1532,7 +1530,7 @@ export function Commits({
             </>
           )}
         </Text>
-        {bar.codeMode && !published && <Text variant="mono-secondary">{branch}</Text>}
+        {bar.codeMode && !published && <span className="font-mono text-sm text-kumo-subtle">{branch}</span>}
       </div>
       {commits.length === 0 ? (
         <Empty
@@ -1558,9 +1556,9 @@ export function Commits({
                   </span>
                 </span>
                 {bar.codeMode && (
-                  <Text variant="mono-secondary" title={commit.hash}>
+                  <span className="shrink-0 font-mono text-sm text-kumo-subtle" title={commit.hash}>
                     {commit.hash.slice(0, 7)}
-                  </Text>
+                  </span>
                 )}
                 {bar.codeMode && <CheckBadge check={commit.check} />}
               </InertiaLink>
@@ -1657,7 +1655,7 @@ export function Commit({
             >
               {name}
             </Link>
-            {bar.codeMode && <Text variant="mono-secondary">{branch}</Text>}
+            {bar.codeMode && <span className="font-mono">{branch}</span>}
             <span aria-hidden="true">·</span>
           </>
         )}
@@ -1667,9 +1665,9 @@ export function Commit({
         {bar.codeMode && (
           <>
             <span aria-hidden="true">·</span>
-            <Text variant="mono-secondary" title={commit.hash}>
+            <span className="font-mono" title={commit.hash}>
               {commit.hash.slice(0, 7)}
-            </Text>
+            </span>
           </>
         )}
       </div>
@@ -2103,7 +2101,7 @@ export function Build({
           Build of <BuildSubject capabilities={capabilities} build={build} name={name} />
         </Text>
         <BuildStateBadge build={build} />
-        {bar.codeMode && <Text variant="mono-secondary">{`${build.commit.slice(0, 7)} #${String(build.n)}`}</Text>}
+        {bar.codeMode && <CodeId>{`${build.commit.slice(0, 7)} #${String(build.n)}`}</CodeId>}
         <span className="ml-auto flex items-center gap-2">
           {!bar.archived && (
             <RetryButton
@@ -2162,7 +2160,7 @@ export function Build({
       {active ? (
         <>
           <ReloadWhileBuilding />
-          <StateBanner tone="default">
+          <StateBanner tone="default" building>
             <span className={`font-medium ${TONE_COLOR.default}`}>
               {build.state === "running" ? "This build is running" : "This build waits for its turn"}
             </span>
@@ -2445,9 +2443,9 @@ export function History({
                   {version.summary != null && <span>{version.summary}</span>}
                 </span>
                 {bar.codeMode && (
-                  <Text variant="mono-secondary" title={version.commit}>
+                  <span className="shrink-0 font-mono text-sm text-kumo-subtle" title={version.commit}>
                     {version.commit.slice(0, 7)}
-                  </Text>
+                  </span>
                 )}
               </InertiaLink>
             </li>
@@ -2528,16 +2526,7 @@ export function Version({
                 ),
               },
               ...(bar.codeMode
-                ? [
-                    {
-                      id: "commit",
-                      fact: (
-                        <Text variant="mono-secondary" title={version.commit}>
-                          {version.commit.slice(0, 7)}
-                        </Text>
-                      ),
-                    },
-                  ]
+                ? [{ id: "commit", fact: <FactId title={version.commit}>{version.commit.slice(0, 7)}</FactId> }]
                 : []),
             ]}
           />
@@ -2549,7 +2538,7 @@ export function Version({
         <div className="flex flex-col gap-4">
           <PageTabs capabilities={capabilities} label="Version views" current={view} tabs={VIEW_TABS} onTab={setView} />
           {check.state === "building" && (
-            <StateBanner tone="default">
+            <StateBanner tone="default" building>
               <span className={`font-medium ${TONE_COLOR.default}`}>Building this version</span>.
             </StateBanner>
           )}

@@ -6,9 +6,10 @@
 //! `aula-cloud-contract`.
 
 use aula_cloud_contract::{
-    Card, CardDraft, DraftState, Shown, TopBarDraft, VideoSentence, Watched,
+    Card, CardDraft, DraftState, PLAYER_FILE, PlayerPath, Shown, TopBarDraft, VideoSentence,
+    Watched,
 };
-use aula_contract::{LiteStart, PLAYER_FOLDER};
+use aula_contract::LiteStart;
 use aula_git_server::CommitId;
 use serde_json::Value;
 use url::Url;
@@ -18,6 +19,7 @@ use crate::comments::sentences_of;
 use crate::grants::card_url;
 use crate::pages::changes::{base_of, commit_of, version_at};
 use crate::pages::drafts::draft_of;
+use crate::pages::video::VideoAt;
 use crate::pages::view::{Passed, Project};
 use crate::players;
 use crate::projects::Closed;
@@ -108,7 +110,8 @@ pub async fn watch(
     };
     let player = players::lite(&server.files, &site.aula)?;
     let origin = &server.settings.media.url;
-    let player = format!("{origin}/{PLAYER_FOLDER}{}/{player}", site.aula);
+    let player = PLAYER_FILE.href(&PlayerPath { version: site.aula.clone(), path: player });
+    let player = format!("{origin}{player}");
     let (site, page) = (card_url(server, person.sign_in, &id, "")?, video.page.clone());
     let text = format!("{site}{page}\n{player}");
     let start = LiteStart { site, video: video.id.clone(), page, comment, fills: false };
@@ -148,15 +151,15 @@ async fn read(
             app.url
         ));
     };
-    let Some((address, commit, video)) = parts(url.path()) else {
+    let Some(VideoAt { address, commit, video }) = VideoAt::read(url.path()) else {
         return no("is not a link of a video of this app".to_owned());
     };
-    let project = match server.readable(address, person.in_chat()).await? {
+    let project = match server.readable(&address, person.in_chat()).await? {
         Ok(project) => project,
-        Err(closed) => return no(format!("is no video: {}", closed.why(address))),
+        Err(closed) => return no(format!("is no video: {}", closed.why(&address))),
     };
     let Some(project) = server.open_project(project)? else {
-        return no(format!("is no video: {}", Closed::Missing.why(address)));
+        return no(format!("is no video: {}", Closed::Missing.why(&address)));
     };
     let Some(at) = commit.as_ref().or_else(|| project.refs.main()) else {
         return no(format!("is no video: {address} has no published video"));
@@ -167,10 +170,10 @@ async fn read(
         let Some((passed, said)) = found else {
             return Err(format!("the build {} passed, and has no site", build.id.key()).into());
         };
-        if passed.site.video(video).is_none() {
+        if passed.site.video(&video).is_none() {
             return no(format!("is no video: the build of {at} has no video {video}"));
         }
-        let sentences = said.video(video).map(sentences_of).unwrap_or_default();
+        let sentences = said.video(&video).map(sentences_of).unwrap_or_default();
         State::Ready { passed: Box::new(passed), sentences }
     } else if newest(&builds).is_none_or(|build| build.is_active()) {
         State::Loading
@@ -179,23 +182,8 @@ async fn read(
     };
     let branch = newest(&builds).map(|build| build.branch.clone());
     let of = commit.as_ref().map(CommitId::as_str);
-    let link = server.video_link(&project.address, of, video);
-    Ok(Ok(Linked { link, project, commit, video: video.to_owned(), branch, state }))
-}
-
-/// `/r/<address>/@<commit>/<video>/`, with no commit for `main`.
-fn parts(path: &str) -> Option<(&str, Option<CommitId>, &str)> {
-    let (address, rest) = path.strip_prefix("/r/")?.split_once('/')?;
-    let (commit, rest) = match rest.strip_prefix('@') {
-        Some(rest) => {
-            let (commit, rest) = rest.split_once('/')?;
-            (Some(CommitId::parse(commit)?), rest)
-        }
-        None => (None, rest),
-    };
-    let video = rest.strip_suffix('/')?;
-    let whole = !video.contains('/') && !video.is_empty();
-    whole.then_some((address, commit, video))
+    let link = server.video_link(&project.address, of, &video);
+    Ok(Ok(Linked { link, project, commit, video, branch, state }))
 }
 
 /// The card of a link. Its line has the ids of git, which the card does not show.

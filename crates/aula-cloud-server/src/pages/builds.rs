@@ -15,8 +15,13 @@ use crate::builds::warnings as warnings_page;
 use crate::records::{BuildId, newest};
 
 /// The builds of all the projects.
-pub async fn builds(app: WebApp, request: Request, (): (), (): ()) -> Result<BuildsProps, Reply> {
-    let view = View::of(&app, &request).await?;
+pub async fn builds(
+    _: WebApp,
+    view: View,
+    _: Request,
+    (): (),
+    (): (),
+) -> Result<BuildsProps, Reply> {
     let server = &view.server;
     let builds = server.builds(None).await?;
     let rows = server.unarchived_projects().await?.into_iter();
@@ -40,12 +45,12 @@ pub async fn builds(app: WebApp, request: Request, (): (), (): ()) -> Result<Bui
 
 /// The builds of one project.
 pub async fn project_builds(
-    app: WebApp,
-    request: Request,
+    _: WebApp,
+    view: View,
+    _: Request,
     path: ProjectPath,
     (): (),
 ) -> Result<ProjectBuildsProps, Reply> {
-    let view = View::of(&app, &request).await?;
     let project = view.project(&path.address).await?;
     let builds = view.server.builds(Some(&project.id)).await?;
     Ok(ProjectBuildsProps {
@@ -56,12 +61,13 @@ pub async fn project_builds(
 }
 
 pub async fn build(
-    app: WebApp,
-    request: Request,
+    _: WebApp,
+    view: View,
+    _: Request,
     path: BuildPath,
     (): (),
 ) -> Result<BuildProps, Reply> {
-    build_page(&View::of(&app, &request).await?, &path, None).await
+    build_page(&view, &path, None).await
 }
 
 /// The most warnings that the page of a build shows at a time.

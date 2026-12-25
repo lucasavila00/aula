@@ -1,7 +1,7 @@
 // The build of the videos on the worker pool, as the page sees it (client.ts), made from the bag of
 // the page on its first use and kept in its `runStorage`. On a prebuilt page, the saved videos (src/saved/) take its
 // place. The build starts with the port to the
-// narrator of the page and the viewer's kept setting of the voice; the splash shows its first
+// narrator of the page and the viewer's kept setting of the voice; the loading card shows its first
 // steps.
 
 import type { Capabilities } from "@beff/diy";
@@ -18,6 +18,7 @@ import type {
   SettingsCapability,
   ThreadCapability,
 } from "../capabilities.ts";
+import { tellCard } from "../narrator/live.ts";
 import type { NarratorProgress } from "../narrator/protocol.ts";
 import { serveNarrator } from "../narrator/serve.ts";
 import { pageData } from "../page-data.ts";
@@ -25,7 +26,6 @@ import { getPoolMemoized, narratorWorkers } from "../pool/page-pool.ts";
 import { browserTask } from "../pool/tasks.ts";
 import { getSlidesChannelMemoized } from "../render/client.ts";
 import { readSettings } from "../settings.ts";
-import { getSplashMemoized } from "../splash/splash.ts";
 import { choiceOf } from "../ui/state.ts";
 import { type BuildClient, type BuildPort, buildClient } from "./client.ts";
 
@@ -91,7 +91,7 @@ function narratorPort(
 }
 
 /** The build of the videos, made on its first use, over the files of the site. It starts with the
- * kept setting of the voice (src/settings.ts, #1024). The splash shows the first cue and the load
+ * kept setting of the voice (src/settings.ts, #1024). The loading card shows the first cue and the load
  * of the first project. */
 export function getBuildClientMemoized(
   capabilities: Capabilities<
@@ -109,13 +109,14 @@ export function getBuildClientMemoized(
   >,
 ): BuildClient {
   return once(capabilities, "build-client", () => {
-    const splash = getSplashMemoized(capabilities);
     const { live } = pageData(capabilities.document);
     const voices = choiceOf(readSettings(capabilities.settings, live?.voices ?? []).narrator, null);
     const port = (): BuildPort => {
       if (live == null) return openSaved(capabilities, voices);
       const narrator = narratorPort(capabilities, (report) => {
-        splash.voice(report.kind === "ready" ? "done" : "start", 0, null);
+        void tellCard(capabilities, (card) => {
+          card.voice(report.kind === "ready" ? "done" : "start", 0, null);
+        });
       });
       return openBuild(capabilities, narrator, { ...voices, liveVoices: live.voices });
     };
@@ -123,9 +124,11 @@ export function getBuildClientMemoized(
       port(),
       () => capabilities.files.files(),
       (stage) => {
-        splash.engine(stage === "engine" ? "project" : "done");
-        // A prebuilt page loads no voice.
-        if (live == null) splash.voice("done", 0, null);
+        // A prebuilt page loads no engine.
+        if (live == null) return;
+        void tellCard(capabilities, (card) => {
+          card.engine(stage === "engine" ? "project" : "done");
+        });
       },
     );
   });

@@ -165,6 +165,7 @@ export const ENGLISH_CATALOG = {
     embedNote: "This paragraph has a clip in the video. The clip is not in the slides.",
   },
   splash: {
+    loading: "Loading",
     loadingAula: "Loading aula…",
     loadingEngine: "Loading the engine…",
     loadingProject: "Loading the project…",

@@ -9,7 +9,8 @@
 
 use std::io::Read as _;
 
-use aula_contract::{LiteStart, PLAYER_FOLDER};
+use aula_cloud_contract::{EMBED, KeyFilePath, PLAYER_FILE, PlayerPath, WATCH_FILE, WatchPath};
+use aula_contract::LiteStart;
 use aula_site::escape_html;
 use axum::http::{HeaderName, HeaderValue, header};
 use axum::response::{Html, IntoResponse as _, Response};
@@ -19,7 +20,7 @@ use crate::media::put;
 use crate::pages::view::Passed;
 use crate::players;
 use crate::server::Server;
-use crate::strangers::{EMBED, LINKS, Opened};
+use crate::strangers::Opened;
 
 const HEADERS: [(HeaderName, HeaderValue); 3] = [
     (
@@ -44,8 +45,9 @@ pub async fn page(server: &Server, key: &str) -> Result<Option<Response>, Failur
     };
     let Passed { id, site, .. } = published;
     let origin = &server.settings.media.url;
+    let folder = KeyFilePath { key: key.to_owned(), site: id, path: String::new() };
     let start = LiteStart {
-        site: format!("{origin}{LINKS}{key}/{id}/"),
+        site: format!("{origin}{}", WATCH_FILE.href(&folder)),
         video: video.id,
         page: video.page,
         comment: false,
@@ -59,7 +61,8 @@ pub async fn page(server: &Server, key: &str) -> Result<Option<Response>, Failur
     { page }.read_to_string(&mut html)?;
     let (before, after) =
         html.split_once("<head>").ok_or_else(|| format!("{lite} has no <head>"))?;
-    let folder = format!("{origin}/{PLAYER_FOLDER}{}/", site.aula);
+    let folder = PLAYER_FILE.href(&PlayerPath { version: site.aula.clone(), path: String::new() });
+    let folder = format!("{origin}{folder}");
     let html = format!(
         "{before}<head><base href=\"{}\"><script id=\"aula-lite\" type=\"application/json\">{start}</script>{after}",
         escape_html(&folder),
@@ -69,14 +72,14 @@ pub async fn page(server: &Server, key: &str) -> Result<Option<Response>, Failur
     Ok(Some(answer))
 }
 
-/// The code that shows the video with the link `/v/<key>` and the title `title` in a page of another site. The origin
+/// The code that shows the video of `link` with the title `title` in a page of another site. The origin
 /// of the page is opaque, so each permission names all origins (`*`).
-pub fn code(server: &Server, link: &str, title: &str) -> String {
-    let key = link.trim_start_matches(LINKS);
+pub fn code(server: &Server, link: &WatchPath, title: &str) -> String {
     format!(
-        "<iframe src=\"{}{EMBED}{key}\" style=\"width:100%;aspect-ratio:16/9;border:0\" \
+        "<iframe src=\"{}{}\" style=\"width:100%;aspect-ratio:16/9;border:0\" \
          allow=\"autoplay *; fullscreen *\" allowfullscreen title=\"{}\"></iframe>",
         server.settings.media.url,
+        EMBED.href(link),
         escape_html(title),
     )
 }

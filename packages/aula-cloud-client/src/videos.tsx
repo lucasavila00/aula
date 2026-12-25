@@ -14,6 +14,11 @@ import { plural } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { pageLink } from "./links.ts";
 
+/** An id of code mode: a video id, a chapter id or a commit hash. */
+export function CodeId({ children }: { readonly children: string }) {
+  return <code className="font-mono text-[12px] wrap-anywhere text-kumo-subtle">{children}</code>;
+}
+
 /** The thumbnail of a video: a click plays it. The play mark and the length are on the picture. */
 function Thumbnail({ capabilities, video }: { capabilities: Capabilities<CloudInertiaCapability>; video: TabVideo }) {
   const length = clockOf(video.seconds);
@@ -54,11 +59,11 @@ function VideoItem({
     <li className="flex flex-wrap gap-4 border-b border-kumo-hairline p-4 last:border-b-0">
       <Thumbnail capabilities={capabilities} video={video} />
       <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-1">
-        <div className="flex flex-wrap items-baseline gap-2 wrap-anywhere">
+        <div className="flex flex-wrap items-baseline gap-2">
           <Link capabilities={capabilities} {...pageLink(video.link)} className="font-semibold text-kumo-strong">
             {video.title}
           </Link>
-          {codeMode && <Text variant="mono-secondary">{video.id}</Text>}
+          {codeMode && <CodeId>{video.id}</CodeId>}
         </div>
         <Collapsible.Root open={open} onOpenChange={setOpen}>
           <Collapsible.DefaultTrigger className="min-h-7">
@@ -77,7 +82,7 @@ function VideoItem({
                     <span className="min-w-0 flex-auto">{chapter.heading}</span>
                     {codeMode && (
                       <span className="flex-none">
-                        <Text variant="mono-secondary">{chapter.id}</Text>
+                        <CodeId>{chapter.id}</CodeId>
                       </span>
                     )}
                     <span className="text-kumo-subtle tabular-nums">{clockOf(chapter.start)}</span>
@@ -125,7 +130,7 @@ export function VideoList({
         {codeMode && build && (
           <>
             {` · build ${String(current.n)} of `}
-            <Text variant="mono-secondary">{current.commit.slice(0, 7)}</Text>
+            <CodeId>{current.commit.slice(0, 7)}</CodeId>
           </>
         )}
       </Text>

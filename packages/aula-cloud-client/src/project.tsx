@@ -1,7 +1,7 @@
 // The parts of a project that its panel on the home page and its own page share: the line with its
 // counts, and its playlists (`Playlist` of aula-ui).
 import type { Capabilities } from "@beff/diy";
-import { LayerCard, LinkButton, Text } from "@cloudflare/kumo";
+import { LayerCard, LinkButton } from "@cloudflare/kumo";
 import { Link } from "aula-inertia/react";
 import { Playlist, type PlaylistStrings } from "aula-ui/playlist";
 import type { ReactNode } from "react";
@@ -15,6 +15,7 @@ import { LostComments } from "./comments.tsx";
 import { follow, visitHref } from "./links.ts";
 import { PromptMenu } from "./prompt-menu.tsx";
 import { PLAYLIST_PROMPTS, quoted, VIDEO_PROMPTS } from "./prompts.ts";
+import { CodeId } from "./videos.tsx";
 
 /** The strings of the lists of playlists and of the page of a playlist. */
 export const PLAYLIST_STRINGS: PlaylistStrings = {
@@ -36,9 +37,9 @@ export function ProjectCounts({
   readonly counts: Counts;
 }) {
   return (
-    <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 wrap-anywhere text-kumo-subtle">
+    <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-kumo-subtle">
       <span>{counts.videos === 0 ? "Nothing is published yet." : countLine(counts.playlists, counts.videos)}</span>
-      {codeMode && <Text variant="mono-secondary">{address}</Text>}
+      {codeMode && <CodeId>{address}</CodeId>}
     </p>
   );
 }

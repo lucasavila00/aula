@@ -20,100 +20,119 @@ mod token;
 
 use std::sync::Arc;
 
+use aula_cloud_contract::{AUTHORIZE, MCP, OAUTH_RESOURCE, REGISTER, TOKEN};
+use axum::Json;
 use axum::body::{Body, Bytes};
-use axum::extract::{Request, State};
+use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
-use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
-use axum::{Json, Router};
 use futures_util::StreamExt as _;
-use serde_json::{Value, json};
+use serde_json::json;
 
 #[cfg(test)]
 pub use self::authorize::tests as sign_ins;
 pub use self::authorize::{authorize, callback};
 use crate::answer::{Failure, text};
 use crate::limits::limited;
-use crate::mcp;
+use crate::pages::WebApp;
 use crate::server::Server;
 use crate::session::{id_of, now};
-use crate::sign_in::Renewed;
+use crate::sign_in::{Person, Renewed};
 
-/// The most bytes of a request of a client.
-pub const MOST_BYTES: usize = 1024 * 1024;
 /// The most bytes that the server reads of the body of a request that it refuses.
-const MOST_READ: usize = 8 * MOST_BYTES;
+const MOST_READ: usize = 8 << 20;
 
-/// The routes of the clients: the OAuth server, and the MCP server behind it.
-pub fn router(server: &Arc<Server>) -> Router {
-    let tools = Router::new()
-        .route_service("/mcp", mcp::service(server.clone()))
-        .route_layer(middleware::from_fn_with_state(server.clone(), limited))
-        .route_layer(middleware::from_fn_with_state(server.clone(), signed_in));
-    // A client in a browser reads these from its own origin.
-    let open = Router::new()
-        .route("/.well-known/oauth-authorization-server", get(authorization_server))
-        .route("/.well-known/oauth-protected-resource/mcp", get(protected_resource))
-        .route("/register", post(client::register).fallback(only_post))
-        .route("/token", post(token::token).fallback(only_post))
-        .merge(tools)
-        .layer(middleware::from_fn(cors));
-    open.with_state(server.clone())
-}
-
-async fn authorization_server(State(server): State<Arc<Server>>) -> Json<Value> {
-    let app = &server.settings.app.url;
-    Json(json!({
+/// What a client must know of the OAuth server.
+pub async fn authorization_server(app: WebApp, (): (), request: Request, (): ()) -> Response {
+    let app = app.server.settings.app.url.clone();
+    let about = json!({
         "issuer": app,
-        "authorization_endpoint": format!("{app}/authorize"),
-        "token_endpoint": format!("{app}/token"),
-        "protected_resources": [format!("{app}/mcp")],
-        "registration_endpoint": format!("{app}/register"),
+        "authorization_endpoint": format!("{app}{}", AUTHORIZE.href(&())),
+        "token_endpoint": format!("{app}{}", TOKEN.href(&())),
+        "protected_resources": [format!("{app}{}", MCP.href(&()))],
+        "registration_endpoint": format!("{app}{}", REGISTER.href(&())),
         "response_types_supported": ["code"],
         "response_modes_supported": ["query"],
         "grant_types_supported": ["authorization_code", "refresh_token"],
         "token_endpoint_auth_methods_supported": client::AUTH_METHODS,
-        "revocation_endpoint": format!("{app}/token"),
+        "revocation_endpoint": format!("{app}{}", TOKEN.href(&())),
         "code_challenge_methods_supported": ["S256"],
         "authorization_response_iss_parameter_supported": true,
         "client_id_metadata_document_supported": false,
-    }))
+    });
+    open(request, async |_| Json(about)).await
 }
 
-async fn protected_resource(State(server): State<Arc<Server>>) -> Json<Value> {
-    let app = &server.settings.app.url;
-    Json(json!({
-        "resource": format!("{app}/mcp"),
+/// What a client must know of the MCP server.
+pub async fn protected_resource(app: WebApp, (): (), request: Request, (): ()) -> Response {
+    let app = &app.server.settings.app.url;
+    let about = json!({
+        "resource": format!("{app}{}", MCP.href(&())),
         "authorization_servers": [app],
         "bearer_methods_supported": ["header"],
         "resource_name": "aula-cloud",
-    }))
+    });
+    open(request, async |_| Json(about)).await
 }
 
-/// The answer of `/register` and `/token` to another method than POST.
-async fn only_post() -> OAuthError {
-    OAuthError::Refused {
+/// `/register`.
+pub async fn register(app: WebApp, (): (), request: Request, (): ()) -> Response {
+    open(request, async |request| client::register(&app.server, posted(request)?.into_body()).await)
+        .await
+}
+
+/// `/token`.
+pub async fn token(app: WebApp, (): (), request: Request, (): ()) -> Response {
+    open(request, async |request| {
+        let (parts, body) = posted(request)?.into_parts();
+        token::token(&app.server, &parts.headers, body).await
+    })
+    .await
+}
+
+/// `/mcp`: the tools, for a person who signed in.
+pub async fn tools(app: WebApp, (): (), request: Request, (): ()) -> Response {
+    open(request, async |request| -> Result<Response, OAuthError> {
+        let (parts, body) = request.into_parts();
+        let person = match signed_in(&app.server, &parts.headers).await? {
+            Ok(person) => person,
+            Err(refusal) => return Ok(refusal),
+        };
+        let request = Request::from_parts(parts, body);
+        let mut request = match limited(&app.server, &person, request).await? {
+            Ok(request) => request,
+            Err(refusal) => return Ok(refusal),
+        };
+        // The tools read it.
+        request.extensions_mut().insert(person);
+        Ok(app.tools.handle(request).await.into_response())
+    })
+    .await
+}
+
+/// A request with POST, or the error of OAuth for another method.
+fn posted(request: Request) -> Result<Request, OAuthError> {
+    if request.method() == Method::POST {
+        return Ok(request);
+    }
+    Err(OAuthError::Refused {
         status: StatusCode::METHOD_NOT_ALLOWED,
         code: "invalid_request",
         description: "Method not allowed: use POST".to_owned(),
         challenge: None,
-    }
+    })
 }
 
-/// Lets in only a request with an access token of a sign-in, and gives its `Person` to the tools.
+/// The person of the access token of a request, or the refusal.
 async fn signed_in(
-    State(server): State<Arc<Server>>,
-    mut request: Request,
-    next: Next,
-) -> Result<Response, OAuthError> {
-    let app = &server.settings.app.url;
-    let challenge = format!(
-        r#"Bearer realm="OAuth", resource_metadata="{app}/.well-known/oauth-protected-resource/mcp""#
-    );
-    let Some(token) = bearer(request.headers()) else {
+    server: &Arc<Server>,
+    headers: &HeaderMap,
+) -> Result<Result<Person, Response>, OAuthError> {
+    let about = format!("{}{}", server.settings.app.url, OAUTH_RESOURCE.href(&()));
+    let challenge = format!(r#"Bearer realm="OAuth", resource_metadata="{about}""#);
+    let Some(token) = bearer(headers) else {
         let challenge = [(header::WWW_AUTHENTICATE, HeaderValue::from_str(&challenge)?)];
-        return Ok((StatusCode::UNAUTHORIZED, NOT_KEPT, challenge).into_response());
+        return Ok(Err((StatusCode::UNAUTHORIZED, NOT_KEPT, challenge).into_response()));
     };
     let (id, now) = (id_of(token), now()?);
     let sign_in = sqlx::query_scalar!(
@@ -127,22 +146,16 @@ async fn signed_in(
         Some(sign_in) => server.renew(sign_in).await?,
         None => Renewed::Ended,
     };
-    let person = match renewed {
-        Renewed::Signed(person) => person,
-        Renewed::Unavailable => {
-            return Ok(text(StatusCode::SERVICE_UNAVAILABLE, server.try_again()));
-        }
-        Renewed::Ended => {
-            return Err(OAuthError::Refused {
-                status: StatusCode::UNAUTHORIZED,
-                code: "invalid_token",
-                description: "Invalid access token".to_owned(),
-                challenge: Some(format!(r#"{challenge}, error="invalid_token""#)),
-            });
-        }
-    };
-    request.extensions_mut().insert(person);
-    Ok(next.run(request).await)
+    match renewed {
+        Renewed::Signed(person) => Ok(Ok(person)),
+        Renewed::Unavailable => Ok(Err(text(StatusCode::SERVICE_UNAVAILABLE, server.try_again()))),
+        Renewed::Ended => Err(OAuthError::Refused {
+            status: StatusCode::UNAUTHORIZED,
+            code: "invalid_token",
+            description: "Invalid access token".to_owned(),
+            challenge: Some(format!(r#"{challenge}, error="invalid_token""#)),
+        }),
+    }
 }
 
 /// The token of `Authorization: Bearer <token>`.
@@ -153,13 +166,17 @@ fn bearer(headers: &HeaderMap) -> Option<&str> {
     (scheme.eq_ignore_ascii_case("bearer") && one).then_some(token)
 }
 
-/// Lets a page of any origin read the answers. A token is not a cookie: the page must have it.
-async fn cors(request: Request, next: Next) -> Response {
+/// The answer that `answer` gives, which a page of any origin can read: a client in a browser asks from its own origin.
+/// A token is not a cookie: the page must have it.
+async fn open<R: IntoResponse>(
+    request: Request,
+    answer: impl AsyncFnOnce(Request) -> R,
+) -> Response {
     let origin = request.headers().get(header::ORIGIN).cloned();
     let mut answer = if request.method() == Method::OPTIONS {
         StatusCode::NO_CONTENT.into_response()
     } else {
-        next.run(request).await
+        answer(request).await.into_response()
     };
     if let Some(origin) = origin {
         let open: [(HeaderName, HeaderValue); 6] = [
@@ -243,6 +260,9 @@ impl IntoResponse for OAuthError {
         };
         let body = Json(json!({ "error": code, "error_description": description }));
         let mut answer = (status, NOT_KEPT, body).into_response();
+        if status == StatusCode::METHOD_NOT_ALLOWED {
+            answer.headers_mut().insert(header::ALLOW, HeaderValue::from_static("POST"));
+        }
         if let Some(Ok(challenge)) = challenge.map(HeaderValue::try_from) {
             answer.headers_mut().insert(header::WWW_AUTHENTICATE, challenge);
         }

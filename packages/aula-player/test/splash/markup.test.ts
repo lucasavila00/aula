@@ -3,7 +3,9 @@ import { runInNewContext } from "node:vm";
 import { expect, test } from "vitest";
 
 import { keepChoice, type SettingStore, viewer } from "../../src/settings.ts";
-import { SPLASH_STYLE, splashScript } from "../../src/splash/markup.ts";
+import { CARD_STYLE } from "../../src/splash/card-markup.ts";
+import { splashScript } from "../../src/splash/markup.ts";
+import { skeletonStyle } from "../../src/splash/skeleton.ts";
 import { PAGE_STYLE, PAGE_TOKENS } from "aula-engine";
 
 /** The channels of a colour "#rrggbb", from 0 to 255. */
@@ -38,14 +40,14 @@ test("the splash text has 4.5:1 contrast in light mode and in dark mode (#1270)"
 });
 
 test("the splash has no colour of its own: it uses the page tokens (#1270)", () => {
-  // No colour literal in SPLASH_STYLE, and the drifted greys of #6e6e73/#8e8e93 are gone: a
+  // No colour literal in the styles, and the drifted greys of #6e6e73/#8e8e93 are gone: a
   // waiting row is `--aula-page-fg-2`, in each mode.
-  expect(SPLASH_STYLE).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
-  expect(SPLASH_STYLE).not.toContain("#6e6e73");
-  expect(SPLASH_STYLE).not.toContain("#8e8e93");
-  expect(SPLASH_STYLE).toContain("background:var(--aula-page-bg)");
-  expect(SPLASH_STYLE).toContain("color:var(--aula-page-fg-2)");
-  // PAGE_STYLE is the one copy, in the page before SPLASH_STYLE (vite.ts), for each mode.
+  for (const style of [CARD_STYLE, skeletonStyle("")]) {
+    expect(style).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(style).toContain("background:var(--aula-page-bg)");
+  }
+  expect(CARD_STYLE).toContain("color:var(--aula-page-fg-2)");
+  // PAGE_STYLE is the one copy, in the page before the styles of the loading screens (vite.ts), for each mode.
   for (const mode of ["light", "dark"] as const) {
     for (const [token, colour] of Object.entries(PAGE_TOKENS[mode])) {
       expect(PAGE_STYLE).toContain(`${token}:${colour}`);
@@ -70,6 +72,7 @@ const splashMode = (
     matchMedia: () => ({ matches: false }),
     addEventListener: () => undefined,
     document: {
+      getElementById: () => null,
       documentElement: {
         setAttribute: (attribute: string, value: string) => {
           if (attribute === "data-mode") mode = value;

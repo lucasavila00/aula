@@ -1,26 +1,18 @@
 //! What the level of a person lets them do: `docs/adr/65-two-access-levels.md`.
 //!
 //! An action that needs a right takes an [`Allowed`], not a person. Only [`Person::allow`] makes one, so the
-//! action cannot run without the check.
+//! action cannot run without the check. The guard calls it with the right of the row (`routes.rs`).
 //!
 //! A read takes a [`Reader`]: only a [`Person`] makes one, so the read of a project cannot forget who asks.
 
 pub use aula_cloud_contract::Level;
+use aula_cloud_contract::Right;
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 
 use crate::people::PersonId;
 use crate::settings::Settings;
 use crate::sign_in::Person;
-
-/// What not each person can do.
-#[derive(Clone, Copy)]
-pub enum Right {
-    ArchiveProject,
-    ChangeVisibility,
-    ChangeLevels,
-    ShowArchived,
-}
 
 /// The proof of a check. Only [`Person::allow`] makes it.
 pub struct Allowed {
