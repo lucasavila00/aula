@@ -2431,7 +2431,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(retryButton).toBeEnabled();
       await retryButton.click();
       await page.waitForURL(`${APP}/projects/finance/builds/${carol}/2`);
-      await expect(page.getByRole("status").filter({ hasText: "Its result shows here when it ends." })).toBeVisible();
+      // The banner is the only status: its spinner is hidden from screen readers.
+      await expect(page.getByRole("status")).toHaveText(/Its result shows here when it ends\.$/);
       await expect(retryButton).toBeDisabled();
       await expect(page.getByText("passed", { exact: true }).first()).toBeVisible({ timeout: 180_000 });
       await expect(retryButton).toBeEnabled();
