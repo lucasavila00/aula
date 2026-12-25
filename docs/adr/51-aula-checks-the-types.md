@@ -2,7 +2,7 @@
 
 ## Decision
 
-The commands of an author check the types of the videos first. A type error is an error of aula: it stops the command before any code of a video runs.
+The commands of an author check the types of the videos while the code of the videos runs. A type error is an error of aula: the command ends, and shows and saves nothing of what the code made.
 
 | Question | Answer |
 | --- | --- |
@@ -11,9 +11,17 @@ The commands of an author check the types of the videos first. A type error is a
 | Which errors? | Those of the TypeScript files of the author. A package in `node_modules` is not the author's. A link to a package in the project is. |
 | Which options? | [One file](../../crates/aula-install/src/video-tsconfig.json), in the program. `aula install` writes the same file for the editor. aula does not read the `tsconfig.json` of a project. |
 | Which types of `@beff/aula`? | Those in the program: the same version as the code that runs. |
-| Which compiler? | TypeScript 6.0.3, in the program. It runs in the V8 of the commands. |
+| Which compiler? | TypeScript 6.0.3, in the program. It runs in a V8 isolate of its own, on its own thread ([`guard`](../../crates/aula-build/README.md#guard)). |
+| When does it start? | Before the bundle. It needs the errors of the bundle only at its end. |
 
 There is no flag, no setting and no cache.
+
+| What happens | What the command does |
+| --- | --- |
+| The types are correct | It gives the result of the code. |
+| A type error | It stops the code at any place, and shows only the type errors. |
+| The code fails first | It waits for the check. A type error comes first, because it is often the cause. |
+| The code does not end | A type error stops it. |
 
 ## Why
 
@@ -23,6 +31,9 @@ There is no flag, no setting and no cache.
 
 ## Consequences
 
+- The output waits in memory until the types are correct. A file that stays, a request to a server and ffmpeg wait too.
+- With a type error, the command uses CPU for a result that it drops, and starts a second time to show the errors.
+- Two isolates use more memory than one. The memory limit of a build of aula-cloud is for the two together.
 - An author installs nothing for the check and does not run `tsc`.
 - A video with a type error does not build, in aula-cloud too.
 - TypeScript stays at 6.0.3: it is the last version whose compiler is JavaScript.

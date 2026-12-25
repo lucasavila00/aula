@@ -2,17 +2,28 @@
 // `aula.json` and each file that they import. Its options are fixed (`tsconfig.json` in the folder `types`), and
 // `@beff/aula` and `@beff/aula-method` have the types of this aula, the one that runs the videos. It runs none of
 // the code of the videos.
+//
+// It is an entry of its own (scripts/build-bare.ts), with the compiler in it: the host runs it in another V8 isolate,
+// on another thread, while the commands bundle the videos and run their code (`guard` of `Host`).
 
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-import type { Capabilities } from "@beff/diy";
 import type { CompilerHost } from "typescript";
+import ts from "typescript";
 
 import { type Diagnostic, error, parseJson } from "aula-engine";
-import { type BundledRepository, inFolder, outsideProblem, PROVIDED_IMPORTS, SOURCE_PREFIX } from "aula-project";
+import { inFolder, outsideProblem, PROVIDED_IMPORTS } from "aula-project";
+import type { Capabilities } from "@beff/diy";
 import type { FsCapability } from "aula-voice/program";
 
-import type { RepositoryModulesCapability, TypeScript } from "./capabilities.ts";
+import type { TypeCheckInput, TypeCheckMore } from "./capabilities.ts";
+import { hostFs } from "./bare/host-fs.ts";
+import type { GuardHost } from "./bare/host.ts";
+import { ownJson } from "./bare/own-json.ts";
+
+/** The folder of the declarations that the check reads (scripts/build-bare.ts). */
+const TYPES = fileURLToPath(new URL("types/", import.meta.url));
 
 /** The codes of TypeScript for an import with no file, and for one with no types. */
 const NO_MODULE = 2307;
@@ -20,13 +31,12 @@ const NO_TYPES = 7016;
 
 /** The compiler host on the files of the run, with the text `entry` as the file `entryFile`. */
 function compilerHost(
-  capabilities: Capabilities<FsCapability | RepositoryModulesCapability>,
-  ts: TypeScript,
+  capabilities: Capabilities<FsCapability>,
   root: string,
   entryFile: string,
   entry: string,
 ): CompilerHost {
-  const lib = path.join(capabilities.repositoryModules.types, "lib");
+  const lib = path.join(TYPES, "lib");
   const isFile = (file: string): boolean => capabilities.fs.existsSync(file) && capabilities.fs.statSync(file).isFile();
   const readFile = (file: string) => {
     if (file === entryFile) return entry;
@@ -52,7 +62,7 @@ function compilerHost(
       literals.map(({ text }) =>
         ts.resolveModuleName(
           text,
-          PROVIDED_IMPORTS[text] == null ? from : path.join(capabilities.repositoryModules.types, "index.ts"),
+          PROVIDED_IMPORTS[text] == null ? from : path.join(TYPES, "index.ts"),
           options,
           host,
           cache,
@@ -67,23 +77,17 @@ function compilerHost(
 /** The place of `diagnostic` as one text. */
 const placeOf = ({ location: at }: Diagnostic): string => `${at?.file}:${at?.line}:${at?.col}`;
 
-/** The type errors of the author's files in the folder `root` that the module `entry` imports, with the errors of
- * the modules of `bundled` that do not build. None when there is no type error. `entry` is the text of the module
- * `entryName` at the root. Each path is from `root`. `folder` is the folder of `aula.json`: the errors also have each
- * import of these files that leaves it (ADR 58), also one for the types only, which the bundler does not see. A
- * file out of the folder has no errors of its own. */
-export async function typeErrors(
-  capabilities: Capabilities<FsCapability | RepositoryModulesCapability>,
-  root: string,
-  folder: string,
-  entryName: string,
-  entry: string,
-  { bundle, broken }: BundledRepository,
-): Promise<Diagnostic[]> {
-  const ts = await capabilities.repositoryModules.typescript();
-  const config = parseJson(
-    await capabilities.fs.readFile(path.join(capabilities.repositoryModules.types, "tsconfig.json"), "utf8"),
-  );
+/** The type errors of the author's files in the folder `folder` of `aula.json` that the module `entry` imports, with
+ * the errors of the modules that do not build (`broken`). None when there is no type error. `entry` is the text of the
+ * module `entryName` at `root`. Each path is from `root`. The errors also have each import of these files that leaves
+ * `folder` (ADR 58), also one for the types only, which the bundler does not see. A file out of the folder has no errors
+ * of its own. `more` waits for the end of the bundler: the check does all that it can before it. */
+function typeErrors(
+  capabilities: Capabilities<FsCapability>,
+  { root, folder, entryName, entry }: TypeCheckInput,
+  more: () => TypeCheckMore,
+): Diagnostic[] {
+  const config = parseJson(capabilities.fs.readFileSync(path.join(TYPES, "tsconfig.json"), "utf8"));
   if (config._tag === "Left") throw config.left;
   const { options } = ts.parseJsonConfigFileContent(
     config.right,
@@ -92,17 +96,24 @@ export async function typeErrors(
   );
   const real = capabilities.fs.realpathSync(root);
   const entryFile = path.join(real, entryName);
-  const program = ts.createProgram([entryFile], options, compilerHost(capabilities, ts, real, entryFile, entry));
+  const program = ts.createProgram([entryFile], options, compilerHost(capabilities, real, entryFile, entry));
 
-  const packages = path.join(capabilities.repositoryModules.types, "node_modules/");
+  const packages = path.join(TYPES, "node_modules/");
+  // A package is not the author's.
+  const sources = program.getSourceFiles().flatMap((source) => {
+    if (source.fileName === entryFile || program.isSourceFileFromExternalLibrary(source)) return [];
+    const named = path.relative(real, source.fileName).split(path.sep).join("/");
+    if (!inFolder(folder, named)) return [];
+    const file = path.relative(real, capabilities.fs.realpathSync(source.fileName));
+    const checked = !source.isDeclarationFile && /\.[cm]?ts$/.test(source.fileName);
+    const syntax = checked ? program.getSyntacticDiagnostics(source) : [];
+    const types = checked ? program.getSemanticDiagnostics(source) : [];
+    return [{ source, named, file, checked, syntax, types }];
+  });
+  const { broken, imports } = more();
   const known = new Set(broken.map(placeOf));
   const found: Diagnostic[] = [];
-  for (const source of program.getSourceFiles()) {
-    // A package is not the author's.
-    if (source.fileName === entryFile || program.isSourceFileFromExternalLibrary(source)) continue;
-    const named = path.relative(real, source.fileName).split(path.sep).join("/");
-    if (!inFolder(folder, named)) continue;
-    const file = path.relative(real, capabilities.fs.realpathSync(source.fileName));
+  for (const { source, named, file, checked, syntax, types } of sources) {
     const { importedFiles, referencedFiles } = ts.preProcessFile(source.text);
     for (const { fileName, pos } of [...importedFiles, ...referencedFiles]) {
       const problem = outsideProblem(folder, named, fileName);
@@ -114,12 +125,11 @@ export async function typeErrors(
       known.add(placeOf(one));
       found.push(one);
     }
-    if (source.isDeclarationFile || !/\.[cm]?ts$/.test(source.fileName)) continue;
-    const syntax = program.getSyntacticDiagnostics(source);
+    if (!checked) continue;
     // The bundler has the syntax error already, and the types of such a file mean nothing.
     if (syntax.length > 0 && broken.some((one) => one.location?.file === file)) continue;
-    const imported = new Set(bundle.metafile.inputs[`${SOURCE_PREFIX}${file}`]?.imports.map((one) => one.original));
-    for (const { code, start = 0, length = 0, messageText } of [...syntax, ...program.getSemanticDiagnostics(source)]) {
+    const imported = new Set(imports[file]);
+    for (const { code, start = 0, length = 0, messageText } of [...syntax, ...types]) {
       // A package with no types is `any`, and so is a file that only the bundler finds.
       if (code === NO_TYPES) continue;
       if (code === NO_MODULE && imported.has(source.text.slice(start + 1, start + length - 1))) continue;
@@ -145,4 +155,12 @@ export async function typeErrors(
     if (x.file !== y.file) return x.file < y.file ? -1 : 1;
     return x.line - y.line || x.col - y.col;
   });
+}
+
+/** The check as the guard of a run (`guard` of `Host`): `input` is a `TypeCheckInput` and the answer of the run a
+ * `TypeCheckMore`, as JSON. Gives the type errors as JSON, or null. */
+export function guard(input: string, host: GuardHost): string | null | undefined {
+  const capabilities = { fs: hostFs(host.fs, () => "") };
+  const wrong = typeErrors(capabilities, ownJson<TypeCheckInput>(input), () => ownJson<TypeCheckMore>(host.answer()));
+  return wrong.length === 0 ? null : JSON.stringify(wrong);
 }

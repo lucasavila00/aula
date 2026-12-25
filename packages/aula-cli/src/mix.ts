@@ -40,7 +40,7 @@ import type { SiteCapability } from "aula-project/program";
 import { cueSentences, narratedChapter, type Narrator } from "aula-voice";
 import type { FsCapability } from "aula-voice/program";
 
-import type { RepositoryModulesCapability } from "./capabilities.ts";
+import type { RepositoryModulesCapability, TypeCheckCapability } from "./capabilities.ts";
 import { resolveRepositoryProjects } from "./repository-load.ts";
 
 /** What the mix step uses: it asks no voice. */
@@ -237,6 +237,7 @@ export async function mix(
     | RepositoryModulesCapability
     | RunStorageCapability
     | SiteCapability
+    | TypeCheckCapability
   >,
   folder: string,
   speech: string,
