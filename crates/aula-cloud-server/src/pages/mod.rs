@@ -27,11 +27,12 @@ use std::sync::{Arc, LazyLock};
 
 use aula_cloud_contract::{Actions, ErrorProps, PageHead, Pages, web_app};
 use aula_inertia::{
-    App, Fault, Inertia, Reply, action_handler, away, failure, page_handler, redirect,
+    App, Fault, Inertia, Reply, action_handler, away, failure, fault, page_handler, redirect,
 };
 use aula_site::escape_html;
+use axum::body::Body;
 use axum::extract::{Request, State};
-use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
 use axum::response::{IntoResponse as _, Response};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 use serde::Deserialize;
@@ -85,25 +86,9 @@ impl WebApp {
 
     /// The sign-in, and then the page of `request`.
     fn sign_in(&self, request: &aula_inertia::Request) -> Reply {
-        let next = utf8_percent_encode(&back_of(self, request), COMPONENT).to_string();
+        let next = utf8_percent_encode(&request.page(), COMPONENT).to_string();
         away(format!("{SIGN_IN}?next={next}"), HeaderMap::new())
     }
-}
-
-/// Where the browser goes after the sign-in that `request` needs: its own path and query. An action has no
-/// page at its path, so its request goes back to the page that sent it (`Referer`).
-fn back_of(app: &WebApp, request: &aula_inertia::Request) -> String {
-    if request.method == Method::GET || request.method == Method::HEAD {
-        return request.path();
-    }
-    let root = &app.server.settings.app.root;
-    let page = request.headers.get(header::REFERER).and_then(|page| page.to_str().ok());
-    let page = page.and_then(|page| Url::parse(page).ok());
-    let page = page.filter(|page| page.origin() == root.origin());
-    page.map_or_else(
-        || "/".to_owned(),
-        |page| page[url::Position::BeforePath..url::Position::AfterQuery].to_owned(),
-    )
 }
 
 /// The pages and the actions, each with its handler.
@@ -199,18 +184,25 @@ impl App for WebApp {
         Ok(())
     }
 
+    fn fault(&self, fault: Fault) -> (StatusCode, String) {
+        Failure(fault).told()
+    }
+
     async fn error(
         &self,
         request: &aula_inertia::Request,
         status: StatusCode,
         message: String,
-    ) -> Result<ErrorProps, Fault> {
-        // The page of an error is also for a stranger, and for a person whom the guard did not let in.
+    ) -> ErrorProps {
+        // The page of an error is also for a stranger, for a person whom the guard did not let in, and for a person
+        // whom the server cannot read.
         let bar = match self.server.person(&request.headers).await {
             Ok(Renewed::Signed(person)) => bar_below_projects(&self.server, &person),
             _ => bar_of_stranger(&self.server),
         };
-        Ok(ErrorProps { bar, status: status.as_u16(), message })
+        // The bar has the home page.
+        let back = request.sender().filter(|page| page != bar.home);
+        ErrorProps { bar, status: status.as_u16(), message, back }
     }
 }
 
@@ -246,22 +238,33 @@ pub async fn page(
     State(server): State<Arc<Server>>,
     request: Request,
 ) -> Result<Response, Failure> {
-    let found = server.finds(request.uri().path()).await?;
-    let mut answer = answer(server, request).await?;
+    let app = WebApp { server };
+    let (parts, body) = request.into_parts();
+    let request = aula_inertia::Request::new(&app, &parts);
+    let (found, answered) = match app.server.finds(parts.uri.path()).await {
+        Ok(found) => (found, answer(&app, &request, &parts.uri, body).await),
+        Err(failure) => (false, Err(failure.into())),
+    };
+    let mut answer = match answered {
+        Ok(answer) => answer,
+        Err(reply) => PAGES.reply(&app, &request, reply).await?,
+    };
     if !found {
         put(&mut answer, [UNLISTED]);
     }
     Ok(answer)
 }
 
-async fn answer(server: Arc<Server>, request: Request) -> Result<Response, Failure> {
-    let app = WebApp { server };
-    let (parts, body) = request.into_parts();
-    let request = aula_inertia::Request::new(&app, &parts);
-    let path = parts.uri.path();
+async fn answer(
+    app: &WebApp,
+    request: &aula_inertia::Request,
+    uri: &Uri,
+    body: Body,
+) -> Result<Response, Reply> {
+    let path = uri.path();
     if let Some(asked) = Asked::of(path)
         // When the issuer is down, the guard below gives the answer.
-        && let Ok(project) = app.readable(&request, &asked.address).await
+        && let Ok(project) = app.readable(request, &asked.address).await
     {
         let reads = request.method == Method::GET || request.method == Method::HEAD;
         let to = match project {
@@ -270,36 +273,30 @@ async fn answer(server: Arc<Server>, request: Request) -> Result<Response, Failu
                 Some(failure(StatusCode::NOT_FOUND, Closed::Archived.why(&asked.address)))
             }
             Ok(project) if project.address.as_str() != asked.address && reads => {
-                Some(redirect(asked.at(&project.address, parts.uri.query())))
+                Some(redirect(asked.at(&project.address, uri.query())))
             }
             _ => None,
         };
         if let Some(to) = to {
-            let reply = app.guard(&request).await.err().unwrap_or(to);
-            return Ok(PAGES.reply(&app, &request, reply).await?);
+            return Err(app.guard(request).await.err().unwrap_or(to));
         }
     }
-    if let Some(answer) = PAGES.fetch(&app, &request, body).await? {
+    if let Some(answer) = PAGES.fetch(app, request, body).await.map_err(fault)? {
         return Ok(answer);
     }
     if !in_web_app(path) {
         return Ok(text(StatusCode::NOT_FOUND, "not found"));
     }
-    if let Err(reply) = app.guard(&request).await {
-        return Ok(PAGES.reply(&app, &request, reply).await?);
-    }
+    app.guard(request).await?;
     if let Some(picture) = path.strip_prefix("/stills/") {
         if request.method != Method::GET && request.method != Method::HEAD {
             return Ok(StatusCode::METHOD_NOT_ALLOWED.into_response());
         }
-        match still(&app, &request, picture).await {
-            Ok(Some(answer)) => return Ok(answer),
-            Ok(None) => {}
-            Err(reply) => return Ok(PAGES.reply(&app, &request, reply).await?),
+        if let Some(answer) = still(app, request, picture).await? {
+            return Ok(answer);
         }
     }
-    let reply = failure(StatusCode::NOT_FOUND, "not found");
-    Ok(PAGES.reply(&app, &request, reply).await?)
+    Err(failure(StatusCode::NOT_FOUND, "not found"))
 }
 
 /// Whether `path` is in the web app: a page, an action or a picture, also one that does not exist.

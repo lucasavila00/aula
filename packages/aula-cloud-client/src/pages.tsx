@@ -234,9 +234,14 @@ const isActive = ({ state }: BuildRow): boolean => state === "accepted" || state
 const RELOAD_WHILE_BUILDING_MS = 2000;
 
 /** Reloads the page data while it is mounted. The caller mounts it only while a build runs, so it
- * stops and cleans up its timer when the build ends. */
+ * stops and cleans up its timer when the build ends. A reload that fails in the server or in the network
+ * changes nothing on the page: the next one comes in 2 seconds. */
 function ReloadWhileBuilding() {
-  usePoll(RELOAD_WHILE_BUILDING_MS, {}, { autoStart: true });
+  usePoll(
+    RELOAD_WHILE_BUILDING_MS,
+    { onHttpException: ({ status }) => status < 500, onNetworkError: () => false },
+    { autoStart: true },
+  );
   return null;
 }
 
@@ -2572,12 +2577,14 @@ export function Version({
   );
 }
 
-/** An error answer of the web app: the shell, the top bar, the HTTP status and the message. */
+/** An error answer of the web app: the shell, the top bar, the HTTP status, the message, and the ways to go on: the
+ * page that the person came from, and the home page. */
 export function Error({
   capabilities,
   bar,
   status,
   message,
+  back,
 }: ErrorProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar}>
@@ -2585,6 +2592,20 @@ export function Error({
         Error {String(status)}
       </Text>
       <p className="text-lg leading-6 text-kumo-subtle">{message}</p>
+      <div className="flex gap-2">
+        {back != null && (
+          <LinkButton variant="primary" href={back} onClick={(event) => follow(capabilities, event, back)}>
+            Go back
+          </LinkButton>
+        )}
+        <LinkButton
+          variant={back == null ? "primary" : "secondary"}
+          href={bar.home}
+          onClick={(event) => follow(capabilities, event, bar.home)}
+        >
+          Home
+        </LinkButton>
+      </div>
     </Shell>
   );
 }

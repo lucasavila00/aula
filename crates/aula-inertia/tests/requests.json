@@ -691,7 +691,7 @@
           "status": 422,
           "message": "no"
         },
-        "url": "/actions/draft/publish?reply=failure",
+        "url": "/",
         "version": "1",
         "flash": {},
         "rescuedProps": []
@@ -717,6 +717,64 @@
         "content-type": "text/plain; charset=utf-8"
       },
       "body": "no"
+    }
+  },
+  {
+    "name": "an error of Rust: the error page for a visit, at the page that sent the action",
+    "method": "POST",
+    "path": "/actions/draft/publish?reply=fault",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json",
+      "X-Inertia": "true",
+      "Referer": "https://app.example/projects/r/drafts/feat/x?a=1#b",
+      "X-Inertia-Version": "1"
+    },
+    "body": {
+      "repository": "r",
+      "branch": "feat/x",
+      "commit": "c"
+    },
+    "answer": {
+      "status": 500,
+      "headers": {
+        "content-type": "application/json",
+        "vary": "X-Inertia",
+        "x-inertia": "true"
+      },
+      "body": {
+        "component": "Error",
+        "props": {
+          "errors": {},
+          "status": 500,
+          "message": "the server failed"
+        },
+        "url": "/projects/r/drafts/feat/x?a=1",
+        "version": "1",
+        "flash": {},
+        "rescuedProps": []
+      }
+    }
+  },
+  {
+    "name": "an error of Rust: text for another request",
+    "method": "POST",
+    "path": "/actions/draft/publish?reply=fault",
+    "headers": {
+      "Origin": "https://app.example",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "repository": "r",
+      "branch": "feat/x",
+      "commit": "c"
+    },
+    "answer": {
+      "status": 500,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "the server failed"
     }
   },
   {

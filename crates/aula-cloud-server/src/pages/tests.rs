@@ -27,6 +27,7 @@ use crate::strangers::make_keys;
 use crate::web_app::WebApp;
 
 mod archived;
+mod faults;
 mod strangers;
 
 use strangers::files_of;
