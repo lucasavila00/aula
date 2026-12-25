@@ -27,6 +27,7 @@ import {
   type RepositoryBundle,
   type RepositoryTree,
   type DeclaredModules,
+  type DrawnThumbnail,
   type EsbuildCapability,
   loadBuiltVideos,
   type LoadedRepository,
@@ -52,7 +53,6 @@ import {
   once,
   type AssetsCapability,
   type RunStorageCapability,
-  type SceneFile,
 } from "aula-engine";
 
 import { diskTree, type DiskTree } from "./disk-tree.ts";
@@ -366,18 +366,20 @@ export function selectVideo(built: Pick<BuiltRepository, "loaded" | "ids">): Laz
   return found;
 }
 
-/** The findings of the lazy parts of the listed videos `ids` of an open repository, by id (ADR 16):
- * the `chapter-static-import` errors of the bundle (`partFindings`), the error of a thumbnail
- * module that does not load, and with `thumbnails` the errors of each thumbnail, drawn here
- * (`aula check`, ADR 10). It loads the chapters of `ids` only. With `scenes`, it also keeps the
- * scene of each thumbnail. */
-export async function repositoryPartFindingsOf(
+/** What the lazy parts of a video give a check: their findings, and the thumbnail (null with an error in it). */
+interface CheckedParts {
+  findings: Diagnostic[];
+  thumbnail: DrawnThumbnail | null | undefined;
+}
+
+/** The lazy parts of the listed videos `ids` of an open repository, by id (ADR 16): the `chapter-static-import` errors of
+ * the bundle (`partFindings`), and the thumbnail, drawn here (ADR 10), with the errors of its module and of its
+ * drawing. It loads the chapters of `ids` only. */
+export async function repositoryPartsOf(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   built: BuiltRepository,
   ids: readonly string[],
-  thumbnails: boolean,
-  scenes?: Map<string, SceneFile> | null | undefined,
-): Promise<Map<string, Diagnostic[]>> {
+): Promise<Map<string, CheckedParts>> {
   const projects = await Promise.all(
     ids
       .filter((id) => built.ids.includes(id))
@@ -389,30 +391,24 @@ export async function repositoryPartFindingsOf(
   );
   const engine = await getEngineMemoized(capabilities);
   const partFindingsOf = await partFindings(capabilities, built.bundle, projects);
-  const drawn = await Promise.all(
-    projects.map(async (project): Promise<[string, Diagnostic[]]> => {
-      const parts = partFindingsOf.get(project.id) ?? [];
-      const module = await project.thumbnailModule();
-      let moduleLeft: Diagnostic[] = [];
-      let sceneLeft: Diagnostic[] = [];
-      if (module._tag === "Left") moduleLeft = module.left;
-      else if (thumbnails) {
-        const scene = project.thumbnail(module.right);
-        if (scene._tag === "Left") sceneLeft = scene.left;
-        else scenes?.set(project.id, scene.right);
-      }
+  // Every module loads before the first drawing: a formula that a module makes when it loads counts for each video.
+  const modules = await Promise.all(
+    projects.map(async (project) => ({ project, module: await project.thumbnailModule() })),
+  );
+  return new Map(
+    modules.map(({ project, module }): [string, CheckedParts] => {
+      const drawn = module._tag === "Left" ? null : project.thumbnail(module.right);
       const findings = engine.engine.partFindings(
-        parts,
-        moduleLeft,
-        sceneLeft,
+        partFindingsOf.get(project.id) ?? [],
+        module._tag === "Left" ? module.left : [],
+        drawn?._tag === "Left" ? drawn.left : [],
         built.treeRoot,
         built.repository,
         built.declared.folder,
       );
-      return [project.id, findings];
+      return [project.id, { findings, thumbnail: drawn?._tag === "Right" ? drawn.right : null }];
     }),
   );
-  return new Map(drawn);
 }
 
 /** The paths of the files of the repository `folder`, from it, in their order. It leaves out
@@ -507,7 +503,7 @@ export async function resolveRepositoryProjects(
   repository: string,
 ): Promise<Either<Diagnostic[], ResolvedRepository>> {
   // The site lists each video with the first paragraph of its first chapter, so it loads the
-  // chapters of each listed video. It draws no thumbnail: the page draws them. A chapter that loads
+  // chapters of each listed video. It draws nothing: the check did. A chapter that loads
   // with the entry stops the site (ADR 16). This load checks nothing: the rules are empty.
   const resolved = await withRepository(
     capabilities,

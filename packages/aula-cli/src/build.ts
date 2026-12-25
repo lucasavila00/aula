@@ -40,20 +40,17 @@ import {
   type Snapshot,
 } from "aula-engine/contract";
 import { Parsers as ContractParsers } from "aula-engine/parsers";
-import { drewFormula, type NarrationLanguage } from "@beff/aula";
+import type { NarrationLanguage } from "@beff/aula";
 import {
-  estimateNarration,
   fault,
   isAssetFile,
   parseJson,
   Problems,
-  type NarrationScript,
   type SiteHost,
   videoScript,
   wrongArgument,
   type AssetsCapability,
   type RunStorageCapability,
-  type SceneFile,
 } from "aula-engine";
 import {
   type EsbuildCapability,
@@ -63,7 +60,7 @@ import {
   type RepositoryBundle,
   type LocalVideo,
 } from "aula-project";
-import type { Formulas, SiteBuilt, SiteContent, SiteFiles, SiteSource, SiteSourceVideo } from "aula-engine/site";
+import type { SiteBuilt, SiteContent, SiteFiles, SiteSource, SiteSourceVideo } from "aula-engine/site";
 import type { SiteCapability } from "aula-project/program";
 import type { NarratorCapability } from "aula-voice";
 
@@ -76,9 +73,9 @@ import type {
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/program";
 import { diskTree } from "./disk-tree.ts";
-import { type CheckFinding, checkRepository, writeScene } from "./commands.ts";
+import { type CheckFinding, checkRepository, loadFindings, type VideoDraws, writeScene } from "./commands.ts";
 import { listCues, type Listed, narrateSite } from "./cloud-narration.ts";
-import { type MixedFiles, mixSite, type SpeechOf } from "./mix.ts";
+import { type MixedFiles, mixSite, type SpeechOf, type ThumbnailOf } from "./mix.ts";
 import { cliVersion, PACKAGE } from "./package.ts";
 import { Parsers, type PlayerFiles, type ProvidedModules } from "./parsers.ts";
 import { tempFolder } from "./temp.ts";
@@ -100,6 +97,8 @@ interface BuildArguments {
   base: string | null | undefined;
   copyCdn?: boolean | null | undefined;
   mix?: MixInputs | null | undefined;
+  /** What the check of this command drew of each video. */
+  drawn: ReadonlyMap<string, VideoDraws>;
   /** True when `aula build --json-metadata` writes its site into the current folder, which may be
    * the repository. */
   insideRepository?: boolean | null | undefined;
@@ -144,6 +143,8 @@ interface SiteBuildOptions {
   /** The program that serves the site. */
   host: SiteHost;
   mixed: (MixedFiles & { folder: string }) | null | undefined;
+  /** What the check drew of each video. */
+  drawn: ReadonlyMap<string, VideoDraws>;
 }
 
 /** The folder of the built page. */
@@ -193,23 +194,9 @@ async function providedModules(
 /** A file of a site made of `content`. */
 const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new TextEncoder().encode(content));
 
-/** The parts of `project` that draw a formula, in the open aula run. The check of a plain build ran the moves of
- * the chapters, but it drew no frames and no thumbnail, and a formula can be only in some frames
- * (`alwaysRedraw`). So a video with no formula yet draws its chapters here, until one has a formula, and each
- * video draws its thumbnail. The page shows the error of a thumbnail. */
-async function formulasOf(
-  capabilities: Capabilities<RunStorageCapability>,
-  project: LocalVideo,
-  cues: NarrationScript,
-): Promise<Formulas> {
-  for (const [index, chapter] of cues.entries()) {
-    if (drewFormula(project.id, "chapters")) break;
-    project.render(index, estimateNarration(capabilities, chapter, project.language), project.narrator);
-  }
-  const module = await project.thumbnailModule();
-  if (module._tag === "Right") project.thumbnail(module.right);
-  return { chapters: drewFormula(project.id, "chapters"), thumbnail: drewFormula(project.id, "thumbnail") };
-}
+/** What the check drew of the video `id`. */
+const drawnOf = (drawn: ReadonlyMap<string, VideoDraws>, id: string): VideoDraws =>
+  drawn.get(id) ?? fault(`the check did not draw ${id}`, "report it");
 
 /** The files of the site of `folder` (ADR 04), as the site crate lists them: the page, a
  * page for each video, the site list (`site-<hash>.json`), the bundle of each video and, with the
@@ -242,7 +229,7 @@ async function siteFiles(
     const cues = script.right.script;
     const clips = project.clips();
     if (clips._tag === "Left") throw new Problems(clips.left);
-    const formulas = await formulasOf(capabilities, project, cues);
+    const { formulas } = drawnOf(options.drawn, project.id);
     read.set(project.id, { clips: clips.right, formulas, script: videoScript(cues) });
   }
   const videos: SiteSourceVideo[] = projects.map((project) => {
@@ -346,20 +333,23 @@ function filesOf(
 }
 
 /** The narration step and the mix step of `projects` (`mix.listed` has their sentences): what the mix step wrote into
- * `mix.folder`. The narrator of the CLI keeps the speech, so the mix step gets it from there. */
+ * `mix.folder`. The narrator of the CLI keeps the speech, and the check drew the thumbnails (`drawn`), so the mix step
+ * gets them from there. */
 async function narrateAndMix(
   capabilities: Capabilities<
     AssetsCapability | FsCapability | LogCapability | NarratorCapability | RunStorageCapability
   >,
   { listed, folder }: MixInputs,
   projects: readonly LocalVideo[],
+  drawn: ReadonlyMap<string, VideoDraws>,
 ): Promise<MixedFiles & { folder: string }> {
   await narrateSite(capabilities, listed);
   const kept: SpeechOf = (voice, language) => {
     const narrator = capabilities.narrator.of(voice, language);
     return (sentence) => narrator.speak(sentence);
   };
-  return { ...(await mixSite(capabilities, projects, kept, folder)), folder };
+  const thumbnailOf: ThumbnailOf = ({ id }) => Promise.resolve(drawnOf(drawn, id).thumbnail);
+  return { ...(await mixSite(capabilities, projects, kept, thumbnailOf, folder)), folder };
 }
 
 /** `aula build`: writes the files of the site of the folder (`siteFiles`) into `out`: what the
@@ -378,7 +368,7 @@ async function writeSite(
   >,
   options: BuildArguments,
 ): Promise<SiteBuilt> {
-  const { folder, resolved, out, base, copyCdn: copyCdnValue = false } = options;
+  const { folder, resolved, out, base, drawn, copyCdn: copyCdnValue = false } = options;
   const copyCdn = copyCdnValue ?? false;
   if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) {
     throw wrongArgument(`${folder} is not a folder`, "give the folder of an aula.json");
@@ -393,7 +383,8 @@ async function writeSite(
     base,
     copyCdn,
     host: options.host ?? { tag: "static-host" },
-    mixed: options.mix && (await narrateAndMix(capabilities, options.mix, resolved.projects)),
+    mixed: options.mix && (await narrateAndMix(capabilities, options.mix, resolved.projects, drawn)),
+    drawn,
   });
   const ready = new Map(
     await Promise.all(
@@ -430,7 +421,7 @@ async function writeSite(
 
 /** The options of `aula build <out>` from the command line: the site, and the optional cloud
  * options. Each cloud option is independent of the others. */
-export interface BuildOptions extends Omit<BuildArguments, "mix" | "resolved"> {
+export interface BuildOptions extends Omit<BuildArguments, "drawn" | "mix" | "resolved"> {
   readonly prebuilt: boolean;
   readonly jsonMetadata?: string | null | undefined;
   readonly thumbnails?: string | null | undefined;
@@ -462,9 +453,9 @@ async function playerNames(capabilities: Capabilities<FsCapability>): Promise<Pl
   return parsed.data;
 }
 
-/** Reads the JSON snapshot file that the check wrote, or gives a defect of aula. */
-async function readSnapshot(capabilities: Capabilities<FsCapability>, file: string): Promise<Snapshot> {
-  const json = parseJson(await capabilities.fs.readFile(file, "utf8"));
+/** The snapshot of the JSON `snapshot` that the check made, or a defect of aula. */
+function readSnapshot(snapshot: string): Snapshot {
+  const json = parseJson(snapshot);
   if (json._tag === "Left") fault(`the snapshot of the check is not JSON: ${json.left.message}`, "report it");
   const parsed = ContractParsers.Snapshot.safeParse(json.right);
   if (!parsed.success) fault(`the snapshot of the check is not one: ${printErrors(parsed.errors)}`, "report it");
@@ -500,35 +491,28 @@ async function writeMetadata(
 }
 
 /** `aula build <out>`: checks the repository, then writes the site. Each cloud option adds one
- * step. Without them, the command works as a plain site. With `--json-metadata`, a check error
- * or a thumbnail that cannot be drawn writes `result: "failed"` and the command is still true. */
+ * step. Without them, the command works as a plain site. With `--json-metadata`, a check error writes
+ * `result: "failed"` and the command is still true. The check draws each chapter and each thumbnail one time and gives
+ * what it learned to the steps after it: only the mix step draws again, on the clock of each voice (ADR 63). */
 export async function runBuild(capabilities: BuildCapabilities, cwd: string, options: BuildOptions): Promise<boolean> {
   const aula = await cliVersion(capabilities);
   const jsonMetadata = options.jsonMetadata;
   const thumbnails = options.thumbnails;
-  const wantScenes = jsonMetadata != null || thumbnails != null;
   await using work = await tempFolder(capabilities, path.join(capabilities.env.temp, "aula-site-"));
-  const headSnapshot = wantScenes && jsonMetadata != null ? path.join(work.path, "snapshot.json") : null;
-  const scenes = new Map<string, SceneFile>();
-  const findings: CheckFinding[] = [];
   const elapsed = (start: number): number => Math.max(0, Math.round(capabilities.clock.now() - start));
 
   let start = capabilities.clock.now();
-  const ok = await checkRepository(
-    capabilities,
-    cwd,
-    options.folder,
-    [],
-    false,
-    undefined,
-    !wantScenes,
-    headSnapshot,
-    jsonMetadata == null ? undefined : findings,
-    wantScenes ? scenes : undefined,
-    options.prebuilt,
-  );
+  const found = await checkRepository(capabilities, cwd, {
+    folder: options.folder,
+    only: [],
+    json: false,
+    site: jsonMetadata == null && thumbnails == null,
+    snapshot: jsonMetadata != null,
+    prebuilt: options.prebuilt,
+  });
   const check = elapsed(start);
-  const warnings = buildWarnings(findings);
+  if (found._tag === "Left" && jsonMetadata == null) throw new Problems(found.left);
+  const checked = found._tag === "Left" ? { ok: false as const, findings: loadFindings(found.left) } : found.right;
   const fail = async (errors: readonly Finding[]): Promise<boolean> => {
     if (jsonMetadata == null) return false;
     await writeMetadata(capabilities, jsonMetadata, {
@@ -536,12 +520,13 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
       aula,
       result: "failed",
       errors,
-      warnings,
+      warnings: buildWarnings(checked.findings),
       times: { check },
     });
     return true;
   };
-  if (!ok) return fail(buildErrors(findings));
+  if (!checked.ok) return fail(buildErrors(checked.findings));
+  const { drawn } = checked;
 
   start = capabilities.clock.now();
   const resolved = await resolveRepositoryProjects(capabilities, "build", options.folder);
@@ -552,6 +537,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
     ...options,
     resolved: resolved.right,
     mix: options.prebuilt && listed != null ? { listed, folder: path.join(work.path, "mix") } : null,
+    drawn,
     insideRepository: jsonMetadata != null,
     host: jsonMetadata == null ? null : { tag: "cloud", val: HOST_FILE },
   });
@@ -559,34 +545,22 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   if (thumbnails != null) {
     await capabilities.fs.mkdir(thumbnails, { recursive: true });
     for (const video of built.videos) {
-      const scene = scenes.get(video.id);
-      if (scene == null) {
-        const missing: Finding = {
-          video: video.id,
-          chapterNumber: null,
-          message: `the thumbnail of ${video.id} cannot be drawn`,
-          fix: "fix the thumbnail of the video",
-        };
-        if (jsonMetadata != null) return fail([missing]);
-        capabilities.log.err(missing.message);
-        return false;
-      }
       const file = path.join(thumbnails, `${video.id}.png`);
-      const drawn = path.join(work.path, `${video.id}.scene`);
-      await writeScene(capabilities, drawn, scene);
-      await capabilities.fs.writeFile(file, await capabilities.draw.firstFrame(drawn));
+      const scene = path.join(work.path, `${video.id}.scene`);
+      await writeScene(capabilities, scene, drawnOf(drawn, video.id).thumbnail);
+      await capabilities.fs.writeFile(file, await capabilities.draw.firstFrame(scene));
       thumbnailPaths.set(video.id, file);
     }
   }
 
   if (jsonMetadata != null && listed != null) {
-    const snapshot = await readSnapshot(capabilities, headSnapshot ?? fault("no snapshot of the check", "report it"));
+    const snapshot = readSnapshot(checked.snapshot ?? fault("no snapshot of the check", "report it"));
     const { cacheNumbers, cues, picks } = listed;
     const metadata: BuildMetadata = {
       contract: CONTRACT,
       aula,
       result: "built",
-      warnings,
+      warnings: buildWarnings(checked.findings),
       times: {
         check,
         site: elapsed(start),

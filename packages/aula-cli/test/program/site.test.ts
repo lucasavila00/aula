@@ -4,6 +4,8 @@
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
+import type { BuildBuilt } from "aula-engine/contract";
+import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
@@ -205,6 +207,68 @@ test(
   },
 );
 
+/** A chapter with no formula that prints a line each time its move runs. */
+const COUNTED = `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
+export default AulaChapter({
+  id: "one",
+  heading: say\`One\`,
+  metaphor: "a square",
+  camera: "off",
+  timeline: () => [
+    paragraph({}, {}),
+    say\`Vello draws a square.\`,
+    show\`a square fades in\`\`25%\`((s) => {
+      console.log("#move");
+      s.play(m.FadeIn(m.Square()));
+    }),
+  ],
+});
+`;
+
+// The output of a command is the same when it draws a chapter two times, so this test counts (#2970). The video has no
+// formula: a search for one goes through every chapter of such a video. A command runs the moves one time in order with
+// no clock, and one time for each clock that it needs.
+test(
+  "a command draws a chapter one time for each clock, and its thumbnail one time",
+  {
+    tags: ["program"],
+    timeout: 180_000,
+  },
+  async () => {
+    await using written = await writtenRepository({
+      "aula.json": aulaJson({}),
+      "theme.ts": 'export default { narration: { narrator: "aula/george", prebuiltVoices: ["aula/george"] } };\n',
+      "index.ts": videoModule("one", ONE_CHAPTER),
+      "chapter.ts": COUNTED,
+      "thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";
+export default AulaThumbnail(() => {
+  console.log("#thumbnail");
+  return m.Circle();
+});
+`,
+    });
+    const draws = async (...args: string[]): Promise<{ move: number; thumbnail: number }> => {
+      const { code, stdout, stderr } = await written.run(args);
+      expect({ code, stderr }).toEqual({ code: 0, stderr: "" });
+      const count = (line: string): number => stdout.split("\n").filter((one) => one === line).length;
+      return { move: count("#move"), thumbnail: count("#thumbnail") };
+    };
+    // The order, and the predicted clock.
+    expect(await draws("check")).toEqual({ move: 2, thumbnail: 1 });
+    expect(await draws("build", written.at("site"))).toEqual({ move: 2, thumbnail: 1 });
+    const metadata = written.at("aula-build.json");
+    expect(await draws("build", written.at("host"), "--json-metadata", metadata)).toEqual({ move: 2, thumbnail: 1 });
+    // The mix step draws on the clock of each prebuilt voice too: this video has one.
+    expect(await draws("build", written.at("prebuilt"), "--prebuilt")).toEqual({ move: 3, thumbnail: 1 });
+    // A process of its own, on checked code: only the clock of the voice.
+    const built: BuildBuilt = JSON.parse(await fs.readFile(metadata, "utf8"));
+    await fs.writeFile(written.at("missing.json"), JSON.stringify(await siteSpeech(built)));
+    const narrate = ["narrate", written.at("missing.json"), written.at("speech"), "--narrator-url", "http://127.0.0.1"];
+    expect((await written.run(narrate)).code).toBe(0);
+    expect(await draws("mix", written.at("speech"), written.at("mix"))).toEqual({ move: 1, thumbnail: 1 });
+  },
+);
+
 test(
   "a site that aula cannot build is an error, and the old site stays",
   { tags: ["program"], timeout: 120_000 },
@@ -239,27 +303,38 @@ test(
     await written.write({ "index.ts": series(["one"]), "aula.json": aulaJson({}) });
     await fs.writeFile(path.join(out, "site-deadbeef.json"), JSON.stringify({ _tag: "Right", right: { videos: [] } }));
     await build(out);
+    // A thumbnail that throws.
+    await written.write({
+      "one/thumbnail.ts":
+        'import { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.Circle({ radius: Number.NaN }));\n',
+    });
+    await build(out);
     expect(errors.join("\n\n")).toMatchInlineSnapshot(`
-    "two/index.ts
-      3:16 error[id-duplicate]: two parts of the site have the id "one": the video "The video one" and the video "The video one"
-           fix: list each video and each series one time, and give each one its own id: the id is its URL
-    exit 1
+      "two/index.ts
+        3:16 error[id-duplicate]: two parts of the site have the id "one": the video "The video one" and the video "The video one"
+             fix: list each video and each series one time, and give each one its own id: the id is its URL
+      exit 1
 
-    repository: 2 videos, 0 errors, 0 warnings, 0 open moves, 0 notes
-    error[wrong-argument]: the output folder and the repository folder hold each other
-    fix: give an output folder that is outside the repository folder
-    exit 1
+      repository: 2 videos, 0 errors, 0 warnings, 0 open moves, 0 notes
+      error[wrong-argument]: the output folder and the repository folder hold each other
+      fix: give an output folder that is outside the repository folder
+      exit 1
 
-    repository: 2 videos, 0 errors, 0 warnings, 0 open moves, 0 notes
-    error[wrong-argument]: video "two" starts with "phonon/hugh", but the site bundles only the voices in bundle.voices of aula.json, and "phonon/hugh" is not there
-    fix: add "phonon/hugh" to bundle.voices of aula.json
-    exit 1
+      repository: 2 videos, 0 errors, 0 warnings, 0 open moves, 0 notes
+      error[wrong-argument]: video "two" starts with "phonon/hugh", but the site bundles only the voices in bundle.voices of aula.json, and "phonon/hugh" is not there
+      fix: add "phonon/hugh" to bundle.voices of aula.json
+      exit 1
 
-    one: 0 errors, 0 warnings, 0 open moves, 0 notes
-    error[site-bundle]: the site list in the output folder does not list its files
-    fix: remove the output folder, then run \`aula build\` again
-    exit 1"
-  `);
+      one: 0 errors, 0 warnings, 0 open moves, 0 notes
+      error[site-bundle]: the site list in the output folder does not list its files
+      fix: remove the output folder, then run \`aula build\` again
+      exit 1
+
+      one/thumbnail.ts
+        2:38 error[bad-argument]: video one, thumbnail: Circle: radius must be a finite number; got the number NaN
+      one: 1 errors, 0 warnings, 0 open moves, 0 notes
+      exit 1"
+    `);
     expect(await fs.readdir(out)).toEqual(["old", "site-deadbeef.json"]);
   },
 );

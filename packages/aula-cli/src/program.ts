@@ -239,18 +239,20 @@ export async function runCommand(
   }
   if (command === "check") {
     const options = checkOptions(cwd, args);
-    return (await checkRepository(
-      capabilities,
-      cwd,
-      options.repository,
-      options.only,
-      options.json,
-      options.video,
-      undefined,
-      options.snapshot,
-    ))
-      ? 0
-      : 1;
+    const checked = await checkRepository(capabilities, cwd, {
+      folder: options.repository,
+      only: options.only,
+      json: options.json,
+      videoId: options.video,
+      site: false,
+      snapshot: options.snapshot != null,
+      prebuilt: false,
+    });
+    if (checked._tag === "Left") throw new Problems(checked.left);
+    if (!checked.right.ok) return 1;
+    const { snapshot } = checked.right;
+    if (options.snapshot != null && snapshot != null) await capabilities.fs.writeFile(options.snapshot, snapshot);
+    return 0;
   }
   if (command === "diff") {
     const options = diffOptions(cwd, args);

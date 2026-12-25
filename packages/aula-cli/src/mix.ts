@@ -49,6 +49,9 @@ type MixCapabilities = Capabilities<AssetsCapability | FsCapability | LogCapabil
 /** Gives the speech of a sentence by a voice. */
 export type SpeechOf = (voice: string, language: NarrationLanguage) => Narrator["speak"];
 
+/** Gives the scene of the thumbnail of a video. */
+export type ThumbnailOf = (project: LocalVideo) => Promise<SceneFile>;
+
 /** What `mixSite` wrote: the name of each file, and the record of each video. */
 export interface MixedFiles {
   files: string[];
@@ -79,6 +82,7 @@ export async function mixSite(
   capabilities: MixCapabilities,
   projects: readonly LocalVideo[],
   speech: SpeechOf,
+  thumbnailOf: ThumbnailOf,
   folder: string,
 ): Promise<MixedFiles> {
   const { engine, catalog, music, site, tts } = await getEngineMemoized(capabilities);
@@ -105,10 +109,6 @@ export async function mixSite(
     if (read._tag === "Left") throw new Problems(read.left);
     const { script } = read.right;
     const texts = paragraphsOf(script);
-    const module = await project.thumbnailModule();
-    if (module._tag === "Left") throw new Problems(module.left);
-    const thumbnail = project.thumbnail(module.right);
-    if (thumbnail._tag === "Left") throw new Problems(thumbnail.left);
     const slideTexts: (SavedScene | null | undefined)[] = [];
     for (const own of texts) slideTexts.push(own.length > 0 ? await writeScene(project.slideTexts(own)) : null);
     const markdown = videoMarkdown(
@@ -204,7 +204,7 @@ export async function mixSite(
         end: video.end.seconds,
       };
     }
-    const saved = { thumbnail: await writeScene(thumbnail.right), times };
+    const saved = { thumbnail: await writeScene(await thumbnailOf(project)), times };
     const { narrator } = project;
     videos[project.id] = {
       files: [...names],
@@ -214,6 +214,15 @@ export async function mixSite(
   }
   return { files: [...files], mix: { videos } };
 }
+
+/** Draws the thumbnail of `project`. */
+const drawThumbnail: ThumbnailOf = async (project) => {
+  const module = await project.thumbnailModule();
+  if (module._tag === "Left") throw new Problems(module.left);
+  const drawn = project.thumbnail(module.right);
+  if (drawn._tag === "Left") throw new Problems(drawn.left);
+  return drawn.right.scene;
+};
 
 /** `aula mix <speech> <out>`: the files of `mixSite` for the repository `folder`, and `mix.json`, the
  * record for the host. `speech` has the speech of each sentence, as `aula narrate` writes it: a file that is not there
@@ -241,7 +250,7 @@ export async function mix(
       return fault(`${speech} has no speech of "${sentence.plain}" by ${voice}`, "make it with aula narrate");
     return tts.readSpeech(await capabilities.fs.readFile(file));
   };
-  const made = await mixSite(capabilities, resolved.right.projects, stored, out);
+  const made = await mixSite(capabilities, resolved.right.projects, stored, drawThumbnail, out);
   await capabilities.fs.writeFile(path.join(out, MIX_FILE), `${JSON.stringify(made.mix)}\n`);
   capabilities.log.out(`aula mix: ${String(made.files.length)} files`);
 }

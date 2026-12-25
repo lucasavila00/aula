@@ -24,23 +24,20 @@ import {
 /** The capabilities of the entry that opens an aula run. */
 export type RunCapabilities = Capabilities<AssetsCapability | RunStorageCapability | TexCapability>;
 
-/** The parts of a video whose code a run runs: its chapters (with the title card), and its thumbnail. */
-export type VideoPart = "chapters" | "thumbnail";
+/** One pass over the code of a chapter or of a thumbnail. */
+interface Pass {
+  /** True when its code made a formula (`m.MathTex`, `m.Tex` and what uses them), or a module did when it loaded. */
+  formula: boolean;
+}
 
-/** The key of `part` of the video `id` in `OpenRun.formulas`. */
-const partKey = (id: string, part: VideoPart): string => `${part}:${id}`;
-
-/** The key of a formula that no part drew: a module made it when it loaded. */
-const MODULE = "module";
-
-/** The open run: its bag, its engine, its project lexicons, the part whose code runs now, the parts
- * that drew a formula, how many `videoRun` calls hold it, and the numbers of `randomColor` (seed 0). */
+/** The open run: its bag, its engine, its project lexicons, the pass that runs now, whether a module made a formula
+ * when it loaded, how many `videoRun` calls hold it, and the numbers of `randomColor` (seed 0). */
 interface OpenRun {
   readonly capabilities: RunCapabilities;
   readonly engine: ReturnType<typeof getEngine>;
   readonly lexicon: (video: LexiconOf) => ProjectLexicon;
-  part: string | undefined | null;
-  readonly formulas: Set<string>;
+  pass: Pass | undefined | null;
+  formula: boolean;
   open: number;
   readonly random: () => number;
 }
@@ -69,8 +66,8 @@ export async function videoRun(
     capabilities,
     engine: given,
     lexicon: (video) => getLexiconMemoized(capabilities, video),
-    part: null,
-    formulas: new Set(),
+    pass: null,
+    formula: false,
     open: 0,
     random: seededRandom(0),
   };
@@ -107,29 +104,24 @@ export const runLexicon = (video: LexiconOf): ProjectLexicon => currentRun().lex
 /** The lexicon of a chapter that is only drawn (`getWrittenLexiconMemoized`). */
 export const writtenLexicon = (): ProjectLexicon => getWrittenLexiconMemoized(currentRun().capabilities);
 
-/** The MathJax client of the open run, for a formula of the part whose code runs now. */
+/** The MathJax client of the open run, for a formula of the pass that runs now. */
 export function runTex(): TexClient {
-  const { capabilities, formulas, part } = currentRun();
-  formulas.add(part ?? MODULE);
-  return getTex(capabilities);
+  const open = currentRun();
+  (open.pass ?? open).formula = true;
+  return getTex(open.capabilities);
 }
 
-/** Marks the code that runs until the end of the scope (`using`) as the code of `part` of the video `id`. */
-export function runPart(id: string, part: VideoPart): Disposable {
+/** Opens a pass: the code that runs until the end of the scope (`using`) is its code. */
+export function openPass(): Pass & Disposable {
   const open = currentRun();
-  open.part = partKey(id, part);
-  return {
+  const pass = {
+    formula: open.formula,
     [Symbol.dispose]: () => {
-      open.part = null;
+      open.pass = null;
     },
   };
-}
-
-/** True when the code of `part` of the video `id` drew a formula in the open run (`m.MathTex`, `m.Tex` and
- * what uses them). A formula that a module made when it loaded counts for each video. */
-export function drewFormula(id: string, part: VideoPart): boolean {
-  const { formulas } = currentRun();
-  return formulas.has(partKey(id, part)) || formulas.has(MODULE);
+  open.pass = pass;
+  return pass;
 }
 
 /** The next number of `randomColor` in the open run, from 0 to 1. */

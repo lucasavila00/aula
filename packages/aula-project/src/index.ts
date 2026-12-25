@@ -25,6 +25,7 @@ export type { EsbuildCapability } from "./bundler.ts";
 export { partFindings, repositoryFacts } from "./parts.ts";
 export { slideTextFrame, slideTextScene } from "./slide-text.ts";
 export { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
+export type { DrawnThumbnail } from "./thumbnail.ts";
 export { Parsers } from "./parsers.ts";
 export { PoolFailure, browserSize, createPool, phononWorkers, serveTasks, transferables } from "./pool.ts";
 export type { ParentMessage, Pool, RunOptions, TaskRef, WorkerMessage } from "./pool.ts";
