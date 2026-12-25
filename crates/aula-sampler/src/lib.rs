@@ -71,7 +71,8 @@
 //! - `saved_loading() -> 0 or 1`: whether a request is in work.
 //! - `saved_take(file) -> len`: the bytes of a loaded scene or picture, at `saved_bytes_ptr()`.
 //! - `saved_make() -> n`: makes the next piece of the sound: its `n` samples (`f32`) are at `saved_piece_ptr()`, its index is
-//!   `saved_piece_index()` and its first sample is `saved_piece_start()`. 0 when no piece can be made now.
+//!   `saved_piece_index()` and its first sample is `saved_piece_start()`. 0 when no piece can be made now. A negative number is an
+//!   error: a file is not a sound.
 //!
 //! The pointers are byte addresses in the module's memory. The memory can grow only in `stage`,
 //! `load`, `plan`, `texture` and the `saved` functions: after them, the caller makes its views of the memory again.
@@ -624,10 +625,13 @@ pub extern "C" fn saved_bytes_ptr() -> u32 {
 
 /// Makes the next piece of the sound: the number of its samples.
 #[unsafe(no_mangle)]
-pub extern "C" fn saved_make() -> u32 {
-    with(|s| {
-        s.piece = saved(s, SavedVideo::make);
-        s.piece.as_ref().map_or(0, |piece| piece.samples.len() as u32)
+pub extern "C" fn saved_make() -> i32 {
+    with(|s| match saved(s, SavedVideo::make) {
+        Ok(piece) => {
+            s.piece = piece;
+            s.piece.as_ref().map_or(0, |piece| piece.samples.len() as i32)
+        }
+        Err(error) => status(s, Err(error)),
     })
 }
 

@@ -4,7 +4,7 @@
 use aula_contract::VideoTimes;
 use aula_stage::mix::{self, ChapterMix, Part, Sound};
 use aula_stage::music::{Bed, Chapter, Mix, Stem};
-use aula_stage::saved;
+use aula_stage::sound;
 use aula_stage::timeline::{CuePlace, sounds};
 
 use crate::bindings::aula::engine::types::Diagnostic;
@@ -64,8 +64,8 @@ impl Guest for Component {
         aula_media::float_wav(&samples, rate)
     }
 
-    fn sound_file(samples: Vec<f32>) -> MixedFile {
-        mixed_file(saved::bytes(&samples))
+    fn sound_file(samples: Vec<f32>) -> Result<MixedFile, Diagnostic> {
+        run(|| Ok(mixed_file(sound::encode(&samples).map_err(fail)?)))
     }
 
     fn saved_scene(scene: Vec<u8>) -> MixedFile {

@@ -451,7 +451,9 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
         let url = format!("{root}aula-mix/{sound}");
         let (status, _, sound) = install.get(&url, &cookie).await;
         assert_eq!(status, StatusCode::OK);
-        assert!(sound.len() as u64 >= 2 * chapter["samples"].as_u64().unwrap());
+        // Opus packets of 480 samples and 240 bytes, after a pre-skip of 156 samples.
+        let samples = chapter["samples"].as_u64().unwrap() + chapter["tail"].as_u64().unwrap();
+        assert_eq!(sound.len() as u64, (156 + samples).div_ceil(480) * 240);
         assert_eq!(install.get(&url, &[]).await.0, StatusCode::FORBIDDEN);
         // The player asks for a part.
         let (status, headers, part) =
