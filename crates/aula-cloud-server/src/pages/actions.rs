@@ -408,10 +408,11 @@ pub async fn show_warnings(
     _: Request,
     body: ShowWarnings,
 ) -> Result<Reply, Reply> {
-    let ShowWarnings { address, commit, n, cursor } = body;
+    let ShowWarnings { address, commit, n, group, cursor } = body;
+    let group = whole(group).ok_or_else(|| bad("group is a place in the groups"))?;
     let address = view.project(&address).await?.address.to_string();
     let path = BuildPath { address, commit, n };
-    let page = build_page(&view, &path, cursor.as_deref()).await?;
+    let page = build_page(&view, &path, group, cursor.as_deref()).await?;
     Ok(page_at(&aula_cloud_contract::BUILD, &path, &(), &page))
 }
 

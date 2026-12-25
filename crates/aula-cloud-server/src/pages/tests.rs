@@ -514,6 +514,12 @@ async fn a_project_with_a_version_and_a_draft() {
     let log = format!("/projects/finance/builds/{second}/1/log");
     let links = json!([log, format!("{log}.txt")]);
     assert_eq!(json!([props["build"]["log"], props["build"]["rawLog"]]), links);
+    let built = &props["build"]["videos"][0];
+    assert_eq!(
+        json!([built["title"], built["chapters"], built["seconds"]]),
+        json!(["Bonds", 2, 11.5])
+    );
+    assert_eq!(props["newest"], json!(null));
 
     // The video links.
     let (_, props) = install.page("/r/finance/bonds/").await;
@@ -646,6 +652,15 @@ async fn a_project_with_a_version_and_a_draft() {
             assert_eq!(&install.page(&path).await.1["bar"]["up"], up, "{path}");
         }
     }
+
+    // The page of a build in code mode has the review of its open draft, and the newest build of the draft.
+    let props = install.page(&build(&second)).await.1;
+    assert_eq!(props["bar"]["draft"]["href"], "/projects/finance/drafts/ana/more-bonds");
+    assert_eq!(props["newest"], json!(null));
+    install.passed("ana/more-bonds", &third, "2026-12-04T10:00:00.000Z", json!([])).await;
+    let props = install.page(&build(&second)).await.1;
+    let newest = json!({ "commit": third, "n": 1, "state": "passed", "subject": "third" });
+    assert_eq!(props["newest"], newest);
 
     // An archived project is gone.
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;

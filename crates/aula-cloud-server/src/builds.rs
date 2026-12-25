@@ -3,10 +3,12 @@
 //!
 //! `follow` gives a new commit its first build. `retry` gives a commit its next one.
 
+use std::cmp::Reverse;
+use std::collections::BTreeMap;
 use std::pin::pin;
 use std::sync::Arc;
 
-use aula_cloud_contract::Page;
+use aula_cloud_contract::{Page, WarningCount};
 use aula_contract::Finding;
 use aula_git_server::{CommitId, Version};
 use sqlx::SqliteConnection;
@@ -148,6 +150,24 @@ pub fn warnings(
     page(cursor, size, kept.clone().count(), |range| {
         kept.skip(range.start).take(range.len()).cloned().collect()
     })
+}
+
+/// How many warnings have each video and rule, most first.
+pub fn summary_of(warnings: &[Finding]) -> Vec<WarningCount> {
+    let mut counts = BTreeMap::new();
+    for Finding { video, rule, .. } in warnings {
+        *counts.entry((video, rule)).or_default() += 1;
+    }
+    let mut summary: Vec<_> = counts
+        .into_iter()
+        .map(|((video, rule), count)| WarningCount {
+            video: video.clone(),
+            rule: rule.clone(),
+            count,
+        })
+        .collect();
+    summary.sort_by_key(|one| Reverse(one.count));
+    summary
 }
 
 /// Why the ended build `build` with the result `result` has no site ([`End::errors`]). A build with no result has the
@@ -292,7 +312,7 @@ async fn start(
     let (commit, platform) = (order.commit.as_str(), by.column());
     // It reads before it writes: no other write can come between the two.
     let mut change = server.database.begin_with("BEGIN IMMEDIATE").await?;
-    let refused = over_limit(server, &mut change, by.person, commit).await?;
+    let refused = over_limit(server, &mut change, by.person).await?;
     let state = if refused.is_some() { "refused" } else { "queued" };
     let error = refused.as_ref().map(ToString::to_string);
     let error = error.as_deref().and_then(|error| error.lines().next());
@@ -359,7 +379,6 @@ async fn over_limit(
     server: &Server,
     change: &mut SqliteConnection,
     person: &PersonId,
-    commit: &str,
 ) -> Result<Option<Finding>, Failure> {
     let most = server.settings.limits.builds_per_person_per_hour.get();
     let hour = sqlx::query!(
@@ -376,10 +395,8 @@ async fn over_limit(
     let builds = if most == 1 { "build" } else { "builds" };
     Ok(Some(Finding::text(format!(
         "Build limit reached: {most} {builds} in one hour (buildsPerPersonPerHour) for {}.\n\
-         The commit {} was not built. After {}, push a new commit to build it:\n\
-         git commit --allow-empty -m \"Build again\" && git push",
+         The build did not start. Retry it after {} UTC.",
         server.email_of(person).await?,
-        &commit[..7],
         hour.after.unwrap_or_default(),
     ))))
 }
