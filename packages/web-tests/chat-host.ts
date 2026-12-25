@@ -66,7 +66,7 @@ const textOf = (content: Content | null | undefined): string =>
   (content ?? []).map((block) => block.text ?? "").join("\n");
 
 /** What the view asked of the host. */
-export interface HostLog {
+interface HostLog {
   /** The URL of each `ui/open-link`. */
   readonly opened: string[];
   /** Each `tools/call`, with its result. */

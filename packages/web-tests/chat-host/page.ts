@@ -53,6 +53,8 @@ bridge.onopenlink = async ({ url }) => {
   await window.hostOpenLink(url);
   return {};
 };
+// The one handler of the request `ui/message`, not a listener of an event.
+// oxlint-disable-next-line unicorn/prefer-add-event-listener
 bridge.onmessage = async (message) => {
   await window.hostMessage(message);
   if (chat.holdsMessages) {
