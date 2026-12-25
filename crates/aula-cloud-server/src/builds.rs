@@ -1,7 +1,8 @@
 //! The builds of a commit: what makes a row of `builds`. `queue.rs` runs the builds.
 //! `docs/adr/39-cloud-build-states.md` has the states.
 //!
-//! `follow` gives a new commit its first build. `retry` gives a commit its next one.
+//! `follow` gives a new commit its first build. `retry` gives a commit its next one. `stop` ends a build, and `restart`
+//! does the two.
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
@@ -224,6 +225,49 @@ pub async fn retry(
     if start(server, order, by, Cause::Retried, None).await? { Ok(Ok(next)) } else { old() }
 }
 
+/// Stops `build`, when it waits or runs.
+pub async fn stop(server: &Server, build: &Build, by: Actor<'_>) -> Result<(), Failure> {
+    let mut change = server.database.begin().await?;
+    if let Some(result) = queue::stop(&mut change, build, by).await? {
+        change.commit().await?;
+        queue::tell_end(&build.id, &result);
+    }
+    Ok(())
+}
+
+/// Stops `build` of `project`, when it waits or runs, and starts the next one: its id, or why nothing changed. The next one
+/// counts for the hour of the person.
+pub async fn restart(
+    server: &Server,
+    project: &Unarchived<Project>,
+    build: &Build,
+    by: Actor<'_>,
+) -> Result<Result<BuildId, String>, Failure> {
+    let mut change = server.database.begin().await?;
+    let Some(result) = queue::stop(&mut change, build, by).await? else {
+        return Ok(Err("this build ended: load its page again".to_owned()));
+    };
+    let order = Order {
+        project: project.id.clone(),
+        branch: build.branch.clone(),
+        commit: CommitId::parse(&build.commit).ok_or("a build has a wrong commit")?,
+        n: build.n + 1,
+    };
+    let next = order.id();
+    let refused = match insert(server, &mut change, order, by, Cause::Retried, None).await? {
+        Some(Queued::Waits) => None,
+        Some(Queued::Refused(refused)) => refused.end.errors().first().map(ToString::to_string),
+        None => return Err(format!("the build {} has a newer one", build.id.key()).into()),
+    };
+    if let Some(why) = refused {
+        return Ok(Err(format!("{why}\nBuild {} continues.", build.n)));
+    }
+    change.commit().await?;
+    queue::tell_end(&build.id, &result);
+    server.queue.notify_one();
+    Ok(Ok(next))
+}
+
 /// Gives the commit of `main` of `version` the build of the draft that it published: the two commits have the same
 /// tree. The same transaction closes the comments that the draft fixes, and makes the keys of the videos.
 async fn copy_to_main(
@@ -296,9 +340,14 @@ pub async fn ended(server: &Server, id: &BuildId) -> Result<Build, Failure> {
     }
 }
 
-/// Puts the build in the queue, when it is the next build of its commit and each other one is ended. Over the
-/// hourly limit of the person, it ends as refused. Gives whether the build has its row. A new draft gets the name
-/// `name` with it.
+/// What a new build does.
+enum Queued {
+    Waits,
+    /// The person is over the hourly limit.
+    Refused(BuildResult),
+}
+
+/// Puts the build in the queue (`insert`). Gives whether the build has its row.
 async fn start(
     server: &Server,
     order: Order,
@@ -307,9 +356,32 @@ async fn start(
     name: Option<&str>,
 ) -> Result<bool, Failure> {
     let id = order.id();
-    let (commit, platform) = (order.commit.as_str(), by.column());
     let mut change = server.database.begin().await?;
-    let refused = over_limit(server, &mut change, by.person).await?;
+    let Some(queued) = insert(server, &mut change, order, by, cause, name).await? else {
+        return Ok(false);
+    };
+    change.commit().await?;
+    match queued {
+        Queued::Refused(refused) => queue::tell_end(&id, &refused),
+        Queued::Waits => server.queue.notify_one(),
+    }
+    Ok(true)
+}
+
+/// Writes the row of the build, when it is the next build of its commit and each other one is ended. Over the
+/// hourly limit of the person, it ends as refused. `None`: the build has no row. A new draft gets the name
+/// `name` with it.
+async fn insert(
+    server: &Server,
+    change: &mut PgConnection,
+    order: Order,
+    by: Actor<'_>,
+    cause: Cause,
+    name: Option<&str>,
+) -> Result<Option<Queued>, Failure> {
+    let id = order.id();
+    let (commit, platform) = (order.commit.as_str(), by.column());
+    let refused = over_limit(server, change, by.person).await?;
     let state = if refused.is_some() { "refused" } else { "queued" };
     let error = refused.as_ref().map(ToString::to_string);
     let error = error.as_deref().and_then(|error| error.lines().next());
@@ -341,7 +413,7 @@ async fn start(
     .execute(&mut *change)
     .await?;
     if inserted.rows_affected() == 0 {
-        return Ok(false);
+        return Ok(None);
     }
     if let Some(name) = name {
         sqlx::query!(
@@ -359,14 +431,9 @@ async fn start(
         Cause::Moved if name.is_some() => Action::DraftCreated(draft),
         Cause::Moved => Action::DraftPushed(draft),
     };
-    record(&mut change, by, &action).await?;
-    log::write(&mut change, &id, news.lines()).await?;
-    change.commit().await?;
-    match refused {
-        Some(refused) => queue::tell_end(&id, &refused),
-        None => server.queue.notify_one(),
-    }
-    Ok(true)
+    record(change, by, &action).await?;
+    log::write(change, &id, news.lines()).await?;
+    Ok(Some(refused.map_or(Queued::Waits, Queued::Refused)))
 }
 
 /// Why the person `person` can start no build now, if they started `buildsPerPersonPerHour` in this hour. A build that
@@ -377,11 +444,13 @@ async fn over_limit(
     person: &PersonId,
 ) -> Result<Option<Finding>, Failure> {
     let most = server.settings.limits.builds_per_person_per_hour.get();
-    // Two starts at the same time do not count the same builds.
-    let email =
-        sqlx::query_scalar!("SELECT email FROM people WHERE id = $1 FOR UPDATE", person.key(),)
-            .fetch_one(&mut *change)
-            .await?;
+    // Two starts at the same time do not count the same builds. `NO KEY`: a new row that names the person does not wait.
+    let email = sqlx::query_scalar!(
+        "SELECT email FROM people WHERE id = $1 FOR NO KEY UPDATE",
+        person.key(),
+    )
+    .fetch_one(&mut *change)
+    .await?;
     let hour = sqlx::query!(
         r#"SELECT COUNT(*) AS "started!", MIN(queued_at) AS oldest
            FROM builds WHERE pushed_by = $1 AND moved_at IS DISTINCT FROM created_at

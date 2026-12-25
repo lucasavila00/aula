@@ -341,7 +341,7 @@ impl Install {
         self.row().await.id.clone()
     }
 
-    async fn project(&self) -> Unarchived<Project> {
+    pub async fn project(&self) -> Unarchived<Project> {
         self.row().await.open(&self.server).unwrap().unwrap()
     }
 

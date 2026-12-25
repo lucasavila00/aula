@@ -28,7 +28,7 @@ Code mode is off by default, and it usually stays off. A person turns it on in t
 | Commits | Nothing: no list, no count, no hash, and no link to a commit page | The commits of a draft or a version, and the page of each commit |
 | State of a build | Whether it runs, passed or failed | The build number, the commit that it built and its place in the queue |
 | Way up of a build | Its draft, or History for a version | The tab Builds of the project, in place of the draft |
-| Page of a build | The state, the errors and the warnings, the videos, **Ask agent** and **Retry** | The commit, the branch, the attempts, and each step with its time and its log |
+| Page of a build | The state, the errors and the warnings, the videos, **Ask agent**, and **Retry**, or **Stop** and **Restart** while the build is not ended | The commit, the branch, the attempts, and each step with its time and its log |
 
 ## Rules
 

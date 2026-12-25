@@ -274,6 +274,8 @@ routes! {
         SHOW_PROJECTS: "/actions/projects/show" (ShowProjects), Visitor;
         SET_LEVEL: "/actions/people/level" (SetLevel), Admin(Right::ChangeLevels);
         RETRY_BUILD: "/actions/build/retry" (RetryBuild), Person;
+        STOP_BUILD: "/actions/build/stop" (StopBuild), Person;
+        RESTART_BUILD: "/actions/build/restart" (RestartBuild), Person;
         SET_CODE_MODE: "/actions/code-mode" (SetCodeMode), Person;
         SET_SHOW_ARCHIVED: "/actions/archived-projects" (SetShowArchived), Admin(Right::ShowArchived);
         SIGN_OUT: "/actions/sign-out" (SignOut), Person;
