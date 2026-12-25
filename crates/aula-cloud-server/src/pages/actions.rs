@@ -11,7 +11,7 @@ use aula_cloud_contract::{
     TextErrors, ThreadChange, VideoPath, VideoQuery, WriteComment, WriteMessage, is_page,
 };
 use aula_diagnostic::plural;
-use aula_git_server::{CommitId, Error, Publish as Publishing};
+use aula_git_server::{CommitId, Publish as Publishing};
 use aula_inertia::{Reply, Request, failure, page_again, page_at, page_here, redirect};
 use axum::http::{HeaderMap, StatusCode};
 
@@ -23,14 +23,14 @@ use super::listed::home_page;
 use super::people::people_page;
 use super::projects::videos_page;
 use super::video::{VideoAt, no_video, video_page};
-use super::view::{Project, View, drafts_href, home, missing, project_href, reading};
+use super::view::{View, drafts_href, home, missing, project_href};
 use super::{Visitor, WebApp};
 use crate::activity::Actor;
 use crate::answer::Failure;
 use crate::builds::{self, Cause, Refused};
 use crate::comments::{ClosedPage, NewComment};
 use crate::levels::Allowed;
-use crate::projects::{Address, Owner, ProjectId};
+use crate::projects::{Address, Owner, Project, ProjectId};
 use crate::records::{Build, clean_name, current, newest};
 use crate::server::Server;
 use crate::threads::Write;
@@ -158,10 +158,9 @@ pub async fn rename_draft(
     if name.is_empty() {
         return Err(bad("a draft needs a name"));
     }
-    if project.refs.branch(branch).is_none() {
+    if !app.server.rename_draft(&project, branch, &name, &view.person.id).await? {
         return Err(missing("the project has no such draft"));
     }
-    app.server.rename_draft(&project, branch, &name, &view.person.id).await?;
     Ok(redirect(draft_href(&project.address, branch)))
 }
 
@@ -202,23 +201,21 @@ pub async fn publish(
     // until this version has its build.
     let _turn = server.threads.lock().await;
     let published = match server.open_threads(&project.id, &branch).await? {
-        0 => reading(|| server.repositories.publish(project.id.repository(), &publishing)),
-        open => Err(Error::Refused(format!(
+        0 => server.git.publish(&project.id, &publishing).await?,
+        open => Err(format!(
             "the draft has {}: close each one, then publish",
             plural(open, "open comment", "open comments")
-        ))),
+        )),
     };
     match published {
-        Ok(_) => {
-            if let Some(project) = server.unarchived_now(&project.id).await? {
-                let by = Actor::web(&view.person.id);
-                let followed = builds::follow(server, &project, "main", by, Cause::Moved).await?;
-                followed.map_err(Failure::from)?;
-            }
+        Ok(version) => {
+            let by = Actor::web(&view.person.id);
+            let copied =
+                builds::copy_to_main(server, &project.id, &version, by, Cause::Moved).await?;
+            copied.map_err(Failure::from)?;
             Ok(redirect(draft_href(&project.address, &branch)))
         }
-        Err(Error::Refused(why)) => refused_publish(&view, &project, branch, &why).await,
-        Err(Error::Failed(error)) => Err(error.into()),
+        Err(why) => refused_publish(&view, &project, branch, &why).await,
     }
 }
 
@@ -276,7 +273,7 @@ pub async fn write_comment(
     if text.is_empty() {
         return Ok(text_refused(back, "Write the comment.".to_owned()));
     }
-    let versions = project.versions()?;
+    let versions = app.server.versions(&project.id).await?;
     let commit = CommitId::parse(&commit).filter(|commit| version_at(&versions, commit).is_some());
     let commit = commit.ok_or_else(|| bad("a comment is on a published version"))?;
     let number = whole(number).ok_or_else(|| bad("number is the number of a sentence"))?;
@@ -519,11 +516,7 @@ pub async fn close(app: WebApp, view: View, _: Request, body: CloseDraft) -> Res
     let commit = CommitId::parse(&commit).ok_or_else(|| bad("Close needs the whole commit id"))?;
     match app.server.close_draft(&project, &branch, &commit, &view.person.id).await? {
         Ok(()) => Ok(redirect(drafts_href(&project.address))),
-        Err(Error::Refused(why)) => {
-            let why = format!("Close refused: {why}");
-            refused(&view, &project, branch, why).await
-        }
-        Err(Error::Failed(error)) => Err(error.into()),
+        Err(why) => refused(&view, &project, branch, format!("Close refused: {why}")).await,
     }
 }
 

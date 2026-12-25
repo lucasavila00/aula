@@ -11,7 +11,7 @@
 //! | --- | --- | --- |
 //! | `Visitor` | The home page, and the action that shows another page of its projects | [`Server::listed_projects`]. With none, the home page is the same for each install. |
 //! | `Key` | `/v/<key>` of the app | [`Server::opens`] |
-//! | `Own(Credential::Key)` | `/embed/<key>` and `/v/<key>/<site id>/<path>` of the media origin | [`Server::opens`], and [`Server::opens_file`], which first asks it |
+//! | `Own(Credential::Key)` | `/embed/<key>` and `/v/<key>/<site id>/<path>` of the media origin | [`Server::opens`], and [`Server::opens_file`] |
 //! | `Listed` | The page of a project, and those of its playlists | [`Server::listed`] |
 //! | `Listed` | The picture of a video | [`Server::listed`], and then only a picture of the published version |
 //!
@@ -25,22 +25,24 @@ use std::collections::HashMap;
 
 use aula_cloud_contract::{Visibility, WatchPath};
 use aula_contract::{HOST_FILE, PLAYER_FOLDER};
-use sqlx::PgConnection;
 use sqlx::types::Json;
+use sqlx::{PgConnection, Result};
 
 use crate::answer::Failure;
-use crate::pages::view::{Passed, Project};
-use crate::projects::{Owner, ProjectId};
+use crate::projects::{Address, Owner, Project, ProjectId, Unarchived, VisibilityColumn};
 use crate::server::Server;
 use crate::session::secret;
 use crate::sites::StoredFile;
-use crate::stored::{End, SiteVideo};
+use crate::stored::{End, Site, SiteVideo};
 
 /// The published video of a key.
 pub struct Opened {
-    pub project: Project,
-    /// The published version of now.
-    pub published: Passed,
+    pub project: ProjectId,
+    /// The main address of the project.
+    pub address: Address,
+    pub visibility: Visibility,
+    /// The id of the site of the published version of now.
+    pub site: String,
     /// The video in this version.
     pub video: SiteVideo,
 }
@@ -81,10 +83,7 @@ pub async fn make_keys(
 
 impl Server {
     /// The link of each published video of a project, by the id of the video.
-    pub async fn links_of(
-        &self,
-        project: &ProjectId,
-    ) -> Result<HashMap<String, WatchPath>, Failure> {
+    pub async fn links_of(&self, project: &ProjectId) -> Result<HashMap<String, WatchPath>> {
         let rows =
             sqlx::query!("SELECT video, key FROM video_keys WHERE project = $1", project.key());
         let rows = rows.fetch_all(&self.database).await?.into_iter();
@@ -93,41 +92,65 @@ impl Server {
 
     /// The video of `key`, when its project is public and not archived, and its published version of now has the
     /// video.
-    pub async fn opens(&self, key: &str) -> Result<Option<Opened>, Failure> {
-        let Some((project, id)) = self.project_of_key(key).await? else { return Ok(None) };
-        let open = match project.visibility {
-            Visibility::Private => false,
-            Visibility::PublicUnlisted | Visibility::PublicListed => true,
-        };
-        if !open {
-            return Ok(None);
-        }
-        let Some(project) = self.open_project(project.into_inner())? else { return Ok(None) };
-        let Some(published) = self.published(&project).await? else { return Ok(None) };
-        let video = published.site.video(&id).cloned();
-        Ok(video.map(|video| Opened { project, published, video }))
+    pub async fn opens(&self, key: &str) -> Result<Option<Opened>> {
+        let row = sqlx::query!(
+            r#"SELECT p.id AS "project: ProjectId", p.visibility AS "visibility: VisibilityColumn",
+                 a.address AS "address: Address", v.site, v.video, v.title, v.description, v.chapters, v.seconds, v.page,
+                 v.picture, v.narrator, v.voices, v.aula
+               FROM video_keys k
+               JOIN projects p ON p.id = k.project
+               JOIN project_addresses a ON a.project = k.project AND a.main
+               JOIN versions n ON n.project = k.project
+                 AND n.number = (SELECT MAX(number) FROM versions WHERE project = k.project)
+               JOIN site_videos v ON v.site = n.site AND v.video = k.video
+               WHERE k.key = $1 AND p.visibility <> 'private' AND p.archived_at IS NULL"#,
+            key,
+        );
+        Ok(row.fetch_optional(&self.database).await?.map(|row| Opened {
+            project: row.project,
+            address: row.address,
+            visibility: row.visibility.into(),
+            site: row.site,
+            video: SiteVideo {
+                id: row.video,
+                title: row.title,
+                description: row.description,
+                chapters: row.chapters,
+                seconds: row.seconds,
+                page: row.page,
+                picture: row.picture,
+                narrator: row.narrator,
+                voices: row.voices,
+                aula: row.aula,
+            },
+        }))
     }
 
     /// The project at `address`, when anyone can open its page: it is listed and not archived.
-    pub async fn listed(&self, address: &str) -> Result<Option<Project>, Failure> {
-        let project = self.owner(address).await?.and_then(Owner::open);
-        let project = project.filter(|row| row.visibility == Visibility::PublicListed);
-        let Some(project) = project else { return Ok(None) };
-        Ok(self.open_project(project.into_inner())?)
+    pub async fn listed(&self, address: &str) -> Result<Option<Project>> {
+        let project = self.owner(address).await?.and_then(Owner::open).map(Unarchived::into_inner);
+        Ok(project.filter(|project| project.visibility == Visibility::PublicListed))
+    }
+
+    /// The site of the newest published version of a project.
+    pub async fn published_site(&self, project: &ProjectId) -> Result<Option<Site>> {
+        match self.latest(project).await? {
+            Some(version) => self.site(&version.site).await,
+            None => Ok(None),
+        }
     }
 
     /// The projects that the home page of a stranger shows: those that are listed, are not archived and have a
-    /// published video, each with its published version. They are in the order of their main addresses.
-    pub async fn listed_projects(&self) -> Result<Vec<(Project, Passed)>, Failure> {
+    /// published video, each with the site of its published version. They are in the order of their main addresses.
+    pub async fn listed_projects(&self) -> Result<Vec<(Project, Site)>> {
         let mut listed = Vec::new();
-        for row in self.unarchived_projects().await? {
-            if row.visibility != Visibility::PublicListed {
+        for project in self.unarchived_projects().await? {
+            if project.visibility != Visibility::PublicListed {
                 continue;
             }
-            let Some(project) = self.open_project(row.into_inner())? else { continue };
-            let Some(published) = self.published(&project).await? else { continue };
-            if published.site.series().next().is_some() {
-                listed.push((project, published));
+            let Some(site) = self.published_site(&project.id).await? else { continue };
+            if site.series().next().is_some() {
+                listed.push((project.into_inner(), site));
             }
         }
         Ok(listed)
@@ -143,21 +166,21 @@ impl Server {
         key: &str,
         site: &str,
         path: &str,
-    ) -> Result<Option<OpenedFile>, Failure> {
-        let Some(Opened { project, video, .. }) = self.opens(key).await? else { return Ok(None) };
+    ) -> Result<Option<OpenedFile>> {
         let row = sqlx::query!(
-            r#"SELECT aula, files -> $4 AS "file: Json<StoredFile>" FROM site_videos
-               WHERE site = $1 AND project = $2 AND video = $3 AND EXISTS (
-                 SELECT 1 FROM builds WHERE builds.site = $1 AND branch = 'main' AND state = 'passed'
-               )"#,
+            r#"SELECT v.video, v.aula, v.files -> $3 AS "file: Json<StoredFile>"
+               FROM video_keys k
+               JOIN projects p ON p.id = k.project
+               JOIN versions n ON n.project = k.project AND n.site = $2
+               JOIN site_videos v ON v.site = n.site AND v.video = k.video
+               WHERE k.key = $1 AND p.visibility <> 'private' AND p.archived_at IS NULL"#,
+            key,
             site,
-            project.id.key(),
-            video.id,
             path,
         );
         let Some(row) = row.fetch_optional(&self.database).await? else { return Ok(None) };
         Ok(if path == HOST_FILE {
-            Some(OpenedFile::Host { video: video.id })
+            Some(OpenedFile::Host { video: row.video })
         } else if let Some(path) = path.strip_prefix(PLAYER_FOLDER) {
             Some(OpenedFile::Player { aula: row.aula, path: path.to_owned() })
         } else {

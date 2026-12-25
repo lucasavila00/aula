@@ -6,8 +6,7 @@
 //! are in `aula-cloud-contract`.
 
 use aula_cloud_contract::{
-    Card, CardDraft, DraftState, PLAYER_FILE, PlayerPath, Shown, TopBarDraft, VideoSentence,
-    Watched,
+    Card, CardDraft, DraftState, PLAYER_FILE, PlayerPath, Shown, VideoSentence, Watched,
 };
 use aula_contract::LiteStart;
 use aula_git_server::CommitId;
@@ -18,11 +17,10 @@ use crate::answer::Failure;
 use crate::comments::sentences_of;
 use crate::grants::card_url;
 use crate::pages::changes::{base_of, commit_of, version_at};
-use crate::pages::drafts::draft_of;
 use crate::pages::video::VideoAt;
-use crate::pages::view::{Passed, Project};
+use crate::pages::view::Passed;
 use crate::players;
-use crate::projects::Closed;
+use crate::projects::{Closed, Project};
 use crate::records::{current, newest};
 use crate::server::Server;
 use crate::sign_in::Person;
@@ -93,7 +91,7 @@ pub async fn watch(
         Ok(linked) => linked,
         Err(why) => return Ok(Err(why)),
     };
-    let comment = takes_comment(&linked);
+    let comment = takes_comment(server, &linked).await?;
     let (Passed { id, site, .. }, sentences) = match linked.state {
         State::Ready { passed, sentences } => (*passed, sentences),
         State::Loading => {
@@ -120,16 +118,17 @@ pub async fn watch(
 
 /// Whether an agent can write a comment on the video of a card: it is the published video, or a video of an open
 /// draft. An archived project takes none.
-fn takes_comment(linked: &Linked) -> bool {
+async fn takes_comment(server: &Server, linked: &Linked) -> sqlx::Result<bool> {
     let Linked { project, commit, branch, .. } = linked;
     if project.archived.is_some() {
-        return false;
+        return Ok(false);
     }
     if commit.is_none() {
-        return true;
+        return Ok(true);
     }
-    let draft = branch.as_ref().and_then(|branch| draft_of(project, branch));
-    draft.is_some_and(|draft| matches!(draft.state, DraftState::Open))
+    let Some(branch) = branch else { return Ok(false) };
+    let draft = server.draft(&project.id, branch).await?;
+    Ok(draft.is_some_and(|draft| draft.is_open()))
 }
 
 /// Reads a link, or says why it is not one of a video. A link whose build runs or failed is one: its card
@@ -154,14 +153,14 @@ async fn read(
     let Some(VideoAt { address, commit, video }) = VideoAt::read(url.path()) else {
         return no("is not a link of a video of this app".to_owned());
     };
-    let project = match server.readable(&address, person.in_chat()).await? {
-        Some(project) => server.open_project(project)?,
-        None => None,
-    };
-    let Some(project) = project else {
+    let Some(project) = server.readable(&address, person.in_chat()).await? else {
         return no(format!("is no video: {}", Closed::Missing.why(&address)));
     };
-    let Some(at) = commit.as_ref().or_else(|| project.refs.main()) else {
+    let at = match &commit {
+        Some(commit) => Some(commit.clone()),
+        None => server.latest(&project.id).await?.map(|version| version.commit),
+    };
+    let Some(at) = at else {
         return no(format!("is no video: {address} has no published video"));
     };
     let builds = server.builds_of(&project.id, at.as_str()).await?;
@@ -207,21 +206,25 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
             Card::Main { page: link.clone(), link, title, address, project_name: name },
         ));
     };
-    let versions = project.versions()?;
+    let versions = server.versions(&project.id).await?;
     let version = version_at(&versions, &commit).map(|version| version.number);
-    let base = base_of(&project, &versions, &commit)?;
+    let base = base_of(server, &project, &versions, &commit).await?;
     let branch = branch.filter(|branch| branch != "main");
+    let row = match &branch {
+        Some(branch) => server.draft(&project.id, branch).await?,
+        None => None,
+    };
     let mut page = link.clone();
     let mut draft = None;
-    if let Some(branch) = &branch
-        && let Some(TopBarDraft { state, href }) = draft_of(&project, branch)
+    if let Some(row) = row
+        && let state = row.state()
         // The card of an open draft has the button Review and publish: nobody publishes an archived project.
         && !(project.archived.is_some() && matches!(state, DraftState::Open))
     {
         if matches!(state, DraftState::Open) {
-            page = format!("{}{href}", server.settings.app.url);
+            page = server.draft_link(&project.address, &row.branch);
         }
-        draft = Some(CardDraft { name: server.branch_name(&project.id, branch).await?, state });
+        draft = Some(CardDraft { name: row.name, state });
     }
     let mut states: Vec<_> =
         version.map(|number| format!("version {number}")).into_iter().collect();

@@ -1,0 +1,184 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id AS \"project: ProjectId\", p.visibility AS \"visibility: VisibilityColumn\",\n                 a.address AS \"address: Address\", v.site, v.video, v.title, v.description, v.chapters, v.seconds, v.page,\n                 v.picture, v.narrator, v.voices, v.aula\n               FROM video_keys k\n               JOIN projects p ON p.id = k.project\n               JOIN project_addresses a ON a.project = k.project AND a.main\n               JOIN versions n ON n.project = k.project\n                 AND n.number = (SELECT MAX(number) FROM versions WHERE project = k.project)\n               JOIN site_videos v ON v.site = n.site AND v.video = k.video\n               WHERE k.key = $1 AND p.visibility <> 'private' AND p.archived_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "project: ProjectId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "visibility: VisibilityColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "visibility"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "address: Address",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_addresses",
+            "name": "address"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "site",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "site"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "video",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "video"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "chapters",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "chapters"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "seconds",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "seconds"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "page",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "page"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "picture",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "picture"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "narrator",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "narrator"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "voices",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "voices"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "aula",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "aula"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "c35544e6bd95f981b3b775a00e99680706ad470db94037fd0a342417d8424fdd"
+}

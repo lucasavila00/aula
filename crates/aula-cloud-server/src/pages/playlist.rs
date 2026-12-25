@@ -18,9 +18,9 @@ use axum::http::HeaderMap;
 
 use super::drafts::draft_of;
 use super::listed::playlist_page;
-use super::view::{Passed, Project, View, drafts_href, head, missing, project_href};
+use super::view::{Passed, View, drafts_href, head, missing, project_href};
 use super::{Visitor, WebApp};
-use crate::projects::Address;
+use crate::projects::{Address, Project};
 use crate::records::{Build, current};
 use crate::server::Server;
 
@@ -71,7 +71,7 @@ async fn page(
     }
     Ok(PlaylistProps {
         head: head(&[&series.title, &project.name]),
-        bar: bar_of(view, &project, &build, commit),
+        bar: bar_of(view, &project, &build, commit).await?,
         address: project.address.to_string(),
         title: series.title.clone(),
         description: series.description.clone(),
@@ -140,7 +140,10 @@ pub async fn shown_build(
     project: &Project,
     commit: Option<&CommitId>,
 ) -> Result<Passed, Reply> {
-    let at = commit.or_else(|| project.refs.main());
+    let at = match commit {
+        Some(commit) => Some(commit.clone()),
+        None => view.server.latest(&project.id).await?.map(|version| version.commit),
+    };
     let at = at.ok_or_else(|| missing(format!("{} has no published video", project.address)))?;
     let builds = view.server.builds_of(&project.id, at.as_str()).await?;
     let passed = view.server.passed(current(&builds)).await?;
@@ -148,15 +151,19 @@ pub async fn shown_build(
 }
 
 /// The top bar of a page of the videos of `build`: the project, and the draft for a commit of a draft.
-pub fn bar_of(
+pub async fn bar_of(
     view: &View,
     project: &Project,
     build: &Build,
     commit: Option<&CommitId>,
-) -> TopBarData {
-    let Some(draft) = commit.and_then(|_| draft_of(project, &build.branch)) else {
-        return view.bar_in_project(project, project_href(&project.address));
+) -> sqlx::Result<TopBarData> {
+    let draft = match commit {
+        Some(_) => draft_of(&view.server, project, &build.branch).await?,
+        None => None,
+    };
+    let Some(draft) = draft else {
+        return Ok(view.bar_in_project(project, project_href(&project.address)));
     };
     let bar = view.bar_in_project(project, drafts_href(&project.address));
-    TopBarData { draft: Some(draft), ..bar }
+    Ok(TopBarData { draft: Some(draft), ..bar })
 }

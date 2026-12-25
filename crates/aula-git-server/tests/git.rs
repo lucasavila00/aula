@@ -13,8 +13,8 @@ use std::thread;
 use std::time::Duration;
 
 use aula_git_server::{
-    Access, CommitId, DraftState, EntryType, Head, Host, Permission, Publish, Published, Push,
-    Repositories, RepositoryId, router,
+    Access, CommitId, EntryType, Head, Host, Permission, Publish, Published, Push, Repositories,
+    RepositoryId, router,
 };
 use libtest_mimic::{Arguments, Trial};
 use tempfile::TempDir;
@@ -239,7 +239,7 @@ impl Site {
             .map_err(|error| error.to_string())
     }
 
-    fn close(&self, draft: &str, commit: &str) -> Result<bool, String> {
+    fn close(&self, draft: &str, commit: &str) -> Result<i64, String> {
         self.repositories.close(&finance(), draft, &id(commit)).map_err(|error| error.to_string())
     }
 
@@ -1195,17 +1195,17 @@ fn close_archives_a_draft() {
     assert_eq!(site.close("ana/rates", &"1".repeat(40)), Err(moved));
     let none = "the project has no such draft".to_owned();
     assert_eq!(site.close("rates", &first), Err(none));
-    assert_eq!(site.close("ana/rates", &first), Ok(true));
+    let time = site.close("ana/rates", &first).unwrap();
     // A second close of the same head changes nothing.
     let closed = site.state();
-    assert_eq!(site.close("ana/rates", &first), Ok(false));
+    assert_eq!(site.close("ana/rates", &first), Ok(time));
     assert_eq!(site.state(), closed);
     let archives = site.archives("ana/rates", "closed");
     let [archive] = &archives[..] else {
         panic!("one archive ref: {archives:?}");
     };
-    let seconds = archive.rsplit_once('-').unwrap().1.parse::<u64>().unwrap();
-    assert!(seconds > 1_700_000_000);
+    assert_eq!(archive.rsplit_once('-').unwrap().1, time.to_string());
+    assert!(time > 1_700_000_000);
     assert_eq!(site.at(archive), Some(first.clone()));
     assert_eq!(site.at("refs/heads/ana/rates"), Some(first));
     // A later push opens the draft again, and it can be published.
@@ -1230,16 +1230,14 @@ fn the_pages_read_a_repository() {
     let second = ana.commit("a.txt", "more");
     ana.git(&["push", "-q", "origin", "ana/columns"]);
     let read = || site.repositories.read(&finance()).unwrap().unwrap();
-    let state = |draft: &str| {
+    let is_closed = |draft: &str| {
         let refs = read().refs().unwrap();
-        refs.state(draft, refs.branch(draft).unwrap())
+        refs.closed(draft, refs.branch(draft).unwrap()).is_some()
     };
-    assert_eq!(state("ana/columns"), DraftState::Open);
     assert_eq!(read().refs().unwrap().main(), None);
     assert_eq!(read().squashed(&id(&second), &[]).unwrap().len(), 2);
 
     let one = site.publish("ana/columns", &second, None).unwrap().commit;
-    assert_eq!(state("ana/columns"), DraftState::Published);
     ana.git(&["switch", "-q", "-c", "ana/third"]);
     let third = ana.commit("a.txt", "third");
     ana.git(&["push", "-q", "origin", "ana/third"]);
@@ -1248,12 +1246,12 @@ fn the_pages_read_a_repository() {
     let closed = ana.commit("a.txt", "closed");
     ana.git(&["push", "-q", "origin", "ana/fourth"]);
     site.close("ana/fourth", &closed).unwrap();
-    assert_eq!(state("ana/fourth"), DraftState::Closed);
+    assert!(is_closed("ana/fourth"));
     let fourth = ana.commit("a.txt", "fourth");
     ana.git(&["push", "-q", "origin", "ana/fourth"]);
-    assert_eq!(state("ana/fourth"), DraftState::Open);
+    assert!(!is_closed("ana/fourth"));
     // Also in the second of the first close: each close has its own ref.
-    assert_eq!(site.close("ana/fourth", &fourth), Ok(true));
+    site.close("ana/fourth", &fourth).unwrap();
     let mut heads: Vec<_> =
         site.archives("ana/fourth", "closed").iter().filter_map(|name| site.at(name)).collect();
     heads.sort();
@@ -1266,8 +1264,7 @@ fn the_pages_read_a_repository() {
         if packed {
             Checkout(site.bare()).git(&["gc", "-q"]);
         }
-        assert_eq!(state("ana/columns"), DraftState::Published);
-        assert_eq!(state("ana/fourth"), DraftState::Closed);
+        assert!(!is_closed("ana/columns") && is_closed("ana/fourth"));
         let repository = read();
         let refs = repository.refs().unwrap();
         assert_eq!(refs.main(), Some(&two));

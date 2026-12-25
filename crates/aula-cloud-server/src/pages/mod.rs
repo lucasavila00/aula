@@ -36,10 +36,11 @@ use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Deserialize;
 use url::Url;
 
-use self::view::{Project, View, bar_below_projects, bar_of_stranger, head};
+use self::view::{View, bar_below_projects, bar_of_stranger, head};
 use crate::answer::Failure;
 use crate::mcp;
 use crate::media::{put, whole};
+use crate::projects::Project;
 use crate::server::Server;
 use crate::sign_in::Renewed;
 use crate::sites;
@@ -182,10 +183,8 @@ pub async fn still(
         }
         Visitor::Stranger(project) => {
             // Only a picture of the published version of now: a draft has pictures too.
-            let published = app.server.published(&project).await?;
-            published.is_some_and(|published| {
-                published.site.videos.iter().any(|video| video.picture == hash)
-            })
+            let site = app.server.published_site(&project.id).await?;
+            site.is_some_and(|site| site.videos.iter().any(|video| video.picture == hash))
         }
     };
     if !shown {

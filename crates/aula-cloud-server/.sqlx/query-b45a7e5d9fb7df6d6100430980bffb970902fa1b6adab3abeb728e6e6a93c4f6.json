@@ -1,22 +1,23 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT people.email FROM drafts JOIN people ON people.id = drafts.closed_by\n             WHERE drafts.project = $1 AND drafts.branch = $2",
+  "query": "UPDATE drafts SET name = $3 WHERE project = $1 AND branch = $2 RETURNING old.name AS \"was!\"",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "email",
+        "name": "was!",
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "people",
-            "name": "email"
+            "table": "drafts",
+            "name": "name"
           }
         }
       }
     ],
     "parameters": {
       "Left": [
+        "Text",
         "Text",
         "Text"
       ]
@@ -25,5 +26,5 @@
       false
     ]
   },
-  "hash": "2d9a6aa3c00bc42866f82d839f47b620500d87a6a4c50369e05252e702e6dbac"
+  "hash": "b45a7e5d9fb7df6d6100430980bffb970902fa1b6adab3abeb728e6e6a93c4f6"
 }

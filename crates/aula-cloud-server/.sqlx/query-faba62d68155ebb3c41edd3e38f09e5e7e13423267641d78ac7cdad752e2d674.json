@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO builds (id, project, branch, \"commit\", subject, n, state, stalled, pushed_by, platform, created_at, queued_at, moved_at)\n               SELECT $1, project, branch, \"commit\", subject, $2, 'queued', $4, pushed_by, platform, now(), now(), now()\n               FROM builds WHERE id = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "faba62d68155ebb3c41edd3e38f09e5e7e13423267641d78ac7cdad752e2d674"
+}

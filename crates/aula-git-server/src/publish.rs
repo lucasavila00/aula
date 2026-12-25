@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::git::{BRANCH, Git, MAIN};
 use crate::ids::{CommitId, RepositoryId};
-use crate::read::{ARCHIVE, DraftState, Refs, Repository, Squashed, Version};
+use crate::read::{ARCHIVE, Refs, Repository, Squashed, Version};
 use crate::repositories::{Error, Repositories};
 
 const NO_DRAFT: &str = "the project has no such draft";
@@ -104,14 +104,14 @@ impl Repositories {
         Ok(Published { version, commit: new })
     }
 
-    /// Closes a draft: an archive ref at its head, which must still be `commit`. `false` when it
-    /// was closed already: nothing changes then. It blocks its thread.
+    /// Closes a draft: an archive ref at its head, which must still be `commit`. It gives the time of the close, in
+    /// Unix seconds. A head that is closed already does not change, and keeps its time. It blocks its thread.
     pub fn close(
         &self,
         repository: &RepositoryId,
         draft: &str,
         commit: &CommitId,
-    ) -> Result<bool, Error> {
+    ) -> Result<i64, Error> {
         const MOVED: &str = "the draft moved: load its page again";
         let refused = |reason: &str| Err(Error::Refused(reason.to_owned()));
         let _turn = self.turn();
@@ -121,12 +121,12 @@ impl Repositories {
         if head(&refs, draft)? != commit {
             return refused(MOVED);
         }
-        if refs.state(draft, commit) == DraftState::Closed {
-            return Ok(false);
+        if let Some(closed) = refs.closed(draft, commit) {
+            return Ok(closed);
         }
         // A draft that was closed, pushed and closed again in one second has a close with this second: an archive ref
         // never moves, so the new one takes the next second.
-        let name = |second: u64| format!("{ARCHIVE}{draft}/closed-{second}");
+        let name = |second: i64| format!("{ARCHIVE}{draft}/closed-{second}");
         let mut second = now()?;
         while refs.has(&name(second)) {
             second += 1;
@@ -142,7 +142,7 @@ impl Repositories {
             }
             return Err(error.into());
         }
-        Ok(true)
+        Ok(second)
     }
 
     fn existing(&self, repository: &RepositoryId) -> Result<Repository, Error> {
@@ -188,11 +188,9 @@ fn transaction(git: &Git<'_>, updates: &[String]) -> io::Result<()> {
     git.run(&["-c", WAIT_FOR_A_PUSH, "update-ref", "--stdin"], &input).map(|_| ())
 }
 
-fn now() -> io::Result<u64> {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|time| time.as_secs())
-        .map_err(io::Error::other)
+fn now() -> io::Result<i64> {
+    let time = SystemTime::now().duration_since(UNIX_EPOCH).map_err(io::Error::other)?;
+    i64::try_from(time.as_secs()).map_err(io::Error::other)
 }
 
 impl Repository {

@@ -12,11 +12,12 @@ use axum::http::{HeaderMap, StatusCode};
 
 use super::listed::{home_page, project_page};
 use super::playlist::{playlist_href, playlists, share_of_page};
-use super::view::{Passed, Project, View, head, project_href};
+use super::view::{Passed, View, head, project_href};
 use super::{Visitor, WebApp};
 use crate::answer::Failure;
 use crate::comments::{ClosedOf, ClosedPage};
 use crate::media::UNLISTED;
+use crate::projects::Project;
 use crate::server::Server;
 use crate::stored::Said;
 
@@ -41,13 +42,12 @@ pub async fn videos(
         }
     };
     let mut projects = Vec::new();
-    for row in app.server.readable_projects(view.person.in_web_app()).await? {
-        let Some(project) = app.server.open_project(row)? else { continue };
+    for project in app.server.readable_projects(view.person.in_web_app()).await? {
         let published = app.server.published(&project).await?;
         let said = app.server.said_of(published.as_ref().map(|published| &published.build))?;
         projects.push(ProjectRow {
             published: series_of(&app.server, &project, published.as_ref(), said.as_ref()).await?,
-            open_drafts: project.open_drafts(),
+            open_drafts: app.server.open_drafts(&project.id).await?,
             address: project.address.to_string(),
             name: project.name,
             archived: project.archived,
@@ -91,7 +91,7 @@ pub async fn videos_page(
     Ok(ProjectProps {
         bar: view.bar_of_project(&project),
         head: head(&[&project.name]),
-        project: head_of(server, &project, published.as_ref()),
+        project: head_of(server, &project, published.as_ref()).await?,
         connector: view.connector(),
         kind,
         series,
@@ -119,13 +119,17 @@ pub async fn settings(
 }
 
 /// The head of a tab of a project. `published` is its published version.
-pub fn head_of(server: &Server, project: &Project, published: Option<&Passed>) -> ProjectHead {
+pub async fn head_of(
+    server: &Server,
+    project: &Project,
+    published: Option<&Passed>,
+) -> sqlx::Result<ProjectHead> {
     let series: Vec<_> =
         published.into_iter().flat_map(|published| published.site.series()).collect();
     let kind = published.map_or(SiteRoot::Series, |published| kind_of(&published.site.site));
     let playlists = (kind != SiteRoot::Video).then_some(series.len());
     let videos = series.iter().map(|(_, videos)| videos.len()).sum();
-    ProjectHead {
+    Ok(ProjectHead {
         address: project.address.to_string(),
         name: project.name.clone(),
         visibility: project.visibility,
@@ -133,8 +137,8 @@ pub fn head_of(server: &Server, project: &Project, published: Option<&Passed>) -
         archived: project.archived.clone(),
         share: share_of_page(server, project, &project_href(&project.address)),
         counts: ProjectCounts { playlists, videos },
-        open_drafts: project.open_drafts(),
-    }
+        open_drafts: server.open_drafts(&project.id).await?,
+    })
 }
 
 /// What the root of `site` is.

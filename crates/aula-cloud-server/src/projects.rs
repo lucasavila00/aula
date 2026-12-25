@@ -17,7 +17,6 @@
 //! [`Server::unarchived_projects`] and [`Server::readable_projects`] are the same two for a list.
 //! [`Server::archived_site`] is the check of the files of a video.
 
-use std::io;
 use std::ops::Deref;
 
 use aula_cloud_contract::{DoneBy, Visibility};
@@ -34,7 +33,7 @@ use uuid::Uuid;
 use crate::activity::{Action, Actor, record};
 use crate::answer::Failure;
 use crate::levels::{Allowed, Reader};
-use crate::pages::view::{Project, iso, reading};
+use crate::pages::view::iso;
 use crate::people::PersonId;
 use crate::server::Server;
 
@@ -102,7 +101,7 @@ impl std::fmt::Display for Address {
 
 /// A row of `projects`, with the main address.
 #[derive(Clone)]
-pub struct ProjectRow {
+pub struct Project {
     pub id: ProjectId,
     /// The main address.
     pub address: Address,
@@ -131,7 +130,7 @@ macro_rules! projects {
                FROM projects JOIN project_addresses main ON main.project = projects.id AND main.main "# + $end
             $(, $value)*
         )
-        .map(|row| ProjectRow {
+        .map(|row| Project {
             id: row.id,
             address: row.address,
             name: row.name,
@@ -142,8 +141,7 @@ macro_rules! projects {
     };
 }
 
-/// A project that was not archived when this request read it: a `ProjectRow`, or a `Project` with its repository.
-/// A function that writes takes it. Only this file makes one.
+/// A project that was not archived when this request read it. A function that writes takes it. Only this file makes one.
 #[derive(Clone)]
 pub struct Unarchived<T>(T);
 
@@ -162,24 +160,17 @@ impl<T> Unarchived<T> {
     }
 }
 
-impl Unarchived<ProjectRow> {
-    /// The project with its git repository.
-    pub fn open(self, server: &Server) -> io::Result<Option<Unarchived<Project>>> {
-        Ok(server.open_project(self.0)?.map(Unarchived))
-    }
-}
-
 /// The project that has an address, with no question about who asks. It is for a check that is of no person, or that
 /// has its own answer for an address that is taken. A read of a person is `Server::readable`, and a write is
 /// `Server::unarchived`.
 pub enum Owner {
-    Open(Unarchived<ProjectRow>),
+    Open(Unarchived<Project>),
     Archived,
 }
 
 impl Owner {
     /// The project, when it is not archived.
-    pub fn open(self) -> Option<Unarchived<ProjectRow>> {
+    pub fn open(self) -> Option<Unarchived<Project>> {
         match self {
             Self::Open(project) => Some(project),
             Self::Archived => None,
@@ -208,7 +199,7 @@ impl Closed {
 
 /// The column `visibility` of `projects`: the text of a `Visibility`.
 #[derive(Debug)]
-struct VisibilityColumn(Visibility);
+pub struct VisibilityColumn(Visibility);
 
 impl Type<Postgres> for VisibilityColumn {
     fn type_info() -> PgTypeInfo {
@@ -245,7 +236,7 @@ impl Server {
         &self,
         address: &str,
         reader: Reader,
-    ) -> Result<Result<Unarchived<ProjectRow>, Closed>> {
+    ) -> Result<Result<Unarchived<Project>, Closed>> {
         Ok(match self.owner(address).await? {
             Some(Owner::Open(project)) => Ok(project),
             Some(Owner::Archived) if reader.reads_archived() => Err(Closed::Archived),
@@ -265,25 +256,21 @@ impl Server {
         }))
     }
 
-    /// The project `id` with the refs that its repository has now, when it is not archived.
-    pub async fn unarchived_now(
-        &self,
-        id: &ProjectId,
-    ) -> Result<Option<Unarchived<Project>>, Failure> {
-        let mut projects = self.unarchived_projects().await?.into_iter();
-        let project = projects.find(|project| project.id == *id);
-        Ok(project.map(|project| project.open(self)).transpose()?.flatten())
+    /// The project `id`, when it is not archived now.
+    pub async fn unarchived_now(&self, id: &ProjectId) -> Result<Option<Unarchived<Project>>> {
+        let project = projects!("WHERE projects.id = $1 AND archived_at IS NULL", id.key());
+        Ok(project.fetch_optional(&self.database).await?.map(Unarchived))
     }
 
     /// The project that `address` opens, when `reader` can read it.
-    pub async fn readable(&self, address: &str, reader: Reader) -> Result<Option<ProjectRow>> {
+    pub async fn readable(&self, address: &str, reader: Reader) -> Result<Option<Project>> {
         let project = self.project_at(address).await?;
         Ok(project.filter(|project| project.archived.is_none() || reader.reads_archived()))
     }
 
     /// The project that `address` opens. It can be archived, so only this file calls it. `address` is a text from
     /// outside: it can be an address that is not the main one, or no address.
-    async fn project_at(&self, address: &str) -> Result<Option<ProjectRow>> {
+    async fn project_at(&self, address: &str) -> Result<Option<Project>> {
         projects!(
             "WHERE projects.id = (SELECT project FROM project_addresses WHERE address = $1)",
             address,
@@ -293,21 +280,22 @@ impl Server {
     }
 
     /// The projects that are not archived, in the order of their main addresses.
-    pub async fn unarchived_projects(&self) -> Result<Vec<Unarchived<ProjectRow>>> {
+    pub async fn unarchived_projects(&self) -> Result<Vec<Unarchived<Project>>> {
         let projects = self.projects().await?.into_iter();
         Ok(projects.filter(|project| project.archived.is_none()).map(Unarchived).collect())
     }
 
     /// The projects that `reader` can read, in the order of their main addresses. The archived ones are last.
-    pub async fn readable_projects(&self, reader: Reader) -> Result<Vec<ProjectRow>> {
+    pub async fn readable_projects(&self, reader: Reader) -> Result<Vec<Project>> {
         let mut projects = self.projects().await?;
         projects.retain(|project| project.archived.is_none() || reader.reads_archived());
         projects.sort_by_key(|project| project.archived.is_some());
         Ok(projects)
     }
 
-    /// Each project, in the order of the main addresses. One can be archived, so only this file calls it.
-    async fn projects(&self) -> Result<Vec<ProjectRow>> {
+    /// Each project, in the order of the main addresses. One can be archived, so only this file and the start of the
+    /// server (`git.rs`) call it.
+    pub async fn projects(&self) -> Result<Vec<Project>> {
         projects!("ORDER BY lower(main.address), main.address").fetch_all(&self.database).await
     }
 
@@ -353,7 +341,7 @@ impl Server {
         }
         let action = Action::ProjectCreated { project: id.key().to_owned(), name: name.to_owned() };
         record(&mut change, by, &action).await?;
-        reading(|| self.repositories.create(id.repository()))?;
+        self.git.create(&id).await?;
         change.commit().await?;
         Ok(true)
     }
@@ -418,22 +406,6 @@ impl Server {
         }
         change.commit().await?;
         Ok(true)
-    }
-
-    /// The project and the video of the key `key` of a link, when the project is not archived. It can be private.
-    pub async fn project_of_key(
-        &self,
-        key: &str,
-    ) -> Result<Option<(Unarchived<ProjectRow>, String)>> {
-        let found = sqlx::query!(
-            r#"SELECT video_keys.video, main.address FROM video_keys
-                 JOIN project_addresses main ON main.project = video_keys.project AND main.main
-               WHERE video_keys.key = $1"#,
-            key,
-        );
-        let Some(found) = found.fetch_optional(&self.database).await? else { return Ok(None) };
-        let project = self.owner(&found.address).await?.and_then(Owner::open);
-        Ok(project.map(|project| (project, found.video)))
     }
 
     /// Sets who can watch the published videos of a project.

@@ -3,9 +3,8 @@
 
 use crate::activity::{Action, Actor, Draft, OnDraft, record};
 use crate::answer::Failure;
-use crate::pages::view::Project;
 use crate::people::PersonId;
-use crate::projects::Unarchived;
+use crate::projects::{Project, Unarchived};
 use crate::server::Server;
 
 /// Who wrote a text: the columns `person` and `platform`.

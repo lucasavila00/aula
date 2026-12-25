@@ -644,7 +644,7 @@ data! {
         pub ended_at: Option<String>,
         pub time: String,
         /// The number of the version of main that this build is, or null.
-        pub version: Option<usize>,
+        pub version: Option<i64>,
     }
     /// A row of a list of builds: a commit with its newest build. The number of its builds is `n`.
     pub struct ListedBuild {
@@ -811,7 +811,7 @@ data! {
         /// Nothing: the project has a version, and the history of the commit has none.
         None,
         /// This version: its number, and its commit of main.
-        Version { number: usize, commit: String },
+        Version { number: i64, commit: String },
     }
     /// What a version changes from its base: each video. `many` is true when the section stays closed: more
     /// than 10 changed chapters, or a new aula. `line` says what the version changes in one line.
@@ -1012,7 +1012,7 @@ data! {
         /// The person with the email `person` closed it, and wrote why.
         Person { person: String, text: String },
         /// A version fixed it. Its publish closed the comment.
-        Version { number: usize },
+        Version { number: i64 },
     }
     /// A comment on the published video, on the page of a draft and on the page of a video of the draft.
     pub struct DraftComment {
@@ -1131,7 +1131,7 @@ data! {
             /// The draft of the commit, or null.
             draft: Option<CardDraft>,
             /// The number of the version that the commit is, or null.
-            version: Option<usize>,
+            version: Option<i64>,
         },
         Main {
             link: String,
@@ -1225,7 +1225,7 @@ data! {
         /// Who closed the draft. Null: it is not closed.
         pub closed: Option<DoneBy>,
         /// The version that the draft is, or null when it is not published.
-        pub version: Option<usize>,
+        pub version: Option<i64>,
         /// Null when the commit has no build.
         pub check: Option<Check>,
         /// All the builds of `commits`, retries included, newest first.

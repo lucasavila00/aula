@@ -15,7 +15,6 @@ use axum::response::{Html, IntoResponse as _, Response};
 
 use crate::answer::Failure;
 use crate::media::put;
-use crate::pages::view::Passed;
 use crate::players;
 use crate::server::Server;
 use crate::strangers::Opened;
@@ -38,12 +37,11 @@ const HEADERS: [(HeaderName, HeaderValue); 3] = [
 
 /// The page of `key`, or `None` when it is closed.
 pub async fn page(server: &Server, key: &str) -> Result<Option<Response>, Failure> {
-    let Some(Opened { published, video, .. }) = server.opens(key).await? else {
+    let Some(Opened { site, video, .. }) = server.opens(key).await? else {
         return Ok(None);
     };
-    let Passed { id, .. } = published;
     let (origin, aula) = (&server.settings.media.url, video.aula);
-    let folder = KeyFilePath { key: key.to_owned(), site: id, path: String::new() };
+    let folder = KeyFilePath { key: key.to_owned(), site, path: String::new() };
     let start = LiteStart {
         site: format!("{origin}{}", WATCH_FILE.href(&folder)),
         video: video.id,

@@ -1749,8 +1749,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The first version of onboarding: a commit with no parent, the tree of the draft, and a
     // message of the title and the trailers.
     //
-    // The database refuses the build of the version after git took it. The person gets the error page, and not the
-    // error. Its link opens the draft, which is published, and Retry gives the version its build.
+    // The database refuses the rows of the version after git took it. The person gets the error page, and not the
+    // error. Its link opens the draft, and Retry on the page of the version gives it its rows.
     await local.run(
       `CREATE FUNCTION broken() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'broken'; END $$;
        CREATE TRIGGER broken BEFORE INSERT ON builds FOR EACH ROW EXECUTE FUNCTION broken()`,
@@ -1767,12 +1767,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(failed.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/");
     await failed.getByRole("link", { name: "Go back", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "your first week", exact: true })).toBeVisible();
-    await expect(page.getByRole("main")).toContainText(/Published as\s*version 1/);
     await local.run("DROP FUNCTION broken CASCADE");
     await page.goto(`${APP}/projects/onboarding/history/1`);
     const retry = page.getByRole("button", { name: "Retry", exact: true });
     await retry.click();
     await expect(retry).toHaveCount(0);
+    await page.goto(draftPage);
+    await expect(page.getByRole("main")).toContainText(/Published as\s*version 1/);
     const onboardingMain = mainVersion(onboarding);
     expect(onboardingMain.parents).toEqual([]);
     expect(tree(onboarding, onboardingMain.commit)).toBe(tree(onboarding, firstWeek));
@@ -1922,7 +1923,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const commit = "e".repeat(40);
     const at = new Date().toISOString();
     await local.run(
-      `INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at) VALUES ('${financeId}@${commit}/1', '${financeId}', 'waiting-draft', '${commit}', 1, 'running', '${await personId("alice@example.com")}', 'mcp', '${at}')`,
+      `INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at) VALUES ('${financeId}@${commit}/1', '${financeId}', 'waiting-draft', '${commit}', '', 1, 'running', '${await personId("alice@example.com")}', 'mcp', '${at}')`,
     );
     const link = `${APP}/r/finance/@${commit}/two-columns/`;
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
@@ -2431,9 +2432,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const places = HIGH_LIMITS.buildsAtOnce;
     const hidden = randomUUID();
     await local.run(`INSERT INTO projects (id, name) VALUES ('${hidden}', 'Hidden')`);
-    await local.run(`INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at)
+    await local.run(`INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(places)})
-       SELECT '${hidden}@fill' || i || '/1', '${hidden}', 'main', 'fill' || i, 1, 'running', '${await personId("alice@example.com")}', 'mcp', '${new Date().toISOString()}' FROM k`);
+       SELECT '${hidden}@fill' || i || '/1', '${hidden}', 'main', 'fill' || i, '', 1, 'running', '${await personId("alice@example.com")}', 'mcp', '${new Date().toISOString()}' FROM k`);
     await local.run(`UPDATE builds SET state = 'queued' ${failedBuild}`);
     await page.reload();
     const queue = page.getByRole("region", { name: "Queue" });
@@ -2619,7 +2620,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // disabled. A request with no session goes to the sign-in page.
       const at = new Date().toISOString();
       await local.run(
-        `INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at) VALUES ('${financeId}@${carol}/3', '${financeId}', 'carol/columns', '${carol}', 3, 'running', '${await personId("alice@example.com")}', 'web', '${at}')`,
+        `INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at) VALUES ('${financeId}@${carol}/3', '${financeId}', 'carol/columns', '${carol}', (SELECT subject FROM builds WHERE id = '${financeId}@${carol}/1'), 3, 'running', '${await personId("alice@example.com")}', 'web', '${at}')`,
       );
       const refused = await tool(bearer, "retry", { build: `finance@${carol}/2` });
       expect(refused.refused, refused.text).toBe(true);
@@ -3939,9 +3940,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // with no address and no repository: a restart of the server with low limits stops the builds that run.
       const now = new Date().toISOString();
       await local.run("INSERT INTO projects (id, name) VALUES ('limits-fill', 'limits-fill')");
-      await local.run(`INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at, queued_at)
+      await local.run(`INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at, queued_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(limit)})
-       SELECT 'limits-fill@' || i || '/1', 'limits-fill', 'main', 'fill' || i, 1, 'passed', '${alice}', 'mcp', '${now}', '${now}' FROM k`);
+       SELECT 'limits-fill@' || i || '/1', 'limits-fill', 'main', 'fill' || i, '', 1, 'passed', '${alice}', 'mcp', '${now}', '${now}' FROM k`);
       const reached = `Build limit reached: ${String(limit)} builds in one hour (buildsPerPersonPerHour) for ${email}.`;
       // A new push over the limit is refused. From the commit of portuguese: under the limit, its
       // build runs and fails at once.

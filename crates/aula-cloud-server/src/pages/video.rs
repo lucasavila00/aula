@@ -21,12 +21,12 @@ use axum::http::StatusCode;
 use super::WebApp;
 use super::changes::base_of;
 use super::playlist::{bar_of, playlist_of, shown_build};
-use super::view::{Passed, Project, View, head, missing, video_href};
+use super::view::{Passed, View, head, missing, video_href};
 use crate::answer::Failure;
 use crate::comments::{ClosedOf, ClosedPage, DraftSaid, sentences_of};
 use crate::embed::code;
 use crate::grants::frame_url;
-use crate::projects::{Closed, Owner};
+use crate::projects::{Closed, Owner, Project};
 use crate::server::Server;
 
 /// The published video.
@@ -106,7 +106,7 @@ pub async fn video_page(
     let said = server.said_of(Some(&build))?.ok_or_else(no_video)?;
     let playlist = playlist_of(&site.site, address, commit.as_ref(), video);
     let spoken = said.video(video).ok_or_else(no_video)?;
-    let bar = bar_of(view, &project, &build, commit.as_ref());
+    let bar = bar_of(view, &project, &build, commit.as_ref()).await?;
     // A place that the video does not have does not count.
     let start = query.at.as_ref().and_then(|at| start_of(spoken.video, at)).unwrap_or_default();
     let draft = bar.draft.as_ref().map(|_| build.branch.clone());
@@ -116,14 +116,17 @@ pub async fn video_page(
     };
     let (comments, draft_comments) = match (&draft, commit) {
         (Some(branch), Some(commit)) => {
-            let versions = project.versions()?;
-            let base = base_of(&project, &versions, commit)?;
-            let published = match project.refs.main() {
-                Some(main) => server.said(&project.id, main.as_str()).await?,
+            let versions = server.versions(&project.id).await?;
+            let base = base_of(server, &project, &versions, commit).await?;
+            let published = match versions.first() {
+                Some(main) => server.said(&project.id, main.commit.as_str()).await?,
                 None => None,
             };
+            let row = server.draft(&project.id, branch).await?;
+            let version = row.and_then(|draft| draft.version).map(|(_, commit)| commit);
             let before = &server.before(&project, &base, published).await?;
-            let of = DraftSaid { branch, commit, versions: &versions, said: Some(&said), before };
+            let of =
+                DraftSaid { branch, commit, version: version.as_ref(), said: Some(&said), before };
             (Vec::new(), server.draft_comments(&project, &of, Some(video)).await?)
         }
         _ => (server.comments_of_video(&project.id, video, &said).await?, Vec::new()),

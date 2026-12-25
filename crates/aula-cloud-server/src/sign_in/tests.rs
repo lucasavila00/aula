@@ -133,7 +133,6 @@ impl Keys {
         let (access, refresh) = chat(server, &client).await;
         let mcp = newest(server).await;
         let finance = server.owner("finance").await.unwrap().and_then(Owner::open).unwrap();
-        let finance = finance.open(server).unwrap().unwrap();
         Self {
             ids: [web, mcp],
             session,

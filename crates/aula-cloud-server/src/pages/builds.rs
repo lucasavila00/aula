@@ -8,18 +8,15 @@ use aula_cloud_contract::{
     QueuedBuild, RAW_BUILD_LOG, ShownWarnings, TabVideo, TabVideos, TopBarData, TopBarLevel,
 };
 use aula_contract::Finding;
-use aula_git_server::{CommitId, Version};
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
 use super::WebApp;
 use super::drafts::{draft_of, level_of, whole};
-use super::view::{
-    Project, View, head, info, milliseconds_of, missing, path_of, reading, subject_and_body,
-};
-use crate::answer::Failure;
+use super::view::{View, head, info, milliseconds_of, missing, path_of};
 use crate::builds::{errors, summary_of};
 use crate::paging::page;
+use crate::projects::Project;
 use crate::records::{Build, BuildId, newest};
 use crate::server::Server;
 
@@ -45,20 +42,14 @@ pub async fn builds_page(view: &View, cursor: Option<&str>) -> Result<BuildsProp
         if !queue.iter().chain(&page.items).any(|build| build.project == project.id) {
             continue;
         }
-        if let Some(project) = server.open_project(project)? {
-            let versions = project.versions()?;
-            projects.insert(project.id.clone(), (project, versions));
-        }
+        projects.insert(project.id.clone(), project);
     }
-    let row = |build: &Build| {
-        let project = projects.get(&build.project);
-        project.map(|(project, versions)| listed(project, versions, build)).transpose()
-    };
+    let row = |build: &Build| Some(listed(projects.get(&build.project)?, build));
     let places = server.settings.limits.builds_at_once.get();
     let in_use = queue.iter().filter(|build| build.state == BuildState::Running).count();
     let mut builds = Vec::new();
     for build in &queue {
-        builds.push(match row(build)? {
+        builds.push(match row(build) {
             Some(build) => QueuedBuild::Shown { build: Box::new(build) },
             None => QueuedBuild::Hidden {
                 state: build.state,
@@ -70,7 +61,7 @@ pub async fn builds_page(view: &View, cursor: Option<&str>) -> Result<BuildsProp
     let mut items = Vec::new();
     for build in &page.items {
         // None: it was archived after the read of the builds.
-        items.extend(row(build)?);
+        items.extend(row(build));
     }
     Ok(BuildsProps {
         bar: view.bar_of_home(),
@@ -100,9 +91,7 @@ pub async fn project_builds_page(
     let project = view.project(&path.address).await?;
     let page = view.server.builds(Some(&project.id), cursor).await?;
     let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
-    let versions = project.versions()?;
-    let rows = page.items.iter().map(|build| listed(&project, &versions, build));
-    let items = rows.collect::<Result<_, _>>()?;
+    let items = page.items.iter().map(|build| listed(&project, build)).collect();
     Ok(ProjectBuildsProps {
         bar: view.bar_of_project(&project),
         head: head(&["Builds", &project.name]),
@@ -118,23 +107,8 @@ fn page_of(items: Vec<ListedBuild>, page: Page<Build>) -> Page<ListedBuild> {
 }
 
 /// The row of a build of a project, with the subject of its commit.
-pub fn listed(
-    project: &Project,
-    versions: &[Version],
-    build: &Build,
-) -> Result<ListedBuild, Failure> {
-    Ok(ListedBuild {
-        build: View::row_of(&project.address, &project.name, build, versions),
-        subject: subject_of(project, &build.commit)?,
-    })
-}
-
-/// The first line of the message of the commit of a build.
-fn subject_of(project: &Project, commit: &str) -> Result<String, Failure> {
-    let none = || format!("git has no commit {commit} of a build");
-    let id = CommitId::parse(commit).ok_or_else(none)?;
-    let commit = reading(|| project.commit(&id))?.ok_or_else(none)?;
-    Ok(subject_and_body(&commit.message).0)
+pub fn listed(project: &Project, build: &Build) -> ListedBuild {
+    ListedBuild { build: View::row_of(project, build), subject: build.subject.clone() }
 }
 
 /// A video of the page of its build.
@@ -191,20 +165,18 @@ async fn newer(
     project: &Project,
     build: &Build,
     all: &[Build],
-) -> Result<Option<NewestBuild>, Failure> {
-    let head = project.refs.branch(&build.branch).filter(|_| build.branch != "main");
-    let of_head = match head {
-        Some(head) if head.as_str() != build.commit => {
-            server.builds_of(&project.id, head.as_str()).await?
+) -> sqlx::Result<Option<NewestBuild>> {
+    let of_head = match server.draft(&project.id, &build.branch).await? {
+        Some(draft) if draft.head.as_str() != build.commit => {
+            server.builds_of(&project.id, draft.head.as_str()).await?
         }
         _ => Vec::new(),
     };
     let found = newest(&of_head).or_else(|| newest(all)).filter(|found| found.id != build.id);
-    let newest = found.map(|Build { commit, n, state, .. }| -> Result<_, Failure> {
-        let subject = subject_of(project, commit)?;
-        Ok(NewestBuild { commit: commit.clone(), n: *n, state: *state, subject })
-    });
-    newest.transpose()
+    Ok(found.map(|Build { commit, subject, n, state, .. }| {
+        let (commit, subject) = (commit.clone(), subject.clone());
+        NewestBuild { commit, n: *n, state: *state, subject }
+    }))
 }
 
 /// One build: its state, its errors, the page at `cursor` of the group `group` of its warnings, and its videos. The page
@@ -217,14 +189,13 @@ pub async fn build_page(
 ) -> Result<BuildProps, Reply> {
     let (server, commit) = (&view.server, &path.commit);
     let (project, build) = at(view, path).await?;
-    let versions = project.versions()?;
     let all = server.builds_of(&project.id, commit).await?;
     let result = server.result(&build)?;
     let passed = server.passed(Some(&build)).await?;
     let warnings = result.as_ref().map_or(&[][..], |result| &result.warnings);
     let warnings = shown_warnings(warnings, group, cursor)
         .map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
-    let row = View::row_of(&project.address, &project.name, &build, &versions);
+    let row = View::row_of(&project, &build);
     let name = server.branch_name(&project.id, &build.branch).await?;
     let title = match row.version {
         Some(version) => format!("Build of version {version}"),
@@ -247,14 +218,14 @@ pub async fn build_page(
     };
     // With code mode off, the way up is the draft.
     let reviewed = passed.is_some() && view.person.code_mode;
-    let draft = draft_of(&project, &build.branch)
-        .filter(|draft| reviewed && matches!(draft.state, DraftState::Open));
+    let draft = draft_of(server, &project, &build.branch).await?;
+    let draft = draft.filter(|draft| reviewed && matches!(draft.state, DraftState::Open));
     Ok(BuildProps {
         bar: TopBarData { draft, ..view.bar_in_level(&project, level) },
         head: head(&[&title, &project.name]),
         name,
-        subject: subject_of(&project, commit)?,
-        attempts: View::rows_of(&project, &all, &versions),
+        subject: build.subject.clone(),
+        attempts: View::rows_of(&project, &all),
         newest: newer(server, &project, &build, &all).await?,
         info: passed.as_ref().map(|passed| info(&passed.site)),
         warnings,

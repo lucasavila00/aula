@@ -5,7 +5,7 @@ use std::io;
 use std::sync::Arc;
 
 use aula_cloud_contract::FilePath;
-use aula_git_server::{Access, Head, Host, Permission, Push, RepositoryId};
+use aula_git_server::{Access, CommitId, Head, Host, Permission, Push, RepositoryId};
 use axum::Router;
 use axum::extract::Request;
 use axum::response::Response;
@@ -15,9 +15,8 @@ use crate::activity::Actor;
 use crate::answer::Failure;
 use crate::builds::{self, Cause};
 use crate::pages::WebApp;
-use crate::pages::view::{Project, reading};
 use crate::people::PersonId;
-use crate::projects::{ProjectId, Unarchived};
+use crate::projects::{Project, ProjectId, Unarchived};
 use crate::records::build_name;
 use crate::server::Server;
 use crate::session::{id_of, random};
@@ -119,48 +118,68 @@ impl Server {
     pub async fn pushed(self: &Arc<Self>, push: &Push) -> Result<Vec<String>, Failure> {
         let Some(draft) = push.reference.strip_prefix(BRANCH) else { return Ok(Vec::new()) };
         let project = ProjectId::of(push.repository.clone());
+        let Some((draft, new)) = self.set_draft(&project, draft).await? else {
+            return Ok(Vec::new());
+        };
         // It was archived after the push.
         let Some(project) = self.unarchived_now(&project).await? else { return Ok(Vec::new()) };
         // The tool `remote` gave the token of the push.
         let person = PersonId::of(push.by.clone());
+        let cause = if new { Cause::Created } else { Cause::Moved };
         let started =
-            builds::follow(self, &project, draft, Actor::agent(&person), Cause::Moved).await??;
+            builds::first_build(self, &project, &draft, Actor::agent(&person), cause).await?;
         let mut lines = Vec::new();
         if started {
-            let build = build_name(&project.address, push.new.as_str(), 1);
+            let build = build_name(&project.address, draft.head.as_str(), 1);
             lines.push(format!("Build {build} started. Call list until it shows links or errors."));
         }
         lines.push("Draft page, for the person to review when the build passed:".to_owned());
-        lines.push(format!("  {}", self.draft_link(&project.address, draft)));
+        lines.push(format!("  {}", self.draft_link(&project.address, &draft.branch)));
         Ok(lines)
     }
 
-    /// Does what follows a push or a publish for each branch whose head has no build: a crash can lose it. Call it
-    /// at the start.
-    pub async fn follow_lost(self: &Arc<Self>) -> Result<(), Failure> {
-        for row in self.unarchived_projects().await? {
-            let Some(project) = row.open(self)? else { continue };
-            for (branch, head) in project.refs.branches() {
-                if !self.builds_of(&project.id, head.as_str()).await?.is_empty() {
+    /// Does what a stop of the server between git and the database lost. Each draft gets its row from its head, and a build
+    /// when the head has none. Each version that has no row gets it. Call it at the start.
+    pub async fn follow_git(self: &Arc<Self>) -> Result<(), Failure> {
+        for Project { id, address, .. } in self.projects().await? {
+            // An archived project gets no build.
+            let open = self.unarchived_now(&id).await?;
+            let lost = |commit: &CommitId, why: &str| {
+                eprintln!("aula-cloud error: the commit {commit} of {address} has no build: {why}");
+            };
+            let nobody = "nobody has the email of its person. A person can retry it";
+            let refs = self.git.refs(&id).await?;
+            for (branch, _) in refs.branches() {
+                let Some((draft, new)) = self.set_draft(&id, branch).await? else { continue };
+                let Some(project) = &open else { continue };
+                if !self.builds_of(&id, draft.head.as_str()).await?.is_empty() {
                     continue;
                 }
-                let lost = |why: &str| {
-                    eprintln!(
-                        "aula-cloud error: the commit {head} of {} has no build: {why}",
-                        project.address
-                    );
-                };
                 // Git has only the email of the person.
-                let Some(commit) = reading(|| project.commit(head))? else { continue };
-                let versions = project.versions()?;
-                let email = commit.person(&versions);
-                let Some(person) = self.person_with(email).await? else {
-                    lost(&format!("nobody has the email {email}. A person can retry it"));
+                let person = match &draft.pushed_by {
+                    Some(email) => self.person_with(email).await?,
+                    None => None,
+                };
+                let Some(person) = person else {
+                    lost(&draft.head, nobody);
                     continue;
                 };
-                let by = if branch == "main" { Actor::web(&person) } else { Actor::agent(&person) };
-                if let Err(why) = builds::follow(self, &project, branch, by, Cause::Moved).await? {
-                    lost(&why);
+                let cause = if new { Cause::Created } else { Cause::Moved };
+                builds::first_build(self, project, &draft, Actor::agent(&person), cause).await?;
+            }
+            let known = self.versions(&id).await?;
+            for version in self.git.versions(&id).await?.iter().rev() {
+                if known.iter().any(|one| one.commit == version.commit) {
+                    continue;
+                }
+                let Some(person) = self.person_with(&version.published_by).await? else {
+                    lost(&version.commit, nobody);
+                    continue;
+                };
+                let by = Actor::web(&person);
+                if let Err(why) = builds::copy_to_main(self, &id, version, by, Cause::Moved).await?
+                {
+                    lost(&version.commit, &why);
                 }
             }
         }

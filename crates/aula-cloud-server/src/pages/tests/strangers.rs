@@ -151,9 +151,9 @@ impl Finance {
         })
         .await;
         let project = install.finance().await;
-        let first = install.commit("ana/bonds", "first");
-        let main = publish(&install, &project, "ana/bonds", &first, None);
-        let draft = install.commit("ana/more-bonds", "second");
+        let first = install.commit("ana/bonds", "first").await;
+        let main = publish(&install, &project, "ana/bonds", &first, None).await;
+        let draft = install.commit("ana/more-bonds", "second").await;
         let chapters = json!([chapter("one", "The interest is on 100.")]);
         install.passed("main", &main, "2026-12-02T10:00:00.000Z", chapters.clone()).await;
         install.passed("ana/more-bonds", &draft, "2026-12-03T10:00:00.000Z", chapters).await;
@@ -247,7 +247,7 @@ pub fn actions() -> Vec<String> {
 }
 
 /// Publishes `commit` of `draft`, and gives the commit of `main`.
-fn publish(
+async fn publish(
     install: &Install,
     project: &RepositoryId,
     draft: &str,
@@ -263,8 +263,7 @@ fn publish(
         published_by: ANA,
         aula: "1.9.0",
     };
-    let main = install.server.repositories.publish(project, &publish).unwrap().commit;
-    main.as_str().to_owned()
+    install.publishes(project, &publish).await
 }
 
 /// The files of a site: the path of each, and its text.
@@ -643,7 +642,8 @@ async fn a_key_stays_and_opens_only_a_published_video_of_a_public_project() {
     // The next version: the link plays it, and a person who watches the first one continues.
     let chapters = json!([chapter("one", "a")]);
     let second =
-        publish(install, &finance.project, "ana/more-bonds", &finance.draft, Some(&finance.main));
+        publish(install, &finance.project, "ana/more-bonds", &finance.draft, Some(&finance.main))
+            .await;
     install.passed("main", &second, "2026-12-04T10:00:00.000Z", chapters.clone()).await;
     install.gives_site(&finance.project, &second, true).await;
     assert_eq!(finance.key("bonds").await, key);
@@ -655,18 +655,21 @@ async fn a_key_stays_and_opens_only_a_published_video_of_a_public_project() {
         assert_eq!(install.media(&format!("/v/{key}/{first}/{path}")).await.status, StatusCode::OK);
     }
 
-    // A version with no such video closes its link and its files. The other video stays open.
+    // A version with no such video closes its link. A person who watches the version before it continues. The other video
+    // stays open.
     let loans = finance.key("loans").await;
-    let draft = install.commit("ana/no-bonds", "third");
-    let third = publish(install, &finance.project, "ana/no-bonds", &draft, Some(&second));
+    let draft = install.commit("ana/no-bonds", "third").await;
+    let third = publish(install, &finance.project, "ana/no-bonds", &draft, Some(&second)).await;
     install.passed("main", &third, "2026-12-05T10:00:00.000Z", chapters).await;
     install.gives_site(&finance.project, &third, false).await;
-    install.requires_no_video(&key, first).await;
-    assert_eq!(install.media(&page).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(install.read(&link).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(install.media(&format!("/embed/{key}")).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(install.media(&page).await.status, StatusCode::OK);
     assert_eq!(install.read(&format!("/v/{loans}")).await.status, StatusCode::OK);
 
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;
     install.requires_no_video(&loans, &third[..8]).await;
+    install.requires_no_video(&key, first).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -758,8 +761,9 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     install.server.rename_project(&renamed, "finance", &address, &ana()).await.unwrap();
 
     // The next version has no `bonds`.
-    let draft = install.commit("ana/no-bonds", "third");
-    let next = publish(install, &finance.project, "ana/no-bonds", &draft, Some(&finance.main));
+    let draft = install.commit("ana/no-bonds", "third").await;
+    let next =
+        publish(install, &finance.project, "ana/no-bonds", &draft, Some(&finance.main)).await;
     install.passed("main", &next, "2026-12-05T10:00:00.000Z", json!([chapter("one", "a")])).await;
     install.gives_site(&finance.project, &next, false).await;
     let (_, props) = install.page_of("none", playlist).await;
@@ -792,12 +796,23 @@ impl Finance {
         let from = BuildId::of(&ProjectId::of(self.project.clone()), &self.main, 1);
         let build = BuildId::of(&id, &self.main, 1);
         sqlx::query(
-            r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at)
-               SELECT $1, $2, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at FROM builds WHERE id = $3"#,
+            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, site, pushed_by, platform, created_at, ended_at)
+               SELECT $1, $2, branch, "commit", subject, n, state, site, pushed_by, platform, created_at, ended_at FROM builds WHERE id = $3"#,
         )
         .bind(&build)
         .bind(id.key())
         .bind(&from)
+        .execute(&install.server.database)
+        .await
+        .unwrap();
+        sqlx::query(
+            r#"INSERT INTO versions (project, number, "commit", draft, source, site, title, published_by, published_at)
+               SELECT $1, number, "commit", draft, source, site, title, published_by, published_at
+               FROM versions WHERE project = $2 AND "commit" = $3"#,
+        )
+        .bind(id.key())
+        .bind(self.project.as_str())
+        .bind(&self.main)
         .execute(&install.server.database)
         .await
         .unwrap();

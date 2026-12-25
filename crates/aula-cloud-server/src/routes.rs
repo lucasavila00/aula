@@ -20,11 +20,12 @@ use axum::response::Response;
 use crate::answer::{Failure, SAME_ORIGIN, text};
 use crate::levels::Allowed;
 use crate::media::UNLISTED;
-use crate::pages::view::{Project, View, missing};
+use crate::pages::view::{View, missing};
 use crate::pages::{
     Visitor, WebApp, actions, activity, build_log, builds, code, drafts, history, people, playlist,
     projects, still, video, watch,
 };
+use crate::projects::Project;
 use crate::server::{Server, health};
 use crate::strangers::Opened;
 use crate::{artifacts, cdn, git, mcp, media, oauth, session, web_app};
@@ -237,7 +238,7 @@ impl Lets<who::Key> for WebApp {
         let unlisted = || HeaderMap::from_iter([UNLISTED]);
         let opened = self.server.opens(params.get("key").unwrap_or_default()).await?;
         let opened = opened.ok_or_else(|| missing("no video at this link").with(unlisted()))?;
-        let headers = match opened.project.visibility {
+        let headers = match opened.visibility {
             Visibility::PublicListed => HeaderMap::new(),
             Visibility::PublicUnlisted | Visibility::Private => unlisted(),
         };

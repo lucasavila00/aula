@@ -19,17 +19,6 @@ use crate::repositories::Repositories;
 /// The start of the ref of a draft that was published or closed.
 pub(crate) const ARCHIVE: &str = "refs/archive/";
 
-/// The state of a draft.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DraftState {
-    /// It is not published, and its head is not closed.
-    Open,
-    /// It is a version. It takes no more commits.
-    Published,
-    /// Its head is closed. A push opens it again.
-    Closed,
-}
-
 /// The refs of a repository: `main`, the drafts and their archive.
 #[derive(Debug)]
 pub struct Refs(pub(crate) BTreeMap<String, CommitId>);
@@ -48,14 +37,6 @@ impl Refs {
     /// Each branch and its head, `main` too, in the order of the names.
     pub fn branches(&self) -> impl Iterator<Item = (&str, &CommitId)> {
         self.0.iter().filter_map(|(name, commit)| Some((name.strip_prefix(BRANCH)?, commit)))
-    }
-
-    /// The state of the draft `draft` with the head `commit`.
-    pub fn state(&self, draft: &str, commit: &CommitId) -> DraftState {
-        if self.published(draft).is_some() {
-            return DraftState::Published;
-        }
-        if self.closed(draft, commit).is_some() { DraftState::Closed } else { DraftState::Open }
     }
 
     /// When the draft `draft` was closed at the head `commit`, in Unix seconds. `None`: a head that nobody closed.

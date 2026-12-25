@@ -29,8 +29,7 @@ use crate::bucket::tests::{TestBucket, key, place};
 use crate::database::tests::{Databases, password};
 use crate::grants::{card_url, frame_url};
 use crate::pages::tests::ana;
-use crate::pages::view::Project;
-use crate::projects::{Address, Owner, ProjectId, ProjectRow, Unarchived};
+use crate::projects::{Address, Owner, Project, ProjectId, Unarchived};
 use crate::queue;
 use crate::records::BuildId;
 use crate::server::{Server, router};
@@ -183,8 +182,8 @@ impl Install {
         // No page shows a project with no address.
         self.sql("INSERT INTO projects (id, name) VALUES ('00000000-0000-0000-0000-000000000000', 'occupied')").await;
         self.sql(
-            r#"INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at, lock_token, lock_until)
-               VALUES ('occupied', '00000000-0000-0000-0000-000000000000', 'draft', '0', 1, 'running', 'ana', 'web', '2026-01-01T00:00:00.000Z', 'other', 'infinity')"#,
+            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at, lock_token, lock_until)
+               VALUES ('occupied', '00000000-0000-0000-0000-000000000000', 'draft', '0', '', 1, 'running', 'ana', 'web', '2026-01-01T00:00:00.000Z', 'other', 'infinity')"#,
         )
         .await;
     }
@@ -321,17 +320,19 @@ impl Install {
     }
 
     /// The project, also after a change of its main address.
-    async fn row(&self) -> Unarchived<ProjectRow> {
+    async fn project(&self) -> Unarchived<Project> {
         self.server.owner("finance").await.unwrap().and_then(Owner::open).unwrap()
     }
 
     /// The id of the project.
     async fn finance(&self) -> ProjectId {
-        self.row().await.id.clone()
+        self.project().await.id.clone()
     }
 
-    async fn project(&self) -> Unarchived<Project> {
-        self.row().await.open(&self.server).unwrap().unwrap()
+    /// The commit of `main` in git.
+    async fn main(&self) -> String {
+        let refs = self.server.git.refs(&self.finance().await).await.unwrap();
+        refs.main().unwrap().to_string()
     }
 
     /// The build `n` of a commit of the project.
@@ -1016,7 +1017,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(row(1), json!(["draft", ANA, "mcp", false]));
     let project = install.project().await;
     assert!(server.links_of(&project.id).await.unwrap().contains_key("one"));
-    let main = project.refs.main().unwrap().as_str().to_owned();
+    let main = install.main().await;
     let of = async |commit: &str| server.builds_of(&project.id, commit).await.unwrap().remove(0);
     let (copied, built) = (of(&main).await, of(&commit).await);
     assert!(copied.id == install.build(&main, 1).await && copied.branch == "main");
@@ -1031,7 +1032,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     // A crash after git moved main: the next start gives main its build.
     let lost = sqlx::query("DELETE FROM builds WHERE branch = 'main'");
     lost.execute(&server.database).await.unwrap();
-    server.follow_lost().await.unwrap();
+    server.follow_git().await.unwrap();
     assert_eq!(of(&main).await.site, built.site);
 
     // Retry of the web app answers while the build waits for its place. Two at the same time start one build.
@@ -1149,13 +1150,12 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
         assert_eq!((check, &props["retryable"]), (&json!(null), &json!(true)));
     };
 
-    // Git has the push of Bruno, and what follows it fails: no row is there.
+    // Git has the push of Bruno, and its build gets no row.
     let commit = install.commit().await;
     install.sql(BROKEN).await;
     assert!(install.pushed("bruno", &commit).await.is_err());
     install.sql(REPAIRED).await;
     let project = install.finance().await;
-    assert!(server.draft_names(&project).await.unwrap().is_empty());
     assert_eq!((builds(&commit).await, install.activity().await), (0, vec![]));
     let of_commit = format!("/projects/finance/commit/{commit}");
     not_built(&install.props(DRAFT).await);
@@ -1187,7 +1187,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     let told = install.pushed("bruno", &commit).await.unwrap();
     let page = format!("  {}{DRAFT}", server.settings.app.url);
     assert_eq!(told, ["Draft page, for the person to review when the build passed:", &page]);
-    server.follow_lost().await.unwrap();
+    server.follow_git().await.unwrap();
     assert_eq!(builds(&commit).await, 1);
     let mut activity = vec![row("ana", "web", "buildRetried")];
     assert_eq!(install.activity().await, activity);
@@ -1204,7 +1204,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     let failed = install.act("draft/publish", publish).await;
     assert_eq!(failed.0, StatusCode::INTERNAL_SERVER_ERROR);
     install.sql(REPAIRED).await;
-    let main = install.project().await.refs.main().unwrap().to_string();
+    let main = install.main().await;
     assert_eq!((builds(&main).await, install.activity().await), (0, activity.clone()));
     assert!(server.links_of(&project).await.unwrap().is_empty());
     not_built(&install.props("/projects/finance/history/1").await);
@@ -1217,12 +1217,12 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     let web = install.act("build/retry", json!({ "address": "finance", "commit": main })).await;
     let why = web.1["props"]["message"].as_str().unwrap();
     assert!(web.0 == StatusCode::CONFLICT && why.ends_with(first), "{why}");
-    server.follow_lost().await.unwrap();
+    server.follow_git().await.unwrap();
     assert_eq!(builds(&main).await, 0);
     install.sql("UPDATE builds SET state = 'passed'").await;
     let (_, retried) = install.tool("retry", retry).await;
     assert_ne!(retried["isError"], true, "{retried}");
-    server.follow_lost().await.unwrap();
+    server.follow_git().await.unwrap();
     assert_eq!(builds(&main).await, 1);
     activity.push(row("ana", "mcp", "buildRetried"));
     assert_eq!(install.activity().await, activity);
@@ -1230,11 +1230,11 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert_eq!(install.props("/projects/finance/history/1").await["check"]["state"], "passed");
 
     // With no click, the start makes the two builds. The persons are those of git.
-    install.sql("DELETE FROM site_videos; DELETE FROM sites; DELETE FROM builds; DELETE FROM drafts; DELETE FROM activity").await;
-    server.follow_lost().await.unwrap();
+    install.sql("DELETE FROM versions; DELETE FROM site_videos; DELETE FROM sites; DELETE FROM builds; DELETE FROM drafts; DELETE FROM activity").await;
+    server.follow_git().await.unwrap();
     let id = install.build(&commit, 1).await;
     assert_eq!(install.ended(&id).await.0, "Passed");
-    server.follow_lost().await.unwrap();
+    server.follow_git().await.unwrap();
     assert_eq!((builds(&commit).await, builds(&main).await), (1, 1));
     let made = [row("ana", "mcp", "draftCreated"), row("ana", "web", "draftPublished")];
     assert_eq!(install.activity().await, made);
@@ -1250,14 +1250,14 @@ async fn new_names_are_a_reset_and_the_old_names_need_only_retry() {
         json!({ "address": "finance", "branch": "draft", "commit": commit, "base": "none" });
     assert_eq!(install.act("draft/publish", draft).await.0, StatusCode::SEE_OTHER);
     let project = install.project().await;
-    let main = project.refs.main().unwrap().as_str().to_owned();
+    let main = install.main().await;
 
     install.reset("053").await;
     assert!(install.server.unarchived_projects().await.unwrap().is_empty());
 
     // Back to the old names: the project and its repository are there, and the builds have no files.
     install.reset("052").await;
-    assert_eq!(install.project().await.refs.main().unwrap().as_str(), main);
+    assert_eq!(install.main().await, main);
     let lost = ("Stopped".to_owned(), "the files of this build are gone".to_owned());
     for commit in [&commit, &main] {
         assert_eq!(install.ended(&install.build(commit, 1).await).await, lost);

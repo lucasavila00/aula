@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE drafts SET head = $3, subject = $4, pushed_at = $6, closed_at = $7,\n               pushed_by = (SELECT id FROM people WHERE email = $5 ORDER BY created_at DESC LIMIT 1),\n               closed_by = CASE WHEN $7::TIMESTAMPTZ IS NOT NULL THEN closed_by END\n             WHERE project = $1 AND branch = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "641e6ed3be3e02096aea340830dec807a6030976fc2bfa71195c7ea215b1d42c"
+}
