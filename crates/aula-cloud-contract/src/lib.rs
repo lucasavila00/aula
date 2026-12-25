@@ -363,7 +363,7 @@ pub enum Level {
 pub struct RetryBuild {
     pub address: String,
     pub commit: String,
-    /// The page to show when the build is ended. `null`: the page of the new build.
+    /// The page to show while the build runs. `null`: the page of the new build.
     pub back: Option<String>,
 }
 

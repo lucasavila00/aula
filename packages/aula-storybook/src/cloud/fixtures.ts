@@ -1501,6 +1501,11 @@ export const buildBuilding: BuildProps = {
   name: "Add the docs page and its screenshots",
   retryable: false,
 };
+/** A running build outside code mode: what a person sees after Retry. */
+export const buildBuildingPlain: BuildProps = {
+  ...buildBuilding,
+  ...page(inVideos("demo-videos"), { codeMode: false }),
+};
 export const buildLongNames: BuildProps = {
   info: null,
   ...page(inVideos(longAddress), {
