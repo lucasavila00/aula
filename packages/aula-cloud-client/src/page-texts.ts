@@ -3,7 +3,7 @@
 import { cloudApp } from "./app.ts";
 import { clockOf } from "./clock.ts";
 import type { Calendar } from "./calendar.ts";
-import type { ChapterChange, Comment, Platform, VideoChange } from "./generated/contract.ts";
+import type { BuildRow, ChapterChange, Comment, Platform, VideoChange } from "./generated/contract.ts";
 
 /** What the code URL reads of a place in the code browser. */
 type LinkLocation = {
@@ -41,6 +41,10 @@ export const duration = (ms: number): string => {
     `${String(seconds % 60)}s`,
   ].join("");
 };
+
+/** Whether a build is not ended. */
+export const isActive = ({ state }: Pick<BuildRow, "state">): boolean =>
+  state === "accepted" || state === "queued" || state === "running";
 
 /** A count with its singular or plural noun. */
 export const plural = (count: number, one: string, many: string): string =>

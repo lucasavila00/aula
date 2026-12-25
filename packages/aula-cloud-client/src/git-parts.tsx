@@ -58,8 +58,14 @@ export function StateIcon({
   );
 }
 
-/** Where the word is when it is not beside the icon: beside it but not on a phone, or only the label of the icon. */
+/** How a list has the state: the word is beside the icon but not on a phone, or it is only the label of the icon. Then
+ * the warnings are not beside the state. */
 type Word = "wide" | "label";
+
+/** The number of the warnings of a build. */
+export function WarningCount({ count }: { readonly count: number }) {
+  return <Badge variant="warning">{plural(count, "warning", "warnings")}</Badge>;
+}
 
 /** The state of a build: its icon and its word, and the number of its warnings. */
 export function BuildState({
@@ -113,13 +119,11 @@ export function BuildState({
         {look}
       </InertiaLink>
     );
-  if (warnings === 0 || word === "label") return part;
+  if (warnings === 0 || word != null) return part;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
       {part}
-      <span className={word === "wide" ? "inline-flex upto640:hidden" : "inline-flex"}>
-        <Badge variant="warning">{plural(warnings, "warning", "warnings")}</Badge>
-      </span>
+      <WarningCount count={warnings} />
     </span>
   );
 }

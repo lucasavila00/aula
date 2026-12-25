@@ -6,7 +6,7 @@
 use aula_cloud_contract::{
     ArchiveProject, BranchPath, BuildPath, BuildState, CloseComment, CloseDraft, CommitVideoPath,
     CreateProject, ProjectErrors, ProjectPath, PublishDraft, RenameDraft, RenameProject,
-    RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity,
+    RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity, ShowBuilds,
     ShowClosedComments, ShowCommits, ShowPeople, ShowProjects, ShowWarnings, StartThread,
     TextErrors, ThreadChange, VideoPath, VideoQuery, WriteComment, WriteMessage, is_page,
 };
@@ -15,7 +15,7 @@ use aula_inertia::{Reply, Request, failure, page_again, page_at, page_here, redi
 use axum::http::{HeaderMap, StatusCode};
 
 use super::activity::activity_page;
-use super::builds::build_page;
+use super::builds::{build_page, builds_page, project_builds_page};
 use super::changes::{plural, version_at};
 use super::drafts::{commits_page, draft_href, draft_page, whole};
 use super::listed::home_page;
@@ -412,6 +412,23 @@ pub async fn show_warnings(
     let path = BuildPath { address, commit, n };
     let page = build_page(&view, &path, cursor.as_deref()).await?;
     Ok(page_at(&aula_cloud_contract::BUILD, &path, &(), &page))
+}
+
+/// The list of the builds, with another page of it.
+pub async fn show_builds(
+    _: WebApp,
+    view: View,
+    _: Request,
+    body: ShowBuilds,
+) -> Result<Reply, Reply> {
+    let cursor = body.cursor.as_deref();
+    let Some(address) = body.address else {
+        let page = builds_page(&view, cursor).await?;
+        return Ok(page_at(&aula_cloud_contract::BUILDS, &(), &(), &page));
+    };
+    let path = ProjectPath { address: view.project(&address).await?.address.to_string() };
+    let page = project_builds_page(&view, &path, cursor).await?;
+    Ok(page_at(&aula_cloud_contract::PROJECT_BUILDS, &path, &(), &page))
 }
 
 /// The page of the activity, with another page of its actions.

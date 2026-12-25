@@ -16,6 +16,7 @@ import type {
   Check,
   CommitProps,
   Info,
+  ListedBuild,
   LogLine,
   PageHead,
   ProjectBuildsProps,
@@ -496,6 +497,12 @@ const linesOf = (run: Run): readonly RecordedLine[] => {
 const stepOf = (run: Run): string | null | undefined =>
   run.state === "accepted" ? "Not started" : run.state === "queued" ? "In the queue" : linesOf(run).at(-1)?.step;
 
+/** How long a build ran, or runs until now. */
+const millisecondsOf = (run: Run): number | null | undefined => {
+  if (run.state === "accepted" || run.state === "queued" || run.state === "refused") return null;
+  return run.state === "running" ? window.Date.parse(NOW) - window.Date.parse(run.at) : run.recorded?.ms;
+};
+
 const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): BuildRow => ({
   id: `${ADDRESS}@${commit.hash}/${String(n)}`,
   address: ADDRESS,
@@ -508,6 +515,9 @@ const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): Bui
   site: null,
   error: run.recorded?.errors?.split("\n")[0],
   warningCount: run.recorded?.warnings.length ?? 0,
+  person: draft.author,
+  platform: n > 1 ? "web" : "mcp",
+  milliseconds: millisecondsOf(run),
   createdAt: run.at,
   queuedAt: run.state === "accepted" || run.state === "refused" ? null : run.at,
   endedAt: isActive(run) ? null : later(run.at, run.recorded?.ms ?? 0),
@@ -518,38 +528,66 @@ const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): Bui
 const rowsOf = (draft: StoryDraft, commit: StoryCommit): readonly BuildRow[] =>
   commit.runs.map((run, at) => rowOf(draft, commit, run, at + 1)).toReversed();
 
-/** The build of a version is a copy of that of the head of its draft. */
-const versionRows = (draft: StoryDraft): readonly BuildRow[] => {
+/** The build of a version is a copy of that of the head of its draft: the publish started it, and it did not run. */
+const versionRows = (draft: StoryDraft): readonly ListedBuild[] => {
   const { version, commits } = draft;
   const head = commits.at(-1);
   const run = head?.runs.at(-1);
   if (head == null || run == null || version == null) return [];
   const { at, number, commit } = version;
   const row = rowOf(draft, { ...head, hash: commit }, { ...run, at }, 1);
-  return [{ ...row, branch: "main", endedAt: at, version: number }];
+  const of = { branch: "main", version: number, platform: "web", milliseconds: null, endedAt: at } as const;
+  return [{ ...row, ...of, queuedAt: null, subject: draft.name }];
 };
 
-const byTime = (rows: readonly BuildRow[]): readonly BuildRow[] =>
+const byTime = (rows: readonly ListedBuild[]): readonly ListedBuild[] =>
   rows.toSorted((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 const ROWS = byTime(
-  DRAFTS.flatMap((draft) => [...draft.commits.flatMap((commit) => rowsOf(draft, commit)), ...versionRows(draft)]),
+  DRAFTS.flatMap((draft) => [
+    ...draft.commits.flatMap((commit) =>
+      rowsOf(draft, commit)
+        .slice(0, 1)
+        .map((row) => ({ ...row, subject: commit.subject })),
+    ),
+    ...versionRows(draft),
+  ]),
 );
 /** A build of another project, for the page of all the builds. */
-const otherRow = (branch: string, hash: string, at: string): BuildRow => ({
+const otherRow = (branch: string, hash: string, at: string, subject: string): ListedBuild => ({
   ...rowOf(
     { branch, name: branch, author: CLARA, commits: [] },
-    { hash, subject: "", time: at, runs: [] },
+    { hash, subject, time: at, runs: [] },
     pass(at, passed),
     1,
   ),
   id: `team-onboarding@${hash}/1`,
   address: "team-onboarding",
   projectName: "Team onboarding",
+  subject,
 });
 const OTHER_ROWS = [
-  otherRow("clara-first-week-1218", "5d2b7f0e9c41a836d07e5b2f94c1a8e36f70d2b9", "2026-12-18T12:10:00Z"),
-  otherRow("clara-safe-account-1220", "b81e40c7d36f925a0e4c7b19f58d2a63c90e7f14", "2026-12-20T16:33:00Z"),
+  otherRow(
+    "clara-first-week-1218",
+    "5d2b7f0e9c41a836d07e5b2f94c1a8e36f70d2b9",
+    "2026-12-18T12:10:00Z",
+    "Tell what the first week is",
+  ),
+  otherRow(
+    "clara-safe-account-1220",
+    "b81e40c7d36f925a0e4c7b19f58d2a63c90e7f14",
+    "2026-12-20T16:33:00Z",
+    "Show how to make an account safe",
+  ),
 ];
+/** The first page of a list, with `size` builds on a page. */
+const pageOf = (rows: readonly ListedBuild[], size: number): BuildsProps["builds"] => ({
+  items: rows.slice(0, size),
+  total: rows.length,
+  start: 0,
+  size,
+  previousCursor: null,
+  nextCursor: rows.length > size ? String(size) : null,
+});
 
 type Bar = BuildProps["bar"];
 /** The title of the tab, as the server gives it. */
@@ -896,16 +934,16 @@ const homeBar: Bar = { ...homePage.bar, codeMode: true };
 export const allBuilds: BuildsProps = {
   bar: homeBar,
   head: headOf("Builds"),
-  builds: byTime([...ROWS, ...OTHER_ROWS]),
+  builds: pageOf(byTime([...ROWS, ...OTHER_ROWS]), 50),
 };
-export const allBuildsEmpty: BuildsProps = { ...allBuilds, builds: [] };
+export const allBuildsEmpty: BuildsProps = { ...allBuilds, builds: pageOf([], 50) };
 export const projectBuilds: ProjectBuildsProps = {
   bar: { ...project.bar, codeMode: true },
   head: headOf("Builds", PROJECT_NAME),
   project: { ...project.project, openDrafts: DRAFTS.filter(({ version }) => version == null).length },
-  builds: ROWS,
+  builds: pageOf(ROWS, 50),
 };
-export const projectBuildsEmpty: ProjectBuildsProps = { ...projectBuilds, builds: [] };
+export const projectBuildsEmpty: ProjectBuildsProps = { ...projectBuilds, builds: pageOf([], 50) };
 
 // Very long names: the project, the branch, the draft and the person.
 const LONG_DRAFT = "Add a very long draft name that describes the whole change and keeps going to the end of the line";
@@ -943,7 +981,11 @@ export const commitLongNames: CommitProps = {
 export const allBuildsLongNames: BuildsProps = {
   ...allBuilds,
   bar: longBar(homeBar),
-  builds: ROWS.slice(0, 8).map(longRow),
+  // Its pages have 8 builds, for the controls of the pages.
+  builds: pageOf(
+    ROWS.map((row) => ({ ...longRow(row), subject: LONG_DRAFT, person: LONG_AUTHOR })),
+    8,
+  ),
 };
 export const projectBuildsLongNames: ProjectBuildsProps = {
   ...projectBuilds,

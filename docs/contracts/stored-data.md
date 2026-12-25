@@ -114,9 +114,11 @@ One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39
 | `site` | `TEXT` | Yes | `<site id>` of a passed build. It is the link of the commit. |
 | `error` | `TEXT` | Yes | The first line of the error of a build that did not pass. |
 | `warnings` | `INTEGER` | No | The number of the warnings of the check. The result file has their texts. |
-| `pushed_by` | `TEXT`, foreign key of `people` | Yes | The person who pushed or retried. It is null for a publish. |
+| `pushed_by` | `TEXT`, foreign key of `people` | No | The person who pushed, retried or published. |
+| `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool, or pushed. |
 | `created_at` | `TEXT` | No | The time of the row, ISO 8601. For a push, it is the time of the push. |
-| `queued_at` | `TEXT` | Yes | The time when the run of the build took it, ISO 8601. |
+| `queued_at` | `TEXT` | Yes | The time when the run of the build took it, ISO 8601. It is null for a publish, which has no run. |
+| `started_at` | `TEXT` | Yes | The time when the build got a place to run, ISO 8601. |
 | `ended_at` | `TEXT` | Yes | The time when the build ended, ISO 8601. |
 
 The number `n` is unique for each project and commit.

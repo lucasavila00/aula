@@ -67,9 +67,12 @@ CREATE TABLE builds (
   step TEXT,
   site TEXT,
   error TEXT,
-  pushed_by TEXT REFERENCES people (id),
+  pushed_by TEXT NOT NULL REFERENCES people (id),
+  -- As in `activity`.
+  platform TEXT NOT NULL CHECK (platform IN ('web', 'mcp')),
   created_at TEXT NOT NULL,
   queued_at TEXT,
+  started_at TEXT,
   ended_at TEXT,
   warnings INTEGER NOT NULL DEFAULT 0
 );

@@ -191,8 +191,8 @@ impl Install {
         let project = self.id("finance").await;
         let id = BuildId::of(&project, commit, 1);
         sqlx::query(
-            r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, created_at, ended_at)
-               VALUES (?, ?, ?, ?, 1, 'passed', ?, ?, ?)"#,
+            r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at)
+               VALUES (?, ?, ?, ?, 1, 'passed', ?, 'ana', 'mcp', ?, ?)"#,
         )
         .bind(&id)
         .bind(&project)
@@ -500,12 +500,12 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!((&props["name"], &props["retryable"]), (&json!("More bonds"), &json!(true)));
     assert_eq!(props["info"], info);
     let (_, props) = install.page("/builds").await;
-    assert_eq!(props["builds"].as_array().unwrap().len(), 3);
+    assert_eq!((&props["builds"]["total"], &props["builds"]["size"]), (&json!(3), &json!(50)));
     let published = json!(["main", 1]);
-    let row = &props["builds"][1];
+    let row = &props["builds"]["items"][1];
     assert_eq!(json!([row["branch"], row["version"]]), published);
     let (_, props) = install.page("/projects/finance/builds").await;
-    let row = &props["builds"][1];
+    let row = &props["builds"]["items"][1];
     assert_eq!(json!([row["branch"], row["version"]]), published);
     let (_, props) = install.page(&format!("/projects/finance/builds/{second}/1")).await;
     assert_eq!(props["info"], info);
