@@ -71,7 +71,7 @@
 //!
 //! | The guard | The run |
 //! | --- | --- |
-//! | gives `null` | goes on, and does what waited |
+//! | gives `null` | goes on, and does what waited at once, also while its code is busy |
 //! | gives a text | ends at any place, also in a loop with no end. What waited is dropped. Then `run` starts again in a new isolate, with the text in `host.found`: it shows it. |
 //! | fails, or goes over a limit | ends with that error |
 //!
