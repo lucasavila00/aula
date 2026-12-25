@@ -13,6 +13,7 @@ import { LocalTime } from "./local-time.tsx";
 import { PageControls } from "./page-controls.tsx";
 import { actorOf, duration, isActive, plural } from "./page-texts.ts";
 import { ReloadWhileBuilding } from "./reload-while-building.tsx";
+import { StopAndRestart } from "./stop-and-restart.tsx";
 
 /** How long a build ran, or runs or waits until now. */
 export function BuildTime({
@@ -65,12 +66,15 @@ function BuildItem({
   build,
   scope,
   attempts,
+  actions,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly build: ListedBuild;
   readonly scope: Scope;
   /** The number of the builds of the commit. */
   readonly attempts: number;
+  /** The buttons of a build of the queue. */
+  readonly actions?: ReactNode | null | undefined;
 }) {
   const { address, commit, n, version, warningCount } = build;
   const link = { to: "/projects/{address}/builds/{commit}/{n}", params: { address, commit, n } } as const;
@@ -160,6 +164,7 @@ function BuildItem({
             <span>{start}</span>
             {time}
           </div>
+          {actions != null && <div className="mt-1 flex flex-wrap gap-2">{actions}</div>}
         </div>
       </Table.Cell>
       {project !== false && <Table.Cell className="wrap-anywhere upto640:hidden">{project}</Table.Cell>}
@@ -263,6 +268,9 @@ export function BranchBuilds({
   );
 }
 
+/** The page of the queue. */
+const BUILDS = "/builds";
+
 /** The queue, then the builds that ended, of all the projects. With no build that runs or waits, there is no queue. */
 export function QueueAndBuilds({
   capabilities,
@@ -295,6 +303,15 @@ export function QueueAndBuilds({
                 build={queued.build}
                 scope="all"
                 attempts={queued.build.n}
+                actions={
+                  <StopAndRestart
+                    capabilities={capabilities}
+                    build={queued.build}
+                    archived={queued.archived}
+                    back={BUILDS}
+                    after={BUILDS}
+                  />
+                }
               />
             ) : (
               <HiddenItem key={at} build={queued} />

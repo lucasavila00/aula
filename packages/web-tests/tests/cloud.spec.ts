@@ -2536,7 +2536,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.waitForURL(`${APP}/projects/finance/builds/${carol}/2`);
       // The state is the only status: its spinner is hidden from screen readers.
       await expect(page.getByRole("status")).toHaveText(/^(Queued|Running)/);
-      await expect(retryButton).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Restart", exact: true })).toBeEnabled();
+      await expect(retryButton).toHaveCount(0);
       await expect(page.getByText("Passed", { exact: true }).first()).toBeVisible({ timeout: 180_000 });
       await expect(retryButton).toBeEnabled();
       // The draft is open: a person can review it.
@@ -2614,6 +2615,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         .getByRole("region", { name: "Builds" })
         .getByRole("button", { name: "Retry", exact: true });
       await expect(retryOfCommit).toBeDisabled();
+      // A person stops the build that runs, on its page.
+      await page.goto(`${APP}/projects/finance/builds/${carol}/3`);
+      await page.getByRole("button", { name: "Stop", exact: true }).click();
+      await expect(page.getByRole("main")).toContainText("alice@example.com stopped this build");
+      await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
+      await page.goto(`${APP}/projects/finance/commit/${carol}`);
+      await local.run("DELETE FROM activity WHERE action::JSON ->> 'kind' = 'buildStopped'");
       await local.run(`DELETE FROM builds WHERE id = '${financeId}@${carol}/3'`);
       await expect(retryOfCommit).toBeEnabled();
     },

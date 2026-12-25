@@ -83,6 +83,8 @@ impl Routes {
             SHOW_PROJECTS: action_handler(actions::show_projects),
             SET_LEVEL: action_handler(actions::set_level),
             RETRY_BUILD: action_handler(actions::retry),
+            STOP_BUILD: action_handler(actions::stop),
+            RESTART_BUILD: action_handler(actions::restart),
             SET_CODE_MODE: action_handler(actions::code_mode),
             SET_SHOW_ARCHIVED: action_handler(actions::show_archived),
             SIGN_OUT: action_handler(session::sign_out),

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\",\n                 (SELECT place FROM (\n                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place\n                   FROM builds WHERE state = 'queued'\n                 ) AS waiting WHERE waiting.id = builds.id) AS place, step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!\",\n                 platform, created_at, queued_at, started_at, ended_at FROM builds WHERE project = (SELECT project FROM project_addresses WHERE address = $1)\n                 AND \"commit\" = $2 AND n = $3",
+  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\",\n                 (SELECT place FROM (\n                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place\n                   FROM builds WHERE state = 'queued'\n                 ) AS waiting WHERE waiting.id = builds.id) AS place, step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!\",\n                 platform, created_at, queued_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by FROM builds WHERE id = $1",
   "describe": {
     "columns": [
       {
@@ -179,13 +179,17 @@
             "name": "ended_at"
           }
         }
+      },
+      {
+        "ordinal": 17,
+        "name": "stopped_by",
+        "type_info": "Text",
+        "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
-        "Text",
-        "Text",
-        "Int8"
+        "Text"
       ]
     },
     "nullable": [
@@ -205,8 +209,9 @@
       false,
       true,
       true,
-      true
+      true,
+      null
     ]
   },
-  "hash": "3cee693d7bfbb3494df105155c59a79981b4073b2038d1dcb2887c1e24261455"
+  "hash": "627fd696233632a7ab7876ca4b4acff96b5b211fb4146d9caa56124584ae05fb"
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\",\n                 (SELECT place FROM (\n                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place\n                   FROM builds WHERE state = 'queued'\n                 ) AS waiting WHERE waiting.id = builds.id) AS place, step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!\",\n                 platform, created_at, queued_at, started_at, ended_at FROM builds WHERE id = $1",
+  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\",\n                 (SELECT place FROM (\n                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place\n                   FROM builds WHERE state = 'queued'\n                 ) AS waiting WHERE waiting.id = builds.id) AS place, step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!\",\n                 platform, created_at, queued_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by FROM builds WHERE (project = $1\n                 OR ($1 IS NULL AND state NOT IN ('queued', 'running')\n                   AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))\n                 AND n = (SELECT MAX(n) FROM builds AS other\n                   WHERE other.project = builds.project AND other.\"commit\" = builds.\"commit\")\n               ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3",
   "describe": {
     "columns": [
       {
@@ -179,11 +179,19 @@
             "name": "ended_at"
           }
         }
+      },
+      {
+        "ordinal": 17,
+        "name": "stopped_by",
+        "type_info": "Text",
+        "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
-        "Text"
+        "Text",
+        "Int8",
+        "Int8"
       ]
     },
     "nullable": [
@@ -203,8 +211,9 @@
       false,
       true,
       true,
-      true
+      true,
+      null
     ]
   },
-  "hash": "1725ade583fdb074d7d5a2e39c2eb9fd5c0adf52a0082ce714a9869bd58110a4"
+  "hash": "62c27252888e989a5b073f82d1eb9744f7c50db1eb0fb272494801fac881189b"
 }

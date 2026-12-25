@@ -63,7 +63,7 @@ server that speaks the voices of Phonon is another program: `speech` of the sett
 
 ## What a person does
 
-`src/projects.rs` has the projects and their addresses. `src/pages/actions.rs` has the actions of the web app: a project, a draft, Publish and Retry. Publish
+`src/projects.rs` has the projects and their addresses. `src/pages/actions.rs` has the actions of the web app: a project, a draft, Publish, Retry, Stop and Restart. Publish
 makes no build: the new commit of `main` has the files of the draft, so it takes the build of the draft.
 
 `src/people.rs` has the persons who signed in, and `src/levels.rs` what the level of a person lets them do.

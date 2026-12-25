@@ -124,6 +124,8 @@ impl Examples<'_> {
             Name::SHOW_PROJECTS => action!(SHOW_PROJECTS),
             Name::SET_LEVEL => action!(SET_LEVEL),
             Name::RETRY_BUILD => action!(RETRY_BUILD),
+            Name::STOP_BUILD => action!(STOP_BUILD),
+            Name::RESTART_BUILD => action!(RESTART_BUILD),
             Name::SET_CODE_MODE => action!(SET_CODE_MODE),
             Name::SET_SHOW_ARCHIVED => action!(SET_SHOW_ARCHIVED),
             Name::SIGN_OUT => action!(SIGN_OUT),

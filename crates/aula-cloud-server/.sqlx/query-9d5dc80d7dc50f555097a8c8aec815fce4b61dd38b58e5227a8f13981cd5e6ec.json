@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE builds SET state = 'stopped', stopped_by = $1, error = $2, result = $3::TEXT::JSON, ended_at = now()\n         WHERE id = $4 AND state IN ('queued', 'running')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9d5dc80d7dc50f555097a8c8aec815fce4b61dd38b58e5227a8f13981cd5e6ec"
+}

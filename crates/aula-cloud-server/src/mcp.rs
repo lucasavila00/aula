@@ -554,7 +554,12 @@ impl Tools {
         } else {
             let state = match shown.state {
                 BuildState::Refused => "the build was refused".to_owned(),
-                BuildState::Stopped => format!("the build stopped: retry the build {id}"),
+                BuildState::Stopped => match &shown.stopped_by {
+                    Some(person) => format!(
+                        "the build was stopped by {person}: do not retry it unless the person asks"
+                    ),
+                    None => format!("the build stopped: retry the build {id}"),
+                },
                 _ => "the build failed".to_owned(),
             };
             let at = shown.step.as_ref().map(|step| format!(" at {step}")).unwrap_or_default();
@@ -564,7 +569,7 @@ impl Tools {
         };
         for other in builds.iter().filter(|other| other.n != shown.n) {
             let state = if other.is_active() { building(other) } else { state_name(other) };
-            let error = other.error.as_ref().filter(|error| !error.is_empty());
+            let error = other.why().filter(|error| !error.is_empty());
             let error = error.map(|error| format!(": {error}")).unwrap_or_default();
             write!(
                 text,
@@ -610,10 +615,13 @@ impl Tools {
                 lines.join("\n") + &warnings_line(result.as_ref(), build.branch != "main")
             ));
         }
-        let why = match build.state {
-            BuildState::Refused => "was refused",
-            BuildState::Stopped => "stopped",
-            _ => "failed",
+        let why = match (build.state, &build.stopped_by) {
+            (BuildState::Refused, _) => "was refused".to_owned(),
+            (_, Some(person)) => {
+                format!("was stopped by {person}: do not retry it unless the person asks")
+            }
+            (BuildState::Stopped, None) => "stopped".to_owned(),
+            _ => "failed".to_owned(),
         };
         let at = build.step.as_ref().map(|step| format!(" at {step}")).unwrap_or_default();
         let errors = errors_text(result.as_ref());
