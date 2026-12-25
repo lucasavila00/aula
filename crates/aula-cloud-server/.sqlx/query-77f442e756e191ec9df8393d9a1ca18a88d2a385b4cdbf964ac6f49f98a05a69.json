@@ -1,29 +1,28 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT n FROM builds WHERE id = $1 AND lock_token = $2 AND state = 'running' FOR UPDATE",
+  "query": "SELECT result AS \"result: Json<BuildResult>\" FROM builds WHERE id = $1",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "n",
-        "type_info": "Int8",
+        "name": "result: Json<BuildResult>",
+        "type_info": "Json",
         "origin": {
           "Table": {
             "table": "builds",
-            "name": "n"
+            "name": "result"
           }
         }
       }
     ],
     "parameters": {
       "Left": [
-        "Text",
         "Text"
       ]
     },
     "nullable": [
-      false
+      true
     ]
   },
-  "hash": "10047f67ccf58c81b9c3e6a27c800aa0df84d84f87e896dec195bff2613422e3"
+  "hash": "77f442e756e191ec9df8393d9a1ca18a88d2a385b4cdbf964ac6f49f98a05a69"
 }

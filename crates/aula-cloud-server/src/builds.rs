@@ -5,20 +5,21 @@
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
-use std::pin::pin;
 use std::sync::Arc;
+use std::time::Duration;
 
 use aula_cloud_contract::{BuildState, Page, WarningCount};
 use aula_contract::Finding;
 use aula_git_server::{CommitId, Version};
 use chrono::TimeDelta;
 use sqlx::PgConnection;
+use tokio::time::sleep;
 
 use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
 use crate::comments::close_fixed;
 use crate::levels::Reader;
-use crate::log::Log;
+use crate::log::{self, Log};
 use crate::pages::view::{Project, reading};
 use crate::paging::page;
 use crate::people::PersonId;
@@ -29,6 +30,9 @@ use crate::server::Server;
 use crate::steps::{QUEUE, Steps};
 use crate::stored::{BuildResult, End};
 use crate::strangers::make_keys;
+
+/// The time between two looks at a build that did not end.
+const LOOK: Duration = Duration::from_secs(1);
 
 /// What starts a build. The activity says it.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -171,13 +175,9 @@ pub fn summary_of(warnings: &[Finding]) -> Vec<WarningCount> {
     summary
 }
 
-/// Why the ended build `build` with the result `result` has no site ([`End::errors`]). A build with no result has the
-/// text of its row.
-pub fn errors(build: &Build, result: Option<&BuildResult>) -> Vec<Finding> {
-    result.map_or_else(
-        || build.error.iter().map(Finding::text).collect(),
-        |result| result.end.errors().to_vec(),
-    )
+/// Why the build with the result `result` has no site ([`End::errors`]). A build that did not end has no error.
+pub fn errors(result: Option<&BuildResult>) -> &[Finding] {
+    result.map_or(&[], |result| result.end.errors())
 }
 
 /// Starts the next build of the commit `commit` of a project, when its newest build is ended, or the first one of
@@ -242,28 +242,27 @@ async fn copy_to_main(
             version.number,
         )));
     };
-    let result = server.result(build)?;
+    let result = server.result(build).await?;
     let result = result.ok_or_else(|| format!("the build {} has no result", build.id.key()))?;
     let id =
         Order { project: project.clone(), branch: "main".to_owned(), commit: main.clone(), n: 1 }
             .id();
     let result = BuildResult { steps: Vec::new(), ..result };
-    // A call that wrote no row can have kept the result of an older build of the draft.
-    let result = reading(|| server.files.keep_result(&id, result))?;
     let End::Passed { site, .. } = &result.end else {
-        return Err(format!("the result of {} did not pass", id.key()).into());
+        return Err(format!("the result of {} did not pass", build.id.key()).into());
     };
     let warnings = i64::try_from(result.warnings.len())?;
     let (main, platform) = (main.as_str(), by.column());
     let mut change = server.database.begin().await?;
     let inserted = sqlx::query!(
-        r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, warnings, pushed_by, platform, created_at, ended_at)
-           VALUES ($1, $2, 'main', $3, 1, 'passed', $4, $5, $6, $7, now(), now()) ON CONFLICT DO NOTHING"#,
+        r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, warnings, result, pushed_by, platform, created_at, ended_at)
+           VALUES ($1, $2, 'main', $3, 1, 'passed', $4, $5, $6::TEXT::JSON, $7, $8, now(), now()) ON CONFLICT DO NOTHING"#,
         id.key(),
         project.key(),
         main,
         site,
         warnings,
+        serde_json::to_string(&result)?,
         by.person.key(),
         platform,
     )
@@ -285,20 +284,15 @@ async fn copy_to_main(
 
 /// The build `id` when it is ended. When the server stops, a build that waits comes as it is: the next server makes it.
 pub async fn ended(server: &Server, id: &BuildId) -> Result<Build, Failure> {
-    let mut stopping = server.stopping.subscribe();
+    let stopping = server.stopping.subscribe();
     loop {
-        let stops = *stopping.borrow_and_update();
-        let mut change = pin!(server.ended.notified());
-        change.as_mut().enable();
+        let stops = *stopping.borrow();
         let build = server.build(id).await?;
         let build = build.ok_or_else(|| format!("there is no build {}", id.key()))?;
         if !build.is_active() || (stops && build.state == BuildState::Queued) {
             return Ok(build);
         }
-        tokio::select! {
-            () = change => {}
-            _ = stopping.changed() => {}
-        }
+        sleep(LOOK).await;
     }
 }
 
@@ -319,9 +313,14 @@ async fn start(
     let state = if refused.is_some() { "refused" } else { "queued" };
     let error = refused.as_ref().map(ToString::to_string);
     let error = error.as_deref().and_then(|error| error.lines().next());
+    let mut steps = Steps::new(Log::new());
+    let news = steps.log.news();
+    steps.next(QUEUE);
+    let refused =
+        refused.map(|error| steps.end(End::Refused { errors: vec![error] }, Vec::new()).0);
     let inserted = sqlx::query!(
-        r#"INSERT INTO builds (id, project, branch, "commit", n, state, error, pushed_by, platform, created_at, queued_at, ended_at)
-           SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, now(),
+        r#"INSERT INTO builds (id, project, branch, "commit", n, state, error, result, pushed_by, platform, created_at, queued_at, ended_at)
+           SELECT $1, $2, $3, $4, $5, $6, $7, $8::TEXT::JSON, $9, $10, now(),
              CASE $6 WHEN 'queued' THEN now() END, CASE $6 WHEN 'refused' THEN now() END
            WHERE $5 = 1 + (SELECT COALESCE(MAX(n), 0) FROM builds
                WHERE project = $2 AND "commit" = $4)
@@ -335,6 +334,7 @@ async fn start(
         order.n,
         state,
         error,
+        refused.as_ref().map(serde_json::to_string).transpose()?,
         by.person.key(),
         platform,
     )
@@ -360,16 +360,10 @@ async fn start(
         Cause::Moved => Action::DraftPushed(draft),
     };
     record(&mut change, by, &action).await?;
-    let mut steps = Steps::new(Log::open(&server.files, &id));
-    steps.next(QUEUE);
-    let refused = refused.map(|error| {
-        let errors = vec![error];
-        queue::keep_end(&server.files, &id, End::Refused { errors }, Vec::new(), steps)
-    });
-    let refused = refused.transpose()?;
+    log::write(&mut change, &id, news.lines()).await?;
     change.commit().await?;
     match refused {
-        Some(refused) => queue::tell_end(server, &id, &refused),
+        Some(refused) => queue::tell_end(&id, &refused),
         None => server.queue.notify_one(),
     }
     Ok(true)
@@ -408,27 +402,6 @@ async fn over_limit(
         email,
         after.unwrap_or_default(),
     ))))
-}
-
-/// Stops each build that passed and whose result is gone (a lost volume `builds`). Call it before the server takes a
-/// push.
-pub async fn stop_without_files(server: &Server) -> Result<(), Failure> {
-    let passed = sqlx::query!(r#"SELECT id AS "id: BuildId" FROM builds WHERE state = 'passed'"#)
-        .fetch_all(&server.database)
-        .await?;
-    for build in passed {
-        if server.files.has_result(&build.id) {
-            continue;
-        }
-        sqlx::query!(
-            "UPDATE builds SET state = 'stopped', site = NULL, error = 'the files of this build are gone'
-             WHERE id = $1 AND state = 'passed'",
-            build.id.key(),
-        )
-        .execute(&server.database)
-        .await?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]

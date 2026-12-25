@@ -949,9 +949,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The player of this aula is stored, from npm.
       expect(askedPlayer(VERSION)).toBe(1);
       expect(local.hasObject(`npm/${VERSION}.json`)).toBe(true);
-      // The result of a build is at its build id, and no route writes a running/ object.
-      expect(await local.hasFile(`builds/${financeId}@${base}/1.json`)).toBe(true);
-      expect(await local.hasFile(`running/${financeId}/${base}.json`)).toBe(false);
     },
   );
 
@@ -1812,7 +1809,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         warnings: 1,
       },
     ]);
-    expect(await local.hasFile(`builds/${onboardingId}@${onboardingMain.commit}/1.json`)).toBe(true);
 
     // The first version of finance.
     expect(await publishAs(session, draft)).toBeNull();
@@ -2545,8 +2541,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const stoppedAt = new Date().toISOString();
       const stoppedError =
         "the build stopped before it ended: the server stopped, or it lost the build. Retry the build.";
+      const stopped = { state: "stopped", errors: [{ message: stoppedError }], warnings: [], steps: [] };
       await local.run(
-        `UPDATE builds SET state = 'stopped', site = NULL, error = '${stoppedError}', ended_at = '${stoppedAt}' WHERE id = '${financeId}@${carol}/1'`,
+        `UPDATE builds SET state = 'stopped', site = NULL, error = '${stoppedError}', result = '${JSON.stringify(stopped)}', ended_at = '${stoppedAt}' WHERE id = '${financeId}@${carol}/1'`,
       );
       const stoppedPage = await writerHtml(session, `/projects/finance/builds/${carol}/1`);
       expect(stoppedPage).toContain('"state":"stopped"');
@@ -2577,7 +2574,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       ]);
       expect(after[0]?.["site"]).toBeNull();
       expect(after[1]?.site).not.toBe(siteBefore);
-      expect(await local.hasFile(`builds/${financeId}@${carol}/2.json`)).toBe(true);
       // The new build wrote only the files that the install did not have.
       expect(cloud.host.requests.length).toBe(requestsBefore);
       expect(askedPlayer(VERSION)).toBe(playersBefore);
@@ -3959,8 +3955,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(refused).toContain(reached);
       expect(refused).toMatch(/The build did not start\. Retry it after \d\d:\d\d UTC\./);
       expect(refused).not.toContain("/r/finance/@");
-      expect(await local.hasFile(`builds/${financeId}@${refusedCommit}/1.json`)).toBe(true);
-      expect(await local.hasFile(`running/${financeId}/${refusedCommit}.json`)).toBe(false);
       expect(
         (
           await local.rows(

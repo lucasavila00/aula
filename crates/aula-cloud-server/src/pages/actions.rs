@@ -239,7 +239,7 @@ async fn built(
 ) -> Result<Result<String, String>, Failure> {
     let builds = server.builds_of(project, commit.as_str()).await?;
     if let Some(build) = current(&builds) {
-        return match server.said_of(Some(build))? {
+        return match server.said_of(Some(build)).await? {
             Some(said) => Ok(Ok(said.snapshot.aula)),
             None => {
                 Err(format!("the build {} passed, and has no result of it", build.id.key()).into())

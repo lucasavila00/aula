@@ -90,7 +90,7 @@ pub async fn version(
     let commit = version.commit.as_str();
     let builds = app.server.builds_of(&project.id, commit).await?;
     let passed = app.server.passed(current(&builds)).await?;
-    let said = app.server.said_of(current(&builds))?;
+    let said = app.server.said_of(current(&builds)).await?;
     let videos = passed.as_ref().zip(said.as_ref());
     let videos = videos.map(|(passed, said)| app.server.tab_videos(&project.address, passed, said));
     let href = |video: &str| Some(video_href(&project.address, version, video));
@@ -102,7 +102,7 @@ pub async fn version(
     Ok(VersionProps {
         bar: view.bar_in_project(&project, history_href(&project.address)),
         head: head(&[&format!("Version {}", version.number), &project.name]),
-        check: app.server.check(&builds)?,
+        check: app.server.check(&builds).await?,
         commits,
         builds: listed.collect::<Result<_, _>>()?,
         retryable: retryable(&project, &version.commit, &builds),
