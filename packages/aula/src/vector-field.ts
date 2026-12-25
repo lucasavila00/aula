@@ -1,7 +1,7 @@
 // Manim CE's vector fields: VectorField, ArrowVectorField and StreamLines. A vector field is a
 // function from a point to a vector. StreamLines traces agents that move with the field, and
 // its flow animation runs on an updater, as in Manim.
-import { engine, seededRandom } from "./run-engine.ts";
+import { engine, register, seededRandom } from "./run-engine.ts";
 import {
   type Animation,
   type AnimationOptions,
@@ -17,7 +17,7 @@ import {
   wrong,
   YELLOW,
 } from "./engine.ts";
-import { register, type Color, type Point, type Mobject as RawMobject } from "aula-engine";
+import { type Color, type Point, type Mobject as RawMobject } from "aula-engine";
 import { AnimationGroup, Create, Succession, UpdateFromAlphaFunc } from "./animations.ts";
 import { BLUE_E, GREEN, RED } from "./generated/colors-palette.ts";
 import { type ParsableManimColor, colorToRgb, rgbToColor } from "./colors.ts";

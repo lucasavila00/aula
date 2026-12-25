@@ -391,9 +391,7 @@ impl GuestChapter for ChapterRes {
     fn add_updater(&self, f: u32) -> Result<(), Diagnostic> {
         let cb = Callback(f);
         let updater = move |dt: f64| {
-            if !crate::bindings::aula::engine::host::call_updater(cb.id(), dt) {
-                crate::threw();
-            }
+            crate::bindings::aula::engine::host::call_updater(cb.id(), dt);
         };
         self.inner("addUpdater")?.add_updater(f, std::rc::Rc::new(updater));
         Ok(())

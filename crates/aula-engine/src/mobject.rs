@@ -15,7 +15,7 @@ use crate::bindings::exports::aula::engine::engine::{
     TextSettings, TextSlant,
 };
 use crate::point;
-use crate::{AnimationRes, Callback, color, color_or, hex, num, num_or, pt, pts, run, threw};
+use crate::{AnimationRes, Callback, color, color_or, hex, num, num_or, pt, pts, run};
 
 /// An owned `mobject` handle.
 pub(crate) type Handle = Mobject;
@@ -304,9 +304,7 @@ pub(crate) fn tex(
 pub(crate) fn always_redraw(make: u32) -> Mob {
     let cb = Callback(make);
     motion::always_redraw(move || {
-        if !host::call_redraw(cb.id()) {
-            threw();
-        }
+        host::call_redraw(cb.id());
         crate::redrawn()
     })
 }
@@ -559,13 +557,7 @@ impl GuestMobject for MobjectRes {
     fn apply_points(&self, f: u32) -> Result<(), Diagnostic> {
         let cb = Callback(f);
         run(|| {
-            self.m().apply_points(|p| match host::call_point(cb.id(), point(p)) {
-                Some((x, y)) => [x, y],
-                None => {
-                    threw();
-                    p
-                }
-            });
+            self.m().apply_points(|p| cb.point(p).unwrap_or(p));
             Ok(())
         })
     }
@@ -937,9 +929,7 @@ impl GuestMobject for MobjectRes {
     fn add_updater(&self, f: u32, call_now: bool, real: bool) -> Result<(), Diagnostic> {
         let cb = Callback(f);
         let updater = move |_: &Mob, dt: f64| {
-            if !host::call_updater(cb.id(), dt) {
-                threw();
-            }
+            host::call_updater(cb.id(), dt);
         };
         run(|| {
             let clock = if real { aula_mobject::Clock::Real } else { aula_mobject::Clock::Move };

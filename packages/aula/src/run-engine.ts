@@ -95,6 +95,9 @@ export const currentEngine = (): EngineClient => currentRun().engine;
 /** The functions of the engine of the open run. */
 export const engine = (): EngineClient["engine"] => currentEngine().engine;
 
+/** Keeps `f`, a callback, for the engine of the open run: its id. */
+export const register = (f: (...args: never[]) => unknown): number => currentEngine().register(f);
+
 /** The default voice of `language` in the catalog of the open run. */
 export const runDefaultVoice = (language: NarrationLanguage): string => currentEngine().site.defaultVoice(language);
 

@@ -329,6 +329,8 @@ test(
       "chapter.ts
         11:51 error[engine-stopped]: video stops, chapter 1: the engine stopped: panicked at <rust> capacity overflow
               fix: an engine bug, not a chapter error: report it with the chapter line
+      stops: 1 errors, 0 warnings, 0 open moves, 0 notes
+      next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
     `);
@@ -336,6 +338,7 @@ test(
       "chapter.ts
         11:51 error[engine-stopped]: video stops, chapter 1: the engine stopped: panicked at <rust> capacity overflow
               fix: an engine bug, not a chapter error: report it with the chapter line
+      stops: 1 errors, 0 warnings, 0 open moves, 0 notes
       exit 1
       "
     `);
@@ -349,6 +352,51 @@ test(
       "chapter.ts
         11:45 error[range-error]: video stops, chapter 1: Maximum call stack size exceeded
               fix: too much recursion or a loop that never ends
+      stops: 1 errors, 0 warnings, 0 open moves, 0 notes
+      next: fix the first error of each file, then run aula check --video stops
+      exit 1
+      "
+    `);
+    // The updater calls a function that calls itself, with no call of the engine: the line is that of the function.
+    await using inFunction = await moving(
+      "const f = (n: number): number => 1 + f(n + 1); s.add(m.Dot().addUpdater(() => { f(0); }));",
+    );
+    expect(said(await inFunction.run(["check"]))).toMatchInlineSnapshot(`
+      "chapter.ts
+        11:17 error[range-error]: video stops, chapter 1: Maximum call stack size exceeded
+              fix: too much recursion or a loop that never ends
+      stops: 1 errors, 0 warnings, 0 open moves, 0 notes
+      next: fix the first error of each file, then run aula check --video stops
+      exit 1
+      "
+    `);
+  },
+);
+
+test(
+  "an error of a callback has the line of the call that the chapter made",
+  { tags: ["program"], timeout: 120_000 },
+  async () => {
+    // A native function has no frame of the chapter. The error is that of the first updater, at the call of the
+    // chapter, and not at the call of the engine that the second updater makes.
+    await using native = await moving(
+      's.add(m.Dot().addUpdater(decodeURI.bind(null, "%"), { callUpdater: false }), m.Dot().addUpdater((dot) => { dot.shift([0, 0]); }));\n        s.wait(1);',
+    );
+    expect(said(await native.run(["check"]))).toMatchInlineSnapshot(`
+      "chapter.ts
+        13:9 error[thrown]: video stops, chapter 1: URI malformed
+      stops: 1 errors, 0 warnings, 0 open moves, 0 notes
+      next: fix the first error of each file, then run aula check --video stops
+      exit 1
+      "
+    `);
+    // The chapter catches the error of a callback: a later error is its own.
+    await using caught = await moving(
+      'try { m.Dot().addUpdater(() => { throw new Error("old"); }, { callUpdater: true }); } catch (error) { s.warn("caught", String(error)); }\n        throw new Error("new");',
+    );
+    expect(said(await caught.run(["check"]))).toMatchInlineSnapshot(`
+      "chapter.ts
+        12:15 error[thrown]: video stops, chapter 1: new
       stops: 1 errors, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1

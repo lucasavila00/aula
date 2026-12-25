@@ -312,7 +312,7 @@ async function checkProjectLines(
 ): Promise<{ ok: boolean; lines: CheckLines }> {
   const engine = await getEngineMemoized(capabilities);
   const model = await checkModel(capabilities, project, files, only, parts, openMovesAreErrors);
-  using checks = new engine.engine.CheckRun(project.id, [project.id], json, project.warningsAreErrors, false);
+  using checks = new engine.report.CheckRun(project.id, [project.id], json, project.warningsAreErrors, false);
   checks.checked(0, model);
   const end = checks.end();
   return { ok: end.ok, lines: end.lines };
@@ -369,7 +369,7 @@ export async function checkRepository(
       >();
       const drawn = new Map<string, VideoDraws>();
       const collected: CheckFinding[] = [];
-      using checks = new engine.engine.CheckRun(
+      using checks = new engine.report.CheckRun(
         path.basename(folder),
         [...built.ids],
         json,
@@ -393,7 +393,11 @@ export async function checkRepository(
       // does (ADR 16): the one bundle of the repository. It draws each thumbnail, so it finds a thumbnail
       // that throws. A video whose chapters do not resolve fails in its own check.
       const parts = only.length > 0 ? null : await repositoryPartsOf(capabilities, built, built.ids);
+      const errors = new Set<Error>();
       const failedVideo = async (index: number, id: string, error: Error): Promise<void> => {
+        // A stopped engine gives its one error to each video after it: the first one reports it.
+        if (errors.has(error)) return;
+        errors.add(error);
         const diagnostics = diagnosticsOf(capabilities, error, built.host);
         collected.push(...findingsOf(id, null, diagnostics));
         showProgress(capabilities, checks.failed(index, diagnostics));
@@ -440,9 +444,10 @@ export async function checkRepository(
 
       // The series hooks of the rules: one call with every video of the check (two videos with
       // the same music bed). An error of a rule fails the check.
-      const series = seriesChecks(capabilities, videos, built.host);
+      const stopped = engine.stop.error != null;
+      const series = stopped ? [] : seriesChecks(capabilities, videos, built.host);
       // The repository hooks of the rules: one call with the files of the repository.
-      const files = only.length > 0 ? [] : await repositoryRuleFindings(capabilities, built, built.ids);
+      const files = stopped || only.length > 0 ? [] : await repositoryRuleFindings(capabilities, built, built.ids);
       const seriesFindings = [...series, ...files];
       collected.push(...findingsOf(null, null, seriesFindings));
       const placeOf = ({ video }: CheckFinding): number =>

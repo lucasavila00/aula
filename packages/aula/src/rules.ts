@@ -9,7 +9,7 @@
 // the spatial queries (`near`, `textPairs`) on a grid of the boxes: a rule asks what is near a
 // box, and never compares every pair of texts.
 
-import { engine } from "./run-engine.ts";
+import { currentEngine, engine } from "./run-engine.ts";
 import type {
   ArrowFact,
   Rect,
@@ -270,7 +270,9 @@ class Run {
       const ran = runUserCode(() => {
         call(hooks, report);
       });
-      if (ran._tag === "Left") this.findings.threw(id, name, ran.left, place);
+      if (ran._tag === "Right") continue;
+      if (currentEngine().stop.ends(ran.left)) throw ran.left;
+      this.findings.threw(id, name, ran.left, place);
     }
   }
 }

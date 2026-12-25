@@ -2,7 +2,7 @@
 // CoordinateSystem, Axes, NumberPlane, PolarPlane, ComplexPlane, BarChart and SampleSpace.
 // The engine draws a number line (its line, ticks, numbers and tip); the rest is built here
 // from engine shapes.
-import { engine } from "./run-engine.ts";
+import { engine, register } from "./run-engine.ts";
 import {
   type DecimalNumberMobject,
   type DecimalNumberOptions,
@@ -41,7 +41,7 @@ import {
   YELLOW,
   PURE_YELLOW,
 } from "./engine.ts";
-import { register, type Color, type Point, type Mobject as RawMobject } from "aula-engine";
+import { type Color, type Point, type Mobject as RawMobject } from "aula-engine";
 import { BLUE, BLUE_D, BLUE_E, GREEN, GREEN_E, MAROON_B, DARK_GREY, LIGHT_GREY } from "./generated/colors-palette.ts";
 import { Brace, type LabelConstructor } from "./braces.ts";
 import {

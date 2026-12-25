@@ -78,12 +78,12 @@ interface types {
 interface host {
   use types.{point};
 
-  /// Each call runs the JS function `id`; false when it threw (the host keeps the error and
-  /// the export that ran it returns an error, and the JS side rethrows the callback's own error).
-  call-updater: func(id: u32, dt: f64) -> bool;
-  call-alpha: func(id: u32, alpha: f64) -> bool;
+  /// Each call runs the JS function `id`. When it threw, the host keeps the error, the engine
+  /// finishes its step, and the host throws the error from the export that the chapter called.
+  call-updater: func(id: u32, dt: f64);
+  call-alpha: func(id: u32, alpha: f64);
   /// The JS make function of `always-redraw`: it hands its Mobject back through `redrawn`.
-  call-redraw: func(id: u32) -> bool;
+  call-redraw: func(id: u32);
   /// None when it threw or did not return a point.
   call-point: func(id: u32, p: point) -> option<point>;
   /// A number function `f(x)`: none when it threw or did not return a number.
@@ -1970,8 +1970,8 @@ interface engine {
     started: func(index: u32) -> check-lines;
     /// Records video `index` of the run with its checked model `v`. The lines come from `end`.
     checked: func(index: u32, v: checked-video) -> check-lines;
-    /// A video whose check stopped with an error. With one video: the diagnostics go up as an error.
-    failed: func(index: u32, findings: list<diagnostic>) -> result<check-lines, list<diagnostic>>;
+    /// A video whose check stopped with an error.
+    failed: func(index: u32, findings: list<diagnostic>) -> check-lines;
     /// The findings of the series checks.
     series: func(name: string, findings: list<diagnostic>) -> check-lines;
     /// The whole report of the run, in the order of its videos, and whether the check passed.

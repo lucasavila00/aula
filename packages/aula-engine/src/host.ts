@@ -1,124 +1,133 @@
-// The host side of the engine component (WIT interface `aula:engine/host`): JS callbacks
-// by id. A callback that throws never unwinds through the component: the error is kept here,
-// the host call returns a failure, the export returns an error, and `diagnosticOf` (run.ts)
-// reports the original error, with its own stack, instead of the export's error.
+// The host side of an instance of the engine component (WIT interface `aula:engine/host`): JS callbacks by id, and
+// the report of a panic. A callback that throws never unwinds through the component: that is a trap. The host keeps
+// the first error, Rust uses a neutral value and finishes its step, and the wrapper of the call that the chapter
+// made (engine-errors.ts) takes the error and throws it. After the call, nothing about it is kept.
 
+import type * as HostImports from "./generated/interfaces/aula-engine-host.js";
 import type { Point } from "./generated/interfaces/aula-engine-types.js";
 import { aulaError } from "./errors.ts";
 import { runUserCode } from "./user-code.ts";
 
-const table = new Map<number, (...args: never[]) => unknown>();
-let next = 1;
-let pending: unknown[] = [];
-
-/** Keeps `f` for the engine; the engine drops it with its owner. */
-export function register(f: (...args: never[]) => unknown): number {
-  const id = next++;
-  table.set(id, f);
-  return id;
+/** The error that a callback threw. */
+interface Kept {
+  readonly error: unknown;
 }
 
-/** True when a callback threw since the last `takePending`. */
-export function hasPending(): boolean {
-  return pending.length > 0;
+/** The host of one instance of the engine. */
+export interface EngineHost {
+  readonly imports: typeof HostImports;
+  /** Keeps `f` for the engine; the engine drops it with its owner. */
+  register(f: (...args: never[]) => unknown): number;
+  /** The first error of a callback in the call that ended, taken. None while a callback runs: the call is then
+   * inside the call that the chapter made. */
+  takeKept(): Kept | null | undefined;
+  /** The message of the panic, taken: an engine bug. The instance traps right after it. */
+  takePanic(): string | null | undefined;
 }
 
-/** The first error a callback threw since the last call, taken. */
-export function takePending(): unknown {
-  const first = pending[0];
-  pending = [];
-  return first;
-}
+/** True for the error of a full call stack. It has one route from each place where the stack becomes full: it stops
+ * the engine (`EngineStop`). */
+export const isFullStack = (error: unknown): boolean =>
+  error instanceof RangeError && error.message.includes("call stack");
 
-/** Runs callback `id`: its value, or null when it threw (the error is kept). */
-function run(id: number, args: unknown[]): { value: unknown } | null | undefined {
-  const f = table.get(id);
-  if (f == null) return { value: undefined };
-  const r = runUserCode((): unknown => Reflect.apply(f, undefined, args));
-  if (r._tag === "Left") {
-    pending.push(r.left);
+const isPoint = (v: unknown): v is Point => Array.isArray(v) && typeof v[0] === "number" && typeof v[1] === "number";
+
+const isNumber = (v: unknown): v is number => typeof v === "number";
+
+const isFiniteNumber = (v: unknown): v is number => Number.isFinite(v);
+
+export function engineHost(): EngineHost {
+  const table = new Map<number, (...args: never[]) => unknown>();
+  let next = 1;
+  let running = 0;
+  let kept: Kept | null | undefined;
+  let panic: string | null | undefined;
+
+  /** Runs callback `id`: its value, or none when it threw (the error is kept). */
+  const run = (id: number, args: unknown[]): { value: unknown } | null | undefined => {
+    const f = table.get(id);
+    if (f == null) return { value: undefined };
+    running++;
+    const ran = runUserCode((): unknown => Reflect.apply(f, undefined, args));
+    running--;
+    if (ran._tag === "Right") return { value: ran.right };
+    // The same trap as a stack that becomes full in the engine.
+    if (isFullStack(ran.left)) throw ran.left;
+    kept ??= { error: ran.left };
     return null;
-  }
-  return { value: r.right };
-}
+  };
 
-export function callUpdater(id: number, dt: number): boolean {
-  return run(id, [dt]) != null;
-}
+  /** The value of callback `id`, the function `name`, at `at`, when it `is` right. A wrong value is an error, as if
+   * the callback threw. */
+  const valueOf = <T>(
+    id: number,
+    args: unknown[],
+    is: (value: unknown) => value is T,
+    name: string,
+    at: string,
+    hint: string,
+  ): T | null | undefined => {
+    const ran = run(id, args);
+    if (ran == null) return undefined;
+    if (is(ran.value)) return ran.value;
+    kept ??= { error: aulaError(`${name}: returned ${String(ran.value)} for ${at}`, hint) };
+    return undefined;
+  };
 
-export function callAlpha(id: number, alpha: number): boolean {
-  return run(id, [alpha]) != null;
-}
-
-export function callRedraw(id: number): boolean {
-  return run(id, []) != null;
-}
-
-export function callPoint(id: number, p: Point) {
-  const r = run(id, [p]);
-  if (r == null) return undefined;
-  const v = r.value;
-  if (!Array.isArray(v) || typeof v[0] !== "number" || typeof v[1] !== "number") return undefined;
-  const point: Point = [v[0], v[1]];
-  return point;
-}
-
-/** A number function's value: undefined when it threw or did not return a number. */
-export function callNumber(id: number, x: number) {
-  const r = run(id, [x]);
-  if (r == null) return undefined;
-  return typeof r.value === "number" ? r.value : undefined;
-}
-
-/** A rate function's value. When it returns no finite number, the error is kept as if it threw. */
-export function callRate(id: number, t: number) {
-  const r = run(id, [t]);
-  if (r == null) return undefined;
-  if (typeof r.value === "number" && Number.isFinite(r.value)) return r.value;
-  pending.push(
-    aulaError(
-      `rateFunc: returned ${String(r.value)} for t = ${String(t)}`,
-      "a rate function returns a finite number, like m.smooth or (t) => t * t",
-    ),
-  );
-  return undefined;
-}
-
-/** The points of a path function. When it returns no list of points, the error is kept as if
- * it threw. */
-export function callPath(id: number, starts: Point[], ends: Point[], t: number) {
-  const r = run(id, [starts, ends, t]);
-  if (r == null) return undefined;
-  const v = r.value;
-  const ok =
-    Array.isArray(v) &&
-    v.length === starts.length &&
-    v.every((p: unknown) => Array.isArray(p) && typeof p[0] === "number" && typeof p[1] === "number");
-  if (ok) return v.map((p: Point): Point => [p[0], p[1]]);
-  pending.push(
-    aulaError(
-      `pathFunc: returned ${String(v)} for t = ${String(t)}`,
-      "a path function returns one point [x, y] for each start point",
-    ),
-  );
-  return undefined;
-}
-
-export function dropCallback(id: number): void {
-  table.delete(id);
-}
-
-let panic: string | null | undefined;
-
-/** A Rust panic: an engine bug. The instance traps right after this, and the error of that trap has the message
- * (`EngineStop`). */
-export function reportPanic(message: string): void {
-  panic = message;
-}
-
-/** The message of the last panic since the last call, taken. */
-export function takePanic(): string | null | undefined {
-  const last = panic;
-  panic = undefined;
-  return last;
+  return {
+    register: (f) => {
+      const id = next++;
+      table.set(id, f);
+      return id;
+    },
+    takeKept: () => {
+      if (running > 0) return undefined;
+      const taken = kept;
+      kept = undefined;
+      return taken;
+    },
+    takePanic: () => {
+      const taken = panic;
+      panic = undefined;
+      return taken;
+    },
+    imports: {
+      callUpdater: (id, dt) => void run(id, [dt]),
+      callAlpha: (id, alpha) => void run(id, [alpha]),
+      callRedraw: (id) => void run(id, []),
+      callPoint: (id, p) =>
+        valueOf(
+          id,
+          [p],
+          isPoint,
+          "a point function",
+          `the point [${p.join(", ")}]`,
+          "a point function returns a point: [x, y], two numbers",
+        ),
+      callNumber: (id, x) =>
+        valueOf(id, [x], isNumber, "a number function", `x = ${String(x)}`, "a number function returns a number"),
+      callRate: (id, t) =>
+        valueOf(
+          id,
+          [t],
+          isFiniteNumber,
+          "rateFunc",
+          `t = ${String(t)}`,
+          "a rate function returns a finite number, like m.smooth or (t) => t * t",
+        ),
+      callPath: (id, starts, ends, t) =>
+        valueOf(
+          id,
+          [starts, ends, t],
+          (v): v is Point[] => Array.isArray(v) && v.length === starts.length && v.every(isPoint),
+          "pathFunc",
+          `t = ${String(t)}`,
+          "a path function returns one point [x, y] for each start point",
+        ),
+      dropCallback: (id) => void table.delete(id),
+      reportPanic: (message) => {
+        panic = message;
+      },
+    },
+  };
 }

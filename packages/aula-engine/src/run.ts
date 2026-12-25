@@ -15,7 +15,7 @@ import { AulaError, type Either } from "./errors.ts";
 import { getEngine } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import { runUserCode } from "./user-code.ts";
-import { hasPending, takePending } from "./host.ts";
+import { CallbackError } from "./engine-errors.ts";
 import type { Diagnostic, Frame, Location } from "./generated/interfaces/aula-engine-types.js";
 import type { Thrown } from "./generated/interfaces/aula-engine-engine.js";
 import { ownModule } from "./asset.ts";
@@ -142,7 +142,8 @@ export function engineCall<T>(capabilities: Capabilities<RunStorageCapability>, 
   throw ran.left;
 }
 
-/** `value` and its causes, in order: a cause that is in the chain already ends it. */
+/** `value` and its causes, in order: a cause that is in the chain already ends it. A `CallbackError` and what the
+ * callback threw are one value of the chain. */
 function causeChain(value: unknown): unknown[] {
   const chain: unknown[] = [value];
   let last: unknown = value;
@@ -150,24 +151,40 @@ function causeChain(value: unknown): unknown[] {
     last = last.cause;
     chain.push(last);
   }
-  return chain;
+  return chain.filter((_link, i) => !(chain[i - 1] instanceof CallbackError));
 }
 
 /** One value of a thrown chain as the engine takes it: its frames as `host` reads and names
- * them (the frames of files that `host` does not name are left out). */
+ * them (the frames of files that `host` does not name are left out). A `CallbackError` is what the callback threw,
+ * with the frames of the call after its own. */
 function thrownOf(capabilities: Capabilities<RunStorageCapability>, value: unknown, host: Host): Thrown {
-  if (!(value instanceof Error)) {
-    return { error: false, name: "", message: typeof value === "string" ? value : String(value), frames: [] };
-  }
   const named = (at: { file: string; line: number; col: number }): Location => ({
     file: host.name(at.file) ?? at.file,
     line: at.line,
     col: at.col,
   });
-  const frames: Frame[] = host
-    .frames(value)
-    .filter((f) => host.name(f.file) != null)
-    .map((f) => ({ function: f.function, location: named(f) }));
+  const framesOf = (at: Error): Frame[] =>
+    host
+      .frames(at)
+      .filter((f) => host.name(f.file) != null)
+      .map((f) => ({ function: f.function, location: named(f) }));
+  if (value instanceof CallbackError) {
+    const inner = thrownOf(capabilities, value.cause, host);
+    const seen = new Set(inner.frames.map((f) => JSON.stringify(f.location)));
+    return {
+      ...inner,
+      frames: [...inner.frames, ...framesOf(value).filter((f) => !seen.has(JSON.stringify(f.location)))],
+    };
+  }
+  if (!(value instanceof Error)) {
+    return { error: false, name: "", message: typeof value === "string" ? value : String(value), frames: [] };
+  }
+  // A function that calls itself, with no call of the engine, can fill the call stack: the place is that function.
+  // In any other full call stack the place is the call of the engine: the same one wherever the stack became full.
+  const { error: stopped, fullStack } = getEngine(capabilities).stop;
+  const inFunction =
+    value === stopped && fullStack != null && host.frames(fullStack).every((f) => host.name(f.file) != null);
+  const frames = framesOf(inFunction ? fullStack : value);
   const syntax = getEngine(capabilities).report.syntaxPlace(value.stack ?? "");
   const own = engineDiagnostic(value);
   // An error of a define call with no place of its own is at the caller of that call. An error
@@ -188,16 +205,14 @@ function thrownOf(capabilities: Capabilities<RunStorageCapability>, value: unkno
 
 /** The diagnostic of a thrown value and its causes (`thrown-diagnostic` of the engine): the first
  * frame in the chapter file `chapterFile` (as the stack names it) is the location, the repository
- * frames before it are the stack. When a callback threw inside the engine call, that error is the
- * one reported, with its own stack. */
+ * frames before it are the stack. */
 export function diagnosticOf(
   capabilities: Capabilities<RunStorageCapability>,
   value: unknown,
   chapterFile: string,
   host: Host,
 ): Diagnostic {
-  const thrown = hasPending() ? takePending() : value;
-  const chain = causeChain(thrown).map((link) => thrownOf(capabilities, link, host));
+  const chain = causeChain(value).map((link) => thrownOf(capabilities, link, host));
   return getEngine(capabilities).report.thrownDiagnostic(chain, host.name(chapterFile) ?? chapterFile);
 }
 
