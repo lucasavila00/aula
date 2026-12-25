@@ -136,7 +136,9 @@ fn tarballs(registry: &Url, repository: &Path) -> Result<Vec<Tarball>, String> {
         }
     }
     let packages = lock.packages.into_iter();
-    packages.filter_map(|(folder, package)| tarball(registry, folder, package).transpose()).collect()
+    packages
+        .filter_map(|(folder, package)| tarball(registry, folder, package).transpose())
+        .collect()
 }
 
 /// The tarball of the package `folder`: `None` when there is nothing to install.
