@@ -55,7 +55,7 @@ import {
   checkedChapter,
   clockPredicted,
   checkModel,
-  checkModelSnapshot,
+  checkVideo,
   exportAudio,
   narrationAt,
   targetChapters,
@@ -65,7 +65,8 @@ import {
   type VideoTimeline,
   videoTimeline,
 } from "aula-video";
-import { type EsbuildCapability, thumbnailModule, thumbnailScene } from "aula-project";
+import { type DrawnThumbnail, type EsbuildCapability, thumbnailModule, thumbnailScene } from "aula-project";
+import type { Formulas } from "aula-engine/site";
 import { diskPath, type SiteCapability } from "aula-project/program";
 import type { FsCapability } from "aula-voice/program";
 import type { DrawCapability, EnvCapability, FfmpegCapability, RepositoryModulesCapability } from "./capabilities.ts";
@@ -78,7 +79,7 @@ import { Parsers } from "./parsers.ts";
 import { musicBed } from "./mix.ts";
 import { tempFolder } from "./temp.ts";
 import { cliVersion } from "./package.ts";
-import { repositoryRuleFindings, repositoryPartFindingsOf, withRepository } from "./repository-load.ts";
+import { repositoryPartsOf, repositoryRuleFindings, withRepository } from "./repository-load.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw = AssetsCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RunStorageCapability;
@@ -118,6 +119,57 @@ const findingsOfModel = (video: string, model: VideoTimeline): CheckFinding[] =>
     findingsOf(video, index + 1, [...chapter.findings, ...chapter.items.flatMap((item) => item.findings)]),
   ),
 ];
+
+/** The findings `left` of a repository that does not load. They have no video: the message says where each one is. */
+export const loadFindings = (left: readonly Diagnostic[]): CheckFinding[] =>
+  findingsOf(
+    null,
+    null,
+    left.map((one) =>
+      one.location == null
+        ? one
+        : { ...one, message: `${one.location.file}:${one.location.line}:${one.location.col}: ${one.message}` },
+    ),
+  );
+
+/** What the check drew of a video, for the steps after it: they draw nothing on the clock of the check again. */
+export interface VideoDraws {
+  /** The parts that draw a formula. */
+  formulas: Formulas;
+  /** The scene of its thumbnail. */
+  thumbnail: SceneFile;
+}
+
+/** What the check of a repository gives. */
+export type RepositoryCheck =
+  | {
+      ok: false;
+      /** The findings of the videos in their order, then those of the repository. */
+      findings: CheckFinding[];
+    }
+  | {
+      ok: true;
+      findings: CheckFinding[];
+      /** Each video that was checked whole, by its id. */
+      drawn: ReadonlyMap<string, VideoDraws>;
+      /** The JSON of the snapshot, with the option `snapshot`. */
+      snapshot: string | null | undefined;
+    };
+
+/** What `checkRepository` checks, and how it prints it. */
+export interface RepositoryCheckOptions {
+  folder: string;
+  /** The chapters of `aula check <chapter> ...`: every chapter when empty. */
+  only: readonly string[];
+  json: boolean;
+  videoId?: string | null | undefined;
+  /** True for the check of a plain `aula build`, which prints no `next:` line. */
+  site: boolean;
+  /** Make the snapshot of the checked videos. */
+  snapshot: boolean;
+  /** Each prebuilt voice must be one that this computer speaks (`aula build --prebuilt`). */
+  prebuilt: boolean;
+}
 
 /** Runs `f` with a new temporary folder for the work files of one command, then removes it. */
 async function withWork<T>(
@@ -279,12 +331,8 @@ async function checkProjectLines(
  * and a short summary on stderr. All the videos run at the same time.
  * In a series a cue that fails fails only its video, and the other videos give their results. The
  * results print at the end in the order of the repository, and a progress line on stderr
- * (`checking N/M <id>`, when stderr is a terminal) follows the start of each video. With `site`
- * (the checks of a plain `aula build`), it draws no thumbnail: the page draws them. With `snapshot`,
- * it writes one JSON snapshot of the checked videos to that file after a running check with no
- * error: no file is written when an error stops the check. With
- * `thumbnails`, it keeps the thumbnail scene of each checked video in that map. With `findings`, it adds each
- * finding to that list, in the order of the videos, then those of the repository. */
+ * (`checking N/M <id>`, when stderr is a terminal) follows the start of each video. A Left has the errors of a
+ * repository that does not load. */
 export async function checkRepository(
   capabilities: Capabilities<
     | AssetsCapability
@@ -297,17 +345,9 @@ export async function checkRepository(
     | SiteCapability
   >,
   cwd: string,
-  folder: string,
-  only: readonly string[],
-  json: boolean,
-  videoId?: string | null | undefined,
-  site?: boolean | null | undefined,
-  snapshot?: string | null | undefined,
-  findings?: CheckFinding[] | null | undefined,
-  thumbnails?: Map<string, SceneFile> | null | undefined,
-  prebuilt?: boolean | null | undefined,
-): Promise<boolean> {
-  const found = await withRepository(
+  { folder, only, json, videoId, site, snapshot, prebuilt }: RepositoryCheckOptions,
+): Promise<Either<Diagnostic[], RepositoryCheck>> {
+  return await withRepository(
     capabilities,
     cwd,
     folder,
@@ -319,25 +359,25 @@ export async function checkRepository(
       only: videoId,
       one: only.length > 0,
     },
-    async (built): Promise<Either<Diagnostic[], boolean>> => {
+    async (built): Promise<Either<Diagnostic[], RepositoryCheck>> => {
       const engine = await getEngineMemoized(capabilities);
       const listed = built.loaded.videos;
       // The videos of the check (`run-videos` of the run that loaded the repository): with
       // `--video <id>` only that one, as the commands of one video pick theirs.
       const videos = built.ids.map((id) => listed.find((video) => video.id === id) ?? fault(`no listed video ${id}`));
-      // The snapshot data of each video that the check makes, by id (when `snapshot` is given).
+      // The snapshot data of each video that the check makes, by id (with `snapshot`).
       const snapshots = new Map<
         string,
         { checked: VideoTimeline; snapshot: SnapshotVideoData; thumbnail: SceneFile }
       >();
-      const thumbnailScenes = new Map<string, SceneFile>();
+      const drawn = new Map<string, VideoDraws>();
       const collected: CheckFinding[] = [];
       using checks = new engine.engine.CheckRun(
         path.basename(folder),
         [...built.ids],
         json,
         built.declared.warningsAreErrors,
-        site === true,
+        site,
       );
 
       // The chapters of a video load one time, when its check starts (a keyed lazy, ADR 17).
@@ -353,19 +393,9 @@ export async function checkRepository(
         }
       });
       // A check of whole videos reads the lazy parts from the bundle of the repository, as `aula build`
-      // does (ADR 16): the one bundle of the repository. `aula check` also draws each thumbnail, so it
-      // finds a thumbnail that throws; the checks of `aula build` (`site`) draw none: the page draws
-      // them. A video whose chapters do not resolve fails in its own check.
-      const parts =
-        only.length > 0
-          ? new Map<string, Diagnostic[]>()
-          : await repositoryPartFindingsOf(
-              capabilities,
-              built,
-              built.ids,
-              checks.thumbnails() || snapshot != null || thumbnails != null,
-              snapshot == null && thumbnails == null ? undefined : thumbnailScenes,
-            );
+      // does (ADR 16): the one bundle of the repository. It draws each thumbnail, so it finds a thumbnail
+      // that throws. A video whose chapters do not resolve fails in its own check.
+      const parts = only.length > 0 ? null : await repositoryPartsOf(capabilities, built, built.ids);
       const failedVideo = async (index: number, id: string, error: Error): Promise<void> => {
         const diagnostics = diagnosticsOf(capabilities, error, built.host);
         collected.push(...findingsOf(id, null, diagnostics));
@@ -378,48 +408,24 @@ export async function checkRepository(
           return;
         }
         try {
-          const made =
-            snapshot != null
-              ? await checkModelSnapshot(
-                  capabilities,
-                  chapterLoad.right,
-                  built.host,
-                  only,
-                  parts.get(chapterLoad.right.id) ?? [],
-                  false,
-                )
-              : {
-                  model: await checkModel(
-                    capabilities,
-                    chapterLoad.right,
-                    built.host,
-                    only,
-                    parts.get(chapterLoad.right.id) ?? [],
-                    false,
-                  ),
-                  snapshot: null,
-                };
+          const own = parts?.get(video.id);
+          const made = await checkVideo(
+            capabilities,
+            chapterLoad.right,
+            built.host,
+            only,
+            own?.findings ?? [],
+            snapshot,
+          );
           collected.push(...findingsOfModel(video.id, made.model));
           showProgress(capabilities, checks.checked(index, made.model));
-          if (made.snapshot != null || thumbnails != null) {
-            let thumbnail = thumbnailScenes.get(video.id);
-            if (thumbnail == null) {
-              const module = await thumbnailModule(capabilities, chapterLoad.right, built.host);
-              if (module._tag === "Right") {
-                const scene = thumbnailScene(chapterLoad.right, module.right, built.host);
-                if (scene._tag === "Right") {
-                  thumbnail = scene.right;
-                  thumbnailScenes.set(video.id, thumbnail);
-                }
-              }
-            }
-            if (thumbnail != null && made.snapshot != null) {
-              snapshots.set(video.id, {
-                checked: made.model,
-                snapshot: made.snapshot,
-                thumbnail,
-              });
-            }
+          if (own?.thumbnail != null) {
+            const { scene, formula } = own.thumbnail;
+            drawn.set(video.id, { formulas: { chapters: made.formula, thumbnail: formula }, thumbnail: scene });
+          }
+          if (made.snapshot != null) {
+            const thumbnail = own?.thumbnail ?? (await snapshotThumbnail(capabilities, chapterLoad.right, built.host));
+            snapshots.set(video.id, { checked: made.model, snapshot: made.snapshot, thumbnail: thumbnail.scene });
           }
         } catch (error: unknown) {
           if (!(error instanceof Error)) throw error;
@@ -446,11 +452,13 @@ export async function checkRepository(
         video == null ? built.ids.length : built.ids.indexOf(video);
       const inOrder = collected.toSorted((a, b) => placeOf(a) - placeOf(b));
       const { warningsAreErrors } = built.declared;
-      findings?.push(...inOrder.map((one) => (warningsAreErrors ? { ...one, severity: "error" as const } : one)));
+      const findings = inOrder.map((one) => (warningsAreErrors ? { ...one, severity: "error" as const } : one));
       showProgress(capabilities, checks.series(path.basename(folder), seriesFindings));
       const end = checks.end();
       printCheckLines(capabilities, end.lines);
-      if (snapshot != null && end.ok) {
+      if (!end.ok) return { _tag: "Right", right: { ok: false, findings } };
+      let text: string | null | undefined = null;
+      if (snapshot) {
         const checked = built.ids.map((id) => {
           const made = snapshots.get(id) ?? fault(`the snapshot of ${id} was not made`, "report it");
           return {
@@ -473,29 +481,11 @@ export async function checkRepository(
             })),
           };
         });
-        const text = engine.engine.checkSnapshot(await cliVersion(capabilities), checked);
-        await capabilities.fs.writeFile(snapshot, text);
+        text = engine.engine.checkSnapshot(await cliVersion(capabilities), checked);
       }
-      if (thumbnails != null && end.ok) {
-        for (const [id, scene] of thumbnailScenes) thumbnails.set(id, scene);
-      }
-      return { _tag: "Right", right: end.ok };
+      return { _tag: "Right", right: { ok: true, findings, drawn, snapshot: text } };
     },
   );
-  if (found._tag === "Left") {
-    if (findings != null) {
-      // These errors have no video: the place says where each one is.
-      const placed = found.left.map((one) =>
-        one.location == null
-          ? one
-          : { ...one, message: `${one.location.file}:${one.location.line}:${one.location.col}: ${one.message}` },
-      );
-      findings.push(...findingsOf(null, null, placed));
-      return false;
-    }
-    throw new Problems(found.left);
-  }
-  return found.right;
 }
 
 /** `aula timeline`: the one text view of a video, for the agent that makes it: the storyboard
@@ -662,10 +652,21 @@ async function nativeThumbnail(
   capabilities: Capabilities<RunStorageCapability>,
   project: ResolvedVideo,
   files: Host,
-): Promise<Either<Diagnostic[], SceneFile>> {
+): Promise<Either<Diagnostic[], DrawnThumbnail>> {
   const module = await thumbnailModule(capabilities, project, files);
   if (module._tag === "Left") return module;
   return thumbnailScene(project, module.right, files);
+}
+
+/** The thumbnail of `project` for the snapshot of a check of some chapters, which does not check it. */
+async function snapshotThumbnail(
+  capabilities: Capabilities<RunStorageCapability>,
+  project: ResolvedVideo,
+  files: Host,
+): Promise<DrawnThumbnail> {
+  const drawn = await nativeThumbnail(capabilities, project, files);
+  if (drawn._tag === "Left") throw new Problems(drawn.left);
+  return drawn.right;
 }
 
 /** Writes the thumbnail of `project` into `<out>/thumbnail.png` and gives its path, or its
@@ -683,7 +684,7 @@ async function thumbnailFile(
   const file = engine.engine.previewThumbnailFile(out);
   await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
   const scene = path.join(work, "thumbnail.scene");
-  await writeScene(capabilities, scene, drawn.right);
+  await writeScene(capabilities, scene, drawn.right.scene);
   await capabilities.fs.writeFile(file, await capabilities.draw.firstFrame(scene));
   return { _tag: "Right", right: file };
 }

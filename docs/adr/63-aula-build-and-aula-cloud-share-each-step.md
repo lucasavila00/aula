@@ -8,6 +8,8 @@ An option of `aula build` that does the work of aula-cloud, such as `--prebuilt`
 
 The player also has one code path. It gets the same data, of the same Rust types (`crates/aula-contract`), from a site and from an install.
 
+A step draws a chapter one time for one clock, and gives its answers to the next step as a value. The check draws on the predicted clock: its findings, its snapshot, the thumbnail and which parts have a formula come from that one drawing. The mix step draws on the clock of each voice.
+
 ## What can be different
 
 | | `aula build` | aula-cloud |

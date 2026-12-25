@@ -38,7 +38,7 @@ import { dirname, ENTRY_HINT, type RepositoryTree, type Tree, type RepositoryBun
 import type { Pauses, PlayerTheme } from "./video-types.ts";
 import { Parsers } from "./parsers.ts";
 import { slideTextScene } from "./slide-text.ts";
-import { placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
+import { type DrawnThumbnail, placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 
 /** Imports an output file of a bundle: the host has written them (`linkBundle` of `Site` gives each its
  * URLs of the provided packages). It imports the file `path` (a path from the folder of the
@@ -106,7 +106,7 @@ export interface LocalVideo {
   thumbnailModule(): Promise<Either<Diagnostic[], unknown>>;
   /** The thumbnail of `module` (the module of `thumbnailModule`): the scene of one frame; a Left
    * has the diagnostics. */
-  thumbnail(module: unknown): Either<Diagnostic[], SceneFile>;
+  thumbnail(module: unknown): Either<Diagnostic[], DrawnThumbnail>;
   /** The scene of the texts of the slides of a chapter, whose paragraphs are `paragraphs` (slide-text.ts). */
   slideTexts(paragraphs: readonly string[]): SceneFile;
 }
