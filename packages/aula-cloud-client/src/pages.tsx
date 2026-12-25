@@ -683,7 +683,7 @@ export function Branches({
           <Table>
             <Table.Header>
               <Table.Row>
-                <Table.Head>Draft</Table.Head>
+                <Table.Head className="upto640:w-full">Draft</Table.Head>
                 {bar.codeMode && <Table.Head className="upto640:hidden">Branch</Table.Head>}
                 <Table.Head>Updated</Table.Head>
               </Table.Row>
@@ -722,7 +722,7 @@ export function Branches({
                           )}
                         </span>
                         {bar.codeMode && (
-                          <span className="mt-1 hidden min-w-0 upto640:flex">
+                          <span className="mt-1 hidden upto640:flex upto640:w-0 upto640:min-w-full">
                             <BranchRef capabilities={capabilities} address={address} branch={draft.branch} />
                           </span>
                         )}
@@ -1706,7 +1706,7 @@ function BuildsTable({
           <Table.Row>
             <Table.Head>State</Table.Head>
             {showProject && <Table.Head className="upto640:hidden">Project</Table.Head>}
-            <Table.Head>Branch</Table.Head>
+            <Table.Head className="upto640:w-full">Branch</Table.Head>
             <Table.Head className="upto640:hidden">Commit</Table.Head>
             <Table.Head>Time</Table.Head>
           </Table.Row>
@@ -1729,7 +1729,8 @@ function BuildsTable({
                 </Table.Cell>
                 {showProject && <Table.Cell className="upto640:hidden">{build.projectName}</Table.Cell>}
                 <Table.Cell>
-                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  {/* On a phone, a long name does not make the table wider than the screen. */}
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 upto640:w-0 upto640:min-w-full">
                     <BranchRef capabilities={capabilities} address={build.address} branch={build.branch} />
                     {build.version != null && (
                       <Link
@@ -1743,8 +1744,8 @@ function BuildsTable({
                       </Link>
                     )}
                   </span>
-                  <span className="hidden text-kumo-subtle upto640:block">
-                    {showProject && <span className="block">{build.projectName}</span>}
+                  <span className="hidden text-kumo-subtle upto640:block upto640:w-0 upto640:min-w-full">
+                    {showProject && <span className="block wrap-anywhere">{build.projectName}</span>}
                     {commit}
                   </span>
                 </Table.Cell>

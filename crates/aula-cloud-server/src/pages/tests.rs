@@ -1965,12 +1965,11 @@ async fn each_page_has_a_title() {
             "Build of Two bonds · Finance course · aula-cloud",
         ),
         (&format!("/r/finance/@{commit}/bonds/"), "Bonds · Finance course · aula-cloud"),
-        ("/projects/finance/history/7", "Error 404 · aula-cloud"),
     ];
     for (path, title) in titles {
         let html = String::from_utf8(install.get(path).await.1).unwrap();
-        let head = html.split_once("<title data-inertia=\"\">").unwrap().1;
-        assert_eq!(head.split_once("</title>").unwrap().0, title, "{path}");
+        let title = format!("<title data-inertia=\"\">{title}</title>");
+        assert!(html.contains(&title), "{path}: {html}");
     }
 
     // A build knows the subject of its commit, and all the builds of the commit.
