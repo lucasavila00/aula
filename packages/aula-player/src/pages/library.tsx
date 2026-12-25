@@ -26,6 +26,7 @@ import { listedVideos, type Shown, shownAt } from "../library.ts";
 import { fill, plural, type UiStrings } from "../ui-catalog/index.ts";
 
 import { PAGE_PART } from "../focus.ts";
+import { LIST } from "../layout.ts";
 import type { Shell } from "../shell.ts";
 import type { ThumbnailAsk, ThumbnailImage } from "../stills.ts";
 import type { ViewData } from "./router.tsx";
@@ -164,7 +165,7 @@ function useSettles(shell: Pick<Shell, "splash">): (element: HTMLElement | null 
 }
 
 /** The column of a page of the list. */
-const COLUMN = `mx-auto box-border flex w-full max-w-[1360px] flex-col gap-6 pr-side-right-10 pl-side-left-10 pt-8 pb-16 wide:col-span-2 upto640:gap-4 upto640:px-4 upto640:pt-5 ${PAGE_PART}`;
+const COLUMN = `${LIST} ${PAGE_PART}`;
 
 /** The page of all videos of a library. */
 function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listing: Listing }) {

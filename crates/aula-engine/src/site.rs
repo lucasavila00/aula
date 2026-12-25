@@ -53,7 +53,7 @@ impl Guest for Component {
         let PlayerPageData { list, language, live: voices, host } = options.data;
         let page = aula_site::PlayerPage {
             title: options.title,
-            video: options.video,
+            video: options.video.map(|video| (video, aula_site::View::Video)),
             base: options.base,
             head: options.head,
             data: aula_site::PlayerPageData {

@@ -24,6 +24,7 @@ import { Suspense, use, useRef } from "react";
 import { SURFACE } from "aula-ui/surface";
 
 import { PAGE_PART } from "../focus.ts";
+import { ARTICLE, ARTICLE_PLACE, ARTICLE_TEXT } from "../layout.ts";
 import type { Shell } from "../shell.ts";
 
 /** The picture of the still of paragraph `paragraph` of chapter `chapter`, once it is painted. */
@@ -80,19 +81,14 @@ export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
   if (!ready || video == null) return null;
   const title = chapters[0]?.title ?? "";
   return (
-    <div
-      className={`wide:col-start-1 wide:row-start-1 wide:min-w-0 wide:py-3 wide:pr-3 wide:pl-panel-left print:p-0! ${PAGE_PART}`}
-    >
-      <article
-        ref={shows}
-        className={`article pr-side-right-6 pl-side-left-6 pt-10 pb-end-12 wide:min-h-full wide:rounded-xl wide:pb-10 upto640:px-4 upto640:pt-6 print:border-0! ${SURFACE} max-wide:border-0 max-wide:border-t`}
-      >
+    <div className={`${ARTICLE_PLACE} ${PAGE_PART}`}>
+      <article ref={shows} className={`article ${ARTICLE} ${SURFACE}`}>
         {asMarkdown ? (
           <pre className="markdown m-0 mx-auto max-w-[70ch] font-code text-[14px] leading-6 wrap-break-word whitespace-pre-wrap">
             {markdown}
           </pre>
         ) : (
-          <div className="mx-auto max-w-[66ch] text-[17px] leading-7">
+          <div className={ARTICLE_TEXT}>
             {notice == null ? null : (
               <p className="notice mt-0 mb-6 w-full rounded-lg border border-kumo-line px-3 py-2 text-[13px] leading-5 text-kumo-subtle">
                 {notice}

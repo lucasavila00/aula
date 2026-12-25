@@ -5,6 +5,7 @@ import { gzipSync } from "node:zlib";
 import { expect } from "@playwright/test";
 import type { VideoTimes } from "aula-engine/contract";
 
+import { SPINNER_DELAY_MS } from "../../aula-player/src/splash/skeleton.ts";
 import { press, twiceSpeed } from "../controls.ts";
 import { FIRST_LOAD, FULL_PLAYER, playerChunk, PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
 import { partOf, plainHeaders, sendFile, siteServer } from "../site-server.ts";
@@ -116,6 +117,102 @@ test("the page plays the saved scenes and sounds of the site, with no engine, no
   const [saved, site] = [true, false].map((mixed) => asked.filter((path) => path.startsWith("aula-mix/") === mixed));
   expect(new Set(saved)).toEqual(new Set([name, ...scenes, ...sounds].map((file) => `aula-mix/${file}`)));
   expect(withNoHash(site ?? [])).toEqual(DOWNLOADED.toSorted());
+});
+
+test("the page shows the skeleton of the video before the stylesheet and the scenes, with a late spinner, and nothing moves when the video appears", async ({
+  page,
+}) => {
+  const stylesheet = Promise.withResolvers<undefined>();
+  const scenes = Promise.withResolvers<undefined>();
+  await using server = await siteServer(
+    PREBUILT_SITE,
+    (path, response) => {
+      const held = path.endsWith(".css") ? stylesheet : path.startsWith("/aula-mix/") ? scenes : null;
+      if (held == null) return false;
+      void held.promise.then(() => {
+        sendFile(response, join(PREBUILT_SITE, path), plainHeaders);
+      });
+      return true;
+    },
+    plainHeaders,
+  );
+  // The layout shifts of the skeleton, the player and the side column, as the browser reports them.
+  await page.addInitScript(() => {
+    const moved: string[] = [];
+    Reflect.set(window, "moved", moved);
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries())
+        for (const { node } of Object(entry).sources)
+          if (node instanceof Element && node.closest("#splash, .player, .side") != null)
+            moved.push(`${String(entry.startTime)}: ${node.outerHTML.slice(0, 200)}`);
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  await page.goto(server.url, { waitUntil: "commit" });
+  const skeleton = page.locator("#splash");
+  const picture = skeleton.locator(".splash-picture");
+  await expect(picture).toBeVisible();
+  // The page paints with no stylesheet.
+  await expect.poll(() => page.evaluate(() => window.performance.getEntriesByName("first-paint").length)).toBe(1);
+  const place = await picture.boundingBox();
+  // The page has nothing of the loading card. A screen reader gets one word.
+  const html = await page.content();
+  expect(html).not.toContain("splash-stages");
+  expect(html).not.toContain("Loading the engine");
+  await expect(skeleton.getByRole("status")).toHaveText("Loading", { useInnerText: true });
+
+  // The spinner is not visible before its delay, and is visible after its fade.
+  const opacityAt = (ms: number) =>
+    skeleton.locator(".splash-spinner").evaluate((spinner, at) => {
+      for (const animation of spinner.getAnimations()) {
+        animation.pause();
+        animation.currentTime = at;
+      }
+      return Number(getComputedStyle(spinner).opacity);
+    }, ms);
+  expect(await opacityAt(0)).toBe(0);
+  expect(await opacityAt(SPINNER_DELAY_MS - 1)).toBe(0);
+  expect(await opacityAt(SPINNER_DELAY_MS + 200)).toBe(1);
+
+  stylesheet.resolve(undefined);
+  const player = page.locator("main .player");
+  await expect(player).toBeAttached();
+  // The skeleton covers the player and its own loading indicator.
+  const onTop = () =>
+    page.locator("main .stage").evaluate((stage) => {
+      const { x, y, width, height } = stage.getBoundingClientRect();
+      return document.elementFromPoint(x + width / 2, y + height / 2)?.closest("#splash") != null;
+    });
+  expect(await onTop()).toBe(true);
+  expect(await picture.boundingBox()).toEqual(place);
+
+  scenes.resolve(undefined);
+  await expect(skeleton).toBeHidden({ timeout: 60_000 });
+  await expect(page.locator("main .stage > canvas")).toBeVisible();
+  await expect(page.locator(".side")).toBeVisible();
+  const after = await player.boundingBox();
+  // The picture of the fixture is 427×240: its ratio is not 16:9 to the last pixel.
+  for (const side of ["x", "y", "width", "height"] as const)
+    expect(Math.abs((after?.[side] ?? NaN) - (place?.[side] ?? NaN)), side).toBeLessThan(1);
+  expect(await page.evaluate(() => Reflect.get(window, "moved"))).toEqual([]);
+});
+
+test("a script of a prebuilt page that does not load: the page says it, with a button that loads it again", async ({
+  page,
+}) => {
+  await using server = await siteServer(
+    PREBUILT_SITE,
+    (path, response) => {
+      if (!path.endsWith(".js")) return false;
+      response.writeHead(404);
+      response.end();
+      return true;
+    },
+    plainHeaders,
+  );
+  await page.goto(server.url);
+  await expect(page.getByRole("alert")).toHaveText("The app did not load.", { useInnerText: true });
+  await expect(page.getByRole("button", { name: "Reload" })).toBeVisible();
+  await expect(page.locator("#splash .splash-picture")).toBeHidden();
 });
 
 /** The bytes of all `files`. */

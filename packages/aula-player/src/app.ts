@@ -37,7 +37,7 @@ import type { Sentence } from "aula-engine/contract";
 import { bugReport } from "./report.ts";
 import type { Place, Router } from "./route.ts";
 import { getPoolMemoized, getVoiceLoadsMemoized } from "./pool/page-pool.ts";
-import { liveVoices } from "./narrator/live.ts";
+import { liveVoices, tellCard } from "./narrator/live.ts";
 import { createPlayer } from "./player.ts";
 import type { Start } from "./timeline.ts";
 import { playerEvents } from "./player-events.ts";
@@ -92,7 +92,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   /** The voices that the browser speaks: none on a prebuilt page. */
   const voices = site.narration.mode === "dynamic" ? site.narration.voices : [];
   const splash = getSplashMemoized(capabilities);
-  // The splash stays: the app's markup goes beside it.
+  // The loading screen stays: the app's markup goes beside it.
   capabilities.document.body.insertAdjacentHTML("afterbegin", markup(strings));
   // Vite's `appBuild` inlines the version tag and the commit. The bug report names them.
   const tagEnv = import.meta.env.AULA_BUILD_TAG;
@@ -159,7 +159,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   capabilities.audio.made((rate) => {
     built.rate(rate);
   });
-  // The first video is drawn, or the load failed and the page shows why: the splash ends, and React loads.
+  // The first video is drawn, or the load failed and the page shows why: the loading screen ends, and React loads.
   page.onSettled = () => {
     splash.end();
     void react();
@@ -369,7 +369,10 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   /** Shows the list that came. */
   function show(listing: Listing): void {
     const count = listedVideos(listing).length;
-    splash.videos(count);
+    if (site.narration.mode === "dynamic")
+      void tellCard(capabilities, (rows) => {
+        rows.videos(count);
+      });
     if (count === 0) splash.end();
     page.videos(listing);
   }

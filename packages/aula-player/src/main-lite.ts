@@ -95,8 +95,6 @@ addEventListener("unhandledrejection", earlyRejection);
 /** The lite start data of the card: the site root, the video and its page. */
 const start = liteStart(document);
 const root = new URL(start.site);
-// The variant `filled` of the stylesheet: the player has no margin and no round corners.
-document.documentElement.toggleAttribute("data-fills", start.fills);
 /** The file at `url`: one that does not load is a `FileError` (the link of the site expired). */
 const download = async (url: URL): Promise<Response> => {
   const got = await settled(fetch(url));

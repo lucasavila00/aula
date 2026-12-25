@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { expect, test } from "@playwright/test";
-import { SPLASH_STYLE } from "../../aula-player/src/splash/markup.ts";
+import { CARD_STYLE } from "../../aula-player/src/splash/card-markup.ts";
 import { fill, uiStrings } from "../../aula-player/src/ui-catalog/index.ts";
 import { megabytes } from "../../aula-player/src/splash/model.ts";
 import { playerPage } from "../host-page.ts";
@@ -20,25 +20,10 @@ const WIDTHS = [360, 1280];
 /** The inside of `#splash` of the player build. */
 function splashMarkup(): string {
   const page = readFileSync(fileURLToPath(new URL("../../aula-cli/web/site/index.html", import.meta.url)), "utf8");
-  const open = '<div id="splash">';
+  const open = '<section id="splash" data-aula-screen="card">';
   const start = page.indexOf(open);
   if (start < 0) throw new Error("the built page has no splash");
-  let at = start + open.length;
-  let depth = 1;
-  while (at < page.length && depth > 0) {
-    const nextOpen = page.indexOf("<div", at);
-    const nextClose = page.indexOf("</div>", at);
-    if (nextClose < 0) throw new Error("the splash of the built page does not close");
-    if (nextOpen >= 0 && nextOpen < nextClose) {
-      depth += 1;
-      at = nextOpen + 4;
-    } else {
-      depth -= 1;
-      if (depth === 0) return page.slice(start + open.length, nextClose);
-      at = nextClose + 6;
-    }
-  }
-  throw new Error("the splash of the built page does not close");
+  return page.slice(start + open.length, page.indexOf("</section>", start));
 }
 
 for (const language of LANGUAGES) {
@@ -48,7 +33,7 @@ for (const language of LANGUAGES) {
     }) => {
       await page.setViewportSize({ width, height: 700 });
       await page.setContent(
-        `<!doctype html><html lang="${language}"><head><style>body{margin:0}${SPLASH_STYLE}</style></head><body><div id="splash">${splashMarkup()}</div></body></html>`,
+        `<!doctype html><html lang="${language}"><head><style>body{margin:0}${CARD_STYLE}</style></head><body><div id="splash">${splashMarkup()}</div></body></html>`,
       );
       // The longest detail that the rows show, in every row: the download of the voice's real
       // weight file, with three digits of each number (as `src/splash/model.ts` writes it).
@@ -95,7 +80,7 @@ for (const language of LANGUAGES) {
   }) => {
     await page.setViewportSize({ width: 360, height: 700 });
     await page.setContent(
-      `<!doctype html><html lang="${language}"><head><style>body{margin:0}${SPLASH_STYLE}</style></head><body><div id="splash" data-failed>${splashMarkup()}</div></body></html>`,
+      `<!doctype html><html lang="${language}"><head><style>body{margin:0}${CARD_STYLE}</style></head><body><div id="splash" data-failed>${splashMarkup()}</div></body></html>`,
     );
     const { splash, crash } = uiStrings(language);
     const line = page.locator("#splash .splash-error");

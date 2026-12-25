@@ -45,7 +45,7 @@ import { getPoolMemoized, getVoiceLoadsMemoized, narratorWorkers } from "../pool
 import { compileWasm } from "../pool/phonon-wasm.ts";
 import { browserTask } from "../pool/tasks.ts";
 import { type SharedFile, wasmName } from "../pool/voice-files.ts";
-import { getSplashMemoized } from "../splash/splash.ts";
+import { type Card, getCardMemoized } from "../splash/card.ts";
 import { hostedFile, namedByUrl, readWithProgress, share } from "./download.ts";
 import type { PageVoice } from "./serve.ts";
 
@@ -105,7 +105,11 @@ const voiceFile = (
   });
 
 /** Compiles the engine: the first worker that asks for it waits less. The page never runs it. */
-export const startEngine = (capabilities: Capabilities<PageAssetsCapability | RunStorageCapability>): void => {
+export const startEngine = (
+  capabilities: Capabilities<DocumentCapability | PageAssetsCapability | RunStorageCapability>,
+): void => {
+  // The loading card says that the script of the page runs.
+  getCardMemoized(capabilities);
   void getEngineModulesMemoized(capabilities);
 };
 
@@ -231,11 +235,19 @@ export async function prepareVoice(
   return await Promise.race([files, stop]);
 }
 
+/** Gives the loading card of the page to `tell` (`tellCard` of live.ts calls it). */
+export function tellCard(
+  capabilities: Capabilities<DocumentCapability | RunStorageCapability>,
+  tell: (card: Card) => void,
+): void {
+  tell(getCardMemoized(capabilities));
+}
+
 /** The weight file `file` of the narrator's voice (`LiveVoices.weights`: its URL, its length and
  * its SHA-256). On a page that plays a video, its request (`request`: the inline script in the
  * page's head, `voiceScript` of `early.ts`) starts at the first byte of the HTML, in parallel
  * with the engine; on another page, at the first call. This checks the SHA-256 of the bytes and
- * keeps them in the page's Cache Storage (src/asset-cache.ts). The splash shows the download. One
+ * keeps them in the page's Cache Storage (src/asset-cache.ts). The loading card shows the download. One
  * try, with no retry: a failure is the error screen, with the URL of the file. */
 export async function readWeights(
   capabilities: Capabilities<ClockCapability | DocumentCapability | PageAssetsCapability | RunStorageCapability>,
@@ -244,8 +256,8 @@ export async function readWeights(
 ): Promise<Uint8Array<ArrayBuffer>> {
   const start = request ?? fault("the page has no request for the weight file of the narrator", "report it");
   const { url } = file;
-  const splash = getSplashMemoized(capabilities);
-  splash.voice("download", 0, null);
+  const card = getCardMemoized(capabilities);
+  card.voice("download", 0, null);
   const response = await namedByUrl(url, start());
   if (!response.ok) throw new FileError(url, new Error(`HTTP ${String(response.status)}`));
   const bytes = await namedByUrl(
@@ -254,7 +266,7 @@ export async function readWeights(
       response,
       file.bytes,
       (received, total) => {
-        splash.voice("download", received, total);
+        card.voice("download", received, total);
       },
       () => capabilities.clock.now(),
       100,
@@ -262,6 +274,6 @@ export async function readWeights(
   );
   const checked = await keepAsset(capabilities.assets.cache, url, bytes, file.sha256);
   if (checked._tag === "Left") throw new Error(checked.left);
-  splash.voice("downloaded", bytes.length, bytes.length);
+  card.voice("downloaded", bytes.length, bytes.length);
   return bytes;
 }
