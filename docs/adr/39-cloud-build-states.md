@@ -41,11 +41,11 @@ A new row is `queued`, or `refused` when the person is over [the hourly limit](3
 
 ## The queue
 
-The rows are the queue, and one task of the server, [the queue task](../../crates/aula-cloud-server/src/queue.rs), starts the builds. Its memory has only the tasks of the builds that run. So a build that waits keeps its place when the server stops.
+The rows are the queue, and one task of the server, [the queue task](../../crates/aula-cloud-server/src/git_build/queue.rs), starts the builds. Its memory has only the tasks of the builds that run. So a build that waits keeps its place when the server stops.
 
 A build with `moved_at` is before the others, the newest one first. The others go by `queued_at`: first in, first out.
 
-The queue task looks at the rows at the start of the server, at each new row, at each end of a build, and each 30 seconds. Each look does this:
+The queue task looks at the rows each second, and at each end of a build. Nothing else tells it of a new row. Each look does this:
 
 1. It ends each build whose lock expired.
 2. While fewer than `buildsAtOnce` builds run, it starts the first build of the queue. A task uses its place until its end.

@@ -11,6 +11,8 @@ use aula_cloud_contract::{
     COMMIT_PLAYLIST, CommitPlaylistPath, PLAYLIST, PlaylistPath, PlaylistProps, Share, TopBarData,
     VideoPlaylist, Visibility,
 };
+use aula_cloud_store::projects::{Address, Project};
+use aula_cloud_store::records::{Build, current};
 use aula_contract::{BuildRoot, BuildSeries, BuildSite};
 use aula_git_server::CommitId;
 use aula_inertia::{Reply, Request, page_here};
@@ -20,8 +22,6 @@ use super::drafts::draft_of;
 use super::listed::playlist_page;
 use super::view::{Passed, View, drafts_href, head, missing, project_href};
 use super::{Visitor, WebApp};
-use crate::projects::{Address, Project};
-use crate::records::{Build, current};
 use crate::server::Server;
 
 pub async fn playlist(
@@ -145,7 +145,7 @@ pub async fn shown_build(
         None => view.server.latest(&project.id).await?.map(|version| version.commit),
     };
     let at = at.ok_or_else(|| missing(format!("{} has no published video", project.address)))?;
-    let builds = view.server.builds_of(&project.id, at.as_str()).await?;
+    let builds = view.server.store.builds_of(&project.id, at.as_str()).await?;
     let passed = view.server.passed(current(&builds)).await?;
     passed.ok_or_else(|| missing("this version has no build yet"))
 }

@@ -1,0 +1,30 @@
+[package]
+name = "aula-cloud-store"
+description = "The store of aula-cloud: the tables, the rows and the queries that its programs share, and the S3 bucket."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+aula-cloud-contract.workspace = true
+aula-contract.workspace = true
+aula-diagnostic.workspace = true
+aula-git-server.workspace = true
+aws-sdk-s3 = { version = "1.167", default-features = false, features = ["default-https-client", "rt-tokio"] }
+base64 = "0.23"
+chrono = { version = "0.4", default-features = false, features = ["alloc"] }
+getrandom = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+sqlx = { version = "0.9", default-features = false, features = ["chrono", "json", "macros", "migrate", "postgres", "runtime-tokio", "tls-rustls-aws-lc-rs-native-roots"] }
+tokio = { version = "1", features = ["time"] }
+url = { version = "2", features = ["serde"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

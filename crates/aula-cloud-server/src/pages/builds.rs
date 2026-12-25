@@ -7,6 +7,8 @@ use aula_cloud_contract::{
     DraftState, ListedBuild, NewestBuild, PROJECT_BUILDS, Page, ProjectBuildsProps, ProjectPath,
     QueuedBuild, RAW_BUILD_LOG, ShownWarnings, TabVideo, TabVideos, TopBarData, TopBarLevel,
 };
+use aula_cloud_store::projects::Project;
+use aula_cloud_store::records::{Build, BuildId, newest};
 use aula_contract::Finding;
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
@@ -16,8 +18,6 @@ use super::drafts::{draft_of, level_of, whole};
 use super::view::{View, head, info, milliseconds_of, missing, path_of};
 use crate::builds::{errors, summary_of};
 use crate::paging::page;
-use crate::projects::Project;
-use crate::records::{Build, BuildId, newest};
 use crate::server::Server;
 
 /// The builds of all the projects.
@@ -136,7 +136,7 @@ pub async fn at(view: &View, path: &BuildPath) -> Result<(Project, Build), Reply
     let not_found = || missing("not found");
     let project = view.project(&path.address).await?;
     let n = whole(path.n).and_then(|n| i64::try_from(n).ok()).ok_or_else(not_found)?;
-    let build = view.server.build(&BuildId::of(&project.id, &path.commit, n)).await?;
+    let build = view.server.store.build(&BuildId::of(&project.id, &path.commit, n)).await?;
     Ok((project, build.ok_or_else(not_found)?))
 }
 
@@ -171,9 +171,9 @@ async fn newer(
     build: &Build,
     all: &[Build],
 ) -> sqlx::Result<Option<NewestBuild>> {
-    let of_head = match server.draft(&project.id, &build.branch).await? {
+    let of_head = match server.store.draft(&project.id, &build.branch).await? {
         Some(draft) if draft.head.as_str() != build.commit => {
-            server.builds_of(&project.id, draft.head.as_str()).await?
+            server.store.builds_of(&project.id, draft.head.as_str()).await?
         }
         _ => Vec::new(),
     };
@@ -194,14 +194,14 @@ pub async fn build_page(
 ) -> Result<BuildProps, Reply> {
     let (server, commit) = (&view.server, &path.commit);
     let (project, build) = at(view, path).await?;
-    let all = server.builds_of(&project.id, commit).await?;
-    let result = server.result(&build).await?;
+    let all = server.store.builds_of(&project.id, commit).await?;
+    let result = server.store.result(&build).await?;
     let passed = server.passed(Some(&build)).await?;
     let warnings = result.as_ref().map_or(&[][..], |result| &result.warnings);
     let warnings = shown_warnings(warnings, group, cursor)
         .map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     let row = View::row_of(&project, &build);
-    let name = server.branch_name(&project.id, &build.branch).await?;
+    let name = server.store.branch_name(&project.id, &build.branch).await?;
     let title = match row.version {
         Some(version) => format!("Build of version {version}"),
         None => format!("Build of {name}"),

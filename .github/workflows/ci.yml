@@ -144,7 +144,7 @@ jobs:
           files: program
       - uses: ./.github/actions/ffmpeg
         timeout-minutes: 2
-      # The database and the S3 bucket of the tests of crates/aula-cloud-server.
+      # The database and the S3 bucket of the tests of crates/aula-cloud-store and crates/aula-cloud-server.
       - run: docker compose up --detach --wait postgres s3
         timeout-minutes: 2
       - run: |

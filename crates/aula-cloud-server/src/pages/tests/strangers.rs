@@ -114,7 +114,7 @@ impl Install {
 
     /// The number of the rows of each table.
     pub async fn rows(&self) -> Vec<(String, i64)> {
-        let database = &self.server.database;
+        let database = &self.server.store.database;
         let tables: Vec<String> = sqlx::query_scalar(
             "SELECT tablename::TEXT FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
         )
@@ -163,7 +163,7 @@ impl Finance {
         sqlx::query("UPDATE site_videos SET picture = $1 WHERE site = $2")
             .bind(&of_draft)
             .bind(&draft[..8])
-            .execute(&install.server.database)
+            .execute(&install.server.store.database)
             .await
             .unwrap();
 
@@ -334,13 +334,13 @@ impl Install {
     pub async fn stores(&self, text: &'static str) -> String {
         let hash = format!("{:x}", Sha256::digest(text));
         let body = text.as_bytes().to_vec().into();
-        self.server.bucket.put(&format!("files/{hash}"), body).await.unwrap();
+        self.server.store.bucket.put(&format!("files/{hash}"), body).await.unwrap();
         hash
     }
 
     /// Gives the site of `commit` its files, and with `bonds` the video of `passed` beside `loans`.
     async fn gives_site(&self, project: &RepositoryId, commit: &str, bonds: bool) {
-        let (site, database) = (&commit[..8], &self.server.database);
+        let (site, database) = (&commit[..8], &self.server.store.database);
         let loans = r#"
             INSERT INTO site_videos (site, project, video, place, title, chapters, seconds, page, picture, narrator,
                 voices, aula, player, files)
@@ -394,7 +394,7 @@ impl Install {
         let result = "UPDATE builds SET result = $1 WHERE id = $2";
         sqlx::query(result).bind(&value).bind(&build).execute(database).await.unwrap();
         let end = serde_json::from_value::<BuildResult>(value).unwrap().end;
-        let mut database = self.server.database.acquire().await.unwrap();
+        let mut database = self.server.store.database.acquire().await.unwrap();
         make_keys(&mut database, &ProjectId::of(project.clone()), &end).await.unwrap();
         for (key, text) in [
             ("npm/1.9.0/index-01234567.js", "player"),
@@ -402,7 +402,7 @@ impl Install {
             ("npm/1.9.0/lite-01234567.html", "<html><head><title>aula</title></head></html>"),
             ("npm/1.9.0/full-01234567.html", "<html><head><title>full</title></head></html>"),
         ] {
-            self.server.bucket.put(key, text.as_bytes().to_vec().into()).await.unwrap();
+            self.server.store.bucket.put(key, text.as_bytes().to_vec().into()).await.unwrap();
         }
     }
 
@@ -901,7 +901,7 @@ impl Finance {
         .bind(&build)
         .bind(id.key())
         .bind(&from)
-        .execute(&install.server.database)
+        .execute(&install.server.store.database)
         .await
         .unwrap();
         sqlx::query(
@@ -912,12 +912,12 @@ impl Finance {
         .bind(id.key())
         .bind(self.project.as_str())
         .bind(&self.main)
-        .execute(&install.server.database)
+        .execute(&install.server.store.database)
         .await
         .unwrap();
-        let build = install.server.build(&build).await.unwrap().unwrap();
-        let end = install.server.result(&build).await.unwrap().unwrap().end;
-        let mut database = install.server.database.acquire().await.unwrap();
+        let build = install.server.store.build(&build).await.unwrap().unwrap();
+        let end = install.server.store.result(&build).await.unwrap().unwrap().end;
+        let mut database = install.server.store.database.acquire().await.unwrap();
         make_keys(&mut database, &id, &end).await.unwrap();
     }
 }

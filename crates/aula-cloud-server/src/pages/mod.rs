@@ -2,7 +2,7 @@
 //! pages and the actions, and the browser renders them.
 //!
 //! Each page reads git, the database and the stored files again: nothing is kept between two requests.
-//! In one request, a page finds a build one time ([`view::Passed`], and [`Said`](crate::stored::Said) when it needs
+//! In one request, a page finds a build one time ([`view::Passed`], and [`Said`](aula_cloud_store::stored::Said) when it needs
 //! what the videos say) and passes these values on.
 
 pub mod actions;
@@ -26,6 +26,8 @@ pub mod watch;
 use std::sync::Arc;
 
 use aula_cloud_contract::{ErrorProps, LOGIN, PageHead, StillPath};
+use aula_cloud_store::projects::Project;
+use aula_cloud_store::sites::key;
 use aula_inertia::{App, Fault, Reply, away, failure};
 use aula_site::escape_html;
 use axum::Router;
@@ -41,10 +43,8 @@ use self::view::{View, bar_below_projects, bar_of_stranger, head};
 use crate::answer::Failure;
 use crate::mcp;
 use crate::media::{not_found, put, whole};
-use crate::projects::Project;
 use crate::server::Server;
 use crate::sign_in::Renewed;
-use crate::sites;
 
 /// The state of the handlers.
 #[derive(Clone)]
@@ -189,7 +189,7 @@ pub async fn still(
     if !shown {
         return Ok(not_found());
     }
-    let answer = whole(&app.server.bucket, &headers, &sites::key(&hash)).await?;
+    let answer = whole(&app.server.store.bucket, &headers, &key(&hash)).await?;
     let mut answer = answer.ok_or_else(|| format!("the bucket has no picture {hash}"))?;
     let kept = HeaderValue::from_static(aula_cdn::cache_control(&hash, true));
     let kind = HeaderValue::from_static("image/png");

@@ -24,17 +24,18 @@
 use std::collections::HashMap;
 
 use aula_cloud_contract::{Visibility, WatchPath};
+use aula_cloud_store::projects::{
+    Address, Owner, Project, ProjectId, Unarchived, VisibilityColumn,
+};
+use aula_cloud_store::sites::StoredFile;
 use aula_contract::HOST_FILE;
+use sqlx::Result;
 use sqlx::types::Json;
-use sqlx::{PgConnection, Result};
 
-use crate::answer::Failure;
 use crate::media::page_of;
-use crate::projects::{Address, Owner, Project, ProjectId, Unarchived, VisibilityColumn};
 use crate::server::Server;
-use crate::session::secret;
-use crate::sites::{StoredFile, VideoPage};
-use crate::stored::{End, Site, SiteVideo};
+use crate::sites::VideoPage;
+use crate::sites::{Site, SiteVideo};
 
 /// The published video of a key.
 pub struct Opened {
@@ -58,36 +59,12 @@ pub enum OpenedFile {
     Stored(StoredFile),
 }
 
-/// Makes the key of each video of a version that has none yet. `end` is the end of the build of the version. The
-/// transaction that publishes the version calls it, so each published video has a key, and it never changes. A key
-/// opens nothing while the project is private.
-pub async fn make_keys(
-    database: &mut PgConnection,
-    project: &ProjectId,
-    end: &End,
-) -> Result<(), Failure> {
-    let End::Passed { videos, .. } = end else { return Ok(()) };
-    for video in videos {
-        let key = secret::<16>()?;
-        sqlx::query!(
-            "INSERT INTO video_keys (project, video, key) VALUES ($1, $2, $3)
-             ON CONFLICT (project, video) DO NOTHING",
-            project.key(),
-            video,
-            key,
-        )
-        .execute(&mut *database)
-        .await?;
-    }
-    Ok(())
-}
-
 impl Server {
     /// The link of each published video of a project, by the id of the video.
     pub async fn links_of(&self, project: &ProjectId) -> Result<HashMap<String, WatchPath>> {
         let rows =
             sqlx::query!("SELECT video, key FROM video_keys WHERE project = $1", project.key());
-        let rows = rows.fetch_all(&self.database).await?.into_iter();
+        let rows = rows.fetch_all(&self.store.database).await?.into_iter();
         Ok(rows.map(|row| (row.video, WatchPath { key: row.key })).collect())
     }
 
@@ -107,7 +84,7 @@ impl Server {
                WHERE k.key = $1 AND p.visibility <> 'private' AND p.archived_at IS NULL"#,
             key,
         );
-        Ok(row.fetch_optional(&self.database).await?.map(|row| Opened {
+        Ok(row.fetch_optional(&self.store.database).await?.map(|row| Opened {
             project: row.project,
             address: row.address,
             visibility: row.visibility.into(),
@@ -129,7 +106,8 @@ impl Server {
 
     /// The project at `address`, when anyone can open its page: it is listed and not archived.
     pub async fn listed(&self, address: &str) -> Result<Option<Project>> {
-        let project = self.owner(address).await?.and_then(Owner::open).map(Unarchived::into_inner);
+        let project =
+            self.store.owner(address).await?.and_then(Owner::open).map(Unarchived::into_inner);
         Ok(project.filter(|project| project.visibility == Visibility::PublicListed))
     }
 
@@ -179,7 +157,7 @@ impl Server {
             video.id,
             path,
         );
-        let Some(row) = row.fetch_optional(&self.database).await? else { return Ok(None) };
+        let Some(row) = row.fetch_optional(&self.store.database).await? else { return Ok(None) };
         Ok(if path == HOST_FILE {
             Some(OpenedFile::Host { video: video.id })
         } else if page_of(path) == Some(&video.id) {

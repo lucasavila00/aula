@@ -2,10 +2,10 @@
 //! `tokensPerPersonPerHour` for the tool `remote`. The table `starts` has a row for each call of the last
 //! hour. `builds.rs` has the limit of the builds.
 
+use aula_cloud_store::people::PersonId;
 use chrono::{TimeDelta, Utc};
 
 use crate::answer::Failure;
-use crate::people::PersonId;
 use crate::server::Server;
 use crate::sign_in::Person;
 
@@ -45,7 +45,7 @@ async fn over(
     person: &PersonId,
     most: u32,
 ) -> Result<Option<String>, Failure> {
-    let mut change = server.database.begin().await?;
+    let mut change = server.store.database.begin().await?;
     // Two calls at the same time do not count the same rows.
     sqlx::query!("SELECT id FROM people WHERE id = $1 FOR UPDATE", person.key())
         .fetch_one(&mut *change)

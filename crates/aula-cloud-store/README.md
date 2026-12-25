@@ -1,0 +1,45 @@
+# aula-cloud-store
+
+<!-- cargo-rdme start -->
+
+The store of aula-cloud: the tables, the rows and the queries that more than one part of the server needs, and the
+S3 bucket.
+
+It is a separate crate because the pages and the builds of aula-cloud do not call each other: they share only these
+rows and objects. A query that only one of the two uses is in the code of that one, which can make a row of this
+crate with the macros `builds`, `drafts` and `versions`.
+
+| Module | What it has |
+| --- | --- |
+| `database` | Opens Postgres, and makes the tables |
+| `bucket` | The files that the viewers load |
+| `projects`, `people`, `records` | The rows of the projects, the builds, the drafts and the versions |
+| `new_build` | A new row of `builds`, with the hourly limit of a person |
+| `log`, `stored` | The log of a build, and its result |
+| `activity` | The row of an action of a person or an agent |
+| `sites`, `players` | The keys of the bucket |
+
+`docs/contracts/stored-data.md` says what each column and each object means.
+
+## Change a query or a table
+
+`migrations/0001_tables.sql` has the tables: `docs/adr/46-cloud-server.md`, "The migrations", says how to
+change it. The build checks each query with the data in `.sqlx/` of its crate. After a change of a query or of the
+tables, write the data again, with `sqlx-cli` 0.9:
+
+```sh
+docker compose up --detach --wait postgres s3
+export DATABASE_URL=postgres://aula:the-password-of-the-tests@127.0.0.1:5432/aula-cloud-queries
+cd crates/aula-cloud-store
+cargo sqlx database reset -y
+cargo sqlx prepare
+cd ../aula-cloud-server
+cargo sqlx prepare
+```
+
+## Tests
+
+The tests use the Postgres and the S3 server of `compose.yaml`. Each test has a database and a bucket of its own:
+`tests/support/mod.rs` makes them, also for the tests of the server.
+
+<!-- cargo-rdme end -->

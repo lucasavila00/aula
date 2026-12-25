@@ -2,39 +2,19 @@
 //! each sign-in.
 
 use aula_cloud_contract::{Page, PersonRow};
+use aula_cloud_store::people::PersonId;
+use aula_cloud_store::projects::done_by;
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 use sqlx::Result;
-use uuid::Uuid;
 
 use crate::answer::Failure;
 use crate::levels::{Allowed, Level, column, level_of};
 use crate::paging::{cursor_of, page};
-use crate::projects::done_by;
 use crate::server::Server;
 
 /// The most rows that the page shows at a time.
 const ROWS_OF_PAGE: usize = 10;
-
-/// The id of a person: a UUID. It never changes. Each table but `people` names a person by it.
-#[derive(Clone, Debug, PartialEq, Eq, sqlx::Type)]
-#[sqlx(transparent)]
-pub struct PersonId(String);
-
-impl PersonId {
-    pub fn new() -> Self {
-        Self(Uuid::new_v4().to_string())
-    }
-
-    /// The person of a push: what `Server::git_access` gave.
-    pub const fn of(id: String) -> Self {
-        Self(id)
-    }
-
-    pub fn key(&self) -> &str {
-        &self.0
-    }
-}
 
 impl Server {
     /// The page at `cursor` of the persons, in the order of their emails, or why there is none.
@@ -47,7 +27,7 @@ impl Server {
                  (SELECT admins.email FROM people admins WHERE admins.id = people.level_by) AS level_by
                FROM people ORDER BY email, id"#
         )
-        .fetch_all(&self.database)
+        .fetch_all(&self.store.database)
         .await?;
         Ok(page(cursor, ROWS_OF_PAGE, rows.len(), |range| {
             let rows = rows.into_iter().skip(range.start).take(range.len()).map(|row| {
@@ -68,7 +48,7 @@ impl Server {
     /// keeps theirs.
     pub async fn set_level(&self, by: &Allowed, id: &str, level: Level) -> Result<String, Reply> {
         let rows = sqlx::query!("SELECT id, email FROM people ORDER BY email, id")
-            .fetch_all(&self.database)
+            .fetch_all(&self.store.database)
             .await
             .map_err(Failure::from)?;
         let index = rows.iter().position(|row| row.id == id);
@@ -86,7 +66,7 @@ impl Server {
             id,
             by.person.key(),
         )
-        .execute(&self.database)
+        .execute(&self.store.database)
         .await
         .map_err(Failure::from)?;
         Ok(cursor_of(index, ROWS_OF_PAGE))
@@ -95,24 +75,14 @@ impl Server {
     /// The email of a person.
     pub async fn email_of(&self, person: &PersonId) -> Result<String> {
         sqlx::query_scalar!("SELECT email FROM people WHERE id = $1", person.key())
-            .fetch_one(&self.database)
+            .fetch_one(&self.store.database)
             .await
-    }
-
-    /// The person who signed in with `email`: the newest one, when the issuer gave it to more than one.
-    pub async fn person_with(&self, email: &str) -> Result<Option<PersonId>> {
-        sqlx::query_scalar!(
-            r#"SELECT id AS "id: PersonId" FROM people WHERE email = $1 ORDER BY created_at DESC LIMIT 1"#,
-            email,
-        )
-        .fetch_optional(&self.database)
-        .await
     }
 
     /// Shows the archived projects to an admin in the web app, or hides them.
     pub async fn set_show_archived(&self, by: &Allowed, on: bool) -> Result<()> {
         sqlx::query!("UPDATE people SET show_archived = $1 WHERE id = $2", on, by.person.key())
-            .execute(&self.database)
+            .execute(&self.store.database)
             .await?;
         Ok(())
     }
@@ -120,7 +90,7 @@ impl Server {
     /// Turns the code mode of a person on or off.
     pub async fn set_code_mode(&self, person: &PersonId, on: bool) -> Result<()> {
         sqlx::query!("UPDATE people SET code_mode = $1 WHERE id = $2", on, person.key())
-            .execute(&self.database)
+            .execute(&self.store.database)
             .await?;
         Ok(())
     }

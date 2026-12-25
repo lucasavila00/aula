@@ -8,13 +8,13 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
+use aula_cloud_store::people::PersonId;
 use sqlx::PgConnection;
 use tokio::time::Instant;
 
 use crate::answer::Failure;
 use crate::issuer::{Answer, Issuer, Pending, Refreshed, Refused};
 use crate::levels::{Level, level_of};
-use crate::people::PersonId;
 use crate::sealed::{self, Use};
 use crate::server::Server;
 
@@ -113,7 +113,7 @@ impl Server {
         if let Some(refresh) = refresh {
             let upstream = sealed::seal(secret, Use::Refresh, &row.subject, refresh.as_bytes())?;
             sqlx::query!("UPDATE sign_ins SET upstream = $1 WHERE id = $2", upstream, id)
-                .execute(&self.database)
+                .execute(&self.store.database)
                 .await?;
         }
         let (down, cause) = match answer {
@@ -121,11 +121,11 @@ impl Server {
                 if let Some(email) = email {
                     let person = row.person.id.key();
                     sqlx::query!("UPDATE people SET email = $1 WHERE id = $2", email, person)
-                        .execute(&self.database)
+                        .execute(&self.store.database)
                         .await?;
                 }
                 sqlx::query!("UPDATE sign_ins SET confirmed_at = now() WHERE id = $1", id)
-                    .execute(&self.database)
+                    .execute(&self.store.database)
                     .await?;
                 // The person can have signed out since the read above.
                 let row = self.sign_in(id).await?;
@@ -162,7 +162,7 @@ impl Server {
                WHERE sign_ins.id = $1 AND confirmed_at > now() - interval '90 days'"#,
             id,
         )
-        .fetch_optional(&self.database)
+        .fetch_optional(&self.store.database)
         .await?;
         Ok(row.map(|row| Row {
             person: Person {
@@ -214,7 +214,9 @@ impl Server {
 
     /// Ends a sign-in and all its keys.
     pub async fn end(&self, id: i64) -> Result<(), Failure> {
-        sqlx::query!("DELETE FROM sign_ins WHERE id = $1", id).execute(&self.database).await?;
+        sqlx::query!("DELETE FROM sign_ins WHERE id = $1", id)
+            .execute(&self.store.database)
+            .await?;
         Ok(())
     }
 

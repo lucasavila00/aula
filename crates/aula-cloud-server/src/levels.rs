@@ -7,10 +7,10 @@
 
 pub use aula_cloud_contract::Level;
 use aula_cloud_contract::Right;
+use aula_cloud_store::people::PersonId;
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 
-use crate::people::PersonId;
 use crate::settings::Settings;
 use crate::sign_in::Person;
 

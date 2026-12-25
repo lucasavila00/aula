@@ -14,6 +14,7 @@
 //! Each request needs a sign-in. Nothing writes here.
 
 use aula_cloud_contract::{ARTIFACTS, FilePath};
+use aula_cloud_store::projects::{Owner, Project, ProjectId, Unarchived};
 use aula_git_server::{Commit, CommitId, Entry, EntryType, Version, remote};
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -25,7 +26,6 @@ use url::form_urlencoded;
 
 use crate::answer::{Failure, text};
 use crate::pages::WebApp;
-use crate::projects::{Owner, Project, ProjectId, Unarchived};
 use crate::server::Server;
 use crate::sign_in::Renewed;
 
@@ -47,6 +47,12 @@ enum Refused {
 impl From<Failure> for Refused {
     fn from(failure: Failure) -> Self {
         Self::Fault(failure)
+    }
+}
+
+impl From<aula_cloud_store::Failure> for Refused {
+    fn from(error: aula_cloud_store::Failure) -> Self {
+        Self::Fault(error.into())
     }
 }
 
@@ -84,7 +90,7 @@ pub async fn answer(
     let project = match &person {
         Renewed::Signed(person) => server.readable(&address, person.in_web_app()).await?,
         Renewed::Ended | Renewed::Unavailable => {
-            server.owner(&address).await?.and_then(Owner::open).map(Unarchived::into_inner)
+            server.store.owner(&address).await?.and_then(Owner::open).map(Unarchived::into_inner)
         }
     };
     if route == ["log"] {

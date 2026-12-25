@@ -10,7 +10,7 @@ The code of a video never runs in the browser: [a player of a host is prebuilt](
 
 | Rule | How |
 | --- | --- |
-| A build gives only the known kinds of file | PNG, JPEG and SVG pictures, MP4, WebM, WAV and MP3 clips, JSON, and the files of `aula mix`. The server checks the name of each file when it [stores the site](../../crates/aula-cloud-server/src/sites.rs). A build with another file fails, and its error names the file. |
+| A build gives only the known kinds of file | PNG, JPEG and SVG pictures, MP4, WebM, WAV and MP3 clips, JSON, and the files of `aula mix`. The server checks the name of each file when it [stores the site](../../crates/aula-cloud-server/src/git_build/sites.rs). A build with another file fails, and its error names the file. |
 | No file of a build can run | Each answer at a path of a build has the fixed `Content-Type` of its kind, `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox; default-src 'none'`. So an SVG that a person opens alone runs nothing. |
 
 The server writes the page of a video, with [the player of npm](../contracts/build-play.md#the-player-on-npm). A build gives no HTML.
@@ -22,7 +22,7 @@ The [access checks](../../crates/aula-cloud-server/src/grants.rs) for a signed-i
 
 Each one is a key of a sign-in, and stops with it: [ADR 28](28-cloud-own-oauth-for-mcp.md#a-sign-in-and-its-keys) has the rule. With each request, the server also asks if the project of the site is archived. If it is, the key opens the site only while the person can [read the project](#who-reads-an-archived-project).
 
-The [player packages](../../crates/aula-cloud-server/src/players.rs) and the CDN assets are public. They contain no project content. The files of a site require authorization even when the caller knows the site id.
+The [player packages](../../crates/aula-cloud-server/src/git_build/players.rs) and the CDN assets are public. They contain no project content. The files of a site require authorization even when the caller knows the site id.
 
 ## With no sign-in
 

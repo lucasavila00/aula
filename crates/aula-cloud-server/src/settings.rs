@@ -5,13 +5,13 @@ use std::fs;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
+use aula_cloud_store::bucket::{Key, Place};
 use aula_site::catalog::NarrationLanguage;
 use jsonc_parser::ParseOptions;
 use serde::Deserialize;
 use url::Url;
 
 use crate::answer::Failure;
-use crate::bucket::{Key, Place};
 
 const SECRET: &str = "OIDC_CLIENT_SECRET";
 const PASSWORD: &str = "DATABASE_PASSWORD";

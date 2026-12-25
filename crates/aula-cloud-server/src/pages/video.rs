@@ -12,6 +12,7 @@ use aula_cloud_contract::{
     COMMIT_VIDEO, CommitVideoPath, SITE_FILE, Share, SiteFilePath, VIDEO, VideoPath, VideoProps,
     VideoQuery, Visibility, WATCH,
 };
+use aula_cloud_store::projects::{Owner, Project};
 use aula_contract::SnapshotVideo;
 use aula_git_server::CommitId;
 use aula_inertia::{Reply, Request, failure};
@@ -25,7 +26,7 @@ use super::view::{Passed, View, head, missing, video_href};
 use crate::answer::Failure;
 use crate::comments::{ClosedOf, ClosedPage, DraftSaid, sentences_of};
 use crate::embed::code;
-use crate::projects::{Closed, Owner, Project};
+use crate::projects::Closed;
 use crate::server::Server;
 
 /// The published video.
@@ -57,7 +58,7 @@ async fn page(view: &View, asked: VideoAt, query: &VideoQuery) -> Result<VideoPr
     let VideoAt { address, .. } = &asked;
     // A person can have the link from before the archive, so the page says why it does not open.
     if view.server.readable(address, view.person.in_web_app()).await?.is_none()
-        && matches!(view.server.owner(address).await?, Some(Owner::Archived))
+        && matches!(view.server.store.owner(address).await?, Some(Owner::Archived(_)))
     {
         return Err(missing(Closed::Archived.why(address)));
     }
@@ -116,13 +117,13 @@ pub async fn video_page(
     };
     let (comments, draft_comments) = match (&draft, commit) {
         (Some(branch), Some(commit)) => {
-            let versions = server.versions(&project.id).await?;
+            let versions = server.store.versions(&project.id).await?;
             let base = base_of(server, &project, &versions, commit).await?;
             let published = match versions.first() {
                 Some(main) => server.said(&project.id, main.commit.as_str()).await?,
                 None => None,
             };
-            let row = server.draft(&project.id, branch).await?;
+            let row = server.store.draft(&project.id, branch).await?;
             let version = row.and_then(|draft| draft.version).map(|(_, commit)| commit);
             let before = &server.before(&project, &base, published).await?;
             let of =

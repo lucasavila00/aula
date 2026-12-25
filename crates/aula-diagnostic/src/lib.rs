@@ -4,7 +4,9 @@
 //! It is a separate crate so that every part of aula reports a problem in the same shape. Agents
 //! read these reports and act on them, so the format has one home.
 
+use std::error::Error;
 use std::fmt;
+use std::iter::successors;
 
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +17,13 @@ pub mod thrown;
 #[must_use]
 pub fn plural(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
+}
+
+/// An error and its causes, in one line.
+#[must_use]
+pub fn causes(error: &dyn Error) -> String {
+    let causes = successors(Some(error), |&error| error.source());
+    causes.map(ToString::to_string).collect::<Vec<_>>().join(": ")
 }
 
 /// Error or warning. Errors stop a render and fail `check`; warnings are advice.

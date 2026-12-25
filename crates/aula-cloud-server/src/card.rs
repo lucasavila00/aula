@@ -8,6 +8,8 @@
 use aula_cloud_contract::{
     Card, CardDraft, DraftState, PLAYER_FILE, PlayerPath, Shown, VideoSentence, Watched,
 };
+use aula_cloud_store::projects::Project;
+use aula_cloud_store::records::{current, newest};
 use aula_contract::LiteStart;
 use aula_git_server::CommitId;
 use serde_json::Value;
@@ -20,8 +22,7 @@ use crate::pages::changes::{base_of, commit_of, version_at};
 use crate::pages::video::VideoAt;
 use crate::pages::view::Passed;
 use crate::players;
-use crate::projects::{Closed, Project};
-use crate::records::{current, newest};
+use crate::projects::Closed;
 use crate::server::Server;
 use crate::sign_in::Person;
 
@@ -106,7 +107,7 @@ pub async fn watch(
     let Some(video) = site.video(&linked.video) else {
         return Err(format!("the site {id} has no video {}", linked.video).into());
     };
-    let player = players::pages(&server.bucket, &video.aula).await?.lite;
+    let player = players::pages(&server.store.bucket, &video.aula).await?.lite;
     let origin = &server.settings.app.url;
     let player = PLAYER_FILE.href(&PlayerPath { version: video.aula.clone(), path: player });
     let player = format!("{origin}{player}");
@@ -127,7 +128,7 @@ async fn takes_comment(server: &Server, linked: &Linked) -> sqlx::Result<bool> {
         return Ok(true);
     }
     let Some(branch) = branch else { return Ok(false) };
-    let draft = server.draft(&project.id, branch).await?;
+    let draft = server.store.draft(&project.id, branch).await?;
     Ok(draft.is_some_and(|draft| draft.is_open()))
 }
 
@@ -163,7 +164,7 @@ async fn read(
     let Some(at) = at else {
         return no(format!("is no video: {address} has no published video"));
     };
-    let builds = server.builds_of(&project.id, at.as_str()).await?;
+    let builds = server.store.builds_of(&project.id, at.as_str()).await?;
     let state = if let Some(build) = current(&builds) {
         let found = server.passed(Some(build)).await?.zip(server.said_of(Some(build)).await?);
         let Some((passed, said)) = found else {
@@ -206,12 +207,12 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
             Card::Main { page: link.clone(), link, title, address, project_name: name },
         ));
     };
-    let versions = server.versions(&project.id).await?;
+    let versions = server.store.versions(&project.id).await?;
     let version = version_at(&versions, &commit).map(|version| version.number);
     let base = base_of(server, &project, &versions, &commit).await?;
     let branch = branch.filter(|branch| branch != "main");
     let row = match &branch {
-        Some(branch) => server.draft(&project.id, branch).await?,
+        Some(branch) => server.store.draft(&project.id, branch).await?,
         None => None,
     };
     let mut page = link.clone();

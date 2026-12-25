@@ -302,12 +302,12 @@ pub async fn install(issuer: &Provider) -> Install {
 async fn rows(server: &Server) -> String {
     let rows = "SELECT string_agg(query_to_xml(format('SELECT * FROM %I', tablename), TRUE, FALSE, '')::TEXT, ''
                   ORDER BY tablename) FROM pg_tables WHERE schemaname = 'public'";
-    sqlx::query_scalar(rows).fetch_one(&server.database).await.unwrap()
+    sqlx::query_scalar(rows).fetch_one(&server.store.database).await.unwrap()
 }
 
 pub async fn count(server: &Server, table: &'static str) -> i64 {
     let query = sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}"));
-    sqlx::query_scalar(query).fetch_one(&server.database).await.unwrap()
+    sqlx::query_scalar(query).fetch_one(&server.store.database).await.unwrap()
 }
 
 #[tokio::test(flavor = "multi_thread")]
