@@ -7,11 +7,12 @@
 //
 // When the line is short of space, the project goes away first, then the text of the state (its dot stays), and then the
 // name of the playlist is cut. The buttons always stay. The avatar opens the profile menu: who is signed in, the Appearance
-// (automatic, light or dark), the Code mode switch, for an admin the Show archived projects switch, About
+// (automatic, light or dark), Code mode, for an admin Show archived projects, About
 // (about-dialog.tsx) and sign out.
 
-import { DropdownMenu, LinkButton, Switch } from "@cloudflare/kumo";
+import { DropdownMenu, LinkButton } from "@cloudflare/kumo";
 import type { Capabilities } from "@beff/diy";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import { type MouseEvent, type ReactNode, useState, useSyncExternalStore } from "react";
 
 import type { NextVideo, TopBarData, TopBarDraft, TopBarUp, VideoPlaylist } from "./generated/contract.ts";
@@ -22,7 +23,7 @@ import { ArchivedBadge } from "./archived-badge.tsx";
 import { DRAFT_STATE, DraftBadge } from "./draft-badge.tsx";
 import { Icon } from "aula-ui/icon";
 
-/** What the bar shows, and what it does on a link, a sign-out, a change of a switch or a copy. */
+/** What the bar shows, and what it does on a link, a sign-out, a change of a choice or a copy. */
 export interface TopBarProps {
   readonly data: TopBarData;
   /** Follows a link of the bar in the app (an Inertia visit). With no handler, a link loads the page. */
@@ -44,9 +45,6 @@ export interface TopBarProps {
 
 const FOCUS =
   "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-kumo-brand";
-
-/** The size of a button of the bar. */
-const BUTTON = "h-8 flex-none px-3 text-[14px]";
 
 /** Follows a link in the app, unless a modifier key asks the browser for a new tab or window. */
 function follow(event: MouseEvent, href: string, onNavigate: TopBarProps["onNavigate"]): void {
@@ -179,7 +177,7 @@ function Draft({
   return (
     <div className="flex flex-none items-center gap-2">
       {state}
-      <LinkButton {...toDraft} variant="primary" size="sm" className={BUTTON}>
+      <LinkButton {...toDraft} variant="primary">
         <span>
           Review<span className="upto640:sr-only"> and publish</span>
         </span>
@@ -208,37 +206,6 @@ function AppearanceItems({ capabilities }: { readonly capabilities: Capabilities
   );
 }
 
-/** A menu item that holds Kumo's Switch. The switch has no handler and no tab stop: a click on it goes up to the
- * item, and the item (click, Space or Enter) changes the mode once. On, the switch has aula's accent under its white
- * thumb, not Kumo's blue. */
-function SwitchItem({
-  label,
-  on,
-  onChange,
-}: {
-  readonly label: string;
-  readonly on: boolean;
-  readonly onChange: ((on: boolean) => void) | null | undefined;
-}) {
-  return (
-    <DropdownMenu.Item
-      aria-label={label}
-      closeOnClick={false}
-      className="justify-between gap-4"
-      onClick={() => onChange?.(!on)}
-    >
-      {label}
-      <Switch
-        size="sm"
-        checked={on}
-        tabIndex={-1}
-        aria-label={label}
-        className="aria-checked:bg-accent-fill aria-checked:ring-accent-fill"
-      />
-    </DropdownMenu.Item>
-  );
-}
-
 /** The avatar and its profile menu, or the link to sign in. */
 function Profile({
   capabilities,
@@ -253,12 +220,9 @@ function Profile({
 }) {
   if (data.user == null) {
     return (
-      <a
-        className="inline-flex h-8 flex-none items-center rounded-md px-3 text-kumo-default no-underline hover:bg-kumo-tint"
-        href={data.signIn}
-      >
+      <LinkButton variant="ghost" href={data.signIn}>
         Sign in
-      </a>
+      </LinkButton>
     );
   }
   return (
@@ -279,9 +243,21 @@ function Profile({
             <DropdownMenu.Separator />
             <AppearanceItems capabilities={capabilities} />
             <DropdownMenu.Separator />
-            <SwitchItem label="Code mode" on={data.codeMode} onChange={onCodeModeChange} />
+            <DropdownMenu.CheckboxItem
+              checked={data.codeMode}
+              closeOnClick={false}
+              onCheckedChange={(on) => onCodeModeChange?.(on)}
+            >
+              Code mode
+            </DropdownMenu.CheckboxItem>
             {data.level === "admin" && (
-              <SwitchItem label="Show archived projects" on={data.showArchived} onChange={onShowArchivedChange} />
+              <DropdownMenu.CheckboxItem
+                checked={data.showArchived}
+                closeOnClick={false}
+                onCheckedChange={(on) => onShowArchivedChange?.(on)}
+              >
+                Show archived projects
+              </DropdownMenu.CheckboxItem>
             )}
             <DropdownMenu.Separator />
             <DropdownMenu.Item onClick={onAbout}>About</DropdownMenu.Item>
@@ -319,15 +295,17 @@ export function TopBar({
         className={`aula-top-bar w-full border-b border-kumo-line bg-kumo-base font-app text-[14px] leading-5 text-kumo-default ${FOCUS}`}
       >
         <div className={`flex h-12 w-full items-center gap-2 ${inner}`}>
-          <a
-            className={`${mark} inline-flex size-8 flex-none items-center justify-center rounded-md text-kumo-default hover:bg-kumo-tint`}
+          <LinkButton
+            variant="ghost"
+            shape="square"
+            className={mark}
             href={data.home}
             aria-label="Home"
             onClick={(event) => follow(event, data.home, onNavigate)}
           >
             {/* The ink of the mark is below the centre of its box: move it up to the centre of the row. */}
             <Icon name="aula" className="size-5 -translate-y-0.5" />
-          </a>
+          </LinkButton>
           <nav aria-label="Up" className="flex min-w-0 flex-1 items-center overflow-hidden">
             {playlist != null ? (
               <VideoUp up={up} draft={draft} archived={archived} playlist={playlist} onNavigate={onNavigate} />
@@ -345,15 +323,13 @@ export function TopBar({
           {next != null && (
             <LinkButton
               variant="secondary"
-              size="sm"
-              className={BUTTON}
               href={next.link}
               title={next.title}
               aria-label={`Next: ${next.title}`}
               onClick={(event) => follow(event, next.link, onNavigate)}
             >
               Next
-              <Icon name="caret-right" className="-mr-1 size-4" />
+              <CaretRightIcon aria-hidden="true" className="-mr-1 size-4" />
             </LinkButton>
           )}
           {children}

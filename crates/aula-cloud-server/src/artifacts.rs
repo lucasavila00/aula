@@ -28,7 +28,7 @@ use url::form_urlencoded;
 use crate::answer::{Failure, text};
 use crate::pages::WebApp;
 use crate::pages::view::reading;
-use crate::projects::{Closed, ProjectRow, Unarchived};
+use crate::projects::{Owner, ProjectRow, Unarchived};
 use crate::server::Server;
 use crate::sign_in::Renewed;
 
@@ -81,10 +81,10 @@ pub async fn answer(
     let project = match &person {
         Renewed::Signed(person) => server.readable(&address, person.in_web_app()).await?,
         Renewed::Ended | Renewed::Unavailable => {
-            server.unarchived(&address).await?.map(Unarchived::into_inner)
+            server.owner(&address).await?.and_then(Owner::open).map(Unarchived::into_inner)
         }
     };
-    if route == ["log"] || matches!(project, Err(Closed::Archived)) {
+    if route == ["log"] {
         return Ok(text(StatusCode::NOT_FOUND, "not found"));
     }
     let refused = |status, message| Err(Refused::Request { status, code: 0, message });
@@ -96,7 +96,7 @@ pub async fn answer(
         refused(StatusCode::FORBIDDEN, "this server only reads".to_owned())
     } else {
         reading(|| {
-            let project = project.map_err(|_| missing("Repo"))?;
+            let project = project.ok_or_else(|| missing("Repo"))?;
             let repository = server.repositories.read(project.id.repository())?;
             let repository = repository.ok_or_else(|| missing("Repo"))?;
             let route: Vec<_> = route.iter().map(|part| &**part).collect();

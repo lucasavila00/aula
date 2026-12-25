@@ -10,7 +10,8 @@ use uuid::Uuid;
 
 use crate::activity::{Action, Actor, Draft, OnDraft, platform, record};
 use crate::answer::Failure;
-use crate::projects::{Closed, ProjectId};
+use crate::pages::view::Project;
+use crate::projects::{ProjectId, Unarchived};
 use crate::server::Server;
 
 /// The most characters of a message.
@@ -101,11 +102,11 @@ impl Server {
         Ok(usize::try_from(count).unwrap_or_default())
     }
 
-    /// Writes a message of a person, or of their agent, on the draft `branch` of the project at `address`: the id of
-    /// the thread, or why not.
+    /// Writes a message of a person, or of their agent, on the draft `branch` of `project`: the id of the thread, or
+    /// why not.
     pub async fn write_message(
         &self,
-        address: &str,
+        project: &Unarchived<Project>,
         branch: &str,
         write: Write<'_>,
         text: &str,
@@ -114,11 +115,7 @@ impl Server {
         let refused = |why: String| Ok(Err(Refused::Rule(why)));
         // A publish has the same lock. The refs are read after the lock: the draft can be published now.
         let _turn = self.threads.lock().await;
-        let row = self.unarchived(address).await?;
-        if matches!(row, Err(Closed::Archived)) {
-            return refused(Closed::Archived.why(address));
-        }
-        let project = row.ok().map(|row| row.open(self)).transpose()?.flatten();
+        let project = self.unarchived_now(&project.id).await?;
         let head = project.as_ref().filter(|_| branch != "main");
         let head = head.and_then(|project| Some((project, project.refs.branch(branch)?)));
         let Some((project, head)) = head else {

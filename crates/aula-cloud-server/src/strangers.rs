@@ -29,7 +29,7 @@ use sqlx::SqliteConnection;
 
 use crate::answer::Failure;
 use crate::pages::view::{Passed, Project};
-use crate::projects::ProjectId;
+use crate::projects::{Owner, ProjectId};
 use crate::server::Server;
 use crate::session::secret;
 use crate::stored::{End, Site};
@@ -104,7 +104,7 @@ impl Server {
 
     /// The project at `address`, when anyone can open its page: it is listed and not archived.
     pub async fn listed(&self, address: &str) -> Result<Option<Project>, Failure> {
-        let project = self.unarchived(address).await?.ok();
+        let project = self.owner(address).await?.and_then(Owner::open);
         let project = project.filter(|row| row.visibility == Visibility::PublicListed);
         let Some(project) = project else { return Ok(None) };
         Ok(self.open_project(project.into_inner())?)

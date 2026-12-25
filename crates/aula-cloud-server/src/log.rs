@@ -11,7 +11,7 @@ use std::fs::File;
 use std::io::{self, Read as _, Seek as _, SeekFrom, Write as _};
 use std::mem;
 
-use aula_cloud_contract::LogLine;
+use aula_cloud_contract::{LogLevel, LogLine};
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -140,10 +140,22 @@ impl Files {
         text.truncate(text.iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at + 1));
         let lines = records(&text).filter_map(|Record { at, step, text, error }| {
             let at = DateTime::parse_from_rfc3339(&at).ok()?.timestamp_millis();
+            let level = if error { Some(LogLevel::Error) } else { text.as_deref().and_then(level) };
             #[expect(clippy::cast_precision_loss, reason = "a time has fewer than 53 bits")]
-            Some(LogLine { at: at as f64, step, text, error })
+            Some(LogLine { at: at as f64, step, text, level })
         });
         Ok((lines.collect(), from + text.len() as u64))
+    }
+}
+
+/// The problem that a line of the report of `aula check` says: `  12:3 warning[layout-overlap]: …`.
+fn level(line: &str) -> Option<LogLevel> {
+    let place = |char: char| char == ' ' || char == ':' || char.is_ascii_digit();
+    let (kind, _) = line.trim_start_matches(place).split_once(": ")?;
+    match kind.split_once('[').map_or(kind, |(kind, _)| kind) {
+        "error" => Some(LogLevel::Error),
+        "warning" => Some(LogLevel::Warning),
+        _ => None,
     }
 }
 

@@ -174,7 +174,7 @@ pub async fn still(
     let project = match visitor {
         Visitor::Person(view) => {
             let project = app.server.readable(&address, view.person.in_web_app()).await?;
-            project.ok().map(|project| project.id)
+            project.map(|project| project.id)
         }
         Visitor::Stranger(project) => {
             // Only a picture of the published version of now: a draft has pictures too.

@@ -18,23 +18,26 @@ use aula_contract::BuildWarning;
 use aula_git_server::{CommitId, Version};
 use serde_json::json;
 use tokio::sync::{OwnedSemaphorePermit, watch};
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
 use crate::comments::close_fixed;
+use crate::levels::Reader;
 use crate::log::Log;
 use crate::making::make;
 use crate::pages::view::{Project, reading};
 use crate::paging::page;
 use crate::people::PersonId;
-use crate::projects::{ProjectId, ProjectRow, Unarchived};
+use crate::projects::{Closed, ProjectId, ProjectRow, Unarchived};
 use crate::records::{Build, BuildId, current, newest};
 use crate::server::Server;
 use crate::steps::{QUEUE, Steps};
 use crate::stored::{BuildResult, End};
 use crate::strangers::make_keys;
 
+/// The time between two looks at the queue.
+const LOOK: Duration = Duration::from_secs(2);
 /// The most time that a build waits for a slot of `buildsAtOnce`.
 const QUEUED: Duration = Duration::from_secs(60 * 60);
 /// The most time of the site and its audio.
@@ -124,16 +127,19 @@ fn first_name(project: &Project, draft: &str) -> Result<String, Failure> {
     Ok(name.unwrap_or(draft).to_owned())
 }
 
-/// The build `<address>@<commit>/<n>` that an agent names, with this address, or why there is none for it. The
-/// caller then asks if the person can read the project of the address.
-pub async fn known<'a>(
+/// The build `<address>@<commit>/<n>` that an agent names, with its project, or why there is none for `reader`.
+pub async fn known(
     server: &Server,
-    name: &'a str,
-) -> Result<Result<(&'a str, Build), String>, Failure> {
+    name: &str,
+    reader: Reader,
+) -> Result<Result<(ProjectRow, Build), String>, Failure> {
     let none = || Ok(Err(format!("there is no build {name}")));
     let Some((address, commit, n)) = parts(name) else { return none() };
+    let Some(project) = server.readable(address, reader).await? else {
+        return Ok(Err(Closed::Missing.why(address)));
+    };
     let Some(build) = server.build_at(address, commit, n).await? else { return none() };
-    Ok(Ok((address, build)))
+    Ok(Ok((project, build)))
 }
 
 /// The address, the commit and the number of the name of a build.
@@ -171,7 +177,7 @@ fn warning(BuildWarning { video, chapter_number, message, fix, rule }: BuildWarn
 /// hour of the person.
 pub async fn retry(
     server: &Arc<Server>,
-    project: &Unarchived<ProjectRow>,
+    project: &Unarchived<Project>,
     commit: &str,
     by: Actor<'_>,
 ) -> Result<Result<BuildId, Refused>, Failure> {
@@ -182,14 +188,12 @@ pub async fn retry(
     };
     let builds = server.builds_of(&project.id, commit).await?;
     let Some(newest) = newest(&builds) else {
-        let project = project.clone().open(server)?;
-        let project = project.ok_or_else(|| format!("{address} has no repository"))?;
         let Some(branch) = project.branch_at(commit) else {
             return Ok(Err(Refused::Old(format!(
                 "{address}@{commit} has no build, and only the newest commit of a draft or of main gets one"
             ))));
         };
-        return match follow(server, &project, branch, by, Cause::Retried).await? {
+        return match follow(server, project, branch, by, Cause::Retried).await? {
             Ok(true) => Ok(Ok(BuildId::of(&project.id, commit, 1))),
             Ok(false) => old(),
             Err(why) => Ok(Err(Refused::Draft(why))),
@@ -431,14 +435,31 @@ async fn slot(
         );
         return Ok(Err(End::Refused { errors }));
     }
-    if server.slots.available_permits() == 0 {
-        let most = server.settings.limits.builds_at_once;
-        log.line(&format!(
-            "the build waits: {most} other builds run now, which is the most (buildsAtOnce)"
-        ));
-    }
     // First in, first out.
-    let Ok(slot) = timeout(QUEUED, server.slots.clone().acquire_owned()).await else {
+    let mut turn = pin!(timeout(QUEUED, server.slots.clone().acquire_owned()));
+    let mut said = None;
+    let slot = loop {
+        tokio::select! {
+            biased;
+            slot = &mut turn => break slot,
+            before = before(server, &id) => {
+                let before = before?;
+                if said != Some(before) {
+                    let running = server.settings.limits.builds_at_once;
+                    log.line(&format!(
+                        "waits for a free place (buildsAtOnce: {running}). Builds before this one: {before}"
+                    ));
+                    said = Some(before);
+                }
+            }
+        }
+        tokio::select! {
+            biased;
+            slot = &mut turn => break slot,
+            () = sleep(LOOK) => {}
+        }
+    };
+    let Ok(slot) = slot else {
         return Ok(Err(stopped(
             "the build did not start: it waited 60 minutes for a free slot (buildsAtOnce). Retry the build.",
         )));
@@ -449,6 +470,16 @@ async fn slot(
         .execute(&server.database)
         .await?;
     Ok(Ok(slot))
+}
+
+/// How many builds in the queue are before the build `id`.
+async fn before(server: &Server, id: &BuildId) -> Result<i64, Failure> {
+    let before = sqlx::query_scalar!(
+        r#"SELECT COUNT(*) AS "before: i64" FROM builds, (SELECT queued_at AS mine FROM builds WHERE id = ?)
+           WHERE state = 'queued' AND queued_at < mine"#,
+        id,
+    );
+    Ok(before.fetch_one(&server.database).await?)
 }
 
 /// Makes the site and the audio of a running build. The row shows each step.

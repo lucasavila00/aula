@@ -15,6 +15,7 @@ use crate::oauth::sign_ins::{
     give, install, new_key, open, register, send,
 };
 use crate::pages::tests::ana;
+use crate::projects::Owner;
 use crate::server::router;
 use crate::session::parameter;
 
@@ -129,7 +130,8 @@ impl Keys {
         let client = register(server).await;
         let (access, refresh) = chat(server, &client).await;
         let mcp = newest(server).await;
-        let finance = server.unarchived("finance").await.unwrap().ok().unwrap();
+        let finance = server.owner("finance").await.unwrap().and_then(Owner::open).unwrap();
+        let finance = finance.open(server).unwrap().unwrap();
         Self {
             ids: [web, mcp],
             session,

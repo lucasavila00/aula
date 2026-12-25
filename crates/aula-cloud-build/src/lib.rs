@@ -162,6 +162,8 @@ pub struct Commit<'a> {
     pub git: std::process::Command,
     /// The full id of the commit.
     pub id: &'a str,
+    /// The first line of its message, for the log.
+    pub subject: &'a str,
 }
 
 /// The site of a commit, in the work folder.
