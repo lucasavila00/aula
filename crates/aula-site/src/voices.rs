@@ -97,9 +97,9 @@ pub(crate) const VOICES: [Voice; 65] = [
         gender: Gender::Female,
         description: "aula's own voice.",
         license: "Apache-2.0",
-        files: &[hosted("82d21584893796a671d6c31606de290f2c7e35f17b0972124cf6773ea9df5fd5")],
+        files: &[hosted("abd1b8afb1b719274ec64efc0a8fd7568156ad24eb57f2d40e0c4019d8db8f5f")],
         cloud: Some(CloudSpeech::Engine),
-        cache: 2,
+        cache: 3,
     },
     Voice {
         id: "aula/dora-es",
@@ -109,9 +109,9 @@ pub(crate) const VOICES: [Voice; 65] = [
         gender: Gender::Female,
         description: "aula's own voice.",
         license: "Apache-2.0",
-        files: &[hosted("389f62a085039d8e2fb097d63382f5796fc12bb64b9ee0838642b3705e9170f8")],
+        files: &[hosted("139224fff6a2b2591f6282eac82cf86672735651969d69e546100d574a2dded4")],
         cloud: Some(CloudSpeech::Engine),
-        cache: 2,
+        cache: 3,
     },
     Voice {
         id: "phonon/zoey",
