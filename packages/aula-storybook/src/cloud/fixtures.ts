@@ -1021,6 +1021,7 @@ export const branchClosed: BranchProps = {
   ...page(inDrafts("demo-videos"), { codeMode: false }),
   state: "closed",
   closed: { person: LONG_AUTHOR, time: "2026-12-18T14:05:00.000Z" },
+  notPublishable: "the draft is closed: a push opens the draft again",
 };
 export const branchFirstVersion: BranchProps = {
   ...branchTypicalWriter,

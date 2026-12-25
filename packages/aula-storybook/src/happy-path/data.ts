@@ -593,12 +593,17 @@ export const published: BranchProps = {
   ...draft,
   state: "published",
   version: 3,
+  notPublishable: "the draft is published as version 3",
   comments: draft.comments.filter(({ closes }) => closes),
 };
 export const draftNoComment: BranchProps = { ...draft, comments: [], threads: [] };
 export const draftTenComments: BranchProps = { ...draft, comments: tenOfDraft(draftLink(VIDEO)) };
 /** The draft in the review: an open comment stops the publish. */
-export const draftInReview: BranchProps = { ...draft, threads: review };
+export const draftInReview: BranchProps = {
+  ...draft,
+  threads: review,
+  notPublishable: "the draft has 2 open comments: close each one, then publish",
+};
 export const codeMode: BranchProps = { ...draft, bar: { ...draft.bar, codeMode: true } };
 
 export const drafts: BranchesProps = {

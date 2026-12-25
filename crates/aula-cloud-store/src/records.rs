@@ -8,6 +8,7 @@
 
 use aula_cloud_contract::{BuildState, DoneBy, DraftState};
 use aula_cloud_s2s_contract::CommitId;
+use aula_diagnostic::plural;
 use chrono::{DateTime, Utc};
 use serde::Deserialize as _;
 use serde::de::IntoDeserializer as _;
@@ -311,6 +312,48 @@ pub async fn draft(
     drafts!("WHERE drafts.project = $1 AND branch = $2", project.key(), branch)
         .fetch_optional(database)
         .await
+}
+
+/// Why a draft cannot be published, or `None` when it can: it is open, its build passed, and it has no open thread.
+/// `shown` is the build of its head, and `open_threads` the number of its open threads. Git refuses more: a draft or a
+/// `main` that moved after the review.
+pub fn not_publishable(
+    draft: &DraftRow,
+    shown: ShownBuild<'_>,
+    open_threads: usize,
+) -> Option<String> {
+    if let Some((version, _)) = &draft.version {
+        return Some(format!("the draft is published as version {version}"));
+    }
+    if draft.closed.is_some() {
+        return Some("the draft is closed: a push opens the draft again".to_owned());
+    }
+    let why = match shown {
+        ShownBuild::Passed(_) if open_threads == 0 => return None,
+        ShownBuild::Passed(_) => {
+            return Some(format!(
+                "the draft has {}: close each one, then publish",
+                plural(open_threads, "open comment", "open comments")
+            ));
+        }
+        ShownBuild::None => {
+            "the draft has no build: retry it, and publish the draft when its build passes"
+        }
+        ShownBuild::Active(_) => {
+            "the build of the draft has not ended: publish the draft when its build passes"
+        }
+        ShownBuild::Ended(Build { state: BuildState::Refused, error, .. }) => {
+            let error = error.as_deref().unwrap_or_default();
+            return Some(format!("the build of the draft was refused: {error}"));
+        }
+        ShownBuild::Ended(Build { state: BuildState::Stopped, .. }) => {
+            "the build of the draft stopped: retry it, and publish the draft when its build passes"
+        }
+        ShownBuild::Ended(_) => {
+            "the build of the draft failed: publish the draft when a new push fixes its errors"
+        }
+    };
+    Some(why.to_owned())
 }
 
 /// The number of the open threads of a draft.

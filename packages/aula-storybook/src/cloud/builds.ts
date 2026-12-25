@@ -913,6 +913,24 @@ const commitPage = ({ draft, commit }: Place): CommitProps => {
     retryable: commit.runs.every((run) => !isActive(run)),
   };
 };
+/** Why nobody can publish a draft whose head has this check (`not_publishable` of `aula-cloud-store`). */
+const notPublishable = (check: Check | null | undefined): string | null => {
+  switch (check?.state) {
+    case "passed":
+      return null;
+    case "queued":
+    case "running":
+      return "the build of the draft has not ended: publish the draft when its build passes";
+    case "failed":
+      return "the build of the draft failed: publish the draft when a new push fixes its errors";
+    case "stopped":
+      return "the build of the draft stopped: retry it, and publish the draft when its build passes";
+    case "refused":
+      return "the build of the draft was refused: you have no build left in this hour";
+    case undefined:
+      return "the draft has no build: retry it, and publish the draft when its build passes";
+  }
+};
 /** The page of a draft when `commit` was its newest commit. */
 const draftPage = ({ draft, commit }: Place): BranchProps => {
   const check = checkOf(commit);
@@ -946,6 +964,7 @@ const draftPage = ({ draft, commit }: Place): BranchProps => {
     base: baseOf(draft),
     comments: [],
     threads: [],
+    notPublishable: notPublishable(check),
     refused: null,
     info: isPassed ? INFO : null,
   };

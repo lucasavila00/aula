@@ -984,7 +984,6 @@ function HeadBanner({
   current,
   videos,
   codeMode,
-  archived,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
   address: string;
@@ -994,7 +993,6 @@ function HeadBanner({
   current: TabVideos | null | undefined;
   videos: boolean;
   codeMode: boolean;
-  archived: boolean;
 }) {
   const passed = check?.state === "passed";
   const warnings = passed ? check.warningCount : 0;
@@ -1047,26 +1045,26 @@ function HeadBanner({
       >
         {title}
       </InertiaLink>
-      .{failed && !archived && " Publish is possible when a build passes."}
+      .
       {below}
     </StateBanner>
   );
 }
 
-/** The actions of a draft. **Publish** is the main one. The other ones are in a menu, with Info. A draft of an
- * archived project has only Info. */
+/** The actions of a draft. **Publish** is the main one. The other ones are in a menu, with Info. When nobody
+ * can publish the draft, **Publish** is disabled, and the reason is below. A draft of an archived project has only Info. */
 function DraftActions({
   capabilities,
-  draft: { bar, address, branch, commit, name, state, check, base, info },
+  draft: { bar, address, branch, commit, name, state, notPublishable, base, info },
   openComments,
   onComments,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly draft: Pick<
     BranchProps,
-    "bar" | "address" | "branch" | "commit" | "name" | "state" | "check" | "base" | "info"
+    "bar" | "address" | "branch" | "commit" | "name" | "state" | "notPublishable" | "base" | "info"
   >;
-  /** The number of the open comments on the draft: one stops Publish. */
+  /** The number of the open comments on the draft. */
   readonly openComments: number;
   /** Shows the comments. */
   readonly onComments: () => void;
@@ -1077,47 +1075,54 @@ function DraftActions({
   const [renaming, setRenaming] = useState(false);
   if (bar.archived) return info == null ? null : <InfoMenu name={name} info={info} app={bar.about.version} />;
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {state !== "published" && openComments > 0 && (
-        <Button variant="ghost" className="text-accent" onClick={onComments}>
-          {plural(openComments, "open comment", "open comments")}
-        </Button>
-      )}
-      {state !== "published" && (
-        <Button
-          variant="primary"
-          size="lg"
-          disabled={check?.state !== "passed" || openComments > 0}
-          loading={publish.pending}
-          onClick={() =>
-            void publish.submit(
-              { address, branch, commit, base: base.kind === "version" ? base.commit : "none" },
-              { preserveScroll: true },
-            )
-          }
-        >
-          Publish
-        </Button>
-      )}
-      <InfoMenu name={name} info={info} app={bar.about.version}>
-        <DropdownMenu.Item onClick={() => setRenaming(true)}>Rename</DropdownMenu.Item>
-        {state === "open" && (
-          <DropdownMenu.Item
-            variant="danger"
-            disabled={close.pending}
-            onClick={() => void close.submit({ address, branch, commit })}
-          >
-            Close
-          </DropdownMenu.Item>
+    <div className="flex flex-col gap-1 sm:items-end">
+      <div className="flex flex-wrap items-center gap-2">
+        {state !== "published" && openComments > 0 && (
+          <Button variant="ghost" className="text-accent" onClick={onComments}>
+            {plural(openComments, "open comment", "open comments")}
+          </Button>
         )}
-      </InfoMenu>
-      <RenameDialog
-        name={name}
-        pending={rename.pending}
-        open={renaming}
-        onOpenChange={setRenaming}
-        onRename={(next) => rename.submit({ address, branch, name: next }, { preserveScroll: true })}
-      />
+        {state !== "published" && (
+          <Button
+            variant="primary"
+            size="lg"
+            disabled={notPublishable != null}
+            loading={publish.pending}
+            onClick={() =>
+              void publish.submit(
+                { address, branch, commit, base: base.kind === "version" ? base.commit : "none" },
+                { preserveScroll: true },
+              )
+            }
+          >
+            Publish
+          </Button>
+        )}
+        <InfoMenu name={name} info={info} app={bar.about.version}>
+          <DropdownMenu.Item onClick={() => setRenaming(true)}>Rename</DropdownMenu.Item>
+          {state === "open" && (
+            <DropdownMenu.Item
+              variant="danger"
+              disabled={close.pending}
+              onClick={() => void close.submit({ address, branch, commit })}
+            >
+              Close
+            </DropdownMenu.Item>
+          )}
+        </InfoMenu>
+        <RenameDialog
+          name={name}
+          pending={rename.pending}
+          open={renaming}
+          onOpenChange={setRenaming}
+          onRename={(next) => rename.submit({ address, branch, name: next }, { preserveScroll: true })}
+        />
+      </div>
+      {state !== "published" && notPublishable != null && (
+        <Text variant="secondary" size="sm">
+          <span className="block first-letter:uppercase sm:text-right">{notPublishable}</span>
+        </Text>
+      )}
     </div>
   );
 }
@@ -1147,6 +1152,7 @@ export function Branch({
   current,
   changes,
   base,
+  notPublishable,
   refused,
   comments,
   threads,
@@ -1230,7 +1236,7 @@ export function Branch({
       >
         <DraftActions
           capabilities={capabilities}
-          draft={{ bar, address, branch, commit, name, state, check, base, info }}
+          draft={{ bar, address, branch, commit, name, state, notPublishable, base, info }}
           openComments={openComments}
           onComments={() => show("comments")}
         />
@@ -1257,7 +1263,6 @@ export function Branch({
             current={current}
             videos={view === "videos"}
             codeMode={bar.codeMode}
-            archived={bar.archived}
           />
           {view === "comments" ? (
             <DraftComments
