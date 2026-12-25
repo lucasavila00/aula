@@ -92,7 +92,7 @@ export function diskPath(
   repository: string,
   file: string,
 ): string {
-  const parsed = getEngine(capabilities).engine.packagePath(file);
+  const parsed = getEngine(capabilities).report.packagePath(file);
   if (parsed == null) return path.resolve(repository, file);
   const known = getPackageFoldersMemoized(capabilities).get(parsed.name);
   if (known != null) return path.join(known, parsed.inside);
@@ -117,7 +117,7 @@ export function host(
 ): Host {
   const all = [...GLUE, ...glue];
   const name = (file: string): string | undefined | null => {
-    const named = getEngine(capabilities).engine.hostFileName(repository, file, all);
+    const named = getEngine(capabilities).report.hostFileName(repository, file, all);
     if (named.package != null) getPackageFoldersMemoized(capabilities).set(named.package.name, named.package.folder);
     return named.name;
   };

@@ -81,7 +81,7 @@ export async function withErrors(
   } catch (e) {
     // An error of a user module is at its line, from the working directory.
     const engine = await getEngineMemoized(capabilities);
-    const text = engine.engine.renderDiagnostics(diagnosticsOf(capabilities, e, host(capabilities, cwd)));
+    const text = engine.report.renderDiagnostics(diagnosticsOf(capabilities, e, host(capabilities, cwd)));
     if (text !== "") capabilities.log.err(text.trimEnd());
     return 1;
   }

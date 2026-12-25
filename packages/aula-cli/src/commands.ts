@@ -636,7 +636,7 @@ export async function preview(
     if (jobPlan.thumbnail) {
       const made = await thumbnailFile(capabilities, project, work, out, files);
       if (made._tag === "Left") {
-        const problems = engine.engine.renderDiagnostics(made.left.filter(isError));
+        const problems = engine.report.renderDiagnostics(made.left.filter(isError));
         if (problems !== "") capabilities.log.out(problems.trimEnd());
         return false;
       }
@@ -702,7 +702,7 @@ async function previewThumbnail(
   const made = await withWork(capabilities, (work) => thumbnailFile(capabilities, project, work, out, files));
   if (made._tag === "Left") {
     const engine = await getEngineMemoized(capabilities);
-    const problems = engine.engine.renderDiagnostics(made.left.filter(isError));
+    const problems = engine.report.renderDiagnostics(made.left.filter(isError));
     if (problems !== "") capabilities.log.out(problems.trimEnd());
     return false;
   }
@@ -787,7 +787,7 @@ export async function exportVideo(
       capabilities.log.progress?.(engine.engine.exportLine({ tag: "drawn", val: drawnLine }));
     }
     if (engine.engine.exportDrawnStop(drawnLines)) {
-      const text = engine.engine.renderDiagnostics(problems);
+      const text = engine.report.renderDiagnostics(problems);
       if (text !== "") capabilities.log.out(text.trimEnd());
       return false;
     }

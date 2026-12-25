@@ -108,7 +108,17 @@ export function dropCallback(id: number): void {
   table.delete(id);
 }
 
-/** A Rust panic: an engine bug. The instance traps right after this. */
+let panic: string | undefined;
+
+/** A Rust panic: an engine bug. The instance traps right after this, and the error of that trap has the message
+ * (`EngineStop`). */
 export function reportPanic(message: string): void {
-  console.error(`error: ${message}\n  = hint: an engine bug, not a chapter error: report it with the chapter line`);
+  panic = message;
+}
+
+/** The message of the last panic since the last call, taken. */
+export function takePanic(): string | undefined {
+  const last = panic;
+  panic = undefined;
+  return last;
 }

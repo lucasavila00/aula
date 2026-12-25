@@ -583,6 +583,8 @@ impl Guest for Component {
         files: Vec<bindings::exports::aula::engine::engine::LoadedFont>,
         defaults: bindings::exports::aula::engine::engine::FontDefaults,
     ) -> Vec<String> {
+        // Each run of a chapter starts here: the message of a panic then always gets to the host.
+        hook();
         mobject::set_fonts(files, defaults)
     }
     fn fonts_id() -> u64 {
