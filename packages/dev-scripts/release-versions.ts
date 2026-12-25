@@ -24,7 +24,7 @@ const PACKAGES = [
 ];
 const NPM = "https://registry.npmjs.org";
 const RELEASES = "https://api.github.com/repos/lucasavila00/aula/releases";
-const IMAGE = "lucasavila00/aula-cloud";
+const IMAGES = ["lucasavila00/aula-cloud-bff", "lucasavila00/aula-cloud-git-build"];
 
 /** The error of an answer that these rules do not know. */
 function unexpected(url: string, answer: Answer): Error {
@@ -61,9 +61,9 @@ async function releaseTags(get: Get): Promise<string[]> {
   }
 }
 
-/** Whether ghcr.io has the image of `version`. Before the first image there is no package. */
-async function hasImage(get: Get, version: string): Promise<boolean> {
-  const url = `https://ghcr.io/v2/${IMAGE}/manifests/${version}`;
+/** Whether ghcr.io has `version` of `image`. Before the first image there is no package. */
+async function hasImage(get: Get, image: string, version: string): Promise<boolean> {
+  const url = `https://ghcr.io/v2/${image}/manifests/${version}`;
   const answer = await get(url);
   if (answer.status === 200) return true;
   if (answer.status === 404 && /"(?:NAME|MANIFEST)_UNKNOWN"/.test(answer.body)) return false;
@@ -96,7 +96,8 @@ export async function releaseProblems(get: Get, version: string): Promise<string
     const newer = versions.find((published) => !isNewer(version, published));
     return newer == null ? [] : [`${place} has ${newer}, and ${version} is not newer`];
   });
-  if (await hasImage(get, version)) problems.push(`ghcr.io: ${IMAGE} has ${version} already`);
+  for (const image of IMAGES)
+    if (await hasImage(get, image, version)) problems.push(`ghcr.io: ${image} has ${version} already`);
   return problems;
 }
 
@@ -134,6 +135,7 @@ export async function releaseDifferences(get: Get, version: string, commit: stri
     differences.push(`GitHub: the latest release is ${latest?.tag_name ?? "missing"}, not ${tag}`);
   }
 
-  if (!(await hasImage(get, version))) differences.push(`ghcr.io: ${IMAGE} does not have ${version}`);
+  for (const image of IMAGES)
+    if (!(await hasImage(get, image, version))) differences.push(`ghcr.io: ${image} does not have ${version}`);
   return differences;
 }

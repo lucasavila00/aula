@@ -12,10 +12,8 @@ use std::sync::{Arc, Barrier, Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use aula_git_server::{
-    Access, CommitId, EntryType, Head, Host, Permission, Publish, Published, Push, Repositories,
-    RepositoryId, router,
-};
+use aula_cloud_s2s_contract::{CommitId, EMAIL, EntryType, PERSON, RepositoryId};
+use aula_git_server::{Head, Host, Publish, Published, Push, Repositories, router};
 use libtest_mimic::{Arguments, Trial};
 use tempfile::TempDir;
 use tokio::runtime::Runtime;
@@ -39,7 +37,6 @@ fn main() -> ExitCode {
         ("the_committer_is_the_person", the_committer_is_the_person),
         ("a_file_has_a_size_limit", a_file_has_a_size_limit),
         ("a_draft_is_a_commit", a_draft_is_a_commit),
-        ("tokens", tokens),
         ("bad_urls", bad_urls),
         ("a_push_with_no_side_band", a_push_with_no_side_band),
         ("the_client_goes_away", the_client_goes_away),
@@ -72,47 +69,21 @@ fn main() -> ExitCode {
 /// What the server asked and told.
 #[derive(Default)]
 struct Pushes {
-    /// The number of requests that asked who has a token.
-    asked: Mutex<usize>,
-    asks: Condvar,
+    /// The number of pushes that started.
+    started: Mutex<usize>,
+    starts: Condvar,
     /// The pushes that moved a draft.
     all: Mutex<Vec<Push>>,
     added: Condvar,
 }
 
-const DOWN: &str = "the sign-in is down: try again";
+struct Drafts(Arc<Pushes>);
 
-/// The people of the tests: a token is the name of its person.
-struct People(Arc<Pushes>);
-
-impl Host for People {
-    /// The address `money` opens the repository `finance` too.
-    async fn access(&self, address: &str, token: Option<&str>) -> Access {
-        let repository = match address {
-            "money" => finance(),
-            "finance" | "old" => RepositoryId::parse(address).unwrap(),
-            _ => return Access::Missing,
-        };
-        *self.0.asked.lock().unwrap() += 1;
-        self.0.asks.notify_all();
-        let (email, permission) = match token {
-            _ if address == "old" => return Access::Archived,
-            Some("ana") => (ANA, Permission::Write),
-            Some("bob") => (BOB, Permission::Write),
-            Some("reader") => (ANA, Permission::Read),
-            Some("unknown") => return Access::Unknown(DOWN.to_owned()),
-            _ => return Access::Expired,
-        };
-        Access::Granted {
-            repository,
-            person: email.to_owned(),
-            email: email.to_owned(),
-            permission,
-        }
-    }
-
+impl Host for Drafts {
     /// The name of a draft is its branch in capital letters.
     async fn heads(&self, repository: &RepositoryId) -> io::Result<Vec<Head>> {
+        *self.0.started.lock().unwrap() += 1;
+        self.0.starts.notify_all();
         let pushes = self.0.all.lock().unwrap();
         let of = pushes.iter().filter(|push| push.repository == *repository);
         let head = |push: &Push| {
@@ -158,7 +129,7 @@ impl Site {
         let repositories = Repositories::open(&folder, Url::parse(&app).unwrap()).unwrap();
         repositories.create(&finance()).unwrap();
         let pushes = Arc::default();
-        let router = router(repositories.clone(), People(Arc::clone(&pushes))).unwrap();
+        let router = router(repositories.clone(), Drafts(Arc::clone(&pushes))).unwrap();
         runtime.spawn(async move { axum::serve(listener, router).await });
         Self { temp, app, repositories, pushes, _runtime: runtime }
     }
@@ -167,12 +138,17 @@ impl Site {
         self.temp.path().join("repositories/finance.git")
     }
 
-    /// A clone of `finance` with the token and the email of a person.
+    /// A clone of `finance` of a person, as the frontend server sends its requests.
     fn clone(&self, folder: &str, person: &str) -> Checkout {
         let clone = Checkout(self.temp.path().join(folder));
+        let key = format!("http.{}/git/.extraHeader", self.app);
         let output = git(self.temp.path())
             .args(["clone", "-q"])
-            .args(["-c", &format!("{}={}", self.header(), bearer(person))])
+            .args(
+                headers(person)
+                    .iter()
+                    .flat_map(|header| ["-c".to_owned(), format!("{key}={header}")]),
+            )
             .args(["-c", &format!("user.name={person}")])
             // `git fsck` of a clone fails when the maintenance packs its objects at the same time.
             .args(["-c", "maintenance.auto=false"])
@@ -183,10 +159,6 @@ impl Site {
             .unwrap();
         assert!(output.status.success(), "{output:?}");
         clone
-    }
-
-    fn header(&self) -> String {
-        format!("http.{}/git/.extraHeader", self.app)
     }
 
     /// The commit of a ref on the server.
@@ -255,8 +227,9 @@ fn id(commit: &str) -> CommitId {
     CommitId::parse(commit).unwrap()
 }
 
-fn bearer(token: &str) -> String {
-    format!("Authorization: Bearer {token}")
+/// The headers that say who asks. The id of a person is their email.
+fn headers(person: &str) -> [String; 2] {
+    [format!("{PERSON}: {person}@acme.com"), format!("{EMAIL}: {person}@acme.com")]
 }
 
 /// Git with no configuration of the machine.
@@ -348,8 +321,6 @@ fn clone_fetch_and_push() {
         assert_eq!(bob.git(&["rev-parse", "origin/ana/columns"]), third);
         bob.git(&["update-ref", "refs/remotes/origin/ana/columns", &second]);
     }
-    // Another address of the repository.
-    bob.git(&["remote", "set-url", "origin", &format!("{}/git/money.git", site.app)]);
     // The commits of another person that the repository has are not new.
     bob.git(&["fetch", "-q", "origin"]);
     let onward = bob.draft("bob/columns", &["origin/ana/columns"]);
@@ -546,7 +517,7 @@ const RECEIVE_PACK: &str = "/git/finance.git/git-receive-pack";
 /// The answer to a push of a new draft `raw` at `object`.
 fn raw_push(site: &Site, object: &str, features: &str, pack: &[u8]) -> String {
     let body = push_body(object, features, pack);
-    request(site, "POST", RECEIVE_PACK, &[&bearer("ana")], &body)
+    request(site, "POST", RECEIVE_PACK, &headers("ana"), &body)
 }
 
 /// The body of a push of a new draft `raw` at `object`.
@@ -559,14 +530,14 @@ fn push_body(object: &str, features: &str, pack: &[u8]) -> Vec<u8> {
 }
 
 /// The whole answer to an HTTP request, as text.
-fn request(site: &Site, method: &str, path: &str, headers: &[&str], body: &[u8]) -> String {
+fn request(site: &Site, method: &str, path: &str, headers: &[String], body: &[u8]) -> String {
     let mut answer = Vec::new();
     send(site, method, path, headers, body).read_to_end(&mut answer).unwrap();
     String::from_utf8_lossy(&answer).into_owned()
 }
 
 /// Sends a whole HTTP request, and gives the connection with its answer.
-fn send(site: &Site, method: &str, path: &str, headers: &[&str], body: &[u8]) -> TcpStream {
+fn send(site: &Site, method: &str, path: &str, headers: &[String], body: &[u8]) -> TcpStream {
     let host = site.app.strip_prefix("http://").unwrap();
     let mut stream = TcpStream::connect(host).unwrap();
     let mut head = format!(
@@ -601,62 +572,6 @@ fn a_push_with_no_side_band() {
     assert_eq!(site.pushes.all.lock().unwrap().len(), 2);
 }
 
-fn tokens() {
-    let site = Site::new();
-    let ana = site.clone("ana", "ana");
-    ana.draft("base", &[]);
-    ana.commit("more.txt", "more");
-    let key = site.header();
-    let fix = format!("then run: git config {key} \"Authorization: Bearer <the new token>\"");
-    let expired = format!(
-        "fatal: remote error: the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the address \"finance\", {fix}"
-    );
-    let fetch_fails = |message: &str| {
-        let (ok, output) = ana.try_git(&["fetch", "origin"]);
-        assert!(!ok && output.contains(message), "{output}");
-    };
-    for wrong in [bearer("wrong"), "Authorization: Basic YW5h".to_owned(), "X-None: 1".to_owned()] {
-        ana.git(&["config", &key, &wrong]);
-        site.refused(&ana, &["base"], &expired);
-        fetch_fails(&expired);
-    }
-    ana.git(&["config", &key, &bearer("unknown")]);
-    site.refused(&ana, &["base"], &format!("fatal: remote error: {DOWN}"));
-    fetch_fails(&format!("fatal: remote error: {DOWN}"));
-    // The two steps of the two services give the same message.
-    for (method, path, kind) in [
-        ("GET", "info/refs?service=git-upload-pack", "upload-pack-advertisement"),
-        ("GET", "info/refs?service=git-receive-pack", "receive-pack-advertisement"),
-        ("POST", "git-upload-pack", "upload-pack-result"),
-        ("POST", "git-receive-pack", "receive-pack-result"),
-    ] {
-        let answer = request(&site, method, &format!("/git/finance.git/{path}"), &[], b"0000");
-        assert!(answer.starts_with("HTTP/1.1 200 OK"), "{answer}");
-        assert!(
-            answer.contains(&format!("content-type: application/x-git-{kind}\r\n")),
-            "{answer}"
-        );
-        assert!(answer.contains("ERR the aula-cloud token of this clone expired."), "{answer}");
-    }
-    ana.git(&["config", &key, &bearer("reader")]);
-    ana.git(&["fetch", "-q", "origin"]);
-    site.refused(&ana, &["base"], "remote error: this token can only read the repository finance");
-
-    ana.git(&["config", &key, &bearer("ana")]);
-    ana.git(&["config", "--add", &key, &bearer("bob")]);
-    let two = format!(
-        "fatal: remote error: this request has two Authorization headers. A clone keeps one token: call the tool remote of aula-cloud with the address \"finance\", {fix} (it replaces the old one), and do not also pass -c"
-    );
-    site.refused(&ana, &["base"], &two);
-    fetch_fails(&two);
-
-    site.repositories.create(&RepositoryId::parse("old").unwrap()).unwrap();
-    ana.git(&["config", "--unset-all", &key]);
-    ana.git(&["config", &key, &bearer("ana")]);
-    ana.git(&["remote", "set-url", "origin", &format!("{}/git/old.git", site.app)]);
-    fetch_fails("fatal: remote error: the repository old is archived");
-}
-
 fn bad_urls() {
     let site = Site::new();
     let long = "a".repeat(64);
@@ -665,7 +580,7 @@ fn bad_urls() {
     }
     assert!(RepositoryId::parse(&"a".repeat(63)).is_some());
     fs::create_dir(site.temp.path().join("outside.git")).unwrap();
-    let get = |path: &str| request(&site, "GET", path, &[&bearer("ana")], b"");
+    let get = |path: &str| request(&site, "GET", path, &headers("ana"), b"");
     let service = "info/refs?service=git-upload-pack";
     for path in [
         format!("/git/../outside.git/{service}"),
@@ -683,8 +598,8 @@ fn bad_urls() {
         assert!(answer.ends_with("not a git URL of aula-cloud"), "{path}\n{answer}");
     }
     let answer = get(&format!("/git/safety.git/{service}"));
-    assert!(answer.starts_with("HTTP/1.1 404"), "{answer}");
-    assert!(answer.ends_with("there is no repository safety: call the tool remote"), "{answer}");
+    assert!(answer.starts_with("HTTP/1.1 500"), "{answer}");
+    assert!(answer.ends_with("git failed"), "{answer}");
 }
 
 fn the_client_goes_away() {
@@ -700,14 +615,13 @@ fn the_client_goes_away() {
         .stdout;
     let body = push_body(&commit, "report-status side-band-64k", &pack);
     let minute = Duration::from_secs(60);
-    let before = *site.pushes.asked.lock().unwrap();
-    let connection = send(&site, "POST", RECEIVE_PACK, &[&bearer("ana")], &body);
+    let connection = send(&site, "POST", RECEIVE_PACK, &headers("ana"), &body);
     // A server that did not start the request can drop it with its connection. From here it runs.
-    let asked = site.pushes.asked.lock().unwrap();
-    let (asked, _) =
-        site.pushes.asks.wait_timeout_while(asked, minute, |asked| *asked == before).unwrap();
-    assert_eq!(*asked, before + 1, "the server did not start the push");
-    drop(asked);
+    let started = site.pushes.started.lock().unwrap();
+    let (started, _) =
+        site.pushes.starts.wait_timeout_while(started, minute, |started| *started == 0).unwrap();
+    assert_eq!(*started, 1, "the server did not start the push");
+    drop(started);
     // Nothing reads the answer.
     drop(connection);
     let pushes = site.pushes.all.lock().unwrap();
@@ -1302,7 +1216,7 @@ fn the_pages_read_a_repository() {
 
         let entries = |id: &str| -> Vec<_> {
             let tree = repository.tree(id).unwrap().unwrap();
-            tree.into_iter().map(|entry| (entry.name, entry.mode, entry.kind)).collect()
+            tree.into_iter().map(|entry| (entry.name, entry.kind.mode(), entry.kind)).collect()
         };
         let root = [
             ("a.txt".to_owned(), "100644", EntryType::Blob),

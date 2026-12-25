@@ -1,0 +1,114 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT person AS \"person: PersonId\", subject, email, level, code_mode, show_archived, upstream,\n                 EXTRACT(EPOCH FROM now() - confirmed_at)::BIGINT AS \"age!\",\n                 CASE WHEN unknown_at > clock_timestamp() - interval '5 seconds' THEN unknown_down END AS unknown\n               FROM sign_ins JOIN people ON people.id = person\n               WHERE sign_ins.id = $1 AND confirmed_at > now() - interval '90 days'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "person: PersonId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sign_ins",
+            "name": "person"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "subject",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "level",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "level"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "code_mode",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "code_mode"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "show_archived",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "show_archived"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "upstream",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "sign_ins",
+            "name": "upstream"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "age!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "unknown",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "90af1ffcbd6113576b18d5776a8f08b0a238e8b8181b95221cf6b08b55dc9496"
+}

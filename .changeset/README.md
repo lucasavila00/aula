@@ -18,12 +18,12 @@ Each command of the CLI stops when the three installed versions are different (A
 
 | Step | What it does |
 | --- | --- |
-| Check | The commit is in `main`, the tag is `v` and the version of the three packages, and the version is newer than each version on npm and each GitHub release. ghcr.io has no image of it (`release-check.sh`). |
+| Check | The commit is in `main`, the tag is `v` and the version of the three packages, and the version is newer than each version on npm and each GitHub release. ghcr.io has no images of it (`release-check.sh`). |
 | Engine | Builds the engine components one time, for all the steps below. |
 | Programs | Builds the `aula` program for each system and packs it as an npm package (`pack-program.sh`), and installs and starts those for Linux. Linux builds the one for macOS too, and `macos-test.yml` tests it on a Mac each day, on `main`. |
 | Packages | Packs and checks the other npm packages (`pack-check.sh`). |
-| Image build | Builds the image of aula-cloud, for Linux x64, as CI does (`pnpm build:cloud-image`). |
-| Image push | Pushes the image of aula-cloud to `ghcr.io/lucasavila00/aula-cloud:<version>`, with its build attestation. |
+| Image build | Builds the two images of aula-cloud, for Linux x64, as CI does (`pnpm build:cloud-images`). |
+| Image push | Pushes the images to `ghcr.io/lucasavila00/aula-cloud-bff:<version>` and `ghcr.io/lucasavila00/aula-cloud-git-build:<version>`, each with its build attestation. |
 | npm | Publishes the packages with OIDC: first the three of the program, then the others. It skips a version that npm has. |
 | Release | Makes the GitHub release, with generated notes and no file. |
 | Last check | npm, GitHub and ghcr.io have this version, and npm has it from the commit of the tag (`release-versions-check.ts`). It tries again for about 7 minutes. |
@@ -39,9 +39,9 @@ The release is public, but one place is different. The log names each difference
 
 ### The first image
 
-A person can get the image only when its package is public. After the first release that pushes the image, the owner looks at the package one time:
+A person can get an image only when its package is public. After the first release that pushes an image, the owner looks at its package one time:
 
-1. Open [the package `aula-cloud`](https://github.com/users/lucasavila00/packages/container/package/aula-cloud) and then **Package settings**.
+1. Open the package [`aula-cloud-bff`](https://github.com/users/lucasavila00/packages/container/package/aula-cloud-bff) or [`aula-cloud-git-build`](https://github.com/users/lucasavila00/packages/container/package/aula-cloud-git-build) and then **Package settings**.
 2. If the package is private, select **Change visibility** and **Public**. GitHub cannot make a public package private again.
 
 [docs/cloud/install.md](../docs/cloud/install.md) is the page for the person who installs the image. The speech server [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) has its own repository and image.

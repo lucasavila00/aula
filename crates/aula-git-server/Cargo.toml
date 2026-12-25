@@ -8,6 +8,7 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+aula-cloud-s2s-contract.workspace = true
 async-compression = { version = "0.4", features = ["tokio", "gzip"] }
 axum = { version = "0.8", default-features = false }
 futures-util = { version = "0.3", default-features = false }

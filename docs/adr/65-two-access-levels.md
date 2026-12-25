@@ -16,7 +16,7 @@ An admin changes a level on the page **People**. Each person can open the page.
 ## How the server checks
 
 - The level is read with each request. A change works at the next request, also in a browser that is signed in.
-- An action that needs a right takes the value `Allowed` in place of a person. Only the check of the level makes this value, so an action with no check does not compile. [`levels.rs`](../../crates/aula-cloud-server/src/levels.rs) has the rights.
+- An action that needs a right takes the value `Allowed` in place of a person. Only the check of the level makes this value, so an action with no check does not compile. [`levels.rs`](../../crates/aula-cloud-bff/src/levels.rs) has the rights.
 - A refused request gets `403`, with a text that says who can do the action.
 - The web app shows a control that the person cannot use. It is disabled, and a line says why. **Show archived projects** is only in the menu of an admin.
 

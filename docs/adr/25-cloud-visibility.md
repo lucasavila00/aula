@@ -10,19 +10,19 @@ The code of a video never runs in the browser: [a player of a host is prebuilt](
 
 | Rule | How |
 | --- | --- |
-| A build gives only the known kinds of file | PNG, JPEG and SVG pictures, MP4, WebM, WAV and MP3 clips, JSON, and the files of `aula mix`. The server checks the name of each file when it [stores the site](../../crates/aula-cloud-server/src/git_build/sites.rs). A build with another file fails, and its error names the file. |
+| A build gives only the known kinds of file | PNG, JPEG and SVG pictures, MP4, WebM, WAV and MP3 clips, JSON, and the files of `aula mix`. The server checks the name of each file when it [stores the site](../../crates/aula-cloud-git-build/src/sites.rs). A build with another file fails, and its error names the file. |
 | No file of a build can run | Each answer at a path of a build has the fixed `Content-Type` of its kind, `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox; default-src 'none'`. So an SVG that a person opens alone runs nothing. |
 
 The server writes the page of a video, with [the player of npm](../contracts/build-play.md#the-player-on-npm). A build gives no HTML.
 
-The [access checks](../../crates/aula-cloud-server/src/grants.rs) for a signed-in person have two paths:
+The [access checks](../../crates/aula-cloud-bff/src/grants.rs) for a signed-in person have two paths:
 
 - The frame of the web app sends the cookie of the sign-in, `aula-session`.
 - A chat card cannot use a cookie. The `watch` tool supplies a signed path for one site. That path has no fixed end, so a card that stays open plays.
 
 Each one is a key of a sign-in, and stops with it: [ADR 28](28-cloud-own-oauth-for-mcp.md#a-sign-in-and-its-keys) has the rule. With each request, the server also asks if the project of the site is archived. If it is, the key opens the site only while the person can [read the project](#who-reads-an-archived-project).
 
-The [player packages](../../crates/aula-cloud-server/src/git_build/players.rs) and the CDN assets are public. They contain no project content. The files of a site require authorization even when the caller knows the site id.
+The [player packages](../../crates/aula-cloud-bff/src/players.rs) and the CDN assets are public. They contain no project content. The files of a site require authorization even when the caller knows the site id.
 
 ## With no sign-in
 
@@ -61,7 +61,7 @@ In an unlisted project, a person with one key does not learn that another video 
 | The page `<app>/embed/<key>` | The player of the same video, for a page of another site |
 | The files `<app>/v/<key>/<site id>/…` | The folder of the video, its page, its sounds and its host data |
 
-- [`strangers.rs`](../../crates/aula-cloud-server/src/strangers.rs) decides it: `Server::opens` for the two pages and `Server::opens_file` for a file. [The table of the routes](../../crates/aula-cloud-contract/src/routes.rs) says who can ask for each path: a new path is closed when its row says `Person`.
+- [`strangers.rs`](../../crates/aula-cloud-bff/src/strangers.rs) decides it: `Server::opens` for the two pages and `Server::opens_file` for a file. [The table of the routes](../../crates/aula-cloud-contract/src/routes.rs) says who can ask for each path: a new path is closed when its row says `Person`.
 - A file opens only when the row of this video in `site_videos` has its path. The server opens no file of the video to decide.
 - `aula build` writes a site list for each video, because the site list of the repository names all videos.
 - Each site can show the embed page, so [its header has a sandbox](../contracts/public-urls.md#the-player-in-a-page-of-another-site) with an opaque origin. A page of another site then gets no access to the cookies and the storage of the app.
@@ -112,4 +112,4 @@ The setting is off at first, and the app keeps it for each person. In a chat, a 
 - An action of the web app and an MCP tool give a person who reads the project the reason: it is archived. Each other person gets the answer of an address with no project. Only the MCP tool `remote`, which makes a project, says that the address is taken.
 - The level is read with each request. A person who is not an admin any more reads nothing at the next one, also in a page and in a card that are open.
 
-A read for a person takes a `Reader`, and only the person makes it. A write takes an `Unarchived` project, so a write to an archived project does not compile. [`projects.rs`](../../crates/aula-cloud-server/src/projects.rs) has the two.
+A read for a person takes a `Reader`, and only the person makes it. A write takes an `Unarchived` project, so a write to an archived project does not compile. [`projects.rs`](../../crates/aula-cloud-bff/src/projects.rs) has the two.

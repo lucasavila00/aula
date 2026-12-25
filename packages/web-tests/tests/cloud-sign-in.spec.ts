@@ -13,7 +13,7 @@ import {
   APP,
   appToken,
   CLIENT_ID,
-  installImage,
+  installImages,
   ISSUER,
   listening,
   LOW_LIMITS,
@@ -23,7 +23,7 @@ import {
   webSession,
 } from "../cloud-setup.ts";
 
-// The sign-in of the Docker image of aula-cloud (crates/aula-cloud-server): with a real Keycloak in a
+// The sign-in of the Docker images of aula-cloud (crates/aula-cloud-bff): with a real Keycloak in a
 // browser, and with an issuer that has no sign-out page.
 
 /** A page that needs a session. Its project does not exist: a person with a session gets 404. */
@@ -40,10 +40,10 @@ const signOut = (origin: string, headers: Record<string, string>) =>
 test("a person signs in at Keycloak, comes back to the link, and signs out", async ({ page, cloud }) => {
   test.setTimeout(120_000);
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-sign-in-"));
-  const installed = await installImage(temp.path, ISSUER, LOW_LIMITS, null);
+  const installed = await installImages(temp.path, ISSUER, LOW_LIMITS, null);
   await cloud.issuer;
   // The server does not start in another language.
-  const settings = join(temp.path, "aula-cloud.jsonc");
+  const settings = join(temp.path, "aula-cloud-bff.jsonc");
   const english = await readFile(settings, "utf8");
   await writeFile(settings, english.replace('"language": "en"', '"language": "pt-BR"'));
   await expect(installed.start()).rejects.toThrow(
@@ -71,7 +71,7 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
     const missing = await fetch(`${APP}/app/app-00000000.js`);
     expect(missing.status).toBe(404);
     expect(missing.headers.get("cache-control")).toBe("no-cache");
-    expect((await get("/app/%2e%2e%2faula-cloud-server", {})).status).toBe(404);
+    expect((await get("/app/%2e%2e%2faula-cloud-bff", {})).status).toBe(404);
 
     // With no session: a load goes to the sign-in, and a visit of the web app loads the sign-in in full.
     const next = `/login?next=${encodeURIComponent(PAGE)}`;
@@ -216,7 +216,7 @@ test("a person signs in at an issuer with no sign-out page", async () => {
   let client = CLIENT_ID;
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-sign-in-"));
   await using issuer = await plainIssuer(() => ({ client, refresh: "a refresh token" }));
-  const installed = await installImage(temp.path, issuer.url, LOW_LIMITS, null);
+  const installed = await installImages(temp.path, issuer.url, LOW_LIMITS, null);
   await using _stopped = await installed.start();
 
   /** The answer of /callback to a sign-in that goes back to `next`. */
@@ -379,7 +379,7 @@ const mcpClient = async (clientState: string) => {
 test("the MCP client gets its state back after consent and after cancellation", async () => {
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-state-"));
   await using issuer = await plainIssuer(() => ({ client: CLIENT_ID, refresh: "issuer-refresh" }));
-  const installed = await installImage(temp.path, issuer.url, LOW_LIMITS, null);
+  const installed = await installImages(temp.path, issuer.url, LOW_LIMITS, null);
   await using _stopped = await installed.start();
   const state = "project=first+draft&return=/work%20in%20progress#scene";
   const { callback, consent, signedIn, exchange, verifier } = await mcpClient(state);
@@ -403,7 +403,7 @@ test("an MCP client can refresh its sign-in after the server restarts", async ()
     () => down,
   );
   const limits = { ...LOW_LIMITS, toolCallsPerPersonPerHour: 2 };
-  const installed = await installImage(temp.path, issuer.url, limits, null);
+  const installed = await installImages(temp.path, issuer.url, limits, null);
   const signIn = async () => {
     await using _stopped = await installed.start();
     const { newTokens, refresh } = await mcpClient("s");
@@ -442,7 +442,7 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-oauth-"));
   await using issuer = await plainIssuer(() => ({ client: CLIENT_ID, status, refresh }));
   const limits = { ...LOW_LIMITS, toolCallsPerPersonPerHour: 1000 };
-  const installed = await installImage(temp.path, issuer.url, limits, null);
+  const installed = await installImages(temp.path, issuer.url, limits, null);
   await using _stopped = await installed.start();
 
   expect(await register({ redirect_uris: ["http://elsewhere.example/"] })).toMatchObject({
@@ -666,7 +666,7 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
     return { client: CLIENT_ID, refresh };
   });
   const limits = { ...LOW_LIMITS, toolCallsPerPersonPerHour: 1000 };
-  const installed = await installImage(temp.path, issuer.url, limits, null);
+  const installed = await installImages(temp.path, issuer.url, limits, null);
   const { state } = installed;
   const ended = { status: 400, error: "invalid_grant" };
   let kept = { client: "", refresh: "" };
@@ -773,7 +773,7 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
 test("a page of another site cannot show the consent page or answer it", async ({ page }) => {
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-consent-"));
   await using issuer = await plainIssuer(() => ({ client: CLIENT_ID, refresh: "a refresh token" }));
-  const installed = await installImage(temp.path, issuer.url, LOW_LIMITS, null);
+  const installed = await installImages(temp.path, issuer.url, LOW_LIMITS, null);
   await using _stopped = await installed.start();
   const { consentUrl } = await mcpClient("s");
   let html = `<iframe src="${consentUrl.replaceAll("&", "&amp;")}"></iframe>`;

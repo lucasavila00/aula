@@ -1,6 +1,6 @@
 # Contract: aula-cloud stored data
 
-An aula-cloud install stores its data in a Postgres database, in an S3 bucket and in two volumes, `data` and `builds`. Before aula v1, a new release can need a reset ([ADR 27](../adr/27-cloud-reset-before-v1.md)).
+An aula-cloud install stores its data in a Postgres database, in an S3 bucket and in the two volumes of its git + build server, `data` and `builds`. Before aula v1, a new release can need a reset ([ADR 27](../adr/27-cloud-reset-before-v1.md)).
 
 ## Terms
 
@@ -330,6 +330,17 @@ Index `draft_messages_thread` on `thread`.
 
 A message is written only while the draft is open. A new thread and a publish at the same time cannot both succeed.
 
+### `s2s`
+
+One row: what the [two servers](../adr/46-cloud-server.md#the-calls-between-the-two-servers) must know of each other. A new database has it.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `one` | `BOOLEAN`, primary key | No | Always `true`: the table has one row. |
+| `token` | `TEXT` | No | The token of the requests from the frontend server to the git + build server. Postgres makes it with the table. |
+| `builds_per_person_per_hour` | `BIGINT` | No | The setting `limits.buildsPerPersonPerHour` of the git + build server, which writes it when it starts. It is 0 before the first start. |
+| `builds_at_once` | `BIGINT` | No | The setting `limits.buildsAtOnce`, written in the same way. |
+
 ### `starts`
 
 The starts of the hourly limits. aula-cloud deletes a row when it is older than one hour.
@@ -352,6 +363,8 @@ One row for each browser and each MCP client that is signed in. [ADR 28](../adr/
 | `person` | `TEXT`, foreign key of `people` | No | The person who signed in. |
 | `upstream` | `BYTEA` | No | The refresh token of the identity provider, encrypted with a key of the client secret. |
 | `confirmed_at` | `TIMESTAMPTZ` | No | The last time that the provider said that the person has access. |
+| `unknown_at` | `TIMESTAMPTZ` | Yes | The last time that the provider gave no yes and no refusal. aula-cloud does not ask it again for 5 seconds. |
+| `unknown_down` | `BOOLEAN` | Yes | `true`: the provider was down at `unknown_at`. `false`: it refused the app, or its answer was not valid. |
 | `cookie` | `TEXT`, unique | Yes | The SHA-256 of the cookie of the browser, in hexadecimal. `NULL` for an MCP client. |
 
 ### The tokens
@@ -370,7 +383,7 @@ Each row, but not a consent, belongs to a row of `sign_ins`, and is deleted with
 
 If you delete the rows of `sign_ins`, each person signs in again, in the web app and in their MCP clients.
 
-The id of an MCP client is not in a table. It is the registration of the client ([`Client`](../../crates/aula-cloud-server/src/oauth/client.rs)), sealed, and the client keeps it with no end. So from aula v1, `Client` gets only new fields that can be absent, and the purpose texts of `sealed.rs` never change.
+The id of an MCP client is not in a table. It is the registration of the client ([`Client`](../../crates/aula-cloud-bff/src/oauth/client.rs)), sealed, and the client keeps it with no end. So from aula v1, `Client` gets only new fields that can be absent, and the purpose texts of `sealed.rs` never change.
 
 ## The bucket
 

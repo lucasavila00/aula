@@ -13,7 +13,7 @@
 @source "../../aula-player/index.html";
 @source "../../aula-cloud-client/src";
 @source "../../aula-cloud-client/node_modules/@cloudflare/kumo/dist/**/*.{js,jsx,ts,tsx}";
-@source "../../dev-scripts/build-cloud-image.ts";
+@source "../../dev-scripts/build-cloud-images.ts";
 @source "../../aula-homepage/*.html";
 @source "../../aula-homepage/docs/*.html";
 @source "../../aula-homepage/build.ts";
