@@ -39,6 +39,8 @@ services:
     environment: { OIDC_CLIENT_SECRET: the client secret of the tests, FORCED_ADMIN_EMAIL: alice@example.com }
     configs: [{ source: settings, target: /etc/aula-cloud/aula-cloud.jsonc }]
     volumes: ["data:/data", "builds:/builds"]
+    # A narration ends its sentences in 20 seconds. The default is 10 seconds.
+    stop_grace_period: 30s
 
   phonon-native-en:
     image: ghcr.io/lucasavila00/phonon-native-en@sha256:8cb58e4611eaa694e49bc5c177a36e945982617a37d8e33c703c6e3c65ef3091

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT project AS \"project: ProjectId\", \"commit\", n, stalled,\n             EXISTS (SELECT 1 FROM projects WHERE projects.id = project AND archived_at IS NULL)\n               AS \"open: bool\"\n           FROM builds WHERE id = ? AND lock_token = ? AND state = 'running'\n             AND lock_until <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')",
+  "query": "SELECT project AS \"project: ProjectId\", \"commit\", n, stalled,\n             EXISTS (SELECT 1 FROM projects WHERE projects.id = project AND archived_at IS NULL)\n               AS \"open: bool\"\n           FROM builds WHERE id = ? AND lock_token = ? AND state = 'running'\n             AND (NOT ? OR lock_until <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
   "describe": {
     "columns": [
       {
@@ -55,7 +55,7 @@
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 3
     },
     "nullable": [
       false,
@@ -65,5 +65,5 @@
       false
     ]
   },
-  "hash": "b150c0fc883a2fcd4187264c6274c11472e9433a9300e872f72c8b02d5abb9c8"
+  "hash": "52af505c4e58353d5316b388854fca521617ea11cab5fb77bab7c5d0204cef1e"
 }

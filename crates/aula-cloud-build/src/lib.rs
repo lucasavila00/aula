@@ -31,7 +31,8 @@
 //! let speech = "http://127.0.0.1:9000".parse().expect("a URL");
 //! let mut say = |line: &str| println!("  {line}");
 //! let folder = Work::new(tempfile::tempdir()?)?;
-//! narrate(&install, &site, &missing, &speech, &folder, &mut say).await.result?;
+//! let stop = std::future::pending();
+//! narrate(&install, &site, &missing, &speech, &folder, stop, &mut say).await.result?;
 //! // The server keeps the files of `folder` in its store, also while `narrate` runs.
 //! let stored = |name: &str| File::open(Path::new("store").join(name));
 //! let mixed = mix(&install, &site, stored, &mut say).await.result?;
@@ -96,6 +97,8 @@
 //! or a drop of the build by the caller), the runner kills the group, so no process of a build stays. Each file step runs
 //! in a thread of its own, and a drop does not wait for it: it ends by itself. The last one that uses the work folder
 //! removes it.
+//!
+//! One program can end its work first: `aula narrate` gets `SIGTERM` when the caller asks for it (`stop` of `narrate`).
 //!
 //! ## Work on this crate
 //!
@@ -253,18 +256,21 @@ async fn site(
 /// while this runs, and after a failure. `folder` is empty, and the code of the videos cannot write in it.
 ///
 /// The program asks `POST <speech>/speech?voice=<id>` for each sentence. `say` gets each line of the step.
+///
+/// When `stop` ends, the program starts no other sentence and ends after those that it started: the report has a
+/// failure when a sentence is not made.
 pub async fn narrate(
     install: &Install,
     site: &Site,
     missing: &[MissingSpeech],
     speech: &Url,
     folder: &Work,
+    stop: impl Future<Output = ()>,
     say: Say<'_>,
 ) -> Report<()> {
     let mut steps = Steps::new(|_| ());
     steps.start(Step::Narration);
-    let result =
-        run::narrate(install, &site.program, &site.work, missing, speech, folder, say).await;
+    let result = run::narrate(install, site, missing, speech, folder, stop, say).await;
     steps.end(result)
 }
 

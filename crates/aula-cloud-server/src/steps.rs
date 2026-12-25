@@ -8,16 +8,10 @@ use crate::log::Log;
 use crate::stored::StepTime;
 
 /// Each step of a build that passes, in order.
-pub const ORDER: [&str; 8] = [
-    QUEUE,
-    "git checkout",
-    "npm ci",
-    "aula program",
-    "aula build",
-    "store",
-    "narration",
-    "aula mix",
-];
+pub const ORDER: [&str; 8] =
+    [QUEUE, "git checkout", "npm ci", "aula program", "aula build", "store", NARRATION, "aula mix"];
+/// The step that makes the speech.
+pub const NARRATION: &str = "narration";
 /// The step before the build has a place to run.
 pub const QUEUE: &str = "queue";
 

@@ -591,6 +591,11 @@ impl Tools {
         let build = builds::ended(server, &id).await?;
         let result = server.result(&build)?;
         let (address, id) = (&project.address, build.name(&project.address));
+        if build.is_active() {
+            return Ok(Ok(format!(
+                "the build {id} waits: the app stops, for example in a deploy. It starts by itself when the app is on again: call list, and do not retry it"
+            )));
+        }
         let of = format!("build {} of {address}@{}", build.n, build.commit);
         if let Some(BuildResult { end: End::Passed { videos, .. }, .. }) = &result {
             let mut lines = vec![format!("{of} passed ({id})")];

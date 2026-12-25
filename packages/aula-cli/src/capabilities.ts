@@ -60,3 +60,7 @@ interface EnvLike {
   temp: string;
 }
 export type EnvCapability = Capability<"env", EnvLike>;
+
+/** Whether the system asked the command to end (`SIGTERM`). From the first call, the signal does not kill the command:
+ * the command ends its work. */
+export type StoppingCapability = Capability<"stopping", () => boolean>;

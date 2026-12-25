@@ -209,6 +209,8 @@ In Kubernetes, use:
 | The strategy of the Deployment | `strategy.type: Recreate` | It stops the old pod before it starts the new one. The default, `RollingUpdate`, starts the new pod first, and that pod cannot start its server. |
 | The access mode of the two volumes | `ReadWriteOnce` | The server sees a second one only on the same computer. |
 
+A deploy can come at any time. The server ends the builds that run, and the next server starts them again before the builds that wait. A build that makes speech first ends the sentences that it started, in 20 seconds at most, so the next build does not make them again. The default grace period of Kubernetes, 30 seconds, is enough.
+
 To make a backup, stop the server, copy the volume, and start the server:
 
 ```bash

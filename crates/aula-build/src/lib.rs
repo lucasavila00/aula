@@ -229,6 +229,13 @@ pub trait Host {
     ///
     /// This host does not install.
     fn install(&mut self, folder: &str, version: &str, dry_run: bool) -> io::Result<StepResult>;
+    /// Whether the system asked the command to end (`SIGTERM`). From the first call, the signal does not kill the
+    /// process: the code ends its work.
+    ///
+    /// # Errors
+    ///
+    /// The system refuses it.
+    fn stopping(&mut self) -> io::Result<bool>;
     /// The files of the run: `Disk` or `Folders`.
     fn files(&self) -> Arc<dyn Files>;
     /// The URLs that the code can send a request to.

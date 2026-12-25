@@ -30,8 +30,8 @@ pub struct Shared {
     /// The CDN files, in the asset cache.
     cdn: BTreeMap<String, PathBuf>,
     pub requests: Mutex<Vec<String>>,
-    /// The sentence that the speech service does not speak, and the status of its answer. With no status, it gives no
-    /// answer until this changes.
+    /// The speech service does not speak the sentences that have this text, and gives this status. With no status, it
+    /// gives no answer until this changes.
     pub unspoken: watch::Sender<Option<(&'static str, Option<StatusCode>)>>,
 }
 
@@ -317,9 +317,14 @@ async fn answer(
     shared.requests.lock().unwrap().push(format!("{method} {uri} {body}").trim().to_owned());
     if uri.path() == "/speech" {
         let mut unspoken = shared.unspoken.subscribe();
-        let now = unspoken.wait_for(|now| *now != Some((&*body, None))).await.unwrap();
+        let held = |now: &Option<(&str, Option<StatusCode>)>| {
+            now.is_some_and(|(text, status)| status.is_none() && body.contains(text))
+        };
+        let now = unspoken.wait_for(|now| !held(now)).await.unwrap();
         return match *now {
-            Some((text, Some(status))) if text == body => (status, b"closed for today".to_vec()),
+            Some((text, Some(status))) if body.contains(text) => {
+                (status, b"closed for today".to_vec())
+            }
             _ => (StatusCode::OK, tone(&body)),
         };
     }

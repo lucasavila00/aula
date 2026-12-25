@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::fmt::Display;
 use std::fs::{self, File};
+use std::future::pending;
 use std::io;
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
@@ -63,7 +64,7 @@ pub async fn build(
     let name = Step::AulaBuild.name();
     let origin = &install.app;
     let run = Run { name, program, folder: repository, temp: &temp, cache: &cache, origin };
-    run.aula(install, &[work], args, say).await?;
+    run.aula(install, &[work], args, pending(), say).await?;
     let from = repository.to_owned();
     let metadata = work.blocking(move || {
         let text = text(&from, METADATA).map_err(Read::none)?;
@@ -74,14 +75,15 @@ pub async fn build(
     metadata.await
 }
 
-/// Runs `aula narrate` for `missing`: it writes the audio in `folder`.
+/// Runs `aula narrate` for `missing`: it writes the audio in `folder`. When `stop` ends, the program starts no other
+/// sentence.
 pub async fn narrate(
     install: &Install,
-    program: &Path,
-    work: &Work,
+    Site { program, work, .. }: &Site,
     missing: &[MissingSpeech],
     speech: &Url,
     folder: &Work,
+    stop: impl Future<Output = ()>,
     say: Say<'_>,
 ) -> Result<(), Failure> {
     let cache = cache(work);
@@ -104,7 +106,7 @@ pub async fn narrate(
     ];
     let name = "aula narrate";
     let run = Run { name, program, folder: &out, temp: &out, cache: &cache, origin: speech };
-    run.aula(install, &[work, folder], args, say).await?;
+    run.aula(install, &[work, folder], args, stop, say).await?;
     let names: Vec<_> = missing.iter().map(|one| one.hash.clone()).collect();
     let made = folder.blocking(move || {
         for hash in names {
@@ -146,7 +148,7 @@ pub async fn mix(
     let folder = &work.path().join(REPOSITORY);
     let name = Step::AulaMix.name();
     let run = Run { name, program, folder, temp: &temp, cache: &cache, origin: &install.app };
-    run.aula(install, &[work], args, say).await?;
+    run.aula(install, &[work], args, pending(), say).await?;
     let voices = site.metadata.videos.iter();
     let voices = voices.map(|video| (video.id.clone(), video.prebuilt_voices.clone())).collect();
     let mixed = work.blocking(move || {
@@ -263,13 +265,14 @@ struct Run<'a> {
 }
 
 impl Run<'_> {
-    /// Runs `aula <args>`, which works in `works`, in the limits of `install`. `say` gets each line that it prints. The failure has the end of
-    /// its stderr, or the limit.
+    /// Runs `aula <args>`, which works in `works`, in the limits of `install`. When `stop` ends, the program gets
+    /// `SIGTERM`. `say` gets each line that it prints. The failure has the end of its stderr, or the limit.
     async fn aula<'b>(
         &self,
         install: &Install,
         works: &[&Work],
         args: impl IntoIterator<Item = &'b OsStr>,
+        stop: impl Future<Output = ()>,
         say: Say<'_>,
     ) -> Result<(), Failure> {
         let failed = |error: &dyn Display| Failure::failed(error.to_string());
@@ -293,7 +296,7 @@ impl Run<'_> {
         let group = Group::start(&mut command, works).map_err(|error| failed(&error))?;
         let id = group.id();
         let ended = tokio::select! {
-            ended = group.end(say) => Ok(ended.map_err(|error| failed(&error))?),
+            ended = group.end(stop, say) => Ok(ended.map_err(|error| failed(&error))?),
             () = over(id, limits.memory) => {
                 Err(format!("the run used more than its {} MB of memory", limits.memory >> 20))
             }

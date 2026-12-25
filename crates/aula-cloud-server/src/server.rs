@@ -15,7 +15,7 @@ use axum::middleware;
 use axum::response::Response;
 use reqwest::redirect::Policy;
 use sqlx::SqlitePool;
-use tokio::sync::{Mutex, Notify};
+use tokio::sync::{Mutex, Notify, watch};
 
 use crate::answer::{Failure, text};
 use crate::files::Files;
@@ -50,6 +50,8 @@ pub struct Server {
     pub mirrors: [Mutex<()>; 64],
     /// The lock of the threads: a message and a publish take it, so a new thread cannot miss the publish.
     pub threads: Mutex<()>,
+    /// Whether the server stops: the queue starts no build.
+    pub stopping: watch::Sender<bool>,
     /// The lock of the folder `data`. Each task that uses the server keeps it.
     pub _data_lock: File,
 }
@@ -96,6 +98,7 @@ impl Server {
             refreshes: std::array::from_fn(|_| Mutex::default()),
             mirrors: std::array::from_fn(|_| Mutex::new(())),
             threads: Mutex::new(()),
+            stopping: watch::Sender::default(),
             _data_lock: data_lock,
         };
         builds::stop_without_files(&server).await?;

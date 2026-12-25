@@ -1,5 +1,6 @@
 //! The repository of a build: the files of its commit, and what the server reads of them.
 
+use std::future::pending;
 use std::io::{self, ErrorKind, Read as _};
 use std::path::Path;
 use std::time::Duration;
@@ -39,7 +40,7 @@ pub async fn checkout(
         .arg(repository)
         .args(["checkout", "--quiet", "--force", commit.id, "--", "."])
         .current_dir(repository);
-    let ran = async { Ok(Group::start(&mut git, &[work])?.end(&mut |_| ()).await?) };
+    let ran = async { Ok(Group::start(&mut git, &[work])?.end(pending(), &mut |_| ()).await?) };
     let (status, error) = within(Step::GitCheckout, TIME, ran).await?;
     if status.success() {
         let folder = repository.to_owned();

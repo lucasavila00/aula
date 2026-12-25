@@ -69,6 +69,9 @@ impl Host for TestHost {
         let failed = Diagnostic::error("no").code("install-failed").hint("do it");
         Ok(StepResult { lines: vec![format!("{folder} {version}")], failed: vec![failed] })
     }
+    fn stopping(&mut self) -> io::Result<bool> {
+        Ok(false)
+    }
     fn files(&self) -> Arc<dyn Files> {
         Arc::clone(&self.files)
     }

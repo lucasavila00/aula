@@ -6,7 +6,7 @@
 use std::pin::pin;
 use std::sync::Arc;
 
-use aula_cloud_contract::Page;
+use aula_cloud_contract::{BuildState, Page};
 use aula_contract::Finding;
 use aula_git_server::{CommitId, Version};
 use sqlx::SqliteConnection;
@@ -264,17 +264,22 @@ async fn copy_to_main(
     Ok(Ok(true))
 }
 
-/// The build `id` when it is ended.
+/// The build `id` when it is ended. When the server stops, a build that waits comes as it is: the next server makes it.
 pub async fn ended(server: &Server, id: &BuildId) -> Result<Build, Failure> {
+    let mut stopping = server.stopping.subscribe();
     loop {
+        let stops = *stopping.borrow_and_update();
         let mut change = pin!(server.ended.notified());
         change.as_mut().enable();
         let build = server.build(id).await?;
         let build = build.ok_or_else(|| format!("there is no build {}", id.key()))?;
-        if !build.is_active() {
+        if !build.is_active() || (stops && build.state == BuildState::Queued) {
             return Ok(build);
         }
-        change.await;
+        tokio::select! {
+            () = change => {}
+            _ = stopping.changed() => {}
+        }
     }
 }
 
@@ -354,7 +359,7 @@ async fn start(
 }
 
 /// Why the person `person` can start no build now, if they started `buildsPerPersonPerHour` in this hour. A build that
-/// the queue made again for a lost one does not count.
+/// the queue made does not count: it is at the top from its start.
 async fn over_limit(
     server: &Server,
     change: &mut SqliteConnection,
@@ -364,7 +369,7 @@ async fn over_limit(
     let most = server.settings.limits.builds_per_person_per_hour.get();
     let hour = sqlx::query!(
         r#"SELECT COUNT(*) AS "started: i64", strftime('%H:%M', MIN(queued_at), '+1 hour') AS "after: String"
-           FROM builds WHERE pushed_by = ? AND stalled = 0
+           FROM builds WHERE pushed_by = ? AND moved_at IS NOT created_at
              AND queued_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 hour')"#,
         person,
     )

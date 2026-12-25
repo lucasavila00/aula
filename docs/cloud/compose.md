@@ -87,7 +87,7 @@ The agent pushes a new draft. Its page shows what changed.
 
 ## Remove it
 
-To stop it and keep the videos, use `docker compose stop`. To start it again, use `docker compose up`.
+To stop it and keep the videos, use `docker compose stop`. This can take 30 seconds (`stop_grace_period`) when a build runs: the app first ends the sentences that it speaks. To start it again, use `docker compose up`.
 
 To remove the containers **and all the videos**:
 

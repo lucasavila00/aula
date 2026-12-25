@@ -32,6 +32,7 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, host, "stderr", stderr);
     method(scope, host, "importModule", import_module);
     method(scope, host, "install", install);
+    method(scope, host, "stopping", stopping);
     method(scope, host, "fetch", outside::fetch);
 
     let fs = v8::Object::new(scope);
@@ -231,6 +232,13 @@ fn install(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     set(scope, result, "lines", v8::Array::new_with_elements(scope, &lines).into());
     set(scope, result, "failed", v8::Array::new_with_elements(scope, &failed).into());
     given.set(result.into());
+}
+
+fn stopping(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
+    let asked = State::of(scope).host.stopping();
+    if let Some(asked) = give(scope, asked, "stopping") {
+        given.set_bool(asked);
+    }
 }
 
 /// The bytes of the file `path`.

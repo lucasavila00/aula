@@ -39,15 +39,15 @@ A new row is `queued`, or `refused` when the person is over [the hourly limit](3
 
 ## The queue
 
-The rows are the queue, and one task of the server, [the queue task](../../crates/aula-cloud-server/src/queue.rs), starts the builds. Its memory has only the tasks of the builds that run. So a stop of the server changes no row, and a build that waits keeps its place.
+The rows are the queue, and one task of the server, [the queue task](../../crates/aula-cloud-server/src/queue.rs), starts the builds. Its memory has only the tasks of the builds that run. So a build that waits keeps its place when the server stops.
 
 A build with `moved_at` is before the others, the newest one first. The others go by `queued_at`: first in, first out.
 
 The queue task looks at the rows at the start of the server, at each new row, at each end of a build, and each 30 seconds. Each look does this:
 
 1. It ends each build whose lock expired.
-2. It stops each of its tasks that does not have the lock of its row, and waits for the end of the task.
-3. While fewer than `buildsAtOnce` rows are `running`, it starts the first build of the queue.
+2. It [stops](#the-stop-of-a-build) each of its tasks that does not have the lock of its row. The task uses its place until its end.
+3. While fewer than `buildsAtOnce` builds run, it starts the first build of the queue.
 
 ### The lock
 
@@ -60,7 +60,7 @@ A build that runs holds a lock in its row: a random token and a time. The rules 
 | Each write of the task | It changes the row only if the row has the token. A task that lost its lock stops, and writes nothing more. |
 | The lock expired | The build ends as `stopped`, and the same transaction puts one new build of the commit at the top of the queue. |
 
-One rule thus covers a crash, a `SIGKILL` and a task that ended in an unexpected way. A lock that is still valid is not taken: a new server waits 30 seconds at most for the builds of the old one.
+This rule covers a crash, a `SIGKILL` and a task that ended in an unexpected way. A lock that is still valid is not taken: a new server waits 30 seconds at most for the builds of the old one.
 
 The new build is for the same person. It does not count for their hourly limit, and has no row in the activity. There is no new build in these cases:
 
@@ -69,6 +69,23 @@ The new build is for the same person. It does not count for their hourly limit, 
 - The project is archived.
 
 BullMQ puts the same job back in the queue. aula makes a new build, because a build runs one time: the file of its result and the id of its site never change.
+
+### The stop of a build
+
+A build that runs stops in one way, for each reason: its server stops, or it lost its lock.
+
+| Step of the build | What happens |
+| --- | --- |
+| Narration | `aula narrate` gets `SIGTERM`. It starts no other sentence, and ends those that it started. The server stores them. After 20 seconds, the build stops without them. |
+| Each other step | The build stops at once. |
+
+On `SIGTERM` or `SIGINT`, the server does this:
+
+1. The queue task starts no other build, and stops each build that runs. A narration keeps its lock during this time.
+2. Each of these builds ends as `stopped`. The same transaction puts one new build of the commit at the top of the queue, as for a lost lock. A deploy is not a fault of the build, so there is a new build after each deploy.
+3. A call of `retry` that waits for a build gets its answer: a build in the queue waits for the next server.
+
+The next server has no lock to wait for, so it starts these builds at once. When the system kills the server before step 2, their locks expire.
 
 ### The processes
 
