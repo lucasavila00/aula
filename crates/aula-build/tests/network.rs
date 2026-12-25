@@ -238,7 +238,7 @@ fn got(url: &str, folder: &Path, variables: &[(&str, &str)]) -> (String, String)
     let (mut host, output) = support::host(Folders::open([folder]).expect("the folder opens"));
     let variables = variables.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned()));
     host.variables.extend(variables);
-    let modules = BTreeMap::from([("main.js".to_owned(), main)]);
+    let modules = BTreeMap::from([("main.js".to_owned(), main.into())]);
     let program = Program { modules: &modules, entry: "main.js", limits: LIMITS };
     assert_eq!(program.run(&[], host), Ok(0));
     (output.stdout.take(), output.stderr.take())

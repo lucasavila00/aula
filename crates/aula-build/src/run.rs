@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
+use v8::script_compiler::CompileOptions;
+
 use crate::jobs::Jobs;
 use crate::limits::Watch;
 use crate::modules::{self, Modules};
@@ -79,7 +81,7 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
             jobs: Jobs::new(address, host.env().cores),
             outside: Outside::new(address),
             host,
-            modules: Modules::new(program.modules.iter().map(|(k, v)| (k.clone(), v.clone()))),
+            modules: Modules::new(program.modules.clone().into_iter()),
             timers: BTreeMap::new(),
             last_timer: 0,
             uncaught: None,
@@ -92,6 +94,24 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
     };
     platform::forget(address);
     made.map_err(|error| limits.over().unwrap_or(RunError::Code(error)))
+}
+
+/// Compiles a module with the text `text`, and each function in it.
+pub fn compile(text: &str) -> Result<Vec<u8>, RunError> {
+    platform::start();
+    let isolate = &mut v8::Isolate::new(v8::CreateParams::default());
+    v8::scope!(let scope, isolate);
+    let context = v8::Context::new(scope, v8::ContextOptions::default());
+    let scope = &mut v8::ContextScope::new(scope, context);
+    v8::tc_scope!(let tc, scope);
+    let text = string(tc, text);
+    // No name: V8 gives the script its URL when it loads the code.
+    let Some(module) = modules::compile_text(tc, "", text, CompileOptions::EagerCompile) else {
+        return Err(RunError::Code(thrown!(tc)));
+    };
+    let code = module.get_unbound_module_script(tc).create_code_cache();
+    let code = code.ok_or_else(|| RunError::Code("V8 gives no code".to_owned()))?;
+    Ok(code.to_vec())
 }
 
 /// The address of `isolate`: V8 names an isolate with it when it posts a task.

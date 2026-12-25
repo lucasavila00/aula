@@ -2,6 +2,11 @@
 // benchmarks and the scripts run this file, and a release has it. Run the command again after a change of
 // a crate, of the player or of the JavaScript of aula.
 //
+// The program has the bytecode of its JavaScript, so a command does not compile the JavaScript when it starts.
+// `aula-compile` (crates/aula-cli/examples) makes it with the V8 of the target: V8 takes only the bytecode of its own library, and
+// that library is another one for each target. So the computer must start a program of the target. Linux cannot do it
+// for macOS: that program has no bytecode, and it compiles its JavaScript at each start.
+//
 // `pnpm build:aula <target>` builds it for that target of cargo and leaves it in `target/<target>/release/`
 // (pack-program.sh). On Linux, cargo-zigbuild and Zig build and sign the program for macOS
 // (.github/actions/macos-linker). The linker reads the names of the functions of each library of macOS: Zig
@@ -20,10 +25,14 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const target = process.argv[2] ?? PROGRAM_TARGET;
 const cross = target === "aarch64-apple-darwin" && process.platform !== "darwin";
 const env = cross ? { ...process.env, SDKROOT: path.join(root, "crates/aula-cli/macos-sdk") } : process.env;
-for (const [command, args] of [
+const crate = ["--release", "--locked", "-p", "aula-cli", "--target", target];
+const modules = ["run.js", "typescript.js"].map((name) => path.join(root, "crates/aula-cli/dist/dist/src", name));
+const commands: readonly (readonly [string, readonly string[]])[] = [
   ["pnpm", ["--silent", "build:bare"]],
-  ["cargo", [cross ? "zigbuild" : "build", "--release", "--locked", "-p", "aula-cli", "--target", target]],
-] as const) {
+  ...(cross ? [] : [["cargo", ["run", ...crate, "--example", "aula-compile", "--", ...modules]] as const]),
+  ["cargo", [cross ? "zigbuild" : "build", ...crate]],
+];
+for (const [command, args] of commands) {
   const { status, error } = spawnSync(command, args, { cwd: root, env, stdio: "inherit" });
   if (error != null) throw error;
   if (status !== 0) process.exit(status ?? 1);
