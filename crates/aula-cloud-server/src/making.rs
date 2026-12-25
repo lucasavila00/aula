@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::{fs, io};
 
 use aula_cloud_build::{Commit, Failure, Site, State, build, mix};
-use aula_contract::{BuildBuilt, Finding, MIX_FOLDER, MissingSpeech, SPEECH_FOLDER};
+use aula_contract::{BuildBuilt, BuildWarning, MIX_FOLDER, MissingSpeech, SPEECH_FOLDER};
 use sha2::{Digest as _, Sha256};
 use tokio::task::spawn_blocking;
 
@@ -24,7 +24,7 @@ pub async fn make(
     server: &Arc<Server>,
     order: &Order,
     steps: &mut Steps,
-    warnings: &mut Vec<Finding>,
+    warnings: &mut Vec<BuildWarning>,
 ) -> Result<End, Failure> {
     let work = server.files.work()?;
     let repository = server.settings.repositories.join(format!("{}.git", order.project.key()));

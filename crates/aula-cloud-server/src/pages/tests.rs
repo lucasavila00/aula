@@ -118,8 +118,8 @@ impl Install {
                      VALUES ('{name}', '{name}', '{name}@example.com') ON CONFLICT DO NOTHING;
                    INSERT INTO sign_ins (id, person, upstream, confirmed_at)
                      VALUES ({sign_in}, '{name}', '', 9000000000);
-                   INSERT INTO oauth_grants (id, client, redirect_uri, scope, code, code_used, code_ends)
-                     VALUES ({sign_in}, 'chat', '', '', '{name}', 1, 0);
+                   INSERT INTO oauth_grants (id, client, redirect_uri, scope, code_challenge, code, code_used, code_ends)
+                     VALUES ({sign_in}, 'chat', '', '', '', '{name}', 1, 0);
                    INSERT INTO oauth_tokens (id, "grant", expires_at)
                      VALUES ('{id}', {sign_in}, 9000000000);"#
             );

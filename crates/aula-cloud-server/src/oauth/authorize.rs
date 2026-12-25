@@ -63,7 +63,7 @@ struct Asked {
     redirect_uri: Url,
     scope: String,
     state: String,
-    code_challenge: Option<String>,
+    code_challenge: String,
 }
 
 /// The handle of a consent page.
@@ -180,7 +180,7 @@ fn asked(server: &Server, query: Option<&str>) -> Result<(Option<String>, Asked)
         redirect_uri,
         scope: value("scope").unwrap_or_default(),
         state: value("state").unwrap_or_default(),
-        code_challenge: value("code_challenge"),
+        code_challenge: value("code_challenge").unwrap_or_default(),
     };
     let wrong = if let Some(name) = again {
         Some(("invalid_request", format!("The parameter {name} must not be repeated")))
@@ -195,7 +195,7 @@ fn asked(server: &Server, query: Option<&str>) -> Result<(Option<String>, Asked)
     } else {
         match value("response_type").as_deref() {
             None => Some(("invalid_request", "response_type is required".to_owned())),
-            Some("code") => wrong_pkce(asked.code_challenge.as_deref(), method.as_deref())
+            Some("code") => wrong_pkce(&asked.code_challenge, method.as_deref())
                 .map(|reason| ("invalid_request", reason.to_owned())),
             Some(other) => {
                 let reason =
@@ -220,11 +220,11 @@ fn repeated(query: Option<&str>) -> Option<String> {
 
 /// Why the code challenge of a request (RFC 7636) is refused. A client with a secret needs one too
 /// (OAuth 2.1): the server gives no ID token, so there is no `nonce` in its place.
-fn wrong_pkce(challenge: Option<&str>, method: Option<&str>) -> Option<&'static str> {
+fn wrong_pkce(challenge: &str, method: Option<&str>) -> Option<&'static str> {
     match (challenge, method) {
-        (None, _) => Some("code_challenge is required: use PKCE with S256."),
-        (Some(_), Some("S256")) => None,
-        (Some(_), _) => Some("The plain PKCE method is not allowed. Use S256 instead."),
+        ("", _) => Some("code_challenge is required: use PKCE with S256."),
+        (_, Some("S256")) => None,
+        _ => Some("The plain PKCE method is not allowed. Use S256 instead."),
     }
 }
 

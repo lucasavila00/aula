@@ -388,7 +388,7 @@ pub struct BuildBuilt {
     /// The version of the aula CLI that wrote the file.
     pub aula: String,
     /// The warnings of the check. They do not stop a build.
-    pub warnings: Vec<Finding>,
+    pub warnings: Vec<BuildWarning>,
     /// The time of each part.
     pub times: BuildTimes,
     /// What the site lists.
@@ -415,7 +415,7 @@ pub struct BuildFailed {
     /// The errors. One or more.
     pub errors: Vec<Finding>,
     /// The warnings of the check.
-    pub warnings: Vec<Finding>,
+    pub warnings: Vec<BuildWarning>,
     /// The time of the check.
     pub times: CheckTimes,
 }
@@ -436,24 +436,39 @@ pub struct CheckTimes {
     pub check: u64,
 }
 
-/// An error or a warning, as `aula check` prints it.
+/// A warning of the check, as `aula check` prints it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct Finding {
-    /// The id of the video. `null`: the finding is of the repository.
+pub struct BuildWarning {
+    /// The id of the video. `null`: the warning is of the repository.
     pub video: Option<String>,
-    /// The number of the chapter; the title card is 0. `null`: the finding is of the video or of the
+    /// The number of the chapter; the title card is 0. `null`: the warning is of the video or of the
     /// repository.
     pub chapter_number: Option<u32>,
     /// What is wrong.
     pub message: String,
     /// How to correct it.
     pub fix: Option<String>,
-    /// The name of the rule of a warning. An error has none.
-    pub rule: Option<String>,
+    /// The name of the rule.
+    pub rule: String,
 }
 
-/// The text of a finding, as `aula build` writes it.
+/// An error, as `aula check` prints it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Finding {
+    /// The id of the video. `null`: the error is of the repository.
+    pub video: Option<String>,
+    /// The number of the chapter; the title card is 0. `null`: the error is of the video or of the
+    /// repository.
+    pub chapter_number: Option<u32>,
+    /// What is wrong.
+    pub message: String,
+    /// How to correct it.
+    pub fix: Option<String>,
+}
+
+/// The text of an error, as `aula build` writes it.
 impl fmt::Display for Finding {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match (&self.video, self.chapter_number) {
@@ -462,9 +477,6 @@ impl fmt::Display for Finding {
             (Some(video), Some(chapter)) => write!(f, "{video}, chapter {chapter}")?,
         }
         write!(f, ": {}", self.message)?;
-        if let Some(rule) = &self.rule {
-            write!(f, " ({rule})")?;
-        }
         match self.fix.as_deref() {
             None | Some("") => Ok(()),
             Some(fix) => write!(f, "\n  fix: {fix}"),

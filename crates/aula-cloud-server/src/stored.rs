@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::io::{self, BufReader};
 
 use aula_cloud_contract::BuildStep;
-use aula_contract::{BuildSite, BuildVideo, Finding, PrebuiltVideo, Snapshot, SnapshotVideo};
+use aula_contract::{BuildSite, BuildVideo, BuildWarning, PrebuiltVideo, Snapshot, SnapshotVideo};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -20,7 +20,7 @@ pub struct BuildResult {
     #[serde(flatten)]
     pub end: End,
     /// `warnings` of the metadata file. It is empty when the build has none.
-    pub warnings: Vec<Finding>,
+    pub warnings: Vec<BuildWarning>,
     /// The steps that ran, in order. A publish has none.
     pub steps: Vec<BuildStep>,
 }

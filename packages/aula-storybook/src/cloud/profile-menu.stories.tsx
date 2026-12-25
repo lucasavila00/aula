@@ -22,7 +22,7 @@ const data: TopBarProps["data"] = {
     version: "0.43.2",
     commit: { hash: HASH, href: `https://github.com/lucasavila00/aula/commit/${HASH}` },
   },
-  signIn: null,
+  signIn: "/login",
 };
 
 const meta = {

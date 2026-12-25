@@ -847,8 +847,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       gitOk(work, "commit", "-m", "two columns");
       gitOk(work, "push", "origin", "maria/two-columns");
       commits["maria/two-columns"] = gitOk(work, "rev-parse", "HEAD");
-      // The guard writes the head and an accepted build when git accepts the push: list shows
-      // the draft before the push event starts the Workflow.
+      // The server writes an accepted build when git accepts the push: list shows the draft before its
+      // build ends.
       expect(await listed("finance", "maria/two-columns")).toMatch(
         /^ {2}two columns \(maria\/two-columns\) @[0-9a-f]{40}: building: [a-zA-Z: ]+, \d+ s\n {4}draft page: \S+$/,
       );
@@ -2410,12 +2410,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The build 1 stopped in the middle: the server stopped during aula build. Its state is
       // `stopped`, with no site; the commit has no links until a build passes.
       const stoppedAt = new Date().toISOString();
+      const stoppedError =
+        "the build stopped before it ended: the server stopped (for example in a deploy). Retry the build.";
       await local.run(
-        `UPDATE builds SET state = 'stopped', site = NULL, error = 'the build failed: the server stopped', ended_at = '${stoppedAt}' WHERE id = '${financeId}@${carol}/1'`,
+        `UPDATE builds SET state = 'stopped', site = NULL, error = '${stoppedError}', ended_at = '${stoppedAt}' WHERE id = '${financeId}@${carol}/1'`,
       );
       const stoppedPage = await writerHtml(session, `/projects/finance/builds/${carol}/1`);
       expect(stoppedPage).toContain('"state":"stopped"');
-      expect(stoppedPage).toContain("the build failed: the server stopped");
+      expect(stoppedPage).toContain(stoppedError);
       // Retry on the build page starts a new build of the commit and shows its page.
       await page.goto(`${APP}/projects/finance/builds/${carol}/1`);
       const retryButton = page.getByRole("button", { name: "Retry", exact: true });
@@ -2441,7 +2443,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(/\/s\/([a-z2-7]+)\//.exec(frameAfter)?.[1]).toBe(String(after[1]?.site));
       const listLine = await listed("finance", "carol/columns");
       expect(listLine).toContain(`@${carol}: ${preview("carol/columns", "two-columns")}`);
-      expect(listLine).toContain(`build 1 stopped: the build failed: the server stopped (finance@${carol}/1)`);
+      expect(listLine).toContain(`build 1 stopped: ${stoppedError} (finance@${carol}/1)`);
       // The commit page lists both builds, newest first, and passed builds can be retried.
       await page.goto(`${APP}/projects/finance/commit/${carol}`);
       const builds = page.getByRole("region", { name: "Builds" });

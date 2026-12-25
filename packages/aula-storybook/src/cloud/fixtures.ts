@@ -315,7 +315,7 @@ const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): P
         href: "https://github.com/lucasavila00/aula/commit/0123456789abcdef0123456789abcdef01234567",
       },
     },
-    signIn: null,
+    signIn: "/login",
   },
 });
 
@@ -670,7 +670,10 @@ export const branchLongNames: BranchProps = {
 /** A draft whose build stopped: the cause is the install, and Retry builds it. */
 export const branchStopped: BranchProps = {
   ...branchTypicalWriter,
-  check: { state: "stopped", errors: "the build did not start: no push event came in 2 minutes. Retry the build." },
+  check: {
+    state: "stopped",
+    errors: "the build did not start: it waited 60 minutes for a free slot (buildsAtOnce). Retry the build.",
+  },
   builds: [
     buildRow(
       "demo-videos",
@@ -680,7 +683,7 @@ export const branchStopped: BranchProps = {
       "stopped",
       "3 min ago",
       null,
-      "the build did not start: no push event came in 2 minutes. Retry the build.",
+      "the build did not start: it waited 60 minutes for a free slot (buildsAtOnce). Retry the build.",
     ),
   ],
   videos: [],
@@ -1619,7 +1622,7 @@ export const videoOfPublic: VideoProps = {
 export const welcome: WelcomeProps = { signIn: "/login" };
 /** The page of that video for anyone with its link. */
 export const watchTypical: WatchProps = {
-  bar: { ...page(null).bar, user: null, level: null, codeMode: false, signIn: "/login" },
+  bar: { ...page(null).bar, user: null, level: null, codeMode: false },
   head: {
     title: videoTypical.title,
     description: "A bank pays you for your money. See what the catalog is, and how a video gets there.",

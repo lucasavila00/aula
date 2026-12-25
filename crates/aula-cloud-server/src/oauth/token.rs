@@ -166,7 +166,7 @@ async fn of_code(
     let verifier =
         verifier.ok_or_else(|| OAuthError::new("invalid_request", "code_verifier is required"))?;
     let challenge = BASE64_URL_SAFE_NO_PAD.encode(Sha256::digest(verifier));
-    if !is_verifier(verifier) || grant.code_challenge != Some(challenge) {
+    if !is_verifier(verifier) || grant.code_challenge != challenge {
         return refused("Invalid PKCE code_verifier");
     }
     // A client of OAuth 2.1 does not send it: PKCE is in its place.

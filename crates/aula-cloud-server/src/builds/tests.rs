@@ -161,8 +161,8 @@ impl Install {
         let rows = format!(
             r#"INSERT INTO sign_ins (id, person, upstream, confirmed_at, cookie)
                  VALUES ({BROWSER}, 'ana', '', 9000000000, '{ana}'), ({CHAT}, 'ana', '', 9000000000, NULL);
-               INSERT INTO oauth_grants (id, client, redirect_uri, scope, code, code_used, code_ends)
-                 VALUES ({CHAT}, 'chat', '', '', '', 1, 0);
+               INSERT INTO oauth_grants (id, client, redirect_uri, scope, code_challenge, code, code_used, code_ends)
+                 VALUES ({CHAT}, 'chat', '', '', '', '', 1, 0);
                INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES ('{ana}', {CHAT}, 9000000000);"#
         );
         let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
@@ -833,13 +833,13 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     let commit = install.push().await;
     let (key, id) = (install.build(&commit, 1).await, format!("finance@{commit}/1"));
     assert_eq!(install.ended(&key).await.0, "Passed");
-    // The result of a check with 61 warnings: one is of the repository, and has no rule.
+    // The result of a check with 61 warnings: one is of the repository.
     let warning = |video: &str, chapter: u32, rule: &str| json!({ "video": video, "chapterNumber": chapter, "message": "it is small", "fix": "make it larger", "rule": rule });
     let mut warnings: Vec<Value> = (1..=55).map(|n| warning("bonds", n, "layout-tiny")).collect();
     warnings.extend((1..=3).map(|n| warning("one", n, "slow-move")));
     warnings.extend((4..=5).map(|n| warning("one", n, "layout-tiny")));
     warnings.push(json!({
-        "video": null, "chapterNumber": null, "message": "it is old", "fix": null, "rule": null,
+        "video": null, "chapterNumber": null, "message": "it is old", "fix": null, "rule": "old-voice",
     }));
     let file = format!("files/builds/{}.json", key.key());
     let file = install.server.settings.builds.join(file);
@@ -874,7 +874,7 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
         of("bonds", "layout-tiny", 55),
         of("one", "slow-move", 3),
         of("one", "layout-tiny", 2),
-        { "video": null, "rule": null, "count": 1 },
+        { "video": null, "rule": "old-voice", "count": 1 },
     ]);
     let expected = json!({
         "build": id,

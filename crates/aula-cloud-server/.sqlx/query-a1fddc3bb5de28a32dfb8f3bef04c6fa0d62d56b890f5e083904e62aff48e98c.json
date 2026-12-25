@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: BuildId\", site AS \"site!\" FROM builds WHERE state = 'passed' AND site IS NOT NULL",
+  "query": "SELECT id AS \"id: BuildId\", site AS \"site!\" FROM builds WHERE state = 'passed'",
   "describe": {
     "columns": [
       {
@@ -34,5 +34,5 @@
       true
     ]
   },
-  "hash": "5def04554bba6e373067cb30c69084be83a4b1d5f96e8050574696bd476bb9b0"
+  "hash": "a1fddc3bb5de28a32dfb8f3bef04c6fa0d62d56b890f5e083904e62aff48e98c"
 }

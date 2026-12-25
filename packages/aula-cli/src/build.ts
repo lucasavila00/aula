@@ -33,6 +33,7 @@ import type { Capabilities } from "@beff/diy";
 import {
   type BuildMetadata,
   CONTRACT,
+  type BuildWarning,
   type Finding,
   HOST_FILE,
   PLAYER_FOLDER,
@@ -490,17 +491,23 @@ async function readSnapshot(capabilities: Capabilities<FsCapability>, file: stri
   return parsed.data;
 }
 
-/** The errors of the check as the metadata file writes them: an error has no rule. */
+/** The errors of the check as the metadata file writes them. */
 const buildErrors = (findings: readonly CheckFinding[]): Finding[] =>
   findings
     .filter(({ severity }) => severity === "error")
-    .map(({ video, chapter, message, fix }) => ({ video, chapterNumber: chapter, message, fix, rule: null }));
+    .map(({ video, chapter, message, fix }) => ({ video, chapterNumber: chapter, message, fix }));
 
 /** The warnings of the check as the metadata file writes them. */
-const buildWarnings = (findings: readonly CheckFinding[]): Finding[] =>
+const buildWarnings = (findings: readonly CheckFinding[]): BuildWarning[] =>
   findings
     .filter(({ severity }) => severity === "warning")
-    .map(({ video, chapter, message, fix, rule }) => ({ video, chapterNumber: chapter, message, fix, rule }));
+    .map(({ video, chapter, message, fix, rule }) => ({
+      video,
+      chapterNumber: chapter,
+      message,
+      fix,
+      rule: rule ?? fault(`the warning "${message}" has no rule`, "report it"),
+    }));
 
 /** Writes the metadata file of the contract. */
 async function writeMetadata(
@@ -566,7 +573,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   });
   if (built == null) {
     if (jsonMetadata != null)
-      return fail([{ video: null, chapterNumber: null, message: "the site failed", fix: null, rule: null }]);
+      return fail([{ video: null, chapterNumber: null, message: "the site failed", fix: null }]);
     return false;
   }
 
@@ -581,7 +588,6 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
           chapterNumber: null,
           message: `the thumbnail of ${video.id} cannot be drawn`,
           fix: "fix the thumbnail of the video",
-          rule: null,
         };
         if (jsonMetadata != null) return fail([missing]);
         capabilities.log.err(missing.message);

@@ -539,7 +539,7 @@ function Warnings({
             >
               {video ?? "the address"}
               {chapterNumber != null && `, chapter ${String(chapterNumber)}`}: {message}
-              {rule != null && ` (${rule})`}
+              {` (${rule})`}
               {fix != null && `\n  fix: ${fix}`}
             </li>
           ))}
@@ -2153,7 +2153,9 @@ export function ListedProject({
     <Shell capabilities={capabilities} bar={bar}>
       <PageHead head={head} />
       <PageHeader title={name} below={<ProjectCounts codeMode={false} address={address} counts={counts} />} />
-      {series.length > 0 && (
+      {series.length === 0 ? (
+        <Empty title="No video yet" description="Each published video of this project shows here." />
+      ) : (
         <div className={`overflow-hidden rounded-xl ${SURFACE}`}>
           <ListedRows capabilities={capabilities} project={project} headingLevel={2} />
         </div>

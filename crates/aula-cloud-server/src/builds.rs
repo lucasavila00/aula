@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use aula_cloud_build::State;
 use aula_cloud_contract::{Page, Warning};
-use aula_contract::Finding;
+use aula_contract::BuildWarning;
 use aula_git_server::CommitId;
 use serde_json::json;
 use tokio::sync::{OwnedSemaphorePermit, watch};
@@ -101,24 +101,24 @@ fn parts(name: &str) -> Option<(&str, &str, i64)> {
 
 /// The page at `cursor` of the warnings that have this video and this rule: `None` keeps each one.
 pub fn warnings(
-    warnings: &[Finding],
+    warnings: &[BuildWarning],
     video: Option<&str>,
     rule: Option<&str>,
     cursor: Option<&str>,
     size: usize,
 ) -> Result<Page<Warning>, String> {
-    let has = |value: &Option<String>, wanted: Option<&str>| {
-        wanted.is_none() || value.as_deref() == wanted
-    };
-    let kept = warnings.iter().filter(|one| has(&one.video, video) && has(&one.rule, rule));
+    let kept = warnings.iter().filter(|one| {
+        (video.is_none() || one.video.as_deref() == video)
+            && rule.is_none_or(|rule| one.rule == rule)
+    });
     page(cursor, size, kept.clone().count(), |range| {
         let shown = kept.skip(range.start).take(range.len());
         shown.cloned().map(warning).collect()
     })
 }
 
-fn warning(Finding { video, chapter_number, message, fix, rule }: Finding) -> Warning {
-    // A finding with no fix can have an empty text.
+fn warning(BuildWarning { video, chapter_number, message, fix, rule }: BuildWarning) -> Warning {
+    // A warning with no fix can have an empty text.
     Warning { video, chapter_number, message, fix: fix.filter(|fix| !fix.is_empty()), rule }
 }
 
@@ -268,7 +268,7 @@ pub async fn stop_unfinished(server: &Server) -> Result<(), Failure> {
         end(server, &id, stopped(why), Vec::new(), Steps::default()).await?;
     }
     let passed = sqlx::query!(
-        r#"SELECT id AS "id: BuildId", site AS "site!" FROM builds WHERE state = 'passed' AND site IS NOT NULL"#
+        r#"SELECT id AS "id: BuildId", site AS "site!" FROM builds WHERE state = 'passed'"#
     )
     .fetch_all(&server.database)
     .await?;
@@ -358,7 +358,7 @@ async fn work(
     server: &Arc<Server>,
     order: &Order,
     steps: &mut Steps,
-    warnings: &mut Vec<Finding>,
+    warnings: &mut Vec<BuildWarning>,
 ) -> End {
     let id = order.id();
     let (step, mut now) = watch::channel("");
@@ -396,7 +396,7 @@ async fn end(
     server: &Server,
     id: &BuildId,
     end: End,
-    warnings: Vec<Finding>,
+    warnings: Vec<BuildWarning>,
     steps: Steps,
 ) -> Result<(), Failure> {
     let result = BuildResult { end, warnings, steps: steps.end() };
@@ -409,25 +409,19 @@ async fn end(
     };
     let error = result.end.errors().map(|errors| errors.lines().next().unwrap_or_default());
     let warnings = i64::try_from(result.warnings.len())?;
-    let mut change = server.database.begin().await?;
-    let version = sqlx::query_scalar!(
-        r#"UPDATE builds SET state = ?1, site = ?2, error = ?3, warnings = ?5,
-             step = CASE ?1 WHEN 'passed' THEN NULL ELSE step END,
-             ended_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-           WHERE id = ?4 AND state IN ('accepted', 'queued', 'running')
-           RETURNING CASE branch WHEN 'main' THEN project END AS "project?: ProjectId""#,
+    sqlx::query!(
+        "UPDATE builds SET state = ?1, site = ?2, error = ?3, warnings = ?5,
+           step = CASE ?1 WHEN 'passed' THEN NULL ELSE step END,
+           ended_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = ?4 AND state IN ('accepted', 'queued', 'running')",
         state,
         site,
         error,
         id,
         warnings,
     )
-    .fetch_optional(&mut *change)
+    .execute(&server.database)
     .await?;
-    if let Some(project) = version.flatten() {
-        make_keys(&mut change, &project, &result.end).await?;
-    }
-    change.commit().await?;
     server.ended.notify_waiters();
     let log = json!({
         "message": "aula-cloud build ended",
