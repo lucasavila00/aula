@@ -49,7 +49,7 @@ impl GitBuild {
         Ok(heads.collect())
     }
 
-    /// Does what follows a branch that moved in git: writes its rows ([`GitBuild::copy_from_git`]), and then starts the
+    /// Does what follows a branch that moved in git: writes its rows (`copy_from_git`), and then starts the
     /// first build of a draft. An archived project gets the rows and no build.
     pub async fn follow(
         &self,
