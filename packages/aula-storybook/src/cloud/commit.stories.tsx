@@ -1,5 +1,5 @@
 // The Commit page of the aula-cloud web app, with the commits and the builds of builds.ts: one commit's message, author,
-// time and videos, and in code mode its builds with their Retry button and its code diff against its parent.
+// time and videos, and in code mode its parent, its builds with their Retry button and its code diff.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Commit } from "../../../aula-cloud-client/src/pages.tsx";
@@ -40,6 +40,7 @@ type Story = StoryObj<typeof meta>;
 export const Passed: Story = { args: commitPassed };
 /** The first commit of the project: each video is new. */
 export const ManyWarnings: Story = { args: commitManyWarnings };
+/** Two errors or more, in a draft that has a newer commit. */
 export const FailedInCheck: Story = { args: commitFailedInCheck };
 export const FailedInPackages: Story = { args: commitFailedInPackages };
 export const FailedInNarration: Story = { args: commitFailedInNarration };

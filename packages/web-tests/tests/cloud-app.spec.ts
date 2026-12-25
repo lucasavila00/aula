@@ -469,14 +469,14 @@ test("Show more adds the next commits below the list, and the URL stays", async 
       [history]: { component: "Commits", props: () => commitsMoreWriter },
       [more]: {
         component: "Commits",
-        props: () => ({ ...commitsMoreWriter, commits: [...commitsMoreWriter.commits, ...next], hasMore: false }),
+        props: () => ({ ...commitsMoreWriter, commits: [...commitsMoreWriter.commits, ...next] }),
         url: history,
       },
     },
     () => true,
   );
   await page.goto(new URL(history, server.url).href);
-  const rows = page.getByRole("list", { name: "Published versions" }).getByRole("listitem");
+  const rows = page.getByRole("table", { name: "Published versions" }).getByRole("row");
   await expect(rows).toHaveCount(next.length);
   const asked = page.waitForRequest((request) => request.url().endsWith(more));
   await page.getByRole("button", { name: "Show more", exact: true }).click();

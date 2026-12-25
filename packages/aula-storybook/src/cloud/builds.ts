@@ -882,7 +882,12 @@ const buildPage = (at: Place): BuildProps => attemptPage(at, at.commit.runs.leng
 const commitPage = ({ draft, commit }: Place): CommitProps => {
   const check = checkOf(commit);
   const isPassed = check?.state === "passed";
-  const builds = rowsOf(draft, commit);
+  const builds = rowsOf(draft, commit).map((build) => ({
+    ...build,
+    errors: commit.runs[build.n - 1]?.recorded?.errors ?? [],
+  }));
+  const parent = draft.commits[draft.commits.findIndex(({ hash }) => hash === commit.hash) - 1];
+  const newest = draft.commits.at(-1);
   return {
     bar: barBelow(draftLevel(draft)),
     head: headOf(commit.subject, PROJECT_NAME),
@@ -898,7 +903,9 @@ const commitPage = ({ draft, commit }: Place): CommitProps => {
       check,
       videos: isPassed ? linksAt(commit.hash) : [],
       builds,
+      parent: parent?.hash ?? (draft === firstVideos ? null : VERSION_3),
     },
+    newest: newest == null || newest.hash === commit.hash ? null : { commit: newest.hash, subject: newest.subject },
     changes: isPassed ? changesOf(draft, commit.hash) : null,
     base: baseOf(draft),
     info: isPassed ? INFO : null,
@@ -1054,7 +1061,11 @@ export const buildRunningPlain = plainBuild(buildPage(inCheck));
 
 export const commitPassed = commitPage(passedLast);
 export const commitManyWarnings = commitPage(manyWarnings);
-export const commitFailedInCheck = commitPage(failedInCheck);
+const failedPage = commitPage(failedInCheck);
+export const commitFailedInCheck: CommitProps = {
+  ...failedPage,
+  commit: { ...failedPage.commit, body: "The pictures of four chapters come in with their sentence, not before it." },
+};
 export const commitFailedInPackages = commitPage(failedInPackages);
 export const commitFailedInNarration = commitPage(failedInNarration);
 export const commitTooLong = commitPage(tooLong);
@@ -1182,8 +1193,9 @@ export const commitLongNames: CommitProps = {
     ...commitRetried.commit,
     subject: LONG_DRAFT,
     author: LONG_AUTHOR,
-    builds: commitRetried.commit.builds.map(longRow),
+    builds: commitRetried.commit.builds.map((build) => ({ ...longRow(build), person: LONG_AUTHOR })),
   },
+  newest: { commit: HEAD, subject: LONG_DRAFT },
 };
 const LONG_ROWS = ROWS.map((row) => ({ ...longRow(row), subject: LONG_DRAFT, person: LONG_AUTHOR }));
 export const allBuildsLongNames: BuildsProps = {

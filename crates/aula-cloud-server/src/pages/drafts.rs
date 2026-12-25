@@ -1,12 +1,12 @@
 //! The drafts of a project and their commits: the list, the page of a draft, the diff of a video of
-//! it, the history of a branch, and the page of a commit.
+//! it, the commits of a branch, and the page of a commit.
 
 use std::io;
 
 use aula_cloud_contract::{
-    BranchPath, BranchProps, BranchRow, BranchVideo, BranchVideoPath, BranchesProps, Check,
-    CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, DiffFromKind,
-    ProjectPath, TopBarDraft, TopBarLevel, VideoDiffProps,
+    BranchPath, BranchProps, BranchRow, BranchVideo, BranchVideoPath, BranchesProps, BuildState,
+    Check, CommitBuild, CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom,
+    DiffFromKind, ProjectPath, Squashed, TopBarDraft, TopBarLevel, VideoDiffProps,
 };
 use aula_git_server::{Commit, CommitId, DraftState, Version};
 use aula_inertia::{Reply, Request, redirect};
@@ -18,11 +18,12 @@ use super::view::{
     Project, View, drafts_href, head as titled, info, iso_time, links_of, missing, project_href,
     reading, relative_time, squashed_of, subject_and_body,
 };
+use crate::builds::errors;
 use crate::comments::DraftSaid;
 use crate::projects::Address;
 use crate::records::{Build, current, name_of, newest};
 
-/// The commits of the page of a history, and those that **Show more** adds.
+/// The commits of the page of the commits of a branch, and those that **Show more** adds.
 const COMMITS: usize = 30;
 
 pub fn draft_href(address: &Address, branch: &str) -> String {
@@ -245,7 +246,7 @@ pub async fn video(
     })
 }
 
-/// The history of a branch, newest first.
+/// The commits of a branch, newest first.
 pub async fn commits(
     _: WebApp,
     view: View,
@@ -256,7 +257,7 @@ pub async fn commits(
     commits_page(&view, &path, 0).await
 }
 
-/// The first commits of the history of a branch: `shown`, and the next ones.
+/// The first commits of a branch: `shown`, and the next ones.
 pub async fn commits_page(
     view: &View,
     path: &BranchPath,
@@ -269,13 +270,11 @@ pub async fn commits_page(
     }
     let count = shown.saturating_add(COMMITS);
     let versions = project.versions()?;
-    let mut log = reading(|| project.log(&path.branch, 0, count.saturating_add(1)))?;
-    let has_more = log.len() > count;
-    log.truncate(count);
+    let log = reading(|| project.log(&path.branch, 0, usize::MAX))?;
     let mut commits = Vec::new();
-    for commit in log {
+    for commit in log.iter().take(count) {
         let builds = server.builds_of(&project.id, commit.id.as_str()).await?;
-        commits.push(row_of(&commit, &versions, server.check(&builds)?));
+        commits.push(row_of(commit, &versions, server.check(&builds)?));
     }
     let name = server.branch_name(&project.id, &path.branch).await?;
     let title = match path.branch.as_str() {
@@ -290,7 +289,7 @@ pub async fn commits_page(
         project_name: project.name,
         branch: path.branch.clone(),
         commits,
-        has_more,
+        total: log.len(),
     })
 }
 
@@ -311,6 +310,16 @@ fn row_of(commit: &Commit, versions: &[Version], check: Option<Check>) -> Commit
         time: iso_time(commit.author.time),
         check,
     }
+}
+
+/// The newest commit of the draft `branch`, when it is not `commit`.
+fn newer(project: &Project, branch: &str, commit: &CommitId) -> io::Result<Option<Squashed>> {
+    let head = project.refs.branch(branch).filter(|head| branch != "main" && *head != commit);
+    let newest = head.map_or(Ok(None), |head| reading(|| project.commit(head)))?;
+    Ok(newest.map(|newest| Squashed {
+        commit: newest.id.to_string(),
+        subject: subject_and_body(&newest.message).0,
+    }))
 }
 
 /// A number of a link as a count: `None` when it is not one.
@@ -350,15 +359,23 @@ pub async fn commit(
     let changes = server.changes(&project, &base, said.as_ref(), id.as_str(), |_| None).await?;
     let videos = passed.iter().flat_map(|passed| &passed.site.videos);
     let row = row_of(&commit, &versions, server.check(&builds)?);
+    let mut attempts = Vec::new();
+    for (row, build) in View::rows_of(&project, &builds, &versions).into_iter().zip(&builds) {
+        let ended = build.state != BuildState::Passed && !build.is_active();
+        let errors = if ended { errors(build, server.result(build)?.as_ref()) } else { Vec::new() };
+        attempts.push(CommitBuild { build: row, errors });
+    }
     Ok(CommitProps {
         bar: view.bar_in_level(&project, level_of(&project, &branch, &name)),
         head: titled(&[&row.subject, &project.name]),
         name,
+        newest: newer(&project, &branch, &id)?,
         branch,
         commit: CommitDetail {
             commit: row,
+            parent: commit.parents.first().map(ToString::to_string),
             videos: links_of(server.videos(&project.address, videos, Some(id.as_str()))),
-            builds: View::rows_of(&project, &builds, &versions),
+            builds: attempts,
         },
         changes,
         base,

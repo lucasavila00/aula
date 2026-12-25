@@ -9,8 +9,9 @@ import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.
 import { FactsLine } from "./facts-line.tsx";
 import type { BuildsProps, ListedBuild, QueuedBuild } from "./generated/contract.ts";
 import { BranchRef, BuildState, CommitRef, StateIcon, stateText, WarningCount } from "./git-parts.tsx";
+import { LocalTime } from "./local-time.tsx";
 import { PageControls } from "./page-controls.tsx";
-import { actorOf, dayName, duration, hour, isActive, plural, shortTime } from "./page-texts.ts";
+import { actorOf, duration, isActive, plural } from "./page-texts.ts";
 import { ReloadWhileBuilding } from "./reload-while-building.tsx";
 
 /** How long a build ran, or runs or waits until now. */
@@ -29,8 +30,24 @@ export function BuildTime({
   );
 }
 
+/** When a build started, and who started it. */
+export function BuildStart({
+  capabilities,
+  build,
+}: {
+  readonly capabilities: Capabilities<CalendarCapability>;
+  readonly build: Pick<ListedBuild, "createdAt" | "person" | "platform">;
+}) {
+  return (
+    <>
+      <LocalTime capabilities={capabilities} time={build.createdAt} /> ·{" "}
+      <span className="inline-block max-w-full">{actorOf(build)}</span>
+    </>
+  );
+}
+
 /** The state in full, on a phone: the column has only its icon, and a build that waits has a place. */
-function PlaceOnPhone({ build: { state, place } }: { readonly build: Pick<ListedBuild, "state" | "place"> }) {
+export function PlaceOnPhone({ build: { state, place } }: { readonly build: Pick<ListedBuild, "state" | "place"> }) {
   return place == null ? null : (
     <span aria-hidden="true" className="hidden upto640:inline">
       {stateText(state, place)}
@@ -51,15 +68,7 @@ function BuildItem({
   const { address, commit, n, version, warningCount } = build;
   const link = { to: "/projects/{address}/builds/{commit}/{n}", params: { address, commit, n } } as const;
   const note = build.state === "running" ? build.step : build.error;
-  const local = capabilities.calendar.local(build.createdAt);
-  const start = (
-    <>
-      <time dateTime={build.createdAt} title={shortTime(build.createdAt)} className="whitespace-nowrap">
-        {dayName(local.slice(0, 10), capabilities.calendar.days())}, {hour(local)}
-      </time>{" "}
-      · <span className="inline-block max-w-full">{actorOf(build)}</span>
-    </>
-  );
+  const start = <BuildStart capabilities={capabilities} build={build} />;
   const time = <BuildTime build={build} />;
   const project = showProject && (
     <Link

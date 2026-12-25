@@ -52,37 +52,35 @@ export function PromptDialog({
   );
 }
 
-/** The action **Ask agent** of a comment or of a thread, with the dialog of its prompt. */
+/** The look of **Ask agent** at each place with text. */
+const PLACES = { page: "primary", card: "ghost" } as const;
+
+/** The action **Ask agent** of a comment, of a thread or of a build, with the dialog of its prompt. */
 export function AskAgent({
   capabilities,
   prompt,
+  place,
 }: {
   readonly capabilities: Capabilities<ClipboardCapability>;
   readonly prompt: PromptText;
+  /** The main action of a page, or an action in the head of a card. Null: an icon, on a message. */
+  readonly place?: keyof typeof PLACES | null | undefined;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <MessageAction icon={RobotIcon} name="Ask agent" onClick={() => setOpen(true)} />
-      <PromptDialog capabilities={capabilities} prompt={prompt} open={open} onOpenChange={setOpen} />
-    </>
-  );
-}
-
-/** The button **Ask agent**: the main action of a page, with the dialog of its prompt. */
-export function AskAgentButton({
-  capabilities,
-  prompt,
-}: {
-  readonly capabilities: Capabilities<ClipboardCapability>;
-  readonly prompt: PromptText;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button variant="primary" size="sm" icon={<RobotIcon size={14} />} onClick={() => setOpen(true)}>
-        Ask agent
-      </Button>
+      {place == null ? (
+        <MessageAction icon={RobotIcon} name="Ask agent" onClick={() => setOpen(true)} />
+      ) : (
+        <Button
+          variant={PLACES[place]}
+          size="sm"
+          icon={<RobotIcon size={14} aria-hidden="true" />}
+          onClick={() => setOpen(true)}
+        >
+          Ask agent
+        </Button>
+      )}
       <PromptDialog capabilities={capabilities} prompt={prompt} open={open} onOpenChange={setOpen} />
     </>
   );
