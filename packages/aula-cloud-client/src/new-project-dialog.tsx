@@ -8,17 +8,7 @@ import { type FormEvent, useId, useRef, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { projectErrorsParser } from "./generated/contract.ts";
-import { AddressField, addressStart, NameField } from "./project-fields.tsx";
-
-/** The address while a person types it: lowercase letters and digits with no accent, joined by `-`. */
-const typedAddress = (text: string): string =>
-  text
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-/, "")
-    .slice(0, 63);
+import { AddressField, addressStart, NameField, typedAddress } from "./project-fields.tsx";
 
 /** The address that a name gives. */
 const addressOf = (name: string): string => typedAddress(name).replace(/-$/, "");

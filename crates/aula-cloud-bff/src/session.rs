@@ -83,7 +83,7 @@ pub async fn callback(
         return oauth::callback(&server, &headers, query).await;
     };
     if let Some(error) = parameter(query, "error") {
-        let issuer = &server.settings.issuer;
+        let issuer = &server.settings.oidc_issuer_url;
         let reason = format!("the sign-in at {issuer} failed: {error}");
         return Ok(server.web_app.say(StatusCode::FORBIDDEN, &reason));
     }
@@ -177,7 +177,7 @@ fn set_cookie(
 ) -> Result<(), Failure> {
     let mut text =
         format!("{name}={value}; Path={path}; Max-Age={seconds}; HttpOnly; SameSite=Lax");
-    if server.settings.app.secure() {
+    if server.settings.app_url.secure() {
         text.write_str("; Secure")?;
     }
     headers.append(header::SET_COOKIE, HeaderValue::from_str(&text)?);

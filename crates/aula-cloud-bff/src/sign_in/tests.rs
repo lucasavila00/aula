@@ -253,7 +253,7 @@ async fn each_key_gets_each_answer_of_the_issuer() {
     let issuer = Provider::start().await;
     let install = start(&issuer).await;
     let server = &install.server;
-    let down = format!("{} is down: try again", server.settings.issuer);
+    let down = format!("{} is down: try again", server.settings.oidc_issuer_url);
     let log = "aula-cloud failed: its log has the error";
 
     for key in KEYS {
@@ -531,7 +531,7 @@ async fn only_a_sign_in_that_the_server_started_asks_the_issuer() {
 
     let done = open(server, &url, &login.cookies).await;
     let link = done.location.unwrap();
-    assert_eq!((link.path(), link.query()), ("/r/finance/bonds/", Some("at=loans.2")));
+    assert_eq!((link.path(), link.query()), ("/v/3q2-7wAAECk0NTY3ODkxMg", Some("at=loans.2")));
     assert_eq!(*issuer.asked.lock().unwrap(), 1);
 }
 
@@ -540,7 +540,7 @@ async fn each_step_says_to_try_again_when_the_issuer_is_down() {
     let issuer = Provider::start().await;
     let install = start(&issuer).await;
     let server = &install.server;
-    let again = format!("{} is down: try again", server.settings.issuer);
+    let again = format!("{} is down: try again", server.settings.oidc_issuer_url);
     let session = browser(server, "").await;
     let login = open(server, "/login", "").await;
     let client = register(server).await;
@@ -576,8 +576,9 @@ async fn each_step_says_to_try_again_when_the_issuer_is_down() {
     }
 
     // A wrong issuer in the settings is not down.
-    let wrong = format!("{}/wrong", server.settings.issuer);
-    let install = crate::pages::tests::Install::with(|settings| settings.issuer = wrong).await;
+    let wrong = format!("{}/wrong", server.settings.oidc_issuer_url);
+    let install =
+        crate::pages::tests::Install::with(|settings| settings.oidc_issuer_url = wrong).await;
     let failed = open(&install.server, "/login", "").await;
     assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
 }

@@ -7,7 +7,7 @@
 //! of the model. `aula_script::pace` cuts the audio to its sound and its margins. The equalizer of the voice
 //! (`aula_voice_tts::Engine::equalize`) is the last step: it does not change the cut or the times of the words.
 //!
-//! The predicted clock (`time`) is the same path with the duration predictor alone: no sound. A
+//! The predicted clock (`time`) is the same path up to the lengths of the tokens: no sound. A
 //! voice that reads text has no durations, so it gets its word starts from the speech of
 //! aula-voice (`warped`). The engine keeps the readings of a run: a text is read once for each language and
 //! lexicon.
@@ -233,7 +233,7 @@ pub(crate) fn speak(
     Ok(Ok(Speech { samples, words: sound.clock(&words, RATE).words }))
 }
 
-/// The clock of `sentence` with the duration predictor of `voice` alone, and the number of words that the
+/// The clock of `sentence` from the lengths of the tokens alone, and the number of words that the
 /// voice speaks: the sound of a sentence is from the start of its first sound token to the end of its last
 /// one.
 pub(crate) fn time(

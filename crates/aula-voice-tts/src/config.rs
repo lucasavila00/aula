@@ -10,8 +10,8 @@
 //! is an error too: a new setting of aula-voice can change the sound (as `source_fade` did,
 //! aula-voice PR #139), so the engine must learn it before it loads such a model.
 //!
-//! Three keys are not constants: the engine reads `g2p` ([`G2p`]), and two keys that a model can have:
-//! `prosody` and `durations` ([`Predictor`]) and `eq`, the equalizer of the voice ([`crate::eq`]).
+//! Two keys are not constants: the engine reads `g2p` ([`G2p`]), and `eq`, the equalizer of the voice
+//! ([`crate::eq`]), which a model can have.
 
 use aula_kernels::json::Value;
 use aula_kernels::transformer::HEADS;
@@ -23,7 +23,7 @@ use crate::model::{
 };
 use crate::weights::{
     ACOUSTIC_LAYERS, CHANNELS, ENCODER_LAYERS, FEEDFORWARD, HEAD, HEAD_INNER, HEAD_KERNEL, KERNEL,
-    PREDICTOR, PROSODY_LAYERS,
+    PROSODY_LAYERS,
 };
 
 /// The value of a key that the engine supports.
@@ -69,13 +69,16 @@ pub(crate) const SETTINGS: &[(&str, Setting)] = &[
     ("encoder_layers", Setting::Number(ENCODER_LAYERS as f64)),
     ("prosody_layers", Setting::Number(PROSODY_LAYERS as f64)),
     ("acoustic_layers", Setting::Number(ACOUSTIC_LAYERS as f64)),
-    ("predictor_channels", Setting::Number(PREDICTOR as f64)),
     ("head_channels", Setting::Number(HEAD as f64)),
     ("head_inner", Setting::Number(HEAD_INNER as f64)),
     ("head_kernel", Setting::Number(HEAD_KERNEL as f64)),
     ("f0_min", Setting::Number(F0_MIN as f64)),
     ("f0_max", Setting::Number(F0_MAX as f64)),
     ("pitch_reference_hz", Setting::Number(PITCH_REF as f64)),
+    // The networks that sample the lengths of the tokens, and the pitch, the voicing and the energy of the frames
+    // ([`crate::flow`]).
+    ("durations", Setting::Text("flow")),
+    ("prosody", Setting::Text("flow")),
     // The head: ConvNeXt with the STFT of a seeded harmonic source as input, and an aperiodic part.
     ("head", Setting::Text("convnext-src")),
     ("source_phase", Setting::Text("seeded")),
@@ -109,40 +112,6 @@ pub enum G2p {
 const G2PS: &[(&str, G2p)] =
     &[("aula-en", G2p::AulaEn), ("aula-pt", G2p::AulaPt), ("aula-es", G2p::AulaEs)];
 
-/// The keys of what gives the pitch, the voicing and the energy of a frame, and of what gives the length of a token
-/// ([`Predictor`]).
-const PROSODY: &str = "prosody";
-const DURATIONS: &str = "durations";
-
-/// What gives the pitch, the voicing and the energy of a frame, or the length of a token.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Predictor {
-    /// The average of the ways to say a text (`prosody_head`, `duration`). A model with no key has it.
-    #[default]
-    Average,
-    /// A network that makes one of the ways from noise ([`crate::flow`]): the value `"flow"`.
-    Flow,
-}
-
-/// The predictors of a model.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Predictors {
-    pub durations: Predictor,
-    pub prosody: Predictor,
-}
-
-/// The predictors of a model with these settings.
-pub(crate) fn predictors(settings: &Value) -> Result<Predictors, Error> {
-    let predictor = |key: &str| match settings.get(key) {
-        None => Ok(Predictor::Average),
-        Some(got) if got.as_str() == Some("flow") => Ok(Predictor::Flow),
-        Some(got) => Err(Error::new(format!(
-            "the model's config.json has {key} {got}; the engine has \"flow\", or no {key}"
-        ))),
-    };
-    Ok(Predictors { durations: predictor(DURATIONS)?, prosody: predictor(PROSODY)? })
-}
-
 /// The keys of `student_config` that do not change the engine's output: training settings, and settings that the weight file has in another form
 /// (`voiced_vowels` is the vowel table, `n_fft` is the window of the labels, not of the head).
 pub(crate) const NOT_USED: &[&str] = &[
@@ -158,6 +127,8 @@ pub(crate) const NOT_USED: &[&str] = &[
     "max_tokens",
     "n_fft",
     "n_mels",
+    // The channels of the duration predictor that a new voice has in its first training.
+    "predictor_channels",
     "speakers",
     "voiced_vowels",
 ];
@@ -167,7 +138,6 @@ pub(crate) const NOT_USED: &[&str] = &[
 pub(crate) struct Settings {
     /// The G2P whose phonemes the model reads.
     pub g2p: G2p,
-    pub predictors: Predictors,
     /// The equalizer of the voice: none = no filter.
     pub eq: Option<Equalizer>,
 }
@@ -184,8 +154,6 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
         SETTINGS.iter().any(|&(k, _)| k == key)
             || header.iter().any(|&(k, _)| k == key)
             || key == G2P
-            || key == PROSODY
-            || key == DURATIONS
             || key == EQ
             || NOT_USED.contains(&key)
     };
@@ -219,11 +187,7 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
         ))
     })?;
     let eq = settings.get(EQ).filter(|eq| **eq != Value::Null);
-    Ok(Settings {
-        g2p,
-        predictors: predictors(settings)?,
-        eq: eq.map(Equalizer::read).transpose()?,
-    })
+    Ok(Settings { g2p, eq: eq.map(Equalizer::read).transpose()? })
 }
 
 #[cfg(test)]
@@ -296,21 +260,6 @@ mod tests {
         assert_eq!(
             g2p(Some("\"other\"")).unwrap_err().to_string(),
             "the model's config.json has g2p \"other\"; the engine has \"aula-en\" or \"aula-pt\" or \"aula-es\""
-        );
-    }
-
-    #[test]
-    fn a_model_can_have_the_networks_that_sample() {
-        let got = |key, value| check(&with(key, value), 178, 8).map(|settings| settings.predictors);
-        let average = Predictors::default();
-        assert_eq!(got(PROSODY, None).unwrap(), average);
-        let pitch = Predictors { prosody: Predictor::Flow, ..average };
-        assert_eq!(got(PROSODY, Some("\"flow\"")).unwrap(), pitch);
-        let lengths = Predictors { durations: Predictor::Flow, ..average };
-        assert_eq!(got(DURATIONS, Some("\"flow\"")).unwrap(), lengths);
-        assert_eq!(
-            got(PROSODY, Some("\"other\"")).unwrap_err().to_string(),
-            "the model's config.json has prosody \"other\"; the engine has \"flow\", or no prosody"
         );
     }
 

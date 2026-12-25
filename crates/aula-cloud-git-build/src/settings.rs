@@ -15,17 +15,18 @@ use url::Url;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct File {
-    app: Url,
-    language: NarrationLanguage,
-    data: PathBuf,
-    database: Url,
+    app_url: Url,
+    video_language: NarrationLanguage,
+    data_folder: PathBuf,
+    database_url: Url,
     repositories_folder_name: String,
-    builds: PathBuf,
+    builds_folder: PathBuf,
     s3: Place,
-    speech: Url,
+    speech_server_url: Url,
     limits: Limits,
-    #[serde(default)]
-    sources: Sources,
+    /// Only the tests give one.
+    #[serde(default = "npm_registry")]
+    npm_registry_url: Url,
 }
 
 /// The limits of the builds.
@@ -38,41 +39,32 @@ pub struct Limits {
     pub builds_at_once: NonZeroU32,
 }
 
-/// The server of other people that a build downloads from. The tests have their own.
-#[derive(Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct Sources {
-    /// npm's registry. It ends with `/`.
-    pub npm: Url,
-}
-
-impl Default for Sources {
-    fn default() -> Self {
-        let npm = aula_cloud_build::REGISTRY;
-        Self { npm: Url::parse(npm).unwrap_or_else(|error| panic!("{npm}: {error}")) }
-    }
+/// npm's registry.
+fn npm_registry() -> Url {
+    let npm = aula_cloud_build::REGISTRY;
+    Url::parse(npm).unwrap_or_else(|error| panic!("{npm}: {error}"))
 }
 
 /// What the server reads of the install.
 pub struct Settings {
     /// The origin of the app: a push shows the page of its draft, and a build gets the CDN files from it.
-    pub app: Origin,
+    pub app_url: Origin,
     /// The language of the repositories that the app builds.
-    pub language: NarrationLanguage,
+    pub video_language: NarrationLanguage,
     /// The volume of the git repositories.
-    pub data: PathBuf,
+    pub data_folder: PathBuf,
     /// The database and the bucket.
     pub access: Access,
-    /// The path of the folder of the git repositories, in `data`.
+    /// The path of the folder of the git repositories, in `data_folder`.
     pub repositories: PathBuf,
     /// The volume of what only the builds use, and can make again: the speech and the aula programs.
-    pub builds: PathBuf,
+    pub builds_folder: PathBuf,
     /// The URL of the server that speaks the voices of Phonon (<https://github.com/lucasavila00/phonon-native-en>).
-    pub speech: Url,
+    pub speech_server_url: Url,
     /// The limits of the builds.
     pub limits: Limits,
-    /// The server of other people.
-    pub sources: Sources,
+    /// npm's registry. It ends with `/`.
+    pub npm_registry_url: Url,
 }
 
 impl Settings {
@@ -83,25 +75,25 @@ impl Settings {
     /// A setting is wrong or missing. The error says which one.
     pub fn read(path: &Path, variable: impl Fn(&str) -> Option<String>) -> Result<Self, Failure> {
         let file: File = read(path)?;
-        let app = Origin::of(&file.app)?;
-        check_language(path, file.language)?;
+        let app_url = Origin::of(&file.app_url)?;
+        check_language(path, file.video_language)?;
         let name = &file.repositories_folder_name;
         if Path::new(name).file_name() != Some(OsStr::new(name)) {
             let reason = format!(
-                "repositoriesFolderName is \"{name}\", but it must be one name in the folder of data, with no / and not \"..\""
+                "repositoriesFolderName is \"{name}\", but it must be one name in dataFolder, with no / and not \"..\""
             );
             return Err(wrong(path, reason));
         }
         Ok(Self {
-            app,
-            language: file.language,
-            repositories: file.data.join(name),
-            data: file.data,
-            access: Access::of(path, file.database, file.s3, &variable)?,
-            builds: file.builds,
-            speech: file.speech,
+            app_url,
+            video_language: file.video_language,
+            repositories: file.data_folder.join(name),
+            data_folder: file.data_folder,
+            access: Access::of(path, file.database_url, file.s3, &variable)?,
+            builds_folder: file.builds_folder,
+            speech_server_url: file.speech_server_url,
             limits: file.limits,
-            sources: file.sources,
+            npm_registry_url: file.npm_registry_url,
         })
     }
 }
@@ -133,7 +125,7 @@ mod tests {
         for other in ["postgres://aula:secret@postgres/aula-cloud", "file:///data/aula-cloud"] {
             let error = refused(&example.replace("postgres://aula@postgres/aula-cloud-054", other));
             let error = error.unwrap();
-            assert!(error.contains("database must be a URL such as"), "{error}");
+            assert!(error.contains("databaseUrl must be a URL such as"), "{error}");
         }
     }
 }

@@ -3,7 +3,7 @@
 
 use aula_cloud_contract::{
     ListedHomeProps, ListedPlaylist, ListedPlaylistProps, ListedProject, ListedProjectProps,
-    ListedVideo, Page, PageHead, SiteRoot, TopBarData, TopBarUp, WATCH,
+    ListedVideo, Page, PageHead, SiteRoot, TopBarData, TopBarUp,
 };
 use aula_cloud_store::projects::Project;
 use aula_inertia::{Reply, failure};
@@ -98,17 +98,13 @@ async fn listed_project(
     for (one, of_playlist) in site.playlists() {
         let mut videos = Vec::new();
         for video in of_playlist {
-            let id = &video.id;
-            let Some(link) = links.get(id) else {
-                return Err(format!("the published video {id} has no key").into());
-            };
             videos.push(ListedVideo {
-                video: id.clone(),
+                video: video.id.clone(),
                 title: video.title.clone(),
                 description: video.description.clone(),
                 chapters: video.chapters,
                 seconds: video.seconds,
-                link: WATCH.href(link, &()),
+                link: links.href(&video.id)?,
                 still: still_url(&project.address, video),
             });
         }

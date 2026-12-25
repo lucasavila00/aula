@@ -21,7 +21,6 @@ pub mod projects;
 pub mod tests;
 pub mod video;
 pub mod view;
-pub mod watch;
 
 use std::sync::Arc;
 
@@ -94,7 +93,7 @@ impl App for WebApp {
     }
 
     fn url(&self) -> &Url {
-        &self.server.settings.app.root
+        &self.server.settings.app_url.root
     }
 
     fn document(&self, page: &str) -> String {

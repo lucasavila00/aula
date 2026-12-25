@@ -1,5 +1,5 @@
-//! The kernels of the voice alone: the convolution over time and the duration predictor. The matrix
-//! product, the transformer stack and the other shared kernels live in `aula-kernels`.
+//! The kernel of the voice alone: the convolution over time. The matrix product, the transformer stack
+//! and the other shared kernels live in `aula-kernels`.
 //! Rows are time steps: x [rows, channels], row-major.
 //!
 //! Each output value follows the order of operations of ONNX Runtime 1.31.1 (MLAS, one thread,
@@ -14,12 +14,8 @@
 
 use std::alloc::Allocator;
 
-use aula_kernels::transformer::{empty, fill, linear, take};
-use aula_kernels::{
-    Arena, GemmScratch, fill_blocks, gelu, gemm, layer_norm_welford as layer_norm, pack, strides,
-};
-
-use crate::weights::{CHANNELS, PREDICTOR};
+use aula_kernels::transformer::take;
+use aula_kernels::{GemmScratch, fill_blocks, gemm, pack, strides};
 
 /// The weight of a convolution [kernel, in, out] in im2col order [in * kernel + kx, out], packed.
 pub fn im2col_weight(w: &[f32], kernel: usize, cin: usize, cout: usize) -> Vec<f32> {
@@ -118,62 +114,4 @@ pub fn conv_gemm<A: Allocator>(
         );
         start += sn;
     }
-}
-
-/// The work space of the duration predictor, sized in [`PredictorWork::reserve`].
-pub struct PredictorWork {
-    columns: Vec<f32, Arena>,
-    a: Vec<f32, Arena>,
-    b: Vec<f32, Arena>,
-}
-
-impl Default for PredictorWork {
-    fn default() -> Self {
-        Self { columns: empty(), a: empty(), b: empty() }
-    }
-}
-
-impl PredictorWork {
-    /// The floats it holds.
-    pub fn floats(&self) -> usize {
-        self.columns.capacity() + self.a.capacity() + self.b.capacity()
-    }
-
-    /// Bytes [`PredictorWork::reserve`] asks of the arena for `rows` time steps.
-    pub fn bytes_for(rows: usize) -> usize {
-        (rows * CHANNELS * 3 + 2 * rows * PREDICTOR) * 4 + 64
-    }
-
-    /// Sizes the buffers for `rows` time steps. The bytes come from `arena`.
-    pub fn reserve(&mut self, rows: usize, arena: &Arena) {
-        // The first convolution: kernel 3, `CHANNELS` inputs.
-        self.columns = fill(arena, rows * CHANNELS * 3);
-        self.a = fill(arena, rows * PREDICTOR);
-        self.b = fill(arena, rows * PREDICTOR);
-    }
-}
-
-/// The duration predictor: x [rows, CHANNELS] to y [rows, outputs]. `w`: its 10 tensors; `conv1` and
-/// `conv2` are its convolution weights in im2col order.
-pub fn predictor(
-    w: &[Vec<f32>],
-    conv1: &[f32],
-    conv2: &[f32],
-    x: &[f32],
-    rows: usize,
-    outputs: usize,
-    y: &mut [f32],
-    s: &mut PredictorWork,
-    scratch: &mut GemmScratch<Arena>,
-) {
-    const P: usize = PREDICTOR;
-    let ab = take(&mut s.a, rows * P);
-    conv(x, rows, CHANNELS, conv1, &w[1], P, 3, ab, &mut s.columns, scratch);
-    gelu(ab);
-    layer_norm(ab, rows, P, &w[2], &w[3]);
-    let bb = take(&mut s.b, rows * P);
-    conv(ab, rows, P, conv2, &w[5], P, 3, bb, &mut s.columns, scratch);
-    gelu(bb);
-    layer_norm(bb, rows, P, &w[6], &w[7]);
-    linear(bb, rows, P, &w[8], &w[9], outputs, y, false, scratch);
 }

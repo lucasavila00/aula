@@ -193,8 +193,8 @@ async fn close_fixed(
 }
 
 /// Makes the key of each video of a version that has none yet. `end` is the end of the build of the version. The
-/// transaction that publishes the version calls it, so each published video has a key, and it never changes. A key
-/// opens nothing while the project is private.
+/// transaction that publishes the version calls it, so each published video has a key, and it never changes. While
+/// the project is private, a key opens its video only for a person who is signed in.
 pub async fn make_keys(
     database: &mut PgConnection,
     project: &ProjectId,

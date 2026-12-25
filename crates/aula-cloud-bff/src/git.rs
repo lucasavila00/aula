@@ -55,7 +55,7 @@ pub async fn answer(app: WebApp, (): (), request: Request, _: FilePath) -> Respo
     let server = &app.server;
     let set_token = format!(
         "git config http.{}/git/.extraHeader \"Authorization: Bearer <the new token>\"",
-        server.settings.app.url
+        server.settings.app_url.url
     );
     let Ok(token) = token(request.headers()) else {
         return refuse(&format!(

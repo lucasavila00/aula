@@ -14,7 +14,7 @@ use axum::http::{HeaderMap, StatusCode};
 
 use super::listed::{home_page, project_page};
 use super::playlist::{playlist_href, playlists, share_of_page};
-use super::view::{Passed, View, head, project_href};
+use super::view::{Passed, View, head, project_href, published_videos};
 use super::{Visitor, WebApp};
 use crate::answer::Failure;
 use crate::comments::{ClosedOf, ClosedPage};
@@ -54,7 +54,7 @@ pub async fn videos(
             archived: project.archived,
         });
     }
-    let (bar, app) = (view.bar_of_home(), app.server.settings.app.url.clone());
+    let (bar, app) = (view.bar_of_home(), app.server.settings.app_url.url.clone());
     Ok(VideosProps { bar, head: head(&[]), app, connector: view.connector(), projects })
 }
 
@@ -115,7 +115,7 @@ pub async fn settings(
         bar: view.bar_of_project(&project),
         head: head(&["Settings", &project.name]),
         project: view.head_of(&project).await?,
-        app: app.server.settings.app.url.clone(),
+        app: app.server.settings.app_url.url.clone(),
     })
 }
 
@@ -166,17 +166,19 @@ async fn playlists_of(
         None => HashMap::new(),
     };
     let has_pages = !playlists(&site.site).is_empty();
-    let playlists = site.playlists().map(|(playlist, videos)| Playlist {
-        title: playlist.title.clone(),
-        link: has_pages.then(|| playlist_href(&project.address, None, &playlist.id)),
-        videos: server
-            .videos(&project.address, videos, None)
-            .into_iter()
-            .map(|video| PublishedVideo {
-                lost_comments: lost.get(&video.video).copied().unwrap_or_default(),
-                video,
-            })
-            .collect(),
-    });
-    Ok(Published { kind: kind_of(&site.site), playlists: playlists.collect() })
+    let links = server.links_of(&project.id).await?;
+    let mut shown = Vec::new();
+    for (playlist, videos) in site.playlists() {
+        let videos = published_videos(&project.address, videos, &links)?.into_iter();
+        let videos = videos.map(|video| PublishedVideo {
+            lost_comments: lost.get(&video.video).copied().unwrap_or_default(),
+            video,
+        });
+        shown.push(Playlist {
+            title: playlist.title.clone(),
+            link: has_pages.then(|| playlist_href(&project.address, None, &playlist.id)),
+            videos: videos.collect(),
+        });
+    }
+    Ok(Published { kind: kind_of(&site.site), playlists: shown })
 }

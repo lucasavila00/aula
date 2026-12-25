@@ -56,6 +56,7 @@ import {
   TIME,
   VIDEO,
   VIDEO_TITLE,
+  videoLinkOf,
 } from "./team.ts";
 import { finishedReview, review } from "./threads.ts";
 
@@ -227,9 +228,8 @@ const ONBOARDING: readonly StoryPlaylist[] = [
 ];
 
 const still = (id: string): string => playerFile(`thumbnails/${id}.png`);
-const videoLinkOf = (address: string, id: string): string => `/r/${address}/${id}/`;
 const videoLink = (id: string): string => videoLinkOf(ADDRESS, id);
-const draftLink = (id: string): string => `/r/${ADDRESS}/@${HEAD}/${id}/`;
+const draftLink = (id: string): string => `/projects/${ADDRESS}/commit/${HEAD}/videos/${id}`;
 
 /** The page of a playlist of a project. */
 const playlistHref = (address: string, playlist: string): string =>

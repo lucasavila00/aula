@@ -87,7 +87,7 @@ impl Store {
     ///
     /// One of the two does not open.
     pub async fn open(access: &Access) -> Result<Self, Failure> {
-        let database = database::open(&access.database, &access.password).await?;
+        let database = database::open(&access.database_url, &access.password).await?;
         Ok(Self { database, bucket: Bucket::open(&access.s3, &access.key).await? })
     }
 

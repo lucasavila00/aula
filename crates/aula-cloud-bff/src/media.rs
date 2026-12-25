@@ -211,7 +211,7 @@ async fn video_page(
     folder: &str,
     VideoPage { aula, page }: VideoPage,
 ) -> Result<Response, Failure> {
-    let start = FullStart { site: format!("{}{folder}", server.settings.app.url), page };
+    let start = FullStart { site: format!("{}{folder}", server.settings.app_url.url), page };
     let full = players::pages(&server.store.bucket, &aula).await?.full;
     let html = players::page(server, &aula, &full, "aula-full", &start).await?;
     let mut answer = html.into_response();
@@ -288,7 +288,7 @@ async fn host_data(server: &Server, id: &str, viewer: Viewer<'_>) -> Result<Resp
     .await?;
     let videos = videos.into_iter().map(|row| (row.video, row.player)).collect();
     let data = HostData {
-        app: server.settings.app.url.clone(),
+        app: server.settings.app_url.url.clone(),
         prebuilt: PrebuiltSite { videos, mix_folder: MIX_FOLDER.to_owned() },
         comment,
     };

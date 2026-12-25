@@ -15,7 +15,7 @@
 //! # The two volumes
 //!
 //! `data` has what nobody can make again: back it up with the database. `builds` has what a build can make again: it
-//! needs no backup. `database` and `repositoriesFolderName` are settings: with new names, the server starts with no data,
+//! needs no backup. `databaseUrl` and `repositoriesFolderName` are settings: with new names, the server starts with no data,
 //! and the old data stays.
 //!
 //! | Volume | Path | What it is |
@@ -31,7 +31,7 @@
 //! `s2s.rs` answers the frontend server. `project_git.rs` reads git, `pushes.rs` does what follows a push, and
 //! `drafts.rs` and `versions.rs` write the rows of a draft and of a publish. `queue.rs` runs the builds that wait: it
 //! reads the rows each second. `making.rs` makes one build, and `sites.rs` checks the kinds of its files, puts them in
-//! the bucket and writes its rows. The server that speaks the voices of Phonon is another program: `speech` of the
+//! the bucket and writes its rows. The server that speaks the voices of Phonon is another program: `speechServerUrl` of the
 //! settings has its URL.
 //!
 //! # Change a query
@@ -86,8 +86,8 @@ pub struct GitBuild {
     pub settings: Settings,
     /// The database and the bucket.
     store: Store,
-    /// The version of aula-cloud, for example `0.54.0`.
-    version: String,
+    /// The contract of the calls of this server.
+    contract: String,
     /// The token of the requests of the frontend server.
     token: String,
     /// The files that the builds keep for themselves.
@@ -117,29 +117,30 @@ impl GitBuild {
     /// # Errors
     ///
     /// The database or the bucket does not open, or another server uses the folder `data`.
-    pub async fn open(settings: Settings, version: String) -> Result<Arc<Self>, Failure> {
-        fs::create_dir_all(&settings.data)?;
-        let data_lock = lock(&settings.data)?;
+    pub async fn open(settings: Settings) -> Result<Arc<Self>, Failure> {
+        fs::create_dir_all(&settings.data_folder)?;
+        let data_lock = lock(&settings.data_folder)?;
         let store = Store::open(&settings.access).await?;
         let token = store.s2s_token().await?;
         write_limits(&store, settings.limits).await?;
-        let files = Files::open(&settings.builds)?;
+        let files = Files::open(&settings.builds_folder)?;
         fs::create_dir_all(&settings.repositories)?;
-        let repositories = Repositories::open(&settings.repositories, settings.app.root.clone())?;
-        let programs = settings.builds.join("programs");
+        let repositories =
+            Repositories::open(&settings.repositories, settings.app_url.root.clone())?;
+        let programs = settings.builds_folder.join("programs");
         fs::create_dir_all(&programs)?;
         let install = Install {
             http: aula_cloud_build::client().build()?,
-            registry: settings.sources.npm.clone(),
+            registry: settings.npm_registry_url.clone(),
             programs,
-            app: settings.app.root.clone(),
-            language: settings.language,
+            app: settings.app_url.root.clone(),
+            language: settings.video_language,
             limits: Limits { memory: MEMORY, time: TIME },
         };
         Ok(Arc::new(Self {
             settings,
             store,
-            version,
+            contract: aula_cloud_s2s_contract::contract(),
             token,
             files,
             git: ProjectGit::new(repositories.clone()),

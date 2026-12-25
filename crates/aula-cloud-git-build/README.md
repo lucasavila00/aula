@@ -19,7 +19,7 @@ setting. It listens on the port 8080. It ships only as a Docker image: `pnpm bui
 ## The two volumes
 
 `data` has what nobody can make again: back it up with the database. `builds` has what a build can make again: it
-needs no backup. `database` and `repositoriesFolderName` are settings: with new names, the server starts with no data,
+needs no backup. `databaseUrl` and `repositoriesFolderName` are settings: with new names, the server starts with no data,
 and the old data stays.
 
 | Volume | Path | What it is |
@@ -35,7 +35,7 @@ and the old data stays.
 `s2s.rs` answers the frontend server. `project_git.rs` reads git, `pushes.rs` does what follows a push, and
 `drafts.rs` and `versions.rs` write the rows of a draft and of a publish. `queue.rs` runs the builds that wait: it
 reads the rows each second. `making.rs` makes one build, and `sites.rs` checks the kinds of its files, puts them in
-the bucket and writes its rows. The server that speaks the voices of Phonon is another program: `speech` of the
+the bucket and writes its rows. The server that speaks the voices of Phonon is another program: `speechServerUrl` of the
 settings has its URL.
 
 ## Change a query

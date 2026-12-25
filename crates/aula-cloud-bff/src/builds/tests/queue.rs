@@ -15,7 +15,7 @@ use tokio::net::TcpListener;
 use tokio::time::sleep;
 use url::Url;
 
-use super::support::{processes, until, version, video};
+use super::support::{processes, until, video};
 use super::{Install, git_settings};
 use crate::builds::{move_to_top, restart, stop};
 use crate::pages::tests::ana;
@@ -53,7 +53,7 @@ impl Install {
     /// Another git + build server. The one of the test gives it the lock of `data`, and then its queue must not run.
     fn other_server(&self) -> Other {
         self.git_build._data_lock.unlock().unwrap();
-        let port = self.server.settings.app.root.port().unwrap();
+        let port = self.server.settings.app_url.root.port().unwrap();
         let database = self.databases.url("052");
         let fakes = &self.fakes.install.app;
         let install = (self.fakes.at(""), fakes, port, database, &self.bucket.0);
@@ -76,7 +76,7 @@ impl Install {
 
     /// How many sentences the store has.
     fn stored(&self) -> usize {
-        let stored = self.git_build.settings.builds.join("files/aula-speech");
+        let stored = self.git_build.settings.builds_folder.join("files/aula-speech");
         fs::read_dir(stored).map_or(0, Iterator::count)
     }
 
@@ -109,7 +109,7 @@ impl Install {
 
     /// The folder of the work folders.
     fn work(&self) -> PathBuf {
-        self.git_build.settings.builds.join("tmp").canonicalize().unwrap()
+        self.git_build.settings.builds_folder.join("tmp").canonicalize().unwrap()
     }
 
     /// Waits until the build `n` of `commit` runs the code of its video.
@@ -152,7 +152,7 @@ async fn a_server_to_stop() {
     // The test asks it nothing: it makes the builds.
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let settings = git_settings(&folder, &fakes, 4, "052", port, database, &bucket);
-    let server = GitBuild::open(settings, version()).await.unwrap();
+    let server = GitBuild::open(settings).await.unwrap();
     serve(&server, listener).await.unwrap();
 }
 
