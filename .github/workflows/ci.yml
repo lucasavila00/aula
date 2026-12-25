@@ -132,7 +132,7 @@ jobs:
       - run: |
           pnpm build:cloud-servers
           echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
-        timeout-minutes: 7
+        timeout-minutes: 10
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: cloud-servers
