@@ -70,11 +70,12 @@ export interface WeightOptions {
   durationBias?: number | null | undefined;
 }
 
-/** The `student_config` of a model that fits the engine: that of aula-voice v0.0.1-george's
- * config.json, with a G2P (`STUDENT_CONFIG` of crates/aula-voice-tts/src/weights.rs). */
+/** The `student_config` of a model that fits the engine: `STUDENT_CONFIG` of
+ * crates/aula-voice-tts/src/weights.rs. */
 export const STUDENT_CONFIG: Readonly<Record<string, unknown>> = {
   acoustic_layers: 5,
   aperiodic_bias: -3.0,
+  breath_noise: true,
   channels: 192,
   context: false,
   dropout: 0.1,
@@ -108,6 +109,7 @@ export const STUDENT_CONFIG: Readonly<Record<string, unknown>> = {
   source_fade: 1.0,
   source_phase: "seeded",
   speakers: ["UK_George"],
+  unvoiced_noise: 4000.0,
   vocab_size: 178,
   voiced_vowels: false,
 };

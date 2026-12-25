@@ -4,7 +4,6 @@
 use aula_kernels::transformer::{BLOCK_TENSORS, StackWork, depthwise, fill, linear, stack, take};
 use aula_kernels::{Arena, exp, fill_blocks, gelu, gemm, layer_norm_welford as layer_norm, pack};
 
-use crate::config::NoiseRule;
 use crate::fft::Plan;
 use crate::kernels::{PredictorWork, conv, im2col_weight, predictor};
 use crate::movement::{self, Movement};
@@ -77,9 +76,8 @@ const _: () = {
     let edge = SOURCE_TOP * FFT as f64 + 2.0;
     assert!(INPUT_BAND_FROM as f64 > edge && (INPUT_BAND_FROM - 1) as f64 <= edge);
 };
-/// The noise rule of the head, in Hz (`unvoiced_noise` of config.json; a model has it or not): in
-/// a frame with voicing 0, the bins above this frequency are the noise in time only, at the level
-/// of the two parts together.
+/// The noise rule of the head, in Hz (`unvoiced_noise` of config.json): in a frame with voicing 0,
+/// the bins above this frequency are the noise in time only, at the level of the two parts together.
 pub(crate) const UNVOICED_NOISE: f64 = 4000.0;
 /// The first bin above UNVOICED_NOISE.
 const NOISE_FROM: usize = 101;
@@ -89,8 +87,8 @@ const _: () = {
     assert!((NOISE_FROM - 1) as f64 * hz <= UNVOICED_NOISE);
 };
 /// A breath is an unvoiced frame with an energy more than this below that of the loudest frame of the
-/// call: 30 dB in the units of the energy of the condition (aula-voice `model.BREATH_BELOW`). With the
-/// rule of a breath (`breath_noise` of config.json; a model has it or not), all its bins are the noise.
+/// call: 30 dB in the units of the energy of the condition (aula-voice `model.BREATH_BELOW`). All
+/// its bins are the noise (`breath_noise` of config.json).
 const BREATH_BELOW: f32 = 1.75;
 
 /// The model's `speed` input: always 1: the durations as the model predicts them. The engine gives no
@@ -283,7 +281,6 @@ pub struct Model {
     pub vocab: usize,
     pub voices: usize,
     head_blocks: usize,
-    noise_rule: NoiseRule,
     /// The rule of the movement of the envelope; a model has it or not.
     movement: Option<Movement>,
     t: Vec<Vec<f32>>,
@@ -408,7 +405,6 @@ impl Model {
             vocab: w.vocab,
             voices: w.voices,
             head_blocks: w.head_blocks,
-            noise_rule: w.noise_rule,
             movement: w.envelope_movement.map(Movement::new),
             t,
             l,
@@ -793,10 +789,12 @@ impl Model {
             let noise = &s.noise[..2 * BINS];
             let change = self.movement.as_ref().map(|_| s.movement.frame(t));
             let unvoiced = s.condition[3 * t + 1] < 0.5;
-            let noise_from = match self.noise_rule {
-                NoiseRule::UnvoicedAndBreath if unvoiced && s.condition[3 * t + 2] < quiet => 0,
-                NoiseRule::Unvoiced | NoiseRule::UnvoicedAndBreath if unvoiced => NOISE_FROM,
-                _ => BINS,
+            let noise_from = if !unvoiced {
+                BINS
+            } else if s.condition[3 * t + 2] < quiet {
+                0
+            } else {
+                NOISE_FROM
             };
             for k in 0..BINS {
                 let change = change.map_or(0.0, |change| change[k]);
@@ -925,12 +923,11 @@ mod tests {
     }
 
     /// A model with no head blocks and weights of 0.
-    fn empty_model(noise_rule: NoiseRule) -> Model {
+    fn empty_model() -> Model {
         let weights = crate::weights::Weights {
             vocab: 1,
             voices: 1,
             head_blocks: 0,
-            noise_rule,
             envelope_movement: None,
             g2p: crate::G2p::AulaEn,
             tensors: tensor_list(1, 1, 0)
@@ -942,7 +939,7 @@ mod tests {
     }
 
     fn time_noise_rows(frames: usize) -> Vec<Vec<f32>> {
-        let model = empty_model(NoiseRule::None);
+        let model = empty_model();
         let mut s = Scratch::default();
         (0..frames)
             .map(|t| {
@@ -981,46 +978,42 @@ mod tests {
         assert!((power - 1.0).abs() < 0.02, "mean power {power}");
     }
 
-    /// aula-voice's rules `Config.unvoiced_noise` and `Config.breath_noise`: only the highs of the
-    /// unvoiced frames change, and all of the quiet ones. There each bin is the noise at the level
-    /// of the harmonic and the aperiodic part together.
+    /// aula-voice's rules `Config.unvoiced_noise` and `Config.breath_noise`: the highs of the unvoiced
+    /// frames, and all of the quiet ones, are the noise at the level of the harmonic and the aperiodic
+    /// part together. Each other bin is that of a voiced frame.
     #[test]
-    fn the_noise_rule_changes_only_the_bins_above_the_limit_of_the_frame() {
+    fn the_noise_rule_sets_only_the_bins_above_the_limit_of_the_frame() {
         const FRAMES: usize = 6;
         // The voicing and the energy of each frame. The loudest frame is not the first one.
         let frame: [(f32, f32); FRAMES] =
             [(0.0, -1.0), (1.0, 1.0), (0.0, 0.0), (0.0, -0.76), (0.0, -0.74), (1.0, -1.0)];
         let mut s = Scratch {
-            condition: frame.iter().flat_map(|&(voiced, energy)| [0.0, voiced, energy]).collect(),
             head_out: (0..FRAMES * BINS3).map(|i| (i % 7) as f32 / 2.0 - 1.5).collect(),
             source_phasor: vec![0.6; FRAMES * 2 * BINS],
             ..Scratch::default()
         };
-        let mut spectrum = |rule: NoiseRule| {
-            empty_model(rule).combine(FRAMES, &mut s);
+        let mut spectrum = |frames: [(f32, f32); FRAMES]| {
+            s.condition =
+                frames.iter().flat_map(|&(voiced, energy)| [0.0, voiced, energy]).collect();
+            empty_model().combine(FRAMES, &mut s);
             s.complex.clone()
         };
-        let plain = spectrum(NoiseRule::None);
-        let unvoiced = spectrum(NoiseRule::Unvoiced);
-        let breath = spectrum(NoiseRule::UnvoicedAndBreath);
+        let voiced = spectrum(frame.map(|(_, energy)| (1.0, energy)));
+        let got = spectrum(frame);
         let noise = time_noise_rows(FRAMES);
         let (all, none, high) = (-1.0, f64::INFINITY, UNVOICED_NOISE);
-        for (rule, limits) in [
-            (unvoiced, [high, none, high, high, high, none]),
-            (breath, [all, none, high, all, high, none]),
-        ] {
-            for (t, row) in noise.iter().enumerate() {
-                for (i, &value) in row.iter().enumerate() {
-                    let (at, k) = (t * 2 * BINS + i, i % BINS);
-                    if k as f64 * SAMPLE_RATE / FFT as f64 <= limits[t] {
-                        assert_eq!(rule[at].to_bits(), plain[at].to_bits(), "frame {t} bin {k}");
-                        continue;
-                    }
-                    let log = |part: usize| s.head_out[t * BINS3 + part * BINS + k] as f64;
-                    let level = ((2.0 * log(0)).exp() + (2.0 * log(2)).exp()).sqrt();
-                    let want = level * value as f64;
-                    assert!((rule[at] as f64 - want).abs() < 1e-5, "frame {t} bin {k}");
+        let limits = [all, none, high, all, high, none];
+        for (t, row) in noise.iter().enumerate() {
+            for (i, &value) in row.iter().enumerate() {
+                let (at, k) = (t * 2 * BINS + i, i % BINS);
+                if k as f64 * SAMPLE_RATE / FFT as f64 <= limits[t] {
+                    assert_eq!(got[at].to_bits(), voiced[at].to_bits(), "frame {t} bin {k}");
+                    continue;
                 }
+                let log = |part: usize| s.head_out[t * BINS3 + part * BINS + k] as f64;
+                let level = ((2.0 * log(0)).exp() + (2.0 * log(2)).exp()).sqrt();
+                let want = level * value as f64;
+                assert!((got[at] as f64 - want).abs() < 1e-5, "frame {t} bin {k}");
             }
         }
     }
