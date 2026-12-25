@@ -1128,7 +1128,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     passed with 2 warnings: call warnings with this build id, correct them, and push again
     draft page: `);
     const warnedBuild = `finance@${commits["warned"] ?? ""}/1`;
-    const slow = { chapterNumber: 1, message: "part 1 is slow", fix: "say it in fewer words", rule: "test-pace" };
+    const slow = {
+      chapterNumber: 1,
+      message: "part 1 is slow",
+      fix: "say it in fewer words",
+      rule: "test-pace",
+      file: expect.stringMatching(/\.ts$/),
+      line: expect.any(Number),
+    };
     expect(JSON.parse((await tool(bearer, "warnings", { build: warnedBuild })).text)).toEqual({
       build: warnedBuild,
       summary: [
