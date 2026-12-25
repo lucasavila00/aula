@@ -100,6 +100,7 @@ The setting is off at first, and the app keeps it for each person. In a chat, a 
 
 - Each page has the mark **Archived**, and no control that changes the project. There is no tab **Settings**.
 - Each write is refused: a push, a publish, a retry, a comment, a thread and a change of a name or a setting. A clone is refused too, because it is the start of a push.
+- An action of the web app and an MCP tool give a person who reads the project the reason: it is archived. Each other person gets the answer of an address with no project. Only the MCP tool `remote`, which makes a project, says that the address is taken.
 - The level is read with each request. A person who is not an admin any more reads nothing at the next one, also in a page and in a card that are open.
 
 A read for a person takes a `Reader`, and only the person makes it. A write takes an `Unarchived` project, so a write to an archived project does not compile. [`projects.rs`](../../crates/aula-cloud-server/src/projects.rs) has the two.

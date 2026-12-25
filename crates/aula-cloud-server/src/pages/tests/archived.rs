@@ -7,6 +7,7 @@ use super::*;
 const VIDEO: &str = "/r/finance/bonds/";
 const DRAFT: &str = "ana/more-bonds";
 const ARCHIVED: &str = "the project finance is archived";
+const NO_PROJECT: &str = "there is no project finance";
 const NO_FRAME: &str = "sign in to watch this video\n";
 const NO_CARD: &str = "this card link is not valid or has expired\n";
 
@@ -51,10 +52,25 @@ impl Install {
         assert_eq!(shown, (StatusCode::SEE_OTHER, json!("/")));
     }
 
+    /// Bruno gets the answer of a project that does not exist.
+    async fn no_project_for_bruno(&self, tool: &str, input: &Value) {
+        let refused = self.tool_of("bruno", tool, input.clone()).await;
+        assert_eq!(refused["isError"], true, "{tool}");
+        assert!(text_of(&refused).contains(NO_PROJECT), "{tool}: {refused}");
+        let missing = self.tool_of("bruno", tool, no_address(input)).await;
+        assert_eq!(missing["isError"], true, "{tool}");
+        assert_eq!(text_of(&refused), text_of(&missing).replace("missing", "finance"), "{tool}");
+    }
+
     async fn archive(&self) {
         let archived = self.act("project/archive", json!({ "address": "finance" })).await;
         assert_eq!(archived, (StatusCode::SEE_OTHER, json!("/")));
     }
+}
+
+/// `input` with an address that no project has.
+fn no_address(input: &Value) -> Value {
+    serde_json::from_str(&input.to_string().replace("finance", "missing")).unwrap()
 }
 
 fn text_of(answer: &Value) -> &str {
@@ -93,7 +109,8 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
                 let none = install.sees(person, "/stills/finance/none.png").await;
                 assert_eq!((answer.body, answer.headers), (none.body, none.headers), "{path}");
             } else if path.starts_with("/api/") {
-                assert_eq!(answer.body, "not found\n", "{path}");
+                let ghost = install.sees(person, &path.replace("finance", "missing")).await;
+                assert_eq!(answer, ghost, "{path}");
             }
         }
         let gone = install.sees(person, VIDEO).await;
@@ -142,8 +159,14 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
 
     // A person with no sign-in sees no project, whatever the setting of Ana is. (`closed` compares with a project
     // that does not exist.)
-    for path in paths.iter().filter(|path| !path.starts_with("/api/")) {
-        install.closed(path).await;
+    for path in &paths {
+        if path.starts_with("/api/") {
+            let answer = install.sees("nobody", path).await;
+            let ghost = install.sees("nobody", &path.replace("finance", "missing")).await;
+            assert_eq!((answer.status, &answer), (StatusCode::UNAUTHORIZED, &ghost), "{path}");
+        } else {
+            install.closed(path).await;
+        }
     }
 }
 
@@ -209,6 +232,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     let finance = Finance::new().await;
     let install = &finance.install;
     install.agent().await;
+    install.sign_in("bruno").await;
     install.create("other").await;
     let on_draft = json!({ "address": "finance", "branch": DRAFT });
     let of_project = json!({ "address": "finance" });
@@ -251,9 +275,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     for (tool, input) in reads {
         let read = install.tool(tool, input.clone()).await;
         assert_ne!(read["isError"], true, "{tool}: {read}");
-        let refused = install.tool_of("bruno", tool, input).await;
-        assert_eq!(refused["isError"], true, "{tool}");
-        assert!(text_of(&refused).contains(ARCHIVED), "{tool}: {refused}");
+        install.no_project_for_bruno(tool, &input).await;
         if tool == "show" {
             let lines = text_of(&read);
             assert_eq!(lines.matches("(finance, archived").count(), 2, "{lines}");
@@ -282,10 +304,17 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         ("archive", json!({ "address": "finance", "id": comment })),
     ];
     for (tool, input) in writes {
-        for person in ["ana", "bruno"] {
-            let refused = install.tool_of(person, tool, input.clone()).await;
-            assert_eq!(refused["isError"], true, "{tool}");
-            assert!(text_of(&refused).contains(ARCHIVED), "{tool}: {refused}");
+        let refused = install.tool(tool, input.clone()).await;
+        assert_eq!(refused["isError"], true, "{tool}");
+        assert!(text_of(&refused).contains(ARCHIVED), "{tool}: {refused}");
+        if tool == "remote" {
+            // For an address with no project, it makes one.
+            let taken = install.tool_of("bruno", tool, input).await;
+            assert_eq!(taken["isError"], true);
+            let why = "the address finance is taken: call remote with another address";
+            assert_eq!(text_of(&taken), why);
+        } else {
+            install.no_project_for_bruno(tool, &input).await;
         }
     }
 
@@ -339,19 +368,28 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     all.sort_unstable();
     assert_eq!(known, all);
     let heads = install.git(&["ls-remote", "origin"]);
-    for (action, body) in writes {
-        let (status, page) = install.act(action, body).await;
-        let why = &page["props"]["message"];
-        let expected = match action {
-            "build/retry" => (StatusCode::NOT_FOUND, json!("not found")),
-            // The page of the refusal has the text beside the threads.
-            "thread/start" | "thread/write" => {
-                assert!(page.to_string().contains(ARCHIVED), "{action}: {page}");
-                continue;
-            }
-            _ => (StatusCode::FORBIDDEN, json!(ARCHIVED)),
-        };
-        assert_eq!((status, why.clone()), expected, "{action}: {page}");
+    let answer = async |person: &str, action: &str, body: &Value| {
+        let (status, page) = install.act_of(person, action, body.clone()).await;
+        (status, page["props"]["message"].clone())
+    };
+    let is_archived = (StatusCode::FORBIDDEN, json!(ARCHIVED));
+    let no_project = (StatusCode::NOT_FOUND, json!(NO_PROJECT));
+    for (action, body) in &writes {
+        assert_eq!(answer("ana", action, body).await, is_archived, "{action}");
+        let of_bruno = answer("bruno", action, body).await;
+        if ["project/archive", "project/visibility"].contains(action) {
+            // Only an admin can, in each project.
+            assert_eq!(of_bruno, answer("bruno", action, &no_address(body)).await, "{action}");
+            continue;
+        }
+        assert_eq!(of_bruno, no_project, "{action}");
+        let (status, why) = answer("bruno", action, &no_address(body)).await;
+        let why = why.as_str().unwrap().replace("missing", "finance");
+        assert_eq!((status, json!(why)), no_project, "{action}");
+    }
+    install.show_archived(false).await;
+    for (action, body) in &writes {
+        assert_eq!(answer("ana", action, body).await, no_project, "{action}");
     }
     assert_eq!(install.git(&["ls-remote", "origin"]), heads);
     // `starts` counts the calls of the tools.

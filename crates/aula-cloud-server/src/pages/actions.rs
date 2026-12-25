@@ -29,7 +29,7 @@ use crate::answer::Failure;
 use crate::builds::{self, Cause, Refused};
 use crate::comments::{ClosedPage, NewComment};
 use crate::levels::Allowed;
-use crate::projects::{Address, Closed, ProjectId, Unarchived};
+use crate::projects::{Address, Owner, ProjectId};
 use crate::records::{Build, clean_name, current, newest};
 use crate::server::Server;
 use crate::threads::Write;
@@ -47,11 +47,11 @@ async fn project_errors(
 ) -> Result<ProjectErrors, Failure> {
     let address = match address {
         None => Some("Type an address with 1 to 63 letters, digits and hyphens."),
-        Some(address) => match server.unarchived(address.as_str()).await? {
-            Err(Closed::Missing) => None,
-            Err(Closed::Archived) => Some("An archived project has this address. Change it."),
-            Ok(owner) if Some(&owner.id) == of => None,
-            Ok(_) => Some("Another project has this address. Change it."),
+        Some(address) => match server.owner(address.as_str()).await? {
+            None => None,
+            Some(Owner::Archived) => Some("An archived project has this address. Change it."),
+            Some(Owner::Open(owner)) if Some(&owner.id) == of => None,
+            Some(Owner::Open(_)) => Some("Another project has this address. Change it."),
         },
     };
     Ok(ProjectErrors { name: name.is_empty().then_some("Type a name."), address })
@@ -71,24 +71,12 @@ fn page_of(app: &WebApp, back: &str) -> Result<String, Reply> {
     Ok(format!("{}{query}", page.path()))
 }
 
-/// The project of an action on a draft, or why the action is refused.
-async fn project_of_draft(
-    view: &View,
-    address: &str,
-    branch: &str,
-) -> Result<Unarchived<Project>, Reply> {
-    let project = match view.server.unarchived(address).await? {
-        Ok(row) => row.open(&view.server)?,
-        Err(Closed::Archived) => {
-            return Err(failure(StatusCode::FORBIDDEN, Closed::Archived.why(address)));
-        }
-        Err(Closed::Missing) => None,
-    };
-    let project = project.ok_or_else(|| missing(Closed::Missing.why(address)))?;
+/// `main` has the published versions, and it is no draft.
+fn is_draft(branch: &str) -> Result<(), Reply> {
     if branch == "main" {
         return Err(bad("main is not a draft: publish a draft"));
     }
-    Ok(project)
+    Ok(())
 }
 
 /// Makes a project. The home page shows why it cannot.
@@ -161,7 +149,8 @@ pub async fn rename_draft(
     body: RenameDraft,
 ) -> Result<Reply, Reply> {
     let RenameDraft { address, branch, name } = &body;
-    let project = project_of_draft(&view, address, branch).await?;
+    let project = view.unarchived(address).await?;
+    is_draft(branch)?;
     let name = clean_name(name);
     if name.is_empty() {
         return Err(bad("a draft needs a name"));
@@ -181,7 +170,8 @@ pub async fn publish(
     body: PublishDraft,
 ) -> Result<Reply, Reply> {
     let PublishDraft { address, branch, commit, base } = body;
-    let project = project_of_draft(&view, &address, &branch).await?;
+    let project = view.unarchived(&address).await?;
+    is_draft(&branch)?;
     let commit =
         CommitId::parse(&commit).ok_or_else(|| bad("Publish needs the whole commit id"))?;
     let base = match &*base {
@@ -351,11 +341,12 @@ async fn write_in_thread(
     text: &str,
     back: &str,
 ) -> Result<Reply, Reply> {
-    project_of_draft(view, address, branch).await?;
+    let project = view.unarchived(address).await?;
+    is_draft(branch)?;
     let back = page_of(app, back)?;
     match app
         .server
-        .write_message(address, branch, write, text, Actor::web(&view.person.id))
+        .write_message(&project, branch, write, text, Actor::web(&view.person.id))
         .await?
     {
         Ok(_) => Ok(redirect(back)),
@@ -478,7 +469,7 @@ pub async fn set_level(
 pub async fn retry(app: WebApp, view: View, _: Request, body: RetryBuild) -> Result<Reply, Reply> {
     let RetryBuild { address, commit, back } = body;
     let server = &app.server;
-    let project = server.unarchived(&address).await?.map_err(|_| missing("not found"))?;
+    let project = view.unarchived(&address).await?;
     let back = back.map(|back| page_of(&app, &back)).transpose()?;
     let next = builds::retry(server, &project, &commit, Actor::web(&view.person.id)).await?;
     let next = next.map_err(|refused| {
@@ -502,7 +493,8 @@ pub async fn retry(app: WebApp, view: View, _: Request, body: RetryBuild) -> Res
 /// Closes a draft at its head. The page of the draft shows why it cannot.
 pub async fn close(app: WebApp, view: View, _: Request, body: CloseDraft) -> Result<Reply, Reply> {
     let CloseDraft { address, branch, commit } = body;
-    let project = project_of_draft(&view, &address, &branch).await?;
+    let project = view.unarchived(&address).await?;
+    is_draft(&branch)?;
     let commit = CommitId::parse(&commit).ok_or_else(|| bad("Close needs the whole commit id"))?;
     match reading(|| app.server.repositories.close(project.id.repository(), &branch, &commit)) {
         Ok(()) => {
