@@ -34,6 +34,13 @@ pub(crate) fn command() -> Command {
     command
 }
 
+/// `command` in the bare repository `folder`.
+pub(crate) fn command_in(folder: &Path) -> Command {
+    let mut command = command();
+    command.arg("--git-dir").arg(folder);
+    command
+}
+
 /// Where git runs.
 pub(crate) enum Git<'a> {
     /// In this bare repository.
@@ -46,11 +53,7 @@ pub(crate) enum Git<'a> {
 impl Git<'_> {
     fn output(&self, args: &[&str], input: &str) -> io::Result<Output> {
         let mut command = match self {
-            Self::In(folder) => {
-                let mut command = command();
-                command.arg("--git-dir").arg(folder);
-                command
-            }
+            Self::In(folder) => command_in(folder),
             Self::Hook => Command::new(GIT),
         };
         let mut child = command

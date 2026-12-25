@@ -254,7 +254,9 @@ impl Server {
     pub async fn build(&self, (repository, id): &(PathBuf, String), work: &str) -> Report<Site> {
         let work = self.at(work);
         fs::create_dir(&work).unwrap();
-        build(&self.install, Commit { repository, id }, &work, |_| ()).await
+        let mut git = Command::new("git");
+        git.arg("--git-dir").arg(repository);
+        build(&self.install, Commit { git, id }, &work, |_| ()).await
     }
 
     /// The errors of the build of `files`.

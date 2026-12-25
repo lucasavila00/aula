@@ -22,14 +22,9 @@ const LARGEST: u64 = 64 << 20;
 /// Writes the files of `commit` in the new folder `repository`.
 pub async fn checkout(commit: Commit<'_>, work: &Path, repository: &Path) -> Result<(), Failure> {
     std::fs::create_dir(repository)?;
-    let mut git = Command::new("/usr/bin/git");
-    git.env_clear()
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        // The index of the bare repository stays as it is.
-        .env("GIT_INDEX_FILE", work.join("index"))
-        .arg("--git-dir")
-        .arg(commit.repository)
+    let mut git = Command::from(commit.git);
+    // The index of the bare repository stays as it is.
+    git.env("GIT_INDEX_FILE", work.join("index"))
         .arg("--work-tree")
         .arg(repository)
         .args(["checkout", "--quiet", "--force", commit.id, "--", "."])
