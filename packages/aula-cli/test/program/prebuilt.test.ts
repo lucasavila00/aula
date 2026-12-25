@@ -115,7 +115,7 @@ test(
     expect(video?.starts).toEqual({
       "aula/george": {
         chapters: [seconds(title.samples)],
-        sentences: [said.cues.slice(1).map(({ start }) => seconds(start))],
+        paragraphs: [said.cues.slice(1).map(({ start }) => seconds(start))],
         end: seconds(title.samples + said.samples),
       },
     });
