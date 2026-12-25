@@ -458,18 +458,22 @@ test(
   },
 );
 
+/** `CHAPTER` with the id `name` and the move `move`. */
+const chapter = (name: string, move: string): string =>
+  CHAPTER.replace('id: "one"', `id: "${name}"`).replace('s.warn("test-warning", "a warning of a move");', move);
+
+/** A chapter that writes `name` in each of its runs, with a warning, after `moves` moves. */
+const writes = (name: string, moves: number): string =>
+  chapter(
+    name,
+    `console.log("${name}"); for (let i = 0; i < ${String(moves)}; i++) s.play(m.FadeIn(m.Square())); s.warn("test-warning", "${name}");`,
+  );
+
 // The chapters run at the same time, each in an isolate of the command. The first ones here take the longest.
 test(
   "the output is in the order of the chapters, and an engine that stops ends only the check of its video",
   { tags: ["program"], timeout: 120_000 },
   async () => {
-    const chapter = (name: string, move: string): string =>
-      CHAPTER.replace('id: "one"', `id: "${name}"`).replace('s.warn("test-warning", "a warning of a move");', move);
-    const writes = (name: string, moves: number): string =>
-      chapter(
-        name,
-        `console.log("${name}"); for (let i = 0; i < ${String(moves)}; i++) s.play(m.FadeIn(m.Square())); s.warn("test-warning", "${name}");`,
-      );
     const three = ["a", "b", "c"].map((name) => `() => import("./${name}.ts")`).join(", ");
     await using repository = await writtenRepository({
       "aula.json": aulaJson({}),
