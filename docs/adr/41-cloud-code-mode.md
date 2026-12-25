@@ -19,7 +19,7 @@ Code mode is off by default, and it usually stays off. A person turns it on in t
 | Part | Regular mode | Code mode adds |
 | --- | --- | --- |
 | Tabs of the home page | Projects, Activity | Builds |
-| Tabs of a project | Videos, Drafts, History | Code, Builds |
+| Tabs of a project | Videos, Drafts, History, Settings | Code, Builds |
 | Project, draft, video, chapter | The name, the title or the heading | The address of the project, the branch, the video id, the chapter id |
 | Version | The number, the title, who published it, when, and the name of its draft | The commit hashes |
 | Changes of a draft or a version | The videos and chapters that changed, with their words | The code diff and the base commit |
@@ -48,7 +48,7 @@ The video card of the MCP tools is for the person in the chat. It always follows
 
 | Place | What it shows |
 | --- | --- |
-| The dialog that creates a project | The address of the project, which the dialog makes from the name, because the person can change it there. |
+| The dialog that creates a project, and the tab **Settings** of a project | The address of the project, because the person can change it there. |
 | **About** in the profile menu | The version and the commit of the install. They identify the app, not a project. |
 | **Info** in the "…" menu of a draft, a version, a commit or a build | The version of aula that made the videos, the version of the app, and the ids of the voices. It is the same in both modes. No page and no video card shows them. |
 

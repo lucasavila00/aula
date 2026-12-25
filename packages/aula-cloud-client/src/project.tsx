@@ -1,22 +1,17 @@
-// The parts of a project that its panel on the home page and its own page share: the ⋯ menu, the
-// line with its counts, and its playlists (`Playlist` of aula-ui).
+// The parts of a project that its panel on the home page and its own page share: the line with its
+// counts, and its playlists (`Playlist` of aula-ui).
 import type { Capabilities } from "@beff/diy";
-import { DropdownMenu } from "@cloudflare/kumo";
 import { Link } from "aula-inertia/react";
 import { Playlist, type PlaylistStrings } from "aula-ui/playlist";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
-import type { ProjectCounts as Counts, ProjectRow, TopBarData, Visibility } from "./generated/contract.ts";
+import type { ProjectCounts as Counts, ProjectRow } from "./generated/contract.ts";
 import { countLine, plural } from "./page-texts.ts";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { LostComments } from "./comments.tsx";
-import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
 import { visitHref } from "./links.ts";
-import { MoreMenu } from "./more-menu.tsx";
 import { PromptMenu } from "./prompt-menu.tsx";
 import { PLAYLIST_PROMPTS, quoted, VIDEO_PROMPTS } from "./prompts.ts";
-import { ProjectSettingsDialog } from "./project-settings-dialog.tsx";
-import { RenameProjectDialog } from "./rename-project-dialog.tsx";
 import { SURFACE } from "aula-ui/surface";
 import { CodeId } from "./videos.tsx";
 
@@ -27,71 +22,6 @@ export const PLAYLIST_STRINGS: PlaylistStrings = {
   videosCount: (count) => plural(count, "video", "videos"),
   chaptersCount: (count) => plural(count, "chapter", "chapters"),
 };
-
-/** The menu of a project: Rename, Settings, then Archive, each with its dialog. Archive is only for an admin. */
-export function ProjectMenu({
-  capabilities,
-  app,
-  level,
-  address,
-  name,
-  visibility,
-}: {
-  capabilities: Capabilities<CloudInertiaCapability>;
-  /** The origin of the app. */
-  app: string;
-  /** The level of the signed-in person. */
-  level: TopBarData["level"];
-  address: string;
-  name: string;
-  visibility: Visibility;
-}) {
-  const [dialog, setDialog] = useState<"rename" | "settings" | "archive" | null | undefined>(null);
-  return (
-    <>
-      <MoreMenu name={name}>
-        <DropdownMenu.Item onClick={() => setDialog("rename")}>Rename</DropdownMenu.Item>
-        <DropdownMenu.Item onClick={() => setDialog("settings")}>Settings</DropdownMenu.Item>
-        {level === "admin" ? (
-          <DropdownMenu.Item variant="danger" onClick={() => setDialog("archive")}>
-            Archive
-          </DropdownMenu.Item>
-        ) : (
-          // The gray of the first line says that the item is disabled: the reason stays easy to read.
-          <DropdownMenu.Item disabled className="data-disabled:opacity-100">
-            <span className="flex flex-col">
-              <span className="opacity-50">Archive</span>
-              <span className="text-[12px] leading-4 text-kumo-subtle">Only an admin can archive a project.</span>
-            </span>
-          </DropdownMenu.Item>
-        )}
-      </MoreMenu>
-      <RenameProjectDialog
-        capabilities={capabilities}
-        app={app}
-        address={address}
-        name={name}
-        open={dialog === "rename"}
-        onOpenChange={(open) => setDialog(open ? "rename" : null)}
-      />
-      <ProjectSettingsDialog
-        capabilities={capabilities}
-        level={level}
-        address={address}
-        name={name}
-        visibility={visibility}
-        open={dialog === "settings"}
-        onOpenChange={(open) => setDialog(open ? "settings" : null)}
-      />
-      <DeleteDialog
-        open={dialog === "archive"}
-        onOpenChange={(open) => setDialog(open ? "archive" : null)}
-        repo={name}
-        onDelete={() => capabilities.inertia.post("/actions/project/archive", { address })}
-      />
-    </>
-  );
-}
 
 /** What the page says under the name of a project: its counts, or that nothing is published. Code
  * mode adds the address. */
@@ -146,7 +76,7 @@ export function PlaylistRows({
   kind,
   series,
   headingLevel,
-}: Omit<ProjectRow, "openDrafts" | "visibility"> & {
+}: Omit<ProjectRow, "openDrafts"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
   /** The heading of the name of a playlist: one level below the name of the project. */
@@ -245,42 +175,22 @@ export function ProjectBox({
   );
 }
 
-/** The panel of a project on the home page of a signed-in person: the link of its drafts, its menu and its playlists. */
+/** The panel of a project on the home page of a signed-in person: the link of its drafts and its playlists. */
 export function ProjectPanel({
   capabilities,
-  app,
-  level,
   codeMode,
   openDrafts,
-  visibility,
   ...project
 }: ProjectRow & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
-  /** The origin of the app. */
-  readonly app: string;
-  /** The level of the signed-in person. */
-  readonly level: TopBarData["level"];
   readonly codeMode: boolean;
 }) {
-  const { address, name } = project;
   return (
     <ProjectBox
       capabilities={capabilities}
       codeMode={codeMode}
       project={project}
-      actions={
-        <>
-          <DraftsLink capabilities={capabilities} address={address} openDrafts={openDrafts} />
-          <ProjectMenu
-            capabilities={capabilities}
-            app={app}
-            level={level}
-            address={address}
-            name={name}
-            visibility={visibility}
-          />
-        </>
-      }
+      actions={<DraftsLink capabilities={capabilities} address={project.address} openDrafts={openDrafts} />}
     >
       <PlaylistRows capabilities={capabilities} codeMode={codeMode} {...project} headingLevel={3} />
     </ProjectBox>

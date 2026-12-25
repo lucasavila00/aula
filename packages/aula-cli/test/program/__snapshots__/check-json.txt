@@ -356,7 +356,7 @@
     {
       "word": "Ca2+",
       "kind": "unread",
-      "reading": "Ca two+",
+      "reading": "Ca two",
       "uses": 1,
       "place": "notes/words.ts:16"
     }
@@ -520,6 +520,13 @@
     }
   ],
   "notes": [
+    {
+      "word": "of",
+      "kind": "unsure",
+      "reading": "ˌəʊv",
+      "uses": 1,
+      "place": null
+    },
     {
       "word": "GB](/ɡ/b",
       "kind": "reader",

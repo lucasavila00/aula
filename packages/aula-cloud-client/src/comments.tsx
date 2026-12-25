@@ -27,7 +27,7 @@ export function LostComments({ count }: { readonly count: number }) {
 const oldSentence = ({ sentence }: Comment): string => `The sentence was: “${sentence}”`;
 
 /** The id of `comment`, in code mode. */
-const idIn = (codeMode: boolean, { id }: Comment): string | null => (codeMode ? id : null);
+const idIn = (codeMode: boolean, { id }: Comment): string | null | undefined => (codeMode ? id : null);
 
 /** The comments that a draft fixes, then the warning of the comments whose sentence it removes. Only the
  * agent changes the list, with the MCP tool `fixes`. */

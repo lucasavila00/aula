@@ -416,7 +416,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["connector"], "http://app.test/mcp");
     assert_eq!(props["bar"]["up"], json!({ "project": null, "href": "/" }));
     let head = json!({
-        "app": "http://app.test", "address": "finance", "name": "Finance course", "visibility": "private", "share": null,
+        "address": "finance", "name": "Finance course", "visibility": "private", "share": null,
         "counts": { "playlists": 1, "videos": 1 }, "openDrafts": 1,
     });
     assert_eq!(props["project"], head);
@@ -1366,7 +1366,7 @@ async fn the_number_of_open_drafts() {
     let (_, home) = install.page("/").await;
     assert_eq!(home["projects"][0]["openDrafts"], 1);
     assert_eq!(home["connector"], "http://app.test/mcp");
-    for tab in ["", "/drafts", "/history", "/tree", "/builds"] {
+    for tab in ["", "/drafts", "/history", "/settings", "/tree", "/builds"] {
         let (_, props) = install.page(&format!("/projects/finance{tab}")).await;
         assert_eq!(props["project"]["openDrafts"], 1, "{tab}");
     }
@@ -1516,7 +1516,12 @@ async fn the_addresses_of_a_project() {
     let mut paths: Vec<_> = ["", "/drafts", "/history", "/history/1", "/tree", "/tree/main/videos"]
         .into_iter()
         .chain(["/blob/main/videos/index.ts", "/builds", "/drafts/ana/bonds"])
-        .chain(["/changes/bonds/ana/bonds", "/commits/ana/bonds", "/history/1/changes/bonds"])
+        .chain([
+            "/settings",
+            "/changes/bonds/ana/bonds",
+            "/commits/ana/bonds",
+            "/history/1/changes/bonds",
+        ])
         .map(|rest| ("/projects/", rest.to_owned()))
         .collect();
     paths.extend([

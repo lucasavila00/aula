@@ -6,7 +6,7 @@
 //!    symbol or nothing. The phonemes are the symbols in order, with no repeats (CTC).
 //! 3. A word with two or more pronunciations gets the most probable one of the list of the model
 //!    file. A word in the inline form `[word](/phonemes/)` gets its phonemes: the model still reads
-//!    the written word, so the words around it keep their context.
+//!    the letters of the written word, so the words around it keep their context.
 //! 4. A word that the training does not have, or whose phonemes the model is not sure of, is a
 //!    [`Guess`]: its phonemes are often wrong.
 //!
@@ -25,13 +25,17 @@ use aula_kernels::transformer::{
 use aula_kernels::{Arena, decode_f16_le, decode_f32_le, decode_i8, pack, safetensors};
 use fancy_regex::Regex;
 
-use crate::spoken::{FINAL, Language, inline_form, is_short_word, say_text};
+use crate::spoken::{FINAL, Language, inline_form, is_short_word, readable, say_text};
 
 /// The output "nothing"; the input "a character that the model does not know".
 const BLANK: usize = 0;
 /// The marks around a word with given phonemes, while the text is cleaned and cut.
 const OPEN: char = '\u{e000}';
 const CLOSE: char = '\u{e001}';
+/// What the model reads for a given word with nothing to read (`_`, `24/7`): a word of the three languages. So the
+/// marks and the words around it have the context of a word.
+const STAND_IN: &str = "total";
+
 /// The most slots of one sentence: the size of the work space of the model. A sentence in capitals has
 /// about 2,800 slots at the limits of `aula check` (22 words and 250 phonemes). A paragraph that
 /// the G2P does not cut (for example, each sentence ends in a quote) can have more: this is about 250
@@ -139,6 +143,10 @@ fn cut(text: &str, language: Language) -> Vec<(Vec<char>, Vec<Given>)> {
     let mut rest = text;
     while let Some(c) = rest.chars().next() {
         if let Some((word, phonemes, length)) = inline_form(rest) {
+            let mut word = readable(word);
+            if word.is_empty() {
+                word.push_str(STAND_IN);
+            }
             marked.extend([OPEN].into_iter().chain(word.chars()).chain([CLOSE]));
             given.push(phonemes.to_string());
             rest = &rest[length..];

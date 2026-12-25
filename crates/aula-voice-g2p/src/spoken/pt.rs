@@ -768,4 +768,18 @@ mod tests {
             assert_eq!(say(text), words, "{text}");
         }
     }
+
+    #[test]
+    fn a_word_that_no_rule_reads_is_said_with_its_letters_only() {
+        for (text, words) in [
+            ("__init__,", "init,"),
+            ("(_x_)", "(x)"),
+            ("__", ""),
+            ("foo=bar", "foo bar"),
+            ("#foo", "foo"),
+            ("24/7", "vinte e quatro sete"),
+        ] {
+            assert_eq!(say(text), words, "{text}");
+        }
+    }
 }

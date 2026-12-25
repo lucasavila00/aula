@@ -1,4 +1,4 @@
-// The fields of the dialogs New project and Rename: the name and the address of a project.
+// The fields of the dialog New project and of the tab Settings: the name and the address of a project.
 import { Input } from "@cloudflare/kumo";
 import type { Ref } from "react";
 
