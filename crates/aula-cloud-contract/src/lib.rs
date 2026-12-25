@@ -661,7 +661,7 @@ data! {
     /// A build of the queue.
     #[serde(tag = "kind")]
     pub enum QueuedBuild {
-        Shown { build: ListedBuild },
+        Shown { build: Box<ListedBuild> },
         /// The person cannot see the project of the build.
         Hidden { state: BuildState, place: Option<i64>, milliseconds: Option<i64> },
     }

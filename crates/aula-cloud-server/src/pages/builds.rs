@@ -57,7 +57,7 @@ pub async fn builds_page(view: &View, cursor: Option<&str>) -> Result<BuildsProp
     let mut builds = Vec::new();
     for build in &queue {
         builds.push(match row(build)? {
-            Some(build) => QueuedBuild::Shown { build },
+            Some(build) => QueuedBuild::Shown { build: Box::new(build) },
             None => QueuedBuild::Hidden {
                 state: build.state,
                 place: build.place,
