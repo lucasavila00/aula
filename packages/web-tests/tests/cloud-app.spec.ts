@@ -385,6 +385,7 @@ test("the log of a build: a request that fails changes nothing, and an error of 
       platform: "mcp",
       milliseconds: 60_000,
       errors: [],
+      stoppedBy: null,
       videos: [],
       log: `${path}/log`,
       rawLog: `${path}/log.txt`,

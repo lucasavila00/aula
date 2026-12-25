@@ -11,10 +11,13 @@ use tokio::time::sleep;
 use url::Url;
 
 use super::{Lock, hold, show, start};
+use crate::activity::Actor;
 use crate::builds::tests::support::{processes, until, video};
 use crate::builds::tests::{Install, settings, web_app};
+use crate::builds::{restart, stop};
 use crate::log::Log;
-use crate::records::BuildId;
+use crate::pages::tests::ana;
+use crate::records::{Build, BuildId};
 use crate::serve;
 use crate::server::Server;
 
@@ -121,6 +124,11 @@ impl Install {
                 && !processes(&self.work()).is_empty()
         })
         .await;
+    }
+
+    /// The row of the build `n` of `commit`.
+    async fn build_row(&self, commit: &str, n: i64) -> Build {
+        self.server.build(&self.build(commit, n).await).await.unwrap().unwrap()
     }
 
     async fn stop_queue(&mut self) {
@@ -415,6 +423,88 @@ async fn a_build_whose_lock_another_queue_took_ends_with_no_write() {
             .unwrap();
     assert_eq!(row, ("running".to_owned(), "other".to_owned(), "infinity".to_owned(), None));
     assert!(install.result(&id).await.is_none());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_person_stops_and_restarts_a_build() {
+    // The person has four builds in the hour.
+    let mut install = Install::new(4).await;
+    install.sign_in().await;
+    let index = install.fakes.files.insert("index.ts".to_owned(), video(SLOW)).unwrap();
+    let slow = install.push().await;
+    install.runs(&slow, 1).await;
+    install.fakes.files.insert("more.txt".to_owned(), String::new());
+    let waits = install.push().await;
+
+    let person = ana();
+    let by = Actor::web(&person);
+    let row = |commit: &str, n: i64, state: &str| (commit.to_owned(), n, state.to_owned());
+
+    // A build that waits leaves the queue. The second stop does nothing.
+    let one = install.build_row(&waits, 1).await;
+    assert_eq!(one.place, Some(1));
+    for _ in 0..2 {
+        stop(&install.server, &one, by).await.unwrap();
+    }
+    let stopped = install.build_row(&waits, 1).await;
+    assert_eq!((stopped.place, stopped.stopped_by.as_deref()), (None, Some("ana@acme.com")));
+    assert!(install.log(&stopped.id).await.ends_with("a person stopped the build"));
+    // The agent hears who stopped it.
+    let (_, list) = install.tool("list", json!({})).await;
+    let says = "the build was stopped by ana@acme.com: do not retry it unless the person asks";
+    assert!(list["content"][0]["text"].as_str().unwrap().contains(says), "{list}");
+
+    // It fails at once.
+    install.fakes.files.insert("index.ts".to_owned(), index);
+    install.narrator("phonon/debora");
+    let last = install.push().await;
+
+    // A restart stops the build that runs, and its next build is the last one of the queue.
+    let before = processes(&install.work());
+    let one = install.build_row(&slow, 1).await;
+    let project = install.project().await;
+    let next = restart(&install.server, &project, &one, by).await.unwrap().unwrap();
+    assert_eq!(next, install.build(&slow, 2).await);
+    assert_eq!(install.ended(&install.build(&last, 1).await).await.0, "Failed");
+    install.runs(&slow, 2).await;
+    assert!(processes(&install.work()).iter().all(|process| !before.contains(process)));
+
+    // The hour of the person is full: the build that runs continues.
+    let two = install.build_row(&slow, 2).await;
+    let why = restart(&install.server, &project, &two, by).await.unwrap().unwrap_err();
+    assert!(why.starts_with("Build limit reached: 4 builds"), "{why}");
+    assert!(why.ends_with("Build 2 continues."), "{why}");
+    assert_eq!(install.states().await.pop(), Some(row(&slow, 2, "running")));
+
+    // The stop of a build that runs leaves no process and no work folder.
+    stop(&install.server, &two, by).await.unwrap();
+    until(async || {
+        processes(&install.work()).is_empty() && fs::read_dir(install.work()).unwrap().count() == 0
+    })
+    .await;
+    // An ended build stays as it is.
+    let failed = install.build_row(&last, 1).await;
+    stop(&install.server, &failed, by).await.unwrap();
+    let why = restart(&install.server, &project, &failed, by).await.unwrap().unwrap_err();
+    assert_eq!(why, "this build ended: load its page again");
+    let expected = [
+        row(&slow, 1, "stopped"),
+        row(&waits, 1, "stopped"),
+        row(&last, 1, "failed"),
+        row(&slow, 2, "stopped"),
+    ];
+    assert_eq!(install.states().await, expected);
+    let kinds: Vec<_> = install.activity().await.into_iter().map(|(_, _, kind)| kind).collect();
+    let expected = [
+        "draftCreated",
+        "draftPushed",
+        "buildStopped",
+        "draftPushed",
+        "buildStopped",
+        "buildRetried",
+        "buildStopped",
+    ];
+    assert_eq!(kinds, expected);
 }
 
 #[tokio::test(flavor = "multi_thread")]

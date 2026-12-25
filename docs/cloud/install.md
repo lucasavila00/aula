@@ -127,7 +127,7 @@ The server reads the file one time, when it starts. Each setting is necessary.
 | `clientId` | The client of the app at the issuer. |
 | `language` | The language of the videos. It must be `en`: aula-cloud supports only English for now. |
 | `speech` | The URL of the speech server. |
-| `limits.buildsPerPersonPerHour` | The builds that one person starts in one hour. A retry is a build too. |
+| `limits.buildsPerPersonPerHour` | The builds that one person starts in one hour. A retry and a restart are builds too. |
 | `limits.buildsAtOnce` | The builds that run at the same time. The next build waits. |
 | `limits.tokensPerPersonPerHour` | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |
 | `limits.toolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour. |

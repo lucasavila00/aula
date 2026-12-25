@@ -42,7 +42,8 @@ pub enum End {
     Failed { errors: Vec<Finding> },
     /// The person has no build left in this hour. The text says when they can push again.
     Refused { errors: Vec<Finding> },
-    /// The install stopped the build: its server stopped, for example in a deploy or a crash, or it came to a deadline.
+    /// A person stopped the build (`stopped_by` of its row), or the install did: its server stopped, for example in a
+    /// deploy or a crash, or it came to a deadline.
     Stopped { errors: Vec<Finding> },
 }
 

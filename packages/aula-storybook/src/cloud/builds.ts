@@ -654,7 +654,7 @@ const activeOf = (rows: readonly ListedBuild[]): readonly QueuedBuild[] =>
   rows
     .filter(isActive)
     .toSorted((a, b) => (a.place ?? 0) - (b.place ?? 0) || (a.createdAt < b.createdAt ? -1 : 1))
-    .map((build) => ({ kind: "shown", build }));
+    .map((build) => ({ kind: "shown", build, archived: false }));
 const endedOf = (rows: readonly ListedBuild[]): readonly ListedBuild[] => rows.filter((row) => !isActive(row));
 
 /** The first page of a list, with `size` builds on a page. */
@@ -868,6 +868,7 @@ const attemptPage = ({ draft, commit }: Place, n: number): BuildProps => {
       errors: isActive(run) ? [] : (run.recorded?.errors ?? []),
       videos: isPassed ? builtAt(commit.hash) : [],
       log: `/projects/${ADDRESS}/builds/${commit.hash}/${String(n)}/log`,
+      stoppedBy: null,
       rawLog: `/projects/${ADDRESS}/builds/${commit.hash}/${String(n)}/log.txt`,
     },
     warnings: shownWarnings(run.recorded?.warnings ?? []),
@@ -1049,6 +1050,16 @@ export const buildFailedInNarration = buildPage(failedInNarration);
 export const buildLongLog = buildPage(longLog);
 export const buildTooLong = buildPage(tooLong);
 export const buildStopped = buildPage(stopped);
+/** A person stopped it. The server writes who in the row, and the page shows only that. */
+export const buildStoppedByPerson: BuildProps = {
+  ...buildStopped,
+  build: {
+    ...buildStopped.build,
+    error: `stopped by ${BEN}`,
+    errors: [{ message: "a person stopped the build" }],
+    stoppedBy: BEN,
+  },
+};
 export const buildRefused = buildPage(refused);
 export const buildQueued = buildPage(queued);
 export const buildAtStart = buildPage(atStart);
@@ -1157,7 +1168,8 @@ export const allBuildsLongQueue: BuildsProps = {
         if (turn === 2) return { kind: "hidden", state: "queued", place: turn, milliseconds };
         const waits = { state: "queued", place: turn, milliseconds, n: 1, version: null, warningCount: 0 } as const;
         const createdAt = later("2026-12-22T16:59:40.000Z", turn * 1500);
-        return { kind: "shown", build: { ...row, ...waits, step: "In the queue", error: null, createdAt } };
+        const build = { ...row, ...waits, step: "In the queue", error: null, createdAt };
+        return { kind: "shown", build, archived: false };
       }),
   ]),
 };

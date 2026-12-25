@@ -6,9 +6,10 @@
 use aula_cloud_contract::{
     ArchiveProject, BranchPath, BuildPath, BuildState, CloseComment, CloseDraft, CommitVideoPath,
     CreateProject, ProjectErrors, ProjectPath, PublishDraft, RenameDraft, RenameProject,
-    RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity, ShowBuilds,
-    ShowClosedComments, ShowCommits, ShowPeople, ShowProjects, ShowWarnings, StartThread,
-    TextErrors, ThreadChange, VideoPath, VideoQuery, WriteComment, WriteMessage, is_page,
+    RestartBuild, RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity,
+    ShowBuilds, ShowClosedComments, ShowCommits, ShowPeople, ShowProjects, ShowWarnings,
+    StartThread, StopBuild, TextErrors, ThreadChange, VideoPath, VideoQuery, WriteComment,
+    WriteMessage, is_page,
 };
 use aula_diagnostic::plural;
 use aula_git_server::{CommitId, Error, Publish as Publishing};
@@ -16,7 +17,7 @@ use aula_inertia::{Reply, Request, failure, page_again, page_at, page_here, redi
 use axum::http::{HeaderMap, StatusCode};
 
 use super::activity::activity_page;
-use super::builds::{build_page, builds_page, project_builds_page};
+use super::builds::{at, build_page, builds_page, project_builds_page};
 use super::changes::version_at;
 use super::drafts::{commits_page, draft_href, draft_page, whole};
 use super::listed::home_page;
@@ -31,7 +32,7 @@ use crate::builds::{self, Cause, Refused};
 use crate::comments::{ClosedPage, NewComment};
 use crate::levels::Allowed;
 use crate::projects::{Address, Owner, ProjectId};
-use crate::records::{Build, clean_name, current, newest};
+use crate::records::{Build, BuildId, clean_name, current, newest};
 use crate::server::Server;
 use crate::threads::Write;
 
@@ -501,14 +502,50 @@ pub async fn retry(app: WebApp, view: View, _: Request, body: RetryBuild) -> Res
         };
         failure(StatusCode::CONFLICT, message)
     })?;
-    // The build runs now. Each page loads again until it ends.
+    started(server, &project, commit, &next, back).await
+}
+
+/// The page `back`, or the page of the new build `next`. The build runs now: each page loads again until it ends.
+async fn started(
+    server: &Server,
+    project: &Project,
+    commit: String,
+    next: &BuildId,
+    back: Option<String>,
+) -> Result<Reply, Reply> {
     if let Some(back) = back {
         return Ok(redirect(back));
     }
-    let build = server.build(&next).await?.ok_or_else(|| missing("not found"))?;
+    let build = server.build(next).await?.ok_or_else(|| missing("not found"))?;
     let n = f64::from(u32::try_from(build.n)?);
     let path = BuildPath { address: project.address.to_string(), commit, n };
     Ok(redirect(aula_cloud_contract::BUILD.href(&path, &())))
+}
+
+/// Stops a build, also of an archived project: it has a place in the queue.
+pub async fn stop(app: WebApp, view: View, _: Request, body: StopBuild) -> Result<Reply, Reply> {
+    let StopBuild { address, commit, n, back } = body;
+    let back = page_of(&app, &back)?;
+    let (_, build) = at(&view, &BuildPath { address, commit, n }).await?;
+    builds::stop(&app.server, &build, Actor::web(&view.person.id)).await?;
+    Ok(redirect(back))
+}
+
+/// Stops a build, and starts the next one of its commit.
+pub async fn restart(
+    app: WebApp,
+    view: View,
+    _: Request,
+    body: RestartBuild,
+) -> Result<Reply, Reply> {
+    let RestartBuild { address, commit, n, back } = body;
+    let project = view.unarchived(&address).await?;
+    let back = back.map(|back| page_of(&app, &back)).transpose()?;
+    let (_, build) = at(&view, &BuildPath { address, commit: commit.clone(), n }).await?;
+    let by = Actor::web(&view.person.id);
+    let next = builds::restart(&app.server, &project, &build, by).await?;
+    let next = next.map_err(|why| failure(StatusCode::CONFLICT, why))?;
+    started(&app.server, &project, commit, &next, back).await
 }
 
 /// Closes a draft at its head. The page of the draft shows why it cannot.

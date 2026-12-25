@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\",\n                 (SELECT place FROM (\n                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place\n                   FROM builds WHERE state = 'queued'\n                 ) AS waiting WHERE waiting.id = builds.id) AS place, step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!\",\n                 platform, created_at, queued_at, started_at, ended_at FROM builds WHERE state IN ('queued', 'running')\n               ORDER BY place NULLS FIRST, started_at, id",
+  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\",\n                 (SELECT place FROM (\n                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place\n                   FROM builds WHERE state = 'queued'\n                 ) AS waiting WHERE waiting.id = builds.id) AS place, step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!\",\n                 platform, created_at, queued_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by FROM builds WHERE project = $1 AND \"commit\" = $2 ORDER BY created_at DESC, id DESC",
   "describe": {
     "columns": [
       {
@@ -179,10 +179,19 @@
             "name": "ended_at"
           }
         }
+      },
+      {
+        "ordinal": 17,
+        "name": "stopped_by",
+        "type_info": "Text",
+        "origin": "Expression"
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Text",
+        "Text"
+      ]
     },
     "nullable": [
       false,
@@ -201,8 +210,9 @@
       false,
       true,
       true,
-      true
+      true,
+      null
     ]
   },
-  "hash": "162d4d4c90401142882bd99747524572019dc2e7e425debf329e4d1fadb0c49b"
+  "hash": "f77bccf763efb02559587988aa57f9da07446fd58581b255c61fc8986b1ad404"
 }

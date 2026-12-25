@@ -146,6 +146,7 @@ import { RenameDialog } from "./rename-dialog.tsx";
 import { ListedRows, listedVideo } from "./listed.tsx";
 import { PageHead } from "./page-head.tsx";
 import { Share } from "./share.tsx";
+import { StopAndRestart } from "./stop-and-restart.tsx";
 import { VISIBILITY } from "./visibility.ts";
 import { CodeId, VideoList } from "./videos.tsx";
 
@@ -2033,12 +2034,20 @@ function OlderBuild({
   );
 }
 
-/** Why a build stopped or did not start: the install is the cause, and not what the person made. */
+/** Why a build stopped or did not start: a person or the install is the cause, and not what the commit has. */
 function NotTheCommit({
   state,
   errors,
+  stoppedBy,
   codeMode,
-}: Pick<BuildProps["build"], "errors"> & { readonly state: "stopped" | "refused"; readonly codeMode: boolean }) {
+}: Pick<BuildProps["build"], "errors" | "stoppedBy"> & { readonly state: "stopped" | "refused"; readonly codeMode: boolean }) {
+  if (stoppedBy != null) {
+    return (
+      <StateBanner tone="alert">
+        <span className={`font-medium wrap-anywhere ${TONE_COLOR.alert}`}>{stoppedBy} stopped this build</span>
+      </StateBanner>
+    );
+  }
   return (
     <StateBanner tone="alert">
       <span className={`font-medium ${TONE_COLOR.alert}`}>The server {state} this build</span>
@@ -2097,7 +2106,7 @@ function BuiltVideos({
 }
 
 /** The page of one build. For the person, the build is one item: its draft or its version, its state, its errors, its
- * warnings, its videos, **Ask agent** and one Retry that builds the commit again. Code mode adds the commit, the branch,
+ * warnings, its videos, **Ask agent**, and one Retry that builds the commit again, or Stop and Restart while it is not ended. Code mode adds the commit, the branch,
  * the attempts, and the steps with their log. A build that is not ended has no result: the page loads again until it
  * ends. */
 export function Build({
@@ -2144,14 +2153,26 @@ export function Build({
             {!bar.archived && state === "failed" && (
               <AskAgent capabilities={capabilities} prompt={buildPrompt(build, errors)} place="page" />
             )}
-            {!bar.archived && (
-              <RetryButton
+            {active ? (
+              <StopAndRestart
                 capabilities={capabilities}
-                address={address}
-                commit={commit}
-                retryable={retryable}
-                size="sm"
+                build={build}
+                archived={bar.archived}
+                back={cloudApp.href({
+                  to: "/projects/{address}/builds/{commit}/{n}",
+                  params: { address, commit, n: build.n },
+                })}
               />
+            ) : (
+              !bar.archived && (
+                <RetryButton
+                  capabilities={capabilities}
+                  address={address}
+                  commit={commit}
+                  retryable={retryable}
+                  size="sm"
+                />
+              )
             )}
             {(codeMode || info != null) && (
               <InfoMenu name={`the build of ${name}`} info={info} app={bar.about.version}>
@@ -2234,7 +2255,7 @@ export function Build({
         </>
       )}
       {(state === "stopped" || state === "refused") && (
-        <NotTheCommit state={state} errors={build.errors} codeMode={codeMode} />
+        <NotTheCommit state={state} errors={build.errors} stoppedBy={build.stoppedBy} codeMode={codeMode} />
       )}
       {codeMode && newest != null && (
         <OlderBuild capabilities={capabilities} build={build} attempts={attempts.length} newest={newest} />

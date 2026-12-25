@@ -93,6 +93,7 @@ pub enum Action {
     DraftPublished(Draft),
     DraftClosed(Draft),
     BuildRetried(Draft),
+    BuildStopped(Draft),
     CommentCreated(OnVideo),
     CommentClosed {
         #[serde(flatten)]
@@ -113,7 +114,7 @@ pub enum Action {
 pub struct Draft {
     pub project: String,
     pub project_name: String,
-    /// `main` for a retry of a build of `main`.
+    /// `main` for a retry or a stop of a build of `main`.
     pub branch: String,
     pub draft_name: String,
 }
@@ -156,7 +157,10 @@ impl Action {
             | Self::ProjectAddressChanged { project, .. }
             | Self::ProjectArchived { project, .. }
             | Self::ProjectVisibilityChanged { project, .. } => (project, Target::Project),
-            Self::BuildRetried(Draft { project, branch, .. }) if branch == "main" => {
+            Self::BuildRetried(Draft { project, branch, .. })
+            | Self::BuildStopped(Draft { project, branch, .. })
+                if branch == "main" =>
+            {
                 (project, Target::Project)
             }
             Self::DraftRenamed { project, branch, .. }
@@ -164,7 +168,8 @@ impl Action {
             | Self::DraftPushed(Draft { project, branch, .. })
             | Self::DraftPublished(Draft { project, branch, .. })
             | Self::DraftClosed(Draft { project, branch, .. })
-            | Self::BuildRetried(Draft { project, branch, .. }) => (project, Target::Draft(branch)),
+            | Self::BuildRetried(Draft { project, branch, .. })
+            | Self::BuildStopped(Draft { project, branch, .. }) => (project, Target::Draft(branch)),
             Self::ThreadStarted(on)
             | Self::ThreadClosed(on)
             | Self::ThreadReopened(on)
@@ -205,6 +210,10 @@ impl Action {
                 format!("retried a build of {project_name}")
             }
             Self::BuildRetried(draft) => format!("retried a build of {}", draft.text()),
+            Self::BuildStopped(Draft { branch, project_name, .. }) if branch == "main" => {
+                format!("stopped a build of {project_name}")
+            }
+            Self::BuildStopped(draft) => format!("stopped a build of {}", draft.text()),
             Self::ThreadStarted(on) => format!("commented on {}", on.draft.text()),
             Self::ThreadClosed(on) => format!("closed a comment on {}", on.draft.text()),
             Self::ThreadReopened(on) => format!("opened a comment again on {}", on.draft.text()),

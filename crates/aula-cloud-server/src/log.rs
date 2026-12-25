@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aula_cloud_contract::{LogLevel, LogLine};
 use chrono::{DateTime, Utc};
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgExecutor};
 
 use crate::records::BuildId;
 use crate::server::Server;
@@ -85,7 +85,7 @@ impl Log {
     }
 
     /// The log of the build `id`, to add lines after those that it has.
-    pub async fn open(database: &PgPool, id: &BuildId) -> sqlx::Result<Self> {
+    pub async fn open(database: impl PgExecutor<'_>, id: &BuildId) -> sqlx::Result<Self> {
         let last = sqlx::query!(
             "SELECT n, step FROM build_log WHERE build = $1 ORDER BY n DESC LIMIT 1",
             id.key(),

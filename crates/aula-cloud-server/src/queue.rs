@@ -4,8 +4,6 @@
 //! The rows are the queue. The memory has only the tasks of the builds that run. A server that stops, also in the
 //! middle of a build, thus loses nothing: the locks of its builds expire, and the queue of the next server finds them.
 
-use std::collections::HashMap;
-use std::future::pending;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -19,12 +17,13 @@ use tokio::sync::watch;
 use tokio::task::{JoinError, JoinHandle, JoinSet};
 use tokio::time::{sleep, timeout};
 
+use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
 use crate::builds::Order;
 use crate::log::{self, Log, News};
 use crate::making::make;
 use crate::projects::ProjectId;
-use crate::records::BuildId;
+use crate::records::{Build, BuildId};
 use crate::server::Server;
 use crate::session::random;
 use crate::sites::NewSite;
@@ -54,19 +53,12 @@ struct Lock {
     token: String,
 }
 
-/// The builds that run in this server. A drop kills them, and their rows stay as they are.
-#[derive(Default)]
-struct Tasks {
-    all: JoinSet<()>,
-    /// What stops each one, by the token of its lock.
-    stops: HashMap<String, watch::Sender<bool>>,
-}
-
 /// Starts the queue of `server`. It ends when the server stops, after the end of its builds.
 pub fn start(server: &Arc<Server>) -> JoinHandle<()> {
     let server = server.clone();
     tokio::spawn(async move {
-        let mut tasks = Tasks::default();
+        // The builds that run in this server. A drop kills them, and their rows stay as they are.
+        let mut tasks = JoinSet::new();
         let mut stopping = server.stopping.subscribe();
         loop {
             if let Err(error) = pass(&server, &mut tasks).await {
@@ -75,15 +67,12 @@ pub fn start(server: &Arc<Server>) -> JoinHandle<()> {
             tokio::select! {
                 biased;
                 _ = stopping.wait_for(|stops| *stops) => break,
-                Some(ended) = tasks.all.join_next() => tell_task(ended),
+                Some(ended) = tasks.join_next() => tell_task(ended),
                 () = server.queue.notified() => {}
                 () = sleep(CHECK) => {}
             }
         }
-        for stop in tasks.stops.values() {
-            stop.send_replace(true);
-        }
-        while let Some(ended) = tasks.all.join_next().await {
+        while let Some(ended) = tasks.join_next().await {
             tell_task(ended);
         }
     })
@@ -96,25 +85,15 @@ fn tell_task(ended: Result<(), JoinError>) {
     }
 }
 
-/// Makes the tasks agree with the rows.
-async fn pass(server: &Arc<Server>, tasks: &mut Tasks) -> Result<(), Failure> {
+/// Ends the builds that lost their lock, and starts those that have a place.
+async fn pass(server: &Arc<Server>, tasks: &mut JoinSet<()>) -> Result<(), Failure> {
     end_expired(server).await?;
-    let held = sqlx::query_scalar!(
-        r#"SELECT lock_token AS "token!" FROM builds WHERE state = 'running' AND lock_token IS NOT NULL"#
-    )
-    .fetch_all(&server.database)
-    .await?;
-    for (_, stop) in tasks.stops.extract_if(|token, _| !held.contains(token)) {
-        stop.send_replace(true);
-    }
     // A task whose build stopped uses its place until its end.
     let places = usize::try_from(server.settings.limits.builds_at_once.get())?;
-    while tasks.all.len() < places
+    while tasks.len() < places
         && let Some((lock, order, waited)) = take(server).await?
     {
-        let stop = watch::Sender::new(false);
-        tasks.stops.insert(lock.token.clone(), stop.clone());
-        tasks.all.spawn(run(server.clone(), lock, order, waited, stop));
+        tasks.spawn(run(server.clone(), lock, order, waited));
     }
     Ok(())
 }
@@ -149,14 +128,8 @@ async fn take(server: &Server) -> Result<Option<(Lock, Order, f64)>, Failure> {
     Ok(Some((Lock { id: taken.id, token }, order, taken.waited)))
 }
 
-/// Runs a build to its end, or until `stop` is true.
-async fn run(
-    server: Arc<Server>,
-    lock: Lock,
-    order: Order,
-    waited: f64,
-    stop: watch::Sender<bool>,
-) {
+/// Runs a build to its end, or until its server stops or its lock is lost.
+async fn run(server: Arc<Server>, lock: Lock, order: Order, waited: f64) {
     let log = match Log::open(&server.database, &lock.id).await {
         Ok(log) => log,
         // Its lock expires.
@@ -170,18 +143,16 @@ async fn run(
     steps.waited(waited);
     steps.log.line("the build has a place to run");
     let mut warnings = Vec::new();
+    let stopping = || asked(server.stopping.subscribe());
     // The end of this select drops the work, which kills its processes.
     let ended = tokio::select! {
-        ended = work(&server, &order, &mut steps, &mut warnings, asked(stop.subscribe())) => Some(ended),
-        () = stopped(stop.subscribe(), &news) => None,
-        () = async {
-            hold(&server, &lock, &news).await;
-            stop.send_replace(true);
-            pending().await
-        } => None,
+        ended = work(&server, &order, &mut steps, &mut warnings, stopping()) => Some(ended),
+        () = stopped(stopping(), &news) => None,
+        // The row has its end, or it is of another queue: there is nothing to write.
+        () = hold(&server, &lock, &news) => return,
     };
     let done = match ended {
-        Some((ended, site)) if !*stop.borrow() => {
+        Some((ended, site)) if !*server.stopping.borrow() => {
             end(&server, &lock, &order.project, ended, site, warnings, steps).await
         }
         _ => {
@@ -199,10 +170,10 @@ async fn asked(mut stop: watch::Receiver<bool>) {
     let _ = stop.wait_for(|stop| *stop).await;
 }
 
-/// The one way to stop a build that runs. It ends when the work of the build can be dropped: a narration first ends the
-/// sentences that it started, and each other step stops at once.
-async fn stopped(stop: watch::Receiver<bool>, news: &News) {
-    asked(stop).await;
+/// The stop of the server, for a build that runs. It ends when the work of the build can be dropped: a narration first
+/// ends the sentences that it started, and each other step stops at once.
+async fn stopped(stop: impl Future<Output = ()>, news: &News) {
+    stop.await;
     let narration = async {
         while news.step().as_deref() == Some(NARRATION) {
             sleep(SHOW).await;
@@ -288,6 +259,39 @@ async fn end(
     change.commit().await?;
     tell_end(&lock.id, &result);
     Ok(())
+}
+
+/// Ends `build`, which `by` stops, when it waits or runs: its result. The first end stays: with an ended build, it writes
+/// nothing. `hold` then ends the task of the build.
+pub async fn stop(
+    change: &mut PgConnection,
+    Build { id, project, branch, .. }: &Build,
+    by: Actor<'_>,
+) -> Result<Option<BuildResult>, Failure> {
+    let why = Finding::text("a person stopped the build");
+    let error = why.to_string();
+    let result = BuildResult {
+        end: End::Stopped { errors: vec![why] },
+        warnings: Vec::new(),
+        steps: Vec::new(),
+    };
+    let stopped = sqlx::query!(
+        "UPDATE builds SET state = 'stopped', stopped_by = $1, error = $2, result = $3, ended_at = now()
+         WHERE id = $4 AND state IN ('queued', 'running')",
+        by.person.key(),
+        error,
+        Json(&result) as _,
+        id.key(),
+    );
+    if stopped.execute(&mut *change).await?.rows_affected() == 0 {
+        return Ok(None);
+    }
+    let mut log = Log::open(&mut *change, id).await?;
+    log.errors(&error);
+    log::write(change, id, log.news().lines()).await?;
+    let draft = Draft::of(&mut *change, project, branch).await?;
+    record(change, by, &Action::BuildStopped(draft)).await?;
+    Ok(Some(result))
 }
 
 /// Ends each build whose lock expired. The one that started first is the last one, so its next build is the first of

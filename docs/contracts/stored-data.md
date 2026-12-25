@@ -134,6 +134,7 @@ One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39
 | `lock_until` | `TIMESTAMPTZ` | Yes | The time when the lock expires. |
 | `stalled` | `BIGINT` | No | How many builds before this one, for the same request, lost their lock: 0 or 1. |
 | `moved_at` | `TIMESTAMPTZ` | Yes | The time when the server put the build at the top of the queue, after a lost lock or a stop of the server. When it is null, `queued_at` gives the place. |
+| `stopped_by` | `TEXT`, foreign key of `people` | Yes | The person who stopped the build. When it is null, no person did. |
 
 The number `n` is unique for each project and commit.
 
@@ -407,5 +408,5 @@ The column `state` of `builds` is a [`BuildState`](../../crates/aula-cloud-contr
 | `running` | No | It has a place, and a lock. | |
 | `passed` | Yes | The build made a site. | |
 | `failed` | Yes | The video or the repository is wrong. | A new commit fixes it. |
-| `stopped` | Yes | The install stopped the build: its server stopped, for example in a deploy or a crash, or the build came to a deadline. | They retry it. After a stop of the server, the first line of the error says if the next build starts by itself. |
+| `stopped` | Yes | A person stopped the build (`stopped_by`), or the install did: its server stopped, for example in a deploy or a crash, or the build came to a deadline. | They retry it. After a stop of the server, the first line of the error says if the next build starts by itself. |
 | `refused` | Yes | The person has no build left in this hour (`buildsPerPersonPerHour`). | They retry the build at the time that the text gives. |

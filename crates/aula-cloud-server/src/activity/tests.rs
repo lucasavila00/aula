@@ -62,6 +62,14 @@ fn a_stored_action_never_changes() {
             "retried a build of Finance course",
         ),
         (
+            r#"{"kind":"buildStopped","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro"}"#,
+            "stopped a build of the draft Fix the intro in Finance course",
+        ),
+        (
+            r#"{"kind":"buildStopped","project":"p","projectName":"Finance course","branch":"main","draftName":"main"}"#,
+            "stopped a build of Finance course",
+        ),
+        (
             r#"{"kind":"commentCreated","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","comment":"c"}"#,
             "commented on the video Bonds in Finance course",
         ),

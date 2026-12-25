@@ -26,6 +26,7 @@ import {
   buildRetried,
   buildRunningPlain,
   buildStopped,
+  buildStoppedByPerson,
   buildStoppedPlain,
   buildTooLong,
   buildWarningsPlain,
@@ -80,6 +81,8 @@ export const FailedInNarration: Story = { args: buildFailedInNarration };
 export const TooLong: Story = { args: buildTooLong };
 /** The server stopped, and lost the build a second time: a person retries it. */
 export const Stopped: Story = { args: buildStopped };
+/** A person stopped it: the page says who. */
+export const StoppedByPerson: Story = { args: buildStoppedByPerson };
 /** The person started too many builds in one hour. */
 export const Refused: Story = { args: buildRefused };
 export const Queued: Story = { args: buildQueued };
