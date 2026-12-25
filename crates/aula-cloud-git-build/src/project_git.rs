@@ -9,7 +9,7 @@ use aula_cloud_s2s_contract::{Commit, CommitId, Entry, EntryType, FileOf, Squash
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::time_of;
-use aula_git_server::{Error, Publish, Refs, Repositories, Repository};
+use aula_git_server::{Error, Publish, Published, Refs, Repositories, Repository};
 use chrono::{DateTime, Utc};
 
 /// Reads the disk or runs git. The other requests go on.
@@ -188,35 +188,32 @@ impl ProjectGit {
         Ok(reading(|| self.0.create(project.repository()))?)
     }
 
-    /// Publishes the head of a draft: the new version, or why git refuses it.
+    /// Publishes the head of a draft: the new commit of `main`, or why git refuses it.
     pub async fn publish(
         &self,
         project: &ProjectId,
         publish: &Publish<'_>,
-    ) -> Result<Result<Version, String>, Failure> {
-        let published = match reading(|| self.0.publish(project.repository(), publish)) {
-            Ok(published) => published,
-            Err(Error::Refused(why)) => return Ok(Err(why)),
-            Err(Error::Failed(error)) => return Err(error.into()),
-        };
-        let mut versions = self.versions(project).await?.into_iter();
-        let version = versions.find(|version| version.commit == published.commit);
-        Ok(Ok(version.ok_or("the new version is not in main")?))
+    ) -> Result<Result<Published, String>, Failure> {
+        refused(reading(|| self.0.publish(project.repository(), publish)))
     }
 
-    /// Closes a draft at its head `commit`: the time of the close, or why git refuses it. A draft that is closed
-    /// already keeps its time.
+    /// Closes a draft at its head `commit`, or says why git refuses it. A draft that is closed already keeps its time.
     pub(crate) async fn close(
         &self,
         project: &ProjectId,
         branch: &str,
         commit: &CommitId,
-    ) -> Result<Result<DateTime<Utc>, String>, Failure> {
-        match reading(|| self.0.close(project.repository(), branch, commit)) {
-            Ok(time) => Ok(Ok(time_of(time))),
-            Err(Error::Refused(why)) => Ok(Err(why)),
-            Err(Error::Failed(error)) => Err(error.into()),
-        }
+    ) -> Result<Result<(), String>, Failure> {
+        refused(reading(|| self.0.close(project.repository(), branch, commit).map(|_| ())))
+    }
+}
+
+/// Splits why git refuses a change from an error.
+fn refused<T>(done: Result<T, Error>) -> Result<Result<T, String>, Failure> {
+    match done {
+        Ok(done) => Ok(Ok(done)),
+        Err(Error::Refused(why)) => Ok(Err(why)),
+        Err(Error::Failed(error)) => Err(error.into()),
     }
 }
 

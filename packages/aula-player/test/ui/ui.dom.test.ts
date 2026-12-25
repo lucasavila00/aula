@@ -558,7 +558,7 @@ test("the keyboard alone opens the settings menu, turns the captions off there a
 const menuName = (): string | null | undefined =>
   document.body.querySelector(".settings-menu")?.getAttribute("aria-label");
 /** True when the panel `name` of the settings menu is hidden. */
-const panelHidden = (name: string): boolean | undefined | null =>
+const panelHidden = (name: string): HTMLElement["hidden"] | undefined | null =>
   document.body.querySelector<HTMLElement>(`[data-panel=${name}]`)?.hidden;
 
 test("Left goes back to the row of the submenu; Up on the settings button opens the menu on its last row; a click out of the menu closes it", () => {

@@ -3,8 +3,8 @@
 //!
 //! The newest build that passed is the current build of its commit: its site is the link of the commit.
 //!
-//! Git is the original of the drafts and the versions. The code that changes git writes the row right after git,
-//! and the start of the server does what a stop between the two lost.
+//! Git is the original of the drafts and the versions. Only `copy_from_git` of `crates/aula-cloud-git-build` writes their
+//! rows, always from git: right after git moves, and in `follow`, for what a stop between the two lost.
 
 use aula_cloud_contract::{BuildState, DoneBy, DraftState};
 use aula_cloud_s2s_contract::CommitId;
@@ -264,7 +264,7 @@ pub struct VersionRow {
     /// The name of the draft at the publish.
     pub title: String,
     /// The email of the person who published it.
-    pub published_by: Option<String>,
+    pub published_by: String,
 }
 
 /// The rows of `versions` of the end of a query.
@@ -274,7 +274,7 @@ macro_rules! versions {
         sqlx::query_as!(
             $crate::records::VersionRow,
             r#"SELECT number, "commit" AS "commit: aula_cloud_store::records::CommitColumn", source AS "source: aula_cloud_store::records::CommitColumn", site, title,
-                 (SELECT email FROM people WHERE people.id = published_by) AS published_by
+                 (SELECT email FROM people WHERE people.id = published_by) AS "published_by!"
                FROM versions "# + $end
             $(, $value)*
         )
@@ -310,6 +310,16 @@ pub async fn draft(
     branch: &str,
 ) -> Result<Option<DraftRow>> {
     drafts!("WHERE drafts.project = $1 AND branch = $2", project.key(), branch)
+        .fetch_optional(database)
+        .await
+}
+
+/// The newest published version of a project.
+pub async fn latest(
+    database: impl PgExecutor<'_>,
+    project: &ProjectId,
+) -> Result<Option<VersionRow>> {
+    versions!("WHERE project = $1 ORDER BY number DESC LIMIT 1", project.key())
         .fetch_optional(database)
         .await
 }

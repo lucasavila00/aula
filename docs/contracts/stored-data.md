@@ -237,7 +237,7 @@ The primary key is (`project`, `branch`). The state of a draft is the first of t
 
 ### `versions`
 
-One row for each published version. The transaction of the publish writes it, together with the build of `main`. A row never changes. When the server starts, it adds each version of the [repository](git.md) that has no row.
+One row for each published version. The transaction of the publish writes it, together with the build of `main`. A row never changes. The next publish of the project, a Retry of `main` and a start of the server add each version of the [repository](git.md) that has no row, in the order of the numbers.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -248,7 +248,7 @@ One row for each published version. The transaction of the publish writes it, to
 | `source` | `TEXT` | No | The head of that draft: a `<commit>`. |
 | `site` | `TEXT`, foreign key of `sites` | No | The site of the version: that of the build of the draft. |
 | `title` | `TEXT` | No | The title of the version. |
-| `published_by` | `TEXT`, foreign key of `people` | Yes | The person who published it. It is null when nobody has the email of the publisher now. |
+| `published_by` | `TEXT`, foreign key of `people` | No | The person who published it. A version whose publisher is in no row of `people` gets no row. |
 | `published_at` | `TIMESTAMPTZ` | No | The time of the commit of `main`. |
 
 The primary key is (`project`, `number`). A commit and a draft are each in one row of a project only.

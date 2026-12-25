@@ -45,7 +45,6 @@
     "@beff/diy": "^0.0.39"
   },
   "devDependencies": {
-    "typescript": "5.9.3",
     "aula-engine": "workspace:*"
   }
 }

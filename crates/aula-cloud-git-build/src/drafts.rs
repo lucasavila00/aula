@@ -1,4 +1,4 @@
-//! The drafts in git: the row of a draft after a push, its first build, and its close.
+//! The rows of a branch from git, the first build of a draft, and its close.
 
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::Failure;
@@ -6,49 +6,96 @@ use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::new_build::{Cause, Order, start};
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{self, Project, ProjectId, Unarchived};
-use aula_cloud_store::records::DraftRow;
+use aula_cloud_store::records::{self, DraftRow};
+use sqlx::{PgConnection, PgExecutor};
 
 use crate::{ARCHIVED, GitBuild};
 
+/// Who moved a branch in git, and how. It says of whom the first build of a draft is.
+#[derive(Clone, Copy)]
+pub enum By<'a> {
+    /// The person pushed the draft: the build is of their agent.
+    Push(&'a PersonId),
+    /// The actor retries a head that has no build.
+    Retry(Actor<'a>),
+    /// The person closed the draft: there is no build.
+    Close(&'a PersonId),
+    /// Only git knows it: the build is of the person who has the email that git has.
+    Git,
+}
+
+/// What [`GitBuild::copy_from_git`] wrote.
+pub(crate) enum Copied {
+    /// Git has no such branch.
+    Nothing,
+    /// The row of the draft, and whether it is new.
+    Draft(DraftRow, bool),
+    /// Whether a version got its rows, or why the first one with no rows waits.
+    Main(Result<bool, String>),
+}
+
+/// The person who signed in with `email`: the newest one, when the issuer gave it to more than one.
+pub(crate) async fn person_with(
+    database: impl PgExecutor<'_>,
+    email: &str,
+) -> sqlx::Result<Option<PersonId>> {
+    sqlx::query_scalar!(
+        r#"SELECT id AS "id: PersonId" FROM people WHERE email = $1 ORDER BY created_at DESC LIMIT 1"#,
+        email,
+    )
+    .fetch_optional(database)
+    .await
+}
+
 impl GitBuild {
-    /// Sets the row of the draft `branch` from its head in git: after a push, and at the start. It gives the row and
-    /// whether the draft is new, or `None` when git has no such draft. A new draft gets as its name the subject of its
-    /// first new commit.
-    pub async fn set_draft(
+    /// Writes the rows of a branch from git: the row of a draft, or the rows of each version of `main` that has none.
+    /// Nothing else writes them. `change` has the lock of the project, so the last call writes the newest head.
+    ///
+    /// A new draft gets as its name the subject of its first new commit.
+    pub(crate) async fn copy_from_git(
         &self,
+        change: &mut PgConnection,
         project: &ProjectId,
         branch: &str,
-    ) -> Result<Option<(DraftRow, bool)>, Failure> {
-        let mut change = self.store.database.begin().await?;
-        // Two pushes at the same time write one after the other, and the last one reads the newest head.
-        sqlx::query!("SELECT id FROM projects WHERE id = $1 FOR NO KEY UPDATE", project.key())
-            .fetch_optional(&mut *change)
+        by: By<'_>,
+    ) -> Result<Copied, Failure> {
+        if branch == "main" {
+            return Ok(Copied::Main(self.copy_versions(change, project).await?));
+        }
+        let Some(head) = self.git.draft_head(project, branch).await? else {
+            return Ok(Copied::Nothing);
+        };
+        let row = records::draft(&mut *change, project, branch).await?;
+        let was_closed = row.as_ref().is_some_and(|row| row.closed.is_some());
+        let closer = match by {
+            By::Close(person) if head.closed.is_some() && !was_closed => Some(person),
+            _ => None,
+        };
+        if row.is_some() {
+            sqlx::query!(
+                "UPDATE drafts SET head = $3, subject = $4, pushed_at = $6, closed_at = $7,
+                   pushed_by = (SELECT id FROM people WHERE email = $5 ORDER BY created_at DESC LIMIT 1),
+                   closed_by = CASE WHEN $7::TIMESTAMPTZ IS NOT NULL THEN COALESCE($8, closed_by) END
+                 WHERE project = $1 AND branch = $2",
+                project.key(),
+                branch,
+                head.commit.as_str(),
+                head.subject,
+                head.person,
+                head.time,
+                head.closed,
+                closer.map(PersonId::key),
+            )
+            .execute(&mut *change)
             .await?;
-        let Some(head) = self.git.draft_head(project, branch).await? else { return Ok(None) };
-        let updated = sqlx::query!(
-            "UPDATE drafts SET head = $3, subject = $4, pushed_at = $6, closed_at = $7,
-               pushed_by = (SELECT id FROM people WHERE email = $5 ORDER BY created_at DESC LIMIT 1),
-               closed_by = CASE WHEN $7::TIMESTAMPTZ IS NOT NULL THEN closed_by END
-             WHERE project = $1 AND branch = $2",
-            project.key(),
-            branch,
-            head.commit.as_str(),
-            head.subject,
-            head.person,
-            head.time,
-            head.closed,
-        )
-        .execute(&mut *change)
-        .await?;
-        let new = updated.rows_affected() == 0;
-        if new {
+        } else {
             let first = self.git.first_new(project, branch).await?;
             let name = first.as_ref().and_then(|first| first.message.lines().next());
             let name = name.map(str::trim).filter(|name| !name.is_empty()).unwrap_or(branch);
             sqlx::query!(
-                "INSERT INTO drafts (project, branch, name, head, subject, pushed_by, pushed_at, closed_at)
+                "INSERT INTO drafts (project, branch, name, head, subject, pushed_by, pushed_at, closed_at, closed_by)
                  VALUES ($1, $2, $3, $4, $5,
-                   (SELECT id FROM people WHERE email = $6 ORDER BY created_at DESC LIMIT 1), $7, $8)",
+                   (SELECT id FROM people WHERE email = $6 ORDER BY created_at DESC LIMIT 1), $7, $8, $9)",
                 project.key(),
                 branch,
                 name,
@@ -57,12 +104,18 @@ impl GitBuild {
                 head.person,
                 head.time,
                 head.closed,
+                closer.map(PersonId::key),
             )
             .execute(&mut *change)
             .await?;
         }
-        change.commit().await?;
-        Ok(self.store.draft(project, branch).await?.map(|draft| (draft, new)))
+        if let Some(person) = closer {
+            let draft = Draft::of(&mut *change, project, branch).await?;
+            record(change, Actor::web(person), &Action::DraftClosed(draft)).await?;
+        }
+        let written = records::draft(change, project, branch).await?;
+        let written = written.ok_or_else(|| format!("the draft {branch} has no row"))?;
+        Ok(Copied::Draft(written, row.is_none()))
     }
 
     /// Closes a draft at its head `commit`, or says why git refuses it. Nothing changes when the draft is closed already.
@@ -77,42 +130,49 @@ impl GitBuild {
         if projects::lock(&mut change, project).await?.is_none() {
             return Ok(Err(ARCHIVED.to_owned()));
         }
-        let closed = match self.git.close(project, branch, commit).await? {
-            Ok(closed) => closed,
-            Err(why) => return Ok(Err(why)),
-        };
-        // A push that came after the close has another head, and the draft is open again.
-        let changed = sqlx::query!(
-            "UPDATE drafts SET closed_at = $4, closed_by = $5
-             WHERE project = $1 AND branch = $2 AND head = $3 AND closed_at IS NULL",
-            project.key(),
-            branch,
-            commit.as_str(),
-            closed,
-            person.key(),
-        )
-        .execute(&mut *change)
-        .await?;
-        if changed.rows_affected() > 0 {
-            let draft = Draft::of(&mut *change, project, branch).await?;
-            record(&mut change, Actor::web(person), &Action::DraftClosed(draft)).await?;
+        if let Err(why) = self.git.close(project, branch, commit).await? {
+            return Ok(Err(why));
         }
+        self.copy_from_git(&mut change, project, branch, By::Close(person)).await?;
         change.commit().await?;
         Ok(Ok(()))
     }
 
-    /// Starts the build of the head of a draft, when the head has none. It gives whether it did it, and does not wait for the
-    /// build. A second call, also at the same time, does nothing.
+    /// Starts the build of the head of a draft, when the head has none. `new`: the draft had no row. It gives whether it
+    /// did it, and does not wait for the build. A second call, also at the same time, does nothing.
     pub(crate) async fn first_build(
         &self,
         project: &Unarchived<Project>,
         draft: &DraftRow,
-        by: Actor<'_>,
-        cause: Cause,
+        new: bool,
+        by: By<'_>,
     ) -> Result<bool, Failure> {
         if !self.store.builds_of(&project.id, draft.head.as_str()).await?.is_empty() {
             return Ok(false);
         }
+        let pushed = if new { Cause::Created } else { Cause::Moved };
+        let of_git;
+        let (by, cause) = match by {
+            By::Push(person) => (Actor::agent(person), pushed),
+            By::Retry(actor) => (actor, Cause::Retried),
+            By::Close(_) => return Ok(false),
+            By::Git => {
+                let person = match &draft.pushed_by {
+                    Some(email) => person_with(&self.store.database, email).await?,
+                    None => None,
+                };
+                let Some(person) = person else {
+                    eprintln!(
+                        "aula-cloud error: the commit {} of {} has no build: nobody has the email of its person. A \
+                         person can retry it",
+                        draft.head, project.address,
+                    );
+                    return Ok(false);
+                };
+                of_git = person;
+                (Actor::agent(&of_git), pushed)
+            }
+        };
         let order = Order {
             project: project.id.clone(),
             branch: draft.branch.clone(),

@@ -18,13 +18,20 @@ Publish copies the result of the passed build to the squash commit, which has th
 
 ## The first build of a commit
 
-Git has the commit before the database has its build, so the server can lose the build in between. `first_build` gives the head of a draft its first build, and `copy_to_main` gives a version the build of its draft. A second call for the same commit makes no second build, so each caller can call them again.
+Git has the commit before the database has its build, so the server can lose the build in between. Two functions do what follows, and each caller can call them again: a second call for the same commit makes no second build.
 
-| Caller | When | The person of the build |
+- `copy_from_git` writes the rows of a branch from git: the row of a draft, or the row of each version that has none, with the build of its draft. Nothing else writes these rows.
+- `follow` calls `copy_from_git`, and then gives the head of a draft its first build.
+
+| Caller | When | The person of the build of a draft |
 | --- | --- | --- |
-| A push and a publish | Directly after git has the commit | The person who pushed or published |
-| The start of the server | For each branch whose head has no build | The person with the email that git has. With no such person, there is no build, and the log says it. |
+| A push | Directly after git has the commit | The person who pushed |
+| The start of the server | For each branch whose rows are not those of git, and each draft whose head has no build | The person with the email that git has. With no such person, there is no build, and the log says it. |
 | Retry | When the head of a branch has no build | The person who retries |
+
+Publish and Close move git and call `copy_from_git` in their own transaction. Publish calls it also when git refuses the publish: a version that lost its rows gets them then.
+
+The person of a version is always the person with the email `Published-by` of git, whoever calls. `copy_from_git` writes the versions in their order, and stops at the first one that it cannot write. That version waits when nobody has the email, when the build of its draft is not there, or when another project has one of its link ids. The log says why.
 
 One transaction writes the build and all that comes with it: the row of the version, the closed comments, the keys of the videos and the row of the activity. So a commit has all of them or none, and two calls at the same time make one build.
 
