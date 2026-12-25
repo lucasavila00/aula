@@ -10,6 +10,8 @@ export function QueuePaused({ by }: { readonly by: By }) {
     <Banner
       role="status"
       variant="alert"
+      // A long email is cut.
+      className="[&_*]:min-w-0"
       icon={<PauseIcon size={16} aria-hidden="true" />}
       description={
         <>
