@@ -300,7 +300,7 @@ CREATE TABLE sign_ins (
   -- A signed link has this id: no later sign-in can get it.
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   person TEXT NOT NULL REFERENCES people (id),
-  -- The refresh token of the issuer, encrypted with a key of the client secret. The `subject` of the person is
+  -- The refresh token of the issuer, encrypted with a key of `TOKEN_SIGNING_SECRET`. The `subject` of the person is
   -- its associated data: it cannot be read in the row of another person.
   upstream BYTEA NOT NULL,
   -- The last time that the issuer said yes.

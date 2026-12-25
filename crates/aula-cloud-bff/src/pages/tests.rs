@@ -64,6 +64,7 @@ fn settings(access: Access, git_build_url: Url) -> Settings {
         oidc_issuer_url: "http://issuer.test".to_owned(),
         oidc_client_id: "aula".to_owned(),
         client_secret: "secret".to_owned(),
+        token_signing_secret: "the signing secret of the tests!".to_owned(),
         forced_admin: ANA.to_owned(),
         video_language: NarrationLanguage::En,
         access,

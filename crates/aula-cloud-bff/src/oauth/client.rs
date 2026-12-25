@@ -113,7 +113,7 @@ pub async fn register(server: &Server, body: Body) -> Result<Response, OAuthErro
     if serde_json::to_vec(&client)?.len() > MOST_SEALED {
         return Err(invalid("client_name and redirect_uris are too long"));
     }
-    let id = sealed::seal_value(&server.settings.client_secret, Use::Client, "", &client)?;
+    let id = sealed::seal_value(&server.settings.token_signing_secret, Use::Client, "", &client)?;
 
     let mut answer = serde_json::to_value(&asked.display)?;
     answer["client_id"] = json!(id);
@@ -239,7 +239,7 @@ impl Client {
 impl Server {
     /// The client with this id, or `None` when this server did not make the id.
     pub fn client(&self, id: &str) -> Option<Client> {
-        let client = sealed::open_value(&self.settings.client_secret, Use::Client, "", id)?;
+        let client = sealed::open_value(&self.settings.token_signing_secret, Use::Client, "", id)?;
         Some(Client { key: id_of(id), ..client })
     }
 }

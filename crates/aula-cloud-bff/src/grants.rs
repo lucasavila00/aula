@@ -7,7 +7,7 @@
 //!
 //! Each one is a key of a sign-in, and `Server::renew` says if it still works. It opens a site of an archived
 //! project only while the person can read that project. A card token opens one site. It is signed: a JSON payload and
-//! its HMAC-SHA256 with the secret of the client, each in base64url.
+//! its HMAC-SHA256 with `TOKEN_SIGNING_SECRET`, each in base64url.
 
 use std::sync::Arc;
 
@@ -78,7 +78,7 @@ pub async fn access(
 }
 
 fn mac(server: &Server, payload: &str) -> Result<Hmac<Sha256>, Failure> {
-    let mut mac = Hmac::<Sha256>::new_from_slice(server.settings.client_secret.as_bytes())?;
+    let mut mac = Hmac::<Sha256>::new_from_slice(server.settings.token_signing_secret.as_bytes())?;
     mac.update(payload.as_bytes());
     Ok(mac)
 }

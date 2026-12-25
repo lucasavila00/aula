@@ -22,11 +22,11 @@ The web app has a cookie. Only the MCP clients use the tokens of aula-cloud.
 
 ## Before a person signs in
 
-A request with no sign-in writes nothing to the database. The server seals what it must know again: it encrypts the data with a key that comes from the client secret, and only it can read or change it. The client or the browser keeps the sealed text.
+A request with no sign-in writes nothing to the database. The server seals what it must know again: it encrypts the data with a key that comes from the secret of the install (`TOKEN_SIGNING_SECRET`), and only it can read or change it. The client or the browser keeps the sealed text.
 
 | Step | Where its data is | How long it works |
 | --- | --- | --- |
-| A client registers | In its client id, sealed: the name, the redirect URIs, how it proves who it is, and the SHA-256 of its secret | Until the client secret of the app changes |
+| A client registers | In its client id, sealed: the name, the redirect URIs, how it proves who it is, and the SHA-256 of its secret | Until `TOKEN_SIGNING_SECRET` changes |
 | The consent page | In the form of the page, sealed for a random cookie: what the client asks for | 10 minutes |
 | The sign-in at the issuer for a client | In a cookie, sealed for the `state`: what the client asks for, the PKCE verifier and the nonce | 10 minutes |
 | The sign-in at the issuer for the web app | In a cookie, sealed for the `state`: the page to go back to, the PKCE verifier and the nonce | 10 minutes |
@@ -107,9 +107,9 @@ An MCP client can register with the URL alone. The company manages one confident
 ## Consequences
 
 - The database has the sign-ins and their keys. It has only the SHA-256 of each secret, code and token of aula-cloud.
-- The refresh token of the issuer is encrypted (AES-256-GCM-SIV), with a key that comes from the client secret (HKDF). The database and its backups do not have the secret. After a change of the secret, each person signs in again, and each MCP client registers again.
+- The refresh token of the issuer is encrypted (AES-256-GCM-SIV), with a key that comes from `TOKEN_SIGNING_SECRET` (HKDF). The database and its backups do not have the secret. After a change of it, each person signs in again, and each MCP client connects again.
 - The server has no list of the registered clients, and cannot end one registration. A client gets nothing with its registration alone: a person must allow it and sign in.
-- The client of the app at the issuer is confidential (`OIDC_CLIENT_SECRET`), and has the refresh tokens on. With no refresh token, there is no sign-in: the server could not ask again.
+- The client of the app at the issuer is confidential (`OIDC_CLIENT_SECRET`, only for the requests to the issuer), and has the refresh tokens on. With no refresh token, there is no sign-in: the server could not ask again.
 - aula-cloud does not revoke a refresh token at the issuer: it deletes its only copy.
 - When the server stops after the issuer gave a new refresh token and before the server wrote it, the server has the old one. An issuer that takes each one only one time then refuses it, and the person signs in again.
 - The consent page is a page of the web app. It shows the name that the client registered and the host that gets the tokens.
