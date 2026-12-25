@@ -48,7 +48,9 @@ export function logStore(capabilities: Capabilities<HttpCapability>, url: string
     // The sign-in ended: the next visit of the page goes to the sign-in.
     if (answer.type === "opaqueredirect") return;
     if (!answer.ok) throw new Error(`the log of the build: ${String(answer.status)} ${text}`);
-    const log = buildLogParser.parse(parseJson(text));
+    const json = parseJson(text);
+    if (json._tag === "Left") throw json.left;
+    const log = buildLogParser.parse(json.right);
     next = log.next;
     show({
       steps: log.steps,

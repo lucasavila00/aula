@@ -22,8 +22,18 @@
     },
     "signIn": "/login"
   },
+  "head": {
+    "title": "Version 1 · test123 · aula-cloud",
+    "description": null
+  },
   "address": "test123",
-  "check": { "state": "passed" },
+  "check": {
+    "commit": "96909c2857523fefae9184faf631f3e925d805e1",
+    "n": 1,
+    "state": "passed",
+    "warningCount": 0,
+    "errors": null
+  },
   "retryable": true,
   "version": {
     "number": 1,

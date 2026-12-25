@@ -57,9 +57,6 @@ const {
   videoOfOpenDraft: VideoProps;
   videoTypical: VideoProps;
 } = await import(FIXTURES);
-const { buildInCheck }: { buildInCheck: BuildProps } = await import(
-  new URL("../../aula-storybook/src/cloud/builds.ts", import.meta.url).href
-);
 const { card: publishedCard }: { card: Card } = await import(
   new URL("../../aula-storybook/src/happy-path/cards.ts", import.meta.url).href
 );
@@ -271,7 +268,13 @@ test("a reload in the background that fails changes nothing on the page, and the
   page,
 }) => {
   const path = "/projects/demo-videos/drafts/building";
-  let check: BranchProps["check"] = { state: "building" };
+  let check: BranchProps["check"] = {
+    commit: branchChanges.commit,
+    n: 1,
+    state: "running",
+    warningCount: 0,
+    errors: null,
+  };
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     { [path]: { component: "Branch", props: () => ({ ...branchChanges, check }) } },
@@ -292,7 +295,8 @@ test("a reload in the background that fails changes nothing on the page, and the
         await route.abort();
         return;
       }
-      const props = { errors: {}, bar: branchChanges.bar, status: 500, message: "failed", back: path };
+      const { bar, head } = branchChanges;
+      const props = { errors: {}, bar, head, status: 500, message: "failed", back: path };
       await route.fulfill({
         status: 500,
         headers: { "Content-Type": "application/json", "X-Inertia": "true" },
@@ -352,13 +356,44 @@ const line = (at: number, text: string | null | undefined) => ({ at, step: "aula
 test("a request for the log of a build fails: the page stays, and the next one gets the same lines", async ({
   page,
 }) => {
-  const { build } = buildInCheck;
-  const path = new URL(build.log, "http://app.test").pathname.replace(/\/log$/, "");
+  const commit = "3f1c9a7e5b2d4860c8e1f7a39b5d2c4e6f80a1b3";
+  const path = `/projects/demo-videos/builds/${commit}/1`;
+  const building: BuildProps = {
+    bar: codeFileWriter.bar,
+    build: {
+      id: `demo-videos@${commit}/1`,
+      address: "demo-videos",
+      projectName: "Demo videos",
+      branch: "feature/add-docs",
+      commit,
+      n: 1,
+      state: "running",
+      step: "aula build",
+      error: null,
+      createdAt: "2026-12-22T16:59:00.000Z",
+      queuedAt: "2026-12-22T16:59:00.000Z",
+      endedAt: null,
+      time: "1 min ago",
+      warningCount: 0,
+      version: null,
+      site: null,
+      draft: null,
+      endedTime: null,
+      errors: null,
+      videos: [],
+      log: `${path}/log`,
+      rawLog: `${path}/log.txt`,
+    },
+    warnings: { items: [], total: 0, start: 0, size: 10, previousCursor: null, nextCursor: null },
+    info: null,
+    name: "Add the docs page",
+    retryable: false,
+  };
   /** The parts of the log, by the place where they start. The build ends when the page has the second one. */
   const parts: Record<string, BuildLog["lines"]> = {
     0: [line(0, null), line(0, "one")],
-    1: [line(1000, "two")],
-    2: [line(2000, "three")],
+    1: [{ ...line(1000, "two"), level: "warning" }],
+    2: [{ ...line(2000, "three"), level: "error" }],
   };
   let ended = false;
   const asked: string[] = [];
@@ -367,7 +402,7 @@ test("a request for the log of a build fails: the page stays, and the next one g
     {
       [path]: {
         component: "Build",
-        props: () => (ended ? { ...buildInCheck, build: { ...build, state: "passed" } } : buildInCheck),
+        props: () => (ended ? { ...building, build: { ...building.build, state: "passed" } } : building),
       },
     },
     () => true,
@@ -398,8 +433,10 @@ test("a request for the log of a build fails: the page stays, and the next one g
   const shows = (text: string) => expect(steps.getByText(text, { exact: true })).toBeVisible({ timeout: 15_000 });
   await shows("one");
   // The step of a build that passed is closed.
-  await steps.getByRole("button", { name: "aula build, passed" }).click({ timeout: 15_000 });
+  await steps.getByRole("button", { name: "aula build passed" }).click({ timeout: 15_000 });
   for (const text of ["one", "two", "three"]) await shows(text);
+  await expect(steps.getByRole("listitem").filter({ hasText: /^\d+two$/ })).toHaveClass(/bg-kumo-warning-tint/);
+  await expect(steps.getByRole("listitem").filter({ hasText: /^\d+three$/ })).toHaveClass(/bg-kumo-danger-tint/);
   expect(asked.slice(0, 5)).toEqual(["0", "1", "1", "2", "2"]);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
@@ -440,6 +477,7 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
     const times = ["22T16:52", "22T15:00", "22T14:59", "21T15:00", "21T14:59", "20T09:06"];
     const props = (): ActivityProps => ({
       bar: versionTypicalWriter.bar,
+      head: { title: "Activity · aula-cloud", description: null },
       activity: {
         items: times.map((time) => ({
           person: "ana@acme.test",
