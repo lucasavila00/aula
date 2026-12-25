@@ -7,10 +7,10 @@ import { isG2pFile, isSiteWeights } from "../hosts.ts";
 import { manifestUrl } from "../site-names.ts";
 
 // The pages of the list of a library (#1642), on the site that `aula build` made of fixtures/ (an
-// AulaLibrary, see sites.ts): the page of a series at `<site>/<series>/`, and the way
+// AulaLibrary, see sites.ts): the page of a playlist at `<site>/<playlist>/`, and the way
 // up from a video. A page of the list hides the player and builds
 // no video. landing.spec.ts checks the landing page, and routes.spec.ts the page of a
-// root series. Only a page that plays a video downloads the voice. A fake narrator speaks silence
+// root playlist. Only a page that plays a video downloads the voice. A fake narrator speaks silence
 // at once (fast-narrator.ts).
 
 test.beforeEach(async ({ page }) => {
@@ -109,7 +109,7 @@ test("the landing page draws its thumbnails from the entry and the thumbnail fil
   await page.goto("");
   const landing = page.locator(".landing");
   await expect(landing.locator(".thumbnail canvas").first()).toBeVisible({ timeout: 30_000 });
-  // The thumbnails of the first screen: the boxes that show in the viewport (a row of a series
+  // The thumbnails of the first screen: the boxes that show in the viewport (a row of a playlist
   // scrolls, and clips the boxes past its end).
   const firstScreen = await landing.locator(".thumbnail").evaluateAll(
     (boxes) =>
@@ -166,10 +166,10 @@ test("the landing page draws its thumbnails from the entry and the thumbnail fil
 // A thumbnail needs no text: the build draws it from the entry file and the thumbnail module, with
 // no read pass, no narration script and no G2P. A read pass or a script runs the chapters (their
 // files) and reads the words of the language (the G2P, whose file the page reads
-// for the worker): the test counts both, on the landing page and on the page of a series, after
+// for the worker): the test counts both, on the landing page and on the page of a playlist, after
 // every thumbnail is drawn, and expects none. The fixtures are in English. MathJax loads only for the
-// thumbnail of the formula video, which is not on the page of the series.
-test("the landing page and the page of a series draw every thumbnail with no chapter file and no G2P", async ({
+// thumbnail of the formula video, which is not on the page of the playlist.
+test("the landing page and the page of a playlist draw every thumbnail with no chapter file and no G2P", async ({
   page,
 }) => {
   const requests: string[] = [];
@@ -255,22 +255,22 @@ test("the player of one video loads the chapter files of that video only", async
   expect(chapters.filter((module) => !module.startsWith("bank-funding-and-solvency/"))).toEqual([]);
 });
 
-test("the page of a series: a link up to the page of all videos, its thumbnails, its title and counts, Play, the numbered list of its videos, and a link to the next series", async ({
+test("the page of a playlist: a link up to the page of all videos, its thumbnails, its title and counts, Play, the numbered list of its videos, and a link to the next playlist", async ({
   page,
 }) => {
   await page.goto("basics/");
-  const series = page.locator(".playlist-page");
-  await expect(series.getByRole("heading", { level: 1 })).toHaveText("Basics");
+  const playlist = page.locator(".playlist-page");
+  await expect(playlist.getByRole("heading", { level: 1 })).toHaveText("Basics");
   await expect(page).toHaveTitle("Basics");
   await expect(page.locator("main")).toHaveAttribute("data-view", "list");
   await expect(page.locator("main > .player")).toBeHidden();
-  await expect(series.locator(".up-link")).toHaveText("All videos");
-  await expect(series.locator(".counts")).toHaveText(/^\d+ videos? · \d+ chapters?$/);
-  await expect(series).toContainText(
+  await expect(playlist.locator(".up-link")).toHaveText("All videos");
+  await expect(playlist.locator(".counts")).toHaveText(/^\d+ videos? · \d+ chapters?$/);
+  await expect(playlist).toContainText(
     "Whole videos with the kit: a first video, a formula and a bank, and a light theme.",
   );
   await test.step("the thumbnail of each video, drawn in the page", async () => {
-    const thumbnails = series.locator(".item .thumbnail");
+    const thumbnails = playlist.locator(".item .thumbnail");
     await expect(thumbnails).toHaveCount(5);
     await expect(thumbnails.first()).toHaveAttribute("data-video", "bank-funding-and-solvency");
     const picture = thumbnails.first().locator("canvas");
@@ -278,12 +278,12 @@ test("the page of a series: a link up to the page of all videos, its thumbnails,
     expect(await picture.evaluate((canvas: HTMLCanvasElement) => canvas.width)).toBe(640);
   });
   await test.step("the list: a row for each video, with its number, its title and its count of chapters", async () => {
-    const items = series.locator("ol.videos .item");
+    const items = playlist.locator("ol.videos .item");
     await expect(items.first()).toHaveAttribute("data-id", "bank-funding-and-solvency");
     await expect(items.first().locator(".title")).toHaveText("1. Bank Funding and Solvency");
     await expect(items.first()).toContainText(/\d+ chapters?/);
   });
-  await test.step("Play plays the first video of the series at its URL, with a link up to the page", async () => {
+  await test.step("Play plays the first video of the playlist at its URL, with a link up to the page", async () => {
     await page.locator(".playlist-page .play-first").click();
     await expect(page).toHaveURL((url) => url.pathname === "/bank-funding-and-solvency/");
     await expect(page.locator("main")).toHaveAttribute("data-view", "video");
@@ -334,9 +334,9 @@ function weightRequests(page: Page): string[] {
 }
 
 // aula-voice's weight file (34 MB) downloads only on a page that plays a video. The landing page
-// and the page of a series do not ask for it. A move from the landing page to a video starts its
+// and the page of a playlist do not ask for it. A move from the landing page to a video starts its
 // one download, and the video plays.
-test("the landing page and the page of a series do not download the voice; a move to a video downloads it one time", async ({
+test("the landing page and the page of a playlist do not download the voice; a move to a video downloads it one time", async ({
   page,
 }) => {
   const weights = weightRequests(page);

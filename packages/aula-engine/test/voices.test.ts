@@ -13,15 +13,11 @@ test("the catalog has the languages, the voices and the shared numbers", { timeo
   const bag = { assets: countingAssets(), runStorage };
   const catalog = await getCatalogMemoized(bag);
   expect(await getCatalogMemoized(bag)).toBe(catalog);
-  expect(catalog.languages.map((row) => [row.language, row.tag])).toEqual([
-    ["en", "en"],
-    ["pt-br", "pt-BR"],
-    ["es", "es"],
-  ]);
+  expect(catalog.languages.map((row) => row.language)).toEqual(["en", "pt-BR", "es"]);
   expect(catalogLanguage(catalog, "es").locales).toEqual(["es-419", "es-MX", "es-ES"]);
   expect(catalog.voices[0]?.id).toBe("aula/george");
   expect(catalog.languages.map((row) => row.defaultVoice)).toEqual(["aula/george", "aula/dora-pt", "aula/dora-es"]);
-  expect(getEngine(bag).site.defaultVoice("pt-br")).toBe("aula/dora-pt");
+  expect(getEngine(bag).site.defaultVoice("pt-BR")).toBe("aula/dora-pt");
   expect(catalog.voices.map((voice) => voice.id)).toContain("phonon/hugh");
   expect({
     rate: catalog.sampleRate,
@@ -53,7 +49,7 @@ test("the files of a voice in a language", { timeout: 30_000 }, async () => {
   expect(george).toEqual(catalogVoice(catalog, "aula/george").files);
   expect(hugh[0]).toEqual(george[0]);
   // Each aula voice has its language's weights and refuses another language.
-  const portuguese = site.voiceFiles("aula/dora-pt", "pt-br");
+  const portuguese = site.voiceFiles("aula/dora-pt", "pt-BR");
   expect(portuguese).toEqual(catalogVoice(catalog, "aula/dora-pt").files);
   expect(portuguese.map((file) => [file.host, file.name])).toEqual([
     [
@@ -61,7 +57,7 @@ test("the files of a voice in a language", { timeout: 30_000 }, async () => {
       expect.stringMatching(/^aula-voice-[0-9a-f]{8}\.avw$/),
     ],
   ]);
-  expect(() => site.voiceFiles("aula/george", "pt-br")).toThrow("--voice aula/george cannot speak a pt-BR video");
+  expect(() => site.voiceFiles("aula/george", "pt-BR")).toThrow("--voice aula/george cannot speak a pt-BR video");
   // A Phonon voice speaks only its language.
-  expect(() => site.voiceFiles("phonon/hugh", "pt-br")).toThrow("--voice phonon/hugh cannot speak a pt-BR video");
+  expect(() => site.voiceFiles("phonon/hugh", "pt-BR")).toThrow("--voice phonon/hugh cannot speak a pt-BR video");
 });

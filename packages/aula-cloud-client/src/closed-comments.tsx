@@ -9,7 +9,7 @@ import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { ClosedComment, ClosedComments, ShowClosedComments } from "./generated/contract.ts";
 import { BELOW, MessageText } from "./message.tsx";
 import { PageControls } from "./page-controls.tsx";
-import { day, oldSentence, shortTime } from "./page-texts.ts";
+import { day, oldParagraph, shortTime } from "./page-texts.ts";
 import { type BelowVideo, GoTo } from "./way-back.tsx";
 
 /** The state of the closed comments of a list, its button and the controls of its pages. */
@@ -85,7 +85,7 @@ export function CommentsHead({
   );
 }
 
-/** A closed comment on a published video: its sentence, then its answer. */
+/** A closed comment on a published video: its paragraph, then its answer. */
 export function ClosedRow({
   capabilities,
   codeMode,
@@ -114,7 +114,7 @@ export function ClosedRow({
         <div className="flex flex-col gap-1">
           {on != null && <p className="m-0">{on}</p>}
           {video == null || place == null ? (
-            <p className="m-0">{oldSentence(comment)}</p>
+            <p className="m-0">{oldParagraph(comment)}</p>
           ) : (
             <GoTo place={place} video={video} />
           )}

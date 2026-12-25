@@ -88,7 +88,7 @@ test("the runtime language is the voice tag's primary subtag, with `en` as the t
 });
 
 /** The cases of the spoken step: the written text, and the words of the spoken step in each language. */
-const CASES: Record<"en" | "pt-br" | "es", [string, string][]> = {
+const CASES: Record<"en" | "pt-BR" | "es", [string, string][]> = {
   en: [
     ["1,024", "one thousand twenty four"],
     ["3.5", "three point five"],
@@ -97,7 +97,7 @@ const CASES: Record<"en" | "pt-br" | "es", [string, string][]> = {
     ["25°C", "twenty five degrees Celsius"],
     ["1 h", "one hour"],
   ],
-  "pt-br": [
+  "pt-BR": [
     ["1.024", "mil e vinte e quatro"],
     ["3,5", "três vírgula cinco"],
     ["R$ 20", "vinte reais"],
@@ -124,7 +124,7 @@ test(
     // The text that the fake Phonon model gets.
     const heard: string[] = [];
     const bag = bagOf(runStorage, heard);
-    for (const language of ["en", "pt-br", "es"] as const) {
+    for (const language of ["en", "pt-BR", "es"] as const) {
       const phonemize = reader({}, language);
       const narrator = getPhononNarratorMemoized(bag, "phonon/hugh", language);
       for (const [written, said] of CASES[language]) {

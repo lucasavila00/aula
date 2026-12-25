@@ -1,5 +1,5 @@
 // The comments of a draft, in one list: what people wrote on the draft, and the comments on the published video that
-// the draft closes or whose sentence it changes or removes. The page of the draft has it in a tab. The page of a video
+// the draft closes or whose paragraph it changes or removes. The page of the draft has it in a tab. The page of a video
 // of the draft has it below the video, with all the open comments on that published video. The server calls a comment on a draft, with its answers, a thread. The open comments
 // on a published video itself are in comments.tsx.
 import type { Capabilities } from "@beff/diy";
@@ -130,7 +130,7 @@ function Did({
   );
 }
 
-/** What the draft does to a comment on the published video, or to its sentence. */
+/** What the draft does to a comment on the published video, or to its paragraph. */
 function doesTo({ closes, says }: DraftComment, { closed, archived }: { closed: boolean; archived: boolean }): string {
   if (closed) return "closed by this version";
   // Nobody publishes a draft of an archived project.
@@ -140,11 +140,11 @@ function doesTo({ closes, says }: DraftComment, { closed, archived }: { closed: 
   return says.kind === "changed" ? "the draft changes this part" : "the draft removes this part";
 }
 
-/** What a comment on the published video is about: what the draft does to it, its sentence, and what the draft says
- * in the place of the sentence. */
+/** What a comment on the published video is about: what the draft does to it, its paragraph, and what the draft says
+ * in the place of the paragraph. */
 function OnPublished({
   does,
-  comment: { title, sentence, says },
+  comment: { title, paragraph, says },
   video,
   play,
 }: {
@@ -152,7 +152,7 @@ function OnPublished({
   readonly does: string;
   readonly comment: DraftComment;
   readonly video: BelowVideo | null | undefined;
-  /** What plays the draft from the sentence. */
+  /** What plays the draft from the paragraph. */
   readonly play: ReactNode | null | undefined;
 }) {
   return (
@@ -164,12 +164,12 @@ function OnPublished({
         {says?.kind === "changed" ? (
           <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1">
             <dt>Before</dt>
-            <dd className="m-0">“{sentence}”</dd>
+            <dd className="m-0">“{paragraph}”</dd>
             <dt>After</dt>
             <dd className="m-0 text-kumo-default">“{says.text}”</dd>
           </dl>
         ) : (
-          <p className="m-0">“{sentence}”</p>
+          <p className="m-0">“{paragraph}”</p>
         )}
         {says?.kind === "gone" && <p className="m-0 text-kumo-default">The draft does not say this any more.</p>}
         {play}

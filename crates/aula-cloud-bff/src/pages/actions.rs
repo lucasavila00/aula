@@ -192,7 +192,7 @@ pub async fn publish(
     }
 }
 
-/// Writes a comment on a sentence of a version. The page `back` shows why the text is refused.
+/// Writes a comment on a paragraph of a version. The page `back` shows why the text is refused.
 pub async fn write_comment(
     app: WebApp,
     view: View,
@@ -209,13 +209,13 @@ pub async fn write_comment(
     let versions = app.server.store.versions(&project.id).await?;
     let commit = CommitId::parse(&commit).filter(|commit| version_at(&versions, commit).is_some());
     let commit = commit.ok_or_else(|| bad("a comment is on a published version"))?;
-    let number = whole(number).ok_or_else(|| bad("number is the number of a sentence"))?;
+    let number = whole(number).ok_or_else(|| bad("number is the number of a paragraph"))?;
     let by = Actor::web(&view.person.id);
     let comment =
         NewComment { commit: &commit, video: &video, chapter: &chapter, number, text: &text, by };
     let said = app.server.said_video(&project.id, commit.as_str(), &video).await?;
     if app.server.write_comment(&project, said.as_ref(), comment).await?.is_none() {
-        return Err(missing("the version has no such sentence"));
+        return Err(missing("the version has no such paragraph"));
     }
     Ok(redirect(back))
 }

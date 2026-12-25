@@ -1,4 +1,4 @@
-import { AulaSeries, m, say } from "@beff/aula";
+import { AulaPlaylist, m, say } from "@beff/aula";
 
 import { box, label, path, storyVideo } from "./story-video.ts";
 
@@ -125,7 +125,7 @@ const padlock = () =>
   );
 
 /** The playlist of the project "Team onboarding" (data.ts). */
-export const teamOnboarding = AulaSeries({
+export const teamOnboarding = AulaPlaylist({
   id: "first-week",
   title: "Your first week",
   theme: { picture: { background: PAPER, ink: INK, heading: INK, accent: RED, docked: "#616B76" } },

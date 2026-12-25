@@ -798,13 +798,13 @@ pub(crate) fn render_diagnostics_text(diagnostics: &[Diagnostic]) -> String {
 }
 
 /// The report of a check run of `videos` (the checked videos, in order) and the
-/// findings of the series checks. In a run of more than one video, a clean video prints no line
+/// findings of the playlist checks. In a run of more than one video, a clean video prints no line
 /// and the last line gives the totals. A run that is not clean ends with one `next:` line, unless
 /// it is the report of `aula build`.
 pub(crate) fn check_report(
     label: &str,
     videos: &[CheckedVideo],
-    series: &[Diagnostic],
+    playlist: &[Diagnostic],
     site: bool,
 ) -> String {
     let repository_run = videos.len() > 1;
@@ -828,10 +828,10 @@ pub(crate) fn check_report(
             lines.push(count_line(&v.name, v.errors, v.warnings, v.open_moves, count));
         }
     }
-    if !series.is_empty() {
-        let entries: Vec<Entry> = series.iter().map(diagnostic_entry).collect();
+    if !playlist.is_empty() {
+        let entries: Vec<Entry> = playlist.iter().map(diagnostic_entry).collect();
         lines.extend(render_entries(&entries, None, false, &mut seen_fixes));
-        for d in series {
+        for d in playlist {
             match d.severity {
                 Severity::Error => errors += 1,
                 Severity::Warning => warnings += 1,
@@ -1063,7 +1063,7 @@ fn check_lines(out: Vec<String>, err: Vec<String>) -> CheckLines {
     CheckLines { out, err }
 }
 
-/// The synthetic model of a check with no chapters (`aula check --json` of the series checks or
+/// The synthetic model of a check with no chapters (`aula check --json` of the playlist checks or
 /// of a failure that stopped a video).
 fn findings_model(name: &str, findings: Vec<Diagnostic>) -> CheckedVideo {
     let errors = findings.iter().filter(|d| matches!(d.severity, Severity::Error)).count() as u32;
@@ -1109,8 +1109,8 @@ struct CheckRun {
     json: bool,
     warnings_are_errors: bool,
     site: bool,
-    series_name: String,
-    series: Vec<Diagnostic>,
+    playlist_name: String,
+    playlist: Vec<Diagnostic>,
     ok: bool,
 }
 
@@ -1150,7 +1150,7 @@ impl CheckRun {
         check_lines(vec![], vec![])
     }
 
-    fn series(&mut self, name: &str, findings: Vec<Diagnostic>) -> CheckLines {
+    fn playlist(&mut self, name: &str, findings: Vec<Diagnostic>) -> CheckLines {
         if findings.is_empty() {
             return check_lines(vec![], vec![]);
         }
@@ -1162,8 +1162,8 @@ impl CheckRun {
         if findings.iter().any(|d| matches!(d.severity, Severity::Error)) {
             self.ok = false;
         }
-        self.series_name = name.to_string();
-        self.series = findings;
+        self.playlist_name = name.to_string();
+        self.playlist = findings;
         check_lines(vec![], vec![])
     }
 
@@ -1189,12 +1189,12 @@ impl CheckRun {
         let out = if self.json {
             let mut lines: Vec<String> =
                 videos.iter().map(|v| check_json(v).trim_end().to_string()).collect();
-            if !self.series.is_empty() {
-                lines.push(findings_json(&self.series_name, self.series.clone()));
+            if !self.playlist.is_empty() {
+                lines.push(findings_json(&self.playlist_name, self.playlist.clone()));
             }
             lines
         } else {
-            let report = check_report(&self.label, &videos, &self.series, self.site);
+            let report = check_report(&self.label, &videos, &self.playlist, self.site);
             if report.is_empty() {
                 vec![]
             } else {
@@ -1224,8 +1224,8 @@ impl GuestCheckRun for CheckRunRes {
             json,
             warnings_are_errors,
             site,
-            series_name: label,
-            series: vec![],
+            playlist_name: label,
+            playlist: vec![],
             ok: true,
         }))
     }
@@ -1246,8 +1246,8 @@ impl GuestCheckRun for CheckRunRes {
         self.0.borrow_mut().failed(index, findings)
     }
 
-    fn series(&self, name: String, findings: Vec<Diagnostic>) -> CheckLines {
-        self.0.borrow_mut().series(&name, findings)
+    fn playlist(&self, name: String, findings: Vec<Diagnostic>) -> CheckLines {
+        self.0.borrow_mut().playlist(&name, findings)
     }
 
     fn end(&self) -> CheckEnd {

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO comments\n                 (id, project, video, chapter, number, paragraph, \"commit\", text, created_by, platform, created_at)\n               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3157403682fdf93fa6cb71625b825baad846ce6db7837dae779cc9d636ffafe2"
+}

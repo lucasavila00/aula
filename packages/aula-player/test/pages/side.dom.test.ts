@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Listing, Video } from "aula-engine";
-import { seriesListing, video } from "../fixtures/listing.ts";
+import { playlistListing, video } from "../fixtures/listing.ts";
 import { type LoadedText, openPage, shown, type TestPage } from "../fixtures/page.ts";
 import { appRouter } from "../../src/pages/router.tsx";
 import { AULA_URL } from "../../src/markup.ts";
@@ -28,11 +28,11 @@ const MARKDOWN = "# Intro\n\n## 1. A dot appears\n\nA dot appears.\n\nIt moves.\
 
 const VIDEOS: Video[] = [video("intro", "Intro"), video("rates", "Rates", { chapters: 1 })];
 
-/** A root series "Course" with the two videos. */
-const COURSE = seriesListing("Course", VIDEOS);
+/** A root playlist "Course" with the two videos. */
+const COURSE = playlistListing("Course", VIDEOS);
 
 /** A root video: intro alone. */
-const ROOT_VIDEO: Listing = { ...seriesListing("Intro", [VIDEOS[0] ?? video("intro", "Intro")]), root: "video" };
+const ROOT_VIDEO: Listing = { ...playlistListing("Intro", [VIDEOS[0] ?? video("intro", "Intro")]), root: "video" };
 
 /** The page at the article of intro, with the list of videos, intro chosen and loaded (its
  * timeline and its paragraphs, as the build gives them). */
@@ -198,7 +198,7 @@ test("opened at the root with no `<base>`, a move to the article in the app keep
 });
 
 test("a root video, the page of a video on aula-cloud, has no way out of its folder in each of its views", async () => {
-  const only: Listing = { ...seriesListing("Intro", [video("intro", "Intro")]), root: "video" };
+  const only: Listing = { ...playlistListing("Intro", [video("intro", "Intro")]), root: "video" };
   for (const path of ["intro/", "intro/article/", "intro/slides/"]) {
     open?.root.unmount();
     open = await openPage(path, { intro: LOADED }, undefined, [], "en");

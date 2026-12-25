@@ -1,6 +1,6 @@
 $ aula check --repository none
 error[no-aula-json]: no aula.json in none
-fix: create none/aula.json: {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}. "entry" names the module whose default export is AulaVideo(...) or AulaSeries(...).
+fix: create none/aula.json: {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}. "entry" names the module whose default export is AulaVideo(...) or AulaPlaylist(...).
 exit 1
 
 $ aula check --repository no-entry
@@ -35,14 +35,14 @@ exit 1
 
 $ aula check --repository not-entry
 not-entry/index.ts
-  1 error[not-entry]: the default export of not-entry/index.ts is not an AulaVideo, an AulaSeries or an AulaLibrary, as not-entry/aula.json declares it as entry
-    fix: write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaSeries({ id, title, videos })` or `export default AulaLibrary({ id, title, series })`
+  1 error[not-entry]: the default export of not-entry/index.ts is not an AulaVideo, an AulaPlaylist or an AulaLibrary, as not-entry/aula.json declares it as entry
+    fix: write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaPlaylist({ id, title, videos })` or `export default AulaLibrary({ id, title, playlists })`
 exit 1
 
 $ aula check --repository no-default-entry
 no-default-entry/index.ts
   1 error[not-entry]: no-default-entry/index.ts has no default export: no-default-entry/aula.json declares it as the entry
-    fix: write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaSeries({ id, title, videos })` or `export default AulaLibrary({ id, title, series })`
+    fix: write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaPlaylist({ id, title, videos })` or `export default AulaLibrary({ id, title, playlists })`
 exit 1
 
 $ aula check --repository no-default-theme
@@ -57,7 +57,7 @@ not-theme/theme.ts
 exit 1
 
 $ aula check 1 --repository <findings>
-error[wrong-argument]: aula check needs one video for its chapters: <findings>/index.ts is a series; give --video <id>
+error[wrong-argument]: aula check needs one video for its chapters: <findings>/index.ts is a playlist; give --video <id>
 fix: the ids of the videos: errors, move-errors, unloaded, notes, camera, held-picture, voice-language, bad-font, bad-title, bad-lexicon, clean, open
 exit 1
 

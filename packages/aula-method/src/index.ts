@@ -26,7 +26,7 @@ export {
   repositoryImport,
   repositoryLayout,
 } from "./rules/repository.ts";
-export { musicSameBed, musicSameSeed } from "./rules/series.ts";
+export { musicSameBed, musicSameSeed } from "./rules/playlist.ts";
 export { embedNoSentence, heldPictureSays, noMetaphor, paragraphNoMove, sparsePictures } from "./rules/story.ts";
 export { method } from "./base.ts";
 

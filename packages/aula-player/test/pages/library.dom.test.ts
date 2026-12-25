@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from "vitest";
 
 import type { Listing } from "aula-engine";
-import { library, series, video } from "../fixtures/listing.ts";
+import { library, playlist, video } from "../fixtures/listing.ts";
 import { openPage, shown, type TestPage } from "../fixtures/page.ts";
 
-// The pages of the list (#1642): the landing page of a library, the page of a series, the links
+// The pages of the list (#1642): the landing page of a library, the page of a playlist, the links
 // up.
 
 let open: TestPage | null | undefined = null;
@@ -13,11 +13,11 @@ afterEach(() => {
   open = null;
 });
 
-/** A library of two series: Basics (first, short) and Embeds (clip). */
+/** A library of two playlists: Basics (first, short) and Embeds (clip). */
 const LIBRARY = library(
   "Aula fixtures",
   [
-    series(
+    playlist(
       "basics",
       "Basics",
       [
@@ -26,7 +26,7 @@ const LIBRARY = library(
       ],
       "The first steps.",
     ),
-    series("embeds", "Embeds", [video("clip", "Clip")]),
+    playlist("embeds", "Embeds", [video("clip", "Clip")]),
   ],
   "Small videos that the tests use.",
 );
@@ -55,8 +55,8 @@ const element = (selector: string): HTMLElement => {
 
 test("the arrow of a row shows only when cards are past its right edge", async () => {
   open = await listed("", LIBRARY, "list");
-  const row = element(".series-row ol.cards");
-  const more = element(".series-row button.more");
+  const row = element(".playlist-row ol.cards");
+  const more = element(".playlist-row button.more");
   expect(more.hidden).toBe(true);
   expect(more.getAttribute("aria-label")).toBe("Next videos of Basics");
   // happy-dom has no layout: the row is 300 px wide with 600 px of cards.
@@ -74,10 +74,10 @@ test("the arrow of a row shows only when cards are past its right edge", async (
   expect(more.hidden).toBe(true);
 });
 
-test("the cards and the series links point at their pages under the root of the site", async () => {
+test("the cards and the playlist links point at their pages under the root of the site", async () => {
   open = await listed("", LIBRARY, "list");
   expect(element(".landing .card[data-id='first']").getAttribute("href")).toBe("/site/first/");
-  expect(element(".series-row .series-link").getAttribute("href")).toBe("/site/basics/");
+  expect(element(".playlist-row .playlist-link").getAttribute("href")).toBe("/site/basics/");
   expect(element(".landing .play-first").getAttribute("href")).toBe("/site/first/");
 });
 

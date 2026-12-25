@@ -38,7 +38,6 @@ test("an unregistered language falls back to English; pt-BR gets Portuguese and 
   expect(uiStrings("es").language).toBe("es");
   expect(uiStrings("en-US").language).toBe("en");
   expect(uiStrings("pt-BR").language).toBe("pt-BR");
-  expect(uiStrings("pt-br").language).toBe("pt-BR");
 });
 
 test("a pt-BR repository gets the Portuguese player, settings and splash text", () => {

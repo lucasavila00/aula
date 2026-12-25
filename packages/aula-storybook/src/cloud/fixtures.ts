@@ -41,7 +41,7 @@ import type {
   ListedPlaylistProps,
   ListedProjectProps,
   ListedVideo,
-  VideoSentence,
+  VideoParagraph,
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import type { HttpCapability } from "../../../aula-cloud-client/src/capabilities.ts";
@@ -403,7 +403,7 @@ const tabOf = (
   },
 });
 /** The title of a long playlist. */
-const LONG_PLAYLIST = "A very long series title for the company's video catalog and its many chapters";
+const LONG_PLAYLIST = "A very long playlist title for the company's video catalog and its many chapters";
 /** The page of the playlist `playlist` of the published build. */
 const playlistHref = (address: string, playlist: string): string =>
   cloudApp.href({ to: "/projects/{address}/playlists/{playlist}", params: { address, playlist } });
@@ -423,7 +423,7 @@ const typicalProjects: VideosProps["projects"] = [
     archived: null,
     openDrafts: 2,
     kind: "library",
-    series: [
+    playlists: [
       { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
       { title: "Publishing", link: playlistHref("demo-videos", "publishing"), videos: typicalVideos.slice(2) },
     ],
@@ -433,16 +433,16 @@ const typicalProjects: VideosProps["projects"] = [
     name: projectName("product-launch"),
     archived: null,
     openDrafts: 2,
-    kind: "series",
-    series: [{ title: "Launch", link: playlistHref("product-launch", "launch"), videos: typicalVideos.slice(2) }],
+    kind: "playlist",
+    playlists: [{ title: "Launch", link: playlistHref("product-launch", "launch"), videos: typicalVideos.slice(2) }],
   },
   {
     address: "safety",
     name: projectName("safety"),
     archived: null,
     openDrafts: 0,
-    kind: "series",
-    series: [],
+    kind: "playlist",
+    playlists: [],
   },
 ];
 
@@ -477,7 +477,7 @@ export const projectEmptyWriter: ProjectProps = {
   comments: [],
   closed: NO_CLOSED,
   kind: "video",
-  series: [],
+  playlists: [],
 };
 export const projectTypicalWriter: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS),
@@ -485,7 +485,7 @@ export const projectTypicalWriter: ProjectProps = {
   comments: [],
   closed: NO_CLOSED,
   kind: "library",
-  series: [
+  playlists: [
     { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
     { title: "Publishing", link: playlistHref("demo-videos", "publishing"), videos: typicalVideos.slice(2) },
   ],
@@ -508,8 +508,8 @@ export const projectLongNames: ProjectProps = {
   ...INSTALL,
   comments: [],
   closed: NO_CLOSED,
-  kind: "series",
-  series: [
+  kind: "playlist",
+  playlists: [
     {
       title: LONG_PLAYLIST,
       link: playlistHref(LONG_ADDRESS, "catalog"),
@@ -541,7 +541,7 @@ export const projectFailedBuild: ProjectProps = {
   comments: [],
   closed: NO_CLOSED,
   kind: "library",
-  series: [],
+  playlists: [],
 };
 export const projectBuilding: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
@@ -549,7 +549,7 @@ export const projectBuilding: ProjectProps = {
   comments: [],
   closed: NO_CLOSED,
   kind: "video",
-  series: [],
+  playlists: [],
 };
 
 // The Branches page.
@@ -653,7 +653,7 @@ const typicalCurrent = draftCurrent(DEMO_FEATURE, [
     chapters: [
       "What the catalog is",
       "Find a video",
-      "Watch a series",
+      "Watch a playlist",
       "Share a link",
       "The docs page",
       "Screenshots",
@@ -1225,16 +1225,16 @@ export const projectCodeModeOff: ProjectProps = {
   comments: [],
   closed: NO_CLOSED,
   kind: "library",
-  series: [
+  playlists: [
     { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
     { title: "Publishing", link: playlistHref("demo-videos", "publishing"), videos: typicalVideos.slice(2) },
   ],
 };
 
-/** The sentences of a video, with their seconds with aula/george. The voice phonon/zoey needs 0.8 of them. */
+/** The paragraphs of a video, with their seconds with aula/george. The voice phonon/zoey needs 0.8 of them. */
 const spoken = (chapters: readonly (readonly [string, string, readonly (readonly [number, string])[]])[]) =>
-  chapters.flatMap(([chapter, title, sentences], at) =>
-    sentences.map(([seconds, text], index): VideoSentence => ({
+  chapters.flatMap(([chapter, title, paragraphs], at) =>
+    paragraphs.map(([seconds, text], index): VideoParagraph => ({
       chapter,
       chapterNumber: at + 1,
       title,
@@ -1243,13 +1243,13 @@ const spoken = (chapters: readonly (readonly [string, string, readonly (readonly
       text,
     })),
   );
-/** What every video page has here: the commit, the id of the video and its sentences. */
+/** What every video page has here: the commit, the id of the video and its paragraphs. */
 const VIDEO_DATA = {
   commit: DEMO_MAIN,
   draft: null,
   share: null,
   video: "intro",
-  sentences: spoken([
+  paragraphs: spoken([
     ["what-interest-is", "What interest is", [[4.5, "The bank pays you for your money."]]],
     [
       "interest-on-interest",
@@ -1312,7 +1312,7 @@ export const watchLongNames: WatchProps = {
   next: { title: longTitle, link: "/v/3q2-7wAAECk0NTY3ODkxMw" },
 };
 /** The page of a listed project, for a person with no sign-in. */
-const listed = (videos: ProjectProps["series"][number]["videos"]): ListedVideo[] =>
+const listed = (videos: ProjectProps["playlists"][number]["videos"]): ListedVideo[] =>
   videos.map((one) => ({
     video: one.video,
     title: one.title,
@@ -1329,7 +1329,7 @@ export const listedProject: ListedProjectProps = {
     address: "demo-videos",
     name: projectTypicalWriter.project.name,
     kind: "library",
-    series: projectTypicalWriter.series.map(({ title, link, videos }) => ({
+    playlists: projectTypicalWriter.playlists.map(({ title, link, videos }) => ({
       title,
       description: null,
       link,
@@ -1340,19 +1340,19 @@ export const listedProject: ListedProjectProps = {
 /** A listed project with no published video. */
 export const listedProjectEmpty: ListedProjectProps = {
   ...listedProject,
-  project: { ...listedProject.project, series: [] },
+  project: { ...listedProject.project, playlists: [] },
 };
 /** A listed project of one video. */
 const listedOfOneVideo: ListedProjectProps["project"] = {
   address: "first-week",
   name: "Your first week",
   kind: "video",
-  series: [
+  playlists: [
     {
       title: "Your first week",
       description: null,
       link: null,
-      videos: listedProject.project.series[0]?.videos.slice(0, 1) ?? [],
+      videos: listedProject.project.playlists[0]?.videos.slice(0, 1) ?? [],
     },
   ],
 };

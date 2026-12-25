@@ -17,7 +17,7 @@ import { ListPage, type ListPageShell } from "../../src/pages/library.tsx";
 import { Side, type SideColumnShell } from "../../src/pages/side.tsx";
 import { Slides, type SlidesViewShell } from "../../src/pages/slides.tsx";
 import type { ViewData } from "../../src/pages/router.tsx";
-import { library, series, seriesListing, video } from "../fixtures/listing.ts";
+import { library, playlist, playlistListing, video } from "../fixtures/listing.ts";
 import { pageShell, shown } from "../fixtures/page.ts";
 
 // Each page component renders with a shell that has only the parts that it declares: no context,
@@ -30,7 +30,7 @@ const LOADED = {
   paragraphs: [[], ["A dot appears.", "It moves."], ["Two dots."]],
 };
 
-const COURSE = seriesListing("Course", [video("intro", "Intro")]);
+const COURSE = playlistListing("Course", [video("intro", "Intro")]);
 
 /** A page with the loaded video intro of `COURSE`. */
 function loadedPage() {
@@ -115,7 +115,7 @@ test("the page of the list renders with only strings, playback, stills and splas
     stills: shell.stills,
     splash: shell.splash,
   };
-  const listing = library("Aula fixtures", [series("basics", "Basics", [video("first", "First")])]);
+  const listing = library("Aula fixtures", [playlist("basics", "Basics", [video("first", "First")])]);
   using _ = await renderAt("/basics/video/", { view: "video" }, () =>
     createElement(ListPage, { shell: only, listing, shown: { kind: "landing" } }),
   );

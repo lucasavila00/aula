@@ -2,7 +2,7 @@
 
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::sites::StoredFile;
-use aula_contract::{BuildSeries, BuildSite};
+use aula_contract::{BuildPlaylist, BuildSite};
 use sqlx::types::Json;
 
 use crate::server::Server;
@@ -42,15 +42,16 @@ impl Site {
         self.videos.iter().find(|video| video.id == id)
     }
 
-    /// The videos of `series`, in order.
-    pub fn videos_of(&self, series: &BuildSeries) -> Vec<&SiteVideo> {
-        series.videos.iter().filter_map(|id| self.video(id)).collect()
+    /// The videos of `playlist`, in order.
+    pub fn videos_of(&self, playlist: &BuildPlaylist) -> Vec<&SiteVideo> {
+        playlist.videos.iter().filter_map(|id| self.video(id)).collect()
     }
 
-    /// Each series that has a video, with its videos, in order.
-    pub fn series(&self) -> impl Iterator<Item = (&BuildSeries, Vec<&SiteVideo>)> {
-        let series = self.site.series.iter().map(|series| (series, self.videos_of(series)));
-        series.filter(|(_, videos)| !videos.is_empty())
+    /// Each playlist that has a video, with its videos, in order.
+    pub fn playlists(&self) -> impl Iterator<Item = (&BuildPlaylist, Vec<&SiteVideo>)> {
+        let playlists =
+            self.site.playlists.iter().map(|playlist| (playlist, self.videos_of(playlist)));
+        playlists.filter(|(_, videos)| !videos.is_empty())
     }
 }
 

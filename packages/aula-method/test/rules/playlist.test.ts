@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import type { Report, VideoFacts } from "@beff/aula";
 import type { Location } from "aula-engine";
 
-import { musicSameBed, musicSameSeed } from "../../src/rules/series.ts";
+import { musicSameBed, musicSameSeed } from "../../src/rules/playlist.ts";
 
 const at = (line: number): Location => ({ file: "index.ts", line, col: 1 });
 
@@ -15,10 +15,10 @@ const video = (id: string, line: number, music?: { seed: string; bed: string } |
   music,
 });
 
-/** The findings of the series hook of `rule` on `videos`. */
+/** The findings of the playlist hook of `rule` on `videos`. */
 function findings(rule: typeof musicSameSeed, videos: readonly VideoFacts[]) {
   const out: Parameters<Report>[0][] = [];
-  rule.create(rule.options).series?.(videos, (f) => out.push(f));
+  rule.create(rule.options).playlist?.(videos, (f) => out.push(f));
   return out;
 }
 

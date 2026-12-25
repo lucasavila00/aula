@@ -587,7 +587,7 @@ pub(crate) fn timed(x: w::ChapterSource) -> tl::Timed {
 }
 
 impl From<crate::bindings::aula::engine::types::NarrationLanguage>
-    for aula_site::catalog::NarrationLanguage
+    for aula_contract::NarrationLanguage
 {
     fn from(language: crate::bindings::aula::engine::types::NarrationLanguage) -> Self {
         use crate::bindings::aula::engine::types::NarrationLanguage as Wit;
@@ -599,24 +599,11 @@ impl From<crate::bindings::aula::engine::types::NarrationLanguage>
     }
 }
 
-impl From<crate::bindings::aula::engine::types::NarrationLanguage>
-    for aula_contract::SpeechLanguage
-{
-    fn from(language: crate::bindings::aula::engine::types::NarrationLanguage) -> Self {
-        use crate::bindings::aula::engine::types::NarrationLanguage as Wit;
-        match language {
-            Wit::En => Self::En,
-            Wit::PtBr => Self::PtBr,
-            Wit::Es => Self::Es,
-        }
-    }
-}
-
-impl From<aula_site::catalog::NarrationLanguage>
+impl From<aula_contract::NarrationLanguage>
     for crate::bindings::aula::engine::types::NarrationLanguage
 {
-    fn from(language: aula_site::catalog::NarrationLanguage) -> Self {
-        use aula_site::catalog::NarrationLanguage as Site;
+    fn from(language: aula_contract::NarrationLanguage) -> Self {
+        use aula_contract::NarrationLanguage as Site;
         match language {
             Site::En => Self::En,
             Site::PtBr => Self::PtBr,

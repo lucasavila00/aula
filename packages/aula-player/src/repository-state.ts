@@ -10,7 +10,7 @@
 //
 // - Only the first list counts: a list that comes after it is dropped.
 // - The URL is a video, or a page of the list: the landing page of a library, or the page
-//   of a series (`shownAt` of src/library.ts). On a page of the list the player hides, and no video is
+//   of a playlist (`shownAt` of src/library.ts). On a page of the list the player hides, and no video is
 //   chosen until the viewer picks one: no video builds there.
 // - When the list comes, the video of the URL is chosen. A page of the list, an empty list
 //   chooses no video. An id that the list does not have is chosen as it is: its
@@ -41,7 +41,7 @@ export interface Open {
   kind: "open";
   list: List;
   chosen: Chosen;
-  /** The id of the page's URL: a video, or a series of a library; null for the root. */
+  /** The id of the page's URL: a video, or a playlist of a library; null for the root. */
   url: string | null | undefined;
   /** The view of the page's URL: the player, or another view of the video of the URL. */
   view: ViewName;
@@ -59,7 +59,7 @@ export type RepositoryEvent =
   | { type: "listed"; listing: Listing; site: string | null | undefined }
   /** The viewer clicked the video `name` in the list. */
   | { type: "chose"; name: string }
-  /** The URL changed: back or forward, or a link. It has the id `name` (a video or a series; null:
+  /** The URL changed: back or forward, or a link. It has the id `name` (a video or a playlist; null:
    * the root) and the view `view`. */
   | { type: "url changed"; name: string | null | undefined; view: ViewName }
   /** An error stopped the app: the page shows `crash`. */
@@ -90,7 +90,7 @@ interface Step {
 }
 
 /** What the page shows: a view of a video, or a page of the list (the landing page or the page
- * of a series). */
+ * of a playlist). */
 export type PageView = ViewName | "list";
 
 /** The state at the start: the list loads, and the id `name` of the page's URL is chosen, paused
@@ -118,12 +118,12 @@ export function pageView(state: Open): PageView {
 }
 
 /** The title of the page in `state` (`viewTitle`, as `aula build` writes it in the page): the
- * title of the view of the video of the URL, of the series of the URL, or the site's title. Null
+ * title of the view of the video of the URL, of the playlist of the URL, or the site's title. Null
  * while the site's title or the list is not known: the page keeps its title. */
 export function title(state: RepositoryState, labelOf: ViewLabel): string | null | undefined {
   if (state.kind !== "open" || state.site == null || state.list.kind !== "listed") return null;
   const shown = shownAt(state.list.listing, state.url);
-  if (shown?.kind === "series") return shown.series.title;
+  if (shown?.kind === "playlist") return shown.playlist.title;
   const video = shown?.kind === "video" ? shown.video : null;
   return viewTitle(state.site, video, state.view, labelOf(state.view));
 }

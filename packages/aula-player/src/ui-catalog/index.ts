@@ -6,7 +6,7 @@
 // language is one catalog module (typed `UiCatalog`, beside en.ts) and one registry entry
 // below — no other file changes, and no component branches on a language.
 //
-// Fallback, in the one place: the exact registered tag (case-insensitive), then its base
+// Fallback, in the one place: the exact registered tag, then its base
 // subtag (`en-US` -> `en`, `pt-BR` -> `pt` when only `pt` is registered), then English; a
 // catalog is merged over the English one leaf by leaf, so a key (or a plural form) a catalog
 // lacks shows the English text, never a blank or a raw key. Plural forms are picked with
@@ -66,16 +66,11 @@ export const UI_CATALOGS: Readonly<Record<string, UiCatalog>> = {
   es: SPANISH_CATALOG,
 };
 
-/** The registered tag for `language`: the exact tag, then its base subtag, then `"en"` (both
- * case-insensitive). An unregistered language resolves to English. */
+/** The registered tag for `language`: the exact tag, then its base subtag, then `"en"`. An unregistered language resolves to English. */
 function registeredTag(language: string): string {
-  const tags = Object.keys(UI_CATALOGS);
-  const find = (tag: string): string | undefined | null =>
-    tags.find((known) => known.toLowerCase() === tag.toLowerCase());
-  const exact = find(language);
-  if (exact != null) return exact;
-  const base = find(language.split("-")[0] ?? "");
-  if (base != null) return base;
+  if (language in UI_CATALOGS) return language;
+  const base = language.split("-")[0] ?? "";
+  if (base in UI_CATALOGS) return base;
   // The resolver's terminal: a tag with no catalog shows the English reference catalog. This is
   // fallback mechanics, not an assumed page language — callers pass the declared tag, required.
   return "en";

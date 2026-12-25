@@ -21,10 +21,10 @@ test(
     await using files = await writtenRepository({
       "aula.json": aulaJson({}),
       "theme.ts": methodTheme("{}"),
-      "index.ts": `import { AulaSeries } from "@beff/aula";
+      "index.ts": `import { AulaPlaylist } from "@beff/aula";
 import one from "./one/index.ts";
 import two from "./second/index.ts";
-export default AulaSeries({ id: "all", title: "All", videos: [one, two] });
+export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
 `,
       "one/index.ts": noChapters("one", 'import { a } from "../helpers.ts";\nexport const b = a;'),
       "second/index.ts": noChapters("two", 'import { c } from "../shared/words.ts";\nexport const d = c;'),

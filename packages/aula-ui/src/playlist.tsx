@@ -27,47 +27,47 @@ export interface PlaylistVideo {
   readonly still?: string | null | undefined;
 }
 
-/** One series of a playlist: its title, the link of its page when it has one, and its videos. */
-export interface PlaylistSeries {
+/** One playlist: its title, the link of its page when it has one, and its videos. */
+export interface PlaylistRow {
   readonly id: string;
   readonly title: string;
-  /** The link of the page of the series, when the host has one. */
+  /** The link of the page of the playlist, when the host has one. */
   readonly href?: string | null | undefined;
   readonly videos: readonly PlaylistVideo[];
 }
 
-/** The strings of a playlist, in the language of its host. */
+/** The strings of the playlists, in the language of its host. */
 export interface PlaylistStrings {
   /** The names of the two arrows of a row. */
-  readonly previousVideos: (series: string) => string;
-  readonly moreVideos: (series: string) => string;
+  readonly previousVideos: (playlist: string) => string;
+  readonly moreVideos: (playlist: string) => string;
   readonly videosCount: (count: number) => string;
   readonly chaptersCount: (count: number) => string;
 }
 
-/** What a playlist takes: its series, its strings, and the hooks of its host. */
-export interface PlaylistProps {
-  readonly series: readonly PlaylistSeries[];
+/** What the list of playlists takes: the playlists, the strings, and the hooks of its host. */
+export interface PlaylistsProps {
+  readonly playlists: readonly PlaylistRow[];
   readonly strings: PlaylistStrings;
-  /** Whether each row shows the title of its series and its count (default: true). */
-  readonly showSeriesTitles?: boolean | null | undefined;
-  /** The heading of each series title: 2 (default) or 3, when the rows sit in a parent that has a
+  /** Whether each row shows the title of its playlist and its count (default: true). */
+  readonly showPlaylistTitles?: boolean | null | undefined;
+  /** The heading of each playlist title: 2 (default) or 3, when the rows sit in a parent that has a
    * title. */
   readonly headingLevel?: 2 | 3 | null | undefined;
   /** Called on a plain click on a video card: the host plays the video (the browser's link
    * stays in the `href`). */
   readonly onPlay?: ((video: PlaylistVideo) => void) | null | undefined;
-  /** Called on a plain click on a series title. */
-  readonly onSeries?: ((series: PlaylistSeries) => void) | null | undefined;
+  /** Called on a plain click on a playlist title. */
+  readonly onPlaylist?: ((playlist: PlaylistRow) => void) | null | undefined;
   /** Paints the thumbnail of `video` in the 16:9 box, with the extra classes `className`. Without
    * it, the box shows the image at `video.still`, when there is one. */
   readonly renderThumbnail?: ((video: PlaylistVideo, className: string) => ReactNode) | null | undefined;
   /** What a card says under its count of chapters, for example a warning. */
   readonly renderNote?: ((video: PlaylistVideo) => ReactNode) | null | undefined;
-  /** The menu of a series, or of its video `video`: a square button of 36 px. It is beside the title,
+  /** The menu of a playlist, or of its video `video`: a square button of 36 px. It is beside the title,
    * not in the link. */
   readonly renderMenu?:
-    | ((series: PlaylistSeries, video: PlaylistVideo | null | undefined) => ReactNode)
+    | ((playlist: PlaylistRow, video: PlaylistVideo | null | undefined) => ReactNode)
     | null
     | undefined;
 }
@@ -173,7 +173,7 @@ export function VideoThumbnail({
 }: {
   readonly video: PlaylistVideo;
   readonly className: string;
-  readonly renderThumbnail?: PlaylistProps["renderThumbnail"] | null | undefined;
+  readonly renderThumbnail?: PlaylistsProps["renderThumbnail"] | null | undefined;
 }) {
   return renderThumbnail == null ? (
     <Thumbnail video={video.id} still={video.still} className={className} />
@@ -182,7 +182,7 @@ export function VideoThumbnail({
   );
 }
 
-/** The card of a video in a row: its thumbnail, its number in its series (or `title`) and its
+/** The card of a video in a row: its thumbnail, its number in its playlist (or `title`) and its
  * count of chapters. */
 function Card({
   video,
@@ -198,8 +198,8 @@ function Card({
   readonly strings: PlaylistStrings;
   readonly note?: ReactNode | null | undefined;
   readonly menu?: ReactNode | null | undefined;
-  readonly renderThumbnail?: PlaylistProps["renderThumbnail"] | null | undefined;
-  readonly onPlay?: PlaylistProps["onPlay"] | null | undefined;
+  readonly renderThumbnail?: PlaylistsProps["renderThumbnail"] | null | undefined;
+  readonly onPlay?: PlaylistsProps["onPlay"] | null | undefined;
 }) {
   const title = `${String(at + 1)}. ${video.title}`;
   return (
@@ -264,10 +264,10 @@ function Arrow({
   );
 }
 
-/** The row of a series: its title (a link to its page) and its count of videos, then its cards in one
+/** The row of a playlist: its title (a link to its page) and its count of videos, then its cards in one
  * line that scrolls sideways when they do not fit. */
 function Row({
-  series,
+  playlist,
   strings,
   showTitle,
   headingLevel,
@@ -275,17 +275,17 @@ function Row({
   renderNote,
   renderMenu,
   onPlay,
-  onSeries,
+  onPlaylist,
 }: {
-  readonly series: PlaylistSeries;
+  readonly playlist: PlaylistRow;
   readonly strings: PlaylistStrings;
   readonly showTitle: boolean;
   readonly headingLevel: 2 | 3;
-  readonly renderThumbnail?: PlaylistProps["renderThumbnail"] | null | undefined;
-  readonly renderNote?: PlaylistProps["renderNote"] | null | undefined;
-  readonly renderMenu?: PlaylistProps["renderMenu"] | null | undefined;
-  readonly onPlay?: PlaylistProps["onPlay"] | null | undefined;
-  readonly onSeries?: PlaylistProps["onSeries"] | null | undefined;
+  readonly renderThumbnail?: PlaylistsProps["renderThumbnail"] | null | undefined;
+  readonly renderNote?: PlaylistsProps["renderNote"] | null | undefined;
+  readonly renderMenu?: PlaylistsProps["renderMenu"] | null | undefined;
+  readonly onPlay?: PlaylistsProps["onPlay"] | null | undefined;
+  readonly onPlaylist?: PlaylistsProps["onPlaylist"] | null | undefined;
 }) {
   const list = useRef<HTMLOListElement | null | undefined>(null);
   const left = useRef<HTMLButtonElement>(null);
@@ -334,30 +334,34 @@ function Row({
       row.removeEventListener("scroll", update);
     };
   };
-  const menu = renderMenu?.(series, null);
+  const menu = renderMenu?.(playlist, null);
   const Heading = headingLevel === 3 ? "h3" : "h2";
-  const heading = `series-${series.id}`;
-  const href = series.href;
-  const activateSeries =
-    onSeries == null
+  const heading = `playlist-${playlist.id}`;
+  const href = playlist.href;
+  const activatePlaylist =
+    onPlaylist == null
       ? null
       : () => {
-          onSeries(series);
+          onPlaylist(playlist);
         };
   const title =
     href == null || href === "" ? (
-      series.title
+      playlist.title
     ) : (
-      <Anchor href={href} className="series-link text-inherit no-underline hover:underline" onActivate={activateSeries}>
-        {series.title}
+      <Anchor
+        href={href}
+        className="playlist-link text-inherit no-underline hover:underline"
+        onActivate={activatePlaylist}
+      >
+        {playlist.title}
       </Anchor>
     );
   return (
     <section
-      className={`series-row grid gap-x-8 border-t border-kumo-interact py-6 pl-6 first:border-t-0 upto900:grid-cols-1 upto900:gap-y-3 upto640:py-4 upto640:pl-4 ${
+      className={`playlist-row grid gap-x-8 border-t border-kumo-interact py-6 pl-6 first:border-t-0 upto900:grid-cols-1 upto900:gap-y-3 upto640:py-4 upto640:pl-4 ${
         showTitle ? "grid-cols-[208px_minmax(0,1fr)]" : "grid-cols-1"
       }`}
-      {...(showTitle ? { "aria-labelledby": heading } : { "aria-label": series.title })}
+      {...(showTitle ? { "aria-labelledby": heading } : { "aria-label": playlist.title })}
     >
       {showTitle ? (
         <div
@@ -367,7 +371,7 @@ function Row({
             <Heading id={heading} className="m-0 text-[17px] leading-6 font-semibold wrap-anywhere text-kumo-default">
               {title}
             </Heading>
-            <p className="m-0 text-kumo-subtle">{strings.videosCount(series.videos.length)}</p>
+            <p className="m-0 text-kumo-subtle">{strings.videosCount(playlist.videos.length)}</p>
           </div>
           {/* The middle of the button is on the first line of the title. */}
           {menu != null && <div className="-my-1.5 flex-none">{menu}</div>}
@@ -378,7 +382,7 @@ function Row({
           ref={track}
           className="cards -m-[5px] flex snap-x snap-proximity scroll-pl-[5px] gap-aula-4 overflow-x-auto p-[5px] [scrollbar-width:none]"
         >
-          {series.videos.map((video, at) => (
+          {playlist.videos.map((video, at) => (
             <Card
               key={video.id}
               video={video}
@@ -386,42 +390,42 @@ function Row({
               strings={strings}
               renderThumbnail={renderThumbnail}
               note={renderNote?.(video)}
-              menu={renderMenu?.(series, video)}
+              menu={renderMenu?.(playlist, video)}
               onPlay={onPlay}
             />
           ))}
         </ol>
-        <Arrow side="left" ref={left} label={strings.previousVideos(series.title)} shown={pastLeft} list={list} />
-        <Arrow side="right" ref={right} label={strings.moreVideos(series.title)} shown={pastRight} list={list} />
+        <Arrow side="left" ref={left} label={strings.previousVideos(playlist.title)} shown={pastLeft} list={list} />
+        <Arrow side="right" ref={right} label={strings.moreVideos(playlist.title)} shown={pastRight} list={list} />
       </div>
     </section>
   );
 }
 
-/** The playlists: one row for each series, with a line between two rows. The host gives the box. */
-export function Playlist({
-  series,
+/** The playlists: one row for each playlist, with a line between two rows. The host gives the box. */
+export function Playlists({
+  playlists,
   strings,
-  showSeriesTitles,
+  showPlaylistTitles,
   headingLevel,
   onPlay,
-  onSeries,
+  onPlaylist,
   renderThumbnail,
   renderNote,
   renderMenu,
-}: PlaylistProps) {
-  return series.map((one) => (
+}: PlaylistsProps) {
+  return playlists.map((one) => (
     <Row
       key={one.id}
-      series={one}
+      playlist={one}
       strings={strings}
-      showTitle={showSeriesTitles !== false}
+      showTitle={showPlaylistTitles !== false}
       headingLevel={headingLevel === 3 ? 3 : 2}
       renderThumbnail={renderThumbnail}
       renderNote={renderNote}
       renderMenu={renderMenu}
       onPlay={onPlay}
-      onSeries={onSeries}
+      onPlaylist={onPlaylist}
     />
   ));
 }

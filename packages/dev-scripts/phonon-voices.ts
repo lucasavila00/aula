@@ -5,7 +5,7 @@
 // the catalogue (locale en-us or en-gb; no character voices), on Phonon 31M (Apache-2.0), and the
 // Brazilian Portuguese voices (locale pt-br), on Phonon 40M pt (CC BY-NC 4.0, #1438), and the
 // Spanish voices (locales es-mx and es-es), on Phonon 40M es (CC BY-NC 4.0, #1440). The Rust file
-// has the narration languages (their tags, the locales of their voices and the default voice of
+// has the narration languages (the locales of their voices and the default voice of
 // each), the files of the Phonon models, and each voice: the speaker-named aula voices
 // (`aula/george`, `aula/dora-pt`, `aula/dora-es`), then the Phonon voices,
 // `phonon/<name in lower case, with no accent>`, with their family, their locale, their name,
@@ -159,27 +159,24 @@ const AULA_VOICES = [
 ] as const;
 
 /** The narration languages, in the order of the WIT enum `narration-language`: the variant of the
- * Rust enum, the tag of `aula.json` (BCP 47), the locales of the voices that speak it (in the order of the dialog of the voices), the id of its default voice,
+ * Rust enum, the locales of the voices that speak it (in the order of the dialog of the voices), the id of its default voice,
  * and the ISO 639-2 code of its subtitle track in an MP4 (the bibliographic code that ffmpeg
  * writes). */
 const LANGUAGES = [
   {
     variant: "En",
-    tag: "en",
     subtitle: "eng",
     locales: ["en-GB", "en-US"],
     defaultVoice: "aula/george",
   },
   {
     variant: "PtBr",
-    tag: "pt-BR",
     subtitle: "por",
     locales: ["pt-BR"],
     defaultVoice: "aula/dora-pt",
   },
   {
     variant: "Es",
-    tag: "es",
     subtitle: "spa",
     locales: ["es-419", "es-MX", "es-ES"],
     defaultVoice: "aula/dora-es",
@@ -235,32 +232,20 @@ const voice = (fields: {
 writeFileSync(
   out,
   `// Written by packages/dev-scripts/phonon-voices.ts from the pinned catalogue. Do not edit, except a cache number.
-//! The one registry of the narration languages and of the voices: the tags and the
-//! locales of the languages, the default voice of each language, the files of the Phonon models,
+//! The one registry of the narration languages and of the voices: the locales
+//! of the languages, the default voice of each language, the files of the Phonon models,
 //! and the facts and the files of each voice. The rules that read it are in
 //! [\`crate::catalog\`].
 
 use aula_cdn::{Pin, hosted};
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
-use crate::catalog::{CloudSpeech, Family, Gender, Language, Voice};
-
-/// A narration language: the required \`language\` of a repository's \`aula.json\`. \`En\` narrates in
-/// English (its voices are British and American English), \`PtBr\` in Brazilian Portuguese and
-/// \`Es\` in Spanish.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[serde(rename_all = "kebab-case")]
-pub enum NarrationLanguage {
-${LANGUAGES.map((l) => `    /// \`${l.tag}\`.\n    ${l.variant},`).join("\n")}
-}
+use crate::catalog::{CloudSpeech, Family, Gender, Language, NarrationLanguage, Voice};
 
 /// The narration languages, in the order of [\`NarrationLanguage\`].
 pub(crate) const LANGUAGES: [Language; ${LANGUAGES.length}] = [
 ${LANGUAGES.map(
   (l) => `    Language {
         language: NarrationLanguage::${l.variant},
-        tag: ${JSON.stringify(l.tag)},
         subtitle: ${JSON.stringify(l.subtitle)},
         locales: &[${l.locales.map((locale) => JSON.stringify(locale)).join(", ")}],
         default_voice: ${JSON.stringify(l.defaultVoice)},

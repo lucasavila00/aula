@@ -212,10 +212,10 @@ CREATE TABLE comments (
   id TEXT PRIMARY KEY,
   project TEXT NOT NULL REFERENCES projects (id),
   video TEXT NOT NULL,
-  -- The sentence that the narrator said, and its place: the chapter, and the number in the chapter, from 1.
+  -- The paragraph that the narrator said, and its place: the chapter, and the number in the chapter, from 1.
   chapter TEXT NOT NULL,
   number BIGINT NOT NULL,
-  sentence TEXT NOT NULL,
+  paragraph TEXT NOT NULL,
   -- The commit that the person watched.
   "commit" TEXT NOT NULL,
   text TEXT NOT NULL,

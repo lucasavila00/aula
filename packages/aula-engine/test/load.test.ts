@@ -71,7 +71,7 @@ const textReads = (assets: { readonly reads: readonly string[] }): string[] =>
 test("a run reads the G2P of its language one time", { timeout: 60_000 }, async () => {
   for (const [language, files] of [
     ["en", ["g2p_en.safetensors"]],
-    ["pt-br", ["g2p_pt.safetensors"]],
+    ["pt-BR", ["g2p_pt.safetensors"]],
     ["es", ["g2p_es.safetensors"]],
   ] as const) {
     const assets = countingAssets();

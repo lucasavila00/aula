@@ -131,7 +131,7 @@ test("a video, its article, the article of another video, that video, its articl
   const root = rootOf(baseURL);
   const main = page.locator("main");
   const seek = page.getByRole("slider", { name: "Seek" });
-  // Short Formula, then Short Dot: the two videos of the series "Short".
+  // Short Formula, then Short Dot: the two videos of the playlist "Short".
   await page.goto("short-formula/");
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await views(page).getByRole("tab", { name: "Article" }).click();
