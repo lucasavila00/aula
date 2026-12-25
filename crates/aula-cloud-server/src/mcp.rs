@@ -818,7 +818,7 @@ impl Tools {
         }
         if name.is_some() && !made {
             return Ok(Err(format!(
-                "the project {address} exists already: call remote with no name. A person renames it in the web app, with Rename in the menu of the project"
+                "the project {address} exists already: call remote with no name. A person changes the name in the web app, in the tab Settings of the project"
             )));
         }
         let token = server.git_token(&project.id, person.sign_in).await?;

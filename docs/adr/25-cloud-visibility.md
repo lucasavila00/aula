@@ -28,7 +28,7 @@ The list is [in pages](52-a-long-list-is-in-pages.md). The action that shows ano
 
 ## A public project
 
-**Visibility** of a project has three values. An [admin](65-two-access-levels.md) changes it in **⋯ → Settings**.
+**Visibility** of a project has three values. An [admin](65-two-access-levels.md) changes it in the tab **Settings** of the project.
 
 | Value | Who can watch |
 | --- | --- |
@@ -85,4 +85,4 @@ In an unlisted project, a person with one key does not learn that another video 
 
 ## Archive
 
-Only an [admin](65-two-access-levels.md) in the web app can archive a project. The confirmation names the project so an agent cannot close it through MCP by mistake. Archiving hides it and blocks pushes and publication. Its Git history and [stored sites](46-cloud-server.md#a-file-never-changes) remain available for [restoration by the operator](../cloud/install.md#restore-an-archived-project).
+Only an [admin](65-two-access-levels.md) can archive a project, in its tab **Settings** of the web app. The confirmation names the project so an agent cannot close it through MCP by mistake. Archiving hides it and blocks pushes and publication. Its Git history and [stored sites](46-cloud-server.md#a-file-never-changes) remain available for [restoration by the operator](../cloud/install.md#restore-an-archived-project).

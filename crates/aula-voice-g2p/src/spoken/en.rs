@@ -683,8 +683,26 @@ mod tests {
         ] {
             assert_eq!(say(text), expected, "{text}");
         }
-        for text in ["a<b", "#hashtag", "x*y", "a - b", "the U.S.", "...", "./src"] {
+        for text in ["a - b", "the U.S.", "..."] {
             assert_eq!(say(text), text);
+        }
+    }
+
+    #[test]
+    fn a_word_that_no_rule_reads_is_said_with_its_letters_only() {
+        for (text, words) in [
+            ("__init__,", "init,"),
+            ("(_x_)", "(x)"),
+            ("__", ""),
+            ("foo=bar", "foo bar"),
+            ("#foo", "foo"),
+            ("24/7", "twenty four seven"),
+            ("a<b", "a b"),
+            ("x*y", "x y"),
+            ("./src", "src"),
+            ("foo→bar ✅,", "foo right arrow bar,"),
+        ] {
+            assert_eq!(say(text), words, "{text}");
         }
     }
 }

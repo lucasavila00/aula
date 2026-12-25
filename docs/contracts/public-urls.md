@@ -21,7 +21,7 @@ People share the links of aula-cloud, and pages embed them. Each URL in this doc
 
 ## Addresses
 
-A project has one or more addresses. One is the main address: aula-cloud writes its links with it. A person changes it with **Rename** in the menu of the project.
+A project has one or more addresses. One is the main address: aula-cloud writes its links with it. A person changes it in the tab **Settings** of the project.
 
 | Rule | Value |
 | --- | --- |
@@ -46,6 +46,7 @@ A person signs in to open these links. [Three of the pages](#with-no-sign-in) al
 | `P/changes/<video>/<branch>`                                              | Video changes in a draft                                                  |
 | `P/commits/<branch>`, `P/commit/<commit>`                                 | Branch history and one commit                                             |
 | `P/history`, `P/history/<version>`, `P/history/<version>/changes/<video>` | Published versions, one version and its changes to a video                |
+| `P/settings`                                                              | The name, the address and the visibility of a project, and its archive     |
 | `P/tree`, `P/tree/<ref>/<path>`, `P/blob/<ref>/<path>`                    | Source tree, folder and file. Omit the folder path for the root of a ref. |
 | `/activity`                                                               | The actions in all projects.                                              |
 | `/people`                                                                 | Each person who signed in, and their level.                               |

@@ -342,11 +342,11 @@ pub(crate) fn narration_script(
                 .zip(plain)
                 .map(|(line, (plain, readers))| {
                     let mut plain = front_end.plain(&plain);
-                    // A title or a heading gets a period when it has no final mark.
-                    let stop =
-                        plain.last().is_some_and(|w| !aula_script::sentences::ends_sentence(w));
-                    if let (true, Some(last)) = (line.text.ends_with('.') && stop, plain.last_mut())
-                    {
+                    // A title or a heading gets a period when it has no final mark. The last word can have no text.
+                    let last = plain.iter_mut().rfind(|w| !w.is_empty());
+                    if let Some(last) = last.filter(|w| {
+                        line.text.ends_with('.') && !aula_script::sentences::ends_sentence(w)
+                    }) {
                         last.push('.');
                     }
                     (line, plain, readers)
@@ -614,7 +614,7 @@ fn read_neural(text: &str, front_end: FrontEnd) -> Result<Reading, Diagnostic> {
 /// - Ambiguous: it has two readings, and the spoken step (`3:00`) or aula's lexicon (`sin`, in English) takes one.
 ///   Its reading is in words.
 /// - Unread: it has a digit or a sign, and no rule of the spoken step reads all of it (`Ca2+`). Its reading is in
-///   words.
+///   words, or empty when the voice says nothing (`__`).
 /// - Unknown or unsure: the G2P guesses it, or a part of it ([`FrontEnd::guesses`]).
 ///
 /// Every language takes this path.
@@ -777,9 +777,9 @@ mod tests {
         assert_eq!(
             out,
             [
-                ("Ca2+", UnclearKind::Unread, "Ca two+"),
+                ("Ca2+", UnclearKind::Unread, "Ca two"),
                 ("3:00", UnclearKind::Ambiguous, "three o'clock"),
-                ("24/7", UnclearKind::Unread, "twenty four/seven"),
+                ("24/7", UnclearKind::Unread, "twenty four seven"),
                 ("-", UnclearKind::Unread, "-"),
                 ("n!", UnclearKind::Unread, "n"),
             ]

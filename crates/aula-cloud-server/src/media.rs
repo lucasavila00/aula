@@ -180,8 +180,8 @@ fn player(
     Ok(answer)
 }
 
-/// A file of the site `site` with the id `id`, its host data or its audio, for a browser that has access. `only`: the one video that a
-/// stranger watches. `None`: a signed-in person asks, who can open each file.
+/// A file of the site `site`, whose id is `id`, its host data or its audio, for a browser that has access. `only`: the
+/// one video that a stranger watches. `None`: a signed-in person asks, who can open each file.
 async fn in_site(
     server: &Server,
     headers: &HeaderMap,

@@ -42,7 +42,9 @@ fn the_model_gets_words_cut_into_sentences() {
         english("See No. 5, e.g. the last. Go!"),
         ["See number five, for example the last.", "Go!"]
     );
+    assert_eq!(english("A file __init__, and foo=bar."), ["A file init, and foo bar."]);
     assert_eq!(english(" — …"), [""; 0]);
+    assert_eq!(english("__, 🙂."), [""; 0]);
     assert_eq!(inputs("São R$ 20. Já?", Language::Portuguese), ["São vinte reais.", "Já?"]);
     assert_eq!(inputs("¿Son 2? Sí.", Language::Spanish), ["¿Son dos?", "Sí."]);
 }
@@ -63,6 +65,13 @@ fn a_given_word_has_its_phonemes_and_the_other_words_stay() {
         ("a b. [c](/x/)? — d", "a b. x? — d"),
         ("a b. [c](/x/) d", "a b. x d"),
         ("[Б](/x/) a", "x a"),
+        // The model reads the letters of the word, and another word when it has none.
+        ("a [__b__](/x/), c", "a x, c"),
+        ("a [b=c](/x/), d", "a x, d"),
+        ("a [_](/x/), b", "a x, b"),
+        ("a [_](/x/) b", "a x b"),
+        ("[24/7](/x/) b", "x b"),
+        ("a \"[_](/x/)\", b", "a \"x\", b"),
         ("", ""),
     ] {
         assert_eq!(g2p.read(text).unwrap().phonemes, want, "{text}");
