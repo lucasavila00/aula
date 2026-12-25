@@ -46,6 +46,7 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   server (`pnpm build:cloud-image`) with the speech server phonon-native-en, pushes a repository in git,
 //   which the server builds, plays the links and publishes it. cloud-sign-in.spec.ts: the sign-in of the
 //   server. cloud-conformance.spec.ts: the official MCP tests against the server.
+//   cloud-lock.spec.ts: two servers on one folder.
 // - "cloud-app": the web app and the card of aula-cloud with a server of the test (cloud-app.spec.ts). It needs no
 //   image and no Keycloak, so it is not in the group "cloud".
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts

@@ -199,7 +199,15 @@ The server of aula-cloud starts without a speech server. Then this is what works
 
 The server runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
 
-Only one server can use the volumes.
+Only one server can use the volumes. A second one on the same `data` does not start.
+
+In Kubernetes, use:
+
+| Part | Value | Why |
+| --- | --- | --- |
+| The replicas of the Deployment | `replicas: 1` | Only one server can use the volumes. |
+| The strategy of the Deployment | `strategy.type: Recreate` | It stops the old pod before it starts the new one. The default, `RollingUpdate`, starts the new pod first, and that pod cannot start its server. |
+| The access mode of the two volumes | `ReadWriteOnce` | The server sees a second one only on the same computer. |
 
 To make a backup, stop the server, copy the volume, and start the server:
 

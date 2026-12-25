@@ -150,6 +150,8 @@ impl Install {
         self.listens.abort();
         assert!((&mut self.listens).await.unwrap_err().is_cancelled());
         self.server.database.close().await;
+        // An open connection can keep the stopped server in the process of the test.
+        self.server._data_lock.unlock().unwrap();
         fs::remove_dir_all(&self.server.settings.builds).unwrap();
         let port = self.server.settings.app.root.port().unwrap();
         (self.server, self.listens) = Self::serve(&self.fakes, 10, names, port).await;

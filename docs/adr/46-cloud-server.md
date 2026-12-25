@@ -108,7 +108,7 @@ The server gives the [CDN files](../contracts/cdn.md) to anyone, and gets each o
 
 ## What follows
 
-- Two server processes cannot share the volumes. A deploy stops the app for some seconds.
+- Two server processes cannot share the volumes. The server takes a lock on the file `aula-cloud.lock` in `data` before it opens the database, and the lock refuses a second server on the same computer. A deploy stops the app for some seconds.
 - A stop with `SIGTERM` lets the running requests end.
 - A build gets the CDN files from the app origin, as a player does. The server must thus reach its own public URL.
 - A proxy in front of the server must keep the `Host` header.
