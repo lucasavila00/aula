@@ -70,9 +70,9 @@ The issuer is only the sign-in. The web app and the MCP clients sign in with one
 | Its secret | `OIDC_CLIENT_SECRET` |
 | Flow | The authorization code, with PKCE (`S256`) |
 | Redirect URI | `<app>/callback` |
-| Scopes | `openid` and `offline_access` |
+| Scopes | `openid`, `email` and `offline_access` |
 | Refresh tokens | On, for the scope `offline_access`. With no refresh token, nobody can sign in. |
-| Access token | A JWT that is for the app: its `aud` is `<app>` or the id of the client, or its `client_id` is the id of the client. Its claim `email` has the email of the person: with no email, the person cannot sign in. |
+| ID token | Its claim `email` has the email of the person. With no email, the person cannot sign in. |
 
 aula-cloud asks the issuer one time each hour if a person still has access, with the refresh token. A person stays signed in while this token works. If you remove a person at the issuer, the person loses the access in one hour at most.
 
@@ -94,7 +94,6 @@ In Keycloak, make one client in the realm of `issuer`:
 | Flow | The standard flow, with PKCE (`S256`) |
 | Redirect URI | `<app>/callback` |
 | Post logout redirect URI | `<app>/` |
-| Mapper | A mapper of the type _Audience_ with `<app>` as its _Included Custom Audience_, added to the access token |
 
 Each person must have the role `offline_access` of the realm: with no such role, Keycloak gives no refresh token.
 

@@ -48,7 +48,7 @@ One row for each person who signed in one time or more. A row is never deleted. 
 | `id` | `TEXT`, primary key | No | A UUID. It never changes. |
 | `subject` | `TEXT`, unique | No | The subject from the identity provider: its id of the person. |
 | `created_at` | `TIMESTAMPTZ` | No | The time of the first sign-in. |
-| `email` | `TEXT` | No | The email of the person, in lower case. Each sign-in writes the one that the provider gives. |
+| `email` | `TEXT` | No | The email of the person, in lower case. Each sign-in, and each refresh that brings an ID token, writes the one that the provider gives. |
 | `level` | `TEXT` | No | `write` or `admin` ([ADR 65](../adr/65-two-access-levels.md)). A new row has `write`. It does not count for the person of `FORCED_ADMIN_EMAIL`, who is always an admin. |
 | `level_by` | `TEXT`, foreign key of `people` | Yes | The admin who set the level. It is null when nobody changed the level. |
 | `level_at` | `TIMESTAMPTZ` | Yes | The time of that change. It is null when nobody changed the level. |

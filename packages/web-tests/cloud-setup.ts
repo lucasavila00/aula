@@ -9,7 +9,7 @@
 // `docker compose up --detach --wait postgres`. The speech server of the voices is the image of
 // https://github.com/lucasavila00/phonon-native-en.
 //
-// The ports are fixed: the realm puts the app's URL in the audience of its tokens, and
+// The ports are fixed: the realm has the redirect URI of the app, and
 // the server serves the app at http://localhost:8787. So the cloud project of
 // playwright.config.ts runs one test at a time, in one worker: the fixture `cloud`
 // starts Keycloak one time.
