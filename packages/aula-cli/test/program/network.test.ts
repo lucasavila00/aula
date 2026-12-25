@@ -80,7 +80,7 @@ async function builtSentence(cwd: string): Promise<BuildBuilt> {
   await using temp = await temporary();
   const metadata = temp.at("aula-build.json");
   const env = { AULA_CACHE: assetCache(process.env, os.homedir()), ...NO_PROGRAMS };
-  for (const option of [["--copy-cdn"], ["--json-metadata", metadata]]) {
+  for (const option of [["--copy-cdn"], ["--for-server", metadata]]) {
     const made = await aula(["build", temp.at("site"), ...option], { cwd, out: temp.at("out"), input: "", env });
     expect([made.code, made.stderr]).toEqual([0, ""]);
   }

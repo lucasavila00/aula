@@ -150,7 +150,7 @@ export async function run(
 
 /** The options of `build`: the repository and the output folder (absolute), the base path (null: the
  * site works at any path), `--copy-cdn`, `--prebuilt`, and the optional cloud options
- * `--json-metadata` and `--thumbnails`. A host makes the final sounds of a site with `--json-metadata`. */
+ * `--for-server` and `--thumbnails`. A host makes the final sounds of a site with `--for-server`. */
 export function buildOptions(
   cwd: string,
   args: Args,
@@ -160,16 +160,16 @@ export function buildOptions(
   base: string | null | undefined;
   copyCdn: boolean;
   prebuilt: boolean;
-  jsonMetadata: string | null | undefined;
+  forServer: string | null | undefined;
   thumbnails: string | null | undefined;
 } {
   const base = args.values.get("--base");
-  const jsonMetadata = args.values.get("--json-metadata");
+  const forServer = args.values.get("--for-server");
   const thumbnails = args.values.get("--thumbnails");
   const prebuilt = args.flags.has("--prebuilt");
-  if (prebuilt && jsonMetadata != null)
+  if (prebuilt && forServer != null)
     throw wrongArgument(
-      "--prebuilt and --json-metadata cannot be together: the host makes the final sounds of a site with --json-metadata",
+      "--prebuilt and --for-server cannot be together: the host makes the final sounds of a site with --for-server",
       "leave out one of them",
     );
   return {
@@ -178,7 +178,7 @@ export function buildOptions(
     base: typeof base === "string" ? base : null,
     copyCdn: args.flags.has("--copy-cdn"),
     prebuilt,
-    jsonMetadata: typeof jsonMetadata === "string" ? path.resolve(cwd, jsonMetadata) : null,
+    forServer: typeof forServer === "string" ? path.resolve(cwd, forServer) : null,
     thumbnails: typeof thumbnails === "string" ? path.resolve(cwd, thumbnails) : null,
   };
 }

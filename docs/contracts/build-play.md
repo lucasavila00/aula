@@ -30,14 +30,14 @@ After installing the locked dependencies, the host reads `version` from `node_mo
 The host runs this command in the repository.
 
 ```sh
-aula build dist --json-metadata aula-build.json --thumbnails <folder>
+aula build dist --for-server aula-build.json --thumbnails <folder>
 ```
 
 | Argument                 | Meaning                                                                          |
 | ------------------------ | -------------------------------------------------------------------------------- |
 | The current folder       | The repository. It has `aula.json`, `package.json` and `package-lock.json`.      |
 | `dist`                   | The folder where the command writes the site.                                    |
-| `--json-metadata <file>` | The file where the command writes the metadata (`BuildMetadata`).                |
+| `--for-server <file>`    | The file where the command writes the metadata (`BuildMetadata`).                |
 | `--thumbnails <folder>`  | The folder where the command writes one PNG for each video: `<folder>/<id>.png`. |
 
 | Result                                                  | Exit code | Metadata file                        | `dist/`                                          |
@@ -224,7 +224,7 @@ The encoder is a part of the WebAssembly engine, so the same samples give the sa
 | The saved scenes, the final sounds and the times of each video | `aula-mix/<name>`, as [`aula mix`](#the-mix-step) makes them. The site has no speech of a sentence. |
 | The voices of each video | `prebuilt` of the data of each page: a `PrebuiltSite`, as in [the host data](#the-host-data-aula-hostjson). Its `mixFolder` is relative to the root of the site. |
 
-The site is still a site of a static host: it has no `aula-host.json`. Its web host must answer [range requests](#range-requests). `--prebuilt` with `--json-metadata` is an error, because a host makes the sound of that site.
+The site is still a site of a static host: it has no `aula-host.json`. Its web host must answer [range requests](#range-requests). `--prebuilt` with `--for-server` is an error, because a host makes the sound of that site.
 
 ### The MP4
 
@@ -265,7 +265,7 @@ The first folder of a path in `dist/` tells what the file is.
 
 aula-cloud refuses a site that is larger than 500 MB, without `aula-npm/`.
 
-With `--json-metadata`, the site has no HTML page. The host writes [the page of a video](#the-full-start-data-the-aula-full-element). `page` of the metadata of a video is the path of the data of this page: `<id>/page-<hash>.json`. The player shows one video, and has no link to another page: the host shows the lists.
+With `--for-server`, the site has no HTML page. The host writes [the page of a video](#the-full-start-data-the-aula-full-element). `page` of the metadata of a video is the path of the data of this page: `<id>/page-<hash>.json`. The player shows one video, and has no link to another page: the host shows the lists.
 
 Each video also has its own site list, `<id>/site-<hash>.json`, which the data of its page names. It has only this video, and `files` has only the folder of the video and the files of the player. So a host can give a person one video from the folder `<id>/`, `aula-host.json` and the saved files of the video, and no data of a page and no list names another video.
 
