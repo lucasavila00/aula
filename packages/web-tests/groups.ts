@@ -56,7 +56,7 @@ export const GROUPS: readonly Group[] = [
     name: "cloud",
     packages: CLOUD,
     workers: 1,
-    testMatch: ["cloud.spec.ts", "cloud-sign-in.spec.ts", "cloud-conformance.spec.ts"],
+    testMatch: ["cloud.spec.ts", "cloud-sign-in.spec.ts", "cloud-conformance.spec.ts", "cloud-lock.spec.ts"],
   },
   { name: "cloud-app", packages: CLOUD, testMatch: ["cloud-app.spec.ts"] },
   {

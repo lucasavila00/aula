@@ -31,7 +31,9 @@ impl Drop for Other {
 }
 
 impl Install {
+    /// The server of the test gives it the lock of `data`, and then only reads the rows.
     fn other_server(&self) -> Other {
+        self.server._data_lock.unlock().unwrap();
         let install = (self.fakes.at(""), &self.fakes.install.app);
         let mut other = Command::new(env::current_exe().unwrap());
         other.args(["--exact", "queue::tests::a_server_to_kill", "--ignored", "--nocapture"]);
@@ -39,13 +41,15 @@ impl Install {
         Other(other.spawn().unwrap())
     }
 
-    /// `SIGKILL` of a server: the system ends each process of its container.
+    /// `SIGKILL` of a server: the system ends each process of its container. The server of the test gets the lock of
+    /// `data` again.
     fn kill(&self, mut other: Other) {
         other.0.kill().unwrap();
         assert!(!other.0.wait().unwrap().success());
         let left = processes(&self.work());
         assert!(!left.is_empty());
         assert!(Command::new("kill").arg("-9").args(left).status().unwrap().success());
+        self.server._data_lock.try_lock().unwrap();
     }
 
     /// The folder of the work folders.

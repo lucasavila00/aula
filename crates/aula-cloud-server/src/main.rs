@@ -35,6 +35,7 @@
 //! | --- | --- | --- |
 //! | `data` | `<databaseFileName>` | The database. |
 //! | `data` | `<repositoriesFolderName>/<id>.git` | The git repository of each project. |
+//! | `data` | `aula-cloud.lock` | An empty file. The server that runs has its lock: a second one does not start. |
 //! | `builds` | `files/<key>` | The files that never change, and the log of each build. The keys are those of `docs/contracts/stored-data.md`. |
 //! | `builds` | `programs/aula-<version>` | The aula program of each version that a repository pins. |
 //! | `builds` | `tmp/` | The files that are being written, and the work folder of each build. |

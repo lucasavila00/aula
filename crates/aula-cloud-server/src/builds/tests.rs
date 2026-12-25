@@ -185,6 +185,8 @@ impl Install {
         self.queue.abort();
         assert!((&mut self.queue).await.unwrap_err().is_cancelled());
         self.server.database.close().await;
+        // An open connection can keep the stopped server in the process of the test.
+        self.server._data_lock.unlock().unwrap();
     }
 
     async fn start(&mut self, names: &str) {
@@ -555,26 +557,28 @@ async fn a_build_that_does_not_end_keeps_the_speech_that_it_made() {
     };
     timeout(Duration::from_secs(60), both).await.unwrap();
 
-    // The server stops in the narration, and starts again.
-    install.stop().await;
-    install.start("052").await;
-    assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Stopped");
-    let log = |id: &BuildId| {
-        let log = format!("files/builds/{}.log", id.key());
-        fs::read_to_string(install.server.settings.builds.join(log)).unwrap()
-    };
     let asked = || {
         let mut requests = shared.requests.lock().unwrap();
         let asked: Vec<_> = requests.drain(..).filter(|one| one.starts_with("POST ")).collect();
         asked
     };
+    // The server stops in the narration, and starts again. The build that starts by itself asks only for the last
+    // sentence. It fails, and the store keeps the others.
+    install.stop().await;
     asked();
-    // The next build asks only for the last sentence. It fails, and the store keeps the others.
     shared.unspoken.send_replace(Some((LAST, Some(StatusCode::SERVICE_UNAVAILABLE))));
-    let failed = install.retry(&commit).await.unwrap();
+    install.start("052").await;
+    install.sql("UPDATE builds SET lock_until = '2026'").await;
+    install.server.queue.notify_one();
+    assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Stopped");
+    let failed = install.build(&commit, 2).await;
     assert_eq!(install.ended(&failed).await.0, "Failed");
     assert_eq!(count(), 2);
     shared.unspoken.send_replace(None);
+    let log = |id: &BuildId| {
+        let log = format!("files/builds/{}.log", id.key());
+        fs::read_to_string(install.server.settings.builds.join(log)).unwrap()
+    };
     let passed = install.retry(&commit).await.unwrap();
     assert_eq!(install.ended(&passed).await.0, "Passed", "{}", log(&passed));
     for id in [&failed, &passed] {

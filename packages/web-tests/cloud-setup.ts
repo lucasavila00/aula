@@ -1,5 +1,5 @@
 // What the tests of aula-cloud (tests/cloud.spec.ts, tests/cloud-sign-in.spec.ts,
-// tests/cloud-conformance.spec.ts) use: a real Keycloak in
+// tests/cloud-conformance.spec.ts, tests/cloud-lock.spec.ts) use: a real Keycloak in
 // Docker (the realm of keycloak/), an install of the Docker image of the server, a fake of aula's
 // CDN, a fake npm registry that has the packed aula, a fake GitHub that has the release of its program,
 // the sign-in of an MCP client at the OAuth server of the app, and the calls of the MCP server and of git.
@@ -146,6 +146,8 @@ interface Install {
   readonly state: LocalState;
   /** Starts the server on the data of the install, with another client secret when `secret` is one. */
   start(secret?: string | null | undefined): Promise<Running>;
+  /** Ends the running server with `SIGKILL`. */
+  kill(): void;
   /** Deploys the server again, as version `to` of aula-cloud in place of `from`. It runs. */
   deploy(from: string, to: string): Promise<void>;
 }
@@ -242,6 +244,10 @@ export async function installImage(
         },
         "aula-cloud.log",
       );
+    },
+    kill: () => {
+      const containers = execFileSync("docker", ["ps", "--quiet", "--filter", `volume=${data}`], { encoding: "utf8" });
+      execFileSync("docker", ["kill", containers.trim()], { stdio: "ignore" });
     },
     // The image of the new version: this one, with another version of the web app.
     deploy: async (from, to) => {
