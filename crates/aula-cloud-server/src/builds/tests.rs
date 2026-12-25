@@ -971,7 +971,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     // This push started no build.
     let told = install.pushed("bruno", &commit).await.unwrap();
     let page = format!("  {}{DRAFT}", server.settings.app.url);
-    assert_eq!(told, ["Draft page, for the person when the build passed with no warnings:", &page]);
+    assert_eq!(told, ["Draft page, for the person to review when the build passed:", &page]);
     server.follow_lost().await.unwrap();
     assert_eq!(builds(&commit).await, 1);
     let mut activity = vec![row("ana", "web", "buildRetried")];
@@ -1157,7 +1157,7 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     };
     let text_of = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
     let list = text_of(&call("list", json!({})).await);
-    let count = "\n    passed with 61 warnings: call warnings with this build id, correct them, and push again\n    draft page: ";
+    let count = "\n    passed with 61 warnings: call warnings with this build id, correct those that are right, and push again\n    draft page: ";
     assert!(list.contains(count) && !list.contains("it is small"), "{list}");
 
     let (_, tools) = install.mcp("tools/list", json!({})).await;

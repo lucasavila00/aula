@@ -937,7 +937,7 @@ fn warnings_line(result: Option<&BuildResult>, draft: bool) -> String {
         return String::new();
     }
     let passed = result.is_some_and(|result| matches!(result.end, End::Passed { .. }));
-    let them = if count == 1 { "it" } else { "them" };
+    let them = if count == 1 { "it if it is right" } else { "those that are right" };
     let (passed, then) = match (passed, draft) {
         (true, true) => ("passed with ", format!("correct {them}, and push again")),
         (true, false) => ("passed with ", format!("and correct {them} in a draft")),

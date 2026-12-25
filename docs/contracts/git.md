@@ -69,7 +69,7 @@ After a push that passes, the server sends lines in side band 2, and git shows t
 
 ```text
 remote: Build finance@3f2a…/1 started. Call list until it shows links or errors.
-remote: Draft page, for the person when the build passed with no warnings:
+remote: Draft page, for the person to review when the build passed:
 remote:   https://videos.example.com/projects/finance/drafts/leverage-ratio
 ```
 

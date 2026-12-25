@@ -855,7 +855,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const told = pushed.split("\n").filter((line) => line.startsWith("remote: "));
       expect(told.map((line) => line.trimEnd())).toEqual([
         `remote: Build finance@${commits["maria/two-columns"]}/1 started. Call list until it shows links or errors.`,
-        "remote: Draft page, for the person when the build passed with no warnings:",
+        "remote: Draft page, for the person to review when the build passed:",
         `remote:   ${APP}/projects/finance/drafts/maria/two-columns`,
       ]);
       // The server writes an accepted build when git accepts the push: list shows the draft before its
@@ -1127,13 +1127,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(broken).not.toContain(`${APP}/r/`);
     expect(broken).toContain(`\n    draft page: ${APP}/projects/finance/drafts/broken`);
     expect(broken).toContain(`
-    21 warnings: call warnings with this build id, and correct them in the same push as the errors
+    21 warnings: call warnings with this build id, and correct those that are right in the same push as the errors
     draft page: `);
     // A build that passed with warnings has its links, and then the number of the warnings.
     const warned = await listed("finance", "warned");
     expect(warned).toContain(preview("warned", "two-columns-short"));
     expect(warned).toContain(`)
-    passed with 2 warnings: call warnings with this build id, correct them, and push again
+    passed with 2 warnings: call warnings with this build id, correct those that are right, and push again
     draft page: `);
     const warnedBuild = `finance@${commits["warned"] ?? ""}/1`;
     const slow = { chapterNumber: 1, message: "part 1 is slow", fix: "say it in fewer words", rule: "test-pace" };

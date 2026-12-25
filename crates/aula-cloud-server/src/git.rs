@@ -134,7 +134,7 @@ impl Server {
             let build = build_name(&project.address, push.new.as_str(), 1);
             lines.push(format!("Build {build} started. Call list until it shows links or errors."));
         }
-        lines.push("Draft page, for the person when the build passed with no warnings:".to_owned());
+        lines.push("Draft page, for the person to review when the build passed:".to_owned());
         lines.push(format!("  {}", self.draft_link(&project.address, draft)));
         Ok(lines)
     }
