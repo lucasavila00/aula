@@ -377,7 +377,7 @@ async function colorsAround(page: Page): Promise<number[][]> {
       [box.right + 1, y],
       [x, box.bottom + 1],
       [box.left - 1, y],
-    ].map(([left = 0, top = 0]) => [...copy.getImageData(Math.floor(left), Math.floor(top), 1, 1).data.slice(0, 3)]);
+    ].map(([left = 0, top = 0]) => [...copy.getImageData(Math.floor(left), Math.floor(top), 1, 1).data.subarray(0, 3)]);
   }, shot);
 }
 
