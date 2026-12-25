@@ -1,5 +1,5 @@
-//! The hourly limits of the MCP calls of a person: `toolCallsPerPersonPerHour`, and
-//! `tokensPerPersonPerHour` for the tool `remote`. The table `starts` has a row for each call of the last
+//! The hourly limits of the MCP calls of a person: `mcpToolCallsPerPersonPerHour`, and
+//! `gitTokensPerPersonPerHour` for the tokens of the tool `remote`. The table `starts` has a row for each one of the last
 //! hour. `builds.rs` has the limit of the builds.
 
 use aula_cloud_store::people::PersonId;
@@ -9,28 +9,26 @@ use crate::answer::Failure;
 use crate::server::Server;
 use crate::sign_in::Person;
 
-/// Counts the call of the tool `name` by `person`, or gives what the agent reads when it is over a limit.
-pub async fn count(
-    server: &Server,
-    person: &Person,
-    name: &str,
-) -> Result<Result<(), String>, Failure> {
-    let limits = &server.settings.limits;
-    let (tools, tokens) =
-        (limits.tool_calls_per_person_per_hour, limits.tokens_per_person_per_hour);
+/// Counts a call of a tool by `person`, or gives what the agent reads when it is over the limit.
+pub async fn count_call(server: &Server, person: &Person) -> Result<Result<(), String>, Failure> {
+    let tools = server.settings.limits.mcp_tool_calls_per_person_per_hour;
     if let Some(after) = over(server, "tool", &person.id, tools.get()).await? {
         let calls = if tools.get() == 1 { "MCP tool call" } else { "MCP tool calls" };
         return Ok(Err(format!(
-            "Tool call limit reached: {tools} {calls} in one hour (toolCallsPerPersonPerHour) for {}.\nTry again after {after}.",
+            "Tool call limit reached: {tools} {calls} in one hour (mcpToolCallsPerPersonPerHour) for {}.\nTry again after {after}.",
             person.email
         )));
     }
-    if name == "remote"
-        && let Some(after) = over(server, "token", &person.id, tokens.get()).await?
-    {
+    Ok(Ok(()))
+}
+
+/// Counts a write token of `person`, or gives what the agent reads when it is over the limit.
+pub async fn count_token(server: &Server, person: &Person) -> Result<Result<(), String>, Failure> {
+    let tokens = server.settings.limits.git_tokens_per_person_per_hour;
+    if let Some(after) = over(server, "token", &person.id, tokens.get()).await? {
         let write = if tokens.get() == 1 { "write token" } else { "write tokens" };
         return Ok(Err(format!(
-            "Token limit reached: {tokens} {write} in one hour (tokensPerPersonPerHour) for {}.\nTry again after {after}.",
+            "Token limit reached: {tokens} {write} in one hour (gitTokensPerPersonPerHour) for {}.\nTry again after {after}.",
             person.email
         )));
     }

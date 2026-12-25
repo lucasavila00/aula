@@ -67,7 +67,9 @@ pub mod who {
     pub struct Person;
     /// A person with this right.
     pub struct Admin(pub Right);
-    /// Anyone with the `{key}` of a video that is open (ADR 25). The handler gets the video. Each other key gets 404.
+    /// A person, or anyone when the `{key}` opens its video with no sign-in (ADR 25). The handler gets a person, or a
+    /// stranger with the video. Each other request with no sign-in goes to the sign-in: the answer is the same for a
+    /// private video and for a key of no video.
     pub struct Key;
     /// The handler checks this credential, and gives the refusal of its protocol.
     pub struct Own(pub Credential);
@@ -227,9 +229,8 @@ routes! {
         BUILDS: "/builds" ((), ()) -> BuildsProps, Person;
         ACTIVITY: "/activity" ((), ()) -> ActivityProps, Person;
         PEOPLE: "/people" ((), ()) -> PeopleProps, Person;
-        VIDEO: "/r/{address}/{video}/" (VideoPath, VideoQuery) -> VideoProps, Person;
-        COMMIT_VIDEO: "/r/{address}/@{commit}/{video}/" (CommitVideoPath, VideoQuery) -> VideoProps, Person;
-        WATCH: "/v/{key}" (WatchPath, ()) -> WatchProps, Key;
+        COMMIT_VIDEO: "/projects/{address}/commit/{commit}/videos/{video}" (CommitVideoPath, VideoQuery) -> VideoProps, Person;
+        WATCH: "/v/{key}" (WatchPath, VideoQuery) -> VideoProps, Key;
     }
 
     // An action takes only a request of a page of the app origin, with a JSON body.

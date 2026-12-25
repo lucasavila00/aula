@@ -12,7 +12,7 @@
 //! | `bucket` | The files that the viewers load |
 //! | `projects`, `people`, `records` | The rows of the projects, the builds, the drafts and the versions |
 //! | `new_build` | A new row of `builds`, with the hourly limit of a person |
-//! | `log`, `stored` | The log of a build, and its result |
+//! | `log`, `stored` | The log of a build, its result, and what the videos of a site say |
 //! | `activity` | The row of an action of a person or an agent |
 //! | `sites`, `players` | The keys of the bucket |
 //!
@@ -87,7 +87,7 @@ impl Store {
     ///
     /// One of the two does not open.
     pub async fn open(access: &Access) -> Result<Self, Failure> {
-        let database = database::open(&access.database, &access.password).await?;
+        let database = database::open(&access.database_url, &access.password).await?;
         Ok(Self { database, bucket: Bucket::open(&access.s3, &access.key).await? })
     }
 

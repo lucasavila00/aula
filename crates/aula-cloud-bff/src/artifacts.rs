@@ -158,7 +158,7 @@ async fn read(
             "default_branch": "main",
             "source": null,
             "read_only": project.archived.is_some(),
-            "remote": remote(&server.settings.app.url, address),
+            "remote": remote(&server.settings.app_url.url, address),
         })),
         ["commits"] => {
             const LIMIT: &str = "limit must be a whole number from 1 to 1000";

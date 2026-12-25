@@ -159,15 +159,19 @@ pub async fn draft_page(
     let of_head = shown.as_ref().filter(|_| passed.is_some());
     let said = said.as_ref().filter(|_| passed.is_some());
     let published = server.published(&project).await?;
+    let links = server.links_of(id).await?;
     let main = |video: &str| {
-        published.as_ref()?.site.video(video).map(|_| server.video_link(address, None, video))
+        let there = published.as_ref().is_some_and(|main| main.site.video(video).is_some());
+        there.then(|| links.link(video)).transpose()
     };
     let videos = of_head.into_iter().flat_map(|passed| &passed.site.videos);
-    let videos = server.videos(address, videos, Some(commit)).into_iter();
+    let videos = server.commit_videos(address, videos, commit).into_iter();
+    let videos = videos.map(|video| Ok(BranchVideo { main: main(&video.video)?, video }));
+    let videos = videos.collect::<Result<_, Failure>>()?;
     let href = |video: &str| Some(video_href(address, branch, video));
     let base = base_of(server, &project, &versions, head).await?;
     let published = server.said_of(published.as_ref().map(|published| &published.build)).await?;
-    let before = &server.before(&project, &base, published).await?;
+    let before = &server.before(&project, &base, published, None).await?;
     let changes = server.changes_from(&project, (&base, before.base()), said, commit, href);
     let version = draft.version.as_ref();
     let of = DraftSaid {
@@ -204,7 +208,7 @@ pub async fn draft_page(
         builds: listed_builds,
         commits,
         commit_count: squashed.len(),
-        videos: videos.map(|video| BranchVideo { main: main(&video.video), video }).collect(),
+        videos,
         current: current_videos,
         changes,
         base,
@@ -413,7 +417,7 @@ pub async fn commit(
         commit: CommitDetail {
             commit: row,
             parent: commit.parents.first().map(ToString::to_string),
-            videos: links_of(server.videos(&project.address, videos, Some(id.as_str()))),
+            videos: links_of(server.commit_videos(&project.address, videos, id.as_str())),
             builds: attempts,
         },
         changes,

@@ -46,7 +46,7 @@ import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 
 const CLIENT = fileURLToPath(new URL("../../aula-cloud-client/", import.meta.url));
 const CODE = "/projects/demo-videos/code";
-const VIDEO_PAGE = `/r/demo-videos/${VIDEO}/`;
+const VIDEO_PAGE = "/v/3q2-7wAAECk0NTY3ODkxMg";
 /** The pages of the Storybook. The URL is not a literal: TypeScript does not check the React files
  * of that package with the options of this one. */
 const FIXTURES = new URL("../../aula-storybook/src/cloud/fixtures.ts", import.meta.url).href;
@@ -679,7 +679,7 @@ test("a link to a sentence of a video: each visit loads the player one time, and
   let sentences = 0;
   const branch: BranchProps = JSON.parse(
     JSON.stringify(branchChanges).replaceAll(
-      '"/r/demo-videos/first-video/"',
+      '"/v/3q2-7wAAECk0NTY3ODkxMg"',
       () => `"${VIDEO_PAGE}?at=a-quiet-arrival.${String(++sentences)}"`,
     ),
   );
@@ -848,7 +848,7 @@ test("no action on the page of a video loads the player again", async ({ page })
     () => true,
     NO_SOUND,
   );
-  const draft = `/r/demo-videos/@${"a".repeat(40)}/${VIDEO}/`;
+  const draft = `/projects/demo-videos/commit/${"a".repeat(40)}/videos/${VIDEO}`;
   const published = videoProps(media.url, videoTypical);
   const commented = videoProps(media.url, videoComments);
   const ofDraft = videoProps(media.url, videoOfOpenDraft);

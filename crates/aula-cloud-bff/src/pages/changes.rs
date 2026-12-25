@@ -73,8 +73,9 @@ impl Server {
         let SnapshotDiff { aula, videos } =
             diff_snapshots(before.map(|before| &before.snapshot), &head.snapshot);
         let videos = videos.into_iter().map(|video| {
-            let commit = if video.state == ChangeState::Removed { base } else { Some(commit) };
-            let link = self.video_link(&project.address, commit, &video.id);
+            // Only the base has a removed video.
+            let commit = base.filter(|_| video.state == ChangeState::Removed).unwrap_or(commit);
+            let link = self.commit_link(&project.address, commit, &video.id);
             let href = href(&video.id);
             video_change(video, before, head, link, href)
         });
@@ -86,18 +87,22 @@ impl Server {
     }
 
     /// What the published version of a project and the base `base` of a draft say. `published` is that of the
-    /// published version.
+    /// published version. With `video`, it reads only what this video says.
     pub async fn before(
         &self,
         project: &Project,
         base: &Base,
         published: Option<Said>,
+        video: Option<&str>,
     ) -> Result<Before, Failure> {
         let main = self.latest(&project.id).await?;
         let main = main.as_ref().map(|main| main.commit.as_str());
         let older = match commit_of(base) {
             Some(base) if Some(base) == main => None,
-            Some(base) => Some(self.said(&project.id, base).await?),
+            Some(base) => Some(match video {
+                Some(video) => self.said_video(&project.id, base, video).await?,
+                None => self.said(&project.id, base).await?,
+            }),
             None => Some(None),
         };
         Ok(Before { published, older })
@@ -107,6 +112,20 @@ impl Server {
     pub async fn said(&self, project: &ProjectId, commit: &str) -> Result<Option<Said>, Failure> {
         let builds = self.store.builds_of(project, commit).await?;
         Ok(self.said_of(current(&builds)).await?)
+    }
+
+    /// What the video `video` of the current build of a commit says.
+    pub async fn said_video(
+        &self,
+        project: &ProjectId,
+        commit: &str,
+        video: &str,
+    ) -> Result<Option<Said>, Failure> {
+        let builds = self.store.builds_of(project, commit).await?;
+        Ok(match current(&builds).and_then(|build| build.site.as_deref()) {
+            Some(site) => self.store.said_video(site, video).await?,
+            None => None,
+        })
     }
 }
 

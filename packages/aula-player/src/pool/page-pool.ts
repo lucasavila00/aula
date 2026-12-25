@@ -21,7 +21,7 @@ import { browserPool } from "./pool-browser.ts";
 import { hostedSha256, SAMPLER_NAME, SITE_ROOT } from "./voice-files.ts";
 
 /** What the pool of the page is made from. */
-export type PagePoolCapabilities = Capabilities<
+type PagePoolCapabilities = Capabilities<
   | DocumentCapability
   | FilesCapability
   | HttpCapability

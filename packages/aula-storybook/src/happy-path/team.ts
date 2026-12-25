@@ -24,3 +24,7 @@ export const SECOND_COMMIT = "a1ddbb9fa7150d1d3dfe24ead50ec78a9c48d560";
 export const HEAD = "684448063a20b5c033111dfe11fb1c431dfc3ead";
 /** The time of the newest commit. */
 export const TIME = "2026-12-19T14:05:00Z";
+
+/** The link of a published video. It has the key of the video, and no address. */
+export const videoLinkOf = (address: string, id: string): string =>
+  `/v/${btoa(`${address}/${id}`).replaceAll("=", "").slice(-22).padStart(22, "A")}`;

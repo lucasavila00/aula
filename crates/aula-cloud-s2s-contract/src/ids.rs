@@ -3,12 +3,13 @@
 
 use std::fmt;
 
-use serde::{Deserialize, Serialize};
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize};
+use ts_rs::TS;
 
 /// The id of a repository, the name of its folder: 1 to 63 letters, digits, `-` and `_`. The first is a
 /// letter or a digit.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(try_from = "String")]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, TS)]
 pub struct RepositoryId(String);
 
 /// Whether `text` can be the id or the address of a repository.
@@ -37,8 +38,7 @@ impl fmt::Display for RepositoryId {
 }
 
 /// The id of a commit: 40 lowercase hexadecimal characters.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(try_from = "String")]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, TS)]
 pub struct CommitId(String);
 
 impl CommitId {
@@ -61,18 +61,17 @@ impl fmt::Display for CommitId {
     }
 }
 
-impl TryFrom<String> for RepositoryId {
-    type Error = String;
-
-    fn try_from(text: String) -> Result<Self, String> {
-        Self::parse(&text).ok_or_else(|| format!("{text:?} is no id of a repository"))
+impl<'de> Deserialize<'de> for RepositoryId {
+    fn deserialize<D: Deserializer<'de>>(text: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(text)?;
+        Self::parse(&text)
+            .ok_or_else(|| Error::custom(format!("{text:?} is no id of a repository")))
     }
 }
 
-impl TryFrom<String> for CommitId {
-    type Error = String;
-
-    fn try_from(text: String) -> Result<Self, String> {
-        Self::parse(&text).ok_or_else(|| format!("{text:?} is no id of a commit"))
+impl<'de> Deserialize<'de> for CommitId {
+    fn deserialize<D: Deserializer<'de>>(text: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(text)?;
+        Self::parse(&text).ok_or_else(|| Error::custom(format!("{text:?} is no id of a commit")))
     }
 }

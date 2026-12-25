@@ -10,8 +10,8 @@ use std::{fs, io};
 use aula_cloud_build::{Commit, Event, Failure, Say, Site, Work, build, mix};
 use aula_cloud_store::log::NARRATION;
 use aula_cloud_store::new_build::Order;
-use aula_cloud_store::stored::{Audio, End, Said};
-use aula_contract::{BuildBuilt, BuildVideo, Finding, MissingSpeech, SPEECH_FOLDER};
+use aula_cloud_store::stored::End;
+use aula_contract::{Finding, MissingSpeech, SPEECH_FOLDER};
 use aula_diagnostic::plural;
 
 use crate::files::Files;
@@ -56,7 +56,7 @@ pub async fn make(
     steps.add(&report.steps);
     *warnings = report.warnings;
     let site = report.result?;
-    speech::check(&site.metadata, &server.settings.language)
+    speech::check(&site.metadata, &server.settings.video_language)
         .map_err(|error| Failure::check(vec![error]))?;
     let speech = site.speech()?;
 
@@ -94,16 +94,9 @@ pub async fn make(
     let mixed =
         mix(&server.install, &site, stored, &mut |line| steps.log.line(line)).await.result?;
     starts::check(&site.metadata.snapshot, &mixed)?;
-    let BuildBuilt { videos, snapshot, .. } = site.metadata.clone();
-    let audio = videos.iter().filter_map(|BuildVideo { id, narrator, .. }| {
-        let starts = mixed.videos.get(id)?.starts.clone();
-        Some((id.clone(), Audio { narrator: narrator.clone(), starts }))
-    });
-    let said = Said { audio: audio.collect(), snapshot };
-    let videos = videos.into_iter().map(|video| video.id).collect();
     let id = sites::id(order.id().key());
     let new = sites::send_mix(server, &work, id.clone(), folders, site.metadata, mixed).await?;
-    Ok((End::Passed { site: id, videos, said }, new))
+    Ok((End::Passed { site: id }, new))
 }
 
 /// The key of the speech `name` of a sentence.

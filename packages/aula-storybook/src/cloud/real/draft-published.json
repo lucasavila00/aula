@@ -51,8 +51,8 @@
       "title": "What is aula-cloud?",
       "description": "aula-cloud keeps the videos of a whole team in one place. Each person asks Claude for a video, and the videos land in the same box. Each video has its own link, and it plays in the browser.",
       "chapters": 2,
-      "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/",
-      "main": "https://videos.lucasavila.com/r/test123/what-is-aula-cloud/",
+      "link": "https://videos.lucasavila.com/projects/test123/commit/0c5dd18e557c8532c23e8022ab497068cb1a7b55/videos/what-is-aula-cloud",
+      "main": "https://videos.lucasavila.com/v/3q2-7wAAECk0NTY3ODkxMg",
       "still": ""
     }
   ],
@@ -64,7 +64,7 @@
       {
         "id": "what-is-aula-cloud",
         "title": "What is aula-cloud?",
-        "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/",
+        "link": "https://videos.lucasavila.com/projects/test123/commit/0c5dd18e557c8532c23e8022ab497068cb1a7b55/videos/what-is-aula-cloud",
         "still": "",
         "seconds": 58.166666666666664,
         "chapters": [
@@ -72,13 +72,13 @@
             "id": "one-place",
             "heading": "One place for the team's videos",
             "start": 0,
-            "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/"
+            "link": "https://videos.lucasavila.com/projects/test123/commit/0c5dd18e557c8532c23e8022ab497068cb1a7b55/videos/what-is-aula-cloud"
           },
           {
             "id": "from-request-to-link",
             "heading": "From a request to a published link",
             "start": 3,
-            "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/"
+            "link": "https://videos.lucasavila.com/projects/test123/commit/0c5dd18e557c8532c23e8022ab497068cb1a7b55/videos/what-is-aula-cloud"
           }
         ]
       }
@@ -99,7 +99,7 @@
           "before": null,
           "after": "7e5894171e59db3d8d5c7fcef5e8254c414679dafabc17163c11aaa4fdd79521"
         },
-        "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/",
+        "link": "https://videos.lucasavila.com/projects/test123/commit/0c5dd18e557c8532c23e8022ab497068cb1a7b55/videos/what-is-aula-cloud",
         "href": "/projects/test123/changes/what-is-aula-cloud/lucas-aula-0-43-0-1220",
         "chapters": [
           {
@@ -117,7 +117,7 @@
                     "text": "aula-cloud keeps the videos of a whole team in one place. Each person asks Claude for a video, and the videos land in the same box. Each video has its own link, and it plays in the browser."
                   }
                 ],
-                "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/"
+                "link": "https://videos.lucasavila.com/projects/test123/commit/0c5dd18e557c8532c23e8022ab497068cb1a7b55/videos/what-is-aula-cloud"
               },
               {
                 "state": "new",
@@ -127,7 +127,7 @@
                     "text": "Each video lives in a repository, a folder with the file aula.json at its top. aula-cloud keeps each folder as its own git repository."
                   }
                 ],
-                "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/"
+                "link": "https://videos.lucasavila.com/projects/test123/commit/0c5dd18e557c8532c23e8022ab497068cb1a7b55/videos/what-is-aula-cloud"
               },
               {
                 "state": "new",
@@ -137,14 +137,14 @@
                     "text": "It is free and open source, and each company hosts its own copy. On a private install, each person signs in through the sign-in page of the company."
                   }
                 ],
-                "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/"
+                "link": "https://videos.lucasavila.com/projects/test123/commit/0c5dd18e557c8532c23e8022ab497068cb1a7b55/videos/what-is-aula-cloud"
               }
             ],
             "fingerprint": {
               "before": null,
               "after": "f87ee97293b74585e997f3c5b506d855fee5d18841f2728f537367474e4c3140"
             },
-            "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/"
+            "link": "https://videos.lucasavila.com/projects/test123/commit/0c5dd18e557c8532c23e8022ab497068cb1a7b55/videos/what-is-aula-cloud"
           },
           {
             "id": "from-request-to-link",
@@ -161,7 +161,7 @@
                     "text": "A person asks Claude for a new video. Claude writes it on a new branch, and pushes the branch."
                   }
                 ],
-                "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/"
+                "link": "https://videos.lucasavila.com/projects/test123/commit/0c5dd18e557c8532c23e8022ab497068cb1a7b55/videos/what-is-aula-cloud"
               },
               {
                 "state": "new",
@@ -171,7 +171,7 @@
                     "text": "aula-cloud builds each commit that it gets. It installs the packages, checks the video, and makes the pages that play it."
                   }
                 ],
-                "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/"
+                "link": "https://videos.lucasavila.com/projects/test123/commit/0c5dd18e557c8532c23e8022ab497068cb1a7b55/videos/what-is-aula-cloud"
               },
               {
                 "state": "new",
@@ -181,7 +181,7 @@
                     "text": "When the build passes, the commit gets a preview link of its own. In Claude, a card shows the video, with buttons to open it and to publish it."
                   }
                 ],
-                "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/"
+                "link": "https://videos.lucasavila.com/projects/test123/commit/0c5dd18e557c8532c23e8022ab497068cb1a7b55/videos/what-is-aula-cloud"
               },
               {
                 "state": "new",
@@ -191,7 +191,7 @@
                     "text": "On the branch page, the team watches the new video beside the published one. The page also shows the code diff, so the team sees each change before it is published."
                   }
                 ],
-                "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/"
+                "link": "https://videos.lucasavila.com/projects/test123/commit/0c5dd18e557c8532c23e8022ab497068cb1a7b55/videos/what-is-aula-cloud"
               },
               {
                 "state": "new",
@@ -201,7 +201,7 @@
                     "text": "When the team is happy, a person presses Publish. Main moves to that commit, and the published link stays the same. From now on, that link plays the new video."
                   }
                 ],
-                "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/"
+                "link": "https://videos.lucasavila.com/projects/test123/commit/0c5dd18e557c8532c23e8022ab497068cb1a7b55/videos/what-is-aula-cloud"
               },
               {
                 "state": "new",
@@ -211,14 +211,14 @@
                     "text": "So a request to Claude becomes a branch, then a preview link that the team watches. One press of Publish moves it to the link that the whole team shares."
                   }
                 ],
-                "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/"
+                "link": "https://videos.lucasavila.com/projects/test123/commit/0c5dd18e557c8532c23e8022ab497068cb1a7b55/videos/what-is-aula-cloud"
               }
             ],
             "fingerprint": {
               "before": null,
               "after": "f05a8dce9ba6b7c35cf1f92a02675fb324712e4daf65a7dcec3bd6888e594217"
             },
-            "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/"
+            "link": "https://videos.lucasavila.com/projects/test123/commit/0c5dd18e557c8532c23e8022ab497068cb1a7b55/videos/what-is-aula-cloud"
           }
         ]
       }

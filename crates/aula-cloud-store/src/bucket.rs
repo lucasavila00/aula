@@ -18,14 +18,14 @@ use crate::Failure;
 
 /// `s3` of the settings: the place of the bucket.
 #[derive(Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Place {
     /// The URL of the S3 server.
-    pub endpoint: Url,
+    pub endpoint_url: Url,
     /// Its region.
     pub region: String,
     /// The name of the bucket.
-    pub bucket: String,
+    pub bucket_name: String,
 }
 
 /// The access key of the bucket.
@@ -56,7 +56,7 @@ pub struct Object {
 pub fn client(place: &Place, key: &Key) -> Client {
     let config = aws_sdk_s3::Config::builder()
         .behavior_version(BehaviorVersion::latest())
-        .endpoint_url(place.endpoint.as_str())
+        .endpoint_url(place.endpoint_url.as_str())
         .region(Region::new(place.region.clone()))
         .credentials_provider(Credentials::new(&key.id, &key.secret, None, None, "aula-cloud"))
         // `<endpoint>/<bucket>/<key>`: each S3 server has it.
@@ -70,9 +70,11 @@ pub fn client(place: &Place, key: &Key) -> Client {
 impl Bucket {
     /// The bucket at `place`, which must be there.
     pub async fn open(place: &Place, key: &Key) -> Result<Self, Failure> {
-        let bucket = Self { client: client(place, key), name: place.bucket.clone() };
+        let bucket = Self { client: client(place, key), name: place.bucket_name.clone() };
         let opened = bucket.client.head_bucket().bucket(&bucket.name).send().await;
-        opened.map_err(|error| bucket.failed(&format!("open it at {}", place.endpoint), &error))?;
+        opened.map_err(|error| {
+            bucket.failed(&format!("open it at {}", place.endpoint_url), &error)
+        })?;
         Ok(bucket)
     }
 

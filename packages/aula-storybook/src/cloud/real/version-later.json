@@ -79,7 +79,7 @@
           "before": null,
           "after": "7e5894171e59db3d8d5c7fcef5e8254c414679dafabc17163c11aaa4fdd79521"
         },
-        "link": "https://videos.lucasavila.com/r/test123/@e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/what-is-aula-cloud/",
+        "link": "https://videos.lucasavila.com/projects/test123/commit/e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/videos/what-is-aula-cloud",
         "href": "/projects/test123/history/2/changes/what-is-aula-cloud",
         "chapters": [
           {
@@ -111,7 +111,7 @@
                     "text": "team in one place. Each person asks Claude for a video, and the videos land in the same box. Each video has its own link, and it plays in the browser."
                   }
                 ],
-                "link": "https://videos.lucasavila.com/r/test123/@e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/what-is-aula-cloud/"
+                "link": "https://videos.lucasavila.com/projects/test123/commit/e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/videos/what-is-aula-cloud"
               },
               {
                 "state": "same",
@@ -121,7 +121,7 @@
                     "text": "Each video lives in a repository, a folder with the file aula.json at its top. aula-cloud keeps each folder as its own git repository."
                   }
                 ],
-                "link": "https://videos.lucasavila.com/r/test123/@e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/what-is-aula-cloud/"
+                "link": "https://videos.lucasavila.com/projects/test123/commit/e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/videos/what-is-aula-cloud"
               },
               {
                 "state": "same",
@@ -131,14 +131,14 @@
                     "text": "It is free and open source, and each company hosts its own copy. On a private install, each person signs in through the sign-in page of the company."
                   }
                 ],
-                "link": "https://videos.lucasavila.com/r/test123/@e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/what-is-aula-cloud/"
+                "link": "https://videos.lucasavila.com/projects/test123/commit/e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/videos/what-is-aula-cloud"
               }
             ],
             "fingerprint": {
               "before": "f87ee97293b74585e997f3c5b506d855fee5d18841f2728f537367474e4c3140",
               "after": "3b9e04c7d1a65f28e0c4b7a93d1f56e2a8c40b97d3e15f6a2c89b04d7e1a3c65"
             },
-            "link": "https://videos.lucasavila.com/r/test123/@e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/what-is-aula-cloud/"
+            "link": "https://videos.lucasavila.com/projects/test123/commit/e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/videos/what-is-aula-cloud"
           },
           {
             "id": "from-request-to-link",
@@ -165,7 +165,7 @@
       {
         "id": "what-is-aula-cloud",
         "title": "What is aula-cloud?",
-        "link": "https://videos.lucasavila.com/r/test123/@e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/what-is-aula-cloud/",
+        "link": "https://videos.lucasavila.com/projects/test123/commit/e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/videos/what-is-aula-cloud",
         "still": "",
         "seconds": 58.166666666666664,
         "chapters": [
@@ -173,13 +173,13 @@
             "id": "one-place",
             "heading": "One place for the team's videos",
             "start": 0,
-            "link": "https://videos.lucasavila.com/r/test123/@e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/what-is-aula-cloud/"
+            "link": "https://videos.lucasavila.com/projects/test123/commit/e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/videos/what-is-aula-cloud"
           },
           {
             "id": "from-request-to-link",
             "heading": "From a request to a published link",
             "start": 3,
-            "link": "https://videos.lucasavila.com/r/test123/@e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/what-is-aula-cloud/"
+            "link": "https://videos.lucasavila.com/projects/test123/commit/e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72/videos/what-is-aula-cloud"
           }
         ]
       }

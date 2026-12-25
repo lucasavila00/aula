@@ -371,6 +371,8 @@ version = "0.1.0"
 dependencies = [
  "aula-cloud-contract",
  "serde",
+ "sha2 0.10.9",
+ "ts-rs",
 ]
 
 [[package]]

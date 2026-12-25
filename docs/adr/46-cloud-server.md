@@ -44,11 +44,12 @@ The two servers share most things by a row: a build that a person retries is a r
 | Rule | How |
 | --- | --- |
 | Only the frontend server gets an answer | Each request has the token of the table [`s2s`](../contracts/stored-data.md#s2s). Postgres makes it with the table, and each server reads it when it starts. There is no setting for it. |
-| The two servers have one version | Each request has the version of aula-cloud. The git + build server refuses another one with 409, and the logs of the two name both versions. |
+| The two servers have the same calls | Each request has the contract of the calls: a hash of their paths, of the names of the headers, and of each type that a call has. The code makes it (`contract()` of `aula-cloud-s2s-contract`), and a comment does not change it. The git + build server refuses another contract with 409, and the logs of the two servers have both values. |
+| A call never changes its meaning | A call that gets another meaning with the same types gets a new path. The hash cannot see such a change. |
 | Git goes through the frontend server | It checks the token of git and the access to the project, then sends the push or the clone as a stream. It never has a whole push in memory. |
 | The frontend server does not call again by itself | A person, or the agent, does it again. |
 
-The two servers can start in any order. When the git + build server does not answer, or has another version, this is what works:
+The two servers can start in any order. When the git + build server does not answer, or has other calls, this is what works:
 
 | Part | What happens |
 | --- | --- |
@@ -82,7 +83,7 @@ The first write of a key wins. A retry, a publish and an archive leave each stor
 
 ### The form of the stored JSON
 
-The server reads the result of a build each time a person opens the page of the video. It never changes, so from aula v1 a server must read the JSON that each earlier 1.x release wrote.
+The server reads the row of a video each time a person opens the page of the video. The JSON of a row never changes, so from aula v1 a server must read the JSON that each earlier 1.x release wrote.
 
 | When | How the type changes |
 | --- | --- |
@@ -100,7 +101,7 @@ One SQL file, `crates/aula-cloud-store/migrations/0001_tables.sql`, has all the 
 | Before aula v1 | Edit the file in place. Do not add a second file. Each install then needs a [reset](27-cloud-reset-before-v1.md). |
 | From aula v1 | The file never changes. Each change is a new numbered file, and it goes only forward. An install upgrades from each 1.x release to each later 1.x release, and keeps all its data. |
 
-A server does not start on a database that another text of the file made, also when only a comment is different. Its error says to write new names in the settings `database` and `repositoriesFolderName`. The folder `data` stays the same, so a backup of it that is already set up continues to work.
+A server does not start on a database that another text of the file made, also when only a comment is different. Its error says to write new names in the settings `databaseUrl` and `repositoriesFolderName`. The folder `data` stays the same, so a backup of it that is already set up continues to work.
 
 ## Two changes at the same time
 
@@ -124,7 +125,7 @@ A stop of the git + build server ends its builds. After their locks expire, the 
 
 ## The speech is another server
 
-The setting `speech` has the URL of a server that answers a text with a WAV file ([the narration step](../contracts/build-play.md#the-narration-step)). It can be of any maker, because aula finds the word times in the sound. The one that we use is [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en): it has its own repository and its own image, because it can need another computer. Its voices are English, so aula-cloud supports only English for now ([#2589](https://github.com/lucasavila00/aula/issues/2589)): a server does not start when its setting `language` is not `en`. An install has one language, and the build of a repository in another language fails before its packages are installed.
+The setting `speechServerUrl` has the URL of a server that answers a text with a WAV file ([the narration step](../contracts/build-play.md#the-narration-step)). It can be of any maker, because aula finds the word times in the sound. The one that we use is [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en): it has its own repository and its own image, because it can need another computer. Its voices are English, so aula-cloud supports only English for now ([#2589](https://github.com/lucasavila00/aula/issues/2589)): a server does not start when its setting `videoLanguage` is not `en`. An install has one language, and the build of a repository in another language fails before its packages are installed.
 
 ## The types of the pages
 
@@ -166,7 +167,7 @@ The frontend server gives the [CDN files](../contracts/cdn.md) to anyone, and ge
 
 - Two git + build servers cannot share the volumes. The server takes a lock on the file `aula-cloud.lock` in `data` before it opens the database, and the lock refuses a second server on the same computer.
 - In a deploy of the git + build server, pushes, clones, publishes and builds stop for some seconds. The rest works.
-- In a deploy, the two servers have different versions for some seconds. What needs git then says "Try again after 30 seconds."
+- Two releases with the same calls work together, so a deploy can replace the servers one at a time. When a release changes the calls, what needs git says "Try again after 30 seconds." until the two servers have that release.
 - On `SIGTERM`, the frontend server lets the running requests end. A push that is longer than the time that the system gives it fails, and the agent runs it again.
 - On `SIGTERM`, the git + build server ends the running builds too, and the next one starts them again ([ADR 39](39-cloud-build-states.md#the-stop-of-the-server)). A narration makes the stop 20 seconds longer at most.
 - A build gets the CDN files from the app origin, as a player does. The git + build server must thus reach the public URL of the app.

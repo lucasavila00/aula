@@ -69,7 +69,7 @@ impl GitBuild {
         }
         lines.push("Draft page, for the person to review when the build passed:".to_owned());
         let page = BranchPath { address: project.address.to_string(), branch: draft.branch };
-        lines.push(format!("  {}{}", self.settings.app.url, DRAFT.href(&page, &())));
+        lines.push(format!("  {}{}", self.settings.app_url.url, DRAFT.href(&page, &())));
         Ok(lines)
     }
 

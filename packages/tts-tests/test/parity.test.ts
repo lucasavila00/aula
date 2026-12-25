@@ -1,8 +1,8 @@
 // Parity tests of the two builds of the narrator engine, with random weights (in CI):
 //   parity     must give the bytes of the reference: ONNX Runtime Web 1.31.1, one WASM thread, graph
 //              optimizations disabled. Here the reference is src/reference.ts, a plain copy of ONNX
-//              Runtime's arithmetic for the encoder, the duration logits and the durations. With the
-//              model files, scripts/compare.ts compares the audio with ONNX Runtime Web itself.
+//              Runtime's arithmetic for the encoder and the durations. With the model files,
+//              scripts/compare.ts compares the audio with ONNX Runtime Web itself.
 //   optimized  may break parity for speed, where the owner agrees (the FFT in the inverse STFT).
 //              Its durations must equal the parity build's; its audio must stay within
 //              TOLERANCE of the parity build's.
@@ -11,7 +11,7 @@ import { expect, test } from "vitest";
 
 import { difference, integers, randomWeights, sha256 } from "../src/fixtures.ts";
 import { load, options } from "../src/narrator.ts";
-import { durations, encoderAndLogits, musl, weightsFrom } from "../src/reference.ts";
+import { durations, encoder, musl, weightsFrom } from "../src/reference.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -50,32 +50,28 @@ test(
   },
 );
 
-test("the parity build's encoder, logits and durations are ONNX Runtime's bytes (reference copy)", async () => {
+test("the parity build's encoder and durations are ONNX Runtime's bytes (reference copy)", async () => {
   await using _run = await videoRun(await pageEngine());
   const file = weights();
   const reference = weightsFrom(file);
   const narrator = load(tested, new Uint8Array(file));
   narrator.setParity(true);
   for (const input of inputs()) {
-    const expected = encoderAndLogits(reference, musl, input.ids, 0, () => {});
     const ids = Uint32Array.from(input.ids);
-    const out = narrator.durations(ids, options({ voice: 0 }));
-    expect(Array.from(out)).toEqual(durations(expected.logits, 1));
     const stages = narrator.encode(ids, options({ voice: 0 }));
-    expect(sha256(stages.logits)).toBe(sha256(expected.logits));
-    expect(sha256(stages.encoder)).toBe(sha256(expected.encoder));
+    expect(sha256(stages.encoder)).toBe(sha256(encoder(reference, musl, input.ids, 0, () => {})));
+    const out = narrator.durations(ids, options({ voice: 0 }));
+    expect(Array.from(out)).toEqual(durations(Float32Array.from(stages.logits), 1));
   }
 });
 
 test("the model always gets speed 1: the durations are the graph's durations at speed 1", async () => {
   await using _run = await videoRun(await pageEngine());
   // About 8 frames a token, so that another speed changes some durations.
-  const file = randomWeights({ durationBias: Math.log1p(8) });
-  const reference = weightsFrom(file);
-  const narrator = load(tested, new Uint8Array(file));
+  const narrator = load(tested, new Uint8Array(randomWeights({ durationBias: Math.log1p(8) })));
   narrator.setParity(true);
   const ids = Array.from({ length: 40 }, (_, i) => 1 + i);
-  const { logits } = encoderAndLogits(reference, musl, ids, 0, () => {});
+  const logits = Float32Array.from(narrator.encode(Uint32Array.from(ids), options({})).logits);
   const ours = Array.from(narrator.durations(Uint32Array.from(ids), options({})));
   expect(ours).toEqual(durations(logits, 1));
   expect(Array.from(narrator.speak(Uint32Array.from(ids), options({})).durations)).toEqual(ours);

@@ -43,7 +43,7 @@ const MOST_READ: usize = 8 << 20;
 
 /// What a client must know of the OAuth server.
 pub async fn authorization_server(app: WebApp, (): (), request: Request, (): ()) -> Response {
-    let app = app.server.settings.app.url.clone();
+    let app = app.server.settings.app_url.url.clone();
     let about = json!({
         "issuer": app,
         "authorization_endpoint": format!("{app}{}", AUTHORIZE.href(&())),
@@ -64,7 +64,7 @@ pub async fn authorization_server(app: WebApp, (): (), request: Request, (): ())
 
 /// What a client must know of the MCP server.
 pub async fn protected_resource(app: WebApp, (): (), request: Request, (): ()) -> Response {
-    let app = &app.server.settings.app.url;
+    let app = &app.server.settings.app_url.url;
     let about = json!({
         "resource": format!("{app}{}", MCP.href(&())),
         "authorization_servers": [app],
@@ -123,7 +123,7 @@ async fn signed_in(
     server: &Arc<Server>,
     headers: &HeaderMap,
 ) -> Result<Result<Person, Response>, OAuthError> {
-    let about = format!("{}{}", server.settings.app.url, OAUTH_RESOURCE.href(&()));
+    let about = format!("{}{}", server.settings.app_url.url, OAUTH_RESOURCE.href(&()));
     let challenge = format!(r#"Bearer realm="OAuth", resource_metadata="{about}""#);
     let Some(token) = bearer(headers) else {
         let challenge = [(header::WWW_AUTHENTICATE, HeaderValue::from_str(&challenge)?)];

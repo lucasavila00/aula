@@ -1,30 +1,30 @@
-// The settings of the git + build server, at /etc/aula-cloud/aula-cloud-git-build.jsonc of its container. `app`, `language`,
-// `database` and `s3` must be those of the frontend server.
+// The settings of the git + build server, at /etc/aula-cloud/aula-cloud-git-build.jsonc of its container.
+// `appUrl`, `videoLanguage`, `databaseUrl` and `s3` must be those of the frontend server.
 {
   // The URL of the app: a push shows the page of its draft, and a build gets the files of aula's CDN there.
-  "app": "https://videos.example.com",
+  "appUrl": "https://videos.example.com",
   // The language of the repositories that the app builds. aula-cloud supports only English for now.
-  "language": "en",
+  "videoLanguage": "en",
   // The database: Postgres 18. Its password is the environment variable DATABASE_PASSWORD. The server makes a
   // database that is not there, when the user can make one. The two servers have the same one: they find each other's
   // rows and token there.
-  "database": "postgres://aula@postgres/aula-cloud-054",
+  "databaseUrl": "postgres://aula@postgres/aula-cloud-054",
   // The S3 bucket of the files that the viewers load. It must be there. Its access key is in the environment variables
   // AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY. A build can make its files again: it needs no backup.
   "s3": {
-    "endpoint": "https://s3.eu-central-1.amazonaws.com",
+    "endpointUrl": "https://s3.eu-central-1.amazonaws.com",
     "region": "eu-central-1",
-    "bucket": "aula-cloud",
+    "bucketName": "aula-cloud",
   },
-  // The two volumes. `data` has the git repositories: back it up together with the database.
-  // `builds` has the speech and the programs that a build can make again: it needs no backup.
-  "data": "/data",
-  // The folder of the git repositories, in `data`. To start with no data, write a new name here and a new name of a
+  // The two volumes. `dataFolder` has the git repositories: back it up together with the database.
+  // `buildsFolder` has the speech and the programs that a build can make again: it needs no backup.
+  "dataFolder": "/data",
+  // The folder of the git repositories, in `dataFolder`. To start with no data, write a new name here and a new name of a
   // database in the settings of the two servers. The old data stays.
   "repositoriesFolderName": "repositories-054",
-  "builds": "/builds",
+  "buildsFolder": "/builds",
   // The speech server: it speaks each voice that is not of aula. https://github.com/lucasavila00/phonon-native-en is one.
-  "speech": "http://phonon-native-en:8080",
+  "speechServerUrl": "http://phonon-native-en:8080",
   "limits": {
     // The builds that one person starts in one hour, retries too.
     "buildsPerPersonPerHour": 30,

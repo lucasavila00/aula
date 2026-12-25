@@ -481,7 +481,7 @@ impl Server {
         let says = |row: &Row| {
             let said = draft?;
             let at = |video: &SnapshotVideo, place: Place| {
-                let page = self.video_link(&project.address, Some(commit.as_str()), &video.id);
+                let page = self.commit_link(&project.address, commit.as_str(), &video.id);
                 let chapter = video.chapters[place.chapter].id.clone();
                 (video_at(&page, &chapter, Some(place.number)), chapter, place.number)
             };
@@ -606,7 +606,7 @@ impl Server {
         video: &str,
         commit: &str,
     ) -> Result<OnVideo, Failure> {
-        let said = self.said(&project.id, commit).await?;
+        let said = self.said_video(&project.id, commit, video).await?;
         let mut videos = said.into_iter().flat_map(|said| said.snapshot.videos);
         let found = videos.find(|one| one.id == video);
         // A commit whose files are gone has no title.

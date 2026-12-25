@@ -48,7 +48,7 @@ async fn speak(
 ) -> Result<Bytes, String> {
     let lost =
         |error: reqwest::Error| format!("the speech server gave no answer: {}", causes(&error));
-    let mut url = settings.speech.join("speech").map_err(|error| error.to_string())?;
+    let mut url = settings.speech_server_url.join("speech").map_err(|error| error.to_string())?;
     url.query_pairs_mut().append_pair("voice", voice);
     let answer = http.post(url).body(text).send().await.map_err(lost)?;
     let status = answer.status();

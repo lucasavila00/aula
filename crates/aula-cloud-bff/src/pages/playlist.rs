@@ -20,7 +20,7 @@ use axum::http::HeaderMap;
 
 use super::drafts::draft_of;
 use super::listed::playlist_page;
-use super::view::{Passed, View, drafts_href, head, missing, project_href};
+use super::view::{Passed, View, drafts_href, head, missing, project_href, published_videos};
 use super::{Visitor, WebApp};
 use crate::server::Server;
 
@@ -69,6 +69,13 @@ async fn page(
     if videos.is_empty() {
         return Err(no_playlist());
     }
+    let videos = match commit {
+        Some(commit) => view.server.commit_videos(&project.address, videos, commit.as_str()),
+        None => {
+            let links = view.server.links_of(&project.id).await?;
+            published_videos(&project.address, videos, &links)?
+        }
+    };
     Ok(PlaylistProps {
         head: head(&[&series.title, &project.name]),
         bar: bar_of(view, &project, &build, commit).await?,
@@ -83,7 +90,7 @@ async fn page(
                 &playlist_href(&project.address, None, playlist),
             ),
         },
-        videos: view.server.videos(&project.address, videos, commit.map(CommitId::as_str)),
+        videos,
     })
 }
 
@@ -128,7 +135,7 @@ pub fn playlist_of<'a>(
 /// playlist. With another visibility, or for an archived project, the page is not for anyone, and there is none.
 pub fn share_of_page(server: &Server, project: &Project, href: &str) -> Option<Share> {
     let visibility = project.visibility;
-    let link = format!("{}{href}", server.settings.app.url);
+    let link = format!("{}{href}", server.settings.app_url.url);
     let open = visibility == Visibility::PublicListed && project.archived.is_none();
     open.then_some(Share { link, embed: None, visibility })
 }

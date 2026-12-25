@@ -1,7 +1,7 @@
 //! What a stranger can read. A stranger is a request with no sign-in. It can open the home page.
 //!
-//! Each published video of a project has a key of 128 random bits (`video_keys`). In a public project, the key opens
-//! the one video. A listed project also opens its own page and the pages of its playlists, which have the links with
+//! Each published video has a key of 128 random bits (`video_keys`), and its link has the key. In a public project, the
+//! key opens the one video for a stranger too. A listed project also opens its own page and the pages of its playlists, which have the links with
 //! the keys.
 //!
 //! The table of the routes (`aula-cloud-contract/src/routes.rs`) says who can ask for each path. These rows are for a
@@ -18,12 +18,10 @@
 //! All else is closed: each other page, each other action, a site by its id, git and MCP. The guard gives their handlers
 //! a [`Person`](crate::sign_in::Person), which a stranger cannot make, or the handler checks its own credential.
 //!
-//! A closed `/v/` or `/embed/` gives the same answer, 404, for each reason. Each other closed page gives the sign-in, as for a
-//! project that does not exist.
+//! Each closed page gives the sign-in, also for a key or an address that does not exist: the answer does not say if there
+//! is a private video. `/embed/<key>` and a file cannot sign in, so they give the same 404 for each reason.
 
-use std::collections::HashMap;
-
-use aula_cloud_contract::{Visibility, WatchPath};
+use aula_cloud_contract::Visibility;
 use aula_cloud_store::projects::{
     Address, Owner, Project, ProjectId, Unarchived, VisibilityColumn,
 };
@@ -37,7 +35,7 @@ use crate::server::Server;
 use crate::sites::VideoPage;
 use crate::sites::{Site, SiteVideo};
 
-/// The published video of a key.
+/// The published video of a key, for a stranger.
 pub struct Opened {
     pub project: ProjectId,
     /// The main address of the project.
@@ -60,14 +58,6 @@ pub enum OpenedFile {
 }
 
 impl Server {
-    /// The link of each published video of a project, by the id of the video.
-    pub async fn links_of(&self, project: &ProjectId) -> Result<HashMap<String, WatchPath>> {
-        let rows =
-            sqlx::query!("SELECT video, key FROM video_keys WHERE project = $1", project.key());
-        let rows = rows.fetch_all(&self.store.database).await?.into_iter();
-        Ok(rows.map(|row| (row.video, WatchPath { key: row.key })).collect())
-    }
-
     /// The video of `key`, when its project is public and not archived, and its published version of now has the
     /// video.
     pub async fn opens(&self, key: &str) -> Result<Option<Opened>> {

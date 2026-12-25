@@ -9,12 +9,12 @@ A voice has one id, no matter who speaks it: the browser, `aula export` or an in
 | `<voice id>` | The id of a voice: `<family>/<speaker>`. | `phonon/zoey` |
 | `<family>` | The first part of the id. It names the maker of the voice. | `aula`, `phonon` |
 | `<speaker>` | The last part of the id. It names the voice in its family. | `zoey` |
-| `<language>` | The language of an install: the setting `language` of its two servers. | `en` |
+| `<language>` | The language of an install: the setting `videoLanguage` of its two servers. | `en` |
 | narrator | The voice that a video plays when it starts: `theme.narration.narrator`. | `phonon/zoey` |
 | prebuilt voices | The voices whose final sound a host, or `aula build --prebuilt`, makes before a person watches: `theme.narration.prebuiltVoices`. | `["phonon/zoey", "aula/george"]` |
 | cloud voice | A voice that an install of aula-cloud makes: its build makes the finished audio of each sentence of a video in this voice. | `phonon/zoey` |
 | live voice | The one voice of a language that the engine of aula speaks, on the computer of the viewer or of the author. | `aula/george` |
-| speech server | A server that answers a text with a WAV file. The setting `speech` of an install gives its URL. | [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) |
+| speech server | A server that answers a text with a WAV file. The setting `speechServerUrl` of an install gives its URL. | [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) |
 
 ## The voice id
 
