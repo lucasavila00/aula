@@ -2101,7 +2101,7 @@ function BuiltVideos({
         <Table.Body>
           {videos.map(({ video, title, link, chapters, seconds }) => (
             <Table.Row key={video}>
-              <Table.Cell className="pl-4 wrap-anywhere">
+              <Table.Cell className="wrap-anywhere">
                 <Link
                   variant="plain"
                   className="font-medium"
@@ -2120,7 +2120,7 @@ function BuiltVideos({
                   <CodeId>{video}</CodeId>
                 </Table.Cell>
               )}
-              <Table.Cell className="pr-4 text-right whitespace-nowrap text-kumo-subtle tabular-nums">
+              <Table.Cell className="text-right whitespace-nowrap text-kumo-subtle tabular-nums">
                 {plural(chapters, "chapter", "chapters")} · {clockOf(seconds)}
               </Table.Cell>
             </Table.Row>
