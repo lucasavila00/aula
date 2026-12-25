@@ -1287,8 +1287,13 @@ type StepFixture = readonly [step: string, ms: number, ...lines: string[]];
 
 /** The steps before `aula build`. */
 const SETUP: readonly StepFixture[] = [
-  ["queue", 2000, "the build has a place to run"],
-  ["git checkout", 400, `commit ${DEMO_FEATURE}`],
+  [
+    "queue",
+    2000,
+    "waits for a free place (buildsAtOnce: 2). Builds before this one: 0",
+    "the build has a place to run",
+  ],
+  ["git checkout", 400, `commit ${DEMO_FEATURE} Add the docs page and its screenshots`, "38 files"],
   [
     "npm ci",
     31_000,
@@ -1304,7 +1309,10 @@ const CHECKED: StepFixture = [
   "loading the repository",
   "checking 1/1 intro",
   "checked 1/1 intro",
-  "intro: 0 errors, 0 warnings, 0 open moves, 0 notes",
+  "intro/index.ts",
+  "  12 warning[test-pace]: the narration is slow here",
+  "      fix: say it in fewer words",
+  "intro: 0 errors, 1 warnings, 0 open moves, 0 notes",
   "making the site",
   "dist: 1 videos, 214 files",
 ];
@@ -1316,7 +1324,7 @@ const stepsOfLog = (build: BuildDetail): readonly StepFixture[] => {
     case "accepted":
     case "queued":
     case "refused":
-      return [["queue", 14_000, "the build waits: 2 other builds run now, which is the most (buildsAtOnce)"]];
+      return [["queue", 14_000, "waits for a free place (buildsAtOnce: 2). Builds before this one: 1"]];
     case "running":
       return [
         ...SETUP,
@@ -1339,7 +1347,13 @@ const stepsOfLog = (build: BuildDetail): readonly StepFixture[] => {
       return [
         ...SETUP,
         CHECKED,
-        ["store", 1200, "the server has the player of aula 0.38.0", "the server keeps the site: 1 videos"],
+        [
+          "store",
+          1200,
+          "the server has the player of aula 0.38.0",
+          "the thumbnails: 1 files, 84 kB",
+          "the site: 214 files, 5.0 MB",
+        ],
         [
           "narration",
           5000,
@@ -1362,12 +1376,17 @@ export const logHttp =
       const start = at;
       at += ms;
       return [
-        { at: start, step, text: null, error: false },
-        ...lines.map((text) => ({ at: start, step, text, error: false })),
+        { at: start, step, text: null, level: null },
+        ...lines.map((text) => ({
+          at: start,
+          step,
+          text,
+          level: text.includes(" warning[") ? ("warning" as const) : null,
+        })),
       ];
     });
     const last = steps.at(-1)?.step ?? "queue";
-    const errors = (build.errors ?? "").split("\n").map((text) => ({ at, step: last, text, error: true }));
+    const errors = (build.errors ?? "").split("\n").map((text) => ({ at, step: last, text, level: "error" as const }));
     const lines = build.errors == null ? steps : [...steps, ...errors];
     // The page asked for the lines after these ones.
     const more = !new Request(input).url.endsWith("after=0");

@@ -20,7 +20,7 @@ use tokio::task::spawn_blocking;
 use url::Url;
 
 use crate::files::Files;
-use crate::making::{failed, stopped};
+use crate::making::{failed, size_text, stopped};
 use crate::server::Server;
 
 const PACKAGE: &str = "@beff/aula-cli";
@@ -82,13 +82,19 @@ pub async fn store(server: &Server, version: &str, say: Say<'_>) -> Result<(), F
     let archive = folder.path().join("package.tgz");
     download(&server.install.http, &npm(tarball)?, &archive, |_| ()).await?;
     let (files, version) = (server.files.clone(), version.to_owned());
-    spawn_blocking(move || unpack(&files, &archive, &version, package.aula_player))
-        .await
-        .map_err(stopped)?
+    let kept = spawn_blocking(move || unpack(&files, &archive, &version, package.aula_player));
+    say(&kept.await.map_err(stopped)??);
+    Ok(())
 }
 
-/// Keeps each file of `player` that `archive` has, then the record.
-fn unpack(files: &Files, archive: &Path, version: &str, player: AulaPlayer) -> Result<(), Failure> {
+/// Keeps each file of `player` that `archive` has, then the record. It gives the line of the log.
+fn unpack(
+    files: &Files,
+    archive: &Path,
+    version: &str,
+    player: AulaPlayer,
+) -> Result<String, Failure> {
+    let (count, mut size) = (player.files.len(), 0);
     let mut wanted = player.files;
     let plain = MultiGzDecoder::new(BufReader::new(File::open(archive)?)).take(LARGEST);
     for entry in Archive::new(plain).entries()? {
@@ -110,6 +116,7 @@ fn unpack(files: &Files, archive: &Path, version: &str, player: AulaPlayer) -> R
                 )));
             }
             files.write(&key(version, &place), &bytes)?;
+            size += bytes.len() as u64;
         }
     }
     if let Some(AulaPlayerFile { file, .. }) = wanted.values().next() {
@@ -117,5 +124,5 @@ fn unpack(files: &Files, archive: &Path, version: &str, player: AulaPlayer) -> R
     }
     files.write(&record(version), json!({ "lite": player.lite }).to_string().as_bytes())?;
     println!("{}", json!({ "message": "aula-cloud store player", "aula": version }));
-    Ok(())
+    Ok(format!("the player: {count} files, {}", size_text(size)))
 }

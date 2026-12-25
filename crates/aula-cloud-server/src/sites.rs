@@ -17,7 +17,7 @@ use tar::{Archive, Builder, Header};
 use tempfile::NamedTempFile;
 
 use crate::files::Files;
-use crate::making::failed;
+use crate::making::{failed, size_text};
 use crate::stored::Site;
 
 /// The largest site.
@@ -45,8 +45,13 @@ pub fn id(build: &str) -> String {
 }
 
 /// Keeps the site in `folder`, which has only folders and files. The record is written last: with it,
-/// the store has the whole site. It blocks its thread.
-pub fn store(files: &Files, id: &str, folder: &Path, metadata: BuildBuilt) -> Result<(), Failure> {
+/// the store has the whole site. It gives the line of the log, and blocks its thread.
+pub fn store(
+    files: &Files,
+    id: &str,
+    folder: &Path,
+    metadata: BuildBuilt,
+) -> Result<String, Failure> {
     let refused = |why: String| failed(format!("the site of aula build is refused: {why}"));
     let work = files.work()?;
     let mut archive = NamedTempFile::new_in(work.path())?;
@@ -96,7 +101,9 @@ pub fn store(files: &Files, id: &str, folder: &Path, metadata: BuildBuilt) -> Re
     }
     files.keep(&format!("sites/{id}.tar"), archive.into_temp_path())?;
     let BuildBuilt { aula, site, videos, .. } = metadata;
-    Ok(files.keep_site(id, &Site { aula, site, videos, files: index })?)
+    let kept = format!("the site: {} files, {}", index.len(), size_text(bytes));
+    files.keep_site(id, &Site { aula, site, videos, files: index })?;
+    Ok(kept)
 }
 
 impl Place {

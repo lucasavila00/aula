@@ -26,7 +26,7 @@ pub async fn checkout(
     repository: &Path,
     say: Say<'_>,
 ) -> Result<(), Failure> {
-    say(&format!("commit {}", commit.id));
+    say(&format!("commit {} {}", commit.id, commit.subject));
     std::fs::create_dir(repository)?;
     let mut git = Command::from(commit.git);
     // The index of the bare repository stays as it is.
@@ -38,10 +38,21 @@ pub async fn checkout(
         .kill_on_drop(true);
     let ran = within(Step::GitCheckout, TIME, async { Ok(git.output().await?) }).await?;
     if ran.status.success() {
+        say(&format!("{} files", files(repository)?));
         return Ok(());
     }
     let error = String::from_utf8_lossy(&ran.stderr);
     Err(Failure::stopped(format!("git checkout of {} failed: {}", commit.id, error.trim())))
+}
+
+/// How many files `folder` has, with those of its folders.
+fn files(folder: &Path) -> io::Result<usize> {
+    let mut count = 0;
+    for entry in std::fs::read_dir(folder)? {
+        let entry = entry?;
+        count += if entry.file_type()?.is_dir() { files(&entry.path())? } else { 1 };
+    }
+    Ok(count)
 }
 
 /// The text of the file `path` of the repository: `None` when it is not there. A link that leaves the

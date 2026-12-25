@@ -18,7 +18,7 @@ use aula_contract::BuildWarning;
 use aula_git_server::{CommitId, Version};
 use serde_json::json;
 use tokio::sync::{OwnedSemaphorePermit, watch};
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
@@ -35,6 +35,8 @@ use crate::steps::{QUEUE, Steps};
 use crate::stored::{BuildResult, End};
 use crate::strangers::make_keys;
 
+/// The time between two looks at the queue.
+const LOOK: Duration = Duration::from_secs(2);
 /// The most time that a build waits for a slot of `buildsAtOnce`.
 const QUEUED: Duration = Duration::from_secs(60 * 60);
 /// The most time of the site and its audio.
@@ -431,14 +433,31 @@ async fn slot(
         );
         return Ok(Err(End::Refused { errors }));
     }
-    if server.slots.available_permits() == 0 {
-        let most = server.settings.limits.builds_at_once;
-        log.line(&format!(
-            "the build waits: {most} other builds run now, which is the most (buildsAtOnce)"
-        ));
-    }
     // First in, first out.
-    let Ok(slot) = timeout(QUEUED, server.slots.clone().acquire_owned()).await else {
+    let mut turn = pin!(timeout(QUEUED, server.slots.clone().acquire_owned()));
+    let mut said = None;
+    let slot = loop {
+        tokio::select! {
+            biased;
+            slot = &mut turn => break slot,
+            before = before(server, &id) => {
+                let before = before?;
+                if said != Some(before) {
+                    let running = server.settings.limits.builds_at_once;
+                    log.line(&format!(
+                        "waits for a free place (buildsAtOnce: {running}). Builds before this one: {before}"
+                    ));
+                    said = Some(before);
+                }
+            }
+        }
+        tokio::select! {
+            biased;
+            slot = &mut turn => break slot,
+            () = sleep(LOOK) => {}
+        }
+    };
+    let Ok(slot) = slot else {
         return Ok(Err(stopped(
             "the build did not start: it waited 60 minutes for a free slot (buildsAtOnce). Retry the build.",
         )));
@@ -449,6 +468,16 @@ async fn slot(
         .execute(&server.database)
         .await?;
     Ok(Ok(slot))
+}
+
+/// How many builds in the queue are before the build `id`.
+async fn before(server: &Server, id: &BuildId) -> Result<i64, Failure> {
+    let before = sqlx::query_scalar!(
+        r#"SELECT COUNT(*) AS "before: i64" FROM builds, (SELECT queued_at AS mine FROM builds WHERE id = ?)
+           WHERE state = 'queued' AND queued_at < mine"#,
+        id,
+    );
+    Ok(before.fetch_one(&server.database).await?)
 }
 
 /// Makes the site and the audio of a running build. The row shows each step.

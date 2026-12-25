@@ -567,8 +567,14 @@ data! {
         pub step: String,
         /// Its text, which the code of a video can write: it is never HTML. Null: the step started.
         pub text: Option<String>,
-        /// Whether it is of the error that ended the build.
-        pub error: bool,
+        /// What it says of a problem. Null: it is a normal line.
+        pub level: Option<LogLevel>,
+    }
+    /// The problem that a line of a log says.
+    #[derive(Copy, Debug, PartialEq)]
+    pub enum LogLevel {
+        Error,
+        Warning,
     }
     /// The answer of `BUILD_LOG`, with `?after=<next>`: the lines after those that the page has.
     pub struct BuildLog {

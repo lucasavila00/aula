@@ -13,8 +13,8 @@ fn build() -> BuildId {
 /// The text of each line, with `-- <step>` for the start of a step and `!` before an error.
 fn texts(files: &Files, id: &BuildId) -> Vec<String> {
     let lines = files.log(id, 0).unwrap().0.into_iter();
-    let text = |LogLine { step, text, error, .. }| match text {
-        Some(text) => format!("{}{text}", if error { "! " } else { "" }),
+    let text = |LogLine { step, text, level, .. }| match text {
+        Some(text) => format!("{}{text}", if level == Some(LogLevel::Error) { "! " } else { "" }),
         None => format!("-- {step}"),
     };
     lines.map(text).collect()
@@ -40,6 +40,20 @@ fn a_line_is_only_text() {
     let mut log = Log::open(&files, &id).unwrap();
     log.line("a\n{\"at\":\"2026-01-01T00:00:00Z\",\"step\":\"wait\",\"text\":\"b\"}");
     assert_eq!(files.log(&id, 0).unwrap().0.len(), 1);
+}
+
+#[test]
+fn a_line_of_the_check_says_its_problem() {
+    for (line, expected) in [
+        ("  12:3 warning[layout-overlap]: the label", Some(LogLevel::Warning)),
+        ("  12 error[js]: a broken chapter", Some(LogLevel::Error)),
+        ("error: no scene", Some(LogLevel::Error)),
+        ("  24 note[unknown]: \"insured\"", None),
+        ("one: 0 errors, 2 warnings, 0 open moves, 0 notes", None),
+        ("a warning of the code", None),
+    ] {
+        assert_eq!(level(line), expected, "{line}");
+    }
 }
 
 #[test]

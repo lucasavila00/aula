@@ -579,7 +579,8 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     assert_eq!(texts[..2], ["the build has a place to run", &format!("commit {commit}")]);
     assert!(texts.iter().any(|text| text.contains("phonon/debora")), "{texts:?}");
     let last = lines.last().unwrap();
-    assert!(last.error && last.text.as_deref().unwrap().contains("the server stopped"));
+    assert_eq!(last.level, Some(aula_cloud_contract::LogLevel::Error));
+    assert!(last.text.as_deref().unwrap().contains("the server stopped"));
 
     // The two builds of this hour, then one more.
     let second = install.retry(&commit).await.unwrap();
@@ -664,15 +665,22 @@ async fn a_signed_in_person_reads_the_log_of_a_build_while_it_runs() {
 const end = Date.now() + 4000;
 while (Date.now() < end);"#;
     install.fakes.files.insert("index.ts".to_owned(), support::video(code));
+    let slot = install.server.slots.clone().acquire_owned().await.unwrap();
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
     let page = format!("/projects/finance/builds/{commit}/1");
+    // It waits for the one slot.
+    let queue = json!("waits for a free place (buildsAtOnce: 1). Builds before this one: 0");
+    while install.lines(&page, 0).await["lines"][1]["text"] != queue {
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    drop(slot);
     let script = json!("<script>alert(1)</script>");
     let (next, count) = loop {
         let log = install.lines(&page, 0).await;
         let lines = log["lines"].as_array().unwrap();
         if let Some(line) = lines.iter().find(|line| line["text"] == script) {
-            assert_eq!((&line["step"], &line["error"]), (&json!("aula build"), &json!(false)));
+            assert_eq!((&line["step"], &line["level"]), (&json!("aula build"), &json!(null)));
             break (log["next"].as_u64().unwrap(), lines.len());
         }
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
@@ -704,6 +712,16 @@ while (Date.now() < end);"#;
     let starts = all.as_array().unwrap().iter().filter(|line| line["text"].is_null());
     let steps: Vec<_> = starts.map(|line| line["step"].as_str().unwrap()).collect();
     assert_eq!(steps, crate::steps::ORDER);
+    let texts: Vec<_> =
+        all.as_array().unwrap().iter().filter_map(|line| line["text"].as_str()).collect();
+    for start in [
+        format!("commit {commit} "),
+        "the player".to_owned(),
+        "the thumbnails: 1 files, ".to_owned(),
+        "the site: ".to_owned(),
+    ] {
+        assert!(texts.iter().any(|text| text.starts_with(&start)), "{start}: {texts:?}");
+    }
     let (_, headers, text) = install.get(&format!("{app}{page}/log.txt"), &ana).await;
     assert_eq!(headers[header::CONTENT_TYPE], "text/plain; charset=utf-8");
     assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
