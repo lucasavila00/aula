@@ -133,7 +133,7 @@ async fn with_no_git_build_server_what_needs_git_says_to_try_again() {
 
     // What needs only Postgres goes on.
     assert_eq!(install.get("/health").await.0, StatusCode::OK);
-    assert_eq!(install.page("/projects/finance/drafts").await.0, "Drafts");
+    assert_eq!(install.page("/projects/finance/drafts").await.0, "Branches");
     let comments = install.tool("comments", json!({ "address": "finance" })).await;
     assert_ne!(comments["isError"], true, "{comments}");
 }

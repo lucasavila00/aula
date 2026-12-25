@@ -1309,13 +1309,6 @@ async fn git_and_the_tools_take_an_old_address() {
     assert!(given.starts_with(&format!("Git URL: {app}/git/money.git\n")), "{given}");
     assert_eq!(install.server.unarchived_projects().await.unwrap().len(), 1);
 
-    // An address with capitals makes no project. The answer gives the correct address.
-    let (_, refused) = install.tool("remote", json!({ "address": "Finance" })).await;
-    assert_eq!(refused["isError"], true);
-    let text = refused["content"][0]["text"].as_str().unwrap();
-    assert!(text.starts_with("Use the address finance: "), "{text}");
-    assert_eq!(install.server.unarchived_projects().await.unwrap().len(), 1);
-
     // Git reads at the old address. (A push needs the program of the server as the hook of git, and this is
     // the program of the tests: `packages/web-tests/tests/cloud.spec.ts` pushes.)
     let commit = install.push().await;
@@ -1346,6 +1339,20 @@ async fn git_and_the_tools_take_an_old_address() {
         assert!(text.contains(&part), "{part}: {text}");
         assert!(!text.contains("finance") && !text.contains(project.id.key()), "{text}");
     }
+}
+
+/// The answer gives the correct address. It uses no token: the only one of the hour is for the call that follows.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_tool_remote_refuses_an_address_with_capitals() {
+    let install = Install::new(10).await;
+    install.sign_in().await;
+    let (_, refused) = install.tool("remote", json!({ "address": "Finance" })).await;
+    assert_eq!(refused["isError"], true);
+    let text = refused["content"][0]["text"].as_str().unwrap();
+    assert!(text.starts_with("Use the address finance: "), "{text}");
+    assert_eq!(install.server.unarchived_projects().await.unwrap().len(), 1);
+    let (_, given) = install.tool("remote", json!({ "address": "finance" })).await;
+    assert_ne!(given["isError"], true, "{given}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

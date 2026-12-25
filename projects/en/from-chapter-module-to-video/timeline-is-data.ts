@@ -228,7 +228,7 @@ export default AulaChapter({
         s.play(m.FadeIn(panel));
       }),
       say`It stores the fields, with the file and line of its own call. It reads these from the call stack.`,
-      show`a small grey tag with a file name and a line number clips onto the first line of the code panel``45%`(
+      show`a small grey tag with a file name and a line number clips onto the first line of the code panel``25%`(
         (s) => {
           fileLine = tag(`double-the-side.ts:${CALL_LINE}`);
           fileLine.moveTo([firstLine.left() + fileLine.width / 2, panel.top() + fileLine.height / 2 - 0.06]);
