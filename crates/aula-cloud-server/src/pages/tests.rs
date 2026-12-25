@@ -196,7 +196,7 @@ impl Install {
     }
 
     /// A build of a commit that passed, with one video that has the chapters `chapters`.
-    async fn passed(&self, branch: &str, commit: &str, at: &str, chapters: Value) {
+    pub async fn passed(&self, branch: &str, commit: &str, at: &str, chapters: Value) {
         let site = &commit[..8];
         let project = self.id("finance").await;
         let id = BuildId::of(&project, commit, 1);
