@@ -916,7 +916,7 @@ mod tests {
             vocab: 1,
             voices: 1,
             head_blocks: 0,
-            g2p: crate::G2p::AulaEn,
+            settings: crate::config::Settings { g2p: crate::G2p::AulaEn, eq: None },
             tensors: tensor_list(1, 1, 0)
                 .iter()
                 .map(|(_, s)| vec![0.0; s.iter().product()])

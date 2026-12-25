@@ -8,7 +8,8 @@
 //!
 //! The header is `{"kind": "student", "config": {"vocab", "voices", "channels", "head_blocks"},
 //! "student_config": {...}, "tensors": [[name, shape, dtype], ...]}`. `student_config` is that of
-//! the model's config.json: the engine checks it against its constants (config.rs). The tensors
+//! the model's config.json: the engine checks it against its constants (config.rs), and reads the equalizer of the
+//! voice from it (eq.rs). The tensors
 //! must be those of the model, in order, with the shapes that the config gives. Layouts: linear
 //! [in, out], convolution [kernel, in, out], depthwise convolution [kernel, channels]. The
 //! `dtype` of a tensor gives its bytes, all little endian:
@@ -22,7 +23,7 @@
 //! tensors `"f32"`; the quantized files of aula-voice come from its own writer.
 
 use crate::Error;
-use crate::config::{self, G2p};
+use crate::config::{self, Settings};
 use aula_kernels::json::{self, Value};
 use aula_kernels::safetensors;
 pub use aula_kernels::transformer::CHANNELS;
@@ -56,8 +57,8 @@ pub struct Weights {
     pub vocab: usize,
     pub voices: usize,
     pub head_blocks: usize,
-    /// The G2P whose phonemes the model reads.
-    pub g2p: G2p,
+    /// The settings that are not constants of the engine.
+    pub(crate) settings: Settings,
     pub tensors: Vec<Vec<f32>>,
 }
 
@@ -167,7 +168,7 @@ impl Weights {
         let settings = header.get("student_config").ok_or_else(|| {
             bad("the header has no student_config (the settings of the model's config.json)")
         })?;
-        let g2p = config::check(settings, vocab, head_blocks)?;
+        let settings = config::check(settings, vocab, head_blocks)?;
         let listed = header
             .get("tensors")
             .and_then(Value::as_array)
@@ -233,7 +234,7 @@ impl Weights {
                 file.len()
             )));
         }
-        Ok(Weights { vocab, voices, head_blocks, g2p, tensors })
+        Ok(Weights { vocab, voices, head_blocks, settings, tensors })
     }
 }
 

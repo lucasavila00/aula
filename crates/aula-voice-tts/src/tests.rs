@@ -13,6 +13,13 @@ const GOLDEN: (&str, &str) = (
     "dab07fdeea6d51e4e29db2f75c616d657a168869aa49b65649fe084431ac4229",
 );
 
+/// An equalizer with the five types of filter.
+const EQ: &str = r#"{"gain": 1.4, "filters": [{"type": "highpass", "hz": 80, "q": 0.7},
+    {"type": "lowshelf", "hz": 200, "db": -3}, {"type": "peaking", "hz": 1367, "q": 1, "db": -10},
+    {"type": "highshelf", "hz": 8000, "db": 1}, {"type": "lowpass", "hz": 9000, "q": 0.7}]}"#;
+/// The hash of the audio of [`GOLDEN`] with [`EQ`].
+const GOLDEN_EQ: &str = "ffd530bff92f3ea5d0b4ccaee9fe161015a5dce20dbb664a0de380b91f3072b7";
+
 /// `randomWeights` of src/fixtures.ts: the same bytes for the tensors (the header may differ).
 fn random_weights(edit: impl Fn(&mut String, &mut Vec<usize>)) -> Vec<u8> {
     synthetic_weight_file(edit)
@@ -97,6 +104,25 @@ fn golden_hashes() {
     let out = engine().speak(&IDS, &Options::default()).unwrap();
     assert_eq!(sha256(out.durations.iter().copied()), GOLDEN.0, "durations");
     assert_eq!(sha256(out.audio.iter().map(|x| x.to_bits())), GOLDEN.1, "audio");
+}
+
+/// The bytes that WebAssembly gives too. Without an equalizer (no key, or `null`) no sample changes.
+#[test]
+fn the_equalizer_of_a_model_filters_the_speech() {
+    use crate::weights::{STUDENT_CONFIG, synthetic_weight_file_with};
+    let speech = engine().speak(&IDS, &Options::default()).unwrap().audio;
+    let equalized = |eq: &str| {
+        let settings = STUDENT_CONFIG.replacen('{', &format!("{{{eq}"), 1);
+        let engine = Engine::new(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
+        let mut samples = speech.clone();
+        engine.equalize(&mut samples);
+        samples
+    };
+    assert_eq!(equalized(""), speech);
+    assert_eq!(equalized("\"eq\": null, "), speech);
+    let filtered = equalized(&format!("\"eq\": {EQ}, "));
+    assert_eq!(filtered.len(), speech.len());
+    assert_eq!(sha256(filtered.iter().map(|x| x.to_bits())), GOLDEN_EQ);
 }
 
 #[test]

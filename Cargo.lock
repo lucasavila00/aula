@@ -503,6 +503,7 @@ name = "aula-stage"
 version = "0.1.0"
 dependencies = [
  "aula-diagnostic",
+ "aula-kernels",
  "aula-mobject",
 ]
 

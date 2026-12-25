@@ -42,9 +42,11 @@
 
 use std::cell::RefCell;
 
+use aula_kernels::decibels;
+
 use crate::chapter::FPS;
 use crate::clock::Clock;
-use crate::music::{Bed, Chapter, RATE, decibels};
+use crate::music::{Bed, Chapter, RATE};
 use crate::resample::Resampler;
 use crate::stretch::{Progress, Stretch};
 
