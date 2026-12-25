@@ -2,7 +2,10 @@
 // the docs and the dead code of the Rust and the TypeScript code. The git pre-push hook
 // (.githooks/pre-push) runs this command. CI runs it in two jobs, so they cannot drift: `pnpm check:static rust`
 // has only the Rust checks (the job `rust-lint`), and `pnpm check:static js` all the others (`lint`). It runs no
-// tests, and it builds only the files of the aula program (`pnpm build:bare`), which its crate needs.
+// tests.
+// Clippy and `cargo doc` need the files of the aula program (crates/aula-cli/dist): its build.rs stops
+// without them. No lint reads their bytes, so old files give the same result as new ones. Thus the Rust
+// checks build them (`pnpm build:bare`) only when they are missing.
 // Every check runs, also after a failure. The summary names each failed check and its fix.
 // The checks run in 3 lanes at the same time: the Rust checks; the types; the formatting, the
 // lint, DIY and knip. Each lane runs its checks one after the other, keeps their output, and
@@ -36,15 +39,22 @@ const pnpm = (script: string): Command => ({ command: "pnpm", args: ["--silent",
 const rustEnv = hasCargo ? { RUSTY_V8_SKIP_DOWNLOAD: "1" } : {};
 const cargo = (...args: string[]): Command => ({ command: "cargo", args, cwd: root, env: rustEnv });
 
-const rust: Check[] = hasCargo
-  ? [
-      { name: "cargo fmt", fix: "cargo fmt --all", commands: [cargo("fmt", "--all", "--check")] },
+/** `build:bare` writes this package.json last, so the files are complete when it exists. */
+const programFiles: Check[] = existsSync(path.join(root, "crates/aula-cli/dist/package.json"))
+  ? []
+  : [
       {
         name: "files of the aula program",
         fix: "the errors above (pnpm build:bare)",
         commands: [pnpm("build:bare")],
         components: true,
       },
+    ];
+
+const rust: Check[] = hasCargo
+  ? [
+      { name: "cargo fmt", fix: "cargo fmt --all", commands: [cargo("fmt", "--all", "--check")] },
+      ...programFiles,
       {
         name: "cargo clippy",
         fix: "the errors above (cargo clippy --workspace --all-targets)",
