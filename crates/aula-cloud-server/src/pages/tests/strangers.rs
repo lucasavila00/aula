@@ -685,7 +685,7 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     let (component, props) = install.page_of("none", playlist).await;
     assert_eq!(component, "ListedPlaylist");
     let mut below = bar.clone();
-    below["up"] = json!({ "project": "finance", "href": project });
+    below["up"] = json!({ "project": "finance", "href": project, "level": null });
     let head = json!({ "title": "Money", "description": "On money." });
     assert_eq!(props, json!({ "errors": {}, "bar": below, "head": head, "videos": videos }));
     let (_, props) = install.page_of("none", &format!("/v/{key}")).await;

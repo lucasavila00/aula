@@ -8,8 +8,8 @@ use std::sync::Arc;
 use aula_cloud_contract::{
     BuildRow, BuildState, COMMIT_VIDEO, Check, CommitVideoPath, DraftState, Info, InfoVoices,
     LOGIN, MCP, PageHead, ProjectHead, ProjectPath, STILL, Squashed, StillPath, TabChapter,
-    TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarUp, VIDEO, Video, VideoLink,
-    VideoPath, VideoQuery, Visibility,
+    TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, VIDEO,
+    Video, VideoLink, VideoPath, VideoQuery, Visibility,
 };
 use aula_contract::BuildVideo;
 use aula_git_server::{CommitId, Refs, Repository, Version};
@@ -181,7 +181,7 @@ fn bar_of(server: &Server, person: Option<&Person>, up: Option<TopBarUp>) -> Top
 
 /// The top bar of a page below the list of the projects: a tab of a project, or an error.
 pub fn bar_below_projects(server: &Server, person: &Person) -> TopBarData {
-    bar_of(server, Some(person), Some(TopBarUp { project: None, href: home() }))
+    bar_of(server, Some(person), Some(TopBarUp { project: None, href: home(), level: None }))
 }
 
 /// The top bar of a page for anyone: it names nothing of the install.
@@ -221,9 +221,18 @@ impl View {
         TopBarData { archived: project.archived, ..bar }
     }
 
-    /// The top bar of a page below a project. `href` is the tab of the project that has the page.
+    /// The top bar of a page directly below a project. `href` is the tab of the project that has the page.
     pub fn bar_in_project(&self, project: &Project, href: String) -> TopBarData {
-        let up = TopBarUp { project: Some(project.name.clone()), href };
+        self.bar_up(project, href, None)
+    }
+
+    /// The top bar of a page below `level`, which is in a project.
+    pub fn bar_in_level(&self, project: &Project, level: TopBarLevel) -> TopBarData {
+        self.bar_up(project, project_href(&project.address), Some(level))
+    }
+
+    fn bar_up(&self, project: &Project, href: String, level: Option<TopBarLevel>) -> TopBarData {
+        let up = TopBarUp { project: Some(project.name.clone()), href, level };
         let bar = bar_of(&self.server, Some(&self.person), Some(up));
         TopBarData { archived: project.archived, ..bar }
     }

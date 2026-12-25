@@ -424,7 +424,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let (_, props) = install.page("/projects/finance").await;
     assert_eq!(props["series"], series);
     assert_eq!(props["connector"], "http://app.test/mcp");
-    assert_eq!(props["bar"]["up"], json!({ "project": null, "href": "/" }));
+    assert_eq!(props["bar"]["up"], json!({ "project": null, "href": "/", "level": null }));
     let head = json!({
         "address": "finance", "name": "Finance course", "visibility": "private", "share": null,
         "counts": { "playlists": 1, "videos": 1 }, "openDrafts": 1,
@@ -477,7 +477,8 @@ async fn a_project_with_a_version_and_a_draft() {
     }
     let (component, props) = install.page(changed["href"].as_str().unwrap()).await;
     assert_eq!((component.as_str(), &props["base"]), ("VideoDiff", &base));
-    let project = json!({ "project": "Finance course", "href": "/projects/finance" });
+    let project =
+        json!({ "project": "Finance course", "href": "/projects/finance", "level": null });
     assert_eq!((&props["bar"]["up"], &props["bar"]["draft"]), (&project, &json!(null)));
 
     // The versions.
@@ -621,6 +622,38 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert!(String::from_utf8(page).unwrap().contains("the project finance is archived"));
     assert_eq!(install.get(&raw).await.0, StatusCode::NOT_FOUND);
+
+    // The way up of a commit and of a build. Only code mode has the tab Builds. A commit that is not the newest
+    // of its push has no build, as `first` and `third` here.
+    install.sql("DELETE FROM builds WHERE branch = 'ana/bonds'").await;
+    let third = install.commit("ana/more-bonds", "third");
+    let level = |title: &str, href: &str| {
+        let level = json!({ "title": title, "href": href });
+        json!({ "project": "Finance course", "href": "/projects/finance", "level": level })
+    };
+    let of_draft = level("More bonds", "/projects/finance/drafts/ana/more-bonds");
+    let of_published = level("Two bonds", "/projects/finance/drafts/ana/bonds");
+    let history = level("History", "/projects/finance/history");
+    let builds = level("Builds", "/projects/finance/builds");
+    let commit = |id: &str| format!("/projects/finance/commit/{id}");
+    let build = |id: &str| format!("/projects/finance/builds/{id}/1");
+    for code_mode in [false, true] {
+        if code_mode {
+            install.sql("UPDATE people SET code_mode = 1").await;
+        }
+        let below = |regular| if code_mode { &builds } else { regular };
+        for (path, up) in [
+            ("/projects/finance/commits/ana/more-bonds".to_owned(), &of_draft),
+            (commit(&second), &of_draft),
+            (commit(&third), &of_draft),
+            (commit(&first), &of_published),
+            (commit(main), &history),
+            (build(&second), below(&of_draft)),
+            (build(main), below(&history)),
+        ] {
+            assert_eq!(&install.page(&path).await.1["bar"]["up"], up, "{path}");
+        }
+    }
 }
 
 /// The page of a draft says what the draft has in the place of the sentence of each comment.

@@ -325,8 +325,8 @@ function Shell({
   );
 }
 
-/** A tab of a project: the name of the project with its counts, its tabs (Videos, Drafts, History and
- * Settings, then Code and Builds with code mode on), then the content of the tab. */
+/** A tab of a project: the name of the project with its counts, its tabs (Videos, Drafts, History,
+ * then Code and Builds with code mode on, then Settings), then the content of the tab. */
 function ProjectShell({
   capabilities,
   bar,
@@ -353,15 +353,15 @@ function ProjectShell({
     },
     { id: "history", link: { to: "/projects/{address}/history", params }, label: "History" },
   ];
-  // Nobody changes an archived project.
-  if (!bar.archived)
-    tabs.push({ id: "settings", link: { to: "/projects/{address}/settings", params }, label: "Settings" });
   const codeTabs: TabItem<ProjectTab>[] = [
     { id: "code", link: { to: "/projects/{address}/tree", params }, label: "Code" },
     { id: "builds", link: { to: "/projects/{address}/builds", params }, label: "Builds" },
   ];
   // The tab of this page stays when a person turns code mode off on it.
   tabs.push(...codeTabs.filter(({ id }) => bar.codeMode || id === tab));
+  // Nobody changes an archived project.
+  if (!bar.archived)
+    tabs.push({ id: "settings", link: { to: "/projects/{address}/settings", params }, label: "Settings" });
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader
@@ -1587,7 +1587,7 @@ export function Commit({
                 },
               ]
             : []),
-          ...(branch == null || name == null || branch === "main"
+          ...(branch === "main"
             ? []
             : [
                 {
@@ -1608,7 +1608,7 @@ export function Commit({
                   ),
                 },
               ]),
-          ...(bar.codeMode && branch != null
+          ...(bar.codeMode
             ? [
                 {
                   id: "branch",
