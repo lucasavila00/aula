@@ -200,8 +200,7 @@ CREATE TABLE versions (
   source TEXT NOT NULL,
   site TEXT NOT NULL REFERENCES sites (site),
   title TEXT NOT NULL,
-  -- NULL: nobody has the email of the publisher now.
-  published_by TEXT REFERENCES people (id),
+  published_by TEXT NOT NULL REFERENCES people (id),
   published_at TIMESTAMPTZ NOT NULL,
   PRIMARY KEY (project, number),
   UNIQUE (project, "commit"),

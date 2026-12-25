@@ -6,7 +6,7 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 
-use aula_cloud_git_build::{GitBuild, take_link_ids};
+use aula_cloud_git_build::{By, GitBuild, take_link_ids};
 use aula_cloud_s2s_contract::{CommitId, RepositoryId};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::people::PersonId;
@@ -212,19 +212,19 @@ impl Install {
         commit
     }
 
-    /// Writes the row of a draft, as the server does after a push.
+    /// Writes the row of a draft, as the server does after a push. A close starts no build.
     async fn sets_draft(&self, draft: &str) {
         let project = self.server.unarchived_projects().await.unwrap();
         for project in project {
-            self.git_build.set_draft(&project.id, draft).await.unwrap();
+            self.git_build.follow(&project.id, draft, By::Close(&ana())).await.unwrap();
         }
     }
 
     /// Publishes a draft in git, and writes the row of the version with a site that has no video: the commit of `main`.
     async fn publishes(&self, project: &RepositoryId, publish: &Publish<'_>) -> String {
         let project = ProjectId::of(project.clone());
-        let version = self.git_build.git.publish(&project, publish).await.unwrap().unwrap();
-        let main = version.commit.to_string();
+        let published = self.git_build.git.publish(&project, publish).await.unwrap().unwrap();
+        let main = published.commit.to_string();
         let playlists = json!({ "root": "playlist", "playlists": [] });
         sqlx::query("INSERT INTO sites (site, project, playlists) VALUES ($1, $2, $3)")
             .bind(&main[..8])
@@ -238,13 +238,13 @@ impl Install {
                SELECT $1, $2, $3, $4, $5, $6, $7, id, now() FROM people WHERE email = $8"#,
         )
         .bind(project.key())
-        .bind(i64::try_from(version.number).unwrap())
+        .bind(i64::try_from(published.version).unwrap())
         .bind(&main)
-        .bind(&version.draft)
-        .bind(version.source.as_str())
+        .bind(publish.draft)
+        .bind(publish.commit.as_str())
         .bind(&main[..8])
-        .bind(&version.title)
-        .bind(&version.published_by)
+        .bind(publish.title)
+        .bind(publish.published_by)
         .execute(&self.server.store.database)
         .await
         .unwrap();

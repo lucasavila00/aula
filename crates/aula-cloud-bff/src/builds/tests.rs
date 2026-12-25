@@ -9,6 +9,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::process::Command;
+use std::slice;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -1242,15 +1243,30 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     let draft = install.props(DRAFT).await;
     assert_eq!((&draft["name"], &draft["check"]["state"]), (&json!("One"), &json!("passed")));
 
-    // The same for a publish. The tool retry makes the build of main.
+    // The same for a publish.
     install.sql(BROKEN).await;
-    let failed = install.act("draft/publish", publish).await;
+    let failed = install.act("draft/publish", publish.clone()).await;
     assert_eq!(failed.0, StatusCode::INTERNAL_SERVER_ERROR);
     install.sql(REPAIRED).await;
     let main = install.main().await;
     assert_eq!((builds(&main).await, install.activity().await), (0, activity.clone()));
     assert!(server.published(&*install.project().await).await.unwrap().is_none());
     not_built(&install.props("/projects/finance/history/1").await);
+    // Git refuses a second click, and the version gets its rows.
+    let (_, page) = install.act("draft/publish", publish).await;
+    let why = "Publish refused: the draft is published as version 1";
+    assert_eq!((&page["props"]["refused"], builds(&main).await), (&json!(why), 1));
+    let of_publish = row("ana", "web", "draftPublished");
+    assert_eq!(install.activity().await, [&activity[..], slice::from_ref(&of_publish)].concat());
+    assert!(server.published(&*install.project().await).await.unwrap().is_some());
+
+    // The tool retry completes the publish too.
+    install
+        .sql(
+            "DELETE FROM versions; DELETE FROM builds WHERE branch = 'main';
+             DELETE FROM activity WHERE action LIKE '%draftPublished%'",
+        )
+        .await;
     let retry = json!({ "build": format!("finance@{main}/1") });
     // The build of the draft is not there: its Retry comes first.
     install.sql("UPDATE builds SET state = 'stopped'").await;
@@ -1265,10 +1281,19 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     install.sql("UPDATE builds SET state = 'passed'").await;
     let (_, retried) = install.tool("retry", retry).await;
     assert_ne!(retried["isError"], true, "{retried}");
-    install.git_build.follow_git().await.unwrap();
-    assert_eq!(builds(&main).await, 1);
-    activity.push(row("ana", "mcp", "buildRetried"));
-    assert_eq!(install.activity().await, activity);
+    activity.push(of_publish);
+    assert_eq!((builds(&main).await, install.activity().await), (1, activity.clone()));
+    // A start with no change in git writes nothing: Postgres gives each row that it writes another `xmin`.
+    let written = async || {
+        let rows = "SELECT xmin::TEXT FROM drafts UNION ALL SELECT xmin::TEXT FROM versions";
+        let rows = sqlx::query_scalar::<_, String>(rows).fetch_all(&server.store.database);
+        (rows.await.unwrap(), builds(&commit).await, builds(&main).await)
+    };
+    let before = written().await;
+    for _ in 0..2 {
+        install.git_build.follow_git().await.unwrap();
+    }
+    assert_eq!((written().await, install.activity().await), (before, activity));
     assert!(server.published(&*install.project().await).await.unwrap().is_some());
     assert_eq!(install.props("/projects/finance/history/1").await["check"]["state"], "passed");
 

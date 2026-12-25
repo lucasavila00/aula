@@ -140,8 +140,6 @@ pub struct Publish {
     pub commit: CommitId,
     /// The commit of the version that the person saw as the published one. `None`: there was none.
     pub base: Option<CommitId>,
-    /// The id of the person.
-    pub person: String,
     /// The email of the person: git keeps it.
     pub email: String,
 }
@@ -179,7 +177,7 @@ pub struct BuildHead {
 pub enum NoBuild {
     /// The caller read an old list of the builds.
     Old(String),
-    /// The commit is of `main`, and the build of its draft must come first.
+    /// The commit is of `main`, and a version waits for its rows: for the build of its draft, or for its publisher.
     Draft(String),
 }
 
