@@ -322,6 +322,7 @@ async fn each_key_gets_each_answer_of_the_issuer() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn only_a_refusal_of_the_person_ends_a_sign_in() {
+    const YES: u16 = 200;
     const DOWN: u16 = 503;
     const FAILED: u16 = 500;
     let issuer = Provider::start().await;
@@ -329,7 +330,8 @@ async fn only_a_refusal_of_the_person_ends_a_sign_in() {
     let server = &install.server;
     let mut session = browser(server, "").await;
     for (says, status) in [
-        (Says::Other, 302),
+        // A yes needs no new ID token.
+        (Says::NoIdToken, YES),
         (Says::This(400, r#"{"error":"invalid_grant"}"#), 302),
         (Says::This(400, r#"{"error":"interaction_required"}"#), 302),
         (Says::This(400, r#"{"error":"login_required"}"#), 302),
@@ -343,6 +345,8 @@ async fn only_a_refusal_of_the_person_ends_a_sign_in() {
         (Says::This(403, "<h1>Forbidden</h1>"), DOWN),
         (Says::This(404, "{}"), DOWN),
         (Says::This(200, "<h1>Sign in to the network</h1>"), DOWN),
+        // An ID token of another client.
+        (Says::Other, FAILED),
         (Says::This(403, r#"{"error":"invalid_grant"}"#), FAILED),
         (Says::This(401, r#"{"error":"invalid_client"}"#), FAILED),
         (Says::This(400, r#"{"error":"unauthorized_client"}"#), FAILED),
@@ -369,7 +373,7 @@ async fn only_a_refusal_of_the_person_ends_a_sign_in() {
         }
     }
 
-    // The issuer gave a new refresh token, and then not the key that signed the access token.
+    // The issuer gave a new refresh token, and then not the key that signed the ID token.
     pass(server, 3600).await;
     *issuer.key.lock().unwrap() = new_key("next");
     *issuer.down.lock().unwrap() = true;
@@ -669,6 +673,15 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
     assert_eq!((&person, &two["user"]), (&new, &new));
     assert_eq!((&two["level"], &two["codeMode"]), (&json!("write"), &json!(true)));
     assert_eq!(count(server, "people").await, 1);
+
+    // The question of each hour brings the new email too. With none, the old one stays.
+    for (email, now) in
+        [(Some("Ana.Souza@example.com"), "ana.souza@example.com"), (None, "ana.souza@example.com")]
+    {
+        *issuer.email.lock().unwrap() = email;
+        pass(server, 3600).await;
+        assert_eq!(bar(&session).await.1["user"], json!(now));
+    }
 
     // With no email, there is no sign-in: not of a browser, and not of a client.
     *issuer.email.lock().unwrap() = None;

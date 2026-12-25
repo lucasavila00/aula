@@ -16,19 +16,6 @@
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:8787/"
       },
-      "protocolMappers": [
-        {
-          "name": "app audience",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-audience-mapper",
-          "config": {
-            "included.custom.audience": "http://localhost:8787",
-            "access.token.claim": "true",
-            "id.token.claim": "false",
-            "introspection.token.claim": "true"
-          }
-        }
-      ],
       "clientAuthenticatorType": "client-secret",
       "secret": "the client secret of the tests"
     }

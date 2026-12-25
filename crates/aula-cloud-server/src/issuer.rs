@@ -1,24 +1,24 @@
-//! The OIDC issuer of the install: the steps of a sign-in there, and the check of its tokens. The
-//! server keeps the discovery and the keys of the issuer in memory (`Discovery`): a sign-in that a person
-//! starts sends no request to the issuer.
+//! The OIDC issuer of the install: the steps of a sign-in there, with the client of `openidconnect`. Who
+//! signs in is in the ID token. The server keeps the discovery and the keys of the issuer in memory (`Discovery`): a
+//! sign-in that a person starts sends no request to the issuer.
 
-use std::str::FromStr as _;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use aula_cloud_build::causes;
 use aula_cloud_contract::CALLBACK;
 use axum::http::StatusCode;
 use openidconnect::core::{
-    CoreGenderClaim, CoreJweContentEncryptionAlgorithm, CoreJwsSigningAlgorithm,
+    CoreAuthenticationFlow, CoreClient, CoreErrorResponseType, CoreIdToken, CoreTokenResponse,
 };
 use openidconnect::{
-    AdditionalClaims, ClaimsVerificationError, ClientId, DiscoveryError, HttpRequest, HttpResponse,
-    IdToken, IdTokenVerifier, IssuerUrl, Nonce, PkceCodeChallenge, PkceCodeVerifier,
-    ProviderMetadataWithLogout, SignatureVerificationError,
+    AuthType, AuthorizationCode, ClaimsVerificationError, ClientId, ClientSecret, CsrfToken,
+    DiscoveryError, EndpointMaybeSet, EndpointNotSet, EndpointSet, HttpRequest, HttpResponse,
+    IssuerUrl, Nonce, NonceVerifier, OAuth2TokenResponse as _, PkceCodeChallenge, PkceCodeVerifier,
+    ProviderMetadataWithLogout, RedirectUrl, RefreshToken, RequestTokenError, Scope,
+    SignatureVerificationError, StandardErrorResponse, TokenResponse as _,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use tokio::sync::{Mutex, OwnedMutexGuard};
 use tokio::time::{Instant, sleep_until, timeout};
 use url::Url;
@@ -27,31 +27,48 @@ use crate::answer::{Down, Failure};
 use crate::server::Server;
 use crate::settings::Settings;
 
-/// The claim of an access token that names its client (RFC 9068).
-#[derive(Clone, Debug, Deserialize, Serialize)]
-struct Client {
-    client_id: Option<String>,
+/// The app, as the client of the issuer.
+type Client = CoreClient<
+    EndpointSet,
+    EndpointNotSet,
+    EndpointNotSet,
+    EndpointNotSet,
+    EndpointMaybeSet,
+    EndpointMaybeSet,
+>;
+
+/// Why the token endpoint gave no tokens.
+type NoTokens = RequestTokenError<reqwest::Error, StandardErrorResponse<CoreErrorResponseType>>;
+
+/// What the server must know again when a person comes back from the issuer. The cookie of the sign-in has it,
+/// sealed for the `state`.
+#[derive(Deserialize, Serialize)]
+pub struct Pending {
+    /// The PKCE verifier: only its holder can use the code.
+    verifier: PkceCodeVerifier,
+    /// The ID token of the sign-in has it.
+    nonce: Nonce,
 }
 
-impl AdditionalClaims for Client {}
-
-/// The access token of the issuer is a JWT, with the claims and the signature of an ID token.
-type AccessToken =
-    IdToken<Client, CoreGenderClaim, CoreJweContentEncryptionAlgorithm, CoreJwsSigningAlgorithm>;
+/// The start of a sign-in.
+pub struct SignInUrl {
+    /// Where the browser signs in. It comes back to `/callback` with `state` and a code.
+    pub url: Url,
+    pub state: String,
+    pub pending: Pending,
+}
 
 /// The answer of the issuer to a sign-in.
 pub struct Tokens {
     pub person: Person,
     /// The refresh token. An issuer can give none.
     pub refresh: Option<String>,
-    /// The names of the fields of the answer.
-    pub fields: Vec<String>,
 }
 
 /// The answer of the issuer to a refresh token.
 pub struct Refreshed {
     /// The new refresh token. It takes the place of the old one also when `answer` is not a yes: an issuer can
-    /// give a token that works one time, and then not give the keys that check the access token.
+    /// give a token that works one time, and then not give the keys that check the ID token.
     pub refresh: Option<String>,
     pub answer: Answer,
 }
@@ -59,8 +76,8 @@ pub struct Refreshed {
 /// What the issuer says of the person of a refresh token. The texts are the causes, for the log.
 #[derive(Debug, PartialEq)]
 pub enum Answer {
-    /// The person can still sign in to the app.
-    Yes,
+    /// The issuer gave new tokens. The email is that of the new ID token, when there is one.
+    Yes(Option<String>),
     /// The issuer refuses the person.
     No(String),
     /// The issuer did not say yes or no: it is down or busy, or another server answered in its place.
@@ -70,18 +87,24 @@ pub enum Answer {
 }
 
 impl Answer {
-    /// The answer of the token endpoint that has no access token, from its status and its body.
-    fn of(status: u16, body: &Value) -> Self {
-        let error = body["error"].as_str();
-        let cause =
-            format!("the token endpoint gave {status}, {}", error.unwrap_or("not an OAuth answer"));
-        match error {
+    /// The answer of the token endpoint that has no tokens. `status` is its HTTP status.
+    fn of(status: Option<u16>, error: NoTokens) -> Self {
+        let (code, cause) = match error {
+            RequestTokenError::Request(error) => return Unread::of(&error).into(),
+            RequestTokenError::ServerResponse(answer) => {
+                let code = answer.error().as_ref().to_owned();
+                (Some(code.clone()), code)
+            }
+            // For example the page of a proxy.
+            error => (None, causes(&error)),
+        };
+        let status = status.unwrap_or_default();
+        let cause = format!("the token endpoint gave {status}, {cause}");
+        match code.as_deref() {
             _ if status >= 500 || status == 429 => Self::Down(cause),
-            Some("temporarily_unavailable" | "server_error") => Self::Down(cause),
+            Some("temporarily_unavailable" | "server_error") | None => Self::Down(cause),
             Some(error) if status == 400 && NO.contains(&error) => Self::No(cause),
             Some(_) => Self::Failed(cause),
-            // For example the page of a proxy.
-            None => Self::Down(cause),
         }
     }
 }
@@ -91,10 +114,11 @@ impl Answer {
 const NO: [&str; 4] =
     ["invalid_grant", "interaction_required", "login_required", "consent_required"];
 
-/// The person of an access token of the issuer that is for the app.
+/// The person of an ID token of the issuer.
 pub struct Person {
     /// The id of the person at the issuer.
     pub subject: String,
+    /// In lower case.
     pub email: Option<String>,
 }
 
@@ -222,10 +246,8 @@ pub struct Issuer<'a> {
     server: &'a Server,
     settings: &'a Settings,
     metadata: Arc<ProviderMetadataWithLogout>,
+    client: Client,
 }
-
-/// The issuer signed a token with a key that it did not have at the last read.
-struct UnknownKey;
 
 impl<'a> Issuer<'a> {
     /// The issuer of `server`, from its discovery and its keys.
@@ -234,26 +256,40 @@ impl<'a> Issuer<'a> {
     }
 
     async fn read(server: &'a Server) -> Result<Self, Unread> {
-        let metadata = server.discovery.get(server).await?;
-        Ok(Self { server, settings: &server.settings, metadata })
+        Self::of(server, server.discovery.get(server).await?)
     }
 
-    /// Where the browser signs in. It comes back to `/callback` with `state` and a code, which
-    /// only the holder of `verifier` can use.
-    pub fn sign_in(&self, state: &str, verifier: &str) -> Url {
-        let verifier = PkceCodeVerifier::new(verifier.to_owned());
-        let challenge = PkceCodeChallenge::from_code_verifier_sha256(&verifier);
-        let mut url = self.metadata.authorization_endpoint().url().clone();
-        url.query_pairs_mut()
-            .append_pair("response_type", "code")
-            .append_pair("client_id", &self.settings.client_id)
-            .append_pair("redirect_uri", &self.redirect())
-            // offline_access: some issuers give a refresh token only for this scope.
-            .append_pair("scope", "openid offline_access")
-            .append_pair("state", state)
-            .append_pair("code_challenge", challenge.as_str())
-            .append_pair("code_challenge_method", "S256");
-        url
+    fn of(server: &'a Server, metadata: Arc<ProviderMetadataWithLogout>) -> Result<Self, Unread> {
+        let settings = &server.settings;
+        let redirect = RedirectUrl::new(format!("{}{}", settings.app.url, CALLBACK.href(&())))
+            .map_err(|error| Unread { down: false, causes: causes(&error) })?;
+        let client = CoreClient::from_provider_metadata(
+            (*metadata).clone(),
+            ClientId::new(settings.client_id.clone()),
+            Some(ClientSecret::new(settings.client_secret.clone())),
+        )
+        .set_auth_type(AuthType::RequestBody)
+        .set_redirect_uri(redirect);
+        Ok(Self { server, settings, metadata, client })
+    }
+
+    /// A new sign-in, with its own `state`, nonce and PKCE verifier.
+    pub fn sign_in(&self) -> SignInUrl {
+        let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
+        let (url, state, nonce) = self
+            .client
+            .authorize_url(
+                CoreAuthenticationFlow::AuthorizationCode,
+                || CsrfToken::new_random_len(32),
+                || Nonce::new_random_len(32),
+            )
+            // The library adds the scope openid.
+            .add_scope(Scope::new("email".to_owned()))
+            // Some issuers give a refresh token only for this scope.
+            .add_scope(Scope::new("offline_access".to_owned()))
+            .set_pkce_challenge(challenge)
+            .url();
+        SignInUrl { url, state: state.into_secret(), pending: Pending { verifier, nonce } }
     }
 
     /// Where the browser signs out, when the issuer has such a page. It comes back to the app.
@@ -269,138 +305,112 @@ impl<'a> Issuer<'a> {
     /// The tokens of the code of a sign-in.
     pub async fn tokens(
         &self,
-        code: &str,
-        verifier: &str,
+        code: String,
+        Pending { verifier, nonce }: Pending,
     ) -> Result<Result<Tokens, Refused>, Failure> {
-        let settings = self.settings;
-        let (status, tokens) = self
-            .ask(&[
-                ("grant_type", "authorization_code"),
-                ("code", code),
-                ("redirect_uri", &self.redirect()),
-                ("code_verifier", verifier),
-            ])
-            .await?
-            .map_err(|error| Unread::of(&error).failure(self.server))?;
-        let Some(access) = tokens["access_token"].as_str().filter(|_| status == 200) else {
-            if let Answer::Down(causes) = Answer::of(status, &tokens) {
-                return Err(Unread { down: true, causes }.failure(self.server));
+        let status = Arc::<OnceLock<u16>>::default();
+        let send = |request| send_noted(self.server.http.clone(), request, status.clone());
+        let code = self.client.exchange_code(AuthorizationCode::new(code))?;
+        let tokens = match code.set_pkce_verifier(verifier).request_async(&send).await {
+            Ok(tokens) => tokens,
+            Err(error) => {
+                return match Answer::of(status.get().copied(), error) {
+                    Answer::Down(causes) => Err(Unread { down: true, causes }.failure(self.server)),
+                    Answer::No(cause) | Answer::Failed(cause) => {
+                        Ok(Err(Refused(format!("the issuer gave no token for the code: {cause}"))))
+                    }
+                    Answer::Yes(_) => Err("a refusal of the issuer is no yes".into()),
+                };
             }
-            let reason = format!("the issuer gave no token for the code ({status})");
-            return Ok(Err(Refused(reason)));
         };
-        let person = self.person(access).await.map_err(|unread| unread.failure(self.server))?;
-        let person = person.ok_or_else(|| {
-            Refused(format!(
-                "the token of {} is not for {}: give the client {} this audience",
-                settings.issuer, settings.app.url, settings.client_id
-            ))
-        });
-        Ok(person.map(|person| Tokens {
-            person,
-            refresh: tokens["refresh_token"].as_str().map(str::to_owned),
-            fields: tokens.as_object().into_iter().flat_map(|all| all.keys().cloned()).collect(),
-        }))
+        let issuer = &self.settings.issuer;
+        let Some(token) = tokens.id_token() else {
+            return Ok(Err(Refused(format!("{issuer} gave no ID token"))));
+        };
+        let person = self.person(token, &nonce).await.map_err(|unread| unread.failure(self.server));
+        Ok(match person? {
+            Ok(person) => Ok(Tokens {
+                person,
+                refresh: tokens.refresh_token().map(|token| token.secret().clone()),
+            }),
+            Err(error) => {
+                Err(Refused(format!("the ID token of {issuer} is not valid: {}", causes(&error))))
+            }
+        })
     }
 
-    /// Asks whether the person of a refresh token can still sign in to the app.
-    pub async fn refresh(server: &Server, refresh: &str) -> Refreshed {
-        let no_token = |answer| Refreshed { refresh: None, answer };
-        let fields = [("grant_type", "refresh_token"), ("refresh_token", refresh)];
-        let asked = timeout(REFRESH_TIME, async {
-            let issuer = Issuer::read(server).await?;
-            match issuer.ask(&fields).await {
-                Ok(Ok((status, body))) => Ok((issuer, status, body)),
-                Ok(Err(error)) => Err(Unread::of(&error).into()),
-                Err(failure) => Err(Answer::Failed(failure.to_string())),
-            }
-        });
+    /// Asks whether the person `subject` of a refresh token can still sign in to the app.
+    pub async fn refresh(server: &Server, subject: &str, refresh: &str) -> Refreshed {
+        let asked = timeout(REFRESH_TIME, Issuer::renewed(server, refresh.to_owned())).await;
         let late = |_| Err(Answer::Down("no answer in time".to_owned()));
-        let (issuer, status, body) = match asked.await.unwrap_or_else(late) {
-            Ok(answer) => answer,
-            Err(answer) => return no_token(answer),
+        let (issuer, tokens) = match asked.unwrap_or_else(late) {
+            Ok(tokens) => tokens,
+            Err(answer) => return Refreshed { refresh: None, answer },
         };
-        let Some(access) = body["access_token"].as_str().filter(|_| status == 200) else {
-            return no_token(Answer::of(status, &body));
+        let answer = match tokens.id_token() {
+            // An issuer can give none for a refresh.
+            None => Answer::Yes(None),
+            // The nonce was of the sign-in: a new ID token needs none.
+            Some(token) => match issuer.person(token, |_: Option<&Nonce>| Ok(())).await {
+                Ok(Ok(person)) if person.subject == subject => Answer::Yes(person.email),
+                Ok(Ok(_)) => Answer::Failed("its new ID token is of another person".to_owned()),
+                Ok(Err(error)) => {
+                    Answer::Failed(format!("its new ID token is not valid: {}", causes(&error)))
+                }
+                Err(unread) => unread.into(),
+            },
         };
-        let answer = match issuer.person(access).await {
-            Ok(Some(_)) => Answer::Yes,
-            Ok(None) => Answer::No("its new access token is not valid for the app".to_owned()),
-            Err(error) => error.into(),
-        };
-        Refreshed { refresh: body["refresh_token"].as_str().map(str::to_owned), answer }
+        Refreshed { refresh: tokens.refresh_token().map(|token| token.secret().clone()), answer }
     }
 
-    /// The status and the body of the answer of the token endpoint: `null` when it is not JSON. The inner error
-    /// is of the request.
-    async fn ask(
+    /// The new tokens of a refresh token.
+    async fn renewed(
+        server: &'a Server,
+        refresh: String,
+    ) -> Result<(Self, CoreTokenResponse), Answer> {
+        let issuer = Self::read(server).await?;
+        let refresh = RefreshToken::new(refresh);
+        let status = Arc::<OnceLock<u16>>::default();
+        let send = |request| send_noted(server.http.clone(), request, status.clone());
+        let request = issuer.client.exchange_refresh_token(&refresh);
+        let request = request.map_err(|error| Answer::Failed(causes(&error)))?;
+        let answer = request.request_async(&send).await;
+        let tokens = answer.map_err(|error| Answer::of(status.get().copied(), error))?;
+        Ok((issuer, tokens))
+    }
+
+    /// The person of an ID token. When the issuer signed it with a new key, this reads the keys again.
+    async fn person(
         &self,
-        fields: &[(&str, &str)],
-    ) -> Result<Result<(u16, Value), reqwest::Error>, Failure> {
-        let endpoint = self.metadata.token_endpoint().ok_or("the issuer has no token_endpoint")?;
-        let (id, secret) = (&self.settings.client_id, &self.settings.client_secret);
-        let client = [("client_id", id.as_str()), ("client_secret", secret.as_str())];
-        let form = [fields, &client].concat();
-        let answer = match self.server.http.post(endpoint.url().clone()).form(&form).send().await {
-            Ok(answer) => answer,
-            Err(error) => return Ok(Err(error)),
-        };
-        let status = answer.status().as_u16();
-        let body = answer.bytes().await;
-        Ok(body.map(|body| (status, serde_json::from_slice(&body).unwrap_or_default())))
-    }
-
-    /// The person of `access`. When the issuer signed it with a new key, this reads the keys again.
-    async fn person(&self, access: &str) -> Result<Option<Person>, Unread> {
-        if let Ok(person) = self.check(&self.metadata, access) {
-            return Ok(person);
-        }
-        let metadata = self.server.discovery.after(&self.metadata, self.server).await?;
-        Ok(self.check(&metadata, access).unwrap_or(None))
-    }
-
-    /// The person of `access`, or `None` when it is not a valid token of the issuer for the app:
-    /// its audience is the app or the client of the app, or its `client_id` is that client.
-    /// Some issuers set the audience to the redirect URI, and the client in `client_id`.
-    fn check(
-        &self,
-        metadata: &ProviderMetadataWithLogout,
-        access: &str,
-    ) -> Result<Option<Person>, UnknownKey> {
-        let Ok(token) = AccessToken::from_str(access) else { return Ok(None) };
-        let verifier = IdTokenVerifier::new_public_client(
-            ClientId::new(self.settings.client_id.clone()),
-            metadata.issuer().clone(),
-            metadata.jwks().clone(),
-        )
-        .allow_any_alg()
-        .allow_all_jose_types()
-        // The lines below check the audience.
-        .require_audience_match(false);
-        // An access token has no nonce.
-        let claims = match token.claims(&verifier, |_: Option<&Nonce>| Ok(())) {
-            Ok(claims) => claims,
+        token: &CoreIdToken,
+        nonce: impl NonceVerifier + Copy,
+    ) -> Result<Result<Person, ClaimsVerificationError>, Unread> {
+        match self.check(token, nonce) {
             // A new key can have the id of an old one.
             Err(ClaimsVerificationError::SignatureVerification(
                 SignatureVerificationError::NoMatchingKey
                 | SignatureVerificationError::CryptoError(_),
-            )) => return Err(UnknownKey),
-            Err(_) => return Ok(None),
-        };
-        let client = &self.settings.client_id;
-        let ours = claims.additional_claims().client_id.as_ref() == Some(client)
-            || claims
-                .audiences()
-                .iter()
-                .any(|audience| **audience == *client || **audience == self.settings.app.url);
-        Ok(ours.then(|| Person {
-            subject: claims.subject().to_string(),
-            email: claims.email().map(|email| email.to_string()).filter(|email| !email.is_empty()),
-        }))
+            )) => {
+                let metadata = self.server.discovery.after(&self.metadata, self.server).await?;
+                Ok(Self::of(self.server, metadata)?.check(token, nonce))
+            }
+            person => Ok(person),
+        }
     }
 
-    fn redirect(&self) -> String {
-        format!("{}{}", self.settings.app.url, CALLBACK.href(&()))
+    fn check(
+        &self,
+        token: &CoreIdToken,
+        nonce: impl NonceVerifier,
+    ) -> Result<Person, ClaimsVerificationError> {
+        let claims = token.claims(&self.client.id_token_verifier(), nonce)?;
+        Ok(Person {
+            subject: claims.subject().to_string(),
+            email: claims
+                .email()
+                .map(|email| email.to_lowercase())
+                .filter(|email| !email.is_empty()),
+        })
     }
 }
 
@@ -430,4 +440,15 @@ async fn send(http: reqwest::Client, request: HttpRequest) -> Result<HttpRespons
     *response.status_mut() = status;
     *response.headers_mut() = headers;
     Ok(response)
+}
+
+/// `send`, which also writes the status of the answer to `status`: the errors of `openidconnect` do not have it.
+async fn send_noted(
+    http: reqwest::Client,
+    request: HttpRequest,
+    status: Arc<OnceLock<u16>>,
+) -> Result<HttpResponse, reqwest::Error> {
+    let answer = send(http, request).await?;
+    status.get_or_init(|| answer.status().as_u16());
+    Ok(answer)
 }
