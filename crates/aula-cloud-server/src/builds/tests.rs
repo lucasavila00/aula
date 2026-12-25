@@ -172,6 +172,8 @@ impl Install {
 
     /// Takes the one place of the queue, until `free`.
     pub async fn occupy(&self) {
+        // No page shows a project with no address.
+        self.sql("INSERT INTO projects (id, name) VALUES ('00000000-0000-0000-0000-000000000000', 'occupied')").await;
         self.sql(
             r#"INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at, lock_token, lock_until)
                VALUES ('occupied', '00000000-0000-0000-0000-000000000000', 'draft', '0', 1, 'running', 'ana', 'web', '2026-01-01T00:00:00.000Z', 'other', 'infinity')"#,
@@ -181,6 +183,7 @@ impl Install {
 
     pub async fn free(&self) {
         self.sql("DELETE FROM builds WHERE id = 'occupied'").await;
+        self.sql("DELETE FROM projects WHERE name = 'occupied'").await;
         self.server.queue.notify_one();
     }
 

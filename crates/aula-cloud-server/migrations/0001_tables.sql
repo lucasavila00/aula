@@ -67,7 +67,7 @@ CREATE TABLE activity (
 
 CREATE TABLE builds (
   id TEXT PRIMARY KEY,
-  project TEXT NOT NULL,
+  project TEXT NOT NULL REFERENCES projects (id),
   branch TEXT NOT NULL,
   "commit" TEXT NOT NULL,
   n BIGINT NOT NULL,
@@ -97,7 +97,7 @@ CREATE INDEX builds_pushed_by_queued_at ON builds (pushed_by, queued_at);
 CREATE INDEX builds_site ON builds (site);
 
 CREATE TABLE drafts (
-  project TEXT NOT NULL,
+  project TEXT NOT NULL REFERENCES projects (id),
   branch TEXT NOT NULL,
   name TEXT NOT NULL,
   -- The person of the last close. Git says if the draft is closed now, and since when.
@@ -134,7 +134,7 @@ CREATE INDEX comments_open ON comments (project) WHERE closed_at IS NULL AND arc
 
 -- The comments that each draft fixes: its publish closes them.
 CREATE TABLE fixes (
-  project TEXT NOT NULL,
+  project TEXT NOT NULL REFERENCES projects (id),
   branch TEXT NOT NULL,
   comment TEXT NOT NULL REFERENCES comments (id),
   PRIMARY KEY (project, branch, comment)
@@ -238,7 +238,7 @@ CREATE INDEX oauth_tokens_grant ON oauth_tokens ("grant");
 CREATE TABLE git_tokens (
   id TEXT PRIMARY KEY,
   sign_in BIGINT NOT NULL REFERENCES sign_ins (id) ON DELETE CASCADE,
-  project TEXT NOT NULL,
+  project TEXT NOT NULL REFERENCES projects (id),
   expires_at TIMESTAMPTZ NOT NULL
 );
 CREATE INDEX git_tokens_sign_in ON git_tokens (sign_in);
