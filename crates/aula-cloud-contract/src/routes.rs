@@ -124,6 +124,7 @@ const STREAM: usize = usize::MAX;
 /// - the constant with its types (`PROJECT`), which makes the links and reads them
 /// - the name (`Name`) and the row with no types (`ROUTES`)
 /// - the field of its handler (`Handlers`)
+/// - for a page, its part of `is_page`
 /// - for a page or an action, the line of the TypeScript `declaration`
 macro_rules! routes {
     (
@@ -191,6 +192,12 @@ macro_rules! routes {
                 )*
                 (app, media)
             }
+        }
+
+        /// Whether `path` is the path of a page.
+        #[must_use]
+        pub fn is_page(path: &str) -> bool {
+            $($page.read(path).is_some())||*
         }
 
         pub(crate) fn write_pages(file: &mut typescript::File) {
