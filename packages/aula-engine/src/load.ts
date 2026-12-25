@@ -12,7 +12,7 @@ import type * as EngineExports from "./generated/interfaces/aula-engine-engine.j
 import type * as MusicExports from "./generated/interfaces/aula-engine-music.js";
 import type * as SiteExports from "./generated/interfaces/aula-engine-site.js";
 import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
-import * as host from "./host.ts";
+import { type EngineHost, engineHost } from "./host.ts";
 import { CORE } from "./core-files.ts";
 import { diagnosticErrors, EngineStop } from "./engine-errors.ts";
 import { AulaError, fault, parseJson } from "./errors.ts";
@@ -49,10 +49,13 @@ interface CoreMemory {
  * the paths of a site (`site`, the crate of the site paths). Each client is a new instance: two clients share no state. */
 export interface EngineClient {
   readonly engine: Omit<typeof EngineExports, keyof EngineClient["report"]>;
-  /** The functions that read an error, name its files and write the diagnostics, of an instance that runs only
-   * them: they work also after a trap stopped the engine. */
+  /** Keeps `f`, a callback, for the engine: the id that a call of the engine takes. */
+  readonly register: (f: (...args: never[]) => unknown) => number;
+  /** The functions that read an error, name its files and write the diagnostics and the report of a check, of an
+   * instance that runs only them: they work also after a trap stopped the engine. */
   readonly report: Pick<
     typeof EngineExports,
+    | "CheckRun"
     | "checkErrorJson"
     | "hostFileName"
     | "packagePath"
@@ -61,9 +64,15 @@ export interface EngineClient {
     | "syntaxPlace"
     | "thrownDiagnostic"
   >;
-  /** What stopped the engine (a trap): each later call throws `error`. `at` gives that error its diagnostic at
-   * the line of the chapter. */
-  readonly stop: { readonly error: Error | null | undefined; at(placed: Diagnostic): Error };
+  /** What stopped the engine (a trap, or a full call stack: `fullStack`): each later call throws `error`. `ends`
+   * takes an error of the code of the chapter, and is true when the engine is stopped. `at` gives `error` its
+   * diagnostic at the line of the chapter. */
+  readonly stop: {
+    readonly error: Error | null | undefined;
+    readonly fullStack: Error | null | undefined;
+    ends(thrown: unknown): boolean;
+    at(placed: Diagnostic): Error;
+  };
   readonly tts: typeof TtsExports;
   readonly music: typeof MusicExports;
   readonly site: Omit<typeof SiteExports, "catalog">;
@@ -104,15 +113,16 @@ export async function engineClient(modules: EngineModules, files: EngineFiles): 
     if (!(module instanceof WebAssembly.Module)) fault(`the engine has no compiled core module ${name}`);
     return module;
   };
-  /** A new instance: its interfaces, and the bytes of its memories. */
-  const instance = async (): Promise<{ root: Root; bytes: () => number }> => {
+  /** A new instance: its interfaces, its host, and the bytes of its memories. */
+  const instance = async (): Promise<{ root: Root; host: EngineHost; bytes: () => number }> => {
+    const host = engineHost();
     const memories = new Set<CoreMemory>();
     // jco's `instantiate` gives the root, or a promise of it when the core modules come from
     // a promise, as here.
     const root: Root = await Promise.resolve(
       instantiate(
         async (path) => coreModule(path),
-        { "aula:engine/files": files, "aula:engine/host": host, "aula:engine/types": {} },
+        { "aula:engine/files": files, "aula:engine/host": host.imports, "aula:engine/types": {} },
         async (module: CoreModule, imports?: Record<string, unknown> | null | undefined) => {
           const core = await WebAssembly.instantiate(module, imports);
           for (const value of Object.values<unknown>(core.exports)) {
@@ -127,18 +137,19 @@ export async function engineClient(modules: EngineModules, files: EngineFiles): 
       for (const memory of memories) sum += memory.buffer.byteLength;
       return sum;
     };
-    return { root, bytes };
+    return { root, host, bytes };
   };
-  const [{ root, bytes }, { root: reporter }] = await Promise.all([instance(), instance()]);
+  const [{ root, host, bytes }, { root: reporter }] = await Promise.all([instance(), instance()]);
   const thrown = new WeakSet<AulaError>();
   // oxlint-disable-next-line no-underscore-dangle -- the name that jco gives
-  const stop = new EngineStop(bytes, () => root._util.stop());
-  const surface = diagnosticErrors(thrown, stop);
+  const stop = new EngineStop(host, bytes, () => root._util.stop());
+  const surface = diagnosticErrors(thrown, stop, host);
   const { catalog: catalogJson, ...site } = surface(root.site);
   const catalog = parseJson(catalogJson());
   if (catalog._tag === "Left") throw catalog.left;
   return {
     engine: surface(root.engine),
+    register: (f) => host.register(f),
     report: reporter.engine,
     stop,
     tts: surface(root.tts),

@@ -379,42 +379,32 @@ pub fn point_to_number(start: P, end: P, point: P, min: f64, max: f64) -> f64 {
     min + proportion * (max - min)
 }
 
-/// Why [`input_to_graph_point`] failed.
-pub enum GraphPointError {
-    /// A JavaScript callback threw or returned no number.
-    Threw,
-    /// `x` is not in the range of the graph.
-    NotInRange(f64),
-}
-
 /// The point of `graph` at `x` (Manim `CoordinateSystem.input_to_graph_point`), by bisection of
 /// the path's proportion: `x_at` gives the x coordinate (of the coordinates of the axes) at a
-/// proportion, and `point_x` gives it at a point.
+/// proportion, and `point_x` gives it at a point. None when `x` is not in the range of the graph.
 pub fn input_to_graph_point(
     graph: &Mob,
     x: f64,
-    mut x_at: impl FnMut(f64) -> Option<f64>,
-    mut point_x: impl FnMut(P) -> Option<f64>,
-) -> Result<P, GraphPointError> {
-    let mut x_at_fn = |a: f64| x_at(a).ok_or(GraphPointError::Threw);
-    let x1 = x_at_fn(1.0)?;
-    let x0 = x_at_fn(0.0)?;
+    mut x_at: impl FnMut(f64) -> f64,
+    mut point_x: impl FnMut(P) -> f64,
+) -> Option<P> {
+    let x1 = x_at(1.0);
+    let x0 = x_at(0.0);
     let increasing = x1 >= x0;
     let (mut lo, mut hi) = (0.0, 1.0);
     for _ in 0..60 {
         let mid = (lo + hi) / 2.0;
-        if (x_at_fn(mid)? < x) == increasing {
+        if (x_at(mid) < x) == increasing {
             lo = mid;
         } else {
             hi = mid;
         }
     }
     let p = graph.point_from_proportion((lo + hi) / 2.0);
-    let px = point_x(p).ok_or(GraphPointError::Threw)?;
-    if (px - x).abs() > 1e-3 {
-        return Err(GraphPointError::NotInRange(x));
+    if (point_x(p) - x).abs() > 1e-3 {
+        return None;
     }
-    Ok(p)
+    Some(p)
 }
 
 /// The grid of `implicit_curves`: its `side`, and its sample points in the order
@@ -442,22 +432,22 @@ pub fn implicit_grid(
 
 /// The antiderivative of `f` through `y_intercept` at 0 (Manim
 /// `CoordinateSystem.plot_antiderivative_graph`), with the trapezoid rule on `samples` points.
-/// `f` is the author's function; None when a callback failed.
+/// `f` is the author's function.
 pub fn antiderivative(
     x: f64,
     y_intercept: f64,
     samples: usize,
-    mut f: impl FnMut(f64) -> Option<f64>,
-) -> Option<f64> {
+    mut f: impl FnMut(f64) -> f64,
+) -> f64 {
     let last = samples as f64 - 1.0;
     let mut sum = 0.0;
     for i in 1..samples {
         let a = x * (i as f64 - 1.0) / last;
         let b = x * i as f64 / last;
-        let (fa, fb) = (f(a)?, f(b)?);
+        let (fa, fb) = (f(a), f(b));
         sum += ((fa + fb) / 2.0) * (b - a);
     }
-    Some(sum + y_intercept)
+    sum + y_intercept
 }
 
 /// One rectangle of a Riemann sum: the two points of its base and the point of the graph.

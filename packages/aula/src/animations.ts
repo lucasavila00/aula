@@ -2,8 +2,8 @@
 // defaults. Most run in the engine (`engineAnimation`). The others run in JavaScript, as
 // subclasses of `Animation` that override `interpolateMobject` or `interpolateSubmobject`,
 // exactly as in CE: the engine plays them with its clock (WIT `driven`).
-import { currentEngine, engine } from "./run-engine.ts";
-import { type Animation as RawAnimation, type Color, type Point, register } from "aula-engine";
+import { currentEngine, engine, register } from "./run-engine.ts";
+import { type Animation as RawAnimation, type Color, type Point } from "aula-engine";
 import {
   Animation,
   type AnimationOptions,

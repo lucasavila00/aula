@@ -1213,14 +1213,7 @@ impl CheckRun {
         check_lines(vec![], vec![])
     }
 
-    fn failed(
-        &mut self,
-        index: u32,
-        findings: Vec<Diagnostic>,
-    ) -> Result<CheckLines, Vec<Diagnostic>> {
-        if self.videos.len() == 1 {
-            return Err(findings);
-        }
+    fn failed(&mut self, index: u32, findings: Vec<Diagnostic>) -> CheckLines {
         let findings: Vec<Diagnostic> = if self.warnings_are_errors {
             findings.into_iter().map(as_error).collect()
         } else {
@@ -1230,7 +1223,7 @@ impl CheckRun {
         if let Some(slot) = self.outcomes.get_mut(index as usize) {
             *slot = CheckOutcome::Failed(findings);
         }
-        Ok(check_lines(vec![], vec![]))
+        check_lines(vec![], vec![])
     }
 
     fn series(&mut self, name: &str, findings: Vec<Diagnostic>) -> CheckLines {
@@ -1325,7 +1318,7 @@ impl GuestCheckRun for CheckRunRes {
         self.0.borrow_mut().checked(index, v)
     }
 
-    fn failed(&self, index: u32, findings: Vec<Diagnostic>) -> Result<CheckLines, Vec<Diagnostic>> {
+    fn failed(&self, index: u32, findings: Vec<Diagnostic>) -> CheckLines {
         self.0.borrow_mut().failed(index, findings)
     }
 

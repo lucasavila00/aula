@@ -59,8 +59,8 @@ export type Passed<T> = T & { formula: boolean };
 
 /** Runs one pass of a chapter (`renderChapter`, `readChapter`, `checkChapter`); a throw is a
  * diagnostic at the line of the chapter file `file`, with the prefix `where`. At its end, also after an error, the
- * engine frees the chapter and the objects of the pass (`closeRun`). A trap stops the engine: its diagnostic
- * is thrown. */
+ * engine frees the chapter and the objects of the pass (`closeRun`). A trap or a full call stack stops the engine:
+ * its diagnostic is thrown. */
 function attempt<T extends { diagnostics: Diagnostic[] }>(
   file: string,
   host: Host,
@@ -75,7 +75,7 @@ function attempt<T extends { diagnostics: Diagnostic[] }>(
     const diagnostic = { ...thrown, message: `${where}: ${thrown.message}` };
     // A stopped engine draws no other chapter: the error ends the command.
     const { stop } = currentEngine();
-    if (stop.error != null) throw stop.at(diagnostic);
+    if (stop.ends(run.left)) throw stop.at(diagnostic);
     return { ok: false, diagnostics: [diagnostic] };
   }
   const { diagnostics } = run.right;

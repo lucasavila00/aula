@@ -129,7 +129,6 @@ export type {
   Say,
   Severity,
 } from "./generated/interfaces/aula-engine-types.js";
-export { hasPending, register, takePending } from "./host.ts";
 export { READING_FORM, badReadings, lexiconEntries, rawReading, readingProblem } from "./lexicon.ts";
 export type { Lexicon, FamilyPhonemes, Reading } from "./lexicon.ts";
 export { Lazy } from "./lazy.ts";

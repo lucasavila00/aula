@@ -618,3 +618,20 @@ test("paths, simple functions and 2D space_ops", async () => {
     ),
   ).toThrow("the lines are parallel");
 });
+
+/** A function of chapter code with no types. */
+const wrong: unknown = () => "two";
+
+test("a function that gives a wrong value to the engine is an error with the value", async () => {
+  await using _run = await videoRun(await pageEngine());
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the wrong value is the subject
+  const field = wrong as () => m.Point;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the wrong value is the subject
+  const number = wrong as () => number;
+  expect(() => m.binarySearch(number, 1, 0, 4)).toThrowErrorMatchingInlineSnapshot(
+    `[CallbackError: a number function: returned two for x = 0]`,
+  );
+  expect(() => new m.StreamLines(field)).toThrowErrorMatchingInlineSnapshot(
+    `[CallbackError: a point function: returned two for the point [-8.058392697828822, -4.124917563574854]]`,
+  );
+});
