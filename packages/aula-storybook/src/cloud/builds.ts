@@ -392,10 +392,7 @@ const pictures: StoryDraft = {
           at: "2026-12-22T16:59:52Z",
           recorded: {
             ms: 0,
-            lines: [
-              QUEUE,
-              { ...QUEUE, text: "waits for a free place (buildsAtOnce: 2). Builds before this one: 1" },
-            ],
+            lines: [QUEUE, { ...QUEUE, text: "waits for a free place (buildsAtOnce: 2). Builds before this one: 1" }],
             errors: null,
             warnings: [],
           },

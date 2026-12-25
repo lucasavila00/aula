@@ -22,8 +22,8 @@ export interface LogStore {
 }
 
 /** The answer of the server for the link `url`, with its text. */
-async function answerOf({ http }: Capabilities<HttpCapability>, url: string) {
-  const answer = await http(url, { redirect: "manual" });
+async function answerOf(capabilities: Capabilities<HttpCapability>, url: string) {
+  const answer = await capabilities.http(url, { redirect: "manual" });
   return { answer, text: await answer.text() };
 }
 

@@ -346,10 +346,14 @@ test("the tabs of a draft and of a version, and those of the code, ask the serve
   expect(app.visits).toEqual([]);
 });
 
-test("a request for the log of a build fails: the page stays, and the next one gets the same lines", async ({ page }) => {
+/** A line of the log of a build. Null: the step starts. */
+const line = (at: number, text: string | null | undefined) => ({ at, step: "aula build", text, level: null });
+
+test("a request for the log of a build fails: the page stays, and the next one gets the same lines", async ({
+  page,
+}) => {
   const { build } = buildInCheck;
   const path = new URL(build.log, "http://app.test").pathname.replace(/\/log$/, "");
-  const line = (at: number, text: string | null) => ({ at, step: "aula build", text, level: null });
   /** The parts of the log, by the place where they start. The build ends when the page has the second one. */
   const parts: Record<string, BuildLog["lines"]> = {
     0: [line(0, null), line(0, "one")],
@@ -380,7 +384,12 @@ test("a request for the log of a build fails: the page stays, and the next one g
       }
       ended ||= after === "1";
       const lines = parts[after] ?? [];
-      const log: BuildLog = { steps: ["aula build"], lines, next: Number(after) + (lines.length > 0 ? 1 : 0), until: 2000 };
+      const log: BuildLog = {
+        steps: ["aula build"],
+        lines,
+        next: Number(after) + (lines.length > 0 ? 1 : 0),
+        until: 2000,
+      };
       response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(log));
     },
   );
