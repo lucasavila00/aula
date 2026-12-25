@@ -1032,11 +1032,14 @@ const RUNS = [...DRAFTS.flatMap(({ commits }) => commits), atStart.commit, longL
 );
 /** The fake `http` of the page of `build`: its log. */
 export const logHttp =
-  ({ createdAt }: BuildProps["build"]): typeof buildsHttp =>
+  ({ createdAt, errors, stoppedBy }: BuildProps["build"]): typeof buildsHttp =>
   async (input) => {
     const found = RUNS.find(({ run }) => run.at === createdAt);
     if (found == null) throw new Error(`no build started at ${createdAt}`);
     const log = logOf(found.commit, found.run);
+    // The recorded build is one that the server stopped.
+    const last = log.lines.at(-1);
+    if (stoppedBy != null && last != null) log.lines.splice(-1, 1, { ...last, text: errors[0]?.message });
     // The page asked for the lines after these ones.
     const more = !new Request(input).url.endsWith("after=0");
     return Response.json(more ? { ...log, lines: [] } : log);
