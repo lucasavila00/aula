@@ -509,5 +509,15 @@ mod tests {
         );
         let error = read_with(r#", "warningsAreErrors": "yes""#).unwrap_err();
         assert!(error.message.contains("(warningsAreErrors)"), "{}", error.message);
+        let error = read_with(r#", "cloud": "videos.example.com""#).unwrap_err();
+        assert_eq!(
+            error.message,
+            r#"aula.json: (cloud) expected the URL of an aula-cloud install, like "https://videos.example.com", received: "videos.example.com""#
+        );
+        let french = r#"{"entry": "./main.ts", "theme": "./theme.ts", "language": "fr"}"#;
+        assert_eq!(
+            read("aula.json", Some(french)).unwrap_err().message,
+            r#"aula.json: (language) expected one of "en", "pt-BR", "es", received: "fr""#
+        );
     }
 }

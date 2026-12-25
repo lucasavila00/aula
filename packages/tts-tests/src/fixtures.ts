@@ -67,25 +67,19 @@ function shapeOf(name: string, vocab: number, voices: number): number[] {
   return rules.find(([pattern]) => pattern.test(name))![1];
 }
 
-export interface WeightOptions {
+interface WeightOptions {
   seed?: number | null | undefined;
   vocab?: number | null | undefined;
   voices?: number | null | undefined;
-  /** The `config` of the header, if it must differ from the tensors (a header that lies). */
-  config?: Record<string, unknown> | null | undefined;
   /** The `student_config` of the header (config.json's), if it must differ from `STUDENT_CONFIG`. */
   studentConfig?: Record<string, unknown> | null | undefined;
-  /** Changes the shapes of the header (not the data). */
-  shapes?: ((name: string, shape: number[]) => number[]) | null | undefined;
-  /** Sets one value of a named tensor (for example NaN). */
-  poke?: { name: string; index: number; value: number } | null | undefined;
   /** The mean of the duration output: sets the size of the predicted durations. */
   durationBias?: number | null | undefined;
 }
 
 /** The `student_config` of a model that fits the engine: `STUDENT_CONFIG` of
  * crates/aula-voice-tts/src/weights.rs. */
-export const STUDENT_CONFIG: Readonly<Record<string, unknown>> = {
+const STUDENT_CONFIG: Readonly<Record<string, unknown>> = {
   acoustic_layers: 5,
   aperiodic_bias: -3.0,
   breath_noise: true,
@@ -136,12 +130,8 @@ export function randomWeights(options: WeightOptions): ArrayBuffer {
   const next = random(options.seed ?? 2);
   const student_config = options.studentConfig ?? STUDENT_CONFIG;
   const tensors = tensorNames(8).map((name) => [name, shapeOf(name, vocab, voices)] as [string, number[]]);
-  const config = options.config ?? { vocab, voices, channels: 192, head_blocks: 8 };
-  const declared = tensors.map(([name, shape]): [string, number[], "f32"] => [
-    name,
-    options.shapes ? options.shapes(name, shape) : shape,
-    "f32",
-  ]);
+  const config = { vocab, voices, channels: 192, head_blocks: 8 };
+  const declared = tensors.map(([name, shape]): [string, number[], "f32"] => [name, shape, "f32"]);
   const header = new TextEncoder().encode(
     JSON.stringify({ kind: "student", config, student_config, tensors: declared }),
   );
@@ -159,7 +149,6 @@ export function randomWeights(options: WeightOptions): ArrayBuffer {
     for (let j = 0; j < sizes[i]; j++) data[j] = name.endsWith("_tokens") ? j % 2 : isNorm ? 1 : 0.2 * next();
     if (name === "model.duration_flow.mean" && options.durationBias != null) data.fill(options.durationBias);
     if (name === "model.duration_flow.scale") data.fill(8);
-    if (options.poke && name === options.poke.name) data[options.poke.index] = options.poke.value;
     at += Math.ceil(sizes[i] / 4) * 16;
   });
   return file;

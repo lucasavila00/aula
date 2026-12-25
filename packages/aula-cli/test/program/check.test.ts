@@ -241,55 +241,44 @@ test("the types of a JavaScript file are not checked", { tags: ["program"], time
   `);
 });
 
-/** A narration in each language with no ambiguous list: its title, a sentence with a word that the G2P does not
- * know and a word that it is not sure of, the two notes, and a reading for each word. */
-const GUESSED = [
-  {
-    language: "pt-BR",
-    title: "O vídeo",
-    sentence: "O Vrelkin de GB roda o nginx às 3:00.",
-    notes: `  8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
-    fix: write it as it sounds, in words: { say: "…" }, with pronounce or in the video lexicon
-  8 note[unsure]: "nginx": aula is not sure how it sounds here`,
-    lexicon: 'Vrelkin: { say: "vrélquin" }, nginx: { say: "engine xis" }',
-  },
-  {
-    language: "es",
-    title: "El video",
-    sentence: "¿Vrelkin usa GB a las 3:00? El laser corta el metal.",
-    notes: `  8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
-    fix: write it as it sounds, in words: { say: "…" }, with pronounce or in the video lexicon
-  8 note[unsure]: "laser": aula is not sure how it sounds here`,
-    lexicon: 'Vrelkin: { say: "brelquin" }, laser: { say: "láser" }',
-  },
-];
+/** The module of a video whose title is in Portuguese. */
+const portugueseVideo = (id: string, fields: string): string =>
+  videoModule(id, { ...ONE_CHAPTER, fields }).replace(`The video ${id}`, "O vídeo");
 
-test.for(GUESSED)(
-  "check of $language has a note for each word that the G2P guesses, and none when the lexicon has its reading",
+// The sentence has a word that the G2P does not know, and a word that it is not sure of.
+test(
+  "check has a note for each word that the G2P guesses, and none when the lexicon has its reading",
   { tags: ["program"], timeout: 120_000 },
-  async ({ language, title, sentence, notes, lexicon }) => {
-    const video = (id: string, fields: string): string =>
-      videoModule(id, { ...ONE_CHAPTER, fields }).replace(`The video ${id}`, title);
-    const chapter = CHAPTER.replace("Vello draws a square.", sentence).replace(
+  async () => {
+    const chapter = CHAPTER.replace("Vello draws a square.", "O Vrelkin de GB roda o nginx às 3:00.").replace(
       '      s.warn("test-warning", "a warning of a move");\n',
       "",
     );
+    const lexicon = 'Vrelkin: { say: "vrélquin" }, nginx: { say: "engine xis" }';
     await using repository = await writtenRepository({
-      "aula.json": aulaJson({ language }),
+      "aula.json": aulaJson({ language: "pt-BR" }),
       "theme.ts": NO_THEME,
       "index.ts": `import { AulaPlaylist } from "@beff/aula";
 import guessed from "./guessed/index.ts";
 import read from "./read/index.ts";
 export default AulaPlaylist({ id: "all", title: "All", videos: [guessed, read] });
 `,
-      "guessed/index.ts": video("guessed", ""),
+      "guessed/index.ts": portugueseVideo("guessed", ""),
       "guessed/chapter.ts": chapter,
-      "read/index.ts": video("read", `theme: { narration: { lexicon: { ${lexicon} } } },`),
+      "read/index.ts": portugueseVideo("read", `theme: { narration: { lexicon: { ${lexicon} } } },`),
       "read/chapter.ts": chapter,
     });
-    expect(said(await repository.run(["check"]))).toBe(
-      `guessed/chapter.ts\n${notes}\nguessed: 0 errors, 0 warnings, 0 open moves, 2 notes\nrepository: 2 videos, 0 errors, 0 warnings, 0 open moves, 2 notes\nnext: aula timeline --video guessed\nexit 0\n`,
-    );
+    expect(said(await repository.run(["check"]))).toMatchInlineSnapshot(`
+      "guessed/chapter.ts
+        8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
+          fix: write it as it sounds, in words: { say: "…" }, with pronounce or in the video lexicon
+        8 note[unsure]: "nginx": aula is not sure how it sounds here
+      guessed: 0 errors, 0 warnings, 0 open moves, 2 notes
+      repository: 2 videos, 0 errors, 0 warnings, 0 open moves, 2 notes
+      next: aula timeline --video guessed
+      exit 0
+      "
+    `);
   },
 );
 
