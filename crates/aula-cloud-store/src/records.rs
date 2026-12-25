@@ -257,14 +257,18 @@ pub struct VersionRow {
     pub number: i64,
     /// The commit of `main`.
     pub commit: CommitId,
-    /// The head of the draft that it published.
+    /// The branch of the draft that it published.
+    pub draft: String,
+    /// The head of that draft.
     pub source: CommitId,
     /// The id of its site.
     pub site: String,
     /// The name of the draft at the publish.
     pub title: String,
-    /// The email of the person who published it.
+    /// The email that the person who published it has now.
     pub published_by: String,
+    /// The time of the commit of `main`.
+    pub published_at: DateTime<Utc>,
 }
 
 /// The rows of `versions` of the end of a query.
@@ -273,8 +277,9 @@ macro_rules! versions {
     ($end:literal $(, $value:expr)* $(,)?) => {
         sqlx::query_as!(
             $crate::records::VersionRow,
-            r#"SELECT number, "commit" AS "commit: aula_cloud_store::records::CommitColumn", source AS "source: aula_cloud_store::records::CommitColumn", site, title,
-                 (SELECT email FROM people WHERE people.id = published_by) AS "published_by!"
+            r#"SELECT number, "commit" AS "commit: aula_cloud_store::records::CommitColumn", draft, source AS "source: aula_cloud_store::records::CommitColumn", site, title,
+                 (SELECT email FROM people WHERE people.id = published_by) AS "published_by!",
+                 published_at
                FROM versions "# + $end
             $(, $value)*
         )

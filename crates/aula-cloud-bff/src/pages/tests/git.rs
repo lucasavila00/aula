@@ -80,9 +80,10 @@ async fn only_a_frontend_server_with_the_same_calls_and_database_gets_an_answer(
     install.commit("ana/bonds", "first").await;
     let (http, git) = (reqwest::Client::new(), &install.server.git);
     let asks = async |token: &str, contract: &str| {
-        let request = http.post(git.url.join("/versions").unwrap()).bearer_auth(token);
-        let request =
-            request.header("aula-s2s-contract", contract).json(&json!({ "repository": "0" }));
+        let request = http.post(git.url.join("/log").unwrap()).bearer_auth(token);
+        let request = request
+            .header("aula-s2s-contract", contract)
+            .json(&json!({ "repository": "0", "at": "main", "offset": 0, "limit": null }));
         let answer = request.send().await.unwrap();
         (answer.status().as_u16(), answer.text().await.unwrap())
     };
@@ -96,11 +97,11 @@ async fn only_a_frontend_server_with_the_same_calls_and_database_gets_an_answer(
     let mut next = Server::open(settings(access, git.url.clone()), next).await.unwrap();
     // The server of another version, with the same calls.
     let id = install.id("finance").await;
-    assert!(next.git.versions(&id).await.is_ok());
+    assert!(next.git.log(&id, "main", 0, None).await.is_ok());
     Arc::get_mut(&mut next).unwrap().git.contract = "other".to_owned();
     refused(&self::asks(&next, REFS, &[&install.token().await]).await, AGAIN);
     // The log of the two servers has this error.
-    let error = next.git.versions(&id).await.unwrap_err().to_string();
+    let error = next.git.log(&id, "main", 0, None).await.unwrap_err().to_string();
     let says = format!(
         "aula-cloud-bff has the s2s contract other and aula-cloud-git-build has the s2s contract {}",
         git.contract
@@ -122,7 +123,7 @@ async fn with_no_git_build_server_what_needs_git_says_to_try_again() {
     assert!((&mut install.git_listens).await.unwrap_err().is_cancelled());
 
     refused(&asks(&install.server, REFS, &[&token]).await, AGAIN);
-    let (component, props) = install.page("/projects/finance/history").await;
+    let (component, props) = install.page("/projects/finance/commits/ana/bonds").await;
     assert_eq!((&*component, &props["message"]), ("Error", &json!(AGAIN)));
     let publish =
         json!({ "address": "finance", "branch": "ana/bonds", "commit": commit, "base": "none" });
@@ -134,6 +135,7 @@ async fn with_no_git_build_server_what_needs_git_says_to_try_again() {
     // What needs only Postgres goes on.
     assert_eq!(install.get("/health").await.0, StatusCode::OK);
     assert_eq!(install.page("/projects/finance/drafts").await.0, "Branches");
+    assert_eq!(install.page("/projects/finance/history").await.0, "History");
     let comments = install.tool("comments", json!({ "address": "finance" })).await;
     assert_ne!(comments["isError"], true, "{comments}");
 }

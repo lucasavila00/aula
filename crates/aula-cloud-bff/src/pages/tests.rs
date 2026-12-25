@@ -581,7 +581,10 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["versions"][0]["summary"], "The first version.");
     assert_eq!(props["versions"][0]["draftName"], "Two bonds");
     let (_, props) = install.page("/projects/finance/history/1").await;
-    assert_eq!(props["version"]["publishedBy"], ANA);
+    let version = props["version"].as_object().unwrap();
+    assert_eq!((&version["publishedBy"], &version["draft"]), (&json!(ANA), &json!("ana/bonds")));
+    assert!(!version.contains_key("base") && !version.contains_key("squashed"));
+    assert_eq!((&props["base"], &props["commitCount"]), (&json!({ "kind": "first" }), &json!(1)));
     assert_eq!((&props["draftName"], &props["info"]), (&json!("Two bonds"), &info));
     let (_, props) = install.page("/projects/finance/history/1/changes/bonds").await;
     let first_version = json!({ "kind": "first" });
