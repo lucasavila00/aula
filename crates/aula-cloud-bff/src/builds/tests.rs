@@ -186,7 +186,7 @@ impl Install {
         let folder = fakes.at("");
         let app = &fakes.install.app;
         let git = git_settings(&folder, app, hourly, names, port, database.clone(), &bucket.0);
-        let git_build = GitBuild::open(git, support::version()).await.unwrap();
+        let git_build = GitBuild::open(git).await.unwrap();
         let (url, git) = listens(&git_build).await;
         let settings = Settings {
             app_url: origin(&format!("http://127.0.0.1:{port}")),

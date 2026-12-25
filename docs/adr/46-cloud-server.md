@@ -44,11 +44,12 @@ The two servers share most things by a row: a build that a person retries is a r
 | Rule | How |
 | --- | --- |
 | Only the frontend server gets an answer | Each request has the token of the table [`s2s`](../contracts/stored-data.md#s2s). Postgres makes it with the table, and each server reads it when it starts. There is no setting for it. |
-| The two servers have one version | Each request has the version of aula-cloud. The git + build server refuses another one with 409, and the logs of the two name both versions. |
+| The two servers have the same calls | Each request has the contract of the calls: a hash of their paths, of the names of the headers, and of each type that a call has. The code makes it (`contract()` of `aula-cloud-s2s-contract`), and a comment does not change it. The git + build server refuses another contract with 409, and the logs of the two servers have both values. |
+| A call never changes its meaning | A call that gets another meaning with the same types gets a new path. The hash cannot see such a change. |
 | Git goes through the frontend server | It checks the token of git and the access to the project, then sends the push or the clone as a stream. It never has a whole push in memory. |
 | The frontend server does not call again by itself | A person, or the agent, does it again. |
 
-The two servers can start in any order. When the git + build server does not answer, or has another version, this is what works:
+The two servers can start in any order. When the git + build server does not answer, or has other calls, this is what works:
 
 | Part | What happens |
 | --- | --- |
@@ -166,7 +167,7 @@ The frontend server gives the [CDN files](../contracts/cdn.md) to anyone, and ge
 
 - Two git + build servers cannot share the volumes. The server takes a lock on the file `aula-cloud.lock` in `data` before it opens the database, and the lock refuses a second server on the same computer.
 - In a deploy of the git + build server, pushes, clones, publishes and builds stop for some seconds. The rest works.
-- In a deploy, the two servers have different versions for some seconds. What needs git then says "Try again after 30 seconds."
+- Two releases with the same calls work together, so a deploy can replace the servers one at a time. When a release changes the calls, what needs git says "Try again after 30 seconds." until the two servers have that release.
 - On `SIGTERM`, the frontend server lets the running requests end. A push that is longer than the time that the system gives it fails, and the agent runs it again.
 - On `SIGTERM`, the git + build server ends the running builds too, and the next one starts them again ([ADR 39](39-cloud-build-states.md#the-stop-of-the-server)). A narration makes the stop 20 seconds longer at most.
 - A build gets the CDN files from the app origin, as a player does. The git + build server must thus reach the public URL of the app.

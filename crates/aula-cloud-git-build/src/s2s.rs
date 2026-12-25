@@ -4,8 +4,8 @@ use std::io;
 use std::sync::Arc;
 
 use aula_cloud_s2s_contract::{
-    AnotherVersion, Base, BranchWith, BuildHead, Call, CloseDraft, Log, MakeRepository, OneCommit,
-    Paths, Publish, READ_FILE, ReadFile, RepositoryId, SquashedBy, Tree, VERSION, Versions,
+    AnotherContract, Base, BranchWith, BuildHead, CONTRACT, Call, CloseDraft, Log, MakeRepository,
+    OneCommit, Paths, Publish, READ_FILE, ReadFile, RepositoryId, SquashedBy, Tree, Versions,
 };
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::people::PersonId;
@@ -113,7 +113,7 @@ fn failed(path: &str, why: &str) -> Response {
         .into_response()
 }
 
-/// Lets in only the frontend server of the same release.
+/// Lets in only the frontend server with the same calls.
 async fn check(State(server): Server, request: Request, next: Next) -> Response {
     match refusal(&server, request.headers()) {
         Some(refusal) => refusal.into_response(),
@@ -131,11 +131,11 @@ fn refusal(server: &GitBuild, headers: &HeaderMap) -> Option<(StatusCode, String
         );
         return Some((StatusCode::UNAUTHORIZED, "another token".to_owned()));
     }
-    let version = of(VERSION).unwrap_or("none");
-    if version != server.version {
-        let versions = AnotherVersion { bff: version, git_build: &server.version };
-        eprintln!("aula-cloud error: {versions}");
-        return Some((StatusCode::CONFLICT, server.version.clone()));
+    let contract = of(CONTRACT).unwrap_or("none");
+    if contract != server.contract {
+        let contracts = AnotherContract { bff: contract, git_build: &server.contract };
+        eprintln!("aula-cloud error: {contracts}");
+        return Some((StatusCode::CONFLICT, server.contract.clone()));
     }
     None
 }

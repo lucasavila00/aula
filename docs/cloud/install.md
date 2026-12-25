@@ -11,7 +11,7 @@ This page is for the person who runs aula-cloud. An install is two servers of au
 | Copies | One or more | One |
 | Volumes | None | `data` and `builds` |
 
-The two images have the same version.
+Each release has the two images, with the same version.
 
 To try it on your own computer first, with one command, refer to [Test aula-cloud on one computer](compose.md).
 
@@ -71,7 +71,7 @@ The servers must reach these addresses:
    | `docker logs aula-cloud-git-build` | `aula-cloud-git-build is ready on the port 8080` |
    | `docker logs aula-cloud-bff` | `aula-cloud is ready at <app>` |
 
-The frontend server also runs when it cannot use the git + build server: the videos and the lists work, and what needs git says "Try again after 30 seconds." Its log says why, for example that the two servers have different versions or different databases.
+The frontend server also runs when it cannot use the git + build server: the videos and the lists work, and what needs git says "Try again after 30 seconds." Its log says why, for example that their releases have different calls, or that they have different databases.
 
 For the probes of Kubernetes or a monitor, use `GET /health` of each server, on its port and with any `Host` header. It answers 200 when the server can read the database, and 503 when it cannot, or when the database does not answer in 2 seconds: the log then has the cause. The answer of the frontend server says nothing about the git + build server.
 
@@ -303,7 +303,7 @@ The strategy of an update and the grace period keep their defaults.
 
 ## A deploy
 
-A deploy can come at any time. Deploy the two servers in any order, with the same version.
+A deploy can come at any time. Deploy the same release to the two servers, in any order. Replace the copies of the frontend server one at a time: a `Deployment` does this by default. Servers of two releases with the same calls work together during the deploy.
 
 | Server | What happens when it stops |
 | --- | --- |
@@ -312,7 +312,7 @@ A deploy can come at any time. Deploy the two servers in any order, with the sam
 
 Give each server 30 seconds to stop. That is the default grace period of Kubernetes, and `--stop-timeout 30` gives it to each `docker stop` of this page.
 
-While the git + build server is stopped, or the two servers have different versions, what needs git says "Try again after 30 seconds." The videos and the lists work.
+While the git + build server is stopped, or the releases of the two servers have different calls, what needs git says "Try again after 30 seconds." The videos and the lists work.
 
 ## Make a backup
 
