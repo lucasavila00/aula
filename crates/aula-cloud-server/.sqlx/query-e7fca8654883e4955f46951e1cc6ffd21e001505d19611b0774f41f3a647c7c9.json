@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM starts WHERE person = $1 AND at <= now() - interval '1 hour'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e7fca8654883e4955f46951e1cc6ffd21e001505d19611b0774f41f3a647c7c9"
+}

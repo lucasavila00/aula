@@ -14,10 +14,11 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware;
 use axum::response::Response;
 use reqwest::redirect::Policy;
-use sqlx::SqlitePool;
+use sqlx::PgPool;
 use tokio::sync::{Mutex, Notify, watch};
 
 use crate::answer::{Failure, text};
+use crate::bucket::Bucket;
 use crate::files::Files;
 use crate::issuer::Discovery;
 use crate::pages::WebApp;
@@ -29,8 +30,11 @@ use crate::{builds, database, web_app};
 /// What a route needs of the install.
 pub struct Server {
     pub settings: Settings,
-    pub database: SqlitePool,
+    pub database: PgPool,
+    /// The files that the builds keep for themselves.
     pub files: Files,
+    /// The files that the viewers load.
+    pub bucket: Bucket,
     /// The git repositories of the projects.
     pub repositories: Repositories,
     /// The network.
@@ -62,12 +66,13 @@ const MEMORY: u64 = 4 << 30;
 const TIME: Duration = Duration::from_secs(15 * 60);
 
 impl Server {
-    /// The server of `settings`, and its folders. The builds whose files are gone are stopped. `queue::start` starts
+    /// The server of `settings`, and its folders. The builds whose results are gone are stopped. `queue::start` starts
     /// its builds.
     pub async fn open(settings: Settings, web_app: web_app::WebApp) -> Result<Arc<Self>, Failure> {
         fs::create_dir_all(&settings.data)?;
         let data_lock = lock(&settings.data)?;
-        let database = database::open(&settings.database).await?;
+        let database = database::open(&settings.database, &settings.database_password).await?;
+        let bucket = Bucket::open(&settings.s3, &settings.s3_key).await?;
         let files = Files::open(&settings.builds)?;
         fs::create_dir_all(&settings.repositories)?;
         let repositories = Repositories::open(&settings.repositories, settings.app.root.clone())?;
@@ -88,6 +93,7 @@ impl Server {
             settings,
             database,
             files,
+            bucket,
             repositories,
             http,
             discovery: Discovery::default(),
@@ -138,15 +144,15 @@ pub fn router(server: &Arc<Server>) -> io::Result<Router> {
         .layer(middleware::map_response(checked_again)))
 }
 
-/// Says if the server can read its database: for a probe, with any `Host`.
+/// Says if the database answers: for a probe, with any `Host`.
 pub async fn health(app: WebApp, (): (), _: Request, (): ()) -> Response {
     match database::check(&app.server.database).await {
         Ok(()) => text(StatusCode::OK, "ok"),
         Err(failure) => {
-            eprintln!("aula-cloud error: the database cannot be read: {failure}");
+            eprintln!("aula-cloud error: the database gives no answer: {failure}");
             text(
                 StatusCode::SERVICE_UNAVAILABLE,
-                "aula-cloud cannot read its database: its log has the error",
+                "the database of aula-cloud gives no answer: its log has the error",
             )
         }
     }

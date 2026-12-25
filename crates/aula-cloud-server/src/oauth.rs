@@ -33,10 +33,9 @@ use serde_json::json;
 pub use self::authorize::tests as sign_ins;
 pub use self::authorize::{authorize, callback};
 use crate::answer::{Failure, text};
-use crate::limits::limited;
 use crate::pages::WebApp;
 use crate::server::Server;
-use crate::session::{id_of, now};
+use crate::session::id_of;
 use crate::sign_in::{Person, Renewed};
 
 /// The most bytes that the server reads of the body of a request that it refuses.
@@ -98,11 +97,7 @@ pub async fn tools(app: WebApp, (): (), request: Request, (): ()) -> Response {
             Ok(person) => person,
             Err(refusal) => return Ok(refusal),
         };
-        let request = Request::from_parts(parts, body);
-        let mut request = match limited(&app.server, &person, request).await? {
-            Ok(request) => request,
-            Err(refusal) => return Ok(refusal),
-        };
+        let mut request = Request::from_parts(parts, body);
         // The tools read it.
         request.extensions_mut().insert(person);
         Ok(app.tools.handle(request).await.into_response())
@@ -134,11 +129,10 @@ async fn signed_in(
         let challenge = [(header::WWW_AUTHENTICATE, HeaderValue::from_str(&challenge)?)];
         return Ok(Err((StatusCode::UNAUTHORIZED, NOT_KEPT, challenge).into_response()));
     };
-    let (id, now) = (id_of(token), now()?);
+    let id = id_of(token);
     let sign_in = sqlx::query_scalar!(
-        r#"SELECT "grant" FROM oauth_tokens WHERE id = ? AND expires_at > ?"#,
+        r#"SELECT "grant" FROM oauth_tokens WHERE id = $1 AND expires_at > now()"#,
         id,
-        now,
     )
     .fetch_optional(&server.database)
     .await?;

@@ -1,6 +1,6 @@
 [package]
 name = "aula-cloud-server"
-description = "The server of aula-cloud: one program with the web app, the sign-in, MCP, git, SQLite and the files."
+description = "The server of aula-cloud: one program with the web app, the sign-in, MCP, git and the files."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,6 +16,7 @@ aula-diagnostic.workspace = true
 aula-git-server.workspace = true
 aula-inertia.workspace = true
 aula-site.workspace = true
+aws-sdk-s3 = { version = "1.167", default-features = false, features = ["default-https-client", "rt-tokio"] }
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }
@@ -33,12 +34,13 @@ schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
-sqlx = { version = "0.9", default-features = false, features = ["macros", "migrate", "runtime-tokio", "sqlite"] }
+sqlx = { version = "0.9", default-features = false, features = ["chrono", "json", "macros", "migrate", "postgres", "runtime-tokio", "tls-rustls-aws-lc-rs-native-roots"] }
 tar = { version = "0.4", default-features = false }
 tempfile = "3"
 tokio = { version = "1", features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-util = { version = "0.7", features = ["io"] }
 tower = { version = "0.5", default-features = false, features = ["util"] }
+tower-http = { version = "0.6", default-features = false, features = ["fs"] }
 url = { version = "2", features = ["serde"] }
 uuid = { version = "1", features = ["v4"] }
 

@@ -86,12 +86,10 @@ async fn listed_project(
     published: Option<&Passed>,
 ) -> Result<ListedProject, Failure> {
     let (address, name) = (project.address.to_string(), project.name.clone());
-    let Some(Passed { build, site, .. }) = published else {
+    let Some(Passed { site, .. }) = published else {
         let kind = SiteRoot::Series;
         return Ok(ListedProject { address, name, kind, series: Vec::new() });
     };
-    let said = server.said_of(Some(build))?;
-    let said = said.ok_or_else(|| format!("{} has no result", build.id.key()))?;
     let links = server.links_of(&project.id).await?;
     let has_pages = !playlists(&site.site).is_empty();
     let mut series = Vec::new();
@@ -99,7 +97,7 @@ async fn listed_project(
         let mut videos = Vec::new();
         for video in of_series {
             let id = &video.id;
-            let (Some(link), Some(said)) = (links.get(id), said.video(id)) else {
+            let Some(link) = links.get(id) else {
                 return Err(format!("the published video {id} has no key").into());
             };
             videos.push(ListedVideo {
@@ -107,7 +105,7 @@ async fn listed_project(
                 title: video.title.clone(),
                 description: video.description.clone(),
                 chapters: video.chapters,
-                seconds: said.starts().end,
+                seconds: video.seconds,
                 link: WATCH.href(link, &()),
                 still: still_url(&project.address, video),
             });

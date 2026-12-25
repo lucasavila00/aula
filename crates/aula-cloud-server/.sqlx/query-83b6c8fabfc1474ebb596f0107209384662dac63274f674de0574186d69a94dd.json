@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO project_addresses (address, project, main) VALUES ($1, $2, FALSE)\n             ON CONFLICT (address) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "83b6c8fabfc1474ebb596f0107209384662dac63274f674de0574186d69a94dd"
+}

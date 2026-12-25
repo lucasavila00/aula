@@ -8,6 +8,7 @@ use aula_git_server::Version;
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
+use super::builds::listed;
 use super::changes::base_of;
 use super::drafts::retryable;
 use super::view::{View, head, info, missing, path_of, project_href, version_of};
@@ -88,7 +89,7 @@ pub async fn version(
     let version = find(&versions, &project.address, path.version)?;
     let commit = version.commit.as_str();
     let builds = app.server.builds_of(&project.id, commit).await?;
-    let passed = app.server.passed(current(&builds))?;
+    let passed = app.server.passed(current(&builds)).await?;
     let said = app.server.said_of(current(&builds))?;
     let videos = passed.as_ref().zip(said.as_ref());
     let videos = videos.map(|(passed, said)| app.server.tab_videos(&project.address, passed, said));
@@ -96,10 +97,14 @@ pub async fn version(
     let base = base_of(&project, &versions, &version.commit)?;
     let said = app.server.said(&project.id, version.source.as_str()).await?;
     let changes = app.server.changes(&project, &base, said.as_ref(), commit, href).await?;
+    let (commits, _) = view.squashed_commits(&project, &versions, &version.squashed).await?;
+    let listed = builds.iter().map(|build| listed(&project, &versions, build));
     Ok(VersionProps {
         bar: view.bar_in_project(&project, history_href(&project.address)),
         head: head(&[&format!("Version {}", version.number), &project.name]),
         check: app.server.check(&builds)?,
+        commits,
+        builds: listed.collect::<Result<_, _>>()?,
         retryable: retryable(&project, &version.commit, &builds),
         version: version_of(version),
         draft_name: app.server.branch_name(&project.id, &version.draft).await?,

@@ -1,4 +1,4 @@
-//! The settings of an install: the file `aula-cloud.jsonc`, and two variables of the environment.
+//! The settings of an install: the file `aula-cloud.jsonc`, and five variables of the environment.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -11,8 +11,12 @@ use serde::Deserialize;
 use url::Url;
 
 use crate::answer::Failure;
+use crate::bucket::{Key, Place};
 
 const SECRET: &str = "OIDC_CLIENT_SECRET";
+const PASSWORD: &str = "DATABASE_PASSWORD";
+const S3_KEY: &str = "AWS_ACCESS_KEY_ID";
+const S3_SECRET: &str = "AWS_SECRET_ACCESS_KEY";
 const FORCED_ADMIN: &str = "FORCED_ADMIN_EMAIL";
 
 /// `aula-cloud.jsonc`. The example of the image has each field.
@@ -25,9 +29,10 @@ struct File {
     client_id: String,
     language: String,
     data: PathBuf,
-    database_file_name: String,
+    database: Url,
     repositories_folder_name: String,
     builds: PathBuf,
+    s3: Place,
     speech: Url,
     limits: Limits,
     #[serde(default)]
@@ -111,14 +116,18 @@ pub struct Settings {
     pub forced_admin: String,
     /// The language of the repositories that the app builds: a tag of `aula.json`.
     pub language: String,
-    /// The volume of what nobody can make again: the database and the git repositories.
+    /// The volume of the git repositories.
     pub data: PathBuf,
-    /// The path of the database, in `data`.
-    pub database: PathBuf,
+    /// The URL of the Postgres database, with no password.
+    pub database: Url,
+    pub database_password: String,
     /// The path of the folder of the git repositories, in `data`.
     pub repositories: PathBuf,
-    /// The volume of what a build can make again: the stored files and the aula programs.
+    /// The volume of what only the builds use, and can make again: the results, the speech and the aula programs.
     pub builds: PathBuf,
+    /// The S3 bucket of the files that the viewers load.
+    pub s3: Place,
+    pub s3_key: Key,
     /// The URL of the server that speaks the voices of Phonon (<https://github.com/lucasavila00/phonon-native-en>).
     pub speech: Url,
     pub limits: Limits,
@@ -143,22 +152,28 @@ impl Settings {
             );
             return Err(wrong(path, reason));
         }
-        let in_data = |setting: &str, name: &str| {
-            if Path::new(name).file_name() != Some(OsStr::new(name)) {
-                let reason = format!(
-                    "{setting} is \"{name}\", but it must be one name in the folder of data, with no / and not \"..\""
-                );
-                return Err(wrong(path, reason));
-            }
-            Ok(file.data.join(name))
-        };
-        let database = in_data("databaseFileName", &file.database_file_name)?;
-        let repositories = in_data("repositoriesFolderName", &file.repositories_folder_name)?;
+        if file.database.scheme() != "postgres" || file.database.password().is_some() {
+            let reason = format!(
+                "database must be a URL such as postgres://aula@postgres/aula-cloud, with no password: the environment \
+                 variable {PASSWORD} has it"
+            );
+            return Err(wrong(path, reason));
+        }
+        let name = &file.repositories_folder_name;
+        if Path::new(name).file_name() != Some(OsStr::new(name)) {
+            let reason = format!(
+                "repositoriesFolderName is \"{name}\", but it must be one name in the folder of data, with no / and not \"..\""
+            );
+            return Err(wrong(path, reason));
+        }
+        let repositories = file.data.join(name);
         let necessary = |name: &str| {
             let value = variable(name).filter(|value| !value.is_empty());
             value.ok_or_else(|| format!("the environment variable {name} is not set"))
         };
         let client_secret = necessary(SECRET)?;
+        let database_password = necessary(PASSWORD)?;
+        let s3_key = Key { id: necessary(S3_KEY)?, secret: necessary(S3_SECRET)? };
         let forced_admin = necessary(FORCED_ADMIN)?.to_lowercase();
         Ok(Self {
             app,
@@ -169,9 +184,12 @@ impl Settings {
             forced_admin,
             language: file.language,
             data: file.data,
-            database,
+            database: file.database,
+            database_password,
             repositories,
             builds: file.builds,
+            s3: file.s3,
+            s3_key,
             speech: file.speech,
             limits: file.limits,
             sources: file.sources,
@@ -188,7 +206,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_name_in_data_is_one_name() {
+    fn a_wrong_place_of_the_data_is_refused() {
         let example = include_str!("../example/aula-cloud.jsonc");
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("aula-cloud.jsonc");
@@ -198,24 +216,24 @@ mod tests {
             Settings::read(&path, set).err().map(|error| error.to_string())
         };
         assert_eq!(refused(example), None);
-        for (setting, name) in [
-            ("databaseFileName", "aula-cloud-053.sqlite"),
-            ("repositoriesFolderName", "repositories-053"),
-        ] {
-            for other in ["", ".", "..", "../data", "a/b", "a/", "/data"] {
-                let line = |name| format!("\"{setting}\": \"{name}\"");
-                assert!(example.contains(&line(name)));
-                let error = refused(&example.replace(&line(name), &line(other))).unwrap();
-                let says = format!("{setting} is \"{other}\", but it must be one name");
-                assert!(error.contains(&says), "{error}");
-            }
+        for other in ["", ".", "..", "../data", "a/b", "a/", "/data"] {
+            let line = |name| format!("\"repositoriesFolderName\": \"{name}\"");
+            assert!(example.contains(&line("repositories-054")));
+            let error = refused(&example.replace(&line("repositories-054"), &line(other))).unwrap();
+            let says = format!("repositoriesFolderName is \"{other}\", but it must be one name");
+            assert!(error.contains(&says), "{error}");
+        }
+        for other in ["postgres://aula:secret@postgres/aula-cloud", "file:///data/aula-cloud"] {
+            let error = refused(&example.replace("postgres://aula@postgres/aula-cloud-054", other));
+            let error = error.unwrap();
+            assert!(error.contains("database must be a URL such as"), "{error}");
         }
     }
 
     #[test]
-    fn the_two_variables_are_necessary() {
+    fn the_five_variables_are_necessary() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("example/aula-cloud.jsonc");
-        for missing in [SECRET, FORCED_ADMIN] {
+        for missing in [SECRET, PASSWORD, S3_KEY, S3_SECRET, FORCED_ADMIN] {
             for value in [None, Some(String::new())] {
                 let variable = |name: &str| {
                     if name == missing { value.clone() } else { Some("set".to_owned()) }

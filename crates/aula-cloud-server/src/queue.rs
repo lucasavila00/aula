@@ -14,7 +14,7 @@ use aula_cloud_build::{State, text};
 use aula_contract::Finding;
 use aula_git_server::CommitId;
 use serde_json::json;
-use sqlx::SqliteConnection;
+use sqlx::PgConnection;
 use tokio::sync::watch;
 use tokio::task::{JoinError, JoinHandle, JoinSet};
 use tokio::time::{sleep, timeout};
@@ -28,13 +28,13 @@ use crate::projects::ProjectId;
 use crate::records::BuildId;
 use crate::server::Server;
 use crate::session::random;
+use crate::sites::NewSite;
 use crate::steps::{NARRATION, QUEUE, Steps};
 use crate::stored::{BuildResult, End};
 
 // The numbers of the lock are the defaults of BullMQ (https://github.com/taskforcesh/bullmq): `lockDuration`,
 // `lockRenewTime`, `stalledInterval` and `maxStalledCount`.
-/// How long a lock is valid, for SQLite.
-const LOCK: &str = "+30 seconds";
+// A lock is valid for 30 seconds: `interval '30 seconds'` in the queries.
 /// The time between two renewals of a lock.
 const RENEW: Duration = Duration::from_secs(15);
 /// The most time between two looks at the rows.
@@ -120,21 +120,22 @@ async fn pass(server: &Arc<Server>, tasks: &mut Tasks) -> Result<(), Failure> {
     Ok(())
 }
 
-/// Takes the lock of the first build of the queue (the column `place` in `records.rs` has the same order), when fewer than `buildsAtOnce` run: the build, and how long it
-/// waited, in milliseconds.
+/// Takes the lock of the first build of the queue (the column `place` in `records.rs` has the same order), when fewer
+/// than `buildsAtOnce` run: the build, and how long it waited, in milliseconds. Only the queue of the one server with
+/// the lock of the folder `data` calls it, so no other one counts the builds at the same time.
 async fn take(server: &Server) -> Result<Option<(Lock, Order, f64)>, Failure> {
     let token = random()?;
-    let most = server.settings.limits.builds_at_once.get();
+    let most = i64::from(server.settings.limits.builds_at_once.get());
     let taken = sqlx::query!(
-        r#"UPDATE builds SET state = 'running', started_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
-             lock_token = ?1, lock_until = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?2)
+        r#"UPDATE builds SET state = 'running', started_at = now(),
+             lock_token = $1, lock_until = now() + interval '30 seconds'
            WHERE id = (SELECT id FROM builds WHERE state = 'queued'
-               ORDER BY moved_at DESC NULLS LAST, queued_at, rowid LIMIT 1)
-             AND ?3 > (SELECT COUNT(*) FROM builds WHERE state = 'running')
+               ORDER BY moved_at DESC NULLS LAST, queued_at, id LIMIT 1)
+             AND state = 'queued'
+             AND $2 > (SELECT COUNT(*) FROM builds WHERE state = 'running')
            RETURNING id AS "id: BuildId", project AS "project: ProjectId", branch, "commit", n,
-             MAX(0.0, (julianday('now') - julianday(queued_at)) * 86400000) AS "waited!: f64""#,
+             (EXTRACT(EPOCH FROM now() - queued_at) * 1000)::FLOAT8 AS "waited!""#,
         token,
-        LOCK,
         most,
     )
     .fetch_optional(&server.database)
@@ -173,7 +174,9 @@ async fn run(
         } => None,
     };
     let done = match ended {
-        Some(ended) if !*stop.borrow() => end(&server, &lock, ended, warnings, steps).await,
+        Some((ended, site)) if !*stop.borrow() => {
+            end(&server, &lock, &order.project, ended, site, warnings, steps).await
+        }
         _ => {
             steps.printed = false;
             end_stopped(&server, &lock, Why::Server, warnings, steps).await
@@ -207,11 +210,10 @@ async fn hold(
     loop {
         let now = *step.borrow_and_update();
         let renewed = sqlx::query!(
-            "UPDATE builds SET step = ?1, lock_until = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?2)
-             WHERE id = ?3 AND lock_token = ?4 AND state = 'running'",
+            "UPDATE builds SET step = $1, lock_until = now() + interval '30 seconds'
+             WHERE id = $2 AND lock_token = $3 AND state = 'running'",
             now,
-            LOCK,
-            id,
+            id.key(),
             token,
         );
         match renewed.execute(&server.database).await {
@@ -224,16 +226,16 @@ async fn hold(
     }
 }
 
-/// Makes the site and the audio of a build.
+/// Makes the site and the audio of a build: its end, and the rows of its site when it passes.
 async fn work(
     server: &Arc<Server>,
     order: &Order,
     steps: &mut Steps,
     warnings: &mut Vec<Finding>,
     stop: impl Future<Output = ()>,
-) -> End {
-    match timeout(RUNNING, make(server, order, steps, warnings, stop)).await {
-        Ok(Ok(passed)) => passed,
+) -> (End, Option<NewSite>) {
+    let end = match timeout(RUNNING, make(server, order, steps, warnings, stop)).await {
+        Ok(Ok((passed, site))) => return (passed, Some(site)),
         Ok(Err(failure)) => {
             steps.printed = failure.printed;
             match failure.state {
@@ -242,30 +244,36 @@ async fn work(
             }
         }
         Err(_) => end_of("the build stopped: it ran for more than 60 minutes. Retry the build."),
-    }
+    };
+    (end, None)
 }
 
-/// Ends the build of `lock`. With no lock, it writes nothing.
+/// Ends the build of `lock`, with the rows of its site. With no lock, it writes nothing.
 async fn end(
     server: &Server,
     lock: &Lock,
+    project: &ProjectId,
     end: End,
+    site: Option<NewSite>,
     warnings: Vec<Finding>,
     steps: Steps,
 ) -> Result<(), Failure> {
-    // No other queue can take the lock between the read and the write.
-    let mut change = server.database.begin_with("BEGIN IMMEDIATE").await?;
+    // `FOR UPDATE`: no other queue can take the lock between the read and the write of the result file.
+    let mut change = server.database.begin().await?;
     let held = sqlx::query_scalar!(
-        "SELECT n FROM builds WHERE id = ? AND lock_token = ? AND state = 'running'",
-        lock.id,
+        "SELECT n FROM builds WHERE id = $1 AND lock_token = $2 AND state = 'running' FOR UPDATE",
+        lock.id.key(),
         lock.token,
     );
     if held.fetch_optional(&mut *change).await?.is_none() {
         return Ok(());
     }
+    if let Some(site) = site {
+        site.write(&mut change, project).await?;
+    }
     let step = *steps.shown().borrow();
     let result = keep_end(&server.files, &lock.id, end, warnings, steps)?;
-    end_row(&mut change, lock, &result, step).await?;
+    end_row(&mut change, lock, &result.end, result.warnings.len(), step).await?;
     change.commit().await?;
     tell_end(server, &lock.id, &result);
     Ok(())
@@ -276,8 +284,8 @@ async fn end(
 async fn end_expired(server: &Server) -> Result<(), Failure> {
     let expired = sqlx::query!(
         r#"SELECT id AS "id: BuildId", lock_token AS "token!" FROM builds
-           WHERE state = 'running' AND lock_until <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-           ORDER BY started_at DESC, rowid DESC"#
+           WHERE state = 'running' AND lock_until <= now()
+           ORDER BY started_at DESC, id DESC"#
     )
     .fetch_all(&server.database)
     .await?;
@@ -300,8 +308,8 @@ enum Why {
     Server,
 }
 
-/// Ends the build of `lock` as stopped, and puts its next build at the top of the queue. A build with a stored result has
-/// its end already: it gets that one, and no next build. With no lock, it writes nothing.
+/// Ends the build of `lock` as stopped, and puts its next build at the top of the queue. A build with a stored result that
+/// did not pass has its end already: it gets that one, and no next build. With no lock, it writes nothing.
 async fn end_stopped(
     server: &Server,
     lock: &Lock,
@@ -310,15 +318,17 @@ async fn end_stopped(
     steps: Steps,
 ) -> Result<(), Failure> {
     let lost = why == Why::Lost;
-    // No other queue can take the lock, and no task can renew it, between the read and the write.
-    let mut change = server.database.begin_with("BEGIN IMMEDIATE").await?;
+    // `FOR UPDATE`: no other queue can take the lock, and no task can renew it, between the read and the write of the
+    // result file.
+    let mut change = server.database.begin().await?;
     let build = sqlx::query!(
         r#"SELECT project AS "project: ProjectId", "commit", n, stalled,
              EXISTS (SELECT 1 FROM projects WHERE projects.id = project AND archived_at IS NULL)
-               AS "open: bool"
-           FROM builds WHERE id = ? AND lock_token = ? AND state = 'running'
-             AND (NOT ? OR lock_until <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"#,
-        lock.id,
+               AS "open!"
+           FROM builds WHERE id = $1 AND lock_token = $2 AND state = 'running'
+             AND (NOT $3 OR lock_until <= now())
+           FOR UPDATE"#,
+        lock.id.key(),
         lock.token,
         lost,
     )
@@ -329,9 +339,10 @@ async fn end_stopped(
         return Ok(());
     };
     // A stop of the server is not a fault of the build, so it is not one of its `STALLED` times.
-    let again = (!lost || build.stalled < STALLED)
-        && build.open
-        && server.files.result(&lock.id)?.is_none();
+    // The result of a build that passed can be there with no rows of its site: then the build did not pass.
+    let kept = server.files.result(&lock.id)?;
+    let kept = kept.is_some_and(|kept| !matches!(kept.end, End::Passed { .. }));
+    let again = (!lost || build.stalled < STALLED) && build.open && !kept;
     let n = build.n + 1;
     let next = if again {
         format!("Build {n} of the commit starts by itself.")
@@ -344,18 +355,21 @@ async fn end_stopped(
     };
     let why = format!("the build stopped before it ended: {why}. {next}");
     let step = *steps.shown().borrow();
-    let result = keep_end(&server.files, &lock.id, end_of(why), warnings, steps)?;
-    end_row(&mut change, lock, &result, step).await?;
+    let stopped = end_of(why);
+    let result = keep_end(&server.files, &lock.id, stopped.clone(), warnings, steps)?;
+    let end = if kept { &result.end } else { &stopped };
+    end_row(&mut change, lock, end, result.warnings.len(), step).await?;
     if again {
         let next = BuildId::of(&build.project, &build.commit, n);
+        let stalled = build.stalled + i64::from(lost);
         sqlx::query!(
             r#"INSERT INTO builds (id, project, branch, "commit", n, state, stalled, pushed_by, platform, created_at, queued_at, moved_at)
-               SELECT ?1, project, branch, "commit", ?2, 'queued', stalled + ?4, pushed_by, platform, now.at, now.at, now.at
-               FROM builds, (SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now') AS at) AS now WHERE id = ?3"#,
-            next,
+               SELECT $1, project, branch, "commit", $2, 'queued', $4, pushed_by, platform, now(), now(), now()
+               FROM builds WHERE id = $3"#,
+            next.key(),
             n,
-            lock.id,
-            lost,
+            lock.id.key(),
+            stalled,
         )
         .execute(&mut *change)
         .await?;
@@ -366,33 +380,34 @@ async fn end_stopped(
     Ok(())
 }
 
-/// Writes the end of the build of `lock` in its row, from its stored result. `step` is its last step: `None` keeps the
-/// one of the row.
+/// Writes the end `end` of the build of `lock` in its row, with the number of its warnings. `step` is its last step: `None`
+/// keeps the one of the row.
 async fn end_row(
-    change: &mut SqliteConnection,
+    change: &mut PgConnection,
     Lock { id, token }: &Lock,
-    result: &BuildResult,
+    end: &End,
+    warnings: usize,
     step: Option<&str>,
 ) -> Result<(), Failure> {
-    let state = state_of(&result.end);
-    let site = match &result.end {
+    let state = state_of(end);
+    let site = match end {
         End::Passed { site, .. } => Some(site),
         End::Failed { .. } | End::Refused { .. } | End::Stopped { .. } => None,
     };
-    let error = result.end.errors().first().map(ToString::to_string);
+    let error = end.errors().first().map(ToString::to_string);
     let error = error.as_deref().and_then(|error| error.lines().next());
-    let warnings = i64::try_from(result.warnings.len())?;
+    let warnings = i64::try_from(warnings)?;
     sqlx::query!(
-        "UPDATE builds SET state = ?1, site = ?2, error = ?3, warnings = ?4,
-           step = CASE ?1 WHEN 'passed' THEN NULL ELSE COALESCE(?5, step) END,
-           ended_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE id = ?6 AND lock_token = ?7 AND state = 'running'",
+        "UPDATE builds SET state = $1, site = $2, error = $3, warnings = $4,
+           step = CASE $1 WHEN 'passed' THEN NULL ELSE COALESCE($5, step) END,
+           ended_at = now()
+         WHERE id = $6 AND lock_token = $7 AND state = 'running'",
         state,
         site,
         error,
         warnings,
         step,
-        id,
+        id.key(),
         token,
     )
     .execute(change)

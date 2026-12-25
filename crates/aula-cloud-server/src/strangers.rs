@@ -24,15 +24,17 @@
 use std::collections::HashMap;
 
 use aula_cloud_contract::{Visibility, WatchPath};
-use aula_contract::{BuildVideo, HOST_FILE, MIX_FOLDER, PLAYER_FOLDER};
-use sqlx::SqliteConnection;
+use aula_contract::{HOST_FILE, PLAYER_FOLDER};
+use sqlx::PgConnection;
+use sqlx::types::Json;
 
 use crate::answer::Failure;
 use crate::pages::view::{Passed, Project};
 use crate::projects::{Owner, ProjectId};
 use crate::server::Server;
 use crate::session::secret;
-use crate::stored::{End, Site};
+use crate::sites::StoredFile;
+use crate::stored::{End, SiteVideo};
 
 /// The published video of a key.
 pub struct Opened {
@@ -40,21 +42,24 @@ pub struct Opened {
     /// The published version of now.
     pub published: Passed,
     /// The video in this version.
-    pub video: BuildVideo,
+    pub video: SiteVideo,
 }
 
-/// A site that a key opens for one video.
-pub struct OpenedSite {
-    pub site: Site,
-    /// The id of the video.
-    pub video: String,
+/// A file of a site that a key opens.
+pub enum OpenedFile {
+    /// `aula-host.json`, with only this video.
+    Host { video: String },
+    /// The file `path` of the player of aula `aula`.
+    Player { aula: String, path: String },
+    /// A file of the video.
+    Stored(StoredFile),
 }
 
 /// Makes the key of each video of a version that has none yet. `end` is the end of the build of the version. The
 /// transaction that publishes the version calls it, so each published video has a key, and it never changes. A key
 /// opens nothing while the project is private.
 pub async fn make_keys(
-    database: &mut SqliteConnection,
+    database: &mut PgConnection,
     project: &ProjectId,
     end: &End,
 ) -> Result<(), Failure> {
@@ -62,9 +67,9 @@ pub async fn make_keys(
     for video in videos {
         let key = secret::<16>()?;
         sqlx::query!(
-            "INSERT INTO video_keys (project, video, key) VALUES (?, ?, ?)
+            "INSERT INTO video_keys (project, video, key) VALUES ($1, $2, $3)
              ON CONFLICT (project, video) DO NOTHING",
-            project,
+            project.key(),
             video,
             key,
         )
@@ -80,7 +85,8 @@ impl Server {
         &self,
         project: &ProjectId,
     ) -> Result<HashMap<String, WatchPath>, Failure> {
-        let rows = sqlx::query!("SELECT video, key FROM video_keys WHERE project = ?", project);
+        let rows =
+            sqlx::query!("SELECT video, key FROM video_keys WHERE project = $1", project.key());
         let rows = rows.fetch_all(&self.database).await?.into_iter();
         Ok(rows.map(|row| (row.video, WatchPath { key: row.key })).collect())
     }
@@ -127,43 +133,35 @@ impl Server {
         Ok(listed)
     }
 
-    /// What `key` opens of the site `id`, when it opens the file `path` of it: a file that the player of the video
-    /// loads. `path` has no `%`.
+    /// The file `path` of the site `site`, when `key` opens it: a file that the player of the video loads. `path` has no
+    /// `%`.
     ///
     /// The site can be the one of each published version that has the video, so a person who watches during a
     /// publish continues to the end.
     pub async fn opens_file(
         &self,
         key: &str,
-        id: &str,
+        site: &str,
         path: &str,
-    ) -> Result<Option<OpenedSite>, Failure> {
-        let Some(opened) = self.opens(key).await? else { return Ok(None) };
-        let Opened { project, published, video } = opened;
-        let was_published = sqlx::query_scalar!(
-            r#"SELECT EXISTS (
-                 SELECT 1 FROM builds
-                 WHERE site = ? AND project = ? AND branch = 'main' AND state = 'passed'
-               ) AS "published: bool""#,
-            id,
-            project.id,
+    ) -> Result<Option<OpenedFile>, Failure> {
+        let Some(Opened { project, video, .. }) = self.opens(key).await? else { return Ok(None) };
+        let row = sqlx::query!(
+            r#"SELECT aula, files -> $4 AS "file: Json<StoredFile>" FROM site_videos
+               WHERE site = $1 AND project = $2 AND video = $3 AND EXISTS (
+                 SELECT 1 FROM builds WHERE builds.site = $1 AND branch = 'main' AND state = 'passed'
+               )"#,
+            site,
+            project.id.key(),
+            video.id,
+            path,
         );
-        if !was_published.fetch_one(&self.database).await? {
-            return Ok(None);
-        }
-        let site = if published.id == id { Some(published.site) } else { self.files.site(id)? };
-        let Some(site) = site else { return Ok(None) };
-        let Some(in_site) = site.video(&video.id) else { return Ok(None) };
-        let open = if let Some(name) = path.strip_prefix(MIX_FOLDER) {
-            // The build has the file: the server checked each name with its bytes.
-            let said = self.said_in(id).await?;
-            let audio = said.as_ref().and_then(|said| said.audio.get(&video.id));
-            audio.is_some_and(|audio| audio.mix.files.iter().any(|own| own == name))
+        let Some(row) = row.fetch_optional(&self.database).await? else { return Ok(None) };
+        Ok(if path == HOST_FILE {
+            Some(OpenedFile::Host { video: video.id })
+        } else if let Some(path) = path.strip_prefix(PLAYER_FOLDER) {
+            Some(OpenedFile::Player { aula: row.aula, path: path.to_owned() })
         } else {
-            // The folder of the video has only the files of this video. The root of the site has files that name each
-            // video.
-            path == HOST_FILE || path.starts_with(PLAYER_FOLDER) || path.starts_with(&*in_site.page)
-        };
-        Ok(open.then_some(OpenedSite { site, video: video.id }))
+            row.file.map(|Json(file)| OpenedFile::Stored(file))
+        })
     }
 }

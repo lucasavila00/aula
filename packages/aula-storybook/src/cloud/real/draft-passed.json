@@ -40,63 +40,10 @@
     "warningCount": 0,
     "errors": []
   },
-  "builds": [
-    {
-      "id": "test123@0c5dd18e557c8532c23e8022ab497068cb1a7b55/1",
-      "address": "test123",
-      "projectName": "test123",
-      "branch": "lucas-aula-0-43-0-1220",
-      "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
-      "n": 1,
-      "state": "passed",
-      "step": null,
-      "site": "v34oigwwyl65wurr7h224rrbkiabxfmlw35h4d3j2nr5ojkzkqcq",
-      "error": null,
-      "warningCount": 0,
-      "person": "lucas@example.com",
-      "platform": "mcp",
-      "createdAt": "2026-12-20T02:24:56.298Z",
-      "queuedAt": "2026-12-20T02:24:56.298Z",
-      "endedAt": "2026-12-20T02:27:58.013Z",
-      "time": "40 min ago",
-      "version": null
-    }
-  ],
+  "builds": [],
   "retryable": true,
-  "commits": [
-    {
-      "commit": "830d959c975284a4aac35638f2c1422cc0223b91",
-      "subject": "A first video: what aula-cloud is for"
-    },
-    {
-      "commit": "af54fa6e2dfa8bb4db19701e5cd9edb5749c0083",
-      "subject": "Narration: each video has its own link"
-    },
-    {
-      "commit": "4ef615473b5322e6056140ea71ac70be2e8faa89",
-      "subject": "Narration: any browser"
-    },
-    {
-      "commit": "a95a676856cacacc5e5fb346b9e732cb981c522e",
-      "subject": "Narration: the browser"
-    },
-    {
-      "commit": "f3ff422a55b37a7ef39e26615a1c945c949b6793",
-      "subject": "Narration: any browser"
-    },
-    {
-      "commit": "ffc7b0dbb89ef303f38bb2c70079b7b0d464e6dc",
-      "subject": "Narration: the browser"
-    },
-    {
-      "commit": "b5d7c6c58e69d6b557a0bd773a6e8b402447036f",
-      "subject": "aula 0.41.0"
-    },
-    {
-      "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
-      "subject": "aula 0.43.0"
-    }
-  ],
+  "commits": [],
+  "commitCount": 8,
   "name": "A first video: what aula-cloud is for",
   "videos": [
     {
@@ -283,7 +230,9 @@
     "aula": "0.43.0",
     "voices": [
       {
-        "videos": ["What is aula-cloud?"],
+        "videos": [
+          "What is aula-cloud?"
+        ],
         "narrator": "aula/george",
         "others": []
       }

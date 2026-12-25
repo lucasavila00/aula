@@ -9,15 +9,15 @@ use super::*;
 
 const APP: &str = "app.test";
 const MEDIA: &str = "media.test";
-pub const STILL: &str = "bonds-0123456789abcdef.png";
+/// The picture of each video: the hash of its bytes, `png`.
+pub const PICTURE: &str = "8f8cbb7dcf46e0bc7d53265749a6c17d116093a6ba95e442764060c76fd4a86c";
 /// What an answer for a stranger who has the key of `bonds` never has: the id and the title of the other video.
 const OTHER: [&str; 2] = ["loans", "How loans work"];
 /// The files of a video in the times `a1`, by the end of their names.
 const PARTS: [&str; 5] = ["sound", "scene", "picture", "words", "thumbnail"];
 
-/// The names of the files of a video whose times are the files `times`. The store has `b2-thumbnail`, and no build names
-/// it.
-pub fn files_of(times: &[&str]) -> Vec<String> {
+/// The names of the files of a video whose times are the files `times`. No video has `b2-thumbnail`.
+fn files_of(times: &[&str]) -> Vec<String> {
     let parts = times.iter().flat_map(|times| PARTS.map(|part| format!("{times}-{part}")));
     let names = times.iter().map(|&times| times.to_owned()).chain(parts);
     names.filter(|name| name != "b2-thumbnail").collect()
@@ -117,11 +117,12 @@ impl Install {
     /// The number of the rows of each table.
     pub async fn rows(&self) -> Vec<(String, i64)> {
         let database = &self.server.database;
-        let tables: Vec<String> =
-            sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
-                .fetch_all(database)
-                .await
-                .unwrap();
+        let tables: Vec<String> = sqlx::query_scalar(
+            "SELECT tablename::TEXT FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
+        )
+        .fetch_all(database)
+        .await
+        .unwrap();
         let mut rows = Vec::new();
         for table in tables {
             let count = format!(r#"SELECT count(*) FROM "{table}""#);
@@ -138,6 +139,8 @@ pub struct Finance {
     project: RepositoryId,
     pub main: String,
     pub draft: String,
+    /// The picture of the videos of the draft.
+    of_draft: String,
 }
 
 impl Finance {
@@ -157,16 +160,14 @@ impl Finance {
         for commit in [&main, &draft] {
             install.gives_site(&project, commit, true).await;
         }
-        let files = &install.server.files;
-        for still in [STILL, "draft-0123456789abcdef.png"] {
-            files.write(&format!("stills/{project}/{still}"), b"png").unwrap();
-        }
-        for times in ["a1", "b2", "c3"] {
-            files.write(&format!("aula-mix/{times}"), b"times").unwrap();
-            for part in PARTS {
-                files.write(&format!("aula-mix/{times}-{part}"), b"sound").unwrap();
-            }
-        }
+        install.stores("png").await;
+        let of_draft = install.stores("the picture of the draft").await;
+        sqlx::query("UPDATE site_videos SET picture = $1 WHERE site = $2")
+            .bind(&of_draft)
+            .bind(&draft[..8])
+            .execute(&install.server.database)
+            .await
+            .unwrap();
 
         let comment = json!({ "address": "finance", "video": "bonds", "commit": main, "back": "/r/finance/bonds/",
             "chapter": "one", "number": 1, "text": "Too fast." });
@@ -174,7 +175,7 @@ impl Finance {
         let thread = json!({ "address": "finance", "branch": "ana/more-bonds", "text": "Say who speaks.",
             "back": "/projects/finance/drafts/ana/more-bonds" });
         assert_eq!(install.act("thread/start", thread).await.0, StatusCode::SEE_OTHER);
-        Self { install, project, main, draft }
+        Self { install, project, main, draft, of_draft }
     }
 
     pub async fn set(&self, visibility: &str) {
@@ -227,8 +228,8 @@ impl Finance {
             "/projects/other".to_owned(),
             "/r/other/bonds/".to_owned(),
             format!("/r/finance/@{draft}/bonds/"),
-            format!("/stills/finance/{STILL}"),
-            "/stills/finance/none.png".to_owned(),
+            format!("/stills/finance/{PICTURE}"),
+            "/stills/finance/none".to_owned(),
         ]);
         closed
     }
@@ -292,7 +293,6 @@ fn paths() -> Vec<String> {
 /// Whether the key of `bonds` opens `path`: the times `a1` and `b2` are of `bonds`, and `c3` is of `loans`.
 fn opens(path: &str) -> bool {
     let times = path.strip_prefix("aula-mix/").and_then(|name| name.get(..2));
-    // No build names it: it can be of another project.
     path != "aula-mix/b2-thumbnail" && matches!(times, Some("a1" | "b2")) || OPEN.contains(&path)
 }
 
@@ -307,66 +307,79 @@ const OPEN: [&str; 6] = [
 ];
 
 impl Install {
+    /// Puts `text` in the bucket as a file of a site, and gives its hash.
+    pub async fn stores(&self, text: &'static str) -> String {
+        let hash = format!("{:x}", Sha256::digest(text));
+        let body = text.as_bytes().to_vec().into();
+        self.server.bucket.put(&format!("files/{hash}"), body).await.unwrap();
+        hash
+    }
+
     /// Gives the site of `commit` its files, and with `bonds` the video of `passed` beside `loans`.
     async fn gives_site(&self, project: &RepositoryId, commit: &str, bonds: bool) {
-        let folder = self.server.settings.builds.join("files");
-        // The store never writes a file again.
-        let change = |key: String, change: &dyn Fn(&mut Value)| {
-            let path = folder.join(key);
-            let mut value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-            change(&mut value);
-            fs::write(&path, value.to_string()).unwrap();
-        };
-        let site = &commit[..8];
-        let copy = |list: &mut Value, title: bool| {
-            let mut loans = list[0].clone();
-            loans["id"] = json!("loans");
-            if title {
-                loans["title"] = json!("How loans work");
-            }
-            let list = list.as_array_mut().unwrap();
-            list.push(loans);
-            if !bonds {
-                list.remove(0);
-            }
-        };
-        let mut tar = String::new();
-        let mut files = serde_json::Map::new();
-        for (path, text) in FILES {
-            let kind = "text/plain; charset=utf-8";
-            let place = json!({ "offset": tar.len(), "size": text.len(), "type": kind });
-            files.insert(path.to_owned(), place);
-            tar.push_str(text);
+        let (site, database) = (&commit[..8], &self.server.database);
+        let loans = r#"
+            INSERT INTO site_videos (site, project, video, place, title, chapters, seconds, page, picture, narrator,
+                voices, aula, player, files)
+              SELECT site, project, 'loans', 1, 'How loans work', chapters, seconds, 'loans/', picture, narrator,
+                voices, aula, '{ "of the player": "loans" }', '{}'
+              FROM site_videos WHERE site = $1"#;
+        sqlx::query(loans).bind(site).execute(database).await.unwrap();
+        if !bonds {
+            let remove = "DELETE FROM site_videos WHERE site = $1 AND video = 'bonds'";
+            sqlx::query(remove).bind(site).execute(database).await.unwrap();
         }
-        change(format!("sites/{site}.json"), &|record| {
-            copy(&mut record["videos"], true);
-            record["videos"].as_array_mut().unwrap().last_mut().unwrap()["page"] = json!("loans/");
-            record["files"] = Value::Object(files.clone());
-            let ids: Vec<_> =
-                record["videos"].as_array().unwrap().iter().map(|one| one["id"].clone()).collect();
-            record["site"]["series"][0]["videos"] = json!(ids);
-        });
+        let ids = if bonds { json!(["bonds", "loans"]) } else { json!(["loans"]) };
+        let list = "UPDATE sites SET playlists = jsonb_set(playlists, '{series,0,videos}', $2) WHERE site = $1";
+        sqlx::query(list).bind(site).bind(&ids).execute(database).await.unwrap();
+        for (video, times) in [("bonds", &["a1", "b2"][..]), ("loans", &["c3"])] {
+            let mut files = serde_json::Map::new();
+            for (path, text) in FILES.iter().filter(|(path, _)| path.starts_with(video)) {
+                let kind = "text/plain; charset=utf-8";
+                let hash = self.stores(text).await;
+                let file = json!({ "hash": hash, "size": text.len(), "type": kind });
+                files.insert((*path).to_owned(), file);
+            }
+            for name in files_of(times) {
+                let hash = self.stores("sound").await;
+                let file = json!({ "hash": hash, "size": 5, "type": "application/octet-stream" });
+                files.insert(format!("aula-mix/{name}"), file);
+            }
+            sqlx::query("UPDATE site_videos SET files = $3 WHERE site = $1 AND video = $2")
+                .bind(site)
+                .bind(video)
+                .bind(Value::Object(files))
+                .execute(database)
+                .await
+                .unwrap();
+        }
+
         let build = BuildId::of(&ProjectId::of(project.clone()), commit, 1);
-        change(format!("builds/{}.json", build.key()), &|result| {
-            result["videos"] = if bonds { json!(["bonds", "loans"]) } else { json!(["loans"]) };
-            copy(&mut result["snapshot"]["videos"], true);
-            result["audio"]["loans"] = json!({
-                "narrator": "nova", "files": files_of(&["c3"]),
-                "starts": { "nova": result["audio"]["bonds"]["starts"]["nova"] },
-                "player": { "of the player": "loans" },
-            });
-        });
+        // The store never writes a file again.
+        let result = format!("files/builds/{}.json", build.key());
+        let result = self.server.settings.builds.join(result);
+        let mut value: Value = serde_json::from_slice(&fs::read(&result).unwrap()).unwrap();
+        value["videos"] = ids;
+        let videos = value["snapshot"]["videos"].as_array_mut().unwrap();
+        let mut copy = videos[0].clone();
+        copy["id"] = json!("loans");
+        copy["title"] = json!("How loans work");
+        videos.push(copy);
+        if !bonds {
+            videos.remove(0);
+        }
+        let nova = value["audio"]["bonds"]["starts"]["nova"].clone();
+        value["audio"]["loans"] = json!({ "narrator": "nova", "starts": { "nova": nova } });
+        fs::write(&result, value.to_string()).unwrap();
         let end = self.server.files.result(&build).unwrap().unwrap().end;
         let mut database = self.server.database.acquire().await.unwrap();
         make_keys(&mut database, &ProjectId::of(project.clone()), &end).await.unwrap();
-        self.server.files.write(&format!("sites/{site}.tar"), tar.as_bytes()).unwrap();
-        let npm = [
+        for (key, text) in [
             ("npm/1.9.0/index-01234567.js", "player"),
             ("npm/1.9.0.json", r#"{"lite":"lite-01234567.html"}"#),
             ("npm/1.9.0/lite-01234567.html", "<html><head><title>aula</title></head></html>"),
-        ];
-        for (key, text) in npm {
-            self.server.files.write(key, text.as_bytes()).unwrap();
+        ] {
+            self.server.bucket.put(key, text.as_bytes().to_vec().into()).await.unwrap();
         }
     }
 
@@ -661,7 +674,7 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     let finance = Finance::new().await;
     let install = &finance.install;
     let (project, playlist) = ("/projects/finance", "/projects/finance/playlists/money");
-    let still = format!("/stills/finance/{STILL}");
+    let still = format!("/stills/finance/{PICTURE}");
     let listed = [project, playlist, &still];
     assert_eq!(install.page(project).await.1["project"]["share"], json!(null));
     finance.set("public-listed").await;
@@ -711,10 +724,10 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
 
     // The picture of the published version opens, and that of the draft does not. All else is closed.
     assert_eq!(install.read(&still).await.body, "png");
-    let none = "/stills/finance/none.png";
+    let none = "/stills/finance/none";
     let missing = install.read(none).await;
     assert_eq!(missing.status, StatusCode::NOT_FOUND);
-    assert_eq!(install.read("/stills/finance/draft-0123456789abcdef.png").await, missing);
+    assert_eq!(install.read(&format!("/stills/finance/{}", finance.of_draft)).await, missing);
     let missing = install.read("/projects/finance/playlists/none").await;
     assert_eq!(missing.status, StatusCode::NOT_FOUND);
     for path in finance.closed() {
@@ -780,10 +793,10 @@ impl Finance {
         let build = BuildId::of(&id, &self.main, 1);
         sqlx::query(
             r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at)
-               SELECT ?, ?, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at FROM builds WHERE id = ?"#,
+               SELECT $1, $2, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at FROM builds WHERE id = $3"#,
         )
         .bind(&build)
-        .bind(&id)
+        .bind(id.key())
         .bind(&from)
         .execute(&install.server.database)
         .await

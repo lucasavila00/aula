@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use aula_cloud_build::text;
 use aula_cloud_contract::{
-    BuildErrors, BuildState, BuildWarnings, Comment, DoneBy, DraftThreads, FilePath, GIT,
+    BuildErrors, BuildState, BuildWarnings, Comment, DoneBy, DraftThreads, FilePath, GIT, MCP,
     ProjectComments, Visibility,
 };
 use aula_contract::ChangeState;
@@ -17,7 +17,7 @@ use aula_diagnostic::plural;
 use aula_git_server::{CommitId, DraftState, Version, remote};
 use aula_site::catalog;
 use axum::http::request::Parts;
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
     ListResourcesResult, ListToolsResult, MetaObject, PaginatedRequestParams,
@@ -45,7 +45,7 @@ use crate::server::Server;
 use crate::sign_in::Person;
 use crate::stored::{BuildResult, End, Said, StepTime};
 use crate::threads::Write;
-use crate::{builds, card};
+use crate::{builds, card, limits};
 
 const ADDRESS_RULE: &str =
     "An address has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
@@ -59,6 +59,7 @@ pub fn service(server: Arc<Server>) -> Service {
     let port = app.port_or_known_default().unwrap_or_default();
     let config = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
+        .with_max_request_body_bytes(MCP.most())
         .with_allowed_hosts([server.settings.app.host.clone()])
         // A page of another site cannot call the tools: the MCP specification asks for this check.
         .with_allowed_origins([format!(
@@ -300,6 +301,16 @@ impl ServerHandler for Tools {
         let person = context.extensions.get::<Parts>().and_then(|parts| parts.extensions.get());
         let person: &Person =
             person.ok_or_else(|| ErrorData::internal_error("the call has no person", None))?;
+        let failed = |failure: Failure| {
+            eprintln!("aula-cloud error: the tool {}: {failure}", call.name);
+            ErrorData::internal_error(failure.says().1, None)
+        };
+        let text = |text: String| vec![ContentBlock::text(text)];
+        if let Err(reason) =
+            limits::count(&self.server, person, &call.name).await.map_err(failed)?
+        {
+            return Ok(CallToolResult::error(text(reason)).into());
+        }
         let input = call.arguments.unwrap_or_default();
         let mut data = None;
         let answer = match &*call.name {
@@ -365,12 +376,7 @@ impl ServerHandler for Tools {
                 return Err(ErrorData::invalid_params(format!("Tool {other} not found"), None));
             }
         };
-        let answer = answer.map_err(|failure| {
-            eprintln!("aula-cloud error: the tool {}: {failure}", call.name);
-            ErrorData::internal_error("aula-cloud failed: its log has the error", None)
-        })?;
-        let text = |text: String| vec![ContentBlock::text(text)];
-        Ok(match answer {
+        Ok(match answer.map_err(failed)? {
             Ok(message) => {
                 let mut result = CallToolResult::success(text(message));
                 result.structured_content = data;
@@ -963,8 +969,7 @@ fn building(build: &Build) -> String {
         BuildState::Queued => "in the queue",
         _ => build.step.as_deref().unwrap_or("starting"),
     };
-    let since = DateTime::parse_from_rfc3339(&build.created_at)
-        .map_or(0, |at| Utc::now().signed_duration_since(at).num_seconds());
+    let since = Utc::now().signed_duration_since(build.created_at).num_seconds();
     format!("building: {doing}, {since} s")
 }
 

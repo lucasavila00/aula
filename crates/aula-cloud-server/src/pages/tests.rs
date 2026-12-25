@@ -16,6 +16,8 @@ use tower::ServiceExt as _;
 use url::Url;
 
 use crate::activity::Actor;
+use crate::bucket::tests::{TestBucket, key, place};
+use crate::database::tests::{Databases, password};
 use crate::pages::view::Project;
 use crate::people::PersonId;
 use crate::projects::{Address, Owner, ProjectId, Unarchived};
@@ -31,11 +33,13 @@ mod faults;
 mod routes;
 mod strangers;
 
-use strangers::files_of;
+use strangers::PICTURE;
 
 pub struct Install {
     pub server: Arc<Server>,
     folder: TempDir,
+    _databases: Databases,
+    _bucket: TestBucket,
 }
 
 const ANA: &str = "ana@example.com";
@@ -54,6 +58,7 @@ impl Install {
     /// An install whose settings `change` changed.
     pub async fn with(change: impl FnOnce(&mut Settings)) -> Self {
         let folder = tempfile::tempdir().unwrap();
+        let (databases, bucket) = (Databases::new().await, TestBucket::new().await);
         let origin = |url: &str| Origin {
             url: url.to_owned(),
             host: url.strip_prefix("http://").unwrap().to_owned(),
@@ -63,7 +68,7 @@ impl Install {
         fs::create_dir(folder.path().join("work")).unwrap();
         let app = origin("http://app.test");
         let web_app = WebApp {
-            folder: folder.path().join("app"),
+            folder: folder.path().to_owned(),
             version: "1.10.0".to_owned(),
             commit: "f".repeat(40),
             document: "<html><!--head--><!--page--></html>".to_owned(),
@@ -78,10 +83,13 @@ impl Install {
             client_id: "aula".to_owned(),
             client_secret: "secret".to_owned(),
             forced_admin: ANA.to_owned(),
-            database: data.join("aula-cloud.sqlite"),
+            database: databases.url("054"),
+            database_password: password(),
             repositories: data.join("repositories"),
             data,
             builds,
+            s3: place(&bucket.0),
+            s3_key: key(),
             language: "en".to_owned(),
             speech: Url::parse("http://speech.test").unwrap(),
             limits: Limits {
@@ -94,7 +102,7 @@ impl Install {
         };
         change(&mut settings);
         let server = Server::open(settings, web_app).await.unwrap();
-        let install = Self { server, folder };
+        let install = Self { server, folder, _databases: databases, _bucket: bucket };
         install.sign_in("ana").await;
         install
     }
@@ -111,7 +119,7 @@ impl Install {
             "INSERT INTO people (id, subject, email)
                VALUES ('{name}', '{name}', '{name}@example.com') ON CONFLICT DO NOTHING;
              INSERT INTO sign_ins (person, upstream, confirmed_at, cookie)
-               VALUES ('{name}', '', 9000000000, '{id}');"
+               VALUES ('{name}', '', '2255-01-01', '{id}');"
         );
         let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
         rows.execute(&self.server.database).await.unwrap();
@@ -124,12 +132,13 @@ impl Install {
             let rows = format!(
                 r#"INSERT INTO people (id, subject, email)
                      VALUES ('{name}', '{name}', '{name}@example.com') ON CONFLICT DO NOTHING;
-                   INSERT INTO sign_ins (id, person, upstream, confirmed_at)
-                     VALUES ({sign_in}, '{name}', '', 9000000000);
+                   INSERT INTO sign_ins (id, person, upstream, confirmed_at) OVERRIDING SYSTEM VALUE
+                     VALUES ({sign_in}, '{name}', '', '2255-01-01');
                    INSERT INTO oauth_grants (id, client, redirect_uri, scope, code_challenge, code, code_used, code_ends)
-                     VALUES ({sign_in}, 'chat', '', '', '', '{name}', 1, 0);
+                     VALUES ({sign_in}, 'chat', '', '', '', '{name}', TRUE, 'epoch');
+                   ALTER TABLE sign_ins ALTER id RESTART WITH 4;
                    INSERT INTO oauth_tokens (id, "grant", expires_at)
-                     VALUES ('{id}', {sign_in}, 9000000000);"#
+                     VALUES ('{id}', {sign_in}, '2255-01-01');"#
             );
             let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
             rows.execute(&self.server.database).await.unwrap();
@@ -193,14 +202,13 @@ impl Install {
         let id = BuildId::of(&project, commit, 1);
         sqlx::query(
             r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at)
-               VALUES (?, ?, ?, ?, 1, 'passed', ?, 'ana', 'mcp', ?, ?)"#,
+               VALUES ($1, $2, $3, $4, 1, 'passed', $5, 'ana', 'mcp', $6::TIMESTAMPTZ, $6::TIMESTAMPTZ)"#,
         )
         .bind(&id)
-        .bind(&project)
+        .bind(project.key())
         .bind(branch)
         .bind(commit)
         .bind(site)
-        .bind(at)
         .bind(at)
         .execute(&self.server.database)
         .await
@@ -222,16 +230,10 @@ impl Install {
             })
         };
         let starts = json!({ "nova": starts(1.0), "dora": starts(0.5) });
-        let video = json!({
-            "id": "bonds", "title": "Bonds", "description": null, "chapters": count,
-            "page": "bonds/", "thumbnail": "bonds-0123456789abcdef.png",
-            "narrator": "nova", "prebuiltVoices": ["nova", "dora"],
-        });
         let result = json!({
             "state": "passed", "site": site, "videos": ["bonds"],
             "audio": { "bonds": {
-                "narrator": "nova", "files": files_of(&["a1", "b2"]), "starts": starts,
-                "player": { "of the player": "bonds" },
+                "narrator": "nova", "starts": starts,
             } },
             "snapshot": { "aula": "1.9.0", "videos": [
                 { "id": "bonds", "title": "Bonds", "head": "h", "titleSeconds": 2.5, "chapters": chapters },
@@ -239,24 +241,39 @@ impl Install {
             "warnings": [],
             "steps": [{ "step": "aula check", "ms": 12.5 }],
         });
-        let record = json!({
-            "aula": "1.9.0", "videos": [video], "files": {},
-            "site": { "root": "series", "series": [
-                { "id": "money", "title": "Money", "description": "On money.", "videos": ["bonds"] },
-                { "id": "empty", "title": "Empty", "description": null, "videos": [] },
-            ] },
-        });
-        let write = |key: String, value: Value| {
-            self.server.files.write(&key, value.to_string().as_bytes()).unwrap();
-        };
+        let playlists = json!({ "root": "series", "series": [
+            { "id": "money", "title": "Money", "description": "On money.", "videos": ["bonds"] },
+            { "id": "empty", "title": "Empty", "description": null, "videos": [] },
+        ] });
+        sqlx::query("INSERT INTO sites (site, project, playlists) VALUES ($1, $2, $3)")
+            .bind(site)
+            .bind(project.key())
+            .bind(playlists)
+            .execute(&self.server.database)
+            .await
+            .unwrap();
+        sqlx::query(
+            r#"INSERT INTO site_videos (site, project, video, place, title, chapters, seconds, page, picture, narrator,
+                 voices, aula, player, files)
+               VALUES ($1, $2, 'bonds', 0, 'Bonds', $3, $4, 'bonds/', $5, 'nova', '{nova,dora}', '1.9.0',
+                 '{ "of the player": "bonds" }', '{}')"#,
+        )
+        .bind(site)
+        .bind(project.key())
+        .bind(i64::try_from(count).unwrap())
+        .bind(result["audio"]["bonds"]["starts"]["nova"]["end"].as_f64())
+        .bind(PICTURE)
+        .execute(&self.server.database)
+        .await
+        .unwrap();
         if branch == "main" {
             // As the end of a build of `main` does.
             let end = serde_json::from_value::<BuildResult>(result.clone()).unwrap().end;
             let mut database = self.server.database.acquire().await.unwrap();
             make_keys(&mut database, &project, &end).await.unwrap();
         }
-        write(format!("builds/{}.json", id.key()), result);
-        write(format!("sites/{site}.json"), record);
+        let key = format!("builds/{}.json", id.key());
+        self.server.files.write(&key, result.to_string().as_bytes()).unwrap();
     }
 
     async fn send(&self, path: &str, headers: &[(&str, &str)]) -> Response<Body> {
@@ -416,7 +433,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let video = json!({
         "video": "bonds", "title": "Bonds", "description": null, "chapters": 1,
         "link": "http://app.test/r/finance/bonds/",
-        "still": "/stills/finance/bonds-0123456789abcdef.png", "lostComments": 0,
+        "still": format!("/stills/finance/{PICTURE}"), "lostComments": 0,
     });
     let series = json!([
         { "title": "Money", "link": "/projects/finance/playlists/money", "videos": [video] },
@@ -450,7 +467,10 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(component, "Branch");
     let base = json!({ "kind": "version", "number": 1, "commit": main });
     assert_eq!((&props["base"], &props["author"]), (&base, &json!(ANA)));
-    assert_eq!(props["commits"], json!([{ "commit": second, "subject": "second" }]));
+    assert_eq!(
+        json!([props["commits"], props["commitCount"], props["builds"]]),
+        json!([[], 1, []])
+    );
     assert_eq!(props["videos"][0]["main"], "http://app.test/r/finance/bonds/");
     // The title card is in the times.
     assert_eq!(props["current"]["videos"][0]["seconds"], 11.5);
@@ -609,14 +629,10 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(install.send(&raw, &[]).await.status(), StatusCode::UNAUTHORIZED);
 
     // The pictures.
-    install
-        .server
-        .files
-        .write(&format!("stills/{finance}/bonds-0123456789abcdef.png"), b"png")
-        .unwrap();
-    let still = "/stills/finance/bonds-0123456789abcdef.png";
-    assert_eq!(install.get(still).await, (StatusCode::OK, b"png".to_vec()));
-    assert_eq!(install.get("/stills/finance/none.png").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(install.stores("png").await, PICTURE);
+    let still = format!("/stills/finance/{PICTURE}");
+    assert_eq!(install.get(&still).await, (StatusCode::OK, b"png".to_vec()));
+    assert_eq!(install.get("/stills/finance/none").await.0, StatusCode::NOT_FOUND);
 
     // With no session, the browser signs in and comes back.
     let answer = install.send("/projects/finance?a=b", &[]).await;
@@ -639,7 +655,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let build = |id: &str| format!("/projects/finance/builds/{id}/1");
     for code_mode in [false, true] {
         if code_mode {
-            install.sql("UPDATE people SET code_mode = 1").await;
+            install.sql("UPDATE people SET code_mode = TRUE").await;
         }
         let below = |regular| if code_mode { &builds } else { regular };
         for (path, up) in [
@@ -663,6 +679,29 @@ async fn a_project_with_a_version_and_a_draft() {
     let props = install.page(&build(&second)).await.1;
     let newest = json!({ "commit": third, "n": 1, "state": "passed", "subject": "third" });
     assert_eq!(props["newest"], newest);
+    // The commits and the builds of a draft and of a version.
+    let shown = |props: &Value| {
+        let of = |rows: &str, field: &str| -> Vec<_> {
+            props[rows].as_array().unwrap().iter().map(|row| row[field].clone()).collect()
+        };
+        json!([of("commits", "hash"), of("builds", "commit"), of("builds", "n")])
+    };
+    // A retry of `second` that failed: it is newer than the build of `third`.
+    install
+        .sql(
+            r#"INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at, ended_at)
+               SELECT replace(id, '/1', '/2'), project, branch, "commit", 2, 'failed', 'ana', 'web',
+                      '2026-12-04T11:00:00.000Z', '2026-12-04T11:00:00.000Z'
+               FROM builds WHERE branch = 'ana/more-bonds' AND created_at < '2026-12-04T10:00:00.000Z'"#,
+        )
+        .await;
+    let props = install.page("/projects/finance/drafts/ana/more-bonds").await.1;
+    assert_eq!(shown(&props), json!([[third, second], [second, third, second], [2, 1, 1]]));
+    assert_eq!(props["commitCount"], 2);
+    let props = install.page("/projects/finance/drafts/ana/bonds").await.1;
+    assert_eq!(shown(&props), json!([[first], [], []]));
+    let props = install.page("/projects/finance/history/1").await.1;
+    assert_eq!(shown(&props), json!([[first], [main], [1]]));
 
     // An archived project is gone.
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;
@@ -895,12 +934,12 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
 
     // A server that stops after git moved main: the next start gives main its build and closes the comment.
     install
-        .sql("DELETE FROM builds WHERE rowid = (SELECT MAX(rowid) FROM builds WHERE branch = 'main')")
+        .sql("DELETE FROM builds WHERE id = (SELECT id FROM builds WHERE branch = 'main' ORDER BY created_at DESC LIMIT 1)")
         .await;
     install.sql("UPDATE comments SET closed_at = NULL, closed_in = NULL").await;
     install.server.follow_lost().await.unwrap();
     let closed: Vec<(String, Option<String>)> =
-        sqlx::query_as("SELECT id, closed_by FROM comments WHERE closed_in = ?")
+        sqlx::query_as("SELECT id, closed_by FROM comments WHERE closed_in = $1")
             .bind(&main)
             .fetch_all(&install.server.database)
             .await
@@ -1771,7 +1810,7 @@ async fn the_addresses_of_a_project() {
     // Back to the first address: no new row, and the other one stays.
     assert_eq!(rename("money-course", "finance", "/").await, (SEE, json!("/")));
     let rows: Vec<(String, bool)> = sqlx::query_as(
-        "SELECT address, main FROM project_addresses WHERE project = ? ORDER BY address",
+        "SELECT address, main FROM project_addresses WHERE project = $1 ORDER BY address",
     )
     .bind(finance.as_str())
     .fetch_all(&install.server.database)
@@ -1930,9 +1969,7 @@ async fn the_health_of_the_server() {
     for host in ["10.1.2.3:8787", "app.test", "media.test"] {
         assert_eq!(health(host).await, StatusCode::OK);
     }
-    // The volume `data` is gone.
-    let data = &install.server.settings.data;
-    fs::rename(data, install.folder.path().join("gone")).unwrap();
+    install.server.database.close().await;
     assert_eq!(health("10.1.2.3:8787").await, StatusCode::SERVICE_UNAVAILABLE);
 }
 

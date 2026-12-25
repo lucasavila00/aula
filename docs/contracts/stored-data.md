@@ -1,6 +1,6 @@
 # Contract: aula-cloud stored data
 
-An aula-cloud install stores its data in two volumes: `data` and `builds`. Before aula v1, a new release can need a reset of the two ([ADR 27](../adr/27-cloud-reset-before-v1.md)).
+An aula-cloud install stores its data in a Postgres database, in an S3 bucket and in two volumes, `data` and `builds`. Before aula v1, a new release can need a reset ([ADR 27](../adr/27-cloud-reset-before-v1.md)).
 
 ## Terms
 
@@ -14,27 +14,30 @@ An aula-cloud install stores its data in two volumes: `data` and `builds`. Befor
 | `<aula version>` | The version of the aula CLI that made a site. It is the id of the player of the site. | `0.46.0` |
 | `<path>` | The path of a player file in `aula-npm/`. | `assets/index-3f9a1c2b.js` |
 | `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
-| `<hash>` | The name of the speech of one sentence: 64 lowercase hexadecimal characters. | `0a7f…` |
+| `<hash>` | The SHA-256 of the bytes of a file: 64 lowercase hexadecimal characters. | `0a7f…` |
+| `<speech>` | The name of the speech of one sentence: 64 lowercase hexadecimal characters. | `77c1…` |
 | `<video>` | The id of a video. | `first-week` |
-| `<thumbnail>` | The name of a thumbnail: `<video>-<8 hex digits>.png`. The digits are the first 8 of the SHA-256 of the PNG. | `first-week-3f9a1c2b.png` |
 | `<draft>` | The name of a draft branch (`docs/contracts/git.md`). | `ana-intro-1219` |
 
 ## The places
 
-`<databaseFileName>` and `<repositoriesFolderName>` are settings: two names in `data`, for example `aula-cloud-053.sqlite` and `repositories-053`. A reset is new names and an empty `builds`. The data of the old names then stays in `data`.
+The name of the database is the end of the setting `database`, for example `aula-cloud-054`. `<repositoriesFolderName>` is a setting too: a name in `data`, for example `repositories-054`. A reset is new names and an empty `builds`. The data of the old names then stays in Postgres and in `data`. The bucket stays: no name in it depends on the database.
+
+The bucket has [the files that the viewers load](#the-bucket). The volumes have the rest:
 
 | Volume | Path | What it keeps | Can it be emptied? |
 | --- | --- | --- | --- |
-| `data` | `<databaseFileName>` | The database. | No. |
 | `data` | `<repositoriesFolderName>/<project>.git` | The git repository of each project, with the [refs and published commits](git.md). | No. |
 | `data` | `aula-cloud.lock` | Nothing: the server that runs has the lock of this file. | When the server is stopped. |
-| `builds` | `files/<key>` | [The files](#the-files): the results of the builds, the sites, the players, the copies of CDN files, and the speech. | A new build makes them again. Until then, no video plays. |
+| `builds` | `files/<key>` | [The files](#the-files): the results and the logs of the builds, and the speech. | A new build makes them again. Until then, no video plays. |
 | `builds` | `programs/aula-<aula version>` | The aula program of each version that a repository pins. | Yes. A build gets it again. |
 | `builds` | `tmp/` | The files that are being written, and the work folder of each build. | When the server is stopped. |
 
 ## The database
 
-The database is SQLite. The file `crates/aula-cloud-server/migrations/0001_tables.sql` makes its tables ([the rule for a change](../adr/46-cloud-server.md#the-migrations)).
+The database is Postgres 18. The file `crates/aula-cloud-server/migrations/0001_tables.sql` makes its tables ([the rule for a change](../adr/46-cloud-server.md#the-migrations)).
+
+A time is a `TIMESTAMPTZ`. A `BIGINT` primary key gets its value from the database (`GENERATED ALWAYS AS IDENTITY`).
 
 From aula v1, a text that a column has never changes: for example the values of `state` and of `visibility`. A column can get a new value.
 
@@ -46,12 +49,13 @@ One row for each person who signed in one time or more. A row is never deleted. 
 | --- | --- | --- | --- |
 | `id` | `TEXT`, primary key | No | A UUID. It never changes. |
 | `subject` | `TEXT`, unique | No | The subject from the identity provider: its id of the person. |
+| `created_at` | `TIMESTAMPTZ` | No | The time of the first sign-in. |
 | `email` | `TEXT` | No | The email of the person, in lower case. Each sign-in writes the one that the provider gives. |
 | `level` | `TEXT` | No | `write` or `admin` ([ADR 65](../adr/65-two-access-levels.md)). A new row has `write`. It does not count for the person of `FORCED_ADMIN_EMAIL`, who is always an admin. |
 | `level_by` | `TEXT`, foreign key of `people` | Yes | The admin who set the level. It is null when nobody changed the level. |
-| `level_at` | `TEXT` | Yes | The time of that change, ISO 8601. It is null when nobody changed the level. |
-| `code_mode` | `INTEGER` | No | `1`: the person turned on code mode in the web app. `0`: off. |
-| `show_archived` | `INTEGER` | No | `1`: the person turned on **Show archived projects** in the web app. `0`: off. It counts only for an admin. |
+| `level_at` | `TIMESTAMPTZ` | Yes | The time of that change. It is null when nobody changed the level. |
+| `code_mode` | `BOOLEAN` | No | `true`: the person turned on code mode in the web app. `false`: off. |
+| `show_archived` | `BOOLEAN` | No | `true`: the person turned on **Show archived projects** in the web app. `false`: off. It counts only for an admin. |
 
 ### `projects`
 
@@ -62,10 +66,10 @@ One row for each project. The list of the projects comes from this table.
 | `id` | `TEXT`, primary key | No | `<project>` |
 | `name` | `TEXT` | No | The name that people read. |
 | `archived_by` | `TEXT`, foreign key of `people` | Yes | The person who archived the project. It is null when the project is not archived. |
-| `archived_at` | `TEXT` | Yes | The time of the archive, ISO 8601. It is null when the project is not archived. |
+| `archived_at` | `TIMESTAMPTZ` | Yes | The time of the archive. It is null when the project is not archived. |
 | `visibility` | `TEXT` | No | `private`: only a signed-in person can watch. `public-unlisted`: anyone with the link of a published video can. `public-listed`: anyone can, and the pages of the project list the videos ([ADR 25](../adr/25-cloud-visibility.md#a-public-project)). |
 | `visibility_by` | `TEXT`, foreign key of `people` | Yes | The admin who set the visibility. It is null when nobody changed the visibility. |
-| `visibility_at` | `TEXT` | Yes | The time of that change, ISO 8601. It is null when nobody changed the visibility. |
+| `visibility_at` | `TIMESTAMPTZ` | Yes | The time of that change. It is null when nobody changed the visibility. |
 
 ### `video_keys`
 
@@ -85,7 +89,7 @@ One row for each address of a project. A row is never deleted.
 | --- | --- | --- | --- |
 | `address` | `TEXT`, primary key | No | `<address>`. The primary key gives an address to one project only. |
 | `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
-| `main` | `INTEGER` | No | `1`: the main address of the project. `0`: another address. |
+| `main` | `BOOLEAN` | No | `true`: the main address of the project. `false`: another address. |
 
 The unique index `project_addresses_main` has `project` where `main` is 1: a project has one main address.
 
@@ -95,8 +99,8 @@ One row for each action of a person or an agent in a project: a push, a publish,
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `id` | `INTEGER`, primary key | No | The order of the actions. A higher id is a newer action. |
-| `at` | `TEXT` | No | The time of the action, ISO 8601. |
+| `id` | `BIGINT`, primary key | No | The order of the actions. A higher id is a newer action. |
+| `at` | `TIMESTAMPTZ` | No | The time of the action. |
 | `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool. A push is `mcp`: its token comes from the tool `remote`. |
 | `action` | `TEXT` | No | An [`Action`](../../crates/aula-cloud-server/src/activity.rs), serde JSON, with the names of the time of the action. |
@@ -110,25 +114,25 @@ One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `id` | `TEXT`, primary key | No | `<build id>` |
-| `project` | `TEXT` | No | `<project>` |
+| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
 | `branch` | `TEXT` | No | The branch of the commit: `main` or a draft. |
 | `"commit"` | `TEXT` | No | `<commit>` |
-| `n` | `INTEGER` | No | `<n>` of the build id. |
+| `n` | `BIGINT` | No | `<n>` of the build id. |
 | `state` | `TEXT` | No | A `BuildState` (see [The build states](#the-build-states)). |
 | `step` | `TEXT` | Yes | What a running build does, for example `npm ci`, or did when it failed or stopped. |
 | `site` | `TEXT` | Yes | `<site id>` of a passed build. It is the link of the commit. |
 | `error` | `TEXT` | Yes | The first line of the first error of a build that did not pass. |
-| `warnings` | `INTEGER` | No | The number of the warnings of the check. The result file has their texts. |
+| `warnings` | `BIGINT` | No | The number of the warnings of the check. The result file has their texts. |
 | `pushed_by` | `TEXT`, foreign key of `people` | No | The person who pushed, retried or published. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool, or pushed. |
-| `created_at` | `TEXT` | No | The time of the row, ISO 8601. For a push, it is the time of the push. |
-| `queued_at` | `TEXT` | Yes | The time when the build went in the queue, ISO 8601. It is null for a refused build, and for a publish, which has no run. |
-| `started_at` | `TEXT` | Yes | The time when the build got a place to run, ISO 8601. |
-| `ended_at` | `TEXT` | Yes | The time when the build ended, ISO 8601. |
+| `created_at` | `TIMESTAMPTZ` | No | The time of the row. For a push, it is the time of the push. |
+| `queued_at` | `TIMESTAMPTZ` | Yes | The time when the build went in the queue. It is null for a refused build, and for a publish, which has no run. |
+| `started_at` | `TIMESTAMPTZ` | Yes | The time when the build got a place to run. |
+| `ended_at` | `TIMESTAMPTZ` | Yes | The time when the build ended. |
 | `lock_token` | `TEXT` | Yes | [The lock](../adr/39-cloud-build-states.md#the-lock) of a running build: a random token of the task that took it. An ended build keeps its last one. |
-| `lock_until` | `TEXT` | Yes | The time when the lock expires, ISO 8601. |
-| `stalled` | `INTEGER` | No | How many builds before this one, for the same request, lost their lock: 0 or 1. |
-| `moved_at` | `TEXT` | Yes | The time when the server put the build at the top of the queue, after a lost lock or a stop of the server, ISO 8601. When it is null, `queued_at` gives the place. |
+| `lock_until` | `TIMESTAMPTZ` | Yes | The time when the lock expires. |
+| `stalled` | `BIGINT` | No | How many builds before this one, for the same request, lost their lock: 0 or 1. |
+| `moved_at` | `TIMESTAMPTZ` | Yes | The time when the server put the build at the top of the queue, after a lost lock or a stop of the server. When it is null, `queued_at` gives the place. |
 
 The number `n` is unique for each project and commit.
 
@@ -139,13 +143,55 @@ The number `n` is unique for each project and commit.
 | `builds_pushed_by_queued_at` | `pushed_by`, `queued_at` | No |
 | `builds_site` | `site` | No |
 
+### `sites`
+
+One row for each site that a build made. The transaction that ends the build as `passed` writes it with the rows of `site_videos`, after all the files are in the bucket. A row never changes.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `site` | `TEXT`, primary key | No | `<site id>` |
+| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
+| `playlists` | `JSONB` | No | A [`BuildSite`](../../crates/aula-contract/src/lib.rs): what the root of the site is, and its playlists. |
+
+### `site_videos`
+
+One row for each video of a site: what a viewer loads. A row never changes.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `site` | `TEXT`, foreign key of `sites` | No | `<site id>` |
+| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
+| `video` | `TEXT` | No | `<video>` |
+| `place` | `BIGINT` | No | The place of the video in the site. The first is 0. |
+| `title` | `TEXT` | No | The title. |
+| `description` | `TEXT` | Yes | The description. It is null when the video has none. |
+| `chapters` | `BIGINT` | No | The number of the chapters. |
+| `seconds` | `DOUBLE PRECISION` | No | The length with the first narrator. |
+| `page` | `TEXT` | No | The path of the page of the video in the site. |
+| `picture` | `TEXT` | No | The `<hash>` of the picture, a PNG. |
+| `narrator` | `TEXT` | No | The first narrator. |
+| `voices` | `TEXT[]` | No | Each voice that has its audio. |
+| `aula` | `TEXT` | No | `<aula version>` |
+| `player` | `JSONB` | No | What the player reads of the video through `aula-host.json`. The server keeps it as the CLI wrote it, and does not read it. |
+| `files` | `JSONB` | No | The files of the video, by their path in the site: its folder, and its files in `aula-mix/`. |
+
+The primary key is (`site`, `video`). Index `site_videos_project_picture` on `project`, `picture`.
+
+An item of `files` is a [`StoredFile`](../../crates/aula-cloud-server/src/sites.rs):
+
+```json
+{ "first-week/index.html": { "hash": "5d1c…", "size": 8120, "type": "text/html; charset=utf-8" } }
+```
+
+From aula v1, `BuildSite` and `StoredFile` get only new fields that can be absent.
+
 ### `drafts`
 
 The name of a draft that people read, and who closed it. A draft with no row has its branch as its name.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `project` | `TEXT` | No | `<project>` |
+| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
 | `branch` | `TEXT` | No | `<draft>` |
 | `name` | `TEXT` | No | The name of the draft. |
 | `closed_by` | `TEXT`, foreign key of `people` | Yes | The person of the last close. It is null when nobody closed the draft. It counts only while the draft is closed: [git](git.md) says if it is, and since when. |
@@ -162,18 +208,18 @@ One row for each comment on a video. A row is never deleted.
 | `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
 | `video` | `TEXT` | No | `<video>` |
 | `chapter` | `TEXT` | No | The id of the chapter. |
-| `number` | `INTEGER` | No | The number of the sentence in its chapter. The first is 1. |
+| `number` | `BIGINT` | No | The number of the sentence in its chapter. The first is 1. |
 | `sentence` | `TEXT` | No | The sentence that the narrator said: one paragraph of the snapshot. |
 | `"commit"` | `TEXT` | No | The `<commit>` that the person watched: a published version. |
 | `text` | `TEXT` | No | What the person wrote. |
 | `created_by` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person wrote it on a page. `mcp`: their agent wrote it with a tool. |
-| `created_at` | `TEXT` | No | The time of the comment, ISO 8601. |
+| `created_at` | `TIMESTAMPTZ` | No | The time of the comment. |
 | `closed_by` | `TEXT`, foreign key of `people` | Yes | The person who closed it. It is null when a publish closed it. |
 | `closed_text` | `TEXT` | Yes | Why the person closed it: their answer to the comment. It is null when a publish closed it, because the draft is then the answer. |
 | `closed_in` | `TEXT` | Yes | The commit of `main` of the version that closed it. It is null when a person closed it. |
-| `closed_at` | `TEXT` | Yes | The time of the close, ISO 8601. It is null while the comment is open. |
-| `archived_at` | `TEXT` | Yes | The time when an agent took back the comment that it wrote ([ADR 55](../adr/55-an-agent-can-undo-only-its-own-action.md)), ISO 8601. No page and no tool then shows the comment. It is null for each other comment. |
+| `closed_at` | `TIMESTAMPTZ` | Yes | The time of the close. It is null while the comment is open. |
+| `archived_at` | `TIMESTAMPTZ` | Yes | The time when an agent took back the comment that it wrote ([ADR 55](../adr/55-an-agent-can-undo-only-its-own-action.md)). No page and no tool then shows the comment. It is null for each other comment. |
 
 Index `comments_open` on `project`, for the rows where `closed_at` and `archived_at` are null.
 
@@ -189,7 +235,7 @@ One row for each comment in the list of a draft. Only the MCP tool `fixes` chang
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `project` | `TEXT` | No | `<project>` |
+| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
 | `branch` | `TEXT` | No | `<draft>` |
 | `comment` | `TEXT`, foreign key of `comments` | No | The id of the comment. |
 
@@ -204,8 +250,8 @@ One row for each thread of a draft: what a person wrote about the draft, and the
 | `id` | `TEXT`, primary key | No | A UUID. It never changes. Code mode shows its first 8 characters: `#3f2a91c4`. |
 | `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
 | `branch` | `TEXT` | No | `<draft>` |
-| `open` | `INTEGER` | No | `1`: the thread is open. `0`: it is closed. It is what the last message of the thread with a `did` says. |
-| `archived_at` | `TEXT` | Yes | The time when an agent took back the thread that it wrote ([ADR 55](../adr/55-an-agent-can-undo-only-its-own-action.md)), ISO 8601. The thread then stops no publish and takes no message. It is null for each other thread. |
+| `open` | `BOOLEAN` | No | `true`: the thread is open. `false`: it is closed. It is what the last message of the thread with a `did` says. |
+| `archived_at` | `TIMESTAMPTZ` | Yes | The time when an agent took back the thread that it wrote ([ADR 55](../adr/55-an-agent-can-undo-only-its-own-action.md)). The thread then stops no publish and takes no message. It is null for each other thread. |
 
 Index `draft_threads_draft` on `project`, `branch`.
 
@@ -215,11 +261,11 @@ One row for each message of a thread. The first message of a thread starts it. A
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `id` | `INTEGER`, primary key | No | The order of the messages. A higher id is a newer message. |
+| `id` | `BIGINT`, primary key | No | The order of the messages. A higher id is a newer message. |
 | `thread` | `TEXT`, foreign key of `draft_threads` | No | The id of the thread. |
 | `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person wrote it on a page. `mcp`: their agent wrote it with a tool. |
-| `at` | `TEXT` | No | The time of the message, ISO 8601. |
+| `at` | `TIMESTAMPTZ` | No | The time of the message. |
 | `text` | `TEXT` | No | The text. It is not empty. |
 | `"commit"` | `TEXT` | No | The `<commit>` that was the newest one of the draft at that time. |
 | `did` | `TEXT` | Yes | `open`: the message started the thread, or opened it again. `close`: it closed the thread. It is null for an answer. |
@@ -236,7 +282,7 @@ The starts of the hourly limits. aula-cloud deletes a row when it is older than 
 | --- | --- | --- | --- |
 | `kind` | `TEXT` | No | `tool`: an MCP tool call. `token`: a call of the tool `remote`, which makes a git token. |
 | `person` | `TEXT`, foreign key of `people` | No | The person. |
-| `at` | `INTEGER` | No | The time, in milliseconds since 1970-01-01 UTC. |
+| `at` | `TIMESTAMPTZ` | No | The time. |
 
 Index `starts_kind_person_at` on (`kind`, `person`, `at`).
 
@@ -246,10 +292,10 @@ One row for each browser and each MCP client that is signed in. [ADR 28](../adr/
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `id` | `INTEGER`, primary key | No | The id of the sign-in. It is never used again. |
+| `id` | `BIGINT`, primary key | No | The id of the sign-in. It is never used again. |
 | `person` | `TEXT`, foreign key of `people` | No | The person who signed in. |
-| `upstream` | `BLOB` | No | The refresh token of the identity provider, encrypted with a key of the client secret. |
-| `confirmed_at` | `INTEGER` | No | The last time that the provider said that the person has access, in seconds since 1970-01-01 UTC. |
+| `upstream` | `BYTEA` | No | The refresh token of the identity provider, encrypted with a key of the client secret. |
+| `confirmed_at` | `TIMESTAMPTZ` | No | The last time that the provider said that the person has access. |
 | `cookie` | `TEXT`, unique | Yes | The SHA-256 of the cookie of the browser, in hexadecimal. `NULL` for an MCP client. |
 
 ### The tokens
@@ -271,28 +317,34 @@ If you delete the rows of `sign_ins`, each person signs in again, in the web app
 
 The id of an MCP client is not in a table. It is the registration of the client ([`Client`](../../crates/aula-cloud-server/src/oauth/client.rs)), sealed, and the client keeps it with no end. So from aula v1, `Client` gets only new fields that can be absent, and the purpose texts of `sealed.rs` never change.
 
+## The bucket
+
+An object has only bytes. The database decides who gets it. A key never gets other bytes, and no object is deleted.
+
+| Key | What it is | When a build writes it |
+| --- | --- | --- |
+| `files/<hash>` | A file of a video, or its picture. Builds that make the same file share the object. | Before the rows of the site |
+| `npm/<aula version>/<path>` | One file of the player of an aula version, from npm. | The first build of that version |
+| `npm/<aula version>.json` | The record of that player: a JSON object with one field, `lite`, the `<path>` of the page of the lite player. If it exists, the complete player is there. | After all the files of the player |
+| `cdn/<key>` | A copy of a CDN file. | When the build needs it, or at the first request |
+
+The files of a site are 500 MB or less. The package of a player is 200 MB or less with no compression. A build over a limit fails.
+
+A stop of the server before the rows leaves only objects that no row names.
+
 ## The files
 
 [Serde JSON](README.md#the-rules) is the format of most records. aula-cloud writes each key one time. It never changes or deletes a key. Only [the log of a build](#the-log-of-a-build) grows while the build runs.
 
-From aula v1, the type of a JSON file gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-a-stored-json-file)). The rule is for `builds/<build id>.json`, each line of `builds/<build id>.log`, `sites/<site id>.json` and `npm/<aula version>.json`, and for each type in them. Some of these types are also in the metadata of `aula build`: `Snapshot`, `BuildSite`, `BuildVideo` and `Finding`. `Starts` is also in `mix.json`. The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in these files. `player` of a video in the result is not one of these types: the server keeps it as the CLI wrote it, and does not read it.
+From aula v1, the type of a JSON file gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-a-stored-json-file)). The rule is for `builds/<build id>.json`, each line of `builds/<build id>.log` and `npm/<aula version>.json`, and for each type in them. Some of these types are also in the metadata of `aula build`: `Snapshot`, `BuildSite`, `BuildVideo` and `Finding`. `Starts` is also in `mix.json`. The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in these files.
 
 | Key | What it is | Format |
 | --- | --- | --- |
-| `builds/<build id>.json` | The end of a build. For a build that passed: the snapshot, and for each video its first narrator, the names of its files in `aula-mix/`, its starts and its `player`. For another build: [its errors](#the-errors-of-a-build). | [`BuildResult`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |
+| `builds/<build id>.json` | The end of a build. For a build that passed: the snapshot, and for each video its first narrator and its starts. For another build: [its errors](#the-errors-of-a-build). | [`BuildResult`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |
 | `builds/<build id>.log` | [The log of a build](#the-log-of-a-build): what each step said. A published version has none: it has the build of its draft. | One `Record` of [`log.rs`](../../crates/aula-cloud-server/src/log.rs) on each line, serde JSON |
-| `stills/<project>/<thumbnail>` | The thumbnail of a video. Builds of one project that make the same picture share the file. | PNG |
-| `sites/<site id>.tar` | The user content of a site: each file of `dist/` but `aula-npm/`. | tar |
-| `sites/<site id>.json` | The index of that tar. | [`Site`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |
-| `npm/<aula version>/<path>` | One file of the player of an aula version, from npm. | The bytes |
-| `npm/<aula version>.json` | The record of that player, written after all its files. If it exists, the complete player is there. | A JSON object with one field, `lite`: the `<path>` of the page of the lite player |
-| `cdn/<key>` | A copy of a CDN file. | The bytes |
-| `aula-speech/<hash>` | The speech of one sentence by one voice. | [The stored speech](build-play.md#the-narration-step) |
-| `aula-mix/<hash>` | A file that `aula mix` made for the player: the times of a video, a saved scene, a picture or a final sound. The hash is that of its bytes. The server does not read it. | [The mix step](build-play.md#the-mix-step) |
+| `aula-speech/<speech>` | The speech of one sentence by one voice. | [The stored speech](build-play.md#the-narration-step) |
 
-- The files of a site are 500 MB or less, without `aula-npm/`. The package of a player is 200 MB or less with no compression. A build over a limit fails.
-- Each build that makes a site gives it a new id. A publish of the same tree has the site of its draft.
-- Both players read the `player` of each video of the result through `aula-host.json`.
+Each build that makes a site gives it a new id. A publish of the same tree has the site of its draft.
 
 ### The errors of a build
 

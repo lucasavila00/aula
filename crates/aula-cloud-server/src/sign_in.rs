@@ -8,7 +8,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use sqlx::SqliteConnection;
+use sqlx::PgConnection;
 use tokio::time::Instant;
 
 use crate::answer::Failure;
@@ -17,13 +17,10 @@ use crate::levels::{Level, level_of};
 use crate::people::PersonId;
 use crate::sealed::{self, Use};
 use crate::server::Server;
-use crate::session::now;
 
 /// How long the server believes a yes of the issuer: the longest that a person whom the issuer cut off can
 /// still use the app.
 const YES_SECONDS: i64 = 3600;
-/// A sign-in that nobody uses for this time ends.
-const UNUSED_SECONDS: i64 = 90 * 24 * 3600;
 /// The time between two questions for a sign-in when the first one got no yes and no no.
 const AGAIN: Duration = Duration::from_secs(5);
 
@@ -115,15 +112,14 @@ impl Server {
         let Refreshed { refresh, answer } = Issuer::refresh(self, &upstream).await;
         if let Some(refresh) = refresh {
             let upstream = sealed::seal(secret, Use::Refresh, &row.subject, refresh.as_bytes())?;
-            sqlx::query!("UPDATE sign_ins SET upstream = ? WHERE id = ?", upstream, id)
+            sqlx::query!("UPDATE sign_ins SET upstream = $1 WHERE id = $2", upstream, id)
                 .execute(&self.database)
                 .await?;
         }
         let (down, cause) = match answer {
             Answer::Yes => {
-                let now = now()?;
                 let kept =
-                    sqlx::query!("UPDATE sign_ins SET confirmed_at = ? WHERE id = ?", now, id)
+                    sqlx::query!("UPDATE sign_ins SET confirmed_at = now() WHERE id = $1", id)
                         .execute(&self.database)
                         .await?;
                 // The person can have signed out since the read above.
@@ -152,18 +148,18 @@ impl Server {
         }
     }
 
-    /// The row of a sign-in that is in use.
+    /// The row of a sign-in. One that nobody used for 90 days ended.
     async fn sign_in(&self, id: i64) -> Result<Option<Row>, Failure> {
-        let now = now()?;
         let row = sqlx::query!(
-            r#"SELECT person AS "person: PersonId", subject, email, level, code_mode AS "code_mode: bool",
-                 show_archived AS "show_archived: bool", upstream, confirmed_at
-               FROM sign_ins JOIN people ON people.id = person WHERE sign_ins.id = ?"#,
+            r#"SELECT person AS "person: PersonId", subject, email, level, code_mode, show_archived, upstream,
+                 EXTRACT(EPOCH FROM now() - confirmed_at)::BIGINT AS "age!"
+               FROM sign_ins JOIN people ON people.id = person
+               WHERE sign_ins.id = $1 AND confirmed_at > now() - interval '90 days'"#,
             id,
         )
         .fetch_optional(&self.database)
         .await?;
-        let row = row.map(|row| Row {
+        Ok(row.map(|row| Row {
             person: Person {
                 sign_in: id,
                 id: row.person,
@@ -174,9 +170,8 @@ impl Server {
             },
             subject: row.subject,
             upstream: row.upstream,
-            age: now - row.confirmed_at,
-        });
-        Ok(row.filter(|row| row.age < UNUSED_SECONDS))
+            age: row.age,
+        }))
     }
 
     /// The person of a code of the issuer, or why there is none. An issuer that gives no refresh token cannot
@@ -216,7 +211,7 @@ impl Server {
 
     /// Ends a sign-in and all its keys.
     pub async fn end(&self, id: i64) -> Result<(), Failure> {
-        sqlx::query!("DELETE FROM sign_ins WHERE id = ?", id).execute(&self.database).await?;
+        sqlx::query!("DELETE FROM sign_ins WHERE id = $1", id).execute(&self.database).await?;
         Ok(())
     }
 
@@ -231,40 +226,35 @@ impl Started {
     /// that nobody uses.
     pub async fn write(
         &self,
-        database: &mut SqliteConnection,
+        database: &mut PgConnection,
         cookie: Option<&str>,
     ) -> Result<i64, Failure> {
-        let now = now()?;
-        let unused = now - UNUSED_SECONDS;
         sqlx::query!(
-            "DELETE FROM sign_ins WHERE confirmed_at <= ?
-               OR id IN (SELECT id FROM oauth_grants WHERE code_used = 0 AND code_ends <= ?)",
-            unused,
-            now,
+            "DELETE FROM sign_ins WHERE confirmed_at <= now() - interval '90 days'
+               OR id IN (SELECT id FROM oauth_grants WHERE NOT code_used AND code_ends <= now())"
         )
         .execute(&mut *database)
         .await?;
         let new = PersonId::new();
         let person = sqlx::query_scalar!(
-            r#"INSERT INTO people (id, subject, email) VALUES (?, ?, ?)
+            r#"INSERT INTO people (id, subject, email) VALUES ($1, $2, $3)
                ON CONFLICT (subject) DO UPDATE SET email = excluded.email
                RETURNING id AS "id: PersonId""#,
-            new,
+            new.key(),
             self.subject,
             self.email,
         )
         .fetch_one(&mut *database)
         .await?;
-        let row = sqlx::query!(
-            "INSERT INTO sign_ins (person, upstream, confirmed_at, cookie) VALUES (?, ?, ?, ?)",
-            person,
+        let id = sqlx::query_scalar!(
+            "INSERT INTO sign_ins (person, upstream, confirmed_at, cookie) VALUES ($1, $2, now(), $3) RETURNING id",
+            person.key(),
             self.upstream,
-            now,
             cookie,
         )
-        .execute(&mut *database)
+        .fetch_one(&mut *database)
         .await?;
-        Ok(row.last_insert_rowid())
+        Ok(id)
     }
 }
 

@@ -144,6 +144,9 @@ jobs:
           files: program
       - uses: ./.github/actions/ffmpeg
         timeout-minutes: 2
+      # The database and the S3 bucket of the tests of crates/aula-cloud-server.
+      - run: docker compose up --detach --wait postgres s3
+        timeout-minutes: 2
       - run: |
           pnpm test rust --no-run
           echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
@@ -408,6 +411,9 @@ jobs:
           browsers: chromium
       - run: node packages/dev-scripts/build-cloud-image.ts
         timeout-minutes: 3
+      # The database and the S3 bucket of the server.
+      - run: docker compose up --detach --wait postgres s3
+        timeout-minutes: 2
       # The files of the voices.
       - uses: ./.github/actions/asset-cache
         with:

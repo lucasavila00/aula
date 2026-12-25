@@ -7,8 +7,6 @@
 //! directly. So a site that shows it gets no access to the cookies and the storage of the media origin. The sandbox lets
 //! the player open a link in a new window, with no sandbox there: its link to the website of aula.
 
-use std::io::Read as _;
-
 use aula_cloud_contract::{EMBED, KeyFilePath, PLAYER_FILE, PlayerPath, WATCH_FILE, WatchPath};
 use aula_contract::LiteStart;
 use aula_site::escape_html;
@@ -43,8 +41,8 @@ pub async fn page(server: &Server, key: &str) -> Result<Option<Response>, Failur
     let Some(Opened { published, video, .. }) = server.opens(key).await? else {
         return Ok(None);
     };
-    let Passed { id, site, .. } = published;
-    let origin = &server.settings.media.url;
+    let Passed { id, .. } = published;
+    let (origin, aula) = (&server.settings.media.url, video.aula);
     let folder = KeyFilePath { key: key.to_owned(), site: id, path: String::new() };
     let start = LiteStart {
         site: format!("{origin}{}", WATCH_FILE.href(&folder)),
@@ -55,13 +53,11 @@ pub async fn page(server: &Server, key: &str) -> Result<Option<Response>, Failur
     };
     // JSON in a script element: `<` as an escape, so that no `</script>` ends it.
     let start = serde_json::to_string(&start)?.replace('<', "\\u003c");
-    let lite = players::key(&site.aula, &players::lite(&server.files, &site.aula)?);
-    let mut html = String::new();
-    let page = server.files.read(&lite)?.ok_or_else(|| format!("the store has no {lite}"))?;
-    { page }.read_to_string(&mut html)?;
+    let lite = players::key(&aula, &players::lite(&server.bucket, &aula).await?);
+    let html = server.bucket.text(&lite).await?;
     let (before, after) =
         html.split_once("<head>").ok_or_else(|| format!("{lite} has no <head>"))?;
-    let folder = PLAYER_FILE.href(&PlayerPath { version: site.aula.clone(), path: String::new() });
+    let folder = PLAYER_FILE.href(&PlayerPath { version: aula, path: String::new() });
     let folder = format!("{origin}{folder}");
     let html = format!(
         "{before}<head><base href=\"{}\"><script id=\"aula-lite\" type=\"application/json\">{start}</script>{after}",

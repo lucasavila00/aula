@@ -18,7 +18,6 @@ import {
   Badge,
   Banner,
   Button,
-  Collapsible,
   DropdownMenu,
   Empty,
   LayerCard,
@@ -61,7 +60,9 @@ import type {
   ProjectHead as ProjectHeadData,
   TabVideos,
   BuildProps,
+  Base,
   BuildRow,
+  CommitRow,
   ProjectBuildsProps,
   ProjectProps,
   ProjectSettingsProps,
@@ -89,10 +90,10 @@ import {
   shortTime,
   videoChangesLine,
 } from "./page-texts.ts";
-import { Annotations } from "./annotations.tsx";
+import { Annotations, DraftErrors } from "./annotations.tsx";
 import { BuildReport } from "./build-report.tsx";
 import { DoneBy, Person } from "./done-by.tsx";
-import { BuildsList, BuildTime, QueueAndBuilds } from "./builds-table.tsx";
+import { BranchBuilds, BuildsList, BuildTime, QueueAndBuilds } from "./builds-table.tsx";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar } from "./top-bar.tsx";
 import {
@@ -112,7 +113,7 @@ import type {
 } from "./capabilities.ts";
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
-import { changesHeading, versionName, VideoChapterChanges, VideoChanges } from "./changes.tsx";
+import { changesHeading, VideoChapterChanges, VideoChanges } from "./changes.tsx";
 import { DeletedVideoComments, VideoComments } from "./comments.tsx";
 import { useWayBack } from "./way-back.tsx";
 import { DraftComments, DraftCommentsLine } from "./draft-comments.tsx";
@@ -124,7 +125,6 @@ import { PageHeader } from "aula-ui/page-header";
 import { PageControls } from "./page-controls.tsx";
 import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
-import { Errors } from "./errors.tsx";
 import { BranchRef, BuildState, CommitRef, stateText, WarningCount } from "./git-parts.tsx";
 import { CommitBuilds } from "./commit-builds.tsx";
 import { CommitsTable } from "./commits-table.tsx";
@@ -847,96 +847,132 @@ function NoBuildBanner({
   );
 }
 
-/** The newest build of a list: the one with the greatest number. */
-const newestBuild = (builds: readonly BuildRow[]): BuildRow | null | undefined =>
-  builds.reduce<BuildRow | null | undefined>(
-    (newest, build) => (newest == null || build.n > newest.n ? build : newest),
-    null,
-  );
-
-/** The commits of a draft or of a version in code mode: one disclosure row with the number of
- * commits and All commits, and under it each commit hash and subject. A subject links to its commit
- * page. */
-function CommitsRow({
-  capabilities,
-  address,
-  branch,
-  title,
-  commits,
-  startOpen,
-}: {
-  capabilities: Capabilities<CloudInertiaCapability>;
-  address: string;
-  branch: string;
-  title: string;
-  commits: readonly Squashed[];
-  startOpen: boolean;
-}) {
-  const [open, setOpen] = useState(startOpen);
-  return (
-    <LayerCard render={<section aria-label="Commits" />}>
-      <Collapsible.Root open={open} onOpenChange={setOpen}>
-        <div className="flex min-h-11 items-center gap-2 px-4">
-          <Collapsible.DefaultTrigger className="min-h-7">{title}</Collapsible.DefaultTrigger>
-          <Link
-            variant="plain"
-            className="ml-auto"
-            render={
-              <InertiaLink
-                capabilities={capabilities}
-                to="/projects/{address}/commits/{...branch}"
-                params={{ address, branch }}
-              />
-            }
-          >
-            All commits
-          </Link>
-        </div>
-        <Collapsible.Panel>
-          {commits.length === 0 ? (
-            <p className="border-t border-kumo-hairline px-4 py-3 text-kumo-subtle">Nothing new to publish.</p>
-          ) : (
-            <ul className="flex flex-col gap-1 border-t border-kumo-hairline px-4 pt-2 pb-3">
-              {commits.map((one) => (
-                <li key={one.commit} className="flex min-w-0 gap-2">
-                  <CommitRef capabilities={capabilities} address={address} commit={one.commit} />
-                  <Link
-                    variant="plain"
-                    className="min-w-0"
-                    render={
-                      <InertiaLink
-                        capabilities={capabilities}
-                        to="/projects/{address}/commit/{commit}"
-                        params={{ address, commit: one.commit }}
-                      />
-                    }
-                  >
-                    {one.subject || "(no message)"}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Collapsible.Panel>
-      </Collapsible.Root>
-    </LayerCard>
-  );
-}
+/** What code mode adds to the head of a draft and of a version: the state of the newest build of its commit, the commit
+ * and the branch. */
+const gitFacts = (
+  capabilities: Capabilities<CloudInertiaCapability>,
+  {
+    address,
+    build,
+    commit,
+    branch,
+  }: {
+    readonly address: string;
+    readonly build: BuildRow | null | undefined;
+    readonly commit: string;
+    readonly branch: string;
+  },
+) => [
+  {
+    id: "state",
+    fact: <BuildState capabilities={capabilities} address={address} build={build} place={build?.place} link />,
+  },
+  { id: "commit", fact: <CommitRef capabilities={capabilities} address={address} commit={commit} /> },
+  { id: "branch", fact: <BranchRef capabilities={capabilities} address={address} branch={branch} /> },
+];
 
 /** The column of a draft page and of a version page: 24 px between its parts. */
 const REVIEW = "flex flex-col gap-6 upto640:gap-5";
 
-/** A tab of a draft page and of a version page: a state of the page in the browser (ADR 48). */
-type PageView = "changes" | "videos";
+/** A tab of a draft page and of a version page: a state of the page in the browser (ADR 48). Only a draft has comments. */
+type PageView = "changes" | "videos" | "comments" | "commits" | "builds";
 
-/** The tabs of a draft page and of a version page. The page has the data of both. */
-const VIEW_TABS: readonly TabItem<PageView>[] = [
+/** The tabs of a draft page and of a version page. The page has the data of all of them. */
+const viewTabs = (
+  codeMode: boolean,
+  commitCount: number,
+  comments: readonly TabItem<PageView>[],
+): readonly TabItem<PageView>[] => [
   { id: "changes", label: "Changes" },
   { id: "videos", label: "Videos" },
+  ...comments,
+  ...(codeMode
+    ? ([
+        {
+          id: "commits",
+          label: "Commits",
+          counter: { count: commitCount, name: plural(commitCount, "commit", "commits") },
+        },
+        { id: "builds", label: "Builds" },
+      ] as const)
+    : []),
 ];
 
-/** A tab of a draft page: a version page has no comments. */
-type DraftView = PageView | "comments";
+/** The tab on the screen: a person can turn code mode off on one of its tabs. */
+const shownView = (view: PageView, codeMode: boolean): PageView =>
+  !codeMode && (view === "commits" || view === "builds") ? "changes" : view;
+
+/** The tab Commits of a draft and of a version. */
+function CommitsView({
+  capabilities,
+  address,
+  branch,
+  commits,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
+  readonly address: string;
+  /** The branch of the draft. */
+  readonly branch: string;
+  readonly commits: readonly CommitRow[];
+}) {
+  return (
+    <section aria-label="Commits" className="flex flex-col items-start gap-4 *:w-full">
+      {commits.length === 0 ? (
+        <Empty title="No new commit" description="Each commit of this draft is in a version." />
+      ) : (
+        <CommitsTable capabilities={capabilities} label="Commits" address={address} commits={commits} codeMode={true} />
+      )}
+      <p className="m-0">
+        <Link
+          variant="plain"
+          render={
+            <InertiaLink
+              capabilities={capabilities}
+              to="/projects/{address}/commits/{...branch}"
+              params={{ address, branch }}
+            />
+          }
+        >
+          All commits of the branch
+        </Link>
+      </p>
+    </section>
+  );
+}
+
+/** The changes of the code of a draft or of a version, from its base. */
+function CodeChanges({
+  capabilities,
+  address,
+  base,
+  head,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability | HttpCapability>;
+  readonly address: string;
+  readonly base: Base;
+  readonly head: string;
+}) {
+  return (
+    <section aria-label="Code changes" className="flex flex-col gap-2">
+      {base.kind === "version" ? (
+        <>
+          <Text variant="heading">
+            Code changes from version {String(base.number)}{" "}
+            <CommitRef capabilities={capabilities} address={address} commit={base.commit} />
+          </Text>
+          <ArtifactsScope capabilities={capabilities}>
+            <BranchDiff address={address} base={base.commit} head={head} />
+          </ArtifactsScope>
+        </>
+      ) : (
+        <>
+          <Text variant="heading">Code changes</Text>
+          <Empty title="No base commit" description="The draft has no earlier version." />
+        </>
+      )}
+    </section>
+  );
+}
 
 /** The banner of a draft whose head build did not pass, or passed with warnings: what the head build does, as a
  * link to its page, and, on the Videos tab, the build whose videos the list shows. */
@@ -946,7 +982,6 @@ function HeadBanner({
   commit,
   retryable,
   check,
-  builds,
   current,
   videos,
   codeMode,
@@ -957,15 +992,13 @@ function HeadBanner({
   commit: string;
   retryable: boolean;
   check: BranchProps["check"];
-  builds: readonly BuildRow[];
   current: TabVideos | null | undefined;
   videos: boolean;
   codeMode: boolean;
   archived: boolean;
 }) {
   const passed = check?.state === "passed";
-  const newest = newestBuild(passed ? builds.filter(({ state }) => state === "passed") : builds);
-  const warnings = passed ? (newest?.warningCount ?? 0) : 0;
+  const warnings = passed ? check.warningCount : 0;
   if (passed && warnings === 0) return null;
   const failed = check != null && isBroken(check);
   const building = check != null && isActive(check);
@@ -973,7 +1006,9 @@ function HeadBanner({
     warnings > 0
       ? `The newest build passed with ${plural(warnings, "warning", "warnings")}`
       : building
-        ? "Building the newest push"
+        ? check.state === "queued"
+          ? "The newest push waits for its turn"
+          : "Building the newest push"
         : `The newest build ${check?.state === "refused" ? "was refused" : (check?.state ?? "")}`;
   const tone = failed ? "error" : passed ? "alert" : "default";
   const below =
@@ -990,7 +1025,7 @@ function HeadBanner({
         .
       </>
     ) : null;
-  if (newest == null) {
+  if (check == null) {
     return (
       <NoBuildBanner
         capabilities={capabilities}
@@ -1008,7 +1043,7 @@ function HeadBanner({
       <InertiaLink
         capabilities={capabilities}
         to="/projects/{address}/builds/{commit}/{n}"
-        params={{ address: newest.address, commit: newest.commit, n: newest.n }}
+        params={{ address, commit: check.commit, n: check.n }}
         className={`font-medium underline underline-offset-2 ${TONE_COLOR[tone]}`}
       >
         {title}
@@ -1109,6 +1144,7 @@ export function Branch({
   retryable,
   builds,
   commits,
+  commitCount,
   current,
   changes,
   base,
@@ -1116,12 +1152,12 @@ export function Branch({
   comments,
   threads,
   info,
-}: BranchProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
-  const [view, setView] = useState<DraftView>("changes");
+}: BranchProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability | CalendarCapability> }) {
+  const [chosen, setView] = useState<PageView>("changes");
+  const view = shownView(chosen, bar.codeMode);
   const views = useRef<HTMLDivElement>(null);
   const openComments = threads.filter((thread) => thread.open).length;
-  const tabs: readonly TabItem<DraftView>[] = [
-    ...VIEW_TABS,
+  const tabs = viewTabs(bar.codeMode, commitCount, [
     {
       id: "comments",
       label: "Comments",
@@ -1130,13 +1166,13 @@ export function Branch({
           ? null
           : { count: openComments, name: plural(openComments, "open comment", "open comments") },
     },
-  ];
+  ]);
   const when = (
     <time dateTime={time} title={shortTime(time)}>
       {dayTime(time)}
     </time>
   );
-  const show = (next: DraftView): void => {
+  const show = (next: PageView): void => {
     setView(next);
     views.current?.focus();
   };
@@ -1176,35 +1212,15 @@ export function Branch({
             <FactsLine
               facts={[
                 ...(bar.codeMode
-                  ? [
-                      {
-                        id: "branch",
-                        fact: <BranchRef capabilities={capabilities} address={address} branch={branch} />,
-                      },
-                    ]
+                  ? gitFacts(capabilities, {
+                      address,
+                      build: builds.find((build) => build.commit === commit),
+                      commit,
+                      branch,
+                    })
                   : []),
                 { id: "author", fact: <Person email={author} /> },
                 { id: "time", fact: when },
-                ...(bar.codeMode
-                  ? [
-                      {
-                        id: "commit",
-                        fact: <CommitRef capabilities={capabilities} address={address} commit={commit} />,
-                      },
-                      {
-                        id: "state",
-                        fact: (
-                          <BuildState
-                            capabilities={capabilities}
-                            address={address}
-                            build={check}
-                            place={check?.place}
-                            link
-                          />
-                        ),
-                      },
-                    ]
-                  : []),
               ]}
             />
             {state !== "published" && !bar.archived && (
@@ -1222,13 +1238,12 @@ export function Branch({
       </PageHeader>
       <div className={REVIEW}>
         {refused != null && <Banner variant="error" description={refused} />}
-        {check != null && isActive(check) && <ReloadWhileBuilding />}
+        {((check != null && isActive(check)) || builds.some(isActive)) && <ReloadWhileBuilding />}
         {bar.codeMode && check != null && check.errors.length > 0 && (
-          <Errors
+          <DraftErrors
             capabilities={capabilities}
-            address={address}
-            commit={check.commit}
-            step={check.step}
+            archived={bar.archived}
+            build={{ ...check, id: `${address}@${check.commit}/${String(check.n)}`, address, branch }}
             errors={check.errors}
           />
         )}
@@ -1240,7 +1255,6 @@ export function Branch({
             commit={commit}
             retryable={retryable}
             check={check}
-            builds={builds}
             current={current}
             videos={view === "videos"}
             codeMode={bar.codeMode}
@@ -1261,6 +1275,10 @@ export function Branch({
               codeMode={bar.codeMode}
               build={check?.state === "passed"}
             />
+          ) : view === "commits" ? (
+            <CommitsView capabilities={capabilities} address={address} branch={branch} commits={commits} />
+          ) : view === "builds" ? (
+            <BranchBuilds capabilities={capabilities} builds={builds} />
           ) : (
             <>
               <VideoChanges
@@ -1270,37 +1288,10 @@ export function Branch({
                 codeMode={bar.codeMode}
                 base={base}
               />
-              {bar.codeMode && (
-                <section aria-label="Code diff" className="flex flex-col gap-2">
-                  <Text variant="heading">
-                    {base.kind === "version" ? `Code diff against ${versionName(base)}` : "Code diff"}
-                  </Text>
-                  {base.kind === "version" ? (
-                    <ArtifactsScope capabilities={capabilities}>
-                      <BranchDiff address={address} base={base.commit} head={commit} />
-                    </ArtifactsScope>
-                  ) : (
-                    <Empty title="No base commit" description="The draft has no earlier version." />
-                  )}
-                </section>
-              )}
+              {bar.codeMode && <CodeChanges capabilities={capabilities} address={address} base={base} head={commit} />}
             </>
           )}
         </div>
-        {bar.codeMode && (
-          <CommitsRow
-            capabilities={capabilities}
-            address={address}
-            branch={branch}
-            title={
-              commits.length === 0
-                ? "Commits"
-                : `${plural(commits.length, "commit", "commits")}${bar.archived ? "" : " to publish"}`
-            }
-            commits={commits}
-            startOpen={check?.state === "passed"}
-          />
-        )}
       </div>
     </Shell>
   );
@@ -2540,21 +2531,27 @@ export function Version({
   version,
   draftName,
   check,
+  commits,
+  builds,
   retryable,
   current,
   changes,
   base,
   info,
-}: VersionProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
-  const [view, setView] = useState<PageView>("changes");
+}: VersionProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability | CalendarCapability> }) {
+  const [chosen, setView] = useState<PageView>("changes");
+  const view = shownView(chosen, bar.codeMode);
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      {check != null && isActive(check) && <ReloadWhileBuilding />}
+      {((check != null && isActive(check)) || builds.some(isActive)) && <ReloadWhileBuilding />}
       <PageHeader
         title={`Version ${String(version.number)}`}
         below={
           <FactsLine
             facts={[
+              ...(bar.codeMode
+                ? gitFacts(capabilities, { address, build: builds[0], commit: version.commit, branch: "main" })
+                : []),
               { id: "author", fact: `${version.publishedBy} published it` },
               {
                 id: "time",
@@ -2584,26 +2581,6 @@ export function Version({
                   </>
                 ),
               },
-              ...(bar.codeMode
-                ? [
-                    {
-                      id: "commit",
-                      fact: <CommitRef capabilities={capabilities} address={address} commit={version.commit} />,
-                    },
-                    {
-                      id: "state",
-                      fact: (
-                        <BuildState
-                          capabilities={capabilities}
-                          address={address}
-                          build={check}
-                          place={check?.place}
-                          link
-                        />
-                      ),
-                    },
-                  ]
-                : []),
             ]}
           />
         }
@@ -2612,7 +2589,13 @@ export function Version({
       </PageHeader>
       <div className={REVIEW}>
         <div className="flex flex-col gap-4">
-          <PageTabs capabilities={capabilities} label="Version views" current={view} tabs={VIEW_TABS} onTab={setView} />
+          <PageTabs
+            capabilities={capabilities}
+            label="Version views"
+            current={view}
+            tabs={viewTabs(bar.codeMode, version.squashed.length, [])}
+            onTab={setView}
+          />
           {check != null && isActive(check) && (
             <StateBanner tone="default" building>
               <span className={`font-medium ${TONE_COLOR.default}`}>Building this version</span>.
@@ -2635,6 +2618,10 @@ export function Version({
               codeMode={bar.codeMode}
               build={false}
             />
+          ) : view === "commits" ? (
+            <CommitsView capabilities={capabilities} address={address} branch={version.draft} commits={commits} />
+          ) : view === "builds" ? (
+            <BranchBuilds capabilities={capabilities} builds={builds} />
           ) : (
             <>
               <VideoChanges
@@ -2645,26 +2632,11 @@ export function Version({
                 base={base}
               />
               {bar.codeMode && base.kind === "version" && (
-                <section aria-label="Code diff" className="flex flex-col gap-2">
-                  <Text variant="heading">Code diff against {versionName(base)}</Text>
-                  <ArtifactsScope capabilities={capabilities}>
-                    <BranchDiff address={address} base={base.commit} head={version.source} />
-                  </ArtifactsScope>
-                </section>
+                <CodeChanges capabilities={capabilities} address={address} base={base} head={version.source} />
               )}
             </>
           )}
         </div>
-        {bar.codeMode && (
-          <CommitsRow
-            capabilities={capabilities}
-            address={address}
-            branch={version.draft}
-            title={plural(version.squashed.length, "commit", "commits")}
-            commits={version.squashed}
-            startOpen={false}
-          />
-        )}
         {bar.codeMode && (
           <dl className={FACTS}>
             <dt className="text-kumo-subtle">Reviewed commit</dt>

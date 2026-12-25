@@ -219,7 +219,7 @@ async function servedNames(root: string, video: string, init: RequestInit): Prom
 }
 
 /** Makes the last yes of Keycloak one hour older for each sign-in: the server asks it again. */
-const OLD_YES = "UPDATE sign_ins SET confirmed_at = confirmed_at - 3600";
+const OLD_YES = "UPDATE sign_ins SET confirmed_at = confirmed_at - interval '1 hour'";
 
 /** A token of `claims`, signed as the app signs one (crates/aula-cloud-server/src/grants.rs). */
 function signedToken(claims: object): string {
@@ -507,7 +507,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   const local = installed.state;
   const { url: hostedUrl, sha256: hostedSha256, name: hostedName } = weightsOfFixtures();
   await step("the install starts with no hosted file", async () => {
-    expect(await local.hasFile(`cdn/${keyOfHostedUrl(hostedUrl)}`)).toBe(false);
+    expect(local.hasObject(`cdn/${keyOfHostedUrl(hostedUrl)}`)).toBe(false);
     expect(cloud.host.requests).toEqual([]);
   });
   // The server starts while the test publishes the packed aula and CLI on the fake npm registry and
@@ -945,10 +945,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(new Set(firstHosted).size, firstHosted.join("\n")).toBe(firstHosted.length);
       expect(firstHosted).toContain(new URL(hostedUrl).pathname);
       for (const path of firstHosted)
-        expect(await local.hasFile(`cdn/${path.slice(1 + CDN_FOLDER.length)}`), path).toBe(true);
+        expect(local.hasObject(`cdn/${path.slice(1 + CDN_FOLDER.length)}`), path).toBe(true);
       // The player of this aula is stored, from npm.
       expect(askedPlayer(VERSION)).toBe(1);
-      expect(await local.hasFile(`npm/${VERSION}.json`)).toBe(true);
+      expect(local.hasObject(`npm/${VERSION}.json`)).toBe(true);
       // The result of a build is at its build id, and no route writes a running/ object.
       expect(await local.hasFile(`builds/${financeId}@${base}/1.json`)).toBe(true);
       expect(await local.hasFile(`running/${financeId}/${base}.json`)).toBe(false);
@@ -1199,7 +1199,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       `aula-${BAD_PROGRAM}-linux-x64.tar.gz of the release of aula ${BAD_PROGRAM} does not have its SHA-256`,
     );
     expect(badProgram).not.toContain(`${APP}/r/`);
-    expect(await local.hasFile("npm/99.0.0.json")).toBe(false);
+    expect(local.hasObject("npm/99.0.0.json")).toBe(false);
     const badVersion = await listed("finance", "bad-version");
     expect(badVersion).toContain("the version of the installed @beff/aula-cli is not x.y.z");
     expect(badVersion).toMatch(/\) at npm ci\n/);
@@ -1221,7 +1221,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // its player: they have the same aula.
     for (const path of firstHosted) expect(asked(path), path).toBe(1);
     expect(askedPlayer(VERSION)).toBe(1);
-    expect(await local.hasFile(`npm/${VERSION}.json`)).toBe(true);
+    expect(local.hasObject(`npm/${VERSION}.json`)).toBe(true);
   });
 
   await step("the builds list has the passed and failed states, and a failed build names its step", async () => {
@@ -1359,7 +1359,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(pageRequests.filter((url) => url.endsWith(`/${hostedName}`))).toEqual([]);
     // The video plays with no request to aula's host.
     expect(cloud.host.requests.length).toBe(hostRequests);
-    // The built site serves a Range request of a file of its tar and a 404 for a missing path.
+    // The built site serves a Range request of a file and a 404 for a missing path.
     const id = /\/s\/([a-z2-7]+)\//.exec(frame)?.[1] ?? "";
     expect(id).not.toBe("");
     site = id;
@@ -1634,7 +1634,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         404,
         `this app cannot get this CDN file: ${cloud.host.url}/${CDN_FOLDER}${wrong} does not have its SHA-256\n`,
       ]);
-      expect(await local.hasFile(`cdn/${wrong}`)).toBe(false);
+      expect(local.hasObject(`cdn/${wrong}`)).toBe(false);
       // The token has no end of its own. A changed token and a token of another site get 403.
       const [payload = "", signature = ""] = token.split(".");
       const changed = `${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
@@ -1751,7 +1751,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     //
     // The database refuses the build of the version after git took it. The person gets the error page, and not the
     // error. Its link opens the draft, which is published, and Retry gives the version its build.
-    await local.run("CREATE TRIGGER broken BEFORE INSERT ON builds BEGIN SELECT RAISE(ABORT, 'broken'); END");
+    await local.run(
+      `CREATE FUNCTION broken() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'broken'; END $$;
+       CREATE TRIGGER broken BEFORE INSERT ON builds FOR EACH ROW EXECUTE FUNCTION broken()`,
+    );
     const draftPage = `${APP}/projects/onboarding/drafts/first-week`;
     await page.goto(draftPage);
     await page.getByRole("button", { name: "Publish", exact: true }).click();
@@ -1765,7 +1768,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await failed.getByRole("link", { name: "Go back", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "your first week", exact: true })).toBeVisible();
     await expect(page.getByRole("main")).toContainText(/Published as\s*version 1/);
-    await local.run("DROP TRIGGER broken");
+    await local.run("DROP FUNCTION broken CASCADE");
     await page.goto(`${APP}/projects/onboarding/history/1`);
     const retry = page.getByRole("button", { name: "Retry", exact: true });
     await retry.click();
@@ -2015,13 +2018,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(tabs.getByRole("tab", { name: "Builds", exact: true })).toHaveCount(0);
     await expect(tabs.getByRole("tab", { name: /^Drafts, \d+ open$/ })).toBeVisible();
     await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
-    await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Code changes" })).toHaveCount(0);
     await expect(page.getByRole("main").getByText("Passed", { exact: true })).toHaveCount(0);
     // Changes is the first tab and the default: the diff against the base. Outside code mode the
     // page shows no commits.
     await expect(page.getByRole("tab", { name: "Changes", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toContainText("Two Columns by Bob");
-    await expect(page.getByRole("region", { name: "Commits", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: /^(Commits|Builds)/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Open player", exact: true })).toHaveCount(0);
     // The Videos tab: each video of the newest passed build, with its thumbnail
     // (a click plays it) and its chapters, each of which plays the video.
@@ -2033,7 +2036,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const bobVideo = draftVideos.getByRole("listitem").filter({ hasText: "Two Columns by Bob" }).first();
     const bobWatch = bobVideo.getByRole("link", { name: "Watch Two Columns by Bob", exact: true });
     await expect(bobWatch).toHaveAttribute("href", bobLink);
-    await expect(bobWatch.locator("img")).toHaveAttribute("src", /^\/stills\/finance\/two-columns-[0-9a-f]{8}\.png$/);
+    await expect(bobWatch.locator("img")).toHaveAttribute("src", /^\/stills\/finance\/[0-9a-f]{64}$/);
     const bobChapters = bobVideo.getByRole("button", { name: /^\d+ chapters?$/ });
     if ((await bobChapters.getAttribute("aria-expanded")) !== "true") await bobChapters.click();
     // A link of a chapter has its place, and the page of the video takes it out of the address bar.
@@ -2309,7 +2312,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The draft page shows its banner while the build runs, with Publish disabled, and reloads its
       // data until the build passes. The site of the draft lists its videos.
       await page.goto(`${APP}/projects/finance/drafts/maria/two-columns-2`);
-      const building = page.getByRole("link", { name: "Building the newest push", exact: true });
+      const building = page.getByRole("link", {
+        name: /^(Building the newest push|The newest push waits for its turn)$/,
+      });
       await expect(building).toBeVisible();
       await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
       await expect(building).toHaveCount(0, { timeout: 180_000 });
@@ -2421,12 +2426,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // A build that waits is in the queue. When it ends, it goes to the list below, with no click.
     await expect(page.getByRole("region", { name: "Queue" })).toHaveCount(0);
     const failedBuild = `WHERE id = '${financeId}@${broken}/1'`;
-    // Builds of no project have all the places, and no lock that expires: the server does not start the build that waits.
+    // Builds of a project with no address, which no page shows, have all the places, and no lock that expires: the
+    // server does not start the build that waits.
     const places = HIGH_LIMITS.buildsAtOnce;
-    const noProject = randomUUID();
+    const hidden = randomUUID();
+    await local.run(`INSERT INTO projects (id, name) VALUES ('${hidden}', 'Hidden')`);
     await local.run(`INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(places)})
-       SELECT '${noProject}@fill' || i || '/1', '${noProject}', 'main', 'fill' || i, 1, 'running', '${await personId("alice@example.com")}', 'mcp', '${new Date().toISOString()}' FROM k`);
+       SELECT '${hidden}@fill' || i || '/1', '${hidden}', 'main', 'fill' || i, 1, 'running', '${await personId("alice@example.com")}', 'mcp', '${new Date().toISOString()}' FROM k`);
     await local.run(`UPDATE builds SET state = 'queued' ${failedBuild}`);
     await page.reload();
     const queue = page.getByRole("region", { name: "Queue" });
@@ -2441,7 +2448,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.waitForURL(`${APP}/builds`);
     await expect(waits).toHaveCount(1);
     await local.run(`UPDATE builds SET state = 'failed' ${failedBuild}`);
-    await local.run(`DELETE FROM builds WHERE project = '${noProject}'`);
+    await local.run(`DELETE FROM builds WHERE project = '${hidden}'`);
+    await local.run(`DELETE FROM projects WHERE id = '${hidden}'`);
     await expect(queue).toHaveCount(0);
     await expect(failedRow).toContainText("Failed");
 
@@ -3048,7 +3056,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const thumb = finance.getByRole("link", { name: videoCard("Two Columns") }).locator("img");
     await expect(thumb).toBeVisible();
     expect(await thumb.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
-    // The name of a picture has the hash of its bytes, so the browser keeps it. It needs a session.
+    // The name of a picture is the hash of its bytes, so the browser keeps it. It needs a session.
     const still = (await thumb.getAttribute("src")) ?? "";
     const picture = await readStill(still, `aula-session=${session}`);
     expect(picture.status).toBe(200);
@@ -3056,11 +3064,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(picture.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
     const stillHash = createHash("sha256")
       .update(new Uint8Array(await picture.arrayBuffer()))
-      .digest("hex")
-      .slice(0, 8);
-    expect(still).toBe(`/stills/finance/two-columns-${stillHash}.png`);
-    const wrongHash = stillHash === "00000000" ? "11111111" : "00000000";
-    expect((await readStill(still.replace(stillHash, wrongHash), `aula-session=${session}`)).status).toBe(404);
+      .digest("hex");
+    expect(still).toBe(`/stills/finance/${stillHash}`);
+    expect((await readStill(still.replace(stillHash, "0".repeat(64)), `aula-session=${session}`)).status).toBe(404);
     expect((await readStill(still, "")).status).toBe(302);
 
     // The tab Settings changes the name of the project. Its address stays.
@@ -3258,7 +3264,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.waitForURL(`${APP}/projects/finance/drafts`);
   });
 
-  await step("a branch in code mode shows its commit, its code diff and its commits", async () => {
+  await step("a draft and a version in code mode show their commit, code changes, commits and builds", async () => {
     const bob = commits["bob/columns"] ?? "";
     await page.goto(`${APP}/projects/finance/drafts`);
     const row = page.getByRole("row").filter({ hasText: "bob/columns" });
@@ -3268,18 +3274,35 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await row.click();
     await page.waitForURL(`${APP}/projects/finance/drafts/bob/columns`);
     await expect(page.getByRole("main").locator("p").getByText(bob.slice(0, 7))).toBeVisible();
-    const diff = page.getByRole("region", { name: "Code diff" });
+    const diff = page.getByRole("region", { name: "Code changes" });
     await expect(diff).toContainText(COLUMNS);
     await expect(diff).toContainText("Two Columns by Bob");
+    // The row of a build opens the page of the build.
+    await page.getByRole("tab", { name: "Builds", exact: true }).click();
+    // The last row is the first build.
+    const draftBuilds = page.getByRole("region", { name: "Builds", exact: true });
+    await draftBuilds.getByRole("link", { name: "bob/columns" }).last().click();
+    await page.waitForURL(`${APP}/projects/finance/builds/${bob}/1`);
+    await page.goBack();
+    // A hash opens the page of the commit.
+    await page.getByRole("tab", { name: /^Commits/ }).click();
     const draftCommits = page.getByRole("region", { name: "Commits", exact: true });
     await expect(draftCommits.getByRole("link", { name: "bob/columns", exact: true })).toHaveAttribute(
       "href",
       `/projects/finance/commit/${bob}`,
     );
-    await expect(draftCommits.getByRole("link", { name: "All commits", exact: true })).toHaveAttribute(
+    await expect(draftCommits.getByRole("link", { name: "All commits of the branch", exact: true })).toHaveAttribute(
       "href",
       "/projects/finance/commits/bob/columns",
     );
+    await draftCommits.getByRole("link", { name: bob.slice(0, 7) }).click();
+    await page.waitForURL(`${APP}/projects/finance/commit/${bob}`);
+    // A version has the builds of its commit of main.
+    await page.goto(`${APP}/projects/finance/history/1`);
+    await page.getByRole("tab", { name: "Builds", exact: true }).click();
+    await expect(
+      page.getByRole("region", { name: "Builds", exact: true }).getByRole("link", { name: "version 1" }).first(),
+    ).toBeVisible();
   });
 
   await step("the Code tab shows the files and the commits in a browser with an ad blocker", async () => {
@@ -3411,7 +3434,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         .poll(async () => await listed("finance", "bob/columns"), { timeout: 180_000, intervals: [2000] })
         .toContain(`base ${previous}`);
       await page.reload();
-      await expect(page.getByRole("region", { name: "Code diff" })).toContainText("Two Columns by Bob");
+      await expect(page.getByRole("region", { name: "Code changes" })).toContainText("Two Columns by Bob");
       await page.getByRole("button", { name: "Publish", exact: true }).click();
       await expect(page.getByText("Published as version 3")).toBeVisible({ timeout: 240_000 });
       expect(page.url()).toBe(`${APP}/projects/finance/drafts/bob/columns`);
@@ -3912,9 +3935,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const email = "alice@example.com";
       const alice = await personId(email);
       const limit = HIGH_LIMITS.buildsPerPersonPerHour;
-      // Fill the database up to buildsPerPersonPerHour with builds of alice in the last hour, in a repository
-      // that git does not have: a restart of the server with low limits stops the builds that run.
+      // Fill the database up to buildsPerPersonPerHour with builds of alice in the last hour, in a project
+      // with no address and no repository: a restart of the server with low limits stops the builds that run.
       const now = new Date().toISOString();
+      await local.run("INSERT INTO projects (id, name) VALUES ('limits-fill', 'limits-fill')");
       await local.run(`INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at, queued_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(limit)})
        SELECT 'limits-fill@' || i || '/1', 'limits-fill', 'main', 'fill' || i, 1, 'passed', '${alice}', 'mcp', '${now}', '${now}' FROM k`);
@@ -3974,6 +3998,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // Under the limit again (as after the hour), an empty commit builds: its build runs (and fails
       // at the language of portuguese), and is not refused.
       await local.run("DELETE FROM builds WHERE project = 'limits-fill'");
+      await local.run("DELETE FROM projects WHERE id = 'limits-fill'");
       gitOk(work, "commit", "--allow-empty", "-m", "Build again");
       gitOk(work, "push", "origin", "limits/refused");
       const afterHour = gitOk(work, "rev-parse", "HEAD");
@@ -3989,19 +4014,18 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         .toContain(`@${afterHour}, pushed by alice@example.com: the build failed`);
       expect(await listed("finance", "limits/refused")).toContain("the repository is in pt-BR");
 
-      // A write token of remote over tokensPerPersonPerHour gets HTTP 429 with the time: fill the
+      // A write token of remote over tokensPerPersonPerHour gets an error with the time: fill the
       // starts of the last hour up to the limit, as the builds above.
       const tokens = HIGH_LIMITS.tokensPerPersonPerHour;
       await local.run(`INSERT INTO starts (kind, person, at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(tokens)})
-       SELECT 'token', '${alice}', ${String(Date.now())} FROM k`);
-      const refusedToken = await mcp(bearer, "tools/call", { name: "remote", arguments: { address: "finance" } });
-      expect(refusedToken.status).toBe(429);
-      const tokenRefused = await refusedToken.text();
-      expect(tokenRefused).toContain(
+       SELECT 'token', '${alice}', now() FROM k`);
+      const tokenRefused = await tool(bearer, "remote", { address: "finance" });
+      expect(tokenRefused.refused, tokenRefused.text).toBe(true);
+      expect(tokenRefused.text).toContain(
         `Token limit reached: ${String(tokens)} write tokens in one hour (tokensPerPersonPerHour) for ${email}.`,
       );
-      expect(tokenRefused).toMatch(/Try again after \d\d:\d\d\./);
+      expect(tokenRefused.text).toMatch(/Try again after \d\d:\d\d\./);
     },
   );
 

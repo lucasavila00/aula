@@ -108,9 +108,9 @@ pub async fn watch(
     let Some(video) = site.video(&linked.video) else {
         return Err(format!("the site {id} has no video {}", linked.video).into());
     };
-    let player = players::lite(&server.files, &site.aula)?;
+    let player = players::lite(&server.bucket, &video.aula).await?;
     let origin = &server.settings.media.url;
-    let player = PLAYER_FILE.href(&PlayerPath { version: site.aula.clone(), path: player });
+    let player = PLAYER_FILE.href(&PlayerPath { version: video.aula.clone(), path: player });
     let player = format!("{origin}{player}");
     let (site, page) = (card_url(server, person.sign_in, &id, "")?, video.page.clone());
     let text = format!("{site}{page}\n{player}");
@@ -166,7 +166,7 @@ async fn read(
     };
     let builds = server.builds_of(&project.id, at.as_str()).await?;
     let state = if let Some(build) = current(&builds) {
-        let found = server.passed(Some(build))?.zip(server.said_of(Some(build))?);
+        let found = server.passed(Some(build)).await?.zip(server.said_of(Some(build))?);
         let Some((passed, said)) = found else {
             return Err(format!("the build {} passed, and has no site", build.id.key()).into());
         };

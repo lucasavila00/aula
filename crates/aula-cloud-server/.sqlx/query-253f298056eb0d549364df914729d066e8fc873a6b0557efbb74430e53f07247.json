@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE people SET level = $1, level_by = $3, level_at = now()\n             WHERE id = $2 AND level <> $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "253f298056eb0d549364df914729d066e8fc873a6b0557efbb74430e53f07247"
+}

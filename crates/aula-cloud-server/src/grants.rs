@@ -26,12 +26,11 @@ use url::form_urlencoded;
 use crate::answer::{Failure, found};
 use crate::levels::Reader;
 use crate::server::Server;
-use crate::session::{cookie, id_of, now, parameter, random};
+use crate::session::{cookie, id_of, parameter, random};
 use crate::sign_in::{Person, Renewed};
 
 const COOKIE: &str = "aula-media";
 const GRANT: &str = "grant";
-const GRANT_SECONDS: i64 = 60;
 
 /// What a signed token opens.
 #[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -69,17 +68,15 @@ pub async fn frame_url(
     path: &str,
 ) -> Result<String, Failure> {
     let grant = random()?;
-    let (id, now) = (id_of(&grant), now()?);
-    let end = now + GRANT_SECONDS;
-    sqlx::query!("DELETE FROM media_grants WHERE expires_at <= ?", now)
+    let id = id_of(&grant);
+    sqlx::query!("DELETE FROM media_grants WHERE expires_at <= now()")
         .execute(&server.database)
         .await?;
     sqlx::query!(
-        "INSERT INTO media_grants (id, sign_in, site, expires_at) VALUES (?, ?, ?, ?)",
+        "INSERT INTO media_grants (id, sign_in, site, expires_at) VALUES ($1, $2, $3, now() + interval '60 seconds')",
         id,
         sign_in,
         site,
-        end,
     )
     .execute(&server.database)
     .await?;
@@ -109,12 +106,11 @@ pub async fn authorize(
     site: &str,
 ) -> Result<Access, Failure> {
     if let Some(grant) = parameter(uri.query(), GRANT) {
-        let (id, now) = (id_of(&grant), now()?);
+        let id = id_of(&grant);
         let sign_in = sqlx::query_scalar!(
-            "SELECT sign_in FROM media_grants WHERE id = ? AND site = ? AND expires_at > ?",
+            "SELECT sign_in FROM media_grants WHERE id = $1 AND site = $2 AND expires_at > now()",
             id,
             site,
-            now,
         )
         .fetch_optional(&server.database)
         .await?;
@@ -123,7 +119,7 @@ pub async fn authorize(
             if !matches!(access, Access::Open { .. }) {
                 return Ok(access);
             }
-            let used = sqlx::query!("DELETE FROM media_grants WHERE id = ?", id);
+            let used = sqlx::query!("DELETE FROM media_grants WHERE id = $1", id);
             if used.execute(&server.database).await?.rows_affected() == 1 {
                 return Ok(Access::Granted(cookie_of(server, uri, sign_in, site)?));
             }

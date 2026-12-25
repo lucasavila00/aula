@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM oauth_tokens WHERE expires_at <= now() OR (\"grant\" = $1 AND $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b26946bb122b0403953055c9bf5a33c6a06787f2b4bbc9573c6a77e5a595a364"
+}

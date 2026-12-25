@@ -539,7 +539,7 @@ data! {
         pub video: String,
         pub title: String,
         pub description: Option<String>,
-        pub chapters: u32,
+        pub chapters: i64,
         pub link: String,
         pub still: String,
     }
@@ -1228,12 +1228,14 @@ data! {
         pub version: Option<usize>,
         /// Null when the commit has no build.
         pub check: Option<Check>,
-        /// The builds of the head commit, newest first.
-        pub builds: Vec<BuildRow>,
+        /// All the builds of `commits`, retries included, newest first.
+        pub builds: Vec<ListedBuild>,
         /// Whether the newest build of the commit is ended, or the commit has none: Retry is enabled then.
         pub retryable: bool,
-        /// The commits that Publish squashes, oldest first.
-        pub commits: Vec<Squashed>,
+        /// The newest commits that Publish squashes or squashed, newest first. Empty with code mode off.
+        pub commits: Vec<CommitRow>,
+        /// The number of all the commits that Publish squashes or squashed.
+        pub commit_count: usize,
         pub videos: Vec<BranchVideo>,
         /// The videos of the newest passed build of the draft, or null when no build of the draft passed.
         pub current: Option<TabVideos>,
@@ -1311,6 +1313,10 @@ data! {
         pub draft_name: String,
         /// Null when the commit has no build.
         pub check: Option<Check>,
+        /// The newest of the commits that the version squashed, newest first. Empty with code mode off.
+        pub commits: Vec<CommitRow>,
+        /// All the builds of the commit of the version, retries included, newest first.
+        pub builds: Vec<ListedBuild>,
         /// Whether Retry is possible: the newest build of the commit is ended, or the commit has none and is the
         /// published one.
         pub retryable: bool,
@@ -1548,7 +1554,7 @@ data! {
         pub video: String,
         pub title: String,
         pub description: Option<String>,
-        pub chapters: u32,
+        pub chapters: i64,
         /// Its length, with its title card and its first narrator.
         pub seconds: f64,
         /// `/v/<key>`.

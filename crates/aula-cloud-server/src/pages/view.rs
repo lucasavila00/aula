@@ -11,7 +11,6 @@ use aula_cloud_contract::{
     TabChapter, TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp,
     VIDEO, Video, VideoLink, VideoPath, VideoQuery, Visibility,
 };
-use aula_contract::BuildVideo;
 use aula_git_server::{CommitId, Refs, Repository, Version};
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
@@ -26,7 +25,7 @@ use crate::projects::{Address, Closed, ProjectId, ProjectRow, Unarchived};
 use crate::records::{Build, current};
 use crate::server::Server;
 use crate::sign_in::Person;
-use crate::stored::{BuildResult, End, Said, Site};
+use crate::stored::{BuildResult, End, Said, Site, SiteVideo};
 
 /// What a request reads first: who asks.
 pub struct View {
@@ -77,15 +76,23 @@ pub fn drafts_href(address: &Address) -> String {
     aula_cloud_contract::DRAFTS.href(&path_of(address), &())
 }
 
-/// A time of git as the web app reads it: `2026-12-18T14:05:00.000Z`.
-pub fn iso_time(seconds: i64) -> String {
-    let time = DateTime::<Utc>::from_timestamp(seconds, 0).unwrap_or_default();
+/// A time of git, in seconds since 1970-01-01 UTC.
+pub fn time_of(seconds: i64) -> DateTime<Utc> {
+    DateTime::from_timestamp(seconds, 0).unwrap_or_default()
+}
+
+/// A time as the web app reads it: `2026-12-18T14:05:00.000Z`.
+pub fn iso(time: DateTime<Utc>) -> String {
     time.to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
-/// A time of the database as "just now", "3 min ago", "2 h ago" or "4 d ago".
-pub fn relative_time(time: &str) -> String {
-    let Ok(at) = DateTime::parse_from_rfc3339(time) else { return time.to_owned() };
+/// A time of git as the web app reads it.
+pub fn iso_time(seconds: i64) -> String {
+    iso(time_of(seconds))
+}
+
+/// A time as "just now", "3 min ago", "2 h ago" or "4 d ago".
+pub fn relative_time(at: DateTime<Utc>) -> String {
     let minutes = Utc::now().signed_duration_since(at).num_minutes();
     match minutes {
         ..1 => "just now".to_owned(),
@@ -279,10 +286,10 @@ impl View {
             person: build.person.clone(),
             platform: platform(&build.platform),
             milliseconds: milliseconds_of(build),
-            created_at: build.created_at.clone(),
-            queued_at: build.queued_at.clone(),
-            ended_at: build.ended_at.clone(),
-            time: relative_time(&build.created_at),
+            created_at: iso(build.created_at),
+            queued_at: build.queued_at.map(iso),
+            ended_at: build.ended_at.map(iso),
+            time: relative_time(build.created_at),
             version: version.map(|version| version.number),
         }
     }
@@ -290,10 +297,9 @@ impl View {
 
 /// How long a build ran, or runs or waits until now.
 pub fn milliseconds_of(build: &Build) -> Option<i64> {
-    let time = |time: &String| DateTime::parse_from_rfc3339(time).ok().map(|at| at.to_utc());
-    let waits = build.place.is_some().then_some(&build.created_at);
-    let start = build.started_at.as_ref().or(waits).and_then(time)?;
-    let end = build.ended_at.as_ref().map_or_else(|| Some(Utc::now()), time)?;
+    let waits = build.place.is_some().then_some(build.created_at);
+    let start = build.started_at.or(waits)?;
+    let end = build.ended_at.unwrap_or_else(Utc::now);
     Some((end - start).num_milliseconds())
 }
 
@@ -305,8 +311,8 @@ fn step_of(build: &Build) -> Option<String> {
     }
 }
 
-/// A build that passed, with the record of its site. A request finds it one time and passes it on: only
-/// [`Server::passed`] reads the record.
+/// A build that passed, with its site. A request finds it one time and passes it on: only [`Server::passed`] reads the
+/// rows of the site.
 pub struct Passed {
     pub build: Build,
     /// The id of its site.
@@ -335,11 +341,11 @@ impl Server {
     }
 
     /// The build `build` with its site, when it passed.
-    pub fn passed(&self, build: Option<&Build>) -> io::Result<Option<Passed>> {
+    pub async fn passed(&self, build: Option<&Build>) -> sqlx::Result<Option<Passed>> {
         let Some((build, id)) = build.and_then(|build| Some((build, build.site.clone()?))) else {
             return Ok(None);
         };
-        let site = reading(|| self.files.site(&id))?;
+        let site = self.site(&id).await?;
         Ok(site.map(|site| Passed { build: build.clone(), id, site }))
     }
 
@@ -347,7 +353,7 @@ impl Server {
     pub async fn published(&self, project: &Project) -> Result<Option<Passed>, Failure> {
         let Some(main) = project.refs.main() else { return Ok(None) };
         let builds = self.builds_of(&project.id, main.as_str()).await?;
-        Ok(self.passed(current(&builds))?)
+        Ok(self.passed(current(&builds)).await?)
     }
 
     /// What the videos of the build `build` say, when it passed.
@@ -390,10 +396,10 @@ impl Server {
     pub fn videos<'a>(
         &self,
         address: &Address,
-        videos: impl IntoIterator<Item = &'a BuildVideo>,
+        videos: impl IntoIterator<Item = &'a SiteVideo>,
         commit: Option<&str>,
     ) -> Vec<Video> {
-        let video = |video: &BuildVideo| Video {
+        let video = |video: &SiteVideo| Video {
             video: video.id.clone(),
             title: video.title.clone(),
             description: video.description.clone(),
@@ -433,7 +439,7 @@ impl Server {
         Ok(TabVideos {
             commit: build.commit.clone(),
             n: build.n,
-            time: build.ended_at.as_ref().unwrap_or(&build.created_at).clone(),
+            time: iso(build.ended_at.unwrap_or(build.created_at)),
             videos: videos.collect::<io::Result<_>>()?,
         })
     }
@@ -442,17 +448,16 @@ impl Server {
 /// What the Info dialog says about the videos of `site`.
 pub fn info(site: &Site) -> Info {
     let mut voices: Vec<InfoVoices> = Vec::new();
-    for BuildVideo { title, narrator, prebuilt_voices, .. } in &site.videos {
+    for SiteVideo { title, narrator, voices: prebuilt, .. } in &site.videos {
         let (title, narrator) = (title.clone(), narrator.clone());
-        let others: Vec<_> =
-            prebuilt_voices.iter().filter(|id| **id != narrator).cloned().collect();
+        let others: Vec<_> = prebuilt.iter().filter(|id| **id != narrator).cloned().collect();
         let same = voices.iter_mut().find(|of| of.narrator == narrator && of.others == others);
         match same {
             Some(of) => of.videos.push(title),
             None => voices.push(InfoVoices { videos: vec![title], narrator, others }),
         }
     }
-    Info { aula: site.aula.clone(), voices }
+    Info { aula: site.videos[0].aula.clone(), voices }
 }
 
 fn no_video(build: &Build, video: &str) -> io::Error {
@@ -460,9 +465,8 @@ fn no_video(build: &Build, video: &str) -> io::Error {
 }
 
 /// The URL of the thumbnail of a video.
-pub fn still_url(address: &Address, video: &BuildVideo) -> String {
-    let name = video.thumbnail.clone().unwrap_or_default();
-    STILL.href(&StillPath { address: address.to_string(), name })
+pub fn still_url(address: &Address, video: &SiteVideo) -> String {
+    STILL.href(&StillPath { address: address.to_string(), hash: video.picture.clone() })
 }
 
 /// The path of the page of a video: of a commit, or of `main` when `commit` is `None`.

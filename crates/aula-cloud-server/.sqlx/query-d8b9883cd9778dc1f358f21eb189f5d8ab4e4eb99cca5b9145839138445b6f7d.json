@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT open, archived_at FROM draft_threads\n                       WHERE id = $1 AND project = $2 AND branch = $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "open",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "draft_threads",
+            "name": "open"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "archived_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "draft_threads",
+            "name": "archived_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "d8b9883cd9778dc1f358f21eb189f5d8ab4e4eb99cca5b9145839138445b6f7d"
+}

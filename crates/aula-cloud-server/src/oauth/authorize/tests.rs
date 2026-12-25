@@ -1,7 +1,6 @@
 //! The sign-ins of the MCP clients and of the web app, over HTTP, with an issuer that counts its requests.
 
 use std::collections::HashSet;
-use std::fs;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -290,10 +289,11 @@ pub async fn install(issuer: &Provider) -> Install {
     Install::with(|settings| settings.issuer.clone_from(&issuer.url)).await
 }
 
-/// The bytes of the database. Each change adds to its log.
-fn database(server: &Server) -> [Vec<u8>; 2] {
-    let file = &server.settings.database;
-    [file.clone(), file.with_extension("sqlite-wal")].map(|file| fs::read(file).unwrap())
+/// Each row of each table.
+async fn rows(server: &Server) -> String {
+    let rows = "SELECT string_agg(query_to_xml(format('SELECT * FROM %I', tablename), TRUE, FALSE, '')::TEXT, ''
+                  ORDER BY tablename) FROM pg_tables WHERE schemaname = 'public'";
+    sqlx::query_scalar(rows).fetch_one(&server.database).await.unwrap()
 }
 
 pub async fn count(server: &Server, table: &'static str) -> i64 {
@@ -306,7 +306,7 @@ async fn a_request_with_no_sign_in_writes_nothing_and_the_issuer_is_read_one_tim
     let issuer = Provider::start().await;
     let install = install(&issuer).await;
     let server = &install.server;
-    let before = database(server);
+    let before = rows(server).await;
 
     // The browser goes away while the server reads the issuer.
     let gone = {
@@ -334,7 +334,7 @@ async fn a_request_with_no_sign_in_writes_nothing_and_the_issuer_is_read_one_tim
         visit.await.unwrap();
     }
     assert_eq!(issuer.reads(), 1);
-    assert!(database(server) == before, "a request with no sign-in changed the database");
+    assert!(rows(server).await == before, "a request with no sign-in changed the database");
 }
 
 #[tokio::test(flavor = "multi_thread")]
