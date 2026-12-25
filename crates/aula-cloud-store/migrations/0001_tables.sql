@@ -8,7 +8,7 @@ CREATE TABLE people (
   subject TEXT NOT NULL UNIQUE,
   -- In lower case. Each sign-in writes the one that the issuer gives.
   email TEXT NOT NULL,
-  -- Not the level of the forced admin: src/levels.rs.
+  -- Not the level of the forced admin: `level_of` of crates/aula-cloud-bff/src/levels.rs.
   level TEXT NOT NULL DEFAULT 'write' CHECK (level IN ('write', 'admin')),
   -- The admin who set the level. NULL: nobody changed it.
   level_by TEXT REFERENCES people (id),
@@ -29,7 +29,7 @@ CREATE TABLE projects (
   archived_by TEXT REFERENCES people (id),
   archived_at TIMESTAMPTZ,
   -- Who can watch the published videos. 'public-unlisted': anyone with the link of one. 'public-listed': anyone,
-  -- and the pages of the project list them (src/strangers.rs).
+  -- and the pages of the project list them (crates/aula-cloud-bff/src/strangers.rs).
   visibility TEXT NOT NULL DEFAULT 'private'
     CHECK (visibility IN ('private', 'public-unlisted', 'public-listed')),
   -- The admin who set the visibility. NULL: nobody changed it.
@@ -61,7 +61,7 @@ CREATE TABLE activity (
   person TEXT NOT NULL REFERENCES people (id),
   -- 'web': the person did it on a page. 'mcp': their agent did it with a tool, or pushed.
   platform TEXT NOT NULL CHECK (platform IN ('web', 'mcp')),
-  -- The JSON of an `Action` of src/activity.rs.
+  -- The JSON of an `Action` of ../src/activity.rs.
   action TEXT NOT NULL
 );
 
@@ -85,7 +85,7 @@ CREATE TABLE builds (
   started_at TIMESTAMPTZ,
   ended_at TIMESTAMPTZ,
   warnings BIGINT NOT NULL DEFAULT 0,
-  -- The JSON of a `BuildResult` of src/stored.rs, written with the end of the build. JSON and not JSONB: the server
+  -- The JSON of a `BuildResult` of ../src/stored.rs, written with the end of the build. JSON and not JSONB: the server
   -- only reads it as a whole.
   result JSON,
   -- The lock of a running build: a random token of the task that took it, and the time when it expires.
@@ -153,13 +153,13 @@ CREATE TABLE site_videos (
   aula TEXT NOT NULL,
   -- What its player reads of `aula-host.json`, as the CLI wrote it.
   player JSONB NOT NULL,
-  -- The JSON of its files: a `StoredFile` of src/sites.rs for each path in the site.
+  -- The JSON of its files: a `StoredFile` of ../src/sites.rs for each path in the site.
   files JSONB NOT NULL,
   PRIMARY KEY (site, video)
 );
 CREATE INDEX site_videos_project_picture ON site_videos (project, picture);
 
--- What the lists and the videos need of git: src/records.rs. Git is the original, and the server can make each row
+-- What the lists and the videos need of git: ../src/records.rs. Git is the original, and the server can make each row
 -- again from it.
 
 -- One row for each draft. A push and a close change it.
@@ -265,6 +265,18 @@ CREATE TABLE draft_messages (
 );
 CREATE INDEX draft_messages_thread ON draft_messages (thread);
 
+-- One row: what the two servers must know of each other. The git + build server writes its limits here when it starts, so
+-- they are in the settings of one server only.
+CREATE TABLE s2s (
+  one BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (one),
+  -- The token of the requests from the frontend server to the git + build server. Each server reads it when it starts.
+  token TEXT NOT NULL DEFAULT replace(gen_random_uuid()::TEXT || gen_random_uuid()::TEXT, '-', ''),
+  -- `limits` of the settings of the git + build server. 0: it did not start yet.
+  builds_per_person_per_hour BIGINT NOT NULL DEFAULT 0,
+  builds_at_once BIGINT NOT NULL DEFAULT 0
+);
+INSERT INTO s2s DEFAULT VALUES;
+
 -- The starts of the hourly limits.
 CREATE TABLE starts (
   kind TEXT NOT NULL,
@@ -286,6 +298,10 @@ CREATE TABLE sign_ins (
   upstream BYTEA NOT NULL,
   -- The last time that the issuer said yes.
   confirmed_at TIMESTAMPTZ NOT NULL,
+  -- The last time that the issuer said no yes and no no, and whether it was down then: the requests of the next
+  -- seconds do not ask it again.
+  unknown_at TIMESTAMPTZ,
+  unknown_down BOOLEAN,
   -- The SHA-256 of the cookie `aula-session`. NULL for an MCP client.
   cookie TEXT UNIQUE
 );

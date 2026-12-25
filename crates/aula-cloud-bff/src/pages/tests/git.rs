@@ -1,0 +1,132 @@
+//! Git through the app, and the app with no git + build server, or with one of another version.
+
+use super::*;
+
+const AGAIN: &str = "Try again after 30 seconds.";
+const REFS: &str = "/git/finance.git/info/refs?service=git-upload-pack";
+
+/// The status and the text of the answer to a git client that sends `authorization`.
+async fn asks(server: &Arc<Server>, path: &str, authorization: &[&str]) -> (StatusCode, String) {
+    let mut request = Request::get(path).header(header::HOST, "app.test");
+    for value in authorization {
+        request = request.header(header::AUTHORIZATION, *value);
+    }
+    let request = request.body(Body::empty()).unwrap();
+    let answer = router(server).oneshot(request).await.unwrap();
+    let status = answer.status();
+    let body = to_bytes(answer.into_body(), usize::MAX).await.unwrap();
+    (status, String::from_utf8(body.into()).unwrap())
+}
+
+/// Checks that git shows `says` to the person.
+fn refused((status, text): &(StatusCode, String), says: &str) {
+    assert_eq!(*status, StatusCode::OK, "{text}");
+    let (length, line) = text.split_at(4);
+    assert_eq!(usize::from_str_radix(length, 16).unwrap(), text.len());
+    assert!(line.starts_with("ERR ") && line.contains(says), "{text}");
+}
+
+impl Install {
+    /// The `Authorization` header of a new token of the project `finance`.
+    async fn token(&self) -> String {
+        let project = self.project("finance").await;
+        format!("Bearer {}", self.server.git_token(&project, 2).await.unwrap())
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn git_needs_a_token_of_the_repository() {
+    let install = Install::new().await;
+    install.agent().await;
+    install.finance().await;
+    let commit = install.commit("ana/bonds", "first").await;
+    let server = &install.server;
+    let token = &*install.token().await;
+
+    let (status, refs) = asks(server, REFS, &[token]).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(refs.contains(&format!("{commit} refs/heads/ana/bonds")), "{refs}");
+
+    let expired = "then run: git config http.http://app.test/git/.extraHeader";
+    for wrong in [&[][..], &["Bearer wrong"], &["Basic wrong"]] {
+        refused(&asks(server, REFS, wrong).await, expired);
+    }
+    // A token of another project.
+    assert!(install.create("other").await);
+    let other = "/git/other.git/info/refs?service=git-upload-pack";
+    refused(&asks(server, other, &[token]).await, expired);
+    // Two headers, and the two that a proxy joins.
+    let two = "this request has two Authorization headers";
+    refused(&asks(server, REFS, &[token, token]).await, two);
+    refused(&asks(server, REFS, &[&format!("{token}, {token}")]).await, two);
+
+    let path = "/git/missing.git/info/refs?service=git-upload-pack";
+    let missing = asks(server, path, &[token]).await;
+    let says = "there is no repository missing: call the tool remote";
+    assert_eq!(missing, (StatusCode::NOT_FOUND, says.to_owned()));
+    for path in ["/git/finance.git/HEAD", "/git/finance.git/info/refs", "/git/../a.git/info/refs"] {
+        assert_eq!(asks(server, path, &[token]).await.0, StatusCode::NOT_FOUND, "{path}");
+    }
+
+    install.sql("UPDATE projects SET archived_at = now()").await;
+    refused(&asks(server, REFS, &[token]).await, "the repository finance is archived");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_a_frontend_server_of_the_same_version_and_database_gets_an_answer() {
+    let install = Install::new().await;
+    install.agent().await;
+    install.finance().await;
+    install.commit("ana/bonds", "first").await;
+    let (http, git) = (reqwest::Client::new(), &install.server.git);
+    let asks = async |token: &str, version: &str| {
+        let request = http.post(git.url.join("/versions").unwrap()).bearer_auth(token);
+        let request = request.header("aula-version", version).json(&json!({ "repository": "0" }));
+        let answer = request.send().await.unwrap();
+        (answer.status().as_u16(), answer.text().await.unwrap())
+    };
+    assert_eq!(asks("wrong", OF_AULA).await.0, 401);
+    assert_eq!(asks(&git.token, "1.9.0").await, (409, OF_AULA.to_owned()));
+    assert_ne!(asks(&git.token, OF_AULA).await.0, 409);
+    assert_eq!(http.get(git.url.join("/health").unwrap()).send().await.unwrap().status(), 200);
+
+    let access = access(install.server.settings.access.database.clone(), &install._bucket.0);
+    let next = web_app(install.folder.path(), "1.11.0");
+    let next = Server::open(settings(access, git.url.clone()), next).await.unwrap();
+    refused(&self::asks(&next, REFS, &[&install.token().await]).await, AGAIN);
+    // The log of the two servers has this error.
+    let error = next.git.versions(&install.id("finance").await).await.unwrap_err().to_string();
+    let says =
+        "aula-cloud-bff has the version 1.11.0 and aula-cloud-git-build has the version 1.10.0";
+    assert!(error.contains(says), "{error}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn with_no_git_build_server_what_needs_git_says_to_try_again() {
+    let mut install = Install::with(|settings| {
+        settings.limits.tool_calls_per_person_per_hour = NonZeroU32::MAX;
+    })
+    .await;
+    install.agent().await;
+    install.finance().await;
+    let commit = install.commit("ana/bonds", "first").await;
+    let token = install.token().await;
+    install.git_listens.abort();
+    assert!((&mut install.git_listens).await.unwrap_err().is_cancelled());
+
+    refused(&asks(&install.server, REFS, &[&token]).await, AGAIN);
+    let (component, props) = install.page("/projects/finance/history").await;
+    assert_eq!((&*component, &props["message"]), ("Error", &json!(AGAIN)));
+    let publish =
+        json!({ "address": "finance", "branch": "ana/bonds", "commit": commit, "base": "none" });
+    let (status, page) = install.act("draft/publish", publish).await;
+    assert_eq!((status.as_u16(), &page["props"]["message"]), (503, &json!(AGAIN)));
+    let made = install.answer_of("ana", "remote", json!({ "address": "new" })).await;
+    assert_eq!(made["error"]["message"], AGAIN);
+
+    // What needs only Postgres goes on.
+    assert_eq!(install.get("/health").await.0, StatusCode::OK);
+    assert_eq!(install.page("/projects/finance/drafts").await.0, "Drafts");
+    let comments = install.tool("comments", json!({ "address": "finance" })).await;
+    assert_ne!(comments["isError"], true, "{comments}");
+}

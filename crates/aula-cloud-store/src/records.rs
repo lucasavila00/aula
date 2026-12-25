@@ -7,14 +7,14 @@
 //! and the start of the server does what a stop between the two lost.
 
 use aula_cloud_contract::{BuildState, DoneBy, DraftState};
-use aula_git_server::CommitId;
+use aula_cloud_s2s_contract::CommitId;
 use chrono::{DateTime, Utc};
 use serde::Deserialize as _;
 use serde::de::IntoDeserializer as _;
 use serde::de::value::{Error as WrongState, StrDeserializer};
 use sqlx::error::BoxDynError;
 use sqlx::postgres::{PgTypeInfo, PgValueRef};
-use sqlx::{Decode, Postgres, Result, Type};
+use sqlx::{Decode, PgExecutor, Postgres, Result, Type};
 
 use sqlx::types::Json;
 
@@ -277,6 +277,34 @@ macro_rules! builds {
     };
 }
 
+/// The draft `branch`, or `None` when there is no such draft.
+pub async fn draft(
+    database: impl PgExecutor<'_>,
+    project: &ProjectId,
+    branch: &str,
+) -> Result<Option<DraftRow>> {
+    drafts!("WHERE drafts.project = $1 AND branch = $2", project.key(), branch)
+        .fetch_optional(database)
+        .await
+}
+
+/// The number of the open threads of a draft.
+pub async fn open_threads(
+    database: impl PgExecutor<'_>,
+    project: &ProjectId,
+    branch: &str,
+) -> Result<usize> {
+    let count = sqlx::query_scalar!(
+        r#"SELECT COUNT(*) AS "count!" FROM draft_threads WHERE project = $1 AND branch = $2
+           AND open AND archived_at IS NULL"#,
+        project.key(),
+        branch,
+    )
+    .fetch_one(database)
+    .await?;
+    Ok(usize::try_from(count).unwrap_or_default())
+}
+
 impl Store {
     /// The builds of a commit, newest first.
     pub async fn builds_of(&self, project: &ProjectId, commit: &str) -> Result<Vec<Build>> {
@@ -296,9 +324,7 @@ impl Store {
 
     /// The draft `branch`, or `None` when there is no such draft.
     pub async fn draft(&self, project: &ProjectId, branch: &str) -> Result<Option<DraftRow>> {
-        drafts!("WHERE drafts.project = $1 AND branch = $2", project.key(), branch)
-            .fetch_optional(&self.database)
-            .await
+        draft(&self.database, project, branch).await
     }
 
     /// The published versions of a project, newest first.
@@ -318,19 +344,6 @@ impl Store {
         .fetch_optional(&self.database)
         .await?;
         Ok(name.unwrap_or_else(|| branch.to_owned()))
-    }
-
-    /// The number of the open threads of a draft.
-    pub async fn open_threads(&self, project: &ProjectId, branch: &str) -> Result<usize> {
-        let count = sqlx::query_scalar!(
-            r#"SELECT COUNT(*) AS "count!" FROM draft_threads WHERE project = $1 AND branch = $2
-               AND open AND archived_at IS NULL"#,
-            project.key(),
-            branch,
-        )
-        .fetch_one(&self.database)
-        .await?;
-        Ok(usize::try_from(count).unwrap_or_default())
     }
 
     /// The result of a build that is ended.

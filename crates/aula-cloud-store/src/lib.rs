@@ -44,7 +44,6 @@ extern crate self as aula_cloud_store;
 use std::error::Error;
 
 use sqlx::PgPool;
-use url::Url;
 
 pub mod activity;
 pub mod bucket;
@@ -56,12 +55,14 @@ pub mod players;
 pub mod projects;
 pub mod records;
 mod secrets;
+pub mod settings;
 pub mod sites;
 pub mod stored;
 mod time;
 
-use crate::bucket::{Bucket, Key, Place};
+use crate::bucket::Bucket;
 pub use crate::secrets::{random, secret};
+use crate::settings::Access;
 pub use crate::time::{iso, time_of};
 
 /// An error of the store. `aula_diagnostic::causes` gives its text with its causes.
@@ -77,18 +78,18 @@ pub struct Store {
 }
 
 impl Store {
-    /// Opens the database `url`, with its tables, and the bucket at `place`.
+    /// Opens the database, with its tables, and the bucket.
     ///
     /// # Errors
     ///
     /// One of the two does not open.
-    pub async fn open(
-        url: &Url,
-        password: &str,
-        place: &Place,
-        key: &Key,
-    ) -> Result<Self, Failure> {
-        let database = database::open(url, password).await?;
-        Ok(Self { database, bucket: Bucket::open(place, key).await? })
+    pub async fn open(access: &Access) -> Result<Self, Failure> {
+        let database = database::open(&access.database, &access.password).await?;
+        Ok(Self { database, bucket: Bucket::open(&access.s3, &access.key).await? })
+    }
+
+    /// The token of the requests from the frontend server to the git + build server. The tables file made it.
+    pub async fn s2s_token(&self) -> sqlx::Result<String> {
+        sqlx::query_scalar!("SELECT token FROM s2s").fetch_one(&self.database).await
     }
 }

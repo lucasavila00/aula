@@ -1118,7 +1118,7 @@ data! {
         pub did: Option<ThreadChange>,
     }
     /// Where a person did something: on a page (`web`), or through their agent with a tool (`mcp`).
-    #[derive(Copy, JsonSchema)]
+    #[derive(Copy, Deserialize, JsonSchema)]
     pub enum Platform { Web, Mcp }
     /// What a message does to its thread.
     #[derive(Deserialize, JsonSchema)]

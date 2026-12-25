@@ -24,8 +24,8 @@ pub async fn open(url: &Url, password: &str) -> Result<PgPool, Failure> {
     match sqlx::migrate!().run(&database).await {
         Err(error @ MigrateError::VersionMismatch(_)) => Err(format!(
             "the database {url} is of another version of aula-cloud: write a new name of a database in the setting \
-             `database` and a new name in `repositoriesFolderName`. The server then \
-             starts with no data, and the old data stays ({error})"
+             `database` of the two servers, and a new name in `repositoriesFolderName`. They then \
+             start with no data, and the old data stays ({error})"
         )
         .into()),
         done => Ok(done.map(|()| database)?),
@@ -41,7 +41,12 @@ async fn make(options: &PgConnectOptions) -> Result<(), Error> {
         let mut postgres = options.clone().database("postgres").connect().await?;
         let name = options.get_database().unwrap_or_default().replace('"', "\"\"");
         let made = AssertSqlSafe(format!(r#"CREATE DATABASE "{name}""#));
-        sqlx::raw_sql(made).execute(&mut postgres).await?;
+        // The two servers can start at the same time: the other one can make it first.
+        match sqlx::raw_sql(made).execute(&mut postgres).await {
+            Err(Error::Database(error))
+                if matches!(error.code().as_deref(), Some("42P04" | "23505")) => {}
+            done => drop(done?),
+        }
         return postgres.close().await;
     }
     connected?.close().await

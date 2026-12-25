@@ -8,7 +8,7 @@ use std::{fmt, fs, io};
 use url::Url;
 
 use crate::git::{command, command_in};
-use crate::ids::RepositoryId;
+use aula_cloud_s2s_contract::RepositoryId;
 
 /// Why a repository did not change.
 #[derive(Debug)]
@@ -100,11 +100,6 @@ impl Repositories {
     /// The folder of the repository, or `None` when there is no such repository.
     pub(crate) fn find(&self, repository: &RepositoryId) -> Option<PathBuf> {
         Some(self.path(repository)).filter(|path| path.is_dir())
-    }
-
-    /// The origin of the app, for example `https://videos.example.com`.
-    pub(crate) fn origin(&self) -> String {
-        self.app.origin().ascii_serialization()
     }
 
     /// The host of the app, for example `videos.example.com`.

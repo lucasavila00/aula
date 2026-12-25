@@ -6,9 +6,9 @@ use std::io;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::git::{BRANCH, Git, MAIN};
-use crate::ids::{CommitId, RepositoryId};
-use crate::read::{ARCHIVE, Refs, Repository, Squashed, Version};
+use crate::read::{ARCHIVE, Refs, Repository};
 use crate::repositories::{Error, Repositories};
+use aula_cloud_s2s_contract::{CommitId, RepositoryId, Squashed, Version};
 
 const NO_DRAFT: &str = "the project has no such draft";
 const MAIN_MOVED: &str = "main moved: merge main into the draft, then review the new diff";
