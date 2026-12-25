@@ -133,7 +133,7 @@ pub async fn video_page(
     let closed = closed.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     let share = match commit {
         Some(_) => None,
-        None if project.archived => None,
+        None if project.archived.is_some() => None,
         None => Some(share_of(server, &project, video, &known.title).await?),
     };
     Ok(VideoProps {

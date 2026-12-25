@@ -10,6 +10,9 @@ CREATE TABLE people (
   email TEXT NOT NULL,
   -- Not the level of the forced admin: src/levels.rs.
   level TEXT NOT NULL DEFAULT 'write' CHECK (level IN ('write', 'admin')),
+  -- The admin who set the level. NULL: nobody changed it.
+  level_by TEXT REFERENCES people (id),
+  level_at TEXT,
   code_mode INTEGER NOT NULL DEFAULT 0,
   -- Whether the web app shows the archived projects. It counts only for an admin.
   show_archived INTEGER NOT NULL DEFAULT 0
@@ -26,7 +29,10 @@ CREATE TABLE projects (
   -- Who can watch the published videos. 'public-unlisted': anyone with the link of one. 'public-listed': anyone,
   -- and the pages of the project list them (src/strangers.rs).
   visibility TEXT NOT NULL DEFAULT 'private'
-    CHECK (visibility IN ('private', 'public-unlisted', 'public-listed'))
+    CHECK (visibility IN ('private', 'public-unlisted', 'public-listed')),
+  -- The admin who set the visibility. NULL: nobody changed it.
+  visibility_by TEXT REFERENCES people (id),
+  visibility_at TEXT
 );
 
 -- The key in the link /v/<key> of a published video. A new version makes the keys of its new videos. It never changes. It is not hashed: the page shows it again.
@@ -85,6 +91,8 @@ CREATE TABLE drafts (
   project TEXT NOT NULL,
   branch TEXT NOT NULL,
   name TEXT NOT NULL,
+  -- The person of the last close. Git says if the draft is closed now, and since when.
+  closed_by TEXT REFERENCES people (id),
   PRIMARY KEY (project, branch)
 );
 

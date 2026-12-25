@@ -853,7 +853,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The server writes an accepted build when git accepts the push: list shows the draft before its
       // build ends.
       expect(await listed("finance", "maria/two-columns")).toMatch(
-        /^ {2}two columns \(maria\/two-columns\) @[0-9a-f]{40}: building: [a-zA-Z: ]+, \d+ s\n {4}draft page: \S+$/,
+        /^ {2}two columns \(maria\/two-columns\) @[0-9a-f]{40}, pushed by alice@example\.com: building: [a-zA-Z: ]+, \d+ s\n {4}draft page: \S+$/,
       );
     },
   );
@@ -1100,7 +1100,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const [line, changesLine, steps, draftPage] = (await listed("finance", name)).split("\n");
       const draftName = name === "maria/two-columns" ? "two columns" : name;
       expect(line).toBe(
-        `  ${draftName} (${name}) @${commits[name] ?? ""}: ${preview(name, "two-columns")} ${preview(name, "two-columns-short")} (finance@${commits[name] ?? ""}/1)`,
+        `  ${draftName} (${name}) @${commits[name] ?? ""}, pushed by alice@example.com: ${preview(name, "two-columns")} ${preview(name, "two-columns-short")} (finance@${commits[name] ?? ""}/1)`,
       );
       expect(changesLine).toMatch(changes);
       expect(steps).toMatch(times);
@@ -1108,7 +1108,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     }
     const [firstWeekLine, firstWeekChanges, firstWeekSteps] = (await listed("onboarding", "first-week")).split("\n");
     expect(firstWeekLine).toBe(
-      `  your first week (first-week) @${firstWeek}: ${APP}/r/onboarding/@${firstWeek}/two-columns-short/ (onboarding@${firstWeek}/1)`,
+      `  your first week (first-week) @${firstWeek}, pushed by alice@example.com: ${APP}/r/onboarding/@${firstWeek}/two-columns-short/ (onboarding@${firstWeek}/1)`,
     );
     expect(firstWeekChanges).toMatch(changes);
     expect(firstWeekSteps).toMatch(times);
@@ -2320,7 +2320,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
           },
           { timeout: 180_000, intervals: [2000] },
         )
-        .toContain(`@${newer}: `);
+        .toContain(`@${newer}, pushed by alice@example.com: `);
       const made = cloud.speechCalls.slice(calls);
       expect(made.length).toBeGreaterThan(0);
       expect(made.filter(({ text }) => !text.includes("the gap between them is the equity."))).toEqual([]);
@@ -2498,7 +2498,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const frameAfter = await frameUrlOf(preview("carol/columns", "two-columns"), session);
       expect(/\/s\/([a-z2-7]+)\//.exec(frameAfter)?.[1]).toBe(String(after[1]?.site));
       const listLine = await listed("finance", "carol/columns");
-      expect(listLine).toContain(`@${carol}: ${preview("carol/columns", "two-columns")}`);
+      expect(listLine).toContain(`@${carol}, pushed by alice@example.com: ${preview("carol/columns", "two-columns")}`);
       expect(listLine).toContain(`build 1 stopped: ${stoppedError} (finance@${carol}/1)`);
       // The commit page lists both builds, newest first, and passed builds can be retried.
       await page.goto(`${APP}/projects/finance/commit/${carol}`);
@@ -3895,7 +3895,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
           },
           { timeout: 90_000, intervals: [2000] },
         )
-        .toContain(`@${afterHour}: the build failed`);
+        .toContain(`@${afterHour}, pushed by alice@example.com: the build failed`);
       expect(await listed("finance", "limits/refused")).toContain("the repository is in pt-BR");
 
       // A write token of remote over tokensPerPersonPerHour gets HTTP 429 with the time: fill the

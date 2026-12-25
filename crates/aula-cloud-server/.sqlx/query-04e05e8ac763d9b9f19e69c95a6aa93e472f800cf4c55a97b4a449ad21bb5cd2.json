@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, email, level FROM people ORDER BY email, id",
+  "query": "SELECT id, email, level, level_at,\n                 (SELECT admins.email FROM people admins WHERE admins.id = people.level_by) AS \"level_by: String\"\n               FROM people ORDER BY email, id",
   "describe": {
     "columns": [
       {
@@ -35,6 +35,28 @@
             "name": "level"
           }
         }
+      },
+      {
+        "name": "level_at",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "level_at"
+          }
+        }
+      },
+      {
+        "name": "level_by: String",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "email"
+          }
+        }
       }
     ],
     "parameters": {
@@ -43,8 +65,10 @@
     "nullable": [
       false,
       false,
-      false
+      false,
+      true,
+      true
     ]
   },
-  "hash": "fd1db8558d7b025311d314787c846e742de9998bd1005d1448f68c2d8f44378f"
+  "hash": "04e05e8ac763d9b9f19e69c95a6aa93e472f800cf4c55a97b4a449ad21bb5cd2"
 }

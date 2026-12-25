@@ -122,7 +122,7 @@ pub async fn watch(
 /// draft. An archived project takes none.
 fn takes_comment(linked: &Linked) -> bool {
     let Linked { project, commit, branch, .. } = linked;
-    if project.archived {
+    if project.archived.is_some() {
         return false;
     }
     if commit.is_none() {
@@ -190,7 +190,7 @@ async fn read(
 async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure> {
     let Linked { link, project, commit, video, branch, state } = linked;
     let (name, address) = (project.name.clone(), project.address.to_string());
-    let mark = if project.archived { ", archived" } else { "" };
+    let mark = if project.archived.is_some() { ", archived" } else { "" };
     let site = match &state {
         State::Ready { passed, .. } => Some(&passed.site),
         State::Loading | State::Error => None,
@@ -216,7 +216,7 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
     if let Some(branch) = &branch
         && let Some(TopBarDraft { state, href }) = draft_of(&project, branch)
         // The card of an open draft has the button Review and publish: nobody publishes an archived project.
-        && !(project.archived && matches!(state, DraftState::Open))
+        && !(project.archived.is_some() && matches!(state, DraftState::Open))
     {
         if matches!(state, DraftState::Open) {
             page = format!("{}{href}", server.settings.app.url);

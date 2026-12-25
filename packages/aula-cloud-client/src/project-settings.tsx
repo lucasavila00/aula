@@ -7,6 +7,7 @@ import { useAction } from "aula-inertia/react";
 import { type FormEvent, useId, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
+import { DoneBy } from "./done-by.tsx";
 import { type ProjectHead, projectErrorsParser, type TopBarData, type Visibility } from "./generated/contract.ts";
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
 import { Part } from "./part.tsx";
@@ -128,7 +129,7 @@ function General({
 function WhoCanWatch({
   capabilities,
   level,
-  project: { address, name, visibility },
+  project: { address, name, visibility, visibilitySet },
 }: SectionProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
   const { url } = usePage();
   const change = useAction(capabilities, "/actions/project/visibility");
@@ -164,6 +165,7 @@ function WhoCanWatch({
       />
       <Text variant="secondary" id={about}>
         {MEANS[visibility]}
+        {visibilitySet != null && <DoneBy what="Set" by={visibilitySet} />}
         {level !== "admin" && <span className="block">{ONLY_ADMIN}</span>}
       </Text>
       <LayerDialog.Alert open={asks} onOpenChange={setAsks} dismissDisabled={change.pending}>
