@@ -33,6 +33,7 @@ import { diagnosticText } from "../build/protocol.ts";
 import { type ListPanel, TABS, type UiState } from "../ui/state.ts";
 import { slideRefs } from "../slide-list.ts";
 import { PAGE_PART } from "../focus.ts";
+import { SIDE, SIDE_BOX, SIDE_HEAD, SIDE_OF_ARTICLE, SIDE_OF_PLAYER } from "../layout.ts";
 import { useReveal } from "./dom-effects.ts";
 import type { ViewData } from "./router.tsx";
 import { UpLink } from "./up-link.tsx";
@@ -556,9 +557,6 @@ function Up({ shell, id }: { shell: Pick<Shell, "side">; id: string | null | und
   );
 }
 
-/** The panel is as wide as the player over it, and in the wide layout as its column. */
-const COLUMN = "medium:mx-auto medium:w-(--aula-column) short:mx-auto short:w-(--aula-column)";
-
 /** What the side column uses. */
 export type SideColumnShell = "side" | "slides" | "ui" | "strings" | "playback";
 
@@ -580,16 +578,14 @@ export function Side({ shell }: { shell: Pick<Shell, SideColumnShell> }) {
   // the player has the view only.
   const place =
     view === "video"
-      ? COLUMN
+      ? SIDE_OF_PLAYER
       : view === "article"
-        ? "max-wide:order-first max-wide:flex-none short:order-first short:h-auto print:hidden!"
-        : `${COLUMN} short:h-auto print:hidden!`;
+        ? SIDE_OF_ARTICLE
+        : `${SIDE_OF_PLAYER} short:h-auto print:hidden!`;
   return (
-    <aside
-      className={`side flex shrink-0 grow flex-col wide:sticky wide:top-0 wide:col-start-2 wide:row-start-1 wide:m-0 wide:h-dvh wide:w-auto wide:py-3 wide:pr-panel-right short:static short:p-0 ${place} ${PAGE_PART}`}
-    >
-      <div className="flex min-h-0 flex-1 flex-col bg-kumo-base pr-inset-right pl-inset-left wide:overflow-hidden wide:px-0 wide:rounded-xl wide:border wide:border-page-fg-2/40 short:rounded-none short:border-0 short:px-0">
-        <header className="title-block flex flex-none flex-col gap-3 px-4 pt-2 pb-4">
+    <aside className={`side ${SIDE} ${place} ${PAGE_PART}`}>
+      <div className={SIDE_BOX}>
+        <header className={`title-block ${SIDE_HEAD}`}>
           <div className="flex min-w-0 flex-col gap-1">
             <Up shell={shell} id={chosen} />
             <Title className="video-title m-0 text-[20px] leading-7 font-bold tracking-tight wrap-anywhere">

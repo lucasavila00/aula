@@ -362,6 +362,12 @@ const STATIC_SCRIPT: &str = "<script data-aula-host=\"static\">";
 /// The start of the script of the template that only the pages whose browser speaks have: it isolates the
 /// page and downloads the weight file.
 const VOICE_SCRIPT: &str = "<script data-aula-voice>";
+/// The start of the style of the loading card, which only the pages whose browser speaks have.
+const CARD_STYLE: &str = "<style data-aula-screen=\"card\">";
+/// The start of the style of the skeletons, which only the prebuilt pages have.
+const SKELETON_STYLE: &str = "<style data-aula-screen=\"skeleton\">";
+/// The loading screens of the template: a page keeps one of them (`loading_screen`).
+const SCREENS: [&str; 5] = ["card", "list", "video", "article", "slides"];
 /// The start of a slot.
 const SLOT: &str = "{{aula:";
 /// The slots of the template: its language, its title and its data.
@@ -633,15 +639,29 @@ fn site_version(template: &str, list: &str) -> String {
     sha256(format!("{template}\n{list}").as_bytes())
 }
 
-/// The template `template` without the script that starts with `script`.
-fn without_script(template: &str, script: &str) -> Result<String, Diagnostic> {
-    let end = "</script>";
+/// The template `template` without the element that starts with the tag `start`. The element has no element of
+/// its own name in it.
+fn without(template: &str, start: &str) -> Result<String, Diagnostic> {
+    let name = start.trim_start_matches('<').split([' ', '>']).next().unwrap_or_default();
+    let end = format!("</{name}>");
     template
-        .split_once(script)
+        .split_once(start)
         .and_then(|(before, rest)| {
-            rest.split_once(end).map(|(_, after)| format!("{before}{after}"))
+            rest.split_once(&end).map(|(_, after)| format!("{before}{after}"))
         })
-        .ok_or_else(|| page_error(format!("the site page has no `{script}`")))
+        .ok_or_else(|| page_error(format!("the site page has no `{start}`")))
+}
+
+/// The loading screen of `page`: the card of the engine and the voice when its browser speaks, else the skeleton of its
+/// view.
+fn loading_screen(page: &PlayerPage) -> &'static str {
+    match &page.video {
+        _ if page.data.live.is_some() => "card",
+        None => "list",
+        Some((_, View::Video)) => "video",
+        Some((_, View::Article)) => "article",
+        Some((_, View::Slides)) => "slides",
+    }
 }
 
 /// The JSON of the `PageData` of `page`, for a page of the template `template`. An error for a page of
@@ -653,7 +673,7 @@ fn page_data(page: &PlayerPage, template: &str) -> Result<String, Diagnostic> {
             version: site_version(template, &data.list),
             prebuilt: data.prebuilt.clone(),
         },
-        (SiteHost::Cloud(url), Some(video)) => {
+        (SiteHost::Cloud(url), Some((video, _))) => {
             PageHost::Cloud { data: url.clone(), video: video.clone() }
         }
         (SiteHost::Cloud(_), None) => {
@@ -679,9 +699,9 @@ fn page_data(page: &PlayerPage, template: &str) -> Result<String, Diagnostic> {
 pub struct PlayerPage {
     /// The title of the page.
     pub title: String,
-    /// The id of the video that the page plays: its root element has `VIDEO_PAGE_MARK`. None: a page of
-    /// the list.
-    pub video: Option<String>,
+    /// The id of the video that the page plays, and the view that it shows: its root element has `VIDEO_PAGE_MARK`.
+    /// None: a page of the list.
+    pub video: Option<(String, View)>,
     /// The `<base href>` of the page: the site root.
     pub base: Option<String>,
     /// The tags of the head after the title.
@@ -692,16 +712,24 @@ pub struct PlayerPage {
 
 /// The HTML of `page`: the template `template` (the `index.html` of a player, with its slots
 /// `{{aula:<name>}}`) with every slot filled. `aula build` and a host of players write each page
-/// with it. A page of a cloud host has no `STATIC_SCRIPT`, and a prebuilt page has no `VOICE_SCRIPT`. An error
+/// with it. A page of a cloud host has no `STATIC_SCRIPT`, and a prebuilt page has no `VOICE_SCRIPT`. Each
+/// page has one loading screen (`loading_screen`), and the style of only that one. An error
 /// when the template is not one of this version.
 pub fn player_page(template: &str, page: &PlayerPage) -> Result<String, Diagnostic> {
     let data = page_data(page, template)?;
     let mut html = template.to_owned();
     if page.data.host != SiteHost::Static {
-        html = without_script(&html, STATIC_SCRIPT)?;
+        html = without(&html, STATIC_SCRIPT)?;
     }
     if page.data.live.is_none() {
-        html = without_script(&html, VOICE_SCRIPT)?;
+        html = without(&html, VOICE_SCRIPT)?;
+        html = without(&html, CARD_STYLE)?;
+    } else {
+        html = without(&html, SKELETON_STYLE)?;
+    }
+    let shown = loading_screen(page);
+    for screen in SCREENS.into_iter().filter(|screen| *screen != shown) {
+        html = without(&html, &format!("<section id=\"splash\" data-aula-screen=\"{screen}\">"))?;
     }
     Ok(Template::new(&html, &data)?.page(
         page.data.language.tag(),
@@ -822,11 +850,11 @@ fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
 }
 
 /// A page of a site before the site list has its name: its path, its title, the video that it
-/// plays, its base and the tags of its head after the title.
+/// plays with its view, its base and the tags of its head after the title.
 struct HtmlPage<'a> {
     path: &'a str,
     title: &'a str,
-    video: Option<&'a str>,
+    video: Option<(&'a str, View)>,
     base: Option<&'a str>,
     head: String,
 }
@@ -956,7 +984,7 @@ pub fn site_files(
         pages.push(HtmlPage {
             path: "index.html",
             title: &source.title,
-            video: root_video.map(|video| video.id.as_str()),
+            video: root_video.map(|video| (video.id.as_str(), View::Video)),
             base,
             head: String::new(),
         });
@@ -971,11 +999,11 @@ pub fn site_files(
         }
     }
     for (video, views) in videos.iter().zip(&paths.videos) {
-        for view_page in views {
+        for (view_page, view) in views.iter().zip(View::ALL) {
             pages.push(HtmlPage {
                 path: &view_page.file,
                 title: &video.title,
-                video: Some(&video.id),
+                video: Some((&video.id, view)),
                 base: Some(base.unwrap_or(&view_page.root)),
                 head: video_head(&video.title, video.description.as_deref()),
             });
@@ -1034,13 +1062,13 @@ pub fn site_files(
     };
     files.push(file(data.list.as_str(), SiteContent::Text(list)));
     for one in pages {
-        let own = one.video.and_then(|video| own_lists.get(video));
+        let own = one.video.and_then(|(video, _)| own_lists.get(video));
         let list = own.unwrap_or(&data.list).clone();
         let html = player_page(
             page,
             &PlayerPage {
                 title: one.title.to_owned(),
-                video: one.video.map(str::to_owned),
+                video: one.video.map(|(video, view)| (video.to_owned(), view)),
                 base: one.base.map(str::to_owned),
                 head: one.head,
                 data: PlayerPageData { list, ..data.clone() },
@@ -1450,8 +1478,16 @@ mod tests {
         "    <script id=\"aula-page\" type=\"application/json\">{{aula:data}}</script>\n",
         "    <script data-aula-host=\"static\">check()</script>\n",
         "    <script data-aula-voice>speak()</script>\n",
+        "    <style data-aula-screen=\"card\">.card{}</style>\n",
+        "    <style data-aula-screen=\"skeleton\">.skeleton{}</style>\n",
         "    <title>{{aula:title}}</title>\n  </head>\n",
-        "  <body><p><span lang=\"en\">Loading aula…</span></p></body>\n</html>\n",
+        "  <body>\n",
+        "    <section id=\"splash\" data-aula-screen=\"card\">Engine</section>\n",
+        "    <section id=\"splash\" data-aula-screen=\"list\">a list</section>\n",
+        "    <section id=\"splash\" data-aula-screen=\"video\">a video</section>\n",
+        "    <section id=\"splash\" data-aula-screen=\"article\">an article</section>\n",
+        "    <section id=\"splash\" data-aula-screen=\"slides\">the slides</section>\n",
+        "    <p><span lang=\"en\">Loading aula…</span></p></body>\n</html>\n",
     );
 
     fn live() -> LiveVoices {
@@ -1820,10 +1856,12 @@ mod tests {
                 "\"language\":\"en\",\"live\":{\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice-george/\",\"name\":\"aula-voice-<hash>.avw\",\"bytes\":20317888,\"sha256\":\"<sha256>\"},\"voices\":[\"aula/george\",\"phonon/maeve\"]},\"host\":{\"kind\":\"static\",\"version\":\"<sha256>\"}}</script>\n",
                 "    <script data-aula-host=\"static\">check()</script>\n",
                 "    <script data-aula-voice>speak()</script>\n",
+                "    <style data-aula-screen=\"card\">.card{}</style>\n    \n",
                 "    <title>The start-here</title>\n",
                 "    <meta property=\"og:title\" content=\"The start-here\" />\n",
                 "    <meta property=\"og:description\" content=\"A dot &amp; a &quot;line&quot;.\" />\n  </head>\n",
-                "  <body><p><span lang=\"en\">Loading aula…</span></p></body>\n</html>\n",
+                "  <body>\n    <section id=\"splash\" data-aula-screen=\"card\">Engine</section>\n",
+                "    \n    \n    \n    \n    <p><span lang=\"en\">Loading aula…</span></p></body>\n</html>\n",
             )
         );
         let root = text(&files, "index.html");
@@ -1969,7 +2007,7 @@ mod tests {
         let script = "<script data-aula-host=\"static\">check()</script>";
         let page = |host: SiteHost| PlayerPage {
             title: "A".into(),
-            video: Some("a".into()),
+            video: Some(("a".into(), View::Video)),
             base: None,
             head: String::new(),
             data: PlayerPageData {
@@ -1989,6 +2027,37 @@ mod tests {
         assert_eq!(error.code.as_deref(), Some("site-page"));
         let old = PAGE.replace(script, "");
         assert_eq!(player_page(&old, &page(host)).unwrap_err().code.as_deref(), Some("site-page"));
+    }
+
+    #[test]
+    fn a_dynamic_page_has_the_loading_card_and_a_prebuilt_page_has_the_skeleton_of_its_view() {
+        let screens = |live: Option<LiveVoices>, view: Option<View>| {
+            let page = PlayerPage {
+                title: "A".into(),
+                video: view.map(|view| ("a".into(), view)),
+                base: None,
+                head: String::new(),
+                data: PlayerPageData {
+                    list: "site-1.json".into(),
+                    language: NarrationLanguage::En,
+                    live,
+                    host: SiteHost::Static,
+                    prebuilt: None,
+                },
+            };
+            let html = player_page(PAGE, &page).unwrap();
+            html.split("data-aula-screen=\"")
+                .skip(1)
+                .map(|rest| rest.split('"').next().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        };
+        for view in [None, Some(View::Video), Some(View::Article), Some(View::Slides)] {
+            assert_eq!(screens(Some(live()), view), ["card", "card"]);
+        }
+        assert_eq!(screens(None, None), ["skeleton", "list"]);
+        assert_eq!(screens(None, Some(View::Video)), ["skeleton", "video"]);
+        assert_eq!(screens(None, Some(View::Article)), ["skeleton", "article"]);
+        assert_eq!(screens(None, Some(View::Slides)), ["skeleton", "slides"]);
     }
 
     #[test]

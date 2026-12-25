@@ -159,6 +159,7 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
     embedNote: "Este parágrafo tem um clipe no vídeo. O clipe não está nos slides.",
   },
   splash: {
+    loading: "Carregando",
     loadingAula: "Carregando o aula…",
     loadingEngine: "Carregando o mecanismo…",
     loadingProject: "Carregando o projeto…",
