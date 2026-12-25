@@ -6,7 +6,9 @@ import { diagnosticErrors, EngineStop } from "../src/engine-errors.ts";
 import { reportPanic } from "../src/host.ts";
 import { runUserCode } from "../src/user-code.ts";
 
-declare const WebAssembly: { RuntimeError: new (message: string, options?: { cause: unknown }) => Error };
+declare const WebAssembly: {
+  RuntimeError: new (message: string, options?: { cause: unknown } | null | undefined) => Error;
+};
 
 /** An engine whose call `trap` throws `error`, with 4000 MB of memory. */
 function engineThatThrows(error: () => Error) {
@@ -39,14 +41,17 @@ test("a trap stops the engine: each later call throws the first error and does n
   expect(runUserCode(() => engine.other())).toEqual({ _tag: "Left", left: placed });
 });
 
+/** The trap of Rust that has no memory, or after a panic. */
+const unreachable = () => new WebAssembly.RuntimeError("wasm trap: wasm `unreachable` instruction executed");
+/** The text of the error of an engine that `error` stopped. */
+const said = (error: () => Error): string => {
+  const { engine, stop } = engineThatThrows(error);
+  runUserCode(() => engine.trap());
+  const { code, message, hint } = stop.error?.diagnostic ?? {};
+  return `${String(code)}: ${String(message)}\n${String(hint)}`;
+};
+
 test("the error of a trap says what the limit is and what to do", () => {
-  const unreachable = () => new WebAssembly.RuntimeError("wasm trap: wasm `unreachable` instruction executed");
-  const said = (error: () => Error): string => {
-    const { engine, stop } = engineThatThrows(error);
-    runUserCode(() => engine.trap());
-    const { code, message, hint } = stop.error?.diagnostic ?? {};
-    return `${String(code)}: ${String(message)}\n${String(hint)}`;
-  };
   expect(
     [
       said(unreachable),

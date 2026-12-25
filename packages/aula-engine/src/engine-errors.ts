@@ -21,20 +21,24 @@ function isResource(value: Function): value is Function & { prototype: object } 
 }
 
 /** The error class of a trap: the lib of this package has no WebAssembly types. */
-declare const WebAssembly: { RuntimeError: new (message: string, options?: { cause: unknown }) => Error };
+declare const WebAssembly: {
+  RuntimeError: new (message: string, options?: { cause: unknown } | null | undefined) => Error;
+};
 
 const BUG = "an engine bug, not a chapter error: report it with the chapter line";
 
+/** An error diagnostic with no place. */
+const diagnostic = (code: string, message: string, hint: string): Diagnostic => ({
+  severity: "error",
+  code,
+  message,
+  hint,
+  stack: [],
+  related: [],
+});
+
 /** The diagnostic of the error `first`, which stopped an engine that holds `bytes` of memory. */
 function stopDiagnostic(first: Error, bytes: number): Diagnostic {
-  const diagnostic = (code: string, message: string, hint: string): Diagnostic => ({
-    severity: "error",
-    code,
-    message,
-    hint,
-    stack: [],
-    related: [],
-  });
   const panic = takePanic();
   const range = first instanceof RangeError ? first : first.cause;
   if (range instanceof RangeError) {
@@ -62,8 +66,8 @@ function stopDiagnostic(first: Error, bytes: number): Diagnostic {
 /** The end of an instance of the engine. After a trap, or a full call stack in the engine, its memory is not in
  * order and no call can enter it: `error` is what stopped it, and each later call throws the same error. */
 export class EngineStop {
-  #first: Error | undefined;
-  #error: AulaError | undefined;
+  #first: Error | null | undefined;
+  #error: AulaError | null | undefined;
   readonly #bytes: () => number;
   readonly #end: () => void;
 
@@ -73,8 +77,8 @@ export class EngineStop {
     this.#end = end;
   }
 
-  /** What stopped the engine, or undefined. */
-  get error(): AulaError | undefined {
+  /** What stopped the engine, when something did. */
+  get error(): AulaError | null | undefined {
     if (this.#first == null) return undefined;
     // Made at the first read: when the call stack was full, there was no room for it before. Its stack has the
     // line of the call.

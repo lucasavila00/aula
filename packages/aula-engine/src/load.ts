@@ -131,6 +131,7 @@ export async function engineClient(modules: EngineModules, files: EngineFiles): 
   };
   const [{ root, bytes }, { root: reporter }] = await Promise.all([instance(), instance()]);
   const thrown = new WeakSet<AulaError>();
+  // oxlint-disable-next-line no-underscore-dangle -- the name that jco gives
   const stop = new EngineStop(bytes, () => root._util.stop());
   const surface = diagnosticErrors(thrown, stop);
   const { catalog: catalogJson, ...site } = surface(root.site);
