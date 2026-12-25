@@ -23,4 +23,4 @@ The database counts the builds that each person puts in the queue over a rolling
 
 The queue starts a build only while fewer than `buildsAtOnce` rows are `running` ([ADR 39](39-cloud-build-states.md#the-queue)).
 
-The database also records the starts of each kind of [token or tool request](../../crates/aula-cloud-server/src/limits.rs). An over-limit request gets HTTP 429 and the time to try again.
+The database also records the starts of each kind of [token or tool request](../../crates/aula-cloud-server/src/limits.rs). Over a limit, the answer of the tool is an error with the time to try again.

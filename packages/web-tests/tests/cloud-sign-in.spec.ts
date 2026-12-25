@@ -64,12 +64,13 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
       const file = await fetch(`${origin}/app/${script}`);
       expect(file.status).toBe(200);
       expect(Object.fromEntries(file.headers)).toMatchObject({
-        "content-type": "text/javascript; charset=utf-8",
+        "content-type": "text/javascript",
         "cache-control": "public, max-age=31536000, immutable",
         "cross-origin-resource-policy": "same-origin",
       });
-      const etag = file.headers.get("etag") ?? "";
-      expect((await fetch(`${origin}/app/${script}`, { headers: { "If-None-Match": etag } })).status).toBe(304);
+      const modified = file.headers.get("last-modified") ?? "";
+      const again = await fetch(`${origin}/app/${script}`, { headers: { "If-Modified-Since": modified } });
+      expect(again.status).toBe(304);
       const missing = await fetch(`${origin}/app/app-00000000.js`);
       expect(missing.status).toBe(404);
       expect(missing.headers.get("cache-control")).toBe("no-cache");

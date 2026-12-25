@@ -10,7 +10,7 @@ use tempfile::{NamedTempFile, TempDir};
 
 /// The path of the file `name` in `folder`, or `None` when it is not in the folder. A name can come
 /// from a URL.
-pub fn inside(folder: &Path, name: &str) -> Option<PathBuf> {
+fn inside(folder: &Path, name: &str) -> Option<PathBuf> {
     let name = Path::new(name);
     let inside = name.components().all(|part| matches!(part, Component::Normal(_)));
     inside.then(|| folder.join(name))

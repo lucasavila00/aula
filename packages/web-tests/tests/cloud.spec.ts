@@ -3995,19 +3995,18 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         .toContain(`@${afterHour}, pushed by alice@example.com: the build failed`);
       expect(await listed("finance", "limits/refused")).toContain("the repository is in pt-BR");
 
-      // A write token of remote over tokensPerPersonPerHour gets HTTP 429 with the time: fill the
+      // A write token of remote over tokensPerPersonPerHour gets an error with the time: fill the
       // starts of the last hour up to the limit, as the builds above.
       const tokens = HIGH_LIMITS.tokensPerPersonPerHour;
       await local.run(`INSERT INTO starts (kind, person, at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(tokens)})
        SELECT 'token', '${alice}', now() FROM k`);
-      const refusedToken = await mcp(bearer, "tools/call", { name: "remote", arguments: { address: "finance" } });
-      expect(refusedToken.status).toBe(429);
-      const tokenRefused = await refusedToken.text();
-      expect(tokenRefused).toContain(
+      const tokenRefused = await tool(bearer, "remote", { address: "finance" });
+      expect(tokenRefused.refused, tokenRefused.text).toBe(true);
+      expect(tokenRefused.text).toContain(
         `Token limit reached: ${String(tokens)} write tokens in one hour (tokensPerPersonPerHour) for ${email}.`,
       );
-      expect(tokenRefused).toMatch(/Try again after \d\d:\d\d\./);
+      expect(tokenRefused.text).toMatch(/Try again after \d\d:\d\d\./);
     },
   );
 

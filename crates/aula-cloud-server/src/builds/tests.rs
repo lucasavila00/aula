@@ -1115,9 +1115,10 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
         "Token limit reached: 1 write token in one hour (tokensPerPersonPerHour) for ana@acme.com.\nTry again after ",
         "Tool call limit reached: 5 MCP tool calls in one hour (toolCallsPerPersonPerHour) for ana@acme.com.\nTry again after ",
     ] {
-        let (status, text) = install.tool("remote", remote.clone()).await;
-        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
-        assert!(text.as_str().unwrap().starts_with(limit), "{text}");
+        let (status, refused) = install.tool("remote", remote.clone()).await;
+        assert_eq!((status, &refused["isError"]), (StatusCode::OK, &json!(true)));
+        let text = refused["content"][0]["text"].as_str().unwrap();
+        assert!(text.starts_with(limit), "{text}");
     }
 }
 
