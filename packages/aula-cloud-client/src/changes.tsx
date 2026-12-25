@@ -39,7 +39,7 @@ export const changesHeading = (base: Base): string =>
       : "Changes";
 
 /** The name of the version of a base. */
-export const versionName = (base: Base & { readonly kind: "version" }): string => `version ${String(base.number)}`;
+const versionName = (base: Base & { readonly kind: "version" }): string => `version ${String(base.number)}`;
 
 /** One video of the list of the changes. */
 const VIDEO_ROW = "border-b border-kumo-hairline last:border-b-0";
@@ -391,12 +391,12 @@ export function VideoChanges({
     <section aria-label="Changes" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <Text variant="heading">
-          {codeMode && base.kind === "version" ? (
+          {changesHeading(base)}
+          {codeMode && base.kind === "version" && (
             <>
-              Changes from <CommitRef capabilities={capabilities} address={address} commit={base.commit} />
+              {" "}
+              <CommitRef capabilities={capabilities} address={address} commit={base.commit} />
             </>
-          ) : (
-            changesHeading(base)
           )}
         </Text>
         <p>{base.kind === "version" ? changes.line : plural(changes.videos.length, "video", "videos")}</p>
