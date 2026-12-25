@@ -15,6 +15,7 @@ use aula_git_server::{CommitId, Refs, Repository, Version};
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 use chrono::{DateTime, SecondsFormat, Utc};
+use sqlx::types::Json;
 
 use super::drafts::{draft_href, state_of};
 use super::projects::head_of;
@@ -25,7 +26,7 @@ use crate::projects::{Address, Closed, ProjectId, ProjectRow, Unarchived};
 use crate::records::{Build, current};
 use crate::server::Server;
 use crate::sign_in::Person;
-use crate::stored::{BuildResult, End, Said, Site, SiteVideo};
+use crate::stored::{BuildResult, Said, Site, SiteVideo};
 
 /// What a request reads first: who asks.
 pub struct View {
@@ -332,12 +333,14 @@ impl Server {
         })
     }
 
-    /// The result of a build that is ended. The database says how a build ended: a build that passed and
-    /// lost files is stopped, and its result can still be there.
-    pub fn result(&self, build: &Build) -> io::Result<Option<BuildResult>> {
-        let passed = build.state == BuildState::Passed;
-        let result = reading(|| self.files.result(&build.id))?;
-        Ok(result.filter(|result| matches!(result.end, End::Passed { .. }) == passed))
+    /// The result of a build that is ended.
+    pub async fn result(&self, build: &Build) -> sqlx::Result<Option<BuildResult>> {
+        let result = sqlx::query_scalar!(
+            r#"SELECT result AS "result: Json<BuildResult>" FROM builds WHERE id = $1"#,
+            build.id.key(),
+        );
+        let result = result.fetch_optional(&self.database).await?;
+        Ok(result.flatten().map(|Json(result)| result))
     }
 
     /// The build `build` with its site, when it passed.
@@ -357,18 +360,18 @@ impl Server {
     }
 
     /// What the videos of the build `build` say, when it passed.
-    pub fn said_of(&self, build: Option<&Build>) -> io::Result<Option<Said>> {
-        let result = build.map(|build| self.result(build)).transpose()?.flatten();
-        Ok(result.and_then(|result| result.end.said()))
+    pub async fn said_of(&self, build: Option<&Build>) -> sqlx::Result<Option<Said>> {
+        let Some(build) = build else { return Ok(None) };
+        Ok(self.result(build).await?.and_then(|result| result.end.said()))
     }
 
     /// The check of a commit: its newest build that passed, or else its newest build. `None`: it has no build.
-    pub fn check(&self, builds: &[Build]) -> io::Result<Option<Check>> {
+    pub async fn check(&self, builds: &[Build]) -> sqlx::Result<Option<Check>> {
         let Some(shown) = current(builds).or_else(|| builds.first()) else { return Ok(None) };
         let (step, errors) = if shown.state == BuildState::Passed || shown.is_active() {
             (None, Vec::new())
         } else {
-            (shown.step.clone(), errors(shown, self.result(shown)?.as_ref()))
+            (shown.step.clone(), errors(self.result(shown).await?.as_ref()).to_vec())
         };
         Ok(Some(Check {
             commit: shown.commit.clone(),

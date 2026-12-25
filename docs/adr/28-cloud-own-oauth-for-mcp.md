@@ -28,8 +28,8 @@ A request with no sign-in writes nothing to the database. The server seals what 
 | --- | --- | --- |
 | A client registers | In its client id, sealed: the name, the redirect URIs, how it proves who it is, and the SHA-256 of its secret | Until the client secret of the app changes |
 | The consent page | In the form of the page, sealed for a random cookie: what the client asks for | 10 minutes |
-| The sign-in at the issuer for a client | In a cookie, sealed for the `state`: what the client asks for, and the PKCE verifier | 10 minutes |
-| The sign-in at the issuer for the web app | In a cookie, sealed for the `state`: the page to go back to, and the PKCE verifier | 10 minutes |
+| The sign-in at the issuer for a client | In a cookie, sealed for the `state`: what the client asks for, the PKCE verifier and the nonce | 10 minutes |
+| The sign-in at the issuer for the web app | In a cookie, sealed for the `state`: the page to go back to, the PKCE verifier and the nonce | 10 minutes |
 | The person signed in | In the database: the consent, the sign-in and the grant | The consent: 20 minutes |
 
 Each step needs a cookie of the browser that started it, and its answer deletes the cookie. A sealed text of one step does not open in another one. The name of the cookie comes from the handle or the `state` of its step, so two tabs of a browser can each do a sign-in at the same time.
@@ -42,7 +42,7 @@ A registration has at most 16 KiB, and its name and redirect URIs at most 2 KiB.
 
 ## A sign-in and its keys
 
-The access token of the issuer has the email of the person in its claim `email`. With no email, there is no sign-in: the pages and the [levels](65-two-access-levels.md) need it.
+The ID token of the issuer says who signed in: its subject, and the email of the person in the claim `email`. The server does not read the access token of the issuer. With no email, there is no sign-in: the pages and the [levels](65-two-access-levels.md) need it.
 
 A sign-in is one row of the table `sign_ins`: a person, and the refresh token that the issuer gave for that person. A browser has one, and each MCP client has one. Each thing that gives access is a key of one sign-in.
 
@@ -64,17 +64,18 @@ The delete of a sign-in ends all its keys. **Sign out** ends the sign-in of the 
 
 | The issuer | The sign-in | The request |
 | --- | --- | --- |
-| Gives an access token that is valid for the app | Stays. The server keeps the new refresh token, when there is one | Gets its answer |
+| Gives new tokens | Stays. The server keeps the new refresh token and the email of the new ID token, when there is one | Gets its answer |
 | Refuses the person | Is deleted | As with no key: a page goes to the sign-in, and a client signs in again |
 | Is down or busy | Stays | `<issuer> is down: try again` |
-| Refuses the app | Stays | An error of the server |
+| Refuses the app, or gives an ID token that is not valid | Stays | An error of the server |
 
 Only an answer that is about the person ends a sign-in. The log has the cause of each other one.
 
 | Answer of the token endpoint | What it is |
 | --- | --- |
 | 400 with the error `invalid_grant`, `interaction_required`, `login_required` or `consent_required` | A refusal of the person |
-| An access token that is not valid for the app | A refusal of the person |
+| New tokens with no ID token | A yes |
+| New tokens with an ID token that is not valid, or that is of another person | A failure of the app: the log has the cause |
 | A 5xx, a 429, the error `temporarily_unavailable` or `server_error`, or no answer in 20 seconds | Down |
 | An answer that is not an OAuth answer, for example the page of a proxy | Down |
 | Each other OAuth error, for example `invalid_client` | A refusal of the app: its settings are wrong |

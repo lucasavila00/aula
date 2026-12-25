@@ -25,7 +25,7 @@ use crate::pages::WebApp;
 use crate::routes::Routes;
 use crate::settings::Settings;
 use crate::sign_in::Unknown;
-use crate::{builds, database, web_app};
+use crate::{database, web_app};
 
 /// What a route needs of the install.
 pub struct Server {
@@ -46,8 +46,6 @@ pub struct Server {
     pub install: Install,
     /// Wakes the queue of the builds (`queue.rs`).
     pub queue: Notify,
-    /// Tells who waits that a build ended.
-    pub ended: Notify,
     /// The turns of `renew`: a sign-in has the one at its id modulo the length.
     pub refreshes: [Mutex<Option<Unknown>>; 64],
     /// The locks of the CDN files that the server gets: a file has the one at the hash of its key.
@@ -66,8 +64,7 @@ const MEMORY: u64 = 4 << 30;
 const TIME: Duration = Duration::from_secs(15 * 60);
 
 impl Server {
-    /// The server of `settings`, and its folders. The builds whose results are gone are stopped. `queue::start` starts
-    /// its builds.
+    /// The server of `settings`, and its folders. `queue::start` starts its builds.
     pub async fn open(settings: Settings, web_app: web_app::WebApp) -> Result<Arc<Self>, Failure> {
         fs::create_dir_all(&settings.data)?;
         let data_lock = lock(&settings.data)?;
@@ -100,14 +97,12 @@ impl Server {
             web_app,
             install,
             queue: Notify::new(),
-            ended: Notify::new(),
             refreshes: std::array::from_fn(|_| Mutex::default()),
             mirrors: std::array::from_fn(|_| Mutex::new(())),
             threads: Mutex::new(()),
             stopping: watch::Sender::default(),
             _data_lock: data_lock,
         };
-        builds::stop_without_files(&server).await?;
         Ok(Arc::new(server))
     }
 }

@@ -511,4 +511,4 @@ A host has one number, and no code for another one. It refuses a repository with
 A new number has a cost, so it is the last choice:
 
 - The videos that a repository built before continue to play. What a player and its host exchange has no number, and its rule has no end.
-- The host cannot build again a version that an older number published. If the volume `builds` is lost, **Retry** does not bring such a video back: someone publishes a new version with a newer aula.
+- The host cannot build again a version that an older number published. If the bucket of the install is lost, **Retry** does not bring such a video back: someone publishes a new version with a newer aula.

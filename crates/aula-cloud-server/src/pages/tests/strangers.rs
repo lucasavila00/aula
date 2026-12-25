@@ -378,10 +378,9 @@ impl Install {
         }
 
         let build = BuildId::of(&ProjectId::of(project.clone()), commit, 1);
-        // The store never writes a file again.
-        let result = format!("files/builds/{}.json", build.key());
-        let result = self.server.settings.builds.join(result);
-        let mut value: Value = serde_json::from_slice(&fs::read(&result).unwrap()).unwrap();
+        let result = "SELECT result FROM builds WHERE id = $1";
+        let mut value: Value =
+            sqlx::query_scalar(result).bind(&build).fetch_one(database).await.unwrap();
         value["videos"] = ids;
         let videos = value["snapshot"]["videos"].as_array_mut().unwrap();
         let mut copy = videos[0].clone();
@@ -393,8 +392,9 @@ impl Install {
         }
         let nova = value["audio"]["bonds"]["starts"]["nova"].clone();
         value["audio"]["loans"] = json!({ "narrator": "nova", "starts": { "nova": nova } });
-        fs::write(&result, value.to_string()).unwrap();
-        let end = self.server.files.result(&build).unwrap().unwrap().end;
+        let result = "UPDATE builds SET result = $1 WHERE id = $2";
+        sqlx::query(result).bind(&value).bind(&build).execute(database).await.unwrap();
+        let end = serde_json::from_value::<BuildResult>(value).unwrap().end;
         let mut database = self.server.database.acquire().await.unwrap();
         make_keys(&mut database, &ProjectId::of(project.clone()), &end).await.unwrap();
         for (key, text) in [
@@ -893,8 +893,8 @@ impl Finance {
         let from = BuildId::of(&ProjectId::of(self.project.clone()), &self.main, 1);
         let build = BuildId::of(&id, &self.main, 1);
         sqlx::query(
-            r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at)
-               SELECT $1, $2, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at FROM builds WHERE id = $3"#,
+            r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, result, pushed_by, platform, created_at, ended_at)
+               SELECT $1, $2, branch, "commit", n, state, site, result, pushed_by, platform, created_at, ended_at FROM builds WHERE id = $3"#,
         )
         .bind(&build)
         .bind(id.key())
@@ -902,11 +902,8 @@ impl Finance {
         .execute(&install.server.database)
         .await
         .unwrap();
-        let builds = install.server.settings.builds.join("files/builds");
-        let file = |build: &BuildId| builds.join(format!("{}.json", build.key()));
-        fs::create_dir_all(file(&build).parent().unwrap()).unwrap();
-        fs::copy(file(&from), file(&build)).unwrap();
-        let end = install.server.files.result(&build).unwrap().unwrap().end;
+        let build = install.server.build(&build).await.unwrap().unwrap();
+        let end = install.server.result(&build).await.unwrap().unwrap().end;
         let mut database = install.server.database.acquire().await.unwrap();
         make_keys(&mut database, &id, &end).await.unwrap();
     }

@@ -18,7 +18,24 @@ export function integers(seed: number): (n: number) => number {
 /** The shape of a tensor of a weight file, from its name. */
 function shapeOf(name: string, vocab: number, voices: number): number[] {
   const C = 192;
+  const F = 128;
   const rules: [RegExp, number[]][] = [
+    [/prosody_flow\.states\.weight$/, [C, F]],
+    [/prosody_flow\.curves\.weight$/, [3, F]],
+    [/prosody_flow\.time1\.weight$/, [64, F]],
+    [/prosody_flow\.time2\.weight$/, [F, 4 * F]],
+    [/prosody_flow\.time2\.bias$/, [4 * F]],
+    [/prosody_flow\..*qkv\.weight$/, [F, 3 * F]],
+    [/prosody_flow\..*qkv\.bias$/, [3 * F]],
+    [/prosody_flow\..*attention\.out\.weight$/, [F, F]],
+    [/prosody_flow\..*depthwise\.weight$/, [7, F]],
+    [/prosody_flow\..*expand\.weight$/, [F, 384]],
+    [/prosody_flow\..*expand\.bias$/, [384]],
+    [/prosody_flow\..*project\.weight$/, [384, F]],
+    [/prosody_flow\..*\.time$/, [F, 4]],
+    [/prosody_flow\.out\.weight$/, [F, 3]],
+    [/prosody_flow\.(out\.bias|mean|scale)$/, [3]],
+    [/prosody_flow\./, [F]],
     [/^model\.tokens\.weight$/, [vocab, C]],
     [/voices\.weight$/, [voices, C]],
     [/qkv\.weight$/, [C, 3 * C]],
@@ -119,14 +136,16 @@ export function randomWeights(options: WeightOptions): ArrayBuffer {
   const vocab = options.vocab ?? 178;
   const voices = options.voices ?? 2;
   const next = random(options.seed ?? 2);
-  const tensors = tensorNames(8).map((name) => [name, shapeOf(name, vocab, voices)] as [string, number[]]);
+  const student_config = options.studentConfig ?? STUDENT_CONFIG;
+  const tensors = tensorNames(8, student_config["prosody"]).map(
+    (name) => [name, shapeOf(name, vocab, voices)] as [string, number[]],
+  );
   const config = options.config ?? { vocab, voices, channels: 192, head_blocks: 8 };
   const declared = tensors.map(([name, shape]): [string, number[], "f32"] => [
     name,
     options.shapes ? options.shapes(name, shape) : shape,
     "f32",
   ]);
-  const student_config = options.studentConfig ?? STUDENT_CONFIG;
   const header = new TextEncoder().encode(
     JSON.stringify({ kind: "student", config, student_config, tensors: declared }),
   );

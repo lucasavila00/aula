@@ -195,23 +195,10 @@ impl Install {
     }
 
     /// A build of a commit that passed, with one video that has the chapters `chapters`.
-    async fn passed(&self, branch: &str, commit: &str, at: &str, chapters: Value) {
+    pub async fn passed(&self, branch: &str, commit: &str, at: &str, chapters: Value) {
         let site = &commit[..8];
         let project = self.id("finance").await;
         let id = BuildId::of(&project, commit, 1);
-        sqlx::query(
-            r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at)
-               VALUES ($1, $2, $3, $4, 1, 'passed', $5, 'ana', 'mcp', $6::TIMESTAMPTZ, $6::TIMESTAMPTZ)"#,
-        )
-        .bind(&id)
-        .bind(project.key())
-        .bind(branch)
-        .bind(commit)
-        .bind(site)
-        .bind(at)
-        .execute(&self.server.database)
-        .await
-        .unwrap();
         let count = chapters.as_array().unwrap().len();
         // The voice dora says each thing in half of the time of nova. The title card of nova is 2.5 s.
         let starts = |speed: f64| {
@@ -240,6 +227,20 @@ impl Install {
             "warnings": [],
             "steps": [{ "step": "aula check", "ms": 12.5 }],
         });
+        sqlx::query(
+            r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at, result)
+               VALUES ($1, $2, $3, $4, 1, 'passed', $5, 'ana', 'mcp', $6::TIMESTAMPTZ, $6::TIMESTAMPTZ, $7)"#,
+        )
+        .bind(&id)
+        .bind(project.key())
+        .bind(branch)
+        .bind(commit)
+        .bind(site)
+        .bind(at)
+        .bind(&result)
+        .execute(&self.server.database)
+        .await
+        .unwrap();
         let playlists = json!({ "root": "series", "series": [
             { "id": "money", "title": "Money", "description": "On money.", "videos": ["bonds"] },
             { "id": "empty", "title": "Empty", "description": null, "videos": [] },
@@ -271,8 +272,6 @@ impl Install {
             let mut database = self.server.database.acquire().await.unwrap();
             make_keys(&mut database, &project, &end).await.unwrap();
         }
-        let key = format!("builds/{}.json", id.key());
-        self.server.files.write(&key, result.to_string().as_bytes()).unwrap();
     }
 
     async fn send(&self, path: &str, headers: &[(&str, &str)]) -> Response<Body> {

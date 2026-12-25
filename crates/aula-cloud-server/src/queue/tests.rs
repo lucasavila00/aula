@@ -7,13 +7,13 @@ use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use serde_json::json;
-use tokio::sync::watch;
 use tokio::time::sleep;
 use url::Url;
 
-use super::{Lock, hold, start};
+use super::{Lock, hold, show, start};
 use crate::builds::tests::support::{processes, until, video};
 use crate::builds::tests::{Install, settings, web_app};
+use crate::log::Log;
 use crate::records::BuildId;
 use crate::serve;
 use crate::server::Server;
@@ -93,11 +93,6 @@ impl Install {
         assert!(chapter.contains(says));
         let chapter = chapter.replace(says, &(1..=count - 2).map(one).collect::<String>());
         self.fakes.files.insert("chapter.ts".to_owned(), chapter);
-    }
-
-    fn log(&self, id: &BuildId) -> String {
-        let log = format!("files/builds/{}.log", id.key());
-        fs::read_to_string(self.server.settings.builds.join(log)).unwrap()
     }
 
     /// `SIGKILL` of a server: the system ends each process of its container. The server of the test gets the lock of
@@ -269,7 +264,7 @@ async fn stopped_narration(voice: &str, count: usize, during: impl AsyncFn(&Inst
     install.queue = start(&install.server);
     let next = install.build(&commit, 2).await;
     let (state, error) = install.ended(&next).await;
-    let log = install.log(&next);
+    let log = install.log(&next).await;
     assert_eq!(state, "Passed", "{error}\n{log}");
     let new = count - stored;
     assert!(
@@ -419,7 +414,7 @@ async fn a_build_whose_lock_another_queue_took_ends_with_no_write() {
             .await
             .unwrap();
     assert_eq!(row, ("running".to_owned(), "other".to_owned(), "infinity".to_owned(), None));
-    assert!(install.server.files.result(&id).unwrap().is_none());
+    assert!(install.result(&id).await.is_none());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -436,16 +431,24 @@ async fn a_lock_is_renewed_until_another_queue_takes_it() {
             .unwrap()
     };
     let lock = Lock { id, token: "other".to_owned() };
-    let (step, shown) = watch::channel(None);
+    let mut log = Log::new();
+    let news = log.news();
     let test = async {
         // Each renewal gives a later time.
         until(async || row().await.1 != "infinity").await;
         let first = row().await.1;
         until(async || row().await.1 > first).await;
-        step.send(Some("npm ci")).unwrap();
+        log.step("npm ci");
+        log.line("one");
         until(async || row().await.0.as_deref() == Some("npm ci")).await;
+        assert_eq!(install.log(&lock.id).await, "one");
+        log.line("two");
         install.sql("UPDATE builds SET lock_token = 'a third one', lock_until = 'infinity'").await;
     };
-    tokio::join!(hold(&install.server, &lock, shown, Duration::from_millis(50)), test);
+    tokio::join!(hold(&install.server, &lock, &news), test);
     assert_eq!(row().await.1, "infinity");
+    // With no lock, it writes nothing.
+    log.line("three");
+    assert!(!show(&install.server, &lock, &news).await.unwrap());
+    assert!(!install.log(&lock.id).await.contains("three"));
 }

@@ -6,7 +6,8 @@
 //   filter, a resample or a ring would change it);
 // - (b) the hosted (quantized) weight file → (c) the paced speech (`speakSentence`): the same samples, cut with the fixed margins,
 //   and only the outer 10 ms of each margin fade. This is the file with no equalizer. With the equalizer of the voice, the
-//   speech has other samples, and the same length and word times;
+//   speech has the same length and word times. That of George is flat, so the samples are the same too, but for the
+//   rounding of its filters;
 // - (c) → (d) the mixer with no music: each sample times the gain of the mix (`GAIN_DB`, -2 dB),
 //   with nothing else.
 
@@ -18,6 +19,7 @@ import { expect, test } from "vitest";
 
 import { ASSETS, sharedStorage, voiceBag, withoutEqualizer } from "../../dev-scripts/assets.ts";
 import { AULA_VOICE_ONNX, releaseFile } from "../src/release-files.ts";
+import { difference } from "../src/fixtures.ts";
 import { load, options } from "../src/narrator.ts";
 import { LOG_MEL_GATES, logMelDifference } from "../src/mel.ts";
 import { pageEngine } from "aula-engine/test";
@@ -106,7 +108,7 @@ test(
     if (equalized.tag === "err") throw new Error("no speech");
     expect(equalized.val.words).toEqual(said.val.words);
     expect(equalized.val.samples.length).toBe(said.val.samples.length);
-    expect(equalized.val.samples).not.toEqual(said.val.samples);
+    expect(difference(equalized.val.samples, said.val.samples).snr).toBeGreaterThan(200);
     const speech = getEngine(tested).tts.joinSpeech([said.val], 0);
     const c = speech.samples;
     expect(speech.sampleRate).toBe(RATE);
