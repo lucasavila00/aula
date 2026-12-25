@@ -146,8 +146,11 @@ test(
       {
         "error": {
           "chapterNumber": null,
+          "file": "local-kit/side.ts",
           "fix": null,
-          "message": "local-kit/side.ts:1:14: Type 'string' is not assignable to type 'number'.",
+          "line": 1,
+          "message": "Type 'string' is not assignable to type 'number'.",
+          "rule": "TS2322",
           "video": null,
         },
         "result": "failed",

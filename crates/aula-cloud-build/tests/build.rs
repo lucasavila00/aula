@@ -310,13 +310,14 @@ export default AulaSeries({ id: "all", title: "All", videos: [silent, drawn] });
         (text(video), Some(1), text(rule), text(file), Some(line))
     };
     let errors = failure.errors.iter().map(|error| {
-        assert!(!error.message.is_empty(), "{error:?}");
         let Finding { video, chapter_number, rule, file, line, .. } = error.clone();
         (video, chapter_number, rule, file, line)
     });
     let expected =
         [of("silent", "empty-say", "chapter.ts", 9), of("drawn", "type-error", "scene.ts", 10)];
     assert_eq!(errors.collect::<Vec<_>>(), expected);
+    // The place is only in the fields.
+    assert_eq!(failure.errors[1].message, "Object(...).FadeIn is not a function");
 
     // The check of the types is before that of the videos: it knows the file, and not the video.
     let mut server = Server::start().await;

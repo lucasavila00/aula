@@ -188,6 +188,8 @@ test("build writes the site, its metadata and the thumbnails", { tags: ["program
         chapterNumber: 1,
         message: "say: empty text",
         fix: "give the next words of the narration, or delete the say",
+        rule: "empty-say",
+        line: expect.any(Number),
       },
     ],
   });
