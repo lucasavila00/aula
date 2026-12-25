@@ -63,7 +63,7 @@ impl Install {
         fs::create_dir(folder.path().join("work")).unwrap();
         let app = origin("http://app.test");
         let web_app = WebApp {
-            folder: folder.path().join("app"),
+            folder: folder.path().to_owned(),
             version: "1.10.0".to_owned(),
             commit: "f".repeat(40),
             document: "<html><!--head--><!--page--></html>".to_owned(),

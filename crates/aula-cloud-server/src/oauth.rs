@@ -33,7 +33,6 @@ use serde_json::json;
 pub use self::authorize::tests as sign_ins;
 pub use self::authorize::{authorize, callback};
 use crate::answer::{Failure, text};
-use crate::limits::limited;
 use crate::pages::WebApp;
 use crate::server::Server;
 use crate::session::{id_of, now};
@@ -98,11 +97,7 @@ pub async fn tools(app: WebApp, (): (), request: Request, (): ()) -> Response {
             Ok(person) => person,
             Err(refusal) => return Ok(refusal),
         };
-        let request = Request::from_parts(parts, body);
-        let mut request = match limited(&app.server, &person, request).await? {
-            Ok(request) => request,
-            Err(refusal) => return Ok(refusal),
-        };
+        let mut request = Request::from_parts(parts, body);
         // The tools read it.
         request.extensions_mut().insert(person);
         Ok(app.tools.handle(request).await.into_response())

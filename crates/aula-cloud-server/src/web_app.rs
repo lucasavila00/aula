@@ -1,7 +1,6 @@
 //! The built web app: its files, `/app/<path>`, on both origins, for anyone, and what the build wrote
 //! about it.
 
-use std::io::ErrorKind;
 use std::io::{self, BufReader};
 use std::path::{Path, PathBuf};
 
@@ -11,16 +10,16 @@ use axum::extract::Request;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{Html, IntoResponse as _, Response};
 use serde::Deserialize;
-use sha2::{Digest as _, Sha256};
+use tower_http::services::ServeDir;
 
 use crate::answer::{Failure, SAME_ORIGIN};
-use crate::files::inside;
 use crate::pages;
 
 /// The built web app. `pnpm build:cloud-image` writes it next to the program: the folder `app` has the
 /// files, and `app.json` the other fields.
 #[derive(Deserialize)]
 pub struct WebApp {
+    /// The folder of the program: `/app/<path>` is the file `app/<path>` in it.
     #[serde(skip)]
     pub folder: PathBuf,
     /// The version of aula: of the server, and so of the pages.
@@ -41,7 +40,7 @@ impl WebApp {
     pub fn read(folder: &Path) -> io::Result<Self> {
         let about = std::fs::File::open(folder.join("app.json"))?;
         let web_app: Self = serde_json::from_reader(BufReader::new(about))?;
-        Ok(Self { folder: folder.join("app"), ..web_app })
+        Ok(Self { folder: folder.to_owned(), ..web_app })
     }
 
     /// The page of a message to a person, for an answer that is not a page of the web app.
@@ -58,37 +57,13 @@ pub async fn file(
     request: Request,
     FilePath { path }: FilePath,
 ) -> Result<Response, Failure> {
-    let Some(file) = inside(&app.server.web_app.folder, &path) else {
-        return Ok(StatusCode::NOT_FOUND.into_response());
-    };
-    let bytes = match tokio::fs::read(&file).await {
-        Ok(bytes) => bytes,
-        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::IsADirectory) => {
-            return Ok(StatusCode::NOT_FOUND.into_response());
-        }
-        Err(error) => return Err(error.into()),
-    };
-    let etag = format!("\"{:x}\"", Sha256::digest(&bytes));
-    let known = request
-        .headers()
-        .get(header::IF_NONE_MATCH)
-        .is_some_and(|tag| tag == etag.as_str() || tag == format!("W/{etag}").as_str());
-    let mut answer =
-        if known { StatusCode::NOT_MODIFIED.into_response() } else { bytes.into_response() };
-    let headers = answer.headers_mut();
-    headers.insert(header::ETAG, HeaderValue::from_str(&etag)?);
-    let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, false));
-    headers.insert(header::CACHE_CONTROL, kept);
-    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type(&file)));
-    headers.extend([SAME_ORIGIN]);
-    Ok(answer)
-}
-
-/// The type of a file that the build of the web app writes.
-fn content_type(path: &Path) -> &'static str {
-    match path.extension().and_then(|extension| extension.to_str()) {
-        Some("js") => "text/javascript; charset=utf-8",
-        Some("css") => "text/css; charset=utf-8",
-        _ => "application/octet-stream",
+    let folder = ServeDir::new(&app.server.web_app.folder);
+    let mut files = folder.append_index_html_on_directories(false);
+    let mut answer = files.try_call(request).await?.into_response();
+    if answer.status().is_success() || answer.status() == StatusCode::NOT_MODIFIED {
+        let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, false));
+        answer.headers_mut().insert(header::CACHE_CONTROL, kept);
+        answer.headers_mut().extend([SAME_ORIGIN]);
     }
+    Ok(answer)
 }
