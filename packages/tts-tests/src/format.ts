@@ -81,7 +81,9 @@ export function tensorNames(headBlocks: number, config: Readonly<Record<string, 
     "model.frame_position.weight",
     "model.frame_position.bias",
     ...stack("model.prosody_stack", 2),
-    ...(config["prosody"] === "flow" ? flow("model.prosody_flow") : ["model.prosody_head.weight", "model.prosody_head.bias"]),
+    ...(config["prosody"] === "flow"
+      ? flow("model.prosody_flow")
+      : ["model.prosody_head.weight", "model.prosody_head.bias"]),
     "model.prosody_projection.weight",
     "model.prosody_projection.bias",
     ...stack("model.acoustic_stack", 5),

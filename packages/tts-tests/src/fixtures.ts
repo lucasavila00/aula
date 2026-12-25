@@ -164,7 +164,8 @@ export function randomWeights(options: WeightOptions): ArrayBuffer {
     const data = new Float32Array(file, at, sizes[i]);
     const isNorm = /norm[12]?\.weight$|norm(_in|_out)\.weight$/.test(name);
     for (let j = 0; j < sizes[i]; j++) data[j] = name.endsWith("_tokens") ? j % 2 : isNorm ? 1 : 0.2 * next();
-    if (/duration\.out\.bias$|duration_flow\.mean$/.test(name) && options.durationBias != null) data.fill(options.durationBias);
+    if (/duration\.out\.bias$|duration_flow\.mean$/.test(name) && options.durationBias != null)
+      data.fill(options.durationBias);
     if (name === "model.duration_flow.scale") data.fill(8);
     if (options.poke && name === options.poke.name) data[options.poke.index] = options.poke.value;
     at += Math.ceil(sizes[i] / 4) * 16;
