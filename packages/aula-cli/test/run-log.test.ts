@@ -69,7 +69,7 @@ test("a terminal replaces one progress line and clears it before a result; a ser
 test("a long part of a command prints a line only after 5 seconds with no other one, and only for a server", () => {
   let now = 0;
   const lines: string[] = [];
-  const write = (text: string) => lines.push(text);
+  const write = (text: string) => void lines.push(text);
   using server = runLog(write, write, "server", () => now);
   server.log.progress?.("checking 1/1 a");
   now = 4000;
