@@ -21,7 +21,7 @@ use axum::http::StatusCode;
 use super::WebApp;
 use super::changes::base_of;
 use super::playlist::{bar_of, playlist_of, shown_build};
-use super::view::{Passed, Project, View, missing, video_href};
+use super::view::{Passed, Project, View, head, missing, video_href};
 use crate::answer::Failure;
 use crate::comments::{ClosedOf, ClosedPage, DraftSaid, sentences_of};
 use crate::embed::code;
@@ -134,6 +134,7 @@ pub async fn video_page(
         None => Some(share_of(server, &project, video, &known.title).await?),
     };
     Ok(VideoProps {
+        head: head(&[&known.title, &project.name]),
         address: address.to_string(),
         commit: build.commit.clone(),
         video: video.clone(),

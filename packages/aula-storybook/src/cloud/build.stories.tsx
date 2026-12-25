@@ -17,6 +17,7 @@ import {
   buildNotStarted,
   buildQueued,
   buildSeveralVoices,
+  buildRetried,
   buildStopped,
   buildTypicalWriter,
   buildWarnings,
@@ -50,6 +51,13 @@ export const ManyWarnings: Story = { args: buildManyWarnings };
 export const FailedWarnings: Story = { args: buildFailedWarnings };
 export const FailedBuild: Story = { args: buildFailedBuild };
 export const FailedBuildPlain: Story = { args: buildFailedBuildPlain };
+/** The third attempt of a commit, with the menu of its attempts open. */
+export const Retried: Story = {
+  args: buildRetried,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Attempt 3 of 3" }));
+  },
+};
 export const StoppedBuild: Story = { args: buildStopped };
 export const NotStarted: Story = { args: buildNotStarted };
 export const Queued: Story = { args: buildQueued };

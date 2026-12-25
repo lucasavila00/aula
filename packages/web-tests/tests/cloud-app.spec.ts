@@ -326,6 +326,7 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
     const times = ["22T16:52", "22T15:00", "22T14:59", "21T15:00", "21T14:59", "20T09:06"];
     const props = (): ActivityProps => ({
       bar: versionTypicalWriter.bar,
+      head: { title: "Activity · aula-cloud", description: null },
       activity: {
         items: times.map((time) => ({
           person: "ana@acme.test",

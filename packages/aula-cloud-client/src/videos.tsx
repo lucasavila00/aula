@@ -11,13 +11,14 @@ import type { TabVideo, TabVideos } from "./generated/contract.ts";
 import { clockOf } from "./clock.ts";
 import { plural } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
+import { CommitRef } from "./git-parts.tsx";
 import { pageLink } from "./links.ts";
 import { SURFACE } from "aula-ui/surface";
 
 /** The look of a link in a text. */
 export const LINK = "text-kumo-link hover:underline";
 
-/** An id of code mode: a video id, a chapter id or a commit hash. */
+/** An id of code mode: a video id or a chapter id. */
 export function CodeId({ children }: { readonly children: string }) {
   return <code className="font-mono text-[12px] wrap-anywhere text-kumo-subtle">{children}</code>;
 }
@@ -127,15 +128,17 @@ function VideoItem({
 const totalOf = (videos: readonly TabVideo[]): string => clockOf(videos.reduce((sum, video) => sum + video.seconds, 0));
 
 /** The videos of one passed build: how many and how long, then one row for each video. `build`
- * names the build in code mode ("build 1 of 3f9c2ab"); the caller leaves it out when the line
+ * names the commit of the build in code mode; the caller leaves it out when the line
  * above already names it. */
 export function VideoList({
   capabilities,
+  address,
   current,
   codeMode,
   build,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
+  address: string;
   current: TabVideos | null | undefined;
   codeMode: boolean;
   build: boolean;
@@ -155,8 +158,8 @@ export function VideoList({
         {total !== "" && ` · ${total}`}
         {codeMode && build && (
           <>
-            {` · build ${String(current.n)} of `}
-            <CodeId>{current.commit.slice(0, 7)}</CodeId>
+            {" · build of "}
+            <CommitRef capabilities={capabilities} address={address} commit={current.commit} />
           </>
         )}
       </p>

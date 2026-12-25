@@ -30,6 +30,7 @@ import type {
   BuildProps,
   BuildRow,
   PlaylistProps,
+  PageHead,
   ProjectBuildsProps,
   ProjectHead,
   ProjectProps,
@@ -82,16 +83,31 @@ const videoLink = (name: string, title: string): VideoLink => ({
   link: "/r/demo-videos/first-video/",
 });
 
-const passed: Check = { state: "passed" };
-const building: Check = { state: "building" };
-const failed: Check = {
-  state: "failed",
-  errors: [
+// The mock transport computes its commit hashes deterministically from the repository name, the
+// branch and the files. These are the tips of the fixture branches (fixtures of this file).
+const DEMO_MAIN = "c186fe34cdf1290ea36cfb0274063d8de4c0d1df";
+const DEMO_FEATURE = "8831a6c31cf7ff78b813adb7561f248be40a067c";
+const LONG_MAIN = "ed91898bdd29fcf4665aa54be24a67bf83fef6b4";
+const LONG_FEATURE = "28c0b5a37779442c871c349bbb1d1547394fed1c";
+
+/** The check of a commit whose first build has the state `state`. */
+const checkOf = (state: Check["state"], errors: string | null | undefined): Check => ({
+  commit: DEMO_FEATURE,
+  n: 1,
+  state,
+  warningCount: 0,
+  errors,
+});
+const passed = checkOf("passed", null);
+const running = checkOf("running", null);
+const failed = checkOf(
+  "failed",
+  [
     "aula check failed in chapter intro:",
     "  fixtures/demo-videos/intro/index.ts:4:3",
     "  error: The chapter has no scene.",
   ].join("\n"),
-};
+);
 
 const typicalVideos: PublishedVideo[] = [
   {
@@ -110,7 +126,7 @@ const branchRow = (
   branch: string,
   time: string,
   updated: string,
-  check: Check,
+  check: Check | null | undefined,
   state: DraftState,
 ): BranchRow => ({
   name,
@@ -131,9 +147,8 @@ const typicalBranches: BranchRow[] = [
     "open",
   ),
 ];
-const none: Check = { state: "none" };
 const everyState: BranchRow[] = [
-  branchRow("Retitle the first video", "alice-retitle-1217", "2026-12-17T09:30:00Z", "just now", building, "open"),
+  branchRow("Retitle the first video", "alice-retitle-1217", "2026-12-17T09:30:00Z", "just now", running, "open"),
   branchRow(
     "Add the docs page and its screenshots",
     "maya-add-docs-1218",
@@ -142,7 +157,7 @@ const everyState: BranchRow[] = [
     passed,
     "open",
   ),
-  branchRow("Wait for the first build", "maya-wait-build-1216", "2026-12-16T18:00:00Z", "2 h ago", none, "open"),
+  branchRow("Wait for the first build", "maya-wait-build-1216", "2026-12-16T18:00:00Z", "2 h ago", null, "open"),
   branchRow("Try an older chapter cut", "maya-old-cut-1216", "2026-12-16T11:20:00Z", "3 h ago", failed, "open"),
   branchRow(
     "Fix the voice of the intro",
@@ -167,13 +182,6 @@ const PROJECT_NAMES: ReadonlyMap<string, string> = new Map([
 const projectName = (address: string): string => PROJECT_NAMES.get(address) ?? address;
 
 const longAddress = "a-really-long-address-name-for-a-company-video-catalog";
-
-// The mock transport computes its commit hashes deterministically from the repository name, the
-// branch and the files. These are the tips of the fixture branches (fixtures of this file).
-const DEMO_MAIN = "c186fe34cdf1290ea36cfb0274063d8de4c0d1df";
-const DEMO_FEATURE = "8831a6c31cf7ff78b813adb7561f248be40a067c";
-const LONG_MAIN = "ed91898bdd29fcf4665aa54be24a67bf83fef6b4";
-const LONG_FEATURE = "28c0b5a37779442c871c349bbb1d1547394fed1c";
 
 const longFile =
   "docs/guides/a-very-long-folder-name-for-product-documentation/a-very-long-subfolder-name-for-the-api-reference/a-very-long-file-name-for-the-example-code.ts";
@@ -294,7 +302,7 @@ const INFO: Info = {
   voices: [{ videos: ["Introducing the video catalog"], narrator: "aula/george", others: ["aula/dora"] }],
 };
 
-type PageBase = { readonly bar: TopBarData };
+type PageBase = { readonly bar: TopBarData; readonly head: PageHead };
 
 type PageOptions = {
   readonly user?: string | null | undefined;
@@ -305,6 +313,7 @@ type PageOptions = {
 
 /** The props of the top bar of a page below `up`. */
 const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): PageBase => ({
+  head: { title: `${up?.project ?? "Projects"} · aula-cloud`, description: null },
   bar: {
     home: "/",
     up,
@@ -554,14 +563,12 @@ const buildRow = (
   endedAt: state === "accepted" || state === "queued" || state === "running" ? null : "2026-12-18T14:07:00Z",
   time,
   version: null,
-  draft: null,
 });
 
 /** The build of a published version: the commit of main, and the draft that it published. */
-const publishedBuild = (address: string, draft: string, commit: string, time: string, version: number): BuildRow => ({
+const publishedBuild = (address: string, commit: string, time: string, version: number): BuildRow => ({
   ...buildRow(address, "main", commit, 1, "passed", time),
   version,
-  draft,
 });
 
 // The Branch page.
@@ -693,10 +700,10 @@ export const branchLongNames: BranchProps = {
 /** A draft whose build stopped: the cause is the install, and Retry builds it. */
 export const branchStopped: BranchProps = {
   ...branchTypicalWriter,
-  check: {
-    state: "stopped",
-    errors: "the build did not start: it waited 60 minutes for a free slot (buildsAtOnce). Retry the build.",
-  },
+  check: checkOf(
+    "stopped",
+    "the build did not start: it waited 60 minutes for a free slot (buildsAtOnce). Retry the build.",
+  ),
   builds: [
     buildRow(
       "demo-videos",
@@ -720,7 +727,7 @@ export const branchWarnings: BranchProps = {
 /** A draft whose head commit has no build. */
 export const branchNotBuilt: BranchProps = {
   ...branchTypicalWriter,
-  check: { state: "none" },
+  check: null,
   builds: [],
   videos: [],
   current: null,
@@ -998,7 +1005,8 @@ export const branchNoChange: BranchProps = { ...branchTypicalWriter, changes: no
 // The Commits page.
 const commitRow = (hash: string, message: string, author: string, time: string, check: Check): CommitRow => ({
   hash,
-  message,
+  subject: message,
+  body: "",
   author,
   time,
   check,
@@ -1011,7 +1019,7 @@ const typicalCommits: CommitRow[] = [
     "Retitle the first video",
     "alice@acme.test",
     "2026-12-17T09:30:00Z",
-    { state: "building", step: "npm ci" },
+    running,
   ),
   commitRow(
     "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
@@ -1101,7 +1109,8 @@ export const commitTypicalWriter: CommitProps = {
   retryable: true,
   commit: {
     hash: DEMO_FEATURE,
-    message: "Add the docs page and its screenshots",
+    subject: "Add the docs page and its screenshots",
+    body: "",
     author: "Maya Chen",
     time: "2026-12-18T14:05:00Z",
     check: passed,
@@ -1120,7 +1129,8 @@ export const commitFailedWriter: CommitProps = {
   retryable: true,
   commit: {
     hash: DEMO_FEATURE,
-    message: "Add the docs page and its screenshots",
+    subject: "Add the docs page and its screenshots",
+    body: "",
     author: "Maya Chen",
     time: "2026-12-18T14:05:00Z",
     check: failed,
@@ -1150,10 +1160,11 @@ export const commitBuildingWriter: CommitProps = {
   retryable: false,
   commit: {
     hash: DEMO_FEATURE,
-    message: "Add the docs page and its screenshots",
+    subject: "Add the docs page and its screenshots",
+    body: "",
     author: "Maya Chen",
     time: "2026-12-18T14:05:00Z",
-    check: { state: "building", step: "npm ci" },
+    check: running,
     videos: [],
     builds: [buildRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "running", "1 min ago", "npm ci")],
   },
@@ -1171,7 +1182,8 @@ export const commitCodeModeOff: CommitProps = {
   retryable: true,
   commit: {
     hash: DEMO_FEATURE,
-    message: "Add the docs page and its screenshots",
+    subject: "Add the docs page and its screenshots",
+    body: "",
     author: "Maya Chen",
     time: "2026-12-18T14:05:00Z",
     check: passed,
@@ -1185,7 +1197,7 @@ export const commitNotBuilt: CommitProps = {
   name: null,
   branch: null,
   info: null,
-  commit: { ...commitTypicalWriter.commit, check: none, videos: [], builds: [] },
+  commit: { ...commitTypicalWriter.commit, check: null, videos: [], builds: [] },
 };
 export const commitChanges: CommitProps = { ...commitTypicalWriter, changes: scriptChanges };
 export const commitLongNames: CommitProps = {
@@ -1201,7 +1213,8 @@ export const commitLongNames: CommitProps = {
   retryable: true,
   commit: {
     hash: LONG_FEATURE,
-    message: "Add the very long branch's documentation change with an equally long commit message that keeps going",
+    subject: "Add the very long branch's documentation change with an equally long commit message that keeps going",
+    body: "",
     author: "Alexandra Long-Name Author",
     time: "2026-12-18T14:05:00Z",
     check: passed,
@@ -1235,7 +1248,7 @@ export const codeLongNames: CodeProps = {
 
 // The builds and build pages.
 const typicalBuilds: BuildRow[] = [
-  publishedBuild("demo-videos", "ana/bonds", DEMO_MAIN, "2 min ago", 3),
+  publishedBuild("demo-videos", DEMO_MAIN, "2 min ago", 3),
   buildRow(
     "demo-videos",
     "feature/retitle",
@@ -1260,7 +1273,7 @@ const typicalBuilds: BuildRow[] = [
 const typicalBuildDetail = (state: "passed" | "failed" | "running", project: string): BuildDetail => {
   const row =
     state === "passed"
-      ? publishedBuild(project, "feature/add-docs", DEMO_FEATURE, "2 min ago", 4)
+      ? publishedBuild(project, DEMO_FEATURE, "2 min ago", 4)
       : buildRow(
           project,
           "feature/add-docs",
@@ -1325,7 +1338,7 @@ export const buildsLongNames: BuildsProps = {
       "aula check in chapter a-very-long-chapter-name",
       "aula check failed in chapter a-very-long-chapter-name:",
     ),
-    publishedBuild(longAddress, longBranchName, LONG_MAIN, "2 h ago", 2),
+    publishedBuild(longAddress, LONG_MAIN, "2 h ago", 2),
   ],
 };
 
@@ -1358,7 +1371,7 @@ export const projectBuildsLongNames: ProjectBuildsProps = {
       "aula check in chapter a-very-long-chapter-name",
       "aula check failed in chapter a-very-long-chapter-name:",
     ),
-    publishedBuild(longAddress, longBranchName, LONG_MAIN, "2 h ago", 2),
+    publishedBuild(longAddress, LONG_MAIN, "2 h ago", 2),
   ],
 };
 
@@ -1389,8 +1402,14 @@ const TWO_WARNINGS: WarningsPage["items"] = [
   },
 ];
 const WARNINGS: WarningsPage = { ...NO_WARNINGS, items: TWO_WARNINGS, total: 2 };
+/** The commit of the builds, and its one build. */
+const ONE_ATTEMPT: Pick<BuildProps, "subject" | "attempts"> = {
+  subject: "Add the docs page and its screenshots",
+  attempts: [typicalCommitBuild],
+};
 export const buildTypicalWriter: BuildProps = {
   info: INFO,
+  ...ONE_ATTEMPT,
   ...page(inVideos("demo-videos")),
   build: typicalBuildDetail("passed", "demo-videos"),
   warnings: NO_WARNINGS,
@@ -1411,6 +1430,7 @@ export const buildSeveralVoices: BuildProps = {
 };
 export const buildWarnings: BuildProps = {
   info: INFO,
+  ...ONE_ATTEMPT,
   ...page(inVideos("demo-videos"), { codeMode: false }),
   build: { ...typicalBuildDetail("passed", "demo-videos"), warningCount: 2 },
   warnings: WARNINGS,
@@ -1433,6 +1453,7 @@ export const buildManyWarnings: BuildProps = {
 /** A build that failed, and has warnings too. */
 export const buildFailedWarnings: BuildProps = {
   info: null,
+  ...ONE_ATTEMPT,
   ...page(inVideos("demo-videos"), { codeMode: false }),
   build: { ...typicalBuildDetail("failed", "demo-videos"), warningCount: 2 },
   warnings: WARNINGS,
@@ -1441,6 +1462,7 @@ export const buildFailedWarnings: BuildProps = {
 };
 export const buildFailedBuild: BuildProps = {
   info: null,
+  ...ONE_ATTEMPT,
   ...page(inVideos("demo-videos")),
   build: typicalBuildDetail("failed", "demo-videos"),
   warnings: NO_WARNINGS,
@@ -1450,6 +1472,7 @@ export const buildFailedBuild: BuildProps = {
 /** A failed build outside code mode: one item, with its state, its errors and Retry. */
 export const buildFailedBuildPlain: BuildProps = {
   info: null,
+  ...ONE_ATTEMPT,
   ...page(inVideos("demo-videos"), {
     codeMode: false,
   }),
@@ -1460,6 +1483,7 @@ export const buildFailedBuildPlain: BuildProps = {
 };
 export const buildStopped: BuildProps = {
   info: null,
+  ...ONE_ATTEMPT,
   ...page(inVideos("demo-videos")),
   build: {
     ...typicalBuildDetail("failed", "demo-videos"),
@@ -1474,6 +1498,7 @@ export const buildStopped: BuildProps = {
 };
 export const buildNotStarted: BuildProps = {
   info: null,
+  ...ONE_ATTEMPT,
   ...page(inVideos("demo-videos")),
   build: {
     ...typicalBuildDetail("running", "demo-videos"),
@@ -1487,6 +1512,7 @@ export const buildNotStarted: BuildProps = {
 };
 export const buildQueued: BuildProps = {
   info: null,
+  ...ONE_ATTEMPT,
   ...page(inVideos("demo-videos")),
   build: { ...typicalBuildDetail("running", "demo-videos"), state: "queued", step: "In the queue" },
   warnings: NO_WARNINGS,
@@ -1495,11 +1521,22 @@ export const buildQueued: BuildProps = {
 };
 export const buildBuilding: BuildProps = {
   info: null,
+  ...ONE_ATTEMPT,
   ...page(inVideos("demo-videos")),
   build: typicalBuildDetail("running", "demo-videos"),
   warnings: NO_WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: false,
+};
+/** The third build of a commit: the first one stopped, and the second one failed. */
+export const buildRetried: BuildProps = {
+  ...buildTypicalWriter,
+  build: { ...buildTypicalWriter.build, id: `demo-videos@${DEMO_FEATURE}/3`, n: 3 },
+  attempts: [
+    buildRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 3, "passed", "2 min ago"),
+    buildRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 2, "failed", "20 min ago"),
+    buildRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "stopped", "1 h ago"),
+  ],
 };
 /** A running build outside code mode: what a person sees after Retry. */
 export const buildBuildingPlain: BuildProps = {
@@ -1508,6 +1545,7 @@ export const buildBuildingPlain: BuildProps = {
 };
 export const buildLongNames: BuildProps = {
   info: null,
+  ...ONE_ATTEMPT,
   ...page(inVideos(longAddress), {
     user: LONG_AUTHOR,
   }),
@@ -1585,14 +1623,14 @@ export const versionWholeAndRemoved: VersionProps = {
 export const versionNoChange: VersionProps = { ...versionTypicalWriter, changes: noChanges };
 export const versionBuilding: VersionProps = {
   ...versionTypicalWriter,
-  check: building,
+  check: running,
   retryable: false,
   current: null,
   changes: null,
   info: null,
 };
 /** The published version when the server lost what follows the publish. */
-export const versionNotBuilt: VersionProps = { ...versionBuilding, check: none, retryable: true };
+export const versionNotBuilt: VersionProps = { ...versionBuilding, check: null, retryable: true };
 
 // The profile menu's code mode off: the project tabs leave out Code.
 export const projectCodeModeOff: ProjectProps = {
@@ -1839,6 +1877,7 @@ export const playlistListed: PlaylistProps = {
 export const playlistOfDraft: PlaylistProps = { ...playlistTypical, bar: videoOfOpenDraft.bar };
 export const playlistLongNames: PlaylistProps = {
   bar: videoLongNames.bar,
+  head: videoLongNames.head,
   address: longAddress,
   title: LONG_PLAYLIST,
   description: `${longTitle}. ${longTitle}.`,
@@ -1964,13 +2003,13 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
 });
 const liquidityFailed = (codeMode: boolean): BranchProps => ({
   ...liquidityDraft(3, codeMode),
-  check: {
-    state: "failed",
-    errors: [
+  check: checkOf(
+    "failed",
+    [
       'liquidity-runs/03-run.ts:41  The narration names "reserve", but no object on screen has that label.',
       "  Fix: add the label to the reserve bar, or change the sentence.",
     ].join("\n"),
-  },
+  ),
   builds: [buildRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, 1, "failed", "2 min ago")],
   current: liquidityVideos(LIQUIDITY_OLDER, 3, "2026-12-20T16:40:00Z"),
   changes: null,
@@ -1980,7 +2019,7 @@ export const designSeveral: BranchProps = liquidityDraft(3, false);
 export const designFailed: BranchProps = liquidityFailed(false);
 export const designBuilding: BranchProps = {
   ...liquidityDraft(3, false),
-  check: building,
+  check: running,
   builds: [buildRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, 1, "running", "just now")],
   current: liquidityVideos(LIQUIDITY_OLDER, 3, "2026-12-20T16:40:00Z"),
   changes: null,

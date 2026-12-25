@@ -31,7 +31,7 @@ import {
 import { MODE_FRAME } from "aula-engine/contract";
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
 import { usePage, usePoll } from "@inertiajs/react";
-import { WarningCircleIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type { Link as LinkOf } from "aula-inertia";
 import { Link, navigate, useAction } from "aula-inertia/react";
 import { useId, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
@@ -46,7 +46,6 @@ import type {
   BranchProps,
   BranchesProps,
   BuildsProps,
-  Check,
   CodeLocation,
   CodeProps,
   CommitProps,
@@ -72,6 +71,7 @@ import type {
   WatchProps,
   WelcomeProps,
   ListedHomeProps,
+  PageHead as PageHeadData,
   ListedPlaylistProps,
   ListedProjectProps,
   VideosProps,
@@ -108,6 +108,7 @@ import { PageHeader } from "aula-ui/page-header";
 import { PageControls } from "./page-controls.tsx";
 import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
+import { BranchRef, BuildState, CommitRef } from "./git-parts.tsx";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
@@ -121,7 +122,7 @@ import { Part } from "./part.tsx";
 import { Share } from "./share.tsx";
 import { VISIBILITY } from "./visibility.ts";
 import { SURFACE } from "aula-ui/surface";
-import { Chevron, CodeId, LINK, VideoList } from "./videos.tsx";
+import { Chevron, LINK, VideoList } from "./videos.tsx";
 
 /** The namespace of the git views, as the server names it. */
 const NAMESPACE = "default";
@@ -138,6 +139,9 @@ const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[
 const FOCUS_INSIDE = "focus-visible:-outline-offset-2";
 /** The shell of the pages: one column of 1360 px with the gutter of the mockup. */
 const SHELL = "mx-auto flex max-w-[1360px] flex-col gap-6 px-10 pt-8 pb-16 upto640:gap-4 upto640:px-4 upto640:pt-5";
+/** The main link of a row: a click on the row opens it. The other links of the row are above it (`relative`). */
+const WHOLE_ROW =
+  "after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-solid focus-visible:after:outline-kumo-brand";
 /** The box of the steps to connect an agent. */
 const STEPS = `max-w-[720px] rounded-xl p-6 upto640:p-4 ${SURFACE}`;
 /** The edge of a card, the fill of a banner and a card, and the shadow of the mockup. */
@@ -155,82 +159,27 @@ function follow(
   visitHref(capabilities, href);
 }
 
-/** The state of the open button of a build: the build runs, it failed (with the link of the page
- * of its newest build, when there is one), the commit has no build, or the build is ready. */
-export type OpenVideoProps =
-  | { readonly state: "loading" }
-  | { readonly state: "error"; readonly href?: string | null | undefined }
-  | { readonly state: "none" }
-  | { readonly state: "ready"; readonly href: string };
-
-/** The one open button of a build, with its label when the build passed: greyed Loading… while its
- * build runs, greyed Not built when the commit has no build, Error when the build failed or stopped
- * (a link to the page of the failed build, when the caller gives one), and the label when it
- * passed. Nothing else. */
-function OpenBuild({
+/** The button that opens the first video of a commit. It is there when the build passed. */
+function OpenVideo({
   capabilities,
-  label,
-  ...open
-}: OpenVideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability>; readonly label: string }) {
-  const href = open.state === "ready" || open.state === "error" ? open.href : null;
-  if (href != null && href !== "") {
-    return (
-      <LinkButton
-        variant={open.state === "ready" ? "primary" : "secondary"}
-        size="sm"
-        href={href}
-        onClick={(event) => follow(capabilities, event, href)}
-      >
-        {open.state === "ready" ? label : "Error"}
-      </LinkButton>
-    );
-  }
+  href,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly href: string;
+}) {
   return (
-    <Button variant="secondary" size="sm" disabled>
-      {open.state === "loading" ? "Loading…" : open.state === "none" ? "Not built" : "Error"}
-    </Button>
+    <LinkButton variant="primary" size="sm" href={href} onClick={(event) => follow(capabilities, event, href)}>
+      Open video
+    </LinkButton>
   );
 }
 
-/** The one Open video button of a commit. */
-export function OpenVideo({
-  capabilities,
-  ...open
-}: OpenVideoProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
-  return <OpenBuild {...open} capabilities={capabilities} label="Open video" />;
-}
-
-/** The Error state of an open button: a link to the page of the newest of the builds of the
- * commit, with its failed step and its errors. */
-function errorOf(builds: readonly BuildRow[]): OpenVideoProps {
-  const newest = newestBuild(builds);
-  return {
-    state: "error",
-    href:
-      newest == null
-        ? null
-        : cloudApp.href({
-            to: "/projects/{address}/builds/{commit}/{n}",
-            params: { address: newest.address, commit: newest.commit, n: newest.n },
-          }),
-  };
-}
-
-/** The state of the Open video button of a commit, from its check, the link of its first video and
- * its builds. */
-export function openVideoOf(
-  check: Check,
-  link: string | null | undefined,
-  builds: readonly BuildRow[],
-): OpenVideoProps {
-  if (check.state === "building") return { state: "loading" };
-  if (check.state === "none") return { state: "none" };
-  if (check.state === "passed" && link != null && link !== "") return { state: "ready", href: link };
-  return errorOf(builds);
-}
-
 /** Whether a build is not ended. */
-const isActive = ({ state }: BuildRow): boolean => state === "accepted" || state === "queued" || state === "running";
+const isActive = ({ state }: Pick<BuildRow, "state">): boolean =>
+  state === "accepted" || state === "queued" || state === "running";
+
+/** Whether a build ended and did not pass. */
+const isBroken = (build: Pick<BuildRow, "state">): boolean => !isActive(build) && build.state !== "passed";
 
 /** How often a page with a running build reloads its data. */
 const RELOAD_WHILE_BUILDING_MS = 2000;
@@ -372,15 +321,18 @@ type ProjectTab = "videos" | "code" | "branches" | "builds" | "history" | "setti
 function Shell({
   capabilities,
   bar,
+  head,
   children,
 }: {
   readonly capabilities: Capabilities<CloudShellCapability>;
   readonly bar: TopBarData;
+  readonly head: PageHeadData;
   readonly children: ReactNode;
 }) {
   const { url } = usePage();
   return (
     <div className="min-h-dvh bg-page-canvas">
+      <PageHead head={head} />
       <TopBar
         capabilities={capabilities}
         data={bar}
@@ -400,12 +352,14 @@ function Shell({
 function ProjectShell({
   capabilities,
   bar,
+  head,
   project: { address, name, visibility, share, counts, openDrafts },
   tab,
   children,
 }: {
   readonly capabilities: Capabilities<CloudShellCapability>;
   readonly bar: TopBarData;
+  readonly head: PageHeadData;
   readonly project: ProjectHeadData;
   readonly tab: ProjectTab;
   readonly children: ReactNode;
@@ -431,7 +385,7 @@ function ProjectShell({
   // The tab of this page stays when a person turns code mode off on it.
   tabs.push(...codeTabs.filter(({ id }) => bar.codeMode || id === tab));
   return (
-    <Shell capabilities={capabilities} bar={bar}>
+    <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader
         type={
           <>
@@ -452,46 +406,6 @@ function ProjectShell({
       <PageTabs capabilities={capabilities} label="Project tabs" current={tab} tabs={tabs} />
       {children}
     </Shell>
-  );
-}
-
-/** An id in the grey line, in code mode. `title` is the whole of a short hash. */
-function FactId({ children, title }: { readonly children: string; readonly title?: string | null | undefined }) {
-  return (
-    <span className="font-mono text-[13px]" {...(title == null ? {} : { title })}>
-      {children}
-    </span>
-  );
-}
-
-function CheckBadge({ check }: { check: Pick<Check, "state"> & { readonly step?: string | null | undefined } }) {
-  if (check.state === "passed") return <Badge variant="success">check passed</Badge>;
-  if (check.state === "failed") return <Badge variant="error">check failed</Badge>;
-  if (check.state === "refused") return <Badge variant="error">refused</Badge>;
-  if (check.state === "stopped") return <Badge variant="error">stopped</Badge>;
-  if (check.state === "none") return <Badge variant="secondary">not built</Badge>;
-  const step = check.step;
-  return (
-    <span {...(step == null || step === "" ? {} : { title: step })}>
-      <Badge variant="warning">building</Badge>
-    </span>
-  );
-}
-
-/** The state of a build as a badge: its own word, as the build page and its list show it. Next to it, the
- * number of its warnings. */
-function BuildStateBadge({ build: { state, warningCount } }: { build: BuildRow }) {
-  const variant =
-    state === "passed"
-      ? "success"
-      : state === "failed" || state === "stopped" || state === "refused"
-        ? "error"
-        : "warning";
-  return (
-    <span className="inline-flex flex-wrap items-center gap-1">
-      <Badge variant={variant}>{state}</Badge>
-      {warningCount > 0 && <Badge variant="warning">{plural(warningCount, "warning", "warnings")}</Badge>}
-    </span>
   );
 }
 
@@ -587,6 +501,7 @@ function VideoFrame({
 export function Videos({
   capabilities,
   bar,
+  head,
   app,
   connector,
   projects,
@@ -600,7 +515,7 @@ export function Videos({
   );
   const tabs = <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="projects" />;
   return (
-    <Shell capabilities={capabilities} bar={bar}>
+    <Shell capabilities={capabilities} bar={bar} head={head}>
       {projects.length === 0 ? (
         <>
           <PageHeader title="Projects" />
@@ -652,8 +567,7 @@ export function ListedHome({
   projects,
 }: ListedHomeProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
-    <Shell capabilities={capabilities} bar={bar}>
-      <PageHead head={head} />
+    <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="Projects" />
       <ul className="flex flex-col gap-6 upto640:gap-4">
         {projects.items.map((project) => (
@@ -704,6 +618,7 @@ export function Welcome({ signIn }: WelcomeProps) {
 export function Project({
   capabilities,
   bar,
+  head,
   project,
   connector,
   kind,
@@ -713,7 +628,7 @@ export function Project({
 }: ProjectProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { address, name } = project;
   return (
-    <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="videos">
+    <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="videos">
       {series.length === 0 && bar.archived ? (
         <Empty title="No video" />
       ) : series.length === 0 ? (
@@ -747,16 +662,17 @@ export function Project({
 }
 
 /** The Drafts tab: every draft of the project, newest first. A row opens the draft page. Code mode
- * adds the id of each draft. */
+ * adds the branch of each draft. */
 export function Branches({
   capabilities,
   bar,
+  head,
   project,
   branches,
 }: BranchesProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { address } = project;
   return (
-    <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="branches">
+    <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="branches">
       {branches.length === 0 ? (
         <Empty
           title="No draft yet"
@@ -768,7 +684,7 @@ export function Branches({
             <Table.Header>
               <Table.Row>
                 <Table.Head>Draft</Table.Head>
-                {bar.codeMode && <Table.Head className="upto640:hidden">Id</Table.Head>}
+                {bar.codeMode && <Table.Head className="upto640:hidden">Branch</Table.Head>}
                 <Table.Head>Updated</Table.Head>
               </Table.Row>
             </Table.Header>
@@ -796,18 +712,25 @@ export function Branches({
                             {draft.name}
                           </Link>
                           <DraftBadge state={draft.state} />
-                          {draft.state === "open" && draft.check.state !== "passed" && (
-                            <CheckBadge check={draft.check} />
+                          {draft.state === "open" && draft.check?.state !== "passed" && (
+                            <BuildState
+                              capabilities={capabilities}
+                              address={address}
+                              build={draft.check}
+                              link={bar.codeMode}
+                            />
                           )}
                         </span>
                         {bar.codeMode && (
-                          <span className="hidden font-mono text-kumo-subtle upto640:inline">{draft.branch}</span>
+                          <span className="mt-1 hidden min-w-0 upto640:flex">
+                            <BranchRef capabilities={capabilities} address={address} branch={draft.branch} />
+                          </span>
                         )}
                       </span>
                     </Table.Cell>
                     {bar.codeMode && (
                       <Table.Cell className="upto640:hidden">
-                        <span className="font-mono text-kumo-subtle">{draft.branch}</span>
+                        <BranchRef capabilities={capabilities} address={address} branch={draft.branch} />
                       </Table.Cell>
                     )}
                     <Table.Cell>
@@ -822,7 +745,7 @@ export function Branches({
           </Table>
         </div>
       )}
-      {branches.some((branch) => branch.check.state === "building") && <ReloadWhileBuilding />}
+      {branches.some((branch) => branch.check != null && isActive(branch.check)) && <ReloadWhileBuilding />}
     </ProjectShell>
   );
 }
@@ -999,9 +922,7 @@ function CommitsRow({
             <ul className="flex flex-col gap-1 border-t border-kumo-hairline pt-2 pr-4 pb-3 pl-[38px]">
               {commits.map((one) => (
                 <li key={one.commit} className="flex min-w-0 gap-2">
-                  <span className="font-mono text-[13px] text-kumo-subtle" title={one.commit}>
-                    {one.commit.slice(0, 7)}
-                  </span>
+                  <CommitRef capabilities={capabilities} address={address} commit={one.commit} />
                   <Link
                     capabilities={capabilities}
                     to="/projects/{address}/commit/{commit}"
@@ -1053,24 +974,25 @@ function HeadBanner({
   address: string;
   commit: string;
   retryable: boolean;
-  check: Check;
+  check: BranchProps["check"];
   builds: readonly BuildRow[];
   current: TabVideos | null | undefined;
   videos: boolean;
   codeMode: boolean;
   archived: boolean;
 }) {
-  const passed = check.state === "passed";
+  const passed = check?.state === "passed";
   const newest = newestBuild(passed ? builds.filter(({ state }) => state === "passed") : builds);
   const warnings = passed ? (newest?.warningCount ?? 0) : 0;
   if (passed && warnings === 0) return null;
-  const failed = check.state === "failed" || check.state === "refused" || check.state === "stopped";
+  const failed = check != null && isBroken(check);
+  const building = check != null && isActive(check);
   const title =
     warnings > 0
       ? `The newest build passed with ${plural(warnings, "warning", "warnings")}`
-      : check.state === "building"
+      : building
         ? "Building the newest push"
-        : `The newest build ${check.state === "failed" ? "failed" : check.state === "refused" ? "was refused" : "stopped"}`;
+        : `The newest build ${check?.state === "refused" ? "was refused" : (check?.state ?? "")}`;
   const tone = failed ? "error" : passed ? "alert" : "default";
   const below =
     videos && !passed && current != null ? (
@@ -1080,7 +1002,7 @@ function HeadBanner({
         {codeMode && (
           <>
             {" ("}
-            <CodeId>{current.commit.slice(0, 7)}</CodeId>)
+            <CommitRef capabilities={capabilities} address={address} commit={current.commit} />)
           </>
         )}
         .
@@ -1100,7 +1022,7 @@ function HeadBanner({
     );
   }
   return (
-    <StateBanner tone={tone} building={check.state === "building"}>
+    <StateBanner tone={tone} building={building}>
       <Link
         capabilities={capabilities}
         to="/projects/{address}/builds/{commit}/{n}"
@@ -1149,7 +1071,7 @@ function DraftActions({
         <Button
           variant="primary"
           size="lg"
-          disabled={check.state !== "passed" || openComments > 0}
+          disabled={check?.state !== "passed" || openComments > 0}
           loading={publish.pending}
           onClick={() =>
             void publish.submit(
@@ -1191,6 +1113,7 @@ function DraftActions({
 export function Branch({
   capabilities,
   bar,
+  head,
   address,
   name,
   branch,
@@ -1235,7 +1158,7 @@ export function Branch({
     views.current?.focus();
   };
   return (
-    <Shell capabilities={capabilities} bar={bar}>
+    <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader
         type={
           <>
@@ -1263,10 +1186,28 @@ export function Branch({
           <>
             <FactsLine
               facts={[
-                ...(bar.codeMode ? [{ id: "branch", fact: <FactId>{branch}</FactId> }] : []),
+                ...(bar.codeMode
+                  ? [
+                      {
+                        id: "branch",
+                        fact: <BranchRef capabilities={capabilities} address={address} branch={branch} />,
+                      },
+                    ]
+                  : []),
                 { id: "author", fact: author },
                 { id: "time", fact: when },
-                ...(bar.codeMode ? [{ id: "commit", fact: <FactId title={commit}>{commit.slice(0, 7)}</FactId> }] : []),
+                ...(bar.codeMode
+                  ? [
+                      {
+                        id: "commit",
+                        fact: <CommitRef capabilities={capabilities} address={address} commit={commit} />,
+                      },
+                      {
+                        id: "state",
+                        fact: <BuildState capabilities={capabilities} address={address} build={check} link />,
+                      },
+                    ]
+                  : []),
               ]}
             />
             {state !== "published" && !bar.archived && (
@@ -1284,8 +1225,8 @@ export function Branch({
       </PageHeader>
       <div className={REVIEW}>
         {refused != null && <Banner variant="error" description={refused} />}
-        {check.state === "building" && <ReloadWhileBuilding />}
-        {bar.codeMode && (check.state === "failed" || check.state === "refused" || check.state === "stopped") && (
+        {check != null && isActive(check) && <ReloadWhileBuilding />}
+        {bar.codeMode && check?.errors != null && (
           <Part title="Errors">
             <pre className="m-0 overflow-x-auto text-xs whitespace-pre-wrap">{check.errors}</pre>
           </Part>
@@ -1314,13 +1255,20 @@ export function Branch({
           ) : view === "videos" ? (
             <VideoList
               capabilities={capabilities}
+              address={address}
               current={current}
               codeMode={bar.codeMode}
-              build={check.state === "passed"}
+              build={check?.state === "passed"}
             />
           ) : (
             <>
-              <VideoChanges capabilities={capabilities} changes={changes} codeMode={bar.codeMode} base={base} />
+              <VideoChanges
+                capabilities={capabilities}
+                address={address}
+                changes={changes}
+                codeMode={bar.codeMode}
+                base={base}
+              />
               {bar.codeMode && (
                 <section aria-label="Code diff" className="flex flex-col gap-2">
                   <Text variant="heading">
@@ -1349,7 +1297,7 @@ export function Branch({
                 : `${plural(commits.length, "commit", "commits")}${bar.archived ? "" : " to publish"}`
             }
             commits={commits}
-            startOpen={check.state === "passed"}
+            startOpen={check?.state === "passed"}
           />
         )}
       </div>
@@ -1473,11 +1421,12 @@ function CodeBlock({
 export function Code({
   capabilities,
   bar,
+  head,
   project,
   location,
 }: CodeProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
   return (
-    <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="code">
+    <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="code">
       {location == null ? (
         <Empty title="Nothing is published yet" description="The code shows when you publish a draft." />
       ) : (
@@ -1487,21 +1436,13 @@ export function Code({
   );
 }
 
-/** The first line of a commit message, or a placeholder. */
-const commitSubject = (message: string): string => message.split("\n")[0]?.trim() || "(no message)";
-
-/** The rest of a commit message after its first line. */
-const commitBody = (message: string): string => {
-  const at = message.indexOf("\n");
-  return at < 0 ? "" : message.slice(at + 1).trim();
-};
-
-/** The history of a draft, newest first: each change with its author and time. Code mode
- * also shows the branch, the short hash and the state of the build. The author of a commit of main
+/** The commits of a draft, newest first, each with its author and time. Code mode
+ * also shows the branch, the hash and the state of the build. The author of a commit of main
  * is who published it. **Show more** adds the next commits below the list. */
 export function Commits({
   capabilities,
   bar,
+  head,
   address,
   projectName,
   name,
@@ -1512,14 +1453,14 @@ export function Commits({
   const more = useAction(capabilities, "/actions/commits/show");
   const published = branch === "main";
   return (
-    <Shell capabilities={capabilities} bar={bar}>
+    <Shell capabilities={capabilities} bar={bar} head={head}>
       <div className="flex flex-col gap-1">
         <Text variant="heading" size="lg" as="h1">
           {published ? (
             `Published versions of ${projectName}`
           ) : (
             <>
-              History of{" "}
+              Commits of{" "}
               <Link
                 capabilities={capabilities}
                 to="/projects/{address}/drafts/{...branch}"
@@ -1531,7 +1472,11 @@ export function Commits({
             </>
           )}
         </Text>
-        {bar.codeMode && !published && <span className="font-mono text-sm text-kumo-subtle">{branch}</span>}
+        {bar.codeMode && !published && (
+          <span className="flex min-w-0">
+            <BranchRef capabilities={capabilities} address={address} branch={branch} />
+          </span>
+        )}
       </div>
       {commits.length === 0 ? (
         <Empty
@@ -1542,30 +1487,33 @@ export function Commits({
         />
       ) : (
         <ul
-          aria-label={published ? "Published versions" : "History"}
+          aria-label={published ? "Published versions" : "Commits"}
           className={`flex flex-col overflow-hidden rounded-lg ${SURFACE}`}
         >
           {commits.map((commit) => (
-            <li key={commit.hash} className="border-b border-kumo-hairline last:border-b-0">
-              <Link
-                capabilities={capabilities}
-                to="/projects/{address}/commit/{commit}"
-                params={{ address, commit: commit.hash }}
-                className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-kumo-tint ${FOCUS_INSIDE}`}
-              >
-                <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
-                  <span className="font-medium text-kumo-strong">{commitSubject(commit.message)}</span>
-                  <span className="text-sm text-kumo-subtle">
-                    {commit.author} · <time dateTime={commit.time}>{shortTime(commit.time)}</time>
-                  </span>
+            <li
+              key={commit.hash}
+              className="relative flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-kumo-hairline px-4 py-3 last:border-b-0 hover:bg-kumo-tint"
+            >
+              <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
+                <Link
+                  capabilities={capabilities}
+                  to="/projects/{address}/commit/{commit}"
+                  params={{ address, commit: commit.hash }}
+                  className={`font-medium text-kumo-strong ${WHOLE_ROW}`}
+                >
+                  {commit.subject}
+                </Link>
+                <span className="text-sm text-kumo-subtle">
+                  {commit.author} · <time dateTime={commit.time}>{shortTime(commit.time)}</time>
                 </span>
-                {bar.codeMode && (
-                  <span className="shrink-0 font-mono text-sm text-kumo-subtle" title={commit.hash}>
-                    {commit.hash.slice(0, 7)}
-                  </span>
-                )}
-                {bar.codeMode && <CheckBadge check={commit.check} />}
-              </Link>
+              </span>
+              {bar.codeMode && (
+                <span className="relative flex flex-none items-center gap-3">
+                  <BuildState capabilities={capabilities} address={address} build={commit.check} link word="label" />
+                  <CommitRef capabilities={capabilities} address={address} commit={commit.hash} />
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -1609,6 +1557,7 @@ function CommitDiff({ address, hash }: { address: string; hash: string }) {
 export function Commit({
   capabilities,
   bar,
+  head,
   address,
   name,
   branch,
@@ -1620,22 +1569,18 @@ export function Commit({
 }: CommitProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
   // The body of a commit of main is the trailers of its version: ids, for code mode. Its line `Aula:` is
   // in Info.
-  const text = commitBody(commit.message);
-  const body = branch !== "main" ? text : bar.codeMode ? text.replace(/^Aula: .*\n?/m, "") : "";
+  const body = branch !== "main" ? commit.body : bar.codeMode ? commit.body.replace(/^Aula: .*\n?/m, "") : "";
+  const video = commit.check?.state === "passed" ? commit.videos[0] : null;
   const { url } = usePage();
   return (
-    <Shell capabilities={capabilities} bar={bar}>
+    <Shell capabilities={capabilities} bar={bar} head={head}>
       <div className="flex flex-wrap items-center gap-3">
         <Text variant="heading" size="lg" as="h1">
-          {commitSubject(commit.message)}
+          {commit.subject}
         </Text>
-        {bar.codeMode && <CheckBadge check={commit.check} />}
         <span className="ml-auto flex items-center gap-2">
-          <OpenVideo
-            capabilities={capabilities}
-            {...openVideoOf(commit.check, commit.videos[0]?.link, commit.builds)}
-          />
-          {info != null && <InfoMenu name={commitSubject(commit.message)} info={info} app={bar.about.version} />}
+          {video != null && <OpenVideo capabilities={capabilities} href={video.link} />}
+          {info != null && <InfoMenu name={commit.subject} info={info} app={bar.about.version} />}
         </span>
       </div>
       {commit.builds.some(isActive) && <ReloadWhileBuilding />}
@@ -1644,38 +1589,57 @@ export function Commit({
           {body}
         </pre>
       )}
-      <div className="flex flex-wrap items-center gap-2 text-sm text-kumo-subtle">
-        {branch != null && name != null && branch !== "main" && (
-          <>
-            <Link
-              capabilities={capabilities}
-              to="/projects/{address}/drafts/{...branch}"
-              params={{ address, branch }}
-              className={LINK}
-            >
-              {name}
-            </Link>
-            {bar.codeMode && <span className="font-mono">{branch}</span>}
-            <span aria-hidden="true">·</span>
-          </>
-        )}
-        <span>{commit.author}</span>
-        <span aria-hidden="true">·</span>
-        <time dateTime={commit.time}>{shortTime(commit.time)}</time>
-        {bar.codeMode && (
-          <>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono" title={commit.hash}>
-              {commit.hash.slice(0, 7)}
-            </span>
-          </>
-        )}
-      </div>
-      {bar.codeMode &&
-        (commit.check.state === "failed" || commit.check.state === "refused" || commit.check.state === "stopped") && (
-          <CheckText>{commit.check.errors}</CheckText>
-        )}
-      <VideoChanges capabilities={capabilities} changes={changes} codeMode={bar.codeMode} base={base} />
+      <FactsLine
+        facts={[
+          ...(bar.codeMode
+            ? [
+                {
+                  id: "commit",
+                  fact: <CommitRef capabilities={capabilities} address={address} commit={commit.hash} link={false} />,
+                },
+              ]
+            : []),
+          ...(branch == null || name == null || branch === "main"
+            ? []
+            : [
+                {
+                  id: "draft",
+                  fact: (
+                    <Link
+                      capabilities={capabilities}
+                      to="/projects/{address}/drafts/{...branch}"
+                      params={{ address, branch }}
+                      className={LINK}
+                    >
+                      {name}
+                    </Link>
+                  ),
+                },
+              ]),
+          ...(bar.codeMode && branch != null
+            ? [
+                {
+                  id: "branch",
+                  fact: <BranchRef capabilities={capabilities} address={address} branch={branch} />,
+                },
+              ]
+            : []),
+          { id: "author", fact: commit.author },
+          { id: "time", fact: <time dateTime={commit.time}>{shortTime(commit.time)}</time> },
+          {
+            id: "state",
+            fact: <BuildState capabilities={capabilities} address={address} build={commit.check} link />,
+          },
+        ]}
+      />
+      {bar.codeMode && commit.check?.errors != null && <CheckText>{commit.check.errors}</CheckText>}
+      <VideoChanges
+        capabilities={capabilities}
+        address={address}
+        changes={changes}
+        codeMode={bar.codeMode}
+        base={base}
+      />
       {bar.codeMode && (
         <section aria-label="Builds" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
@@ -1697,16 +1661,10 @@ export function Commit({
             <ul className="flex flex-col gap-1 wrap-anywhere">
               {commit.builds.map((build) => (
                 <li key={build.id} className="flex flex-wrap items-center gap-2">
-                  <Link
-                    capabilities={capabilities}
-                    to="/projects/{address}/builds/{commit}/{n}"
-                    params={{ address: build.address, commit: build.commit, n: build.n }}
-                    className={LINK}
-                  >
-                    build {String(build.n)}
-                  </Link>
-                  <BuildStateBadge build={build} />
-                  <Text variant="mono-secondary">{build.id}</Text>
+                  <BuildState capabilities={capabilities} address={address} build={build} link />
+                  <span className="text-kumo-subtle">
+                    Attempt {String(build.n)} · {build.time}
+                  </span>
                   {build.error != null && build.error !== "" && <span className="text-kumo-subtle">{build.error}</span>}
                 </li>
               ))}
@@ -1726,8 +1684,8 @@ export function Commit({
   );
 }
 
-/** The plain table of builds, newest first: state, project (not on a page of one project), draft (with
- * the version that it published), commit and time. On a phone, the project and the commit are under the draft. A row opens the page
+/** The plain table of builds, newest first: state, project (not on a page of one project), branch (with
+ * its version), commit and time. On a phone, the project and the commit are under the branch. A row opens the page
  * of its build. */
 function BuildsTable({
   capabilities,
@@ -1748,7 +1706,7 @@ function BuildsTable({
           <Table.Row>
             <Table.Head>State</Table.Head>
             {showProject && <Table.Head className="upto640:hidden">Project</Table.Head>}
-            <Table.Head>Draft</Table.Head>
+            <Table.Head>Branch</Table.Head>
             <Table.Head className="upto640:hidden">Commit</Table.Head>
             <Table.Head>Time</Table.Head>
           </Table.Row>
@@ -1759,11 +1717,7 @@ function BuildsTable({
               to: "/projects/{address}/builds/{commit}/{n}",
               params: { address: build.address, commit: build.commit, n: build.n },
             } as const;
-            const commit = (
-              <Link capabilities={capabilities} {...link} onClick={(event) => event.stopPropagation()}>
-                <Text variant="mono-secondary">{build.commit.slice(0, 7)}</Text>
-              </Link>
-            );
+            const commit = <CommitRef capabilities={capabilities} address={build.address} commit={build.commit} />;
             return (
               <Table.Row
                 key={build.id}
@@ -1771,17 +1725,24 @@ function BuildsTable({
                 onClick={() => navigate(capabilities, link)}
               >
                 <Table.Cell>
-                  <BuildStateBadge build={build} />
+                  <BuildState capabilities={capabilities} address={build.address} build={build} link word="wide" />
                 </Table.Cell>
                 {showProject && <Table.Cell className="upto640:hidden">{build.projectName}</Table.Cell>}
                 <Table.Cell>
-                  <span className="wrap-anywhere">{build.draft ?? build.branch}</span>
-                  {build.version != null && (
-                    <span className="text-kumo-subtle">
-                      {" · "}
-                      <span className="whitespace-nowrap">version {String(build.version)}</span>
-                    </span>
-                  )}
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <BranchRef capabilities={capabilities} address={build.address} branch={build.branch} />
+                    {build.version != null && (
+                      <Link
+                        capabilities={capabilities}
+                        to="/projects/{address}/history/{version}"
+                        params={{ address: build.address, version: build.version }}
+                        className={`whitespace-nowrap ${LINK}`}
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        version {String(build.version)}
+                      </Link>
+                    )}
+                  </span>
                   <span className="hidden text-kumo-subtle upto640:block">
                     {showProject && <span className="block">{build.projectName}</span>}
                     {commit}
@@ -1849,6 +1810,7 @@ function ActivityItem({
 export function Activity({
   capabilities,
   bar,
+  head,
   activity,
 }: ActivityProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const items = activity.items.map((row) => ({ row, local: capabilities.calendar.local(row.time) }));
@@ -1856,7 +1818,7 @@ export function Activity({
   // Each new page of the list reads the day of now again.
   const lists = dates.map((date) => ({ date, name: dayName(date, capabilities.calendar.days()) }));
   return (
-    <Shell capabilities={capabilities} bar={bar}>
+    <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="Activity" />
       <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="activity" />
       {items.length === 0 ? (
@@ -1944,12 +1906,13 @@ function PersonItem({
 export function People({
   capabilities,
   bar,
+  head,
   people,
 }: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const refusal = useId();
   const admin = bar.level === "admin";
   return (
-    <Shell capabilities={capabilities} bar={bar}>
+    <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="People" />
       <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="people" />
       {!admin && (
@@ -1995,10 +1958,11 @@ export function People({
 export function Builds({
   capabilities,
   bar,
+  head,
   builds,
 }: BuildsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
-    <Shell capabilities={capabilities} bar={bar}>
+    <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="Builds" />
       <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="builds" />
       <BuildsTable
@@ -2015,11 +1979,12 @@ export function Builds({
 export function ProjectBuilds({
   capabilities,
   bar,
+  head,
   project,
   builds,
 }: ProjectBuildsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
-    <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="builds">
+    <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="builds">
       <BuildsTable
         capabilities={capabilities}
         builds={builds}
@@ -2065,6 +2030,55 @@ function BuildSubject({
   );
 }
 
+/** The menu of the builds of the commit, newest first. */
+function Attempts({
+  capabilities,
+  build,
+  attempts,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly build: BuildRow;
+  readonly attempts: readonly BuildRow[];
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenu.Trigger
+        render={
+          <Button variant="secondary" size="sm">
+            {`Attempt ${String(build.n)} of ${String(attempts.length)}`}
+            <CaretDownIcon size={12} aria-hidden="true" />
+          </Button>
+        }
+      />
+      <DropdownMenu.Content align="end" sideOffset={6} className="min-w-[220px] font-app">
+        {attempts.map((attempt) => (
+          <DropdownMenu.Item
+            key={attempt.n}
+            onClick={() =>
+              navigate(capabilities, {
+                to: "/projects/{address}/builds/{commit}/{n}",
+                params: { address: attempt.address, commit: attempt.commit, n: attempt.n },
+              })
+            }
+          >
+            <span className="flex w-full items-center gap-2">
+              <BuildState
+                capabilities={capabilities}
+                address={attempt.address}
+                build={attempt}
+                link={false}
+                word="label"
+              />
+              <span className={attempt.n === build.n ? "font-semibold" : ""}>Attempt {String(attempt.n)}</span>
+              <span className="ml-auto pl-4 text-kumo-subtle">{attempt.time}</span>
+            </span>
+          </DropdownMenu.Item>
+        ))}
+      </DropdownMenu.Content>
+    </DropdownMenu>
+  );
+}
+
 /** The page of one build. For the person, the build is one item: its draft or its version, its
  * state, the step that failed, its errors, its warnings, its video links, and one Retry that builds
  * the commit again. Code mode adds the ids and the time of each step. A build that is not ended has no
@@ -2072,23 +2086,39 @@ function BuildSubject({
 export function Build({
   capabilities,
   bar,
+  head,
   build,
   warnings,
   name,
+  subject,
+  attempts,
   info,
   retryable,
 }: BuildProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const active = isActive(build);
   const shownStep = build.step != null && (bar.codeMode || !active) ? build.step : null;
   return (
-    <Shell capabilities={capabilities} bar={bar}>
+    <Shell capabilities={capabilities} bar={bar} head={head}>
       <div className="flex flex-wrap items-center gap-3">
         <Text variant="heading" size="lg" as="h1">
-          Build of <BuildSubject capabilities={capabilities} build={build} name={name} />
+          <span className="flex items-center gap-2.5">
+            <BuildState
+              capabilities={capabilities}
+              address={build.address}
+              build={build}
+              link={false}
+              word="label"
+              size={20}
+            />
+            <span className="wrap-anywhere">
+              Build of <BuildSubject capabilities={capabilities} build={build} name={name} />
+            </span>
+          </span>
         </Text>
-        <BuildStateBadge build={build} />
-        {bar.codeMode && <CodeId>{`${build.commit.slice(0, 7)} #${String(build.n)}`}</CodeId>}
         <span className="ml-auto flex items-center gap-2">
+          {bar.codeMode && attempts.length > 1 && (
+            <Attempts capabilities={capabilities} build={build} attempts={attempts} />
+          )}
           {!bar.archived && (
             <RetryButton
               capabilities={capabilities}
@@ -2100,6 +2130,28 @@ export function Build({
           {info != null && <InfoMenu name={`the build of ${name}`} info={info} app={bar.about.version} />}
         </span>
       </div>
+      {bar.codeMode && (
+        <p className="m-0 flex min-w-0 items-center gap-2">
+          <CommitRef capabilities={capabilities} address={build.address} commit={build.commit} />
+          <span className="min-w-0 wrap-anywhere">{subject}</span>
+        </p>
+      )}
+      <FactsLine
+        facts={[
+          {
+            id: "state",
+            fact: <BuildState capabilities={capabilities} address={build.address} build={build} link={false} />,
+          },
+          ...(bar.codeMode
+            ? [
+                {
+                  id: "branch",
+                  fact: <BranchRef capabilities={capabilities} address={build.address} branch={build.branch} />,
+                },
+              ]
+            : []),
+        ]}
+      />
       {(bar.codeMode || shownStep != null) && (
         <dl className={FACTS}>
           {bar.codeMode && (
@@ -2115,10 +2167,6 @@ export function Build({
                   {build.projectName}
                 </Link>
               </dd>
-              <dt className="text-kumo-subtle">Branch</dt>
-              <dd className="font-mono text-[13px] text-kumo-subtle">{build.branch}</dd>
-              <dt className="text-kumo-subtle">Commit</dt>
-              <dd className="font-mono text-[13px] text-kumo-subtle">{build.commit}</dd>
               <dt className="text-kumo-subtle">Build</dt>
               <dd className="font-mono text-[13px] text-kumo-subtle">{build.id}</dd>
               <dt className="text-kumo-subtle">Started</dt>
@@ -2197,13 +2245,14 @@ export function Build({
 export function Playlist({
   capabilities,
   bar,
+  head,
   title,
   description,
   share,
   videos,
 }: PlaylistProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
-    <Shell capabilities={capabilities} bar={bar}>
+    <Shell capabilities={capabilities} bar={bar} head={head}>
       <PlaylistPage
         title={title}
         description={description}
@@ -2237,8 +2286,7 @@ export function ListedProject({
     videos: series.flatMap((one) => one.videos).length,
   };
   return (
-    <Shell capabilities={capabilities} bar={bar}>
-      <PageHead head={head} />
+    <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title={name} below={<ProjectCounts codeMode={false} address={address} counts={counts} />} />
       {series.length === 0 ? (
         <Empty title="No video yet" description="Each published video of this project shows here." />
@@ -2259,8 +2307,7 @@ export function ListedPlaylist({
   videos,
 }: ListedPlaylistProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
-    <Shell capabilities={capabilities} bar={bar}>
-      <PageHead head={head} />
+    <Shell capabilities={capabilities} bar={bar} head={head}>
       <PlaylistPage
         title={head.title}
         description={head.description}
@@ -2279,6 +2326,7 @@ export function ListedPlaylist({
 export function Video({
   capabilities,
   bar,
+  head,
   frame,
   playlist,
   comments,
@@ -2303,6 +2351,7 @@ export function Video({
   const sentence = sentences[at];
   return (
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
+      <PageHead head={head} />
       <div className="flex h-[calc(100dvh-4rem)] flex-col">
         <TopBar
           capabilities={capabilities}
@@ -2393,40 +2442,44 @@ export function Video({
 export function History({
   capabilities,
   bar,
+  head,
   project,
   versions,
 }: HistoryProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
-    <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="history">
+    <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="history">
       {versions.length === 0 ? (
         <Empty title="No version yet" description="Publish a draft to make the first version." />
       ) : (
         <ol aria-label="Versions" className={`flex flex-col overflow-hidden rounded-lg ${SURFACE}`}>
           {versions.map((version) => (
-            <li key={version.commit} className="border-b border-kumo-hairline last:border-b-0">
-              <Link
-                capabilities={capabilities}
-                to="/projects/{address}/history/{version}"
-                params={{ address: project.address, version: version.number }}
-                className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-kumo-tint ${FOCUS_INSIDE}`}
-              >
-                <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
-                  <span className="font-medium text-kumo-strong">Version {String(version.number)}</span>
-                  <span className="text-kumo-subtle">
-                    {version.publishedBy} published it ·{" "}
-                    <time dateTime={version.date} title={shortTime(version.date)}>
-                      {dayTime(version.date)}
-                    </time>{" "}
-                    · from the draft <span className="text-kumo-default">{version.draftName}</span>
-                  </span>
-                  {version.summary != null && <span>{version.summary}</span>}
+            <li
+              key={version.commit}
+              className="relative flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-kumo-hairline px-4 py-3 last:border-b-0 hover:bg-kumo-tint"
+            >
+              <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
+                <Link
+                  capabilities={capabilities}
+                  to="/projects/{address}/history/{version}"
+                  params={{ address: project.address, version: version.number }}
+                  className={`font-medium text-kumo-strong ${WHOLE_ROW}`}
+                >
+                  Version {String(version.number)}
+                </Link>
+                <span className="text-kumo-subtle">
+                  {version.publishedBy} published it ·{" "}
+                  <time dateTime={version.date} title={shortTime(version.date)}>
+                    {dayTime(version.date)}
+                  </time>{" "}
+                  · from the draft <span className="text-kumo-default">{version.draftName}</span>
                 </span>
-                {bar.codeMode && (
-                  <span className="shrink-0 font-mono text-sm text-kumo-subtle" title={version.commit}>
-                    {version.commit.slice(0, 7)}
-                  </span>
-                )}
-              </Link>
+                {version.summary != null && <span>{version.summary}</span>}
+              </span>
+              {bar.codeMode && (
+                <span className="relative flex flex-none">
+                  <CommitRef capabilities={capabilities} address={project.address} commit={version.commit} />
+                </span>
+              )}
             </li>
           ))}
         </ol>
@@ -2439,11 +2492,12 @@ export function History({
 export function ProjectSettings({
   capabilities,
   bar,
+  head,
   project,
   app,
 }: ProjectSettingsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
-    <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="settings">
+    <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="settings">
       <SettingsSections capabilities={capabilities} app={app} level={bar.level} project={project} />
     </ProjectShell>
   );
@@ -2456,6 +2510,7 @@ export function ProjectSettings({
 export function Version({
   capabilities,
   bar,
+  head,
   address,
   version,
   draftName,
@@ -2468,8 +2523,8 @@ export function Version({
 }: VersionProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
   const [view, setView] = useState<PageView>("changes");
   return (
-    <Shell capabilities={capabilities} bar={bar}>
-      {check.state === "building" && <ReloadWhileBuilding />}
+    <Shell capabilities={capabilities} bar={bar} head={head}>
+      {check != null && isActive(check) && <ReloadWhileBuilding />}
       <PageHeader
         title={`Version ${String(version.number)}`}
         below={
@@ -2501,7 +2556,16 @@ export function Version({
                 ),
               },
               ...(bar.codeMode
-                ? [{ id: "commit", fact: <FactId title={version.commit}>{version.commit.slice(0, 7)}</FactId> }]
+                ? [
+                    {
+                      id: "commit",
+                      fact: <CommitRef capabilities={capabilities} address={address} commit={version.commit} />,
+                    },
+                    {
+                      id: "state",
+                      fact: <BuildState capabilities={capabilities} address={address} build={check} link />,
+                    },
+                  ]
                 : []),
             ]}
           />
@@ -2512,12 +2576,12 @@ export function Version({
       <div className={REVIEW}>
         <div className="flex flex-col gap-4">
           <PageTabs capabilities={capabilities} label="Version views" current={view} tabs={VIEW_TABS} onTab={setView} />
-          {check.state === "building" && (
+          {check != null && isActive(check) && (
             <StateBanner tone="default" building>
               <span className={`font-medium ${TONE_COLOR.default}`}>Building this version</span>.
             </StateBanner>
           )}
-          {check.state === "none" && (
+          {check == null && (
             <NoBuildBanner
               capabilities={capabilities}
               title="This version has no build"
@@ -2527,10 +2591,22 @@ export function Version({
             />
           )}
           {view === "videos" ? (
-            <VideoList capabilities={capabilities} current={current} codeMode={bar.codeMode} build={false} />
+            <VideoList
+              capabilities={capabilities}
+              address={address}
+              current={current}
+              codeMode={bar.codeMode}
+              build={false}
+            />
           ) : (
             <>
-              <VideoChanges capabilities={capabilities} changes={changes} codeMode={bar.codeMode} base={base} />
+              <VideoChanges
+                capabilities={capabilities}
+                address={address}
+                changes={changes}
+                codeMode={bar.codeMode}
+                base={base}
+              />
               {bar.codeMode && base.kind === "version" && (
                 <section aria-label="Code diff" className="flex flex-col gap-2">
                   <Text variant="heading">Code diff against {versionName(base)}</Text>
@@ -2554,18 +2630,9 @@ export function Version({
         )}
         {bar.codeMode && (
           <dl className={FACTS}>
-            <dt className="text-kumo-subtle">Commit</dt>
-            <dd className="font-mono">{version.commit}</dd>
-            <dt className="text-kumo-subtle">Source</dt>
-            <dd className="font-mono">
-              <Link
-                capabilities={capabilities}
-                to="/projects/{address}/commit/{commit}"
-                params={{ address, commit: version.source }}
-                className={LINK}
-              >
-                {version.source}
-              </Link>
+            <dt className="text-kumo-subtle">Reviewed commit</dt>
+            <dd>
+              <CommitRef capabilities={capabilities} address={address} commit={version.source} />
             </dd>
           </dl>
         )}
@@ -2578,11 +2645,12 @@ export function Version({
 export function Error({
   capabilities,
   bar,
+  head,
   status,
   message,
 }: ErrorProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
-    <Shell capabilities={capabilities} bar={bar}>
+    <Shell capabilities={capabilities} bar={bar} head={head}>
       <Text variant="heading" size="lg" as="h1">
         Error {String(status)}
       </Text>
@@ -2666,6 +2734,7 @@ export function Watch({
 export function VideoDiff({
   capabilities,
   bar,
+  head,
   video,
   changes,
   from,
@@ -2673,7 +2742,7 @@ export function VideoDiff({
 }: VideoDiffProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { link } = video;
   return (
-    <Shell capabilities={capabilities} bar={bar}>
+    <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader
         type="Changes of a video"
         title={video.title}

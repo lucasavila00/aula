@@ -36,7 +36,7 @@ use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Deserialize;
 use url::Url;
 
-use self::view::{Project, View, bar_below_projects, bar_of_stranger, home, reading};
+use self::view::{Project, View, bar_below_projects, bar_of_stranger, head, home, reading};
 use crate::answer::Failure;
 use crate::mcp;
 use crate::server::Server;
@@ -137,7 +137,12 @@ impl App for WebApp {
             Ok(Renewed::Signed(person)) => bar_below_projects(&self.server, &person),
             _ => bar_of_stranger(&self.server),
         };
-        Ok(ErrorProps { bar, status: status.as_u16(), message })
+        Ok(ErrorProps {
+            bar,
+            head: head(&[&format!("Error {}", status.as_u16())]),
+            status: status.as_u16(),
+            message,
+        })
     }
 }
 

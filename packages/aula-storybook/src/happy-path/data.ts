@@ -9,10 +9,12 @@ import type {
   BranchesProps,
   BranchProps,
   ChapterChange,
+  Check,
   Changes,
   HistoryProps,
   Info,
   BuildRow,
+  PageHead,
   PlaylistProps,
   ProjectHead,
   ProjectProps,
@@ -238,7 +240,8 @@ const draftsHref = cloudApp.href({ to: "/projects/{address}/drafts", params });
 const historyHref = cloudApp.href({ to: "/projects/{address}/history", params });
 
 /** The bar of a page below `up`. */
-const page = (up: TopBarData["up"]): { readonly bar: TopBarData } => ({
+const page = (up: TopBarData["up"]): { readonly bar: TopBarData; readonly head: PageHead } => ({
+  head: { title: `${up?.project ?? "Projects"} · aula-cloud`, description: null },
   bar: {
     home: "/",
     up,
@@ -268,7 +271,7 @@ const OPEN_DRAFTS = 1;
 const tabOf = (
   counts: ProjectHead["counts"],
   openDrafts: number,
-): { readonly bar: TopBarData; readonly project: ProjectHead } => ({
+): { readonly bar: TopBarData; readonly head: PageHead; readonly project: ProjectHead } => ({
   ...page({ project: null, href: "/" }),
   project: { address: ADDRESS, name: PROJECT_NAME, visibility: "private", share: null, counts, openDrafts },
 });
@@ -522,8 +525,9 @@ const build: BuildRow = {
   endedAt: "2026-12-19T14:06:00Z",
   time: "1 h ago",
   version: null,
-  draft: null,
 };
+
+const PASSED: Check = { commit: HEAD, n: 1, state: "passed", warningCount: 0, errors: null };
 
 const squashed = COMMITS.map(({ commit, subject }) => ({ commit, subject }));
 
@@ -546,7 +550,7 @@ export const draft: BranchProps = {
   time: TIME,
   state: "open",
   version: null,
-  check: { state: "passed" },
+  check: PASSED,
   builds: [build],
   retryable: true,
   commits: squashed,
@@ -574,12 +578,12 @@ export const codeMode: BranchProps = { ...draft, bar: { ...draft.bar, codeMode: 
 export const drafts: BranchesProps = {
   ...projectTab,
   branches: [
-    { name: DRAFT, branch: BRANCH, state: "open", check: { state: "passed" }, time: TIME, updated: "1 h ago" },
+    { name: DRAFT, branch: BRANCH, state: "open", check: PASSED, time: TIME, updated: "1 h ago" },
     {
       name: "Add the equity video",
       branch: "ben-equity-video-1217",
       state: "published",
-      check: { state: "passed" },
+      check: PASSED,
       time: "2026-12-17T10:00:00Z",
       updated: "2 d ago",
     },
@@ -587,7 +591,7 @@ export const drafts: BranchesProps = {
       name: "The first videos",
       branch: "ana-first-videos-1212",
       state: "published",
-      check: { state: "passed" },
+      check: PASSED,
       time: "2026-12-12T10:00:00Z",
       updated: "7 d ago",
     },
@@ -680,7 +684,7 @@ export const version: VersionProps = {
   ...inProject(historyHref),
   version: version3,
   draftName: DRAFT,
-  check: { state: "passed" },
+  check: PASSED,
   retryable: true,
   current: videosOf(VERSION_3, PUBLISHED, videoLink),
   changes,

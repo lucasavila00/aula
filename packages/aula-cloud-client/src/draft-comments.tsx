@@ -5,7 +5,7 @@
 import type { Capabilities } from "@beff/diy";
 import { Badge, Button, Empty } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
-import { Link, useAction } from "aula-inertia/react";
+import { useAction } from "aula-inertia/react";
 import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
@@ -13,6 +13,7 @@ import { Watch } from "./changes.tsx";
 import { ClosedRow, CommentsHead, useClosedList } from "./closed-comments.tsx";
 import { useClosing } from "./comments.tsx";
 import type { BranchProps, DraftComment, Message, Thread, ThreadChange, VideoProps } from "./generated/contract.ts";
+import { CommitRef } from "./git-parts.tsx";
 import { BELOW, ITEM, LIST, MessageAction, MessageText } from "./message.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { plural } from "./page-texts.ts";
@@ -123,15 +124,7 @@ function Did({
   if (platform !== "mcp" || !codeMode) return "closed it";
   return (
     <>
-      closed it with the commit{" "}
-      <Link
-        capabilities={capabilities}
-        to="/projects/{address}/commit/{commit}"
-        params={{ address, commit }}
-        className={`font-mono text-[12px] ${LINK}`}
-      >
-        {commit.slice(0, 7)}
-      </Link>
+      closed it with the commit <CommitRef capabilities={capabilities} address={address} commit={commit} />
     </>
   );
 }
