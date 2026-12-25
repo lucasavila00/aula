@@ -171,7 +171,7 @@ pub async fn draft_page(
     let href = |video: &str| Some(video_href(address, branch, video));
     let base = base_of(server, &project, &versions, head).await?;
     let published = server.said_of(published.as_ref().map(|published| &published.build)).await?;
-    let before = &server.before(&project, &base, published).await?;
+    let before = &server.before(&project, &base, published, None).await?;
     let changes = server.changes_from(&project, (&base, before.base()), said, commit, href);
     let version = draft.version.as_ref();
     let of = DraftSaid {

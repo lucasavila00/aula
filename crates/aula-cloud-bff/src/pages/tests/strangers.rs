@@ -338,9 +338,11 @@ impl Install {
         let (site, database) = (&commit[..8], &self.server.store.database);
         let loans = r#"
             INSERT INTO site_videos (site, project, video, place, title, chapters, seconds, page, picture, narrator,
-                voices, aula, player, files)
+                voices, aula, player, files, snapshot, starts)
               SELECT site, project, 'loans', 1, 'How loans work', chapters, seconds, 'loans/page-01234567.json', picture, narrator,
-                voices, aula, '{ "of the player": "loans" }', '{}'
+                voices, aula, '{ "of the player": "loans" }', '{}',
+                (snapshot::JSONB || '{ "id": "loans", "title": "How loans work" }')::JSON,
+                json_build_object('nova', starts -> 'nova')
               FROM site_videos WHERE site = $1"#;
         sqlx::query(loans).bind(site).execute(database).await.unwrap();
         if !bonds {
@@ -371,26 +373,8 @@ impl Install {
                 .unwrap();
         }
 
-        let build = BuildId::of(&ProjectId::of(project.clone()), commit, 1);
-        let result = "SELECT result FROM builds WHERE id = $1";
-        let mut value: Value =
-            sqlx::query_scalar(result).bind(&build).fetch_one(database).await.unwrap();
-        value["videos"] = ids;
-        let videos = value["snapshot"]["videos"].as_array_mut().unwrap();
-        let mut copy = videos[0].clone();
-        copy["id"] = json!("loans");
-        copy["title"] = json!("How loans work");
-        videos.push(copy);
-        if !bonds {
-            videos.remove(0);
-        }
-        let nova = value["audio"]["bonds"]["starts"]["nova"].clone();
-        value["audio"]["loans"] = json!({ "narrator": "nova", "starts": { "nova": nova } });
-        let result = "UPDATE builds SET result = $1 WHERE id = $2";
-        sqlx::query(result).bind(&value).bind(&build).execute(database).await.unwrap();
-        let end = serde_json::from_value::<BuildResult>(value).unwrap().end;
         let mut database = self.server.store.database.acquire().await.unwrap();
-        make_keys(&mut database, &ProjectId::of(project.clone()), &end).await.unwrap();
+        make_keys(&mut database, &ProjectId::of(project.clone()), site).await.unwrap();
         for (key, text) in [
             ("npm/1.9.0/index-01234567.js", "player"),
             ("npm/1.9.0.json", r#"{"full":"full-01234567.html","lite":"lite-01234567.html"}"#),
@@ -1035,9 +1019,8 @@ impl Finance {
         .await
         .unwrap();
         let build = install.server.store.build(&build).await.unwrap().unwrap();
-        let end = install.server.store.result(&build).await.unwrap().unwrap().end;
         let mut database = install.server.store.database.acquire().await.unwrap();
-        make_keys(&mut database, &id, &end).await.unwrap();
+        make_keys(&mut database, &id, build.site.as_deref().unwrap()).await.unwrap();
     }
 }
 

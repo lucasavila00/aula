@@ -83,7 +83,7 @@ The first write of a key wins. A retry, a publish and an archive leave each stor
 
 ### The form of the stored JSON
 
-The server reads the result of a build each time a person opens the page of the video. It never changes, so from aula v1 a server must read the JSON that each earlier 1.x release wrote.
+The server reads the row of a video each time a person opens the page of the video. The JSON of a row never changes, so from aula v1 a server must read the JSON that each earlier 1.x release wrote.
 
 | When | How the type changes |
 | --- | --- |

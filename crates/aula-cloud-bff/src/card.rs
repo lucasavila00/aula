@@ -146,14 +146,15 @@ async fn read(
     };
     let builds = server.store.builds_of(id, of.as_str()).await?;
     let state = if let Some(build) = current(&builds) {
-        let found = server.passed(Some(build)).await?.zip(server.said_of(Some(build)).await?);
-        let Some((passed, said)) = found else {
+        let Some(passed) = server.passed(Some(build)).await? else {
             return Err(format!("the build {} passed, and has no site", build.id.key()).into());
         };
         if passed.site.video(video).is_none() {
             return no(format!("is no video: the build of {of} has no video {video}"));
         }
-        let sentences = said.video(video).map(sentences_of).unwrap_or_default();
+        let said = server.store.said_video(&passed.id, video).await?;
+        let said = said.as_ref().and_then(|said| said.video(video));
+        let sentences = said.map(sentences_of).unwrap_or_default();
         State::Ready { passed: Box::new(passed), sentences }
     } else if newest(&builds).is_none_or(|build| build.is_active()) {
         State::Loading

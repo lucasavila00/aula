@@ -13,7 +13,6 @@ use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived};
 use aula_cloud_store::records::BuildId;
 use aula_cloud_store::settings::Access;
-use aula_cloud_store::stored::BuildResult;
 use aula_git_server::Publish;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, Response, StatusCode, header};
@@ -289,13 +288,7 @@ impl Install {
         };
         let starts = json!({ "nova": starts(1.0), "dora": starts(0.5) });
         let result = json!({
-            "state": "passed", "site": site, "videos": ["bonds"],
-            "audio": { "bonds": {
-                "narrator": "nova", "starts": starts,
-            } },
-            "snapshot": { "aula": "1.9.0", "videos": [
-                { "id": "bonds", "title": "Bonds", "head": "h", "titleSeconds": 2.5, "chapters": chapters },
-            ] },
+            "state": "passed", "site": site,
             "warnings": [],
             "steps": [{ "step": "aula check", "ms": 12.5 }],
         });
@@ -329,23 +322,24 @@ impl Install {
             .unwrap();
         sqlx::query(
             r#"INSERT INTO site_videos (site, project, video, place, title, chapters, seconds, page, picture, narrator,
-                 voices, aula, player, files)
+                 voices, aula, player, files, snapshot, starts)
                VALUES ($1, $2, 'bonds', 0, 'Bonds', $3, $4, 'bonds/page-01234567.json', $5, 'nova', '{nova,dora}', '1.9.0',
-                 '{ "of the player": "bonds" }', '{}')"#,
+                 '{ "of the player": "bonds" }', '{}', $6, $7)"#,
         )
         .bind(site)
         .bind(project.key())
         .bind(i64::try_from(count).unwrap())
-        .bind(result["audio"]["bonds"]["starts"]["nova"]["end"].as_f64())
+        .bind(starts["nova"]["end"].as_f64())
         .bind(PICTURE)
+        .bind(json!({ "id": "bonds", "title": "Bonds", "head": "h", "titleSeconds": 2.5, "chapters": chapters }))
+        .bind(&starts)
         .execute(&self.server.store.database)
         .await
         .unwrap();
         if branch == "main" {
             // As the end of a build of `main` does.
-            let end = serde_json::from_value::<BuildResult>(result.clone()).unwrap().end;
             let mut database = self.server.store.database.acquire().await.unwrap();
-            make_keys(&mut database, &project, &end).await.unwrap();
+            make_keys(&mut database, &project, site).await.unwrap();
         }
     }
 

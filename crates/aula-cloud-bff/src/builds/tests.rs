@@ -669,14 +669,22 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     let requests = install.fakes.shared.requests.lock().unwrap().clone();
     assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
     let result = install.result(&id).await.unwrap();
+    // The row of the build has only its end, and the row of the video has what the video says.
     let result = serde_json::to_value(result).unwrap();
-    let audio = &result["audio"]["one"];
-    let (player, files): (Value, Value) =
-        sqlx::query_as("SELECT player, files FROM site_videos WHERE video = 'one'")
+    let mut keys: Vec<_> = result.as_object().unwrap().keys().collect();
+    keys.sort();
+    assert_eq!(keys, ["site", "state", "steps", "warnings"]);
+    let row = "SELECT player, files, snapshot, starts, narrator FROM site_videos WHERE site = $1 AND video = 'one'";
+    let (player, files, video, starts, narrator): (Value, Value, Value, Value, String) =
+        sqlx::query_as(row)
+            .bind(result["site"].as_str().unwrap())
             .fetch_one(&install.server.store.database)
             .await
             .unwrap();
-    assert_eq!((&audio["narrator"], &player["prebuiltVoices"]), (&json!(GEORGE), &json!([GEORGE])));
+    assert_eq!((&*narrator, &player["prebuiltVoices"]), (GEORGE, &json!([GEORGE])));
+    let items = video["chapters"][0]["items"].as_array().unwrap();
+    let says = |item: &Value| item["text"].as_str().unwrap().contains("a square. It is new.");
+    assert!(video["id"] == "one" && items.iter().any(says), "{video}");
     // Each file is an object with the hash of its bytes as its name.
     let files = files.as_object().unwrap();
     assert!(files.keys().any(|path| path.starts_with("one/page-")), "{files:?}");
@@ -693,10 +701,9 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     let times = install.server.store.bucket.text(&format!("files/{times}")).await.unwrap();
     let times: Value = serde_json::from_str(&times).unwrap();
     // The times are those of the drawn chapters: near the prediction, and not the same.
-    let video = &result["snapshot"]["videos"][0];
     let seconds = |of: &Value| of.as_f64().unwrap();
     let predicted = seconds(&video["titleSeconds"]) + seconds(&video["chapters"][0]["seconds"]);
-    let starts = &audio["starts"][GEORGE];
+    let starts = &starts[GEORGE];
     let length = |chapter: &Value| seconds(&chapter["samples"]) / 24_000.0;
     let real: f64 = times["chapters"].as_array().unwrap().iter().map(length).sum();
     assert!((seconds(&starts["end"]) - real).abs() < 1e-9, "{starts}, not {real}");

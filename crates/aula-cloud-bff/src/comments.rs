@@ -606,7 +606,7 @@ impl Server {
         video: &str,
         commit: &str,
     ) -> Result<OnVideo, Failure> {
-        let said = self.said(&project.id, commit).await?;
+        let said = self.said_video(&project.id, commit, video).await?;
         let mut videos = said.into_iter().flat_map(|said| said.snapshot.videos);
         let found = videos.find(|one| one.id == video);
         // A commit whose files are gone has no title.
