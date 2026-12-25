@@ -1014,7 +1014,13 @@ export const branchChangesWholeAndRemoved: BranchProps = {
 export const branchNoChange: BranchProps = { ...branchTypicalWriter, changes: noChanges };
 
 // The Commits page.
-const commitRow = (hash: string, message: string, author: string, time: string, check: Check): CommitRow => ({
+const commitRow = (
+  hash: string,
+  message: string,
+  author: string,
+  time: string,
+  check: Check | null | undefined,
+): CommitRow => ({
   hash,
   subject: message,
   body: "",
@@ -1039,6 +1045,13 @@ const typicalCommits: CommitRow[] = [
     "2026-12-16T11:20:00Z",
     failed,
   ),
+  commitRow(
+    "0be1d55c1f0a47b8893e2d6c5f7a90b1e4d3c2a7",
+    "Start the docs page",
+    OTHER_AUTHOR,
+    "2026-12-16T09:05:00Z",
+    null,
+  ),
 ];
 
 const mainCommits: CommitRow[] = [
@@ -1054,7 +1067,7 @@ export const commitsTypicalWriter: CommitsProps = {
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
   commits: typicalCommits,
-  hasMore: false,
+  total: typicalCommits.length,
 };
 export const commitsCodeModeOff: CommitsProps = {
   ...commitsTypicalWriter,
@@ -1067,7 +1080,7 @@ export const commitsEmptyWriter: CommitsProps = {
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
   commits: [],
-  hasMore: false,
+  total: 0,
 };
 export const commitsMoreWriter: CommitsProps = {
   ...page(
@@ -1082,7 +1095,7 @@ export const commitsMoreWriter: CommitsProps = {
   name: "main",
   branch: "main",
   commits: mainCommits,
-  hasMore: true,
+  total: 2 * mainCommits.length,
 };
 export const commitsLongNames: CommitsProps = {
   ...page(inDraft(LONG_ADDRESS, "Add the docs page and its screenshots", LONG_BRANCH), { user: LONG_AUTHOR }),
@@ -1099,7 +1112,7 @@ export const commitsLongNames: CommitsProps = {
       passed,
     ),
   ],
-  hasMore: false,
+  total: 1,
 };
 
 // The Code page.

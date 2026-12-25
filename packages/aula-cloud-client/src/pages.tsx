@@ -33,7 +33,7 @@ import {
 import { MODE_FRAME } from "aula-engine/contract";
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
 import { usePage } from "@inertiajs/react";
-import { CaretDownIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, FolderOpenIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type { Link as LinkOf } from "aula-inertia";
 import { Link as InertiaLink, navigate, useAction } from "aula-inertia/react";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -125,6 +125,10 @@ import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
 import { Errors, errorsText } from "./errors.tsx";
 import { BranchRef, BuildState, CommitRef } from "./git-parts.tsx";
+import { CommitBuilds } from "./commit-builds.tsx";
+import { CommitsTable } from "./commits-table.tsx";
+import { LocalTime } from "./local-time.tsx";
+import { RetryButton } from "./retry-button.tsx";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
@@ -756,41 +760,6 @@ function BranchDiff({ address, base, head }: { address: string; base: string; he
         omittedFiles={compare.data.omittedFiles}
       />
     </div>
-  );
-}
-
-/** Why Retry is disabled. The build that runs can be a newer one than the build of the page. */
-const RETRY_LATER = "A build of this commit is not finished yet.";
-
-/** The button Retry: a new build of the commit, or its first one. It shows the page `back`, or the page of the new
- * build, while the build runs. */
-function RetryButton({
-  capabilities,
-  address,
-  commit,
-  back,
-  retryable,
-  size,
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly address: string;
-  readonly commit: string;
-  readonly back?: string | null | undefined;
-  readonly retryable: boolean;
-  readonly size?: "sm" | null | undefined;
-}) {
-  const retry = useAction(capabilities, "/actions/build/retry");
-  return (
-    <Button
-      variant="secondary"
-      {...(size == null ? {} : { size })}
-      onClick={() => void retry.submit({ address, commit, back })}
-      loading={retry.pending}
-      disabled={!retryable}
-      title={retryable ? undefined : RETRY_LATER}
-    >
-      Retry
-    </Button>
   );
 }
 
@@ -1463,8 +1432,8 @@ export function Commits({
   name,
   branch,
   commits,
-  hasMore,
-}: CommitsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  total,
+}: CommitsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const more = useAction(capabilities, "/actions/commits/show");
   const published = branch === "main";
   return (
@@ -1492,9 +1461,15 @@ export function Commits({
           )}
         </Text>
         {bar.codeMode && !published && (
-          <span className="flex min-w-0">
-            <BranchRef capabilities={capabilities} address={address} branch={branch} />
-          </span>
+          <FactsLine
+            facts={[
+              {
+                id: "branch",
+                fact: <BranchRef capabilities={capabilities} address={address} branch={branch} />,
+              },
+              { id: "total", fact: plural(total, "commit", "commits") },
+            ]}
+          />
         )}
       </div>
       {commits.length === 0 ? (
@@ -1505,45 +1480,15 @@ export function Commits({
           }
         />
       ) : (
-        <LayerCard render={<ul aria-label={published ? "Published versions" : "Commits"} />}>
-          {commits.map((commit) => (
-            <li
-              key={commit.hash}
-              className="relative flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-kumo-hairline px-4 py-3 last:border-b-0 hover:bg-kumo-tint"
-            >
-              <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
-                <InertiaLink
-                  capabilities={capabilities}
-                  to="/projects/{address}/commit/{commit}"
-                  params={{ address, commit: commit.hash }}
-                  className={`font-medium text-kumo-strong ${WHOLE_ROW}`}
-                >
-                  {commit.subject}
-                </InertiaLink>
-                <span className="flex min-w-0 text-sm whitespace-pre text-kumo-subtle">
-                  <Person email={commit.author} />
-                  {" · "}
-                  <time dateTime={commit.time}>{shortTime(commit.time)}</time>
-                </span>
-              </span>
-              {bar.codeMode && (
-                <span className="relative flex flex-none items-center gap-3">
-                  <BuildState
-                    capabilities={capabilities}
-                    address={address}
-                    build={commit.check}
-                    place={commit.check?.place}
-                    link
-                    word="label"
-                  />
-                  <CommitRef capabilities={capabilities} address={address} commit={commit.hash} />
-                </span>
-              )}
-            </li>
-          ))}
-        </LayerCard>
+        <CommitsTable
+          capabilities={capabilities}
+          label={published ? "Published versions" : "Commits"}
+          address={address}
+          commits={commits}
+          codeMode={bar.codeMode}
+        />
       )}
-      {hasMore && (
+      {commits.length < total && (
         <Button
           variant="secondary"
           className="self-start"
@@ -1565,6 +1510,7 @@ function CommitDiff({ address, hash }: { address: string; hash: string }) {
   if (diff.data == null) {
     return diff.error == null ? <Loader /> : <Banner variant="error" description={diff.error.message} />;
   }
+  if (diff.data.files.length === 0) return <p className="m-0 text-kumo-subtle">This commit changes no file.</p>;
   return (
     <div className="@container/artifacts flex flex-col">
       <ArtifactsDiffBrowser
@@ -1577,8 +1523,8 @@ function CommitDiff({ address, hash }: { address: string; hash: string }) {
   );
 }
 
-/** One commit: its message, author and time, the state of its build, its videos when the build
- * passed, and, with code mode on, the code diff against its parent. */
+/** One commit: what it is in one head, with the state of its newest build, and the changes of its videos. Code mode adds
+ * its parent, its branch, its files, its builds, and the code diff against its parent. */
 export function Commit({
   capabilities,
   bar,
@@ -1587,95 +1533,151 @@ export function Commit({
   name,
   branch,
   commit,
+  newest,
   changes,
   base,
   info,
   retryable,
-}: CommitProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
+}: CommitProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability | CalendarCapability> }) {
   // The body of a commit of main is the trailers of its version: ids, for code mode. Its line `Aula:` is
   // in Info.
   const body = branch !== "main" ? commit.body : bar.codeMode ? commit.body.replace(/^Aula: .*\n?/m, "") : "";
   const video = commit.check?.state === "passed" ? commit.videos[0] : null;
-  const { url } = usePage();
+  const build = commit.builds[0];
+  const { hash, parent } = commit;
+  const files = codeUrl(address, { ref: hash });
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <div className="flex flex-wrap items-center gap-3">
-        <Text variant="heading" size="lg" as="h1">
-          {commit.subject}
-        </Text>
-        <span className="ml-auto flex items-center gap-2">
-          {video != null && <OpenVideo capabilities={capabilities} href={video.link} />}
-          {info != null && <InfoMenu name={commit.subject} info={info} app={bar.about.version} />}
-        </span>
-      </div>
+      <header className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+          <div className="min-w-0 flex-1 basis-[280px] wrap-anywhere">
+            <Text variant="heading" size="lg" as="h1">
+              {commit.subject}
+            </Text>
+          </div>
+          <span className="flex flex-none items-center gap-2">
+            {video != null && <OpenVideo capabilities={capabilities} href={video.link} />}
+            {bar.codeMode && (
+              <LinkButton
+                variant="secondary"
+                size="sm"
+                icon={<FolderOpenIcon size={14} aria-hidden="true" />}
+                href={files}
+                onClick={(event) => follow(capabilities, event, files)}
+              >
+                Browse files
+              </LinkButton>
+            )}
+            {info != null && <InfoMenu name={commit.subject} info={info} app={bar.about.version} />}
+          </span>
+        </div>
+        {body !== "" && (
+          <pre className="m-0 font-app text-[14px] leading-5 break-words whitespace-pre-wrap text-kumo-subtle">
+            {body}
+          </pre>
+        )}
+        <FactsLine
+          facts={[
+            {
+              id: "state",
+              fact: (
+                <BuildState
+                  capabilities={capabilities}
+                  address={address}
+                  build={build}
+                  place={bar.codeMode ? build?.place : null}
+                  link
+                />
+              ),
+            },
+            ...(bar.codeMode
+              ? [
+                  {
+                    id: "commit",
+                    fact: (
+                      <span className="whitespace-nowrap">
+                        Commit <CommitRef capabilities={capabilities} address={address} commit={hash} link={false} />
+                      </span>
+                    ),
+                  },
+                  ...(parent == null
+                    ? []
+                    : [
+                        {
+                          id: "parent",
+                          fact: (
+                            <span className="whitespace-nowrap">
+                              Parent <CommitRef capabilities={capabilities} address={address} commit={parent} />
+                            </span>
+                          ),
+                        },
+                      ]),
+                  {
+                    id: "branch",
+                    fact: <BranchRef capabilities={capabilities} address={address} branch={branch} />,
+                  },
+                ]
+              : []),
+            ...(branch === "main"
+              ? []
+              : [
+                  {
+                    id: "draft",
+                    fact: (
+                      <Link
+                        variant="plain"
+                        render={
+                          <InertiaLink
+                            capabilities={capabilities}
+                            to="/projects/{address}/drafts/{...branch}"
+                            params={{ address, branch }}
+                          />
+                        }
+                      >
+                        {name}
+                      </Link>
+                    ),
+                  },
+                ]),
+            { id: "author", fact: <Person email={commit.author} /> },
+            { id: "time", fact: <LocalTime capabilities={capabilities} time={commit.time} /> },
+          ]}
+        />
+      </header>
       {commit.builds.some(isActive) && <ReloadWhileBuilding />}
-      {body !== "" && (
-        <pre className="m-0 font-app text-[14px] leading-5 break-words whitespace-pre-wrap text-kumo-subtle">
-          {body}
-        </pre>
+      {bar.codeMode && newest != null && (
+        <Banner
+          variant="default"
+          className="text-[14px] leading-5"
+          description={
+            <span className="wrap-anywhere">
+              The draft has a newer commit:{" "}
+              <CommitRef capabilities={capabilities} address={address} commit={newest.commit} />{" "}
+              <Link
+                variant="plain"
+                render={
+                  <InertiaLink
+                    capabilities={capabilities}
+                    to="/projects/{address}/commit/{commit}"
+                    params={{ address, commit: newest.commit }}
+                  />
+                }
+              >
+                {newest.subject}
+              </Link>
+            </span>
+          }
+        />
       )}
-      <FactsLine
-        facts={[
-          ...(bar.codeMode
-            ? [
-                {
-                  id: "commit",
-                  fact: <CommitRef capabilities={capabilities} address={address} commit={commit.hash} link={false} />,
-                },
-              ]
-            : []),
-          ...(branch === "main"
-            ? []
-            : [
-                {
-                  id: "draft",
-                  fact: (
-                    <Link
-                      variant="plain"
-                      render={
-                        <InertiaLink
-                          capabilities={capabilities}
-                          to="/projects/{address}/drafts/{...branch}"
-                          params={{ address, branch }}
-                        />
-                      }
-                    >
-                      {name}
-                    </Link>
-                  ),
-                },
-              ]),
-          ...(bar.codeMode
-            ? [
-                {
-                  id: "branch",
-                  fact: <BranchRef capabilities={capabilities} address={address} branch={branch} />,
-                },
-              ]
-            : []),
-          { id: "author", fact: <Person email={commit.author} /> },
-          { id: "time", fact: <time dateTime={commit.time}>{shortTime(commit.time)}</time> },
-          {
-            id: "state",
-            fact: (
-              <BuildState
-                capabilities={capabilities}
-                address={address}
-                build={commit.check}
-                place={bar.codeMode ? commit.check?.place : null}
-                link
-              />
-            ),
-          },
-        ]}
-      />
-      {bar.codeMode && commit.check != null && commit.check.errors.length > 0 && (
-        <Errors
+      {bar.codeMode && (
+        <CommitBuilds
           capabilities={capabilities}
           address={address}
-          commit={commit.hash}
-          step={commit.check.step}
-          errors={commit.check.errors}
+          branch={branch}
+          commit={hash}
+          builds={commit.builds}
+          retryable={retryable}
+          archived={bar.archived}
         />
       )}
       <VideoChanges
@@ -1686,42 +1688,12 @@ export function Commit({
         base={base}
       />
       {bar.codeMode && (
-        <section aria-label="Builds" className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <Text variant="heading">Builds</Text>
-            {(retryable || commit.builds.length > 0) && !bar.archived && (
-              <RetryButton
-                capabilities={capabilities}
-                address={address}
-                commit={commit.hash}
-                back={url}
-                retryable={retryable}
-                size="sm"
-              />
-            )}
-          </div>
-          {commit.builds.length === 0 ? (
-            <p className="text-kumo-subtle">This commit has no build.</p>
-          ) : (
-            <ul className="flex flex-col gap-1 wrap-anywhere">
-              {commit.builds.map((build) => (
-                <li key={build.id} className="flex flex-wrap items-center gap-2">
-                  <BuildState capabilities={capabilities} address={address} build={build} place={build.place} link />
-                  <span className="text-kumo-subtle">
-                    Attempt {String(build.n)} · {build.time}
-                  </span>
-                  {build.error != null && build.error !== "" && <span className="text-kumo-subtle">{build.error}</span>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-      {bar.codeMode && (
-        <section aria-label="Code diff" className="flex flex-col gap-2">
-          <Text variant="heading">Code diff against parent</Text>
+        <section aria-label="Changes of the code" className="flex flex-col gap-2">
+          <Text variant="heading" as="h2">
+            Changes of the code
+          </Text>
           <ArtifactsScope capabilities={capabilities}>
-            <CommitDiff address={address} hash={commit.hash} />
+            <CommitDiff address={address} hash={hash} />
           </ArtifactsScope>
         </section>
       )}

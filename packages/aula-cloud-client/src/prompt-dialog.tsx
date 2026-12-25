@@ -1,7 +1,7 @@
 // The dialog with a prompt to copy (prompts.ts): of an item of a "…" menu, of a comment, and of a thread of a
 // draft.
 import type { Capabilities } from "@beff/diy";
-import { LayerDialog, Text } from "@cloudflare/kumo";
+import { Button, LayerDialog, Text } from "@cloudflare/kumo";
 import { RobotIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
@@ -52,18 +52,32 @@ export function PromptDialog({
   );
 }
 
-/** The action **Ask agent** of a comment or of a thread, with the dialog of its prompt. */
+/** The action **Ask agent** of a comment, of a thread or of a build, with the dialog of its prompt. */
 export function AskAgent({
   capabilities,
   prompt,
+  named,
 }: {
   readonly capabilities: Capabilities<ClipboardCapability>;
   readonly prompt: PromptText;
+  /** In the head of a card: the name is beside the icon. */
+  readonly named?: boolean | null | undefined;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <MessageAction icon={RobotIcon} name="Ask agent" onClick={() => setOpen(true)} />
+      {named === true ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={<RobotIcon size={14} aria-hidden="true" />}
+          onClick={() => setOpen(true)}
+        >
+          Ask agent
+        </Button>
+      ) : (
+        <MessageAction icon={RobotIcon} name="Ask agent" onClick={() => setOpen(true)} />
+      )}
       <PromptDialog capabilities={capabilities} prompt={prompt} open={open} onOpenChange={setOpen} />
     </>
   );

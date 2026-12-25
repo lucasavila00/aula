@@ -1,7 +1,7 @@
 // What a person can ask the agent about a playlist and about a video: the items of their "…" menus, and
-// the prompt of each. Then what they ask about a comment, and about a thread of a draft. The app does none of this itself: the agent works in a clone of the project.
+// the prompt of each. Then what they ask about a comment, about a thread of a draft, and about a build that failed. The app does none of this itself: the agent works in a clone of the project.
 
-import type { BranchProps, Comment, Thread } from "./generated/contract.ts";
+import type { BranchProps, BuildRow, Comment, Thread } from "./generated/contract.ts";
 
 /** What a prompt names. */
 export interface PromptOf {
@@ -141,5 +141,19 @@ export const threadPrompt = (
     "Do what it asks in the draft and push.",
     "Then close the comment with the tool answer, with the commit that you pushed.",
     "If you cannot do it, answer the comment and tell me.",
+  ].join(" "),
+});
+
+/** The prompt about a build that failed. The build of a published version has no draft. */
+export const buildPrompt = (
+  { address, branch }: Pick<BranchProps, "address" | "branch">,
+  { id }: Pick<BuildRow, "id">,
+): PromptText => ({
+  title: "Ask your agent about this build",
+  description: "Your agent corrects the errors of the build. Copy this and give it to your agent.",
+  text: [
+    `In the aula-cloud project with the address ${address}, the build ${id} failed.`,
+    "Read its errors with the tool errors.",
+    `Correct them in ${branch === "main" ? "a new draft" : `the draft ${branch}`} and push.`,
   ].join(" "),
 });

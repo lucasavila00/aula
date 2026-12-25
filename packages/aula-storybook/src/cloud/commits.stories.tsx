@@ -1,4 +1,4 @@
-// The history page of the aula-cloud web app: the history of a draft, or the published versions
+// The Commits page of the aula-cloud web app: the commits of a draft, or the published versions
 // of a project, with the author and time of each change.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 

@@ -497,10 +497,12 @@ async fn a_project_with_a_version_and_a_draft() {
 
     // The commits and the builds.
     let (_, props) = install.page("/projects/finance/commits/ana/more-bonds").await;
-    assert_eq!((&props["commits"][1]["hash"], &props["hasMore"]), (&json!(first), &json!(false)));
+    assert_eq!((&props["commits"][1]["hash"], &props["total"]), (&json!(first), &json!(2)));
     let (_, props) = install.page(&format!("/projects/finance/commit/{second}")).await;
     assert_eq!((&props["name"], &props["retryable"]), (&json!("More bonds"), &json!(true)));
     assert_eq!(props["info"], info);
+    let of_draft = (&props["commit"]["parent"], &props["newest"]);
+    assert_eq!(of_draft, (&json!(first), &json!(null)));
     let (_, props) = install.page("/builds").await;
     assert_eq!((&props["builds"]["total"], &props["builds"]["size"]), (&json!(3), &json!(50)));
     let published = json!(["main", 1]);
@@ -1610,12 +1612,16 @@ async fn the_actions_of_a_project() {
     }
     let history = "/projects/finance/commits/ana/bonds";
     let (_, props) = install.page(history).await;
-    assert_eq!((props["commits"].as_array().unwrap().len(), &props["hasMore"]), (30, &json!(true)));
+    assert_eq!((props["commits"].as_array().unwrap().len(), &props["total"]), (30, &json!(41)));
     let (status, page) = install.act("commits/show", draft(json!({ "shown": 30 }))).await;
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(history)));
     let commits = page["props"]["commits"].as_array().unwrap();
-    assert_eq!((commits.len(), &page["props"]["hasMore"]), (41, &json!(false)));
+    assert_eq!((commits.len(), &page["props"]["total"]), (41, &json!(41)));
     assert_eq!(commits[..30], props["commits"].as_array().unwrap()[..]);
+    // The page of an older commit has the newest one.
+    let (_, props) = install.page(&format!("/projects/finance/commit/{first}")).await;
+    let newest = json!({ "commit": commits[0]["hash"], "subject": "commit 39" });
+    assert_eq!((&props["newest"], &props["commit"]["parent"]), (&newest, &json!(null)));
 
     // Close wants the head that the person saw.
     let second = install.commit("ana/bonds", "second");

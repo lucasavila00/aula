@@ -1310,6 +1310,10 @@ async fn an_agent_reads_the_errors_of_a_build_with_their_fields() {
         (&last["errors"]["items"], &last["errors"]["total"]),
         (&json!(all[50..]), &json!(61))
     );
+    // The page of the commit has their number, and the row of the build has the first one.
+    let props = install.props(&format!("/projects/finance/commit/{commit}")).await;
+    let build = &props["commit"]["builds"][0];
+    assert_eq!((&build["n"], &build["errors"]), (&json!(1), &json!(61)));
 }
 
 #[tokio::test(flavor = "multi_thread")]
