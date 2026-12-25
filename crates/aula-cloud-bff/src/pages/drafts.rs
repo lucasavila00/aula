@@ -10,7 +10,7 @@ use aula_cloud_contract::{
 use aula_cloud_s2s_contract::{Commit, CommitId, Version};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::{Address, Project};
-use aula_cloud_store::records::{Build, DraftRow, current, newest};
+use aula_cloud_store::records::{Build, DraftRow, ShownBuild, current, newest, not_publishable};
 use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
@@ -191,6 +191,9 @@ pub async fn draft_page(
         }
         None => server.git.squashed(id, head).await?,
     };
+    let threads = server.threads(id, branch).await?;
+    let open_threads = threads.iter().filter(|thread| thread.open).count();
+    let not_publishable = not_publishable(&draft, ShownBuild::of(&builds), open_threads);
     let (commits, mut listed_builds) = view.squashed_commits(&project, &squashed).await?;
     listed_builds.sort_by(|a, b| b.build.created_at.cmp(&a.build.created_at));
     Ok(BranchProps {
@@ -213,7 +216,8 @@ pub async fn draft_page(
         changes,
         base,
         comments,
-        threads: server.threads(id, branch).await?,
+        threads,
+        not_publishable,
         refused,
         info: shown.as_ref().map(|shown| info(&shown.site)),
         name: draft.name,
