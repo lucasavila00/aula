@@ -171,7 +171,10 @@ test("the times of the sentences stay in the asset cache", { tags: ["program"], 
   const cache = await newCache(one.at("cache"));
   const timeline = (): Promise<Ran> =>
     aula(["timeline"], { cwd: one.cwd, out: one.out, input: "", env: { AULA_CACHE: cache, ...NO_PROGRAMS } });
-  const entries = async (): Promise<string[]> => (await fs.readdir(path.join(cache, "aula-times"))).toSorted();
+  // Only this version of aula reads the folder.
+  const { stdout: version } = await aula(["--version"], { cwd: one.cwd, out: one.out, input: "", env: {} });
+  const times = path.join(cache, "aula-times", version.trim());
+  const entries = async (): Promise<string[]> => (await fs.readdir(times)).toSorted();
 
   const first = await timeline();
   expect(first.code).toBe(0);
@@ -186,6 +189,6 @@ test("the times of the sentences stay in the asset cache", { tags: ["program"], 
 
   // An entry that is not whole is an error with its path: its times are not used.
   const [changed = ""] = after.filter((name) => !before.includes(name));
-  await fs.writeFile(path.join(cache, "aula-times", changed), '{"_tag": "Ri');
+  await fs.writeFile(path.join(times, changed), '{"_tag": "Ri');
   expect(await timeline()).toMatchObject({ code: 1, stderr: expect.stringContaining(changed) });
 });

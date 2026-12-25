@@ -82,7 +82,7 @@ const engineFiles: EngineFiles = {
   },
 };
 
-test("another cache folder, install or folder of times gets a result of its own in one run", async () => {
+test("another cache folder, install, folder of times or version of aula gets a result of its own in one run", async () => {
   await using _run = await videoRun(await pageEngine());
   await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-voice-files-"));
   const urls: string[] = [];
@@ -100,6 +100,12 @@ test("another cache folder, install or folder of times gets a result of its own 
     made += 1;
     return Promise.resolve({ tag: "no-speech" as const, val: "no-spoken" as const });
   };
-  for (const cache of [one, two, two]) await keptTime(bag, cache, "en", sentence, make);
-  expect(made).toBe(2);
+  const times = [
+    [one, "1.0.0"],
+    [two, "1.0.0"],
+    [two, "1.0.1"],
+    [two, "1.0.0"],
+  ] as const;
+  for (const [cache, version] of times) await keptTime(bag, cache, version, "en", sentence, make);
+  expect(made).toBe(3);
 });

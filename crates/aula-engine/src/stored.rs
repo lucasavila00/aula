@@ -21,7 +21,8 @@ use crate::bindings::exports::aula::engine::tts::{
 };
 use crate::speech::Speech;
 
-/// The folder of the predicted times in the cache.
+/// The folder of the predicted times in the cache. It has one folder for each version of aula, which only that
+/// version reads: two versions on one computer can have two forms of the file.
 const TIMES_FOLDER: &str = "aula-times/";
 
 fn failure(message: String) -> Diagnostic {
@@ -155,7 +156,7 @@ fn write(file: &Path, bytes: &[u8]) -> Result<(), Diagnostic> {
     crate::files::write_atomic(&file.to_string_lossy(), bytes).map_err(failure)
 }
 
-/// The file of a predicted time.
+/// The content of the file of a predicted time.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 enum KeptTime {
@@ -179,13 +180,17 @@ struct Guess {
     reading: String,
 }
 
-fn time_file(cache: &str, hash: &str) -> PathBuf {
-    Path::new(cache).join(TIMES_FOLDER).join(format!("{hash}.json"))
+fn time_file(cache: &str, version: &str, hash: &str) -> PathBuf {
+    Path::new(cache).join(TIMES_FOLDER).join(version).join(format!("{hash}.json"))
 }
 
-/// The predicted time of the name `hash` in the cache `cache`, or none when it is not there.
-pub(crate) fn kept_time(cache: &str, hash: &str) -> Result<Option<SentenceTime>, Diagnostic> {
-    kept(&time_file(cache, hash), |bytes| {
+/// The predicted time that aula `version` has at the name `hash` in the cache `cache`, or none when it is not there.
+pub(crate) fn kept_time(
+    cache: &str,
+    version: &str,
+    hash: &str,
+) -> Result<Option<SentenceTime>, Diagnostic> {
+    kept(&time_file(cache, version, hash), |bytes| {
         let time = serde_json::from_slice(bytes).map_err(|error| failure(error.to_string()))?;
         Ok(match time {
             KeptTime::NoPhonemes => SentenceTime::NoSpeech(NoSpeech::NoPhonemes),
@@ -204,8 +209,13 @@ pub(crate) fn kept_time(cache: &str, hash: &str) -> Result<Option<SentenceTime>,
     })
 }
 
-/// Writes the predicted time `time` of the name `hash` in the cache `cache`.
-pub(crate) fn keep_time(cache: &str, hash: &str, time: SentenceTime) -> Result<(), Diagnostic> {
+/// Writes the predicted time `time` of the name `hash` in the cache `cache`, for aula `version`.
+pub(crate) fn keep_time(
+    cache: &str,
+    version: &str,
+    hash: &str,
+    time: SentenceTime,
+) -> Result<(), Diagnostic> {
     let time = match time {
         SentenceTime::NoSpeech(NoSpeech::NoPhonemes) => KeptTime::NoPhonemes,
         SentenceTime::NoSpeech(NoSpeech::NoSpoken) => KeptTime::NoSpoken,
@@ -221,7 +231,7 @@ pub(crate) fn keep_time(cache: &str, hash: &str, time: SentenceTime) -> Result<(
         }
     };
     let bytes = serde_json::to_vec(&time).map_err(|error| failure(error.to_string()))?;
-    write(&time_file(cache, hash), &bytes)
+    write(&time_file(cache, version, hash), &bytes)
 }
 
 impl From<Speech> for SentenceSpeech {

@@ -4,16 +4,21 @@
 import type { HttpCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
-import { type AssetsCapability, fault, getEngineMemoized, type RunStorageCapability } from "aula-engine";
+import { type AssetsCapability, fault, getEngineMemoized, once, type RunStorageCapability } from "aula-engine";
 import { type Narrator, type Narrators, type PhononCapability, voiceNarrator } from "aula-voice";
 import { checkVoiceFiles, keptSpeech, keptTime, type FsCapability } from "aula-voice/program";
 
 import { getCloud } from "./cloud.ts";
+import { cliVersion } from "./package.ts";
 
 /** What the narrators of the CLI use. */
 type NarratingCapabilities = Capabilities<
   AssetsCapability | FsCapability | HttpCapability | PhononCapability | RunStorageCapability
 >;
+
+/** The version of aula, read one time in a run: each sentence asks for it. */
+const getVersionMemoized = (capabilities: Capabilities<FsCapability | RunStorageCapability>): Promise<string> =>
+  once(capabilities, "aula-version", () => cliVersion(capabilities));
 
 /** The `narrator` of the CLI: the files of the voices are in the asset cache `cache` (from their
  * hosts, or from the aula-cloud install of the run: `getCloud`), and so are the speech and the predicted
@@ -39,8 +44,8 @@ export function keptNarrators(capabilities: NarratingCapabilities, cache: string
         ),
       // The predicted time is aula-voice's, whatever the voice: it needs only the weight file of the
       // language.
-      predict: (sentence) =>
-        keptTime(capabilities, cache, language, sentence, async () => {
+      predict: async (sentence) =>
+        keptTime(capabilities, cache, await getVersionMemoized(capabilities), language, sentence, async () => {
           const { site } = await getEngineMemoized(capabilities);
           return (await ready(site.defaultVoice(language), language)).predict(sentence);
         }),
