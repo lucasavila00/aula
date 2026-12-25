@@ -423,6 +423,9 @@ const linear = (v: number) => (v / 255 <= 0.040_45 ? v / 255 / 12.92 : ((v / 255
 const onWhite = ([r = 0, g = 0, b = 0]: number[]) =>
   1.05 / (0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) + 0.05);
 
+/** The link with the name `name` in a row of a list. */
+const linkOf = (row: Locator, name: string) => row.getByRole("link", { name, exact: true });
+
 /** Kumo's emphasis `button` has the colour of `token` as its fill, and its white text is 4.5:1 or more
  * on the top and the bottom of the gradient of the fill, at rest and on hover (ADR 37). */
 const expectWhiteText = async (button: Locator, token: string) => {
@@ -1998,7 +2001,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(tabs.getByRole("tab", { name: /^Drafts, \d+ open$/ })).toBeVisible();
     await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
     await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
-    await expect(page.getByText("check passed")).toHaveCount(0);
+    await expect(page.getByRole("main").getByText("Passed", { exact: true })).toHaveCount(0);
     // Changes is the first tab and the default: the diff against the base. Outside code mode the
     // page shows no commits.
     await expect(page.getByRole("tab", { name: "Changes", exact: true })).toHaveAttribute("aria-selected", "true");
@@ -2112,17 +2115,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${APP}/projects/finance/drafts/warned`);
     await page.getByRole("link", { name: "The newest build passed with 2 warnings", exact: true }).click();
     await page.waitForURL(`${APP}/projects/finance/builds/${commits["warned"] ?? ""}/1`);
-    await expect(page.getByRole("main")).toContainText(/passed\s*2 warnings/);
+    await expect(page.getByRole("main")).toContainText(/Passed\s*2 warnings/);
     await expect(warnings.getByRole("listitem")).toHaveText([
       "two-columns, chapter 1: part 1 is slow (test-pace)\n  fix: say it in fewer words",
       "two-columns-short, chapter 1: part 1 is slow (test-pace)\n  fix: say it in fewer words",
     ]);
     await expect(warnings.getByRole("button")).toHaveCount(0);
-    // The commit page of the failed draft has the same Error link.
+    // The commit page of the failed draft has the state of its build, with the link of the build.
     await page.goto(`${APP}/projects/finance/commit/${brokenCommit}`);
-    const commitError = page.getByRole("link", { name: "Error", exact: true });
-    await expect(commitError).toHaveAttribute("href", `/projects/finance/builds/${brokenCommit}/1`);
-    await commitError.click();
+    const failedState = page.getByRole("link", { name: "Failed", exact: true });
+    await expect(failedState).toHaveAttribute("href", `/projects/finance/builds/${brokenCommit}/1`);
+    await failedState.click();
     await page.waitForURL(`${APP}/projects/finance/builds/${brokenCommit}/1`);
     await expect(page.locator("pre").first()).toContainText("a broken chapter");
     // The Drafts page is one table: each draft has its name and its state, and no id and no button.
@@ -2145,7 +2148,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(bobRow.getByRole("link", { name: "Open player", exact: true })).toHaveCount(0);
     await expect(bobRow.getByRole("button")).toHaveCount(0);
     const brokenRow = page.getByRole("row").filter({ hasText: "broken" });
-    await expect(brokenRow).toContainText(/Not published\s*check failed/);
+    await expect(brokenRow).toContainText(/Not published\s*Failed/);
     await bobRow.click();
     await page.waitForURL(`${APP}/projects/finance/drafts/bob/columns`);
     await page.goto(`${APP}/projects/finance/commit/${bob}`);
@@ -2242,10 +2245,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step(
     "a push to a published draft is refused, and its commands make a new draft with only what is new",
     async () => {
-      // The Drafts page lists every draft, in code mode with its id. The published draft is there, and the
+      // The Drafts page lists every draft, in code mode with its branch. The published draft is there, and the
       // archive keeps its head.
       await page.goto(`${APP}/projects/finance/drafts`);
-      await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Id", "Updated"]);
+      await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Branch", "Updated"]);
       await expect(
         page.getByRole("row").filter({ hasText: "maria/two-columns" }).getByText("Published", { exact: true }),
       ).toBeVisible();
@@ -2344,44 +2347,52 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step("builds list the builds, and the History tab lists the versions with who published them", async () => {
     const broken = commits["broken"] ?? "";
     await page.goto(`${APP}/builds`);
-    await expect(page.getByRole("columnheader")).toHaveText(["State", "Project", "Draft", "Commit", "Time"]);
+    await expect(page.getByRole("columnheader")).toHaveText(["State", "Project", "Branch", "Commit", "Time"]);
     const passedRow = page
       .getByRole("row")
       .filter({ hasText: base.slice(0, 7) })
       .filter({ hasText: "finance" });
-    await expect(passedRow).toContainText("passed");
+    await expect(passedRow).toContainText("Passed");
     await expect(passedRow).toContainText("finance");
     await expect(passedRow).toContainText("maria/two-columns");
-    await expect(passedRow.getByRole("link", { name: base.slice(0, 7) })).toHaveAttribute(
-      "href",
-      `/projects/finance/builds/${base}/1`,
-    );
+    await expect(linkOf(passedRow, "Passed")).toHaveAttribute("href", `/projects/finance/builds/${base}/1`);
+    await expect(linkOf(passedRow, base.slice(0, 7))).toHaveAttribute("href", `/projects/finance/commit/${base}`);
     const failedRow = page.getByRole("row").filter({ hasText: broken.slice(0, 7) });
-    await expect(failedRow).toContainText("failed");
+    await expect(failedRow).toContainText("Failed");
     await expect(failedRow).not.toContainText("aula build");
-    // The build of a published version has the draft that it published and its number.
-    const publishedRow = page
-      .getByRole("row")
-      .filter({ hasText: "finance" })
-      .filter({ hasText: "maria/two-columns · version 1" });
-    await expect(publishedRow).toContainText("passed");
-    await expect(publishedRow.getByRole("link")).toHaveAttribute(
+    // The build of a published version has the branch main and the link of the version.
+    const publishedRow = page.getByRole("row").filter({ hasText: "finance" }).filter({ hasText: "version 1" });
+    await expect(linkOf(publishedRow, "Passed")).toHaveAttribute(
       "href",
       /^\/projects\/finance\/builds\/[0-9a-f]{40}\/1$/,
     );
+    await expect(linkOf(publishedRow, "main")).toHaveAttribute("href", "/projects/finance");
+    await expect(linkOf(publishedRow, "version 1")).toHaveAttribute("href", "/projects/finance/history/1");
+
+    // The parts go from the list of builds to the commit, to its build and to its draft.
+    await linkOf(failedRow, broken.slice(0, 7)).click();
+    await page.waitForURL(`${APP}/projects/finance/commit/${broken}`);
+    await expect(page).toHaveTitle(/ · finance · aula-cloud$/);
+    await page.getByRole("main").getByRole("link", { name: "Failed", exact: true }).first().click();
+    await page.waitForURL(`${APP}/projects/finance/builds/${broken}/1`);
+    await expect(page).toHaveTitle("Build of broken · finance · aula-cloud");
+    await page.getByRole("main").getByRole("link", { name: "broken", exact: true }).last().click();
+    await page.waitForURL(`${APP}/projects/finance/drafts/broken`);
+    await expect(page).toHaveTitle("broken · finance · aula-cloud");
 
     // In code mode, the page of a failed build shows its errors and its steps, each with its time. The step
     // that failed is open at its error, and the others are closed.
-    await failedRow.getByRole("link", { name: broken.slice(0, 7) }).click();
+    await page.goto(`${APP}/builds`);
+    await linkOf(failedRow, "Failed").click();
     await page.waitForURL(`${APP}/projects/finance/builds/${broken}/1`);
-    await expect(page.getByText("failed", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Failed", { exact: true }).first()).toBeVisible();
     await expect(page.locator("pre").first()).toContainText("a broken chapter");
     const steps = page.getByRole("region", { name: "Steps" });
-    await expect(steps).toContainText(/npm ci, passed\s*(\d+m )?\d+s\s*aula program, passed\s*(\d+m )?\d+s/);
-    await expect(steps.getByRole("button", { name: /^aula build, failed/ })).toHaveAttribute("aria-expanded", "true");
+    await expect(steps).toContainText(/npm ci passed\s*(\d+m )?\d+s\s*aula program passed\s*(\d+m )?\d+s/);
+    await expect(steps.getByRole("button", { name: /^aula build failed/ })).toHaveAttribute("aria-expanded", "true");
     await expect(steps.getByRole("listitem").filter({ hasText: "a broken chapter" }).last()).toBeVisible();
     await expect(steps).not.toContainText("installed 1/");
-    await steps.getByRole("button", { name: /^npm ci, passed/ }).click();
+    await steps.getByRole("button", { name: /^npm ci passed/ }).click();
     await expect(steps).toContainText("installed 1/");
     await expect(steps.getByRole("link", { name: "Raw log" })).toHaveAttribute(
       "href",
@@ -2459,7 +2470,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The banner is the only status: its spinner is hidden from screen readers.
       await expect(page.getByRole("status")).toHaveText(/Its result shows here when it ends\.$/);
       await expect(retryButton).toBeDisabled();
-      await expect(page.getByText("passed", { exact: true }).first()).toBeVisible({ timeout: 180_000 });
+      await expect(page.getByText("Passed", { exact: true }).first()).toBeVisible({ timeout: 180_000 });
       await expect(retryButton).toBeEnabled();
       const after = await local.rows(
         `SELECT id, n, state, site FROM builds WHERE project = '${financeId}' AND "commit" = '${carol}' ORDER BY n`,
@@ -2483,10 +2494,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The commit page lists both builds, newest first, and passed builds can be retried.
       await page.goto(`${APP}/projects/finance/commit/${carol}`);
       const builds = page.getByRole("region", { name: "Builds" });
-      await expect(builds).toContainText(`finance@${carol}/1`);
-      await expect(builds).toContainText(`finance@${carol}/2`);
-      await expect(builds).toContainText("stopped");
-      await expect(builds).toContainText("passed");
+      await expect(builds.getByRole("listitem")).toHaveText([/Passed.*Attempt 2/, /Stopped.*Attempt 1/]);
       await expect(builds.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
     },
   );
@@ -3137,11 +3145,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${APP}/projects/finance/builds/${gitOk(work, "rev-parse", "HEAD")}/1`);
     const steps = page.getByRole("region", { name: "Steps" });
     await expect(steps.getByText("<b>a line of the code</b>", { exact: true })).toBeVisible({ timeout: 180_000 });
-    await expect(steps.getByRole("button", { name: /^aula build, running/ })).toBeVisible();
+    await expect(steps.getByRole("button", { name: /^aula build running/ })).toBeVisible();
     await expect(page.getByText("This build is running")).toBeVisible();
     // The build ends: the page has the last lines, and no step runs.
     await expect(page.getByText("This build is running")).toHaveCount(0, { timeout: 180_000 });
-    await steps.getByRole("button", { name: /^aula mix, passed/ }).click();
+    await steps.getByRole("button", { name: /^aula mix passed/ }).click();
     await expect(steps).toContainText(/aula mix: \d+ files/);
     await page.goto(`${APP}/projects/finance/drafts/frank/log`);
     await page.getByRole("button", { name: /^More about/ }).click();
@@ -3155,7 +3163,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const row = page.getByRole("row").filter({ hasText: "bob/columns" });
     await expect(row).toContainText("bob/columns");
     await expect(row).toContainText("Not published");
-    await expect(page.getByRole("row").filter({ hasText: "broken" })).toContainText("check failed");
+    await expect(page.getByRole("row").filter({ hasText: "broken" })).toContainText("Failed");
     await row.click();
     await page.waitForURL(`${APP}/projects/finance/drafts/bob/columns`);
     await expect(page.getByRole("main").locator("p").getByText(bob.slice(0, 7))).toBeVisible();
@@ -3385,7 +3393,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(versions.nth(0)).toContainText(/Version 3.*from the draft Bob's title/s);
       await expect(versions.nth(1)).toContainText(/Version 2.*from the draft a newer version/s);
       await expect(versions.nth(2)).toContainText(/Version 1.*from the draft two columns/s);
-      await versions.nth(1).getByRole("link").click();
+      await versions.nth(1).getByRole("link", { name: "Version 2", exact: true }).click();
       await page.waitForURL(`${APP}/projects/finance/history/2`);
       await expect(page.getByRole("heading", { name: "Version 2", exact: true })).toBeVisible();
       await up.click();
@@ -3846,7 +3854,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       );
       await expect(page.locator("pre").filter({ hasText: reached }).first()).toBeVisible();
       await page.goto(`${APP}/projects/finance/commit/${refusedCommit}`);
-      await expect(page.getByRole("link", { name: "Error", exact: true })).toHaveAttribute(
+      await expect(page.getByRole("link", { name: "Refused", exact: true }).first()).toHaveAttribute(
         "href",
         `/projects/finance/builds/${refusedCommit}/1`,
       );

@@ -10,13 +10,13 @@ import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 /** The props of the page of the video at `at` in the changes of a draft or of a version. */
 const changesOf = (
-  { bar, address, changes, base }: Pick<BranchProps, "bar" | "address" | "changes" | "base">,
+  { bar, head, address, changes, base }: Pick<BranchProps, "bar" | "head" | "address" | "changes" | "base">,
   at: number,
   from: VideoDiffProps["from"],
 ): VideoDiffProps => {
   const video = changes?.videos[at];
   if (changes == null || video == null) throw new Error("the fixture has no changes of this video");
-  return { bar, address, video, changes, from, base };
+  return { bar, head, address, video, changes, from, base };
 };
 
 const meta = {

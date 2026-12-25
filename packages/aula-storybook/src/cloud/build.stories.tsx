@@ -65,6 +65,13 @@ export const RunningInCheck: Story = { args: buildInCheck };
 export const RunningInNarration: Story = { args: buildInNarration };
 /** The third build of a commit: the first one failed, and the second one stopped. */
 export const Retried: Story = { args: buildRetried };
+/** The menu of the three builds. */
+export const AttemptsOpen: Story = {
+  args: buildRetried,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Attempt 3 of 3" }));
+  },
+};
 /** The first build of the same commit: two newer ones are there. */
 export const OlderAttempt: Story = { args: buildOlder };
 export const LongNames: Story = { args: buildLongNames };

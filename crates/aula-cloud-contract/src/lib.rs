@@ -488,21 +488,19 @@ data! {
         pub href: String,
     }
 
-    /// The result of the check of a commit: its build (npm ci, aula check, aula build). `none`: the
-    /// commit has no build. `building`: its build is not ended, and `step` says what it does. A build over
-    /// `buildsPerPersonPerHour` is refused, with its message. A build whose cause is the install (it did not
-    /// start, its run stopped, or it passed its deadline) is stopped: retry it.
-    #[serde(tag = "state")]
-    pub enum Check {
-        None,
-        Building {
-            #[serde(default, skip_serializing_if = "Option::is_none")]
-            step: Option<String>,
-        },
-        Passed,
-        Failed { step: Option<String>, errors: Vec<Finding> },
-        Refused { step: Option<String>, errors: Vec<Finding> },
-        Stopped { step: Option<String>, errors: Vec<Finding> },
+    /// The build that says if a commit is good: its newest build that passed, or else its newest one. A build
+    /// over `buildsPerPersonPerHour` is refused. A build whose cause is the install (it did not start, its run
+    /// stopped, or it passed its deadline) is stopped: retry it.
+    pub struct Check {
+        pub commit: String,
+        pub n: i64,
+        pub state: BuildState,
+        /// The number of the warnings of the build.
+        pub warning_count: i64,
+        /// The step that ended the build, or null when it runs or passed, or when no step started.
+        pub step: Option<String>,
+        /// As `errors` of [`BuildDetail`].
+        pub errors: Vec<Finding>,
     }
     /// A video of a build: its folder, the title, the description and the chapter count of its bundle, its
     /// link, and the URL of its thumbnail.
@@ -609,8 +607,6 @@ data! {
         pub time: String,
         /// The number of the version of main that this build is, or null.
         pub version: Option<usize>,
-        /// The draft that this version published, or null.
-        pub draft: Option<String>,
     }
     /// One build: its row and its result.
     pub struct BuildDetail {
@@ -763,17 +759,22 @@ data! {
         /// The branch of git: the id of the draft.
         pub branch: String,
         pub state: DraftState,
-        pub check: Check,
+        /// Null when the commit has no build.
+        pub check: Option<Check>,
         pub time: String,
         pub updated: String,
     }
     /// One commit of a branch's history, with the state of its build.
     pub struct CommitRow {
         pub hash: String,
-        pub message: String,
+        /// The first line of its message.
+        pub subject: String,
+        /// The other lines of its message.
+        pub body: String,
         pub author: String,
         pub time: String,
-        pub check: Check,
+        /// Null when the commit has no build.
+        pub check: Option<Check>,
     }
     /// One commit, the links of its videos when its build passed, and its builds, newest first.
     pub struct CommitDetail {
@@ -1050,6 +1051,7 @@ data! {
     /// The page of the published videos of each project.
     pub struct VideosProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         /// The origin of the app, for the address of a new project.
         pub app: String,
         /// The URL of the MCP server of the app, which a person gives to the agent.
@@ -1085,6 +1087,7 @@ data! {
     /// The page of a project.
     pub struct ProjectProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         pub project: ProjectHead,
         /// The URL of the MCP server of the app, which a person gives to the agent.
         pub connector: String,
@@ -1098,12 +1101,14 @@ data! {
     /// The Drafts tab of a project: every draft, newest first.
     pub struct BranchesProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         pub project: ProjectHead,
         pub branches: Vec<BranchRow>,
     }
     /// The page of a draft.
     pub struct BranchProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         pub address: String,
         /// The name of the draft: what people read, and the title that Publish gives the version.
         pub name: String,
@@ -1117,7 +1122,8 @@ data! {
         pub state: DraftState,
         /// The version that the draft is, or null when it is not published.
         pub version: Option<usize>,
-        pub check: Check,
+        /// Null when the commit has no build.
+        pub check: Option<Check>,
         /// The builds of the head commit, newest first.
         pub builds: Vec<BuildRow>,
         /// Whether the newest build of the commit is ended, or the commit has none: Retry is enabled then.
@@ -1143,6 +1149,7 @@ data! {
     /// The history of a branch of a project, newest first: its first commits.
     pub struct CommitsProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         pub address: String,
         /// The name of the project: what people read.
         pub project_name: String,
@@ -1157,6 +1164,7 @@ data! {
     /// The page of one commit.
     pub struct CommitProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         pub address: String,
         /// The name of the draft of the newest build of the commit, or `main`; null when it has no build.
         pub name: Option<String>,
@@ -1175,12 +1183,14 @@ data! {
     /// The History tab: the versions of main, newest first.
     pub struct HistoryProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         pub project: ProjectHead,
         pub versions: Vec<VersionRow>,
     }
     /// The Settings tab: what a person changes of the project. `bar.level` says what they can change.
     pub struct ProjectSettingsProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         pub project: ProjectHead,
         /// The origin of the app, for the address of the project.
         pub app: String,
@@ -1188,11 +1198,13 @@ data! {
     /// The page of one version, and what it changed from the version before it.
     pub struct VersionProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         pub address: String,
         pub version: Version,
         /// The name of the draft that the version published.
         pub draft_name: String,
-        pub check: Check,
+        /// Null when the commit has no build.
+        pub check: Option<Check>,
         /// Whether Retry is possible: the newest build of the commit is ended, or the commit has none and is the
         /// published one.
         pub retryable: bool,
@@ -1207,6 +1219,7 @@ data! {
     /// The page of the diff of one video of a draft or of a version.
     pub struct VideoDiffProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         pub address: String,
         pub video: VideoChange,
         pub changes: Changes,
@@ -1225,6 +1238,7 @@ data! {
     /// The code browser of a project.
     pub struct CodeProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         pub project: ProjectHead,
         /// Null for the published code of a project with nothing published.
         pub location: Option<CodeLocation>,
@@ -1232,17 +1246,20 @@ data! {
     /// The page of all the builds.
     pub struct BuildsProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         pub builds: Vec<BuildRow>,
     }
     /// The page of the builds of one project.
     pub struct ProjectBuildsProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         pub project: ProjectHead,
         pub builds: Vec<BuildRow>,
     }
     /// The page of the activity: the actions in all the projects, newest first.
     pub struct ActivityProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         pub activity: Page<ActivityRow>,
     }
     /// One action of a person or an agent in a project, or the same action many times in a row on one day.
@@ -1262,6 +1279,7 @@ data! {
     /// The page of the people: each person who signed in, in the order of their emails.
     pub struct PeopleProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         pub people: Page<PersonRow>,
     }
     /// A person who signed in.
@@ -1276,11 +1294,16 @@ data! {
     /// The page of one build.
     pub struct BuildProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         pub build: BuildDetail,
         /// A page of the warnings of the check: no items until the build has a result.
         pub warnings: Page<Finding>,
         /// The name of the draft of the build, or `main`.
         pub name: String,
+        /// The first line of the message of the commit.
+        pub subject: String,
+        /// The builds of the commit, newest first. The build of the page is the attempt `build.n` of them.
+        pub attempts: Vec<BuildRow>,
         /// Null when the build has no videos.
         pub info: Option<Info>,
         /// Whether the newest build of the commit is ended: Retry is enabled then.
@@ -1299,6 +1322,7 @@ data! {
     /// too: its message says that the log of the server has the error.
     pub struct ErrorProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         pub status: u16,
         pub message: String,
         /// The path of the page that the person came from. Null when it is the home page, or not known.
@@ -1307,6 +1331,7 @@ data! {
     /// The page of a video link: the app's top bar and the video in a frame of the media origin.
     pub struct VideoProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         pub address: String,
         /// The commit of the build of the page.
         pub commit: String,
@@ -1347,7 +1372,8 @@ data! {
         pub embed: Option<String>,
         pub visibility: Visibility,
     }
-    /// The title and the description of a page for anyone. They are in its HTML too, for a search engine.
+    /// The title of the tab of the browser, and the description of a page for anyone. They are in the HTML too, for a
+    /// search engine. The title has the name of the thing first, then the project.
     #[derive(Deserialize)]
     pub struct PageHead {
         pub title: String,
@@ -1432,6 +1458,7 @@ data! {
     // The page of a playlist.
     pub struct PlaylistProps {
         pub bar: TopBarData,
+        pub head: PageHead,
         pub address: String,
         pub title: String,
         pub description: Option<String>,

@@ -22,6 +22,10 @@
     },
     "signIn": "/login"
   },
+  "head": {
+    "title": "A first video: what aula-cloud is for · test123 · aula-cloud",
+    "description": null
+  },
   "address": "test123",
   "branch": "lucas-aula-0-43-0-1220",
   "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
@@ -30,7 +34,11 @@
   "state": "published",
   "version": 1,
   "check": {
-    "state": "passed"
+    "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
+    "n": 1,
+    "state": "passed",
+    "warningCount": 0,
+    "errors": null
   },
   "builds": [
     {
@@ -49,8 +57,7 @@
       "queuedAt": "2026-12-20T02:24:56.298Z",
       "endedAt": "2026-12-20T02:27:58.013Z",
       "time": "40 min ago",
-      "version": null,
-      "draft": null
+      "version": null
     }
   ],
   "retryable": true,

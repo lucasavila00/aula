@@ -7,12 +7,34 @@
   ],
   "warnings": [],
   "lines": [
-    { "ms": 0, "step": "queue" },
-    { "ms": 0, "step": "queue", "text": "the build has a place to run" },
-    { "ms": 0, "step": "git checkout" },
-    { "ms": 0, "step": "git checkout", "text": "commit" },
-    { "ms": 83, "step": "npm ci" },
-    { "ms": 84, "step": "npm ci", "text": "npm ci failed:", "error": true },
+    {
+      "ms": 0,
+      "step": "queue"
+    },
+    {
+      "ms": 0,
+      "step": "queue",
+      "text": "the build has a place to run"
+    },
+    {
+      "ms": 0,
+      "step": "git checkout"
+    },
+    {
+      "ms": 0,
+      "step": "git checkout",
+      "text": "commit"
+    },
+    {
+      "ms": 83,
+      "step": "npm ci"
+    },
+    {
+      "ms": 84,
+      "step": "npm ci",
+      "text": "npm ci failed:",
+      "error": true
+    },
     {
       "ms": 84,
       "step": "npm ci",

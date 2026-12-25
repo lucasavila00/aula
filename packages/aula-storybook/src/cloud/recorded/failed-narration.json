@@ -7,42 +7,181 @@
   ],
   "warnings": [],
   "lines": [
-    { "ms": 0, "step": "queue" },
-    { "ms": 0, "step": "queue", "text": "the build has a place to run" },
-    { "ms": 0, "step": "git checkout" },
-    { "ms": 0, "step": "git checkout", "text": "commit" },
-    { "ms": 178, "step": "npm ci" },
-    { "ms": 179, "step": "npm ci", "text": "package-lock.json has 4 packages to install" },
-    { "ms": 385, "step": "npm ci", "text": "installed 1/4 node_modules/@beff/aula-cli" },
-    { "ms": 386, "step": "npm ci", "text": "installed 2/4 node_modules/@beff/diy" },
-    { "ms": 388, "step": "npm ci", "text": "installed 3/4 node_modules/@beff/aula-method" },
-    { "ms": 393, "step": "npm ci", "text": "installed 4/4 node_modules/@beff/aula" },
-    { "ms": 393, "step": "aula program" },
-    { "ms": 393, "step": "aula program", "text": "aula 0.53.1: the server has the program" },
-    { "ms": 393, "step": "aula build" },
-    { "ms": 393, "step": "aula build", "text": "$ aula build" },
-    { "ms": 723, "step": "aula build", "text": "loading the repository" },
-    { "ms": 3228, "step": "aula build", "text": "checking 1/10 bank-funding-and-solvency" },
-    { "ms": 3230, "step": "aula build", "text": "checking 2/10 bank-reserves" },
-    { "ms": 3230, "step": "aula build", "text": "checking 3/10 compound-interest" },
-    { "ms": 3230, "step": "aula build", "text": "checking 4/10 card-payment" },
-    { "ms": 3230, "step": "aula build", "text": "checking 5/10 mortgage" },
-    { "ms": 3230, "step": "aula build", "text": "checking 6/10 central-bank" },
-    { "ms": 3230, "step": "aula build", "text": "checking 7/10 equity-in-one-line" },
-    { "ms": 3231, "step": "aula build", "text": "checking 8/10 cash-is-not-profit" },
-    { "ms": 3231, "step": "aula build", "text": "checking 9/10 three-statements" },
-    { "ms": 3231, "step": "aula build", "text": "checking 10/10 bond-prices" },
-    { "ms": 11381, "step": "aula build", "text": "checked 1/10 equity-in-one-line" },
-    { "ms": 11597, "step": "aula build", "text": "checked 2/10 compound-interest" },
-    { "ms": 11597, "step": "aula build", "text": "checked 3/10 bond-prices" },
-    { "ms": 11875, "step": "aula build", "text": "checked 4/10 bank-reserves" },
-    { "ms": 11875, "step": "aula build", "text": "checked 5/10 mortgage" },
-    { "ms": 11876, "step": "aula build", "text": "checked 6/10 cash-is-not-profit" },
-    { "ms": 11876, "step": "aula build", "text": "checked 7/10 three-statements" },
-    { "ms": 12049, "step": "aula build", "text": "checked 8/10 card-payment" },
-    { "ms": 12049, "step": "aula build", "text": "checked 9/10 central-bank" },
-    { "ms": 26767, "step": "aula build", "text": "checked 10/10 bank-funding-and-solvency" },
-    { "ms": 26829, "step": "aula build", "text": "bank-funding-and-solvency/how-a-run-feeds-itself.ts" },
+    {
+      "ms": 0,
+      "step": "queue"
+    },
+    {
+      "ms": 0,
+      "step": "queue",
+      "text": "the build has a place to run"
+    },
+    {
+      "ms": 0,
+      "step": "git checkout"
+    },
+    {
+      "ms": 0,
+      "step": "git checkout",
+      "text": "commit"
+    },
+    {
+      "ms": 178,
+      "step": "npm ci"
+    },
+    {
+      "ms": 179,
+      "step": "npm ci",
+      "text": "package-lock.json has 4 packages to install"
+    },
+    {
+      "ms": 385,
+      "step": "npm ci",
+      "text": "installed 1/4 node_modules/@beff/aula-cli"
+    },
+    {
+      "ms": 386,
+      "step": "npm ci",
+      "text": "installed 2/4 node_modules/@beff/diy"
+    },
+    {
+      "ms": 388,
+      "step": "npm ci",
+      "text": "installed 3/4 node_modules/@beff/aula-method"
+    },
+    {
+      "ms": 393,
+      "step": "npm ci",
+      "text": "installed 4/4 node_modules/@beff/aula"
+    },
+    {
+      "ms": 393,
+      "step": "aula program"
+    },
+    {
+      "ms": 393,
+      "step": "aula program",
+      "text": "aula 0.53.1: the server has the program"
+    },
+    {
+      "ms": 393,
+      "step": "aula build"
+    },
+    {
+      "ms": 393,
+      "step": "aula build",
+      "text": "$ aula build"
+    },
+    {
+      "ms": 723,
+      "step": "aula build",
+      "text": "loading the repository"
+    },
+    {
+      "ms": 3228,
+      "step": "aula build",
+      "text": "checking 1/10 bank-funding-and-solvency"
+    },
+    {
+      "ms": 3230,
+      "step": "aula build",
+      "text": "checking 2/10 bank-reserves"
+    },
+    {
+      "ms": 3230,
+      "step": "aula build",
+      "text": "checking 3/10 compound-interest"
+    },
+    {
+      "ms": 3230,
+      "step": "aula build",
+      "text": "checking 4/10 card-payment"
+    },
+    {
+      "ms": 3230,
+      "step": "aula build",
+      "text": "checking 5/10 mortgage"
+    },
+    {
+      "ms": 3230,
+      "step": "aula build",
+      "text": "checking 6/10 central-bank"
+    },
+    {
+      "ms": 3230,
+      "step": "aula build",
+      "text": "checking 7/10 equity-in-one-line"
+    },
+    {
+      "ms": 3231,
+      "step": "aula build",
+      "text": "checking 8/10 cash-is-not-profit"
+    },
+    {
+      "ms": 3231,
+      "step": "aula build",
+      "text": "checking 9/10 three-statements"
+    },
+    {
+      "ms": 3231,
+      "step": "aula build",
+      "text": "checking 10/10 bond-prices"
+    },
+    {
+      "ms": 11381,
+      "step": "aula build",
+      "text": "checked 1/10 equity-in-one-line"
+    },
+    {
+      "ms": 11597,
+      "step": "aula build",
+      "text": "checked 2/10 compound-interest"
+    },
+    {
+      "ms": 11597,
+      "step": "aula build",
+      "text": "checked 3/10 bond-prices"
+    },
+    {
+      "ms": 11875,
+      "step": "aula build",
+      "text": "checked 4/10 bank-reserves"
+    },
+    {
+      "ms": 11875,
+      "step": "aula build",
+      "text": "checked 5/10 mortgage"
+    },
+    {
+      "ms": 11876,
+      "step": "aula build",
+      "text": "checked 6/10 cash-is-not-profit"
+    },
+    {
+      "ms": 11876,
+      "step": "aula build",
+      "text": "checked 7/10 three-statements"
+    },
+    {
+      "ms": 12049,
+      "step": "aula build",
+      "text": "checked 8/10 card-payment"
+    },
+    {
+      "ms": 12049,
+      "step": "aula build",
+      "text": "checked 9/10 central-bank"
+    },
+    {
+      "ms": 26767,
+      "step": "aula build",
+      "text": "checked 10/10 bank-funding-and-solvency"
+    },
+    {
+      "ms": 26829,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/how-a-run-feeds-itself.ts"
+    },
     {
       "ms": 26830,
       "step": "aula build",
@@ -63,7 +202,11 @@
       "step": "aula build",
       "text": "  339 note[unknown]: \"Générale\": aula does not know it, and guesses how it sounds"
     },
-    { "ms": 26830, "step": "aula build", "text": "bank-funding-and-solvency/insured-up-to-a-line.ts" },
+    {
+      "ms": 26830,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/insured-up-to-a-line.ts"
+    },
     {
       "ms": 26830,
       "step": "aula build",
@@ -74,7 +217,11 @@
       "step": "aula build",
       "text": "  69 note[unknown]: \"FDIC\": aula does not know it, and guesses how it sounds"
     },
-    { "ms": 26830, "step": "aula build", "text": "bank-funding-and-solvency/the-contract-and-the-court.ts" },
+    {
+      "ms": 26830,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/the-contract-and-the-court.ts"
+    },
     {
       "ms": 26830,
       "step": "aula build",
@@ -85,26 +232,69 @@
       "step": "aula build",
       "text": "bank-funding-and-solvency: 0 errors, 0 warnings, 0 open moves, 6 notes"
     },
-    { "ms": 26830, "step": "aula build", "text": "repository: 10 videos, 0 errors, 0 warnings, 0 open moves, 6 notes" },
-    { "ms": 26830, "step": "aula build", "text": "next: aula timeline --video bank-funding-and-solvency" },
-    { "ms": 27062, "step": "aula build", "text": "making the site" },
+    {
+      "ms": 26830,
+      "step": "aula build",
+      "text": "repository: 10 videos, 0 errors, 0 warnings, 0 open moves, 6 notes"
+    },
+    {
+      "ms": 26830,
+      "step": "aula build",
+      "text": "next: aula timeline --video bank-funding-and-solvency"
+    },
+    {
+      "ms": 27062,
+      "step": "aula build",
+      "text": "making the site"
+    },
     {
       "ms": 28400,
       "step": "aula build",
       "text": "/builds/tmp/.tmpjwlYxC/repository/dist: 10 videos, 0 files, 5017 kB"
     },
-    { "ms": 31410, "step": "store" },
-    { "ms": 31410, "step": "store", "text": "the server has the player of aula 0.53.1" },
-    { "ms": 31474, "step": "store", "text": "the server keeps the site: 10 videos" },
-    { "ms": 31474, "step": "narration" },
-    { "ms": 31479, "step": "narration", "text": "167 sentences: 5 are new, and the server has the others" },
-    { "ms": 32772, "step": "narration", "text": "$ aula narrate" },
+    {
+      "ms": 31410,
+      "step": "store"
+    },
+    {
+      "ms": 31410,
+      "step": "store",
+      "text": "the server has the player of aula 0.53.1"
+    },
+    {
+      "ms": 31474,
+      "step": "store",
+      "text": "the server keeps the site: 10 videos"
+    },
+    {
+      "ms": 31474,
+      "step": "narration"
+    },
+    {
+      "ms": 31479,
+      "step": "narration",
+      "text": "167 sentences: 5 are new, and the server has the others"
+    },
+    {
+      "ms": 32772,
+      "step": "narration",
+      "text": "$ aula narrate"
+    },
     {
       "ms": 34619,
       "step": "narration",
       "text": "error[api-error]: the speech of \"When a new bond promises more, nobody pays the full price for the old one.\" failed: HTTP 502: the speech server gave no answer: error sending request for url (http://127.0.0.1:9/speech?voice=phonon%2Fzoey): client error (Connect): tcp connect error: Connection refused (os error 111)"
     },
-    { "ms": 34619, "step": "narration", "text": "fix: fix the cause, and push again" },
-    { "ms": 34637, "step": "narration", "text": "narration failed:", "error": true }
+    {
+      "ms": 34619,
+      "step": "narration",
+      "text": "fix: fix the cause, and push again"
+    },
+    {
+      "ms": 34637,
+      "step": "narration",
+      "text": "narration failed:",
+      "error": true
+    }
   ]
 }

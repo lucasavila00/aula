@@ -16,22 +16,82 @@
   ],
   "warnings": [],
   "lines": [
-    { "ms": 0, "step": "queue" },
-    { "ms": 1, "step": "queue", "text": "the build has a place to run" },
-    { "ms": 1, "step": "git checkout" },
-    { "ms": 1, "step": "git checkout", "text": "commit" },
-    { "ms": 136, "step": "npm ci" },
-    { "ms": 136, "step": "npm ci", "text": "package-lock.json has 4 packages to install" },
-    { "ms": 351, "step": "npm ci", "text": "installed 1/4 node_modules/@beff/aula" },
-    { "ms": 352, "step": "npm ci", "text": "installed 2/4 node_modules/@beff/diy" },
-    { "ms": 355, "step": "npm ci", "text": "installed 3/4 node_modules/@beff/aula-method" },
-    { "ms": 376, "step": "npm ci", "text": "installed 4/4 node_modules/@beff/aula-cli" },
-    { "ms": 377, "step": "aula program" },
-    { "ms": 377, "step": "aula program", "text": "aula 0.53.1: the server has the program" },
-    { "ms": 377, "step": "aula build" },
-    { "ms": 377, "step": "aula build", "text": "$ aula build" },
-    { "ms": 746, "step": "aula build", "text": "loading the repository" },
-    { "ms": 2921, "step": "aula build", "text": "aula build failed:", "error": true },
+    {
+      "ms": 0,
+      "step": "queue"
+    },
+    {
+      "ms": 1,
+      "step": "queue",
+      "text": "the build has a place to run"
+    },
+    {
+      "ms": 1,
+      "step": "git checkout"
+    },
+    {
+      "ms": 1,
+      "step": "git checkout",
+      "text": "commit"
+    },
+    {
+      "ms": 136,
+      "step": "npm ci"
+    },
+    {
+      "ms": 136,
+      "step": "npm ci",
+      "text": "package-lock.json has 4 packages to install"
+    },
+    {
+      "ms": 351,
+      "step": "npm ci",
+      "text": "installed 1/4 node_modules/@beff/aula"
+    },
+    {
+      "ms": 352,
+      "step": "npm ci",
+      "text": "installed 2/4 node_modules/@beff/diy"
+    },
+    {
+      "ms": 355,
+      "step": "npm ci",
+      "text": "installed 3/4 node_modules/@beff/aula-method"
+    },
+    {
+      "ms": 376,
+      "step": "npm ci",
+      "text": "installed 4/4 node_modules/@beff/aula-cli"
+    },
+    {
+      "ms": 377,
+      "step": "aula program"
+    },
+    {
+      "ms": 377,
+      "step": "aula program",
+      "text": "aula 0.53.1: the server has the program"
+    },
+    {
+      "ms": 377,
+      "step": "aula build"
+    },
+    {
+      "ms": 377,
+      "step": "aula build",
+      "text": "$ aula build"
+    },
+    {
+      "ms": 746,
+      "step": "aula build",
+      "text": "loading the repository"
+    },
+    {
+      "ms": 2921,
+      "step": "aula build",
+      "text": "aula build failed:",
+      "error": true
+    },
     {
       "ms": 2921,
       "step": "aula build",

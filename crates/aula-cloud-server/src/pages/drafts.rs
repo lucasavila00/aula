@@ -2,9 +2,9 @@
 //! it, the history of a branch, and the page of a commit.
 
 use aula_cloud_contract::{
-    BranchPath, BranchProps, BranchRow, BranchVideo, BranchVideoPath, BranchesProps, CommitDetail,
-    CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, DiffFromKind, ProjectPath,
-    TopBarDraft, VideoDiffProps,
+    BranchPath, BranchProps, BranchRow, BranchVideo, BranchVideoPath, BranchesProps, Check,
+    CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, DiffFromKind,
+    ProjectPath, TopBarDraft, VideoDiffProps,
 };
 use aula_git_server::{CommitId, DraftState};
 use aula_inertia::{Reply, Request, redirect};
@@ -12,8 +12,8 @@ use aula_inertia::{Reply, Request, redirect};
 use super::WebApp;
 use super::changes::base_of;
 use super::view::{
-    Project, View, drafts_href, info, iso_time, links_of, missing, project_href, reading,
-    relative_time, squashed_of,
+    Project, View, drafts_href, head as titled, info, iso_time, links_of, missing, project_href,
+    reading, relative_time, squashed_of, subject_and_body,
 };
 use crate::comments::DraftSaid;
 use crate::projects::Address;
@@ -90,7 +90,12 @@ pub async fn drafts(
     // The branches are in the order of their names, and the sort keeps it for the same time.
     branches.sort_by(|a, b| b.time.cmp(&a.time));
     let head = view.head_of(&project).await?;
-    Ok(BranchesProps { bar: view.bar_of_project(&project), project: head, branches })
+    Ok(BranchesProps {
+        bar: view.bar_of_project(&project),
+        head: titled(&["Drafts", &project.name]),
+        project: head,
+        branches,
+    })
 }
 
 pub async fn draft(
@@ -148,10 +153,12 @@ pub async fn draft_page(
     let author = reading(|| project.commit(head))?.map(|commit| commit.author);
     let squashed = reading(|| project.squashed(head, &versions))?;
     let version = versions.iter().find(|version| version.draft == branch);
+    let name = server.branch_name(id, branch).await?;
     Ok(BranchProps {
+        head: titled(&[&name, &project.name]),
+        name,
         bar: view.bar_in_project(&project, drafts_href(address)),
         address: address.to_string(),
-        name: server.branch_name(id, branch).await?,
         commit: commit.to_owned(),
         time: author.as_ref().map(|author| iso_time(author.time)).unwrap_or_default(),
         author: author.map(|author| author.name).unwrap_or_default(),
@@ -197,6 +204,7 @@ pub async fn video(
     let video = video.ok_or_else(|| missing(format!("this draft has no video {}", path.video)))?;
     let name = app.server.branch_name(&project.id, branch).await?;
     Ok(VideoDiffProps {
+        head: titled(&[&format!("Changes of {}", video.title), &project.name]),
         bar: view.bar_in_project(&project, project_href(address)),
         address: address.to_string(),
         video,
@@ -237,9 +245,15 @@ pub async fn commits_page(
         let builds = server.builds_of(&project.id, commit.id.as_str()).await?;
         commits.push(row_of(&commit, server.check(&builds)?));
     }
+    let name = server.branch_name(&project.id, &path.branch).await?;
+    let title = match path.branch.as_str() {
+        "main" => "Published versions".to_owned(),
+        _ => format!("Commits of {name}"),
+    };
     Ok(CommitsProps {
         bar: view.bar_in_project(&project, project_href(&project.address)),
-        name: server.branch_name(&project.id, &path.branch).await?,
+        head: titled(&[&title, &project.name]),
+        name,
         address: project.address.to_string(),
         project_name: project.name,
         branch: path.branch.clone(),
@@ -248,10 +262,12 @@ pub async fn commits_page(
     })
 }
 
-fn row_of(commit: &aula_git_server::Commit, check: aula_cloud_contract::Check) -> CommitRow {
+fn row_of(commit: &aula_git_server::Commit, check: Option<Check>) -> CommitRow {
+    let (subject, body) = subject_and_body(&commit.message);
     CommitRow {
         hash: commit.id.to_string(),
-        message: commit.message.clone(),
+        subject,
+        body,
         author: commit.author.name.clone(),
         time: iso_time(commit.author.time),
         check,
@@ -293,12 +309,14 @@ pub async fn commit(
     let base = base_of(&project, &versions, &id)?;
     let changes = server.changes(&project, &base, said.as_ref(), id.as_str(), |_| None).await?;
     let videos = passed.iter().flat_map(|passed| &passed.site.videos);
+    let row = row_of(&commit, server.check(&builds)?);
     Ok(CommitProps {
         bar: view.bar_in_project(&project, project_href(&project.address)),
+        head: titled(&[&row.subject, &project.name]),
         name,
         branch,
         commit: CommitDetail {
-            commit: row_of(&commit, server.check(&builds)?),
+            commit: row,
             videos: links_of(server.videos(&project.address, videos, Some(id.as_str()))),
             builds: View::rows_of(&project, &builds, &versions),
         },

@@ -5,7 +5,7 @@ use aula_cloud_contract::{CodeLocation, CodePath, CodeProps, ProjectPath};
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
-use super::view::{Project, View, missing};
+use super::view::{Project, View, head, missing};
 
 pub async fn root(
     app: WebApp,
@@ -29,8 +29,7 @@ pub async fn folder(
     let project = view.project(&path.address).await?;
     let (at, path) = split(&project, &path.path);
     let location = location(&project, at, path, None);
-    let head = view.head_of(&project).await?;
-    Ok(CodeProps { bar: view.bar_of_project(&project), project: head, location })
+    page(&view, &project, location).await
 }
 
 /// A file at a ref.
@@ -48,8 +47,20 @@ pub async fn file(
     }
     let folder = file.rsplit_once('/').map_or("", |(folder, _)| folder).to_owned();
     let location = location(&project, at, folder, Some(file));
-    let head = view.head_of(&project).await?;
-    Ok(CodeProps { bar: view.bar_of_project(&project), project: head, location })
+    page(&view, &project, location).await
+}
+
+async fn page(
+    view: &View,
+    project: &Project,
+    location: Option<CodeLocation>,
+) -> Result<CodeProps, Reply> {
+    Ok(CodeProps {
+        bar: view.bar_of_project(project),
+        head: head(&["Code", &project.name]),
+        project: view.head_of(project).await?,
+        location,
+    })
 }
 
 /// A place in the code, or `None` for `main` of a project with nothing published.

@@ -12,7 +12,7 @@ use axum::http::{HeaderMap, StatusCode};
 
 use super::listed::{home_page, project_page};
 use super::playlist::{playlist_href, playlists, share_of_page};
-use super::view::{Passed, Project, View, project_href};
+use super::view::{Passed, Project, View, head, project_href};
 use super::{Visitor, WebApp};
 use crate::answer::Failure;
 use crate::comments::{ClosedOf, ClosedPage};
@@ -54,7 +54,7 @@ pub async fn videos(
         });
     }
     let (bar, app) = (view.bar_of_home(), app.server.settings.app.url.clone());
-    Ok(VideosProps { bar, app, connector: view.connector(), projects })
+    Ok(VideosProps { bar, head: head(&[]), app, connector: view.connector(), projects })
 }
 
 pub async fn project(
@@ -90,6 +90,7 @@ pub async fn videos_page(
     let closed = closed.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     Ok(ProjectProps {
         bar: view.bar_of_project(&project),
+        head: head(&[&project.name]),
         project: head_of(server, &project, published.as_ref()),
         connector: view.connector(),
         kind,
@@ -111,6 +112,7 @@ pub async fn settings(
     let project = view.unarchived(&path.address).await?;
     Ok(ProjectSettingsProps {
         bar: view.bar_of_project(&project),
+        head: head(&["Settings", &project.name]),
         project: view.head_of(&project).await?,
         app: app.server.settings.app.url.clone(),
     })
