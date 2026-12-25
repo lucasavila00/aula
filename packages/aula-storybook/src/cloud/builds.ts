@@ -1030,11 +1030,6 @@ const logOf = ({ hash, subject }: StoryCommit, run: Run): BuildLog => {
 const RUNS = [...DRAFTS.flatMap(({ commits }) => commits), atStart.commit, longLog.commit].flatMap((commit) =>
   commit.runs.map((run) => ({ commit, run })),
 );
-const lastOf = (lines: BuildLog["lines"]): LogLine => {
-  const last = lines.at(-1);
-  if (last == null) throw new Error("the log has no line");
-  return last;
-};
 /** The fake `http` of the page of `build`: its log. */
 export const logHttp =
   ({ createdAt, errors, stoppedBy }: BuildProps["build"]): typeof buildsHttp =>
@@ -1043,8 +1038,9 @@ export const logHttp =
     if (found == null) throw new Error(`no build started at ${createdAt}`);
     const log = logOf(found.commit, found.run);
     // The recorded build is one that the server stopped.
-    const lines =
-      stoppedBy == null ? log.lines : log.lines.with(-1, { ...lastOf(log.lines), text: errors[0]?.message });
+    const lines = log.lines.map((line, at) =>
+      stoppedBy != null && at === log.lines.length - 1 ? { ...line, text: errors[0]?.message } : line,
+    );
     // The page asked for the lines after these ones.
     const more = !new Request(input).url.endsWith("after=0");
     return Response.json({ ...log, lines: more ? [] : lines });
