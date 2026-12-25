@@ -36,7 +36,6 @@ const NOTE = "m-0 text-[14px] leading-5 text-kumo-subtle";
 const ONLY_ADMIN = "Only an admin changes this.";
 
 type SectionProps = {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
   /** The level of the signed-in person. */
   readonly level: TopBarData["level"];
   readonly project: ProjectHead;
@@ -49,6 +48,7 @@ function General({
   app,
   project: { address, name },
 }: Omit<SectionProps, "level"> & {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
   /** The origin of the app: the start of the address. */
   readonly app: string;
 }) {
@@ -128,7 +128,11 @@ function General({
 }
 
 /** Who can watch. Before more people can, a dialog asks one time, with the name of the project. */
-function WhoCanWatch({ capabilities, level, project: { address, name, visibility } }: SectionProps) {
+function WhoCanWatch({
+  capabilities,
+  level,
+  project: { address, name, visibility },
+}: SectionProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
   const { url } = usePage();
   const change = useAction(capabilities, "/actions/project/visibility");
   const [asks, setAsks] = useState(false);
@@ -182,7 +186,11 @@ function WhoCanWatch({ capabilities, level, project: { address, name, visibility
 }
 
 /** The archive. Its dialog asks for the name of the project. The server then sends the person to the home page. */
-function Archive({ capabilities, level, project: { address, name } }: SectionProps) {
+function Archive({
+  capabilities,
+  level,
+  project: { address, name },
+}: SectionProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
   const [open, setOpen] = useState(false);
   const about = useId();
   return (
@@ -211,13 +219,17 @@ function Archive({ capabilities, level, project: { address, name } }: SectionPro
   );
 }
 
-export function SettingsSections({ app, ...section }: SectionProps & { readonly app: string }) {
-  const { capabilities, project } = section;
+export function SettingsSections({
+  capabilities,
+  app,
+  level,
+  project,
+}: SectionProps & { readonly capabilities: Capabilities<CloudInertiaCapability>; readonly app: string }) {
   return (
     <div className="flex max-w-[720px] flex-col gap-6 upto640:gap-4">
       <General capabilities={capabilities} app={app} project={project} />
-      <WhoCanWatch {...section} />
-      <Archive {...section} />
+      <WhoCanWatch capabilities={capabilities} level={level} project={project} />
+      <Archive capabilities={capabilities} level={level} project={project} />
     </div>
   );
 }
