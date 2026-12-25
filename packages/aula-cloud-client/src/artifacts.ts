@@ -2,8 +2,7 @@
 // @cloudflare/artifacts, but one has another name: the library reads the commits of a ref at
 // `/log?ref=`, which EasyPrivacy blocks as a tracker, so the web app reads them at `/commits`.
 
-/** Where the server serves the git views. */
-export const ARTIFACTS_API = "/api/artifacts";
+import { ARTIFACTS_API } from "./generated/contract.ts";
 
 /** The route `log` of a repository, at the start of a URL without its origin. A repository, a ref
  * or a file can have the same name: only the segment after the repository is the route. */

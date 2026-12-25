@@ -4,27 +4,27 @@
 //! the one video. A listed project also opens its own page and the pages of its playlists, which have the links with
 //! the keys.
 //!
-//! | URL | What decides |
-//! | --- | --- |
-//! | `<app>/` | [`Server::listed_projects`]. With none, the page is the same for each install. |
-//! | The action `/actions/projects/show`, the only one | [`Server::listed_projects`]: it shows another page of them |
-//! | `<app>/v/<key>` | [`Server::opens`] |
-//! | `<media>/embed/<key>` | [`Server::opens`] |
-//! | `<media>/v/<key>/<site id>/<path>` | [`Server::opens_file`], which first asks [`Server::opens`] |
-//! | `<app>/projects/<address>`, `<app>/projects/<address>/playlists/<playlist>` | [`Server::listed`] |
-//! | `<app>/stills/<address>/<picture>` | [`Server::opens_page`], which first asks [`Server::listed`] |
+//! The table of the routes (`aula-cloud-contract/src/routes.rs`) says who can ask for each path. These rows are for a
+//! stranger too, and show data of the install:
 //!
-//! All else is closed: each other page, each action, a site by its id, git and MCP. The other pages take a
-//! [`Person`](crate::sign_in::Person), which a stranger cannot make.
+//! | Who | Rows | What decides |
+//! | --- | --- | --- |
+//! | `Visitor` | The home page, and the action that shows another page of its projects | [`Server::listed_projects`]. With none, the home page is the same for each install. |
+//! | `Key` | `/v/<key>` of the app | [`Server::opens`] |
+//! | `Own(Credential::Key)` | `/embed/<key>` and `/v/<key>/<site id>/<path>` of the media origin | [`Server::opens`], and [`Server::opens_file`], which first asks it |
+//! | `Listed` | The page of a project, and those of its playlists | [`Server::listed`] |
+//! | `Listed` | The picture of a video | [`Server::listed`], and then only a picture of the published version |
+//!
+//! All else is closed: each other page, each other action, a site by its id, git and MCP. The guard gives their handlers
+//! a [`Person`](crate::sign_in::Person), which a stranger cannot make, or the handler checks its own credential.
 //!
 //! A closed `/v/` or `/embed/` gives the same answer, 404, for each reason. Each other closed page gives the sign-in, as for a
 //! project that does not exist.
 
 use std::collections::HashMap;
 
-use aula_cloud_contract::{SHOW_PROJECTS, Visibility};
+use aula_cloud_contract::{Visibility, WatchPath};
 use aula_contract::{BuildVideo, HOST_FILE, MIX_FOLDER, PLAYER_FOLDER};
-use percent_encoding::percent_decode_str;
 use sqlx::SqliteConnection;
 
 use crate::answer::Failure;
@@ -33,11 +33,6 @@ use crate::projects::ProjectId;
 use crate::server::Server;
 use crate::session::secret;
 use crate::stored::{End, Site};
-
-/// The start of the path of a link with a key, on the two origins.
-pub const LINKS: &str = "/v/";
-/// The start of the path of the player for a page of another site, on the media origin.
-pub const EMBED: &str = "/embed/";
 
 /// The published video of a key.
 pub struct Opened {
@@ -80,11 +75,14 @@ pub async fn make_keys(
 }
 
 impl Server {
-    /// The link of each published video of a project, by the id of the video: `/v/<key>`.
-    pub async fn links_of(&self, project: &ProjectId) -> Result<HashMap<String, String>, Failure> {
+    /// The link of each published video of a project, by the id of the video.
+    pub async fn links_of(
+        &self,
+        project: &ProjectId,
+    ) -> Result<HashMap<String, WatchPath>, Failure> {
         let rows = sqlx::query!("SELECT video, key FROM video_keys WHERE project = ?", project);
         let rows = rows.fetch_all(&self.database).await?.into_iter();
-        Ok(rows.map(|row| (row.video, format!("{LINKS}{}", row.key))).collect())
+        Ok(rows.map(|row| (row.video, WatchPath { key: row.key })).collect())
     }
 
     /// The video of `key`, when its project is public and not archived, and its published version of now has the
@@ -127,41 +125,6 @@ impl Server {
             }
         }
         Ok(listed)
-    }
-
-    /// Whether a stranger can ask for `path` of the app. A page then decides again what it shows: with
-    /// [`Self::opens`] for `/v/<key>`, and with [`Self::listed`] for a page of a project.
-    pub async fn opens_page(&self, path: &str) -> Result<bool, Failure> {
-        if path == "/" || path.starts_with(LINKS) {
-            return Ok(true);
-        }
-        if path == SHOW_PROJECTS.path() {
-            return Ok(!self.listed_projects().await?.is_empty());
-        }
-        let parts: Vec<_> = path.split('/').collect();
-        let (address, still) = match parts[..] {
-            ["", "projects", address] | ["", "projects", address, "playlists", _] => {
-                (address, None)
-            }
-            ["", "stills", address, still] => (address, Some(still)),
-            _ => return Ok(false),
-        };
-        let decoded = |part| percent_decode_str(part).decode_utf8_lossy();
-        let Some(project) = self.listed(&decoded(address)).await? else { return Ok(false) };
-        let Some(still) = still.map(decoded) else { return Ok(true) };
-        // Only a picture of the published version of now: a draft has pictures too.
-        let published = self.published(&project).await?;
-        Ok(published.is_some_and(|published| {
-            published.site.videos.iter().any(|video| video.thumbnail.as_deref() == Some(&*still))
-        }))
-    }
-
-    /// Whether a search engine can list the page at `path`: not the page of a key, but for a video of a listed
-    /// project. The home page with no project to show says it itself.
-    pub async fn finds(&self, path: &str) -> Result<bool, Failure> {
-        let Some(key) = path.strip_prefix(LINKS) else { return Ok(true) };
-        let opened = self.opens(key).await?;
-        Ok(opened.is_some_and(|opened| opened.project.visibility == Visibility::PublicListed))
     }
 
     /// What `key` opens of the site `id`, when it opens the file `path` of it: a file that the player of the video

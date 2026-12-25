@@ -116,6 +116,12 @@ impl<H> Server<H> {
     }
 }
 
+/// The URL of the repository at `address`, on the server at the origin `origin`.
+#[must_use]
+pub fn remote(origin: &str, address: &str) -> String {
+    format!("{origin}/git/{address}.git")
+}
+
 /// The routes of `/git/`.
 pub fn router<H: Host>(repositories: Repositories, host: H) -> io::Result<Router> {
     let hooks = tempfile::Builder::new().prefix("aula-git-").tempdir()?;

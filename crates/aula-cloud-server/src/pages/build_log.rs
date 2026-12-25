@@ -1,67 +1,84 @@
-//! The log of a build, below the path of its page: `/log.txt` is the whole log as plain text, for a
-//! person, and `/log?after=<next>` is what the page asks for, the lines after those that it has.
+//! The log of a build: the lines that its page asks for, and the whole log as plain text.
 //!
-//! Who can open the page can read them, and no one else. The code of a video can write a line: each answer has a type
-//! that is not HTML, and tells the browser to keep it.
+//! Who can open the page of the build can read it, and no one else. The code of a video can write a line: each answer
+//! has a type that is not HTML, and tells the browser to keep it.
 
 use aula_cloud_contract::{BuildLog, BuildPath, LogLine};
-use aula_inertia::{Reply, Request, failure};
+use aula_inertia::{Reply, failure};
 use axum::Json;
+use axum::extract::Request;
+use axum::http::request::Parts;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use chrono::{DateTime, SecondsFormat, Utc};
-use percent_encoding::percent_decode_str;
 
 use super::WebApp;
 use super::builds;
 use super::view::{View, reading};
-use crate::answer::text;
+use crate::answer::{Failure, text};
 use crate::session::parameter;
 use crate::steps::ORDER;
 
-/// What a path asks for.
-pub struct Asked {
-    build: BuildPath,
-    /// Whether it is the page: with `false`, it is a person who wants the text.
-    page: bool,
+/// The lines after `?after=<next>`.
+pub async fn lines(
+    app: WebApp,
+    view: View,
+    request: Request,
+    path: BuildPath,
+) -> Result<Response, Failure> {
+    let (parts, _) = request.into_parts();
+    let query = parts.uri.query();
+    only_text(&app, &parts, lines_of(&view, &path, query).await).await
 }
 
-impl Asked {
-    /// `/projects/<address>/builds/<commit>/<n>/log` or `…/log.txt`.
-    pub fn of(path: &str) -> Option<Self> {
-        let parts: Vec<_> = path.split('/').collect();
-        let ["", "projects", address, "builds", commit, n, what @ ("log" | "log.txt")] = parts[..]
-        else {
-            return None;
-        };
-        let address = percent_decode_str(address).decode_utf8().ok()?.into_owned();
-        let build = BuildPath { address, commit: commit.to_owned(), n: n.parse().ok()? };
-        Some(Self { build, page: what == "log" })
-    }
-}
-
-pub async fn answer(app: &WebApp, request: &Request, asked: Asked) -> Result<Response, Reply> {
-    let view = View::of(app, request).await?;
+async fn lines_of(view: &View, path: &BuildPath, query: Option<&str>) -> Result<Response, Reply> {
+    let after = parameter(query, "after").unwrap_or_default();
+    let wrong = |_| failure(StatusCode::BAD_REQUEST, "after is not the next of an answer");
+    let after = after.parse().map_err(wrong)?;
     // The state is read before the file: with an end, the file has each line.
-    let (_, build) = builds::at(&view, &asked.build).await?;
-    let read = |from| reading(|| view.server.files.log(&build.id, from));
-    let mut answer = if asked.page {
-        let after = parameter(request.url.query(), "after").unwrap_or_default();
-        let wrong = |_| failure(StatusCode::BAD_REQUEST, "after is not the next of an answer");
-        let (lines, next) = read(after.parse().map_err(wrong)?)?;
-        let ended =
-            build.ended_at.as_deref().map(DateTime::parse_from_rfc3339).and_then(Result::ok);
-        let until = ended.map_or_else(Utc::now, Into::into).timestamp_millis();
-        let steps = ORDER.map(ToOwned::to_owned).to_vec();
-        #[expect(clippy::cast_precision_loss, reason = "a time has fewer than 53 bits")]
-        Json(BuildLog { steps, lines, next, until: until as f64 }).into_response()
-    } else {
-        let lines = read(0)?.0;
-        text(StatusCode::OK, lines.iter().map(plain).collect::<Vec<_>>().join("\n"))
+    let (_, build) = builds::at(view, path).await?;
+    let (lines, next) = reading(|| view.server.files.log(&build.id, after))?;
+    let ended = build.ended_at.as_deref().map(DateTime::parse_from_rfc3339).and_then(Result::ok);
+    let until = ended.map_or_else(Utc::now, Into::into).timestamp_millis();
+    let steps = ORDER.map(ToOwned::to_owned).to_vec();
+    #[expect(clippy::cast_precision_loss, reason = "a time has fewer than 53 bits")]
+    let log = BuildLog { steps, lines, next, until: until as f64 };
+    Ok(Json(log).into_response())
+}
+
+/// The whole log, for a person.
+pub async fn raw(
+    app: WebApp,
+    view: View,
+    request: Request,
+    path: BuildPath,
+) -> Result<Response, Failure> {
+    let (parts, _) = request.into_parts();
+    only_text(&app, &parts, raw_of(&view, &path).await).await
+}
+
+async fn raw_of(view: &View, path: &BuildPath) -> Result<Response, Reply> {
+    let (_, build) = builds::at(view, path).await?;
+    let (lines, _) = reading(|| view.server.files.log(&build.id, 0))?;
+    let lines: Vec<_> = lines.iter().map(plain).collect();
+    Ok(text(StatusCode::OK, lines.join("\n")))
+}
+
+/// `answer`, whose type a browser keeps, or the refusal.
+async fn only_text(
+    app: &WebApp,
+    parts: &Parts,
+    answer: Result<Response, Reply>,
+) -> Result<Response, Failure> {
+    let mut answer = match answer {
+        Ok(answer) => answer,
+        Err(reply) => {
+            let request = aula_inertia::Request::new(app, parts);
+            return Ok(aula_inertia::answer(app, &request, reply).await?);
+        }
     };
-    answer
-        .headers_mut()
-        .insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+    let nosniff = HeaderValue::from_static("nosniff");
+    answer.headers_mut().insert(header::X_CONTENT_TYPE_OPTIONS, nosniff);
     Ok(answer)
 }
 

@@ -14,23 +14,26 @@
 //! Each request needs a sign-in. Nothing writes here.
 
 use std::io;
-use std::sync::Arc;
 
-use aula_git_server::{Commit, CommitId, Entry, EntryType, Repository, Signature};
-use axum::extract::State;
-use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri, header};
+use aula_cloud_contract::{ARTIFACTS, FilePath};
+use aula_git_server::{Commit, CommitId, Entry, EntryType, Repository, Signature, remote};
+use axum::extract::Request;
+use axum::http::request::Parts;
+use axum::http::{HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use percent_encoding::percent_decode_str;
 use serde_json::{Value, json};
 use url::form_urlencoded;
 
 use crate::answer::{Failure, text};
+use crate::pages::WebApp;
 use crate::pages::view::reading;
 use crate::projects::{Closed, ProjectRow, Unarchived};
 use crate::server::Server;
 use crate::sign_in::Renewed;
 
-const REPOSITORIES: &str = "/api/artifacts/namespaces/default/repos/";
+/// The start of each path, after the one of the row.
+const REPOSITORIES: &str = "namespaces/default/repos/";
 
 /// The answer of a request that is not refused.
 enum Data {
@@ -61,12 +64,16 @@ fn missing(what: &str) -> Refused {
 
 /// The answer of each path of the API.
 pub async fn answer(
-    State(server): State<Arc<Server>>,
-    method: Method,
-    uri: Uri,
-    headers: HeaderMap,
+    app: WebApp,
+    (): (),
+    request: Request,
+    _: FilePath,
 ) -> Result<Response, Failure> {
-    let path = uri.path().strip_prefix(REPOSITORIES).unwrap_or_default();
+    let server = app.server;
+    let (Parts { method, uri, headers, .. }, _) = request.into_parts();
+    // A `/` in a part has `%2F`, so this reads the parts of the path as it came.
+    let root = ARTIFACTS.href(&FilePath { path: REPOSITORIES.to_owned() });
+    let path = uri.path().strip_prefix(&root).unwrap_or_default();
     let mut parts = path.split('/').map(|part| percent_decode_str(part).decode_utf8_lossy());
     let address = parts.next().unwrap_or_default();
     let route: Vec<_> = parts.collect();
@@ -142,7 +149,7 @@ fn read(
             "default_branch": "main",
             "source": null,
             "read_only": project.archived,
-            "remote": format!("{}/git/{address}.git", server.settings.app.url),
+            "remote": remote(&server.settings.app.url, address.as_str()),
         })),
         ["commits"] => {
             const LIMIT: &str = "limit must be a whole number from 1 to 1000";

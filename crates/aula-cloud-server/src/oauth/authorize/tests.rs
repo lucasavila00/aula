@@ -2,12 +2,13 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use aws_lc_rs::rand::SystemRandom;
 use aws_lc_rs::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair as _};
 use axum::body::Body;
+use axum::extract::State;
 use axum::http::Request;
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -475,7 +476,7 @@ async fn what_a_client_sends_has_a_limit() {
     assert_eq!(done.parameter("state").as_ref(), Some(&long));
     let refused = open(server, &authorize_url(&client, &"a".repeat(2700)), "").await;
     assert_eq!(refused.parameter("error").as_deref(), Some("invalid_request"));
-    let large = answer(server, &"a".repeat(MOST_BYTES), "", "allow").await;
+    let large = answer(server, &"a".repeat(AUTHORIZE.most()), "", "allow").await;
     assert_eq!(large.status, StatusCode::PAYLOAD_TOO_LARGE);
 }
 
@@ -490,7 +491,7 @@ async fn a_client_that_sends_too_much_gets_the_answer() {
     for path in ["/register", "/token"] {
         // The client writes all of its request, and then reads the answer.
         let mut client = TcpStream::connect(address).await.unwrap();
-        let size = 4 * MOST_BYTES;
+        let size = 4 * AUTHORIZE.most();
         let head =
             format!("POST {path} HTTP/1.1\r\nHost: app.test\r\nContent-Length: {size}\r\n\r\n");
         client.write_all(head.as_bytes()).await.unwrap();

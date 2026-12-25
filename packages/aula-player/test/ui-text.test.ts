@@ -9,7 +9,7 @@ import { fill, uiStrings } from "../src/ui-catalog/index.ts";
 import { expect, test } from "vitest";
 
 import { MENU_OPTIONS, MENU_ROWS } from "../src/settings.ts";
-import { splashMarkup } from "../src/splash/markup.ts";
+import { cardMarkup } from "../src/splash/card-markup.ts";
 
 test("the English strings are the labels and notes of MENU_ROWS and MENU_OPTIONS", () => {
   const english = uiStrings("en");
@@ -65,7 +65,7 @@ test("an es repository gets the Spanish player, settings and splash text (#1418)
 });
 
 test("the splash that the build writes has each string in each language, and no slot (#1943)", () => {
-  const markup = splashMarkup();
+  const markup = cardMarkup();
   expect(markup).toContain(
     'role="status"><span lang="en">Loading aula…</span><span lang="pt-BR">Carregando o aula…</span><span lang="es">Cargando aula…</span></p>',
   );

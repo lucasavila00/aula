@@ -6,12 +6,12 @@ const SPACE = 16;
 /** Whether the window follows the end of one text. For `useSyncExternalStore`. */
 export interface EndFollower {
   /** The `ref` of the text that grows. The next text goes on as this one was. */
-  text(text: HTMLElement | null | undefined): () => void;
+  readonly text: (text: HTMLElement | null | undefined) => () => void;
   /** Whether there is a text whose end went out of the window. */
-  lost(): boolean;
-  subscribe(changed: () => void): () => void;
+  readonly lost: () => boolean;
+  readonly subscribe: (changed: () => void) => () => void;
   /** Goes to the end and follows again. */
-  follow(): void;
+  readonly follow: () => void;
 }
 
 /** How far the end is below the window. */

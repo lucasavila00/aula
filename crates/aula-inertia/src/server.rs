@@ -1,12 +1,11 @@
 //! The protocol: from a request to the answer of its page or its action.
 
-use std::collections::HashMap;
 use std::pin::Pin;
 use std::sync::Arc;
 
 use axum::body::{Body, Bytes};
-use axum::extract::FromRequest;
-use axum::http::header::{CONTENT_TYPE, HeaderName, LOCATION, ORIGIN, VARY};
+use axum::extract::{self, FromRequest};
+use axum::http::header::{ALLOW, CONTENT_TYPE, HeaderName, LOCATION, ORIGIN, VARY};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -16,9 +15,9 @@ use serde_json::value::RawValue;
 use url::Url;
 
 use crate::page::{Fields, NoFields, PageObject, Props, fields};
-use crate::path::{Action, Page, matches, names};
+use crate::path::{Action, Endpoint, Page, Params, READ, path_of};
 use crate::read::{needed, read_body, read_texts};
-use crate::reply::{Fault, Kind, Reply, shown};
+use crate::reply::{Fault, Kind, Reply, away, redirect, shown};
 
 const X_INERTIA: HeaderName = HeaderName::from_static("x-inertia");
 const X_INERTIA_LOCATION: HeaderName = HeaderName::from_static("x-inertia-location");
@@ -40,9 +39,6 @@ pub trait App: Clone + Send + Sync + 'static {
     /// The HTML of a first load. `page` is the JSON of the page, for a `<script>`: it has no `<`.
     fn document(&self, page: &str) -> String;
 
-    /// Runs before each page and each action. `Err` is the answer of a request that cannot go on.
-    fn guard(&self, request: &Request) -> impl Future<Output = Result<(), Reply>> + Send;
-
     /// The error page that a visit gets for a [`failure`](crate::failure).
     fn error(
         &self,
@@ -50,6 +46,38 @@ pub trait App: Clone + Send + Sync + 'static {
         status: StatusCode,
         message: String,
     ) -> impl Future<Output = Result<Self::Error, Fault>> + Send;
+}
+
+/// The guard of the pages, the actions and the endpoints that `W` marks. With no `Lets<W>`, they do not compile.
+pub trait Lets<W>: App {
+    /// Who asks: the handler gets it.
+    type Asker: Send;
+
+    /// `Err` is the answer of a request that cannot go on. `params` are those of the path.
+    fn let_in(
+        &self,
+        who: &W,
+        request: &Request,
+        params: &Params,
+    ) -> impl Future<Output = Result<Let<Self::Asker>, Reply>> + Send;
+}
+
+/// A request that can go on.
+pub struct Let<T> {
+    /// Who asks.
+    pub asker: T,
+    /// A parameter of the path that has a main value, and this value. A page then answers with 303 to its link with the
+    /// value. Only a request that the guard let in gets the value.
+    pub main: Option<(&'static str, String)>,
+    /// More headers of the answer.
+    pub headers: HeaderMap,
+}
+
+impl<T> Let<T> {
+    /// Lets `asker` in, with nothing more.
+    pub fn new(asker: T) -> Self {
+        Self { asker, main: None, headers: HeaderMap::new() }
+    }
 }
 
 /// An HTTP request without its body.
@@ -88,51 +116,87 @@ impl Request {
     fn is_visit(&self) -> bool {
         self.header("x-inertia") == Some("true")
     }
+
+    /// Whether the tab of a visit has the version `version` of the web app.
+    fn is_of(&self, version: &str) -> bool {
+        self.header("x-inertia-version") == Some(version)
+    }
 }
 
-type Answer = Pin<Box<dyn Future<Output = Reply> + Send>>;
-/// The handler of a page, with the parameters of its path.
-type Run<A> = Box<dyn FnOnce(A, Request) -> Answer + Send>;
+type Later<T> = Pin<Box<dyn Future<Output = T> + Send>>;
+/// The guard and the handler of a page whose path matches. `Asks::Again` is for the page of a refused action.
+type RunPage<A> = Box<dyn FnOnce(A, Request, Asks) -> Later<Reply> + Send>;
+/// The same for an action. `Err` is the answer to a request that is not one of a page of the app.
+type RunAction<A> = Box<dyn Fn(A, Request, Body) -> Later<Result<Reply, Response>> + Send + Sync>;
+/// The same for an endpoint. `Err` is the answer of the guard.
+type RunEndpoint<A> =
+    Box<dyn FnOnce(A, Request, extract::Request) -> Later<Result<Response, Reply>> + Send>;
+/// Gives what runs for a path that matches.
+type Find<R> = Box<dyn Fn(&str) -> Option<R> + Send + Sync>;
 
-/// A page of the web app: gives its handler for a path that matches.
-type Shown<A> = Box<dyn Fn(&str) -> Option<Run<A>> + Send + Sync>;
+/// Why a page runs.
+#[derive(Clone, Copy, PartialEq)]
+enum Asks {
+    /// The browser asks for its URL.
+    Url,
+    /// An action shows it with the errors of a form: at the URL that the action gave.
+    Again,
+}
 
-/// The handler of a page of a table of handlers: [`page_handler`] makes it.
-pub type PageHandler<A, P, S, T> = Box<
-    dyn Fn(A, Request, P, S) -> Pin<Box<dyn Future<Output = Result<T, Reply>> + Send>>
-        + Send
-        + Sync,
->;
+enum Row<A> {
+    Page(Find<RunPage<A>>),
+    Action(&'static str, RunAction<A>),
+    Endpoint(&'static [Method], Find<RunEndpoint<A>>),
+}
 
-/// The handler of an action of a table of handlers: [`action_handler`] makes it.
-pub type ActionHandler<A, B> = Box<
-    dyn Fn(A, Request, B) -> Pin<Box<dyn Future<Output = Result<Reply, Reply>> + Send>>
-        + Send
-        + Sync,
->;
+/// The handler of a page for the asker `K`: [`page_handler`] makes it.
+pub type PageHandler<A, K, P, S, T> =
+    Arc<dyn Fn(A, K, Request, P, S) -> Later<Result<T, Reply>> + Send + Sync>;
 
-/// The handler of a page, for a table.
-pub fn page_handler<A, P, S, T, F, R>(handler: F) -> PageHandler<A, P, S, T>
+/// The handler of an action for the asker `K`: [`action_handler`] makes it.
+pub type ActionHandler<A, K, B> =
+    Arc<dyn Fn(A, K, Request, B) -> Later<Result<Reply, Reply>> + Send + Sync>;
+
+/// The handler of an endpoint for the asker `K`: [`endpoint_handler`] makes it.
+pub type EndpointHandler<A, K, P> =
+    Arc<dyn Fn(A, K, extract::Request, P) -> Later<Response> + Send + Sync>;
+
+/// The handler of a page. It gets the app, who asks, the request, and the parameters of the path and of the query.
+pub fn page_handler<A, K, P, S, T, F, R>(handler: F) -> PageHandler<A, K, P, S, T>
 where
-    F: Fn(A, Request, P, S) -> R + Send + Sync + 'static,
+    F: Fn(A, K, Request, P, S) -> R + Send + Sync + 'static,
     R: Future<Output = Result<T, Reply>> + Send + 'static,
 {
-    Box::new(move |app, request, params, search| Box::pin(handler(app, request, params, search)))
+    Arc::new(move |app, asker, request, params, search| {
+        Box::pin(handler(app, asker, request, params, search))
+    })
 }
 
-/// The handler of an action, for a table.
-pub fn action_handler<A, B, F, R>(handler: F) -> ActionHandler<A, B>
+/// The handler of an action. It gets the app, who asks, the request and the body.
+pub fn action_handler<A, K, B, F, R>(handler: F) -> ActionHandler<A, K, B>
 where
-    F: Fn(A, Request, B) -> R + Send + Sync + 'static,
+    F: Fn(A, K, Request, B) -> R + Send + Sync + 'static,
     R: Future<Output = Result<Reply, Reply>> + Send + 'static,
 {
-    Box::new(move |app, request, body| Box::pin(handler(app, request, body)))
+    Arc::new(move |app, asker, request, body| Box::pin(handler(app, asker, request, body)))
 }
 
-/// The pages and the actions of a web app, with their handlers.
+/// The handler of an endpoint. It gets the app, who asks, the HTTP request and the parameters of the path.
+pub fn endpoint_handler<A, K, P, F, R>(handler: F) -> EndpointHandler<A, K, P>
+where
+    F: Fn(A, K, extract::Request, P) -> R + Send + Sync + 'static,
+    R: Future<Output: IntoResponse> + Send + 'static,
+{
+    Arc::new(move |app, asker, request, params| {
+        let answer = handler(app, asker, request, params);
+        Box::pin(async move { answer.await.into_response() })
+    })
+}
+
+/// The pages, the actions and the endpoints of one origin, with their handlers. When a path matches two of them, the
+/// first one counts.
 pub struct Inertia<A> {
-    pages: Vec<Shown<A>>,
-    actions: HashMap<&'static str, Box<dyn Fn(A, Request, Value) -> Answer + Send + Sync>>,
+    rows: Vec<Row<A>>,
 }
 
 impl<A: App> Default for Inertia<A> {
@@ -142,53 +206,67 @@ impl<A: App> Default for Inertia<A> {
 }
 
 impl<A: App> Inertia<A> {
-    /// A web app with no pages and no actions.
+    /// An origin with no paths.
     #[must_use]
-    pub fn new() -> Self {
-        Self { pages: Vec::new(), actions: HashMap::new() }
+    pub const fn new() -> Self {
+        Self { rows: Vec::new() }
     }
 
-    /// Adds `page`. When a path matches two pages, the first one counts.
+    /// Adds `page`.
     ///
     /// # Panics
     ///
     /// When the fields of `P` are not the parameters of the path, or when `P` or `S` has a field of a type
     /// that a link cannot have.
     #[must_use]
-    pub fn page<P, S, T, F, R>(mut self, page: Page<P, S, T>, handler: F) -> Self
+    pub fn page<P, S, T, W>(
+        mut self,
+        page: Page<P, S, T, W>,
+        handler: PageHandler<A, A::Asker, P, S, T>,
+    ) -> Self
     where
+        A: Lets<W>,
         P: DeserializeOwned + Send + 'static,
         S: DeserializeOwned + Send + 'static,
         T: Props + 'static,
-        F: Fn(A, Request, P, S) -> R + Send + Sync + 'static,
-        R: Future<Output = Result<T, Reply>> + Send + 'static,
+        W: Send + Sync + 'static,
     {
-        let path = page.path;
-        let (mut fields, mut params) = (needed::<P>(), names(path));
-        fields.sort();
-        params.sort_unstable();
-        assert_eq!(fields, params, "the parameters of {path} are the fields of its type");
+        page.path.check();
         needed::<S>();
-        let handler = Arc::new(handler);
-        let run = move |pathname: &str| -> Option<Run<A>> {
-            let texts =
-                matches(path, pathname)?.into_iter().map(|(name, text)| (name.to_owned(), text));
-            let params = read_texts::<P>(texts).ok()?;
-            let handler = handler.clone();
-            Some(Box::new(move |app, request| {
+        let page = Arc::new(page);
+        let find = move |pathname: &str| -> Option<RunPage<A>> {
+            let (params, read) = page.path.find(pathname)?;
+            let (page, handler) = (page.clone(), handler.clone());
+            Some(Box::new(move |app, request, asks| {
                 Box::pin(async move {
+                    let entered = match app.let_in(&page.who, &request, &params).await {
+                        Ok(entered) => entered,
+                        Err(refusal) => return refusal,
+                    };
+                    let Let { asker, main, headers } = entered;
+                    // After the guard: before it, an old name of a thing (an old address of a project, for example)
+                    // would tell its main name to a person who must not know it.
+                    if asks == Asks::Url
+                        && let Some((name, value)) = main
+                    {
+                        let path = path_of(page.path.pattern, &params.with(name, value));
+                        let query = request.url.query().map(|query| format!("?{query}"));
+                        return redirect(path + &query.unwrap_or_default()).with(headers);
+                    }
+                    if asks == Asks::Url && request.is_visit() && !request.is_of(app.version()) {
+                        return away(request.url.as_str(), headers);
+                    }
                     let search = match read_texts(request.url.query_pairs().into_owned()) {
                         Ok(search) => search,
-                        Err(message) => return Reply(Kind::Refused(message)),
+                        Err(message) => return Kind::Refused(message).reply().with(headers),
                     };
                     let url = request.path();
-                    handler(app, request, params, search)
-                        .await
-                        .map_or_else(|reply| reply, |props| shown(&props, url))
+                    let props = handler(app, asker, request, read, search).await;
+                    props.map_or_else(|reply| reply, |props| shown(&props, url)).with(headers)
                 })
             }))
         };
-        self.pages.push(Box::new(run));
+        self.rows.push(Row::Page(Box::new(find)));
         self
     }
 
@@ -198,28 +276,89 @@ impl<A: App> Inertia<A> {
     ///
     /// When `B` has a field of a type that a body cannot have.
     #[must_use]
-    pub fn action<B, F, R>(mut self, action: Action<B>, handler: F) -> Self
+    pub fn action<B, W>(
+        mut self,
+        action: Action<B, W>,
+        handler: ActionHandler<A, A::Asker, B>,
+    ) -> Self
     where
+        A: Lets<W>,
         B: DeserializeOwned + Send + 'static,
-        F: Fn(A, Request, B) -> R + Send + Sync + 'static,
-        R: Future<Output = Result<Reply, Reply>> + Send + 'static,
+        W: Send + Sync + 'static,
     {
         needed::<B>();
-        let run = move |app, request, body: Value| -> Answer {
-            match read_body(&body) {
-                Ok(body) => {
-                    let reply = handler(app, request, body);
-                    Box::pin(async move { reply.await.unwrap_or_else(|reply| reply) })
+        let who = Arc::new(action.who);
+        let run = move |app: A, request: Request, body: Body| -> Later<Result<Reply, Response>> {
+            let (who, handler) = (who.clone(), handler.clone());
+            Box::pin(async move {
+                let Let { asker, headers, .. } =
+                    match app.let_in(&who, &request, &Params::none()).await {
+                        Ok(entered) => entered,
+                        Err(refusal) => return Ok(refusal),
+                    };
+                if request.header(ORIGIN.as_str())
+                    != Some(&app.url().origin().ascii_serialization())
+                {
+                    return Err(StatusCode::FORBIDDEN.into_response());
                 }
-                Err(message) => Box::pin(async { Reply(Kind::Refused(message)) }),
-            }
+                // axum refuses a body over 2 MB.
+                let bytes = Bytes::from_request(extract::Request::new(body), &()).await;
+                let bytes = bytes.map_err(IntoResponse::into_response)?;
+                let json: &[u8] = if bytes.is_empty() { b"{}" } else { &bytes };
+                let body = serde_json::from_slice(json).map_err(|error| error.to_string());
+                let reply = match body.and_then(|body: Value| read_body(&body)) {
+                    Ok(body) => {
+                        handler(app, asker, request, body).await.unwrap_or_else(|reply| reply)
+                    }
+                    Err(message) => Kind::Refused(message).reply(),
+                };
+                Ok(reply.with(headers))
+            })
         };
-        self.actions.insert(action.path, Box::new(run));
+        self.rows.push(Row::Action(action.path, Box::new(run)));
         self
     }
 
-    /// The answer of the page or the action at the path of `request`, or `None` when it is no path of the
-    /// web app.
+    /// Adds `endpoint`.
+    ///
+    /// # Panics
+    ///
+    /// When the fields of `P` are not the parameters of the path, or have a type that a link cannot have.
+    #[must_use]
+    pub fn endpoint<P, W>(
+        mut self,
+        endpoint: Endpoint<P, W>,
+        handler: EndpointHandler<A, A::Asker, P>,
+    ) -> Self
+    where
+        A: Lets<W>,
+        P: DeserializeOwned + Send + 'static,
+        W: Send + Sync + 'static,
+    {
+        endpoint.path.check();
+        let methods = endpoint.methods;
+        let endpoint = Arc::new(endpoint);
+        let find = move |pathname: &str| -> Option<RunEndpoint<A>> {
+            let (params, read) = endpoint.path.find(pathname)?;
+            let (endpoint, handler) = (endpoint.clone(), handler.clone());
+            Some(Box::new(move |app, asked, mut request| {
+                Box::pin(async move {
+                    let Let { asker, headers, .. } =
+                        app.let_in(&endpoint.who, &asked, &params).await?;
+                    if endpoint.most() == 0 {
+                        *request.body_mut() = Body::empty();
+                    }
+                    let mut answer = handler(app, asker, request, read).await;
+                    answer.headers_mut().extend(headers);
+                    Ok(answer)
+                })
+            }))
+        };
+        self.rows.push(Row::Endpoint(methods, Box::new(find)));
+        self
+    }
+
+    /// The answer of the page, the action or the endpoint at the path of `request`. `None`: the path is of none of them.
     ///
     /// # Errors
     ///
@@ -227,51 +366,50 @@ impl<A: App> Inertia<A> {
     pub async fn fetch(
         &self,
         app: &A,
-        request: &Request,
-        body: Body,
+        request: extract::Request,
     ) -> Result<Option<Response>, Fault> {
-        let pathname = request.url.path();
-        let reply = if let Some(action) = self.actions.get(pathname) {
-            if let Err(reply) = app.guard(request).await {
-                return self.reply(app, request, reply).await.map(Some);
-            }
-            if request.method != Method::POST {
-                return Ok(Some(StatusCode::METHOD_NOT_ALLOWED.into_response()));
-            }
-            if request.header(ORIGIN.as_str()) != Some(&app.url().origin().ascii_serialization()) {
-                return Ok(Some(StatusCode::FORBIDDEN.into_response()));
-            }
-            // axum refuses a body over 2 MB.
-            let bytes = match Bytes::from_request(axum::extract::Request::new(body), &()).await {
-                Ok(bytes) => bytes,
-                Err(refused) => return Ok(Some(refused.into_response())),
+        let (parts, body) = request.into_parts();
+        let asked = Request::new(app, &parts);
+        let pathname = parts.uri.path();
+        for row in &self.rows {
+            let reply = match row {
+                Row::Page(find) => {
+                    let Some(run) = find(pathname) else { continue };
+                    if !READ.contains(&parts.method) {
+                        return not_allowed(READ).map(Some);
+                    }
+                    run(app.clone(), asked.clone(), Asks::Url).await
+                }
+                Row::Action(path, run) => {
+                    if *path != pathname {
+                        continue;
+                    }
+                    if parts.method != Method::POST {
+                        return not_allowed(&[Method::POST]).map(Some);
+                    }
+                    match run(app.clone(), asked.clone(), body).await {
+                        Ok(Reply { kind: Kind::Again { href, errors }, .. }) => {
+                            self.again(app, &asked, &href, errors).await
+                        }
+                        Ok(reply) => reply,
+                        Err(answer) => return Ok(Some(answer)),
+                    }
+                }
+                Row::Endpoint(methods, find) => {
+                    let Some(run) = find(pathname) else { continue };
+                    if !methods.is_empty() && !methods.contains(&parts.method) {
+                        return not_allowed(methods).map(Some);
+                    }
+                    let request = extract::Request::from_parts(parts, body);
+                    match run(app.clone(), asked.clone(), request).await {
+                        Ok(answer) => return Ok(Some(answer)),
+                        Err(refusal) => refusal,
+                    }
+                }
             };
-            let json: &[u8] = if bytes.is_empty() { b"{}" } else { &bytes };
-            match serde_json::from_slice(json) {
-                Ok(body) => match action(app.clone(), request.clone(), body).await.0 {
-                    Kind::Again { href, errors } => self.again(app, request, &href, errors).await,
-                    reply => Reply(reply),
-                },
-                Err(error) => Reply(Kind::Refused(error.to_string())),
-            }
-        } else if let Some(run) = self.pages.iter().find_map(|page| page(pathname)) {
-            if let Err(reply) = app.guard(request).await {
-                return self.reply(app, request, reply).await.map(Some);
-            }
-            if request.method != Method::GET && request.method != Method::HEAD {
-                return Ok(Some(StatusCode::METHOD_NOT_ALLOWED.into_response()));
-            }
-            if request.is_visit() && request.header("x-inertia-version") != Some(app.version()) {
-                let location = HeaderValue::from_str(request.url.as_str())?;
-                return Ok(Some(
-                    (StatusCode::CONFLICT, [(X_INERTIA_LOCATION, location)]).into_response(),
-                ));
-            }
-            run(app.clone(), request.clone()).await
-        } else {
-            return Ok(None);
-        };
-        self.reply(app, request, reply).await.map(Some)
+            return answer(app, &asked, reply).await.map(Some);
+        }
+        Ok(None)
     }
 
     /// The page at `href` with `errors`, for the visit `request` of an action.
@@ -280,58 +418,67 @@ impl<A: App> Inertia<A> {
             Ok(url) => url,
             Err(error) => return error.into(),
         };
-        let Some(run) = self.pages.iter().find_map(|page| page(url.path())) else {
-            return Reply(Kind::Refused(format!("{href} is no page")));
+        let run = self.rows.iter().find_map(|row| match row {
+            Row::Page(find) => find(url.path()),
+            Row::Action(..) | Row::Endpoint(..) => None,
+        });
+        let Some(run) = run else {
+            return Kind::Refused(format!("{href} is no page")).reply();
         };
         let request = Request { method: Method::GET, url, headers: request.headers.clone() };
-        match run(app.clone(), request).await.0 {
-            Kind::Page { component, mut props, url, headers } => {
-                props.0.push(("errors".into(), errors));
-                Reply(Kind::Page { component, props, url, headers })
-            }
-            reply => Reply(reply),
+        let mut reply = run(app.clone(), request, Asks::Again).await;
+        if let Kind::Page { props, .. } = &mut reply.kind {
+            props.0.push(("errors".into(), errors));
         }
+        reply
     }
+}
 
-    /// The answer of `reply` to `request`: [`failure`](crate::failure) for a path that `fetch` does not
-    /// know, or [`page_here`](crate::page_here) for a page that has no path in the declaration.
-    ///
-    /// # Errors
-    ///
-    /// The error of Rust that `reply` is, or that the error page gave.
-    pub async fn reply(&self, app: &A, request: &Request, reply: Reply) -> Result<Response, Fault> {
-        match reply.0 {
-            Kind::Redirect(href) => {
-                Ok((StatusCode::SEE_OTHER, [(LOCATION, HeaderValue::from_str(&href)?)])
-                    .into_response())
-            }
-            Kind::Away { url, headers } => {
-                let (status, name) = if request.is_visit() {
-                    (StatusCode::CONFLICT, X_INERTIA_LOCATION)
-                } else {
-                    (StatusCode::FOUND, LOCATION)
-                };
-                Ok((status, headers, [(name, HeaderValue::from_str(&url)?)]).into_response())
-            }
-            Kind::Failure { status, message } if request.is_visit() => {
-                let props = fields(&app.error(request, status, message).await?)?;
-                show(app, request, status, A::Error::COMPONENT, props, &request.path())
-            }
-            Kind::Failure { status, message } => {
-                Ok((status, [(CONTENT_TYPE, TEXT)], message).into_response())
-            }
-            Kind::Refused(message) => {
-                Ok((StatusCode::BAD_REQUEST, [(CONTENT_TYPE, TEXT)], message).into_response())
-            }
-            // Only an action gives it, and `fetch` makes its page.
-            Kind::Again { .. } => Err("only an action shows a page again".into()),
-            Kind::Page { component, props, url, headers } => {
-                let page = show(app, request, StatusCode::OK, component, props, &url)?;
-                Ok((headers, page).into_response())
-            }
-            Kind::Fault(fault) => Err(fault),
+/// 405, with the methods that the path has.
+fn not_allowed(methods: &[Method]) -> Result<Response, Fault> {
+    let methods: Vec<_> = methods.iter().map(Method::as_str).collect();
+    let allow = [(ALLOW, HeaderValue::from_str(&methods.join(","))?)];
+    Ok((StatusCode::METHOD_NOT_ALLOWED, allow).into_response())
+}
+
+/// The answer of `reply` to `request`, for an endpoint that answers with a page or with a failure of the web app.
+///
+/// # Errors
+///
+/// The error of Rust that `reply` is, or that the error page gave.
+pub async fn answer<A: App>(app: &A, request: &Request, reply: Reply) -> Result<Response, Fault> {
+    let Reply { kind, headers } = reply;
+    let mut answer = match kind {
+        Kind::Redirect(href) => {
+            (StatusCode::SEE_OTHER, [(LOCATION, HeaderValue::from_str(&href)?)]).into_response()
         }
-    }
+        Kind::Away(url) => {
+            let (status, name) = if request.is_visit() {
+                (StatusCode::CONFLICT, X_INERTIA_LOCATION)
+            } else {
+                (StatusCode::FOUND, LOCATION)
+            };
+            (status, [(name, HeaderValue::from_str(&url)?)]).into_response()
+        }
+        Kind::Failure { status, message } if request.is_visit() => {
+            let props = fields(&app.error(request, status, message).await?)?;
+            show(app, request, status, A::Error::COMPONENT, props, &request.path())?
+        }
+        Kind::Failure { status, message } => {
+            (status, [(CONTENT_TYPE, TEXT)], message).into_response()
+        }
+        Kind::Refused(message) => {
+            (StatusCode::BAD_REQUEST, [(CONTENT_TYPE, TEXT)], message).into_response()
+        }
+        // Only an action gives it, and `fetch` makes its page.
+        Kind::Again { .. } => return Err("only an action shows a page again".into()),
+        Kind::Page { component, props, url } => {
+            show(app, request, StatusCode::OK, component, props, &url)?
+        }
+        Kind::Fault(fault) => return Err(fault),
+    };
+    answer.headers_mut().extend(headers);
+    Ok(answer)
 }
 
 /// The page as JSON for a visit, and in the HTML document for a first load.

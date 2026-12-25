@@ -9,22 +9,23 @@ use super::view::{Project, View, missing};
 
 pub async fn root(
     app: WebApp,
+    view: View,
     request: Request,
     path: ProjectPath,
     (): (),
 ) -> Result<CodeProps, Reply> {
     let path = CodePath { address: path.address, path: String::new() };
-    folder(app, request, path, ()).await
+    folder(app, view, request, path, ()).await
 }
 
 /// A folder at a ref.
 pub async fn folder(
-    app: WebApp,
-    request: Request,
+    _: WebApp,
+    view: View,
+    _: Request,
     path: CodePath,
     (): (),
 ) -> Result<CodeProps, Reply> {
-    let view = View::of(&app, &request).await?;
     let project = view.project(&path.address).await?;
     let (at, path) = split(&project, &path.path);
     let location = location(&project, at, path, None);
@@ -34,12 +35,12 @@ pub async fn folder(
 
 /// A file at a ref.
 pub async fn file(
-    app: WebApp,
-    request: Request,
+    _: WebApp,
+    view: View,
+    _: Request,
     path: CodePath,
     (): (),
 ) -> Result<CodeProps, Reply> {
-    let view = View::of(&app, &request).await?;
     let project = view.project(&path.address).await?;
     let (at, file) = split(&project, &path.path);
     if file.is_empty() {

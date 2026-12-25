@@ -6,7 +6,7 @@ import type { Capabilities } from "@beff/diy";
 import { createMockArtifactsTransport, type MockRepoFixture } from "@cloudflare/artifacts/mock";
 
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
-import { ARTIFACTS_API } from "../../../aula-cloud-client/src/artifacts.ts";
+import { ARTIFACTS_API } from "../../../aula-cloud-client/src/generated/contract.ts";
 import type {
   BranchProps,
   BranchesProps,
@@ -1276,6 +1276,8 @@ const typicalBuildDetail = (state: "passed" | "failed" | "running", project: str
     ...row,
     endedTime: state === "running" ? null : "2 min ago",
     errors: state === "failed" ? failed.errors : null,
+    log: `/projects/${project}/builds/${DEMO_FEATURE}/1/log`,
+    rawLog: `/projects/${project}/builds/${DEMO_FEATURE}/1/log.txt`,
     videos: state === "passed" ? [videoLink("intro", "Introducing the video catalog")] : [],
   };
 };
@@ -1333,7 +1335,7 @@ const stepsOfLog = (build: BuildDetail): readonly StepFixture[] => {
     case "failed":
     case "stopped":
       return [...SETUP, ["aula build", 4000, "$ aula build", "loading the repository", "checking 1/1 intro"]];
-    case "passed":
+    default:
       return [
         ...SETUP,
         CHECKED,
@@ -1368,7 +1370,7 @@ export const logHttp =
     const errors = (build.errors ?? "").split("\n").map((text) => ({ at, step: last, text, error: true }));
     const lines = build.errors == null ? steps : [...steps, ...errors];
     // The page asked for the lines after these ones.
-    const more = !String(input).endsWith("after=0");
+    const more = !new Request(input).url.endsWith("after=0");
     return Response.json({ steps: STEP_NAMES, lines: more ? [] : lines, next: 1, until: at } satisfies BuildLog);
   };
 

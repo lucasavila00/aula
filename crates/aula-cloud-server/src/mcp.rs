@@ -9,10 +9,11 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildState, BuildWarnings, Comment, DraftThreads, ProjectComments, Visibility, WarningCount,
+    BuildState, BuildWarnings, Comment, DraftThreads, FilePath, GIT, ProjectComments, Visibility,
+    WarningCount,
 };
 use aula_contract::{BuildWarning, ChangeState};
-use aula_git_server::{CommitId, DraftState, Version};
+use aula_git_server::{CommitId, DraftState, Version, remote};
 use aula_site::catalog;
 use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
@@ -49,8 +50,10 @@ use crate::{builds, card};
 const ADDRESS_RULE: &str =
     "An address has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
 
-/// The service of `/mcp`.
-pub fn service(server: Arc<Server>) -> StreamableHttpService<Tools, NeverSessionManager> {
+pub type Service = StreamableHttpService<Tools, NeverSessionManager>;
+
+/// The MCP server.
+pub fn service(server: Arc<Server>) -> Service {
     let app = &server.settings.app.root;
     // `rmcp` lets an origin with no port match each port.
     let port = app.port_or_known_default().unwrap_or_default();
@@ -854,16 +857,17 @@ impl Tools {
         }
         let token = server.git_token(&project, person.sign_in).await?;
         let app = &server.settings.app.url;
-        let url = format!("{app}/git/{}.git", project.address);
+        let url = remote(app, project.address.as_str());
         let project = project.open(server)?;
         let empty = project.is_none_or(|project| project.refs.branches().next().is_none());
-        let header = format!("http.{app}/git/.extraHeader");
+        let git = GIT.href(&FilePath { path: String::new() });
+        let header = format!("http.{app}{git}.extraHeader");
         let authorization = double_quote(&format!("Authorization: Bearer {token}"));
         // A person has no name here: git needs one, so it gets the email.
         let email = double_quote(&person.email);
         let mut text = format!(
             "Git URL: {url}\n\
-             Clone it with the write token in the Authorization header for the app's /git/ paths only (the token works for one hour):\n\
+             Clone it with the write token in the Authorization header for the app's {git} paths only (the token works for one hour):\n\
              git clone -c {header}={authorization} -c user.name={email} -c user.email={email} {url}\n"
         );
         if empty {

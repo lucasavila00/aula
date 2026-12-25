@@ -6,19 +6,19 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildRow, BuildState, Check, DraftState, Info, InfoVoices, ProjectHead, ProjectPath, Squashed,
-    TabChapter, TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarUp, Video,
-    VideoLink, Visibility,
+    BuildRow, BuildState, COMMIT_VIDEO, Check, CommitVideoPath, DraftState, Info, InfoVoices,
+    LOGIN, MCP, ProjectHead, ProjectPath, STILL, Squashed, StillPath, TabChapter, TabVideo,
+    TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarUp, VIDEO, Video, VideoLink, VideoPath,
+    VideoQuery, Visibility,
 };
 use aula_contract::BuildVideo;
 use aula_git_server::{CommitId, Refs, Repository, Version};
-use aula_inertia::{Reply, Request, failure};
+use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 use chrono::{DateTime, SecondsFormat, Utc};
 
 use super::drafts::state_of;
 use super::projects::head_of;
-use super::{COMPONENT, WebApp};
 use crate::answer::Failure;
 use crate::projects::{Address, Closed, ProjectId, ProjectRow, Unarchived};
 use crate::records::{Build, current};
@@ -45,6 +45,11 @@ pub fn missing(message: impl Into<String>) -> Reply {
 /// The path of the pages of a project, at its main address.
 pub fn path_of(address: &Address) -> ProjectPath {
     ProjectPath { address: address.to_string() }
+}
+
+/// The link of the home page.
+pub fn home() -> String {
+    aula_cloud_contract::VIDEOS.href(&(), &())
 }
 
 /// The link of a project.
@@ -141,7 +146,7 @@ impl Project {
 fn bar_of(server: &Server, person: Option<&Person>, up: Option<TopBarUp>) -> TopBarData {
     let web_app = &server.web_app;
     TopBarData {
-        home: "/",
+        home: home(),
         up,
         draft: None,
         user: person.map(|person| person.email.clone()),
@@ -157,17 +162,14 @@ fn bar_of(server: &Server, person: Option<&Person>, up: Option<TopBarUp>) -> Top
                 href: format!("https://github.com/lucasavila00/aula/commit/{}", web_app.commit),
             },
         },
-        sign_in: SIGN_IN,
+        sign_in: LOGIN.href(&()),
     }
 }
 
 /// The top bar of a page below the list of the projects: a tab of a project, or an error.
 pub fn bar_below_projects(server: &Server, person: &Person) -> TopBarData {
-    bar_of(server, Some(person), Some(TopBarUp { project: None, href: "/".to_owned() }))
+    bar_of(server, Some(person), Some(TopBarUp { project: None, href: home() }))
 }
-
-/// The path of the sign-in. After it, the browser goes to the home page, or to the path in `next`.
-pub const SIGN_IN: &str = "/login";
 
 /// The top bar of a page for anyone: it names nothing of the install.
 pub fn bar_of_stranger(server: &Server) -> TopBarData {
@@ -175,11 +177,6 @@ pub fn bar_of_stranger(server: &Server) -> TopBarData {
 }
 
 impl View {
-    /// The view of the person who asks.
-    pub async fn of(app: &WebApp, request: &Request) -> Result<Self, Reply> {
-        Ok(Self { server: app.server.clone(), person: app.person(request).await? })
-    }
-
     /// The project that `address` opens, for a page, or the answer when the person can read none there.
     pub async fn project(&self, address: &str) -> Result<Project, Reply> {
         let row = self.server.readable(address, self.person.in_web_app()).await?.ok();
@@ -220,7 +217,7 @@ impl View {
 
     /// The URL of the MCP server of the app.
     pub fn connector(&self) -> String {
-        format!("{}/mcp", self.server.settings.app.url)
+        format!("{}{}", self.server.settings.app.url, MCP.href(&()))
     }
 
     /// The head of a tab of a project.
@@ -344,9 +341,7 @@ impl Server {
 
     /// The link of a video: of a commit, or of `main` when `commit` is `None`.
     pub fn video_link(&self, address: &Address, commit: Option<&str>, video: &str) -> String {
-        let app = &self.settings.app.url;
-        let commit = commit.map(|commit| format!("@{commit}/")).unwrap_or_default();
-        format!("{app}/r/{address}/{commit}{video}/")
+        format!("{}{}", self.settings.app.url, video_href(address, commit, video))
     }
 
     /// `videos` of a site of the project at `address`, with the links of its commit, or of `main` when `commit`
@@ -425,9 +420,20 @@ fn no_video(build: &Build, video: &str) -> io::Error {
 
 /// The URL of the thumbnail of a video.
 pub fn still_url(address: &Address, video: &BuildVideo) -> String {
-    let name = video.thumbnail.as_deref().unwrap_or_default();
-    let name = percent_encoding::utf8_percent_encode(name, COMPONENT);
-    format!("/stills/{address}/{name}")
+    let name = video.thumbnail.clone().unwrap_or_default();
+    STILL.href(&StillPath { address: address.to_string(), name })
+}
+
+/// The path of the page of a video: of a commit, or of `main` when `commit` is `None`.
+pub fn video_href(address: &Address, commit: Option<&str>, video: &str) -> String {
+    let (address, video, query) = (address.to_string(), video.to_owned(), VideoQuery { at: None });
+    match commit {
+        Some(commit) => {
+            let commit = commit.to_owned();
+            COMMIT_VIDEO.href(&CommitVideoPath { address, commit, video }, &query)
+        }
+        None => VIDEO.href(&VideoPath { address, video }, &query),
+    }
 }
 
 /// The video link `link` that starts at the sentence `number` of the chapter `chapter`, or at the start of the

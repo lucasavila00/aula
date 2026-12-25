@@ -31,6 +31,7 @@ import { useRef } from "react";
 import { Icon } from "aula-ui/icon";
 
 import { PAGE_PART } from "../focus.ts";
+import { SLIDES, SLIDES_BUTTONS, SLIDES_FRAME, SLIDES_PLACE } from "../layout.ts";
 import { type SlideRef, slideRefs } from "../slide-list.ts";
 
 import { waitText } from "../view.ts";
@@ -88,11 +89,9 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
   const beforeChapter = groupChapters.filter((chapter) => chapter < current.chapter).at(-1);
   const afterChapter = groupChapters.find((chapter) => chapter > current.chapter);
   return (
-    <div
-      className={`max-medium:portrait:sticky max-medium:portrait:top-0 max-medium:portrait:z-5 max-wide:bg-kumo-base medium:mx-auto medium:w-(--aula-column) wide:col-start-1 wide:row-start-1 wide:self-center ${PAGE_PART}`}
-    >
+    <div className={`${SLIDES_PLACE} ${PAGE_PART}`}>
       <section
-        className="slides mx-auto flex w-full flex-col gap-3 columns:max-w-[calc((100dvh_-_88px)*var(--aula-ratio,16/9))]"
+        className={`slides ${SLIDES}`}
         aria-label={shell.strings.views.slides}
         data-slide={current.id}
         data-settled={settled ?? ""}
@@ -108,10 +107,7 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
           step(dx < 0 ? 1 : -1);
         }}
       >
-        <div
-          className="slides-frame relative aspect-video w-full touch-none overflow-hidden bg-stage medium:rounded-lg"
-          aria-busy={waiting == null ? undefined : true}
-        >
+        <div className={`slides-frame ${SLIDES_FRAME}`} aria-busy={waiting == null ? undefined : true}>
           <canvas
             ref={canvas}
             role="img"
@@ -141,7 +137,7 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
         {embed ? (
           <p className="embed-note m-0 text-kumo-subtle max-medium:px-4">{shell.strings.slides.embedNote}</p>
         ) : null}
-        <div className="slides-controls flex items-center gap-2 max-medium:px-4 max-medium:pb-3">
+        <div className={`slides-controls ${SLIDES_BUTTONS}`}>
           <Button
             variant="secondary"
             shape="square"

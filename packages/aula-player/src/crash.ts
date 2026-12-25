@@ -33,7 +33,9 @@ export function showCrash(document: Document, crash: Crash, actions: CrashAction
   // A box with no box of its own (`contents`): the screen lays out in the body, as before.
   const box = document.createElement("div");
   box.className = "contents";
-  document.body.replaceChildren(box);
+  // The stylesheet is at the end of the body (vite.ts): it stays.
+  for (const part of document.body.querySelectorAll(":scope > :not(link)")) part.remove();
+  document.body.prepend(box);
   const root = createRoot(box);
   const paint = (): void => {
     flushSync(() => {

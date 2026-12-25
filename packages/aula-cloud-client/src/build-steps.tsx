@@ -3,11 +3,18 @@
 // step that failed is open at its error.
 import type { Capabilities } from "@beff/diy";
 import { Button, Collapsible, LayerCard, LinkButton, Loader } from "@cloudflare/kumo";
-import { Icon } from "aula-ui/icon";
+import {
+  ArrowDownIcon,
+  CheckCircleIcon,
+  CircleDashedIcon,
+  MinusCircleIcon,
+  StopCircleIcon,
+  XCircleIcon,
+} from "@phosphor-icons/react";
 import { useState, useSyncExternalStore } from "react";
 
-import { type LogStep, logStore, type NumberedLine, plainLog, stepsOf } from "./build-log.ts";
-import type { CloudInertiaCapability, HttpCapability } from "./capabilities.ts";
+import { type LogStep, logStore, type NumberedLine, stepsOf } from "./build-log.ts";
+import type { HttpCapability } from "./capabilities.ts";
 import { type EndFollower, endFollower } from "./follow-end.ts";
 import type { BuildDetail } from "./generated/contract.ts";
 import { duration } from "./page-texts.ts";
@@ -19,29 +26,24 @@ const LINES = 1000;
 
 type StepState = "passed" | "running" | "failed" | "stopped" | "waiting" | "skipped";
 
-/** The state of the last step that started. Each step before it passed. */
-const lastState = ({ state }: BuildDetail): StepState => {
-  switch (state) {
-    case "accepted":
-    case "queued":
-    case "running":
-      return "running";
-    case "refused":
-      return "stopped";
-    case "failed":
-    case "stopped":
-    case "passed":
-      return state;
-  }
+/** The state of the last step that started, by the state of its build. Each step before it passed. */
+const LAST: Readonly<Record<BuildDetail["state"], StepState>> = {
+  accepted: "running",
+  queued: "running",
+  running: "running",
+  passed: "passed",
+  failed: "failed",
+  stopped: "stopped",
+  refused: "stopped",
 };
 
 const MARK: Readonly<Record<StepState, React.ReactNode>> = {
-  passed: <Icon name="check-circle-fill" className="text-kumo-success" />,
-  running: <Loader size={16} className="text-kumo-warning" />,
-  failed: <Icon name="x-circle-fill" className="text-kumo-danger" />,
-  stopped: <Icon name="stop-circle-fill" className="text-kumo-subtle" />,
-  waiting: <Icon name="circle-dashed" className="text-kumo-subtle" />,
-  skipped: <Icon name="minus-circle" className="text-kumo-subtle" />,
+  passed: <CheckCircleIcon size={16} weight="fill" className="flex-none text-kumo-success" />,
+  running: <Loader size={16} className="flex-none text-kumo-warning" />,
+  failed: <XCircleIcon size={16} weight="fill" className="flex-none text-kumo-danger" />,
+  stopped: <StopCircleIcon size={16} weight="fill" className="flex-none text-kumo-subtle" />,
+  waiting: <CircleDashedIcon size={16} className="flex-none text-kumo-subtle" />,
+  skipped: <MinusCircleIcon size={16} className="flex-none text-kumo-subtle" />,
 };
 
 /** The look of a line: an error, the command of the step, or an output. */
@@ -126,19 +128,18 @@ export function BuildSteps({
   build,
   active,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability | HttpCapability>;
+  readonly capabilities: Capabilities<HttpCapability>;
   readonly build: BuildDetail;
   readonly active: boolean;
 }) {
-  const path = { address: build.address, commit: build.commit, n: build.n };
-  const [log] = useState(() => logStore(capabilities, path));
+  const [log] = useState(() => logStore(capabilities, build.log));
   const [end] = useState(endFollower);
   const lost = useSyncExternalStore(end.subscribe, end.lost);
   const steps = stepsOf(useSyncExternalStore(log.subscribe, log.shown));
   const last = steps.findLastIndex(({ ms }) => ms != null);
   const stateAt = (at: number): StepState => {
     if (at < last) return "passed";
-    if (at === last) return lastState(build);
+    if (at === last) return LAST[build.state];
     return active ? "waiting" : "skipped";
   };
   return (
@@ -150,13 +151,7 @@ export function BuildSteps({
           <LayerCard className="overflow-clip">
             <LayerCard.Secondary className="flex items-center gap-2">
               <h2 className="m-0 flex-1 text-[14px] leading-5 font-medium text-kumo-strong">Steps</h2>
-              <LinkButton
-                variant="ghost"
-                size="sm"
-                className="-my-1.5 -mr-2"
-                href={plainLog(capabilities, path)}
-                target="_blank"
-              >
+              <LinkButton variant="ghost" size="sm" className="-my-1.5 -mr-2" href={build.rawLog} target="_blank">
                 Raw log
               </LinkButton>
             </LayerCard.Secondary>
@@ -173,7 +168,7 @@ export function BuildSteps({
                     variant="primary"
                     size="sm"
                     className="pointer-events-auto shadow-lg"
-                    icon={<Icon name="arrow-down" />}
+                    icon={<ArrowDownIcon size={14} />}
                     onClick={end.follow}
                   >
                     Follow the log

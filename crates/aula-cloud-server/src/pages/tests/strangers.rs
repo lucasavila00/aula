@@ -9,7 +9,7 @@ use super::*;
 
 const APP: &str = "app.test";
 const MEDIA: &str = "media.test";
-const STILL: &str = "bonds-0123456789abcdef.png";
+pub const STILL: &str = "bonds-0123456789abcdef.png";
 /// What an answer for a stranger who has the key of `bonds` never has: the id and the title of the other video.
 const OTHER: [&str; 2] = ["loans", "How loans work"];
 /// The files of a video in the times `a1`, by the end of their names.
@@ -23,7 +23,7 @@ pub fn files_of(times: &[&str]) -> Vec<String> {
     names.filter(|name| name != "b2-thumbnail").collect()
 }
 
-/// The one action that a stranger can send, when a listed project has a published video.
+/// The one action that a stranger can send. It shows the listed projects.
 const SHOW: &str = "projects/show";
 
 /// An answer to a request.
@@ -35,7 +35,7 @@ pub struct Answer {
 }
 
 impl Answer {
-    fn header(&self, name: &str) -> Option<&str> {
+    pub fn header(&self, name: &str) -> Option<&str> {
         self.headers.get(name).map(|value| value.to_str().unwrap())
     }
 }
@@ -183,7 +183,7 @@ impl Finance {
     }
 
     /// The key of `video`, from the dialog **Share** of a public project.
-    async fn key(&self, video: &str) -> String {
+    pub async fn key(&self, video: &str) -> String {
         let address =
             self.install.server.unarchived_projects().await.unwrap().remove(0).address.clone();
         let (_, props) = self.install.page(&format!("/r/{address}/{video}/")).await;
@@ -217,17 +217,13 @@ impl Finance {
                     .replace("{video}", "bonds")
                     .replace("{playlist}", "money")
                     .replace("{...path}", "videos/index.ts")
-                    .replace("{...link}", "finance/bonds/")
                     .replace("{n}", "1")
             })
             .collect();
         assert!(closed.iter().all(|path| !path.contains('{')), "{closed:?}");
         closed.extend([
-            "/projects".to_owned(),
             "/projects/other".to_owned(),
             "/r/other/bonds/".to_owned(),
-            "/r/finance/".to_owned(),
-            format!("/r/finance/@{main}/bonds/"),
             format!("/r/finance/@{draft}/bonds/"),
             format!("/stills/finance/{STILL}"),
             "/stills/finance/none.png".to_owned(),
@@ -555,8 +551,8 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     for path in finance.closed() {
         install.closed(&path).await;
     }
-    for action in actions() {
-        install.closed_action(&action).await;
+    for action in actions().iter().filter(|action| *action != SHOW) {
+        install.closed_action(action).await;
     }
     // Git, its files, and the MCP server give what they give when the project is private.
     assert_eq!(closed, install.others().await);
@@ -713,11 +709,14 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
 
     // The picture of the published version opens, and that of the draft does not. All else is closed.
     assert_eq!(install.read(&still).await.body, "png");
-    install.closed("/stills/finance/draft-0123456789abcdef.png").await;
+    let none = "/stills/finance/none.png";
+    let missing = install.read(none).await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND);
+    assert_eq!(install.read("/stills/finance/draft-0123456789abcdef.png").await, missing);
     let missing = install.read("/projects/finance/playlists/none").await;
     assert_eq!(missing.status, StatusCode::NOT_FOUND);
     for path in finance.closed() {
-        if !listed.contains(&&*path) {
+        if !listed.contains(&&*path) && path != none {
             install.closed(&path).await;
         }
     }
@@ -811,7 +810,7 @@ async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_vi
     for visibility in ["private", "public-unlisted"] {
         finance.set(visibility).await;
         assert_eq!(install.read("/").await, welcome, "{visibility}");
-        install.closed_action(SHOW).await;
+        assert_eq!(show(json!(null)).await.1["props"]["projects"]["items"], json!([]));
     }
 
     // One project: the data of the page, whole.
@@ -885,7 +884,7 @@ async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_vi
     // With no project again, the first page is back.
     install.sql("UPDATE projects SET visibility = 'private'").await;
     assert_eq!(install.read("/").await, welcome);
-    install.closed_action(SHOW).await;
+    assert_eq!(show(json!(null)).await.1["props"]["projects"]["items"], json!([]));
 }
 
 /// Each signed-in person opens the settings and changes the name and the address. The rest is for an admin.

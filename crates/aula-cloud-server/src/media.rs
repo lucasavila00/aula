@@ -3,15 +3,18 @@
 
 use std::fs::File;
 use std::io::{Seek as _, SeekFrom};
-use std::sync::Arc;
 
+use aula_cloud_contract::{
+    CardFilePath, CardPath, KeyFilePath, PlayerPath, SiteFilePath, SitePath, WatchPath,
+};
 use aula_contract::{HOST_FILE, HostData, MIX_FOLDER, PLAYER_FOLDER, PrebuiltSite};
 use aula_site::content_type;
 use axum::body::Body;
-use axum::extract::State;
-use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri, header};
+use axum::extract::Request;
+use axum::http::request::Parts;
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
-use percent_encoding::{AsciiSet, CONTROLS, percent_decode_str, utf8_percent_encode};
+use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 use tokio::io::AsyncReadExt as _;
 use tokio_util::io::ReaderStream;
 
@@ -20,10 +23,11 @@ use crate::embed;
 use crate::files::Files;
 use crate::grants::{self, Access};
 use crate::making::mix_file;
+use crate::pages::WebApp;
 use crate::players;
 use crate::server::Server;
 use crate::stored::Site;
-use crate::strangers::{self, OpenedSite};
+use crate::strangers::OpenedSite;
 
 /// The headers of a file for anyone: a page of another origin can read it.
 pub const OPEN: [(HeaderName, HeaderValue); 2] = [
@@ -36,82 +40,151 @@ pub const OPEN: [(HeaderName, HeaderValue); 2] = [
 /// No search engine lists the answers to a stranger.
 pub const UNLISTED: (HeaderName, HeaderValue) =
     (HeaderName::from_static("x-robots-tag"), HeaderValue::from_static("noindex"));
+/// The file of a folder of a site.
+const INDEX: &str = "index.html";
 /// The bytes that an ETag cannot have.
 const QUOTED: &AsciiSet = &CONTROLS.add(b'"');
 
-/// Each path of the media origin but the CDN files.
-pub async fn answer(
-    State(server): State<Arc<Server>>,
-    method: Method,
-    uri: Uri,
-    headers: HeaderMap,
+/// The player of the video of a key, for a page of another site.
+pub async fn embed(
+    app: WebApp,
+    (): (),
+    _: Request,
+    WatchPath { key }: WatchPath,
 ) -> Result<Response, Failure> {
-    if let Some(key) = uri.path().strip_prefix(strangers::EMBED) {
-        let mut answer = embed::page(&server, key).await?.unwrap_or_else(not_found);
-        put(&mut answer, [UNLISTED]);
-        return Ok(answer);
-    }
-    if let Some(link) = uri.path().strip_prefix(strangers::LINKS) {
-        if method == Method::OPTIONS {
-            let mut answer = may_ask_range();
-            put(&mut answer, [UNLISTED]);
-            return Ok(answer);
-        }
-        let mut answer = watched(&server, &headers, link).await?.unwrap_or_else(not_found);
-        put(&mut answer, [UNLISTED]);
-        return Ok(answer);
-    }
-    let path = uri.path().trim_start_matches('/');
-    if let Some((version, file)) =
-        path.strip_prefix(PLAYER_FOLDER).and_then(|rest| rest.split_once('/'))
-    {
-        let mut answer = player(&server, &headers, version, file)?;
-        put(&mut answer, OPEN);
-        return Ok(answer);
-    }
-    let (card, path) = match path.strip_prefix("card/").and_then(|rest| rest.split_once('/')) {
-        Some((token, path)) => (Some(token), path),
-        None => (None, path),
-    };
-    if card.is_some() && method == Method::OPTIONS {
+    Ok(embed::page(&app.server, &key).await?.unwrap_or_else(not_found))
+}
+
+/// A file of a site, for anyone with the key of one of its videos.
+pub async fn watch_file(
+    app: WebApp,
+    (): (),
+    request: Request,
+    KeyFilePath { key, site, path }: KeyFilePath,
+) -> Result<Response, Failure> {
+    if request.method() == Method::OPTIONS {
         return Ok(may_ask_range());
     }
-    let Some((id, file)) = path.strip_prefix("s/").and_then(|rest| rest.split_once('/')) else {
-        return Ok(not_found());
-    };
-    let mut answer = if let Some(file) = file.strip_prefix(PLAYER_FOLDER) {
-        match server.files.site(id)? {
-            Some(site) => player(&server, &headers, &site.aula, file)?,
-            None => no_site(),
-        }
-    } else {
-        let (access, denied) = match card {
-            Some(token) => {
-                let access = grants::card(&server, token, id).await?;
-                (access, "this card link is not valid or has expired")
-            }
-            None => {
-                let access = grants::authorize(&server, &uri, &headers, id).await?;
-                (access, "sign in to watch this video")
-            }
-        };
-        match access {
-            Access::Open { archived } => match server.files.site(id)? {
-                Some(site) => {
-                    let viewer = Viewer::Person { archived };
-                    in_site(&server, &headers, id, &site, file, viewer).await?
-                }
-                None => no_site(),
-            },
-            Access::Granted(redirect) => redirect,
-            Access::Denied => text(StatusCode::FORBIDDEN, denied),
-            Access::Unavailable => text(StatusCode::SERVICE_UNAVAILABLE, server.try_again()),
-        }
-    };
-    if card.is_some() {
+    let (Parts { headers, .. }, _) = request.into_parts();
+    let opened = app.server.opens_file(&key, &site, &path).await?;
+    let Some(OpenedSite { site: opened, video }) = opened else { return Ok(not_found()) };
+    if let Some(file) = path.strip_prefix(PLAYER_FOLDER) {
+        return player(&app.server, &headers, &opened.aula, file);
+    }
+    let viewer = Viewer::Stranger { video: &video };
+    let mut answer = in_site(&app.server, &headers, &site, &opened, &path, viewer).await?;
+    // The player of `/embed/<key>` loads these files, and its origin is opaque. A request has no cookie.
+    // A file that the video does not have gets the answer of a closed one.
+    if answer.status() != StatusCode::NOT_FOUND {
         put(&mut answer, OPEN);
     }
     Ok(answer)
+}
+
+/// A file of the player of an aula version, for anyone.
+pub async fn player_file(
+    app: WebApp,
+    (): (),
+    request: Request,
+    PlayerPath { version, path }: PlayerPath,
+) -> Result<Response, Failure> {
+    let mut answer = player(&app.server, request.headers(), &version, &path)?;
+    put(&mut answer, OPEN);
+    Ok(answer)
+}
+
+/// The first page of a site.
+pub async fn site(
+    app: WebApp,
+    (): (),
+    request: Request,
+    SitePath { site }: SitePath,
+) -> Result<Response, Failure> {
+    site_file(app, (), request, SiteFilePath { site, path: INDEX.to_owned() }).await
+}
+
+/// A file of a site, for a browser with a grant or with the cookie of one.
+pub async fn site_file(
+    app: WebApp,
+    (): (),
+    request: Request,
+    SiteFilePath { site, path }: SiteFilePath,
+) -> Result<Response, Failure> {
+    let (Parts { uri, headers, .. }, _) = request.into_parts();
+    if let Some(answer) = player_of(&app.server, &headers, &site, &path)? {
+        return Ok(answer);
+    }
+    let access = grants::authorize(&app.server, &uri, &headers, &site).await?;
+    let denied = "sign in to watch this video";
+    with_access(&app.server, &headers, &site, &path, access, denied).await
+}
+
+/// The first page of a site, in the card of a chat.
+pub async fn card(
+    app: WebApp,
+    (): (),
+    request: Request,
+    CardPath { token, site }: CardPath,
+) -> Result<Response, Failure> {
+    card_file(app, (), request, CardFilePath { token, site, path: INDEX.to_owned() }).await
+}
+
+/// A file of a site, for a card with a token.
+pub async fn card_file(
+    app: WebApp,
+    (): (),
+    request: Request,
+    CardFilePath { token, site, path }: CardFilePath,
+) -> Result<Response, Failure> {
+    if request.method() == Method::OPTIONS {
+        return Ok(may_ask_range());
+    }
+    let (Parts { headers, .. }, _) = request.into_parts();
+    let mut answer = if let Some(answer) = player_of(&app.server, &headers, &site, &path)? {
+        answer
+    } else {
+        let access = grants::card(&app.server, &token, &site).await?;
+        let denied = "this card link is not valid or has expired";
+        with_access(&app.server, &headers, &site, &path, access, denied).await?
+    };
+    put(&mut answer, OPEN);
+    Ok(answer)
+}
+
+/// The file `path` of the site `id`, when it is one of its player. It is the same for each site, so it needs no access.
+fn player_of(
+    server: &Server,
+    headers: &HeaderMap,
+    id: &str,
+    path: &str,
+) -> Result<Option<Response>, Failure> {
+    let Some(file) = path.strip_prefix(PLAYER_FOLDER) else { return Ok(None) };
+    Ok(Some(match server.files.site(id)? {
+        Some(site) => player(server, headers, &site.aula, file)?,
+        None => no_site(),
+    }))
+}
+
+/// The file `path` of the site `id`, for a person with the access `access`. `denied` is why there is none.
+async fn with_access(
+    server: &Server,
+    headers: &HeaderMap,
+    id: &str,
+    path: &str,
+    access: Access,
+    denied: &str,
+) -> Result<Response, Failure> {
+    Ok(match access {
+        Access::Open { archived } => match server.files.site(id)? {
+            Some(site) => {
+                in_site(server, headers, id, &site, path, Viewer::Person { archived }).await?
+            }
+            None => no_site(),
+        },
+        Access::Granted(redirect) => redirect,
+        Access::Denied => text(StatusCode::FORBIDDEN, denied),
+        Access::Unavailable => text(StatusCode::SERVICE_UNAVAILABLE, server.try_again()),
+    })
 }
 
 /// The answer to `OPTIONS`. The origin of the lite player is opaque, and it asks for a range: some browsers ask for the
@@ -129,32 +202,6 @@ fn not_found() -> Response {
     text(StatusCode::NOT_FOUND, "not found")
 }
 
-/// The answer to `<key>/<site id>/<path>` for anyone, or `None` when it is closed.
-async fn watched(
-    server: &Server,
-    headers: &HeaderMap,
-    link: &str,
-) -> Result<Option<Response>, Failure> {
-    let mut parts = link.splitn(3, '/');
-    let (Some(key), Some(id), Some(path)) = (parts.next(), parts.next(), parts.next()) else {
-        return Ok(None);
-    };
-    let file = percent_decode_str(path).decode_utf8_lossy();
-    let opened = server.opens_file(key, id, &file).await?;
-    let Some(OpenedSite { site, video }) = opened else { return Ok(None) };
-    if let Some(file) = path.strip_prefix(PLAYER_FOLDER) {
-        return player(server, headers, &site.aula, file).map(Some);
-    }
-    let viewer = Viewer::Stranger { video: &video };
-    let mut answer = in_site(server, headers, id, &site, path, viewer).await?;
-    // The player of `/embed/<key>` loads these files, and its origin is opaque. A request has no cookie.
-    // A file that the video does not have gets the answer of a closed one.
-    if answer.status() != StatusCode::NOT_FOUND {
-        put(&mut answer, OPEN);
-    }
-    Ok(Some(answer))
-}
-
 fn no_site() -> Response {
     text(StatusCode::NOT_FOUND, "no video at this link")
 }
@@ -166,19 +213,15 @@ fn player(
     version: &str,
     path: &str,
 ) -> Result<Response, Failure> {
-    let path = percent_decode_str(path).decode_utf8_lossy();
-    let Some(mut answer) = whole(&server.files, headers, &players::key(version, &path))? else {
+    let Some(mut answer) = whole(&server.files, headers, &players::key(version, path))? else {
         return Ok(text(StatusCode::NOT_FOUND, "not found"));
     };
     put(&mut answer, [SAME_ORIGIN]);
     put(
         &mut answer,
         [
-            (header::CONTENT_TYPE, HeaderValue::from_static(content_type(&path))),
-            (
-                header::CACHE_CONTROL,
-                HeaderValue::from_static(aula_cdn::cache_control(&path, false)),
-            ),
+            (header::CONTENT_TYPE, HeaderValue::from_static(content_type(path))),
+            (header::CACHE_CONTROL, HeaderValue::from_static(aula_cdn::cache_control(path, false))),
         ],
     );
     Ok(answer)
@@ -202,12 +245,11 @@ async fn in_site(
     path: &str,
     viewer: Viewer<'_>,
 ) -> Result<Response, Failure> {
-    let path = percent_decode_str(path).decode_utf8_lossy();
     if path == HOST_FILE {
         return host_data(server, id, viewer).await;
     }
     let signed = matches!(viewer, Viewer::Person { .. });
-    let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, signed));
+    let kept = HeaderValue::from_static(aula_cdn::cache_control(path, signed));
     if let Some(hash) = path.strip_prefix(MIX_FOLDER) {
         // The build made each scene, picture and sound that its player asks for. The player asks for a sound in
         // parts.
@@ -228,7 +270,7 @@ async fn in_site(
         }
         return Ok(answer);
     }
-    let index = if path.is_empty() || path.ends_with('/') { "index.html" } else { "" };
+    let index = if path.ends_with('/') { INDEX } else { "" };
     let path = format!("{path}{index}");
     let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, signed));
     let Some(mut answer) = file(&server.files, headers, site, id, &path)? else {

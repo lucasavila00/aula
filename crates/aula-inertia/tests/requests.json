@@ -88,7 +88,7 @@
       "headers": {
         "content-type": "text/plain; charset=utf-8"
       },
-      "body": "no page"
+      "body": "not found"
     }
   },
   {
@@ -100,7 +100,7 @@
       "headers": {
         "content-type": "text/plain; charset=utf-8"
       },
-      "body": "no page"
+      "body": "not found"
     }
   },
   {
@@ -143,7 +143,7 @@
       "headers": {
         "content-type": "text/plain; charset=utf-8"
       },
-      "body": "no page"
+      "body": "not found"
     }
   },
   {
@@ -184,7 +184,7 @@
       "headers": {
         "content-type": "text/plain; charset=utf-8"
       },
-      "body": "no page"
+      "body": "not found"
     }
   },
   {
@@ -391,7 +391,9 @@
     "path": "/",
     "answer": {
       "status": 405,
-      "headers": {},
+      "headers": {
+        "allow": "GET,HEAD"
+      },
       "body": ""
     }
   },
@@ -404,7 +406,7 @@
       "headers": {
         "content-type": "text/plain; charset=utf-8"
       },
-      "body": "no page"
+      "body": "not found"
     }
   },
   {
@@ -445,7 +447,9 @@
     "path": "/actions/draft/publish",
     "answer": {
       "status": 405,
-      "headers": {},
+      "headers": {
+        "allow": "POST"
+      },
       "body": ""
     }
   },
@@ -527,7 +531,9 @@
       "Origin": "https://app.example",
       "Content-Type": "application/json"
     },
-    "body": [1],
+    "body": [
+      1
+    ],
     "answer": {
       "status": 400,
       "headers": {
@@ -812,6 +818,195 @@
       "status": 303,
       "headers": {
         "location": "/"
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "a parameter with text before it, and a path that ends with /",
+    "method": "GET",
+    "path": "/r/demo/@abc/one%20two/",
+    "headers": {
+      "X-Inertia": "true",
+      "X-Inertia-Version": "1"
+    },
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "vary": "X-Inertia",
+        "x-inertia": "true"
+      },
+      "body": {
+        "component": "Video",
+        "props": {
+          "errors": {},
+          "repository": "demo",
+          "commit": "abc",
+          "video": "one two"
+        },
+        "url": "/r/demo/@abc/one%20two/",
+        "version": "1",
+        "flash": {},
+        "rescuedProps": []
+      }
+    }
+  },
+  {
+    "name": "the text before a parameter can be encoded",
+    "method": "GET",
+    "path": "/r/demo/%40abc/one%20two/",
+    "headers": {
+      "X-Inertia": "true",
+      "X-Inertia-Version": "1"
+    },
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "vary": "X-Inertia",
+        "x-inertia": "true"
+      },
+      "body": {
+        "component": "Video",
+        "props": {
+          "errors": {},
+          "repository": "demo",
+          "commit": "abc",
+          "video": "one two"
+        },
+        "url": "/r/demo/%40abc/one%20two/",
+        "version": "1",
+        "flash": {},
+        "rescuedProps": []
+      }
+    }
+  },
+  {
+    "name": "a path with no / at its end is no page of a pattern with one",
+    "method": "GET",
+    "path": "/r/demo/@abc/one",
+    "answer": {
+      "status": 404,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "not found"
+    }
+  },
+  {
+    "name": "a path with a / at its end is no page of a pattern with none",
+    "method": "GET",
+    "path": "/repositories/demo/jobs/abc/build/3/",
+    "answer": {
+      "status": 404,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "not found"
+    }
+  },
+  {
+    "name": "a segment with no text before its parameter is no page",
+    "method": "GET",
+    "path": "/r/demo/abc/one/",
+    "answer": {
+      "status": 404,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "not found"
+    }
+  },
+  {
+    "name": "a parameter is not empty beside its text",
+    "method": "GET",
+    "path": "/r/demo/@/one/",
+    "answer": {
+      "status": 404,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "not found"
+    }
+  },
+  {
+    "name": "an endpoint gets who asks, the request and the parameters",
+    "method": "POST",
+    "path": "/git/demo.git?service=a",
+    "headers": {
+      "X-Name": "ana"
+    },
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "ana asks /git/demo.git?service=a for demo"
+    }
+  },
+  {
+    "name": "a parameter with no text after it is no endpoint",
+    "method": "GET",
+    "path": "/git/demo",
+    "answer": {
+      "status": 404,
+      "headers": {
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "not found"
+    }
+  },
+  {
+    "name": "an endpoint with a wrong method",
+    "method": "PUT",
+    "path": "/git/demo.git",
+    "answer": {
+      "status": 405,
+      "headers": {
+        "allow": "GET,POST"
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "the guard answers before the endpoint",
+    "method": "GET",
+    "path": "/git/demo.git",
+    "headers": {
+      "X-Signed-Out": "1"
+    },
+    "answer": {
+      "status": 302,
+      "headers": {
+        "location": "/login?next=%2F"
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "an old value of a parameter goes to the main one, with the rest of the path and the query",
+    "method": "GET",
+    "path": "/projects/old/commits/a%20b/c?offset=3",
+    "answer": {
+      "status": 303,
+      "headers": {
+        "location": "/projects/demo/commits/a%20b/c?offset=3"
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "the guard answers before the redirect to the main value",
+    "method": "GET",
+    "path": "/projects/old/commits/main",
+    "headers": {
+      "X-Signed-Out": "1"
+    },
+    "answer": {
+      "status": 302,
+      "headers": {
+        "location": "/login?next=%2F"
       },
       "body": ""
     }

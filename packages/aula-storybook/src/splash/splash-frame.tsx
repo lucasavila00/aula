@@ -1,10 +1,10 @@
-// One frozen state of the loading splash: the markup that the build writes into the page
-// (`splashMarkup`), painted by the code that paints it in the page (`paintSplash`, `endSplash`),
+// One frozen state of the loading card of a dynamic page: the markup that the build writes into the page
+// (`cardMarkup`) with its style, painted by the code that paints it in the page (`paintCard`),
 // with no load, no timer and no network.
 import { uiStrings } from "../../../aula-player/src/ui-catalog/index.ts";
 
-import { splashMarkup } from "../../../aula-player/src/splash/markup.ts";
-import { endSplash, paintSplash } from "../../../aula-player/src/splash/splash.ts";
+import { CARD_STYLE, cardMarkup } from "../../../aula-player/src/splash/card-markup.ts";
+import { paintCard } from "../../../aula-player/src/splash/card.ts";
 import { SPLASH_STATES, type SplashStateName } from "./states.ts";
 
 export interface SplashFrameProps {
@@ -18,7 +18,7 @@ export function SplashFrame({ language, state }: SplashFrameProps) {
   // frame again from nothing.
   const paint = (element: HTMLDivElement | null | undefined): void => {
     if (!element) return;
-    element.innerHTML = splashMarkup();
+    element.innerHTML = cardMarkup();
     element.removeAttribute("data-state");
     element.removeAttribute("data-failed");
     element.removeAttribute("data-live");
@@ -30,8 +30,13 @@ export function SplashFrame({ language, state }: SplashFrameProps) {
       return;
     }
     if (state !== "start") element.setAttribute("data-live", "");
-    paintSplash(element, SPLASH_STATES[state], uiStrings(language));
-    if (state === "done") endSplash(element);
+    paintCard(element, SPLASH_STATES[state], uiStrings(language));
+    if (state === "done") element.setAttribute("data-state", "done");
   };
-  return <div id="splash" lang={language} ref={paint} />;
+  return (
+    <>
+      <style>{CARD_STYLE}</style>
+      <div id="splash" lang={language} ref={paint} />
+    </>
+  );
 }

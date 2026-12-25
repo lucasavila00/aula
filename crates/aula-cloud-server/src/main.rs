@@ -44,6 +44,14 @@
 //! `src/builds.rs` is the queue, `src/making.rs` makes one build, and `src/media.rs` serves it. The
 //! server that speaks the voices of Phonon is another program: `speech` of the settings has its URL.
 //!
+//! # A new page
+//!
+//! 1. Add a row to the table of the routes, `crates/aula-cloud-contract/src/routes.rs`: the path with its types, and who
+//!    can ask.
+//! 2. Add its handler in `src/routes.rs`. The handler gets the person who asks from the guard.
+//! 3. Run `pnpm install`: the web app gets the types.
+//! 4. Add an example of its parameters in `src/pages/tests/routes.rs`.
+//!
 //! # What a person does
 //!
 //! `src/projects.rs` has the projects and their addresses. `src/pages/actions.rs` has the actions of the web app: a project, a draft, Publish and Retry. Publish
@@ -114,6 +122,7 @@ mod people;
 mod players;
 mod projects;
 mod records;
+mod routes;
 mod sealed;
 mod server;
 mod session;

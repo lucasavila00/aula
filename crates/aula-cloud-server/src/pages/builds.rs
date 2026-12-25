@@ -3,7 +3,8 @@
 use std::collections::HashMap;
 
 use aula_cloud_contract::{
-    BuildDetail, BuildPath, BuildProps, BuildsProps, ProjectBuildsProps, ProjectPath,
+    BUILD_LOG, BuildDetail, BuildPath, BuildProps, BuildsProps, ProjectBuildsProps, ProjectPath,
+    RAW_BUILD_LOG,
 };
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
@@ -15,8 +16,13 @@ use crate::builds::warnings as warnings_page;
 use crate::records::{Build, BuildId, newest};
 
 /// The builds of all the projects.
-pub async fn builds(app: WebApp, request: Request, (): (), (): ()) -> Result<BuildsProps, Reply> {
-    let view = View::of(&app, &request).await?;
+pub async fn builds(
+    _: WebApp,
+    view: View,
+    _: Request,
+    (): (),
+    (): (),
+) -> Result<BuildsProps, Reply> {
     let server = &view.server;
     let builds = server.builds(None).await?;
     let rows = server.unarchived_projects().await?.into_iter();
@@ -40,12 +46,12 @@ pub async fn builds(app: WebApp, request: Request, (): (), (): ()) -> Result<Bui
 
 /// The builds of one project.
 pub async fn project_builds(
-    app: WebApp,
-    request: Request,
+    _: WebApp,
+    view: View,
+    _: Request,
     path: ProjectPath,
     (): (),
 ) -> Result<ProjectBuildsProps, Reply> {
-    let view = View::of(&app, &request).await?;
     let project = view.project(&path.address).await?;
     let builds = view.server.builds(Some(&project.id)).await?;
     Ok(ProjectBuildsProps {
@@ -56,12 +62,13 @@ pub async fn project_builds(
 }
 
 pub async fn build(
-    app: WebApp,
-    request: Request,
+    _: WebApp,
+    view: View,
+    _: Request,
     path: BuildPath,
     (): (),
 ) -> Result<BuildProps, Reply> {
-    build_page(&View::of(&app, &request).await?, &path, None).await
+    build_page(&view, &path, None).await
 }
 
 /// The project and the build at `path`, for a person who can open its page.
@@ -104,6 +111,8 @@ pub async fn build_page(
             build: View::row_of(&project.address, &project.name, &build, &versions),
             ended_time: build.ended_at.as_deref().map(relative_time),
             errors: errors.map(ToOwned::to_owned),
+            log: BUILD_LOG.href(path),
+            raw_log: RAW_BUILD_LOG.href(path),
             videos: links_of(server.videos(&project.address, videos, Some(commit))),
         },
     })

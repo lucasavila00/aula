@@ -2,8 +2,8 @@
 // (`build_log.rs`) gives only the lines after those that the page has.
 import type { Capabilities } from "@beff/diy";
 
-import type { CloudInertiaCapability, HttpCapability } from "./capabilities.ts";
-import { type BuildLog, buildLogParser, type BuildPath, type LogLine } from "./generated/contract.ts";
+import type { HttpCapability } from "./capabilities.ts";
+import { type BuildLog, buildLogParser, type LogLine } from "./generated/contract.ts";
 
 /** What the page knows of the log now. */
 export interface ShownLog extends Pick<BuildLog, "steps" | "lines" | "until"> {}
@@ -11,30 +11,20 @@ export interface ShownLog extends Pick<BuildLog, "steps" | "lines" | "until"> {}
 /** The log of one build, for `useSyncExternalStore`. */
 export interface LogStore {
   /** Asks for the first lines too. */
-  subscribe(changed: () => void): () => void;
-  shown(): ShownLog;
+  readonly subscribe: (changed: () => void) => () => void;
+  readonly shown: () => ShownLog;
   /** Asks for the lines that came after those of the page. */
-  more(): void;
+  readonly more: () => void;
 }
 
-/** The link of the log of the build `path` as plain text. */
-export const plainLog = (capabilities: Capabilities<CloudInertiaCapability>, path: BuildPath): string =>
-  `${pageOf(capabilities, path)}/log.txt`;
-
-const pageOf = ({ inertia }: Capabilities<CloudInertiaCapability>, params: BuildPath): string =>
-  inertia.href({ to: "/projects/{address}/builds/{commit}/{n}", params });
-
-/** The log of the build `path`. */
-export function logStore(
-  capabilities: Capabilities<CloudInertiaCapability | HttpCapability>,
-  path: BuildPath,
-): LogStore {
+/** The log at the link `url`. */
+export function logStore(capabilities: Capabilities<HttpCapability>, url: string): LogStore {
   const changes = new Set<() => void>();
   let shown: ShownLog = { steps: [], lines: [], until: 0 };
   let next: BuildLog["next"] = 0;
   let turn = Promise.resolve();
   const load = async (): Promise<void> => {
-    const answer = await capabilities.http(`${pageOf(capabilities, path)}/log?after=${String(next)}`, {
+    const answer = await capabilities.http(`${url}?after=${String(next)}`, {
       redirect: "manual",
     });
     // The sign-in ended: the next visit of the page goes to the sign-in.

@@ -1,28 +1,29 @@
 //! The page of a published video of a public project, for anyone with its link: `/v/<key>`.
 //!
-//! It never reads who asks, so a signed-in person sees the same page. `Server::opens` (`strangers.rs`) gives it the
-//! one video. Only for a listed project, it has the link of the playlist and the next video.
+//! It never reads who asks, so a signed-in person sees the same page. The guard gives it the one video that the key
+//! opens (`Server::opens`). Only for a listed project, it has the link of the playlist and the next video.
 
-use aula_cloud_contract::{NextVideo, PageHead, Visibility, WatchPath, WatchProps};
+use aula_cloud_contract::{
+    KeyFilePath, NextVideo, PageHead, Visibility, WATCH, WATCH_FILE, WatchPath, WatchProps,
+};
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
 use super::playlist::playlist_of;
-use super::view::{bar_of_stranger, missing};
-use crate::strangers::{LINKS, Opened};
+use super::view::bar_of_stranger;
+use crate::strangers::Opened;
 
 pub async fn watch(
     app: WebApp,
+    opened: Opened,
     _: Request,
     WatchPath { key }: WatchPath,
     (): (),
 ) -> Result<WatchProps, Reply> {
-    let Some(Opened { project, published, video }) = app.server.opens(&key).await? else {
-        return Err(missing("no video at this link"));
-    };
+    let Opened { project, published, video } = opened;
     // The site is in the URL, so the player loads each file from one version.
-    let frame =
-        format!("{}{LINKS}{key}/{}/{}", app.server.settings.media.url, published.id, video.page);
+    let file = KeyFilePath { key, site: published.id, path: video.page };
+    let frame = format!("{}{}", app.server.settings.media.url, WATCH_FILE.href(&file));
     let (mut playlist, mut next) = (None, None);
     if project.visibility == Visibility::PublicListed
         && let Some((shown, series)) =
@@ -32,7 +33,7 @@ pub async fn watch(
         next = series.videos.get(shown.position).and_then(|id| {
             Some(NextVideo {
                 title: published.site.video(id)?.title.clone(),
-                link: links.remove(id)?,
+                link: WATCH.href(&links.remove(id)?, &()),
             })
         });
         playlist = Some(shown);

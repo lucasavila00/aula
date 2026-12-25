@@ -4,17 +4,16 @@
 //! Publish and Close can be refused because the page is old: the page of the draft then says why.
 
 use aula_cloud_contract::{
-    ArchiveProject, BranchPath, BuildPath, BuildState, CloseComment, CloseDraft, CreateProject,
-    ProjectErrors, ProjectPath, PublishDraft, RenameDraft, RenameProject, RetryBuild, SetCodeMode,
-    SetLevel, SetShowArchived, SetVisibility, ShowActivity, ShowClosedComments, ShowCommits,
-    ShowPeople, ShowProjects, ShowWarnings, StartThread, TextErrors, ThreadChange, VideoPath,
-    VideoQuery, WriteComment, WriteMessage,
+    ArchiveProject, BranchPath, BuildPath, BuildState, CloseComment, CloseDraft, CommitVideoPath,
+    CreateProject, ProjectErrors, ProjectPath, PublishDraft, RenameDraft, RenameProject,
+    RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity,
+    ShowClosedComments, ShowCommits, ShowPeople, ShowProjects, ShowWarnings, StartThread,
+    TextErrors, ThreadChange, VideoPath, VideoQuery, WriteComment, WriteMessage,
 };
 use aula_git_server::{CommitId, Error, Publish as Publishing};
 use aula_inertia::{Reply, Request, failure, page_again, page_at, page_here, redirect};
 use axum::http::{HeaderMap, StatusCode};
 
-use super::WebApp;
 use super::activity::activity_page;
 use super::builds::build_page;
 use super::changes::{plural, version_at};
@@ -22,13 +21,14 @@ use super::drafts::{commits_page, draft_href, draft_page, whole};
 use super::listed::home_page;
 use super::people::people_page;
 use super::projects::videos_page;
-use super::video::video_page;
-use super::view::{Project, View, drafts_href, missing, project_href, reading};
+use super::video::{VideoAt, no_video, video_page};
+use super::view::{Project, View, drafts_href, home, missing, project_href, reading};
+use super::{Visitor, WebApp};
 use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
 use crate::builds::{self, Cause, Refused};
 use crate::comments::{ClosedPage, NewComment};
-use crate::levels::Right;
+use crate::levels::Allowed;
 use crate::projects::{Address, Closed, ProjectId, Unarchived};
 use crate::records::{Build, clean_name, current, newest};
 use crate::server::Server;
@@ -92,21 +92,29 @@ async fn project_of_draft(
 }
 
 /// Makes a project. The home page shows why it cannot.
-pub async fn create(app: WebApp, request: Request, body: CreateProject) -> Result<Reply, Reply> {
-    let person = app.person(&request).await?;
+pub async fn create(
+    app: WebApp,
+    view: View,
+    _: Request,
+    body: CreateProject,
+) -> Result<Reply, Reply> {
     let (name, address) = (clean_name(&body.name), Address::parse(&body.address));
     if let (false, Some(address)) = (name.is_empty(), &address)
-        && app.server.create_project(address, &name, Actor::web(&person.id)).await?
+        && app.server.create_project(address, &name, Actor::web(&view.person.id)).await?
     {
         return Ok(redirect(project_href(address)));
     }
     let errors = project_errors(&app.server, &name, address.as_ref(), None).await?;
-    Ok(page_again("/", &errors))
+    Ok(page_again(home(), &errors))
 }
 
 /// Gives a project its name and its main address. The page `back` shows why it cannot.
-pub async fn rename(app: WebApp, request: Request, body: RenameProject) -> Result<Reply, Reply> {
-    let view = View::of(&app, &request).await?;
+pub async fn rename(
+    app: WebApp,
+    view: View,
+    _: Request,
+    body: RenameProject,
+) -> Result<Reply, Reply> {
     let project = view.unarchived(&body.address).await?;
     let back = page_of(&app, &body.back)?;
     let (name, address) = (clean_name(&body.name), Address::parse(&body.new_address));
@@ -122,22 +130,24 @@ pub async fn rename(app: WebApp, request: Request, body: RenameProject) -> Resul
 }
 
 /// Hides a project. Its git repository and its builds stay.
-pub async fn archive(app: WebApp, request: Request, body: ArchiveProject) -> Result<Reply, Reply> {
-    let view = View::of(&app, &request).await?;
-    let allowed = view.person.allow(Right::ArchiveProject)?;
+pub async fn archive(
+    app: WebApp,
+    (view, allowed): (View, Allowed),
+    _: Request,
+    body: ArchiveProject,
+) -> Result<Reply, Reply> {
     let project = view.unarchived(&body.address).await?;
     app.server.archive(&project, &allowed).await?;
-    Ok(redirect("/"))
+    Ok(redirect(home()))
 }
 
 /// Sets who can watch the published videos of a project. The page `back` shows the new value.
 pub async fn set_visibility(
     app: WebApp,
-    request: Request,
+    (view, allowed): (View, Allowed),
+    _: Request,
     body: SetVisibility,
 ) -> Result<Reply, Reply> {
-    let view = View::of(&app, &request).await?;
-    let allowed = view.person.allow(Right::ChangeVisibility)?;
     let project = view.unarchived(&body.address).await?;
     let back = page_of(&app, &body.back)?;
     app.server.set_visibility(&project, body.visibility, &allowed).await?;
@@ -146,11 +156,11 @@ pub async fn set_visibility(
 
 pub async fn rename_draft(
     app: WebApp,
-    request: Request,
+    view: View,
+    _: Request,
     body: RenameDraft,
 ) -> Result<Reply, Reply> {
     let RenameDraft { address, branch, name } = &body;
-    let view = View::of(&app, &request).await?;
     let project = project_of_draft(&view, address, branch).await?;
     let name = clean_name(name);
     if name.is_empty() {
@@ -164,9 +174,13 @@ pub async fn rename_draft(
 }
 
 /// Publishes a draft at its head: a new version, with the name of the draft.
-pub async fn publish(app: WebApp, request: Request, body: PublishDraft) -> Result<Reply, Reply> {
+pub async fn publish(
+    app: WebApp,
+    view: View,
+    _: Request,
+    body: PublishDraft,
+) -> Result<Reply, Reply> {
     let PublishDraft { address, branch, commit, base } = body;
-    let view = View::of(&app, &request).await?;
     let project = project_of_draft(&view, &address, &branch).await?;
     let commit =
         CommitId::parse(&commit).ok_or_else(|| bad("Publish needs the whole commit id"))?;
@@ -258,11 +272,11 @@ async fn built(
 /// Writes a comment on a sentence of a version. The page `back` shows that the text is missing.
 pub async fn write_comment(
     app: WebApp,
-    request: Request,
+    view: View,
+    _: Request,
     body: WriteComment,
 ) -> Result<Reply, Reply> {
     let WriteComment { address, commit, video, chapter, number, text, back } = body;
-    let view = View::of(&app, &request).await?;
     let project = view.unarchived(&address).await?;
     let back = page_of(&app, &back)?;
     let text = text.trim();
@@ -286,10 +300,10 @@ pub async fn write_comment(
 /// Closes a comment, with why. The page `back` shows that the text is missing.
 pub async fn close_comment(
     app: WebApp,
-    request: Request,
+    view: View,
+    _: Request,
     body: CloseComment,
 ) -> Result<Reply, Reply> {
-    let view = View::of(&app, &request).await?;
     let project = view.unarchived(&body.address).await?;
     let back = page_of(&app, &body.back)?;
     let text = body.text.trim();
@@ -303,17 +317,19 @@ pub async fn close_comment(
 /// Starts a thread of a draft.
 pub async fn start_thread(
     app: WebApp,
-    request: Request,
+    view: View,
+    _: Request,
     body: StartThread,
 ) -> Result<Reply, Reply> {
     let StartThread { address, branch, text, back } = body;
-    write_in_thread(&app, &request, &address, &branch, Write::Start, &text, &back).await
+    write_in_thread(&app, &view, &address, &branch, Write::Start, &text, &back).await
 }
 
 /// Writes in a thread of a draft: an answer, or why it closes or opens again.
 pub async fn write_message(
     app: WebApp,
-    request: Request,
+    view: View,
+    _: Request,
     body: WriteMessage,
 ) -> Result<Reply, Reply> {
     let WriteMessage { address, branch, thread, text, does, back } = body;
@@ -322,21 +338,20 @@ pub async fn write_message(
         Some(ThreadChange::Close) => Write::Close(&thread),
         Some(ThreadChange::Open) => Write::Reopen(&thread),
     };
-    write_in_thread(&app, &request, &address, &branch, write, &text, &back).await
+    write_in_thread(&app, &view, &address, &branch, write, &text, &back).await
 }
 
 /// Writes a message on a draft. The dialog on the page `back` shows why it cannot.
 async fn write_in_thread(
     app: &WebApp,
-    request: &Request,
+    view: &View,
     address: &str,
     branch: &str,
     write: Write<'_>,
     text: &str,
     back: &str,
 ) -> Result<Reply, Reply> {
-    let view = View::of(app, request).await?;
-    project_of_draft(&view, address, branch).await?;
+    project_of_draft(view, address, branch).await?;
     let back = page_of(app, back)?;
     match app
         .server
@@ -350,34 +365,40 @@ async fn write_in_thread(
 
 /// The page of a video or of a project, with a page of its closed comments.
 pub async fn show_closed_comments(
-    app: WebApp,
-    request: Request,
+    _: WebApp,
+    view: View,
+    _: Request,
     body: ShowClosedComments,
 ) -> Result<Reply, Reply> {
-    let view = View::of(&app, &request).await?;
     let ShowClosedComments { address, link, cursor } = body;
     let shown = Some(ClosedPage { cursor: cursor.as_deref() });
-    Ok(match link {
-        Some(link) => {
-            let path = VideoPath { link };
-            let page = video_page(&view, &path, VideoQuery { at: None }, shown).await?;
-            page_at(&aula_cloud_contract::VIDEO, &path, &VideoQuery { at: None }, &page)
-        }
-        None => {
-            let path = ProjectPath { address };
-            let page = videos_page(&view, &path, shown).await?;
-            page_at(&aula_cloud_contract::PROJECT, &path, &(), &page)
-        }
+    let Some(link) = link else {
+        let path = ProjectPath { address };
+        let page = videos_page(&view, &path, shown).await?;
+        return Ok(page_at(&aula_cloud_contract::PROJECT, &path, &(), &page));
+    };
+    let query = VideoQuery { at: None };
+    let asked = VideoAt::read(&link).ok_or_else(no_video)?;
+    let page = video_page(&view, &asked, &query, shown).await?;
+    let VideoAt { address, commit, video } = asked;
+    Ok(match commit {
+        Some(commit) => page_at(
+            &aula_cloud_contract::COMMIT_VIDEO,
+            &CommitVideoPath { address, commit: commit.to_string(), video },
+            &query,
+            &page,
+        ),
+        None => page_at(&aula_cloud_contract::VIDEO, &VideoPath { address, video }, &query, &page),
     })
 }
 
 /// The history of a branch, with more commits than the page shows.
 pub async fn show_commits(
-    app: WebApp,
-    request: Request,
+    _: WebApp,
+    view: View,
+    _: Request,
     body: ShowCommits,
 ) -> Result<Reply, Reply> {
-    let view = View::of(&app, &request).await?;
     let ShowCommits { address, branch, shown } = body;
     let project = view.project(&address).await?;
     let shown = whole(shown).ok_or_else(|| bad("shown is a count of commits"))?;
@@ -388,11 +409,11 @@ pub async fn show_commits(
 
 /// The page of a build, with another page of its warnings.
 pub async fn show_warnings(
-    app: WebApp,
-    request: Request,
+    _: WebApp,
+    view: View,
+    _: Request,
     body: ShowWarnings,
 ) -> Result<Reply, Reply> {
-    let view = View::of(&app, &request).await?;
     let ShowWarnings { address, commit, n, cursor } = body;
     let address = view.project(&address).await?.address.to_string();
     let path = BuildPath { address, commit, n };
@@ -402,50 +423,60 @@ pub async fn show_warnings(
 
 /// The page of the activity, with another page of its actions.
 pub async fn show_activity(
-    app: WebApp,
-    request: Request,
+    _: WebApp,
+    view: View,
+    _: Request,
     body: ShowActivity,
 ) -> Result<Reply, Reply> {
-    let view = View::of(&app, &request).await?;
     let page = activity_page(&view, body.cursor.as_deref()).await?;
     Ok(page_at(&aula_cloud_contract::ACTIVITY, &(), &(), &page))
 }
 
 /// The page of the people, with another page of its list.
-pub async fn show_people(app: WebApp, request: Request, body: ShowPeople) -> Result<Reply, Reply> {
-    let view = View::of(&app, &request).await?;
+pub async fn show_people(
+    _: WebApp,
+    view: View,
+    _: Request,
+    body: ShowPeople,
+) -> Result<Reply, Reply> {
     let page = people_page(&view, body.cursor.as_deref()).await?;
     Ok(page_at(&aula_cloud_contract::PEOPLE, &(), &(), &page))
 }
 
-/// The home page of a person with no sign-in, with another page of the listed projects. `Server::opens_page`
-/// (`strangers.rs`) opens it for a stranger. With no such project, `/` has the answer.
+/// The home page of a person with no sign-in, with another page of the listed projects. With no such project, a
+/// signed-in person goes to the home page.
 pub async fn show_projects(
     app: WebApp,
+    visitor: Visitor,
     request: Request,
     body: ShowProjects,
 ) -> Result<Reply, Reply> {
-    let Some(page) = home_page(&app.server, body.cursor.as_deref()).await? else {
-        return Ok(redirect("/"));
-    };
+    let listed = app.server.listed_projects().await?;
+    if listed.is_empty() && matches!(visitor, Visitor::Person(_)) {
+        return Ok(redirect(home()));
+    }
+    let page = home_page(&app.server, listed, body.cursor.as_deref()).await?;
     let home = Request { url: app.server.settings.app.root.clone(), ..request };
     Ok(page_here(&home, &page, HeaderMap::new()))
 }
 
 /// Gives a person a level.
-pub async fn set_level(app: WebApp, request: Request, body: SetLevel) -> Result<Reply, Reply> {
-    let allowed = app.person(&request).await?.allow(Right::ChangeLevels)?;
+pub async fn set_level(
+    app: WebApp,
+    (_, allowed): (View, Allowed),
+    request: Request,
+    body: SetLevel,
+) -> Result<Reply, Reply> {
     let cursor = app.server.set_level(&allowed, &body.person, body.level).await?;
     // An admin can change their own level: this reads it again.
-    let view = View::of(&app, &request).await?;
+    let view = app.view(&request).await?;
     let page = people_page(&view, Some(&cursor)).await?;
     Ok(page_at(&aula_cloud_contract::PEOPLE, &(), &(), &page))
 }
 
 /// Builds a commit again, or makes the first build of a commit that has none.
-pub async fn retry(app: WebApp, request: Request, body: RetryBuild) -> Result<Reply, Reply> {
+pub async fn retry(app: WebApp, view: View, _: Request, body: RetryBuild) -> Result<Reply, Reply> {
     let RetryBuild { address, commit, back } = body;
-    let view = View::of(&app, &request).await?;
     let server = &app.server;
     let project = server.unarchived(&address).await?.map_err(|_| missing("not found"))?;
     let back = back.map(|back| page_of(&app, &back)).transpose()?;
@@ -469,9 +500,8 @@ pub async fn retry(app: WebApp, request: Request, body: RetryBuild) -> Result<Re
 }
 
 /// Closes a draft at its head. The page of the draft shows why it cannot.
-pub async fn close(app: WebApp, request: Request, body: CloseDraft) -> Result<Reply, Reply> {
+pub async fn close(app: WebApp, view: View, _: Request, body: CloseDraft) -> Result<Reply, Reply> {
     let CloseDraft { address, branch, commit } = body;
-    let view = View::of(&app, &request).await?;
     let project = project_of_draft(&view, &address, &branch).await?;
     let commit = CommitId::parse(&commit).ok_or_else(|| bad("Close needs the whole commit id"))?;
     match reading(|| app.server.repositories.close(project.id.repository(), &branch, &commit)) {
@@ -504,16 +534,20 @@ async fn refused(
 /// Shows the archived projects to an admin, or hides them.
 pub async fn show_archived(
     app: WebApp,
-    request: Request,
+    (_, allowed): (View, Allowed),
+    _: Request,
     body: SetShowArchived,
 ) -> Result<Reply, Reply> {
-    let allowed = app.person(&request).await?.allow(Right::ShowArchived)?;
     app.server.set_show_archived(&allowed, body.show_archived).await?;
     Ok(redirect(page_of(&app, &body.back)?))
 }
 
-pub async fn code_mode(app: WebApp, request: Request, body: SetCodeMode) -> Result<Reply, Reply> {
-    let view = View::of(&app, &request).await?;
+pub async fn code_mode(
+    app: WebApp,
+    view: View,
+    _: Request,
+    body: SetCodeMode,
+) -> Result<Reply, Reply> {
     app.server.set_code_mode(&view.person.id, body.code_mode).await?;
     Ok(redirect(page_of(&app, &body.back)?))
 }

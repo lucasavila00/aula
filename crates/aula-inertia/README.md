@@ -14,16 +14,21 @@ example) have no typed pages and actions, and their page JSON is not the one of 
 | A visit (`X-Inertia: true`) | The page as JSON. A partial reload gets only the props that it asks for. |
 | A visit from a tab of another version | 409 and `X-Inertia-Location`: the tab loads the URL again |
 | An action | The check of the origin and of the body, then the reply of its handler |
+| An endpoint: a path that is no page and no action | The HTTP answer of its handler |
+| A method that the path does not have | 405 |
 
 ## A web app
 
 ```rust
-use aula_inertia::{Action, App, Fault, Inertia, Page, Props, Reply, Request, redirect};
+use aula_inertia::{
+    Action, App, Fault, Inertia, Let, Lets, Page, Params, Props, Reply, Request, action_handler, failure,
+    page_handler, redirect,
+};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-// The declaration: the types of the path, of the query, of the props and of the body.
+// The declaration: the types of the path, of the query, of the props and of the body, and who can ask.
 #[derive(Deserialize, Serialize)]
 struct DraftPath { repository: String, branch: String }
 #[derive(Deserialize, Serialize)]
@@ -36,9 +41,11 @@ struct Close { repository: String, branch: String }
 #[derive(Serialize)]
 struct ErrorProps { status: u16, message: String }
 impl Props for ErrorProps { const COMPONENT: &str = "Error"; }
+struct Person;
 
-const DRAFT: Page<DraftPath, DraftQuery, DraftProps> = Page::new("/projects/{repository}/drafts/{...branch}");
-const CLOSE: Action<Close> = Action::new("/actions/draft/close");
+const DRAFT: Page<DraftPath, DraftQuery, DraftProps, Person> =
+    Page::new("/projects/{repository}/drafts/{...branch}", Person);
+const CLOSE: Action<Close, Person> = Action::new("/actions/draft/close", Person);
 
 // The state of the server. Each handler gets a clone of it.
 #[derive(Clone)]
@@ -49,31 +56,45 @@ impl App for Server {
     fn version(&self) -> &str { "1.0.0" }
     fn url(&self) -> &Url { &self.url }
     fn document(&self, page: &str) -> String { format!("<html>{page}</html>") }
-    async fn guard(&self, _request: &Request) -> Result<(), Reply> { Ok(()) }
     async fn error(&self, _request: &Request, status: StatusCode, message: String) -> Result<ErrorProps, Fault> {
         Ok(ErrorProps { status: status.as_u16(), message })
     }
 }
 
+// The guard: the handler of a `Person` gets the name.
+impl Lets<Person> for Server {
+    type Asker = String;
+    async fn let_in(&self, _: &Person, request: &Request, _: &Params) -> Result<Let<String>, Reply> {
+        let name = request.headers.get("x-name").and_then(|name| name.to_str().ok());
+        let name = name.ok_or_else(|| failure(StatusCode::UNAUTHORIZED, "sign in"))?;
+        Ok(Let::new(name.to_owned()))
+    }
+}
+
 // The handlers. `Err` is a reply that ends the handler, or an error of Rust (`?`).
-async fn draft(_: Server, _: Request, path: DraftPath, query: DraftQuery) -> Result<DraftProps, Reply> {
+async fn draft(_: Server, _: String, _: Request, path: DraftPath, query: DraftQuery) -> Result<DraftProps, Reply> {
     Ok(DraftProps { branch: path.branch, view: query.view.unwrap_or("changes".into()) })
 }
-async fn close(_: Server, _: Request, body: Close) -> Result<Reply, Reply> {
+async fn close(_: Server, _: String, _: Request, body: Close) -> Result<Reply, Reply> {
     let path = DraftPath { repository: body.repository, branch: body.branch };
     Ok(redirect(DRAFT.href(&path, &DraftQuery { view: None })))
 }
 
-let inertia = Inertia::new().page(DRAFT, draft).action(CLOSE, close);
+let inertia = Inertia::new().page(DRAFT, page_handler(draft)).action(CLOSE, action_handler(close));
 ```
 
-For each HTTP request, make a `Request` and call `Inertia::fetch`. It gives `None` for a path
-that is no page and no action. `Inertia::reply` answers these requests: with `failure`, or with `page_here`
-for a page that has no path in the declaration.
+For each HTTP request, call `Inertia::fetch`. For a path of none of the rows it gives `None`: the server has its own
+answer. An endpoint that shows a page of the web app, or a `failure`, gives the
+reply to `answer`.
 
-A declaration with many pages can have its handlers in a struct: a `PageHandler` for each page and an
-`ActionHandler` for each action. The functions `page_handler` and `action_handler` make them. A missing
-handler is then an error of the compiler.
+A declaration with many paths can have its handlers in a struct, with a field for each: a missing handler is then an
+error of the compiler.
+
+## Who can ask
+
+Each page, action and endpoint has a value `W` that says who can ask. The guard is `Lets<W>`: it runs before the
+handler, and the handler gets what it gives (`Lets::Asker`). A guard can also give the main value of a parameter,
+for a thing with more than one name: a page then redirects to its link with this value.
 
 ## The types
 
@@ -82,8 +103,10 @@ handler is then an error of the compiler.
 | A path, a query, a body | `String`, `f64`, `bool`, an enum of texts, and an `Option` of them |
 | The props | Each type that serde writes as JSON |
 
-- A path parameter `{name}` is one segment. A rest parameter `{...name}` is the rest of the path, and
-  only at the end. The parameters are the fields of the type of the path: `Inertia::page` checks it.
+- A path parameter `{name}` is one segment, which can have text before and after it: `@{commit}`, `{name}.git`. A rest
+  parameter `{...name}` is the rest of the path, and only at the end. The parameters are the fields of the type of the
+  path: `Inertia::page` checks it.
+- A pattern that ends with `/` matches only a path that ends with `/`.
 - A page with no parameters or no query has the type `()` for it.
 - A body that has no fields is a struct with no fields.
 - A value of the wrong type gets 400, with the text that the Beff parsers give.

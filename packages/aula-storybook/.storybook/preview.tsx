@@ -1,5 +1,5 @@
 // What every story has: the one Tailwind build of the repository (preview-head.html), the page
-// tokens (`PAGE_STYLE`) and splash style inline, as the apps put them in the page's head. The
+// tokens (`PAGE_STYLE`) inline, as the apps put them in the page's head. The
 // toolbar's mode is the `data-mode` of the root, as the app's inline script and its settings set
 // the mode (light or dark). The viewports are the widths that the apps are checked at: a phone of
 // 360px and a desktop.
@@ -7,20 +7,10 @@ import type { Preview } from "@storybook/react-vite";
 
 import { PAGE_STYLE } from "aula-engine";
 import { KUMO_BODY } from "aula-ui/kumo";
-import { SPLASH_STYLE } from "../../aula-player/src/splash/markup.ts";
 
-for (const [id, css] of [
-  ["aula-page-style", PAGE_STYLE],
-  ["aula-splash-style", SPLASH_STYLE],
-] as const) {
-  const style = document.createElement("style");
-  style.id = id;
-  style.textContent = css;
-  document.head.prepend(style);
-}
-// `prepend` puts each one first: the page tokens must come before the splash's style.
-const tokens = document.getElementById("aula-page-style");
-if (tokens) document.head.prepend(tokens);
+const style = document.createElement("style");
+style.textContent = PAGE_STYLE;
+document.head.prepend(style);
 document.body.classList.add("bg-kumo-base", "text-page-fg", ...KUMO_BODY.split(" "));
 
 const preview: Preview = {

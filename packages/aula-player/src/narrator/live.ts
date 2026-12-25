@@ -3,9 +3,10 @@
 // the site (vite.ts, `dynamic` of `.player.json`).
 
 import type { Capabilities } from "@beff/diy";
-import { fault } from "aula-engine";
+import { fault, type RunStorageCapability } from "aula-engine";
 
-import type { FilesCapability } from "../capabilities.ts";
+import type { DocumentCapability, FilesCapability } from "../capabilities.ts";
+import type { Card } from "../splash/card.ts";
 
 /** The code of a dynamic page. An error on a prebuilt page: there, a voice that is not a file is a bug, and no other
  * voice takes its place. */
@@ -15,4 +16,12 @@ export async function liveVoices(
   if ((await capabilities.files.files()?.prebuilt()) != null)
     fault("the page is prebuilt, but the player asked for the engine or for speech", "report it");
   return capabilities.files.voices();
+}
+
+/** Tells the loading card of a dynamic page what loaded, with `tell`. A prebuilt page has no card. */
+export async function tellCard(
+  capabilities: Capabilities<DocumentCapability | FilesCapability | RunStorageCapability>,
+  tell: (card: Card) => void,
+): Promise<void> {
+  (await liveVoices(capabilities)).tellCard(capabilities, tell);
 }
