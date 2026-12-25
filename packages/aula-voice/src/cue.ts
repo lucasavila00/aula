@@ -9,7 +9,7 @@ import {
   type RunStorageCapability,
   type ScriptCue,
   type Sentence,
-  type WordPhonemes,
+  type UnclearWord,
 } from "aula-engine";
 
 import type { Narrator } from "./narrator.ts";
@@ -32,8 +32,8 @@ export interface Timing {
   sentences?: Uint32Array | null | undefined;
   /** The number of words that the narrator speaks: a number is its words. */
   spoken?: number | null | undefined;
-  /** The G2P of the cue, for the notes of `aula check`. */
-  phonemes?: WordPhonemes | null | undefined;
+  /** The words that the G2P guesses, for the notes of `aula check`. */
+  guesses?: readonly UnclearWord[] | null | undefined;
 }
 
 /** The sentences of `cue`: all that a voice gets. */

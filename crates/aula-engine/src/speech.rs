@@ -20,7 +20,7 @@ use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES};
 use aula_voice_tts::{Phone, align_words};
 
 use crate::bindings::aula::engine::types::Diagnostic;
-use crate::bindings::exports::aula::engine::engine::{LexiconEntry, UnclearWord};
+use crate::bindings::exports::aula::engine::engine::LexiconEntry;
 use crate::convert::{diagnostic, err_code};
 use crate::lexicon::{FrontEnd, Project};
 
@@ -52,8 +52,6 @@ pub(crate) trait Reader {
     fn alone(&mut self, words: &[String]) -> Result<Vec<String>, Diagnostic> {
         words.iter().map(|w| self.phonemes(w)).collect()
     }
-    /// The words of `text` that the G2P guesses.
-    fn guesses(&mut self, text: &str) -> Result<Vec<UnclearWord>, Diagnostic>;
 }
 
 /// The model of a voice: one call of token ids, with the pads.
@@ -106,10 +104,6 @@ impl Reader for Readings {
         self.keep(text, &phonemes);
         Ok(phonemes)
     }
-
-    fn guesses(&mut self, text: &str) -> Result<Vec<UnclearWord>, Diagnostic> {
-        self.front_end.guesses(&self.project.apply(text))
-    }
 }
 
 /// What the model reads of a sentence: its phonemes, and the token ids and the phonemes of its model call
@@ -121,10 +115,7 @@ struct Read {
 }
 
 /// The phonemes of the sentence `words` that the model reads.
-pub(crate) fn sentence_phonemes(
-    reader: &mut dyn Reader,
-    words: &[String],
-) -> Result<String, Diagnostic> {
+fn sentence_phonemes(reader: &mut dyn Reader, words: &[String]) -> Result<String, Diagnostic> {
     Ok(tokens::keep_vocab(&reader.phonemes(&words.join(" "))?))
 }
 
@@ -259,17 +250,6 @@ pub(crate) fn time(
     Ok(Ok((clock, tokens::spoken_words(&read.phonemes))))
 }
 
-/// The notes of `aula check` for the words of a sentence: the phonemes of the sentence and of each word alone,
-/// and the words that the G2P guesses.
-pub(crate) fn word_notes(
-    reader: &mut dyn Reader,
-    words: &[String],
-) -> Result<(String, Vec<String>, Vec<UnclearWord>), Diagnostic> {
-    let alone = reader.alone(words)?;
-    let text = words.join(" ");
-    Ok((reader.phonemes(&text)?, alone, reader.guesses(&text)?))
-}
-
 /// The speech of a voice with no durations: `audio` is its audio of the sentence `text`. The start of each
 /// word is the sample of the start of that word in `reference` (the speech of aula-voice of the same
 /// sentence) on the warp of the two sounds. The first word starts at the first sound of both.
@@ -289,8 +269,7 @@ pub(crate) fn warped(audio: &[f32], text: &str, reference: &Speech) -> Result<Sp
     Ok(Speech { samples, words: words.into_iter().map(i64::from).collect() })
 }
 
-/// `aula tokens`: the phonemes and the token ids of `text`, in one batch with no cut. None when it
-/// has no phonemes.
+/// The phonemes and the token ids of `text`, in one batch with no cut. None when it has no phonemes.
 pub(crate) fn token_batches(
     reader: &mut dyn Reader,
     text: &str,
@@ -310,9 +289,6 @@ mod tests {
     impl Reader for Letters {
         fn phonemes(&mut self, text: &str) -> Result<String, Diagnostic> {
             Ok(text.to_lowercase())
-        }
-        fn guesses(&mut self, _: &str) -> Result<Vec<UnclearWord>, Diagnostic> {
-            Ok(Vec::new())
         }
     }
 
@@ -385,7 +361,7 @@ mod tests {
             assert_eq!(error.code.as_deref(), Some("sentence-too-long"));
             assert_eq!(
                 error.message,
-                "this sentence is too long to narrate: \"a word word word word word word word…\" has 252 phonemes; a sentence has at most 250 phonemes"
+                "this sentence is too long to narrate: \"a word word word word word word word…\" has 252 sounds and marks; a sentence has at most 250 sounds and marks"
             );
         }
     }
@@ -405,13 +381,5 @@ mod tests {
     fn token_batches_keep_the_phonemes_of_the_table() {
         let batches = token_batches(&mut Letters, "Ab, gb.").unwrap();
         assert_eq!(batches, Some(("ab, b.".to_string(), vec![43, 44, 3, 16, 44, 4])));
-    }
-
-    #[test]
-    fn the_notes_have_the_sentence_and_each_word_alone() {
-        let words = ["Hi".to_string(), "you.".to_string()];
-        let (phonemes, alone, guesses) = word_notes(&mut Letters, &words).unwrap();
-        assert_eq!((phonemes.as_str(), alone), ("hi you.", vec!["hi".into(), "you.".into()]));
-        assert!(guesses.is_empty());
     }
 }

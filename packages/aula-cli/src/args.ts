@@ -90,11 +90,6 @@ export const OPTIONS = {
     about:
       "the build makes the sound of each video in each voice of theme.narration.prebuiltVoices (default: only the initial narrator), and the page only plays the files (default: the browser speaks)",
   },
-  "--language": {
-    // The tag of a language of the engine's catalog: the engine's `tokens-language` checks it.
-    value: "<language>",
-    about: "the language of the phonemes, needed with no --video: en (British English), pt-BR or es",
-  },
 } as const satisfies Readonly<Record<`--${string}`, Option>>;
 
 /** The name of an option. */
@@ -207,13 +202,6 @@ export const COMMANDS = {
     summary: "What changed between two snapshots: each video and chapter, and the timeline diff.",
     description:
       "Compares two snapshots made by `aula check --snapshot`: the base and the head, or only the head when no base is given (then each video is new). It reads only the snapshots: no repository, no aula.json, no source file and no git. It prints one JSON object with the aula versions, each video's state, head and chapters, and the line diff of the timeline of each changed chapter. Chapters whose items are equal have a null timeline. A new aula version changes every chapter and makes every video whole.",
-  },
-  tokens: {
-    arguments: [CHAPTER_LINE],
-    options: ["--video", "--language"],
-    summary: "The phonemes of a chapter or of texts: to test a reading, and for training data.",
-    description:
-      'With <chapter>, it writes one JSON line {"file", "line", "text", "phonemes"} for each say of the chapter, with its pronounce words and the lexicon of the video: on a series, give --video <id>. With no <chapter>, it gives Kokoro v1.0\'s token ids of texts, for training data: it reads JSON lines {"id"?, "text"} on stdin, and writes {"id"?, "batches": [{"phonemes", "ids"}]} on stdout, with the whole text in one batch. With no --video, give --language. With --video, it reads the texts in the language and with the lexicon of the video: the phonemes that the narrator reads, to test a reading.',
   },
 } as const satisfies Readonly<Record<CommandName, Command>>;
 

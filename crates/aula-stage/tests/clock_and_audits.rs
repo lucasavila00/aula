@@ -195,10 +195,10 @@ fn a_say_with_the_inline_form_is_an_error() {
         s.problems().iter().map(|d| (d.message.clone(), d.hint.clone())).collect()
     };
     let error = (
-        "say: the text has the inline form `[…](/…/)`, and the narrator would read it as phonemes"
+        "say: the text has the form `[…](/…/)`, which aula uses for a reading: the narrator would not say it as it is written"
             .to_string(),
         Some(
-            r#"to give a word a reading, use pronounce: ${pronounce("word", { say: "…" })} or ${pronounce("word", { say: "…", phonemes: { aula: "…" } })}"#
+            r#"to give a word a reading, use pronounce: ${pronounce("word", { say: "…" })}"#
                 .to_string(),
         ),
     );
@@ -332,9 +332,8 @@ fn a_pronounce_word_is_written_on_the_screen_and_spoken_in_the_inline_form() {
     let text = |t: &str| SayPart::Text(t.into());
     let word = |w: &str, p: &str| SayPart::Pronounce {
         written: w.into(),
-        unread: String::new(),
-        phonemes: Some(p.into()),
-        said: None,
+        phonemes: p.into(),
+        said: w.into(),
     };
     let s = &mut Chapter::text_pass(1, 2);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });

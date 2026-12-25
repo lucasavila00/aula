@@ -17,7 +17,7 @@ use crate::bindings::aula::engine::types::{Diagnostic, NarrationLanguage};
 use crate::bindings::exports::aula::engine::engine::{UnclearKind, UnclearWord};
 use crate::bindings::exports::aula::engine::tts::{
     MissingSpeech, NoSpeech, Sentence, SentenceSpeech, SentenceTime, SpeechKey as WitKey,
-    SpokenTime, WordPhonemes,
+    SpokenTime,
 };
 use crate::speech::Speech;
 
@@ -162,14 +162,7 @@ fn write(file: &Path, bytes: &[u8]) -> Result<(), Diagnostic> {
 enum KeptTime {
     NoPhonemes,
     NoSpoken,
-    Spoken {
-        samples: u32,
-        words: Vec<u32>,
-        spoken: u32,
-        phonemes: String,
-        alone: Vec<String>,
-        guesses: Vec<Guess>,
-    },
+    Spoken { samples: u32, words: Vec<u32>, spoken: u32, guesses: Vec<Guess> },
 }
 
 /// A word that the G2P guesses: `unsure` is true for a word that it knows.
@@ -177,7 +170,6 @@ enum KeptTime {
 struct Guess {
     word: String,
     unsure: bool,
-    reading: String,
 }
 
 fn time_file(cache: &str, version: &str, hash: &str) -> PathBuf {
@@ -195,15 +187,14 @@ pub(crate) fn kept_time(
         Ok(match time {
             KeptTime::NoPhonemes => SentenceTime::NoSpeech(NoSpeech::NoPhonemes),
             KeptTime::NoSpoken => SentenceTime::NoSpeech(NoSpeech::NoSpoken),
-            KeptTime::Spoken { samples, words, spoken, phonemes, alone, guesses } => {
+            KeptTime::Spoken { samples, words, spoken, guesses } => {
                 let guess = |guess: Guess| UnclearWord {
                     word: guess.word,
                     kind: if guess.unsure { UnclearKind::Unsure } else { UnclearKind::Unknown },
-                    reading: guess.reading,
+                    reading: None,
                 };
                 let guesses = guesses.into_iter().map(guess).collect();
-                let phonemes = WordPhonemes { phonemes, alone, guesses };
-                SentenceTime::Time(SpokenTime { samples, words, spoken, phonemes })
+                SentenceTime::Time(SpokenTime { samples, words, spoken, guesses })
             }
         })
     })
@@ -219,15 +210,13 @@ pub(crate) fn keep_time(
     let time = match time {
         SentenceTime::NoSpeech(NoSpeech::NoPhonemes) => KeptTime::NoPhonemes,
         SentenceTime::NoSpeech(NoSpeech::NoSpoken) => KeptTime::NoSpoken,
-        SentenceTime::Time(SpokenTime { samples, words, spoken, phonemes }) => {
-            let WordPhonemes { phonemes, alone, guesses } = phonemes;
+        SentenceTime::Time(SpokenTime { samples, words, spoken, guesses }) => {
             let guess = |guess: UnclearWord| Guess {
                 word: guess.word,
                 unsure: guess.kind == UnclearKind::Unsure,
-                reading: guess.reading,
             };
             let guesses = guesses.into_iter().map(guess).collect();
-            KeptTime::Spoken { samples, words, spoken, phonemes, alone, guesses }
+            KeptTime::Spoken { samples, words, spoken, guesses }
         }
     };
     let bytes = serde_json::to_vec(&time).map_err(|error| failure(error.to_string()))?;

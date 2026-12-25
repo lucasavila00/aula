@@ -54,8 +54,6 @@ export interface Host {
   /** Writes the exact text: it adds no newline. */
   readonly stdout: (text: string) => void;
   readonly stderr: (text: string) => void;
-  /** The next line of stdin with no line end, or null at the end. */
-  readonly readLine: () => Promise<string | null | undefined>;
   readonly fs: HostFs;
   /** Installs aula at `version` in `folder` (`aula install`): the lines to print, and an error for each
    * step that failed. With `dryRun`, it changes nothing and gives what it would do. A host that does not

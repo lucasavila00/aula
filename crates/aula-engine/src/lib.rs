@@ -2848,7 +2848,7 @@ impl Guest for Component {
         scope: Option<Vec<u32>>,
         unclear: Vec<Vec<Vec<bindings::exports::aula::engine::engine::UnclearWord>>>,
     ) -> Vec<bindings::exports::aula::engine::engine::WordNote> {
-        check::check_notes(script, scope, unclear)
+        check::word_notes(&script, scope.as_deref(), &unclear)
     }
     fn check_error_json(name: String, findings: Vec<Diagnostic>) -> String {
         check::check_error_json(name, findings)
@@ -2898,21 +2898,6 @@ impl Guest for Component {
             crate::lexicon::FrontEnd::of(language.into()),
         )
     }
-    fn chapter_readings(
-        language: crate::bindings::aula::engine::types::NarrationLanguage,
-        title: bindings::aula::engine::types::Location,
-        cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,
-        text: Option<bindings::aula::engine::types::ChapterText>,
-        cue: Option<u32>,
-    ) -> Result<Vec<bindings::exports::aula::engine::engine::SayReading>, Diagnostic> {
-        text::chapter_readings(
-            crate::convert::place(&title),
-            cues,
-            text,
-            cue.map(|i| i as usize),
-            crate::lexicon::FrontEnd::of(language.into()),
-        )
-    }
     fn unclear_words(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         words: Vec<String>,
@@ -2923,10 +2908,9 @@ impl Guest for Component {
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         words: Vec<String>,
         guesses: Vec<bindings::exports::aula::engine::engine::UnclearWord>,
-        alone_phonemes: Vec<String>,
-    ) -> Result<Vec<bindings::exports::aula::engine::engine::UnclearWord>, Diagnostic> {
+    ) -> Vec<bindings::exports::aula::engine::engine::UnclearWord> {
         let front_end = crate::lexicon::FrontEnd::of(language.into());
-        text::unclear_words_from(&words, &guesses, Some(&alone_phonemes), front_end)
+        text::unclear_words_from(&words, &guesses, front_end)
     }
     fn update_notice(
         command: bindings::exports::aula::engine::engine::CommandName,
@@ -2943,13 +2927,6 @@ impl Guest for Component {
     }
     fn plan_command(command: bindings::exports::aula::engine::engine::CommandName) -> CommandPlan {
         command::plan_command(command)
-    }
-    fn tokens_language(
-        language: Option<String>,
-        video: Option<String>,
-        chapters: bool,
-    ) -> Result<Option<bindings::aula::engine::types::NarrationLanguage>, Diagnostic> {
-        command::tokens_language(language, video, chapters)
     }
     fn one_version(
         cli: String,

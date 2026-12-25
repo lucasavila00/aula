@@ -91,7 +91,7 @@ export const videoScript = (chapters: NarrationScript): VideoScript => ({
 });
 
 /** The narration script of a video from the file `script` of its bundle, with the pauses `pauses`: the cues of
- * `narrationScript`, with no `place` and no `readers`. It needs no G2P. */
+ * `narrationScript`, with no `place`. It needs no G2P. */
 export function savedScript(
   capabilities: Capabilities<RunStorageCapability>,
   script: VideoScript,
@@ -183,10 +183,9 @@ export function phonemize(capabilities: Capabilities<RunStorageCapability>, text
  * use. `given` is the words of a script cue (`ScriptCue.words`), or the `words` of a plain text.
  * A word is `ambiguous` when the context decides its reading and aula's lexicon gives it one
  * reading (`sin`, `GB`, `3:00`), and `unread` when it has a digit or a sign that no rule of aula reads
- * (`Ca2+`): `reading` is that reading in words. A word is `unknown` when
- * the G2P does not know it, and `unsure` when the G2P is not sure of its phonemes: `reading` is its
- * phonemes. A word that `pronounce` or the video lexicon decides is never in the list. `aula check` gives
- * a note for each word. */
+ * (`Ca2+`): `reading` is that reading in words. A word is `unknown` when the G2P does not know it, and
+ * `unsure` when the G2P is not sure of it: it has no `reading`. A word that `pronounce` or the video
+ * lexicon decides is never in the list. `aula check` gives a note for each word. */
 export function unclearWords(
   capabilities: Capabilities<RunStorageCapability>,
   language: NarrationLanguage,
@@ -196,13 +195,12 @@ export function unclearWords(
 }
 
 /** Like `unclearWords`, but the caller gives the words that the G2P guesses in the spoken cue
- * (`CuePhonemes.guesses`) and the alone-phonemes of each word (same order as `given`). No new G2P pass. */
+ * (`CueTiming.guesses`). No new G2P pass. */
 export function unclearWordsFrom(
   capabilities: Capabilities<RunStorageCapability>,
   language: NarrationLanguage,
   given: readonly string[],
   guesses: readonly UnclearWord[],
-  alonePhonemes: readonly string[],
 ): UnclearWord[] {
-  return getEngine(capabilities).engine.unclearWordsFrom(language, [...given], [...guesses], [...alonePhonemes]);
+  return getEngine(capabilities).engine.unclearWordsFrom(language, [...given], [...guesses]);
 }

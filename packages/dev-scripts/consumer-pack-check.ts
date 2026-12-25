@@ -10,8 +10,6 @@
 //   project has one engine (#1614)
 // - `tsc` passes on a chapter that uses the authoring API and imports a picture, and the import
 //   of each extension that aula loads is an `Asset` (#1127)
-// - `npx aula tokens --video consumer` reads a text with the lexicon of the video (a test of a
-//   reading), and `npx aula tokens --language en` without it
 // - `npx aula check --json` on that chapter gives findings, and the imported picture and the
 //   formula have no error. Its stdout is one JSON object, and its stderr ends with the out-of-date
 //   line of the cache file. With an older @beff/aula version, it stops with `version-mismatch`,
@@ -273,32 +271,6 @@ writeFileSync(
 
 run("npm", ["install", aulaTgz, cliTgz, methodTgz, "typescript@5.9.3"], install);
 run("npx", ["tsc", "-p", "."], install);
-
-/** The phonemes of `text` from the packed `aula tokens`, with the arguments `args`. */
-function tokensOf(args: string[], text: string): string {
-  const r = spawnSync("npx", ["aula", "tokens", ...args], {
-    cwd: install,
-    encoding: "utf8",
-    env: process.env,
-    input: JSON.stringify({ text }) + "\n",
-  });
-  if (r.status !== 0) {
-    process.stderr.write((r.stdout ?? "") + (r.stderr ?? ""));
-    throw new Error(`aula tokens ${args.join(" ")} failed`);
-  }
-  const phonemes = [...(r.stdout ?? "").matchAll(/"phonemes":("(?:[^"\\]|\\.)*")/g)].map((match) => {
-    const value: unknown = JSON.parse(match[1] ?? '""');
-    return String(value);
-  });
-  if (phonemes.length === 0) throw new Error(`aula tokens gave no phonemes: ${r.stdout ?? ""}`);
-  return phonemes.join(" ");
-}
-// A test of a reading: with --video, the lexicon of the video reads "aula" as "ow la".
-const read = tokensOf(["--video", "consumer"], "aula");
-if (read !== tokensOf(["--language", "en"], "ow la") || read === tokensOf(["--language", "en"], "aula"))
-  throw new Error(
-    `aula tokens --video consumer read "aula" as ${JSON.stringify(read)}, not with the lexicon of the video`,
-  );
 
 // The cache file of the install says that a newer aula is on npm, checked now: `check` asks
 // nothing, and prints the out-of-date line as the last line of stderr (#1651).

@@ -8,8 +8,8 @@ import { expect, test } from "vitest";
 
 import { cueSpeech } from "../src/cue.ts";
 import { getPhononNarratorMemoized, phononLanguage, type PhononRuntime } from "../src/phonon.ts";
-import { textTokens } from "../src/program.ts";
 import { getAulaVoiceNarratorMemoized } from "../src/speech-narrator.ts";
+import { reader } from "./python-texts.ts";
 
 /** The engine of the tests. */
 const tested = await pageEngine();
@@ -125,9 +125,7 @@ test(
     const heard: string[] = [];
     const bag = bagOf(runStorage, heard);
     for (const language of ["en", "pt-br", "es"] as const) {
-      const tokens = textTokens(tested, {}, language);
-      const phonemize = async (spoken: string): Promise<string[]> =>
-        (await tokens(spoken)).map((batch) => batch.phonemes);
+      const phonemize = reader({}, language);
       const narrator = getPhononNarratorMemoized(bag, "phonon/hugh", language);
       for (const [written, said] of CASES[language]) {
         const theme = { narration: { lexicon: {}, paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 } };
@@ -138,7 +136,7 @@ test(
         expect(heard, `${language} ${written}`).toEqual([`${said}.`]);
         expect(heard.join(" ")).not.toMatch(/\d/);
         // aula-voice phonemizes the words of the cue as the same words.
-        expect(await phonemize(cue.words.join(" ")), `${language} ${written}`).toEqual(await phonemize(`${said}.`));
+        expect(phonemize(cue.words.join(" ")), `${language} ${written}`).toBe(phonemize(`${said}.`));
       }
     }
   },

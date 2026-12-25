@@ -134,7 +134,7 @@ function withEmbed(says: readonly string[], embed: number): ParagraphFacts {
     place: at(1),
     index: 0,
     notes: {},
-    says: says.map((text, i) => ({ place: at(2 + i), text, spoken: text, plain: [], readers: [] })),
+    says: says.map((text, i) => ({ place: at(2 + i), text, spoken: text, plain: [] })),
     moves: [],
     embeds: [{ place: at(9), note: "a clip", path: "a.mp4", kind: "video", frames: 60, say: embed }],
   };
@@ -147,7 +147,6 @@ function embedFindings(p: ParagraphFacts): string[] {
     heading: "Clips",
     headingSpoken: "Clips",
     headingPlain: [],
-    headingReaders: [],
     metaphor: "a reel",
     paragraphs: [],
     number: 1,

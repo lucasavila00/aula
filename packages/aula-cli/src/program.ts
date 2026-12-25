@@ -4,16 +4,14 @@ import { basename, relative, resolve } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import { type LazyVideo, resolveChapters, videoRun } from "@beff/aula";
+import { resolveChapters, videoRun } from "@beff/aula";
 import {
   type AssetsCapability,
   type CommandName,
   type Diagnostic,
   diagnosticsOf,
   type Either,
-  fault,
   getEngineMemoized,
-  planned,
   Problems,
   type RunStorageCapability,
   settled,
@@ -42,12 +40,11 @@ import type {
   RepositoryModulesCapability,
 } from "./capabilities.ts";
 import { startCloud } from "./cloud.ts";
-import { checkRepository, diffSnapshots, tokens } from "./commands.ts";
+import { checkRepository, diffSnapshots } from "./commands.ts";
 import { cliVersion } from "./package.ts";
 import { runJson } from "./problems.ts";
 import type { RunLog } from "./run-log.ts";
 import { buildOptions, checkOptions, diffOptions, repositoryOf, run } from "./run.ts";
-import { tokensFor } from "./tokens.ts";
 import { host } from "./video.ts";
 import { selectVideo, withRepository } from "./repository-load.ts";
 
@@ -216,16 +213,13 @@ export async function startCommand(
   return code;
 }
 
-/** Runs the command `command` with its arguments `args`: the exit code. `lines` gives the lines of
- * stdin (`tokens`). `install` is the entry's. */
+/** Runs the command `command` with its arguments `args`: the exit code. `install` is the entry's. */
 export async function runCommand(
   capabilities: Capabilities<CommandCapability>,
   cwd: string,
   command: RepositoryRun,
   args: Args,
-  lines: () => AsyncIterable<string>,
 ): Promise<number> {
-  const engine = await getEngineMemoized(capabilities);
   if (command === "build") {
     const { runBuild } = await import("./build.ts");
     const options = buildOptions(cwd, args);
@@ -257,39 +251,6 @@ export async function runCommand(
   if (command === "diff") {
     const options = diffOptions(cwd, args);
     return (await diffSnapshots(capabilities, options.base, options.head)) ? 0 : 1;
-  }
-  if (command === "tokens") {
-    // With --video, the texts are read with the lexicon of that video, in its language: a test of a
-    // reading. With no --video, --language gives the language, with no lexicon.
-    const given = args.values.get("--language");
-    const videoArg = args.values.get("--video");
-    const language = given == null ? undefined : String(given);
-    const videoId = videoArg == null ? undefined : String(videoArg);
-    const chapters = args.positional.length > 0;
-    const chosen = planned(capabilities, () => engine.engine.tokensLanguage(language, videoId, chapters));
-    if (!chapters && videoId == null) {
-      const read = tokensFor(capabilities, chosen ?? fault("aula tokens needs --language"), {});
-      return (await tokens(capabilities, read, lines())) ? 0 : 1;
-    }
-    // With a chapter, it is a command of one video, below.
-    if (!chapters) {
-      // The lexicon and the language of the video only: no chapter loads.
-      const repository = repositoryOf(cwd, args);
-      const found = await withRepository(
-        capabilities,
-        cwd,
-        repository,
-        { rules: true, folderLabel: relative(cwd, repository) || ".", command, only: videoId, one: true },
-        async (built): Promise<Either<Diagnostic[], LazyVideo>> => ({
-          _tag: "Right",
-          right: selectVideo(built),
-        }),
-      );
-      if (found._tag === "Left") throw new Problems(found.left);
-      const video = found.right;
-      const read = tokensFor(capabilities, video.language, video.theme.narration.lexicon);
-      return (await tokens(capabilities, read, lines())) ? 0 : 1;
-    }
   }
   // The commands of one video: the video of the repository, or `--video <id>` of its series.
   const repository = repositoryOf(cwd, args);

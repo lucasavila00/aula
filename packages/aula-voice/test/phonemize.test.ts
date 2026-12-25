@@ -1,28 +1,20 @@
-// The phonemes and batches of real text, with the English G2P and the token table of
-// the engine: the tokens of `aula tokens`, which the narrator reads.
+// The phonemes of real text that the narrator reads, with the English G2P and the token table of
+// the engine.
 import { videoRun } from "@beff/aula";
 import { phonemize as enginePhonemes } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { textTokens } from "../src/program.ts";
-import { pageEngine } from "aula-engine/test";
-
-/** The engine as a capability. */
-const engineCapabilities = await pageEngine();
-
-/** The token batches of `text` in English. */
-const tokens = textTokens(engineCapabilities, {}, "en");
+import { engineCapabilities, reader } from "./python-texts.ts";
 
 /** The phonemes of `text` that the narrator reads: those of the token table. */
-const phonemize = async (text: string): Promise<string> =>
-  (await tokens(text)).map((batch) => batch.phonemes).join(" ");
+const phonemize = reader({}, "en");
 
 test("British English phonemes keep the punctuation and the stress marks", async () => {
   await using _run = await videoRun(engineCapabilities);
-  expect(await phonemize("A bank lends the deposits of savers to borrowers, plus interest.")).toMatchInlineSnapshot(
+  expect(phonemize("A bank lends the deposits of savers to borrowers, plus interest.")).toMatchInlineSnapshot(
     `"ə bˈæŋk lˈɛndz ðə dɪpˈɒzɪts əv sˈeɪvəz tə bˈɔːɹəʊəz, plˈʌs ˈɪntɹɪst."`,
   );
-  expect(await phonemize("In 2023, it covered $250,000 per depositor!")).toMatchInlineSnapshot(
+  expect(phonemize("In 2023, it covered $250,000 per depositor!")).toMatchInlineSnapshot(
     `"ɪn twˈɛnti twˈɛnti θɹˈiː, ɪt kˈʌvəd tˈuː hˈʌndɹəd fˈɪfti θˈaʊzənd dˈɒləz pˈɜː dɪpˈɒzɪtə!"`,
   );
 });
@@ -31,7 +23,7 @@ test("a number is read whole, with its currency after it", async () => {
   await using _run = await videoRun(engineCapabilities);
   const cases = ["$250,000", "1,500", "$1.5 million", "3,000.50", "€40,000", "10%", "1, 2, 3", "$1"];
   const readings: Record<string, string> = {};
-  for (const text of cases) readings[text] = await phonemize(text);
+  for (const text of cases) readings[text] = phonemize(text);
   expect(readings).toMatchInlineSnapshot(`
     {
       "$1": "wˈʌn dˈɒlə",
@@ -72,7 +64,7 @@ test("each word of the lexicon gives its phonemes, and each phoneme is in the to
   for (const [word, expected] of Object.entries(LEXICON)) {
     // The engine's own output: no phoneme is dropped by the token table.
     expect({ word, phonemes: enginePhonemes(engineCapabilities, word, {}) }).toEqual({ word, phonemes: expected });
-    expect({ word, phonemes: await phonemize(word) }).toEqual({ word, phonemes: expected });
+    expect({ word, phonemes: phonemize(word) }).toEqual({ word, phonemes: expected });
   }
 });
 
@@ -80,7 +72,7 @@ test("a file name is said with dot between its parts, and a full stop does not c
   await using _run = await videoRun(engineCapabilities);
   const cases = ["join.wasm", "size.lock", "index.ts", "package.json", "Node.js", "It ends here.", "e.g. this"];
   const readings: Record<string, string> = {};
-  for (const text of cases) readings[text] = await phonemize(text);
+  for (const text of cases) readings[text] = phonemize(text);
   expect(readings).toMatchInlineSnapshot(`
     {
       "It ends here.": "ɪt ˈɛndz hˈɪə.",
@@ -112,7 +104,7 @@ test("a word of the lexicon is read once in context: marks, a possessive, a new 
     "a/Noether",
   ];
   const readings: Record<string, string> = {};
-  for (const text of cases) readings[text] = await phonemize(text);
+  for (const text of cases) readings[text] = phonemize(text);
   expect(readings).toMatchInlineSnapshot(`
     {
       "'TOML'": ""tˈɒməl"",
@@ -150,9 +142,11 @@ test("symbols, units, maths, times and dates are said as words", async () => {
     "9:30am",
     "2026-12-02",
     ".ts",
+    "a file named __init__, and the rest",
+    "a file named __, and the rest",
   ];
   const readings: Record<string, string> = {};
-  for (const text of cases) readings[text] = await phonemize(text);
+  for (const text of cases) readings[text] = phonemize(text);
   expect(readings).toMatchInlineSnapshot(`
     {
       ".ts": "dˈɒt tˌiːˈɛs",
@@ -165,19 +159,12 @@ test("symbols, units, maths, times and dates are said as words", async () => {
       "9:30am": "nˈaɪn θˈɜːti ˌeɪˈɛm",
       "The value is n!": "ðə vˈæljuː ɪz ˈɛn!",
       "a => b": "ə ˈæɹəʊ bˈiː",
+      "a file named __, and the rest": "ə fˈaɪl nˈeɪmd, ənd ðə ɹˈɛst",
+      "a file named __init__, and the rest": "ə fˈaɪl nˈeɪmd ˈɪnɪt, ənd ðə ɹˈɛst",
       "f'(x)": "ˈɛf pɹˈaɪm əv ˈɛks",
       "x ≠ y": "ˈɛks nˈɒt ˈiːkwəl tə wˈaɪ",
       "x²": "ˈɛks skwˈɛəd",
       "∑": "sˈʌm",
     }
   `);
-});
-
-test("the tokens of a text with the video lexicon are the reading of the narrator (aula tokens --video <id>)", async () => {
-  await using _run = await videoRun(engineCapabilities);
-  const lexicon = { aula: { phonemes: { aula: "ˈaʊlə" } } };
-  const read = async (text: string, withLexicon: boolean): Promise<string[]> =>
-    (await textTokens(engineCapabilities, withLexicon ? lexicon : {}, "en")(text)).map((batch) => batch.phonemes);
-  expect(await read("I like aula.", true)).toEqual(["aɪ lˈaɪk ˈaʊlə."]);
-  expect(await read("I like aula.", false)).not.toEqual(["aɪ lˈaɪk ˈaʊlə."]);
 });

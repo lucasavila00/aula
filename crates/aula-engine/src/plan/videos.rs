@@ -257,7 +257,6 @@ mod run_targets_tests {
             heading: String::new(),
             heading_spoken: String::new(),
             heading_plain: vec![],
-            heading_readers: vec![],
             metaphor: String::new(),
             paragraphs: vec![ParagraphText {
                 place: Some(Location { file: "chapter.ts".into(), line: 5, col: 3 }),
@@ -314,7 +313,6 @@ mod run_targets_tests {
             heading: String::new(),
             heading_spoken: String::new(),
             heading_plain: vec![],
-            heading_readers: vec![],
             metaphor: String::new(),
             paragraphs: lines.iter().map(|&l| paragraph(l)).collect(),
         };

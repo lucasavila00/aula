@@ -49,7 +49,7 @@ pub use facts::{ArrowFact, Bounds, Object, PictureFact, RegionFact, StageFacts, 
 pub use narration::Narration;
 pub use pace::Pace;
 pub use text::{
-    ChapterText, Embed, EmbedKind, Move, ParagraphText, Place, Readers, Say, SayPart, SayTexts,
+    ChapterText, Embed, EmbedKind, Move, ParagraphText, Place, Say, SayPart, SayTexts,
     has_inline_form, say_texts, words,
 };
 pub use trace::Trace;

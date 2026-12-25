@@ -180,18 +180,18 @@ const GUESSED = [
     language: "pt-BR",
     title: "O vídeo",
     sentence: "O Vrelkin de GB roda o nginx às 3:00.",
-    notes: `  8 note[unknown]: "Vrelkin": the G2P does not know it, and guesses /vɾˈɛwki/
-    fix: give the word its reading with pronounce or in the video lexicon
-  8 note[unsure]: "nginx": the G2P is not sure of it, and says /nʤĩˈɛks/`,
+    notes: `  8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
+    fix: write it as it sounds, in words: { say: "…" }, with pronounce or in the video lexicon
+  8 note[unsure]: "nginx": aula is not sure how it sounds here`,
     lexicon: 'Vrelkin: { say: "vrélquin" }, nginx: { say: "engine xis" }',
   },
   {
     language: "es",
     title: "El video",
     sentence: "¿Vrelkin usa GB a las 3:00? El laser corta el metal.",
-    notes: `  8 note[unknown]: "Vrelkin": the G2P does not know it, and guesses /bɾˈelkin/
-    fix: give the word its reading with pronounce or in the video lexicon
-  8 note[unsure]: "laser": the G2P is not sure of it, and says /laseɾ/`,
+    notes: `  8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
+    fix: write it as it sounds, in words: { say: "…" }, with pronounce or in the video lexicon
+  8 note[unsure]: "laser": aula is not sure how it sounds here`,
     lexicon: 'Vrelkin: { say: "brelquin" }, laser: { say: "láser" }',
   },
 ];
@@ -226,13 +226,13 @@ export default AulaSeries({ id: "all", title: "All", videos: [guessed, read] });
 );
 
 test(
-  "a word with signs is said with its letters, and it does not change the words after it",
+  "a word with signs has a note with the words that the voice says, and none with a reading",
   { tags: ["program"], timeout: 120_000 },
   async () => {
     const says = [
       "A file named __init__, and the rest.",
-      'A file named ${pronounce("__init__", { phonemes: { aula: "ˈɪnɪt" }, say: "init" })}, and the rest.',
-      'A file named "${pronounce("_", { phonemes: { aula: "ˈɪnɪt" }, say: "init" })}", and the rest.',
+      'A file named ${pronounce("__init__", { say: "init" })}, and the rest.',
+      'A file named "${pronounce("_", { say: "init" })}", and the rest.',
       "A file named __, and the rest.",
     ];
     await using signs = await writtenRepository({
@@ -254,25 +254,11 @@ test(
       exit 0
       "
     `);
-    const { stdout } = await signs.run(["tokens", "1"]);
-    const phonemes = stdout
-      .trimEnd()
-      .split("\n")
-      .map((line): unknown => JSON.parse(line).phonemes);
-    expect(phonemes).toMatchInlineSnapshot(`
-      [
-        "wˈʌn.",
-        "ə fˈaɪl nˈeɪmd ˈɪnɪt, ənd ðə ɹˈɛst.",
-        "ə fˈaɪl nˈeɪmd ˈɪnɪt, ənd ðə ɹˈɛst.",
-        "ə fˈaɪl nˈeɪmd "ˈɪnɪt", ənd ðə ɹˈɛst.",
-        "ə fˈaɪl nˈeɪmd, ənd ðə ɹˈɛst.",
-      ]
-    `);
   },
 );
 
 test(
-  "a sentence of few words with too many phonemes is an error at the line of its text, before any narration",
+  "a sentence of few long words is an error at the line of its text, before any narration",
   { tags: ["program"], timeout: 120_000 },
   async () => {
     // 16 words: the limit of words does not find it.
@@ -286,10 +272,10 @@ test(
     });
     expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
       "index.ts
-        7:10 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 phonemes; a sentence has at most 250 phonemes
+        7:10 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks; a sentence has at most 250 sounds and marks
              fix: write it as two sentences: a voice speaks each sentence in one piece
       chapter.ts
-        9:5 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 phonemes; a sentence has at most 250 phonemes
+        9:5 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks; a sentence has at most 250 sounds and marks
       one: 2 errors, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
