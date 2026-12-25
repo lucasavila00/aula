@@ -73,7 +73,7 @@ export function chapterNames(project: { readonly chapters: readonly { readonly i
  * by the engine (`stack-frames`), with `file:` URLs as paths. */
 export function stackFrames(capabilities: Capabilities<RunStorageCapability>, made: Error): StackFrame[] {
   return getEngine(capabilities)
-    .engine.stackFrames(made.stack ?? "")
+    .report.stackFrames(made.stack ?? "")
     .map((f) => ({ function: f.function, ...place(f.location) }));
 }
 
@@ -168,7 +168,7 @@ function thrownOf(capabilities: Capabilities<RunStorageCapability>, value: unkno
     .frames(value)
     .filter((f) => host.name(f.file) != null)
     .map((f) => ({ function: f.function, location: named(f) }));
-  const syntax = getEngine(capabilities).engine.syntaxPlace(value.stack ?? "");
+  const syntax = getEngine(capabilities).report.syntaxPlace(value.stack ?? "");
   const own = engineDiagnostic(value);
   // An error of a define call with no place of its own is at the caller of that call. An error
   // that a module loader found is at its place (`AulaError.at`).
@@ -198,7 +198,7 @@ export function diagnosticOf(
 ): Diagnostic {
   const thrown = hasPending() ? takePending() : value;
   const chain = causeChain(thrown).map((link) => thrownOf(capabilities, link, host));
-  return getEngine(capabilities).engine.thrownDiagnostic(chain, host.name(chapterFile) ?? chapterFile);
+  return getEngine(capabilities).report.thrownDiagnostic(chain, host.name(chapterFile) ?? chapterFile);
 }
 
 /** The result of a read or a drawing: `ok` is false when there are errors; `value` is there when the chapter

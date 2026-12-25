@@ -341,6 +341,28 @@ function widenOptions(text: string): string {
     .replace(/^(\s*(?:"[^"]+"|[A-Za-z_$][\w$-]*)\?: )(.+),$/gm, "$1$2 | null | undefined,");
 }
 
+/** Edits of the glue that jco writes: a text that it has one time, and the text in its place. */
+const GLUE_EDITS = [
+  // A set that nothing reads: it has the address of each handle that the engine ever made. JavaScript permits
+  // 2^24 values in a set, and the engine stopped at the next handle.
+  ["if (trackRep) table._createdReps.add(rep);", ""],
+  // The error in place of a `RangeError` keeps it: a full call stack is not a full memory.
+  [
+    'err = new RuntimeError("out of bounds memory access");',
+    'err = new RuntimeError("out of bounds memory access", { cause: err });',
+  ],
+] as const;
+
+/** The glue `text` with `GLUE_EDITS`. */
+function editGlue(text: string): string {
+  let edited = text;
+  for (const [from, to] of GLUE_EDITS) {
+    if (edited.split(from).length !== 2) throw new Error(`the glue of jco does not have one time: ${from}`);
+    edited = edited.replace(from, () => to);
+  }
+  return edited;
+}
+
 /** Runs cargo in the checkout, or fails with `what`. */
 function cargo(args: string[], what: string): void {
   const run = spawnSync("cargo", ["--config", WASM_FLAGS, ...args], {
@@ -392,7 +414,7 @@ async function buildEngine(): Promise<void> {
       const text = Buffer.from(bytes)
         .toString("utf8")
         .replace(/^"use components";\r?\n/, "");
-      writeFileSync(path, text);
+      writeFileSync(path, name === "aula.js" ? editGlue(text) : text);
     } else if (name.endsWith(".d.ts")) {
       writeFileSync(path, widenOptions(Buffer.from(bytes).toString("utf8")));
     } else {

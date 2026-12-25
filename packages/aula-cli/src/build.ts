@@ -393,7 +393,7 @@ async function writeSite(
   // A build does not finish with a chapter that fails: no file is written.
   const failed = scriptProblems(projects);
   if (failed.length > 0) {
-    const problems = engine.engine.renderDiagnostics(failed);
+    const problems = engine.report.renderDiagnostics(failed);
     if (problems !== "") capabilities.log.err(problems.trimEnd());
     return null;
   }
