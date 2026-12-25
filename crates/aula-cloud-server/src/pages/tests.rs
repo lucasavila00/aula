@@ -513,7 +513,9 @@ async fn a_project_with_a_version_and_a_draft() {
     );
     let (_, props) = install.page(&format!("/projects/finance/builds/{second}/1")).await;
     assert_eq!(props["info"], info);
-    assert_eq!(props["build"]["steps"], json!([{ "step": "aula check", "ms": 12.5 }]));
+    let log = format!("/projects/finance/builds/{second}/1/log");
+    let links = json!([log, format!("{log}.txt")]);
+    assert_eq!(json!([props["build"]["log"], props["build"]["rawLog"]]), links);
 
     // The video links.
     let (_, props) = install.page("/r/finance/bonds/").await;

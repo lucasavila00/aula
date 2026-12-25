@@ -1325,11 +1325,11 @@ const stepsOfLog = (build: BuildDetail): readonly StepFixture[] => {
           41_000,
           "$ aula build",
           "loading the repository",
-          ...Array.from({ length: 40 }, (_, at) => [
+          ...Array.from({ length: 12 }, (_, at) => [
             `checking ${String(at + 1)}/60 lesson-${String(at + 1)}`,
             `checked ${String(at + 1)}/60 lesson-${String(at + 1)}`,
           ]).flat(),
-          "checking 41/60 lesson-41",
+          "checking 13/60 lesson-13",
         ],
       ];
     case "failed":
