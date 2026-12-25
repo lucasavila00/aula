@@ -1293,11 +1293,14 @@ data! {
         pub local: bool,
         pub handle: String,
     }
-    /// An error answer of the app: the HTTP status and the message.
+    /// An error answer of the app: the HTTP status and the message. The page of an error that nobody expected is this one
+    /// too: its message says that the log of the server has the error.
     pub struct ErrorProps {
         pub bar: TopBarData,
         pub status: u16,
         pub message: String,
+        /// The path of the page that the person came from. Null when it is the home page, or not known.
+        pub back: Option<String>,
     }
     /// The page of a video link: the app's top bar and the video in a frame of the media origin.
     pub struct VideoProps {

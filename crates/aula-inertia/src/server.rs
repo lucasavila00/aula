@@ -5,14 +5,14 @@ use std::sync::Arc;
 
 use axum::body::{Body, Bytes};
 use axum::extract::{self, FromRequest};
-use axum::http::header::{ALLOW, CONTENT_TYPE, HeaderName, LOCATION, ORIGIN, VARY};
+use axum::http::header::{ALLOW, CONTENT_TYPE, HeaderName, LOCATION, ORIGIN, REFERER, VARY};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use serde_json::value::RawValue;
-use url::Url;
+use url::{Position, Url};
 
 use crate::page::{Fields, NoFields, PageObject, Props, fields};
 use crate::path::{Action, Endpoint, Page, Params, READ, path_of};
@@ -39,13 +39,18 @@ pub trait App: Clone + Send + Sync + 'static {
     /// The HTML of a first load. `page` is the JSON of the page, for a `<script>`: it has no `<`.
     fn document(&self, page: &str) -> String;
 
-    /// The error page that a visit gets for a [`failure`](crate::failure).
+    /// The status and the message for an error of Rust that no handler handles. The message is for the person: the app
+    /// writes the error to its log here.
+    fn fault(&self, fault: Fault) -> (StatusCode, String);
+
+    /// The error page that a visit gets for a [`failure`](crate::failure) and for an error of Rust. It cannot fail: data
+    /// that it cannot read is not on the page.
     fn error(
         &self,
         request: &Request,
         status: StatusCode,
         message: String,
-    ) -> impl Future<Output = Result<Self::Error, Fault>> + Send;
+    ) -> impl Future<Output = Self::Error> + Send;
 }
 
 /// The guard of the pages, the actions and the endpoints that `W` marks. With no `Lets<W>`, they do not compile.
@@ -107,6 +112,24 @@ impl Request {
             None | Some("") => self.url.path().into(),
             Some(query) => format!("{}?{query}", self.url.path()),
         }
+    }
+
+    /// The path and the query of the page of the app that sent the request (`Referer`).
+    #[must_use]
+    pub fn sender(&self) -> Option<String> {
+        let page = Url::parse(self.header(REFERER.as_str())?).ok()?;
+        (page.origin() == self.url.origin())
+            .then(|| page[Position::BeforePath..Position::AfterQuery].to_owned())
+    }
+
+    /// The path and the query of the page of the person. An action has no page at its path: its page is the one that
+    /// sent it.
+    #[must_use]
+    pub fn page(&self) -> String {
+        if READ.contains(&self.method) {
+            return self.path();
+        }
+        self.sender().unwrap_or_else(|| "/".to_owned())
     }
 
     fn header(&self, name: &str) -> Option<&str> {
@@ -362,7 +385,7 @@ impl<A: App> Inertia<A> {
     ///
     /// # Errors
     ///
-    /// An error of Rust that a handler, the guard or the error page gave.
+    /// An answer that cannot be written: a header or the JSON of a page.
     pub async fn fetch(
         &self,
         app: &A,
@@ -445,7 +468,7 @@ fn not_allowed(methods: &[Method]) -> Result<Response, Fault> {
 ///
 /// # Errors
 ///
-/// The error of Rust that `reply` is, or that the error page gave.
+/// An answer that cannot be written: a header or the JSON of a page.
 pub async fn answer<A: App>(app: &A, request: &Request, reply: Reply) -> Result<Response, Fault> {
     let Reply { kind, headers } = reply;
     let mut answer = match kind {
@@ -460,12 +483,10 @@ pub async fn answer<A: App>(app: &A, request: &Request, reply: Reply) -> Result<
             };
             (status, [(name, HeaderValue::from_str(&url)?)]).into_response()
         }
-        Kind::Failure { status, message } if request.is_visit() => {
-            let props = fields(&app.error(request, status, message).await?)?;
-            show(app, request, status, A::Error::COMPONENT, props, &request.path())?
-        }
-        Kind::Failure { status, message } => {
-            (status, [(CONTENT_TYPE, TEXT)], message).into_response()
+        Kind::Failure { status, message } => failed(app, request, status, message).await?,
+        Kind::Fault(fault) => {
+            let (status, message) = app.fault(fault);
+            failed(app, request, status, message).await?
         }
         Kind::Refused(message) => {
             (StatusCode::BAD_REQUEST, [(CONTENT_TYPE, TEXT)], message).into_response()
@@ -475,10 +496,23 @@ pub async fn answer<A: App>(app: &A, request: &Request, reply: Reply) -> Result<
         Kind::Page { component, props, url } => {
             show(app, request, StatusCode::OK, component, props, &url)?
         }
-        Kind::Fault(fault) => return Err(fault),
     };
     answer.headers_mut().extend(headers);
     Ok(answer)
+}
+
+/// The error page for a visit, and text for another request.
+async fn failed<A: App>(
+    app: &A,
+    request: &Request,
+    status: StatusCode,
+    message: String,
+) -> Result<Response, Fault> {
+    if !request.is_visit() {
+        return Ok((status, [(CONTENT_TYPE, TEXT)], message).into_response());
+    }
+    let props = fields(&app.error(request, status, message).await)?;
+    show(app, request, status, A::Error::COMPONENT, props, &request.page())
 }
 
 /// The page as JSON for a visit, and in the HTML document for a first load.

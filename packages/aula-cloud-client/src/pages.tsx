@@ -2580,12 +2580,14 @@ export function Version({
   );
 }
 
-/** An error answer of the web app: the shell, the top bar, the HTTP status and the message. */
+/** An error answer of the web app: the shell, the top bar, the HTTP status, the message, and the ways to go on: the
+ * page that the person came from, and the home page. */
 export function Error({
   capabilities,
   bar,
   status,
   message,
+  back,
 }: ErrorProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar}>
@@ -2593,6 +2595,20 @@ export function Error({
         Error {String(status)}
       </Text>
       <p className="text-lg leading-6 text-kumo-subtle">{message}</p>
+      <div className="flex gap-2">
+        {back != null && (
+          <LinkButton variant="primary" href={back} onClick={(event) => follow(capabilities, event, back)}>
+            Go back
+          </LinkButton>
+        )}
+        <LinkButton
+          variant={back == null ? "primary" : "secondary"}
+          href={bar.home}
+          onClick={(event) => follow(capabilities, event, bar.home)}
+        >
+          Home
+        </LinkButton>
+      </div>
     </Shell>
   );
 }

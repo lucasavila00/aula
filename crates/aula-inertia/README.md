@@ -14,6 +14,7 @@ example) have no typed pages and actions, and their page JSON is not the one of 
 | A visit (`X-Inertia: true`) | The page as JSON. A partial reload gets only the props that it asks for. |
 | A visit from a tab of another version | 409 and `X-Inertia-Location`: the tab loads the URL again |
 | An action | The check of the origin and of the body, then the reply of its handler |
+| A page or an action that fails | The error page for a visit, text for another request |
 | An endpoint: a path that is no page and no action | The HTTP answer of its handler |
 | A method that the path does not have | 405 |
 
@@ -56,8 +57,12 @@ impl App for Server {
     fn version(&self) -> &str { "1.0.0" }
     fn url(&self) -> &Url { &self.url }
     fn document(&self, page: &str) -> String { format!("<html>{page}</html>") }
-    async fn error(&self, _request: &Request, status: StatusCode, message: String) -> Result<ErrorProps, Fault> {
-        Ok(ErrorProps { status: status.as_u16(), message })
+    fn fault(&self, fault: Fault) -> (StatusCode, String) {
+        eprintln!("{fault}");
+        (StatusCode::INTERNAL_SERVER_ERROR, "the server failed".to_owned())
+    }
+    async fn error(&self, _request: &Request, status: StatusCode, message: String) -> ErrorProps {
+        ErrorProps { status: status.as_u16(), message }
     }
 }
 

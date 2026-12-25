@@ -253,6 +253,48 @@ for (const deploys of [true, false]) {
   });
 }
 
+test("a reload in the background that fails changes nothing on the page, and the next one shows the new data", async ({
+  page,
+}) => {
+  const path = "/projects/demo-videos/drafts/building";
+  let check: BranchProps["check"] = { state: "building" };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [path]: { component: "Branch", props: () => ({ ...branchChanges, check }) } },
+    () => true,
+  );
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(new URL(path, server.url).href);
+  const building = page.getByText("Building the newest push");
+  await expect(building).toBeVisible();
+  // The page reloads its data while the build runs. First the server fails, and then the network.
+  let failures = 0;
+  await page.route(
+    (url) => url.pathname === path,
+    async (route) => {
+      failures += 1;
+      if (failures > 1) {
+        await route.abort();
+        return;
+      }
+      const props = { errors: {}, bar: branchChanges.bar, status: 500, message: "failed", back: path };
+      await route.fulfill({
+        status: 500,
+        headers: { "Content-Type": "application/json", "X-Inertia": "true" },
+        body: JSON.stringify({ component: "Error", props, url: path, version: "1.0.0" }),
+      });
+    },
+    { times: 2 },
+  );
+  await expect.poll(() => failures).toBe(2);
+  await expect(building).toBeVisible();
+  check = branchChanges.check;
+  await expect(building).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: branchChanges.name, exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("the tabs of a draft and of a version, and those of the code, ask the server for no page", async ({ page }) => {
   const app: App = { version: "1.0.0", visits: [] };
   const [draft, version] = ["/projects/demo-videos/drafts/a", "/projects/demo-videos/history/1"];

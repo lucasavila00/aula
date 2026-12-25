@@ -1931,11 +1931,26 @@ export const errorNotFound: ErrorProps = {
   ...page(PROJECTS),
   status: 404,
   message: "demo-videos has no version 3",
+  back: "/projects/demo-videos/history",
 };
 export const errorConflict: ErrorProps = {
   ...page(PROJECTS),
   status: 409,
   message: "this build cannot run again now: load its page again",
+  back: "/projects/demo-videos/builds",
+};
+/** An error that nobody expected: the log of the server has it. */
+export const errorUnexpected: ErrorProps = {
+  ...page(PROJECTS),
+  status: 500,
+  message: "aula-cloud failed: its log has the error",
+  back: "/projects/demo-videos/drafts/ana-lending-chart-1217",
+};
+/** The same when the server cannot read the person, and does not know the page before. */
+export const errorNoPerson: ErrorProps = {
+  ...errorUnexpected,
+  bar: { ...page(null).bar, user: null, level: null, codeMode: false },
+  back: null,
 };
 
 // The draft page and the version page of the design of #2410: the draft "Liquidity: add the bank
