@@ -2577,7 +2577,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await content.getByRole("link", { name: carol.slice(0, 7), exact: true }).click();
       await page.waitForURL(`${APP}/projects/finance/commit/${carol}`);
       const parent = gitOk(work, "rev-parse", `${carol}^`).trim();
-      await main
+      await content
         .getByRole("link", { name: parent.slice(0, 7), exact: true })
         .first()
         .click();
