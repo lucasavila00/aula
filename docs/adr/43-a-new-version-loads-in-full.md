@@ -1,6 +1,6 @@
 # ADR 43: A new version of a site loads in full
 
-A site can get a new version while a person has a page of it open. The name of each file has a hash of its content ([ADR 44](44-each-name-has-a-hash.md)), so the files of the new version have other names, and the server does not have the old files any more. The player and the web app of aula-cloud follow this ADR.
+A site can get a new version while a person has a page of it open. The name of each file has a hash of its content ([ADR 44](44-each-name-has-a-hash.md)), so the files of the new version have other names. A static site and the web app of aula-cloud do not have the old files any more. aula-cloud keeps the files of each [built video](46-cloud-server.md#a-file-never-changes). The player and the web app of aula-cloud follow this ADR.
 
 ## Decision
 
@@ -47,4 +47,4 @@ The version is the one of its Inertia pages, and Inertia checks it on each visit
 - The check does not slow a move, because the page shows before the answer comes.
 - Only the version of the server starts a full load. A file that is missing for another reason shows its error, so we can find the defect.
 - A frame cannot get a new page by itself: its URL has a grant that works one time. The page that shows it can.
-- The server does not have to keep the files of old versions.
+- A static site and the web app of aula-cloud do not have to keep the files of old versions.

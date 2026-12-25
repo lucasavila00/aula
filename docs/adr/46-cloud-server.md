@@ -31,7 +31,7 @@ The first write of a key wins. A retry, a publish and an archive leave each stor
 | What names the file | Examples |
 | --- | --- |
 | Its bytes | The copies of the [CDN files](38-asset-host.md), and the thumbnails |
-| What made it | The player of a version of aula, and the audio of a [cue in a voice](32-cloud-narration-made-once-kept-by-cue.md) |
+| What made it | The player of a version of aula, and the speech of a [sentence by a voice](32-the-host-makes-the-speech-once.md) |
 | The build | The result and the site of a build |
 
 [The contract of the stored data](../contracts/stored-data.md) has the keys. The server can change which result it serves without a change of a file. [The access checks](25-cloud-visibility.md) do not use the key.

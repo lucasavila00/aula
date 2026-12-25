@@ -2,7 +2,7 @@
 
 The host can serve a site with its own player even when other sites use different aula versions.
 
-The [build and play contract](../contracts/build-play.md) covers the exchanges between the host, CLI and player. This includes site metadata, [narration](32-cloud-narration-made-once-kept-by-cue.md), host data and the start message for the lite player. Internal storage and [build states](39-cloud-build-states.md) belong to the host.
+The [build and play contract](../contracts/build-play.md) covers the exchanges between the host, CLI and player. This includes site metadata, [narration](32-the-host-makes-the-speech-once.md), host data and the start message for the lite player. Internal storage and [build states](39-cloud-build-states.md) belong to the host.
 
 The contract is of aula, and a host follows it. Its records are Rust types in [`crates/aula-contract`](../../crates/aula-contract), the one source of both sides: `pnpm install` writes them as TypeScript, with their parsers, for the CLI and the player.
 
