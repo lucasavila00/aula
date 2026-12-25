@@ -93,6 +93,5 @@ mod tests {
         assert!(text.contains("type Signature = { name: string,"), "{text}");
         assert!(!text.contains("/**"), "{text}");
         assert_eq!(contract().len(), 16);
-        
     }
 }
