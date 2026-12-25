@@ -270,7 +270,7 @@ writeFileSync(
   ].join("\n"),
 );
 
-run("npm", ["install", aulaTgz, cliTgz, methodTgz, programTgz, "typescript@5.9.3"], install);
+run("npm", ["install", aulaTgz, cliTgz, methodTgz, programTgz, "typescript@7.1.2"], install);
 run("npx", ["tsc", "-p", "."], install);
 
 // The cache file of the install says that a newer aula is on npm, checked now: `check` asks
