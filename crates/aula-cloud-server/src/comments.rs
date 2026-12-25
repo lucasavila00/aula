@@ -12,7 +12,7 @@ use aula_cloud_contract::{
     OpenComment, VideoSentence,
 };
 use aula_contract::{Snapshot, SnapshotVideo, Starts};
-use aula_git_server::{CommitId, DraftState, Version};
+use aula_git_server::CommitId;
 use aula_site::snapshot::{Place, find_paragraph, paragraph_at, paragraph_instead, paragraphs};
 use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, Result};
@@ -21,10 +21,11 @@ use uuid::Uuid;
 use crate::activity::{Action, Actor, OnVideo, platform, record};
 use crate::answer::Failure;
 use crate::pages::changes::Before;
-use crate::pages::view::{Project, iso, video_at};
+use crate::pages::view::{iso, video_at};
 use crate::paging::page;
 use crate::people::PersonId;
-use crate::projects::{ProjectId, Unarchived};
+use crate::projects::{Project, ProjectId, Unarchived};
+use crate::records::DraftRow;
 use crate::server::Server;
 use crate::stored::{Said, SaidVideo};
 
@@ -123,7 +124,8 @@ pub struct ClosedPage<'a> {
 pub struct DraftSaid<'a> {
     pub branch: &'a str,
     pub commit: &'a CommitId,
-    pub versions: &'a [Version],
+    /// The commit of `main` of the version that the draft is. `None`: it is not published.
+    pub version: Option<&'a CommitId>,
     /// What the commit says. None without a build that passed.
     pub said: Option<&'a Said>,
     pub before: &'a Before,
@@ -217,13 +219,15 @@ pub fn sentence<'a>(
     }
 }
 
-/// Why the list of the draft `branch` cannot change.
-pub fn fixed_list(project: &Project, branch: &str) -> Option<&'static str> {
-    let Some(head) = project.refs.branch(branch).filter(|_| branch != "main") else {
-        return Some("the project has no such draft");
-    };
-    let published = project.refs.state(branch, head) == DraftState::Published;
-    published.then_some("the draft is published: its list of comments does not change")
+/// Why the list of `draft` cannot change. `None` for `draft`: there is no such draft.
+pub const fn fixed_list(draft: Option<&DraftRow>) -> Option<&'static str> {
+    match draft {
+        None => Some("the project has no such draft"),
+        Some(DraftRow { version: Some(_), .. }) => {
+            Some("the draft is published: its list of comments does not change")
+        }
+        Some(_) => None,
+    }
 }
 
 /// The sentences of `video`, in order.
@@ -336,6 +340,8 @@ impl Server {
             r#"SELECT id, video, chapter, number, sentence, text,
                  (SELECT email FROM people WHERE people.id = created_by) AS "person!",
                  platform, created_at, closed_at AS "closed_at!", closed_in, closed_text,
+                 (SELECT number FROM versions WHERE versions.project = comments.project
+                   AND versions."commit" = closed_in) AS version,
                  (SELECT email FROM people WHERE people.id = closed_by) AS closed_by
                FROM comments
                WHERE project = $1 AND closed_at IS NOT NULL AND archived_at IS NULL
@@ -343,16 +349,14 @@ impl Server {
             project.id.key(),
         );
         let rows = rows.fetch_all(&self.database).await?;
-        let versions = project.versions()?;
         let mut items = Vec::new();
         for row in rows.into_iter().filter(|row| has(&row.video)) {
             let answer = match row.closed_in {
                 Some(commit) => {
-                    let version = versions.iter().find(|one| one.commit.as_str() == commit);
-                    let version = version.ok_or_else(|| {
+                    let number = row.version.ok_or_else(|| {
                         format!("no version has the commit {commit} of a comment")
                     })?;
-                    CommentAnswer::Version { number: version.number }
+                    CommentAnswer::Version { number }
                 }
                 None => CommentAnswer::Person {
                     person: row.closed_by.unwrap_or_default(),
@@ -420,36 +424,28 @@ impl Server {
         Ok(rows.into_iter().map(Comment::from).collect())
     }
 
-    /// The open comments that the draft `branch` does not fix, and whose sentence is in the published
-    /// version and not in `said`, of `head`, its newest commit. None when one of the two has no build that passed.
+    /// The open comments that the open draft `branch` does not fix, and whose sentence is in the published
+    /// version and not in `said`, of its newest commit. None when one of the two has no build that passed.
     pub async fn removed_comments(
         &self,
         project: &Project,
         branch: &str,
-        head: &CommitId,
         said: Option<&Said>,
     ) -> Result<Vec<Comment>, Failure> {
         let Some(draft) = said else { return Ok(Vec::new()) };
-        let mut rows = self.other_rows(project, branch, head).await?;
-        let Some(main) = project.refs.main().filter(|_| !rows.is_empty()) else {
+        let mut rows = self.other_rows(project, branch).await?;
+        if rows.is_empty() {
             return Ok(Vec::new());
-        };
-        let published = self.said(&project.id, main.as_str()).await?;
+        }
+        let Some(main) = self.latest(&project.id).await? else { return Ok(Vec::new()) };
+        let published = self.said(&project.id, main.commit.as_str()).await?;
         let Some(published) = published else { return Ok(Vec::new()) };
         rows.retain(|row| row.lost(&published, draft));
         Ok(rows.into_iter().map(Comment::from).collect())
     }
 
-    /// The open comments that the draft `branch` does not fix. None when the draft is published.
-    async fn other_rows(
-        &self,
-        project: &Project,
-        branch: &str,
-        head: &CommitId,
-    ) -> Result<Vec<Row>, Failure> {
-        if project.refs.state(branch, head) == DraftState::Published {
-            return Ok(Vec::new());
-        }
+    /// The open comments that the draft `branch` does not fix.
+    async fn other_rows(&self, project: &Project, branch: &str) -> Result<Vec<Row>> {
         let mut rows = self.open_rows(&project.id).await?;
         let fixes = self.fixes(&project.id, branch).await?;
         rows.retain(|row| fixes.iter().all(|fixed| fixed.id != row.id));
@@ -466,9 +462,8 @@ impl Server {
         of: &DraftSaid<'_>,
         video: Option<&str>,
     ) -> Result<Vec<DraftComment>, Failure> {
-        let &DraftSaid { branch, commit, versions, said, before } = of;
-        let version = versions.iter().find(|version| version.draft == branch);
-        let version = version.map(|version| version.commit.as_str());
+        let &DraftSaid { branch, commit, version, said, before } = of;
+        let version = version.map(CommitId::as_str);
         // A comment that a person or another draft closed is not about this draft any more. The page of a video has
         // the closed ones in `closed_comments`.
         let closed_in = version.filter(|_| video.is_none());
@@ -482,8 +477,9 @@ impl Server {
         );
         let mut fixed = fixed.fetch_all(&self.database).await?;
         let others = match video {
+            None if version.is_some() => Vec::new(),
             None => {
-                let mut rows = self.other_rows(project, branch, commit).await?;
+                let mut rows = self.other_rows(project, branch).await?;
                 let both = before.published().zip(said);
                 rows.retain(|row| {
                     both.is_some_and(|(published, draft)| row.lost(published, draft))

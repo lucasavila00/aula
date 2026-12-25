@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT aula, page, files -> $4 AS \"file: Json<StoredFile>\" FROM site_videos\n               WHERE site = $1 AND project = $2 AND video = $3 AND EXISTS (\n                 SELECT 1 FROM builds WHERE builds.site = $1 AND branch = 'main' AND state = 'passed'\n               )",
+  "query": "SELECT v.aula, v.page, v.files -> $4 AS \"file: Json<StoredFile>\"\n               FROM versions n\n               JOIN site_videos v ON v.site = n.site\n               WHERE n.site = $1 AND n.project = $2 AND v.video = $3",
   "describe": {
     "columns": [
       {
@@ -46,5 +46,5 @@
       null
     ]
   },
-  "hash": "97d2e04b344ca69b9b840bf08071c4728722821225076c0cda273af1d0708b73"
+  "hash": "d3056d86e5484b4fedbcbe09736469227f1dc6d6e6849f8ca7e3c7bc41d2abc0"
 }

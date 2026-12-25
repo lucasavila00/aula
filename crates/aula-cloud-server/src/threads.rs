@@ -3,15 +3,15 @@
 //!
 //! A thread is not a comment on a published video: `comments.rs` has those.
 
-use aula_cloud_contract::{Message, Thread, ThreadChange};
-use aula_git_server::{CommitId, DraftState};
+use aula_cloud_contract::{DraftState, Message, Thread, ThreadChange};
+use aula_git_server::CommitId;
 use sqlx::Result;
 use uuid::Uuid;
 
 use crate::activity::{Action, Actor, Draft, OnDraft, platform, record};
 use crate::answer::Failure;
-use crate::pages::view::{Project, iso};
-use crate::projects::{ProjectId, Unarchived};
+use crate::pages::view::iso;
+use crate::projects::{Project, ProjectId, Unarchived};
 use crate::server::Server;
 
 /// The most characters of a message.
@@ -113,15 +113,18 @@ impl Server {
         by: Actor<'_>,
     ) -> Result<Result<String, Refused>, Failure> {
         let refused = |why: String| Ok(Err(Refused::Rule(why)));
-        // A publish has the same lock. The refs are read after the lock: the draft can be published now.
+        // A publish has the same lock. The draft is read after the lock: it can be published now.
         let _turn = self.threads.lock().await;
         let project = self.unarchived_now(&project.id).await?;
-        let head = project.as_ref().filter(|_| branch != "main");
-        let head = head.and_then(|project| Some((project, project.refs.branch(branch)?)));
-        let Some((project, head)) = head else {
+        let draft = match &project {
+            Some(project) => self.draft(&project.id, branch).await?,
+            None => None,
+        };
+        let Some((project, draft)) = project.as_ref().zip(draft) else {
             return refused("the project has no such draft".to_owned());
         };
-        match project.refs.state(branch, head) {
+        let head = &draft.head;
+        match draft.state() {
             DraftState::Open => {}
             DraftState::Published => {
                 return refused("the draft is published: nobody writes on it".to_owned());

@@ -18,9 +18,8 @@ use url::Url;
 use crate::activity::Actor;
 use crate::bucket::tests::{TestBucket, key, place};
 use crate::database::tests::{Databases, password};
-use crate::pages::view::Project;
 use crate::people::PersonId;
-use crate::projects::{Address, Owner, ProjectId, Unarchived};
+use crate::projects::{Address, Owner, Project, ProjectId, Unarchived};
 use crate::records::BuildId;
 use crate::server::{Server, router};
 use crate::settings::{Limits, Origin, Settings, Sources};
@@ -158,8 +157,7 @@ impl Install {
     }
 
     async fn project(&self, address: &str) -> Unarchived<Project> {
-        let row = self.server.owner(address).await.unwrap().and_then(Owner::open).unwrap();
-        row.open(&self.server).unwrap().unwrap()
+        self.server.owner(address).await.unwrap().and_then(Owner::open).unwrap()
     }
 
     /// Makes the project `finance`, with a clone: its repository.
@@ -184,8 +182,54 @@ impl Install {
         self.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
     }
 
+    /// A commit of the draft with `text` in a file, pushed, and the row of the draft.
+    async fn commit(&self, draft: &str, text: &str) -> String {
+        let commit = self.push(draft, text);
+        self.sets_draft(draft).await;
+        commit
+    }
+
+    /// Writes the row of a draft, as the server does after a push.
+    async fn sets_draft(&self, draft: &str) {
+        let project = self.server.unarchived_projects().await.unwrap();
+        for project in project {
+            self.server.set_draft(&project.id, draft).await.unwrap();
+        }
+    }
+
+    /// Publishes a draft in git, and writes the row of the version with a site that has no video: the commit of `main`.
+    async fn publishes(&self, project: &RepositoryId, publish: &Publish<'_>) -> String {
+        let project = ProjectId::of(project.clone());
+        let version = self.server.git.publish(&project, publish).await.unwrap().unwrap();
+        let main = version.commit.to_string();
+        let playlists = json!({ "root": "series", "series": [] });
+        sqlx::query("INSERT INTO sites (site, project, playlists) VALUES ($1, $2, $3)")
+            .bind(&main[..8])
+            .bind(project.key())
+            .bind(playlists)
+            .execute(&self.server.database)
+            .await
+            .unwrap();
+        sqlx::query(
+            r#"INSERT INTO versions (project, number, "commit", draft, source, site, title, published_by, published_at)
+               SELECT $1, $2, $3, $4, $5, $6, $7, id, now() FROM people WHERE email = $8"#,
+        )
+        .bind(project.key())
+        .bind(i64::try_from(version.number).unwrap())
+        .bind(&main)
+        .bind(&version.draft)
+        .bind(version.source.as_str())
+        .bind(&main[..8])
+        .bind(&version.title)
+        .bind(&version.published_by)
+        .execute(&self.server.database)
+        .await
+        .unwrap();
+        main
+    }
+
     /// A commit of the draft with `text` in a file, pushed.
-    fn commit(&self, draft: &str, text: &str) -> String {
+    fn push(&self, draft: &str, text: &str) -> String {
         fs::create_dir_all(self.work().join("videos")).unwrap();
         fs::write(self.work().join("videos/index.ts"), text).unwrap();
         self.git(&["add", "."]);
@@ -199,6 +243,11 @@ impl Install {
         let site = &commit[..8];
         let project = self.id("finance").await;
         let id = BuildId::of(&project, commit, 1);
+        let of_git = CommitId::parse(commit).unwrap();
+        // The commit of the sign-in tests is not in git.
+        let of_git = self.server.git.commit(&project, &of_git).await.unwrap();
+        let subject = of_git
+            .map_or(String::new(), |of_git| of_git.message.lines().next().unwrap().to_owned());
         let count = chapters.as_array().unwrap().len();
         // The voice dora says each thing in half of the time of nova. The title card of nova is 2.5 s.
         let starts = |speed: f64| {
@@ -228,8 +277,8 @@ impl Install {
             "steps": [{ "step": "aula check", "ms": 12.5 }],
         });
         sqlx::query(
-            r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at, result)
-               VALUES ($1, $2, $3, $4, 1, 'passed', $5, 'ana', 'mcp', $6::TIMESTAMPTZ, $6::TIMESTAMPTZ, $7)"#,
+            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, site, pushed_by, platform, created_at, ended_at, result)
+               VALUES ($1, $2, $3, $4, $8, 1, 'passed', $5, 'ana', 'mcp', $6::TIMESTAMPTZ, $6::TIMESTAMPTZ, $7)"#,
         )
         .bind(&id)
         .bind(project.key())
@@ -238,6 +287,7 @@ impl Install {
         .bind(site)
         .bind(at)
         .bind(&result)
+        .bind(subject)
         .execute(&self.server.database)
         .await
         .unwrap();
@@ -245,7 +295,9 @@ impl Install {
             { "id": "money", "title": "Money", "description": "On money.", "videos": ["bonds"] },
             { "id": "empty", "title": "Empty", "description": null, "videos": [] },
         ] });
-        sqlx::query("INSERT INTO sites (site, project, playlists) VALUES ($1, $2, $3)")
+        let row = "INSERT INTO sites (site, project, playlists) VALUES ($1, $2, $3)
+                   ON CONFLICT (site) DO UPDATE SET playlists = excluded.playlists";
+        sqlx::query(row)
             .bind(site)
             .bind(project.key())
             .bind(playlists)
@@ -390,11 +442,10 @@ async fn a_project_with_a_version_and_a_draft() {
     let install = Install::new().await;
     let finance = install.finance().await;
     install.sql("UPDATE projects SET name = 'Finance course'").await;
-    install.sql("INSERT INTO drafts (project, branch, name) SELECT id, 'ana/bonds', 'Two bonds' FROM projects").await;
-    install.sql("INSERT INTO drafts (project, branch, name) SELECT id, 'ana/more-bonds', 'More bonds' FROM projects").await;
 
     // Before the first publish.
-    let first = install.commit("ana/bonds", "first");
+    let first = install.commit("ana/bonds", "first").await;
+    install.sql("UPDATE drafts SET name = 'Two bonds'").await;
     install
         .passed("ana/bonds", &first, "2026-12-01T10:00:00.000Z", json!([chapter("one", "a")]))
         .await;
@@ -416,11 +467,12 @@ async fn a_project_with_a_version_and_a_draft() {
         published_by: ANA,
         aula: "1.9.0",
     };
-    let main = install.server.repositories.publish(&finance, &publish).unwrap().commit;
+    let main = install.publishes(&finance, &publish).await;
     let main = main.as_str();
     let chapters = json!([chapter("one", "a")]);
     install.passed("main", main, "2026-12-02T10:00:00.000Z", chapters).await;
-    let second = install.commit("ana/more-bonds", "second");
+    let second = install.commit("ana/more-bonds", "second").await;
+    install.sql("UPDATE drafts SET name = 'More bonds' WHERE branch = 'ana/more-bonds'").await;
     let chapters = json!([chapter("one", "a b"), chapter("two", "c")]);
     install.passed("ana/more-bonds", &second, "2026-12-03T10:00:00.000Z", chapters).await;
 
@@ -637,7 +689,7 @@ async fn a_project_with_a_version_and_a_draft() {
     // The way up of a commit and of a build. Only code mode has the tab Builds. A commit that is not the newest
     // of its push has no build, as `first` and `third` here.
     install.sql("DELETE FROM builds WHERE branch = 'ana/bonds'").await;
-    let third = install.commit("ana/more-bonds", "third");
+    let third = install.commit("ana/more-bonds", "third").await;
     let level = |title: &str, href: &str| {
         let level = json!({ "title": title, "href": href });
         json!({ "project": "Finance course", "href": "/projects/finance", "level": level })
@@ -684,8 +736,8 @@ async fn a_project_with_a_version_and_a_draft() {
     // A retry of `second` that failed: it is newer than the build of `third`.
     install
         .sql(
-            r#"INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at, ended_at)
-               SELECT replace(id, '/1', '/2'), project, branch, "commit", 2, 'failed', 'ana', 'web',
+            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at, ended_at)
+               SELECT replace(id, '/1', '/2'), project, branch, "commit", subject, 2, 'failed', 'ana', 'web',
                       '2026-12-04T11:00:00.000Z', '2026-12-04T11:00:00.000Z'
                FROM builds WHERE branch = 'ana/more-bonds' AND created_at < '2026-12-04T10:00:00.000Z'"#,
         )
@@ -718,7 +770,7 @@ async fn the_page_of_a_draft_compares_the_sentence_of_each_comment() {
     install.agent().await;
     install.finance().await;
     let day = "2026-12-01T10:00:00.000Z";
-    let first = install.commit("ana/first", "first");
+    let first = install.commit("ana/first", "first").await;
     let chapters = json!([
         chapter("one", "Hello."),
         chapter("two", "It is 100."),
@@ -735,7 +787,7 @@ async fn the_page_of_a_draft_compares_the_sentence_of_each_comment() {
             "chapter": chapter, "number": 1, "text": text });
         assert_eq!(install.act("comment/write", body).await.0, StatusCode::SEE_OTHER);
     }
-    let fix = install.commit("ana/fix", "fix");
+    let fix = install.commit("ana/fix", "fix").await;
     let comments = async || {
         let (_, page) = install.page("/projects/finance/drafts/ana/fix").await;
         let comments = page["comments"].as_array().unwrap().iter();
@@ -809,7 +861,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
         let (_, props) = install.page("/activity").await;
         (count, props["activity"]["items"][0]["text"].as_str().unwrap().to_owned())
     };
-    let first = install.commit("ana/first", "first");
+    let first = install.commit("ana/first", "first").await;
     let chapters = json!([chapter("one", "Hello."), chapter("two", WRONG), chapter("three", FAST)]);
     install.passed("ana/first", &first, day, chapters).await;
     let main = publish("ana/first", &first, "none").await;
@@ -854,7 +906,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     );
 
     // The draft of the agent: chapter one is gone, one sentence is right, and the other one is new.
-    let fix = install.commit("ana/fix", "fix");
+    let fix = install.commit("ana/fix", "fix").await;
     let list = async |ids: &[&Value]| {
         let body = json!({ "address": "finance", "branch": "ana/fix", "comments": ids });
         install.tool("fixes", body).await
@@ -917,7 +969,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
 
     // The publish closes the comment of the list. Nobody did anything for the other one: it stays.
     let main = publish("ana/fix", &fix, &main).await;
-    assert_eq!(activity().await, (2, "published the draft ana/fix in finance".to_owned()));
+    assert_eq!(activity().await, (2, "published the draft fix in finance".to_owned()));
     let shown = comments(VIDEO).await;
     assert_eq!((ids(&shown), &shown[0]["place"]), (vec![bruno.clone()], &Value::Null));
     assert_eq!(shown[0]["sentence"], FAST);
@@ -927,12 +979,16 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     assert_eq!(of_video().await, both[1..]);
     assert!(text(&list(&[]).await).contains("the draft is published"));
 
-    // A server that stops after git moved main: the next start gives main its build and closes the comment.
+    // A server that stops after git moved main: the next start gives main its version and its build, and closes
+    // the comment.
     install
-        .sql("DELETE FROM builds WHERE id = (SELECT id FROM builds WHERE branch = 'main' ORDER BY created_at DESC LIMIT 1)")
+        .sql(
+            r#"DELETE FROM versions WHERE number = (SELECT max(number) FROM versions);
+               DELETE FROM builds WHERE branch = 'main' AND "commit" NOT IN (SELECT "commit" FROM versions)"#,
+        )
         .await;
     install.sql("UPDATE comments SET closed_at = NULL, closed_in = NULL").await;
-    install.server.follow_lost().await.unwrap();
+    install.server.follow_git().await.unwrap();
     let closed: Vec<(String, Option<String>)> =
         sqlx::query_as("SELECT id, closed_by FROM comments WHERE closed_in = $1")
             .bind(&main)
@@ -1065,7 +1121,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     let not_written = |answer: &(StatusCode, Value)| answer.1["props"]["errors"]["text"].clone();
     let done = (SEE, json!(draft_page("ana/homework")));
 
-    let head = install.commit("ana/homework", "homework");
+    let head = install.commit("ana/homework", "homework").await;
     install.passed("ana/homework", &head, day, json!([chapter("one", "Hello.")])).await;
     assert_eq!(threads().await, json!([]));
 
@@ -1180,7 +1236,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
 
     // It pushes a commit: the old head is not the newest one now. The new head closes the thread.
     let old = head;
-    let head = install.commit("ana/homework", "slower");
+    let head = install.commit("ana/homework", "slower").await;
     install.passed("ana/homework", &head, day, json!([chapter("one", "Hello.")])).await;
     let why = format!(
         "answer refused: the commit {old} is not the newest commit of the draft ({head}): {push}"
@@ -1220,7 +1276,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
         .iter()
         .map(|item| (item["platform"].as_str().unwrap(), item["text"].as_str().unwrap()))
         .collect();
-    let on = |did: &str| format!("{did} on the draft ana/homework in finance");
+    let on = |did: &str| format!("{did} on the draft homework in finance");
     let (started, closed) = (on("commented"), on("closed a comment"));
     let again = on("opened a comment again");
     assert_eq!(
@@ -1269,7 +1325,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     assert_eq!(threads().await, shown);
 
     // A closed draft takes no message.
-    let old = install.commit("ana/old", "old");
+    let old = install.commit("ana/old", "old").await;
     let close = json!({ "address": "finance", "branch": "ana/old", "commit": old });
     assert_eq!(install.act("draft/close", close).await.0, SEE);
     let why = "the draft is closed: nobody writes on it. A push opens the draft again";
@@ -1281,7 +1337,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
         let base = install.git(&["rev-parse", "FETCH_HEAD"]);
         install.git(&["reset", "-q", "--hard", &base]);
         let branch = format!("ana/race-{round}");
-        let head = install.commit(&branch, &branch);
+        let head = install.commit(&branch, &branch).await;
         install.passed(&branch, &head, day, json!([chapter("one", "Hello.")])).await;
         let (published, started) =
             tokio::join!(publish(&branch, &head, &base), start(&branch, "Wait."));
@@ -1309,7 +1365,7 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
     .await;
     install.agent().await;
     install.finance().await;
-    let head = install.commit("ana/homework", "homework");
+    let head = install.commit("ana/homework", "homework").await;
     let day = "2026-12-01T10:00:00.000Z";
     install.passed("ana/homework", &head, day, json!([chapter("one", "Hello.")])).await;
     let call = async |token: &str, tool: &str, more: Value| {
@@ -1384,11 +1440,7 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
     let row = &props["activity"]["items"][0];
     assert_eq!(
         (&row["person"], &row["platform"], &row["text"]),
-        (
-            &json!(ANA),
-            &json!("mcp"),
-            &json!("archived a comment on the draft ana/homework in finance")
-        )
+        (&json!(ANA), &json!("mcp"), &json!("archived a comment on the draft homework in finance"))
     );
 
     // Nobody writes in an archived thread, and no thread is open.
@@ -1432,7 +1484,7 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
         call("ana", "write_comment", input).await
     };
     let no = |why: &str| format!("write_comment refused: {why}");
-    let first = install.commit("ana/first", "first");
+    let first = install.commit("ana/first", "first").await;
     let none = no("the project has no published version");
     assert_eq!(write(json!({ "seconds": 3 })).await, none);
     let day = "2026-12-01T10:00:00.000Z";
@@ -1502,7 +1554,7 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
         )
     };
     let fixes = json!({ "branch": "ana/fix", "comments": [mistake] });
-    let fix = install.commit("ana/fix", "fix");
+    let fix = install.commit("ana/fix", "fix").await;
     install.passed("ana/fix", &fix, day, json!([chapter("one", PAYS)])).await;
     call("ana", "fixes", fixes.clone()).await;
     assert_eq!(archive("bruno", &mistake).await, not_own(&mistake));
@@ -1520,7 +1572,14 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
     assert!(call("ana", "fixes", fixes).await.contains("the project has no comment"));
 
     // Ana writes one on the page: her agent cannot archive it.
-    let main = install.project("finance").await.refs.main().unwrap().to_string();
+    let main = install
+        .server
+        .latest(&install.id("finance").await)
+        .await
+        .unwrap()
+        .unwrap()
+        .commit
+        .to_string();
     let body = json!({ "address": "finance", "video": "bonds", "commit": main, "back": VIDEO,
         "chapter": "two", "number": 1, "text": "Wrong." });
     assert_eq!(install.act("comment/write", body).await.0, StatusCode::SEE_OTHER);
@@ -1577,17 +1636,17 @@ async fn the_number_of_open_drafts() {
     let finance = install.finance().await;
     let publish = Publish {
         draft: "ana/published",
-        commit: &CommitId::parse(&install.commit("ana/published", "published")).unwrap(),
+        commit: &CommitId::parse(&install.commit("ana/published", "published").await).unwrap(),
         base: None,
         title: "Published",
         published_by: ANA,
         aula: "1.9.0",
     };
-    install.server.repositories.publish(&finance, &publish).unwrap();
-    let commit = install.commit("ana/closed", "closed");
+    install.publishes(&finance, &publish).await;
+    let commit = install.commit("ana/closed", "closed").await;
     let close = json!({ "address": "finance", "branch": "ana/closed", "commit": commit });
     assert_eq!(install.act("draft/close", close).await.0, StatusCode::SEE_OTHER);
-    install.commit("ana/open", "open");
+    install.commit("ana/open", "open").await;
 
     let (_, home) = install.page("/").await;
     assert_eq!(home["projects"][0]["openDrafts"], 1);
@@ -1640,7 +1699,7 @@ async fn the_actions_of_a_project() {
         }
     }
     install.clone_of("finance").await;
-    let first = install.commit("ana/bonds", "first");
+    let first = install.commit("ana/bonds", "first").await;
     let draft = |more: Value| {
         let mut body = json!({ "address": "finance", "branch": "ana/bonds" });
         body.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
@@ -1657,7 +1716,7 @@ async fn the_actions_of_a_project() {
 
     // Show more of the history: the page with the next commits, at the same link.
     for number in 0..40 {
-        install.commit("ana/bonds", &format!("commit {number}"));
+        install.commit("ana/bonds", &format!("commit {number}")).await;
     }
     let history = "/projects/finance/commits/ana/bonds";
     let (_, props) = install.page(history).await;
@@ -1673,7 +1732,7 @@ async fn the_actions_of_a_project() {
     assert_eq!((&props["newest"], &props["commit"]["parent"]), (&newest, &json!(null)));
 
     // Close wants the head that the person saw.
-    let second = install.commit("ana/bonds", "second");
+    let second = install.commit("ana/bonds", "second").await;
     let (status, page) = install.act("draft/close", draft(json!({ "commit": first }))).await;
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(link)));
     assert_eq!(page["props"]["refused"], "Close refused: the draft moved: load its page again");
@@ -1705,7 +1764,7 @@ async fn the_addresses_of_a_project() {
     const SEE: StatusCode = StatusCode::SEE_OTHER;
     let install = Install::new().await;
     let finance = install.finance().await;
-    let draft = install.commit("ana/bonds", "first");
+    let draft = install.commit("ana/bonds", "first").await;
     let publish = Publish {
         draft: "ana/bonds",
         commit: &CommitId::parse(&draft).unwrap(),
@@ -1714,7 +1773,7 @@ async fn the_addresses_of_a_project() {
         published_by: ANA,
         aula: "1.9.0",
     };
-    let main = install.server.repositories.publish(&finance, &publish).unwrap().commit;
+    let main = install.publishes(&finance, &publish).await;
     let main = main.as_str();
     for (branch, commit) in [("ana/bonds", &*draft), ("main", main)] {
         let chapters = json!([chapter("one", "a")]);
@@ -1874,8 +1933,8 @@ async fn the_activity_of_all_projects() {
     let project = install.id("course").await;
     let mut commit = String::new();
     for text in ["Intro", "second", "third"] {
-        commit = install.commit("intro", text);
-        install.server.follow_lost().await.unwrap();
+        commit = install.push("intro", text);
+        install.server.follow_git().await.unwrap();
         let build = BuildId::of(&project, &commit, 1);
         crate::builds::ended(&install.server, &build).await.unwrap();
     }
@@ -1886,13 +1945,13 @@ async fn the_activity_of_all_projects() {
     let back = "/projects/course/drafts/intro?a=b";
     let again = json!({ "address": "course", "commit": commit, "back": back });
     assert_eq!(install.act("build/retry", again).await, (SEE, json!(back)));
-    let ready = install.commit("intro", "fourth");
+    let ready = install.commit("intro", "fourth").await;
     let chapters = json!([chapter("one", "a")]);
     install.passed("intro", &ready, "2026-12-01T10:00:00.000Z", chapters).await;
     let publish =
         json!({ "address": "course", "branch": "intro", "commit": ready, "base": "none" });
     assert_eq!(install.act("draft/publish", publish).await.0, SEE);
-    let closed = install.commit("old", "fifth");
+    let closed = install.commit("old", "fifth").await;
     let close = json!({ "address": "course", "branch": "old", "commit": closed });
     assert_eq!(install.act("draft/close", close).await.0, SEE);
     assert_eq!(install.act("project/archive", json!({ "address": "other" })).await.0, SEE);
@@ -1911,7 +1970,7 @@ async fn the_activity_of_all_projects() {
     let (_, props) = install.page("/activity").await;
     let first = [
         "archived the project Other",
-        "closed the draft old in Finance course",
+        "closed the draft fifth in Finance course",
         "published the draft Fix the intro in Finance course",
         "retried a build of the draft Fix the intro in Finance course",
         "renamed the draft Intro to Fix the intro in Finance course",
@@ -2055,7 +2114,7 @@ async fn a_page_names_the_person_who_pushed_published_or_closed() {
     let head = || install.git(&["rev-parse", "HEAD"]);
 
     // Ana pushes the first draft, and Bruno publishes it.
-    let first = install.commit("ana/bonds", "first");
+    let first = install.commit("ana/bonds", "first").await;
     let publish = Publish {
         draft: "ana/bonds",
         commit: &CommitId::parse(&first).unwrap(),
@@ -2064,7 +2123,7 @@ async fn a_page_names_the_person_who_pushed_published_or_closed() {
         published_by: BRUNO,
         aula: "1.9.0",
     };
-    let main = install.server.repositories.publish(&finance, &publish).unwrap().commit;
+    let main = install.publishes(&finance, &publish).await;
     install.git(&["fetch", "-q", "origin", "main"]);
     install.git(&["reset", "-q", "--hard", "FETCH_HEAD"]);
 
@@ -2074,6 +2133,7 @@ async fn a_page_names_the_person_who_pushed_published_or_closed() {
     let committer = format!("user.email={BRUNO}");
     install.git(&["-c", &committer, "commit", "-q", "--allow-empty", author, "-m", &message]);
     install.git(&["push", "-q", "origin", "HEAD:bruno/loans"]);
+    install.sets_draft("bruno/loans").await;
     let second = head();
 
     let (_, props) = install.page("/projects/finance/drafts").await;
@@ -2119,7 +2179,7 @@ async fn a_page_names_the_person_who_pushed_published_or_closed() {
     assert_eq!(closes.count(), 1);
 
     // A push opens the draft again, and a refused close names nobody.
-    let third = install.commit("bruno/loans", "third");
+    let third = install.commit("bruno/loans", "third").await;
     assert_eq!(
         json!([install.page(page).await.1["state"], install.page(page).await.1["closed"]]),
         json!(["open", null])
@@ -2136,8 +2196,8 @@ async fn each_page_has_a_title() {
     let install = Install::new().await;
     install.finance().await;
     install.sql("UPDATE projects SET name = 'Finance course'").await;
-    install.sql("INSERT INTO drafts (project, branch, name) SELECT id, 'ana/bonds', 'Two bonds' FROM projects").await;
-    let commit = install.commit("ana/bonds", "Explain two bonds\n\nWith a table.");
+    let commit = install.commit("ana/bonds", "Explain two bonds\n\nWith a table.").await;
+    install.sql("UPDATE drafts SET name = 'Two bonds'").await;
     let chapters = json!([chapter("one", "a")]);
     install.passed("ana/bonds", &commit, "2026-12-01T10:00:00.000Z", chapters).await;
 

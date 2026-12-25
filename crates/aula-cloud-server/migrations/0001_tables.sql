@@ -70,6 +70,8 @@ CREATE TABLE builds (
   project TEXT NOT NULL REFERENCES projects (id),
   branch TEXT NOT NULL,
   "commit" TEXT NOT NULL,
+  -- The first line of the message of the commit.
+  subject TEXT NOT NULL,
   n BIGINT NOT NULL,
   state TEXT NOT NULL,
   step TEXT,
@@ -157,13 +159,46 @@ CREATE TABLE site_videos (
 );
 CREATE INDEX site_videos_project_picture ON site_videos (project, picture);
 
+-- What the lists and the videos need of git: src/records.rs. Git is the original, and the server can make each row
+-- again from it.
+
+-- One row for each draft. A push and a close change it.
 CREATE TABLE drafts (
   project TEXT NOT NULL REFERENCES projects (id),
   branch TEXT NOT NULL,
   name TEXT NOT NULL,
-  -- The person of the last close. Git says if the draft is closed now, and since when.
+  -- The newest commit, and the first line of its message.
+  head TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  -- The person of the head. NULL: nobody has the email of the commit now.
+  pushed_by TEXT REFERENCES people (id),
+  -- The time of the head: git keeps no time of a push.
+  pushed_at TIMESTAMPTZ NOT NULL,
+  -- NULL: the draft is not closed. A push opens it again.
+  closed_at TIMESTAMPTZ,
+  -- NULL also when the server stopped between the close in git and the row.
   closed_by TEXT REFERENCES people (id),
   PRIMARY KEY (project, branch)
+);
+
+-- One row for each published version. A row never changes.
+CREATE TABLE versions (
+  project TEXT NOT NULL REFERENCES projects (id),
+  -- 1 is the first.
+  number BIGINT NOT NULL,
+  -- The commit of main.
+  "commit" TEXT NOT NULL,
+  -- The branch of the draft that it published, and the head of that draft.
+  draft TEXT NOT NULL,
+  source TEXT NOT NULL,
+  site TEXT NOT NULL REFERENCES sites (site),
+  title TEXT NOT NULL,
+  -- NULL: nobody has the email of the publisher now.
+  published_by TEXT REFERENCES people (id),
+  published_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project, number),
+  UNIQUE (project, "commit"),
+  UNIQUE (project, draft)
 );
 
 -- The comments on the videos. An open comment has closed_at NULL.

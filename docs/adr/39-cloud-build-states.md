@@ -16,7 +16,7 @@ Publish copies the result of the passed build to the squash commit, which has th
 
 ## The first build of a commit
 
-Git has the commit before the database has its build, so the server can lose the build in between. One function, `follow`, does what follows a push or a publish of one branch. It does it only when the head of the branch has no build, so each caller can call it again.
+Git has the commit before the database has its build, so the server can lose the build in between. `first_build` gives the head of a draft its first build, and `copy_to_main` gives a version the build of its draft. A second call for the same commit makes no second build, so each caller can call them again.
 
 | Caller | When | The person of the build |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ Git has the commit before the database has its build, so the server can lose the
 | The start of the server | For each branch whose head has no build | The person with the email that git has. With no such person, there is no build, and the log says it. |
 | Retry | When the head of a branch has no build | The person who retries |
 
-One transaction writes the build and all that comes with it: the name of the draft, the closed comments, the keys of the videos and the row of the activity. So a commit has all of them or none, and two calls at the same time make one build.
+One transaction writes the build and all that comes with it: the row of the version, the closed comments, the keys of the videos and the row of the activity. So a commit has all of them or none, and two calls at the same time make one build.
 
 An older commit that has no build gets none.
 

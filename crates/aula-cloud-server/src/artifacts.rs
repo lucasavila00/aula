@@ -13,10 +13,8 @@
 //!
 //! Each request needs a sign-in. Nothing writes here.
 
-use std::io;
-
 use aula_cloud_contract::{ARTIFACTS, FilePath};
-use aula_git_server::{Commit, CommitId, Entry, EntryType, Repository, Version, remote};
+use aula_git_server::{Commit, CommitId, Entry, EntryType, Version, remote};
 use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderName, HeaderValue, Method, StatusCode, header};
@@ -27,8 +25,7 @@ use url::form_urlencoded;
 
 use crate::answer::{Failure, text};
 use crate::pages::WebApp;
-use crate::pages::view::reading;
-use crate::projects::{Owner, ProjectRow, Unarchived};
+use crate::projects::{Owner, Project, ProjectId, Unarchived};
 use crate::server::Server;
 use crate::sign_in::Renewed;
 
@@ -41,15 +38,21 @@ enum Data {
     File { kind: &'static str, bytes: Vec<u8> },
 }
 
-/// A refused request, or an error of the disk.
+/// A refused request, or a failure of the server.
 enum Refused {
     Request { status: StatusCode, code: u32, message: String },
-    Fault(io::Error),
+    Fault(Failure),
 }
 
-impl From<io::Error> for Refused {
-    fn from(error: io::Error) -> Self {
-        Self::Fault(error)
+impl From<Failure> for Refused {
+    fn from(failure: Failure) -> Self {
+        Self::Fault(failure)
+    }
+}
+
+impl From<sqlx::Error> for Refused {
+    fn from(error: sqlx::Error) -> Self {
+        Self::Fault(error.into())
     }
 }
 
@@ -95,13 +98,13 @@ pub async fn answer(
     } else if method != Method::GET && method != Method::HEAD {
         refused(StatusCode::FORBIDDEN, "this server only reads".to_owned())
     } else {
-        reading(|| {
-            let project = project.ok_or_else(|| missing("Repo"))?;
-            let repository = server.repositories.read(project.id.repository())?;
-            let repository = repository.ok_or_else(|| missing("Repo"))?;
-            let route: Vec<_> = route.iter().map(|part| &**part).collect();
-            read(&server, &project, &repository, &route, uri.query().unwrap_or_default())
-        })
+        match &project {
+            Some(project) => {
+                let route: Vec<_> = route.iter().map(|part| &**part).collect();
+                read(&server, project, &route, uri.query().unwrap_or_default()).await
+            }
+            None => Err(missing("Repo")),
+        }
     };
     let (status, kind, body) = match data {
         Ok(Data::File { kind, bytes }) => (StatusCode::OK, kind, bytes),
@@ -112,7 +115,7 @@ pub async fn answer(
             let errors = json!([{ "code": code, "message": message }]);
             (status, "application/json", envelope(false, &Value::Null, &errors))
         }
-        Err(Refused::Fault(error)) => return Err(error.into()),
+        Err(Refused::Fault(failure)) => return Err(failure),
     };
     // A file of a repository never runs on the origin of the app.
     const SAFE: [(HeaderName, HeaderValue); 3] = [
@@ -128,10 +131,9 @@ fn envelope(success: bool, result: &Value, errors: &Value) -> Vec<u8> {
     body.to_string().into_bytes()
 }
 
-fn read(
+async fn read(
     server: &Server,
-    project: &ProjectRow,
-    repository: &Repository,
+    project: &Project,
     route: &[&str],
     query: &str,
 ) -> Result<Data, Refused> {
@@ -140,7 +142,7 @@ fn read(
         query.find(|(key, _)| key == name).map(|(_, value)| value.into_owned())
     };
     let at = || value("ref").unwrap_or_else(|| "main".to_owned());
-    let address = &project.address;
+    let (git, id, address) = (&server.git, &project.id, &project.address);
     Ok(match route {
         [] => Data::Json(json!({
             "id": address.as_str(),
@@ -161,70 +163,49 @@ fn read(
             if !(1..=1000).contains(&limit) {
                 return Err(bad(LIMIT));
             }
-            let log = repository.log(&at(), number("offset", 0, OFFSET)?, limit)?;
-            let versions = repository.versions(&repository.refs()?)?;
+            let log = git.log(id, &at(), number("offset", 0, OFFSET)?, limit).await?;
+            let versions = git.versions(id).await?;
             Data::Json(log.iter().map(|commit| commit_json(commit, &versions)).collect())
         }
         ["_sdk", "refs"] => {
-            let refs = repository.refs()?;
-            let branches = refs.branches();
-            let branches: Value = branches
+            let drafts = server.drafts(id).await?;
+            let latest = server.latest(id).await?;
+            let main = latest.as_ref().map(|_| "main");
+            let heads = drafts.iter().map(|draft| (draft.branch.as_str(), &draft.head));
+            let heads = heads.chain(latest.iter().map(|version| ("main", &version.commit)));
+            let branches: Value = heads
                 .map(|(name, commit)| json!({ "name": name, "hash": commit.as_str() }))
                 .collect();
-            let main = refs.main().map(|_| "main");
             Data::Json(json!({ "defaultBranch": main, "branches": branches, "tags": [] }))
         }
         ["_sdk", "paths"] => {
-            let tree = match value("tree") {
-                Some(tree) => Some(tree),
-                None => repository.folder(&at(), "")?,
-            };
-            let mut paths = Vec::new();
-            add_paths(repository, &tree.ok_or_else(|| missing("Tree"))?, "", &mut paths)?;
-            Data::Json(paths.into())
+            let paths = git.paths(id, value("tree").as_deref(), &at()).await?;
+            Data::Json(paths.ok_or_else(|| missing("Tree"))?.into())
         }
-        ["commit", id] => {
-            let commit = repository.commit(&CommitId::parse(id).ok_or_else(|| not_an_id(id))?)?;
-            let versions = repository.versions(&repository.refs()?)?;
+        ["commit", commit] => {
+            let commit = CommitId::parse(commit).ok_or_else(|| not_an_id(commit))?;
+            let commit = git.commit(id, &commit).await?;
+            let versions = git.versions(id).await?;
             Data::Json(commit_json(&commit.ok_or_else(|| missing("Commit"))?, &versions))
         }
-        ["tree", id] => {
-            let id = CommitId::parse(id).ok_or_else(|| not_an_id(id))?;
-            let tree = repository.tree(id.as_str())?.ok_or_else(|| missing("Tree"))?;
+        ["tree", tree] => {
+            let tree = CommitId::parse(tree).ok_or_else(|| not_an_id(tree))?;
+            let tree = git.tree(id, tree.as_str()).await?.ok_or_else(|| missing("Tree"))?;
             Data::Json(tree.iter().map(entry_json).collect())
         }
-        ["blob", id] => {
-            let id = CommitId::parse(id).ok_or_else(|| not_an_id(id))?;
-            let bytes = repository.blob(id.as_str())?.ok_or_else(|| missing("Blob"))?;
+        ["blob", blob] => {
+            let blob = CommitId::parse(blob).ok_or_else(|| not_an_id(blob))?;
+            let bytes = git.blob(id, blob.as_str()).await?.ok_or_else(|| missing("Blob"))?;
             Data::File { kind: "application/octet-stream", bytes }
         }
-        ["file"] => file(repository, &at(), &value("path").unwrap_or_default())?,
-        ["raw", at, path @ ..] => file(repository, at, &path.join("/"))?,
+        ["file"] => file(server, id, &at(), &value("path").unwrap_or_default()).await?,
+        ["raw", at, path @ ..] => file(server, id, at, &path.join("/")).await?,
         _ => return Err(bad("Unsupported or invalid Artifacts route")),
     })
 }
 
 fn not_an_id(id: &str) -> Refused {
     bad(format!("Invalid SHA-1 hash {id:?}"))
-}
-
-/// Adds the path of each file in the folder `tree`: the folders first, then the files, by name.
-fn add_paths(
-    repository: &Repository,
-    tree: &str,
-    folder: &str,
-    paths: &mut Vec<String>,
-) -> Result<(), Refused> {
-    let mut entries = repository.tree(tree)?.ok_or_else(|| missing("Tree"))?;
-    entries.sort_by_cached_key(|entry| (entry.kind != EntryType::Tree, entry.name.to_lowercase()));
-    for Entry { name, id, kind, .. } in entries {
-        match kind {
-            EntryType::Tree => add_paths(repository, &id, &format!("{folder}{name}/"), paths)?,
-            EntryType::Gitlink => {}
-            _ => paths.push(format!("{folder}{name}")),
-        }
-    }
-    Ok(())
 }
 
 /// A commit. The author is the checked person (`Commit::person`), not the author that the commit names.
@@ -255,8 +236,8 @@ fn entry_json(entry: &Entry) -> Value {
 }
 
 /// The file at a path, with the type that the web app shows it with.
-fn file(repository: &Repository, at: &str, path: &str) -> Result<Data, Refused> {
-    let bytes = repository.file(at, path)?.ok_or_else(|| missing("File"))?;
+async fn file(server: &Server, project: &ProjectId, at: &str, path: &str) -> Result<Data, Refused> {
+    let bytes = server.git.file(project, at, path).await?.ok_or_else(|| missing("File"))?;
     let extension = path.rsplit_once('.').map(|(_, extension)| extension.to_lowercase());
     let kind = match extension.as_deref() {
         Some("png") => "image/png",

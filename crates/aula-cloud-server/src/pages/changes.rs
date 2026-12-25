@@ -6,13 +6,13 @@ use aula_cloud_contract::{
 };
 use aula_contract::{ChangeState, SnapshotChapter};
 use aula_diagnostic::plural;
-use aula_git_server::{CommitId, Version};
+use aula_git_server::CommitId;
 use aula_site::snapshot::{SnapshotDiff, VideoDiff, diff_snapshots};
 
-use super::view::{Project, reading, video_at};
+use super::view::video_at;
 use crate::answer::Failure;
-use crate::projects::ProjectId;
-use crate::records::current;
+use crate::projects::{Project, ProjectId};
+use crate::records::{VersionRow, current};
 use crate::server::Server;
 use crate::stored::Said;
 
@@ -93,7 +93,8 @@ impl Server {
         base: &Base,
         published: Option<Said>,
     ) -> Result<Before, Failure> {
-        let main = project.refs.main().map(CommitId::as_str);
+        let main = self.latest(&project.id).await?;
+        let main = main.as_ref().map(|main| main.commit.as_str());
         let older = match commit_of(base) {
             Some(base) if Some(base) == main => None,
             Some(base) => Some(self.said(&project.id, base).await?),
@@ -109,27 +110,32 @@ impl Server {
     }
 }
 
-/// What the changes of `commit` are from: the base of its version, or the newest version in the history
-/// of a draft.
-pub fn base_of(
+/// What the changes of `commit` are from: the version before its version, or the newest version in the history of a draft.
+/// `versions` are those of the project.
+pub async fn base_of(
+    server: &Server,
     project: &Project,
-    versions: &[Version],
+    versions: &[VersionRow],
     commit: &CommitId,
-) -> std::io::Result<Base> {
-    let version = version_at(versions, commit);
-    let base = match version {
-        Some(version) => versions.iter().find(|one| Some(&one.commit) == version.base.as_ref()),
-        None => reading(|| project.base(commit, versions))?,
-    };
-    Ok(match base {
-        Some(base) => Base::Version { number: base.number, commit: base.commit.to_string() },
-        None if version.is_some() || versions.is_empty() => Base::First,
+) -> Result<Base, Failure> {
+    if let Some(version) = version_at(versions, commit) {
+        let before = versions.iter().find(|one| one.number == version.number - 1);
+        return Ok(before.map_or(Base::First, |before| Base::Version {
+            number: before.number,
+            commit: before.commit.to_string(),
+        }));
+    }
+    Ok(match server.git.base(&project.id, commit).await? {
+        Some(base) => {
+            Base::Version { number: i64::try_from(base.number)?, commit: base.commit.to_string() }
+        }
+        None if versions.is_empty() => Base::First,
         None => Base::None,
     })
 }
 
 /// The version that `commit` is: its commit of `main`, or the commit of the draft that it published.
-pub fn version_at<'a>(versions: &'a [Version], commit: &CommitId) -> Option<&'a Version> {
+pub fn version_at<'a>(versions: &'a [VersionRow], commit: &CommitId) -> Option<&'a VersionRow> {
     versions.iter().find(|version| version.commit == *commit || version.source == *commit)
 }
 

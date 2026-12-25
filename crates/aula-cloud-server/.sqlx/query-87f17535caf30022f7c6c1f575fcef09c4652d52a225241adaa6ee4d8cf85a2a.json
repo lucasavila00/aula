@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE drafts SET closed_at = $4, closed_by = $5\n             WHERE project = $1 AND branch = $2 AND head = $3 AND closed_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "87f17535caf30022f7c6c1f575fcef09c4652d52a225241adaa6ee4d8cf85a2a"
+}

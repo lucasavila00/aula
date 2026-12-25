@@ -388,8 +388,8 @@ async fn end_stopped(
         let next = BuildId::of(&build.project, &build.commit, n);
         let stalled = build.stalled + i64::from(lost);
         sqlx::query!(
-            r#"INSERT INTO builds (id, project, branch, "commit", n, state, stalled, pushed_by, platform, created_at, queued_at, moved_at, by_queue)
-               SELECT $1, project, branch, "commit", $2, 'queued', $4, pushed_by, platform, now(), now(), now(), TRUE
+            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, stalled, pushed_by, platform, created_at, queued_at, moved_at, by_queue)
+               SELECT $1, project, branch, "commit", subject, $2, 'queued', $4, pushed_by, platform, now(), now(), now(), TRUE
                FROM builds WHERE id = $3"#,
             next.key(),
             n,

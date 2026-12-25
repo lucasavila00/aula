@@ -10,7 +10,7 @@ use crate::pages::drafts::draft_href;
 use crate::pages::view::{iso, project_href};
 use crate::paging::page;
 use crate::people::PersonId;
-use crate::projects::{ProjectId, ProjectRow};
+use crate::projects::{Project, ProjectId};
 use crate::server::Server;
 
 /// The most rows that the page shows at a time.
@@ -351,7 +351,7 @@ impl Server {
     async fn href_of(
         &self,
         action: &Action,
-        projects: &[ProjectRow],
+        projects: &[Project],
     ) -> Result<Option<String>, Failure> {
         let (id, target) = action.target();
         let Some(project) = projects.iter().find(|project| project.id.key() == id) else {
@@ -363,9 +363,8 @@ impl Server {
             Target::Video(video) => video,
         };
         // A later version can remove the video.
-        let Some(git) = self.open_project(project.clone())? else { return Ok(None) };
-        let published = self.published(&git).await?;
-        let there = published.is_some_and(|published| published.site.video(video).is_some());
+        let site = self.published_site(&project.id).await?;
+        let there = site.is_some_and(|site| site.video(video).is_some());
         Ok(there.then(|| self.video_link(&project.address, None, video)))
     }
 }

@@ -22,6 +22,7 @@ use crate::bucket::Bucket;
 use crate::files::Files;
 use crate::issuer::Discovery;
 use crate::pages::WebApp;
+use crate::project_git::ProjectGit;
 use crate::routes::Routes;
 use crate::settings::Settings;
 use crate::sign_in::Unknown;
@@ -35,8 +36,10 @@ pub struct Server {
     pub files: Files,
     /// The files that the viewers load.
     pub bucket: Bucket,
-    /// The git repositories of the projects.
+    /// The git repositories of the projects, for the git server and for a build.
     pub repositories: Repositories,
+    /// What all else asks of git.
+    pub git: ProjectGit,
     /// The network.
     pub http: reqwest::Client,
     /// What the issuer says of itself.
@@ -91,6 +94,7 @@ impl Server {
             database,
             files,
             bucket,
+            git: ProjectGit::new(repositories.clone()),
             repositories,
             http,
             discovery: Discovery::default(),

@@ -110,7 +110,7 @@ The data of [the build and play contract](../contracts/build-play.md) is not in 
 
 ## What the server keeps in memory
 
-Each request reads Postgres, the bucket, the files and git again. The server keeps the discovery and the keys of the issuer.
+Each request reads Postgres again, and the bucket, the files and git when it needs them. The lists of the projects, the drafts and the builds, and each page for anyone, read no git: Postgres has a row for each [draft and version](../contracts/stored-data.md#drafts). The server keeps the discovery and the keys of the issuer.
 
 | When | What the server does |
 | --- | --- |

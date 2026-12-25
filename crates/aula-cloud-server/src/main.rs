@@ -59,7 +59,8 @@
 //!
 //! # What a person does
 //!
-//! `src/projects.rs` has the projects and their addresses. `src/pages/actions.rs` has the actions of the web app: a project, a draft, Publish, Retry, Stop and Restart. Publish
+//! `src/projects.rs` has the projects and their addresses. `src/records.rs` has the rows of their drafts and versions,
+//! and `src/project_git.rs` each other read of git. `src/pages/actions.rs` has the actions of the web app: a project, a draft, Publish, Retry, Stop and Restart. Publish
 //! makes no build: the new commit of `main` has the files of the draft, so it takes the build of the draft.
 //!
 //! `src/people.rs` has the persons who signed in, and `src/levels.rs` what the level of a person lets them do.
@@ -130,6 +131,7 @@ mod pages;
 mod paging;
 mod people;
 mod players;
+mod project_git;
 mod projects;
 mod queue;
 mod records;
@@ -185,7 +187,7 @@ async fn run() -> Result<(), Failure> {
     let program = env::current_exe()?;
     let web_app = WebApp::read(program.parent().ok_or("the program has no folder")?)?;
     let server = Server::open(settings, web_app).await?;
-    server.follow_lost().await?;
+    server.follow_git().await?;
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;
     println!("aula-cloud is ready at {}", server.settings.app.url);
     serve(&server, listener).await

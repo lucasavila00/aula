@@ -5,7 +5,9 @@ use aula_cloud_contract::{CodeLocation, CodePath, CodeProps, ProjectPath};
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
-use super::view::{Project, View, head, missing};
+use super::view::{View, head, missing};
+use crate::projects::Project;
+use crate::records::DraftRow;
 
 pub async fn root(
     app: WebApp,
@@ -27,8 +29,9 @@ pub async fn folder(
     (): (),
 ) -> Result<CodeProps, Reply> {
     let project = view.project(&path.address).await?;
-    let (at, path) = split(&project, &path.path);
-    let location = location(&project, at, path, None);
+    let drafts = view.server.drafts(&project.id).await?;
+    let (at, path) = split(&drafts, &path.path);
+    let location = location(&view, &project, at, path, None).await?;
     page(&view, &project, location).await
 }
 
@@ -41,12 +44,13 @@ pub async fn file(
     (): (),
 ) -> Result<CodeProps, Reply> {
     let project = view.project(&path.address).await?;
-    let (at, file) = split(&project, &path.path);
+    let drafts = view.server.drafts(&project.id).await?;
+    let (at, file) = split(&drafts, &path.path);
     if file.is_empty() {
         return Err(missing("no file at this link"));
     }
     let folder = file.rsplit_once('/').map_or("", |(folder, _)| folder).to_owned();
-    let location = location(&project, at, folder, Some(file));
+    let location = location(&view, &project, at, folder, Some(file)).await?;
     page(&view, &project, location).await
 }
 
@@ -64,24 +68,26 @@ async fn page(
 }
 
 /// A place in the code, or `None` for `main` of a project with nothing published.
-fn location(
+async fn location(
+    view: &View,
     project: &Project,
     at: String,
     path: String,
     file: Option<String>,
-) -> Option<CodeLocation> {
-    let known = at != "main" || project.refs.main().is_some();
-    known.then(|| CodeLocation { repo: project.address.to_string(), at, path: Some(path), file })
+) -> Result<Option<CodeLocation>, Reply> {
+    let known = at != "main" || view.server.latest(&project.id).await?.is_some();
+    let repo = project.address.to_string();
+    Ok(known.then_some(CodeLocation { repo, at, path: Some(path), file }))
 }
 
 /// The ref and the path of a link. The name of a branch can have a `/`: the longest branch that starts
 /// the link is the ref. With none, the first part is (a commit, for example).
-fn split(project: &Project, link: &str) -> (String, String) {
+fn split(drafts: &[DraftRow], link: &str) -> (String, String) {
     let rest = |name: &str| match link.strip_prefix(name)? {
         "" => Some(String::new()),
         rest => rest.strip_prefix('/').map(ToOwned::to_owned),
     };
-    let branches = project.refs.branches().map(|(name, _)| name).chain(["main"]);
+    let branches = drafts.iter().map(|draft| draft.branch.as_str()).chain(["main"]);
     let found = branches.filter_map(|name| Some((name, rest(name)?)));
     if let Some((name, rest)) = found.max_by_key(|(name, _)| name.len()) {
         return (name.to_owned(), rest);

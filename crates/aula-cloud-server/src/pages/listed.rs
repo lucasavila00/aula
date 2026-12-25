@@ -10,10 +10,12 @@ use axum::http::StatusCode;
 
 use super::playlist::{playlist_href, playlists};
 use super::projects::kind_of;
-use super::view::{Passed, Project, bar_of_stranger, project_href, still_url};
+use super::view::{bar_of_stranger, project_href, still_url};
 use crate::answer::Failure;
 use crate::paging::page;
+use crate::projects::Project;
 use crate::server::Server;
+use crate::stored::Site;
 
 /// The most projects that the home page shows at a time.
 const PROJECTS_OF_PAGE: usize = 10;
@@ -21,15 +23,15 @@ const PROJECTS_OF_PAGE: usize = 10;
 /// The home page with the page at `cursor` of the projects `listed` (`Server::listed_projects`).
 pub async fn home_page(
     server: &Server,
-    mut listed: Vec<(Project, Passed)>,
+    mut listed: Vec<(Project, Site)>,
     cursor: Option<&str>,
 ) -> Result<ListedHomeProps, Reply> {
     let shown = page(cursor, PROJECTS_OF_PAGE, listed.len(), |range| listed.drain(range).collect());
-    let shown: Page<(Project, Passed)> =
+    let shown: Page<(Project, Site)> =
         shown.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     let mut items = Vec::new();
-    for (project, published) in &shown.items {
-        items.push(listed_project(server, project, Some(published)).await?);
+    for (project, site) in &shown.items {
+        items.push(listed_project(server, project, Some(site)).await?);
     }
     let Page { total, start, size, previous_cursor, next_cursor, .. } = shown;
     let head = PageHead {
@@ -45,7 +47,7 @@ pub async fn project_page(
     server: &Server,
     project: &Project,
 ) -> Result<ListedProjectProps, Failure> {
-    let published = server.published(project).await?;
+    let published = server.published_site(&project.id).await?;
     let project = listed_project(server, project, published.as_ref()).await?;
     // The description of a project of one playlist is that of the playlist.
     let description = match &project.series[..] {
@@ -68,7 +70,7 @@ pub async fn playlist_page(
         href: project_href(&project.address),
         level: None,
     };
-    let published = server.published(project).await?;
+    let published = server.published_site(&project.id).await?;
     let series = listed_project(server, project, published.as_ref()).await?.series;
     let series = series.into_iter().find(|series| series.link.as_ref() == Some(&link));
     Ok(series.map(|series| ListedPlaylistProps {
@@ -79,14 +81,14 @@ pub async fn playlist_page(
 }
 
 /// What anyone can see of a listed project: its playlists that have a published video, in order.
-/// `published` is its published version.
+/// `published` is the site of its published version.
 async fn listed_project(
     server: &Server,
     project: &Project,
-    published: Option<&Passed>,
+    published: Option<&Site>,
 ) -> Result<ListedProject, Failure> {
     let (address, name) = (project.address.to_string(), project.name.clone());
-    let Some(Passed { site, .. }) = published else {
+    let Some(site) = published else {
         let kind = SiteRoot::Series;
         return Ok(ListedProject { address, name, kind, series: Vec::new() });
     };

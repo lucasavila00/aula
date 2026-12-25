@@ -14,7 +14,7 @@ use aula_cloud_contract::{
 };
 use aula_contract::ChangeState;
 use aula_diagnostic::plural;
-use aula_git_server::{CommitId, DraftState, Version, remote};
+use aula_git_server::{CommitId, remote};
 use aula_site::catalog;
 use axum::http::request::Parts;
 use chrono::Utc;
@@ -37,10 +37,9 @@ use crate::activity::Actor;
 use crate::answer::Failure;
 use crate::comments::{Named, NewComment, fixed_list, sentence, voice_of};
 use crate::pages::changes::{base_of, commit_of};
-use crate::pages::view::{Project, reading};
 use crate::paging::page;
-use crate::projects::{Address, Closed, Owner, Unarchived};
-use crate::records::{Build, build_name, clean_name, current, name_of};
+use crate::projects::{Address, Closed, Owner, Project, Unarchived};
+use crate::records::{Build, DraftRow, VersionRow, build_name, clean_name, current};
 use crate::server::Server;
 use crate::sign_in::Person;
 use crate::stored::{BuildResult, End, Said, StepTime};
@@ -443,14 +442,13 @@ impl Tools {
             return Ok(Ok(none.to_owned()));
         }
         let mut lines = Vec::new();
-        for row in projects {
-            let Some(project) = server.open_project(row)? else { continue };
-            let versions = project.versions()?;
-            let drafts = server.draft_names(&project.id).await?;
+        for project in projects {
+            let versions = server.versions(&project.id).await?;
             let latest = versions.first().map_or_else(
                 || "no version yet".to_owned(),
                 |latest| {
-                    let (number, by) = (latest.number, &latest.published_by);
+                    let (number, by) = (latest.number, latest.published_by.as_deref());
+                    let by = by.unwrap_or_default();
                     format!("version {number}, \"{}\", published by {by}", latest.title)
                 },
             );
@@ -468,24 +466,21 @@ impl Tools {
                 };
                 lines.push(format!("{} ({}): {latest}{public}", project.name, project.address));
             }
+            if let Some(VersionRow { commit, .. }) = versions.first() {
+                let (state, _) = self.commit(&project, &versions, commit, false).await?;
+                lines.push(format!("  main @{commit}: {state}"));
+            }
             let mut ended = 0;
-            for (branch, commit) in project.refs.branches() {
-                if branch == "main" {
-                    let (state, _) = self.commit(&project, &versions, commit, false).await?;
-                    lines.push(format!("  main @{commit}: {state}"));
-                    continue;
-                }
-                if project.refs.state(branch, commit) != DraftState::Open {
+            for draft in server.drafts(&project.id).await? {
+                if !draft.is_open() {
                     ended += 1;
                     continue;
                 }
-                let (state, said) = self.commit(&project, &versions, commit, true).await?;
-                let head = reading(|| project.commit(commit))?;
-                let by = head.as_ref().map(|head| head.person(&versions)).unwrap_or_default();
-                let name = name_of(&drafts, branch);
-                lines.push(format!("  {name} ({branch}) @{commit}, pushed by {by}: {state}"));
-                lines
-                    .extend(self.comments_of_draft(&project, branch, commit, said.as_ref()).await?);
+                let DraftRow { branch, name, head, .. } = &draft;
+                let (state, said) = self.commit(&project, &versions, head, true).await?;
+                let by = draft.pushed_by.as_deref().unwrap_or_default();
+                lines.push(format!("  {name} ({branch}) @{head}, pushed by {by}: {state}"));
+                lines.extend(self.comments_of_draft(&project, &draft, said.as_ref()).await?);
                 let open = server.open_threads(&project.id, branch).await?;
                 if open > 0 {
                     let stop = if open == 1 { "stops" } else { "stop" };
@@ -509,7 +504,7 @@ impl Tools {
     async fn commit(
         &self,
         project: &Project,
-        versions: &[Version],
+        versions: &[VersionRow],
         at: &CommitId,
         draft: bool,
     ) -> Result<(String, Option<Said>), Failure> {
@@ -533,8 +528,8 @@ impl Tools {
             let of = draft.then_some(commit);
             let links = videos.iter().map(|video| server.video_link(&project.address, of, video));
             let mut text = format!("{} ({id})", links.collect::<Vec<_>>().join(" "));
-            let base = base_of(project, versions, at)?;
             if draft
+                && let base = base_of(server, project, versions, at).await?
                 && let Some(changes) =
                     server.changes(project, &base, Some(said), commit, |_| None).await?
             {
@@ -689,8 +684,8 @@ impl Tools {
             Ok(project) => project,
             Err(reason) => return Ok(Err(reason)),
         };
-        let published = match project.refs.main() {
-            Some(main) => self.server.said(&project.id, main.as_str()).await?,
+        let published = match self.server.latest(&project.id).await? {
+            Some(main) => self.server.said(&project.id, main.commit.as_str()).await?,
             None => None,
         };
         let all = self
@@ -717,7 +712,8 @@ impl Tools {
             Ok(project) => project,
             Err(reason) => return refused(&reason),
         };
-        if let Some(why) = fixed_list(&project, branch) {
+        let draft = self.server.draft(&project.id, branch).await?;
+        if let Some(why) = fixed_list(draft.as_ref()) {
             return refused(why);
         }
         if let Err(id) = self.server.set_fixes(&project, branch, comments).await? {
@@ -725,11 +721,11 @@ impl Tools {
                 "the project has no comment {id}: give the ids that comments gives. The list did not change"
             ));
         }
-        let head = project.refs.branch(branch).ok_or("the draft has no commit")?;
+        let draft = draft.ok_or("there is no such draft")?;
         let count = plural(comments.len(), "comment", "comments");
         let mut lines = vec![format!("The draft {branch} fixes {count}.")];
-        let said = self.server.said(&project.id, head.as_str()).await?;
-        lines.extend(self.comments_of_draft(&project, branch, head, said.as_ref()).await?);
+        let said = self.server.said(&project.id, draft.head.as_str()).await?;
+        lines.extend(self.comments_of_draft(&project, &draft, said.as_ref()).await?);
         Ok(Ok(lines.join("\n")))
     }
 
@@ -740,7 +736,7 @@ impl Tools {
             Ok(project) => project,
             Err(reason) => return Ok(Err(reason)),
         };
-        if branch == "main" || project.refs.branch(branch).is_none() {
+        if self.server.draft(&project.id, branch).await?.is_none() {
             return Ok(Err("the project has no such draft".to_owned()));
         }
         let mut all = self.server.threads(&project.id, branch).await?;
@@ -813,7 +809,7 @@ impl Tools {
         if text.is_empty() {
             return refused("a comment needs a text");
         }
-        let Some(commit) = project.refs.main() else {
+        let Some(VersionRow { commit, .. }) = self.server.latest(&project.id).await? else {
             return refused("the project has no published version");
         };
         let published = self.server.said(&project.id, commit.as_str()).await?;
@@ -829,7 +825,7 @@ impl Tools {
             Err(why) => return refused(&why),
         };
         let (chapter, number, by) = (said.chapter, said.number, Actor::agent(&person.id));
-        let comment = NewComment { commit, video, chapter, number, text, by };
+        let comment = NewComment { commit: &commit, video, chapter, number, text, by };
         let id = self.server.write_comment(&project, published.as_ref(), comment).await?;
         let id = id.ok_or("the published version changed")?;
         Ok(Ok(format!("Wrote the comment {id}. With the voice {voice}, the sentence is at {said}")))
@@ -856,35 +852,29 @@ impl Tools {
 
     /// The project at `address`, for a tool that only reads, or why `person` cannot read it.
     async fn readable(&self, person: &Person, address: &str) -> Answer<Project> {
-        let project = match self.server.readable(address, person.in_chat()).await? {
-            Some(row) => self.server.open_project(row)?,
-            None => return Ok(Err(Closed::Missing.why(address))),
-        };
-        Ok(project.ok_or_else(|| no_repository(address)))
+        let project = self.server.readable(address, person.in_chat()).await?;
+        Ok(project.ok_or_else(|| Closed::Missing.why(address)))
     }
 
     /// The project at `address`, for a tool that writes, or why `person` cannot write there. It is never archived.
     async fn unarchived(&self, person: &Person, address: &str) -> Answer<Unarchived<Project>> {
-        let project = match self.server.unarchived(address, person.in_chat()).await? {
-            Ok(row) => row.open(&self.server)?,
-            Err(closed) => return Ok(Err(closed.why(address))),
-        };
-        Ok(project.ok_or_else(|| no_repository(address)))
+        let project = self.server.unarchived(address, person.in_chat()).await?;
+        Ok(project.map_err(|closed| closed.why(address)))
     }
 
-    /// The comments that a draft fixes, and the warning of those whose sentence it removes.
+    /// The comments that an open draft fixes, and the warning of those whose sentence it removes.
     async fn comments_of_draft(
         &self,
         project: &Project,
-        branch: &str,
-        head: &CommitId,
+        draft: &DraftRow,
         said: Option<&Said>,
     ) -> Result<Vec<String>, Failure> {
+        let branch = draft.branch.as_str();
         let line = |Comment { id, person, text, .. }: &Comment| format!("{id} {person}: {text:?}");
         let fixes = self.server.fixes(&project.id, branch).await?;
         let mut lines: Vec<_> =
             fixes.iter().map(|comment| format!("    fixes {}", line(comment))).collect();
-        for comment in self.server.removed_comments(project, branch, head, said).await? {
+        for comment in self.server.removed_comments(project, branch, said).await? {
             lines.push(format!(
                 "    warning: this draft removes a sentence that has an open comment\n      {}\n      the sentence was: {:?}",
                 line(&comment),
@@ -928,7 +918,7 @@ impl Tools {
         let token = server.git_token(&project, person.sign_in).await?;
         let app = &server.settings.app.url;
         let url = remote(app, project.address.as_str());
-        let empty = project.refs.branches().next().is_none();
+        let empty = server.drafts(&project.id).await?.is_empty();
         let git = GIT.href(&FilePath { path: String::new() });
         let header = format!("http.{app}{git}.extraHeader");
         let authorization = double_quote(&format!("Authorization: Bearer {token}"));
@@ -963,10 +953,6 @@ impl Tools {
         )?;
         Ok(Ok(text))
     }
-}
-
-fn no_repository(address: &str) -> String {
-    format!("the project {address} has no repository")
 }
 
 /// What a build that is not ended does, and the seconds since its push.

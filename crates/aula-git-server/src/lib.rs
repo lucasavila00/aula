@@ -63,7 +63,5 @@ pub use hook::{Head, pre_receive};
 pub use http::{Access, Host, Permission, Push, remote, router};
 pub use ids::{CommitId, RepositoryId, is_name};
 pub use publish::{Publish, Published};
-pub use read::{
-    Commit, DraftState, Entry, EntryType, Refs, Repository, Signature, Squashed, Version,
-};
+pub use read::{Commit, Entry, EntryType, Refs, Repository, Signature, Squashed, Version};
 pub use repositories::{Error, Repositories};

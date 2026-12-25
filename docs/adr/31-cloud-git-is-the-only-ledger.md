@@ -21,6 +21,8 @@ Only Publish writes `main`. Each version has the previous tip as its only parent
 
 Pushes can only advance a draft. Publish and Close retain its ref and record the head under an archive ref. A published draft is finished, as a merged branch: its work is in `main`, and a push to it is refused with the commands for a new draft. The work of a closed draft is not in `main`, so a push opens it again. The branch id stays taken even when the display name changes. This makes commit links stable for reviews. A commit is the newest one of only one draft or one version ([ADR 56](56-a-commit-has-one-draft-or-one-version.md)).
 
-The pages of a project read the drafts, the versions and the commits from Git: a table of them could disagree with the repository. The database holds data outside Git work, including draft names, who closed a draft, [people](65-two-access-levels.md) and [builds](39-cloud-build-states.md).
+The database has a copy of the small facts that the lists and the videos need: one row for each [draft](../contracts/stored-data.md#drafts) and one for each [version](../contracts/stored-data.md#versions). The code that changes Git writes the row right after Git. A stop of the server between the two can leave an old row, so the server writes the rows again from Git when it starts. The history of a branch, a commit, the changes of a video and the files come from Git.
+
+The database also holds data outside Git work, including draft names, who closed a draft, [people](65-two-access-levels.md) and [builds](39-cloud-build-states.md).
 
 The narrators of a video are in its source. A change of them is a commit, like any other change.

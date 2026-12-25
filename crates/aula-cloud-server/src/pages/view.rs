@@ -2,27 +2,25 @@
 //! build.
 
 use std::io;
-use std::ops::Deref;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildRow, BuildState, COMMIT_VIDEO, Check, CommitVideoPath, DoneBy, DraftState, Info,
-    InfoVoices, LOGIN, MCP, PageHead, ProjectHead, ProjectPath, STILL, Squashed, StillPath,
-    TabChapter, TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp,
-    VIDEO, Video, VideoLink, VideoPath, VideoQuery, Visibility,
+    BuildRow, BuildState, COMMIT_VIDEO, Check, CommitVideoPath, Info, InfoVoices, LOGIN, MCP,
+    PageHead, ProjectHead, ProjectPath, STILL, Squashed, StillPath, TabChapter, TabVideo,
+    TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, VIDEO, Video,
+    VideoLink, VideoPath, VideoQuery,
 };
-use aula_git_server::{CommitId, Refs, Repository, Version};
+use aula_git_server::Version;
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 use chrono::{DateTime, SecondsFormat, Utc};
 use sqlx::types::Json;
 
-use super::drafts::{draft_href, state_of};
+use super::drafts::draft_href;
 use super::projects::head_of;
 use crate::activity::platform;
-use crate::answer::Failure;
 use crate::builds::errors;
-use crate::projects::{Address, Closed, ProjectId, ProjectRow, Unarchived};
+use crate::projects::{Address, Closed, Project, Unarchived};
 use crate::records::{Build, current};
 use crate::server::Server;
 use crate::sign_in::Person;
@@ -122,51 +120,6 @@ pub fn squashed_of(squashed: &aula_git_server::Squashed) -> Squashed {
     Squashed { commit: squashed.commit.to_string(), subject: squashed.subject.clone() }
 }
 
-/// A project that a page shows, with its git repository.
-pub struct Project {
-    pub id: ProjectId,
-    /// The main address.
-    pub address: Address,
-    pub name: String,
-    pub visibility: Visibility,
-    /// Who set the visibility. `None`: nobody changed it.
-    pub visibility_set: Option<DoneBy>,
-    /// Who archived it. `None`: it is not archived. A function that writes takes an [`Unarchived`] project.
-    pub archived: Option<DoneBy>,
-    pub refs: Refs,
-    git: Repository,
-}
-
-impl Deref for Project {
-    type Target = Repository;
-
-    fn deref(&self) -> &Repository {
-        &self.git
-    }
-}
-
-impl Project {
-    pub fn versions(&self) -> io::Result<Vec<Version>> {
-        reading(|| self.git.versions(&self.refs))
-    }
-
-    /// The branch, a draft or `main`, that has the head `commit`.
-    pub fn branch_at(&self, commit: &str) -> Option<&str> {
-        self.refs.branches().find(|(_, head)| head.as_str() == commit).map(|(branch, _)| branch)
-    }
-
-    /// Each draft, open or not, and its head.
-    pub fn drafts(&self) -> impl Iterator<Item = (&str, &CommitId)> {
-        self.refs.branches().filter(|(branch, _)| *branch != "main")
-    }
-
-    /// The number of the drafts that are open.
-    pub fn open_drafts(&self) -> usize {
-        let open = |branch, head| matches!(state_of(self, branch, head), DraftState::Open);
-        self.drafts().filter(|(branch, head)| open(branch, head)).count()
-    }
-}
-
 /// The top bar of a page below `up`, of a project that is not archived. `person` is `None` with no sign-in.
 fn bar_of(server: &Server, person: Option<&Person>, up: Option<TopBarUp>) -> TopBarData {
     let web_app = &server.web_app;
@@ -204,22 +157,18 @@ pub fn bar_of_stranger(server: &Server) -> TopBarData {
 impl View {
     /// The project that `address` opens, for a page, or the answer when the person can read none there.
     pub async fn project(&self, address: &str) -> Result<Project, Reply> {
-        let row = self.server.readable(address, self.person.in_web_app()).await?;
-        let found = row.map(|row| self.server.open_project(row)).transpose()?.flatten();
+        let found = self.server.readable(address, self.person.in_web_app()).await?;
         found.ok_or_else(|| missing(Closed::Missing.why(address)))
     }
 
     /// The project that `address` opens, for an action that writes or a page that only writes, or the answer when there is none. It is never
     /// archived.
     pub async fn unarchived(&self, address: &str) -> Result<Unarchived<Project>, Reply> {
-        let found = match self.server.unarchived(address, self.person.in_web_app()).await? {
-            Ok(row) => row.open(&self.server)?,
-            Err(Closed::Archived) => {
-                return Err(failure(StatusCode::FORBIDDEN, Closed::Archived.why(address)));
-            }
-            Err(Closed::Missing) => None,
-        };
-        found.ok_or_else(|| missing(Closed::Missing.why(address)))
+        let found = self.server.unarchived(address, self.person.in_web_app()).await?;
+        found.map_err(|closed| match closed {
+            Closed::Archived => failure(StatusCode::FORBIDDEN, closed.why(address)),
+            Closed::Missing => missing(closed.why(address)),
+        })
     }
 
     /// The top bar of a page of all the projects.
@@ -257,24 +206,21 @@ impl View {
     /// The head of a tab of a project.
     pub async fn head_of(&self, project: &Project) -> Result<ProjectHead, Reply> {
         let published = self.server.published(project).await?;
-        Ok(head_of(&self.server, project, published.as_ref()))
+        Ok(head_of(&self.server, project, published.as_ref()).await?)
     }
 
-    /// The rows of the builds of a project. `versions` are those of the project.
-    pub fn rows_of(project: &Project, builds: &[Build], versions: &[Version]) -> Vec<BuildRow> {
-        let row = |build| Self::row_of(&project.address, &project.name, build, versions);
-        builds.iter().map(row).collect()
+    /// The rows of the builds of a project.
+    pub fn rows_of(project: &Project, builds: &[Build]) -> Vec<BuildRow> {
+        builds.iter().map(|build| Self::row_of(project, build)).collect()
     }
 
-    /// The row of a build in a list. `address`, `name` and `versions` are those of its project.
-    pub fn row_of(address: &Address, name: &str, build: &Build, versions: &[Version]) -> BuildRow {
-        let version = versions
-            .iter()
-            .find(|version| build.branch == "main" && version.commit.as_str() == build.commit);
+    /// The row of a build of a project in a list.
+    pub fn row_of(project: &Project, build: &Build) -> BuildRow {
+        let Project { address, name, .. } = project;
         BuildRow {
             id: build.name(address),
             address: address.to_string(),
-            project_name: name.to_owned(),
+            project_name: name.clone(),
             branch: build.branch.clone(),
             commit: build.commit.clone(),
             n: build.n,
@@ -291,7 +237,7 @@ impl View {
             queued_at: build.queued_at.map(iso),
             ended_at: build.ended_at.map(iso),
             time: relative_time(build.created_at),
-            version: version.map(|version| version.number),
+            version: build.version,
         }
     }
 }
@@ -321,18 +267,8 @@ pub struct Passed {
     pub site: Site,
 }
 
-/// The reads of git and of the stored files of the builds.
+/// The reads of the stored files of the builds.
 impl Server {
-    /// A project with its git repository. It can be archived.
-    pub fn open_project(&self, project: ProjectRow) -> io::Result<Option<Project>> {
-        let ProjectRow { id, address, name, archived, visibility, visibility_set } = project;
-        reading(|| {
-            let Some(git) = self.repositories.read(id.repository())? else { return Ok(None) };
-            let refs = git.refs()?;
-            Ok(Some(Project { id, address, name, visibility, visibility_set, archived, refs, git }))
-        })
-    }
-
     /// The result of a build that is ended.
     pub async fn result(&self, build: &Build) -> sqlx::Result<Option<BuildResult>> {
         let result = sqlx::query_scalar!(
@@ -353,10 +289,10 @@ impl Server {
     }
 
     /// The published version of a project: the build that passed of the commit `main`.
-    pub async fn published(&self, project: &Project) -> Result<Option<Passed>, Failure> {
-        let Some(main) = project.refs.main() else { return Ok(None) };
-        let builds = self.builds_of(&project.id, main.as_str()).await?;
-        Ok(self.passed(current(&builds)).await?)
+    pub async fn published(&self, project: &Project) -> sqlx::Result<Option<Passed>> {
+        let Some(main) = self.latest(&project.id).await? else { return Ok(None) };
+        let builds = self.builds_of(&project.id, main.commit.as_str()).await?;
+        self.passed(current(&builds)).await
     }
 
     /// What the videos of the build `build` say, when it passed.
