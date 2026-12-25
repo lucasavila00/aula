@@ -133,22 +133,18 @@ test.for(["en", "pt-BR", "es"] as const)(
   },
 );
 
-test(
-  "a sentence gives the same speech in a new narrator",
-  { timeout: 600_000 },
-  async () => {
-    await using _run = await videoRun(await pageEngine());
-    await using ownStorage = memoryStorage();
-    const narrator = liveNarrator(plainVoice(ownStorage), "en");
-    // The new narrator has the values of another run.
-    const sentence = { words: ["Shapes", "move."], plain: "Shapes move." };
-    const speech = await narrator.speak(sentence);
-    await using other = memoryStorage();
-    const again = await liveNarrator(plainVoice(other), "en").speak(sentence);
-    expect(hash(again.samples)).toBe(hash(speech.samples));
-    expect(again.words).toEqual(speech.words);
-  },
-);
+test("a sentence gives the same speech in a new narrator", { timeout: 600_000 }, async () => {
+  await using _run = await videoRun(await pageEngine());
+  await using ownStorage = memoryStorage();
+  const narrator = liveNarrator(plainVoice(ownStorage), "en");
+  // The new narrator has the values of another run.
+  const sentence = { words: ["Shapes", "move."], plain: "Shapes move." };
+  const speech = await narrator.speak(sentence);
+  await using other = memoryStorage();
+  const again = await liveNarrator(plainVoice(other), "en").speak(sentence);
+  expect(hash(again.samples)).toBe(hash(speech.samples));
+  expect(again.words).toEqual(speech.words);
+});
 
 test(
   "a wait at the first word of a later sentence comes before the margin of that sentence",
