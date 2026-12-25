@@ -125,6 +125,7 @@ pages! {
     HISTORY: "/projects/{address}/history" (ProjectPath, ()) -> HistoryProps,
     VERSION: "/projects/{address}/history/{version}" (VersionPath, ()) -> VersionProps,
     VERSION_VIDEO: "/projects/{address}/history/{version}/changes/{video}" (VersionVideoPath, ()) -> VideoDiffProps,
+    PROJECT_SETTINGS: "/projects/{address}/settings" (ProjectPath, ()) -> ProjectSettingsProps,
     TREE_ROOT: "/projects/{address}/tree" (ProjectPath, ()) -> CodeProps,
     TREE: "/projects/{address}/tree/{...path}" (CodePath, ()) -> CodeProps,
     BLOB: "/projects/{address}/blob/{...path}" (CodePath, ()) -> CodeProps,
@@ -391,6 +392,7 @@ components! {
     "People": PeopleProps,
     "Build": BuildProps,
     "History": HistoryProps,
+    "ProjectSettings": ProjectSettingsProps,
     "Version": VersionProps,
     "Video": VideoProps,
     "Watch": WatchProps,
@@ -606,7 +608,6 @@ data! {
         pub address: String,
         /// The name of the project: what people read.
         pub name: String,
-        pub visibility: Visibility,
         /// The number of the drafts that are open.
         pub open_drafts: usize,
         #[serde(flatten)]
@@ -1081,8 +1082,6 @@ data! {
     }
     /// The head of each tab of a project.
     pub struct ProjectHead {
-        /// The origin of the app, for the address of the project.
-        pub app: String,
         /// The main address of the project.
         pub address: String,
         /// The name of the project: what people read.
@@ -1195,6 +1194,13 @@ data! {
         pub bar: TopBarData,
         pub project: ProjectHead,
         pub versions: Vec<VersionRow>,
+    }
+    /// The Settings tab: what a person changes of the project. `bar.level` says what they can change.
+    pub struct ProjectSettingsProps {
+        pub bar: TopBarData,
+        pub project: ProjectHead,
+        /// The origin of the app, for the address of the project.
+        pub app: String,
     }
     /// The page of one version, and what it changed from the version before it.
     pub struct VersionProps {

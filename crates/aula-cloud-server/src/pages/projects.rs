@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::io;
 
 use aula_cloud_contract::{
-    ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow, Published, PublishedVideo,
-    Series, SiteRoot, VideosProps, WelcomeProps,
+    ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow, ProjectSettingsProps,
+    Published, PublishedVideo, Series, SiteRoot, VideosProps, WelcomeProps,
 };
 use aula_contract::{BuildRoot, BuildSite};
 use aula_inertia::{Reply, Request, page_here};
@@ -39,7 +39,6 @@ pub async fn videos(app: WebApp, request: Request, (): (), (): ()) -> Result<Vid
             open_drafts: project.open_drafts(),
             address: project.address.to_string(),
             name: project.name,
-            visibility: project.visibility,
         });
     }
     let (bar, app) = (view.bar_of_home(), app.server.settings.app.url.clone());
@@ -74,12 +73,27 @@ pub async fn project(
     })
 }
 
+/// The settings of a project. Each action checks the level of the person.
+pub async fn settings(
+    app: WebApp,
+    request: Request,
+    path: ProjectPath,
+    (): (),
+) -> Result<ProjectSettingsProps, Reply> {
+    let view = View::of(&app, &request).await?;
+    let project = view.project(&path.address).await?;
+    Ok(ProjectSettingsProps {
+        bar: view.bar_of_project(),
+        project: view.head_of(&project).await?,
+        app: app.server.settings.app.url.clone(),
+    })
+}
+
 /// The head of a tab of a project, from what `published` gives.
 pub fn head_of(server: &Server, project: &Project, published: &Published) -> ProjectHead {
     let videos = published.series.iter().map(|series| series.videos.len()).sum();
     let playlists = (published.kind != SiteRoot::Video).then_some(published.series.len());
     ProjectHead {
-        app: server.settings.app.url.clone(),
         address: project.address.to_string(),
         name: project.name.clone(),
         visibility: project.visibility,
