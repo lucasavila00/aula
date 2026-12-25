@@ -523,12 +523,14 @@ impl Tools {
         };
         let id = shown.name(&project.address);
         let result = server.store.result(shown).await?;
+        let said = server.said_of(Some(shown)).await?;
         let steps = result.as_ref().map(|result| step_line(&result.steps)).unwrap_or_default();
         let mut text = if shown.is_active() {
             building(shown)
-        } else if let Some(BuildResult { end: End::Passed { videos, said, .. }, .. }) = &result {
+        } else if let Some(said) = &said {
             let of = draft.then_some(commit);
-            let links = videos.iter().map(|video| server.video_link(&project.address, of, video));
+            let videos = said.snapshot.videos.iter();
+            let links = videos.map(|video| server.video_link(&project.address, of, &video.id));
             let mut text = format!("{} ({id})", links.collect::<Vec<_>>().join(" "));
             if draft
                 && let base = base_of(server, project, versions, at).await?
@@ -575,7 +577,7 @@ impl Tools {
                 other.name(&project.address)
             )?;
         }
-        Ok((text, result.and_then(|result| result.end.said())))
+        Ok((text, said))
     }
 
     /// Runs a new build of the commit that the id of a build has to its end.
@@ -604,10 +606,11 @@ impl Tools {
             )));
         }
         let of = format!("build {} of {address}@{}", build.n, build.commit);
-        if let Some(BuildResult { end: End::Passed { videos, .. }, .. }) = &result {
+        if let Some(passed) = server.passed(Some(&build)).await? {
             let mut lines = vec![format!("{of} passed ({id})")];
             let commit = Some(&*build.commit);
-            lines.extend(videos.iter().map(|id| server.video_link(address, commit, id)));
+            let videos = passed.site.videos.iter();
+            lines.extend(videos.map(|video| server.video_link(address, commit, &video.id)));
             return Ok(Ok(
                 lines.join("\n") + &warnings_line(result.as_ref(), build.branch != "main")
             ));
@@ -814,7 +817,7 @@ impl Tools {
         let Some(VersionRow { commit, .. }) = self.server.latest(&project.id).await? else {
             return refused("the project has no published version");
         };
-        let published = self.server.said(&project.id, commit.as_str()).await?;
+        let published = self.server.said_video(&project.id, commit.as_str(), video).await?;
         let Some(found) = published.as_ref().and_then(|published| published.video(video)) else {
             return refused(&format!("the published version has no video {video}"));
         };

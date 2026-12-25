@@ -267,8 +267,10 @@ impl Server {
 
     /// What the videos of the build `build` say, when it passed.
     pub async fn said_of(&self, build: Option<&Build>) -> sqlx::Result<Option<Said>> {
-        let Some(build) = build else { return Ok(None) };
-        Ok(self.store.result(build).await?.and_then(|result| result.end.said()))
+        match build.and_then(|build| build.site.as_deref()) {
+            Some(site) => self.store.said(site).await,
+            None => Ok(None),
+        }
     }
 
     /// The check of a commit: its newest build that passed, or else its newest build. `None`: it has no build.

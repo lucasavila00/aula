@@ -178,7 +178,7 @@ One row for each site that a build made. The transaction that ends the build as 
 
 ### `site_videos`
 
-One row for each video of a site: what a viewer loads. A row never changes.
+One row for each video of a site: what a viewer loads, and what the video says. A row never changes. A publish shares the site of its draft, so it copies no row.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -197,6 +197,8 @@ One row for each video of a site: what a viewer loads. A row never changes.
 | `aula` | `TEXT` | No | `<aula version>` |
 | `player` | `JSONB` | No | What the player reads of the video through `aula-host.json`. The server keeps it as the CLI wrote it, and does not read it. |
 | `files` | `JSONB` | No | The files of the video, by their path in the site: its folder, and its files in `aula-mix/`. |
+| `snapshot` | `JSON` | No | What the video says and shows: a [`SnapshotVideo`](../../crates/aula-contract/src/lib.rs). |
+| `starts` | `JSON` | No | When its parts start: a `Starts` of the same file for each voice of `voices`. |
 
 The primary key is (`site`, `video`). Index `site_videos_project_picture` on `project`, `picture`.
 
@@ -406,7 +408,7 @@ A stop of the server before the rows leaves only objects that no row names.
 
 | The build | What its result has |
 | --- | --- |
-| It passed | The id of its site, the snapshot, and for each video its first narrator and its starts |
+| It passed | The id of its site. The rows of [`site_videos`](#site_videos) have what the videos say |
 | It did not pass | [Its errors](#the-errors-of-a-build) |
 | Each build | The warnings of the check, and the time of each step |
 
@@ -414,7 +416,7 @@ Each build that makes a site gives it a new id. A publish of the same tree has t
 
 ### The stored JSON
 
-From aula v1, the type of a stored JSON gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-the-stored-json)). The rule is for `result` of `builds` and for `npm/<aula version>.json` of the bucket, and for each type in them. Some of these types are also in the metadata of `aula build`: `Snapshot` and `Finding`. `Starts` is also in `mix.json`. The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in this JSON.
+From aula v1, the type of a stored JSON gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-the-stored-json)). The rule is for `result` of `builds`, for `snapshot` and `starts` of `site_videos`, and for `npm/<aula version>.json` of the bucket, and for each type in them. Some of these types are also in the metadata of `aula build`: `SnapshotVideo` and `Finding`. `Starts` is also in `mix.json`. The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in this JSON.
 
 ### The errors of a build
 

@@ -1,10 +1,14 @@
-//! The result of a build, the column `result` of its row, written one time when it ends, with
-//! what its videos say. `log.rs` has its log.
+//! The result of a build, the column `result` of its row, written one time when it ends, and what the videos of its site
+//! say, which is in the rows of `site_videos`. `log.rs` has its log.
 
 use std::collections::BTreeMap;
 
 use aula_contract::{Finding, Snapshot, SnapshotVideo, Starts};
 use serde::{Deserialize, Serialize};
+use sqlx::Result;
+use sqlx::types::Json;
+
+use crate::Store;
 
 /// The end of a build, the warnings of its check, and the time of each step that ran.
 #[derive(Debug, Deserialize, Serialize)]
@@ -35,11 +39,6 @@ pub enum End {
     Passed {
         /// The id of the site.
         site: String,
-        /// The ids of the videos of the site.
-        videos: Vec<String>,
-        /// What the videos say.
-        #[serde(flatten)]
-        said: Said,
     },
     /// The video or the repository is wrong: a new commit fixes it.
     Failed {
@@ -60,14 +59,6 @@ pub enum End {
 }
 
 impl End {
-    /// What the videos of a build that passed say.
-    pub fn said(self) -> Option<Said> {
-        match self {
-            Self::Passed { said, .. } => Some(said),
-            Self::Failed { .. } | Self::Refused { .. } | Self::Stopped { .. } => None,
-        }
-    }
-
     /// Why the build has no site: the errors of its check, or one error with the text of the step that ended it. The row
     /// of the build has the step.
     pub fn errors(&self) -> &[Finding] {
@@ -78,22 +69,55 @@ impl End {
     }
 }
 
-/// What the videos of a build that passed say and show, and when.
-#[derive(Debug, Deserialize, Serialize)]
+/// What the videos of a site say and show, and when: all of them, or only the one that was asked for.
 pub struct Said {
     /// The audio of each video, by its id.
     pub audio: BTreeMap<String, Audio>,
-    /// `snapshot` of the metadata file.
+    /// What each video says and shows, in the order of the site.
     pub snapshot: Snapshot,
 }
 
 /// The audio of a video.
-#[derive(Debug, Deserialize, Serialize)]
 pub struct Audio {
-    /// `narrator` of the metadata file: its first narrator.
+    /// Its first narrator.
     pub narrator: String,
-    /// `starts` of its record in `mix.json`: when its parts start, by the id of each prebuilt voice.
+    /// When its parts start, by the id of each prebuilt voice.
     pub starts: BTreeMap<String, Starts>,
+}
+
+/// The columns of a row of `site_videos` with what its video says.
+struct Row {
+    aula: String,
+    narrator: String,
+    snapshot: Json<SnapshotVideo>,
+    starts: Json<BTreeMap<String, Starts>>,
+}
+
+impl Store {
+    /// What all the videos of the site `site` say. `None`: there is no such site.
+    pub async fn said(&self, site: &str) -> Result<Option<Said>> {
+        let rows = sqlx::query_as!(
+            Row,
+            r#"SELECT aula, narrator, snapshot AS "snapshot: Json<SnapshotVideo>",
+                 starts AS "starts: Json<BTreeMap<String, Starts>>"
+               FROM site_videos WHERE site = $1 ORDER BY place"#,
+            site,
+        );
+        Ok(Said::of(rows.fetch_all(&self.database).await?))
+    }
+
+    /// What the video `video` of the site `site` says: it reads one row. `None`: the site has no such video.
+    pub async fn said_video(&self, site: &str, video: &str) -> Result<Option<Said>> {
+        let row = sqlx::query_as!(
+            Row,
+            r#"SELECT aula, narrator, snapshot AS "snapshot: Json<SnapshotVideo>",
+                 starts AS "starts: Json<BTreeMap<String, Starts>>"
+               FROM site_videos WHERE site = $1 AND video = $2"#,
+            site,
+            video,
+        );
+        Ok(Said::of(row.fetch_optional(&self.database).await?))
+    }
 }
 
 /// A video of a build, with its times.
@@ -108,6 +132,18 @@ pub struct SaidVideo<'a> {
 }
 
 impl Said {
+    /// What the videos of `rows` say. All the rows of a site have the same version of aula.
+    fn of(rows: impl IntoIterator<Item = Row>) -> Option<Self> {
+        let (mut aula, mut audio, mut videos) = (None, BTreeMap::new(), Vec::new());
+        for row in rows {
+            let (Json(video), Json(starts)) = (row.snapshot, row.starts);
+            aula = Some(row.aula);
+            audio.insert(video.id.clone(), Audio { narrator: row.narrator, starts });
+            videos.push(video);
+        }
+        Some(Self { audio, snapshot: Snapshot { aula: aula?, videos } })
+    }
+
     /// The video `id`.
     pub fn video(&self, id: &str) -> Option<SaidVideo<'_>> {
         let Audio { narrator, starts } = self.audio.get(id)?;

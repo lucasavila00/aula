@@ -21,9 +21,12 @@ impl GitBuild {
         let (project, person) = (ProjectId::of(repository), PersonId::of(person));
         let builds = self.store.builds_of(&project, commit.as_str()).await?;
         let Some(result) = self.passed(&builds).await? else { return Ok(Err(no_build(&builds))) };
-        let End::Passed { said, .. } = &result.end else {
+        let End::Passed { site } = &result.end else {
             return Err(format!("the result of the build of {commit} did not pass").into());
         };
+        let aula =
+            sqlx::query_scalar!("SELECT aula FROM site_videos WHERE site = $1 LIMIT 1", site);
+        let aula = aula.fetch_one(&self.store.database).await?;
         let title = self.store.branch_name(&project, &draft).await?;
         let publish = aula_git_server::Publish {
             draft: &draft,
@@ -31,7 +34,7 @@ impl GitBuild {
             base: base.as_ref(),
             title: &title,
             published_by: &email,
-            aula: &said.snapshot.aula,
+            aula: &aula,
         };
         let mut change = self.store.database.begin().await?;
         // A new message of a thread takes the same lock: it is counted here, or it finds a published draft. The next
@@ -121,7 +124,7 @@ async fn write_version(
         Order { project: project.clone(), branch: "main".to_owned(), commit: main.clone(), n: 1 }
             .id();
     let result = BuildResult { steps: Vec::new(), ..result };
-    let End::Passed { site, .. } = &result.end else {
+    let End::Passed { site } = &result.end else {
         return Err(format!("the result of the build of {source} did not pass").into());
     };
     let warnings = i64::try_from(result.warnings.len())?;
@@ -168,7 +171,7 @@ async fn write_version(
     };
     record(change, by, &action).await?;
     close_fixed(change, project, draft, main).await?;
-    make_keys(change, project, &result.end).await?;
+    make_keys(change, project, site).await?;
     Ok(true)
 }
 
@@ -192,16 +195,16 @@ async fn close_fixed(
     Ok(())
 }
 
-/// Makes the key of each video of a version that has none yet. `end` is the end of the build of the version. The
+/// Makes the key of each video of a version that has none yet. `site` is the site of the version. The
 /// transaction that publishes the version calls it, so each published video has a key, and it never changes. A key
 /// opens nothing while the project is private.
 pub async fn make_keys(
     database: &mut PgConnection,
     project: &ProjectId,
-    end: &End,
+    site: &str,
 ) -> Result<(), Failure> {
-    let End::Passed { videos, .. } = end else { return Ok(()) };
-    for video in videos {
+    let videos = sqlx::query_scalar!("SELECT video FROM site_videos WHERE site = $1", site);
+    for video in videos.fetch_all(&mut *database).await? {
         let key = secret::<16>()?;
         sqlx::query!(
             "INSERT INTO video_keys (project, video, key) VALUES ($1, $2, $3)

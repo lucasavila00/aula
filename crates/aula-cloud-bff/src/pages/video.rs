@@ -103,7 +103,7 @@ pub async fn video_page(
     let address = &project.address;
     let Passed { build, id, site } = shown_build(view, &project, commit.as_ref()).await?;
     let known = site.video(video).ok_or_else(no_video)?;
-    let said = server.said_of(Some(&build)).await?.ok_or_else(no_video)?;
+    let said = server.store.said_video(&id, video).await?.ok_or_else(no_video)?;
     let playlist = playlist_of(&site.site, address, commit.as_ref(), video);
     let spoken = said.video(video).ok_or_else(no_video)?;
     let bar = bar_of(view, &project, &build, commit.as_ref()).await?;
@@ -120,12 +120,12 @@ pub async fn video_page(
             let versions = server.store.versions(&project.id).await?;
             let base = base_of(server, &project, &versions, commit).await?;
             let published = match versions.first() {
-                Some(main) => server.said(&project.id, main.commit.as_str()).await?,
+                Some(main) => server.said_video(&project.id, main.commit.as_str(), video).await?,
                 None => None,
             };
             let row = server.store.draft(&project.id, branch).await?;
             let version = row.and_then(|draft| draft.version).map(|(_, commit)| commit);
-            let before = &server.before(&project, &base, published).await?;
+            let before = &server.before(&project, &base, published, Some(video)).await?;
             let of =
                 DraftSaid { branch, commit, version: version.as_ref(), said: Some(&said), before };
             (Vec::new(), server.draft_comments(&project, &of, Some(video)).await?)

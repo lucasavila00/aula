@@ -16,7 +16,7 @@ crate with the macros `builds`, `drafts` and `versions`.
 | `bucket` | The files that the viewers load |
 | `projects`, `people`, `records` | The rows of the projects, the builds, the drafts and the versions |
 | `new_build` | A new row of `builds`, with the hourly limit of a person |
-| `log`, `stored` | The log of a build, and its result |
+| `log`, `stored` | The log of a build, its result, and what the videos of a site say |
 | `activity` | The row of an action of a person or an agent |
 | `sites`, `players` | The keys of the bucket |
 
