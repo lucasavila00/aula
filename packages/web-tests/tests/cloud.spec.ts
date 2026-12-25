@@ -1746,7 +1746,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(failed.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/");
     await failed.getByRole("link", { name: "Go back", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "your first week", exact: true })).toBeVisible();
-    await expect(page.getByRole("main").getByText("Published", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("main")).toContainText(/Published as\s*version 1/);
     await local.run("DROP TRIGGER broken");
     await page.goto(`${APP}/projects/onboarding/history/1`);
     const retry = page.getByRole("button", { name: "Retry", exact: true });
