@@ -289,9 +289,10 @@ async fn the_code_of_a_video_reaches_only_its_build() {
     assert_eq!(files(&outside).len(), 1);
 }
 
-/// A secret in each of the three places (a file outside the repository, a file of another project, and the
-/// environment of the server) never reaches the site, the errors or the log of a build: the code tries to
-/// read each one by an absolute path and through `/proc`, and the build fails with no secret.
+/// A secret of a file outside the repository and of a file of another project never reaches the site, the
+/// errors or the log of a build. The code imports each by an absolute path, and the environment of the
+/// server, which is in `/proc`, by `/proc/self/environ` and `/proc/1/environ`. The build fails, and the
+/// errors name each path: the bundler reports every bad import, so no one import is read unseen.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_build_reads_no_secret_outside_its_folders() {
     const SECRET: &str = "TOP-SECRET-VALUE";
@@ -302,8 +303,6 @@ async fn a_build_reads_no_secret_outside_its_folders() {
     let other = server.at("another-project");
     fs::create_dir(&other).unwrap();
     fs::write(other.join("aula.json"), SECRET).unwrap();
-    // Each way the code of a video can name a file or the environment of the server: an absolute path, and
-    // the environment in /proc. The bundler and the module loader of the program refuse each import.
     let targets = [
         outside.display().to_string(),
         other.join("aula.json").display().to_string(),
@@ -326,6 +325,10 @@ async fn a_build_reads_no_secret_outside_its_folders() {
     let errors = built.result.expect_err("the build fails").errors;
     assert!(!errors.contains(SECRET), "the errors have the secret: {errors}");
     assert!(!lines.iter().any(|line| line.contains(SECRET)), "a line has the secret: {lines:?}");
+    // The errors name each path on its own: one refusal does not hide another.
+    for path in &targets {
+        assert!(errors.contains(path), "the errors do not name {path}: {errors}");
+    }
     // The file of the other project is untouched.
     assert_eq!(fs::read_to_string(other.join("aula.json")).unwrap(), SECRET);
 }

@@ -6,7 +6,7 @@ It is only for tests: the password and the secret are public, and only your comp
 
 ## What you need
 
-- Linux x64 with Docker Compose. The CPU must have AVX2.
+- Linux x64 with Docker Compose. The kernel is Linux 6.12 or later with Landlock on, so that each build stays in its own folders ([ADR 45](../adr/45-files-of-the-cli-and-the-cloud.md#the-two-layers)); without it the server does not start, and its log names the kernel. The CPU must have AVX2.
 - The ports 8787 and 8080, free.
 - Git and Node 26.
 - A clone of this repository.
