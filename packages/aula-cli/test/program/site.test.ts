@@ -257,7 +257,7 @@ export default AulaThumbnail(() => {
     expect(await draws("check")).toEqual({ move: 2, thumbnail: 1 });
     expect(await draws("build", written.at("site"))).toEqual({ move: 2, thumbnail: 1 });
     const metadata = written.at("aula-build.json");
-    expect(await draws("build", written.at("host"), "--json-metadata", metadata)).toEqual({ move: 2, thumbnail: 1 });
+    expect(await draws("build", written.at("host"), "--for-server", metadata)).toEqual({ move: 2, thumbnail: 1 });
     // The mix step draws on the clock of each prebuilt voice too: this video has one.
     expect(await draws("build", written.at("prebuilt"), "--prebuilt")).toEqual({ move: 3, thumbnail: 1 });
     // A process of its own, on checked code: only the clock of the voice.
@@ -386,7 +386,7 @@ test(
     const plain = await reads(written.at("site"));
     expect(plain).toBeGreaterThan(0);
     // The metadata has the sentences.
-    expect(await reads(written.at("host"), "--json-metadata", written.at("aula-build.json"))).toBe(plain);
+    expect(await reads(written.at("host"), "--for-server", written.at("aula-build.json"))).toBe(plain);
     // The narration has them too, and the mix step draws the chapter by its one voice.
     expect(await reads(written.at("prebuilt"), "--prebuilt")).toBe(plain + 1);
   },

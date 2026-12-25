@@ -94,7 +94,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
 
     let hand = server.at("hand");
     write(&hand, &server.files);
-    by_hand(&hand, &["build", "dist", "--json-metadata", "aula-build.json"], assets());
+    by_hand(&hand, &["build", "dist", "--for-server", "aula-build.json"], assets());
     let (made, expected) = (files(&site.folder), files(&hand.join("dist")));
     assert_eq!(made.keys().collect::<Vec<_>>(), expected.keys().collect::<Vec<_>>());
     assert!(made == expected, "a file has other bytes");

@@ -98,7 +98,7 @@ interface BuildArguments {
   mix?: MixInputs | null | undefined;
   /** What the check of this command drew of each video. */
   drawn: ReadonlyMap<string, VideoDraws>;
-  /** True when `aula build --json-metadata` writes its site into the current folder, which may be
+  /** True when `aula build --for-server` writes its site into the current folder, which may be
    * the repository. */
   insideRepository?: boolean | null | undefined;
   /** The program that serves the site: absent for a static host. */
@@ -418,7 +418,8 @@ async function writeSite(
  * options. Each cloud option is independent of the others. */
 export interface BuildOptions extends Omit<BuildArguments, "drawn" | "mix" | "resolved"> {
   readonly prebuilt: boolean;
-  readonly jsonMetadata?: string | null | undefined;
+  /** The metadata file of `--for-server`: the site is then for a server. */
+  readonly forServer?: string | null | undefined;
   readonly thumbnails?: string | null | undefined;
 }
 
@@ -472,12 +473,12 @@ async function writeMetadata(
 }
 
 /** `aula build <out>`: checks the repository, then writes the site. Each cloud option adds one
- * step. Without them, the command works as a plain site. With `--json-metadata`, a check error writes
+ * step. Without them, the command works as a plain site. With `--for-server`, a check error writes
  * `result: "failed"` and the command is still true. The check draws each chapter and each thumbnail one time and gives
  * what it learned to the steps after it: only the mix step draws again, on the clock of each voice (ADR 63). */
 export async function runBuild(capabilities: BuildCapabilities, cwd: string, options: BuildOptions): Promise<boolean> {
   const aula = await cliVersion(capabilities);
-  const jsonMetadata = options.jsonMetadata;
+  const forServer = options.forServer;
   const thumbnails = options.thumbnails;
   await using work = await tempFolder(capabilities, path.join(capabilities.env.temp, "aula-site-"));
   const elapsed = (start: number): number => Math.max(0, Math.round(capabilities.clock.now() - start));
@@ -487,21 +488,21 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
     folder: options.folder,
     only: [],
     json: false,
-    site: jsonMetadata == null && thumbnails == null,
-    snapshot: jsonMetadata != null,
+    site: forServer == null && thumbnails == null,
+    snapshot: forServer != null,
     prebuilt: options.prebuilt,
   });
   const check = elapsed(start);
   if (found._tag === "Left") {
-    if (jsonMetadata == null) throw new Problems(found.left);
+    if (forServer == null) throw new Problems(found.left);
     // The output has the errors of a check with a metadata file too: it is the log of a build of aula-cloud.
     const { report } = await getEngineMemoized(capabilities);
     capabilities.log.err(report.renderDiagnostics(found.left).trimEnd());
   }
   const checked = found._tag === "Left" ? { ok: false as const, findings: loadFindings(found.left) } : found.right;
   const fail = async (errors: readonly Finding[]): Promise<boolean> => {
-    if (jsonMetadata == null) return false;
-    await writeMetadata(capabilities, jsonMetadata, {
+    if (forServer == null) return false;
+    await writeMetadata(capabilities, forServer, {
       contract: CONTRACT,
       aula,
       result: "failed",
@@ -519,14 +520,14 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   const resolved = await resolveRepositoryProjects(capabilities, "build", options.folder);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const { language, projects } = resolved.right;
-  const listed = options.prebuilt || jsonMetadata != null ? await listCues(capabilities, language, projects) : null;
+  const listed = options.prebuilt || forServer != null ? await listCues(capabilities, language, projects) : null;
   const built = await writeSite(capabilities, {
     ...options,
     resolved: resolved.right,
     mix: options.prebuilt && listed != null ? { listed, folder: path.join(work.path, "mix") } : null,
     drawn,
-    insideRepository: jsonMetadata != null,
-    host: jsonMetadata == null ? null : { tag: "cloud", val: HOST_FILE },
+    insideRepository: forServer != null,
+    host: forServer == null ? null : { tag: "cloud", val: HOST_FILE },
   });
   const thumbnailPaths = new Map<string, string>();
   if (thumbnails != null) {
@@ -540,7 +541,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
     }
   }
 
-  if (jsonMetadata != null && listed != null) {
+  if (forServer != null && listed != null) {
     const snapshot = readSnapshot(checked.snapshot ?? fault("no snapshot of the check", "report it"));
     const { cacheNumbers, cues, picks } = listed;
     const metadata: BuildMetadata = {
@@ -575,7 +576,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
       cues,
       snapshot,
     };
-    await writeMetadata(capabilities, jsonMetadata, metadata);
+    await writeMetadata(capabilities, forServer, metadata);
   }
   return true;
 }

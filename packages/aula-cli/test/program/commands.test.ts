@@ -35,7 +35,7 @@ const times = (count: number): `${string}.png`[] =>
 const buildArgs = (out: string): string[] => [
   "build",
   path.join(out, "site"),
-  "--json-metadata",
+  "--for-server",
   path.join(out, "aula-build.json"),
   "--thumbnails",
   path.join(out, "thumbnails"),

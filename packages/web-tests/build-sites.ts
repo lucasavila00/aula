@@ -34,7 +34,7 @@ type Site = "pages" | "hosted" | "fixtures" | "spanish" | "base" | "offline" | "
 /** The repository of each site, and the arguments of `aula build` in it. */
 const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
   ["pages", "fixtures/pages", [PAGES_SITE, "--copy-cdn"]],
-  ["hosted", "fixtures/pages", [HOSTED_SITE, "--copy-cdn", "--json-metadata", HOSTED_METADATA]],
+  ["hosted", "fixtures/pages", [HOSTED_SITE, "--copy-cdn", "--for-server", HOSTED_METADATA]],
   ["fixtures", "fixtures", [FIXTURES_SITE, "--copy-cdn"]],
   ["spanish", "fixtures/language-es", [SPANISH_SITE, "--copy-cdn"]],
   ["base", "fixtures/series", [BASE_SITE, "--base", BASE_PATH, "--copy-cdn"]],

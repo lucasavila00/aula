@@ -8,7 +8,7 @@
 //!
 //! | Record | Who writes it | Who reads it |
 //! | --- | --- | --- |
-//! | `BuildMetadata`, with its `Snapshot` | `aula build --json-metadata` | The host |
+//! | `BuildMetadata`, with its `Snapshot` | `aula build --for-server` | The host |
 //! | `VideoScript`, in the bundle of a video | `aula build` | The player |
 //! | `MissingSpeech` | The host | `aula narrate` |
 //! | `SiteMix` | `aula mix` | The host. Its `player` is for the player of the same release |
@@ -371,7 +371,7 @@ pub enum ClipKind {
     Sound,
 }
 
-/// The metadata file of `aula build --json-metadata`.
+/// The metadata file of `aula build --for-server`.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "result", rename_all = "lowercase")]
 pub enum BuildMetadata {

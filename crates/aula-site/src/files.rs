@@ -242,7 +242,7 @@ pub enum SiteHost {
     /// compares it with the server.
     #[serde(rename = "static-host")]
     Static,
-    /// A host that follows the contract of aula-cloud (`aula build --json-metadata`), with the URL
+    /// A host that follows the contract of aula-cloud (`aula build --for-server`), with the URL
     /// of its host data from the site root (`aula-host.json`).
     Cloud(String),
 }
@@ -289,11 +289,11 @@ pub struct SiteFiles {
     pub files: Vec<SiteFile>,
     /// The path and the text of each file of the code of the repository (`SiteContent::Code`).
     pub code: Vec<(String, String)>,
-    /// What the site is: `aula build --json-metadata` writes it in its metadata file.
+    /// What the site is: `aula build --for-server` writes it in its metadata file.
     pub built: SiteBuilt,
 }
 
-/// A video of a site, as the metadata file of `aula build --json-metadata` gives it: its id, title, first
+/// A video of a site, as the metadata file of `aula build --for-server` gives it: its id, title, first
 /// paragraph, chapter count, and the path of the data of its page.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct BuiltVideo {
@@ -310,7 +310,7 @@ pub struct BuiltVideo {
     pub page: Option<String>,
 }
 
-/// A series of a site, as the metadata file of `aula build --json-metadata` gives it.
+/// A series of a site, as the metadata file of `aula build --for-server` gives it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct BuiltSeries {
     /// Its id.
@@ -566,7 +566,7 @@ pub enum PageHost {
         #[ts(optional = nullable)]
         prebuilt: Option<PrebuiltSite>,
     },
-    /// A host that follows the contract of aula-cloud (`aula build --json-metadata`).
+    /// A host that follows the contract of aula-cloud (`aula build --for-server`).
     Cloud {
         /// The URL of its host data from the site root (`aula-host.json`), which the player reads when
         /// the page opens.
