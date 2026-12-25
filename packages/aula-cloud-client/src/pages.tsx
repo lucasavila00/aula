@@ -160,8 +160,8 @@ const FOCUS =
   "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-kumo-brand";
 /** A list of names and values, with a long id that breaks at the edge of the screen. */
 const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5 wrap-anywhere";
-/** The focus ring of a link in a box that cuts what is out of it (the row of tabs, a list with round
- * corners): the ring is inside the link. */
+/** The focus ring of a link in a box that cuts what is out of it (a list with round corners): the ring is
+ * inside the link. */
 const FOCUS_INSIDE = "focus-visible:-outline-offset-2";
 /** The shell of the pages: one column of 1360 px with the gutter of the mockup. */
 const SHELL = "mx-auto flex max-w-[1360px] flex-col gap-6 px-10 pt-8 pb-16 upto640:gap-4 upto640:px-4 upto640:pt-5";
@@ -255,9 +255,9 @@ function PageTabs<Id extends string>({
           const tab = tabs.find(({ id }) => id === value);
           if (tab != null) onTab?.(tab.id);
         }}
-        listClassName="h-10 gap-1 border-kumo-line pb-0"
-        // Above the tab: the background of a tab under the mouse must not hide the line.
-        indicatorClassName="z-3 pointer-events-none"
+        // The row scrolls, so it cuts what is out of it. Its space at the top and the two ends holds the
+        // focus ring, which Kumo draws 2 px out of the tab.
+        listClassName="h-9.5 px-0.5 pt-2"
         tabs={tabs.map(({ id, label: text, link, counter }) => ({
           value: id,
           label:
@@ -269,7 +269,6 @@ function PageTabs<Id extends string>({
                 <Badge variant="outline">{counter.count}</Badge>
               </span>
             ),
-          className: `px-3 py-0 text-[14px] leading-5 font-medium text-kumo-subtle aria-selected:text-kumo-strong ${FOCUS_INSIDE}`,
           ...(link == null
             ? {}
             : {
