@@ -89,6 +89,26 @@ export function voiceBag(runStorage: RunStorage): VoiceBag {
   return bag;
 }
 
+/** The place of the first tensor of a weight file whose header has `length` bytes. */
+const tensorsAt = (length: number): number => Math.ceil((8 + length) / 16) * 16;
+
+/** The weight file `file` ("AVW2", crates/aula-voice-tts/src/weights.rs) with no equalizer in its settings: its
+ * speech has the samples of the model. */
+export function withoutEqualizer(file: Uint8Array): Uint8Array {
+  const length = new DataView(file.buffer, file.byteOffset).getUint32(4, true);
+  const settings: unknown = JSON.parse(new TextDecoder().decode(file.subarray(8, 8 + length)));
+  const header = new TextEncoder().encode(
+    JSON.stringify(settings, (key, value: unknown) => (key === "eq" ? undefined : value)),
+  );
+  const tensors = file.subarray(tensorsAt(length));
+  const out = new Uint8Array(tensorsAt(header.length) + tensors.length);
+  out.set(file.subarray(0, 4));
+  new DataView(out.buffer).setUint32(4, header.length, true);
+  out.set(header, 8);
+  out.set(tensors, tensorsAt(header.length));
+  return out;
+}
+
 /** The Phonon voice of the tests. */
 export const PHONON_TEST_VOICE = "phonon/maeve";
 /** A second Phonon voice (its voice file alone: the model is the same). */
