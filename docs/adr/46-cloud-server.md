@@ -28,11 +28,13 @@ A build is cheap and fast: that is a goal of aula. The source of each video is i
 
 The first write of a key wins. A retry, a publish and an archive leave each stored file intact, so each link keeps its bytes.
 
+The one file that grows is [the log of a build](../contracts/stored-data.md#the-log-of-a-build). The server only adds lines to it, and only while the build runs.
+
 | What names the file | Examples |
 | --- | --- |
 | Its bytes | The copies of the [CDN files](38-asset-host.md), and the thumbnails |
 | What made it | The player of a version of aula, and the speech of a [sentence by a voice](32-the-host-makes-the-speech-once.md) |
-| The build | The result and the site of a build |
+| The build | The result, the log and the site of a build |
 
 [The contract of the stored data](../contracts/stored-data.md) has the keys. The server can change which result it serves without a change of a file. [The access checks](25-cloud-visibility.md) do not use the key.
 

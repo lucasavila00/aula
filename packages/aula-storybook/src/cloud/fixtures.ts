@@ -27,6 +27,7 @@ import type {
   TabVideos,
   TopBarData,
   BuildDetail,
+  BuildLog,
   BuildProps,
   BuildRow,
   PlaylistProps,
@@ -1276,25 +1277,100 @@ const typicalBuildDetail = (state: "passed" | "failed" | "running", project: str
     endedTime: state === "running" ? null : "2 min ago",
     errors: state === "failed" ? failed.errors : null,
     videos: state === "passed" ? [videoLink("intro", "Introducing the video catalog")] : [],
-    steps:
-      state === "running"
-        ? []
-        : state === "failed"
-          ? [
-              { step: "wait", ms: 2000 },
-              { step: "npm ci", ms: 31_000 },
-              { step: "aula build", ms: 4000 },
-            ]
-          : [
-              { step: "wait", ms: 2000 },
-              { step: "npm ci", ms: 31_000 },
-              { step: "aula check", ms: 6000 },
-              { step: "aula build", ms: 4000 },
-              { step: "narration", ms: 5000 },
-              { step: "aula mix", ms: 3000 },
-            ],
   };
 };
+
+/** The lines of a step of a log, and its time in milliseconds. */
+type StepFixture = readonly [step: string, ms: number, ...lines: string[]];
+
+/** The steps before `aula build`. */
+const SETUP: readonly StepFixture[] = [
+  ["queue", 2000, "the build has a place to run"],
+  ["git checkout", 400, `commit ${DEMO_FEATURE}`],
+  [
+    "npm ci",
+    31_000,
+    "package-lock.json has 24 packages to install",
+    ...Array.from({ length: 24 }, (_, at) => `installed ${String(at + 1)}/24 node_modules/package-${String(at + 1)}`),
+  ],
+  ["aula program", 900, "aula 0.38.0: the server has the program"],
+];
+const CHECKED: StepFixture = [
+  "aula build",
+  64_000,
+  "$ aula build",
+  "loading the repository",
+  "checking 1/1 intro",
+  "checked 1/1 intro",
+  "intro: 0 errors, 0 warnings, 0 open moves, 0 notes",
+  "making the site",
+  "dist: 1 videos, 214 files",
+];
+
+const STEP_NAMES = ["queue", "git checkout", "npm ci", "aula program", "aula build", "store", "narration", "aula mix"];
+
+const stepsOfLog = (build: BuildDetail): readonly StepFixture[] => {
+  switch (build.state) {
+    case "accepted":
+    case "queued":
+    case "refused":
+      return [["queue", 14_000, "the build waits: 2 other builds run now, which is the most (buildsAtOnce)"]];
+    case "running":
+      return [
+        ...SETUP,
+        [
+          "aula build",
+          41_000,
+          "$ aula build",
+          "loading the repository",
+          ...Array.from({ length: 40 }, (_, at) => [
+            `checking ${String(at + 1)}/60 lesson-${String(at + 1)}`,
+            `checked ${String(at + 1)}/60 lesson-${String(at + 1)}`,
+          ]).flat(),
+          "checking 41/60 lesson-41",
+        ],
+      ];
+    case "failed":
+    case "stopped":
+      return [...SETUP, ["aula build", 4000, "$ aula build", "loading the repository", "checking 1/1 intro"]];
+    case "passed":
+      return [
+        ...SETUP,
+        CHECKED,
+        ["store", 1200, "the server has the player of aula 0.38.0", "the server keeps the site: 1 videos"],
+        [
+          "narration",
+          5000,
+          "48 sentences: 3 are new, and the server has the others",
+          "$ aula narrate",
+          "narrated 3/3 sentences",
+          "aula narrate: 3 sentences",
+        ],
+        ["aula mix", 3000, "$ aula mix", "mixed 6/6 chapters", "aula mix: 18 files"],
+      ];
+  }
+};
+
+/** The fake `http` of the page of `build`: its log. */
+export const logHttp =
+  (build: BuildDetail): Capabilities<HttpCapability>["http"] =>
+  async (input) => {
+    let at = 1_797_958_680_000;
+    const steps = stepsOfLog(build).flatMap(([step, ms, ...lines]) => {
+      const start = at;
+      at += ms;
+      return [
+        { at: start, step, text: null, error: false },
+        ...lines.map((text) => ({ at: start, step, text, error: false })),
+      ];
+    });
+    const last = steps.at(-1)?.step ?? "queue";
+    const errors = (build.errors ?? "").split("\n").map((text) => ({ at, step: last, text, error: true }));
+    const lines = build.errors == null ? steps : [...steps, ...errors];
+    // The page asked for the lines after these ones.
+    const more = !String(input).endsWith("after=0");
+    return Response.json({ steps: STEP_NAMES, lines: more ? [] : lines, next: 1, until: at } satisfies BuildLog);
+  };
 
 export const buildsEmptyWriter: BuildsProps = {
   ...page(null),

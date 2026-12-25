@@ -1,10 +1,9 @@
 //! The two JSON files of a build: its result `builds/<build id>.json`, written one time when it ends,
-//! and its site `sites/<site id>.json`. `docs/contracts/stored-data.md` has all the files.
+//! and its site `sites/<site id>.json`. `log.rs` has its log. `docs/contracts/stored-data.md` has all the files.
 
 use std::collections::BTreeMap;
 use std::io::{self, Read as _};
 
-use aula_cloud_contract::BuildStep;
 use aula_contract::{
     BuildSeries, BuildSite, BuildVideo, BuildWarning, Snapshot, SnapshotVideo, Starts, VideoMix,
 };
@@ -33,12 +32,6 @@ pub struct StepTime {
     pub step: String,
     /// Its time in milliseconds.
     pub ms: f64,
-}
-
-impl From<StepTime> for BuildStep {
-    fn from(StepTime { step, ms }: StepTime) -> Self {
-        Self { step, ms }
-    }
 }
 
 #[derive(Deserialize, Serialize)]

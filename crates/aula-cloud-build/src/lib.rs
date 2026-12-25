@@ -17,17 +17,23 @@
 //! ```no_run
 //! use std::{fs::File, path::Path};
 //!
-//! use aula_cloud_build::{Commit, Install, build, mix, narrate};
+//! use aula_cloud_build::{Commit, Event, Install, build, mix, narrate};
 //! # async fn example(install: Install, commit: Commit<'_>, stored: impl Fn(&str) -> bool)
 //! # -> Result<(), aula_cloud_build::Failure> {
 //! let work = tempfile::tempdir()?;
-//! let report = build(&install, commit, work.path(), |step| println!("{}", step.name())).await;
+//! let report = build(&install, commit, work.path(), |event| match event {
+//!     Event::Started(step) => println!("{}", step.name()),
+//!     Event::Line(line) => println!("  {line}"),
+//! })
+//! .await;
 //! let site = report.result?;
 //! let missing: Vec<_> = site.speech()?.into_iter().filter(|one| !stored(&one.hash)).collect();
 //! let speech = "http://127.0.0.1:9000".parse().expect("a URL");
-//! let folder = narrate(&install, &site, &missing, &speech).await.result?;
+//! let mut say = |line: &str| println!("  {line}");
+//! let folder = narrate(&install, &site, &missing, &speech, &mut say).await.result?;
 //! // The server keeps the files of `folder` in its store.
-//! let mixed = mix(&install, &site, |name| File::open(Path::new("store").join(name))).await.result?;
+//! let stored = |name: &str| File::open(Path::new("store").join(name));
+//! let mixed = mix(&install, &site, stored, &mut say).await.result?;
 //! # Ok(())
 //! # }
 //! ```
@@ -44,6 +50,14 @@
 //! | `aula check`, `aula build` | Runs `aula build`. The program gives the time of the two parts. |
 //! | `narration` | Runs `aula narrate`. |
 //! | `aula mix` | Runs `aula mix` in the repository, with a copy of the speech of the server. |
+//!
+//! ## The lines
+//!
+//! The caller gets each line of a step at the moment that it comes: those that the aula program prints, and those of
+//! the steps that the runner does itself. The code of a video can print, so a line can have any text. The runner
+//! keeps no line: it reads the output as fast as it comes, and cuts a line after 4,000 bytes.
+//!
+//! The errors of a program that fails are what it wrote on stderr. Its progress is on stdout.
 //!
 //! ## The work folder
 //!
@@ -97,7 +111,7 @@ use reqwest::Client;
 use url::Url;
 
 pub use program::{causes, client, download};
-pub use steps::{Failure, Report, State, Step, StepTime};
+pub use steps::{Event, Failure, Report, Say, State, Step, StepTime};
 
 use steps::Steps;
 
@@ -178,14 +192,15 @@ impl Site {
     }
 }
 
-/// Makes the site of `commit` in the empty folder `work`. `started` gets each step when it starts.
+/// Makes the site of `commit` in the empty folder `work`. `happens` gets each step when it starts, and
+/// each line that it says.
 pub async fn build(
     install: &Install,
     commit: Commit<'_>,
     work: &Path,
-    started: impl FnMut(Step) + Send,
+    happens: impl FnMut(Event<'_>) + Send,
 ) -> Report<Site> {
-    let mut steps = Steps::new(started);
+    let mut steps = Steps::new(happens);
     let result = site(install, commit, work, &mut steps).await;
     steps.end(result)
 }
@@ -194,21 +209,22 @@ async fn site(
     install: &Install,
     commit: Commit<'_>,
     work: &Path,
-    steps: &mut Steps<impl FnMut(Step) + Send>,
+    steps: &mut Steps<impl FnMut(Event<'_>) + Send>,
 ) -> Result<Site, Failure> {
     // The program names its files by paths with no link.
     let work = work.canonicalize()?;
     let repository = work.join(run::REPOSITORY);
     steps.start(Step::GitCheckout);
-    source::checkout(commit, &work, &repository).await?;
+    source::checkout(commit, &work, &repository, &mut |line| steps.say(line)).await?;
     source::check(install, &repository)?;
     steps.start(Step::NpmCi);
-    packages::install(install, &work, &repository).await?;
+    packages::install(install, &work, &repository, &mut |line| steps.say(line)).await?;
     let version = source::version(&repository)?;
     steps.start(Step::AulaProgram);
-    let program = program::program(install, &version, &work).await?;
+    let program = program::program(install, &version, &work, &mut |line| steps.say(line)).await?;
     steps.start(Step::AulaBuild);
-    let mut metadata = run::build(install, &program, &work, &repository).await?;
+    let mut say = |line: &str| steps.say(line);
+    let mut metadata = run::build(install, &program, &work, &repository, &mut say).await?;
     steps.phases(metadata.times());
     steps.warnings = metadata.take_warnings();
     let metadata = metadata.built(&version)?;
@@ -220,28 +236,30 @@ async fn site(
 /// Makes the speech `missing` of `site` with the speech service at `speech`: the folder that has the audio of
 /// each one, in a file with the name of its hash. Call it one time for a site.
 ///
-/// The program asks `POST <speech>/speech?voice=<id>` for each sentence.
+/// The program asks `POST <speech>/speech?voice=<id>` for each sentence. `say` gets each line of the step.
 pub async fn narrate(
     install: &Install,
     site: &Site,
     missing: &[MissingSpeech],
     speech: &Url,
+    say: Say<'_>,
 ) -> Report<PathBuf> {
     let mut steps = Steps::new(|_| ());
     steps.start(Step::Narration);
-    let result = run::narrate(install, &site.program, &site.work, missing, speech).await;
+    let result = run::narrate(install, &site.program, &site.work, missing, speech, say).await;
     steps.end(result)
 }
 
 /// Makes the final sound of each chapter of `site` by each of its prebuilt voices. `speech` gives the file of the speech
-/// with a name of `Site::speech`. Call it one time for a site.
+/// with a name of `Site::speech`. Call it one time for a site. `say` gets each line of the step.
 pub async fn mix(
     install: &Install,
     site: &Site,
     speech: impl Fn(&str) -> io::Result<File> + Send + 'static,
+    say: Say<'_>,
 ) -> Report<Mixed> {
     let mut steps = Steps::new(|_| ());
     steps.start(Step::AulaMix);
-    let result = run::mix(install, site, speech).await;
+    let result = run::mix(install, site, speech, say).await;
     steps.end(result)
 }

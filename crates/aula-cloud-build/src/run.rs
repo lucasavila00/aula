@@ -7,21 +7,20 @@ use std::fs::{self, File};
 use std::io;
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
 use aula_contract::{MIX_FILE, MissingSpeech, SiteMix};
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use tokio::io::AsyncReadExt as _;
-use tokio::net::unix::pipe;
-use tokio::process::Command;
+use tokio::process::{Child, Command};
 use tokio::time::sleep;
 use url::Url;
 
 use crate::metadata::Read;
 use crate::source::text;
-use crate::{Failure, Install, Mixed, Site, Step};
+use crate::{Failure, Install, Mixed, Say, Site, Step};
 
 /// The folder of the repository in the work folder.
 pub const REPOSITORY: &str = "repository";
@@ -31,8 +30,10 @@ pub const SITE: &str = "dist";
 const METADATA: &str = "aula-build.json";
 /// The time between two looks at the memory of the process.
 const LOOK: Duration = Duration::from_millis(50);
-/// The most output that a failure has: the end of it.
-const OUTPUT: usize = 20_000;
+/// The most bytes of stderr that a failure has: the end of it.
+const ERRORS: usize = 20_000;
+/// The most bytes of a line of the program.
+const LINE: usize = 4000;
 
 /// Runs `aula build` in `repository`: its metadata.
 pub async fn build(
@@ -40,6 +41,7 @@ pub async fn build(
     program: &Path,
     work: &Path,
     repository: &Path,
+    say: Say<'_>,
 ) -> Result<Read, Failure> {
     // The commit can have the files that the build makes, or links in their places.
     for made in [SITE, METADATA] {
@@ -55,8 +57,10 @@ pub async fn build(
     let thumbnails = temp.join("thumbnails");
     let args = ["build", SITE, "--json-metadata", METADATA, "--thumbnails"].map(OsStr::new);
     let args = args.into_iter().chain([thumbnails.as_os_str()]);
-    let run = Run { program, folder: repository, temp: &temp, cache: &cache, origin: &install.app };
-    run.aula(install, args).await.map_err(|error| Failure::of(Step::AulaBuild.name(), error))?;
+    let name = Step::AulaBuild.name();
+    let origin = &install.app;
+    let run = Run { name, program, folder: repository, temp: &temp, cache: &cache, origin };
+    run.aula(install, args, say).await?;
     let text = text(repository, METADATA).map_err(Read::none)?;
     let metadata = Read::parse(&text.ok_or_else(|| Read::none("it is not there"))?)?;
     metadata.check_thumbnails(&thumbnails)?;
@@ -70,6 +74,7 @@ pub async fn narrate(
     work: &Path,
     missing: &[MissingSpeech],
     speech: &Url,
+    say: Say<'_>,
 ) -> Result<PathBuf, Failure> {
     let cache = cache(work);
     check_cache(&cache)?;
@@ -86,9 +91,9 @@ pub async fn narrate(
         "--narrator-url".as_ref(),
         speech.as_str().as_ref(),
     ];
-    let run = Run { program, folder: &folder, temp: &folder, cache: &cache, origin: speech };
-    let failed = |error| Failure::of("aula narrate", error);
-    run.aula(install, args).await.map_err(failed)?;
+    let name = "aula narrate";
+    let run = Run { name, program, folder: &folder, temp: &folder, cache: &cache, origin: speech };
+    run.aula(install, args, say).await?;
     for MissingSpeech { hash, .. } in missing {
         if !fs::metadata(out.join(hash)).is_ok_and(|file| file.len() > 0) {
             return Err(Failure::failed(format!("missing speech {hash}")));
@@ -103,6 +108,7 @@ pub async fn mix(
     install: &Install,
     site: &Site,
     speech: impl Fn(&str) -> io::Result<File> + Send + 'static,
+    say: Say<'_>,
 ) -> Result<Mixed, Failure> {
     let Site { program, work, .. } = site;
     let cache = cache(work);
@@ -123,8 +129,9 @@ pub async fn mix(
     .await?;
     let args = ["mix".as_ref(), from.as_os_str(), out.as_os_str()];
     let folder = &work.join(REPOSITORY);
-    let run = Run { program, folder, temp: &temp, cache: &cache, origin: &install.app };
-    run.aula(install, args).await.map_err(|error| Failure::of(Step::AulaMix.name(), error))?;
+    let name = Step::AulaMix.name();
+    let run = Run { name, program, folder, temp: &temp, cache: &cache, origin: &install.app };
+    run.aula(install, args, say).await?;
     let voices = site.metadata.videos.iter();
     let voices = voices.map(|video| (video.id.clone(), video.prebuilt_voices.clone())).collect();
     blocking(move || {
@@ -236,6 +243,8 @@ pub fn only_files(folder: &Path) -> Result<(), Failure> {
 
 /// A run of the program.
 struct Run<'a> {
+    /// The command, as a failure names it.
+    name: &'static str,
     program: &'a Path,
     /// The current folder.
     folder: &'a Path,
@@ -246,20 +255,23 @@ struct Run<'a> {
 }
 
 impl Run<'_> {
-    /// Runs `aula <args>` in the limits of `install`: an error with the end of the output, or with the limit.
+    /// Runs `aula <args>` in the limits of `install`. `say` gets each line that it prints. The failure has the end of
+    /// its stderr, or the limit.
     async fn aula<'b>(
         &self,
         install: &Install,
         args: impl IntoIterator<Item = &'b OsStr>,
-    ) -> Result<(), String> {
-        let text = |error: io::Error| error.to_string();
+        say: Say<'_>,
+    ) -> Result<(), Failure> {
+        let failed = |error: &dyn Display| Failure::of(self.name, error);
         let limits = install.limits;
         let server = json!({
             "origins": [self.origin.origin().ascii_serialization()],
             "memory": limits.memory,
             "seconds": limits.time.as_secs(),
         });
-        let (from, to) = io::pipe().map_err(text)?;
+        // Its arguments have the folders and the addresses of the server.
+        say(&format!("$ {}", self.name));
         let mut child = Command::new(self.program)
             .args(args)
             .current_dir(self.folder)
@@ -269,34 +281,123 @@ impl Run<'_> {
             .env("AULA_CACHE", self.cache)
             .env("AULA_SERVER", server.to_string())
             .stdin(Stdio::null())
-            .stdout(to.try_clone().map_err(text)?)
-            .stderr(to)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
             .kill_on_drop(true)
             .spawn()
-            .map_err(text)?;
-        let output = pipe::Receiver::from_owned_fd(from.into()).map_err(text)?;
-        let output = tokio::spawn(end_of(output));
+            .map_err(|error| failed(&error))?;
         let id = child.id().unwrap_or_default();
         let ended = tokio::select! {
-            status = child.wait() => Ok(status.map_err(text)?),
+            ended = read(&mut child, say) => Ok(ended.map_err(|error| failed(&error))?),
             () = over(id, limits.memory) => {
                 Err(format!("the run used more than its {} MB of memory", limits.memory >> 20))
             }
             () = sleep(limits.time) => Err(format!("the run took more than its {:?}", limits.time)),
         };
-        let status = match ended {
-            Ok(status) => status,
+        let (status, errors) = match ended {
+            Ok(ended) => ended,
             Err(limit) => {
-                child.kill().await.map_err(text)?;
-                return Err(limit);
+                child.kill().await.map_err(|error| failed(&error))?;
+                return Err(failed(&limit));
             }
         };
-        let output = output.await.map_err(|error| error.to_string())?;
-        match (status.success(), status.signal()) {
-            (true, _) => Ok(()),
-            (false, None) => Err(output),
-            (false, Some(_)) => Err(format!("{output}\nthe program ended with {status}")),
+        if status.success() {
+            return Ok(());
         }
+        if errors.is_empty() || status.signal().is_some() {
+            return Err(failed(&format!("{errors}\nthe program ended with {status}").trim_start()));
+        }
+        Err(Failure { printed: true, ..failed(&errors) })
+    }
+}
+
+/// Reads the output of `child` to its end, and gives each line to `say` when it comes: how the program ended, and the
+/// end of its stderr.
+async fn read(child: &mut Child, say: Say<'_>) -> io::Result<(ExitStatus, String)> {
+    let none = || io::Error::other("the program has no output");
+    let mut stdout = child.stdout.take().ok_or_else(none)?;
+    let mut stderr = child.stderr.take().ok_or_else(none)?;
+    let (mut out, mut err) = (Vec::with_capacity(8192), Vec::with_capacity(8192));
+    let (mut out_line, mut err_line) = (Line::default(), Line::default());
+    let (mut out_open, mut err_open) = (true, true);
+    let mut end = End::default();
+    while out_open || err_open {
+        tokio::select! {
+            // What the program printed before its error is before it.
+            biased;
+            bytes = stdout.read_buf(&mut out), if out_open => {
+                out_open = bytes? > 0;
+                out_line.add(&out, say);
+                out.clear();
+            }
+            bytes = stderr.read_buf(&mut err), if err_open => {
+                err_open = bytes? > 0;
+                err_line.add(&err, say);
+                end.add(&err);
+                err.clear();
+            }
+        }
+    }
+    out_line.end(say);
+    err_line.end(say);
+    Ok((child.wait().await?, end.text()))
+}
+
+/// A line of the program that is not complete: its first `LINE` bytes.
+#[derive(Default)]
+struct Line {
+    bytes: Vec<u8>,
+    cut: bool,
+}
+
+impl Line {
+    /// Adds `bytes`, and gives each line that they complete to `say`.
+    fn add(&mut self, bytes: &[u8], say: Say<'_>) {
+        for part in bytes.split_inclusive(|byte| *byte == b'\n') {
+            let text = part.strip_suffix(b"\n").unwrap_or(part);
+            let kept = text.len().min(LINE - self.bytes.len());
+            self.bytes.extend_from_slice(&text[..kept]);
+            self.cut |= kept < text.len();
+            if text.len() < part.len() {
+                self.give(say);
+            }
+        }
+    }
+
+    /// Gives the last line, which can have no newline.
+    fn end(mut self, say: Say<'_>) {
+        if !self.bytes.is_empty() {
+            self.give(say);
+        }
+    }
+
+    fn give(&mut self, say: Say<'_>) {
+        let text = String::from_utf8_lossy(&self.bytes);
+        say(&format!("{text}{}", if self.cut { "…" } else { "" }));
+        self.bytes.clear();
+        self.cut = false;
+    }
+}
+
+/// The last bytes of an output.
+#[derive(Default)]
+struct End {
+    bytes: Vec<u8>,
+    cut: bool,
+}
+
+impl End {
+    fn add(&mut self, bytes: &[u8]) {
+        self.bytes.extend_from_slice(bytes);
+        if self.bytes.len() > 2 * ERRORS {
+            self.bytes.drain(..self.bytes.len() - ERRORS);
+            self.cut = true;
+        }
+    }
+
+    fn text(&self) -> String {
+        let text = String::from_utf8_lossy(&self.bytes);
+        format!("{}{}", if self.cut { "…" } else { "" }, text.trim())
     }
 }
 
@@ -311,20 +412,6 @@ async fn over(id: u32, most: u64) {
         }
         sleep(LOOK).await;
     }
-}
-
-/// The end of the text that comes from `from`.
-async fn end_of(mut from: pipe::Receiver) -> String {
-    let mut end = Vec::new();
-    let mut cut = false;
-    while from.read_buf(&mut end).await.is_ok_and(|bytes| bytes > 0) {
-        if end.len() > 2 * OUTPUT {
-            end.drain(..end.len() - OUTPUT);
-            cut = true;
-        }
-    }
-    let text = String::from_utf8_lossy(&end);
-    format!("{}{}", if cut { "…" } else { "" }, text.trim())
 }
 
 #[cfg(test)]

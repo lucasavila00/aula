@@ -10,9 +10,9 @@ use axum::http::StatusCode;
 
 use super::WebApp;
 use super::drafts::whole;
-use super::view::{View, info, links_of, missing, project_href, relative_time};
+use super::view::{Project, View, info, links_of, missing, project_href, relative_time};
 use crate::builds::warnings as warnings_page;
-use crate::records::{BuildId, newest};
+use crate::records::{Build, BuildId, newest};
 
 /// The builds of all the projects.
 pub async fn builds(app: WebApp, request: Request, (): (), (): ()) -> Result<BuildsProps, Reply> {
@@ -64,23 +64,27 @@ pub async fn build(
     build_page(&View::of(&app, &request).await?, &path, None).await
 }
 
+/// The project and the build at `path`, for a person who can open its page.
+pub async fn at(view: &View, path: &BuildPath) -> Result<(Project, Build), Reply> {
+    let not_found = || missing("not found");
+    let project = view.project(&path.address).await?;
+    let n = whole(path.n).and_then(|n| i64::try_from(n).ok()).ok_or_else(not_found)?;
+    let build = view.server.build(&BuildId::of(&project.id, &path.commit, n)).await?;
+    Ok((project, build.ok_or_else(not_found)?))
+}
+
 /// The most warnings that the page of a build shows at a time.
 const WARNINGS_OF_PAGE: usize = 10;
 
-/// One build: its state, its errors, the page at `cursor` of its warnings, the time of its steps and its
-/// videos.
+/// One build: its state, its errors, the page at `cursor` of its warnings and its videos. The page asks for its log
+/// (`build_log.rs`).
 pub async fn build_page(
     view: &View,
     path: &BuildPath,
     cursor: Option<&str>,
 ) -> Result<BuildProps, Reply> {
-    let BuildPath { address, commit, n } = path;
-    let server = &view.server;
-    let not_found = || missing("not found");
-    let project = view.project(address).await?;
-    let n = whole(*n).and_then(|n| i64::try_from(n).ok()).ok_or_else(not_found)?;
-    let build = server.build(&BuildId::of(&project.id, commit, n)).await?;
-    let build = build.ok_or_else(not_found)?;
+    let (server, commit) = (&view.server, &path.commit);
+    let (project, build) = at(view, path).await?;
     let versions = project.versions()?;
     let all = server.builds_of(&project.id, commit).await?;
     let result = server.result(&build)?;
@@ -101,7 +105,6 @@ pub async fn build_page(
             ended_time: build.ended_at.as_deref().map(relative_time),
             errors: errors.map(ToOwned::to_owned),
             videos: links_of(server.videos(&project.address, videos, Some(commit))),
-            steps: result.into_iter().flat_map(|result| result.steps).map(Into::into).collect(),
         },
     })
 }

@@ -101,7 +101,9 @@ async function stopped(ended: Promise<void>): Promise<never> {
 /** Runs `aula <args>` on `host`: the exit code. */
 export async function run(args: readonly string[], host: Host, provided: Provided): Promise<number> {
   const { cwd, home, temp, terminal, variables } = host.env;
-  using output = runLog(host.stdout, host.stderr, terminal);
+  // `AULA_SERVER`: docs/contracts/build-play.md.
+  const reader = variables["AULA_SERVER"] != null ? "server" : terminal ? "terminal" : "none";
+  using output = runLog(host.stdout, host.stderr, reader);
   await using runStorage = memoryStorage();
   const fs = hostFs(host.fs, randomName);
   const http = hostHttp(host);

@@ -651,13 +651,26 @@ data! {
     /// `running` are not ended; `passed`, `failed`, `refused` and `stopped` are ended.
     #[derive(Copy, Debug, Deserialize, PartialEq)]
     pub enum BuildState { Accepted, Queued, Running, Passed, Failed, Refused, Stopped }
-    /// The time of one step of a build.
-    #[derive(Deserialize)]
-    pub struct BuildStep {
-        /// The name of the step: `npm ci`.
+    /// A line of the log of a build.
+    pub struct LogLine {
+        /// Its time, in milliseconds since 1970-01-01 UTC.
+        pub at: f64,
+        /// The step that ran: `npm ci`.
         pub step: String,
-        /// Its time in milliseconds.
-        pub ms: f64,
+        /// Its text, which the code of a video can write: it is never HTML. Null: the step started.
+        pub text: Option<String>,
+        /// Whether it is of the error that ended the build.
+        pub error: bool,
+    }
+    /// The answer of `<page of a build>/log?after=<next>`: the lines after those that the page has.
+    pub struct BuildLog {
+        /// The name of each step of a build that passes, in order.
+        pub steps: Vec<String>,
+        pub lines: Vec<LogLine>,
+        /// Where the lines after these ones start. The page sends it back as it got it.
+        pub next: u64,
+        /// The time of the end of the build, or of this answer while it runs. In milliseconds, as `at`.
+        pub until: f64,
     }
     /// A build row of the lists.
     pub struct BuildRow {
@@ -692,8 +705,6 @@ data! {
         pub ended_time: Option<String>,
         pub errors: Option<String>,
         pub videos: Vec<VideoLink>,
-        /// The steps, in order: none until the build ends.
-        pub steps: Vec<BuildStep>,
     }
     /// A warning of the check of a build.
     #[derive(JsonSchema)]

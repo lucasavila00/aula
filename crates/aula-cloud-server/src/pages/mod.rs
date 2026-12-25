@@ -7,6 +7,7 @@
 
 mod actions;
 mod activity;
+mod build_log;
 mod builds;
 pub mod changes;
 mod code;
@@ -287,6 +288,15 @@ async fn answer(server: Arc<Server>, request: Request) -> Result<Response, Failu
     }
     if let Err(reply) = app.guard(&request).await {
         return Ok(PAGES.reply(&app, &request, reply).await?);
+    }
+    if let Some(log) = build_log::Asked::of(path) {
+        if request.method != Method::GET && request.method != Method::HEAD {
+            return Ok(StatusCode::METHOD_NOT_ALLOWED.into_response());
+        }
+        return Ok(match build_log::answer(&app, &request, log).await {
+            Ok(answer) => answer,
+            Err(reply) => PAGES.reply(&app, &request, reply).await?,
+        });
     }
     if let Some(picture) = path.strip_prefix("/stills/") {
         if request.method != Method::GET && request.method != Method::HEAD {
