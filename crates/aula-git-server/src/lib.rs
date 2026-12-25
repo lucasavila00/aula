@@ -7,7 +7,8 @@
 //!
 //! It runs the program `/usr/bin/git`, with a clean environment and no configuration of the machine
 //! or the user. It never searches `PATH`. A repository is one bare repository in the folder of
-//! `Repositories`.
+//! `Repositories`. `Repositories::command` gives this git to the build, which writes the files of a
+//! commit with it.
 //!
 //! The pages read a repository with `Repositories::read`. It uses the library `gix`, not the program
 //! git: one page reads the commits of many repositories.

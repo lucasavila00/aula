@@ -28,8 +28,9 @@ pub async fn make(
     warnings: &mut Vec<BuildWarning>,
 ) -> Result<End, Failure> {
     let work = server.files.work()?;
-    let repository = server.settings.repositories.join(format!("{}.git", order.project.key()));
-    let commit = Commit { repository: &repository, id: order.commit.as_str() };
+    let git = server.repositories.command(order.project.repository());
+    let git = git.ok_or_else(|| stopped("the project has no git repository on the server"))?;
+    let commit = Commit { git, id: order.commit.as_str() };
     steps.close();
     let report = build(&server.install, commit, work.path(), |step| steps.say(step.name())).await;
     steps.add(&report.steps);
