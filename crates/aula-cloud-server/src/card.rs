@@ -6,7 +6,7 @@
 //! `aula-cloud-contract`.
 
 use aula_cloud_contract::{
-    Base, Card, CardDraft, DraftState, Shown, TopBarDraft, VideoSentence, Watched,
+    Card, CardDraft, DraftState, Shown, TopBarDraft, VideoSentence, Watched,
 };
 use aula_contract::{LiteStart, PLAYER_FOLDER};
 use aula_git_server::CommitId;
@@ -18,12 +18,11 @@ use crate::comments::sentences_of;
 use crate::grants::card_url;
 use crate::pages::changes::{base_of, commit_of, version_at};
 use crate::pages::drafts::draft_of;
+use crate::pages::view::{Passed, Project};
 use crate::players;
-use crate::projects::ProjectRow;
 use crate::records::{current, newest};
 use crate::server::Server;
 use crate::sign_in::Person;
-use crate::stored::{End, Site};
 
 /// The most links of one call: a larger result may not reach the view.
 pub const MOST: usize = 8;
@@ -38,7 +37,7 @@ pub struct Told {
 struct Linked {
     /// The link at the main address of the project.
     link: String,
-    project: ProjectRow,
+    project: Project,
     /// `None` for a link of `main`.
     commit: Option<CommitId>,
     /// The video in its site.
@@ -50,7 +49,7 @@ struct Linked {
 
 /// The state of the build of a link.
 enum State {
-    Ready { id: String, site: Site, sentences: Vec<VideoSentence> },
+    Ready { passed: Box<Passed>, sentences: Vec<VideoSentence> },
     Loading,
     Error,
 }
@@ -87,9 +86,9 @@ pub async fn watch(
         Ok(linked) => linked,
         Err(why) => return Ok(Err(why)),
     };
-    let comment = takes_comment(server, &linked)?;
-    let (id, site, sentences) = match linked.state {
-        State::Ready { id, site, sentences } => (id, site, sentences),
+    let comment = takes_comment(&linked);
+    let (Passed { id, site, .. }, sentences) = match linked.state {
+        State::Ready { passed, sentences } => (*passed, sentences),
         State::Loading => {
             let data = serde_json::to_value(Watched::Loading)?;
             return Ok(Ok(Told { text: "loading".to_owned(), data }));
@@ -113,15 +112,13 @@ pub async fn watch(
 
 /// Whether an agent can write a comment on the video of a card: it is the published video, or a video of an open
 /// draft.
-fn takes_comment(server: &Server, linked: &Linked) -> Result<bool, Failure> {
+fn takes_comment(linked: &Linked) -> bool {
     let Linked { project, commit, branch, .. } = linked;
     if commit.is_none() {
-        return Ok(true);
+        return true;
     }
-    let project = server.open_project(project.clone())?;
-    let draft =
-        project.zip(branch.as_ref()).and_then(|(project, branch)| draft_of(&project, branch));
-    Ok(draft.is_some_and(|draft| matches!(draft.state, DraftState::Open)))
+    let draft = branch.as_ref().and_then(|branch| draft_of(project, branch));
+    draft.is_some_and(|draft| matches!(draft.state, DraftState::Open))
 }
 
 /// Reads a link, or says why it is not one of a video. A link whose build runs or failed is one: its card
@@ -148,29 +145,23 @@ async fn read(server: &Server, link: &str) -> Result<Result<Linked, String>, Fai
     if project.archived {
         return no(format!("is no video: the project {address} is archived"));
     }
-    let at = match &commit {
-        Some(commit) => Some(commit.clone()),
-        None => {
-            let project = server.open_project(project.clone())?;
-            project.and_then(|project| project.refs.main().cloned())
-        }
+    let Some(project) = server.open_project(project)? else {
+        return no(format!("is no video: there is no project {address}"));
     };
-    let Some(at) = at else {
+    let Some(at) = commit.as_ref().or_else(|| project.refs.main()) else {
         return no(format!("is no video: {address} has no published video"));
     };
     let builds = server.builds_of(&project.id, at.as_str()).await?;
     let state = if let Some(build) = current(&builds) {
-        let result = server.result(build)?.map(|result| result.end);
-        let (Some(End::Passed { site: id, videos, said, .. }), Some(site)) =
-            (result, server.site(build)?)
-        else {
+        let found = server.passed(Some(build))?.zip(server.said_of(Some(build))?);
+        let Some((passed, said)) = found else {
             return Err(format!("the build {} passed, and has no site", build.id.key()).into());
         };
-        if !videos.iter().any(|one| one == video) {
+        if passed.site.video(video).is_none() {
             return no(format!("is no video: the build of {at} has no video {video}"));
         }
         let sentences = said.video(video).map(sentences_of).unwrap_or_default();
-        State::Ready { id, site, sentences }
+        State::Ready { passed: Box::new(passed), sentences }
     } else if newest(&builds).is_none_or(|build| build.is_active()) {
         State::Loading
     } else {
@@ -199,10 +190,10 @@ fn parts(path: &str) -> Option<(&str, Option<CommitId>, &str)> {
 
 /// The card of a link. Its line has the ids of git, which the card does not show.
 async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure> {
-    let Linked { link, project: row, commit, video, branch, state } = linked;
-    let (name, address) = (row.name.clone(), row.address.to_string());
+    let Linked { link, project, commit, video, branch, state } = linked;
+    let (name, address) = (project.name.clone(), project.address.to_string());
     let site = match &state {
-        State::Ready { site, .. } => Some(site),
+        State::Ready { passed, .. } => Some(&passed.site),
         State::Loading | State::Error => None,
     };
     let title = match site.and_then(|site| site.video(&video)) {
@@ -217,20 +208,14 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
             Card::Main { page: link.clone(), link, title, address, project_name: name },
         ));
     };
-    let project = server.open_project(row)?;
-    let (base, version) = match &project {
-        Some(project) => {
-            let versions = project.versions()?;
-            let version = version_at(&versions, &commit).map(|version| version.number);
-            (base_of(project, &versions, &commit)?, version)
-        }
-        None => (Base::First, None),
-    };
+    let versions = project.versions()?;
+    let version = version_at(&versions, &commit).map(|version| version.number);
+    let base = base_of(&project, &versions, &commit)?;
     let branch = branch.filter(|branch| branch != "main");
     let mut page = link.clone();
     let mut draft = None;
-    if let Some((project, branch)) = project.as_ref().zip(branch.as_ref())
-        && let Some(TopBarDraft { state, href }) = draft_of(project, branch)
+    if let Some(branch) = &branch
+        && let Some(TopBarDraft { state, href }) = draft_of(&project, branch)
     {
         if matches!(state, DraftState::Open) {
             page = format!("{}{href}", server.settings.app.url);

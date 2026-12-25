@@ -28,9 +28,8 @@ use percent_encoding::percent_decode_str;
 use sqlx::SqliteConnection;
 
 use crate::answer::Failure;
-use crate::pages::view::Project;
+use crate::pages::view::{Passed, Project};
 use crate::projects::ProjectId;
-use crate::records::{Build, current};
 use crate::server::Server;
 use crate::session::secret;
 use crate::stored::{End, Site};
@@ -43,12 +42,17 @@ pub const EMBED: &str = "/embed/";
 /// The published video of a key.
 pub struct Opened {
     pub project: Project,
-    /// The id of the site of the published version of now.
-    pub site: String,
-    /// The record of this site.
-    pub files: Site,
+    /// The published version of now.
+    pub published: Passed,
     /// The video in this version.
     pub video: BuildVideo,
+}
+
+/// A site that a key opens for one video.
+pub struct OpenedSite {
+    pub site: Site,
+    /// The id of the video.
+    pub video: String,
 }
 
 /// Makes the key of each video of a version that has none yet. `end` is the end of the build of the version. The
@@ -83,14 +87,6 @@ impl Server {
         Ok(rows.map(|row| (row.video, format!("{LINKS}{}", row.key))).collect())
     }
 
-    /// The build of the published version of a project, with the id and the record of its site.
-    pub async fn published(&self, project: &Project) -> Result<Option<(Build, Site)>, Failure> {
-        let Some(main) = project.refs.main() else { return Ok(None) };
-        let builds = self.builds_of(&project.id, main.as_str()).await?;
-        let Some(build) = current(&builds) else { return Ok(None) };
-        Ok(self.site(build)?.map(|files| (build.clone(), files)))
-    }
-
     /// The video of `key`, when its project is public and not archived, and its published version of now has the
     /// video.
     pub async fn opens(&self, key: &str) -> Result<Option<Opened>, Failure> {
@@ -103,11 +99,9 @@ impl Server {
             return Ok(None);
         }
         let Some(project) = self.open_project(project)? else { return Ok(None) };
-        let Some((build, files)) = self.published(&project).await? else { return Ok(None) };
-        let (Some(site), Some(video)) = (build.site, files.video(&id).cloned()) else {
-            return Ok(None);
-        };
-        Ok(Some(Opened { project, site, files, video }))
+        let Some(published) = self.published(&project).await? else { return Ok(None) };
+        let video = published.site.video(&id).cloned();
+        Ok(video.map(|video| Opened { project, published, video }))
     }
 
     /// The project at `address`, when anyone can open its page: it is listed and not archived.
@@ -120,18 +114,17 @@ impl Server {
     }
 
     /// The projects that the home page of a stranger shows: those that are listed, are not archived and have a
-    /// published video. They are in the order of their main addresses.
-    pub async fn listed_projects(&self) -> Result<Vec<Project>, Failure> {
+    /// published video, each with its published version. They are in the order of their main addresses.
+    pub async fn listed_projects(&self) -> Result<Vec<(Project, Passed)>, Failure> {
         let mut listed = Vec::new();
         for row in self.projects().await? {
             if row.visibility != Visibility::PublicListed {
                 continue;
             }
             let Some(project) = self.open_project(row)? else { continue };
-            let Some((_, files)) = self.published(&project).await? else { continue };
-            let mut videos = files.site.series.iter().flat_map(|series| &series.videos);
-            if videos.any(|id| files.video(id).is_some()) {
-                listed.push(project);
+            let Some(published) = self.published(&project).await? else { continue };
+            if published.site.series().next().is_some() {
+                listed.push((project, published));
             }
         }
         Ok(listed)
@@ -159,8 +152,8 @@ impl Server {
         let Some(still) = still.map(decoded) else { return Ok(true) };
         // Only a picture of the published version of now: a draft has pictures too.
         let published = self.published(&project).await?;
-        Ok(published.is_some_and(|(_, files)| {
-            files.videos.iter().any(|video| video.thumbnail.as_deref() == Some(&*still))
+        Ok(published.is_some_and(|published| {
+            published.site.videos.iter().any(|video| video.thumbnail.as_deref() == Some(&*still))
         }))
     }
 
@@ -172,34 +165,36 @@ impl Server {
         Ok(opened.is_some_and(|opened| opened.project.visibility == Visibility::PublicListed))
     }
 
-    /// The id of the video of `key`, when it opens the file `path` of the site `site`: a file that the player
-    /// of the video loads. `path` has no `%`.
+    /// What `key` opens of the site `id`, when it opens the file `path` of it: a file that the player of the video
+    /// loads. `path` has no `%`.
     ///
     /// The site can be the one of each published version that has the video, so a person who watches during a
     /// publish continues to the end.
     pub async fn opens_file(
         &self,
         key: &str,
-        site: &str,
+        id: &str,
         path: &str,
-    ) -> Result<Option<String>, Failure> {
-        let Some(Opened { project, video, .. }) = self.opens(key).await? else { return Ok(None) };
-        let published = sqlx::query_scalar!(
+    ) -> Result<Option<OpenedSite>, Failure> {
+        let Some(opened) = self.opens(key).await? else { return Ok(None) };
+        let Opened { project, published, video } = opened;
+        let was_published = sqlx::query_scalar!(
             r#"SELECT EXISTS (
                  SELECT 1 FROM builds
                  WHERE site = ? AND project = ? AND branch = 'main' AND state = 'passed'
                ) AS "published: bool""#,
-            site,
+            id,
             project.id,
         );
-        if !published.fetch_one(&self.database).await? {
+        if !was_published.fetch_one(&self.database).await? {
             return Ok(None);
         }
-        let Some(files) = self.files.site(site)? else { return Ok(None) };
-        let Some(in_site) = files.video(&video.id) else { return Ok(None) };
+        let site = if published.id == id { Some(published.site) } else { self.files.site(id)? };
+        let Some(site) = site else { return Ok(None) };
+        let Some(in_site) = site.video(&video.id) else { return Ok(None) };
         let open = if let Some(name) = path.strip_prefix(MIX_FOLDER) {
             // The build has the file: the server checked each name with its bytes.
-            let said = self.said_in(site).await?;
+            let said = self.said_in(id).await?;
             let audio = said.as_ref().and_then(|said| said.audio.get(&video.id));
             audio.is_some_and(|audio| audio.mix.files.iter().any(|own| own == name))
         } else {
@@ -207,6 +202,6 @@ impl Server {
             // video.
             path == HOST_FILE || path.starts_with(PLAYER_FOLDER) || path.starts_with(&*in_site.page)
         };
-        Ok(open.then_some(video.id))
+        Ok(open.then_some(OpenedSite { site, video: video.id }))
     }
 }

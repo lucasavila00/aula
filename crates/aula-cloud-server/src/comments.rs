@@ -270,18 +270,14 @@ impl Server {
         Ok(comments.map(|comment| VideoComment { fixed: fixed(&comment), comment }).collect())
     }
 
-    /// The open comments whose video is not in the published version, the oldest first.
+    /// The open comments whose video is not in `published`, the oldest first.
     pub async fn comments_of_deleted_videos(
         &self,
-        project: &Project,
-    ) -> Result<Vec<Comment>, Failure> {
-        let mut rows = self.open_rows(&project.id).await?;
-        let Some(main) = project.refs.main().filter(|_| !rows.is_empty()) else {
-            return Ok(Vec::new());
-        };
-        let Some(said) = self.said(&project.id, main.as_str()).await? else {
-            return Ok(Vec::new());
-        };
+        project: &ProjectId,
+        published: Option<&Said>,
+    ) -> Result<Vec<Comment>> {
+        let Some(said) = published else { return Ok(Vec::new()) };
+        let mut rows = self.open_rows(project).await?;
         rows.retain(|row| said.snapshot.videos.iter().all(|video| video.id != row.video));
         Ok(rows.into_iter().map(Comment::from).collect())
     }
@@ -315,13 +311,15 @@ impl Server {
     }
 
     /// The open comments that the draft `branch` does not fix, and whose sentence is in the published
-    /// version and not in `head`, its newest commit. None when one of the two has no build that passed.
+    /// version and not in `said`, of its newest commit `head`. None when one of the two has no build that passed.
     pub async fn removed_comments(
         &self,
         project: &Project,
         branch: &str,
         head: &CommitId,
+        said: Option<&Said>,
     ) -> Result<Vec<Comment>, Failure> {
+        let Some(draft) = said else { return Ok(Vec::new()) };
         let mut rows = self.open_rows(&project.id).await?;
         let fixes = self.fixes(&project.id, branch).await?;
         rows.retain(|row| fixes.iter().all(|fixed| fixed.id != row.id));
@@ -332,26 +330,25 @@ impl Server {
             return Ok(Vec::new());
         }
         let published = self.said(&project.id, main.as_str()).await?;
-        let draft = self.said(&project.id, head.as_str()).await?;
-        let Some((published, draft)) = published.zip(draft) else { return Ok(Vec::new()) };
+        let Some(published) = published else { return Ok(Vec::new()) };
         let has = |said: &Said, row: &Row| row.find(&said.snapshot).is_some();
-        rows.retain(|row| has(&published, row) && !has(&draft, row));
+        rows.retain(|row| has(&published, row) && !has(draft, row));
         Ok(rows.into_iter().map(Comment::from).collect())
     }
 
-    /// Writes a comment on a sentence of the build of a commit, and gives its id. `None` when the commit has
-    /// no such sentence.
+    /// Writes a comment on a sentence of `said`, of the build of a commit, and gives its id. `None` when the
+    /// commit has no such sentence.
     pub async fn write_comment(
         &self,
         project: &Project,
+        said: Option<&Said>,
         comment: NewComment<'_>,
     ) -> Result<Option<String>, Failure> {
         let NewComment { commit, video, chapter, number, text, by } = comment;
         let commit = commit.as_str();
-        let said = self.said(&project.id, commit).await?;
         let found = said.and_then(|said| {
-            let video = said.snapshot.videos.into_iter().find(|one| one.id == video)?;
-            Some((paragraph_at(&video, chapter, number)?, video.title))
+            let video = said.snapshot.videos.iter().find(|one| one.id == video)?;
+            Some((paragraph_at(video, chapter, number)?, video.title.clone()))
         });
         let Some((sentence, video_title)) = found else { return Ok(None) };
         let platform = by.column();

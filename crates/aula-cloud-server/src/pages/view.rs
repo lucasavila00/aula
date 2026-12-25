@@ -17,13 +17,14 @@ use axum::http::StatusCode;
 use chrono::{DateTime, SecondsFormat, Utc};
 
 use super::drafts::state_of;
-use super::projects::{head_of, published};
+use super::projects::head_of;
 use super::{COMPONENT, WebApp};
+use crate::answer::Failure;
 use crate::projects::{Address, ProjectId, ProjectRow};
 use crate::records::{Build, current};
 use crate::server::Server;
 use crate::sign_in::Person;
-use crate::stored::{BuildResult, End, Site};
+use crate::stored::{BuildResult, End, Said, Site};
 
 /// What a request reads first: who asks.
 pub struct View {
@@ -200,7 +201,8 @@ impl View {
 
     /// The head of a tab of a project.
     pub async fn head_of(&self, project: &Project) -> Result<ProjectHead, Reply> {
-        Ok(head_of(&self.server, project, &published(&self.server, project).await?))
+        let published = self.server.published(project).await?;
+        Ok(head_of(&self.server, project, published.as_ref()))
     }
 
     /// The rows of the builds of a project. `versions` are those of the project.
@@ -245,10 +247,13 @@ fn step_of(build: &Build) -> Option<String> {
     }
 }
 
-/// The videos of a build that passed, from its result and its site.
-struct Passed {
-    videos: Vec<String>,
-    site: Site,
+/// A build that passed, with the record of its site. A request finds it one time and passes it on: only
+/// [`Server::passed`] reads the record.
+pub struct Passed {
+    pub build: Build,
+    /// The id of its site.
+    pub id: String,
+    pub site: Site,
 }
 
 /// The reads of git and of the stored files of the builds.
@@ -270,38 +275,26 @@ impl Server {
         Ok(result.filter(|result| matches!(result.end, End::Passed { .. }) == passed))
     }
 
-    /// The site of a build that passed.
-    pub fn site(&self, build: &Build) -> io::Result<Option<Site>> {
-        let Some(site) = &build.site else { return Ok(None) };
-        reading(|| self.files.site(site))
-    }
-
-    /// What the Info dialog says about the videos of a build that passed.
-    pub fn info(&self, build: Option<&Build>) -> io::Result<Option<Info>> {
-        let Some(build) = build.filter(|build| build.state == BuildState::Passed) else {
+    /// The build `build` with its site, when it passed.
+    pub fn passed(&self, build: Option<&Build>) -> io::Result<Option<Passed>> {
+        let Some((build, id)) = build.and_then(|build| Some((build, build.site.clone()?))) else {
             return Ok(None);
         };
-        let Some(site) = self.site(build)? else { return Ok(None) };
-        let mut voices: Vec<InfoVoices> = Vec::new();
-        for BuildVideo { title, narrator, prebuilt_voices, .. } in site.videos {
-            let others: Vec<_> = prebuilt_voices.into_iter().filter(|id| *id != narrator).collect();
-            let same = voices.iter_mut().find(|of| of.narrator == narrator && of.others == others);
-            match same {
-                Some(of) => of.videos.push(title),
-                None => voices.push(InfoVoices { videos: vec![title], narrator, others }),
-            }
-        }
-        Ok(Some(Info { aula: site.aula, voices }))
+        let site = reading(|| self.files.site(&id))?;
+        Ok(site.map(|site| Passed { build: build.clone(), id, site }))
     }
 
-    fn passed(&self, build: &Build) -> io::Result<Option<Passed>> {
-        let Some(BuildResult { end: End::Passed { videos, .. }, .. }) = self.result(build)? else {
-            return Ok(None);
-        };
-        let site = self.site(build)?;
-        let site =
-            site.ok_or_else(|| io::Error::other(format!("{} has no site", build.id.key())))?;
-        Ok(Some(Passed { videos, site }))
+    /// The published version of a project: the build that passed of the commit `main`.
+    pub async fn published(&self, project: &Project) -> Result<Option<Passed>, Failure> {
+        let Some(main) = project.refs.main() else { return Ok(None) };
+        let builds = self.builds_of(&project.id, main.as_str()).await?;
+        Ok(self.passed(current(&builds))?)
+    }
+
+    /// What the videos of the build `build` say, when it passed.
+    pub fn said_of(&self, build: Option<&Build>) -> io::Result<Option<Said>> {
+        let result = build.map(|build| self.result(build)).transpose()?.flatten();
+        Ok(result.and_then(|result| result.end.said()))
     }
 
     /// The check of a commit: of its newest build that passed, or else of its newest build.
@@ -332,38 +325,35 @@ impl Server {
         format!("{app}/r/{address}/{commit}{video}/")
     }
 
-    /// The videos of a build of the project at `address`, with the links of its commit, or of `main` when
-    /// `commit` is `None`. Only a build that passed has videos.
-    pub fn videos(
+    /// `videos` of a site of the project at `address`, with the links of its commit, or of `main` when `commit`
+    /// is `None`.
+    pub fn videos<'a>(
         &self,
         address: &Address,
-        build: Option<&Build>,
+        videos: impl IntoIterator<Item = &'a BuildVideo>,
         commit: Option<&str>,
-    ) -> io::Result<Vec<Video>> {
-        let Some(build) = build else { return Ok(Vec::new()) };
-        let Some(Passed { videos, site }) = self.passed(build)? else { return Ok(Vec::new()) };
-        let videos = videos.into_iter().map(|id| {
-            let known = site.video(&id).ok_or_else(|| no_video(build, &id))?;
-            Ok(Video {
-                title: known.title.clone(),
-                description: known.description.clone(),
-                chapters: known.chapters,
-                link: self.video_link(address, commit, &id),
-                still: still_url(address, known),
-                video: id,
-            })
-        });
-        videos.collect()
+    ) -> Vec<Video> {
+        let video = |video: &BuildVideo| Video {
+            video: video.id.clone(),
+            title: video.title.clone(),
+            description: video.description.clone(),
+            chapters: video.chapters,
+            link: self.video_link(address, commit, &video.id),
+            still: still_url(address, video),
+        };
+        videos.into_iter().map(video).collect()
     }
 
-    /// The videos of a build of the project at `address` that passed, for the tab Videos.
-    pub fn tab_videos(&self, address: &Address, build: &Build) -> io::Result<Option<TabVideos>> {
-        let result = self.result(build)?.map(|result| result.end);
-        let Some(End::Passed { said, .. }) = result else { return Ok(None) };
-        let site = self.site(build)?;
+    /// The videos of a build of the project at `address`, for the tab Videos. `said` is what they say.
+    pub fn tab_videos(
+        &self,
+        address: &Address,
+        passed: &Passed,
+        said: &Said,
+    ) -> io::Result<TabVideos> {
+        let Passed { build, site, .. } = passed;
         let videos = said.snapshot.videos.iter().map(|video| {
-            let known = site.as_ref().and_then(|site| site.video(&video.id));
-            let known = known.ok_or_else(|| no_video(build, &video.id))?;
+            let known = site.video(&video.id).ok_or_else(|| no_video(build, &video.id))?;
             let link = self.video_link(address, Some(&build.commit), &video.id);
             let starts = said.video(&video.id).ok_or_else(|| no_video(build, &video.id))?.starts();
             let chapters = video.chapters.iter().zip(&starts.chapters).map(|(chapter, start)| {
@@ -380,13 +370,29 @@ impl Server {
                 link,
             })
         });
-        Ok(Some(TabVideos {
+        Ok(TabVideos {
             commit: build.commit.clone(),
             n: build.n,
             time: build.ended_at.as_ref().unwrap_or(&build.created_at).clone(),
             videos: videos.collect::<io::Result<_>>()?,
-        }))
+        })
     }
+}
+
+/// What the Info dialog says about the videos of `site`.
+pub fn info(site: &Site) -> Info {
+    let mut voices: Vec<InfoVoices> = Vec::new();
+    for BuildVideo { title, narrator, prebuilt_voices, .. } in &site.videos {
+        let (title, narrator) = (title.clone(), narrator.clone());
+        let others: Vec<_> =
+            prebuilt_voices.iter().filter(|id| **id != narrator).cloned().collect();
+        let same = voices.iter_mut().find(|of| of.narrator == narrator && of.others == others);
+        match same {
+            Some(of) => of.videos.push(title),
+            None => voices.push(InfoVoices { videos: vec![title], narrator, others }),
+        }
+    }
+    Info { aula: site.aula.clone(), voices }
 }
 
 fn no_video(build: &Build, video: &str) -> io::Error {

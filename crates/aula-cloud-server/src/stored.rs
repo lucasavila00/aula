@@ -6,7 +6,7 @@ use std::io::{self, BufReader};
 
 use aula_cloud_contract::BuildStep;
 use aula_contract::{
-    BuildSite, BuildVideo, BuildWarning, Snapshot, SnapshotVideo, Starts, VideoMix,
+    BuildSeries, BuildSite, BuildVideo, BuildWarning, Snapshot, SnapshotVideo, Starts, VideoMix,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -62,6 +62,14 @@ pub enum End {
 }
 
 impl End {
+    /// What the videos of a build that passed say.
+    pub fn said(self) -> Option<Said> {
+        match self {
+            Self::Passed { said, .. } => Some(said),
+            Self::Failed { .. } | Self::Refused { .. } | Self::Stopped { .. } => None,
+        }
+    }
+
     /// Why the build has no site.
     pub fn errors(&self) -> Option<&str> {
         match self {
@@ -139,6 +147,17 @@ impl Site {
     /// The video `id`.
     pub fn video(&self, id: &str) -> Option<&BuildVideo> {
         self.videos.iter().find(|video| video.id == id)
+    }
+
+    /// The videos of `series`, in order.
+    pub fn videos_of(&self, series: &BuildSeries) -> Vec<&BuildVideo> {
+        series.videos.iter().filter_map(|id| self.video(id)).collect()
+    }
+
+    /// Each series that has a video, with its videos, in order.
+    pub fn series(&self) -> impl Iterator<Item = (&BuildSeries, Vec<&BuildVideo>)> {
+        let series = self.site.series.iter().map(|series| (series, self.videos_of(series)));
+        series.filter(|(_, videos)| !videos.is_empty())
     }
 }
 

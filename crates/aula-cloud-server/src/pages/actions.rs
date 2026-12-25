@@ -29,7 +29,6 @@ use crate::levels::Right;
 use crate::projects::{Address, ProjectId};
 use crate::records::{Build, BuildId, clean_name, current, newest};
 use crate::server::Server;
-use crate::stored::{BuildResult, End};
 use crate::threads::Write;
 
 fn bad(message: &str) -> Reply {
@@ -225,9 +224,9 @@ async fn built(
 ) -> Result<Result<String, String>, Failure> {
     let builds = server.builds_of(project, commit.as_str()).await?;
     if let Some(build) = current(&builds) {
-        return match server.result(build)? {
-            Some(BuildResult { end: End::Passed { said, .. }, .. }) => Ok(Ok(said.snapshot.aula)),
-            _ => {
+        return match server.said_of(Some(build))? {
+            Some(said) => Ok(Ok(said.snapshot.aula)),
+            None => {
                 Err(format!("the build {} passed, and has no result of it", build.id.key()).into())
             }
         };
@@ -269,7 +268,8 @@ pub async fn write_comment(
     let by = Actor::web(&view.person.id);
     let comment =
         NewComment { commit: &commit, video: &video, chapter: &chapter, number, text, by };
-    if app.server.write_comment(&project, comment).await?.is_none() {
+    let said = app.server.said(&project.id, commit.as_str()).await?;
+    if app.server.write_comment(&project, said.as_ref(), comment).await?.is_none() {
         return Err(missing("the version has no such sentence"));
     }
     Ok(redirect(back))

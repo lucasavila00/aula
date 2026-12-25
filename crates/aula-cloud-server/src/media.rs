@@ -23,7 +23,7 @@ use crate::making::mix_file;
 use crate::players;
 use crate::server::Server;
 use crate::stored::Site;
-use crate::strangers;
+use crate::strangers::{self, OpenedSite};
 
 /// The headers of a file for anyone: a page of another origin can read it.
 pub const OPEN: [(HeaderName, HeaderValue); 2] = [
@@ -96,7 +96,10 @@ pub async fn answer(
             }
         };
         match access {
-            Access::Open => site(&server, &headers, id, file, None).await?,
+            Access::Open => match server.files.site(id)? {
+                Some(site) => in_site(&server, &headers, id, &site, file, None).await?,
+                None => no_site(),
+            },
             Access::Granted(redirect) => redirect,
             Access::Denied => text(StatusCode::FORBIDDEN, denied),
             Access::Unavailable => text(StatusCode::SERVICE_UNAVAILABLE, server.try_again()),
@@ -134,12 +137,12 @@ async fn watched(
         return Ok(None);
     };
     let file = percent_decode_str(path).decode_utf8_lossy();
-    let Some(video) = server.opens_file(key, id, &file).await? else { return Ok(None) };
+    let opened = server.opens_file(key, id, &file).await?;
+    let Some(OpenedSite { site, video }) = opened else { return Ok(None) };
     if let Some(file) = path.strip_prefix(PLAYER_FOLDER) {
-        let Some(site) = server.files.site(id)? else { return Ok(None) };
         return player(server, headers, &site.aula, file).map(Some);
     }
-    let mut answer = site(server, headers, id, path, Some(&video)).await?;
+    let mut answer = in_site(server, headers, id, &site, path, Some(&video)).await?;
     // The player of `/embed/<key>` loads these files, and its origin is opaque. A request has no cookie.
     // A file that the video does not have gets the answer of a closed one.
     if answer.status() != StatusCode::NOT_FOUND {
@@ -177,16 +180,16 @@ fn player(
     Ok(answer)
 }
 
-/// A file of the site `id`, its host data or its audio, for a browser that has access. `only`: the one video that a
+/// A file of the site `site` with the id `id`, its host data or its audio, for a browser that has access. `only`: the one video that a
 /// stranger watches. `None`: a signed-in person asks, who can open each file.
-async fn site(
+async fn in_site(
     server: &Server,
     headers: &HeaderMap,
     id: &str,
+    site: &Site,
     path: &str,
     only: Option<&str>,
 ) -> Result<Response, Failure> {
-    let Some(site) = server.files.site(id)? else { return Ok(no_site()) };
     let path = percent_decode_str(path).decode_utf8_lossy();
     if path == HOST_FILE {
         return host_data(server, id, only).await;
@@ -216,7 +219,7 @@ async fn site(
     let index = if path.is_empty() || path.ends_with('/') { "index.html" } else { "" };
     let path = format!("{path}{index}");
     let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, signed));
-    let Some(mut answer) = file(&server.files, headers, &site, id, &path)? else {
+    let Some(mut answer) = file(&server.files, headers, site, id, &path)? else {
         return Ok(text(StatusCode::NOT_FOUND, "not found"));
     };
     put(&mut answer, [SAME_ORIGIN]);

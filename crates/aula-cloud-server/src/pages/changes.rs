@@ -13,22 +13,21 @@ use crate::answer::Failure;
 use crate::projects::ProjectId;
 use crate::records::{BuildId, current};
 use crate::server::Server;
-use crate::stored::{End, Said};
+use crate::stored::Said;
 
 impl Server {
-    /// What the build of `commit` changes from `base`. `None` when the build of one of the two did
-    /// not pass. `version` is the version that `commit` is, on a page of a version: its changes are
-    /// those of the commit of the draft that it published. `href` gives the page of the diff of a video.
+    /// What the videos of `head` change from `base`. `None` when the build of one of the two did not pass. The
+    /// links are of `commit`. On a page of a version, `commit` is the version, and `head` is of the commit of the
+    /// draft that it published. `href` gives the page of the diff of a video.
     pub async fn changes(
         &self,
         project: &Project,
         base: &Base,
+        head: Option<&Said>,
         commit: &str,
-        version: Option<&Version>,
         href: impl Fn(&str) -> Option<String>,
     ) -> Result<Option<Changes>, Failure> {
-        let shown = version.map_or(commit, |version| version.source.as_str());
-        let Some(head) = self.said(&project.id, shown).await? else { return Ok(None) };
+        let Some(head) = head else { return Ok(None) };
         let base = commit_of(base);
         let before = match base {
             None => None,
@@ -43,7 +42,7 @@ impl Server {
             let commit = if video.state == ChangeState::Removed { base } else { Some(commit) };
             let link = self.video_link(&project.address, commit, &video.id);
             let href = href(&video.id);
-            video_change(video, before.as_ref(), &head, link, href)
+            video_change(video, before.as_ref(), head, link, href)
         });
         let videos: Vec<_> = videos.collect();
         let changed = videos.iter().flat_map(|video| &video.chapters);
@@ -55,11 +54,7 @@ impl Server {
     /// What the videos of the current build of a commit say.
     pub async fn said(&self, project: &ProjectId, commit: &str) -> Result<Option<Said>, Failure> {
         let builds = self.builds_of(project, commit).await?;
-        let Some(build) = current(&builds) else { return Ok(None) };
-        Ok(match self.result(build)?.map(|result| result.end) {
-            Some(End::Passed { said, .. }) => Some(said),
-            _ => None,
-        })
+        Ok(self.said_of(current(&builds))?)
     }
 
     /// What the videos of the site `site` say.
@@ -72,10 +67,7 @@ impl Server {
         .fetch_optional(&self.database)
         .await?;
         let result = build.map(|build| self.files.result(&build)).transpose()?.flatten();
-        Ok(match result.map(|result| result.end) {
-            Some(End::Passed { said, .. }) => Some(said),
-            _ => None,
-        })
+        Ok(result.and_then(|result| result.end.said()))
     }
 }
 

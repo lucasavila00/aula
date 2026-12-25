@@ -340,9 +340,8 @@ impl Server {
         };
         // A later version can remove the video.
         let Some(git) = self.open_project(project.clone())? else { return Ok(None) };
-        let Some(main) = git.refs.main() else { return Ok(None) };
-        let published = self.said(&project.id, main.as_str()).await?;
-        let there = published.is_some_and(|said| said.video(video).is_some());
+        let published = self.published(&git).await?;
+        let there = published.is_some_and(|published| published.site.video(video).is_some());
         Ok(there.then(|| self.video_link(&project.address, None, video)))
     }
 }

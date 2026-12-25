@@ -16,6 +16,7 @@ use axum::response::{Html, IntoResponse as _, Response};
 
 use crate::answer::Failure;
 use crate::media::put;
+use crate::pages::view::Passed;
 use crate::players;
 use crate::server::Server;
 use crate::strangers::{EMBED, LINKS, Opened};
@@ -38,12 +39,13 @@ const HEADERS: [(HeaderName, HeaderValue); 3] = [
 
 /// The page of `key`, or `None` when it is closed.
 pub async fn page(server: &Server, key: &str) -> Result<Option<Response>, Failure> {
-    let Some(Opened { site, files, video, .. }) = server.opens(key).await? else {
+    let Some(Opened { published, video, .. }) = server.opens(key).await? else {
         return Ok(None);
     };
+    let Passed { id, site, .. } = published;
     let origin = &server.settings.media.url;
     let start = LiteStart {
-        site: format!("{origin}{LINKS}{key}/{site}/"),
+        site: format!("{origin}{LINKS}{key}/{id}/"),
         video: video.id,
         page: video.page,
         comment: false,
@@ -51,13 +53,13 @@ pub async fn page(server: &Server, key: &str) -> Result<Option<Response>, Failur
     };
     // JSON in a script element: `<` as an escape, so that no `</script>` ends it.
     let start = serde_json::to_string(&start)?.replace('<', "\\u003c");
-    let lite = players::key(&files.aula, &players::lite(&server.files, &files.aula)?);
+    let lite = players::key(&site.aula, &players::lite(&server.files, &site.aula)?);
     let mut html = String::new();
     let page = server.files.read(&lite)?.ok_or_else(|| format!("the store has no {lite}"))?;
     { page }.read_to_string(&mut html)?;
     let (before, after) =
         html.split_once("<head>").ok_or_else(|| format!("{lite} has no <head>"))?;
-    let folder = format!("{origin}/{PLAYER_FOLDER}{}/", files.aula);
+    let folder = format!("{origin}/{PLAYER_FOLDER}{}/", site.aula);
     let html = format!(
         "{before}<head><base href=\"{}\"><script id=\"aula-lite\" type=\"application/json\">{start}</script>{after}",
         escape_html(&folder),
