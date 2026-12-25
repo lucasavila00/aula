@@ -1,5 +1,7 @@
 //! The database: Postgres.
 
+use std::time::Duration;
+
 use sqlx::migrate::MigrateError;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{AssertSqlSafe, ConnectOptions as _, Connection as _, Error, PgPool};
@@ -45,10 +47,10 @@ async fn make(options: &PgConnectOptions) -> Result<(), Error> {
     connected?.close().await
 }
 
-/// Asks `database` one question, in the time that the pool gives to a connection.
+/// Asks `database` one question. A probe of Kubernetes does not wait long for the answer.
 pub async fn check(database: &PgPool) -> Result<(), Failure> {
     let asked = sqlx::query!("SELECT id FROM builds LIMIT 1").fetch_optional(database);
-    timeout(database.options().get_acquire_timeout(), asked).await??;
+    timeout(Duration::from_secs(2), asked).await??;
     Ok(())
 }
 

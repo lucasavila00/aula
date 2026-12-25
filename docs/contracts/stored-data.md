@@ -114,7 +114,7 @@ One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `id` | `TEXT`, primary key | No | `<build id>` |
-| `project` | `TEXT` | No | `<project>` |
+| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
 | `branch` | `TEXT` | No | The branch of the commit: `main` or a draft. |
 | `"commit"` | `TEXT` | No | `<commit>` |
 | `n` | `BIGINT` | No | `<n>` of the build id. |
@@ -191,7 +191,7 @@ The name of a draft that people read, and who closed it. A draft with no row has
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `project` | `TEXT` | No | `<project>` |
+| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
 | `branch` | `TEXT` | No | `<draft>` |
 | `name` | `TEXT` | No | The name of the draft. |
 | `closed_by` | `TEXT`, foreign key of `people` | Yes | The person of the last close. It is null when nobody closed the draft. It counts only while the draft is closed: [git](git.md) says if it is, and since when. |
@@ -235,7 +235,7 @@ One row for each comment in the list of a draft. Only the MCP tool `fixes` chang
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `project` | `TEXT` | No | `<project>` |
+| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
 | `branch` | `TEXT` | No | `<draft>` |
 | `comment` | `TEXT`, foreign key of `comments` | No | The id of the comment. |
 

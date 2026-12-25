@@ -50,7 +50,7 @@ The server must reach these addresses:
 6. Set up [the proxy](#the-two-origins-and-the-proxy).
 7. Read the log with `docker logs aula-cloud`. The server is ready when it says `aula-cloud is ready at <app>`. A setting that is not correct stops the server, and the log says which one.
 
-For the probes of Kubernetes or a monitor, use `GET /health`, on the port 8787 and with any `Host` header. It answers 200 when the server can read its database, and 503 when it cannot: the log then has the cause.
+For the probes of Kubernetes or a monitor, use `GET /health`, on the port 8787 and with any `Host` header. It answers 200 when the server can read its database, and 503 when it cannot, or when the database does not answer in 2 seconds: the log then has the cause.
 
 To check that GitHub built the image from this repository:
 
@@ -187,8 +187,9 @@ docker run --detach --name postgres --restart unless-stopped \
 ```
 
 - Its data is in the volume `aula-cloud-database`. Make [the backup](#the-volumes-and-the-backup) with `pg_dump`.
-- The server connects to it without TLS. Keep it in a private network.
-- You can use a Postgres 18 that you already have. Its user must be able to make a database (`CREATEDB`), or must own an empty database with the name of the setting `database`.
+- This Postgres has no TLS. Keep it in a private network.
+- You can use a Postgres 18 that you already have. The `sslmode` in the URL of the setting `database` decides the TLS, for example `postgres://aula@db.example.com/aula-cloud-054?sslmode=verify-full`.
+- The user of the URL needs the right to make a database (`CREATEDB`) only when the database does not exist.
 
 ## The S3 bucket
 

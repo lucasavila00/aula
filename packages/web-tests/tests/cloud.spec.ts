@@ -2424,12 +2424,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // A build that waits is in the queue. When it ends, it goes to the list below, with no click.
     await expect(page.getByRole("region", { name: "Queue" })).toHaveCount(0);
     const failedBuild = `WHERE id = '${financeId}@${broken}/1'`;
-    // Builds of no project have all the places, and no lock that expires: the server does not start the build that waits.
+    // Builds of a project with no address, which no page shows, have all the places, and no lock that expires: the
+    // server does not start the build that waits.
     const places = HIGH_LIMITS.buildsAtOnce;
-    const noProject = randomUUID();
+    const hidden = randomUUID();
+    await local.run(`INSERT INTO projects (id, name) VALUES ('${hidden}', 'Hidden')`);
     await local.run(`INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(places)})
-       SELECT '${noProject}@fill' || i || '/1', '${noProject}', 'main', 'fill' || i, 1, 'running', '${await personId("alice@example.com")}', 'mcp', '${new Date().toISOString()}' FROM k`);
+       SELECT '${hidden}@fill' || i || '/1', '${hidden}', 'main', 'fill' || i, 1, 'running', '${await personId("alice@example.com")}', 'mcp', '${new Date().toISOString()}' FROM k`);
     await local.run(`UPDATE builds SET state = 'queued' ${failedBuild}`);
     await page.reload();
     const queue = page.getByRole("region", { name: "Queue" });
@@ -2444,7 +2446,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.waitForURL(`${APP}/builds`);
     await expect(waits).toHaveCount(1);
     await local.run(`UPDATE builds SET state = 'failed' ${failedBuild}`);
-    await local.run(`DELETE FROM builds WHERE project = '${noProject}'`);
+    await local.run(`DELETE FROM builds WHERE project = '${hidden}'`);
+    await local.run(`DELETE FROM projects WHERE id = '${hidden}'`);
     await expect(queue).toHaveCount(0);
     await expect(failedRow).toContainText("Failed");
 
@@ -3913,9 +3916,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const email = "alice@example.com";
       const alice = await personId(email);
       const limit = HIGH_LIMITS.buildsPerPersonPerHour;
-      // Fill the database up to buildsPerPersonPerHour with builds of alice in the last hour, in a repository
-      // that git does not have: a restart of the server with low limits stops the builds that run.
+      // Fill the database up to buildsPerPersonPerHour with builds of alice in the last hour, in a project
+      // with no address and no repository: a restart of the server with low limits stops the builds that run.
       const now = new Date().toISOString();
+      await local.run("INSERT INTO projects (id, name) VALUES ('limits-fill', 'limits-fill')");
       await local.run(`INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at, queued_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(limit)})
        SELECT 'limits-fill@' || i || '/1', 'limits-fill', 'main', 'fill' || i, 1, 'passed', '${alice}', 'mcp', '${now}', '${now}' FROM k`);
@@ -3975,6 +3979,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // Under the limit again (as after the hour), an empty commit builds: its build runs (and fails
       // at the language of portuguese), and is not refused.
       await local.run("DELETE FROM builds WHERE project = 'limits-fill'");
+      await local.run("DELETE FROM projects WHERE id = 'limits-fill'");
       gitOk(work, "commit", "--allow-empty", "-m", "Build again");
       gitOk(work, "push", "origin", "limits/refused");
       const afterHour = gitOk(work, "rev-parse", "HEAD");
