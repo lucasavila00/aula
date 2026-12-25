@@ -15,12 +15,11 @@ The metadata of a build has the contract number (`CONTRACT`), and a host accepts
 | `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters. | `0a7f…`                                       |
 | The final sound  | The voice and the music of one chapter, mixed by the build. | |
 | The saved scene  | The drawing of one chapter, made by the build. The player paints each frame from it, with no engine. | |
-| `<site>`         | The URL of the root of a site. It ends with `/`.                                                             | `https://media.example.com/s/k3j…/`           |
+| `<site>`         | The URL of the root of a site. It ends with `/`.                                                             | `https://videos.example.com/s/k3j…/`           |
 | `<id>`           | The id of a video.                                                                                           | `first-week`                                  |
 | The web app      | The pages of aula-cloud. The page of a video shows the full player in a frame.                               |                                               |
 | The card         | The view of aula-cloud in a chat. It shows the lite player in a sandboxed frame.                             |                                               |
 | The app origin   | The origin of the web app: `app` of the host data.                                                           | `https://videos.example.com`                  |
-| The media origin | The origin of `<site>`.                                                                                      | `https://media.example.com`                   |
 
 ## Build
 
@@ -266,9 +265,11 @@ The first folder of a path in `dist/` tells what the file is.
 
 aula-cloud refuses a site that is larger than 500 MB, without `aula-npm/`.
 
-With `--json-metadata`, the only pages of the site are those of the videos: `<id>/`, `<id>/article/` and `<id>/slides/`. The site has no page at its root and no page of a series. The player shows one video, and has no link to another page: the host shows the lists.
+With `--json-metadata`, the site has no HTML page. The host writes [the page of a video](#the-full-start-data-the-aula-full-element). `page` of the metadata of a video is the path of the data of this page: `<id>/page-<hash>.json`. The player shows one video, and has no link to another page: the host shows the lists.
 
-Each video also has its own site list, `<id>/site-<hash>.json`, which its pages name. It has only this video, and `files` has only the folder of the video and the files of the player. So a host can give a person one video from the folder `<id>/`, `aula-host.json`, `aula-npm/` and the saved files of the video, and no page or list names another video.
+Each video also has its own site list, `<id>/site-<hash>.json`, which the data of its page names. It has only this video, and `files` has only the folder of the video and the files of the player. So a host can give a person one video from the folder `<id>/`, `aula-host.json` and the saved files of the video, and no data of a page and no list names another video.
+
+The folder `<id>/` has only JSON files, PNG, JPEG and SVG pictures, and MP4, WebM, WAV and MP3 clips. aula-cloud refuses a site with another file there ([ADR 25](../adr/25-cloud-visibility.md#one-origin)).
 
 The site has no code of a video, no source map and no narration script, because a prebuilt page loads none of them. `<id>/media/` has only the clips and the pictures of the `embed` items. The page finds them in `media` of the manifest, `<id>/aula-bundle-<hash>.json`.
 
@@ -336,7 +337,8 @@ For example, this is a block of one line with the words "A B":
 
 | URL                                                       | What it gives                                                                                                    |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `<site><path>`                                            | Each file of `dist/`, at its path. A path that is empty or ends with `/` gives its `index.html`. |
+| `<site><id>/`, `<site><id>/article/` and `<site><id>/slides/` | The page of the video, with the full player. The host [writes it](#the-full-start-data-the-aula-full-element). |
+| `<site><id>/<path>`                                       | Each file of the folder of the video, at its path. |
 | `<site>aula-host.json`                                    | The host data (`HostData`).                                                                                      |
 | The `prebuilt.mixFolder` of the host data, then `<name>` | One saved scene, one picture, one final sound, or [the times](#the-times-of-a-video) of one video by one voice. |
 
@@ -375,11 +377,12 @@ The web app of aula-cloud makes this start from the `?at=` of a [video link](pub
 | Player | What it needs | Value |
 | --- | --- | --- |
 | Full | The `allow` of its frame | `autoplay`, `fullscreen` and `screen-wake-lock`, each with `*` |
+| Full | Its page, from [the package](#the-player-on-npm) | The host puts a `<base>` with the folder of the player, then [`aula-full`](#the-full-start-data-the-aula-full-element), first in the head. |
 | Lite | Its page, from [the package](#the-player-on-npm) | The host puts [`aula-lite`](#the-lite-start-data-the-aula-lite-element) first in the head. Each `src` and `href` is relative to the URL of the page: the card makes them absolute, and the [embed page](public-urls.md#the-player-in-a-page-of-another-site) has a `<base>`. |
 | Lite | Its frame | In the card, `sandbox="allow-scripts"` on a `blob:` document. The embed page has [its sandbox in a header](public-urls.md#the-player-in-a-page-of-another-site). |
 | Lite | The files of the site and of the player, and the saved files | `Access-Control-Allow-Origin: *`: the origin of the frame is opaque |
 
-The page of the lite player has the start tag `<head>` exactly, with no attribute: the host writes its elements after this text.
+The page of each player has the start tag `<head>` exactly, with no attribute: the host writes its elements after this text.
 
 The page needs no special header: a prebuilt player needs no cross-origin isolation. A dynamic player needs it, and [a site of `aula build`](../../packages/aula-method/reference/site.md#cross-origin-isolation) gets it with a service worker.
 
@@ -390,6 +393,16 @@ The page needs no special header: a prebuilt player needs no cross-origin isolat
 The file is a [`HostData`](../../crates/aula-contract/src/lib.rs), serde JSON. Its `comment` says if the page around the player takes a comment. On aula-cloud, it is false on the [link for anyone](public-urls.md#video-links).
 
 A URL in the host data is absolute, or relative to the URL of `aula-host.json`.
+
+### The full start data: the `aula-full` element
+
+The host supplies the full player with a [`FullStart`](../../crates/aula-contract/src/lib.rs), serde JSON, in `<script id="aula-full" type="application/json">`. For example:
+
+```json
+{"site":"https://videos.example.com/s/k3j…/","page":"first-week/page-4c1e09ab.json"}
+```
+
+`page` is that of the metadata of the video. The player reads the view (the video, its article or its slides) from the URL of the page.
 
 ### The lite start data: the `aula-lite` element
 
@@ -414,7 +427,7 @@ A message of a player is a [`PlayerMessage`](../../crates/aula-contract/src/lib.
 
 | Sender      | Its origin       | The receiver    | The target origin                                                                                  |
 | ----------- | ---------------- | --------------- | -------------------------------------------------------------------------------------------------- |
-| Full player | The media origin | The web app     | The app origin, never `*`.                                                                         |
+| Full player | The app origin   | The web app     | The app origin, never `*`.                                                                         |
 | Lite player | An opaque origin | The card        | `*`. The chat gives the card its origin, and the player cannot know it. The message has no secret. |
 | The web app | The app origin   | The full player | The origin of the URL of the frame, never `*`.                                                     |
 
@@ -430,7 +443,7 @@ The lite player sends no message when its entry script is the file that is missi
 
 #### What the receiver checks
 
-The frame runs the code of a video, so it can send any message. The receiver ignores a message that fails one of these checks:
+The receiver ignores a message that fails one of these checks:
 
 | Check          | The web app                            | The card                                                                                                   | The full player                       |
 | -------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------- |
@@ -476,9 +489,9 @@ An install has programs of different versions of aula. The host is the newest: a
 | What | Who writes it | Who reads it | Rule |
 | --- | --- | --- | --- |
 | Each file of `dist/` and of `aula-mix/`. `player` of `mix.json`, which is also the value of a video in `prebuilt.videos` of the host data. `aulaProgram`. The files that the CLI keeps in `AULA_CACHE` | The CLI | The player and the CLI of the same release | Private |
-| `BuildMetadata`. `files` and `starts` of `mix.json`. `version` and `aulaPlayer` of the package. The files of the release of the program. `language` and `cloud` of `aula.json`. In `dist/`: the folder `aula-npm/` and the page `<id>/index.html` | The CLI | The host | Stable |
+| `BuildMetadata`. `files` and `starts` of `mix.json`. `version` and `aulaPlayer` of the package. The files of the release of the program. `language` and `cloud` of `aula.json`. In `dist/`: the folder `aula-npm/`, and the kinds of the files of `<id>/` | The CLI | The host | Stable |
 | `AULA_SERVER`, `AULA_CACHE` and `TMPDIR`. `missing.json`. The answer to `POST /speech` | The host | The CLI | Stable |
-| The rest of `HostData`, and the name `aula-host.json`. `LiteStart`, and the name `aula-lite`. `PageMessage`. The start of a video (`?chapterNumber=&sentence=`). The mode of the page (`aula-mode-…`). What the host serves, with the range requests. What the player needs of its page | The host | The player | Stable |
+| The rest of `HostData`, and the name `aula-host.json`. `FullStart` and `LiteStart`, and the names `aula-full` and `aula-lite`. `PageMessage`. The start of a video (`?chapterNumber=&sentence=`). The mode of the page (`aula-mode-…`). What the host serves, with the range requests. What the player needs of its page | The host | The player | Stable |
 | `PlayerMessage` | The player | The page of the host | Stable |
 | The settings of the viewer in the storage of the browser | A player | The player of each release on the same origin | Stable: a key keeps its form, and a new form gets a new key |
 | The command lines of `aula build`, `aula narrate` and `aula mix` | The host | The CLI | Fixed |

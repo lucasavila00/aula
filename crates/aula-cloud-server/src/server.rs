@@ -1,4 +1,4 @@
-//! The state of the server, and its two origins.
+//! The state of the server.
 
 use std::fs::{self, File, TryLockError};
 use std::io;
@@ -22,7 +22,7 @@ use crate::bucket::Bucket;
 use crate::files::Files;
 use crate::issuer::Discovery;
 use crate::pages::WebApp;
-use crate::routes::Origins;
+use crate::routes::Routes;
 use crate::settings::Settings;
 use crate::sign_in::Unknown;
 use crate::{database, web_app};
@@ -124,18 +124,9 @@ fn lock(data: &Path) -> Result<File, Failure> {
 
 /// The answer of each request.
 pub fn router(server: &Arc<Server>) -> io::Result<Router> {
-    let origins = Arc::new(Origins::new(server)?);
-    // The two origins are one server: the `Host` header tells them apart.
-    let host = server.settings.media.host.clone();
+    let routes = Arc::new(Routes::new(server)?);
     Ok(Router::new()
-        .fallback(async move |request: Request| {
-            let asked = request.headers().get(header::HOST);
-            if asked.is_some_and(|asked| asked == host.as_str()) {
-                origins.media(request).await
-            } else {
-                origins.app(request).await
-            }
-        })
+        .fallback(async move |request: Request| routes.answer(request).await)
         .layer(middleware::map_response(checked_again)))
 }
 

@@ -1,7 +1,7 @@
 // The chunks of the player build (vite.ts), from its manifest (`.vite/manifest.json` in
 // packages/aula-cli/web/site/, which `pnpm install` builds): a page loads the engine and the code of the
 // voices only with a dynamic import, and the list of its files is complete. And the names of the built files:
-// the player lite, the licenses and the service worker have the hash of their bytes. The files of
+// the two pages of the player on npm, the licenses and the service worker have the hash of their bytes. The files of
 // `aula-npm/assets/` are in the test of the names of a site (packages/aula-cli/test/build.test.ts).
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -23,7 +23,7 @@ const SITE = fileURLToPath(new URL("../../aula-cli/web/site/", import.meta.url))
 const manifest = JSON.parse(readFileSync(join(SITE, ".vite/manifest.json"), "utf8")) as Record<string, Chunk>;
 
 /** What the build gives to `aula build`: `dynamic` is each file that only a dynamic page loads. */
-const player: { lite: string; provided: string; dynamic: string[] } = JSON.parse(
+const player: { full: string; lite: string; provided: string; dynamic: string[] } = JSON.parse(
   readFileSync(join(SITE, ".player.json"), "utf8"),
 );
 
@@ -77,7 +77,7 @@ test("no page loads the file of the dialogs at its start: it comes when the view
   }
 });
 
-test("the player lite, the licenses and the service worker have the hash of their bytes in their names, and the build gives the names", () => {
+test("the two pages of the player on npm, the licenses and the service worker have the hash of their bytes in their names, and the build gives the names", () => {
   const files = readdirSync(SITE, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => relative(SITE, join(entry.parentPath, entry.name)))
@@ -92,6 +92,7 @@ test("the player lite, the licenses and the service worker have the hash of thei
   }
   const names = named.map((file) => file.replace(/-[0-9a-f]{8}(\.\w+)$/, "$1")).toSorted();
   expect(names.filter((name) => !name.startsWith("aula-npm/third-party-licenses/"))).toEqual([
+    "aula-npm/full.html",
     "aula-npm/lite.html",
     "aula-npm/third-party-licenses.md",
     "isolation.js",
@@ -101,7 +102,11 @@ test("the player lite, the licenses and the service worker have the hash of thei
   const worker = manifest["src/isolation/isolation-worker.ts"]?.file;
   expect(named).toContain(worker);
   expect(readFileSync(join(SITE, "index.html"), "utf8")).toContain(`"${String(worker)}"`);
-  expect(named).toContain(`aula-npm/${player.lite}`);
+  for (const page of [player.full, player.lite]) expect(named).toContain(`aula-npm/${page}`);
+  // The host writes its elements after `<head>`, and each URL of the page is relative to the folder of the player.
+  const full = readFileSync(join(SITE, "aula-npm", player.full), "utf8");
+  expect(full).toContain("<head>");
+  expect(full).not.toMatch(/\{\{aula:|(?:src|href)="(?!\.\/assets\/|data:|https:)/);
   // `aula build` reads the list of the modules that the player provides: each is a file beside it.
   const list = join(SITE, "aula-npm", player.provided);
   const provided: Record<string, { file: string }> = JSON.parse(readFileSync(list, "utf8"));

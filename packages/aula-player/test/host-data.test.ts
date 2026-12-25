@@ -4,9 +4,9 @@
 
 import { expect, test } from "vitest";
 
-import { liteStart, offeredNarrators, pageHost } from "../src/host-data.ts";
+import { fullStart, liteStart, offeredNarrators, pageHost } from "../src/host-data.ts";
 
-const ROOT = new URL("https://media.example/s/abc/");
+const ROOT = new URL("https://videos.example/s/abc/");
 
 /** The files of a video. */
 const MIX = { thumbnail: { scene: { name: "a0", bytes: 1 }, pictures: [] }, times: { "phonon/zoey": "a1" } };
@@ -38,10 +38,10 @@ test("the host data gives the app and the folder of the final sounds, each URL a
   const host = serving(JSON.stringify(HOST));
   expect(await pageHost(host.download, "aula-host.json", ROOT)).toEqual({
     app: "https://videos.example",
-    prebuilt: { ...HOST.prebuilt, mixFolder: "https://media.example/s/abc/aula-mix/" },
+    prebuilt: { ...HOST.prebuilt, mixFolder: "https://videos.example/s/abc/aula-mix/" },
     comment: false,
   });
-  expect(host.asked).toEqual(["https://media.example/s/abc/aula-host.json"]);
+  expect(host.asked).toEqual(["https://videos.example/s/abc/aula-host.json"]);
 });
 
 test("data that is not of the type is refused with one line", async () => {
@@ -52,23 +52,32 @@ test("data that is not of the type is refused with one line", async () => {
   );
 });
 
-/** A lite page with the `aula-lite` element `text` (none: null). */
-const litePage = (text: string | null | undefined) => ({
-  getElementById: (id: string) => (id === "aula-lite" && text != null ? { textContent: text } : null),
+/** A page with the element `element` of the text `text` (none: null). */
+const pageWith = (element: string, text: string | null | undefined) => ({
+  getElementById: (id: string) => (id === element && text != null ? { textContent: text } : null),
 });
 
 test("the lite player reads its site, its video and its page from the aula-lite element", () => {
   const start = {
-    site: "https://media.example/card/t/s/abc/",
+    site: "https://videos.example/card/t/s/abc/",
     video: "first-week",
-    page: "first-week/",
+    page: "first-week/page-01234567.json",
     comment: true,
     fills: false,
   };
-  expect(liteStart(litePage(JSON.stringify(start)))).toEqual(start);
-  expect(() => liteStart(litePage(null))).toThrow("the lite page has no element #aula-lite");
-  expect(() => liteStart(litePage(JSON.stringify({ site: "x" })))).toThrow(
+  expect(liteStart(pageWith("aula-lite", JSON.stringify(start)))).toEqual(start);
+  expect(() => liteStart(pageWith("aula-lite", null))).toThrow("the lite page has no element #aula-lite");
+  expect(() => liteStart(pageWith("aula-lite", JSON.stringify({ site: "x" })))).toThrow(
     /^the lite start data \(aula-lite\) is not of the contract: /,
+  );
+});
+
+test("the full player reads its site and the data of its page from the aula-full element: a static page has none", () => {
+  const start = { site: "https://videos.example/s/abc/", page: "first-week/page-01234567.json" };
+  expect(fullStart(pageWith("aula-full", JSON.stringify(start)))).toEqual(start);
+  expect(fullStart(pageWith("aula-full", null))).toBeNull();
+  expect(() => fullStart(pageWith("aula-full", "{}"))).toThrow(
+    /^the start data of the full player \(aula-full\) is not of the contract: /,
   );
 });
 

@@ -52,9 +52,7 @@ So a person whom the issuer cut off has access for one hour at most, with each k
 
 | Key | Its own end | It also ends |
 | --- | --- | --- |
-| The cookie `aula-session` of the web app | 400 days: a browser keeps no cookie longer | At **Sign out**, and at a new sign-in in the same browser |
-| The cookie `aula-media` of a video page | When the browser closes | With the sign-in of the page that gave it |
-| The grant in the URL of the frame of a video page | 60 seconds, one use. After that, the cookie `aula-media` opens the frame | With the sign-in of its page |
+| The cookie `aula-session` of the web app and of the frame of a video | 400 days: a browser keeps no cookie longer | At **Sign out**, and at a new sign-in in the same browser |
 | An access token of an MCP client | 1 hour | With its sign-in |
 | A refresh token of an MCP client | None | When the client ends it, and when the same person signs in again with the same client |
 | A git token of the tool `remote` | 1 hour | With the sign-in of the MCP client that asked for it |

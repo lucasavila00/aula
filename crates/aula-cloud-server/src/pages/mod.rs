@@ -30,6 +30,7 @@ use aula_inertia::{App, Fault, Reply, away, failure};
 use aula_site::escape_html;
 use axum::Router;
 use axum::extract::Request;
+use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::Response;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
@@ -39,7 +40,7 @@ use url::Url;
 use self::view::{Project, View, bar_below_projects, bar_of_stranger, head};
 use crate::answer::Failure;
 use crate::mcp;
-use crate::media::{put, whole};
+use crate::media::{not_found, put, whole};
 use crate::server::Server;
 use crate::sign_in::Renewed;
 use crate::sites;
@@ -170,9 +171,7 @@ pub async fn still(
     request: Request,
     StillPath { address, hash }: StillPath,
 ) -> Result<Response, Failure> {
-    let (parts, _) = request.into_parts();
-    let request = aula_inertia::Request::new(&app, &parts);
-    let missing = failure(StatusCode::NOT_FOUND, "not found");
+    let (Parts { headers, .. }, _) = request.into_parts();
     let shown = match visitor {
         Visitor::Person(view) => {
             match app.server.readable(&address, view.person.in_web_app()).await? {
@@ -189,9 +188,9 @@ pub async fn still(
         }
     };
     if !shown {
-        return Ok(aula_inertia::answer(&app, &request, missing).await?);
+        return Ok(not_found());
     }
-    let answer = whole(&app.server.bucket, &parts.headers, &sites::key(&hash)).await?;
+    let answer = whole(&app.server.bucket, &headers, &sites::key(&hash)).await?;
     let mut answer = answer.ok_or_else(|| format!("the bucket has no picture {hash}"))?;
     let kept = HeaderValue::from_static(aula_cdn::cache_control(&hash, true));
     let kind = HeaderValue::from_static("image/png");

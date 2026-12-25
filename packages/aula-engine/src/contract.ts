@@ -5,6 +5,7 @@
 import { printErrors } from "@beff/client";
 
 import {
+  type FullStart,
   HOST_FILE,
   type HostData,
   type LiteStart,
@@ -63,6 +64,15 @@ export function readVideoTimes(text: string): Read<VideoTimes> {
     text,
     Parsers.VideoTimes,
     (error) => `the times of the video are not of the contract: ${error}`,
+  );
+}
+
+/** The start data `value` of a full player (the `aula-full` element of its page), as it reads it. */
+export function readFullStart(value: unknown): Read<FullStart> {
+  return parsed<FullStart>(
+    value,
+    Parsers.FullStart,
+    (error) => `the start data of the full player (aula-full) is not of the contract: ${error}`,
   );
 }
 

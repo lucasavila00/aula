@@ -18,6 +18,7 @@ uses the types of this crate, and its program writes them as TypeScript for the 
 | `SiteMix` | `aula mix` | The host. Its `player` is for the player of the same release |
 | `VideoTimes`, next to the scenes and the final sounds of a video | `aula mix`, or `aula build --prebuilt` | The player of the same release |
 | `HostData` | The host | The player |
+| `FullStart` | The host | The full player |
 | `LiteStart` | The host | The lite player |
 | `PlayerMessage` | The player in a frame | The page of the host |
 | `PageMessage` | The page of the host | The player in a frame |

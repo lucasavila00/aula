@@ -25,14 +25,22 @@ import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
 import { clockOf } from "../../aula-cloud-client/src/clock.ts";
 import { showInChat } from "../chat-host.ts";
 import { pickSetting, press, twiceSpeed } from "../controls.ts";
-import { ALL_SOUNDS, type Has, mediaServer, NO_SOUND, PREBUILT, VIDEO } from "../hosted-media.ts";
+import {
+  ALL_SOUNDS,
+  type Has,
+  mediaServer,
+  NO_SOUND,
+  pageDataPath,
+  playerPagePath,
+  PREBUILT,
+  VIDEO,
+} from "../hosted-media.ts";
 import { FULL_PLAYER, playerChunk, PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
 import { plainHeaders, sendFile, siteServer } from "../site-server.ts";
-import { HOSTED_SITE } from "../sites.ts";
 
 // The web app and the card of aula-cloud when a file is missing (ADR 43). The server here is only
 // the Inertia protocol, the files of the web app, with the pages of the
-// Storybook. The media origin is a second server, with a built site and its real player.
+// Storybook. The videos are on a second server, with a built site and its real player.
 // cloud.spec.ts tests the real server.
 
 const CLIENT = fileURLToPath(new URL("../../aula-cloud-client/", import.meta.url));
@@ -239,11 +247,7 @@ for (const deploys of [true, false]) {
       },
       NO_SOUND,
     );
-    let grant = 0;
-    const props = (): VideoProps => ({
-      ...videoTypical,
-      frame: `${media.url}${VIDEO}/?grant=${String(grant++)}`,
-    });
+    const props = (): VideoProps => ({ ...videoTypical, frame: `${media.url}${VIDEO}/` });
     await using server = await appServer(app, { [VIDEO_PAGE]: { component: "Video", props } }, () => true);
     appUrl = server.url;
     const loads = countLoads(page, () => server.url);
@@ -593,14 +597,13 @@ test("the player in its frame has the mode of the web app: from the first paint,
   expect(await modes(frame())).toEqual(["light", "dark", "light", "dark"]);
 });
 
-/** The props of a page of a video, whose player is at `media`: each request has a new grant, and the place of the
- * link as the server gives it to the frame. */
+/** The props of a page of a video, whose player is at `media`: the place of the link as the server
+ * gives it to the frame. */
 function videoProps(media: string, props: VideoProps): (query: URLSearchParams) => VideoProps {
-  let grant = 0;
   return (query) => {
     const number = query.get("at")?.split(".")[1];
-    const place = number == null ? "" : `&chapterNumber=1&sentence=${number}`;
-    return { ...props, frame: `${media}${VIDEO}/?grant=${String(grant++)}${place}` };
+    const place = number == null ? "" : `?chapterNumber=1&sentence=${number}`;
+    return { ...props, frame: `${media}${VIDEO}/${place}` };
   };
 }
 
@@ -938,7 +941,7 @@ test("the web app ignores the message of a player from another window and from a
     document.body.append(other);
   });
   await expect(root).toHaveAttribute("data-sent", new URL(server.url).origin);
-  // The window of the player, on another origin than the media origin.
+  // The window of the player, on another origin than the videos.
   await page.evaluate(() => {
     delete document.documentElement.dataset["sent"];
     const frame = document.querySelector<HTMLIFrameElement>("main iframe");
@@ -961,7 +964,7 @@ async function openChat(
     html: readFileSync(join(CLIENT, "dist/card.html"), "utf8"),
     input: {},
     result: { content: [], structuredContent: { cards: [publishedCard] } },
-    media: new URL(media).origin,
+    app: new URL(media).origin,
     holdsMessages,
     call: () => {
       watches += 1;
@@ -973,15 +976,12 @@ async function openChat(
 }
 
 /** What `watch` answers for the video of the site at `media`. */
-const watched = (media: string): Watched => {
-  const lite = readdirSync(join(HOSTED_SITE, "aula-npm")).find((file) => /^lite-.*\.html$/.test(file)) ?? "";
-  return {
-    state: "ready",
-    player: `${media}aula-npm/${lite}`,
-    start: { site: media, video: VIDEO, page: `${VIDEO}/`, comment: false, fills: false },
-    sentences: [],
-  };
-};
+const watched = (media: string): Watched => ({
+  state: "ready",
+  player: `${media}${playerPagePath("lite")}`,
+  start: { site: media, video: VIDEO, page: pageDataPath(), comment: false, fills: false },
+  sentences: [],
+});
 
 for (const again of [false, true]) {
   test(`the card: a missing file makes the player again, ${again ? "and a second one shows the error" : "one time"}`, async ({
@@ -1033,10 +1033,10 @@ test("the card: a video plays its saved scenes and sounds, and its player asks f
   await expect(main.locator(".caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
   expect(sounds).toBeGreaterThan(0);
   const files = ["aula-npm/assets/controls.js", "aula-npm/assets/lite.js", "aula-npm/lite.html"];
-  // React comes after the first picture.
+  // React comes after the first picture. The card reads the data of the page of the video, and not the page.
   await expect
     .poll(() => withNoHash(asked))
-    .toEqual([...PREBUILT_PLAYER, ...files, `${VIDEO}/`, `${VIDEO}/site.json`].toSorted());
+    .toEqual([...PREBUILT_PLAYER, ...files, `${VIDEO}/page.json`, `${VIDEO}/site.json`].toSorted());
 });
 
 test("the full player plays the saved scenes and sounds with no isolation headers, and asks for no other file", async ({
@@ -1069,7 +1069,7 @@ test("the full player plays the saved scenes and sounds with no isolation header
   // React comes after the first picture.
   await expect
     .poll(() => withNoHash(asked))
-    .toEqual([...PREBUILT_PLAYER, ...FULL_PLAYER, `${VIDEO}/`, `${VIDEO}/site.json`].toSorted());
+    .toEqual([...PREBUILT_PLAYER, ...FULL_PLAYER, `${VIDEO}/`, `${VIDEO}/page.json`, `${VIDEO}/site.json`].toSorted());
 });
 
 test("the card: another window cannot ask for the player, and a player cannot speak for the host", async ({ page }) => {

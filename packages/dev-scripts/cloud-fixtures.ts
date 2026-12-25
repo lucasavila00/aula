@@ -7,7 +7,7 @@
 //
 // It gets each page as an Inertia visit (the header X-Inertia), so the install answers with the
 // page JSON, and writes its props. It never prints the cookie, and it refuses to write a file that
-// holds the cookie or a media grant. The stories read the files by their names.
+// holds the cookie. The stories read the files by their names.
 import { writeFileSync } from "node:fs";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -41,8 +41,8 @@ for (const { name, path } of pages) {
   const props: unknown = Reflect.get(Object(await answer.json()), "props");
   const text = `${JSON.stringify(props, null, 2)}\n`;
   const secrets = cookie.split(";").map((part) => part.slice(part.indexOf("=") + 1).trim());
-  if (secrets.some((secret) => secret.length >= 8 && text.includes(secret)) || text.includes("grant=")) {
-    throw new Error(`${path}: the props hold the cookie or a media grant; nothing written`);
+  if (secrets.some((secret) => secret.length >= 8 && text.includes(secret))) {
+    throw new Error(`${path}: the props hold the cookie; nothing written`);
   }
   writeFileSync(`${OUT}${name}.json`, text);
   console.log(`${name}.json: ${path}`);

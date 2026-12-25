@@ -11,10 +11,13 @@ use std::io::{BufReader, Read as _};
 use std::path::Path;
 
 use aula_cloud_build::{Failure, REGISTRY, Say, Work, download};
+use aula_cloud_contract::{PLAYER_FILE, PlayerPath};
 use aula_contract::{AulaPlayer, AulaPlayerFile};
 use aula_diagnostic::plural;
+use aula_site::escape_html;
+use axum::response::Html;
 use flate2::read::MultiGzDecoder;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use tar::Archive;
@@ -51,14 +54,38 @@ pub fn key(version: &str, path: &str) -> String {
     format!("npm/{version}/{path}")
 }
 
-/// The path of the page of the lite player of aula `version`. A build that passed kept its player.
-pub async fn lite(bucket: &Bucket, version: &str) -> Result<String, Refused> {
-    #[derive(Deserialize)]
-    struct Record {
-        lite: String,
-    }
-    let Record { lite } = serde_json::from_str(&bucket.text(&record(version)).await?)?;
-    Ok(lite)
+/// The record of a player: the paths of its pages.
+#[derive(Deserialize, Serialize)]
+pub struct Pages {
+    pub full: String,
+    pub lite: String,
+}
+
+/// The pages of the player of aula `version`. A build that passed kept its player.
+pub async fn pages(bucket: &Bucket, version: &str) -> Result<Pages, Refused> {
+    Ok(serde_json::from_str(&bucket.text(&record(version)).await?)?)
+}
+
+/// The page `path` of the player of aula `version`, with its start data `start` in the element `element`
+/// (`docs/contracts/build-play.md`).
+pub async fn page(
+    server: &Server,
+    version: &str,
+    path: &str,
+    element: &str,
+    start: &impl Serialize,
+) -> Result<Html<String>, Refused> {
+    // JSON in a script element: `<` as an escape, so that no `</script>` ends it.
+    let start = serde_json::to_string(start)?.replace('<', "\\u003c");
+    let html = server.bucket.text(&key(version, path)).await?;
+    let (before, after) =
+        html.split_once("<head>").ok_or_else(|| format!("the page {path} has no <head>"))?;
+    let folder = PlayerPath { version: version.to_owned(), path: String::new() };
+    let folder = format!("{}{}", server.settings.app.url, PLAYER_FILE.href(&folder));
+    Ok(Html(format!(
+        "{before}<head><base href=\"{}\"><script id=\"{element}\" type=\"application/json\">{start}</script>{after}",
+        escape_html(&folder),
+    )))
 }
 
 /// Makes sure that the bucket has the player of aula `version`.
@@ -83,7 +110,7 @@ pub async fn store(server: &Server, version: &str, say: Say<'_>) -> Result<(), F
     };
     let archive = folder.path().join("package.tgz");
     download(&server.install.http, &npm(tarball)?, &archive, |_| ()).await?;
-    let AulaPlayer { lite, files, .. } = package.aula_player;
+    let AulaPlayer { full, lite, files } = package.aula_player;
     let (count, of) = (files.len(), version.to_owned());
     let files = folder.blocking(move || unpack(&archive, &of, files)).await?;
     let size = files.iter().map(|(_, bytes)| bytes.len() as u64).sum();
@@ -93,7 +120,8 @@ pub async fn store(server: &Server, version: &str, say: Say<'_>) -> Result<(), F
     for (path, bytes) in files {
         put(&key(version, &path), bytes).await?;
     }
-    put(&record(version), json!({ "lite": lite }).to_string().into_bytes()).await?;
+    let pages = serde_json::to_vec(&Pages { full, lite }).map_err(Failure::stopped)?;
+    put(&record(version), pages).await?;
     println!("{}", json!({ "message": "aula-cloud store player", "aula": version }));
     say(&format!("the player: {}, {}", plural(count, "file", "files"), size_text(size)));
     Ok(())

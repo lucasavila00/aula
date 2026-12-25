@@ -18,7 +18,7 @@ import { versionScript, voiceScript } from "./early.ts";
 import { CARD_STYLE, cardMarkup } from "./src/splash/card-markup.ts";
 import { byLanguage, splashScript } from "./src/splash/markup.ts";
 import { SKELETONS, skeletonMarkup, skeletonStyle } from "./src/splash/skeleton.ts";
-import { faviconHref, getEngine, PAGE_DATA_ID, PAGE_STYLE } from "aula-engine";
+import { faviconHref, getEngine, PAGE_DATA_ID, PAGE_STYLE, VIDEO_PAGE_MARK } from "aula-engine";
 import { PLAYER_FOLDER } from "aula-engine/contract";
 import { nameFiles, reactCompiler } from "aula-engine/web";
 import { KUMO_BODY } from "aula-ui/kumo";
@@ -123,8 +123,8 @@ function splash(): Plugin {
         ...(lite
           ? []
           : [
-              // The engine keeps the first script only in a page of a static host, and the second only in a
-              // page whose browser speaks (`player-page`).
+              // `hostPage` removes the first script, and `player-page` of the engine keeps the second only in a page
+              // whose browser speaks.
               {
                 tag: "script",
                 attrs: { "data-aula-host": "static" },
@@ -324,13 +324,26 @@ async function hashName(folder: string, name: string): Promise<string> {
   return hashed;
 }
 
+/** The page of the player full that a host shows (`full.html`), from the page template `index`: the page of a prebuilt
+ * video, with no slot. The host adds the element `aula-full` and a `<base>` (`AulaPlayer.full` of the contract), and
+ * src/main.ts fills the data and the language. */
+const hostPage = (index: string): string =>
+  index
+    .replace(
+      /<(script|style|section)\b[^>]*\bdata-aula-(?:host="static"|voice|screen="(?:card|list|article|slides)")[^>]*>.*?<\/\1>/gs,
+      "",
+    )
+    .replace("{{aula:data}}", "")
+    .replace("{{aula:title}}", "aula")
+    .replace('<html lang="{{aula:lang}}">', `<html ${VIDEO_PAGE_MARK} lang="en">`);
+
 /** Names the files of `assets/` (`nameFiles`) and puts the player in `aula-npm/`. The page template (`index.html`) and the service worker of
  * isolation stay at the root: the worker controls only the pages below its own folder. The
  * root page names the files of `aula-npm/`.
  *
- * Then no file of the player changes, so the player lite, the licenses and the worker get the hash
- * of their bytes in their names. The page and the manifest name the worker, and `PLAYER_FILES`
- * names the player lite, the list of the provided modules and the files that only a dynamic page loads. */
+ * Then no file of the player changes, so the page of a host (`hostPage`), the player lite, the licenses and the worker
+ * get the hash of their bytes in their names. The page and the manifest name the worker, and `PLAYER_FILES`
+ * names the two pages, the list of the provided modules and the files that only a dynamic page loads. */
 function npmFolder(): Plugin {
   return {
     name: "aula-npm-folder",
@@ -359,6 +372,8 @@ function npmFolder(): Plugin {
         if (keep.has(name) || name.startsWith(".")) continue;
         await fs.rename(join(output.dir, name), join(npm, name));
       }
+      await fs.writeFile(join(npm, "full.html"), hostPage(await fs.readFile(join(out, "index.html"), "utf8")));
+      const full = await hashName(npm, "full.html");
       const lite = await hashName(npm, "lite.html");
       await hashName(npm, LICENSES);
       const notices = new Map<string, string>();
@@ -380,7 +395,7 @@ function npmFolder(): Plugin {
         ...dynamicFiles(manifest).map((file) => (file === isolation ? file : `${PLAYER_FOLDER}${file}`)),
         `${PLAYER_FOLDER}${NOTICES}/${notice}`,
       ];
-      await fs.writeFile(join(output.dir, PLAYER_FILES), JSON.stringify({ lite, provided, dynamic }));
+      await fs.writeFile(join(output.dir, PLAYER_FILES), JSON.stringify({ full, lite, provided, dynamic }));
     },
   };
 }
@@ -445,7 +460,7 @@ function thirdPartyNotices(): Plugin {
  *
  * Each chunk and asset is in `assets/`, with a hash of its content in its name (`nameFiles`). The
  * code gets the names of the entry chunks that it loads by URL, and of the list of the provided
- * modules, as constants (`AULA_FILE_*`). The player lite, the licenses and the service worker of
+ * modules, as constants (`AULA_FILE_*`). The page of a host, the player lite, the licenses and the service worker of
  * isolation have one too (`npmFolder`). Thus a browser that has an old copy of a file in its cache
  * never mixes it with the files of a new build (#504). The build copies the one Tailwind CSS file of the repository (#2156). The React
  * part of the page (src/pages/, #1281) goes through the React Compiler (Babel, before Oxc strips

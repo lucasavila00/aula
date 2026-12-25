@@ -36,7 +36,7 @@ export function voiceScript(isolationWorker: string, isolationError: Record<stri
   );
 }
 
-/** The script, only in the pages of a static host (`data-aula-host`, vite.ts), that compares the version of the page with the server when the page opens
+/** The script, only in the pages of a static host (`hostPage` of vite.ts removes it from the page of another host), that compares the version of the page with the server when the page opens
  * (src/site-version.ts): the browser can open an old copy of a page from its cache, whose files are
  * not on the server any more. It is inline, because the entry script can be one of those files. */
 export function versionScript(): string {

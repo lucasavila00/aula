@@ -15,9 +15,9 @@ use aula_inertia::{
 };
 use axum::extract;
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::Response;
+use axum::response::{IntoResponse as _, Response};
 
-use crate::answer::{Failure, SAME_ORIGIN, text};
+use crate::answer::{Failure, SAME_ORIGIN};
 use crate::levels::Allowed;
 use crate::media::UNLISTED;
 use crate::pages::view::{Project, View, missing};
@@ -29,14 +29,13 @@ use crate::server::{Server, health};
 use crate::strangers::Opened;
 use crate::{artifacts, cdn, git, mcp, media, oauth, session, web_app};
 
-/// The two origins of an install.
-pub struct Origins {
+/// The routes of an install.
+pub struct Routes {
     web_app: WebApp,
-    app: Inertia<WebApp>,
-    media: Inertia<WebApp>,
+    table: Inertia<WebApp>,
 }
 
-impl Origins {
+impl Routes {
     pub fn new(server: &Arc<Server>) -> io::Result<Self> {
         let handlers = Handlers::<WebApp> {
             VIDEOS: page_handler(projects::videos),
@@ -110,9 +109,7 @@ impl Origins {
             EMBED: endpoint_handler(media::embed),
             WATCH_FILE: endpoint_handler(media::watch_file),
             PLAYER_FILE: endpoint_handler(media::player_file),
-            SITE: endpoint_handler(media::site),
             SITE_FILE: endpoint_handler(media::site_file),
-            CARD: endpoint_handler(media::card),
             CARD_FILE: endpoint_handler(media::card_file),
         };
         let web_app = WebApp {
@@ -120,35 +117,28 @@ impl Origins {
             git: git::router(server)?,
             tools: mcp::service(server.clone()),
         };
-        let (app, media) = handlers.origins();
-        Ok(Self { web_app, app, media })
+        Ok(Self { web_app, table: handlers.table() })
     }
 
-    /// The answer of the media origin.
-    pub async fn media(&self, request: extract::Request) -> Result<Response, Failure> {
-        let answer = self.media.fetch(&self.web_app, request).await?;
-        Ok(answer.unwrap_or_else(|| {
-            let mut answer = text(StatusCode::NOT_FOUND, "not found");
-            answer.headers_mut().extend([UNLISTED]);
-            answer
-        }))
+    /// The answer of a request.
+    pub async fn answer(&self, request: extract::Request) -> Response {
+        let path = request.uri().path().to_owned();
+        let mut answer = self.found(request).await.into_response();
+        let (name, value) = SAME_ORIGIN;
+        answer.headers_mut().entry(name).or_insert(value);
+        media::guard(&path, &mut answer);
+        answer
     }
 
-    /// The answer of the app origin.
-    pub async fn app(&self, request: extract::Request) -> Result<Response, Failure> {
+    async fn found(&self, request: extract::Request) -> Result<Response, Failure> {
         let (parts, body) = request.into_parts();
         let asked = Request::new(&self.web_app, &parts);
         let request = extract::Request::from_parts(parts, body);
-        let mut answer = match self.app.fetch(&self.web_app, request).await? {
-            Some(answer) => answer,
-            None => {
-                let reply = failure(StatusCode::NOT_FOUND, "not found");
-                aula_inertia::answer(&self.web_app, &asked, reply).await?
-            }
-        };
-        let (name, value) = SAME_ORIGIN;
-        answer.headers_mut().entry(name).or_insert(value);
-        Ok(answer)
+        if let Some(answer) = self.table.fetch(&self.web_app, request).await? {
+            return Ok(answer);
+        }
+        let reply = failure(StatusCode::NOT_FOUND, "not found");
+        Ok(aula_inertia::answer(&self.web_app, &asked, reply).await?)
     }
 }
 
@@ -255,7 +245,6 @@ impl Lets<who::Own> for WebApp {
         let headers = match who.0 {
             Credential::Key => HeaderMap::from_iter([UNLISTED]),
             Credential::Session
-            | Credential::Grant
             | Credential::CardToken
             | Credential::Bearer
             | Credential::Client

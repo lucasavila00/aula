@@ -9,7 +9,7 @@ use url::Url;
 
 use super::*;
 use crate::activity::Actor;
-use crate::grants::{card_url, frame_url};
+use crate::grants::card_url;
 use crate::oauth::sign_ins::{
     CALLBACK, Got, LATE, Provider, Says, VERIFIER, answer, callback_url, consent_page, count, form,
     give, install, new_key, open, register, send,
@@ -19,9 +19,9 @@ use crate::projects::Owner;
 use crate::server::router;
 use crate::session::parameter;
 
-/// The site of the build that `start` makes, and its page.
+/// The site of the build that `start` makes, and a file of it.
 const SITE: &str = "01234567";
-const VIDEO: &str = "bonds/";
+const PICTURE: &str = "bonds/a.svg";
 const DAY: i64 = 24 * 3600;
 
 /// The keys of the browser and of the MCP client of a person.
@@ -29,9 +29,6 @@ struct Keys {
     /// The ids of the two sign-ins.
     ids: [i64; 2],
     session: String,
-    media: String,
-    /// The path of a frame, with a grant that nobody used.
-    grant: String,
     card: String,
     client: String,
     access: String,
@@ -40,21 +37,15 @@ struct Keys {
 }
 
 /// The keys of the browser, then those of the MCP client.
-const KEYS: [&str; 9] =
-    ["page", "visit", "artifacts", "media", "grant", "mcp", "token", "git", "card"];
+const KEYS: [&str; 8] = ["page", "visit", "artifacts", "file", "mcp", "token", "git", "card"];
 
 /// A page that needs a sign-in.
 const PAGE: &str = "/projects/finance";
 
-/// The path of a URL of the media origin.
+/// The path of a URL of the app.
 fn path_of(url: &str) -> String {
     let url = Url::parse(url).unwrap();
     url[url::Position::BeforePath..].to_owned()
-}
-
-async fn on_media(server: &Arc<Server>, path: &str, cookies: &str) -> Got {
-    let request = Request::get(path).header(header::HOST, "media.test");
-    send(server, request.header(header::COOKIE, cookies).body(Body::empty()).unwrap()).await
 }
 
 /// Signs in to the web app: the cookie. `cookies` are those that the browser has.
@@ -128,9 +119,6 @@ impl Keys {
     async fn new(server: &Arc<Server>) -> Self {
         let session = browser(server, "").await;
         let web = newest(server).await;
-        let used = path_of(&frame_url(server, web, SITE, VIDEO).await.unwrap());
-        let media = on_media(server, &used, "").await.cookies;
-        let grant = path_of(&frame_url(server, web, SITE, VIDEO).await.unwrap());
         let client = register(server).await;
         let (access, refresh) = chat(server, &client).await;
         let mcp = newest(server).await;
@@ -139,9 +127,7 @@ impl Keys {
         Self {
             ids: [web, mcp],
             session,
-            media,
-            grant,
-            card: path_of(&card_url(server, mcp, SITE, VIDEO).unwrap()),
+            card: path_of(&card_url(server, mcp, SITE, PICTURE).unwrap()),
             client,
             access,
             refresh,
@@ -162,11 +148,10 @@ impl Keys {
             "artifacts" => on_app("/api/artifacts/namespaces/default/repos/finance")
                 .header(header::COOKIE, &self.session)
                 .body(Body::empty()),
-            "media" => {
-                return on_media(server, &format!("/s/{SITE}/{VIDEO}"), &self.media).await;
-            }
-            "grant" => return on_media(server, &self.grant, "").await,
-            "card" => return on_media(server, &self.card, "").await,
+            "file" => on_app(&format!("/s/{SITE}/{PICTURE}"))
+                .header(header::COOKIE, &self.session)
+                .body(Body::empty()),
+            "card" => on_app(&self.card).body(Body::empty()),
             "mcp" => {
                 let body =
                     json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {} });
@@ -200,7 +185,7 @@ impl Keys {
             "page" => (302, ""),
             "visit" => (409, ""),
             "artifacts" => (401, "sign in again"),
-            "media" | "grant" => (403, "sign in to watch this video\n"),
+            "file" => (403, "sign in to watch this video\n"),
             "card" => (403, "this card link is not valid or has expired\n"),
             "mcp" => (401, "invalid_token"),
             "token" => (400, "invalid_grant"),
@@ -217,8 +202,7 @@ impl Keys {
     async fn works(&self, server: &Arc<Server>, key: &str) {
         let got = self.send(server, key).await;
         let (status, body) = match key {
-            "media" | "card" => (200, "the page of bonds"),
-            "grant" => (302, ""),
+            "file" | "card" => (200, "the picture of bonds"),
             "mcp" => (200, "tools"),
             "token" => (200, "access_token"),
             "git" => (200, "# service=git-upload-pack"),
@@ -247,11 +231,11 @@ async fn start(issuer: &Provider) -> crate::pages::tests::Install {
     let finance = crate::projects::Address::parse("finance").unwrap();
     assert!(install.server.create_project(&finance, "finance", Actor::web(&ana())).await.unwrap());
     install.passed("ana/bonds", &SITE.repeat(5), "2026-12-01T10:00:00.000Z", json!([])).await;
-    let text = "the page of bonds";
+    let text = "the picture of bonds";
     let hash = install.stores(text).await;
-    let page = json!({ "hash": hash, "size": text.len(), "type": "text/html; charset=utf-8" });
+    let file = json!({ "hash": hash, "size": text.len(), "type": "image/svg+xml" });
     sqlx::query("UPDATE site_videos SET files = $1 WHERE site = $2")
-        .bind(json!({ "bonds/index.html": page }))
+        .bind(json!({ PICTURE: file }))
         .bind(SITE)
         .execute(&install.server.database)
         .await
@@ -299,9 +283,7 @@ async fn each_key_gets_each_answer_of_the_issuer() {
         assert_eq!(issuer.refreshes(), asked + 1, "{key}");
         assert!(row(server, id).await.unwrap() > crate::session::now().unwrap() - 60);
         let next = if key == "token" { "mcp" } else { key };
-        if key != "grant" {
-            keys.works(server, next).await;
-        }
+        keys.works(server, next).await;
         assert_eq!(issuer.refreshes(), asked + 1, "{key}");
 
         // The issuer refuses the person: no key of the sign-in works again. The other sign-ins stay.
@@ -397,7 +379,7 @@ async fn the_requests_of_a_sign_in_ask_the_issuer_one_time() {
             send("page"),
             send("page"),
             send("visit"),
-            send("media"),
+            send("file"),
             send("artifacts")
         );
         [all.0, all.1, all.2, all.3, all.4].map(|got| got.status.as_u16())
@@ -481,7 +463,7 @@ async fn a_sign_in_ends_when_the_person_ends_it_or_does_not_use_it() {
     let keys = Keys::new(server).await;
     let out = sign_out(server, &keys.session).await;
     assert_eq!(out.location.unwrap().path(), "/");
-    for key in ["page", "visit", "artifacts", "media", "grant"] {
+    for key in ["page", "visit", "artifacts", "file"] {
         keys.ended(server, key).await;
     }
     keys.works(server, "mcp").await;

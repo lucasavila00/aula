@@ -1,5 +1,5 @@
 //! aula's CDN files (`docs/contracts/cdn.md`): the voice weights, the G2P models and the music. The server
-//! is a mirror of aula's CDN: `/aula-cdn/<key>` of both origins, for anyone. The builds and the sites of
+//! is a mirror of aula's CDN: `/aula-cdn/<key>` for anyone. The builds and the sites of
 //! `aula build` read the same files.
 //!
 //! Anyone can ask for a key, so a request to aula's CDN has a limit: a file of the manifest is got one time,

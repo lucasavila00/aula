@@ -861,7 +861,7 @@ test("on a prebuilt page, a video with one prebuilt voice has no Narrator row an
   const zoey = "phonon/zoey";
   const mix = { thumbnail: { scene: { name: "a", bytes: 1 }, pictures: [] }, times: {} };
   const prebuilt = {
-    mixFolder: "https://media.example/aula-mix/",
+    mixFolder: "https://videos.example/aula-mix/",
     videos: {
       one: { narrator: zoey, prebuiltVoices: [zoey], mix },
       two: { narrator: zoey, prebuiltVoices: [zoey, "aula/george"], mix },

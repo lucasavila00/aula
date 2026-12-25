@@ -405,7 +405,7 @@ function ProjectShell({
   );
 }
 
-/** A video in the player of its aula version, in a frame of the media origin. The name of the frame gives the
+/** A video in the player of its aula version, in a frame. The name of the frame gives the
  * player the mode of the page before its first paint. The mode can change before the player listens, so a frame
  * that loaded gets it again. */
 function VideoFrame({
@@ -431,7 +431,6 @@ function VideoFrame({
       title={title}
       src={src}
       onLoad={(event) => sendMode(event.currentTarget, mode())}
-      // The frame is on the media origin: `*`, as the default allowlist is the origin of the link.
       allow="autoplay *; fullscreen *; screen-wake-lock *"
       className={full ? "block h-full w-full border-0" : "w-full rounded-lg border border-kumo-hairline"}
       {...(full ? {} : { style: { height: 480 } })}
@@ -2361,7 +2360,7 @@ export function ListedPlaylist({
 }
 
 /** The page of a video link: the app's top bar with the playlist of the video, then the player of the one
- * video in a frame of the media origin, then its comments. The bar and the frame fill the window less 4 rem, so the heading of the comments is in view. Each video gets a new frame. The address
+ * video in a frame, then its comments. The bar and the frame fill the window less 4 rem, so the heading of the comments is in view. Each video gets a new frame. The address
  * bar keeps the app's URL. */
 export function Video({
   capabilities,

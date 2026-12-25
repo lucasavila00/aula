@@ -15,9 +15,10 @@ export interface CliPackageJson {
 export type ProvidedModules = Record<string, { file: string; exports: string[] }>;
 
 /** `.player.json` of the page (written by its Vite build): the paths in `aula-npm/` of the page of
- * the lite player and of the list of the modules that the player provides, and the paths in the folder of the
+ * the full player that a host shows, of the page of the lite player and of the list of the modules that the player provides, and the paths in the folder of the
  * page of the files that only a dynamic page loads (`dynamic`). Each has the hash of its content. */
 export interface PlayerFiles {
+  full: string;
   lite: string;
   provided: string;
   dynamic: string[];

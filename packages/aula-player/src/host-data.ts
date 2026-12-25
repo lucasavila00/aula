@@ -2,10 +2,18 @@
 // names it (`PageData.host`); the player reads it one time when the page opens, and
 // parses it with the reader of aula-engine/contract. It gives the folder of the final sounds and the host picks for each video.
 //
-// The lite start data (the `aula-lite` element of the card) is read here too: the lite player
-// learns its site, its video and its page from it.
+// The start data that a host puts in the page of a player is read here too: the player learns its site and the file of the
+// data of its page from it. The lite player has the element `aula-lite`, and the full player has `aula-full`.
 
-import { type PrebuiltSite, type LiteStart, readHostData, readLiteStart } from "aula-engine/contract";
+import {
+  type FullStart,
+  type LiteStart,
+  type PrebuiltSite,
+  type Read,
+  readFullStart,
+  readHostData,
+  readLiteStart,
+} from "aula-engine/contract";
 import type { PageHost as PageDataHost } from "aula-engine/site";
 import { parseJson } from "aula-engine";
 
@@ -55,17 +63,30 @@ export async function pageHost(
   };
 }
 
-/** The lite start data of the card: the JSON of the element `aula-lite` of `document`. No element,
- * or data that is not of the type, throws its one line. */
-export function liteStart(document: {
+/** The document of the page of a player. */
+interface StartDocument {
   getElementById(id: string): { readonly textContent: string | null | undefined } | null | undefined;
-}): LiteStart {
+}
+
+/** The JSON `text` of an element with start data, read by `read`: data that is not of the type throws its one line. */
+function startData<T>(text: string, read: (value: unknown) => Read<T>): T {
+  const json = parseJson(text);
+  const data = read(json._tag === "Left" ? null : json.right);
+  if ("refused" in data) throw new Error(data.refused);
+  return data.value;
+}
+
+/** The lite start data of the card: the element `aula-lite` of `document`. No element is an error. */
+export function liteStart(document: StartDocument): LiteStart {
   const text = document.getElementById("aula-lite")?.textContent;
   if (text == null) throw new Error(`the lite page has no element #aula-lite: the card gives the lite start data`);
-  const json = parseJson(text);
-  const read = readLiteStart(json._tag === "Left" ? null : json.right);
-  if ("refused" in read) throw new Error(read.refused);
-  return read.value;
+  return startData(text, readLiteStart);
+}
+
+/** The start data of the full player: the element `aula-full` of `document`. Null: a page of a static host. */
+export function fullStart(document: StartDocument): FullStart | null | undefined {
+  const text = document.getElementById("aula-full")?.textContent;
+  return text == null ? null : startData(text, readFullStart);
 }
 
 /** The voices of a video on a prebuilt page: the player offers only these, and the browser speaks none. */

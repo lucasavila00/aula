@@ -89,7 +89,6 @@ configs:
     content: |
       {
         "app": "http://localhost:8787",
-        "media": "http://127.0.0.1:8787",
         "issuer": "http://127.0.0.1:8080/realms/aula",
         "clientId": "aula-cloud",
         "language": "en",

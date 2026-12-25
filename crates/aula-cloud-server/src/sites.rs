@@ -14,7 +14,6 @@ use std::path::{Path, PathBuf};
 use aula_cloud_build::{Failure as Unbuilt, Mixed, Work};
 use aula_contract::{BuildBuilt, BuildSite, BuildVideo, MIX_FOLDER};
 use aula_diagnostic::plural;
-use aula_site::content_type;
 use futures_util::{TryStreamExt as _, stream};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -32,6 +31,36 @@ use crate::stored::{Site, SiteVideo};
 const LARGEST: u64 = 500_000_000;
 /// How many files a build sends at the same time.
 const AT_ONCE: usize = 16;
+
+/// The kinds of file that a build can give, by the extension of the name, each with its `Content-Type`. A site is on the
+/// origin of the app, so a browser must run none of them. `aula mix` names its files by their hashes: `read_mix` gives
+/// their type.
+const KINDS: [(&str, &str); 9] = [
+    ("json", "application/json"),
+    ("png", "image/png"),
+    ("jpg", "image/jpeg"),
+    ("jpeg", "image/jpeg"),
+    ("svg", "image/svg+xml"),
+    ("mp4", "video/mp4"),
+    ("webm", "video/webm"),
+    ("wav", "audio/wav"),
+    ("mp3", "audio/mpeg"),
+];
+
+/// The `Content-Type` of the file `name` of a build, or `None` when a build cannot give it.
+fn kind_of(name: &str) -> Option<&'static str> {
+    let (_, extension) = name.rsplit_once('.')?;
+    let known = KINDS.iter().find(|(known, _)| extension.eq_ignore_ascii_case(known));
+    known.map(|(_, kind)| *kind)
+}
+
+/// What the page of a video plays.
+pub struct VideoPage {
+    /// The version of its player.
+    pub aula: String,
+    /// The path of its data in the site: `page` of the metadata file.
+    pub page: String,
+}
 
 /// A file that a viewer loads.
 #[derive(Debug, Deserialize, Serialize)]
@@ -124,7 +153,7 @@ fn read_folders(folder: &Path, metadata: &BuildBuilt) -> Result<(Folders, Sent),
     };
     for BuildVideo { id, page, thumbnail, .. } in &metadata.videos {
         let mut files = BTreeMap::new();
-        let mut folders = vec![folder.join(page)];
+        let mut folders = vec![folder.join(id)];
         while let Some(next) = folders.pop() {
             for entry in fs::read_dir(next)? {
                 let path = entry?.path();
@@ -136,12 +165,19 @@ fn read_folders(folder: &Path, metadata: &BuildBuilt) -> Result<(Folders, Sent),
                 let name = name
                     .ok_or_else(|| refused(format!("the name of {} is not UTF-8", path.display())))?
                     .to_owned();
-                let file = add(path, content_type(&name))?;
+                let kind = kind_of(&name).ok_or_else(|| {
+                    refused(format!(
+                        "it has the file {name}, but a video can have only PNG, JPEG and SVG pictures, MP4, WebM, WAV and MP3 clips, and JSON files"
+                    ))
+                })?;
+                let file = add(path, kind)?;
                 files.insert(name, file);
             }
         }
-        if !files.contains_key(&format!("{page}index.html")) {
-            return Err(refused(format!("it has no page {page}index.html of the video {id}")));
+        if !files.contains_key(page) {
+            return Err(refused(format!(
+                "it has no file {page} with the data of the page of {id}"
+            )));
         }
         let picture = thumbnail.as_ref().ok_or_else(|| refused(format!("{id} has no picture")))?;
         let picture = add(picture.into(), "image/png")?.hash;
@@ -295,10 +331,66 @@ impl Server {
         .await
     }
 
-    /// The version of aula that made the site `site`.
-    pub async fn aula_of(&self, site: &str) -> sqlx::Result<Option<String>> {
-        sqlx::query_scalar!("SELECT aula FROM site_videos WHERE site = $1 LIMIT 1", site)
-            .fetch_optional(&self.database)
-            .await
+    /// What the page of the video `video` of the site `site` plays.
+    pub async fn video_page(&self, site: &str, video: &str) -> sqlx::Result<Option<VideoPage>> {
+        let page = sqlx::query_as!(
+            VideoPage,
+            "SELECT aula, page FROM site_videos WHERE site = $1 AND video = $2",
+            site,
+            video,
+        );
+        page.fetch_optional(&self.database).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+    use tempfile::TempDir;
+
+    use super::*;
+
+    #[test]
+    fn a_site_has_only_the_known_kinds_of_file() {
+        let folder = TempDir::new().unwrap();
+        let root = folder.path();
+        fs::create_dir_all(root.join("one/media")).unwrap();
+        let picture = root.join("one.png");
+        let metadata = json!({
+            "contract": 1, "aula": "1.9.0", "warnings": [], "times": { "check": 1, "site": 1 },
+            "site": { "root": "video", "series": [] },
+            "videos": [{
+                "id": "one", "title": "One", "description": null, "chapters": 1,
+                "page": "one/page-01234567.json", "thumbnail": picture, "narrator": "nova",
+                "prebuiltVoices": ["nova"],
+            }],
+            "language": "en", "cacheNumbers": {}, "cues": [],
+            "snapshot": { "aula": "1.9.0", "videos": [] },
+        });
+        let metadata: BuildBuilt = serde_json::from_value(metadata).unwrap();
+        fs::write(picture, "png").unwrap();
+        // The files of the site that are not in the folder of a video stay out.
+        fs::write(root.join("llms.txt"), "One").unwrap();
+        for (name, kind) in [
+            ("page-01234567.json", "application/json"),
+            ("media/a.svg", "image/svg+xml"),
+            ("media/a.PNG", "image/png"),
+            ("media/a.jpg", "image/jpeg"),
+            ("media/a.mp4", "video/mp4"),
+        ] {
+            let path = format!("one/{name}");
+            fs::write(root.join(&path), "<svg><script>alert(1)</script></svg>").unwrap();
+            let (folders, _) = read_folders(root, &metadata).unwrap();
+            assert_eq!(folders.videos["one"].1[&path].kind, kind);
+        }
+        for name in ["index.html", "a.js", "media/a.svg.xml", "media/a.webp", "media/svg", "a.htm"]
+        {
+            let path = format!("one/{name}");
+            fs::write(root.join(&path), "<script>alert(1)</script>").unwrap();
+            let Err(refused) = read_folders(root, &metadata) else { panic!("{name}") };
+            let refused = format!("{refused:?}");
+            assert!(refused.contains(&format!("it has the file {path}, but")), "{refused}");
+            fs::remove_file(root.join(&path)).unwrap();
+        }
     }
 }
