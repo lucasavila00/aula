@@ -44,26 +44,26 @@ interface CoreMemory {
   readonly buffer: ArrayBuffer;
 }
 
-/** The functions of the engine that read an error, name its files and write the diagnostics. */
-type ReportName =
-  | "checkErrorJson"
-  | "hostFileName"
-  | "packagePath"
-  | "renderDiagnostics"
-  | "stackFrames"
-  | "syntaxPlace"
-  | "thrownDiagnostic";
-
 /** The engine component: its functions (`engine`), the narrator's inference engine (`tts`,
  * crates/aula-voice-tts), the music bed (`music`, crates/aula-stage/src/music.rs) and
  * the paths of a site (`site`, the crate of the site paths). Each client is a new instance: two clients share no state. */
 export interface EngineClient {
-  readonly engine: Omit<typeof EngineExports, ReportName>;
+  readonly engine: Omit<typeof EngineExports, keyof EngineClient["report"]>;
   /** The functions that read an error, name its files and write the diagnostics, of an instance that runs only
    * them: they work also after a trap stopped the engine. */
-  readonly report: Pick<typeof EngineExports, ReportName>;
-  /** What stopped the engine (a trap): each later call throws its `error`. */
-  readonly stop: Pick<EngineStop, "error" | "at">;
+  readonly report: Pick<
+    typeof EngineExports,
+    | "checkErrorJson"
+    | "hostFileName"
+    | "packagePath"
+    | "renderDiagnostics"
+    | "stackFrames"
+    | "syntaxPlace"
+    | "thrownDiagnostic"
+  >;
+  /** What stopped the engine (a trap): each later call throws `error`. `at` gives that error its diagnostic at
+   * the line of the chapter. */
+  readonly stop: { readonly error: Error | null | undefined; at(placed: Diagnostic): Error };
   readonly tts: typeof TtsExports;
   readonly music: typeof MusicExports;
   readonly site: Omit<typeof SiteExports, "catalog">;
