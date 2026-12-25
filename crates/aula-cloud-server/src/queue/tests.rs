@@ -281,7 +281,7 @@ async fn stopped_narration(voice: &str, count: usize, during: impl AsyncFn(&Inst
 async fn a_stopped_server_keeps_the_sentences_that_the_speech_server_makes() {
     let stored = stopped_narration("phonon/zoey", 10, async |install| {
         let unspoken = install.fakes.shared.unspoken.clone();
-        unspoken.send_replace(Some(("Vello", None)));
+        unspoken.send_replace(Some(("", None)));
         // The program asks for 8 sentences at the same time.
         until(async || install.asked() == 8).await;
         tokio::spawn(async move {
@@ -312,12 +312,14 @@ async fn a_stopped_server_keeps_the_sentences_that_the_engine_makes() {
 async fn a_stopped_server_waits_20_seconds_for_a_speech_server() {
     let mut install = Install::new(4).await;
     install.stop_queue().await;
-    install.fakes.shared.unspoken.send_replace(Some(("Vello", None)));
+    install.fakes.shared.unspoken.send_replace(Some(("", None)));
     let commit = install.push().await;
     let other = install.other_server().await;
-    until(async || install.asked() == 1).await;
+    // The program asks for the 3 sentences at the same time.
+    until(async || install.asked() == 3).await;
     let time = install.terminate(other).await.as_secs();
-    assert!((20..25).contains(&time), "{time}");
+    // Kubernetes gives 30 seconds.
+    assert!((20..30).contains(&time), "{time}");
     let states = [(commit.clone(), 1, "stopped".to_owned()), (commit, 2, "queued".to_owned())];
     assert_eq!(install.states().await, states);
 }
