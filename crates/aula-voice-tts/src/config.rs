@@ -86,11 +86,6 @@ pub(crate) const SETTINGS: &[(&str, Setting)] = &[
     ("context", Setting::Flag(false)),
 ];
 
-/// The key of the rule of the movement of the envelope (`movement`): a size in dB. 0 or no key is a
-/// model without the rule.
-const MOVEMENT_RULE: &str = "envelope_movement";
-const MOST_MOVEMENT: f64 = 20.0;
-
 /// The key of the G2P whose phonemes the model reads ([`G2p`]).
 const G2P: &str = "g2p";
 
@@ -109,15 +104,6 @@ pub enum G2p {
 /// The value of [`G2P`] for each neural G2P.
 const G2PS: &[(&str, G2p)] =
     &[("aula-en", G2p::AulaEn), ("aula-pt", G2p::AulaPt), ("aula-es", G2p::AulaEs)];
-
-/// What the settings of a model choose.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Chosen {
-    /// The size of [`MOVEMENT_RULE`], if the model has the rule.
-    pub(crate) envelope_movement: Option<f32>,
-    /// The G2P whose phonemes the model reads.
-    pub(crate) g2p: G2p,
-}
 
 /// The keys of `student_config` that do not change the engine's output: training settings, and settings that the weight file has in another form
 /// (`voiced_vowels` is the vowel table, `n_fft` is the window of the labels, not of the head).
@@ -140,8 +126,8 @@ pub(crate) const NOT_USED: &[&str] = &[
 
 /// Checks the model's settings (`student_config` of its config.json) against the engine's
 /// constants, and its `vocab_size` and `head_blocks` against the weight file's header. Returns
-/// what the settings choose.
-pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Result<Chosen, Error> {
+/// the G2P whose phonemes the model reads.
+pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Result<G2p, Error> {
     let Value::Object(fields) = settings else {
         return Err(Error::new("the model's config.json: student_config is not an object"));
     };
@@ -149,7 +135,6 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
     let known = |key: &str| {
         SETTINGS.iter().any(|&(k, _)| k == key)
             || header.iter().any(|&(k, _)| k == key)
-            || key == MOVEMENT_RULE
             || key == G2P
             || NOT_USED.contains(&key)
     };
@@ -172,30 +157,16 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
         };
         return Err(Error::new(message));
     }
-    let envelope_movement = match settings.get(MOVEMENT_RULE) {
-        None => None,
-        Some(got) => match got.as_f64() {
-            Some(size) if (0.0..=MOST_MOVEMENT).contains(&size) => {
-                (size > 0.0).then_some(size as f32)
-            }
-            _ => {
-                return Err(Error::new(format!(
-                    "the model's config.json has {MOVEMENT_RULE} {got}; the engine has 0 to {MOST_MOVEMENT}"
-                )));
-            }
-        },
-    };
     let got = settings.get(G2P);
     let g2p = G2PS.iter().find(|(name, _)| got.is_some_and(|got| Setting::Text(name).matches(got)));
-    let g2p = g2p.map(|(_, g2p)| *g2p).ok_or_else(|| {
+    g2p.map(|(_, g2p)| *g2p).ok_or_else(|| {
         let names: Vec<String> = G2PS.iter().map(|(name, _)| format!("{name:?}")).collect();
         let got = got.map_or_else(|| format!("no {G2P}"), |got| format!("{G2P} {got}"));
         Error::new(format!(
             "the model's config.json has {got}; the engine has {}",
             names.join(" or ")
         ))
-    })?;
-    Ok(Chosen { envelope_movement, g2p })
+    })
 }
 
 #[cfg(test)]
@@ -256,25 +227,11 @@ mod tests {
     }
 
     #[test]
-    fn the_rule_of_the_movement_has_a_size() {
-        let rule = |value| check(&with(MOVEMENT_RULE, value), 178, 8);
-        for (value, want) in [(None, None), (Some("0.0"), None), (Some("3.5"), Some(3.5))] {
-            assert_eq!(rule(value).unwrap().envelope_movement, want, "{value:?}");
-        }
-        assert_eq!(
-            rule(Some("-1")).unwrap_err().to_string(),
-            "the model's config.json has envelope_movement -1; the engine has 0 to 20"
-        );
-        assert!(rule(Some("21")).is_err());
-        assert!(rule(Some("true")).is_err());
-    }
-
-    #[test]
     fn the_model_names_the_g2p_that_it_reads() {
         let g2p = |value| check(&with(G2P, value), 178, 8);
-        assert_eq!(g2p(Some("\"aula-en\"")).unwrap().g2p, G2p::AulaEn);
-        assert_eq!(g2p(Some("\"aula-pt\"")).unwrap().g2p, G2p::AulaPt);
-        assert_eq!(g2p(Some("\"aula-es\"")).unwrap().g2p, G2p::AulaEs);
+        assert_eq!(g2p(Some("\"aula-en\"")).unwrap(), G2p::AulaEn);
+        assert_eq!(g2p(Some("\"aula-pt\"")).unwrap(), G2p::AulaPt);
+        assert_eq!(g2p(Some("\"aula-es\"")).unwrap(), G2p::AulaEs);
         assert_eq!(
             g2p(None).unwrap_err().to_string(),
             "the model's config.json has no g2p; the engine has \"aula-en\" or \"aula-pt\" or \"aula-es\""

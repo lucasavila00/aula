@@ -22,7 +22,7 @@
 //! tensors `"f32"`; the quantized files of aula-voice come from its own writer.
 
 use crate::Error;
-use crate::config::{self, Chosen, G2p};
+use crate::config::{self, G2p};
 use aula_kernels::json::{self, Value};
 use aula_kernels::safetensors;
 pub use aula_kernels::transformer::CHANNELS;
@@ -56,8 +56,6 @@ pub struct Weights {
     pub vocab: usize,
     pub voices: usize,
     pub head_blocks: usize,
-    /// The size (dB) that the fast movement of the envelope gets (`movement`), if the model has the rule.
-    pub envelope_movement: Option<f32>,
     /// The G2P whose phonemes the model reads.
     pub g2p: G2p,
     pub tensors: Vec<Vec<f32>>,
@@ -169,7 +167,7 @@ impl Weights {
         let settings = header.get("student_config").ok_or_else(|| {
             bad("the header has no student_config (the settings of the model's config.json)")
         })?;
-        let Chosen { envelope_movement, g2p } = config::check(settings, vocab, head_blocks)?;
+        let g2p = config::check(settings, vocab, head_blocks)?;
         let listed = header
             .get("tensors")
             .and_then(Value::as_array)
@@ -235,7 +233,7 @@ impl Weights {
                 file.len()
             )));
         }
-        Ok(Weights { vocab, voices, head_blocks, envelope_movement, g2p, tensors })
+        Ok(Weights { vocab, voices, head_blocks, g2p, tensors })
     }
 }
 
