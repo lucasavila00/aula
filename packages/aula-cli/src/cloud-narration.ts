@@ -23,7 +23,7 @@ import {
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
 import { cueSentences, type NarratorCapability, warpedSpeech } from "aula-voice";
 import type { LocalVideo } from "aula-project";
-import type { FsCapability } from "aula-voice/program";
+import { type FsCapability, writeAtomic } from "aula-voice/program";
 
 /** The sentences that a host speaks at the same time for a build. */
 const AT_ONCE = 8;
@@ -154,7 +154,6 @@ export async function narrate(
     if (hashes.has(hash)) return fault(`duplicate speech ${hash}`);
     hashes.add(hash);
   }
-  await capabilities.fs.mkdir(folder, { recursive: true });
   /** The speech of one sentence, from the host. */
   const sound =
     (voice: string) =>
@@ -186,8 +185,9 @@ export async function narrate(
     }
   };
   const byEngine = missing.every(({ key }) => catalogVoice(catalog, key.voice).cloud === "engine");
+  // The host keeps the speech while this command runs: a file with the name of a hash is complete.
   await speakEach(capabilities, missing, byEngine ? 1 : AT_ONCE, async ({ hash, key }) =>
-    capabilities.fs.writeFile(path.join(folder, hash), tts.speechBytes(await speak(key))),
+    writeAtomic(capabilities, path.join(folder, hash), tts.speechBytes(await speak(key))),
   );
   capabilities.log.out(`aula narrate: ${String(missing.length)} ${missing.length === 1 ? "sentence" : "sentences"}`);
 }

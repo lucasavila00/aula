@@ -4,7 +4,7 @@
 
 use std::future::IntoFuture as _;
 use std::net::Ipv4Addr;
-use std::path::PathBuf;
+use std::path::Path;
 use std::sync::Arc;
 
 use aula_cloud_build::{Failure, Say, Site};
@@ -64,19 +64,20 @@ async fn speak(
     Err(format!("the speech server gave {}: {}", status.as_u16(), why.trim()))
 }
 
-/// Makes the speech `missing` of `site`: the folder that has it. `aula narrate` asks for each
+/// Makes the speech `missing` of `site` in the empty folder `folder`. `aula narrate` asks for each
 /// sentence at a port of this machine, which is open only while it runs.
 pub async fn narrate(
     server: &Arc<Server>,
     site: &Site,
     missing: &[MissingSpeech],
+    folder: &Path,
     say: Say<'_>,
-) -> Result<PathBuf, Failure> {
+) -> Result<(), Failure> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
     let url = format!("http://{}", listener.local_addr()?).parse().map_err(Failure::stopped)?;
     let router = Router::new().route("/speech", post(sentence)).with_state(server.clone());
     tokio::select! {
-        report = aula_cloud_build::narrate(&server.install, site, missing, &url, say) => report.result,
+        report = aula_cloud_build::narrate(&server.install, site, missing, &url, folder, say) => report.result,
         ended = axum::serve(listener, router).into_future() => {
             Err(Failure::stopped(format!("the speech service ended: {ended:?}")))
         }

@@ -32,7 +32,7 @@ Only the following refs are allowed. Before the first publish, `main` can be abs
 | `refs/heads/main` | The newest published version. | Only a publish. A push to `main` is refused. |
 | `refs/heads/<draft>` | The newest commit of a draft. | A push of the draft. |
 | `refs/archive/<draft>/published-<version>` | The head of the draft when it was published as version `<version>`. | A publish makes it. It never moves. |
-| `refs/archive/<draft>/closed-<unix seconds>` | The head of the draft when it was closed at `<unix seconds>`. | A close makes it. It never moves. |
+| `refs/archive/<draft>/closed-<unix seconds>` | The head of the draft when it was closed at `<unix seconds>`. A second close in the same second has the next free second. | A close makes it. It never moves. |
 
 Publish and Close keep the draft branch and archive its head. A published draft is finished: a push to it is refused. A push to a closed draft opens it again. No ref is ever deleted. A ref moves only forward: its new commit has its old commit in its history.
 

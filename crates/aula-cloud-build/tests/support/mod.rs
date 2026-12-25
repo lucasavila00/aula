@@ -21,6 +21,7 @@ use ssri::Integrity;
 use tar::{Builder, Header};
 use tempfile::TempDir;
 use tokio::net::TcpListener;
+use tokio::sync::watch;
 
 /// The files of a server by their paths, and the requests that it got.
 #[derive(Default)]
@@ -29,6 +30,9 @@ pub struct Shared {
     /// The CDN files, in the asset cache.
     cdn: BTreeMap<String, PathBuf>,
     pub requests: Mutex<Vec<String>>,
+    /// The sentence that the speech service does not speak, and the status of its answer. With no status, it gives no
+    /// answer until this changes.
+    pub unspoken: watch::Sender<Option<(&'static str, Option<StatusCode>)>>,
 }
 
 /// An install, its repository and its servers.
@@ -293,7 +297,12 @@ async fn answer(
 ) -> (StatusCode, Vec<u8>) {
     shared.requests.lock().unwrap().push(format!("{method} {uri} {body}").trim().to_owned());
     if uri.path() == "/speech" {
-        return (StatusCode::OK, tone(&body));
+        let mut unspoken = shared.unspoken.subscribe();
+        let now = unspoken.wait_for(|now| *now != Some((&*body, None))).await.unwrap();
+        return match *now {
+            Some((text, Some(status))) if text == body => (status, b"closed for today".to_vec()),
+            _ => (StatusCode::OK, tone(&body)),
+        };
     }
     let kept = shared.cdn.get(uri.path()).map(|file| fs::read(file).unwrap());
     match kept.or_else(|| shared.files.lock().unwrap().get(uri.path()).cloned()) {
