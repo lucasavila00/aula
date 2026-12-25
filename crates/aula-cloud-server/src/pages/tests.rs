@@ -441,7 +441,7 @@ async fn a_project_with_a_version_and_a_draft() {
     {
         let row = branches.iter().find(|row| row["branch"] == branch).unwrap();
         assert_eq!((&row["name"], &row["state"]), (&json!(name), &json!(state)));
-        assert_eq!(row["check"], json!({ "state": "passed" }));
+        assert_eq!((&row["check"]["state"], &row["check"]["n"]), (&json!("passed"), &json!(1)));
     }
     let (_, props) = install.page("/projects/finance/drafts/ana/bonds").await;
     assert_eq!((&props["state"], &props["version"]), (&json!("published"), &json!(1)));
@@ -501,16 +501,12 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["info"], info);
     let (_, props) = install.page("/builds").await;
     assert_eq!(props["builds"].as_array().unwrap().len(), 3);
-    let published = json!(["main", "ana/bonds", 1]);
+    let published = json!(["main", 1]);
     let row = &props["builds"][1];
-    assert_eq!(json!([row["branch"], row["draft"], row["version"]]), published);
+    assert_eq!(json!([row["branch"], row["version"]]), published);
     let (_, props) = install.page("/projects/finance/builds").await;
     let row = &props["builds"][1];
-    assert_eq!(json!([row["branch"], row["draft"], row["version"]]), published);
-    assert_eq!(
-        (&props["builds"][0]["draft"], &props["builds"][2]["draft"]),
-        (&json!(null), &json!(null))
-    );
+    assert_eq!(json!([row["branch"], row["version"]]), published);
     let (_, props) = install.page(&format!("/projects/finance/builds/{second}/1")).await;
     assert_eq!(props["info"], info);
     let log = format!("/projects/finance/builds/{second}/1/log");
@@ -1942,4 +1938,57 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     let back = json!({ "cursor": people["previousCursor"] });
     let (_, page) = install.act("people/show", back).await;
     assert_eq!(page["props"]["people"]["items"][0], ana);
+}
+
+/// The title of the tab of the browser, in the HTML of each page.
+#[tokio::test(flavor = "multi_thread")]
+async fn each_page_has_a_title() {
+    let install = Install::new().await;
+    install.finance().await;
+    install.sql("UPDATE projects SET name = 'Finance course'").await;
+    install.sql("INSERT INTO drafts SELECT id, 'ana/bonds', 'Two bonds' FROM projects").await;
+    let commit = install.commit("ana/bonds", "Explain two bonds\n\nWith a table.");
+    let chapters = json!([chapter("one", "a")]);
+    install.passed("ana/bonds", &commit, "2026-12-01T10:00:00.000Z", chapters).await;
+
+    let titles = [
+        ("/", "aula-cloud"),
+        ("/activity", "Activity · aula-cloud"),
+        ("/people", "People · aula-cloud"),
+        ("/builds", "Builds · aula-cloud"),
+        ("/projects/finance", "Finance course · aula-cloud"),
+        ("/projects/finance/drafts", "Drafts · Finance course · aula-cloud"),
+        ("/projects/finance/history", "History · Finance course · aula-cloud"),
+        ("/projects/finance/settings", "Settings · Finance course · aula-cloud"),
+        ("/projects/finance/tree", "Code · Finance course · aula-cloud"),
+        ("/projects/finance/builds", "Builds · Finance course · aula-cloud"),
+        ("/projects/finance/drafts/ana/bonds", "Two bonds · Finance course · aula-cloud"),
+        (
+            "/projects/finance/commits/ana/bonds",
+            "Commits of Two bonds · Finance course · aula-cloud",
+        ),
+        (
+            &format!("/projects/finance/commit/{commit}"),
+            "Explain two bonds · Finance course · aula-cloud",
+        ),
+        (
+            &format!("/projects/finance/builds/{commit}/1"),
+            "Build of Two bonds · Finance course · aula-cloud",
+        ),
+        (&format!("/r/finance/@{commit}/bonds/"), "Bonds · Finance course · aula-cloud"),
+        ("/projects/finance/history/7", "Error 404 · aula-cloud"),
+    ];
+    for (path, title) in titles {
+        let html = String::from_utf8(install.get(path).await.1).unwrap();
+        let title = format!("<title data-inertia=\"\">{title}</title>");
+        assert!(html.contains(&title), "{path}: {html}");
+    }
+
+    // A build knows the subject of its commit, and all the builds of the commit.
+    let (_, props) = install.page(&format!("/projects/finance/builds/{commit}/1")).await;
+    assert_eq!(props["subject"], "Explain two bonds");
+    assert_eq!(props["attempts"].as_array().unwrap().len(), 1);
+    let (_, props) = install.page(&format!("/projects/finance/commit/{commit}")).await;
+    let texts = (&props["commit"]["subject"], &props["commit"]["body"]);
+    assert_eq!(texts, (&json!("Explain two bonds"), &json!("With a table.")));
 }

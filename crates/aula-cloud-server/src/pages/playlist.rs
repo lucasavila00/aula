@@ -18,7 +18,7 @@ use axum::http::HeaderMap;
 
 use super::drafts::draft_of;
 use super::listed::playlist_page;
-use super::view::{Passed, Project, View, drafts_href, missing, project_href};
+use super::view::{Passed, Project, View, drafts_href, head, missing, project_href};
 use super::{Visitor, WebApp};
 use crate::projects::Address;
 use crate::records::{Build, current};
@@ -70,6 +70,7 @@ async fn page(
         return Err(no_playlist());
     }
     Ok(PlaylistProps {
+        head: head(&[&series.title, &project.name]),
         bar: bar_of(view, &project, &build, commit),
         address: project.address.to_string(),
         title: series.title.clone(),

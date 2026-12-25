@@ -38,3 +38,4 @@ export const Running: Story = { args: versionRunning };
 export const Stopped: Story = { args: versionStopped };
 export const NotBuilt: Story = { args: versionNotBuilt };
 export const Design: Story = { args: designVersion };
+export const DesignCodeMode: Story = { args: { ...designVersion, bar: { ...designVersion.bar, codeMode: true } } };

@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 use aula_cloud_contract::{
     BuildRow, BuildState, COMMIT_VIDEO, Check, CommitVideoPath, DraftState, Info, InfoVoices,
-    LOGIN, MCP, ProjectHead, ProjectPath, STILL, Squashed, StillPath, TabChapter, TabVideo,
-    TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarUp, VIDEO, Video, VideoLink, VideoPath,
-    VideoQuery, Visibility,
+    LOGIN, MCP, PageHead, ProjectHead, ProjectPath, STILL, Squashed, StillPath, TabChapter,
+    TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarUp, VIDEO, Video, VideoLink,
+    VideoPath, VideoQuery, Visibility,
 };
 use aula_contract::BuildVideo;
 use aula_git_server::{CommitId, Refs, Repository, Version};
@@ -35,6 +35,19 @@ pub struct View {
 /// Reads the disk or runs git. The other requests go on.
 pub fn reading<T>(read: impl FnOnce() -> T) -> T {
     tokio::task::block_in_place(read)
+}
+
+/// The head of a page with the title `parts`: the name of the thing first, then the project.
+pub fn head(parts: &[&str]) -> PageHead {
+    let title = parts.iter().chain(&["aula-cloud"]).copied().collect::<Vec<_>>().join(" · ");
+    PageHead { title, description: None }
+}
+
+/// The first line of the message of a commit, and the other lines.
+pub fn subject_and_body(message: &str) -> (String, String) {
+    let (subject, body) = message.split_once('\n').unwrap_or((message, ""));
+    let subject = Some(subject.trim()).filter(|subject| !subject.is_empty());
+    (subject.unwrap_or("(no message)").to_owned(), body.trim().to_owned())
 }
 
 /// The answer of a page that does not exist.
@@ -254,7 +267,6 @@ impl View {
             ended_at: build.ended_at.clone(),
             time: relative_time(&build.created_at),
             version: version.map(|version| version.number),
-            draft: version.map(|version| version.draft.clone()),
         }
     }
 }
@@ -318,25 +330,23 @@ impl Server {
         Ok(result.and_then(|result| result.end.said()))
     }
 
-    /// The check of a commit: of its newest build that passed, or else of its newest build.
-    pub fn check(&self, builds: &[Build]) -> io::Result<Check> {
-        let Some(shown) = current(builds).or_else(|| builds.first()) else {
-            return Ok(Check::None);
+    /// The check of a commit: its newest build that passed, or else its newest build. `None`: it has no build.
+    pub fn check(&self, builds: &[Build]) -> io::Result<Option<Check>> {
+        let Some(shown) = current(builds).or_else(|| builds.first()) else { return Ok(None) };
+        let errors = if shown.state == BuildState::Passed || shown.is_active() {
+            None
+        } else {
+            let result = self.result(shown)?;
+            let errors = result.as_ref().and_then(|result| result.end.errors());
+            Some(errors.or(shown.error.as_deref()).unwrap_or_default().to_owned())
         };
-        if shown.state == BuildState::Passed {
-            return Ok(Check::Passed);
-        }
-        if shown.is_active() {
-            return Ok(Check::Building { step: step_of(shown).filter(|step| !step.is_empty()) });
-        }
-        let result = self.result(shown)?;
-        let errors = result.as_ref().and_then(|result| result.end.errors());
-        let errors = errors.or(shown.error.as_deref()).unwrap_or_default().to_owned();
-        Ok(match shown.state {
-            BuildState::Failed => Check::Failed { errors },
-            BuildState::Refused => Check::Refused { errors },
-            _ => Check::Stopped { errors },
-        })
+        Ok(Some(Check {
+            commit: shown.commit.clone(),
+            n: shown.n,
+            state: shown.state,
+            warning_count: shown.warnings,
+            errors,
+        }))
     }
 
     /// The link of a video: of a commit, or of `main` when `commit` is `None`.

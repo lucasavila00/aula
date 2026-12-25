@@ -26,6 +26,7 @@ import type {
   TopBarData,
   BuildRow,
   PlaylistProps,
+  PageHead,
   ProjectHead,
   ProjectProps,
   ProjectSettingsProps,
@@ -70,16 +71,30 @@ const makeVideo = (name: string, title: string, chapters: number, description?: 
   still: still(title),
 });
 
-const passed: Check = { state: "passed" };
-const building: Check = { state: "building" };
-const failed: Check = {
-  state: "failed",
-  errors: [
+// The mock transport computes its commit hashes deterministically from the repository name, the
+// branch and the files. These are the tips of the fixture branches (fixtures of this file).
+const DEMO_MAIN = "c186fe34cdf1290ea36cfb0274063d8de4c0d1df";
+const DEMO_FEATURE = "8831a6c31cf7ff78b813adb7561f248be40a067c";
+const LONG_FEATURE = "28c0b5a37779442c871c349bbb1d1547394fed1c";
+
+/** The check of a commit whose first build has the state `state`. */
+const checkOf = (state: Check["state"], errors: string | null | undefined): Check => ({
+  commit: DEMO_FEATURE,
+  n: 1,
+  state,
+  warningCount: 0,
+  errors,
+});
+const passed = checkOf("passed", null);
+const running = checkOf("running", null);
+const failed = checkOf(
+  "failed",
+  [
     "aula check failed in chapter intro:",
     "  fixtures/demo-videos/intro/index.ts:4:3",
     "  error: The chapter has no scene.",
   ].join("\n"),
-};
+);
 
 const typicalVideos: PublishedVideo[] = [
   {
@@ -98,7 +113,7 @@ const branchRow = (
   branch: string,
   time: string,
   updated: string,
-  check: Check,
+  check: Check | null | undefined,
   state: DraftState,
 ): BranchRow => ({
   name,
@@ -119,9 +134,8 @@ const typicalBranches: BranchRow[] = [
     "open",
   ),
 ];
-const none: Check = { state: "none" };
 const everyState: BranchRow[] = [
-  branchRow("Retitle the first video", "alice-retitle-1217", "2026-12-17T09:30:00Z", "just now", building, "open"),
+  branchRow("Retitle the first video", "alice-retitle-1217", "2026-12-17T09:30:00Z", "just now", running, "open"),
   branchRow(
     "Add the docs page and its screenshots",
     "maya-add-docs-1218",
@@ -130,7 +144,7 @@ const everyState: BranchRow[] = [
     passed,
     "open",
   ),
-  branchRow("Wait for the first build", "maya-wait-build-1216", "2026-12-16T18:00:00Z", "2 h ago", none, "open"),
+  branchRow("Wait for the first build", "maya-wait-build-1216", "2026-12-16T18:00:00Z", "2 h ago", null, "open"),
   branchRow("Try an older chapter cut", "maya-old-cut-1216", "2026-12-16T11:20:00Z", "3 h ago", failed, "open"),
   branchRow(
     "Fix the voice of the intro",
@@ -155,12 +169,6 @@ const PROJECT_NAMES: ReadonlyMap<string, string> = new Map([
 const projectName = (address: string): string => PROJECT_NAMES.get(address) ?? address;
 
 export const LONG_ADDRESS = "a-really-long-address-name-for-a-company-video-catalog";
-
-// The mock transport computes its commit hashes deterministically from the repository name, the
-// branch and the files. These are the tips of the fixture branches (fixtures of this file).
-const DEMO_MAIN = "c186fe34cdf1290ea36cfb0274063d8de4c0d1df";
-const DEMO_FEATURE = "8831a6c31cf7ff78b813adb7561f248be40a067c";
-const LONG_FEATURE = "28c0b5a37779442c871c349bbb1d1547394fed1c";
 
 const longFile =
   "docs/guides/a-very-long-folder-name-for-product-documentation/a-very-long-subfolder-name-for-the-api-reference/a-very-long-file-name-for-the-example-code.ts";
@@ -281,7 +289,7 @@ const INFO: Info = {
   voices: [{ videos: ["Introducing the video catalog"], narrator: "aula/george", others: ["aula/dora"] }],
 };
 
-type PageBase = { readonly bar: TopBarData };
+type PageBase = { readonly bar: TopBarData; readonly head: PageHead };
 
 type PageOptions = {
   readonly user?: string | null | undefined;
@@ -292,6 +300,7 @@ type PageOptions = {
 
 /** The props of the top bar of a page below `up`. */
 const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): PageBase => ({
+  head: { title: `${up?.project ?? "Projects"} · aula-cloud`, description: null },
   bar: {
     home: "/",
     up,
@@ -541,7 +550,6 @@ const buildRow = (
   endedAt: state === "accepted" || state === "queued" || state === "running" ? null : "2026-12-18T14:07:00Z",
   time,
   version: null,
-  draft: null,
 });
 
 // The Branch page.
@@ -942,7 +950,8 @@ export const branchNoChange: BranchProps = { ...branchTypicalWriter, changes: no
 // The Commits page.
 const commitRow = (hash: string, message: string, author: string, time: string, check: Check): CommitRow => ({
   hash,
-  message,
+  subject: message,
+  body: "",
   author,
   time,
   check,
@@ -955,7 +964,7 @@ const typicalCommits: CommitRow[] = [
     "Retitle the first video",
     "alice@acme.test",
     "2026-12-17T09:30:00Z",
-    { state: "building", step: "npm ci" },
+    running,
   ),
   commitRow(
     "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
@@ -1355,6 +1364,7 @@ export const playlistListed: PlaylistProps = {
 export const playlistOfDraft: PlaylistProps = { ...playlistTypical, bar: videoOfOpenDraft.bar };
 export const playlistLongNames: PlaylistProps = {
   bar: videoLongNames.bar,
+  head: videoLongNames.head,
   address: LONG_ADDRESS,
   title: LONG_PLAYLIST,
   description: `${longTitle}. ${longTitle}.`,

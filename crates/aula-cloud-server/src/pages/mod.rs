@@ -37,7 +37,7 @@ use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Deserialize;
 use url::Url;
 
-use self::view::{Project, View, bar_below_projects, bar_of_stranger, reading};
+use self::view::{Project, View, bar_below_projects, bar_of_stranger, head, reading};
 use crate::answer::Failure;
 use crate::mcp;
 use crate::server::Server;
@@ -130,7 +130,8 @@ impl App for WebApp {
         };
         // The bar has the home page.
         let back = request.sender().filter(|page| *page != bar.home);
-        ErrorProps { bar, status: status.as_u16(), message, back }
+        let head = head(&[&format!("Error {}", status.as_u16())]);
+        ErrorProps { bar, head, status: status.as_u16(), message, back }
     }
 }
 

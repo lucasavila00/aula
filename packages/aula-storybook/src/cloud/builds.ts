@@ -17,6 +17,7 @@ import type {
   CommitProps,
   Info,
   LogLine,
+  PageHead,
   ProjectBuildsProps,
   TabVideos,
   VersionProps,
@@ -512,7 +513,6 @@ const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): Bui
   endedAt: isActive(run) ? null : later(run.at, run.recorded?.ms ?? 0),
   time: ago(run.at),
   version: null,
-  draft: null,
 });
 /** The builds of a commit, the newest first. */
 const rowsOf = (draft: StoryDraft, commit: StoryCommit): readonly BuildRow[] =>
@@ -520,13 +520,13 @@ const rowsOf = (draft: StoryDraft, commit: StoryCommit): readonly BuildRow[] =>
 
 /** The build of a version is a copy of that of the head of its draft. */
 const versionRows = (draft: StoryDraft): readonly BuildRow[] => {
-  const { version, branch, commits } = draft;
+  const { version, commits } = draft;
   const head = commits.at(-1);
   const run = head?.runs.at(-1);
   if (head == null || run == null || version == null) return [];
   const { at, number, commit } = version;
   const row = rowOf(draft, { ...head, hash: commit }, { ...run, at }, 1);
-  return [{ ...row, branch: "main", endedAt: at, version: number, draft: branch }];
+  return [{ ...row, branch: "main", endedAt: at, version: number }];
 };
 
 const byTime = (rows: readonly BuildRow[]): readonly BuildRow[] =>
@@ -552,6 +552,11 @@ const OTHER_ROWS = [
 ];
 
 type Bar = BuildProps["bar"];
+/** The title of the tab, as the server gives it. */
+const headOf = (...parts: readonly string[]): PageHead => ({
+  title: [...parts, "aula-cloud"].join(" · "),
+  description: null,
+});
 /** The top bar of a page of the project, below its tab `to`. */
 const barBelow = (to: "/projects/{address}" | "/projects/{address}/drafts"): Bar => ({
   ...homePage.bar,
@@ -621,19 +626,14 @@ const changesOf = ({ adds, branch }: StoryDraft, commit: string): Changes => {
   return { many: adds == null, line, videos };
 };
 
-const checkOf = (commit: StoryCommit): Check => {
-  const run = commit.runs.findLast(({ state }) => state === "passed") ?? commit.runs.at(-1);
-  if (run == null) return { state: "none" };
-  switch (run.state) {
-    case "passed":
-      return { state: "passed" };
-    case "failed":
-    case "refused":
-    case "stopped":
-      return { state: run.state, errors: run.recorded?.errors ?? "" };
-    default:
-      return { state: "building", step: stepOf(run) };
-  }
+/** The newest build of a commit that passed, or its newest build. */
+const checkOf = ({ hash, runs }: StoryCommit): Check | null | undefined => {
+  const last = runs.findLastIndex(({ state }) => state === "passed");
+  const at = last === -1 ? runs.length - 1 : last;
+  const run = runs[at];
+  if (run == null) return null;
+  const { state, recorded } = run;
+  return { commit: hash, n: at + 1, state, warningCount: recorded?.warnings.length ?? 0, errors: recorded?.errors };
 };
 const baseOf = (draft: StoryDraft): BranchProps["base"] =>
   draft === firstVideos ? { kind: "first" } : { kind: "version", number: 3, commit: VERSION_3 };
@@ -660,6 +660,9 @@ const attemptPage = ({ draft, commit }: Place, n: number): BuildProps => {
   const warnings = run.recorded?.warnings ?? [];
   return {
     bar: barBelow("/projects/{address}"),
+    head: headOf(`Build of ${draft.name}`, PROJECT_NAME),
+    subject: commit.subject,
+    attempts: rowsOf(draft, commit),
     build: {
       ...row,
       endedTime: row.endedAt == null ? null : ago(row.endedAt),
@@ -686,17 +689,19 @@ const buildPage = (at: Place): BuildProps => attemptPage(at, at.commit.runs.leng
 /** The page of a commit. */
 const commitPage = ({ draft, commit }: Place): CommitProps => {
   const check = checkOf(commit);
-  const isPassed = check.state === "passed";
+  const isPassed = check?.state === "passed";
   const builds = rowsOf(draft, commit);
   const isBuilt = builds.length > 0;
   return {
     bar: barBelow("/projects/{address}"),
+    head: headOf(commit.subject, PROJECT_NAME),
     address: ADDRESS,
     name: isBuilt ? draft.name : null,
     branch: isBuilt ? draft.branch : null,
     commit: {
       hash: commit.hash,
-      message: commit.subject,
+      subject: commit.subject,
+      body: "",
       author: draft.author,
       time: commit.time,
       check,
@@ -712,11 +717,12 @@ const commitPage = ({ draft, commit }: Place): CommitProps => {
 /** The page of a draft when `commit` was its newest commit. */
 const draftPage = ({ draft, commit }: Place): BranchProps => {
   const check = checkOf(commit);
-  const isPassed = check.state === "passed";
+  const isPassed = check?.state === "passed";
   const commits = [...draft.commits.filter((one) => one.time < commit.time), commit];
-  const shown = commits.findLast((one) => checkOf(one).state === "passed");
+  const shown = commits.findLast((one) => checkOf(one)?.state === "passed");
   return {
     bar: barBelow("/projects/{address}/drafts"),
+    head: headOf(draft.name, PROJECT_NAME),
     address: ADDRESS,
     name: draft.name,
     branch: draft.branch,
@@ -872,25 +878,30 @@ export const draftRunningPlain = plain(draftPage(inNarration));
 
 /** Version 3 of the happy path. */
 export const versionPassed: VersionProps = { ...version3, bar: { ...version3.bar, codeMode: true } };
-const versionWith = (check: Check): VersionProps => ({
+const versionWith = (state: Check["state"] | null | undefined, errors?: string | null | undefined): VersionProps => ({
   ...versionPassed,
-  check,
+  check: state == null ? null : { commit: version3.version.commit, n: 1, state, warningCount: 0, errors },
   current: null,
   changes: null,
   info: null,
-  retryable: check.state !== "building",
+  retryable: state !== "running",
 });
 /** A person retried its build. */
-export const versionRunning = versionWith({ state: "building", step: "aula build" });
+export const versionRunning = versionWith("running");
 /** The server lost the files of the build. */
-export const versionStopped = versionWith({ state: "stopped", errors: "the files of this build are gone" });
-export const versionNotBuilt = versionWith({ state: "none" });
+export const versionStopped = versionWith("stopped", "the files of this build are gone");
+export const versionNotBuilt = versionWith(null);
 
 const homeBar: Bar = { ...homePage.bar, codeMode: true };
-export const allBuilds: BuildsProps = { bar: homeBar, builds: byTime([...ROWS, ...OTHER_ROWS]) };
-export const allBuildsEmpty: BuildsProps = { bar: homeBar, builds: [] };
+export const allBuilds: BuildsProps = {
+  bar: homeBar,
+  head: headOf("Builds"),
+  builds: byTime([...ROWS, ...OTHER_ROWS]),
+};
+export const allBuildsEmpty: BuildsProps = { ...allBuilds, builds: [] };
 export const projectBuilds: ProjectBuildsProps = {
   bar: { ...project.bar, codeMode: true },
+  head: headOf("Builds", PROJECT_NAME),
   project: { ...project.project, openDrafts: DRAFTS.filter(({ version }) => version == null).length },
   builds: ROWS,
 };
@@ -909,12 +920,12 @@ const longRow = <R extends BuildRow>(row: R): R => ({
   address: LONG_ADDRESS,
   projectName: LONG_ADDRESS,
   branch: row.branch === "main" ? row.branch : LONG_BRANCH,
-  draft: row.draft == null ? null : LONG_BRANCH,
 });
 export const buildLongNames: BuildProps = {
   ...buildFailedInCheck,
   bar: longBar(buildFailedInCheck.bar),
   build: longRow(buildFailedInCheck.build),
+  subject: LONG_DRAFT,
   name: LONG_DRAFT,
 };
 export const commitLongNames: CommitProps = {
@@ -924,13 +935,18 @@ export const commitLongNames: CommitProps = {
   branch: LONG_BRANCH,
   commit: {
     ...commitRetried.commit,
-    message: LONG_DRAFT,
+    subject: LONG_DRAFT,
     author: LONG_AUTHOR,
     builds: commitRetried.commit.builds.map(longRow),
   },
 };
-export const allBuildsLongNames: BuildsProps = { bar: longBar(homeBar), builds: ROWS.slice(0, 8).map(longRow) };
+export const allBuildsLongNames: BuildsProps = {
+  ...allBuilds,
+  bar: longBar(homeBar),
+  builds: ROWS.slice(0, 8).map(longRow),
+};
 export const projectBuildsLongNames: ProjectBuildsProps = {
+  ...projectBuilds,
   bar: longBar(projectBuilds.bar),
   project: { ...projectBuilds.project, address: LONG_ADDRESS, name: LONG_ADDRESS },
   builds: allBuildsLongNames.builds,
