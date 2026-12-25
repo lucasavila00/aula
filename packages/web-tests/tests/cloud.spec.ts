@@ -2424,13 +2424,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const stoppedPage = await writerHtml(session, `/projects/finance/builds/${carol}/1`);
       expect(stoppedPage).toContain('"state":"stopped"');
       expect(stoppedPage).toContain(stoppedError);
-      // Retry on the build page starts a new build of the commit and shows its page.
+      // Retry on the build page starts a new build of the commit and shows its page while the build runs.
+      // The page then shows the end, with no reload by the person.
       await page.goto(`${APP}/projects/finance/builds/${carol}/1`);
       const retryButton = page.getByRole("button", { name: "Retry", exact: true });
       await expect(retryButton).toBeEnabled();
       await retryButton.click();
-      await page.waitForURL(`${APP}/projects/finance/builds/${carol}/2`, { timeout: 180_000 });
-      await expect(page.getByText("passed", { exact: true }).first()).toBeVisible();
+      await page.waitForURL(`${APP}/projects/finance/builds/${carol}/2`);
+      await expect(page.getByRole("status").filter({ hasText: "Its result shows here when it ends." })).toBeVisible();
+      await expect(retryButton).toBeDisabled();
+      await expect(page.getByText("passed", { exact: true }).first()).toBeVisible({ timeout: 180_000 });
+      await expect(retryButton).toBeEnabled();
       const after = await local.rows(
         `SELECT id, n, state, site FROM builds WHERE project = '${financeId}' AND "commit" = '${carol}' ORDER BY n`,
       );
@@ -2484,13 +2488,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const signedOut = await actionAs(null, "/actions/build/retry", "POST", retry);
       expect(signedOut.status).toBe(302);
       expect(signedOut.headers.get("location")).toContain("/login?next=");
-      await page.goto(`${APP}/projects/finance/commit/${carol}`);
-      await expect(
-        page.getByRole("region", { name: "Builds" }).getByRole("button", { name: "Retry", exact: true }),
-      ).toBeDisabled();
       await page.goto(`${APP}/projects/finance/builds/${carol}/2`);
       await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeDisabled();
+      // The page of the commit loads again while the build runs, also when an older build passed.
+      await page.goto(`${APP}/projects/finance/commit/${carol}`);
+      const retryOfCommit = page
+        .getByRole("region", { name: "Builds" })
+        .getByRole("button", { name: "Retry", exact: true });
+      await expect(retryOfCommit).toBeDisabled();
       await local.run(`DELETE FROM builds WHERE id = '${financeId}@${carol}/3'`);
+      await expect(retryOfCommit).toBeEnabled();
     },
   );
 

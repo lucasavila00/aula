@@ -135,10 +135,10 @@ pub struct Limits {
 }
 
 /// A commit of a bare repository.
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 pub struct Commit<'a> {
-    /// The folder of the repository. The build only reads it.
-    pub repository: &'a Path,
+    /// The git command in the repository. The build adds the checkout to it, and only reads the repository.
+    pub git: std::process::Command,
     /// The full id of the commit.
     pub id: &'a str,
 }

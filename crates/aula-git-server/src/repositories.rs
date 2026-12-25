@@ -1,12 +1,13 @@
 //! The folder of the repositories.
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::{fmt, fs, io};
 
 use url::Url;
 
-use crate::git::command;
+use crate::git::{command, command_in};
 use crate::ids::RepositoryId;
 
 /// Why a repository did not change.
@@ -83,6 +84,12 @@ impl Repositories {
             )));
         }
         Ok(())
+    }
+
+    /// The git command in the repository, with the environment and the settings of each git of the
+    /// server. `None` when there is no such repository.
+    pub fn command(&self, repository: &RepositoryId) -> Option<Command> {
+        self.find(repository).map(|folder| command_in(&folder))
     }
 
     /// The folder of the repositories.

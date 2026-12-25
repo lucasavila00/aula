@@ -1817,7 +1817,7 @@ mod tests {
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-<hash>.json\",",
-                "\"language\":\"en\",\"live\":{\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice-george/\",\"name\":\"aula-voice-<hash>.avw\",\"bytes\":20317888,\"sha256\":\"<sha256>\"},\"voices\":[\"aula/george\",\"phonon/maeve\"]},\"host\":{\"kind\":\"static\",\"version\":\"<sha256>\"}}</script>\n",
+                "\"language\":\"en\",\"live\":{\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice-george/\",\"name\":\"aula-voice-<hash>.avw\",\"bytes\":20318096,\"sha256\":\"<sha256>\"},\"voices\":[\"aula/george\",\"phonon/maeve\"]},\"host\":{\"kind\":\"static\",\"version\":\"<sha256>\"}}</script>\n",
                 "    <script data-aula-host=\"static\">check()</script>\n",
                 "    <script data-aula-voice>speak()</script>\n",
                 "    <title>The start-here</title>\n",

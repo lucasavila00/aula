@@ -8,6 +8,7 @@ import { Build } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
   buildBuilding,
+  buildBuildingPlain,
   buildFailedBuild,
   buildFailedBuildPlain,
   buildFailedWarnings,
@@ -53,4 +54,5 @@ export const StoppedBuild: Story = { args: buildStopped };
 export const NotStarted: Story = { args: buildNotStarted };
 export const Queued: Story = { args: buildQueued };
 export const Building: Story = { args: buildBuilding };
+export const BuildingPlain: Story = { args: buildBuildingPlain };
 export const LongNames: Story = { args: buildLongNames };

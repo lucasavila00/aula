@@ -458,11 +458,14 @@ pub async fn retry(app: WebApp, request: Request, body: RetryBuild) -> Result<Re
         };
         failure(StatusCode::CONFLICT, message)
     })?;
-    // The page of a build does not reload: it opens when the build is ended.
-    let build = builds::ended(server, &next).await?;
+    // The build runs now. Each page loads again until it ends.
+    if let Some(back) = back {
+        return Ok(redirect(back));
+    }
+    let build = server.build(&next).await?.ok_or_else(|| missing("not found"))?;
     let n = f64::from(u32::try_from(build.n)?);
     let path = BuildPath { address: project.address.to_string(), commit, n };
-    Ok(redirect(back.unwrap_or_else(|| aula_cloud_contract::BUILD.href(&path, &()))))
+    Ok(redirect(aula_cloud_contract::BUILD.href(&path, &())))
 }
 
 /// Closes a draft at its head. The page of the draft shows why it cannot.

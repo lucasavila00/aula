@@ -617,6 +617,19 @@ impl Install {
         (status, result.unwrap_or(json!(text)))
     }
 
+    /// The props of the page at `path`, for the person `ana`.
+    async fn props(&self, path: &str) -> Value {
+        let version = support::version();
+        let headers = [
+            ("cookie", "aula-session=ana"),
+            ("x-inertia", "true"),
+            ("x-inertia-version", version.as_str()),
+        ];
+        let url = format!("{}{path}", self.server.settings.app.url);
+        let (_, _, page) = self.get(&url, &headers).await;
+        serde_json::from_slice::<Value>(&page).unwrap()["props"].take()
+    }
+
     async fn tool(&self, name: &str, arguments: Value) -> (StatusCode, Value) {
         self.mcp("tools/call", json!({ "name": name, "arguments": arguments })).await
     }
@@ -684,7 +697,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     server.follow_lost().await.unwrap();
     assert_eq!(of(&main).await.site, built.site);
 
-    // Retry of the web app. Two at the same time start one build, and that one answers when it is ended.
+    // Retry of the web app answers while the build waits for its slot. Two at the same time start one build.
+    let slot = server.slots.clone().acquire_owned().await.unwrap();
     let mut again = json!({ "address": "finance", "commit": commit });
     let retry = || install.act("build/retry", again.clone());
     let (one, two) = tokio::join!(retry(), retry());
@@ -692,8 +706,18 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(made, (SEE, json!(format!("/projects/finance/builds/{commit}/2"))));
     let message = json!("this build cannot run again now: load its page again");
     assert_eq!((refused.0, &refused.1["props"]["message"]), (StatusCode::CONFLICT, &message));
-    // The newest build has a site: it passed.
-    assert!(of(&commit).await.site.is_some());
+    let path = format!("/projects/finance/builds/{commit}/2");
+    let props = install.props(&path).await;
+    let state = props["build"]["state"].as_str().unwrap();
+    assert!(matches!(state, "accepted" | "queued"), "{state}");
+    assert_eq!(props["retryable"], false);
+    // The commit has the build that passed before, and its page has the new one too.
+    let props = install.props(&format!("/projects/finance/commit/{commit}")).await;
+    assert_eq!(props["commit"]["check"]["state"], "passed");
+    assert_eq!(props["commit"]["builds"][0]["state"], state);
+    drop(slot);
+    assert_eq!(install.ended(&install.build(&commit, 2).await).await.0, "Passed");
+    assert_eq!(install.props(&path).await["build"]["state"], "passed");
     again["commit"] = json!("7");
     assert_eq!(install.act("build/retry", again).await.0, StatusCode::CONFLICT);
 
@@ -774,19 +798,9 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     install
         .sql("INSERT INTO people (id, subject, email) VALUES ('bruno', 'bruno', 'bruno@acme.com')")
         .await;
-    let (server, app) = (&install.server, install.server.settings.app.url.clone());
+    let server = &install.server;
     let row = |person: &str, platform: &str, kind: &str| {
         (person.to_owned(), platform.to_owned(), kind.to_owned())
-    };
-    let page = async |path: &str| {
-        let version = support::version();
-        let headers = [
-            ("cookie", "aula-session=ana"),
-            ("x-inertia", "true"),
-            ("x-inertia-version", version.as_str()),
-        ];
-        let (_, _, page) = install.get(&format!("{app}{path}"), &headers).await;
-        serde_json::from_slice::<Value>(&page).unwrap()["props"].take()
     };
     let builds = async |commit: &str| {
         let project = install.finance().await;
@@ -806,13 +820,15 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert!(server.draft_names(&project).await.unwrap().is_empty());
     assert_eq!((builds(&commit).await, install.activity().await), (0, vec![]));
     let of_commit = format!("/projects/finance/commit/{commit}");
-    not_built(&page(DRAFT).await);
-    not_built(&page(&of_commit).await);
+    not_built(&install.props(DRAFT).await);
+    not_built(&install.props(&of_commit).await);
     let (_, listed) = install.tool("list", json!({})).await;
     let first = format!("not built: retry the build finance@{commit}/1");
     assert!(listed.to_string().contains(&first), "{listed}");
 
     // The push, the start and two clicks of Ana at the same time make one build. It is of who made it.
+    // The page of the draft and of the commit show it while it runs.
+    let slot = server.slots.clone().acquire_owned().await.unwrap();
     let again = json!({ "address": "finance", "commit": commit, "back": DRAFT });
     let click = || install.act("build/retry", again.clone());
     let (one, two) = tokio::join!(click(), click());
@@ -821,6 +837,10 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert_eq!(statuses, [StatusCode::SEE_OTHER, StatusCode::CONFLICT]);
     let shown = if one.0 == StatusCode::SEE_OTHER { one.1 } else { two.1 };
     assert_eq!(shown, json!(DRAFT));
+    assert_eq!(install.props(DRAFT).await["check"]["state"], "building");
+    assert_eq!(install.props(&of_commit).await["commit"]["check"]["state"], "building");
+    drop(slot);
+    assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Passed");
     install.pushed("bruno", &commit).await.unwrap();
     server.follow_lost().await.unwrap();
     assert_eq!(builds(&commit).await, 1);
@@ -829,7 +849,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     let by = "SELECT pushed_by FROM builds";
     let by: String = sqlx::query_scalar(by).fetch_one(&server.database).await.unwrap();
     assert_eq!(by, "ana");
-    let draft = page(DRAFT).await;
+    let draft = install.props(DRAFT).await;
     assert_eq!((&draft["name"], &draft["check"]["state"]), (&json!("One"), &json!("passed")));
 
     // The same for a publish. The tool retry makes the build of main.
@@ -842,7 +862,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     let main = install.project().await.refs.main().unwrap().to_string();
     assert_eq!((builds(&main).await, install.activity().await), (0, activity.clone()));
     assert!(server.links_of(&project).await.unwrap().is_empty());
-    not_built(&page("/projects/finance/history/1").await);
+    not_built(&install.props("/projects/finance/history/1").await);
     let retry = json!({ "build": format!("finance@{main}/1") });
     // The build of the draft is not there: its Retry comes first.
     install.sql("UPDATE builds SET state = 'stopped'").await;
@@ -862,7 +882,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     activity.push(row("ana", "mcp", "buildRetried"));
     assert_eq!(install.activity().await, activity);
     assert!(server.links_of(&project).await.unwrap()["one"].starts_with("/v/"));
-    assert_eq!(page("/projects/finance/history/1").await["check"]["state"], "passed");
+    assert_eq!(install.props("/projects/finance/history/1").await["check"]["state"], "passed");
 
     // With no click, the start makes the two builds. The persons are those of git.
     install.sql("DELETE FROM builds; DELETE FROM drafts; DELETE FROM activity").await;
