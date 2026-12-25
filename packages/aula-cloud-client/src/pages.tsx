@@ -94,6 +94,7 @@ import {
 import { Annotations, DraftErrors } from "./annotations.tsx";
 import { BuildReport } from "./build-report.tsx";
 import { DoneBy, Person } from "./done-by.tsx";
+import { QueuePaused } from "./queue-paused.tsx";
 import { BranchBuilds, BuildsList, BuildTime, QueueAndBuilds } from "./builds-table.tsx";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar } from "./top-bar.tsx";
@@ -2258,14 +2259,7 @@ export function Build({
           </StateBanner>
         </>
       )}
-      {paused != null && (
-        <StateBanner tone="alert">
-          <span className={`font-medium ${TONE_COLOR.alert}`}>
-            <DoneBy what="The queue is paused" by={paused} />
-          </span>
-          <span className="block">This build starts after a person continues the queue.</span>
-        </StateBanner>
-      )}
+      {paused != null && <QueuePaused by={paused} />}
       {(state === "stopped" || state === "refused") && (
         <NotTheCommit state={state} errors={build.errors} stoppedBy={build.stoppedBy} codeMode={codeMode} />
       )}

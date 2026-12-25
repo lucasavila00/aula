@@ -1,14 +1,14 @@
 // The lists of the builds, and the queue. In a list, a commit is one row, with its newest build.
 import type { Capabilities } from "@beff/diy";
-import { Banner, Button, Empty, LayerCard, Link, Table, Text } from "@cloudflare/kumo";
+import { Button, Empty, LayerCard, Link, Table, Text } from "@cloudflare/kumo";
 import { ClockIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react";
 import { Link as InertiaLink, navigate, useAction } from "aula-inertia/react";
 import type { ReactNode } from "react";
 
 import { BuildMenu } from "./active-build.tsx";
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
-import { DoneBy } from "./done-by.tsx";
 import { FactsLine } from "./facts-line.tsx";
+import { QueuePaused } from "./queue-paused.tsx";
 import type { BuildsProps, ListedBuild, QueuedBuild } from "./generated/contract.ts";
 import { BranchRef, BuildState, CommitRef, StateIcon, stateText, WarningCount } from "./git-parts.tsx";
 import { LocalTime } from "./local-time.tsx";
@@ -345,19 +345,7 @@ export function QueueAndBuilds({
           </span>
           <PauseButton capabilities={capabilities} paused={paused != null} />
         </div>
-        {paused != null && (
-          <Banner
-            role="status"
-            variant="alert"
-            icon={<PauseIcon size={16} aria-hidden="true" />}
-            description={
-              <>
-                <DoneBy what="Paused" by={paused} />
-                No new build starts. The builds that run continue.
-              </>
-            }
-          />
-        )}
+        {paused != null && <QueuePaused by={paused} />}
         {queue.builds.length > 0 && (
           <BuildsTable scope="all" menus>
             {queue.builds.map((queued, at) =>

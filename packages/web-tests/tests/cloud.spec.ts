@@ -2438,7 +2438,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(waits).toContainText("Queued, 1st");
     // A person pauses the queue, and continues it.
     await queue.getByRole("button", { name: "Pause", exact: true }).click();
-    await expect(queue.getByRole("status")).toContainText("Paused by alice@example.com");
+    await expect(queue.getByRole("status")).toContainText("Queue paused by alice@example.com");
     await queue.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(queue.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
     await expect(queue.getByRole("status")).toHaveCount(0);
