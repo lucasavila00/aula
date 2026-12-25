@@ -2169,7 +2169,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(about).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(signOut).toBeFocused();
-    for (let up = 0; up < 3; up += 1) await page.keyboard.press("ArrowUp");
+    for (let press = 0; press < 3; press += 1) await page.keyboard.press("ArrowUp");
     await expect(codeMode).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
