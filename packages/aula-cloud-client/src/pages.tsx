@@ -2160,10 +2160,10 @@ export function Build({
           </StateBanner>
         </>
       )}
+      {!active && build.errors != null && <CheckText>{build.errors}</CheckText>}
       {bar.codeMode && <BuildSteps key={build.id} capabilities={capabilities} build={build} active={active} />}
       {!active && (
         <>
-          {build.errors != null && <CheckText>{build.errors}</CheckText>}
           <Warnings capabilities={capabilities} build={build} warnings={warnings} />
           <section aria-label="Videos" className="flex flex-col gap-2">
             <Text variant="heading">Videos</Text>
