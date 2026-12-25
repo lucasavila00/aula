@@ -576,7 +576,9 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     // The log has the lines from before the stop, then why it ended.
     let lines = install.server.files.log(&id, 0).unwrap().0;
     let texts: Vec<_> = lines.iter().filter_map(|line| line.text.as_deref()).collect();
-    assert_eq!(texts[..2], ["the build has a place to run", &format!("commit {commit}")]);
+    // Before these two, it can say that it waits for the slot that the test had.
+    let start = ["the build has a place to run", &format!("commit {commit} One")];
+    assert!(texts.windows(2).any(|two| two == start), "{texts:?}");
     assert!(texts.iter().any(|text| text.contains("phonon/debora")), "{texts:?}");
     let last = lines.last().unwrap();
     assert_eq!(last.level, Some(aula_cloud_contract::LogLevel::Error));
@@ -661,7 +663,8 @@ async fn a_signed_in_person_reads_the_log_of_a_build_while_it_runs() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
     // It prints, and works for some seconds.
-    let code = r#"console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");
+    let code = r#"console.log("  12:3 warning[layout-tiny]: tiny text\n  14:1 error[layout-frame]: out of the frame");
+console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");
 const end = Date.now() + 4000;
 while (Date.now() < end);"#;
     install.fakes.files.insert("index.ts".to_owned(), support::video(code));
@@ -681,6 +684,12 @@ while (Date.now() < end);"#;
         let lines = log["lines"].as_array().unwrap();
         if let Some(line) = lines.iter().find(|line| line["text"] == script) {
             assert_eq!((&line["step"], &line["level"]), (&json!("aula build"), &json!(null)));
+            let level = |text: &str| {
+                let line = lines.iter().find(|line| line["text"] == text);
+                line.unwrap_or_else(|| panic!("no {text}: {lines:?}"))["level"].clone()
+            };
+            assert_eq!(level("  12:3 warning[layout-tiny]: tiny text"), "warning");
+            assert_eq!(level("  14:1 error[layout-frame]: out of the frame"), "error");
             break (log["next"].as_u64().unwrap(), lines.len());
         }
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;

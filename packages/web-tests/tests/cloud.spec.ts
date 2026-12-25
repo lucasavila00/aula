@@ -2388,11 +2388,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByText("Failed", { exact: true }).first()).toBeVisible();
     await expect(page.locator("pre").first()).toContainText("a broken chapter");
     const steps = page.getByRole("region", { name: "Steps" });
-    await expect(steps).toContainText(/npm ci, passed\s*(\d+m )?\d+s\s*aula program, passed\s*(\d+m )?\d+s/);
-    await expect(steps.getByRole("button", { name: /^aula build, failed/ })).toHaveAttribute("aria-expanded", "true");
+    await expect(steps).toContainText(/npm ci passed\s*(\d+m )?\d+s\s*aula program passed\s*(\d+m )?\d+s/);
+    await expect(steps.getByRole("button", { name: /^aula build failed/ })).toHaveAttribute("aria-expanded", "true");
     await expect(steps.getByRole("listitem").filter({ hasText: "a broken chapter" }).last()).toBeVisible();
     await expect(steps).not.toContainText("installed 1/");
-    await steps.getByRole("button", { name: /^npm ci, passed/ }).click();
+    await steps.getByRole("button", { name: /^npm ci passed/ }).click();
     await expect(steps).toContainText("installed 1/");
     await expect(steps.getByRole("link", { name: "Raw log" })).toHaveAttribute(
       "href",
@@ -3145,11 +3145,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${APP}/projects/finance/builds/${gitOk(work, "rev-parse", "HEAD")}/1`);
     const steps = page.getByRole("region", { name: "Steps" });
     await expect(steps.getByText("<b>a line of the code</b>", { exact: true })).toBeVisible({ timeout: 180_000 });
-    await expect(steps.getByRole("button", { name: /^aula build, running/ })).toBeVisible();
+    await expect(steps.getByRole("button", { name: /^aula build running/ })).toBeVisible();
     await expect(page.getByText("This build is running")).toBeVisible();
     // The build ends: the page has the last lines, and no step runs.
     await expect(page.getByText("This build is running")).toHaveCount(0, { timeout: 180_000 });
-    await steps.getByRole("button", { name: /^aula mix, passed/ }).click();
+    await steps.getByRole("button", { name: /^aula mix passed/ }).click();
     await expect(steps).toContainText(/aula mix: \d+ files/);
     await page.goto(`${APP}/projects/finance/drafts/frank/log`);
     await page.getByRole("button", { name: /^More about/ }).click();
