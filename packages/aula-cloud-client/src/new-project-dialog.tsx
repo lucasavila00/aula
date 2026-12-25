@@ -2,7 +2,7 @@
 // follows the name, and Edit opens it as a field. The server checks both: each refusal shows at its
 // field. After the creation, the page of the project opens, with the focus on its title.
 import type { Capabilities } from "@beff/diy";
-import { LayerDialog } from "@cloudflare/kumo";
+import { Button, LayerDialog } from "@cloudflare/kumo";
 import { useAction } from "aula-inertia/react";
 import { type FormEvent, useId, useRef, useState } from "react";
 
@@ -108,15 +108,15 @@ export function NewProjectDialog({
                   {address}
                 </span>
                 {name.trim() !== "" && (
-                  <button
-                    type="button"
-                    className="cursor-pointer border-0 bg-transparent p-0 font-medium text-accent hover:underline"
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     aria-label="Edit the address"
                     disabled={create.pending}
                     onClick={() => setTyped(address)}
                   >
                     Edit
-                  </button>
+                  </Button>
                 )}
               </p>
             ) : (

@@ -1,6 +1,6 @@
 // The About dialog of the top bar, Kumo's `LayerDialog`: the version of the app, the commit that it
 // was built from with its link, and a button that copies both for a bug report. The top bar opens and closes it.
-import { LayerDialog, Link } from "@cloudflare/kumo";
+import { LayerDialog, Link, Text } from "@cloudflare/kumo";
 import { useState } from "react";
 
 import type { TopBarAbout } from "./generated/contract.ts";
@@ -31,12 +31,12 @@ export function AboutDialog({ about, open, onOpenChange, onCopy }: AboutDialogPr
           <p className="m-0">
             {name} {version}
           </p>
-          <p className="m-0 text-kumo-subtle">
+          <Text variant="secondary">
             commit{" "}
             <Link href={commit.href} target="_blank" rel="noreferrer" className="font-code">
               {commit.hash.slice(0, 7)}
             </Link>
-          </p>
+          </Text>
         </LayerDialog.Body>
         <LayerDialog.Actions dismissLabel="Close">
           <LayerDialog.Action

@@ -1,26 +1,18 @@
 // The one look of what a person wrote: a comment on a video, and a message of a thread. The text is first. The
 // person and the day are below it, small and grey. The actions are icons at the end of the row.
 import { Button } from "@cloudflare/kumo";
-import { Icon } from "aula-ui/icon";
-import type { IconName } from "aula-ui/icon-html";
-import { SURFACE } from "aula-ui/surface";
+import type { Icon } from "@phosphor-icons/react";
 import type { MouseEvent, ReactNode } from "react";
 
 import type { Message } from "./generated/contract.ts";
 import { day, shortTime } from "./page-texts.ts";
 import { CodeId } from "./videos.tsx";
 
-/** A list of messages in a box, and one item of it. */
-export const LIST = `m-0 flex list-none flex-col overflow-hidden rounded-lg p-0 ${SURFACE}`;
+/** One item of a list of messages. */
 export const ITEM = "border-b border-kumo-hairline last:border-b-0";
 
 /** The box with a line at its left, below a comment: its answers, or the sentence that it is about. */
 export const BELOW = "border-l-2 border-kumo-hairline pl-3";
-
-/** The heading of a part of a list: a chapter, or a deleted video. */
-export function ListHeading({ children }: { readonly children: ReactNode }) {
-  return <h3 className="m-0 text-[13px] leading-5 font-medium text-kumo-subtle wrap-anywhere">{children}</h3>;
-}
 
 /** The quiet line: the person and the day, then what the message did. A long email is cut, so the day stays beside
  * it. */
@@ -90,11 +82,11 @@ export function MessageText({
 
 /** A quiet action of a message: an icon, with its name for a screen reader and in a tooltip. */
 export function MessageAction({
-  icon,
+  icon: Glyph,
   name,
   onClick,
 }: {
-  readonly icon: IconName;
+  readonly icon: Icon;
   readonly name: string;
   readonly onClick: (event: MouseEvent<HTMLElement>) => void;
 }) {
@@ -103,7 +95,7 @@ export function MessageAction({
       variant="ghost"
       shape="square"
       title={name}
-      icon={<Icon name={icon} className="size-4" />}
+      icon={<Glyph aria-hidden="true" size={16} />}
       className="size-8 text-kumo-subtle hover:text-kumo-default pointer-coarse:size-10"
       onClick={onClick}
     />

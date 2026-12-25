@@ -1,5 +1,5 @@
 // The fields of the dialog New project and of the tab Settings: the name and the address of a project.
-import { Input } from "@cloudflare/kumo";
+import { Input, Text } from "@cloudflare/kumo";
 import type { Ref } from "react";
 
 import { cloudApp } from "./app.ts";
@@ -80,7 +80,11 @@ export function AddressField({
         {...(error == null ? {} : { error })}
       />
       {/* Kumo shows the error in the place of the description. */}
-      {error != null && <p className="m-0 text-[13px] leading-5 text-kumo-subtle">{link}</p>}
+      {error != null && (
+        <Text variant="secondary" size="sm">
+          {link}
+        </Text>
+      )}
     </div>
   );
 }

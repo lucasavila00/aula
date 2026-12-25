@@ -1,8 +1,8 @@
 // The comments on the published videos: the list below a published video, and the comments of the deleted videos. The
 // closed ones are in closed-comments.tsx, and the comments of a draft are in draft-comments.tsx.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Empty } from "@cloudflare/kumo";
-import { Icon } from "aula-ui/icon";
+import { Badge, Empty, LayerCard, Text } from "@cloudflare/kumo";
+import { CheckIcon, PlayIcon } from "@phosphor-icons/react";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
 import { useState } from "react";
@@ -11,7 +11,7 @@ import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities
 import type { ClosedComments, Comment, OpenComment, VideoProps, VideoSentence } from "./generated/contract.ts";
 import { placeOf, startOf } from "./clock.ts";
 import { ClosedRow, CommentsHead, useClosedList } from "./closed-comments.tsx";
-import { ITEM, LIST, ListHeading, MessageAction, MessageText } from "./message.tsx";
+import { ITEM, MessageAction, MessageText } from "./message.tsx";
 import { oldSentence, plural } from "./page-texts.ts";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { commentPrompt } from "./prompts.ts";
@@ -128,7 +128,7 @@ export function VideoComments({
               prompt={commentPrompt({ address }, comment, comment.place == null ? "gone" : "in the video")}
             />
             <MessageAction
-              icon="check"
+              icon={CheckIcon}
               name="Close"
               onClick={() => {
                 forget();
@@ -156,26 +156,28 @@ export function VideoComments({
         )}
         {lost.length > 0 && (
           <div className="flex flex-col gap-2">
-            <ListHeading>
+            <Text variant="secondary" size="sm" bold as="h3">
               <span className="text-kumo-warning">
                 {lost.length === 1 ? "Lost its sentence" : "Lost their sentences"}
               </span>
-            </ListHeading>
-            <ul className={LIST}>
+            </Text>
+            <LayerCard render={<ul />}>
               {lost.map((comment) => (
                 <li key={comment.id} className={`py-3 pr-4 pl-15 upto640:pl-4 ${ITEM}`}>
                   {row(comment)}
                 </li>
               ))}
-            </ul>
+            </LayerCard>
           </div>
         )}
         {byChapter(sentences, comments).map((said) => {
           const chapter = said[0]?.at;
           return (
-            <div key={chapter?.chapter} className="flex flex-col gap-2">
-              <ListHeading>{`Chapter ${String(chapter?.chapterNumber)} · ${String(chapter?.title)}`}</ListHeading>
-              <ul className={LIST}>
+            <div key={chapter?.chapter} className="flex flex-col gap-2 wrap-anywhere">
+              <Text variant="secondary" size="sm" bold as="h3">
+                {`Chapter ${String(chapter?.chapterNumber)} · ${String(chapter?.title)}`}
+              </Text>
+              <LayerCard render={<ul />}>
                 {said.map(({ at, comments: own }) => (
                   <li key={at.number} className={`flex py-3 pr-4 ${ITEM}`}>
                     <button
@@ -184,7 +186,7 @@ export function VideoComments({
                       className="-my-3 flex w-15 flex-none cursor-pointer items-start border-0 bg-transparent py-3 pl-4 text-left text-accent tabular-nums hover:underline focus-visible:-outline-offset-4"
                       onClick={(event) => go(event, at)}
                     >
-                      {startOf(at, narrator) ?? <Icon name="play" className="my-0.5" />}
+                      {startOf(at, narrator) ?? <PlayIcon aria-hidden="true" size={16} className="my-0.5" />}
                     </button>
                     <ul className="m-0 flex min-w-0 flex-1 list-none flex-col gap-4 p-0">
                       {own.map((comment) => (
@@ -193,12 +195,12 @@ export function VideoComments({
                     </ul>
                   </li>
                 ))}
-              </ul>
+              </LayerCard>
             </div>
           );
         })}
         {list.items.length > 0 && (
-          <ul className={LIST}>
+          <LayerCard render={<ul />}>
             {list.items.map((comment) => (
               <li key={comment.id} className={`px-4 py-3 ${ITEM}`}>
                 <ClosedRow
@@ -210,7 +212,7 @@ export function VideoComments({
                 />
               </li>
             ))}
-          </ul>
+          </LayerCard>
         )}
         {list.controls}
       </div>
@@ -245,9 +247,11 @@ export function DeletedVideoComments({
         <section aria-label="Comments on deleted videos" className="flex max-w-[880px] flex-col gap-5">
           <CommentsHead of="deleted videos" count={comments.length} closed={list.button} />
           {[...Map.groupBy(comments, ({ video }) => video)].map(([video, own]) => (
-            <div key={video} className="flex flex-col gap-2">
-              <ListHeading>{video}</ListHeading>
-              <ul className={LIST}>
+            <div key={video} className="flex flex-col gap-2 wrap-anywhere">
+              <Text variant="secondary" size="sm" bold as="h3">
+                {video}
+              </Text>
+              <LayerCard render={<ul />}>
                 {own.map((comment) => (
                   <li key={comment.id} className={`px-4 py-3 ${ITEM}`}>
                     <MessageText
@@ -256,16 +260,16 @@ export function DeletedVideoComments({
                       id={idIn(codeMode, comment)}
                       below={oldSentence(comment)}
                       actions={
-                        archived ? null : <MessageAction icon="check" name="Close" onClick={() => close(comment)} />
+                        archived ? null : <MessageAction icon={CheckIcon} name="Close" onClick={() => close(comment)} />
                       }
                     />
                   </li>
                 ))}
-              </ul>
+              </LayerCard>
             </div>
           ))}
           {list.items.length > 0 && (
-            <ul className={LIST}>
+            <LayerCard render={<ul />}>
               {list.items.map((comment) => (
                 <li key={comment.id} className={`px-4 py-3 ${ITEM}`}>
                   <ClosedRow
@@ -277,7 +281,7 @@ export function DeletedVideoComments({
                   />
                 </li>
               ))}
-            </ul>
+            </LayerCard>
           )}
           {list.controls}
         </section>
