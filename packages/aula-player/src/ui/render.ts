@@ -34,11 +34,7 @@ export interface UiDom {
   /** The player's own context menu, and its one item: "Info". */
   context: HTMLElement;
   contextInfo: HTMLButtonElement;
-  /** The toast of a voice that did not load, the "Cancel" of the load of a voice, and the "Use
-   * aula-voice" of a slow voice. */
   toast: HTMLElement;
-  cancel: HTMLButtonElement;
-  slow: HTMLButtonElement;
 }
 
 /** The element `selector` in `root`, of the kind `kind`; a missing element is an error. The one
@@ -70,9 +66,7 @@ export function uiDom(root: ParentNode): UiDom {
     settings: find(player, ".controls .settings-button", HTMLButtonElement),
     context,
     contextInfo: find(context, "[role=menuitem]", HTMLButtonElement),
-    toast: find(player, ".voice-toast", HTMLElement),
-    cancel: find(player, ".voice-cancel", HTMLButtonElement),
-    slow: find(player, ".voice-slow", HTMLButtonElement),
+    toast: find(player, ".toast", HTMLElement),
   };
 }
 
@@ -172,12 +166,6 @@ export function listen(dom: UiDom, send: (event: UiEvent) => void, now: () => nu
     event.preventDefault();
     send({ type: "context closed" });
   });
-  dom.cancel.addEventListener("click", () => {
-    send({ type: "cancel click" });
-  });
-  dom.slow.addEventListener("click", () => {
-    send({ type: "slow click" });
-  });
 }
 
 /** The events of the controls over the picture (#1039): the pointers, the clicks and the taps, the
@@ -203,9 +191,7 @@ function listenControls(dom: UiDom, send: (event: UiEvent) => void, now: () => n
   dom.bar.addEventListener("pointerleave", (event) => {
     if (inputOf(event) === "mouse") send({ type: "bar hover", over: false });
   });
-  // A click on a button of the picture ("Cancel" of the load of a voice) is that button's own.
-  dom.stage.addEventListener("click", (event) => {
-    if (event.target instanceof Element && event.target.closest("button") != null) return;
+  dom.stage.addEventListener("click", () => {
     send({ type: "stage click", at: now() });
   });
   dom.seek.addEventListener("pointerdown", () => {

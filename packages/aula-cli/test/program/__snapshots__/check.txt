@@ -72,7 +72,7 @@ held-picture/held.ts
   13:5 warning[test-clock]: the move runs 1.1 s, 1.0 s in Manim
 held-picture: 0 errors, 3 warnings, 0 open moves, 0 notes
 voice-language/index.ts
-  6:16 error[voice-language]: AulaVideo: theme.narration.narrator: "phonon/debora" cannot speak a en video
+  6:16 error[voice-language]: AulaVideo: theme.narration.narrator: "aula/dora-pt" cannot speak a en video
        fix: give a voice of en: "aula/george", "phonon/zoey", "phonon/juniper", "phonon/everly", "phonon/harper", "phonon/hadley", "phonon/delia", "phonon/easton", "phonon/micah", "phonon/trevor", "phonon/russell", "phonon/preston", "phonon/miles", "phonon/maeve", "phonon/freya", "phonon/pippa", "phonon/elodie-rose", "phonon/imogen", "phonon/lottie", "phonon/alfie", "phonon/hugh", "phonon/edwin", "phonon/spencer", "phonon/toby", "phonon/teddy", "phonon/bryony"
 voice-language: 1 error, 0 warnings, 0 open moves, 0 notes
 bad-font/index.ts

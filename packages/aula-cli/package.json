@@ -52,7 +52,6 @@
     "aula-voice": "workspace:*",
     "esbuild-wasm": "^0.28.2",
     "path-browserify": "^1.0.1",
-    "phonon-tts": "0.8.5",
     "typescript": "6.0.3"
   }
 }

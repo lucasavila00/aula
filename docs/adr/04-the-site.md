@@ -12,6 +12,6 @@ Each video bundle of a dynamic site contains a manifest, code and imported media
 
 ## What depends on the host
 
-- A page whose browser speaks needs cross-origin isolation. A static host cannot send its headers, so the service worker of the site adds them. [A prebuilt site](64-a-player-is-dynamic-or-prebuilt.md) needs no isolation.
+- A page needs no special header: any static host can serve a site.
 - `aula build` [checks the publication](10-the-command-catches-the-browser-reports.md). Its base path and copies of [CDN files](38-asset-host.md) depend on the target host.
 - A host can request metadata and thumbnail PNGs alongside the site. These are separate outputs of the [build contract](36-cloud-v1-build-contract.md). aula-cloud keeps results for each [build](39-cloud-build-states.md) and makes the narration before playback.

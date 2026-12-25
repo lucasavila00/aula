@@ -29,15 +29,12 @@ export async function hostPage(player: string, paths: HostPaths): Promise<{ list
   for (const video of list.series.flatMap((series) => series.videos))
     video.bundle = paths.bundles[video.id] ?? "/nowhere/";
   for (const file of list.hosted) file.url = `${paths.hosted}${file.url.replace(/^aula-cdn\//, "")}`;
-  // The weight file and the voices of the site of the fixtures.
+  // The weight file of the site of the fixtures.
   const site = await readFile(join(FIXTURES_SITE, "index.html"), "utf8");
   const data: unknown = JSON.parse(
     /<script id="aula-page" type="application\/json">(.*?)<\/script>/.exec(site)?.[1] ?? "{}",
   );
-  const { weights, voices }: Pick<NonNullable<PageData["live"]>, "weights"> & { voices: string[] } = Reflect.get(
-    Object(data),
-    "live",
-  );
+  const live: NonNullable<PageData["live"]> = Reflect.get(Object(data), "live");
   const html = await playerPage(player, {
     title: "Finance",
     video: "two-columns",
@@ -46,11 +43,7 @@ export async function hostPage(player: string, paths: HostPaths): Promise<{ list
     data: {
       list: paths.list,
       language: "en",
-      live: {
-        weightsUrl: `${paths.hosted}${weights.url.replace(/^aula-cdn\//, "")}`,
-        weights: { host: weights.host, name: weights.name, bytes: weights.bytes, sha256: weights.sha256 },
-        voices,
-      },
+      live: { ...live, url: `${paths.hosted}${live.url.replace(/^aula-cdn\//, "")}` },
     },
   });
   expect(html).not.toContain("{{aula:");

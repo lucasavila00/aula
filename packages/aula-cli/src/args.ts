@@ -70,11 +70,6 @@ export const OPTIONS = {
     choices: ["30", "60"],
     about: "the frame rate of the exported video (default: 60)",
   },
-  "--voice": {
-    value: "<voice>",
-    about:
-      "the voice of the run: aula/<name> or phonon/<name> (default: the initial narrator, theme.narration.narrator)",
-  },
   "--host-url": {
     value: "<url>",
     about: "export: for a host, the base URL that gives the speech and keeps the chapter videos",
@@ -85,7 +80,7 @@ export const OPTIONS = {
   },
   "--copy-cdn": {
     about:
-      "put the voice files and the music stems that the page uses in aula-cdn/ of the site, so it needs no host of aula (default: the page loads them from aula's CDN)",
+      "put the voice file and the music stems that the page uses in aula-cdn/ of the site, so it needs no host of aula (default: the page loads them from aula's CDN)",
   },
   "--prebuilt": {
     about:
@@ -158,7 +153,7 @@ export const COMMANDS = {
   },
   export: {
     arguments: [{ name: "<file.mp4>", about: "the video file to write" }],
-    options: ["--video", "--captions", "--resolution", "--fps", "--voice", "--host-url"],
+    options: ["--video", "--captions", "--resolution", "--fps", "--host-url"],
     summary: "The video file to send to a person, never a check: narrated in this run.",
     description:
       "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline or preview. A person who cannot open an address of this machine (Claude chat, a cloud session) watches this file. It needs one video: on a series, give --video <id>.",

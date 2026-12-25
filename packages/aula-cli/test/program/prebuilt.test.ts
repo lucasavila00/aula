@@ -165,10 +165,6 @@ test(
   { tags: ["program"], timeout: 240_000 },
   async () => {
     await using made = await narrating();
-    await fs.writeFile(
-      path.join(made.cwd, "theme.ts"),
-      'export default { narration: { narrator: "phonon/maeve" } };\n',
-    );
     // Two chapters show one picture.
     const picture = await fs.readFile(path.join(ROOT, "fixtures/image-scene/pictures/photo.png"));
     await fs.writeFile(path.join(made.cwd, "photo.png"), picture);
@@ -194,8 +190,7 @@ test(
     );
     const site = path.join(made.out, "site");
     const copied = await made.run("build", site, "--copy-cdn", "--prebuilt");
-    // The Phonon library writes lines of its own to stderr.
-    expect([copied.code, copied.stderr]).toEqual([0, expect.stringMatching(/^(\[phonon\] .*\n)*$/)]);
+    expect([copied.code, copied.stderr]).toEqual([0, ""]);
     // The site has the picture of the two chapters one time.
     const saved = [...copied.files].filter(([file]) => file.startsWith(MIX)).map(([, bytes]) => bytes);
     const shared = saved.filter((bytes) => bytes.equals(picture));

@@ -28,7 +28,7 @@ async function clockCodes(project: ResolvedVideo): Promise<(string | null | unde
   const text = readChapter(project, 1, {}).value;
   if (text == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(tested, narrationScript(tested, project, [text])[1] ?? [], "en");
-  return renderChapter(project, 1, { voice: "aula/george", narration, lint: true }).diagnostics.map((d) => d.code);
+  return renderChapter(project, 1, { narration, lint: true }).diagnostics.map((d) => d.code);
 }
 
 test("a video turns off slow-move of the repository theme with its rules; the same chapter without it warns", async () => {

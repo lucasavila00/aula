@@ -75,7 +75,7 @@ done
 for part in "Crate: v8 " "--- v8-LICENSE.txt ---" "--- icu-LICENSE.txt ---"; do
   grep -F -- "$part" "$licenses/rust-program-LICENSES.txt" > /dev/null
 done
-for inlined in esbuild-wasm mathjax-full phonon-tts; do
+for inlined in esbuild-wasm mathjax-full; do
   grep -Fx "Package: $inlined" "$licenses/npm-packages-LICENSES.txt" > /dev/null
 done
 if [[ "$system" = linux-* ]]; then

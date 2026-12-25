@@ -26,7 +26,7 @@ import {
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { EsbuildCapability } from "aula-project";
 import type { SiteCapability } from "aula-project/program";
-import { type NarratorCapability, type Narrators, type PhononCapability } from "aula-voice";
+import type { NarratorCapability, Narrators } from "aula-voice";
 import { assetCache, type FsCapability, hostedBytes, hostedFiles } from "aula-voice/program";
 
 import { commandLine, type Args } from "../args.ts";
@@ -72,7 +72,6 @@ type HostCapability =
   | HttpCapability
   | LogCapability
   | NarratorCapability
-  | PhononCapability
   | EsbuildCapability
   | RepositoryModulesCapability
   | RunStorageCapability
@@ -134,12 +133,6 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     },
     hostedFiles: (files) => hostedFiles(capabilities, cache, files),
     http,
-    phonon: async () => {
-      const runtime = await import("phonon-tts/raw");
-      // scripts/build-bare.ts puts the one-thread build here.
-      await runtime.default({ module_or_path: await own.wasm(new URL("phonon_tts_simd_bg.wasm", import.meta.url)) });
-      return runtime;
-    },
     ffmpeg: host.ffmpeg,
     site: host.site,
     stopping: host.stopping,
@@ -170,8 +163,8 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     },
     env: { variables, temp },
     narrator: {
-      of: (voice, language) => getNarratorsMemoized().of(voice, language),
-      files: (voice, language) => getNarratorsMemoized().files(voice, language),
+      of: (language) => getNarratorsMemoized().of(language),
+      files: (language) => getNarratorsMemoized().files(language),
     },
   });
   const start = async (command: CommandName, given: Args): Promise<number> => {

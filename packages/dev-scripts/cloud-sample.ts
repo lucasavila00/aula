@@ -2,7 +2,7 @@
 // and prints their links. Run it after `docker compose up`, in a clone of this repository. It needs Node 26 and git,
 // and no `pnpm install`.
 //
-// The sample is fixtures/first-video two times, with a voice of Phonon and with the voice of aula, in one draft
+// The sample is fixtures/first-video two times, with a voice of the speech server and with the voice of aula, in one draft
 // of the repository `aula-sample`. A second run makes no second sample: it prints the links of the one that is
 // there.
 //
@@ -23,7 +23,7 @@ const REPOSITORY = "aula-sample";
 const BRANCH = "sample";
 /** The videos of the sample. The id is also the folder. */
 const VIDEOS = [
-  { id: "first-video-hugh", title: "First video: Hugh of Phonon", voice: "phonon/hugh" },
+  { id: "first-video-hugh", title: "First video: Hugh of the speech server", voice: "phonon/hugh" },
   { id: "first-video-george", title: "First video: George of aula", voice: "aula/george" },
 ];
 const ALICE = { username: "alice", password: "alice", email: "alice@example.com" };

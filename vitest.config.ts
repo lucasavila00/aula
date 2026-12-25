@@ -53,7 +53,6 @@ const NARRATION_TESTS = [
   "packages/dev-scripts/test/estimate-rate.test.ts",
   "packages/dev-scripts/test/music-level.test.ts",
   "packages/dev-scripts/test/true-peak.test.ts",
-  "packages/dev-scripts/test/phonon.test.ts",
   "packages/dev-scripts/test/sound-margins.test.ts",
 ];
 const EXCLUDE = ["**/node_modules/**", "packages/web-tests/**", "**/dist/**", "**/.claude/**"];

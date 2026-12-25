@@ -1,4 +1,4 @@
-//! The voices in the isolate give the bytes that they give in Node.
+//! The voice in the isolate gives the bytes that it gives in Node.
 
 mod support;
 
@@ -24,7 +24,7 @@ fn read_folder(folder: &Path) -> BTreeMap<String, Vec<u8>> {
 }
 
 #[test]
-fn the_voices_speak_as_in_node() {
+fn the_voice_speaks_as_in_node() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("speech");
     let _ = fs::remove_dir_all(&out);
@@ -50,7 +50,7 @@ fn the_voices_speak_as_in_node() {
     assert_eq!(code, 0, "{}", output.stderr.borrow());
 
     let (isolate, node) = (read_folder(&out.join("isolate")), read_folder(&out.join("node")));
-    assert_eq!(node.len(), 4);
+    assert_eq!(node.len(), 2);
     assert_eq!(isolate.keys().collect::<Vec<_>>(), node.keys().collect::<Vec<_>>());
     for (name, bytes) in &node {
         assert!(isolate[name] == *bytes, "{name} is not the file of Node");

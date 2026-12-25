@@ -20,7 +20,7 @@
 
 import { MODE_FRAME } from "aula-engine/contract";
 
-import { RELOAD_MARK } from "../isolation/register.ts";
+import { RELOAD_MARK } from "../reload-mark.ts";
 import { SETTINGS } from "../settings.ts";
 import { UI_CATALOGS, uiStrings, type UiStrings } from "../ui-catalog/index.ts";
 
@@ -29,11 +29,6 @@ const TAGS = Object.keys(UI_CATALOGS);
 
 /** `text` as HTML text. */
 const escapeHtml = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-/** The string `pick(strings)` of each language, by its tag: an inline script picks the one of the
- * page's `lang`. */
-export const byLanguage = (pick: (strings: UiStrings) => string): Record<string, string> =>
-  Object.fromEntries(TAGS.map((tag) => [tag, pick(uiStrings(tag))]));
 
 /** The string `pick(strings)` of each language, each in a span of its `lang`. */
 export const spans = (pick: (strings: UiStrings) => string): string =>

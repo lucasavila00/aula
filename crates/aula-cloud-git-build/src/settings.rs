@@ -66,7 +66,7 @@ pub struct Settings {
     pub repositories: PathBuf,
     /// The volume of what only the builds use, and can make again: the speech and the aula programs.
     pub builds: PathBuf,
-    /// The URL of the server that speaks the voices of Phonon (<https://github.com/lucasavila00/phonon-native-en>).
+    /// The URL of the speech server: it speaks each voice that is not of aula (`docs/contracts/voices.md`).
     pub speech: Url,
     /// The limits of the builds.
     pub limits: Limits,

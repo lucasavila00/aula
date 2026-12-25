@@ -164,7 +164,7 @@ async fn a_killed_server_loses_no_build() {
     let index = install.fakes.files.insert("index.ts".to_owned(), video(SLOW)).unwrap();
     let first = install.push().await;
     install.fakes.files.insert("index.ts".to_owned(), index);
-    install.narrator("phonon/debora");
+    install.narrator("aula/dora-pt");
     let second = install.push().await;
     install.fakes.files.insert("more.txt".to_owned(), String::new());
     let third = install.push().await;
@@ -356,7 +356,7 @@ async fn the_builds_start_in_the_order_of_their_places() {
     let mut install = Install::new(4).await;
     install.occupy().await;
     // Each build fails at once.
-    install.narrator("phonon/debora");
+    install.narrator("aula/dora-pt");
     let mut commits = Vec::new();
     for at in 0..3 {
         install.fakes.files.insert("push.txt".to_owned(), at.to_string());
@@ -470,7 +470,7 @@ async fn a_person_stops_and_restarts_a_build() {
 
     // It fails at once.
     install.fakes.files.insert("index.ts".to_owned(), index);
-    install.narrator("phonon/debora");
+    install.narrator("aula/dora-pt");
     let last = install.push().await;
 
     // A restart stops the build that runs, and its next build is the last one of the queue.

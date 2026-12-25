@@ -1,7 +1,7 @@
 import type { NarrationLanguage } from "@beff/aula";
 import { expect, test } from "vitest";
 
-import { CATALOG, pageVoices } from "./fixtures/catalog.ts";
+import { CATALOG, spokenBy } from "./fixtures/catalog.ts";
 
 import {
   type Choice,
@@ -50,16 +50,16 @@ const readIn = <T>(
   language: NarrationLanguage,
 ): { value: Choice<T>; kept: boolean } => {
   const store = memory({ [setting.key]: text });
-  const value = readSetting(store, setting, pageVoices(language));
+  const value = readSetting(store, setting, spokenBy(language));
   return { value, kept: store.entries.has(setting.key) };
 };
 
 /** `readIn` on an English repository. */
 const read = <T>(setting: Setting<T>, text: string): { value: Choice<T>; kept: boolean } => readIn(setting, text, "en");
 
-test("the narrator parser takes each voice of the site in the language of the repository (PageData.voices), and ignores the fields that it does not know", () => {
+test("the narrator parser takes each prebuilt voice of the video, and ignores the fields that it does not know", () => {
   for (const language of LANGUAGES)
-    for (const narrator of pageVoices(language))
+    for (const narrator of spokenBy(language))
       expect(readIn(SETTINGS.narrator, JSON.stringify({ narrator }), language)).toEqual({
         value: viewer(narrator),
         kept: true,
@@ -83,7 +83,7 @@ test("a narrator value that does not parse here, or an id that is not a voice of
 test("a kept voice that does not speak the language of the repository is the video's value, and its key stays (#1528)", () => {
   // The site of another language on the same origin kept it.
   for (const language of LANGUAGES)
-    for (const narrator of CATALOG.voices.map((voice) => voice.id).filter((id) => !pageVoices(language).includes(id))) {
+    for (const narrator of CATALOG.voices.map((voice) => voice.id).filter((id) => !spokenBy(language).includes(id))) {
       const text = JSON.stringify({ narrator });
       expect({ language, ...readIn(SETTINGS.narrator, text, language) }).toEqual({
         language,
@@ -115,15 +115,15 @@ test("each setting has one key on every site of the origin, and a page of anothe
   keepChoice(origin, "pauses", picked.pauses);
   keepChoice(origin, "mix", picked.mix);
   keepChoice(origin, "mode", picked.mode);
-  expect(readSettings(origin, pageVoices("en"))).toEqual(picked);
+  expect(readSettings(origin, spokenBy("en"))).toEqual(picked);
   expect([...origin.entries.keys()].toSorted()).toEqual(
     Object.values(SETTINGS)
       .map((setting) => setting.key)
       .toSorted(),
   );
   expect(origin.getItem("aula.speed")).toBe('{"speed":1.5}');
-  expect(readSettings(origin, pageVoices("pt-br"))).toEqual({ ...picked, narrator: VIDEO });
-  expect(readSettings(origin, pageVoices("en")).narrator).toEqual(picked.narrator);
+  expect(readSettings(origin, spokenBy("pt-br"))).toEqual({ ...picked, narrator: VIDEO });
+  expect(readSettings(origin, spokenBy("en")).narrator).toEqual(picked.narrator);
   // The reset removes the key.
   keepChoice(origin, "speed", VIDEO);
   expect(origin.getItem("aula.speed")).toBeNull();
@@ -216,7 +216,7 @@ test("a pauses or mix value that does not parse here, or with a pause or a time 
 
 test("a setting with no key is the video's value; a pick keeps the viewer's value, even the video's own; the reset removes the key", () => {
   const store = memory({});
-  expect(readSettings(store, pageVoices("en"))).toEqual({
+  expect(readSettings(store, spokenBy("en"))).toEqual({
     narrator: VIDEO,
     captions: VIDEO,
     captionColors: VIDEO,
@@ -229,11 +229,11 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   });
   writeSetting(store, SETTINGS.captions, viewer({ on: false, size: "medium" }));
   expect(store.getItem(SETTINGS.captions.key)).toBe('{"on":false,"size":"medium"}');
-  expect(readSetting(store, SETTINGS.captions, pageVoices("en"))).toEqual(viewer({ on: false, size: "medium" }));
+  expect(readSetting(store, SETTINGS.captions, spokenBy("en"))).toEqual(viewer({ on: false, size: "medium" }));
   // The viewer's value that is the default is still the viewer's: it holds for a video whose
   // theme gives another value.
   writeSetting(store, SETTINGS.captions, viewer({ on: true, size: "medium" }));
-  expect(readSetting(store, SETTINGS.captions, pageVoices("en"))).toEqual(viewer({ on: true, size: "medium" }));
+  expect(readSetting(store, SETTINGS.captions, spokenBy("en"))).toEqual(viewer({ on: true, size: "medium" }));
   writeSetting(store, SETTINGS.captions, VIDEO);
   expect(store.entries.has(SETTINGS.captions.key)).toBe(false);
   writeSetting(store, SETTINGS.speed, viewer(1));
@@ -246,7 +246,7 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   expect(store.getItem(SETTINGS.mode.key)).toBe('{"mode":"dark"}');
   writeSetting(store, SETTINGS.captionColors, viewer("yellow-on-dark"));
   expect(store.getItem("aula.captions.colors")).toBe('{"colors":"yellow-on-dark"}');
-  expect(readSettings(store, pageVoices("en"))).toEqual({
+  expect(readSettings(store, spokenBy("en"))).toEqual({
     narrator: viewer("phonon/hugh"),
     captions: VIDEO,
     captionColors: viewer("yellow-on-dark"),
@@ -261,7 +261,7 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   writeSetting(store, SETTINGS.pauses, viewer({ paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 }));
   expect(store.getItem(SETTINGS.pauses.key)).toBe('{"paragraphPauseSeconds":1,"sentencePauseSeconds":0.5}');
   writeSetting(store, SETTINGS.mix, viewer({ ...MIX, underVoiceLu: 30 }));
-  expect(readSetting(store, SETTINGS.mix, pageVoices("en"))).toEqual(viewer({ ...MIX, underVoiceLu: 30 }));
+  expect(readSetting(store, SETTINGS.mix, spokenBy("en"))).toEqual(viewer({ ...MIX, underVoiceLu: 30 }));
   writeSetting(store, SETTINGS.pauses, VIDEO);
   writeSetting(store, SETTINGS.mix, VIDEO);
   writeSetting(store, SETTINGS.narrator, VIDEO);
@@ -272,10 +272,10 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   expect(store.entries.size).toBe(0);
 });
 
-test("the video's value comes from the theme of the video: its narrator, its captions (with their colours) and its pauses; the speed, the volume, the mark of the spoken word and the mix, with no field in the theme, are their defaults; the mode's is the browser's mode", () => {
+test("the video's value comes from the theme of the video: its captions (with their colours) and its pauses; the speed, the volume, the mark of the spoken word and the mix, with no field in the theme, are their defaults; the mode's is the browser's mode", () => {
   const pauses = { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 };
   expect(videoValues(null, "light", CATALOG, null)).toEqual({
-    narrator: "aula/george",
+    narrator: "",
     captions: { on: true, size: "medium" },
     captionColors: "white-on-dark",
     captionWords: false,
@@ -285,15 +285,12 @@ test("the video's value comes from the theme of the video: its narrator, its cap
     mix: MIX,
     mode: "light",
   });
-  expect(videoValues(null, "light", CATALOG, null, "pt-br").narrator).toBe("aula/dora-pt");
-  expect(videoValues(null, "light", CATALOG, null, "es").narrator).toBe("aula/dora-es");
   const slow = { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 };
   const theme = {
-    narrator: "phonon/maeve",
     captions: { on: false, size: "large", colors: "yellow-on-dark" },
     pauses: slow,
   } as const;
-  expect(videoValues(theme, "dark", CATALOG, null)).toEqual({
+  expect(videoValues(theme, "dark", CATALOG, "phonon/maeve")).toEqual({
     narrator: "phonon/maeve",
     captions: { on: false, size: "large" },
     captionColors: "yellow-on-dark",

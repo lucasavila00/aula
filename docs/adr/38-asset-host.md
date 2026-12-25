@@ -64,7 +64,7 @@ The [asset tool](../../crates/aula-cdn/README.md) checks both the bucket invento
 
 1. Get the bytes from the source below and record the SHA-256 and size.
 2. Add its row to the manifest at `aula-cdn/<key>`. A new version of a file is a new row: a key never gets other bytes. Put the file in the asset cache at `<sha256>/<name>-<hash>.<ext>`: the full SHA-256, then the name of the key. For a URL or repository source, run `cargo run -p aula-cdn -- fetch` after adding the row.
-3. Name it in its registry file with `hosted("<sha256>")`. For a voice, run `node packages/dev-scripts/phonon-voices.ts`.
+3. Name it in its registry file with `hosted("<sha256>")`.
 4. Run `cargo run -p aula-cdn -- upload`. It is the only way to write to the bucket. It uploads each row that the bucket does not have, with its type and an immutable `Cache-Control`, and never changes or deletes an object. It needs the rclone remote `r2-assets` with a key of the bucket. No key is in CI, in the repository or in a doc.
 5. Run `gh workflow run hosted.yml`.
 
@@ -72,7 +72,7 @@ The [asset tool](../../crates/aula-cdn/README.md) checks both the bucket invento
 
 #### Phonon (`aula-models/phonon/`)
 
-The weights, the tokenizer and the config of Phonon 31M (English, Apache-2.0) and of Phonon 40M (Portuguese and Spanish, CC BY-NC 4.0), the file of each voice, and `voices.jsonl`, the catalogue of the voices. Each row has a Hugging Face URL that is pinned by commit. The license files and the notices are the Apache-2.0 license of Phonon 31M, `packages/dev-scripts/phonon/LICENSE-CC-BY-NC-4.0`, and the two notices `NOTICE-<hash>` and `NOTICE-CC-BY-NC-4.0-<hash>` of `packages/dev-scripts/phonon/`. A notice gives the name of its license file, so a new license file needs a new notice.
+The weights, the tokenizer and the config of Phonon 31M (English, Apache-2.0) and of Phonon 40M (Portuguese and Spanish, CC BY-NC 4.0), the file of each voice, and `voices.jsonl`, the catalogue of the voices, with their license texts and notices. No registry names them. Each row has a URL that is pinned by commit.
 
 #### The G2P models (`aula-models/g2p/`)
 

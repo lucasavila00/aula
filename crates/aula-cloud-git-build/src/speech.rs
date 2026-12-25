@@ -1,6 +1,5 @@
 //! The voices of the videos of a build (`docs/contracts/voices.md`). The program `aula narrate` speaks a voice
-//! of aula itself, and asks the server of the settings (<https://github.com/lucasavila00/phonon-native-en>) to
-//! speak a voice of Phonon.
+//! of aula itself, and asks the speech server of the settings for a WAV of each sentence of another voice.
 
 use std::future::IntoFuture as _;
 use std::net::Ipv4Addr;
@@ -32,7 +31,6 @@ pub fn check(metadata: &BuildBuilt, language: &str) -> Result<(), Finding> {
             return Err(Finding { video: Some(id.clone()), ..Finding::text(message) });
         }
         if let Some(error) = catalog::not_on_cloud(id, &video.prebuilt_voices, language) {
-            // As the check of `aula build` gives it.
             let (fix, rule) = (error.hint, error.code);
             return Err(Finding { fix, rule, ..Finding::text(error.message) });
         }

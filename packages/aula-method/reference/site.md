@@ -44,13 +44,13 @@ A page is prebuilt or dynamic:
 | Page | Where | Narrators that it offers |
 | --- | --- | --- |
 | Prebuilt | aula-cloud, and a site of `aula build --prebuilt` | Only `theme.narration.prebuiltVoices`. With one, the settings menu has no **Narrator** row. |
-| Dynamic | A site of a plain `aula build` | The voices that the browser can speak. The player ignores `prebuiltVoices`. If the site does not have the initial narrator, the player shows an error and opens Narrator for a different pick. |
+| Dynamic | A site of a plain `aula build` | None: the browser speaks with the default voice of the language. The player ignores `theme.narration.narrator` and `prebuiltVoices`, and the settings menu has no **Narrator** row. |
 
 The player has eight settings: narrator, captions, caption colours, spoken word, speed, pauses, music mix and mode. A setting has the video's value until the viewer picks another. It comes from the theme:
 
 | Setting                       | Theme field                                                     | Default                                                                                                           |
 | ----------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Narrator                      | `theme.narration.narrator`                                      | the initial voice (the default voice of the language by default: `aula/george`, `aula/dora-pt` or `aula/dora-es`) |
+| Narrator (prebuilt pages)     | `theme.narration.narrator`                                      | the default voice of the language: `aula/george`, `aula/dora-pt` or `aula/dora-es`                                |
 | Captions                      | `theme.captions` (`on`, `size`, `colors`)                       | on, medium, white on dark                                                                                         |
 | Pauses                        | `theme.narration.paragraphPauseSeconds`, `sentencePauseSeconds` | [Pauses](./narration.md#pauses)                                                                                   |
 | Mode                          | none                                                            | the browser's mode                                                                                                |
@@ -89,13 +89,10 @@ The page and the bars around the picture have the same colours for each video.
 | `aula-cdn/<key>`                                                             | A copy of a CDN file. Only with `--copy-cdn`, and not with `--prebuilt`. The path is the key of aula's CDN: `<prefix><name>-<hash>.<ext>`.                                                                                        |
 | `aula-mix/<hash>` | The saved scene and the final sound of one chapter by one voice, a picture of a scene, and the times of one video. Only with `--prebuilt`. |
 | The pages, `site-<hash>.json`, `<video>/`, `llms.txt` | Always. |
-| `isolation-<hash>.js` | The service worker of [cross-origin isolation](#cross-origin-isolation). Not with `--prebuilt`. |
 
 A `<hash>` is of the content of its file: new content has a new name, and the content of a name never changes. Only the pages and `llms.txt` have a fixed name.
 
 Files that name each other in a circle are an exception: the hash of each is of the content of all of them. New content in one gives each of them a new name.
-
-`isolation-<hash>.js` stays at the site root: a service worker controls only the pages below its own folder.
 
 The bundle of a video has these files:
 
@@ -107,7 +104,7 @@ The bundle of a video has these files:
 | `<video>/code/<name>.js-<hash>.map` | The source map of a code file. Not with `--prebuilt`. |
 | `<video>/media/<path>-<hash>.<ext>` | The files that the code of the video imports: pictures, clips and fonts. `<path>` is the path in the repository. The manifest gives the file of each path. With `--prebuilt`, only the clips and the pictures of the `embed` items. |
 
-- A bundle folder has the same bytes at every URL. Its code names no path of the site: the player gives it its packages. The site list gives the URL of each bundle folder, so a bundle can be at any path or on another host. A bundle on another host needs the CORS and `Cross-Origin-Resource-Policy: cross-origin` headers.
+- A bundle folder has the same bytes at every URL. Its code names no path of the site: the player gives it its packages. The site list gives the URL of each bundle folder, so a bundle can be at any path or on another host. A bundle on another host needs the CORS header.
 - The player reads only a manifest of its aula version. Another version is an error: make the site again with the same aula.
 
 ### A new version of a site
@@ -128,20 +125,16 @@ The host does not have to keep the files of an old version.
 
 ### A prebuilt site
 
-The browser makes no speech and mixes no music on a page of `aula build --prebuilt`. So the site has no code and no model of a voice, no G2P, no music stem and no `isolation-<hash>.js`, also with `--copy-cdn`. Its pages need no special header, and they load one time. When a sound is missing, the page shows the error screen with the name of the file. No other voice replaces it.
-
-### Cross-origin isolation
-
-A page whose browser speaks needs cross-origin isolation. A static host cannot send the headers, so a service worker (`isolation-<hash>.js`) adds them, and the page reloads once. When the page cannot be isolated, it shows an error screen and plays nothing.
+The browser makes no speech and mixes no music on a page of `aula build --prebuilt`. So the site has no code and no model of a voice, no G2P and no music stem, also with `--copy-cdn`. When a sound is missing, the page shows the error screen with the name of the file. No other voice replaces it.
 
 ## The model file
 
-The weight file of the narrator's aula voice (aula-voice, about 20 MB, Apache-2.0), the G2P of the language (about 3 MB, CC BY-SA 4.0) and the music stems are not in the site or in an npm package.
+The weight file of the voice of aula (aula-voice, about 20 MB, Apache-2.0), the G2P of the language (about 3 MB, CC BY-SA 4.0) and the music stems are not in the site or in an npm package.
 
 - `aula check`, `aula export` and `aula build --copy-cdn` download them into the asset cache ([Files](./cli.md#files)). A failed download stops the command.
 - The page of a plain `aula build` downloads them from aula's CDN.
 - A page of `aula build --prebuilt` downloads none of them.
-- `aula build --copy-cdn` copies them into `aula-cdn/<key>`: the default aula voice of the repository's language, the voices in `bundle.voices` of `aula.json` (including their aula voices), the files of the G2P of the language, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the command. With `--prebuilt`, it copies none of them.
+- `aula build --copy-cdn` copies them into `aula-cdn/<key>`: the voice of aula for the repository's language, the files of the G2P of the language, and the stems of the videos. With `--prebuilt`, it copies none of them.
 - The page keeps each file in Cache Storage and checks its SHA-256. A page that is not a secure context (http on a LAN address) has no Cache Storage and does not check the SHA-256.
 - The G2P loads when the voice first speaks. A failed download stops the app. There is no fallback voice.
 - A page loads MathJax (1.7 MB, in the files of the player) only for a video or a thumbnail with a formula (`m.MathTex`, `m.Tex` and what uses them). The check of `aula build` finds the formulas.

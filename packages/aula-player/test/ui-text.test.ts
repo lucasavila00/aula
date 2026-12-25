@@ -47,7 +47,6 @@ test("a pt-BR repository gets the Portuguese player, settings and splash text", 
   expect(strings.controls.play).toBe("Reproduzir");
   expect(strings.menu.rows.captions).toBe("Legendas");
   expect(fill(strings.menu.resetBrowser, { value: "Dark" })).toBe("Automático: o modo do navegador (Dark)");
-  expect(fill(strings.waits.voice, { name: "Maeve", percent: 25 })).toBe("Carregando a voz Maeve… 25%");
   expect(fill(strings.waits.speakChapter, { chapter: 2, count: " 1/3 falas" })).toBe(
     "Preparando a fala do capítulo 2… 1/3 falas",
   );
@@ -59,7 +58,6 @@ test("an es repository gets the Spanish player, settings and splash text (#1418)
   const strings = uiStrings("es");
   expect(strings.controls.settings).toBe("Configuración");
   expect(strings.menu.rows.captions).toBe("Subtítulos");
-  expect(fill(strings.waits.voice, { name: "aula-voice", percent: 25 })).toBe("Cargando la voz aula-voice… 25%");
   expect(strings.splash.loadingAula).toBe("Cargando aula…");
   expect(strings.splash.appDidNotLoad).toBe("La aplicación no cargó.");
 });
@@ -79,6 +77,5 @@ test("the English strings are the strings every page showed", () => {
   expect(english.controls.settings).toBe("Settings");
   expect(english.menu.rows.captions).toBe("Captions");
   expect(fill(english.menu.resetVideo, { value: "On · Medium" })).toBe("Auto: the video's value (On · Medium)");
-  expect(fill(english.waits.voice, { name: "Maeve", percent: 25 })).toBe("Loading the voice Maeve… 25%");
   expect(english.splash.loadingAula).toBe("Loading aula…");
 });

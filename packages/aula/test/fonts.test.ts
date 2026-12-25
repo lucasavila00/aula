@@ -160,7 +160,7 @@ async function scene(t: ThemePart): Promise<Uint8Array> {
   const read = readChapter(p, 1, { host });
   if (read.value == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(tested, narrationScript(tested, p, [read.value])[1] ?? [], "en");
-  const run = renderChapter(p, 1, { voice: "aula/george", host, narration });
+  const run = renderChapter(p, 1, { host, narration });
   if (run.value == null) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));
   return run.value.scene.bytes;
 }

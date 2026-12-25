@@ -317,7 +317,7 @@ async function rowsInside(menu: Locator): Promise<Box> {
   return sheet;
 }
 
-/** Opens the settings menu and its Advanced submenu, goes back, and opens the voice dialog with
+/** Opens the settings menu and its Advanced submenu, goes back, and opens the Info dialog with
  * `press`; gives the boxes of the menu and of the dialog, and closes the dialog (the menu closes
  * when the dialog opens). Each row of the menu and of the Advanced submenu can be reached. */
 async function menus(page: Page, press: (target: Locator) => Promise<void>): Promise<{ menu: Box; dialog: Box }> {
@@ -330,15 +330,15 @@ async function menus(page: Page, press: (target: Locator) => Promise<void>): Pro
   await rowsInside(advanced);
   await noScroll(page, "with the Advanced submenu open");
   await press(advanced.getByRole("menuitem", { name: "Back: Advanced" }));
-  await press(main.getByRole("menuitem", { name: /^Narrator/ }));
-  const dialog = page.getByRole("dialog", { name: "Narrator" });
+  await press(main.getByRole("menuitem", { name: "Info" }));
+  const dialog = page.getByRole("dialog", { name: "Info" });
   await expect(dialog).toBeVisible();
   // The dialog opens with a move: its box is the one at the end of it.
   await dialog.evaluate((element) =>
     Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
   );
   const covered = await box(dialog);
-  await noScroll(page, "with the voice dialog open");
+  await noScroll(page, "with the Info dialog open");
   await press(dialog.getByRole("button", { name: "Close" }));
   await expect(dialog).toBeHidden();
   await expect(page.locator("#settings-menu")).toBeHidden();

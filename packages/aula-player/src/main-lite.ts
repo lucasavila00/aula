@@ -10,8 +10,7 @@
 // The embed page of aula-cloud (`<app>/embed/<key>`, docs/contracts/public-urls.md) is this page too: the server adds
 // the `aula-lite` element and a `<base>`, and a header gives it its sandbox.
 //
-// It is the app of src/main.ts with other capabilities. The page has an opaque origin and is not
-// cross-origin isolated: it registers no service worker, reads no `localStorage`, no
+// It is the app of src/main.ts with other capabilities. The page has an opaque origin: it reads no `localStorage`, no
 // `sessionStorage` and no Cache Storage, and has no history. So:
 //
 // - The page's data is a file of the site: the entry puts it in this page (`putPageData`). The page is prebuilt, as each page of aula-cloud.
@@ -156,7 +155,6 @@ const app = await createApp(platform, {
   },
   settings,
   caches: null,
-  isolated: false,
   events,
   mode: browserMode(window),
   react: async (shell) => (await import("./pages/controls.tsx")).showControls(shell, document, start.video),

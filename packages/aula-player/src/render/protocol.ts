@@ -15,7 +15,7 @@ export interface ShapedCaptions {
 }
 
 /** The key in `runStorage` of the milliseconds of each paint of the render worker: its entry
- * (pool-worker-main.ts) gives them to a benchmark as `aulaPaintTimes`. */
+ * (pool-worker.ts) gives them to a benchmark as `aulaPaintTimes`. */
 export const PAINT_TIMES = "paint-times";
 
 /** A message from the page to the render worker. */

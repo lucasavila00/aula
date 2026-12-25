@@ -2403,17 +2403,16 @@ interface site {
   hosted-files: func(files: list<pinned-file>, cloud: option<string>) -> list<hosted-file>;
   /// A view of a video: the player, the article or the slides.
   enum view-name { video, article, slides }
-  /// The voices that the browser speaks on a page (`LiveVoices` of crates/aula-site): the URL of the
-  /// weight file (from the site root, or absolute), its pin (the file of the language's default
-  /// voice), and the ids of the voices.
-  record live-voices { weights-url: string, weights: pinned-file, voices: list<string> }
+  /// The weight file of the live voice of a page (`PageWeights` of crates/aula-site): its URL (from the site
+  /// root, or absolute) and its pin.
+  record page-weights { url: string, host: string, name: string, bytes: u32, sha256: string }
   /// The data of a page of a static host (`PageData` of crates/aula-site): the URL of its site list (from the site
-  /// root, or absolute), its language and the voices that the browser speaks (none: the page is
+  /// root, or absolute), its language and the weight file of its live voice (none: the page is
   /// prebuilt).
   record player-page-data {
     %list: string,
     language: narration-language,
-    live: option<live-voices>,
+    live: option<page-weights>,
   }
   /// A page of a player: its title, the id of the video that it plays (none: a page of the list), its `<base href>` (the site root;
   /// none: no base), the tags of its head after the title and its data.
@@ -2447,9 +2446,6 @@ interface site {
   /// The origin of aula's host (`https://` and a host name, with no `/` at the end): every URL of
   /// a hosted file is this origin, or the `cloud` of `aula.json`, and a key of its manifest.
   hosted-origin: func() -> string;
-  /// The headers of a cross-origin isolated page: the service worker of a static site
-  /// adds them to each response.
-  isolation-headers: func() -> list<tuple<string, string>>;
   /// The content of a file of a bundler: its text, which can name other files, or the SHA-256 of a
   /// file that names no file, in hex.
   variant bundled-content { text(string), sha256(string) }
@@ -2469,15 +2465,10 @@ interface site {
   /// the TypeScript side shares with the engine, as the JSON of `NarrationCatalog` of crates/aula-site.
   /// The site list has the same JSON for the page. TypeScript has its type from the Rust type.
   catalog: func() -> string;
-  /// The default voice of `language`.
+  /// The default voice of `language`: its live voice.
   default-voice: func(language: narration-language) -> string;
-  /// The files of the voice `voice` that speaks a language and of the default voice in that
-  /// language, each file one time. `voice-unknown` when `voice`
-  /// is not a voice, `voice-language` when it does not speak `language`.
-  voice-files: func(voice: string, language: narration-language) -> result<list<pinned-file>, diagnostic>;
-  /// The notice of a video that `voice` speaks: the notice of the voice when its licence needs
-  /// one, then the notice of the video (`video`), or the one that exists, or none.
-  run-notice: func(voice: string, video: option<string>) -> option<string>;
+  /// The files of the live voice of `language`.
+  voice-files: func(language: narration-language) -> list<pinned-file>;
 }
 
 world aula {

@@ -25,7 +25,7 @@ import type { ToSlide } from "../../src/render/protocol.ts";
 import { getSlidesMemoized, type Slides } from "../../src/slides.ts";
 import { getStillsMemoized } from "../../src/stills.ts";
 import { Page } from "../../src/view.ts";
-import { CATALOG, pageVoices } from "./catalog.ts";
+import { CATALOG } from "./catalog.ts";
 import { fakePageBag, pageDataJson } from "./page-bag.ts";
 
 /** A store that keeps nothing. */
@@ -52,21 +52,16 @@ const fakePlayer: Player = {
   plays: () => false,
   place: () => ({ chapter: 0, seconds: 0 }),
   unlock: () => undefined,
-  voice: () => undefined,
   expect: () => undefined,
   speed: () => undefined,
   tick: () => null,
-  visible: () => undefined,
 };
 
 /** What the app gives the page, with no voice. */
 const outside: Outside = {
   settings: store,
-  prepare: noVoice,
-  cancelLoad: noVoice,
   expect: noVoice,
   useVoice: noVoice,
-  crash: noVoice,
   useSpeed: noVoice,
   useTuning: noVoice,
 };
@@ -108,13 +103,12 @@ export function pageShell(
   given: Outside | undefined | null,
   heldChapters: number[],
   language: NarrationLanguage,
-  voices?: readonly string[] | null | undefined,
 ): Omit<TestPage, "router" | "root"> & { slides: Slides } {
   document.body.innerHTML = markup(uiStrings(language));
   const data = document.createElement("script");
   data.id = PAGE_DATA_ID;
   data.type = "application/json";
-  data.textContent = pageDataJson(language, voices ?? pageVoices(language));
+  data.textContent = pageDataJson(language);
   document.body.append(data);
   const settled = { count: 0 };
   const stilled: string[] = [];
@@ -182,8 +176,6 @@ export function pageShell(
     undefined,
     uiStrings(language),
     language,
-    voices ?? pageVoices(language),
-    null,
     "full",
     browserMode(view),
   );
@@ -220,9 +212,8 @@ export async function openPage(
   heldChapters: number[],
   language: NarrationLanguage,
   platform?: ScrollPlatform | null | undefined,
-  voices?: readonly string[] | null | undefined,
 ): Promise<TestPage> {
-  const bag = pageShell(loaded, given, heldChapters, language, voices);
+  const bag = pageShell(loaded, given, heldChapters, language);
   const { page, shell, slides } = bag;
   const router = siteRouter(
     shell,

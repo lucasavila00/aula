@@ -9,8 +9,7 @@ A player gets its sound in one of two modes. The mode is of the whole site, and 
 | Where | A site of a plain `aula build` | A site of `aula build --prebuilt`, and each page of aula-cloud: the video page and the card in a chat |
 | The voice | The browser speaks | The build made the speech |
 | The final sound | The browser mixes the voice and the music | The build mixed them |
-| The voices to choose | The live voices of the page | The prebuilt voices of the video |
-| Cross-origin isolation | The page needs it | The page does not need it |
+| The voice that plays | The one live voice of the language. There is no choice | The initial narrator of the video, or the prebuilt voice that the viewer picks |
 | Speed | Only the voice goes faster | The whole sound goes faster, the music too, with the same pitch |
 | Pauses and music mix | The viewer can change them | There is no such setting |
 | The picture | The engine runs the code of each chapter in the page | The build saved the scene of each chapter, and the page draws its frames. There is no engine and no chapter code |
@@ -28,4 +27,5 @@ The full player and the player lite follow the same rule. There is no option tha
 
 - A viewer of a prebuilt video cannot change the pauses or the music mix.
 - A new player setting that changes the sound is only for the dynamic mode, if it cannot work on the saved final sound.
+- A dynamic player of a video whose narrator is a voice of the speech server speaks with the live voice of the language. To hear the video in its own voice, the author pushes it to aula-cloud.
 - The two modes have two workers: `pool-worker` has the build and the engine, and `saved-worker` has the saved scenes. Code that both pages load does not import the engine or `m`: `aula build --prebuilt` leaves those files out.

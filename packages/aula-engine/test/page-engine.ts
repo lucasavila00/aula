@@ -1,5 +1,5 @@
 // `aula-engine/test`: how the tests and the private tools of this repository load the browser code.
-// `pageEngine()` is the bag of a worker of the page (packages/aula-player/src/pool/pool-worker-main.ts):
+// `pageEngine()` is the bag of a worker of the page (packages/aula-player/src/pool/pool-worker.ts):
 // the engine, the G2P of English and of Portuguese, and MathJax. The files of this package come from the disk, and the hosted
 // files from aula's asset cache (`AULA_CACHE`, or `~/.cache/aula/assets`): a missing file is
 // downloaded into it.

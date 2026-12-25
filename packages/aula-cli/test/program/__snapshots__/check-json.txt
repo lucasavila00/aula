@@ -423,7 +423,7 @@
     {
       "severity": "error",
       "code": "voice-language",
-      "message": "AulaVideo: theme.narration.narrator: \"phonon/debora\" cannot speak a en video",
+      "message": "AulaVideo: theme.narration.narrator: \"aula/dora-pt\" cannot speak a en video",
       "location": {
         "file": "voice-language/index.ts",
         "line": 6,

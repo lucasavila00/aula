@@ -7,7 +7,7 @@ use aula_stage::music::{Ducks, Mix};
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::catalog::{self, CloudSpeech, Family, Gender, NarrationLanguage, pinned_file};
+use crate::catalog::{self, Gender, NarrationLanguage, pinned_file};
 use crate::{HostedFile, PinnedFile, SiteRoot, stems, text_models};
 
 /// A video in the site list.
@@ -73,7 +73,7 @@ pub struct LanguageInfo {
     pub tag: &'static str,
     /// The locales of the voices that speak it, in the order of the dialog of the voices.
     pub locales: &'static [&'static str],
-    /// The id of its default voice.
+    /// The id of its default voice: its live voice.
     pub default_voice: &'static str,
 }
 
@@ -82,10 +82,8 @@ pub struct LanguageInfo {
 #[serde(rename_all = "camelCase")]
 #[ts(rename = "Voice")]
 pub struct CatalogVoice {
-    /// `<family>/<speaker>`: the value of `--voice` and of `theme.narration.narrator`.
+    /// `<family>/<speaker>`: the value of `theme.narration.narrator`.
     pub id: &'static str,
-    /// Its family.
-    pub family: Family,
     /// The locale of its speech (BCP 47).
     pub locale: &'static str,
     /// Its name.
@@ -94,14 +92,10 @@ pub struct CatalogVoice {
     pub gender: Gender,
     /// One line for the dialog of the voices.
     pub description: &'static str,
-    /// The license of its model: a `CC-BY-NC-4.0` voice is non-commercial.
+    /// The license of its model.
     pub license: &'static str,
-    /// The files with which the engine speaks it. Empty: only a host that makes its speech plays it.
+    /// The files with which the engine speaks it. Empty: only aula-cloud makes its speech.
     pub files: Vec<PinnedFile>,
-    /// Its notice, when its license needs one.
-    pub notice: Option<&'static str>,
-    /// How an install of aula-cloud makes its speech. None: no install makes it.
-    pub cloud: Option<CloudSpeech>,
     /// Its cache number, a part of the name of its speech.
     pub cache: u32,
 }
@@ -110,31 +104,9 @@ impl From<&catalog::Voice> for CatalogVoice {
     fn from(voice: &catalog::Voice) -> Self {
         // Each field has its name here: a new field of the registry does not compile until the
         // catalog has it.
-        let catalog::Voice {
-            id,
-            family,
-            locale,
-            name,
-            gender,
-            description,
-            license,
-            files: _,
-            cloud,
-            cache,
-        } = *voice;
-        Self {
-            id,
-            family,
-            locale,
-            name,
-            gender,
-            description,
-            license,
-            files: voice.all_files(),
-            notice: voice.notice(),
-            cloud,
-            cache,
-        }
+        let catalog::Voice { id, locale, name, gender, description, license, files: _, cache } =
+            *voice;
+        Self { id, locale, name, gender, description, license, files: voice.pinned_files(), cache }
     }
 }
 

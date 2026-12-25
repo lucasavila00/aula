@@ -29,18 +29,10 @@ export function repositoryOf(cwd: string, args: Args): string {
   return path.resolve(cwd, given == null ? "." : String(given));
 }
 
-/** The voice of the run (`--voice <voice>`), when the command line gives one. The engine checks
- * it (`runVoice` of `Site`). With none, the run uses the initial narrator;
- * `aula check` checks the theme, not this option. */
-function voiceOption(values: ReadonlyMap<string, number | string>): string | undefined | null {
-  const value = values.get("--voice");
-  return value == null ? undefined : String(value);
-}
-
 /** The options of `check`: the repository (absolute), the chapter numbers (only when the repository gives one
  * video, or with `--video`), `--json`,
  * `--video <id>` (the one video of a series that it checks) and `--snapshot <file>`.
- * `check` has no voice (#1384): it times the cues with aula-voice's durations only. */
+ * `check` times the cues with the durations of the live voice (#1384). */
 export function checkOptions(
   cwd: string,
   args: Args,
@@ -112,7 +104,7 @@ export async function run(
   const [first = "", ...more] = rest;
   switch (command) {
     case "preview":
-      // `preview` has no voice (#1384): it times the cues with aula-voice's durations only.
+      // `preview` times the cues with the durations of the live voice (#1384).
       return commands.preview(
         capabilities,
         cwd,
@@ -136,12 +128,11 @@ export async function run(
         format,
         mode,
         files,
-        voiceOption(values),
         hostUrl == null ? null : String(hostUrl),
       );
     }
     case "timeline":
-      // `timeline` has no voice (#1384): it times the cues with aula-voice's durations only.
+      // `timeline` times the cues with the durations of the live voice (#1384).
       return commands.timeline(capabilities, project, rest, flags.has("--json"), files);
     default:
       throw new Error(`aula ${command} is not a command of one video`);

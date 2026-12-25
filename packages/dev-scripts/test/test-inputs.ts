@@ -52,7 +52,7 @@ export function drawChapters(
       words: Uint32Array.from(cue.words, (_, i) => i * 200),
     }));
     const narration = chapterNarration(capabilities, cues, spoken, 1000);
-    const { value } = renderChapter(project, index, { voice: "aula/george", narration });
+    const { value } = renderChapter(project, index, { narration });
     if (value == null) throw new Error(`chapter ${String(index)} did not draw`);
     drawn();
   }

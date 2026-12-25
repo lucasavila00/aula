@@ -9,7 +9,6 @@ import type { UiCatalog } from "./index.ts";
 export const SPANISH_CATALOG: UiCatalog = {
   controls: {
     hint: "Elige un video.",
-    cancel: "Cancelar",
     back10: "Retroceder 10 segundos",
     forward10: "Adelantar 10 segundos",
     play: "Reproducir",
@@ -27,8 +26,6 @@ export const SPANISH_CATALOG: UiCatalog = {
   },
   waits: {
     build: "Armando el video…",
-    voice: "Cargando la voz {name}… {percent}%",
-    voiceStart: "Iniciando la voz {name}…",
     music: "Cargando la música…{count}",
     speakTitleCard: "Preparando el habla de la portada…{count}",
     speakChapter: "Preparando el habla del capítulo {chapter}…{count}",
@@ -47,13 +44,8 @@ export const SPANISH_CATALOG: UiCatalog = {
     notReady: "no está listo",
     seek: "{now} de {duration}, {state}",
   },
-  slow: {
-    use: "Usar {name}",
-    text: "La voz {name} es demasiado lenta en este dispositivo. {aula} se reproduce sin pausas.",
-  },
   toast: {
     turnDevice: "Gira el dispositivo para llenar la pantalla.",
-    voiceDidNotLoad: "La voz {name} no cargó: {message}",
   },
   clip: {
     failed: "El clip incrustado {path} no se pudo reproducir: {reason}",
@@ -61,7 +53,6 @@ export const SPANISH_CATALOG: UiCatalog = {
     browserError: "el navegador informó el error {code} al cargarlo",
   },
   app: {
-    isolationError: "Esta página no está aislada entre orígenes, así que las voces no pueden funcionar.",
     videoNotInList: "Este video no está en la lista.",
     videoCouldNotBeBuilt: "No se pudo armar el video.",
   },
@@ -141,11 +132,9 @@ export const SPANISH_CATALOG: UiCatalog = {
     american: "Inglés estadounidense",
     brazilian: "Portugués brasileño",
     spanishLatinAmerica: "Español (Latinoamérica)",
-    spanishSpain: "Español (España)",
     female: "femenina",
     male: "masculina",
     voiceLabel: "{name} ({gender})",
-    voiceLabelNonCommercial: "{name} ({gender}, no comercial)",
     madeWith: "Hecho con aula.",
     voiceTag: "voz {voice}",
   },

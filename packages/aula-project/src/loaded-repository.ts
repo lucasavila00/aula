@@ -95,9 +95,8 @@ export interface LocalVideo {
   /** The files that the video plays: the clip and the picture of each `embed`, by their paths from the repository. A
    * Left has the diagnostics of the chapters. */
   clips(): Either<Diagnostic[], string[]>;
-  /** Chapter `index` drawn against its narration, with `voice` speaking: a Left has the
-   * diagnostics. */
-  render(index: number, narration: Narration, voice: string): Either<Diagnostic[], DrawnChapter>;
+  /** Chapter `index` drawn against its narration: a Left has the diagnostics. */
+  render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
   /** The place of the `AulaChapter` call of each loaded chapter: the entry of the site must not load
    * its module (`chapter-static-import`). */
   chapterPlaces: Location[];
@@ -461,8 +460,8 @@ export function localProject(
       ),
     thumbnailModule: () => thumbnailModule(capabilities, definition, host),
     thumbnail: (module) => thumbnailScene(definition, module, host),
-    render: (index, narration, voice) => {
-      const run = Engine.renderChapter(definition, index, { host, narration, voice, drawOnly: true });
+    render: (index, narration) => {
+      const run = Engine.renderChapter(definition, index, { host, narration, drawOnly: true });
       if (!run.ok || run.value == null) return { _tag: "Left", left: run.diagnostics };
       const { scene, timeline, diagnostics } = run.value;
       return {

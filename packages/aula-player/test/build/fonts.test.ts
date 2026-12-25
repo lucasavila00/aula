@@ -145,7 +145,6 @@ const speechOf = ({ words }: Sentence): SentenceSpeech => {
 function fakeNarrator(port: MessagePort): void {
   port.addEventListener("message", (event: MessageEvent<NarratorRequest>) => {
     const request = event.data;
-    if (request.kind !== "speak") throw new Error("the video has no prebuilt voice");
     const reply: NarratorAnswer = { kind: "speech", id: request.id, speech: speechOf(request.sentence) };
     port.postMessage(reply);
   });
@@ -221,7 +220,7 @@ test.each([
           link,
           (url) => import(/* @vite-ignore */ url),
         ),
-        voice: portNarrator(channel.port1, { aulaVoice: 4, phonon: 1 }),
+        voice: { speak: portNarrator(channel.port1), workers: 4 },
       }),
       (message) => {
         if (message.kind !== "state") return;
@@ -233,7 +232,6 @@ test.each([
         }
       },
       () => undefined,
-      { picked: null },
     );
 
     // The build draws the chapter at the place and the next one; a seek draws the last one.
@@ -256,7 +254,7 @@ test.each([
       () => undefined,
     );
     spoken.forEach(({ narration }, index) => {
-      const drawn = renderChapter(project, index, { host: disk, narration, voice: "aula/george" });
+      const drawn = renderChapter(project, index, { host: disk, narration });
       if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
       expect(scenes.get(index), `chapter ${String(index)}`).toEqual(new Uint8Array(drawn.value.scene.bytes));
     });

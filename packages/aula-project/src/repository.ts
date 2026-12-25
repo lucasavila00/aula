@@ -32,9 +32,6 @@ export interface DeclaredRepository {
   /** The language of the narration: the required `language` field of `aula.json` (#1429,
    * #1449, #1418). Every video of the repository has this language. */
   language: NarrationLanguage;
-  /** What `aula build --copy-cdn` bundles (#1560): the `bundle` field of `aula.json`, or
-   * undefined when it has none. */
-  bundle: { voices: "all" | readonly string[] } | null | undefined;
   /** The `warningsAreErrors` field of `aula.json`, false when it has none: `aula check` reports
    * each warning of every video of the repository as an error. */
   warningsAreErrors: boolean;
@@ -58,11 +55,7 @@ export async function declaredRepository(
   const text = await settled(capabilities.fs.readFile(file, "utf8"));
   const parsed = capabilities.site.aulaJson(shown, text._tag === "Right" ? text.right : null);
   if (parsed._tag === "Left") throw new Problems([parsed.left]);
-  const { entry, theme: themeWritten, language, bundleVoices, warningsAreErrors, cloud } = parsed.right;
-  let bundle: { voices: "all" | readonly string[] } | null | undefined;
-  if (bundleVoices == null) bundle = undefined;
-  else if (bundleVoices.tag === "all") bundle = { voices: "all" };
-  else bundle = { voices: bundleVoices.val };
+  const { entry, theme: themeWritten, language, warningsAreErrors, cloud } = parsed.right;
   return {
     folder: dir,
     file,
@@ -71,7 +64,6 @@ export async function declaredRepository(
     theme: path.resolve(dir, themeWritten),
     themeWritten,
     language,
-    bundle,
     warningsAreErrors,
     cloud,
   };

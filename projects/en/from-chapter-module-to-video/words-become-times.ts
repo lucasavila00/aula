@@ -13,7 +13,6 @@ const ALIGN = "../../crates/aula-voice-tts/src/align.rs";
 const MODEL_RS = "../../crates/aula-voice-tts/src/model.rs";
 const PAUSES = "../../docs/adr/59-speech-is-one-sentence.md";
 const TOKENS = "../../crates/aula-voice-tts/src/tokens.rs";
-const TTS = "../../packages/aula-voice/src/speech-narrator.ts";
 const G2P = "../../crates/aula-voice-g2p/src/lib.rs";
 const NARRATION = "../../packages/aula-method/reference/narration.md";
 const REPRODUCIBLE = "../../packages/dev-scripts/test/sound-margins.test.ts";
@@ -162,7 +161,7 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
   return { group: m.VGroup(tab, b.group), frame: b.frame };
 }
 
-/** The load and the speak call of the narrator (packages/aula-voice/src/speech-narrator.ts), which the
+/** The load and the speak call of the narrator (packages/aula-voice/src/narrator.ts), which the
  * commands and the page's worker both run, shortened. */
 const SPEAK_CALL = ["const model = TtsModel.load(weights);", "model.speakSentence(sentence, language);"].join("\n");
 
@@ -233,7 +232,7 @@ export default AulaChapter({
       }),
 
       paragraph`the aula program and the web page run one narration pipeline, with the same model.`({
-        sources: [CLI_AULA_VOICE, AULA_VOICE, TTS, NARRATOR, NARRATION],
+        sources: [CLI_AULA_VOICE, AULA_VOICE, NARRATOR, NARRATION],
       }),
       say`The narrator loads a voice model, and asks it for one sentence at a time.`,
       show`a code panel slides in above the time line: one line loads the model, and one line speaks a sentence``25%`(
@@ -279,7 +278,7 @@ export default AulaChapter({
       say`The model reads letters, so it can read a word that it does not know.`,
 
       paragraph`the narrator speaks each sentence of a cue alone.`({
-        sources: [SCRIPT, FRONT_END, TTS],
+        sources: [SCRIPT, FRONT_END, NARRATOR],
       }),
       say`The narrator speaks each sentence alone. So a cue with two sentences becomes two strips.`,
       show`a cut line splits the strip at the gap between its two sentences, and the second sentence moves to its own row under the first``50%`(
@@ -297,7 +296,7 @@ export default AulaChapter({
 
       paragraph`one model call for each sentence gives the audio and the length of each phoneme, on the same engine in the aula program and in the browser.`(
         {
-          sources: [AULA_VOICE, TTS, CLI_AULA_VOICE, NARRATOR, NARRATION],
+          sources: [AULA_VOICE, CLI_AULA_VOICE, NARRATOR, NARRATION],
         },
       ),
       say`Each sentence goes to the model in one call. The model gives back the audio and each phoneme's length.`,

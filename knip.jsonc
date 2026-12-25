@@ -10,8 +10,6 @@
     "sccache",
     // The engine build asks rustc for its sysroot, to remap the paths of the standard library.
     "rustc",
-    // The table of the voices (dev-scripts/phonon-voices.ts) is Rust, formatted by rustfmt.
-    "rustfmt",
   ],
   // What Git ignores too (.gitignore): Claude Code's checkouts. Knip reads .gitignore by default;
   // listing them keeps them out even without it.
@@ -31,7 +29,7 @@
       "entry": ["**/*.ts"],
     },
     "packages/dev-scripts": {
-      // pack-check.sh and pack-program.sh run these files by their paths, and a person runs phonon-voices.ts,
+      // pack-check.sh and pack-program.sh run these files by their paths, and a person runs
       // cloud-fixtures.ts and cloud-sample.ts. The tests of crates/aula-build run build-host/speech-fixture.ts, which
       // bundles speech.ts. Knip finds the files that the root package.json and oxlint.config.ts run.
       "entry": [
@@ -40,7 +38,6 @@
         "types-pack-check.ts",
         "program-licenses.ts",
         "mac-program-check.ts",
-        "phonon-voices.ts",
         "cloud-fixtures.ts",
         "cloud-sample.ts",
         "build-host/speech.ts",
@@ -83,10 +80,9 @@
       "entry": ["src/host.ts"],
     },
     "packages/aula-player": {
-      // The service worker of cross-origin isolation: vite.ts builds it by its path as
-      // isolation-<hash>.js, and the page registers it by URL. The head script's request for the weight
+      // The head script's request for the weight
       // file: early.ts bundles it by its path into the page's head.
-      "entry": ["src/isolation/isolation-worker.ts", "src/narrator/voice-request.ts"],
+      "entry": ["src/narrator/voice-request.ts"],
       // The module `virtual:polyfills` of vite.ts imports the modules of core-js by their paths.
       "ignoreDependencies": ["core-js"],
     },

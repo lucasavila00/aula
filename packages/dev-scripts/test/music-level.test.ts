@@ -33,7 +33,7 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { cueSpeech, narratedChapter, type Speech, voiceNarrator } from "aula-voice";
+import { cueSpeech, liveNarrator, narratedChapter, type Speech } from "aula-voice";
 import { loadMusicBed, pickBed, musicStems } from "aula-music";
 import { type FsCapability } from "aula-voice/program";
 import { sharedStorage, voiceBag } from "../assets.ts";
@@ -81,7 +81,6 @@ const rms = (x: Float32Array): number => Math.sqrt(x.reduce((sum, v) => sum + v 
 /** The voices, the chapter that each one speaks, and the gains of its sound in dB. */
 const VOICES = [
   {
-    voice: "aula/george",
     language: "en",
     folder: "fixtures/pages",
     video: "a-long-music-video",
@@ -89,7 +88,6 @@ const VOICES = [
     gains: [0, 6, -6],
   },
   {
-    voice: "aula/dora-pt",
     language: "pt-br",
     folder: "fixtures/language-pt-br",
     video: "language-pt-br",
@@ -99,9 +97,9 @@ const VOICES = [
 ] as const;
 
 test.each(VOICES)(
-  "$voice: the bed is as far under it as the mix says, ducks, does not swell after the heading, and grows with the arc",
+  "$language: the bed is as far under it as the mix says, ducks, does not swell after the heading, and grows with the arc",
   { timeout: 1_200_000 },
-  async ({ voice: id, language, folder, video, chapter, gains }) => {
+  async ({ language, folder, video, chapter, gains }) => {
     await using _run = await videoRun(await pageEngine());
     const MIX = getEngine(tested).catalog.mix;
     await using _lazies = Lazy.scope();
@@ -114,7 +112,7 @@ test.each(VOICES)(
       const stems = await musicStems(voiceBag(sharedStorage), pickBed(tested, track, SEED).files);
       beds.push({ track, bed: loadMusicBed(tested, track, stems, MIX) });
     }
-    const narrator = voiceNarrator(voiceBag(sharedStorage), id, language);
+    const narrator = liveNarrator(voiceBag(sharedStorage), language);
     const spoken: Speech[] = [];
     for (const cue of cues) spoken.push(await cueSpeech(tested, cue, (sentence) => narrator.speak(sentence)));
     for (const gain of gains) {
@@ -193,7 +191,7 @@ test.each(VOICES)(
         return { under, pause, swell: afterHeading - median, pauses: between.length };
       };
 
-      const name = `${id} at ${String(gain)} dB`;
+      const name = `${language} at ${String(gain)} dB`;
       console.log(`music-level: ${name}: narration ${voice.toFixed(1)} LUFS`);
       for (const { track, bed } of beds) {
         const all = levels(bed, 4);

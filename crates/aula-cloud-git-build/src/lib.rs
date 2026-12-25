@@ -31,7 +31,7 @@
 //! `s2s.rs` answers the frontend server. `project_git.rs` reads git, `pushes.rs` does what follows a push, and
 //! `drafts.rs` and `versions.rs` write the rows of a draft and of a publish. `queue.rs` runs the builds that wait: it
 //! reads the rows each second. `making.rs` makes one build, and `sites.rs` checks the kinds of its files, puts them in
-//! the bucket and writes its rows. The server that speaks the voices of Phonon is another program: `speech` of the
+//! the bucket and writes its rows. The speech server is another program: `speech` of the
 //! settings has its URL.
 //!
 //! # Change a query

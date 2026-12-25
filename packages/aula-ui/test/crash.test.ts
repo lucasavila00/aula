@@ -34,11 +34,11 @@ describe("crashOf", () => {
     const middle = new Error("thread pool start failed: called `Result::unwrap_throw()` on an `Err` value", {
       cause: first,
     });
-    const error = new Error("phonon/zoey: runtime load failed: thread pool start failed", { cause: middle });
+    const error = new Error("the engine did not load: thread pool start failed", { cause: middle });
     error.stack = placeStack("top.ts", 1, 1);
     expect(crashOf(error, null)).toEqual({
       message: [
-        "phonon/zoey: runtime load failed: thread pool start failed",
+        "the engine did not load: thread pool start failed",
         "caused by: thread pool start failed: called `Result::unwrap_throw()` on an `Err` value",
         "caused by: called `Result::unwrap_throw()` on an `Err` value",
       ].join("\n"),

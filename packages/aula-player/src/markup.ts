@@ -6,8 +6,7 @@
 // (#2156).
 //
 // The player is the picture with the controls over it: the stage (with the loading indicator,
-// which is empty when nothing loads, with the "Cancel" of the load of a voice, the "Use aula-voice"
-// of a slow voice and the toast), the
+// which is empty when nothing loads, and the toast), the
 // center buttons of touch, the control bar (the seek bar with its ready parts, the part that is
 // being made and the label of a place, then a row of buttons with the comment button
 // (only on aula-cloud: it takes the place of the link to aula at less than 360 px), the settings button, the aula
@@ -28,9 +27,6 @@ const CONTROL_BUTTON =
 /** The classes of a button in the middle of the picture (touch). */
 const CENTER_BUTTON =
   "grid size-12 flex-none cursor-pointer place-items-center rounded-full border-0 bg-caption-bg p-0 text-inherit hover:enabled:bg-menu-hover disabled:cursor-default disabled:opacity-40";
-/** The classes of the "Cancel" and "Use aula-voice" buttons under the loading indicator. */
-const WAIT_BUTTON =
-  "wait-button cursor-pointer rounded-round border-0 bg-caption-bg px-aula-3 py-aula-1 text-[0.85rem] text-focus pointer-events-auto";
 /** The classes of the loading status line and of the toast: the pill with the ring before it. */
 const BUSY =
   "m-0 flex items-center gap-aula-2 rounded-round bg-caption-bg px-aula-3 py-aula-2 text-center text-[0.9rem] text-fg pointer-events-none empty:hidden before:flex-none before:size-[0.9rem] before:rounded-full before:border-2 before:border-solid before:border-t-fg before:border-r-fg before:border-b-track before:border-l-track before:content-[''] before:animate-ring motion-reduce:before:animate-none data-[wait=failed]:before:hidden";
@@ -48,9 +44,7 @@ export function markup(strings: UiStrings): string {
           <p class="caption-text absolute m-0 size-px overflow-hidden whitespace-nowrap [clip-path:inset(50%)]" aria-live="polite"></p>
           <div class="${WAITS}">
             <p class="busy ${BUSY}" role="status" aria-live="polite"></p>
-            <button class="voice-cancel ${WAIT_BUTTON}" hidden>${controls.cancel}</button>
-            <button type="button" class="voice-slow ${WAIT_BUTTON}" hidden></button>
-            <p class="voice-toast ${BUSY}" role="alert"></p>
+            <p class="toast ${BUSY}" role="alert"></p>
           </div>
         </div>
         <div class="center absolute left-1/2 top-1/2 z-4 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-aula-6 [transition:opacity_150ms] group-data-[input=touch]/player:flex group-data-[loading]/player:invisible group-data-[controls=hidden]/player:pointer-events-none group-data-[controls=hidden]/player:opacity-0 motion-reduce:[transition:none]">

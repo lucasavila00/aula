@@ -203,7 +203,7 @@ pub struct SavedScene {
 pub struct VideoTimes {
     /// The narration language.
     pub language: SpeechLanguage,
-    /// The notice of the voice, then the notice of the video.
+    /// The notice of the video.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub notice: Option<String>,

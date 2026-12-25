@@ -368,7 +368,7 @@ async function testRepository(folder: string, cloud: Cloud, name: string, entry:
   // aula-cloud builds only a repository that sets cloud.
   await writeFile(
     join(repository, "aula.json"),
-    `{\n  "entry": "./index.ts",\n  "theme": "./theme.ts",\n  "language": "en",\n  "cloud": "${APP}",\n  "bundle": { "voices": ["phonon/maeve"] }\n}\n`,
+    `{\n  "entry": "./index.ts",\n  "theme": "./theme.ts",\n  "language": "en",\n  "cloud": "${APP}"\n}\n`,
   );
   await writeFile(
     join(repository, "theme.ts"),
@@ -1034,11 +1034,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await branch("two-voices", base, () =>
       edit("theme.ts", `"${VOICE.id}"`, `"${VOICE.id}",prebuiltVoices:["${VOICE.id}","${GEORGE.id}"]`),
     );
-    await branch("not-on-cloud", base, () =>
-      edit("theme.ts", `narrator:"${VOICE.id}"`, 'prebuiltVoices:["phonon/debora"]'),
+    await branch("other-language", base, () =>
+      edit("theme.ts", `narrator:"${VOICE.id}"`, 'prebuiltVoices:["aula/george","aula/dora-pt"]'),
     );
     // aula-cloud builds only a repository whose aula.json sets cloud.
-    await branch("no-cloud", base, () => edit("aula.json", `\n  "cloud": "${APP}",`, ""));
+    await branch("no-cloud", base, () => edit("aula.json", `,\n  "cloud": "${APP}"`, ""));
     // The voices of the tests fail a text with the word xyzzy.
     await branch("mute", base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes xyzzy deposits.`"));
     // A repository with no aula, whose package.json has a script of npm.
@@ -1172,8 +1172,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         })
       ).status,
     ).toBe(404);
-    expect(await listed("finance", "not-on-cloud")).toMatch(
-      /the video two-columns has the prebuilt voice phonon\/debora, but aula-cloud does not make this voice\s+fix: name only these voices in theme\.narration\.narrator and prebuiltVoices: aula\/george, /,
+    expect(await listed("finance", "other-language")).toMatch(
+      /theme\.narration\.prebuiltVoices: "aula\/dora-pt" cannot speak a en video\s+fix: give a voice of en: "aula\/george", /,
     );
     const noCloud = await listed("finance", "no-cloud");
     expect(noCloud).toContain('aula.json has no cloud: set "cloud": "');
@@ -1325,11 +1325,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     page.on("console", (message) => {
       if (message.text().includes("Permissions policy violation")) refusals.push(message.text());
     });
-    const answer = await page.goto(link);
+    await page.goto(link);
     expect(page.url()).toBe(link);
-    // The page is prebuilt: it needs no cross-origin isolation.
-    expect(answer?.headers()).not.toHaveProperty("cross-origin-opener-policy");
-    expect(answer?.headers()).not.toHaveProperty("cross-origin-embedder-policy");
     const bar = page.locator(".aula-top-bar");
     await expect(bar).toBeVisible();
     await expect(bar.getByRole("link", { name: "Project finance", exact: true })).toHaveAttribute(

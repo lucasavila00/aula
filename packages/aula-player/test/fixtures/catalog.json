@@ -21,9 +21,7 @@
       "language": "es",
       "tag": "es",
       "locales": [
-        "es-419",
-        "es-MX",
-        "es-ES"
+        "es-419"
       ],
       "defaultVoice": "aula/dora-es"
     }
@@ -31,7 +29,6 @@
   "voices": [
     {
       "id": "aula/george",
-      "family": "aula",
       "locale": "en-GB",
       "name": "George",
       "gender": "male",
@@ -45,13 +42,10 @@
           "sha256": "f5bcd4c760220fa15864fab8f0b1a539414d7d29e8fea0044ff2952dd23be95e"
         }
       ],
-      "notice": null,
-      "cloud": "engine",
       "cache": 7
     },
     {
       "id": "aula/dora-pt",
-      "family": "aula",
       "locale": "pt-BR",
       "name": "Dora",
       "gender": "female",
@@ -65,13 +59,10 @@
           "sha256": "abd1b8afb1b719274ec64efc0a8fd7568156ad24eb57f2d40e0c4019d8db8f5f"
         }
       ],
-      "notice": null,
-      "cloud": "engine",
       "cache": 3
     },
     {
       "id": "aula/dora-es",
-      "family": "aula",
       "locale": "es-419",
       "name": "Dora",
       "gender": "female",
@@ -85,2364 +76,256 @@
           "sha256": "139224fff6a2b2591f6282eac82cf86672735651969d69e546100d574a2dded4"
         }
       ],
-      "notice": null,
-      "cloud": "engine",
       "cache": 3
     },
     {
       "id": "phonon/zoey",
-      "family": "phonon",
       "locale": "en-US",
       "name": "Zoey",
       "gender": "female",
       "description": "Playful, upbeat and Gen Z energy voice with a standard American accent. Perfect for engaging conversations!",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "NbpkqMVS3CJeq2j8-97c7f8c2.safetensors",
-          "bytes": 256136,
-          "sha256": "97c7f8c253413574406ab80dd23f49c3ebb2517163b00a9bf86b9c4cf43e7e23"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/juniper",
-      "family": "phonon",
       "locale": "en-US",
       "name": "Juniper",
       "gender": "female",
       "description": "Cheerful presence with real resonance under it, personable when the copy turns intimate and decisive on the final line.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "NIWIOv5vTi5eRMj8-444378eb.safetensors",
-          "bytes": 256136,
-          "sha256": "444378eb06b7c492b86e8fc7d13e4db1a3c0cf3e68891a960bf6f0a41a13ef35"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/everly",
-      "family": "phonon",
       "locale": "en-US",
       "name": "Everly",
       "gender": "female",
       "description": "Rounded, soft-edged tone with gentle lift at the end of phrases and an easy, relaxed delivery.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "vjFyp2BcCyTlUmYb-958ea94d.safetensors",
-          "bytes": 256136,
-          "sha256": "958ea94da14f46dd48c7f64adac11ed2ad2aa45f7ccd165dfebab5272664402e"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/harper",
-      "family": "phonon",
       "locale": "en-US",
       "name": "Harper",
       "gender": "female",
       "description": "Modern, confident and friendly voice with a standard American accent.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "4SZHfMpw-p46Ywgs-6b3da6e2.safetensors",
-          "bytes": 256136,
-          "sha256": "6b3da6e2d796a20c51af892c482bd6509fb88267a221aff83c870843dee2a123"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/hadley",
-      "family": "phonon",
       "locale": "en-US",
       "name": "Hadley",
       "gender": "female",
       "description": "Settled, even-toned and genuinely kind, with crisp consonants that hold up over a handset.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "bXwrkHhURL1VFJdG-a879938a.safetensors",
-          "bytes": 256136,
-          "sha256": "a879938aa9a2df0a8220bdadef88137929f71e887bd91e7db205bd5fa11661d2"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/delia",
-      "family": "phonon",
       "locale": "en-US",
       "name": "Delia",
       "gender": "female",
       "description": "Low, grounded and quick to the point, with a sincerity that keeps an apology honest.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "nGzMHMPAWGaJFHOo-a0c3dcb9.safetensors",
-          "bytes": 256136,
-          "sha256": "a0c3dcb91b2247eca56536be9ae8e8becc1c807b1136c5fe101552d6a155b24a"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/easton",
-      "family": "phonon",
       "locale": "en-US",
       "name": "Easton",
       "gender": "male",
       "description": "Punchy and close in, with crisp consonant attack that cuts through a music bed and pitch that lifts across each line.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "LMDIYE0Oa377Qh6Z-45c58267.safetensors",
-          "bytes": 256136,
-          "sha256": "45c582673cb20edb04ddcca2b5a8865ddfb0a82599efadb269021e87d20fbdd4"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/micah",
-      "family": "phonon",
       "locale": "en-US",
       "name": "Micah",
       "gender": "male",
       "description": "Buoyant and high in energy, with a playful lift at the ends of phrases and clean attack that survives a loud mix.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "40QrMVgAxFiUnP9f-0de1098d.safetensors",
-          "bytes": 256136,
-          "sha256": "0de1098d1051686a138d068e83ff09deb5053328bc74ec9541a1fdb90bfc24da"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/trevor",
-      "family": "phonon",
       "locale": "en-US",
       "name": "Trevor",
       "gender": "male",
       "description": "Buoyant energy over a resonant mid-low core, phrases landing softly and consonants cutting through a handset.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "0zLApsZfVLLNaEGl-dc1341c8.safetensors",
-          "bytes": 256136,
-          "sha256": "dc1341c8937af5534e6bbcc5c0fc5e7c10312229b59061228074f93683fe2261"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/russell",
-      "family": "phonon",
       "locale": "en-US",
       "name": "Russell",
       "gender": "male",
       "description": "A high-energy American adult voice that pushes and encourages with the intensity of someone who genuinely believes in you.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "_6Aslh2DxfmnRLmP-beae9e40.safetensors",
-          "bytes": 256136,
-          "sha256": "beae9e4030efce0a935fcb0f807dc0784d598bcaa87ad4aacb047436b1eaa411"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/preston",
-      "family": "phonon",
       "locale": "en-US",
       "name": "Preston",
       "gender": "male",
       "description": "Trim, focused delivery with clean edges on every consonant and a steady, low-set core that carries through phone bandwidth.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "qIxlZ7Ei8KvWlyQH-6e04b84d.safetensors",
-          "bytes": 256136,
-          "sha256": "6e04b84d3ae8751b22bca0a4f63936f9cb648f4f2182b2d0788071ea1c0b68a1"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/miles",
-      "family": "phonon",
       "locale": "en-US",
       "name": "Miles",
       "gender": "male",
       "description": "Resonant and decisive, with genuine dynamic range, dropping right down for one clause then driving back up.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "d9XCyhjo4JhkHF1d-eab20e4f.safetensors",
-          "bytes": 256136,
-          "sha256": "eab20e4f159b48cfbc01b1885804e24f681f80e7a64f909182763a4e3361bee8"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/maeve",
-      "family": "phonon",
       "locale": "en-GB",
       "name": "Maeve",
       "gender": "female",
       "description": "A sparky, attentive British English adult voice that gets to the point with a smile. Ideal for fast, efficient customer support and helpful voice assistants.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "6PWnV0Nq4wu7RVBT-56494ee6.safetensors",
-          "bytes": 256136,
-          "sha256": "56494ee67d533ad227ff0dfd0b1c13ff5aa91f1ad6e596e66c2986ba3005e844"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/freya",
-      "family": "phonon",
       "locale": "en-GB",
       "name": "Freya",
       "gender": "female",
       "description": "A young British voice, glossy and confident with fast, girly chatter and bubbly sparkle, perfect for a friendly receptionist or assistant.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "GgfEkEJtxZR7gnpy-eb3cd474.safetensors",
-          "bytes": 256136,
-          "sha256": "eb3cd47418349e618408c16bea7153988b3ad04b41a6033039dd474a9a4dcd23"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/pippa",
-      "family": "phonon",
       "locale": "en-GB",
       "name": "Pippa",
       "gender": "female",
       "description": "A confident, upbeat British English adult voice with infectious energy. Perfect for proactive assistants and motivating customer success calls.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "uem82D50GRv2Dwma-d41a8f01.safetensors",
-          "bytes": 256136,
-          "sha256": "d41a8f01d6e33450f1ce062d332914da10beee99e585dab531750706f187c48a"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/elodie-rose",
-      "family": "phonon",
       "locale": "en-GB",
       "name": "Elodie-Rose",
       "gender": "female",
       "description": "A young British voice with sharp, enthusiastic energy and crisp articulation, sparky and to the point for customer support and care.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "y9bQqIDnyxwqK01t-21eade9d.safetensors",
-          "bytes": 256136,
-          "sha256": "21eade9d83b2e66b9364e1b6cd999a3a6704c000a71f27f34e05ace5cdfd58bb"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/imogen",
-      "family": "phonon",
       "locale": "en-GB",
       "name": "Imogen",
       "gender": "female",
       "description": "A bubbly, friendly British English adult voice that puts callers instantly at ease. Great for onboarding assistants and warm concierge interactions.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "gDT1nz7Ie36ZhL-C-1980ab3c.safetensors",
-          "bytes": 256136,
-          "sha256": "1980ab3c35fa98a25b5f3b5e643fd852e14ca8a12a4a26b06aaf1abf2a8c68b1"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/lottie",
-      "family": "phonon",
       "locale": "en-GB",
       "name": "Lottie",
       "gender": "female",
       "description": "Sparky and to the point, high forward energy with clean edges on the consonants and the range to drop low for one line then climb back.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "m9MxpY6IUGXtWp76-a906ebf1.safetensors",
-          "bytes": 256136,
-          "sha256": "a906ebf17e43fded12b3d6bd077abb2df33bc86eff51c1beeb82e5d416527db3"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/alfie",
-      "family": "phonon",
       "locale": "en-GB",
       "name": "Alfie",
       "gender": "male",
       "description": "Punchy and forward, with crisp consonant attack and a pitch that lifts across a line, sitting high over a music bed.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "X6NceqF285Gr04gb-4de75497.safetensors",
-          "bytes": 256136,
-          "sha256": "4de75497fff3030168e8aa6dca23ffeb332b1bc8c25d0bf3507ceadac953ae9c"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/hugh",
-      "family": "phonon",
       "locale": "en-GB",
       "name": "Hugh",
       "gender": "male",
       "description": "Soft and close, airy in texture, with lively pitch movement and an attentive, sincere delivery.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "YyKcxPG7iIgS3jsK-3169d74b.safetensors",
-          "bytes": 256136,
-          "sha256": "3169d74b47a54d1eb15e4c243f56393abe9fe90c7e1c308ecf96ee67618b152a"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/edwin",
-      "family": "phonon",
       "locale": "en-GB",
       "name": "Edwin",
       "gender": "male",
       "description": "Efficient and firm, sincere in attention, with tidy articulation that holds up at phone bandwidth.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "zUCxzrOrugTSis03-ff1d0735.safetensors",
-          "bytes": 256136,
-          "sha256": "ff1d0735b8b45710462b1d1f846da040f970c6eb62c7c2f36dbfb8e5bde74f1e"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/spencer",
-      "family": "phonon",
       "locale": "en-GB",
       "name": "Spencer",
       "gender": "male",
       "description": "Light and airy, sitting a touch higher, with crisp consonants and a slow, patient delivery.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "JOW0vchyswkQUMDS-cc9ac110.safetensors",
-          "bytes": 256136,
-          "sha256": "cc9ac1107b0ffce282374a19beb7bfa95847724e6b7afbac991b4ae4277d5e6d"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/toby",
-      "family": "phonon",
       "locale": "en-GB",
       "name": "Toby",
       "gender": "male",
       "description": "A sparky, attentive British English adult voice that gets to the point with a smile. Ideal for fast, efficient customer support and helpful voice assistants.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "dME3IWyZBvmh1n1q-09ab315c.safetensors",
-          "bytes": 256136,
-          "sha256": "09ab315c7f4b72b4d71e66cb756184cedfb1f14d222d096e115bf95bfe7b29dc"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/teddy",
-      "family": "phonon",
       "locale": "en-GB",
       "name": "Teddy",
       "gender": "male",
       "description": "Sparky and close in, quick off the mark, with firm consonants and the range to drop right down for a clause then come back up.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "Zn7g6NxLqXlJb7Qi-baea0ea9.safetensors",
-          "bytes": 256136,
-          "sha256": "baea0ea9506f3237a5ebfc61afb7c72dbd189c5603b199ef42fbb00dbda379e0"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
-      "cache": 1
-    },
-    {
-      "id": "phonon/noa",
-      "family": "phonon",
-      "locale": "es-ES",
-      "name": "Noa",
-      "gender": "female",
-      "description": "A glossy, confident young Castilian Spanish voice with fast, girly charm and warmth, a bubbly assistant that makes every chat sparkle.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "b6FvJAiokjdqIti4-0bc37938.safetensors",
-          "bytes": 256136,
-          "sha256": "0bc37938a306a35f6c9f8ea53ccca14c5fc8b5575850f0cd15b352f4c3ce826e"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/lucia-sol",
-      "family": "phonon",
-      "locale": "es-ES",
-      "name": "Lucía-Sol",
-      "gender": "female",
-      "description": "A bouncy, chipper young Castilian Spanish voice with a cute upward lilt, bringing playful energy to friendly reception and support.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "3p0eIGbkmny71GlA-275928c1.safetensors",
-          "bytes": 256136,
-          "sha256": "275928c11b3c8b02e51c72653d060433e1d73a01458ef21b18e9a7f5cbd5205c"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/candela",
-      "family": "phonon",
-      "locale": "es-ES",
-      "name": "Candela",
-      "gender": "female",
-      "description": "An enthusiastic, bubbly young Castilian Spanish voice, animated like a beauty guru mid-tutorial, adding fun energy to customer care.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "c9wqBDmQiBie5q6Y-4857d013.safetensors",
-          "bytes": 256136,
-          "sha256": "4857d013c7502e4d074778b17122e85919bffa52741a0072e412dd3926853dcb"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/celia",
-      "family": "phonon",
-      "locale": "es-ES",
-      "name": "Celia",
-      "gender": "female",
-      "description": "Sparky and forward, light on the air but firm on every consonant, landing the final line without pushing.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "rmLBOdHrfkFym9MM-6ed37f47.safetensors",
-          "bytes": 256136,
-          "sha256": "6ed37f47fe59674b0c9f2c099ab983d4a847ca14d09aedf80f1608a11148c757"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/alba",
-      "family": "phonon",
-      "locale": "es-ES",
-      "name": "Alba",
-      "gender": "female",
-      "description": "A sweet, expressive young Castilian Spanish voice, soft and girly with lively emphasis, sparky and to the point for efficient support.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "u2UscyAnHilpiwmf-edd14cc8.safetensors",
-          "bytes": 256136,
-          "sha256": "edd14cc89944ec7a9b1a87cc6be6f371f1a56791d344d921f850e2106e6dee9e"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/alicia",
-      "family": "phonon",
-      "locale": "es-ES",
-      "name": "Alicia",
-      "gender": "female",
-      "description": "Rounded and softly resonant, settling low in the range, with phrases that land gently and an apology that sounds genuinely meant.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "4701YgRXjkBcg6sL-74c6bf73.safetensors",
-          "bytes": 256136,
-          "sha256": "74c6bf732b76478e77072d21feca13b0bf0c664eccd2186902a63ba0d9effe59"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/marcos",
-      "family": "phonon",
-      "locale": "es-ES",
-      "name": "Marcos",
-      "gender": "male",
-      "description": "A confident, upbeat Peninsular Spanish adult voice with infectious energy. Perfect for proactive assistants and motivating customer success calls.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "jvPx8j8zLGQ3utZz-be8c5f32.safetensors",
-          "bytes": 256136,
-          "sha256": "be8c5f329070f40c39007bea13cee9503fe71599704cfe55c67d6eb51f5e6eb2"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/borja",
-      "family": "phonon",
-      "locale": "es-ES",
-      "name": "Borja",
-      "gender": "male",
-      "description": "Resonant and punchy, driving a rhythmic read that cuts over a loud music bed and lands squarely on the brand name.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tIjCgP8v3RY8UpgM-fc8828dc.safetensors",
-          "bytes": 256136,
-          "sha256": "fc8828dcdad4a09b7066b9008b108b77976ec4880d531da7761ded9a431bd208"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/iker",
-      "family": "phonon",
-      "locale": "es-ES",
-      "name": "Iker",
-      "gender": "male",
-      "description": "An easy-going, friendly Peninsular Spanish adult voice that puts callers instantly at ease. Great for onboarding assistants and warm concierge interactions.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "t-_TS1e-0GzDAX02-25c6df91.safetensors",
-          "bytes": 256136,
-          "sha256": "25c6df91a261bcb96d9e5152c9b0988398859c0e6f4ee5f08dd577fd3bd0300d"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/nuno",
-      "family": "phonon",
-      "locale": "es-ES",
-      "name": "Nuno",
-      "gender": "male",
-      "description": "Resonant and easy-going, with a relaxed mid-range delivery and a hint of playful lift at the end of phrases.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "fghJGlv90qu8OJ36-60656e9c.safetensors",
-          "bytes": 256136,
-          "sha256": "60656e9cd518454850a7e6ecacb953572a4a23f0a358fe3b4fb946b67f6bf934"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/izan",
-      "family": "phonon",
-      "locale": "es-ES",
-      "name": "Izan",
-      "gender": "male",
-      "description": "Crisp consonant attack, forward energy and a punchy delivery that sits on top of a music bed.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "Ejb29qHnSOK0cIHY-47133225.safetensors",
-          "bytes": 256136,
-          "sha256": "471332253b2f76c406e395230453a7a737708cca18461237cfce0239430cb071"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/guillermo",
-      "family": "phonon",
-      "locale": "es-ES",
-      "name": "Guillermo",
-      "gender": "male",
-      "description": "Low and resonant, settled in tone, with phrases that land softly and an apology that sounds genuinely meant.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "FaLVVqpFQcDOtq45-31a3837c.safetensors",
-          "bytes": 256136,
-          "sha256": "31a3837cc6705f37f95c27282ebeba71609b32204622245a6436258cd3d3497d"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/rebeca",
-      "family": "phonon",
-      "locale": "es-MX",
-      "name": "Rebeca",
-      "gender": "female",
-      "description": "Fuller and grounded in the low end, with hard consonant edges and a decisive punch saved for the brand name.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "Sx8m6WdXBG06zwZT-8756dddf.safetensors",
-          "bytes": 256136,
-          "sha256": "8756dddf95fa449d0e5a8649c6a242a460329c53e2f870bbe6ed744d0573a251"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/regina",
-      "family": "phonon",
-      "locale": "es-MX",
-      "name": "Regina",
-      "gender": "female",
-      "description": "A confident, upbeat Mexican Spanish adult voice with the natural assurance of a closer. Ideal for proactive assistants and sales-led customer interactions.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "s58clrg2fe0MO7Y--ab923d4f.safetensors",
-          "bytes": 256136,
-          "sha256": "ab923d4fd9ed09954e3a91c61780bcd536f5bb5787e1d0541cb6ff56dd7ff531"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/danae",
-      "family": "phonon",
-      "locale": "es-MX",
-      "name": "Danae",
-      "gender": "female",
-      "description": "Sparky and punchy, with a light, airy top end, clean attack on every word and a brisk rhythm that lands the brand name.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "evfxKSxpDIhmsNoq-549f2a8d.safetensors",
-          "bytes": 256136,
-          "sha256": "549f2a8dec851b967edbbd67b29d2da0799eec9ec2fefb5b0ec8aa99436d3eea"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/azucena",
-      "family": "phonon",
-      "locale": "es-MX",
-      "name": "Azucena",
-      "gender": "female",
-      "description": "Weighted lower register with steady authority that comes from calm rather than volume, and diction that survives raised playback speed.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "KJpIQlbYrZPA4aLq-b5bcbbce.safetensors",
-          "bytes": 256136,
-          "sha256": "b5bcbbce39a6332b2f79067be19688753c28c1fc4053bf41fd4608d54c24e1ee"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/jimena",
-      "family": "phonon",
-      "locale": "es-MX",
-      "name": "Jimena",
-      "gender": "female",
-      "description": "Crisp consonant attack and a forward, sparky delivery that sits over a music bed, with pitch that lifts and drops inside a single line.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "qG5BXOJYrKEnXLIX-3d559035.safetensors",
-          "bytes": 256136,
-          "sha256": "3d5590357dbd87b697a14573bbdc1f29e2abc5b6cd8a5e9ed3c98e325dede435"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/ximena",
-      "family": "phonon",
-      "locale": "es-MX",
-      "name": "Ximena",
-      "gender": "female",
-      "description": "A playful, expressive Mexican Spanish adult voice that turns everyday moments into stories. Great for engaging assistants and personable conversational AI.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "VDwnGxAo68C8U8vC-ccb1b88e.safetensors",
-          "bytes": 256136,
-          "sha256": "ccb1b88e3899db1cb7ba71007d08ed56dd743882214f0495b67feab89850ffe0"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/lalo",
-      "family": "phonon",
-      "locale": "es-MX",
-      "name": "Lalo",
-      "gender": "male",
-      "description": "Fuller and rounder low end, concise phrasing and a decisive drop on the last line, with range to pull back for one clause and push again.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "F05gqkzX7WhKVpSL-08159aad.safetensors",
-          "bytes": 256136,
-          "sha256": "08159aad0d92cb391361abaf8c4bf6ac0d8358ab1514cce8cf5c89b448395ce5"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/aldo",
-      "family": "phonon",
-      "locale": "es-MX",
-      "name": "Aldo",
-      "gender": "male",
-      "description": "Forward, close-miked energy with crisp consonant attack and pitch that climbs and drops across a line.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "ax7dW1XB0eiMfHgO-128eeba9.safetensors",
-          "bytes": 256136,
-          "sha256": "128eeba9b5f5c6d336e1246ae20a40765fba8e5ac268aafa691b98bce1e0acfd"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/yael",
-      "family": "phonon",
-      "locale": "es-MX",
-      "name": "Yael",
-      "gender": "male",
-      "description": "Close, ringing tone with a grin in it, dropping right down for one clause then climbing into the payoff.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "ALczEazoF4n6PmGl-f4ebe6b5.safetensors",
-          "bytes": 256136,
-          "sha256": "f4ebe6b59ebfa09339cb4c15c9c8f0af72fb6cecd9feb1f550dee0d95c8092c1"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/ulises",
-      "family": "phonon",
-      "locale": "es-MX",
-      "name": "Ulises",
-      "gender": "male",
-      "description": "Low and resonant, with a settled delivery and consonants that survive a handset.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "G5HLUsQd659UtRe7-fba1a434.safetensors",
-          "bytes": 256136,
-          "sha256": "fba1a4349c3c86aabc58d6570a82fac0ed643e5e7aa97b52a3ede6b792e6d420"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/leonel",
-      "family": "phonon",
-      "locale": "es-MX",
-      "name": "Leonel",
-      "gender": "male",
-      "description": "Velvety and even tempered, sincere when an apology is due and genuinely pleased when the news is good.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "BkuASiOJRrJEB5qA-d32ad93e.safetensors",
-          "bytes": 256136,
-          "sha256": "d32ad93e71b8c726a8f1aac62f276db82346fc1a74a02cfc18ce2b867cf20a07"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/nico",
-      "family": "phonon",
-      "locale": "es-MX",
-      "name": "Nico",
-      "gender": "male",
-      "description": "Sparky and to the point, with clean articulation that cuts through a loud music bed and a brisk rhythm that follows the copy's beats.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "PwgPEaweQILZdGc4-91af1c0e.safetensors",
-          "bytes": 256136,
-          "sha256": "91af1c0e9233b3069fab26eabd191e6be4d7825eff5d5e1ce3034fbd8f7fcf24"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/manuela-lu",
-      "family": "phonon",
-      "locale": "pt-BR",
-      "name": "Manuela-Lu",
-      "gender": "female",
-      "description": "A bright, sweet, chirpy young voice with breathless excitement and a constant smile, a warm receptionist who greets everyone like a friend.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-e1ab3d6a.gguf",
-          "bytes": 74553568,
-          "sha256": "e1ab3d6a1a6835ab73ac1fc1b326c9a8238292c101d2050296413ab30dba7681"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-3621ef39.json",
-          "bytes": 279034,
-          "sha256": "3621ef39ec37357fbcf6b90cc138332917a05680c51a464a59e17570618cb306"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-010ea22c.json",
-          "bytes": 4634,
-          "sha256": "010ea22cfd3857492587e8e73d4f94d01b410b6d3ce4b3245751086d527bb287"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "KgC2Nqnjj48NUiyV-f6b455ee.safetensors",
-          "bytes": 256136,
-          "sha256": "f6b455eec3ad536c2c8b7b2f18a5620cb46ebf7576a040299fce4de6376ad3a3"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/isadora",
-      "family": "phonon",
-      "locale": "pt-BR",
-      "name": "Isadora",
-      "gender": "female",
-      "description": "An upbeat young voice with a light girlish tone and warm bounce, quick and to the point, ideal for efficient, caring customer service.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-e1ab3d6a.gguf",
-          "bytes": 74553568,
-          "sha256": "e1ab3d6a1a6835ab73ac1fc1b326c9a8238292c101d2050296413ab30dba7681"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-3621ef39.json",
-          "bytes": 279034,
-          "sha256": "3621ef39ec37357fbcf6b90cc138332917a05680c51a464a59e17570618cb306"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-010ea22c.json",
-          "bytes": 4634,
-          "sha256": "010ea22cfd3857492587e8e73d4f94d01b410b6d3ce4b3245751086d527bb287"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "CtNvKUUMrx1h56ih-ad6f5ca7.safetensors",
-          "bytes": 256136,
-          "sha256": "ad6f5ca7df38abbb15b85a09613b14ebd76d70108d5420e6f21486a6a10154c9"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/debora",
-      "family": "phonon",
-      "locale": "pt-BR",
-      "name": "Débora",
-      "gender": "female",
-      "description": "Low-set and resonant, with firm even phrasing and short decisive sentences.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-e1ab3d6a.gguf",
-          "bytes": 74553568,
-          "sha256": "e1ab3d6a1a6835ab73ac1fc1b326c9a8238292c101d2050296413ab30dba7681"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-3621ef39.json",
-          "bytes": 279034,
-          "sha256": "3621ef39ec37357fbcf6b90cc138332917a05680c51a464a59e17570618cb306"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-010ea22c.json",
-          "bytes": 4634,
-          "sha256": "010ea22cfd3857492587e8e73d4f94d01b410b6d3ce4b3245751086d527bb287"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "K8mj96kYHMy8q3Hb-00d4323d.safetensors",
-          "bytes": 256136,
-          "sha256": "00d4323db427bb68d8b6eed15b1294840e2037bcabc1d6fe6385191efae414b0"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/rafaela",
-      "family": "phonon",
-      "locale": "pt-BR",
-      "name": "Rafaela",
-      "gender": "female",
-      "description": "A spirited young voice with bell-like clarity and joyful bounce, narrating like the best sleepover ever, a light, fun personal assistant.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-e1ab3d6a.gguf",
-          "bytes": 74553568,
-          "sha256": "e1ab3d6a1a6835ab73ac1fc1b326c9a8238292c101d2050296413ab30dba7681"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-3621ef39.json",
-          "bytes": 279034,
-          "sha256": "3621ef39ec37357fbcf6b90cc138332917a05680c51a464a59e17570618cb306"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-010ea22c.json",
-          "bytes": 4634,
-          "sha256": "010ea22cfd3857492587e8e73d4f94d01b410b6d3ce4b3245751086d527bb287"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "6k6cRt7QJfm5ChrH-96ca40ce.safetensors",
-          "bytes": 256136,
-          "sha256": "96ca40ceb24b3cbbff9868c6a920f6c7ff3d471b76698d8cd8b7c542c38d814f"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/clarice",
-      "family": "phonon",
-      "locale": "pt-BR",
-      "name": "Clarice",
-      "gender": "female",
-      "description": "Quiet authority in a deep, resonant lower range, even in dynamics and firm at the end of every sentence.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-e1ab3d6a.gguf",
-          "bytes": 74553568,
-          "sha256": "e1ab3d6a1a6835ab73ac1fc1b326c9a8238292c101d2050296413ab30dba7681"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-3621ef39.json",
-          "bytes": 279034,
-          "sha256": "3621ef39ec37357fbcf6b90cc138332917a05680c51a464a59e17570618cb306"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-010ea22c.json",
-          "bytes": 4634,
-          "sha256": "010ea22cfd3857492587e8e73d4f94d01b410b6d3ce4b3245751086d527bb287"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "sGCMzFIA53ppIngM-edbfd149.safetensors",
-          "bytes": 256136,
-          "sha256": "edbfd1498e78dab5a1f707c4ff5a169e887741abf4e78d2e9759d242cd32b25c"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/flavia",
-      "family": "phonon",
-      "locale": "pt-BR",
-      "name": "Flávia",
-      "gender": "female",
-      "description": "Compact, resonant timbre with crisp consonants and focused, forward phrasing.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-e1ab3d6a.gguf",
-          "bytes": 74553568,
-          "sha256": "e1ab3d6a1a6835ab73ac1fc1b326c9a8238292c101d2050296413ab30dba7681"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-3621ef39.json",
-          "bytes": 279034,
-          "sha256": "3621ef39ec37357fbcf6b90cc138332917a05680c51a464a59e17570618cb306"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-010ea22c.json",
-          "bytes": 4634,
-          "sha256": "010ea22cfd3857492587e8e73d4f94d01b410b6d3ce4b3245751086d527bb287"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "gOc90Rjmv5CobHCj-f6e91148.safetensors",
-          "bytes": 256136,
-          "sha256": "f6e911481dd0bd60a36d77c1883f2f237b5b78275615498764a07456e8685c7c"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/davi",
-      "family": "phonon",
-      "locale": "pt-BR",
-      "name": "Davi",
-      "gender": "male",
-      "description": "A confident, upbeat Brazilian Portuguese adult voice with infectious energy. Perfect for proactive assistants and motivating customer success calls.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-e1ab3d6a.gguf",
-          "bytes": 74553568,
-          "sha256": "e1ab3d6a1a6835ab73ac1fc1b326c9a8238292c101d2050296413ab30dba7681"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-3621ef39.json",
-          "bytes": 279034,
-          "sha256": "3621ef39ec37357fbcf6b90cc138332917a05680c51a464a59e17570618cb306"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-010ea22c.json",
-          "bytes": 4634,
-          "sha256": "010ea22cfd3857492587e8e73d4f94d01b410b6d3ce4b3245751086d527bb287"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "NuUr_x5V90hSHzCJ-593c8c56.safetensors",
-          "bytes": 256136,
-          "sha256": "593c8c56619008116b30d7ad1bae5433d6834060b5b757e51799574601badd99"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/igor",
-      "family": "phonon",
-      "locale": "pt-BR",
-      "name": "Igor",
-      "gender": "male",
-      "description": "Lifted and lively, pitch moving across a phrase, articulation quick and tidy.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-e1ab3d6a.gguf",
-          "bytes": 74553568,
-          "sha256": "e1ab3d6a1a6835ab73ac1fc1b326c9a8238292c101d2050296413ab30dba7681"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-3621ef39.json",
-          "bytes": 279034,
-          "sha256": "3621ef39ec37357fbcf6b90cc138332917a05680c51a464a59e17570618cb306"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-010ea22c.json",
-          "bytes": 4634,
-          "sha256": "010ea22cfd3857492587e8e73d4f94d01b410b6d3ce4b3245751086d527bb287"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "l7520SIXi14iEamd-044d3797.safetensors",
-          "bytes": 256136,
-          "sha256": "044d37978b68c5363e0fda99873c9f657323c350d8351b4d266bf03b2f839c30"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/kaua",
-      "family": "phonon",
-      "locale": "pt-BR",
-      "name": "Kauã",
-      "gender": "male",
-      "description": "Sparky and close, with clean attack, brisk rhythm and a decisive push on the final clause that cuts over a loud music bed.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-e1ab3d6a.gguf",
-          "bytes": 74553568,
-          "sha256": "e1ab3d6a1a6835ab73ac1fc1b326c9a8238292c101d2050296413ab30dba7681"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-3621ef39.json",
-          "bytes": 279034,
-          "sha256": "3621ef39ec37357fbcf6b90cc138332917a05680c51a464a59e17570618cb306"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-010ea22c.json",
-          "bytes": 4634,
-          "sha256": "010ea22cfd3857492587e8e73d4f94d01b410b6d3ce4b3245751086d527bb287"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "6HftnVU1XqVBJS8t-b0c3223c.safetensors",
-          "bytes": 256136,
-          "sha256": "b0c3223c6de2597e3eef285e9def7998e9861b2056ee4784cddb29174bfc4dc4"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/vitor",
-      "family": "phonon",
-      "locale": "pt-BR",
-      "name": "Vitor",
-      "gender": "male",
-      "description": "Lean and focused, with light pitch movement and a tidy rhythm that stays on point.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-e1ab3d6a.gguf",
-          "bytes": 74553568,
-          "sha256": "e1ab3d6a1a6835ab73ac1fc1b326c9a8238292c101d2050296413ab30dba7681"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-3621ef39.json",
-          "bytes": 279034,
-          "sha256": "3621ef39ec37357fbcf6b90cc138332917a05680c51a464a59e17570618cb306"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-010ea22c.json",
-          "bytes": 4634,
-          "sha256": "010ea22cfd3857492587e8e73d4f94d01b410b6d3ce4b3245751086d527bb287"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "mWgyMRkFED70QxQv-8732e9ed.safetensors",
-          "bytes": 256136,
-          "sha256": "8732e9ed54a3380cf864152d3adfd0ed056af85f5e2f468395244a51a923842e"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/otavio",
-      "family": "phonon",
-      "locale": "pt-BR",
-      "name": "Otávio",
-      "gender": "male",
-      "description": "Low, chest-resonant and settled, with even dynamics and real pauses that hold a paragraph together.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-e1ab3d6a.gguf",
-          "bytes": 74553568,
-          "sha256": "e1ab3d6a1a6835ab73ac1fc1b326c9a8238292c101d2050296413ab30dba7681"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-3621ef39.json",
-          "bytes": 279034,
-          "sha256": "3621ef39ec37357fbcf6b90cc138332917a05680c51a464a59e17570618cb306"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-010ea22c.json",
-          "bytes": 4634,
-          "sha256": "010ea22cfd3857492587e8e73d4f94d01b410b6d3ce4b3245751086d527bb287"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "JYtmeaysoaR0Wybf-2450c247.safetensors",
-          "bytes": 256136,
-          "sha256": "2450c247061a20c202f63caabe4594379a8fc8599f9fcbb28642a2dd3d247ad1"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
-      "cache": 1
-    },
-    {
-      "id": "phonon/marcelo",
-      "family": "phonon",
-      "locale": "pt-BR",
-      "name": "Marcelo",
-      "gender": "male",
-      "description": "Low and grounded, consonants firm, phrases short and sure of themselves.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-e1ab3d6a.gguf",
-          "bytes": 74553568,
-          "sha256": "e1ab3d6a1a6835ab73ac1fc1b326c9a8238292c101d2050296413ab30dba7681"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-3621ef39.json",
-          "bytes": 279034,
-          "sha256": "3621ef39ec37357fbcf6b90cc138332917a05680c51a464a59e17570618cb306"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-010ea22c.json",
-          "bytes": 4634,
-          "sha256": "010ea22cfd3857492587e8e73d4f94d01b410b6d3ce4b3245751086d527bb287"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "qDeAnE4L4bk0BRz1-842930df.safetensors",
-          "bytes": 256136,
-          "sha256": "842930df459e1d636cdd3414cd60ab2631ebfdff29460a922415e506b1cc5ed1"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
+      "files": [],
       "cache": 1
     },
     {
       "id": "phonon/bryony",
-      "family": "phonon",
       "locale": "en-GB",
       "name": "Bryony",
       "gender": "female",
       "description": "Full, rich mid-range tones, softly relaxed and spoken close to the mic, moving briskly with light pitch play.",
       "license": "Apache-2.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-a7d9aad2.gguf",
-          "bytes": 64512352,
-          "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-691a0006.json",
-          "bytes": 277967,
-          "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-b5d0f883.json",
-          "bytes": 4634,
-          "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "gfP44RlHwr2kEwk7-bcc207a7.safetensors",
-          "bytes": 256136,
-          "sha256": "bcc207a73b7885e45b49ab633d3377a10158292e3a7cef9cd6764ad107f1cb9b"
-        }
-      ],
-      "notice": null,
-      "cloud": "server",
-      "cache": 1
-    },
-    {
-      "id": "phonon/nerea",
-      "family": "phonon",
-      "locale": "es-ES",
-      "name": "Nerea",
-      "gender": "female",
-      "description": "Rounded, lightly resonant tone with gentle lift at the end of phrases and an even, relaxed delivery.",
-      "license": "CC-BY-NC-4.0",
-      "files": [
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "model.q8-b90d5897.gguf",
-          "bytes": 74553568,
-          "sha256": "b90d5897e5e663c56a8975a8b2d6f7db557b9bad59ad82a82361ac56614c2a5c"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "tokenizer-e6a00cd1.json",
-          "bytes": 278837,
-          "sha256": "e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "config-353a6153.json",
-          "bytes": 4634,
-          "sha256": "353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22"
-        },
-        {
-          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/phonon/",
-          "name": "EQcQFGkYfMn5YJgx-c419a496.safetensors",
-          "bytes": 256136,
-          "sha256": "c419a49606182c98e06c369d0cfb9b66cc0f16bfdbc70490fa7daf2289144986"
-        }
-      ],
-      "notice": "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
-      "cloud": null,
+      "files": [],
       "cache": 1
     }
   ],

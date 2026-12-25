@@ -9,9 +9,6 @@ import type { BrowserTaskCapabilities } from "./pool-browser.ts";
  * them). */
 export interface TaskModules {
   speech: typeof import("aula-voice/sentence-task");
-  /** The speech task on the worker of the thread build of Phonon (phonon-runtime.ts): the first
-   * sentence of a Phonon voice on an isolated page. */
-  "speech-threads": typeof import("aula-voice/sentence-task");
   build: typeof import("../build/build-task.ts");
   render: typeof import("../render/render-task.ts");
   /** The saved videos of a prebuilt page: only its worker (saved/saved-worker.ts) has it, and no build. */

@@ -10,7 +10,7 @@
 import type { Capabilities, Capability } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
 import type { Assets, Either, Listing, NarrationCatalog, PinnedFile, RunStorageCapability } from "aula-engine";
-import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import type { HttpCapability, LogCapability } from "aula-engine/capability";
 import type { PrebuiltSite } from "aula-engine/contract";
 import type { SiteBundles } from "aula-project";
 import type { Crash } from "aula-ui/crash";
@@ -178,9 +178,6 @@ interface PageLike {
   channel: () => MessageChannel;
   /** The browser, for the bug report: `navigator.userAgent`. */
   userAgent: string;
-  /** Whether the page is cross-origin isolated (src/isolation/): only then can it share bytes
-   * with its workers (`SharedArrayBuffer`) and a narrator use WebAssembly threads. */
-  isolated: boolean;
   /** The player of the page (`PageEntry.page` of src/services.ts). */
   player: PlayerPage;
 }
@@ -190,7 +187,6 @@ export type PageCapability = Capability<"page", PageLike>;
  * I/O. Every other value of the page is a function of it. */
 export type PageIo =
   | AudioCapability
-  | ClockCapability
   | DocumentCapability
   | FilesCapability
   | HttpCapability
@@ -209,15 +205,9 @@ export interface Site {
   /** The language of the repository (#1459): the text of the whole app is resolved from it. */
   language: NarrationLanguage;
   /** Who makes the sound. `dynamic`: the browser speaks (`PageData.live`). `weights` is the weight file of
-   * aula-voice in the language of the repository, which the app reads when it opens a video; `voices` are the
-   * voices of the site that speak its language: the dialog of the voices lists only these, and a kept narrator
-   * is one of them. `prebuilt`: the page only plays files. */
-  narration:
-    | { mode: "dynamic"; weights: PinnedFile; voices: readonly string[] }
-    | { mode: "prebuilt"; prebuilt: PrebuiltSite };
-  /** The page will not be cross-origin isolated and will not load again to become so (#1315,
-   * src/isolation/register.ts): the app shows the error screen and plays no video. */
-  isolationFailed: boolean;
+   * the live voice of the language of the repository, which the app reads when it opens a video.
+   * `prebuilt`: the page only plays files. */
+  narration: { mode: "dynamic"; weights: PinnedFile } | { mode: "prebuilt"; prebuilt: PrebuiltSite };
   /** The browser, for the bug report. */
   browser: string;
 }

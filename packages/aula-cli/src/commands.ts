@@ -202,14 +202,12 @@ async function drawChapter(
   project: ResolvedVideo,
   index: number,
   narration: Narration,
-  voice: string,
   scene: string,
   files: Host,
 ): Promise<Drawn> {
   const built = renderChapter(project, index, {
     host: files,
     narration,
-    voice,
   });
   if (!built.ok || built.value == null) return { ok: false, findings: built.diagnostics };
   await writeScene(capabilities, scene, built.value.scene);
@@ -561,7 +559,6 @@ export async function preview(
   if (targets.thumbnailOnly) return previewThumbnail(capabilities, project, out, files);
   const only = targets.chapters == null ? null : [...targets.chapters];
   // The cues go to the narrator during the order pass.
-  const defaultVoice = engine.site.defaultVoice(project.language);
   const {
     checked,
     cues,
@@ -572,7 +569,7 @@ export async function preview(
     files,
     only,
     async (script) => {
-      const narrator = await projectNarrator(capabilities, project, defaultVoice, files);
+      const narrator = await projectNarrator(capabilities, project, files);
       const timed = await clockPredicted(capabilities, project.language, narrator, script, only, null);
       if (timed.unspoken.size > 0) throw new Problems([...timed.unspoken.values()].flat());
       return timed;
@@ -604,15 +601,7 @@ export async function preview(
     const drawn: { job: (typeof jobs)[number]; scene: string; pages: Sheet[] }[] = [];
     for (const job of jobs) {
       const scene = path.join(work, `${job.folder}.scene`);
-      const chapter = await drawChapter(
-        capabilities,
-        project,
-        job.chapter,
-        narrationAt(n, job.chapter),
-        defaultVoice,
-        scene,
-        files,
-      );
+      const chapter = await drawChapter(capabilities, project, job.chapter, narrationAt(n, job.chapter), scene, files);
       timing.set(job.chapter, [...(timing.get(job.chapter) ?? []), ...chapter.findings]);
       if (!chapter.ok) continue;
       // One job for each contact sheet, so that each thread that draws has work.
@@ -720,10 +709,8 @@ async function previewThumbnail(
  * and a `mov_text` subtitle track in the language of the video (`project.language`); `"srt"` a
  * clean picture and an SRT file next to `file`
  * (its name with `.srt` in place of `.mp4`); `"off"` none. It keeps no narration. The voice is
- * `--voice` (`givenVoice`) when given, else the initial narrator, checked by
- * `runVoice` of `Site`. Its notice, and the notice of the video, are `run-notice`: the log prints the
- * notice of the voice when its licence needs one. The engine's `exportPlan` gives the files and
- * the ffmpeg arguments; the file has the notice in its `comment` and `copyright` tags. With
+ * the initial narrator; with no host it must be a live voice (`voice-not-live`). The engine's `exportPlan` gives
+ * the files and the ffmpeg arguments; the file has the notice of the video in its `comment` and `copyright` tags. With
  * `hostUrl` (`--host-url`), the speech is that of the host, and the host
  * keeps the video of each chapter by its hash: a chapter that it has is not drawn. */
 export async function exportVideo(
@@ -734,20 +721,14 @@ export async function exportVideo(
   format: VideoFormat,
   captions: CaptionsMode | null | undefined,
   files: Host,
-  givenVoice?: string | null | undefined,
   hostUrl?: string | null | undefined,
 ): Promise<boolean> {
   const engine = await getEngineMemoized(capabilities);
   const file = planned(capabilities, () => engine.engine.exportPath(repository, out));
-  const chosen = capabilities.site.runVoice(
-    givenVoice,
-    project.theme.narration.narrator,
-    project.language,
-    hostUrl != null,
-  );
-  if (chosen._tag === "Left") throw new Problems([chosen.left]);
-  const voice = chosen.right.id;
-  if (chosen.right.notice != null) capabilities.log.out(chosen.right.notice);
+  const { narrator: voice } = project.theme.narration;
+  // A host has the speech of each voice. This computer has only the live voice.
+  const notLive = hostUrl == null ? capabilities.site.notLive([voice], project.language) : null;
+  if (notLive != null) throw new Problems([notLive]);
   const names = chapterNames(project);
   // The checks of `aula check` first: an error means no output (ADR 10). Warnings print, and do
   // not stop it.
@@ -766,9 +747,7 @@ export async function exportVideo(
   return withWork(capabilities, async (work) => {
     const cues = narrationScript(capabilities, project, texts(project, files));
     const narrator =
-      host == null
-        ? await projectNarrator(capabilities, project, voice, files)
-        : host.narrator(voice, project.language);
+      host == null ? await projectNarrator(capabilities, project, files) : host.narrator(voice, project.language);
     const narrated = await narrate(capabilities, narrator, cues);
     const scenes = engine.engine.exportScenes(work, [...names]);
     const drawn: DrawnTimeline[] = [];
@@ -778,7 +757,7 @@ export async function exportVideo(
     for (const [index, name] of names.entries()) {
       const narration = narrated[index]?.narration;
       if (narration == null) throw new Error(`no narration of chapter ${String(index)}`);
-      const chapter = await drawChapter(capabilities, project, index, narration, voice, scenes[index] ?? "", files);
+      const chapter = await drawChapter(capabilities, project, index, narration, scenes[index] ?? "", files);
       if (chapter.ok) drawn[index] = chapter.timeline;
       else problems.push(...chapter.findings);
       done += 1;
@@ -799,7 +778,7 @@ export async function exportVideo(
       project.language,
     );
     const { theme } = project;
-    const notice = engine.site.runNotice(voice, noticeText(theme.picture.notice));
+    const notice = noticeText(theme.picture.notice);
     const plan = engine.engine.exportPlan(video, {
       work,
       out: file,

@@ -77,7 +77,6 @@ export default AulaLibrary({
       [
         "first/index.html",
         "index.html",
-        "isolation.js",
         "last/index.html",
         "llms.txt",
         "one/article/index.html",
@@ -136,7 +135,6 @@ export default AulaLibrary({
     expect(one.names.filter((name) => !name.includes("/code/"))).toMatchInlineSnapshot(`
       [
         "index.html",
-        "isolation.js",
         "llms.txt",
         "one/article/index.html",
         "one/aula-bundle.json",
@@ -274,7 +272,7 @@ test(
   { tags: ["program"], timeout: 120_000 },
   async () => {
     await using written = await writtenRepository({
-      "aula.json": aulaJson({ bundle: { voices: ["phonon/maeve"] } }),
+      "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
       "index.ts": series(["one", "two"]),
       "one/index.ts": videoModule("one", NONE),
@@ -297,10 +295,12 @@ test(
     });
     // A folder in the repository.
     await build(path.join(written.cwd, "site"));
-    // A voice that the site does not copy.
-    await build(out, "--copy-cdn");
+    // A voice that this computer does not speak.
+    await build(out, "--prebuilt");
+    const exported = await written.run(["export", written.at("two.mp4"), "--video", "two"]);
+    errors.push(`${exported.stderr}exit ${String(exported.code)}`);
     // A site list that names no files.
-    await written.write({ "index.ts": series(["one"]), "aula.json": aulaJson({}) });
+    await written.write({ "index.ts": series(["one"]) });
     await fs.writeFile(path.join(out, "site-deadbeef.json"), JSON.stringify({ _tag: "Right", right: { videos: [] } }));
     await build(out);
     // A thumbnail that throws.
@@ -321,8 +321,12 @@ test(
       exit 1
 
       repository: 2 videos, 0 errors, 0 warnings, 0 open moves, 0 notes
-      error[wrong-argument]: video "two" starts with "phonon/hugh", but the site bundles only the voices in bundle.voices of aula.json, and "phonon/hugh" is not there
-      fix: add "phonon/hugh" to bundle.voices of aula.json
+      error[voice-not-live]: this computer cannot speak phonon/hugh: only an aula-cloud install makes its speech
+      fix: push the video to aula-cloud, or name only aula/george in theme.narration.narrator and prebuiltVoices
+      exit 1
+
+      error[voice-not-live]: this computer cannot speak phonon/hugh: only an aula-cloud install makes its speech
+      fix: push the video to aula-cloud, or name only aula/george in theme.narration.narrator and prebuiltVoices
       exit 1
 
       one: 0 errors, 0 warnings, 0 open moves, 0 notes
@@ -336,34 +340,6 @@ test(
       exit 1"
     `);
     expect(await fs.readdir(out)).toEqual(["old", "site-deadbeef.json"]);
-  },
-);
-
-test(
-  "in a repository of aula-cloud, check refuses a voice that no install makes",
-  { tags: ["program"], timeout: 120_000 },
-  async () => {
-    await using written = await writtenRepository({
-      "aula.json": aulaJson({ cloud: "https://videos.example.com" }),
-      "theme.ts": NO_THEME,
-      "index.ts": videoModule("one", NONE),
-    });
-    const check = async (narration: object): Promise<string> => {
-      await written.write({ "theme.ts": `export default ${JSON.stringify({ narration })};\n` });
-      const { code, stdout, stderr } = await written.run(["check"]);
-      return `${stdout}${stderr}exit ${String(code)}`;
-    };
-    expect(await check({ prebuiltVoices: ["phonon/debora"] })).toMatch(
-      /^error\[voice-not-on-cloud\]: the video one has the prebuilt voice phonon\/debora, but aula-cloud does not make this voice\nfix: name only these voices in theme\.narration\.narrator and prebuiltVoices: aula\/george, phonon\/zoey, .*\nexit 1$/,
-    );
-    // An id that is no voice is the error of each repository.
-    const unknown = await check({ narrator: "zoey" });
-    expect(unknown).toContain(
-      'error[voice-unknown]: AulaVideo: theme.narration.narrator: "zoey" is not a voice of aula',
-    );
-    expect(unknown).not.toContain("voice-not-on-cloud");
-    expect(unknown).toMatch(/exit 1$/);
-    expect(await check({})).toMatch(/^one: 0 errors, .*\nexit 0$/);
   },
 );
 

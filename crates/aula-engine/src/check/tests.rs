@@ -580,7 +580,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
         },
         {
             let mut v = base.clone();
-            v.narrator = "phonon/maeve".into();
+            v.narrator = "phonon/zoey".into();
             v
         },
         {
