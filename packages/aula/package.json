@@ -1,6 +1,6 @@
 {
   "name": "@beff/aula",
-  "version": "0.53.0",
+  "version": "0.53.1",
   "type": "module",
   "description": "Write narrated explainer videos in TypeScript with a Manim-style API; the aula command is in @beff/aula-cli.",
   "license": "MIT",
