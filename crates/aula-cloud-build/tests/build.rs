@@ -10,7 +10,6 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use aula_cloud_build::{Failure, State, Step, client, download, mix, narrate};
-use aula_contract::{ChapterTimes, SavedFile};
 use serde_json::json;
 use support::{Server, Shared, assets, by_hand, serve, tarball, version, video, write};
 use tempfile::TempDir;
@@ -81,14 +80,15 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let mixed = mix(&server.install, &site, move |name| fs::File::open(audio.join(name))).await;
     let step = mixed.steps[0].step;
     let mixed = mixed.result.unwrap();
-    assert_eq!((step, mixed.files.len()), (Step::AulaMix, 12));
     let video = &mixed.videos["one"];
-    assert!(video.mix.times.values().all(|name| mixed.files.contains(name)));
-    let chapters = video.times.values().flat_map(|times| &times.chapters);
-    let thumbnail = video.mix.thumbnail.files().map(SavedFile::pair);
-    for (name, bytes) in chapters.flat_map(ChapterTimes::files).chain(thumbnail) {
-        assert!(mixed.files.contains(name));
-        assert_eq!(fs::metadata(mixed.folder.join(name)).unwrap().len(), bytes);
+    assert_eq!((step, video.files.len()), (Step::AulaMix, 12));
+    assert!(video.files.iter().all(|name| mixed.folder.join(name).is_file()));
+    assert_eq!(video.starts.keys().collect::<Vec<_>>(), ["aula/george", "phonon/zoey"]);
+    // The one chapter has one sentence, after its heading.
+    for starts in video.starts.values() {
+        let [chapter] = *starts.chapters else { panic!("{starts:?}") };
+        let [sentence] = *starts.sentences[0] else { panic!("{starts:?}") };
+        assert!(0.0 < chapter && chapter < sentence && sentence < starts.end, "{starts:?}");
     }
     let requests = server.shared.requests.lock().unwrap().clone();
     assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");

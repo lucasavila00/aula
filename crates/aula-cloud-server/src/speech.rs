@@ -2,14 +2,13 @@
 //! of aula itself, and asks the server of the settings (<https://github.com/lucasavila00/phonon-native-en>) to
 //! speak a voice of Phonon.
 
-use std::collections::BTreeMap;
 use std::future::IntoFuture as _;
 use std::net::Ipv4Addr;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use aula_cloud_build::{Failure, Mixed, Site};
-use aula_contract::{BuildBuilt, Finding, MissingSpeech, PrebuiltVideo};
+use aula_cloud_build::{Failure, Site};
+use aula_contract::{BuildBuilt, Finding, MissingSpeech};
 use aula_site::catalog;
 use axum::Router;
 use axum::body::Bytes;
@@ -41,19 +40,6 @@ pub fn check(metadata: &BuildBuilt, language: &str) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-/// The voices of each video of a build, with its files in `mixed`.
-pub fn picks(metadata: &BuildBuilt, mixed: &Mixed) -> BTreeMap<String, PrebuiltVideo> {
-    let videos = metadata.videos.iter().filter_map(|video| {
-        let voices = PrebuiltVideo {
-            narrator: video.narrator.clone(),
-            prebuilt_voices: video.prebuilt_voices.clone(),
-            mix: mixed.videos.get(&video.id)?.mix.clone(),
-        };
-        Some((video.id.clone(), voices))
-    });
-    videos.collect()
 }
 
 /// The speech of the sentence `text` in the voice `voice`, as a WAV file, or why there is none.

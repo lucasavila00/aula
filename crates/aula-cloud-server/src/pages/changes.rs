@@ -135,7 +135,7 @@ fn video_change(
             let was = (paragraph.state != ChangeState::New).then(|| in_old.next()).flatten();
             // The video of the link does not have a removed paragraph: its time is of the base.
             let removed = paragraph.state == ChangeState::Removed;
-            // `starts::starts` refuses a build with no time for a sentence.
+            // `starts::check` refuses a build with no time for a sentence.
             let start = if removed { was } else { in_new.next() };
             ParagraphChange {
                 state: paragraph.state,

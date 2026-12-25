@@ -17,7 +17,7 @@ use crate::{Commit, Failure, Install, Step};
 /// The most time of the checkout.
 const TIME: Duration = Duration::from_secs(45);
 /// The largest file that the server reads into its memory.
-pub const LARGEST: u64 = 64 << 20;
+const LARGEST: u64 = 64 << 20;
 
 /// Writes the files of `commit` in the new folder `repository`.
 pub async fn checkout(commit: Commit<'_>, work: &Path, repository: &Path) -> Result<(), Failure> {

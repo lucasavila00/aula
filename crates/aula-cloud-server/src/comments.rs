@@ -8,7 +8,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 
 use aula_cloud_contract::{Comment, CommentPlace, OpenComment, VideoComment, VideoSentence};
-use aula_contract::{Snapshot, SnapshotVideo};
+use aula_contract::{Snapshot, SnapshotVideo, Starts};
 use aula_git_server::{CommitId, DraftState};
 use aula_site::snapshot::{Place, find_paragraph, paragraph_at, paragraphs};
 use sqlx::{Result, SqliteConnection};
@@ -20,7 +20,6 @@ use crate::pages::view::Project;
 use crate::people::PersonId;
 use crate::projects::ProjectId;
 use crate::server::Server;
-use crate::starts::Starts;
 use crate::stored::{Said, SaidVideo};
 
 /// A row of `comments`.

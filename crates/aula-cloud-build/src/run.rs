@@ -1,6 +1,6 @@
 //! Runs the aula program on a server, and reads what it wrote.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::fmt::Display;
 use std::fs::{self, File};
@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
-use aula_contract::{ChapterTimes, MIX_FILE, MissingSpeech, SiteMix, VideoTimes};
+use aula_contract::{MIX_FILE, MissingSpeech, SiteMix};
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use tokio::io::AsyncReadExt as _;
@@ -20,8 +20,8 @@ use tokio::time::sleep;
 use url::Url;
 
 use crate::metadata::Read;
-use crate::source::{LARGEST, text};
-use crate::{Failure, Install, Mixed, MixedVideo, Site, Step};
+use crate::source::text;
+use crate::{Failure, Install, Mixed, Site, Step};
 
 /// The folder of the repository in the work folder.
 pub const REPOSITORY: &str = "repository";
@@ -44,10 +44,8 @@ pub async fn build(
     // The commit can have the files that the build makes, or links in their places.
     for made in [SITE, METADATA] {
         let made = repository.join(made);
-        match made.symlink_metadata() {
-            Ok(found) if found.is_dir() => fs::remove_dir_all(made)?,
-            Ok(_) => fs::remove_file(made)?,
-            Err(_) => {}
+        if made.symlink_metadata().is_ok() {
+            remove(&made)?;
         }
     }
     let temp = work.join("temp");
@@ -145,61 +143,34 @@ async fn blocking<T: Send + 'static>(
 
 /// What `aula mix` wrote in `folder` for the videos `voices`, each with the ids of its prebuilt voices.
 fn mixed(folder: PathBuf, voices: BTreeMap<String, Vec<String>>) -> Result<Mixed, String> {
-    let json = |name: &str, error: &dyn Display| format!("{name} is wrong: {error}");
-    let read = |name: &str| {
-        let read = text(&folder, name).map_err(|error| json(name, &error))?;
-        read.ok_or_else(|| json(name, &"it is not there"))
-    };
-    let mut files = BTreeSet::new();
-    let mut check = |name: &str, size: Option<u64>| {
-        hashed(&folder, name, size)?;
-        files.insert(name.to_owned());
-        Ok::<_, String>(())
-    };
-    let mut made: SiteMix =
-        serde_json::from_str(&read(MIX_FILE)?).map_err(|error| json(MIX_FILE, &error))?;
+    let wrong = |error: &dyn Display| format!("{MIX_FILE} is wrong: {error}");
+    let json = text(&folder, MIX_FILE).map_err(|error| wrong(&error))?;
+    let json = json.ok_or_else(|| wrong(&"it is not there"))?;
+    let mut made: SiteMix = serde_json::from_str(&json).map_err(|error| wrong(&error))?;
     let mut videos = BTreeMap::new();
     for (video, voices) in voices {
         let mut mix =
             made.videos.remove(&video).ok_or_else(|| format!("{MIX_FILE} has no {video}"))?;
-        mix.times.retain(|voice, _| voices.contains(voice));
-        for file in mix.thumbnail.files() {
-            let (name, bytes) = file.pair();
-            check(name, Some(bytes))?;
+        mix.starts.retain(|voice, _| voices.contains(voice));
+        if let Some(voice) = voices.iter().find(|voice| !mix.starts.contains_key(*voice)) {
+            return Err(format!("{MIX_FILE} has no starts of {video} by {voice}"));
         }
-        let mut own = BTreeMap::new();
-        for voice in voices {
-            let name = mix.times.get(&voice);
-            let name =
-                name.ok_or_else(|| format!("{MIX_FILE} has no times of {video} by {voice}"))?;
-            check(name, None)?;
-            let times: VideoTimes =
-                serde_json::from_str(&read(name)?).map_err(|error| json(name, &error))?;
-            for (name, bytes) in times.chapters.iter().flat_map(ChapterTimes::files) {
-                check(name, Some(bytes))?;
-            }
-            own.insert(voice, times);
+        for name in &mix.files {
+            hashed(&folder, name)?;
         }
-        videos.insert(video, MixedVideo { mix, times: own });
+        videos.insert(video, mix);
     }
-    Ok(Mixed { folder, files, videos })
+    Ok(Mixed { folder, videos })
 }
 
-/// Checks the file `name` of `folder`: the name is the SHA-256 of its bytes, and it has `size` bytes, or as many as the
-/// server reads into its memory. The code of the videos can write the name, so it is no path before the check.
-fn hashed(folder: &Path, name: &str, size: Option<u64>) -> Result<(), String> {
+/// Checks the file `name` of `folder`: the name is the SHA-256 of its bytes. The code of the videos can write the
+/// name, so it is no path before the check.
+fn hashed(folder: &Path, name: &str) -> Result<(), String> {
     let wrong = |error: &dyn Display| format!("{name} is wrong: {error}");
     if name.len() != 64 || !name.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')) {
         return Err(wrong(&"it is not the name of a file of aula mix"));
     }
-    let mut file = File::open(folder.join(name)).map_err(|error| wrong(&error))?;
-    let found = file.metadata().map_err(|error| wrong(&error))?.len();
-    if size.map_or(found > LARGEST, |size| found != size) {
-        return Err(wrong(&format!("it has {found} bytes")));
-    }
-    let mut hash = Sha256::new();
-    io::copy(&mut file, &mut hash).map_err(|error| wrong(&error))?;
-    if format!("{:x}", hash.finalize()) != name {
+    if sha256(&folder.join(name)).map_err(|error| wrong(&error))? != name {
         return Err(wrong(&"it is not the SHA-256 of the file"));
     }
     Ok(())
@@ -210,32 +181,36 @@ fn cache(work: &Path) -> PathBuf {
     work.join("cache")
 }
 
-/// Checks each file of the asset cache (`<sha256>/<file>`) after a build. The code of a video can write
-/// there, and the server keeps the speech of a sentence for all its projects: the speech and the times that a
-/// build left in the cache are deleted.
-fn check_cache(cache: &Path) -> Result<(), Failure> {
-    for kept in ["aula-speech", "aula-times"] {
-        let kept = cache.join(kept);
-        if kept.exists() {
-            fs::remove_dir_all(kept)?;
-        }
-    }
-    only_files(cache)?;
+/// Keeps only the files of the asset cache whose folder has the SHA-256 of their bytes as its name. The code of a video
+/// can write there, and the server keeps the speech of a sentence for all its projects: a next step reads nothing else that
+/// a build left.
+fn check_cache(cache: &Path) -> io::Result<()> {
     for folder in fs::read_dir(cache)? {
         let folder = folder?;
+        if !folder.file_type()?.is_dir() {
+            remove(&folder.path())?;
+            continue;
+        }
         for file in fs::read_dir(folder.path())? {
-            let file = file?.path();
-            let mut hash = Sha256::new();
-            io::copy(&mut File::open(&file)?, &mut hash)?;
-            if *format!("{:x}", hash.finalize()) != *folder.file_name() {
-                return Err(Failure::failed(format!(
-                    "the build changed {} of the asset cache",
-                    file.strip_prefix(cache).unwrap_or(&file).display()
-                )));
+            let file = file?;
+            if !file.file_type()?.is_file() || *sha256(&file.path())? != *folder.file_name() {
+                remove(&file.path())?;
             }
         }
     }
     Ok(())
+}
+
+/// The SHA-256 of the file `path`, in lowercase hex.
+fn sha256(path: &Path) -> io::Result<String> {
+    let mut hash = Sha256::new();
+    io::copy(&mut File::open(path)?, &mut hash)?;
+    Ok(format!("{:x}", hash.finalize()))
+}
+
+/// Removes the file, the link or the folder `path`.
+fn remove(path: &Path) -> io::Result<()> {
+    if path.symlink_metadata()?.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) }
 }
 
 /// Checks that `folder` has only folders and files.
@@ -354,25 +329,74 @@ async fn end_of(mut from: pipe::Receiver) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::symlink;
+
     use super::*;
 
     #[test]
-    fn a_name_of_a_file_is_checked_before_it_is_a_path() {
+    fn a_name_of_mix_json_is_checked_before_it_is_a_path() {
         let temp = tempfile::TempDir::new().unwrap();
         let out = temp.path().join("out");
         fs::create_dir(&out).unwrap();
+        let mixed = |name: &str, voice: &str| {
+            let mix = json!({ "videos": { "one": {
+                "files": [name],
+                "starts": { "nova": { "chapters": [], "sentences": [], "end": 1 } },
+                "player": null,
+            } } });
+            fs::write(out.join(MIX_FILE), mix.to_string()).unwrap();
+            mixed(out.clone(), BTreeMap::from([("one".to_owned(), vec![voice.to_owned()])]))
+        };
         let name = format!("{:x}", Sha256::digest(b"sound"));
-        fs::write(out.join(&name), b"sound").unwrap();
+        // The build knows the name of a file of another project, and does not have the file.
         fs::write(temp.path().join(&name), b"sound").unwrap();
-        assert_eq!(hashed(&out, &name, Some(5)), Ok(()));
-        assert_eq!(hashed(&out, &name, None), Ok(()));
+        assert!(mixed(&name, "nova").unwrap_err().starts_with(&format!("{name} is wrong: ")));
+        fs::write(out.join(&name), b"other").unwrap();
+        let error = mixed(&name, "nova").unwrap_err();
+        assert!(error.ends_with("it is not the SHA-256 of the file"), "{error}");
+        fs::write(out.join(&name), b"sound").unwrap();
+        assert_eq!(mixed(&name, "nova").unwrap().videos["one"].files, [&*name]);
+        assert_eq!(mixed(&name, "dora").unwrap_err(), "mix.json has no starts of one by dora");
         let absolute = temp.path().join(&name).display().to_string();
         for path in [&absolute, &format!("../{name}"), "/dev/zero", &name.to_uppercase()] {
-            let error = hashed(&out, path, Some(5)).unwrap_err();
+            let error = mixed(path, "nova").unwrap_err();
             assert!(error.ends_with("it is not the name of a file of aula mix"), "{error}");
         }
-        assert!(hashed(&out, &name, Some(6)).unwrap_err().ends_with("it has 5 bytes"));
-        fs::write(out.join(&name), b"other").unwrap();
-        assert!(hashed(&out, &name, Some(5)).unwrap_err().ends_with("the SHA-256 of the file"));
+    }
+
+    #[test]
+    fn a_next_step_has_only_the_files_of_the_cache_with_their_hash() {
+        let temp = tempfile::TempDir::new().unwrap();
+        let outside = temp.path().join("outside");
+        fs::write(&outside, b"weights").unwrap();
+        let cache = temp.path().join("cache");
+        let hash = format!("{:x}", Sha256::digest(b"weights"));
+        let good = cache.join(&hash);
+        fs::create_dir_all(good.join("folder/folder")).unwrap();
+        fs::create_dir_all(cache.join("aula-times/1.0.0")).unwrap();
+        fs::create_dir(cache.join("aula-speech")).unwrap();
+        for file in [
+            &*format!("{hash}/voice"),
+            &*format!("{hash}/changed"),
+            &*format!("{hash}/folder/folder/a"),
+            "aula-speech/a",
+            "aula-times/1.0.0/a.json",
+            "b",
+        ] {
+            let bytes: &[u8] = if file.ends_with("voice") { b"weights" } else { b"other" };
+            fs::write(cache.join(file), bytes).unwrap();
+        }
+        symlink(&outside, good.join("link")).unwrap();
+        symlink(temp.path(), cache.join("c")).unwrap();
+        symlink(temp.path(), cache.join("aula-times/1.0.0/link")).unwrap();
+        check_cache(&cache).unwrap();
+        let names = |folder: &Path| {
+            let entries = fs::read_dir(folder).unwrap();
+            entries.map(|entry| entry.unwrap().file_name()).collect::<Vec<_>>()
+        };
+        assert_eq!(names(&good), ["voice"]);
+        assert!(names(&cache.join("aula-speech")).is_empty() && !cache.join("b").exists());
+        assert!(names(&cache.join("aula-times")).is_empty());
+        assert!(!cache.join("c").exists() && outside.exists());
     }
 }

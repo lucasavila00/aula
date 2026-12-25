@@ -21,23 +21,19 @@
 //! project that does not exist.
 
 use std::collections::HashMap;
-use std::io::BufReader;
 
 use aula_cloud_contract::{SHOW_PROJECTS, Visibility};
-use aula_contract::{
-    BuildVideo, ChapterTimes, HOST_FILE, MIX_FOLDER, PLAYER_FOLDER, PrebuiltVideo, VideoTimes,
-};
+use aula_contract::{BuildVideo, HOST_FILE, MIX_FOLDER, PLAYER_FOLDER};
 use percent_encoding::percent_decode_str;
 use sqlx::SqliteConnection;
 
 use crate::answer::Failure;
-use crate::making::mix_file;
 use crate::pages::view::Project;
 use crate::projects::ProjectId;
 use crate::records::{Build, current};
 use crate::server::Server;
 use crate::session::secret;
-use crate::stored::{End, Said, Site};
+use crate::stored::{End, Site};
 
 /// The start of the path of a link with a key, on the two origins.
 pub const LINKS: &str = "/v/";
@@ -202,33 +198,15 @@ impl Server {
         let Some(files) = self.files.site(site)? else { return Ok(None) };
         let Some(in_site) = files.video(&video.id) else { return Ok(None) };
         let open = if let Some(name) = path.strip_prefix(MIX_FOLDER) {
-            match self.said_in(site).await? {
-                Some(said) => self.plays(&said, &video.id, name)?,
-                None => false,
-            }
+            // The build has the file: the server checked each name with its bytes.
+            let said = self.said_in(site).await?;
+            let audio = said.as_ref().and_then(|said| said.audio.get(&video.id));
+            audio.is_some_and(|audio| audio.mix.files.iter().any(|own| own == name))
         } else {
             // The folder of the video has only the files of this video. The root of the site has files that name each
             // video.
             path == HOST_FILE || path.starts_with(PLAYER_FOLDER) || path.starts_with(&*in_site.page)
         };
         Ok(open.then_some(video.id))
-    }
-
-    /// Whether `name` is the name of a file of `video`: its thumbnail, its times, or a scene, a picture or a sound in
-    /// them.
-    fn plays(&self, said: &Said, video: &str, name: &str) -> Result<bool, Failure> {
-        let Some(PrebuiltVideo { mix, .. }) = said.narrators.get(video) else { return Ok(false) };
-        let own = mix.thumbnail.files().map(|file| &file.name).chain(mix.times.values());
-        if own.into_iter().any(|own| own == name) {
-            return Ok(true);
-        }
-        for times in mix.times.values() {
-            let Some(file) = self.files.read(&mix_file(times))? else { continue };
-            let times: VideoTimes = serde_json::from_reader(BufReader::new(file))?;
-            if times.chapters.iter().flat_map(ChapterTimes::files).any(|(own, _)| own == name) {
-                return Ok(true);
-            }
-        }
-        Ok(false)
     }
 }

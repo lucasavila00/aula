@@ -68,7 +68,7 @@ const host: HostData = {
     videos: Object.fromEntries(
       videos.map(({ id, narrator }) => [
         id,
-        { narrator, prebuiltVoices: [narrator, SECOND], mix: mix.videos[id] ?? fault(`no files of ${id}`) },
+        { ...(mix.videos[id] ?? fault(`no files of ${id}`)).player, prebuiltVoices: [narrator, SECOND] },
       ]),
     ),
     mixFolder: "../mix/",

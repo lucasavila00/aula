@@ -2,14 +2,15 @@
 
 use std::time::{Duration, Instant};
 
-use aula_cloud_contract::BuildStep;
 use tokio::sync::watch;
+
+use crate::stored::StepTime;
 
 /// Measures the steps of a build.
 #[derive(Default)]
 pub struct Steps {
     now: Option<(&'static str, Instant)>,
-    times: Vec<BuildStep>,
+    times: Vec<StepTime>,
     shown: Option<watch::Sender<&'static str>>,
 }
 
@@ -56,12 +57,12 @@ impl Steps {
             .extend(steps.map(|time| step_time(time.step.name(), Duration::from_millis(time.ms))));
     }
 
-    pub fn end(mut self) -> Vec<BuildStep> {
+    pub fn end(mut self) -> Vec<StepTime> {
         self.close();
         self.times
     }
 }
 
-fn step_time(step: &str, time: Duration) -> BuildStep {
-    BuildStep { step: step.to_owned(), ms: (time.as_secs_f64() * 1000.0).round() }
+fn step_time(step: &str, time: Duration) -> StepTime {
+    StepTime { step: step.to_owned(), ms: (time.as_secs_f64() * 1000.0).round() }
 }

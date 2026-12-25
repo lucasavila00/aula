@@ -31,6 +31,7 @@ import {
   type SavedFile,
   type SavedScene,
   type SiteMix,
+  type Starts,
   type VideoTimes,
 } from "aula-engine/contract";
 import { chapterMixer, type LoadedBed, loadMusicBed, musicStems, pickBed } from "aula-music";
@@ -48,7 +49,7 @@ type MixCapabilities = Capabilities<AssetsCapability | FsCapability | LogCapabil
 /** Gives the speech of a sentence by a voice. */
 export type SpeechOf = (voice: string, language: NarrationLanguage) => Narrator["speak"];
 
-/** What `mixSite` wrote: the name of each file, and what each video has of them. */
+/** What `mixSite` wrote: the name of each file, and the record of each video. */
 export interface MixedFiles {
   files: string[];
   mix: SiteMix;
@@ -82,22 +83,24 @@ export async function mixSite(
 ): Promise<MixedFiles> {
   const { engine, catalog, music, site, tts } = await getEngineMemoized(capabilities);
   const files = new Set<string>();
-  const write = async ({ name, bytes }: { name: string; bytes: Uint8Array }): Promise<SavedFile> => {
-    if (!files.has(name)) await capabilities.fs.writeFile(path.join(folder, name), bytes);
-    files.add(name);
-    return { name, bytes: bytes.length };
-  };
-  const writeScene = async ({ bytes, pictures }: SceneFile): Promise<SavedScene> => {
-    const scene = await write(music.savedScene(bytes));
-    const saved: SavedFile[] = [];
-    for (const picture of pictures) saved.push(await write(picture));
-    return { scene, pictures: saved };
-  };
   const count = projects.reduce((sum, { chapters, prebuiltVoices }) => sum + chapters * prebuiltVoices.length, 0);
   let done = 0;
   await capabilities.fs.mkdir(folder, { recursive: true });
   const videos: SiteMix["videos"] = {};
   for (const project of projects) {
+    const own = new Set<string>();
+    const write = async ({ name, bytes }: { name: string; bytes: Uint8Array }): Promise<SavedFile> => {
+      if (!files.has(name)) await capabilities.fs.writeFile(path.join(folder, name), bytes);
+      files.add(name);
+      own.add(name);
+      return { name, bytes: bytes.length };
+    };
+    const writeScene = async ({ bytes, pictures }: SceneFile): Promise<SavedScene> => {
+      const scene = await write(music.savedScene(bytes));
+      const saved: SavedFile[] = [];
+      for (const picture of pictures) saved.push(await write(picture));
+      return { scene, pictures: saved };
+    };
     const read = project.script();
     if (read._tag === "Left") throw new Problems(read.left);
     const { script } = read.right;
@@ -116,6 +119,7 @@ export async function mixSite(
     );
     const bed = await musicBed(capabilities, project.music);
     const times: Record<string, string> = {};
+    const starts: Record<string, Starts> = {};
     for (const voice of project.prebuiltVoices) {
       const speak = speech(voice, project.language);
       const chapters: DrawnChapter[] = [];
@@ -192,15 +196,28 @@ export async function mixSite(
         }),
       };
       times[voice] = (await write(music.timesFile(JSON.stringify(made)))).name;
+      // The first chapter is the title card, and the first cue of a chapter is its heading.
+      const parts = video.chapters.slice(1);
+      starts[voice] = {
+        chapters: parts.map(({ start }) => start.seconds),
+        sentences: parts.map(({ cues }) => cues.slice(1).map(({ start }) => start.seconds)),
+        end: video.end.seconds,
+      };
     }
-    videos[project.id] = { thumbnail: await writeScene(thumbnail.right), times };
+    const saved = { thumbnail: await writeScene(thumbnail.right), times };
+    const { narrator } = project;
+    videos[project.id] = {
+      files: [...own],
+      starts,
+      player: { narrator, prebuiltVoices: [...project.prebuiltVoices], mix: saved },
+    };
   }
   return { files: [...files], mix: { videos } };
 }
 
-/** `aula mix <speech> <out>`: the files of `mixSite` for the repository `folder`, and `mix.json` with the names of the
- * times. `speech` has the speech of each sentence, as `aula narrate` writes it: a file that is not there is an
- * error. */
+/** `aula mix <speech> <out>`: the files of `mixSite` for the repository `folder`, and `mix.json`, the
+ * record for the host. `speech` has the speech of each sentence, as `aula narrate` writes it: a file that is not there
+ * is an error. */
 export async function mix(
   capabilities: Capabilities<
     | AssetsCapability

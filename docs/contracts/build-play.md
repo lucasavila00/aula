@@ -4,7 +4,7 @@ The host runs the CLI that the repository pins and serves the site it builds. Th
 
 The host must support the features the video needs. For example, it must offer the requested prebuilt voices. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
 
-The metadata of a build has the contract number (`CONTRACT`), and a host accepts only its own number. The number is `1` until aula v1: before it, a format changes in place ([ADR 27](../adr/27-cloud-reset-before-v1.md)). What a player and its host exchange [has no number](#what-can-change). The Rust types of [`crates/aula-contract`](../../crates/aula-contract/src/lib.rs) define the data below. Each record is [serde JSON](README.md#the-rules). The TypeScript of aula comes from them.
+The metadata of a build has the contract number (`CONTRACT`), and a host accepts only its own number. The number is `1` until aula v1: before it, a format changes in place ([ADR 27](../adr/27-cloud-reset-before-v1.md)). [What can change](#what-can-change) has the rule from aula v1. The Rust types of [`crates/aula-contract`](../../crates/aula-contract/src/lib.rs) define the data below. Each record is [serde JSON](README.md#the-rules). The TypeScript of aula comes from them.
 
 ## Terms
 
@@ -51,6 +51,8 @@ Use the site and thumbnails only after exit code `0` and a valid `built` result.
 
 In the snapshot, the `head` of a video and the `fingerprint` of each of its chapters change when the video changes: what it shows, what it says, its captions, its notice and its music. Two builds with the same version of aula, the same `head` and the same list of fingerprints give the same MP4 for the narrator of the theme.
 
+A sentence of a chapter is one paragraph of its snapshot: the `say` items after one `paragraph` item, with one space between their texts. A paragraph with no text is not a sentence. The CLI, the player and the host count the sentences in this way, and the starts, the messages and the comments have these numbers. So the count never changes.
+
 ### The program
 
 The package.json of `@beff/aula-cli` says how the version runs. The host reads it from `node_modules/@beff/aula-cli/package.json` after it installs the dependencies.
@@ -80,6 +82,8 @@ The program then permits only this to the code of the repository:
 | Requests       | The `origins`.                                                                                                                       |
 | Other programs | None: no ffmpeg and no `aula install`.                                                                                               |
 
+Between two steps of a build, the host keeps a file of the folder of `AULA_CACHE` only when the name of its folder is the SHA-256 of its bytes. It deletes each other file. So the CLI can keep its own files there, and the host knows none of their names.
+
 A run that goes over a limit ends with an exit code that is not `0`. The host must also give the process a memory limit, and kill it at its deadline: the program does not count all of its own memory.
 
 ### The narration step
@@ -96,6 +100,8 @@ e17d8ff1830e57589db944a646c7d6c96128062157e31eca35defb3cbdfc45d3
 ```
 
 The hash has no pause, position, setting or version of aula ([ADR 59](../adr/59-speech-is-one-sentence.md)).
+
+The host computes the name of each speech, and the CLI of each release computes it again. So the fields of `SpeechKey`, and of its sentence, never change.
 
 The length of a cue with a voice is the sum of the lengths of its speeches, and `gap` between each two of them.
 
@@ -141,15 +147,23 @@ The command runs the code of the videos, so it needs the same sandbox as `aula b
 
 | File | What it is |
 | --- | --- |
-| `<out>/mix.json` | A [`SiteMix`](../../crates/aula-contract/src/lib.rs), serde JSON: for each video, the scene of its thumbnail and the name of its times by each prebuilt voice |
+| `<out>/mix.json` | A [`SiteMix`](../../crates/aula-contract/src/lib.rs), serde JSON, for the host. For each video: `files`, `starts` and `player` |
 | `<out>/<name>`, times | [The times](#the-times-of-a-video) of one video by one voice |
 | `<out>/<name>`, sound | The final sound of one chapter by one voice: mono, 24,000 samples a second, signed 16-bit PCM, little-endian, with no header |
 | `<out>/<name>`, scene | A scene, with gzip: that of one chapter by one voice, that of the slide texts of one chapter, or that of the thumbnail of one video |
 | `<out>/<name>`, picture | The bytes of one picture file. Each scene that shows it names this one file |
 
-A `<name>` is the SHA-256, in lowercase hexadecimal, of the bytes of the file. The code of the videos can change these files, so the host checks each name and each size before it reads the file, and then the SHA-256.
+A `<name>` is the SHA-256, in lowercase hexadecimal, of the bytes of the file.
 
-The page names the times and the thumbnail of a video. The times name each other file. The player computes no name.
+| Field of a video | Meaning | What the host does |
+| --- | --- | --- |
+| `files` | The name of each file of the video in `<out>` | It checks that each name is the SHA-256 of that file, and keeps the file. For a person with no sign-in, the key of the video opens only these names. |
+| `starts` | For each prebuilt voice: the start of each chapter and of each sentence, and the length of the video, in seconds | It refuses a video with no starts of a prebuilt voice, or with another number of sentences than the snapshot. It shows these times around the player. |
+| `player` | What the player of this build reads of the video: its voices, and the names of its times and of its thumbnail | It gives it back in [the host data](#the-host-data-aula-hostjson), with no change. It reads nothing of it. |
+
+`mix.json` is the only file of `<out>` that the host reads. The code of the videos can write each file there, so the host uses a file only after the check of its name.
+
+`player` names the times and the thumbnail of a video. The times name each other file. The player computes no name.
 
 #### The times of a video
 
@@ -171,7 +185,7 @@ It also has the language, the notice, the captions of the theme, the outlines of
 
 The file of a sound has the samples of the chapter, then the samples of the tail: `2 × (samples + tail)` bytes. A player adds the tail to the start of the next chapter.
 
-A saved scene plays only with the player of its own build. Its bytes are the memory that the player reads, and their form can change in each version of aula.
+The times and a saved scene are only for the player of their own build. Their form can change in each version of aula. A host does not read them.
 
 #### In a site of `aula build`
 
@@ -290,15 +304,6 @@ For example, this is a block of one line with the words "A B":
 - The gap has the space and the kerning at both sides of it. So a small player can break the lines again, and each new line has its exact width.
 - The size, the colours, the word that is spoken and the place of the box are not in the data. [`aula-caption`](../../crates/aula-caption/README.md) adds them when it draws, for the player and for the export.
 
-### What can change
-
-A built video plays with the player that was built with it, and that player never changes. So from aula v1, this is the rule for `HostData`, `LiteStart`, `PlayerMessage` and `PageMessage`:
-
-- A field or a message can be added. A reader ignores a field and a message that it does not know.
-- No field and no message is removed or gets another meaning.
-
-The rule is also for [what the player needs of its page](#what-the-player-needs-of-its-page). The form of [the stored speech](#the-narration-step) never changes: its name does not say its form, and builds with different versions of aula share it.
-
 ### What the host serves
 
 | URL                                                       | What it gives                                                                                                    |
@@ -346,11 +351,13 @@ The web app of aula-cloud makes this start from the `?at=` of a [video link](pub
 | Lite | Its frame | In the card, `sandbox="allow-scripts"` on a `blob:` document. The embed page has [its sandbox in a header](public-urls.md#the-player-in-a-page-of-another-site). |
 | Lite | The files of the site and of the player, and the saved files | `Access-Control-Allow-Origin: *`: the origin of the frame is opaque |
 
+The page of the lite player has the start tag `<head>` exactly, with no attribute: the host writes its elements after this text.
+
 The page needs no special header: a prebuilt player needs no cross-origin isolation. A dynamic player needs it, and [a site of `aula build`](../../packages/aula-method/reference/site.md#cross-origin-isolation) gets it with a service worker.
 
 ### The host data: `aula-host.json`
 
-The host gives the player the voices of each video ID. The initial `narrator` must be one of that video's prebuilt voices. The player requests each final sound by the name that [the times](#the-times-of-a-video) give.
+`prebuilt.videos` has, for each video ID, the `player` of [`mix.json`](#the-mix-step) as the CLI wrote it. The host adds `mixFolder`. The player requests each file by the name that `player` and [the times](#the-times-of-a-video) give.
 
 The file is a [`HostData`](../../crates/aula-contract/src/lib.rs), serde JSON. Its `comment` says if the page around the player takes a comment. On aula-cloud, it is false on the [link for anyone](public-urls.md#video-links).
 
@@ -427,3 +434,40 @@ On a page of aula-cloud, the full player has the mode of the web app: light or d
 | At each change, and when the frame loaded | The message [`aula-mode`](#the-messages-of-a-player-in-a-frame). |
 
 The lite player follows the browser, and listens to no message.
+
+## What can change
+
+An install has programs of different versions of aula. The host is the newest: a repository never uses an aula newer than its install. A repository pins its aula: the host builds it with that CLI, and each built video plays with the player of its build ([ADR 61](../adr/61-the-api-can-break-a-built-video-plays.md)). So from aula v1, each part has one of three rules.
+
+| Rule | What a release can do |
+| --- | --- |
+| Private | Change it. One release writes it and reads it. The host keeps and serves its bytes, and does not read them. |
+| Stable | Add a field that can be absent, or a message. A reader ignores a field and a message that it does not know. Nothing is removed, and nothing gets another meaning. |
+| Fixed | Nothing. |
+
+| What | Who writes it | Who reads it | Rule |
+| --- | --- | --- | --- |
+| Each file of `dist/` and of `aula-mix/`. `player` of `mix.json`, which is also the value of a video in `prebuilt.videos` of the host data. `aulaProgram`. The files that the CLI keeps in `AULA_CACHE` | The CLI | The player and the CLI of the same release | Private |
+| `BuildMetadata`. `files` and `starts` of `mix.json`. `version` and `aulaPlayer` of the package. The files of the release of the program. `language` and `cloud` of `aula.json`. In `dist/`: the folder `aula-npm/` and the page `<id>/index.html` | The CLI | The host | Stable |
+| `AULA_SERVER`, `AULA_CACHE` and `TMPDIR`. `missing.json`. The answer to `POST /speech` | The host | The CLI | Stable |
+| The rest of `HostData`, and the name `aula-host.json`. `LiteStart`, and the name `aula-lite`. `PageMessage`. The start of a video (`?chapterNumber=&sentence=`). The mode of the page (`aula-mode-…`). What the host serves, with the range requests. What the player needs of its page | The host | The player | Stable |
+| `PlayerMessage` | The player | The page of the host | Stable |
+| The settings of the viewer in the storage of the browser | A player | The player of each release on the same origin | Stable: a key keeps its form, and a new form gets a new key |
+| The command lines of `aula build`, `aula narrate` and `aula mix` | The host | The CLI | Fixed |
+| The stored speech and its name. The count of the sentences of a chapter | The CLI | The host, and the CLI and the player of each release | Fixed |
+
+### The contract number
+
+The number is for what the CLI and the host exchange. A host builds a repository only when the metadata has its own number.
+
+| When | What happens to the number |
+| --- | --- |
+| A release follows the rules above | It stays. A host builds with each release that has its number. |
+| A release must change a stable or a fixed part between the CLI and the host | It gets the next number. |
+
+A host has one number, and no code for another one. It refuses a repository with an older number, and says to update aula in the repository.
+
+A new number has a cost, so it is the last choice:
+
+- The videos that a repository built before continue to play. What a player and its host exchange has no number, and its rule has no end.
+- The host cannot build again a version that an older number published. If the volume `builds` is lost, **Retry** does not bring such a video back: someone publishes a new version with a newer aula.

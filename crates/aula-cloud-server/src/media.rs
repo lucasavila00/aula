@@ -226,18 +226,17 @@ async fn site(
     Ok(answer)
 }
 
-/// `aula-host.json`: what the player needs of its host. For a stranger, it has the voices of the video `only`, and
+/// `aula-host.json`: what the player needs of its host. For a stranger, it has only the video `only`, and
 /// the page takes no comment.
 async fn host_data(server: &Server, id: &str, only: Option<&str>) -> Result<Response, Failure> {
-    let Some(mut said) = server.said_in(id).await? else {
+    let Some(said) = server.said_in(id).await? else {
         return Ok(text(StatusCode::NOT_FOUND, "this site has no passed narration"));
     };
-    if let Some(only) = only {
-        said.narrators.retain(|video, _| video == only);
-    }
+    let audio = said.audio.into_iter().filter(|(video, _)| only.is_none_or(|only| video == only));
+    let videos = audio.map(|(video, audio)| (video, audio.mix.player)).collect();
     let data = HostData {
         app: server.settings.app.url.clone(),
-        prebuilt: PrebuiltSite { videos: said.narrators, mix_folder: MIX_FOLDER.to_owned() },
+        prebuilt: PrebuiltSite { videos, mix_folder: MIX_FOLDER.to_owned() },
         comment: only.is_none(),
     };
     let mut answer = serde_json::to_string(&data)?.into_response();

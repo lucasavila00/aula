@@ -139,7 +139,7 @@ A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the sa
 
 ## mix
 
-A host runs `aula mix <speech> <out>` in the repository, after `narrate`. `<speech>` is a folder with the speech of each sentence. The command writes the scene and the final sound of each chapter by each prebuilt voice, the times of each video, and `mix.json` with the names of the times. It makes no speech: a speech that is not there is an error.
+A host runs `aula mix <speech> <out>` in the repository, after `narrate`. `<speech>` is a folder with the speech of each sentence. The command writes the scene and the final sound of each chapter by each prebuilt voice, the times of each video, and `mix.json`, the record of these files for the host. It makes no speech: a speech that is not there is an error.
 
 ## tokens
 

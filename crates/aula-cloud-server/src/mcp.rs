@@ -9,8 +9,7 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildState, BuildStep, BuildWarnings, Comment, DraftThreads, ProjectComments, Visibility,
-    WarningCount,
+    BuildState, BuildWarnings, Comment, DraftThreads, ProjectComments, Visibility, WarningCount,
 };
 use aula_contract::{BuildWarning, ChangeState};
 use aula_git_server::{CommitId, DraftState, Version};
@@ -43,7 +42,7 @@ use crate::projects::Address;
 use crate::records::{Build, clean_name, current, name_of};
 use crate::server::Server;
 use crate::sign_in::Person;
-use crate::stored::{BuildResult, End};
+use crate::stored::{BuildResult, End, StepTime};
 use crate::threads::Write;
 use crate::{builds, card};
 
@@ -931,7 +930,7 @@ fn summary_of(warnings: &[BuildWarning]) -> Vec<WarningCount> {
 }
 
 /// The steps of a build on a line of their own: `npm ci 31 s · aula check 6 s (total 37 s)`.
-fn step_line(steps: &[BuildStep]) -> String {
+fn step_line(steps: &[StepTime]) -> String {
     if steps.is_empty() {
         return String::new();
     }

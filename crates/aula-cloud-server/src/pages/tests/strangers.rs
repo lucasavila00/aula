@@ -14,6 +14,15 @@ const STILL: &str = "bonds-0123456789abcdef.png";
 const OTHER: [&str; 2] = ["loans", "How loans work"];
 /// The files of a video in the times `a1`, by the end of their names.
 const PARTS: [&str; 5] = ["sound", "scene", "picture", "words", "thumbnail"];
+
+/// The names of the files of a video whose times are the files `times`. The store has `b2-thumbnail`, and no build names
+/// it.
+pub fn files_of(times: &[&str]) -> Vec<String> {
+    let parts = times.iter().flat_map(|times| PARTS.map(|part| format!("{times}-{part}")));
+    let names = times.iter().map(|&times| times.to_owned()).chain(parts);
+    names.filter(|name| name != "b2-thumbnail").collect()
+}
+
 /// The one action that a stranger can send, when a listed project has a published video.
 const SHOW: &str = "projects/show";
 
@@ -147,20 +156,7 @@ impl Finance {
             files.write(&format!("stills/{project}/{still}"), b"png").unwrap();
         }
         for times in ["a1", "b2", "c3"] {
-            let file = |part: &str| json!({ "name": format!("{times}-{part}"), "bytes": 5 });
-            let times_of = json!({
-                "language": "en",
-                "captions": { "on": true, "size": "medium", "colors": "white-on-dark" },
-                "markdown": "", "outlines": [],
-                "chapters": [{
-                    "title": "Bonds", "samples": 2, "tail": 0, "sound": format!("{times}-sound"),
-                    "scene": { "scene": file("scene"), "pictures": [file("picture")] },
-                    "slideTexts": { "scene": file("words"), "pictures": [] },
-                    "width": 1920, "height": 1080, "background": "#000000", "cardFrame": 0,
-                    "paragraphs": [], "cues": [], "clips": [], "captions": [],
-                }],
-            });
-            files.write(&format!("aula-mix/{times}"), times_of.to_string().as_bytes()).unwrap();
+            files.write(&format!("aula-mix/{times}"), b"times").unwrap();
             for part in PARTS {
                 files.write(&format!("aula-mix/{times}-{part}"), b"sound").unwrap();
             }
@@ -293,7 +289,7 @@ fn paths() -> Vec<String> {
 /// Whether the key of `bonds` opens `path`: the times `a1` and `b2` are of `bonds`, and `c3` is of `loans`.
 fn opens(path: &str) -> bool {
     let times = path.strip_prefix("aula-mix/").and_then(|name| name.get(..2));
-    // `bonds` has one thumbnail for its two voices.
+    // No build names it: it can be of another project.
     path != "aula-mix/b2-thumbnail" && matches!(times, Some("a1" | "b2")) || OPEN.contains(&path)
 }
 
@@ -351,12 +347,11 @@ impl Install {
         change(format!("builds/{}.json", build.key()), &|result| {
             result["videos"] = if bonds { json!(["bonds", "loans"]) } else { json!(["loans"]) };
             copy(&mut result["snapshot"]["videos"], true);
-            let voices = json!({ "narrator": "nova", "prebuiltVoices": ["nova"], "mix": {
-                "thumbnail": { "scene": { "name": "c3-thumbnail", "bytes": 5 }, "pictures": [] },
-                "times": { "nova": "c3" },
-            } });
-            result["narrators"]["loans"] = voices;
-            result["starts"]["loans"] = json!({ "nova": result["starts"]["bonds"]["nova"] });
+            result["audio"]["loans"] = json!({
+                "narrator": "nova", "files": files_of(&["c3"]),
+                "starts": { "nova": result["audio"]["bonds"]["starts"]["nova"] },
+                "player": { "of the player": "loans" },
+            });
         });
         let end = self.server.files.result(&build).unwrap().unwrap().end;
         let mut database = self.server.database.acquire().await.unwrap();
@@ -497,7 +492,8 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     let host = install.media(&format!("/v/{key}/{main}/aula-host.json")).await;
     let host: Value = serde_json::from_str(&host.body).unwrap();
     assert_eq!(host["comment"], json!(false));
-    assert_eq!(host["prebuilt"]["videos"].as_object().unwrap().len(), 1);
+    // What the CLI wrote for the player, with no change.
+    assert_eq!(host["prebuilt"]["videos"], json!({ "bonds": { "of the player": "bonds" } }));
 
     // The player for a page of another site: the lite player, in an opaque origin.
     let embed = install.media(&format!("/embed/{key}")).await;

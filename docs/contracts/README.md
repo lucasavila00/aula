@@ -16,7 +16,7 @@ A contract says what two programs exchange, or what a program stores.
 1. **A record is a Rust type in serde JSON.** The format is the JSON, in UTF-8, that `serde_json` writes for the Rust type, with the serde attributes of the type. The Rust type is the whole definition, with its comments. A contract names the type, and says who writes the record, who reads it, when, and what a reader refuses.
 2. **No value has one meaning.** `null`, `undefined` and a missing field are the same: `Option<T>` in Rust, and `T | null | undefined` in TypeScript. A reader takes all of them, and no format gives them different meanings. A reader ignores a field that it does not know. In a settings file, such a field is an error.
 3. **A date** is ISO 8601 text in UTC, with milliseconds. **A length of time** is in seconds. A field with another unit says it in its name or in its comment.
-4. **The contract number** (`CONTRACT` in [`crates/aula-contract`](../../crates/aula-contract/src/lib.rs)) is only in the metadata of a build. It is 1 until aula v1: before it, a format changes in place ([ADR 27](../adr/27-cloud-reset-before-v1.md)). What a player and its host exchange [has no number](build-play.md#what-can-change).
+4. **The contract number** (`CONTRACT` in [`crates/aula-contract`](../../crates/aula-contract/src/lib.rs)) is only in the metadata of a build. It is 1 until aula v1: before it, a format changes in place ([ADR 27](../adr/27-cloud-reset-before-v1.md)). From aula v1, [What can change](build-play.md#what-can-change) says what a release can change with no new number. What a player and its host exchange has no number.
 
 ## The formats that are not serde JSON
 
