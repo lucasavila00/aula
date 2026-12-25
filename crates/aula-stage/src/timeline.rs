@@ -189,6 +189,24 @@ pub struct Time {
     pub seconds: f64,
 }
 
+impl Time {
+    /// The time of `sample` on `clock`.
+    pub fn at(clock: &Clock, sample: i64) -> Time {
+        Time { sample, seconds: clock.seconds(sample) }
+    }
+}
+
+/// Where each chapter of a video starts and ends on `clock`, from the samples of each one: a chapter starts at the sum of
+/// the samples before it.
+pub fn spans(clock: &Clock, lengths: impl IntoIterator<Item = i64>) -> Vec<(Time, Time)> {
+    let mut start = Time::at(clock, 0);
+    let span = |length| {
+        let end = Time::at(clock, start.sample + length);
+        (std::mem::replace(&mut start, end), end)
+    };
+    lengths.into_iter().map(span).collect()
+}
+
 /// A clip in the video.
 #[derive(Clone, Debug, PartialEq)]
 pub struct VideoClip {
@@ -255,20 +273,21 @@ pub fn video(chapters: &[Timed], fps: f64) -> Video {
         .or_else(|| chapters.first().map(|c| c.narration().sample_rate))
         .unwrap_or(1.0);
     let clock = Clock { rate, fps };
-    let time = |sample: i64| Time { sample, seconds: clock.seconds(sample) };
-    let mut start = 0;
+    let time = |sample: i64| Time::at(&clock, sample);
+    let own = |chapter: &Timed| match chapter {
+        Timed::Drawn(t) => t.clock,
+        Timed::Estimate(n) => Clock { rate: n.sample_rate, fps: FPS },
+    };
+    let lengths = chapters.iter().map(|chapter| match chapter {
+        Timed::Drawn(t) => clock.of(&own(chapter), t.samples),
+        // As a drawn chapter: a narration with the real times then has the same length before the drawing.
+        Timed::Estimate(n) => whole(clock.of(&own(chapter), n.end_frame), clock.rate),
+    });
+    let spans = spans(&clock, lengths);
     let mut out = vec![];
-    for chapter in chapters {
-        let own = match chapter {
-            Timed::Drawn(t) => t.clock,
-            Timed::Estimate(n) => Clock { rate: n.sample_rate, fps: FPS },
-        };
-        let length = match chapter {
-            Timed::Drawn(t) => clock.of(&own, t.samples),
-            // As a drawn chapter: a narration with the real times then has the same length before the drawing.
-            Timed::Estimate(n) => whole(clock.of(&own, n.end_frame), clock.rate),
-        };
-        let end = start + length;
+    for (chapter, &(from, to)) in chapters.iter().zip(&spans) {
+        let own = own(chapter);
+        let (start, end) = (from.sample, to.sample);
         let (first, next) = (clock.frame(start), clock.frame(end));
         let (frames, cues, clips) = match chapter {
             Timed::Drawn(t) => {
@@ -308,10 +327,9 @@ pub fn video(chapters: &[Timed], fps: f64) -> Video {
                 (vec![], cues, vec![])
             }
         };
-        out.push(VideoChapter { start: time(start), end: time(end), frames, cues, clips });
-        start = end;
+        out.push(VideoChapter { start: from, end: to, frames, cues, clips });
     }
-    Video { clock, end: time(start), chapters: out }
+    Video { clock, end: spans.last().map_or(time(0), |span| span.1), chapters: out }
 }
 
 /// The sample of the player's sound (at `sound_rate`, played at `speed`) where a chapter that

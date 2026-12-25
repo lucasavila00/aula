@@ -20,9 +20,6 @@ import { readFile, unpacked } from "./files.ts";
 /** The pieces that the loader makes before it tells it. */
 const PIECES = 20;
 
-/** The samples in a second of a final sound, and of each time of the contract. */
-export const SAMPLE_RATE = 24_000;
-
 /** The loaded part of a saved video. */
 export interface VideoLoader extends Disposable {
   /** The player is at video second `second`. */
@@ -56,14 +53,15 @@ function filesOf(chapters: readonly ChapterTimes[]): (SavedVideoFile & { name: s
   return [...files.values()];
 }
 
-/** The loader of the video with the chapters `chapters`, whose files are in `folder`, for a player at video
- * second `second`. `changed` tells that there is a new
+/** The loader of the video with the chapters `chapters` and the length `duration` in seconds, whose files are in `folder`,
+ * for a player at video second `second`. `changed` tells that there is a new
  * scene or a new piece, or that the work ended. `module` has one open video: close a loader before the next one. */
 export function videoLoader(
   capabilities: Capabilities<ClockCapability | HttpCapability>,
   module: SamplerModule,
   folder: string,
   chapters: readonly ChapterTimes[],
+  duration: number,
   second: number,
   changed: () => void,
 ): VideoLoader {
@@ -71,7 +69,6 @@ export function videoLoader(
   const video = module.openVideo(chapters, files);
   /** The name of each file, by its index in the module. */
   const names = [...chapters.map(({ sound }) => sound), ...files.map(({ name }) => name)];
-  const duration = chapters.reduce((sum, { samples }) => sum + samples, 0) / SAMPLE_RATE;
   /** The requests in work, by their id. */
   const reads = new Map<number, AbortController>();
   /** The bytes of each kept scene and picture, by the name of its file: null while a scene is unpacked. */

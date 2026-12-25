@@ -32,7 +32,15 @@ import type { CoreModule } from "./load.ts";
 import * as engineConstants from "./generated/constants.ts";
 import type { CaptionColors, CaptionSize, SceneFile, ScenePicture } from "./generated/interfaces/aula-engine-engine.js";
 import type { SamplerExports } from "./generated/sampler-exports.ts";
-import { problemOf, SavedVideo, type SavedVideoFile, type SavedVideoSound, stage } from "./saved-video.ts";
+import {
+  problemOf,
+  type SavedTimeline,
+  savedTimeline,
+  SavedVideo,
+  type SavedVideoFile,
+  type SavedVideoSound,
+  stage,
+} from "./saved-video.ts";
 
 /** The ops of the commands. */
 export const { OP } = engineConstants;
@@ -132,6 +140,11 @@ export class SamplerModule {
     const handle = e.load();
     if (handle < 0) fault(problemOf(e));
     return new SceneSampler(e, handle, pictures);
+  }
+
+  /** The timeline of a saved video whose chapters have `lengths` samples, with the times of its samples `samples`. */
+  timeline(lengths: readonly number[], samples: ReadonlySet<number>): SavedTimeline {
+    return savedTimeline(this.#exports, lengths, samples);
   }
 
   /** Opens the saved video with the sounds `sounds` and the scenes and pictures `files`, in place of the one before it. */

@@ -51,6 +51,12 @@
 //!   pixels with the transform `a b c d` (the pixels of the picture to the pixels of the canvas).
 //!   Its whole part is the level, and the rest is the share of the next level to blend with it.
 //!
+//! The timeline of a saved video, before it opens:
+//!
+//! - `saved_timeline() -> n`: the seconds of the staged list of `u32`: the number of the chapters of the video, the samples of
+//!   each one, then samples of the video. Gives `n` `f64` at `saved_seconds_ptr()`: the samples in a second, the sample and
+//!   the second of the start and of the end of each chapter, then the second of each sample.
+//!
 //! The saved video of a prebuilt page (`aula_stage::saved`), one at a time:
 //!
 //! - `saved_open() -> status`: opens the staged video, a list of `u32`: the number of its chapters, the samples and the tail
@@ -81,7 +87,8 @@ use aula_scene::Sampler;
 use aula_stage::chapter::FPS;
 use aula_stage::clock::Clock;
 use aula_stage::loader::Kind;
-use aula_stage::saved::{Chapter, File, Piece, SavedVideo};
+use aula_stage::saved::{CLOCK, Chapter, File, Piece, SavedVideo};
+use aula_stage::timeline::spans;
 use aula_texture::{Plan, Source, Texture};
 
 /// The samplers, by handle, the staged scene, picture file or numbers, the last plan, the last texture, the
@@ -98,6 +105,7 @@ struct State {
     /// The saved video of the page, and what its last calls gave.
     saved: Option<SavedVideo>,
     words: Vec<u32>,
+    seconds: Vec<f64>,
     bytes: Vec<u8>,
     piece: Option<Piece>,
 }
@@ -478,6 +486,28 @@ fn saved<T>(s: &mut State, f: impl FnOnce(&mut SavedVideo) -> T) -> T {
 fn words(s: &mut State, words: Vec<u32>) -> u32 {
     s.words = words;
     s.words.len() as u32
+}
+
+/// The seconds of the chapters and of the samples of the staged list.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_timeline() -> u32 {
+    with(|s| {
+        let list: Vec<i64> = staged(s).into_iter().map(|n| n.cast_unsigned().into()).collect();
+        let (count, rest) = list.split_first().expect("the number of the chapters");
+        let (lengths, samples) = rest.split_at(*count as usize);
+        let times = spans(&CLOCK, lengths.iter().copied()).into_iter().flat_map(<[_; 2]>::from);
+        s.seconds = std::iter::once(CLOCK.rate)
+            .chain(times.flat_map(|time| [time.sample as f64, time.seconds]))
+            .chain(samples.iter().map(|&sample| CLOCK.seconds(sample)))
+            .collect();
+        s.seconds.len() as u32
+    })
+}
+
+/// Where the list of the last [`saved_timeline`] is.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_seconds_ptr() -> u32 {
+    with(|s| s.seconds.as_ptr() as usize as u32)
 }
 
 /// Opens the staged video.

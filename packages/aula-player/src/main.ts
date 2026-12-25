@@ -61,8 +61,8 @@ const handlerOf = async (): Promise<PlayerEventHandler | null | undefined> => {
 };
 
 // The app reads no URL: it makes the bag of capabilities of the page, and starts at the place of the URL. The React part
-// of the page (src/pages/, with the router of the site) is not in the script of the page: a page that plays a video loads
-// it after its first picture.
+// of the page (src/pages/, with the router of the site) is not in the script of the page: the page of a prebuilt
+// video loads it after its first picture.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform; its audio constructors take no null, the platform's callers pass null for absent options, which the constructors read as absent
 const platform = window as unknown as Platform;
 const webApp = host == null ? null : webAppAt(await host);

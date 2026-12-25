@@ -3,6 +3,7 @@
 // only moves the values in and out of the memory of the module.
 
 import { fault } from "./errors.ts";
+import type { Time } from "./generated/interfaces/aula-engine-engine.js";
 import type { SamplerExports } from "./generated/sampler-exports.ts";
 
 /** A scene or a picture of a video. */
@@ -18,6 +19,32 @@ export interface SavedVideoFile {
 export interface SavedVideoSound {
   samples: number;
   tail: number;
+}
+
+/** The timeline of a saved video, from its samples. */
+export interface SavedTimeline {
+  /** The samples in a second. */
+  sampleRate: number;
+  /** The start and the end of each chapter. */
+  chapters: { start: Time; end: Time }[];
+  /** The time of each sample that the caller gave. */
+  times: Map<number, Time>;
+}
+
+/** The timeline of the video whose chapters have `lengths` samples, with the times of its samples `samples`. */
+export function savedTimeline(
+  e: SamplerExports,
+  lengths: readonly number[],
+  samples: ReadonlySet<number>,
+): SavedTimeline {
+  stage(e, new Uint32Array([lengths.length, ...lengths, ...samples]));
+  const length = e.saved_timeline();
+  const numbers = new Float64Array(e.memory.buffer, e.saved_seconds_ptr(), length).values();
+  const next = (): number => numbers.next().value ?? fault("the timeline of the video ends too soon", "report it");
+  const time = (): Time => ({ sample: next(), seconds: next() });
+  const sampleRate = next();
+  const chapters = lengths.map(() => ({ start: time(), end: time() }));
+  return { sampleRate, chapters, times: new Map([...samples].map((sample) => [sample, { sample, seconds: next() }])) };
 }
 
 /** A request for the bytes `first` to `last` of the file `file`: the sound of chapter `n` is file `n`, and the scenes and
