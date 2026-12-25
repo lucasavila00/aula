@@ -121,7 +121,8 @@ const QUEUE = { ms: 0, step: "queue" };
 
 /** A chapter that shows a picture and says a sentence. */
 const chapterFile = (id: string, heading: string, picture: string, sentence: string, move: string): string =>
-  `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
+  `// The chapter "${heading}".
+import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 
 import { ${picture} } from "../shared/pictures.ts";
 
@@ -159,16 +160,36 @@ const banksFile = (move: string): string =>
     "The bank of the shop asks your bank if the money is there.",
     move,
   );
+const BOND_CHAPTER = "bond-prices/a-better-promise-next-door.ts";
+const bondFile = (sentence: string): string =>
+  chapterFile(
+    "a-better-promise-next-door",
+    "A better promise next door",
+    "seesaw",
+    sentence,
+    "      s.play(m.FadeIn(seesaw().scale(0.7)));",
+  );
+const STATEMENTS = "three-statements/what-came-in.ts";
+const statementsFile = (move: string): string =>
+  chapterFile("what-came-in", "What came in", "statements", "The first statement says what came in.", move);
+const THEME = "shared/theme.ts";
+const themeFile = (narrator: string): string => `import { m } from "@beff/aula";
+
+export const theme: m.ThemePart = { narration: { narrator: "${narrator}" } };
+`;
 const PACKAGE = "package.json";
 const packageFile = (aula: string): string =>
   `${JSON.stringify({ name: ADDRESS, private: true, type: "module", dependencies: { "@beff/aula": aula }, devDependencies: { "@beff/aula-cli": aula } }, null, 2)}\n`;
+/** The central bank below its rate. */
+const NAMED = `      const rate = m.Text("2%");
+      s.play(m.FadeIn(rate), m.FadeIn(centralBank().scale(0.7).nextTo(rate, m.DOWN)));`;
 const FADE = "      s.play(m.FadeIn(mortgage().scale(0.7)));";
 const FADE_BANKS = "      s.play(m.FadeIn(payment().scale(0.7)));";
 
 const [v3, v2, v1] = history.versions;
 const versionOf = (one: typeof v3) => (one == null ? null : { number: one.number, at: one.date, commit: one.commit });
 /** The commit of version 3 in the repository of the code diffs, which makes each hash from the content. */
-const VERSION_3 = "39569dbd6eb05e86807e85373834d575f3d80ba2";
+const VERSION_3 = "959836a3fe54b636a255e4d9c999c1251616a73c";
 
 const firstVideos: StoryDraft = {
   branch: v1?.draft ?? "",
@@ -177,13 +198,13 @@ const firstVideos: StoryDraft = {
   version: versionOf(v1),
   commits: [
     {
-      hash: "069537825fabe19ccc66b83617f95837830047b1",
+      hash: "d8be3b94db6176e44bbd283056bd42ef49339d2f",
       subject: "The first videos",
       time: "2026-12-12T09:12:00Z",
       runs: [pass("2026-12-12T09:12:20Z", passedFirst)],
     },
     {
-      hash: "57064f5e88919ea0f9c51d9624a632e3f8f9e2e5",
+      hash: "d68b2d6d5cb604adb88a24c09f82539a391bbb3a",
       subject: "Give each video its own folder",
       time: "2026-12-12T09:36:00Z",
       files: {
@@ -198,13 +219,13 @@ import { paragraph } from "@beff/aula-method";
       runs: [fail("2026-12-12T09:36:10Z", failedTypes)],
     },
     {
-      hash: "3fe1b87586ebeb1fa78950f2d0006b309c195f22",
+      hash: "9dea81a65b51fe16bdfb0f70da2ffec53848f125",
       subject: "Correct the two names",
       time: "2026-12-12T09:41:00Z",
       runs: [pass("2026-12-12T09:41:30Z", passedFolders)],
     },
     {
-      hash: "aa8cfb18abed982e62243e2efeadfaed84ed7fd3",
+      hash: "5cbcfe679bf2a99787dd54b033a2481800da6828",
       subject: "Fix the four warnings",
       time: "2026-12-12T10:20:00Z",
       runs: [pass("2026-12-12T10:20:15Z", passed)],
@@ -218,13 +239,13 @@ const equityVideo: StoryDraft = {
   version: versionOf(v2),
   commits: [
     {
-      hash: "f3a36d6e92111c062d562a880ea885f50db0a06d",
+      hash: "8af2d4e0ba43f2d2ef66e45aeb6365b9235322f3",
       subject: "Add the equity video",
       time: "2026-12-17T08:40:00Z",
       runs: [pass("2026-12-17T08:40:12Z", passed)],
     },
     {
-      hash: "d2a6ee23ddd21bdfb3a0352ce5d31970eb62af9c",
+      hash: "fa246ca1e9b9b5d3eebd809a86860d8c50546636",
       subject: "Show the debts in blue",
       time: "2026-12-17T10:05:00Z",
       runs: [pass("2026-12-17T10:05:09Z", passedSentence)],
@@ -255,17 +276,11 @@ const bondPrice: StoryDraft = {
   adds: { video: "bond-prices", chapter: "A better promise next door", sentence: "The old one sells for less." },
   commits: [
     {
-      hash: "56e93e09c0c8b86e5fe8d5531e8e8fadcbb51b9e",
+      hash: "72c43f729e98e06db06f436b58caf2da6c841261",
       subject: "Say the price of an old bond",
       time: "2026-12-21T13:02:00Z",
       files: {
-        "bond-prices/a-better-promise-next-door.ts": chapterFile(
-          "a-better-promise-next-door",
-          "A better promise next door",
-          "seesaw",
-          "Nobody pays the full price for the old one. The old one sells for less.",
-          "      s.play(m.FadeIn(seesaw().scale(0.7)));",
-        ),
+        [BOND_CHAPTER]: bondFile("Nobody pays the full price for the old one. The old one sells for less."),
       },
       runs: [
         fail("2026-12-21T13:02:14Z", failedNarration),
@@ -283,38 +298,41 @@ const rateLabel: StoryDraft = {
   adds: { video: "central-bank", chapter: "One rate for all", sentence: "Today it is two percent." },
   commits: [
     {
-      hash: "9a36ae1686c5690a594540cc75412a411f4a667d",
+      hash: "2772f4982244d486eee50a36d7aa17750afb3053",
       subject: "Label the rate of the central bank",
       time: "2026-12-21T17:04:00Z",
       runs: [pass("2026-12-21T17:04:08Z", passedSentence)],
     },
     {
-      hash: "00de820e6e1a1ebee3941070ba85893dc7b6f93d",
+      hash: "da44f40412d18d90d07cc3a4f346a253fbc21cc7",
       subject: "Put the central bank below its rate",
       time: "2026-12-21T17:15:00Z",
       files: { [RATE]: rateFile("      s.play(m.FadeIn(centralBank().scale(0.7).nextTo(rate, m.DOWN)));") },
       runs: [fail("2026-12-21T17:15:06Z", failedType)],
     },
     {
-      hash: "e7e4d7cda04ef5092e226a94d918796e7f2d65da",
+      hash: "0a49f70157ff4fef8a020d46dacf5d0074c4aa66",
       subject: "Give the rate a name",
       time: "2026-12-21T17:19:00Z",
+      files: { [RATE]: rateFile(NAMED) },
       runs: [pass("2026-12-21T17:19:11Z", passedSentence)],
     },
     {
-      hash: "2a1d4718f8f6ba38512727a00e7d36cb363a17fb",
+      hash: "e4ec980e41c39f981c30860ef6a01eeb666bd955",
       subject: "Count up to the rate",
       time: "2026-12-21T17:28:00Z",
+      files: { [RATE]: rateFile(`${NAMED}\n      while (rate.width < 8) s.play(rate.animate.scale(1));`) },
       runs: [fail("2026-12-21T17:28:10Z", TOO_LONG)],
     },
     {
-      hash: "4ec6a5ef111b066b37ce925427cf9b34e1bd1b60",
+      hash: "cd79a687c198b2811e61393e3bd429565eba2fe8",
       subject: "Fade the rate in",
       time: "2026-12-21T17:46:00Z",
+      files: { [RATE]: rateFile(NAMED) },
       runs: [pass("2026-12-21T17:46:13Z", passedSentence)],
     },
     {
-      hash: "a0a38b71a0983469b6f0dff8768a5b8e03a50f96",
+      hash: "84490cc31b48c7b912800c4204f0461e94766d9c",
       subject: "Make the rate larger",
       time: "2026-12-21T17:52:00Z",
       files: {
@@ -325,7 +343,7 @@ const rateLabel: StoryDraft = {
           state: "refused",
           at: "2026-12-21T17:52:07Z",
           recorded: ended(
-            `Build limit reached: 5 builds in one hour (buildsPerPersonPerHour) for ${DIEGO}.\nThe commit a0a38b7 was not built. After 18:04, push a new commit to build it:\ngit commit --allow-empty -m "Build again" && git push`,
+            `Build limit reached: 5 builds in one hour (buildsPerPersonPerHour) for ${DIEGO}.\nThe commit 84490cc was not built. After 18:04, push a new commit to build it:\ngit commit --allow-empty -m "Build again" && git push`,
             [QUEUE],
             6,
           ),
@@ -333,7 +351,7 @@ const rateLabel: StoryDraft = {
       ],
     },
     {
-      hash: "c81873aa4123fa56ca54d92cbd4be785819651d9",
+      hash: "567112f053246f8ae8cfe6422f1585c1bc0a8293",
       subject: "Build again",
       time: "2026-12-22T11:10:00Z",
       runs: [pass("2026-12-22T11:10:09Z", passedSentence)],
@@ -346,14 +364,14 @@ const newAula: StoryDraft = {
   author: BEN,
   commits: [
     {
-      hash: "f35d4988152eae158295a9813ba779f266a26483",
+      hash: "33ef5ff9b3cb060203353af7c61410a9f38e1cfe",
       subject: "Update aula",
       time: "2026-12-22T12:31:00Z",
       files: { [PACKAGE]: packageFile("0.53.1") },
       runs: [fail("2026-12-22T12:31:05Z", failedPackages)],
     },
     {
-      hash: "655d60f157fd842ef7ecf42bd7dd7eedd39a9ce6",
+      hash: "cd186fa09598ac192052434d1e74273e0b97b883",
       subject: "Update package-lock.json",
       time: "2026-12-22T12:36:00Z",
       runs: [pass("2026-12-22T12:36:22Z", passed)],
@@ -366,7 +384,7 @@ const pictures: StoryDraft = {
   author: BEN,
   commits: [
     {
-      hash: "03fdd1be2fcb508cebdcbb5a6ae8c867641f382d",
+      hash: "7df6d980bee95de09c3fa7e079f6aea3a13b5c53",
       subject: "Animate the pictures",
       time: "2026-12-22T14:20:00Z",
       files: {
@@ -378,7 +396,7 @@ const pictures: StoryDraft = {
       runs: [fail("2026-12-22T14:20:16Z", failedScenes)],
     },
     {
-      hash: "195e04067cfd2e2a9c09a31c633249a1ad5d57ad",
+      hash: "728b8dbf92db57251865ede2facb86823a0bdd60",
       subject: "Close the formula of the interest",
       time: "2026-12-22T16:59:50Z",
       files: {
@@ -393,7 +411,7 @@ const pictures: StoryDraft = {
           at: "2026-12-22T16:59:52Z",
           recorded: {
             ms: 0,
-            lines: [QUEUE, { ...QUEUE, text: "waits for a free place (buildsAtOnce: 2). Builds before this one: 1" }],
+            lines: [QUEUE, { ...QUEUE, text: "waits for a free place (buildsAtOnce: 2). Builds before this one: 0" }],
             errors: null,
             warnings: [],
           },
@@ -408,15 +426,16 @@ const fullName: StoryDraft = {
   author: ANA,
   commits: [
     {
-      hash: "4dafe678a0536cf04e011e28f859647398f935eb",
+      hash: "85031c125fa91e18d1893812db1f086b6dfe32a9",
       subject: "Say the full name of the FDIC",
       time: "2026-12-22T15:48:00Z",
       runs: [pass("2026-12-22T15:48:18Z", passedSentence)],
     },
     {
-      hash: "b6f52685ba241e2185d831f48f665e3643ce5322",
+      hash: "50c8e4376955cfaf40db5678efa1a84007224cb8",
       subject: "Read each video with a new voice",
       time: "2026-12-22T16:58:00Z",
+      files: { [THEME]: themeFile("phonon/zoey") },
       runs: [{ state: "running", at: "2026-12-22T16:58:12Z", recorded: passedVoice }],
     },
   ],
@@ -427,9 +446,10 @@ const darkPages: StoryDraft = {
   author: CLARA,
   commits: [
     {
-      hash: "ea7bfa5a0e83802e575432046a9032ede5286019",
+      hash: "350a389812a29f2a55a9b3dabcccc6a13abcb70b",
       subject: "Make the three statements dark",
       time: "2026-12-22T16:59:40Z",
+      files: { [STATEMENTS]: statementsFile('      s.play(m.FadeIn(statements().scale(0.7).setColor("#1b2430")));') },
       runs: [{ state: "running", at: "2026-12-22T16:59:47Z", recorded: passedVoice }],
     },
   ],
@@ -444,6 +464,9 @@ const FILES = {
   [RATE]: rateFile("      s.play(m.FadeIn(centralBank().scale(0.7)));"),
   [BANKS]: banksFile(FADE_BANKS),
   [MORTGAGE]: mortgageFile(FADE),
+  [BOND_CHAPTER]: bondFile("Nobody pays the full price for the old one."),
+  [STATEMENTS]: statementsFile("      s.play(m.FadeIn(statements().scale(0.7)));"),
+  [THEME]: themeFile("aula/george"),
 };
 /** The files of the repository after the commit `at` of a draft. */
 const filesAt = ({ commits }: StoryDraft, at: number): Record<string, string> =>
@@ -492,9 +515,20 @@ const linesOf = (run: Run): readonly RecordedLine[] => {
   const now = window.Date.parse(NOW) - window.Date.parse(run.at);
   return isActive(run) ? lines.filter(({ ms }) => ms <= now) : lines;
 };
-/** The step of a build that waits, or the last step that started. */
-const stepOf = (run: Run): string | null | undefined =>
-  run.state === "accepted" ? "Not started" : run.state === "queued" ? "In the queue" : linesOf(run).at(-1)?.step;
+/** The step of a build that waits, or the last step that started. A build that passed or did not start has none. */
+const stepOf = (run: Run): string | null | undefined => {
+  switch (run.state) {
+    case "accepted":
+      return "Not started";
+    case "queued":
+      return "In the queue";
+    case "passed":
+    case "refused":
+      return null;
+    default:
+      return linesOf(run).at(-1)?.step;
+  }
+};
 
 const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): BuildRow => ({
   id: `${ADDRESS}@${commit.hash}/${String(n)}`,
@@ -619,7 +653,18 @@ const changesOf = ({ adds, branch }: StoryDraft, commit: string): Changes => {
                 : [],
             };
           })
-        : [],
+        : adds == null
+          ? chapters.map((chapter): ChapterChange => ({
+              id: chapter.id,
+              heading: chapter.heading,
+              state: "new",
+              narration: false,
+              picture: false,
+              fingerprint: { before: null, after: "2e955f982b" },
+              link: chapter.link,
+              paragraphs: [],
+            }))
+          : [],
     };
   });
   const line = adds == null ? "10 videos: 10 new." : "10 videos: 1 changed, 9 unchanged.";
@@ -782,8 +827,11 @@ const inNarration = place(fullName, 1);
 /** A push whose build the server lost. */
 const notBuilt = early(inNarration, 0);
 
-const levelOf = (text: LogLine["text"], failed: boolean): LogLine["level"] =>
-  failed ? "error" : text?.includes(" warning[") === true ? "warning" : null;
+/** The level of a line: `level` of `crates/aula-cloud-server/src/log.rs`. */
+const levelOf = (text: LogLine["text"], failed: boolean): LogLine["level"] => {
+  const kind = failed ? "error" : /^[ :\d]*(error|warning)(\[.*?\])?: /.exec(text ?? "")?.[1];
+  return kind === "error" || kind === "warning" ? kind : null;
+};
 
 /** The log of a build of the commit `hash`, as the server gives it. */
 const logOf = ({ hash, subject }: StoryCommit, run: Run): BuildLog => {
