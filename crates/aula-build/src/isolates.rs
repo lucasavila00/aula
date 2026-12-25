@@ -1,5 +1,6 @@
 //! The other isolates of a run: each one is on its own thread, and does work for the code of the run. The number of them
-//! follows the cores, the free memory and the work that waits, as that of the threads that draw (`jobs`).
+//! follows the cores, the free memory and the work that waits, as that of the threads that draw (`jobs`). A run with a
+//! memory limit has no more memory than that limit.
 //!
 //! The code of the run gives a value to start with, and then tasks. An isolate calls `serve(start, host)` of the same
 //! module as the run, which gives a function, and calls that function for each task. The values go from isolate to
@@ -25,7 +26,7 @@ use crate::modules::Modules;
 use crate::run::{Start, State, call, ended, in_isolate, string, text_of};
 use crate::wasm::Compiled;
 use crate::web::throw_type;
-use crate::{Env, Files, Host, MayFetch, Module, Program, RunError, host, platform};
+use crate::{Env, Files, Host, Limits, MayFetch, Module, Program, RunError, host, platform};
 
 /// The memory that an isolate can use, in bytes: about 200 MB for the chapters of a video with large pictures.
 const ISOLATE_MEMORY: u64 = 384 << 20;
@@ -62,7 +63,7 @@ pub struct Isolates {
     source: Arc<Source>,
     threads: Threads<Task>,
     starts: Vec<Arc<Vec<u8>>>,
-    /// The free memory before the first of them.
+    /// The memory for them, before the first one starts.
     free: Option<u64>,
 }
 
@@ -151,13 +152,16 @@ pub fn run(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let Some(task) = copy(scope, args.get(1)) else { return };
     let Some(promise) = v8::PromiseResolver::new(scope) else { return };
     let kept = v8::Global::new(scope, promise);
-    let State { host, isolates, .. } = State::of(scope);
+    let State { host, isolates, own, .. } = State::of(scope);
     let Some(isolates) = isolates else { return };
     let Some(start) = start.and_then(|start| isolates.starts.get(start)).cloned() else {
         return throw_type(scope, "isolates.run: give a number of isolates.add");
     };
     // Before the first isolate: their memory is not free when the next one starts.
-    isolates.free.get_or_insert_with(|| host.free_memory());
+    isolates.free.get_or_insert_with(|| match own.limits {
+        Limits::Machine { .. } => host.free_memory(),
+        Limits::Run { memory, .. } => host.free_memory().min(memory as u64),
+    });
     isolates.threads.add(kept, Task { start, task });
     given.set(promise.get_promise(scope).into());
     grow(scope);

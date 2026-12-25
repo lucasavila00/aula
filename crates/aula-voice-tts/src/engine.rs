@@ -202,9 +202,8 @@ impl Engine {
     }
 
     /// Applies the equalizer of the voice (`eq` of the model's settings) to `samples`, the whole speech of a
-    /// sentence. It is the last step of a sentence, after the cut to its sound: the cut finds the sound by its
-    /// level, so the equalizer does not change the length of a sentence or the times of its words. A model
-    /// with no equalizer changes no sample.
+    /// sentence. It is the last step of a sentence, after the cut to its sound. It does not change the length of a
+    /// sentence or the times of its words. A model with no equalizer changes no sample.
     pub fn equalize(&self, samples: &mut [f32]) {
         if let Some(eq) = &self.settings.eq {
             eq.apply(samples);

@@ -74,7 +74,7 @@ first. Each test has a database and a bucket of its own (`crates/aula-cloud-stor
 Each test starts the git + build server too, and reaches it over HTTP.
 
 `src/builds/tests.rs` builds a repository from the push to the player, publishes it, and reads its cards
-over MCP. It starts `target/aula`: run `pnpm build:aula` first, then `pnpm test rust`.
+over MCP. It starts `target/aula`: run `pnpm build:aula` first, then `pnpm test rust-cloud`.
 
 The browser tests run the two images with the speech server
 [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en): the Playwright project

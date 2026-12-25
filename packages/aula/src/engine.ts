@@ -4626,8 +4626,6 @@ export interface Drawing {
   weigh: boolean;
   /** The number of chapters with the title card. */
   count: number;
-  /** Leave out the linear keyframes that a player interpolates to within a small error. */
-  prune: boolean;
   /** Keep every look and every key, and take no description of an animation. */
   oracle: boolean;
 }
@@ -4698,7 +4696,6 @@ export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSl
       slot.number,
       drawing.count,
       drawing.lint,
-      drawing.prune,
       drawing.oracle,
       slot.language,
       slot.lexicon,
@@ -4726,7 +4723,6 @@ export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Lo
       0,
       drawing.count,
       drawing.lint,
-      drawing.prune,
       drawing.oracle,
       slot.language,
       slot.lexicon,
