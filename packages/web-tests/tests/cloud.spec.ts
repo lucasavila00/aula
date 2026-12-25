@@ -1613,7 +1613,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const missing = `${APP}/aula-cdn/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw`;
       expect((await fetch(missing)).status, missing).toBe(404);
       // The install does not keep a CDN file with other bytes.
-      const wrong = keyOfVoice("phonon/zoey");
+      const wrong = keyOfVoice("aula/dora-es");
       cloud.host.corrupt.add(`/${CDN_FOLDER}${wrong}`);
       const changedFile = await fetch(`${APP}/${CDN_FOLDER}${wrong}`);
       expect([changedFile.status, await changedFile.text()]).toEqual([
