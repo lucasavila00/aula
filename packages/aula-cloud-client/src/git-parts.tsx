@@ -92,7 +92,8 @@ export function BuildState({
           word === "label" ? "sr-only" : `group-[a]:group-hover:underline ${word === "wide" ? "upto640:sr-only" : ""}`
         }
       >
-        {text}
+        {/* The space keeps the hidden word apart from the text after it. */}
+        {word === "label" ? `${text} ` : text}
       </span>
     </>
   );
