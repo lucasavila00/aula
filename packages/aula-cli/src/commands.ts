@@ -457,7 +457,7 @@ export async function checkRepository(
       const end = checks.end();
       printCheckLines(capabilities, end.lines);
       if (!end.ok) return { _tag: "Right", right: { ok: false, findings } };
-      let text: string | null = null;
+      let text: string | null | undefined = null;
       if (snapshot) {
         const checked = built.ids.map((id) => {
           const made = snapshots.get(id) ?? fault(`the snapshot of ${id} was not made`, "report it");

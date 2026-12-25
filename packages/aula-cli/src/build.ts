@@ -473,9 +473,9 @@ async function playerNames(capabilities: Capabilities<FsCapability>): Promise<Pl
   return parsed.data;
 }
 
-/** The snapshot of the JSON `text` that the check made, or a defect of aula. */
-function readSnapshot(text: string): Snapshot {
-  const json = parseJson(text);
+/** The snapshot of the JSON `snapshot` that the check made, or a defect of aula. */
+function readSnapshot(snapshot: string): Snapshot {
+  const json = parseJson(snapshot);
   if (json._tag === "Left") fault(`the snapshot of the check is not JSON: ${json.left.message}`, "report it");
   const parsed = ContractParsers.Snapshot.safeParse(json.right);
   if (!parsed.success) fault(`the snapshot of the check is not one: ${printErrors(parsed.errors)}`, "report it");

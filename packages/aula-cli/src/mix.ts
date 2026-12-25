@@ -215,6 +215,15 @@ export async function mixSite(
   return { files: [...files], mix: { videos } };
 }
 
+/** Draws the thumbnail of `project`. */
+const drawThumbnail: ThumbnailOf = async (project) => {
+  const module = await project.thumbnailModule();
+  if (module._tag === "Left") throw new Problems(module.left);
+  const drawn = project.thumbnail(module.right);
+  if (drawn._tag === "Left") throw new Problems(drawn.left);
+  return drawn.right.scene;
+};
+
 /** `aula mix <speech> <out>`: the files of `mixSite` for the repository `folder`, and `mix.json`, the
  * record for the host. `speech` has the speech of each sentence, as `aula narrate` writes it: a file that is not there
  * is an error. */
@@ -241,14 +250,7 @@ export async function mix(
       return fault(`${speech} has no speech of "${sentence.plain}" by ${voice}`, "make it with aula narrate");
     return tts.readSpeech(await capabilities.fs.readFile(file));
   };
-  const thumbnailOf: ThumbnailOf = async (project) => {
-    const module = await project.thumbnailModule();
-    if (module._tag === "Left") throw new Problems(module.left);
-    const drawn = project.thumbnail(module.right);
-    if (drawn._tag === "Left") throw new Problems(drawn.left);
-    return drawn.right.scene;
-  };
-  const made = await mixSite(capabilities, resolved.right.projects, stored, thumbnailOf, out);
+  const made = await mixSite(capabilities, resolved.right.projects, stored, drawThumbnail, out);
   await capabilities.fs.writeFile(path.join(out, MIX_FILE), `${JSON.stringify(made.mix)}\n`);
   capabilities.log.out(`aula mix: ${String(made.files.length)} files`);
 }

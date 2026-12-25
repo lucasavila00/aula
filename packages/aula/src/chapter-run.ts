@@ -66,7 +66,7 @@ function attempt<T extends { diagnostics: Diagnostic[] }>(
   where: string,
   f: () => T,
 ): ChapterResult<Passed<T>> {
-  using _objects = openRun();
+  using _run = openRun();
   using pass = openPass();
   const run = runUserCode(f);
   if (run._tag === "Left") {
