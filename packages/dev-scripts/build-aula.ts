@@ -26,7 +26,7 @@ const target = process.argv[2] ?? PROGRAM_TARGET;
 const cross = target === "aarch64-apple-darwin" && process.platform !== "darwin";
 const env = cross ? { ...process.env, SDKROOT: path.join(root, "crates/aula-cli/macos-sdk") } : process.env;
 const crate = ["--release", "--locked", "-p", "aula-cli", "--target", target];
-const modules = ["run.js", "typescript.js"].map((name) => path.join(root, "crates/aula-cli/dist/dist/src", name));
+const modules = ["run.js", "type-check.js"].map((name) => path.join(root, "crates/aula-cli/dist/dist/src", name));
 const commands: readonly (readonly [string, readonly string[]])[] = [
   ["pnpm", ["--silent", "build:bare"]],
   ...(cross ? [] : [["cargo", ["run", ...crate, "--example", "aula-compile", "--", ...modules]] as const]),

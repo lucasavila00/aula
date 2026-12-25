@@ -15,6 +15,7 @@ import {
   type Assets,
   type AssetsCapability,
   type CommandName,
+  type Diagnostic,
   type EngineFilesCapability,
   fault,
   importTex,
@@ -28,7 +29,7 @@ import {
 import type { ClockCapability, HttpCapability, Log, LogCapability } from "aula-engine/capability";
 import type { EsbuildCapability } from "aula-project";
 import type { SiteCapability } from "aula-project/program";
-import { type NarratorCapability, type Narrators, type PhononCapability } from "aula-voice";
+import type { NarratorCapability, Narrators } from "aula-voice";
 import { assetCache, type FsCapability, hostedBytes, hostedFiles } from "aula-voice/program";
 
 import { commandLine, type Args } from "../args.ts";
@@ -41,18 +42,19 @@ import type {
   IsolatesCapability,
   RepositoryModulesCapability,
   StoppingCapability,
-  TypeScript,
+  TypeCheckCapability,
 } from "../capabilities.ts";
 import { type ChapterAnswer, type ChapterCall, type ChapterStart, serveChapters } from "../chapter-isolates.ts";
 import { getCloud } from "../cloud.ts";
 import { cliVersion } from "../package.ts";
 import { printInstall, runCommand, runLine, startCommand, withErrors } from "../program.ts";
-import { runLog, type RunLog } from "../run-log.ts";
+import { CLEAR_LINE, runLog, type RunLog } from "../run-log.ts";
 import { repositoryOf } from "../run.ts";
 import { engineFiles } from "./engine-files.ts";
 import { hostHttp } from "./host-http.ts";
 import { hostFs } from "./host-fs.ts";
 import type { Host } from "./host.ts";
+import { ownJson } from "./own-json.ts";
 
 /** The part of the WebAssembly API that aula uses: the types of this package have none. */
 declare const WebAssembly: { compile(bytes: Uint8Array): Promise<object> };
@@ -77,13 +79,13 @@ type HostCapability =
   | IsolatesCapability
   | LogCapability
   | NarratorCapability
-  | PhononCapability
   | EsbuildCapability
   | RepositoryModulesCapability
   | RunStorageCapability
   | SiteCapability
   | StoppingCapability
-  | TexCapability;
+  | TexCapability
+  | TypeCheckCapability;
 
 /** The text of a module that gives the exports `names` of the provided package `name`. The entry
  * exports `provided`, so the videos and the commands have one engine. */
@@ -95,7 +97,7 @@ const providedModule = (name: string, names: readonly string[]): string =>
     "",
   ].join("\n");
 
-/** A new name for a temporary file or folder. */
+/** A new name for a temporary folder. */
 const randomName = (): string =>
   Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
@@ -106,10 +108,13 @@ async function stopped(ended: Promise<void>): Promise<never> {
 }
 
 /** The output of a run, for its reader. */
-function outputOf({ env, stdout, stderr }: Host): RunLog {
+function outputOf({ env, found, stdout, stderr }: Host): RunLog {
   // `AULA_SERVER`: docs/contracts/build-play.md.
   const reader = env.variables["AULA_SERVER"] != null ? "server" : env.terminal ? "terminal" : "none";
-  return runLog(stdout, stderr, reader, () => performance.now());
+  // The command starts again to show its type errors: its first start showed the progress.
+  const again = found != null;
+  if (again && reader === "terminal") stderr(CLEAR_LINE);
+  return runLog(stdout, stderr, again ? "none" : reader, () => performance.now());
 }
 
 /** The bag of an isolate on `host`. */
@@ -139,7 +144,7 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
   const capabilities: Capabilities<HostCapability> = Capabilities.create<HostCapability>({
     runStorage,
     fs,
-    engineFiles: engineFiles(host.fs, randomName),
+    engineFiles: engineFiles(host.fs),
     draw: host.draw,
     log,
     assets: {
@@ -148,12 +153,6 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
     },
     hostedFiles: (files) => hostedFiles(capabilities, cache, files),
     http,
-    phonon: async () => {
-      const runtime = await import("phonon-tts/raw");
-      // scripts/build-bare.ts puts the one-thread build here.
-      await runtime.default({ module_or_path: await own.wasm(new URL("phonon_tts_simd_bg.wasm", import.meta.url)) });
-      return runtime;
-    },
     ffmpeg: host.ffmpeg,
     site: host.site,
     stopping: host.stopping,
@@ -167,12 +166,11 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
       folder: temp,
       provided: Object.fromEntries(Object.keys(provided).map((name) => [name, `${PROVIDED}${name}`])),
       load: (url) => host.importModule(url, source),
-      typescript: async () => {
-        const url = new URL("typescript.js", import.meta.url).href;
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- scripts/build-bare.ts writes the module
-        return ((await host.importModule(url, source)) as { default: TypeScript }).default;
-      },
-      types: fileURLToPath(new URL("types/", import.meta.url)),
+    },
+    typeCheck: {
+      start: (input) => host.guard(fileURLToPath(new URL("type-check.js", import.meta.url)), JSON.stringify(input)),
+      finish: (more) => host.answerGuard(JSON.stringify(more)),
+      found: host.found == null ? null : ownJson<Diagnostic[]>(host.found),
     },
     clock: {
       now: () => performance.now(),
@@ -184,8 +182,8 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
     },
     env: { variables, temp },
     narrator: {
-      of: (voice, language) => getNarratorsMemoized().of(voice, language),
-      files: (voice, language) => getNarratorsMemoized().files(voice, language),
+      of: (language) => getNarratorsMemoized().of(language),
+      files: (language) => getNarratorsMemoized().files(language),
     },
     isolates: (start) => {
       const kept = host.isolates.add(start);

@@ -12,7 +12,7 @@ import type {
   VideoChapter,
   SceneFile,
 } from "aula-engine";
-import type { NarrationLanguage, Family, Theme } from "@beff/aula";
+import type { NarrationLanguage, Theme } from "@beff/aula";
 import type { MusicMix } from "aula-music";
 
 /** A piece of the final sound of a prebuilt voice, at the speed and the rate of the player. The pieces follow each other
@@ -75,9 +75,8 @@ export interface BuiltChapter {
   sound: Float32Array<ArrayBuffer> | undefined | null;
   /** The background of the theme, around the clips of its `embed` items. */
   background: string;
-  /** True for a drawing on the clocks of a voice that no longer speaks the video: after a change
-   * of voice, the build keeps it for its picture, with no sound, until it draws the chapter again
-   * with the new voice. The player shows it and waits. */
+  /** True for a drawing on the pauses or the mix before a change: the build keeps it for its picture, with
+   * no sound, until it draws the chapter again. The player shows it and waits. */
   stale: boolean;
 }
 
@@ -120,8 +119,7 @@ export interface BuildState {
    * stems of its music. Null when every one is loaded (always for a video with no music). The
    * player does not start before. */
   stems: { done: number; total: number } | null | undefined;
-  /** The voice that speaks the video (`VoiceLike.effective`), "" before the build knows it: the
-   * Info dialog of the player names it. */
+  /** The voice that speaks the video, "" before the build knows it: the Info dialog of the player names it. */
   voice: string;
   /** The speed of the player that the build mixes the sound at (`localVideos`, #1151): each sound
    * of `chapters` is at it. */
@@ -147,7 +145,7 @@ export interface BuildState {
   /** The final sound of a prebuilt voice around the position, at `speed` and at the rate of the player: the pieces that
    * are made, in order. Null for a voice that speaks in the browser: its sound is in `chapters`. */
   pieces: HeardPiece[] | null | undefined;
-  /** Each chapter that is not drawn (or drawn with the voice before a change), by index: `done` of
+  /** Each chapter that is not drawn (or drawn before a change of the settings), by index: `done` of
    * its `total` sentences have their speech. The clock of a cue is its speech, so the drawing of the
    * chapter waits for every one, and the player names this wait: the speech, not the drawing. Null
    * for a drawn chapter, and on a prebuilt page. */
@@ -158,8 +156,7 @@ export interface BuildState {
  * two sentences of a paragraph. */
 export type Pauses = Pick<Theme["narration"], "paragraphPauseSeconds" | "sentencePauseSeconds">;
 
-/** The fields of a theme that give the video's value of a setting of the player (#1158), and the text of the notice of the run (`run-notice`: the notice
- * of the voice, then the notice of the video), null for none: the page shows it, and a clip stops
+/** The fields of a theme that give the video's value of a setting of the player (#1158), and the text of the notice of the video, null for none: the page shows it, and a clip stops
  * above its band. */
 export interface PlayerTheme {
   narrator: string;
@@ -203,13 +200,13 @@ export interface BuildLike {
   playing(playing: boolean): void;
 }
 
-/** The narrator of the build: the voices in the workers of the page (aula-player's narrator/port.ts). A narrator gets
- * one sentence, and no setting of the player. A result is null when the build no longer needs it (the viewer chose another voice). */
+/** The narrator of the build: the live voice of the language in the workers of the page (aula-player's
+ * narrator/port.ts). It gets one sentence, and no setting of the player. */
 export interface VoiceLike {
-  /** The speech of `sentence` in `language` with `voice`. */
-  speak(sentence: Sentence, language: NarrationLanguage, voice: string): Promise<SentenceSpeech | null | undefined>;
-  /** The number of workers that speak a voice of `family` at the same time: the build has at
-   * most this many requests in work. */
-  workers(family: Family): number;
+  /** The speech of `sentence` in `language`. */
+  speak(sentence: Sentence, language: NarrationLanguage): Promise<SentenceSpeech>;
+  /** The number of workers that speak at the same time, 1 or more: the build has at most this many requests in
+   * work. */
+  readonly workers: number;
 }
 export type VoiceCapability = Capability<"voice", VoiceLike>;

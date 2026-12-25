@@ -2,7 +2,7 @@
 // `aula build`, all at the same time. The `test` script runs it before `playwright test`, and CI
 // runs it in its own step, with the selected projects in `SELECT` or the arguments: only the
 // sites that their groups read are built. The servers of playwright.config.ts only serve the
-// folders. Each site is built with `--copy-cdn`: it serves the voice, Phonon and
+// folders. Each site is built with `--copy-cdn`: it serves the voice and
 // music files from its own `aula-cdn/`, which `aula build` fills from the asset cache with the
 // product's download. So the web tests never download from the internet (#1530). A failed build
 // stops with its error and its exit code.

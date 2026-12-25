@@ -1,6 +1,6 @@
 //! The limits of a run, which are for all its isolates together. A thread for each isolate looks at the clock and
 //! asks the isolate for its memory; V8 calls `near_heap_limit` when the JavaScript heap is full. Each one ends the
-//! code of every isolate of the run: JavaScript cannot catch that end.
+//! code of the isolates of the run: JavaScript cannot catch that end.
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -29,7 +29,7 @@ pub struct Own {
     pub limits: Limits,
     /// The time and the error of the end of a run that has a time limit.
     deadline: Option<(Instant, RunError)>,
-    /// The limit that the run went over.
+    /// The limit that the code went over.
     over: Arc<OnceLock<RunError>>,
     /// The bytes that all the isolates of the run hold.
     held: Arc<AtomicUsize>,
@@ -47,9 +47,15 @@ impl Own {
         Self { limits, deadline, over: Arc::default(), held: Arc::default(), stop: Arc::default() }
     }
 
-    /// Those of other isolates of the same run, with their own `stop`.
+    /// Those of other isolates that do work of the run: a limit of one of them ends all.
     pub fn of_others(&self) -> Self {
         Self { stop: Arc::default(), ..self.clone() }
+    }
+
+    /// Those of code next to this one or after it, with an end of its own: the guard of the run, and the run when it
+    /// starts again. The memory and the end of the time are those of the run.
+    pub fn apart(&self) -> Self {
+        Self { over: Arc::default(), ..self.of_others() }
     }
 
     /// Whether the code must end: the run is over one of its limits, or another thread stops the code.
@@ -65,7 +71,7 @@ impl Own {
         self.deadline.as_ref().map(|(end, _)| *end)
     }
 
-    /// The limit that the run went over.
+    /// The limit that the code went over.
     pub fn over(&self) -> Option<RunError> {
         self.over.get().cloned()
     }

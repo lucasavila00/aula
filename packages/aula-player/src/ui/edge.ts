@@ -1,34 +1,21 @@
 // The browser, behind one interface (#1049): the UI loop (ui.ts) does each effect of the state
 // (state.ts) only through a `UiEdge`. Tests give a plain fake.
 
-import type { Either } from "aula-engine";
 import type { Tuning } from "aula-project";
-import type { VoiceChoice } from "aula-voice";
 
 import { fillScreen, type LockWindow } from "../fill-screen.ts";
 import type { SettingStore, Speed } from "../settings.ts";
 import type { UiDom } from "./render.ts";
 import type { FocusTarget } from "./state.ts";
 
-/** The voice of the app: the player, the build and the downloads of the voices (app.ts). */
-interface VoiceEdge {
-  /** Downloads and checks the files of `voice`. Its Left is what failed: the file and the
-   * cause. */
-  prepare(voice: string, signal: AbortSignal): Promise<Either<string, void>>;
-  /** Stops the indicator of the load of a voice. */
-  cancelLoad(): void;
-  /** The player waits for the first sound of `voice` at its place; null: it waits no more. */
-  expect(voice: string | null | undefined): void;
-  /** The build makes the video again with `choice`, from the place that plays. */
-  useVoice(choice: VoiceChoice): void;
-  /** The load of a voice failed (#1315): the app stops, and the error screen shows `message`. */
-  crash(message: string): void;
-}
-
 /** What the app gives the page: the store of the kept settings (the page's `localStorage`), the
  * voice, the speed, and the pauses and the mix. */
-export interface Outside extends VoiceEdge {
+export interface Outside {
   settings: SettingStore;
+  /** The player waits for the first sound of the prebuilt voice `voice` at its place. */
+  expect(voice: string): void;
+  /** The video plays the prebuilt voice `voice`, from the place that plays. */
+  useVoice(voice: string): void;
   /** The player and the build play at `speed` (#1151). */
   useSpeed(speed: Speed): void;
   /** The build makes the video again with the pauses and the mix `tuning` (#1115), from the place
@@ -93,18 +80,11 @@ export function browserEdge(
       const focused = document.activeElement;
       if (focused instanceof HTMLElement && dom.player.contains(focused)) focused.blur();
     },
-    prepare: (voice, signal) => outside.prepare(voice, signal),
-    cancelLoad: () => {
-      outside.cancelLoad();
-    },
     expect: (voice) => {
       outside.expect(voice);
     },
-    useVoice: (choice) => {
-      outside.useVoice(choice);
-    },
-    crash: (message) => {
-      outside.crash(message);
+    useVoice: (voice) => {
+      outside.useVoice(voice);
     },
     useSpeed: (speed) => {
       outside.useSpeed(speed);

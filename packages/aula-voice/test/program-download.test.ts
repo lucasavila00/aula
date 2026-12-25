@@ -102,13 +102,13 @@ test("checkVoiceFiles: the files at their places are not read and not downloaded
   const got = counted(() => Promise.reject(fetchFailed("ECONNRESET")));
   const bag = { ...bagOf(got.fetch), runStorage };
   const { site } = getEngine(tested);
-  for (const file of await placed(tested, site.voiceFiles("aula/george", "en"), null)) {
+  for (const file of await placed(tested, site.voiceFiles("en"), null)) {
     const at = cachedAsset(cacheFolder.path, file);
     await fs.mkdir(path.dirname(at), { recursive: true });
     await fs.writeFile(at, "");
   }
   const noReads = { ...bag, fs: { ...bag.fs, readFile: unread, readFileSync: unread } };
-  expect(await checkVoiceFiles(noReads, cacheFolder.path, null, "aula/george", "en")).toEqual({
+  expect(await checkVoiceFiles(noReads, cacheFolder.path, null, "en")).toEqual({
     _tag: "Right",
     right: undefined,
   });
@@ -193,14 +193,14 @@ test("two workers that ask for the same file at once both download it, and one w
   expect(new Uint8Array(await fs.readFile(path.join(cacheFolder.path, FILE.sha256, FILE.name)))).toEqual(BYTES);
 });
 
-test("checkVoiceFiles keeps a failed check: a later voice does not download the file again", async () => {
+test("checkVoiceFiles keeps a failed check: a later check does not download the file again", async () => {
   await using _run = await videoRun(tested);
   await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-download-"));
   await using runStorage = memoryStorage();
   const got = counted(() => Promise.reject(fetchFailed("ECONNRESET")));
   const bag = { ...bagOf(got.fetch), runStorage };
-  const first = await checkVoiceFiles(bag, cacheFolder.path, null, "aula/george", "en");
-  const second = await checkVoiceFiles(bag, cacheFolder.path, null, "aula/george", "en");
+  const first = await checkVoiceFiles(bag, cacheFolder.path, null, "en");
+  const second = await checkVoiceFiles(bag, cacheFolder.path, null, "en");
   expect(first).toEqual({
     _tag: "Left",
     left: { url: expect.stringMatching(/\/aula-voice-[0-9a-f]{8}\.avw$/), status: null, reason: "ECONNRESET" },

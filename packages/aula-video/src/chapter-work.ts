@@ -5,7 +5,6 @@
 import { checkChapter, readChapter, renderChapter, type ResolvedVideo } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
 import {
-  type AssetsCapability,
   type ChapterText,
   type Diagnostic,
   type DrawnTimeline,
@@ -24,7 +23,7 @@ import {
 import { cueTime, type NarratorCapability, type Timing } from "aula-voice";
 
 /** What the read of a chapter gives: its text, or none when it did not load, and the findings. */
-export interface ChapterRead {
+interface ChapterRead {
   text: ChapterText | null | undefined;
   diagnostics: Diagnostic[];
   /** The findings of the rules of the text. */
@@ -45,7 +44,7 @@ export interface ChapterDraw {
 }
 
 /** What `draw` gives next to the timeline: nothing, the scene, or the scene and the files that it shows. */
-export type DrawKeeps = "timeline" | "scene" | "files";
+type DrawKeeps = "timeline" | "scene" | "files";
 
 /** The steps of the work on a chapter. A video is its id, and a chapter its index: 0 is the title card. */
 export interface ChapterWork {
@@ -53,11 +52,11 @@ export interface ChapterWork {
   read(video: string, chapter: number): Promise<ChapterRead>;
   /** Runs the moves in order with no clock (`checkChapter`), on the text of `read`: the findings. */
   order(video: string, chapter: number, text: ChapterText | null | undefined): Promise<Diagnostic[]>;
-  /** The predicted time of each of `cues`: none for a cue with no spoken words. The files of the default voice of the
+  /** The predicted time of each of `cues`: none for a cue with no spoken words. The files of the live voice of the
    * language are in the asset cache. */
   time(video: string, cues: readonly ScriptCue[]): Promise<(Timing | null | undefined)[]>;
-  /** Draws the chapter on its narration, with the notice of `voice`. */
-  draw(video: string, chapter: number, narration: Narration, voice: string, keeps: DrawKeeps): Promise<ChapterDraw>;
+  /** Draws the chapter on its narration. */
+  draw(video: string, chapter: number, narration: Narration, keeps: DrawKeeps): Promise<ChapterDraw>;
 }
 
 /** The results of `running`, in their order. An error is the first one in that order, and not the first in time. */
@@ -88,7 +87,7 @@ function recordingHost(host: Host, files: Map<string, MediaSource>): Host {
 
 /** The work on the chapters of the videos that `projectOf` gives by their ids, done here. */
 export function chapterWork(
-  capabilities: Capabilities<AssetsCapability | NarratorCapability | RunStorageCapability>,
+  capabilities: Capabilities<NarratorCapability | RunStorageCapability>,
   projectOf: (video: string) => ResolvedVideo,
   host: Host,
 ): ChapterWork {
@@ -102,15 +101,14 @@ export function chapterWork(
     order: async (video, chapter, text) => checkChapter(projectOf(video), chapter, { host, text }).diagnostics,
     time: async (video, cues) => {
       const { language } = projectOf(video);
-      const narrator = capabilities.narrator.of(engine.site.defaultVoice(language), language);
+      const narrator = capabilities.narrator.of(language);
       return inChapterOrder(cues.map((cue) => cueTime(capabilities, cue, (sentence) => narrator.predict(sentence))));
     },
-    draw: async (video, chapter, narration, voice, keeps) => {
+    draw: async (video, chapter, narration, keeps) => {
       const media = new Map<string, MediaSource>();
       const run = renderChapter(projectOf(video), chapter, {
         host: keeps === "files" ? recordingHost(host, media) : host,
         narration,
-        voice,
       });
       const value = run.ok ? run.value : null;
       if (value == null) return { diagnostics: run.diagnostics, formula: false };

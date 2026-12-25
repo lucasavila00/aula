@@ -5,18 +5,19 @@
 //! module as the run, which gives a function, and calls that function for each task. The values go from isolate to
 //! isolate as `structuredClone` copies them.
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::io::{self, ErrorKind};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::process::Command;
-use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::thread;
+use std::time::Instant;
 
 use aula_install::StepResult;
 
+use crate::guard::{self, Gate, Held};
 use crate::host::{Args, Failure, Return, Scope, set};
 use crate::jobs::{self, Threads, Waiting, text_of_panic};
 use crate::limits::Own;
@@ -38,17 +39,16 @@ struct Task {
     task: Vec<u8>,
 }
 
-/// What an isolate wrote: `true` is a message, and `false` is output.
-type Printed = Vec<(bool, String)>;
-
-/// What a task gave, and what the isolate wrote in it.
+/// What a task gave, and what the isolate wrote in it: the run writes it.
 struct Answer {
     value: Vec<u8>,
-    printed: Printed,
+    held: Vec<Held>,
 }
 
 /// What each thread needs.
 struct Source {
+    /// The start of the run.
+    start: Instant,
     modules: BTreeMap<String, Module>,
     entry: String,
     env: Env,
@@ -67,11 +67,18 @@ pub struct Isolates {
 }
 
 impl Isolates {
-    pub fn new(program: &Program<'_>, host: &dyn Host, own: &Own, compiled: &Compiled) -> Self {
+    pub fn new(
+        program: &Program<'_>,
+        host: &dyn Host,
+        start: Instant,
+        own: &Own,
+        compiled: &Compiled,
+    ) -> Self {
         let env = host.env();
         Self {
             threads: Threads::new(env.cores, ISOLATE_MEMORY),
             source: Arc::new(Source {
+                start,
                 modules: program.modules.clone(),
                 entry: program.entry.to_owned(),
                 env,
@@ -188,7 +195,7 @@ fn work(run: usize, source: &Source, waiting: &Waiting<Task>) {
                 continue;
             }
             Ok(Err(error)) => error.to_string(),
-            Err(panic) => text_of_panic(&*panic),
+            Err(panic) => format!("a defect of aula: {}", text_of_panic(&*panic)),
         };
         answer(Err(error.into()));
         if source.own.ended() {
@@ -206,14 +213,13 @@ fn serve(
     open: &Cell<Option<u32>>,
     answer: &dyn Fn(Result<Answer, Failure>),
 ) -> Result<Option<(u32, Task)>, RunError> {
-    let printed = Rc::new(RefCell::new(Printed::new()));
     let start = Start {
-        host: Box::new(Worker {
-            env: source.env.clone(),
-            files: Arc::clone(&source.files),
-            printed: Rc::clone(&printed),
-        }),
+        start: source.start,
+        host: Box::new(Worker { env: source.env.clone(), files: Arc::clone(&source.files) }),
         modules: Modules::new(&source.modules),
+        gate: Gate::of_other(),
+        found: None,
+        answers: None,
         isolates: None,
         compiled: source.compiled.clone(),
     };
@@ -225,7 +231,7 @@ fn serve(
         let function = v8::Local::<v8::Function>::try_from(function)
             .map_err(|_| format!("serve of {} gave no function", source.entry))?;
         // The code of the run loads the same modules, and has their output.
-        printed.take();
+        State::of(scope).gate.held();
         let mut now = task;
         loop {
             open.set(Some(now.0));
@@ -239,7 +245,8 @@ fn serve(
             let Some(value) = value.and_then(|value| copy(tc, value)) else {
                 return Err(tc.exception().map_or_else(String::new, |error| text_of(tc, error)));
             };
-            answer(Ok(Answer { value, printed: printed.take() }));
+            let held = State::of(tc).gate.held();
+            answer(Ok(Answer { value, held }));
             if last {
                 return Ok(None);
             }
@@ -250,6 +257,7 @@ fn serve(
             }
         }
     })
+    .made
 }
 
 /// The value of `copied`, or the text of the error.
@@ -272,19 +280,25 @@ fn finish(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Answer, Fail
     };
     grow(scope);
     let promise = v8::Local::new(scope, promise);
-    let value = result.and_then(|Answer { value, printed }| {
+    let value = result.and_then(|Answer { value, held }| {
         let answer = v8::Object::new(scope);
         let value = read(scope, &value)?;
         set(scope, answer, "value", value);
-        let printed: Vec<v8::Local<'_, v8::Value>> = printed
-            .into_iter()
-            .map(|(message, text)| {
-                let one = v8::Object::new(scope);
-                set(scope, one, "message", v8::Boolean::new(scope, message).into());
-                set(scope, one, "text", string(scope, &text).into());
-                one.into()
-            })
-            .collect();
+        let mut printed: Vec<v8::Local<'_, v8::Value>> = Vec::new();
+        for one in held {
+            let (message, text) = match one {
+                Held::Stdout(text) => (false, text),
+                Held::Stderr(text) => (true, text),
+                Held::File(path, bytes) => {
+                    guard::keep(State::of(scope), path, bytes)?;
+                    continue;
+                }
+            };
+            let one = v8::Object::new(scope);
+            set(scope, one, "message", v8::Boolean::new(scope, message).into());
+            set(scope, one, "text", string(scope, &text).into());
+            printed.push(one.into());
+        }
         set(scope, answer, "printed", v8::Array::new_with_elements(scope, &printed).into());
         Ok(answer)
     });
@@ -294,11 +308,11 @@ fn finish(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Answer, Fail
     };
 }
 
-/// The host of the other isolates: the files of the run, and no server, no program and no output.
+/// The host of the other isolates: they read the files of the run. Their gate (`Gate::of_other`) keeps their output and
+/// the files that they keep for the run, and refuses each other change.
 struct Worker {
     env: Env,
     files: Arc<dyn Files>,
-    printed: Rc<RefCell<Printed>>,
 }
 
 fn refused<T>() -> io::Result<T> {
@@ -313,13 +327,11 @@ impl Host for Worker {
     fn free_memory(&self) -> u64 {
         0
     }
-    fn stdout(&mut self, text: &str) -> io::Result<()> {
-        self.printed.borrow_mut().push((false, text.to_owned()));
-        Ok(())
+    fn stdout(&mut self, _: &str) -> io::Result<()> {
+        refused()
     }
-    fn stderr(&mut self, text: &str) -> io::Result<()> {
-        self.printed.borrow_mut().push((true, text.to_owned()));
-        Ok(())
+    fn stderr(&mut self, _: &str) -> io::Result<()> {
+        refused()
     }
     fn install(&mut self, _: &str, _: &str, _: bool) -> io::Result<StepResult> {
         refused()

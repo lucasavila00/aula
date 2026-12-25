@@ -7,7 +7,6 @@
 
 import type { Diagnostic, SceneFile } from "aula-engine";
 import type { BuildState, BuiltChapter, Place, SiteBundles, HeardPiece, Tuning } from "aula-project";
-import type { VoiceChoice } from "aula-voice";
 
 /** A diagnostic with its text, as `renderDiagnostics` of `aula-engine` writes it. The text
  * needs the engine, which only the build worker loads: so the build worker writes it, and the
@@ -38,9 +37,8 @@ export type ToBuild =
   /** The player plays now, or not (#1172): the build limits its requests to the narrator only
    * while it plays. */
   | { kind: "playing"; playing: boolean }
-  /** The player's setting of the voice changed, with the player at `place`: the build makes the
-   * video again with the new effective voice, from there (#934). */
-  | { kind: "voices"; voices: VoiceChoice; place: Place }
+  /** The video plays the prebuilt voice `voice`, with the player at `place`. Only for the saved videos: the build has one voice. */
+  | { kind: "voice"; voice: string; place: Place }
   /** The rate of the player's sound (its first play): the build mixes each chapter at it. */
   | { kind: "rate"; rate: number }
   /** The speed of the player (#1151): the build mixes each chapter at it. */

@@ -18,11 +18,11 @@ Keep idle workers.
 
 ## Dedicated workers
 
-Tasks with the same affinity run in order on one dedicated worker. It keeps its state, takes no other tasks, and is exempt from the shared worker count. The player keeps the build on one worker and the canvas on another. A canvas cannot move between workers. The page speaks the sentences of the Phonon voices on [one or two more](../../packages/aula-player/src/narrator/live-voices.ts): each one has a copy of the model, and the first one can itself use several threads.
+Tasks with the same affinity run in order on one dedicated worker. It keeps its state, takes no other tasks, and is exempt from the shared worker count. The player keeps the build on one worker and the canvas on another. A canvas cannot move between workers.
 
 ## Data and failures
 
-The page compiles the engine modules once and sends them to workers. An isolated page can share read-only input bytes through `SharedArrayBuffer`. Each engine still copies the data into its own WebAssembly memory.
+The page compiles the engine modules once and sends them to workers. Each worker gets its own copy of the bytes of a hosted file, and its engine copies them into its own WebAssembly memory.
 
 A task error fails that task and leaves the worker available. A worker that stops during a task fails that task. The next task can start a replacement. A startup failure fails the pool because a replacement would face the same problem.
 
@@ -40,4 +40,4 @@ A command (`aula check`, `timeline`, `preview`, `export` and `build`) runs in on
 3. **An isolate loads the same modules as the first one**, from the files of the bundle on the disk. V8 compiles the engine one time: the isolates share the machine code, and each one has its own engine and its own memory.
 4. **An error is data.** The first isolate reports the first error in the order of the chapters. A chapter that stops its engine stops only that isolate, and the next step gets a new one.
 5. **The limits of a server are for all the isolates together**: the memory, and the time of the run. An isolate over a limit ends the run. The end of the run ends each isolate.
-6. **The other isolates can do less.** They have the files of the run, for the pictures and the asset cache. They have no server, no program and no output: what the code of a chapter writes with `console` goes to the first isolate.
+6. **The other isolates only read.** They read the files of the run: the bundle, the pictures and the asset cache. They have no server and no program. What the code of a chapter writes with `console`, and what a step keeps in the asset cache, go to the first isolate with the result of the step. The first isolate holds them until the types are correct ([ADR 51](51-aula-checks-the-types.md)).

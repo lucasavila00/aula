@@ -9,7 +9,6 @@
 // error handler (crash.ts), with its stack.
 
 import type { BuildLike, BuildWatcher, BuiltChapter, Place, HeardPiece, Tuning } from "aula-project";
-import type { VoiceChoice } from "aula-voice";
 
 import type { FilesLike } from "../capabilities.ts";
 import type {
@@ -34,9 +33,8 @@ export interface BuildPort {
 /** The build in the worker. */
 export interface BuildClient {
   build: BuildLike;
-  /** The player's setting of the voice is now `voices`, with the player at `place`: the build makes
-   * the video again with the new effective voice. */
-  voices(voices: VoiceChoice, place: Place): void;
+  /** The saved videos play the prebuilt voice `voice`, with the player at `place`. */
+  voice(voice: string, place: Place): void;
   /** The rate of the player's sound, at its first play (`AudioLike.rate`): the build mixes each
    * chapter at it. */
   rate(rate: number): void;
@@ -173,8 +171,8 @@ export function buildClient(
         post({ kind: "playing", playing }, []);
       },
     },
-    voices: (voices, place) => {
-      post({ kind: "voices", voices, place }, []);
+    voice: (voice, place) => {
+      post({ kind: "voice", voice, place }, []);
     },
     rate: (rate) => {
       post({ kind: "rate", rate }, []);

@@ -4,9 +4,8 @@ import type { Clock } from "aula-engine/capability";
 
 import type { WorkerScope } from "./serve.ts";
 
-/** The scope of this worker. `early` are the messages that came before its code loaded: they go first to the listener of
- * the messages. */
-export const workerScope = (early: readonly MessageEvent[]): WorkerScope => ({
+/** The scope of this worker. */
+export const workerScope: WorkerScope = {
   postMessage: (message, transfer) => {
     // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
     self.postMessage(message, { transfer });
@@ -14,12 +13,11 @@ export const workerScope = (early: readonly MessageEvent[]): WorkerScope => ({
   addEventListener: (type: string, listener: (event: never) => void) => {
     // The listeners of `WorkerScope` take the events of these types.
     Reflect.apply(self.addEventListener, self, [type, listener]);
-    if (type === "message") for (const event of early) Reflect.apply(listener, undefined, [event]);
   },
   close: () => {
     self.close();
   },
-});
+};
 
 /** The clock of this worker. */
 export const workerClock: Clock = {

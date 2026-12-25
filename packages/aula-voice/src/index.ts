@@ -1,5 +1,5 @@
-// aula-voice: the narration glue around the engine: the narrators of the voices (the engine speaks
-// a sentence of aula-voice in one call; the Phonon runtime speaks the others), the join of a cue, of a
+// aula-voice: the narration glue around the engine: the live narrator of each language (the engine speaks
+// a sentence in one call), the word times of a voice that gives none, the join of a cue, of a
 // chapter and of a script, the speech task. `./program` has the parts that only the command uses: the
 // asset cache and the download.
 export {
@@ -14,14 +14,10 @@ export {
 export type { ModelFile } from "./aula-voice.ts";
 export { cueSentences, cueSpeech, cueTime } from "./cue.ts";
 export type { CueText, PacedCue, Speech, Timing } from "./cue.ts";
-export { voiceNarrator } from "./narrator.ts";
+export { liveNarrator } from "./narrator.ts";
 export type { Narrator, NarratorCapability, Narrators, VoiceDownload } from "./narrator.ts";
-export { getReferenceMemoized } from "./speech-narrator.ts";
 export { warpedSpeech } from "./warped.ts";
-export { getPhononModelMemoized, phononLanguage } from "./phonon.ts";
-export type { PhononCapability, PhononRuntime } from "./phonon.ts";
 export { narrateScript, narratedChapter, timeChapter } from "./script.ts";
 export type { NarratedChapter } from "./script.ts";
-export { effectiveVoice, projectNarrator } from "./voice.ts";
-export type { VoiceChoice } from "./voice.ts";
+export { projectNarrator } from "./voice.ts";
 export type { PinnedFile } from "aula-engine";

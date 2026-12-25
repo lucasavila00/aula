@@ -43,7 +43,6 @@ import {
   type RepositoryCapability,
   bundledRepositoryHost,
 } from "aula-project";
-import { effectiveVoice, type VoiceChoice } from "aula-voice";
 import { plainFrames } from "aula-video";
 
 import type { ClockCapability } from "aula-engine/capability";
@@ -91,20 +90,17 @@ const shown = (
   }));
 };
 
-/** The build over the page's repository, with the player's setting of the voice `voices` at the
- * start: `post` posts a message to the page, and `sendSlides` sends a chapter's slides straight to
+/** The build over the page's repository: `post` posts a message to the page, and `sendSlides` sends a chapter's slides straight to
  * the render worker, with the scene and text buffers transferred. Give it each message of
- * the page but the answers of its files (build-task.ts gives those to `repository`). */
+ * the page but the answers of its files (build-task.ts gives those to `repository`) and the pick of a prebuilt
+ * voice. */
 export function buildHost(
   capabilities: BuildWorkerCapabilities,
   post: (message: FromBuild, transfer: Transferable[]) => void,
   sendSlides: (message: SlideChapterBytes, transfer: Transferable[]) => void,
-  voices: VoiceChoice,
-): (message: Exclude<ToBuild, { kind: "files" }>) => void {
+): (message: Exclude<ToBuild, { kind: "files" | "voice" }>) => void {
   // The engine loads at once: a thumbnail waits for it.
   void getEngineMemoized(capabilities);
-  /** The player's setting of the voice now, for the thumbnails: a `voices` message changes it. */
-  let choice = voices;
   /** The loaded video `name` of the last load (or a load, before the first), or null when it does
    * not load. */
   const loadedProject = async (name: string, what: string): Promise<LocalVideo | null | undefined> => {
@@ -126,7 +122,6 @@ export function buildHost(
     const drawn = project.render(
       chapter + 1,
       estimateNarration(capabilities, script.right.script[chapter + 1] ?? [], project.language),
-      effectiveVoice(project.narrator, choice),
     );
     if (drawn._tag === "Left") return null;
     const { scene, timeline } = drawn.right;
@@ -209,7 +204,6 @@ export function buildHost(
     const drawn = project.render(
       chapter,
       estimateNarration(capabilities, script.right.script[chapter] ?? [], project.language),
-      effectiveVoice(project.narrator, choice),
     );
     if (drawn._tag === "Left") return null;
     const { scene, timeline } = drawn.right;
@@ -225,7 +219,7 @@ export function buildHost(
       texts: texts && texts.length > 0 ? project.slideTexts(texts) : null,
     };
   };
-  const built = localVideos(capabilities, voices);
+  const built = localVideos(capabilities);
   const states = statePost(post);
 
   return (message) => {
@@ -243,10 +237,6 @@ export function buildHost(
         return;
       case "playing":
         built.build.playing(message.playing);
-        return;
-      case "voices":
-        choice = message.voices;
-        built.voices(message.voices, message.place);
         return;
       case "rate":
         built.rate(message.rate);

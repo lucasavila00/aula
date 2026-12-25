@@ -1,34 +1,31 @@
-// The narrators of the voices, with no platform in them: aula-voice on aula's engine, and the Phonon
-// voices on their runtime. Each loads on its first sentence from the files of `assets.hosted` (the CLI:
-// the asset cache; a worker of the page: the bytes that the page downloaded), so a sentence gives the
-// same samples in a command and in the browser. The narrator of each voice is kept in `runStorage`.
+// The live narrator, with no platform in it: aula-voice on aula's engine (crates/aula-voice-tts), one voice
+// for each language. It loads on its first sentence from the weight file of `assets.hosted` (the CLI: the
+// asset cache; a worker of the page: the bytes that the page downloaded), so a sentence gives the same
+// samples in a command and in the browser.
 
 import type { NarrationLanguage } from "@beff/aula";
 import type { Capabilities, Capability } from "@beff/diy";
 import {
   type AssetsCapability,
-  catalogVoice,
   type Either,
-  getCatalogMemoized,
-  getEngineMemoized,
+  type EngineClient,
+  fault,
+  once,
   type RunStorageCapability,
   type Sentence,
   type SentenceSpeech,
   type SentenceTime,
+  textEngine,
 } from "aula-engine";
 
-import { getAulaVoiceNarratorMemoized } from "./speech-narrator.ts";
-import { getPhononNarratorMemoized, type PhononCapability } from "./phonon.ts";
-
-/** A narrator: the speech of one sentence, and its predicted time. Each family of voices gives one. A
- * narrator gets no pause: the engine puts the pauses between the sentences of a cue (`cueSpeech`). */
+/** A narrator: the speech of one sentence, and its predicted time. A narrator gets no pause: the engine puts
+ * the pauses between the sentences of a cue (`cueSpeech`). */
 export interface Narrator {
   /** The audio and the word times of `sentence`. A sentence with nothing to say is an error. */
   speak(sentence: Sentence): Promise<SentenceSpeech>;
-  /** The predicted time of `sentence` (#1362): the word times and the length from aula-voice's duration
-   * predictor alone, with no sound and with no other voice (a Phonon narrator gives the time of its
-   * reference, aula-voice). `aula check`, `aula timeline` and `aula preview` time every cue with it,
-   * whatever the voice of the run (#1384). It has the G2P of the sentence for the notes of `aula check`. */
+  /** The predicted time of `sentence` (#1362): the word times and the length from the duration predictor
+   * alone, with no sound. `aula check`, `aula timeline` and `aula preview` time every cue with it, whatever
+   * the narrator of the video (#1384). It has the G2P of the sentence for the notes of `aula check`. */
   predict(sentence: Sentence): Promise<SentenceTime>;
 }
 
@@ -40,40 +37,39 @@ export interface VoiceDownload {
   reason: string;
 }
 
-/** The narrators of each voice: each entry gives its own. */
+/** The narrators of each language: each entry gives its own. */
 export type NarratorCapability = Capability<"narrator", Narrators>;
 
-/** The narrators of one process: a command asks for the narrator of each project's voice. */
+/** The narrators of one process: a command asks for the narrator of the language of each project. */
 export interface Narrators {
-  /** The narrator of `voice` speaking `language` (`"en"` by default): an aula voice of the
-   * language has its own weight file, and the language gives its G2P (#1429). */
-  of(voice: string, language: NarrationLanguage): Narrator;
-  /** Gets the files of `voice` speaking `language` and of aula-voice into the models folder, and
-   * checks their size and SHA-256. A Left is the file that could not be had: `aula` reports it as
-   * `voice-download` at the project's AulaVideo call. */
-  files(voice: string, language: NarrationLanguage): Promise<Either<VoiceDownload, void>>;
+  /** The narrator of `language`: its live voice. */
+  of(language: NarrationLanguage): Narrator;
+  /** Gets the files of the live voice of `language` into the models folder, and checks their size and
+   * SHA-256. A Left is the file that could not be had: `aula` reports it as `voice-download` at the
+   * project's AulaVideo call. */
+  files(language: NarrationLanguage): Promise<Either<VoiceDownload, void>>;
 }
 
-/** The narrator of `voice` speaking `language` in this thread, kept in `runStorage`: aula-voice,
- * or a Phonon voice. The Phonon voices share one runtime, and the voices of one model share that
- * model: the runtime loads one time in a thread, and the weights of each model are in its memory
- * one time. A Phonon voice speaks the language of its model only: the engine's `voice-files`
- * gives `voice-language` for another. */
-export function voiceNarrator(
-  capabilities: Capabilities<AssetsCapability | PhononCapability | RunStorageCapability>,
-  voice: string,
+/** The narrator of `language` in this thread: its live voice (`voice-files` of the engine). The model loads
+ * on the first sentence, one time for each thread. */
+export function liveNarrator(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   language: NarrationLanguage,
 ): Narrator {
-  const narrator = async (): Promise<Narrator> => {
-    // `voice-unknown` or `voice-language` when the voice cannot speak the language.
-    (await getEngineMemoized(capabilities)).site.voiceFiles(voice, language);
-    const { family } = catalogVoice(await getCatalogMemoized(capabilities), voice);
-    return family === "aula"
-      ? getAulaVoiceNarratorMemoized(capabilities, voice, language)
-      : getPhononNarratorMemoized(capabilities, voice, language);
-  };
+  const loaded = (): Promise<ReturnType<EngineClient["tts"]["TtsModel"]["load"]>> =>
+    once(capabilities, `live-voice:${language}`, async () => {
+      const client = await textEngine(capabilities, language);
+      const file = client.site.voiceFiles(language)[0] ?? fault(`no weight file for ${language}`, "report it");
+      const weights = await capabilities.assets.hosted(file);
+      if (weights._tag === "Left") throw new Error(weights.left);
+      return client.tts.TtsModel.load(weights.right);
+    });
   return {
-    speak: async (sentence) => (await narrator()).speak(sentence),
-    predict: async (sentence) => (await narrator()).predict(sentence),
+    speak: async (sentence) => {
+      const spoken = (await loaded()).speakSentence(sentence, language);
+      if (spoken.tag === "ok") return spoken.val;
+      throw new Error(`Nothing to say: ${JSON.stringify(sentence.plain)} has no spoken sounds`);
+    },
+    predict: async (sentence) => (await loaded()).timeSentence(sentence, language),
   };
 }

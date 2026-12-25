@@ -12,16 +12,16 @@ The narrator is chosen last, at the narration step. Nothing before that step dep
 
 The configuration check validates the ids and requires the initial narrator in the list. [Cloud videos](40-cloud-initial-narrator.md) start with a [cloud voice](../contracts/voices.md#the-cloud-voices). Neither field affects script checks, text rules, limits or predicted times.
 
-A run can change its voice with no change to the video and no change to a check result.
+A viewer of a prebuilt player can change the voice with no change to the video and no change to a check result.
 
 ### Where the voice is chosen
 
 | Place | The voice |
 | --- | --- |
 | The video | `theme.narration.narrator` sets the initial voice, by default the voice of the language. `theme.narration.prebuiltVoices` lists the prebuilt voices: a host, or `aula build --prebuilt`, makes their speech. By default, it has only the initial voice. |
-| `aula check`, `aula timeline`, `aula preview` | None. They have no `--voice`. |
-| `aula export` | `--voice <id>`, else the initial voice. |
-| The player | The Narrator row offers "Use initial" and the voices of [the mode of the player](64-a-player-is-dynamic-or-prebuilt.md). |
+| `aula check`, `aula timeline`, `aula preview` | None. |
+| `aula export` | The initial voice. It must be the [live voice](../contracts/voices.md#who-speaks-a-voice) of the language, or `--host-url` gives the speech. |
+| The player | [The mode of the player](64-a-player-is-dynamic-or-prebuilt.md) gives it. A dynamic player has the live voice of the language. A prebuilt player offers the prebuilt voices in the Narrator row. |
 
 A host makes the speech of the [prebuilt voices](32-the-host-makes-the-speech-once.md) that the source names. See [ADR 03](03-voices.md) for voice ids and word times.
 
@@ -29,7 +29,7 @@ A host makes the speech of the [prebuilt voices](32-the-host-makes-the-speech-on
 
 A limit that differs between voices is one fixed value: the smallest that all the voices of aula support. No voice has its own limit, and no check reads the voice of the run.
 
-`SENTENCE_WORDS` (`crates/aula-site/src/catalog.rs`) is the most words of one sentence. It is the smallest of the limits of all the voices; today the Phonon models set it. A longer sentence is the error `sentence-too-long` for every voice, and `aula check` finds it with no voice loaded.
+`SENTENCE_WORDS` (`crates/aula-site/src/catalog.rs`) is the most words of one sentence. It is the smallest of the limits of all the voices; today the voices of the speech server set it. A longer sentence is the error `sentence-too-long` for every voice, and `aula check` finds it with no voice loaded.
 
 ### A check that needs a time
 

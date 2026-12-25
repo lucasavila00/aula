@@ -23,7 +23,7 @@
   // database in the settings of the two servers. The old data stays.
   "repositoriesFolderName": "repositories-054",
   "buildsFolder": "/builds",
-  // The server that speaks the English voices of Phonon: https://github.com/lucasavila00/phonon-native-en
+  // The speech server: it speaks each voice that is not of aula. https://github.com/lucasavila00/phonon-native-en is one.
   "speechServerUrl": "http://phonon-native-en:8080",
   "limits": {
     // The builds that one person starts in one hour, retries too.

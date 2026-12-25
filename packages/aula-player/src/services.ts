@@ -14,13 +14,13 @@ import { crashOf, ForeignError, placeStack, placeText } from "aula-ui/crash";
 
 import { type App, pageApp } from "./app.ts";
 import type { FilesModule, PageCapabilities, PageIo } from "./capabilities.ts";
-import { RELOAD_MARK } from "./isolation/register.ts";
+import { RELOAD_MARK } from "./reload-mark.ts";
 import { liveVoices } from "./narrator/live.ts";
 import { pageData, readSite } from "./page-data.ts";
 import type { Card, WebApp } from "./frame-host.ts";
 import type { PageModeSource } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
-import { compileWasm } from "./pool/phonon-wasm.ts";
+import { compileWasm } from "./pool/wasm.ts";
 import type { SettingStore } from "./settings.ts";
 import type { LoadReact } from "./shell.ts";
 import { screenWake } from "./wake.ts";
@@ -52,11 +52,7 @@ export interface Platform {
   ) => AudioWorkletNode;
   addEventListener: Window["addEventListener"];
   location: { reload(): void };
-  setTimeout(run: () => void, ms: number): number;
-  clearTimeout(id: number): void;
   performance: { now(): number };
-  /** The time of the wall clock. */
-  Date: { now(): number };
   /** The network. */
   fetch(
     url: string,
@@ -113,9 +109,6 @@ interface EntryParts {
   /** The page's Cache Storage (src/asset-cache.ts): null when the page keeps no file there (it is
    * not a secure context, or it is the player lite: the HTTP cache only). */
   caches: CacheStorage | null | undefined;
-  /** Whether the page is cross-origin isolated (src/isolation/): only then can a narrator use
-   * WebAssembly threads (`SharedArrayBuffer`), and the page shares bytes with its workers. */
-  isolated: boolean;
   /** The handler of the events of the player (src/player-events.ts) for the host of this page: null
    * when the host has none. */
   events: PlayerEventHandler | null | undefined;
@@ -156,26 +149,16 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
       // The page reads only aula-voice's weight file, one time: a worker asks for the other hosted
       // files.
       hosted: async (file) => {
-        const weights = data.live?.weights;
+        const weights = data.live;
         if (file.sha256 !== weights?.sha256)
           return { _tag: "Left" as const, left: `the page reads no hosted file (${file.name}): a worker asks for it` };
         const read = async () =>
-          (await liveVoices(capabilities)).readWeights(capabilities, weights, platform.aulaVoice);
+          (await liveVoices(capabilities)).readWeights(capabilities, weights, platform.aulaVoice, () =>
+            platform.performance.now(),
+          );
         return { _tag: "Right" as const, right: await once(capabilities, "voice-weights", read) };
       },
       cache,
-    },
-    clock: {
-      now: () => platform.performance.now(),
-      wall: () => platform.Date.now(),
-      after: (seconds, then) => {
-        const id = platform.setTimeout(then, seconds * 1000);
-        return {
-          [Symbol.dispose]: () => {
-            platform.clearTimeout(id);
-          },
-        };
-      },
     },
     document: platform.document,
     files: entry.files,
@@ -248,13 +231,12 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
       },
       channel: () => new MessageChannel(),
       userAgent: platform.navigator.userAgent,
-      isolated: entry.isolated,
       player: entry.page,
     },
   });
   // The engine compiles at once, off the main thread (the browser compiles a wasm module on its
   // own threads): the first worker that asks for it waits less. The page never runs the engine and
-  // calls no video code: each pool worker opens its run (pool/pool-worker-main.ts). A prebuilt page has no engine.
+  // calls no video code: each pool worker opens its run (pool/pool-worker.ts). A prebuilt page has no engine.
   if (data.live != null) (await liveVoices(capabilities)).startEngine(capabilities);
   return pageApp(capabilities, readSite(capabilities, await entry.files.files()?.prebuilt()), entry.react);
 }

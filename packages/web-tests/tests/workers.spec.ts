@@ -58,7 +58,7 @@ test("the page keeps aula-voice's weight file and the stems in Cache Storage, an
 }) => {
   if (baseURL == null) throw new Error("the project has no baseURL");
   const weights = new URL(SITE_WEIGHTS, baseURL).href;
-  await using profile = await profileContext(playwright, browserName, { baseURL, viewport, serviceWorkers: "block" });
+  await using profile = await profileContext(playwright, browserName, { baseURL, viewport });
   const asked: string[] = [];
   const stems: string[] = [];
   const visit = async (context: BrowserContext, speaks: boolean): Promise<Page> => {

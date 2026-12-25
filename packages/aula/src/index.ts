@@ -98,16 +98,7 @@ export type { Asset } from "aula-engine";
 /** The tracks of aula's music: the ids of the tracks of the stem library (aula-ost). */
 export { TRACKS } from "aula-engine";
 export { catalogLanguage, catalogVoice } from "aula-engine";
-export type {
-  CloudSpeech,
-  Gender,
-  LanguageFiles,
-  LanguageInfo,
-  NarrationCatalog,
-  NarrationLanguage,
-  Family,
-  Voice,
-} from "aula-engine";
+export type { Gender, LanguageFiles, LanguageInfo, NarrationCatalog, NarrationLanguage, Voice } from "aula-engine";
 export type {
   Card,
   AulaChapterFields,

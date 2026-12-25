@@ -71,25 +71,21 @@ test("the catalog has the facts of each voice", async () => {
   await using _run = await videoRun(await pageEngine());
   const catalog = await getCatalogMemoized(await pageEngine());
   expect(catalogVoice(catalog, "phonon/hugh")).toMatchObject({
-    family: "phonon",
     locale: "en-GB",
     name: "Hugh",
     gender: "male",
   });
-  expect(catalogVoice(catalog, "phonon/zoey")).toMatchObject({ family: "phonon", locale: "en-US" });
-  expect(catalogVoice(catalog, "aula/george")).toMatchObject({ family: "aula", locale: "en-GB", name: "George" });
-  expect(catalogVoice(catalog, "aula/dora-pt")).toMatchObject({ family: "aula", locale: "pt-BR", name: "Dora" });
-  expect(catalogVoice(catalog, "aula/dora-es")).toMatchObject({ family: "aula", locale: "es-419", name: "Dora" });
+  expect(catalogVoice(catalog, "phonon/zoey")).toMatchObject({ locale: "en-US" });
+  expect(catalogVoice(catalog, "aula/george")).toMatchObject({ locale: "en-GB", name: "George" });
+  expect(catalogVoice(catalog, "aula/dora-pt")).toMatchObject({ locale: "pt-BR", name: "Dora" });
+  expect(catalogVoice(catalog, "aula/dora-es")).toMatchObject({ locale: "es-419", name: "Dora" });
 });
 
-test("every id is <family>/<speaker>, with the family of its row", async () => {
+test("every id is <family>/<speaker>", async () => {
   await using _run = await videoRun(await pageEngine());
   const catalog = await getCatalogMemoized(await pageEngine());
   for (const voice of catalog.voices) {
-    const [family, name, ...rest] = voice.id.split("/");
-    expect(rest).toEqual([]);
-    expect(name).toMatch(/^[a-z0-9-]+$/);
-    expect(family).toBe(voice.family);
+    expect(voice.id).toMatch(/^(aula|phonon)\/[a-z0-9-]+$/);
   }
 });
 
@@ -134,7 +130,7 @@ test("checkNarrator reports voice-unknown and voice-language at the AulaVideo ca
   const check = async (ids: string[]) => checkNarrator(await resolvedVideo(makeNarratorVideo(zoey, ids)), { host });
   expect(await check([zoey, "aula/george"])).toEqual([]);
   expect(await check(["aula/george"])).toMatchObject([{ code: "narrator-not-prebuilt" }]);
-  expect(await check([zoey, "zoey", "phonon/debora"])).toMatchObject([
+  expect(await check([zoey, "zoey", "aula/dora-pt"])).toMatchObject([
     { code: "voice-unknown" },
     { code: "voice-language" },
   ]);
@@ -147,11 +143,11 @@ test("checkNarrator reports voice-unknown and voice-language at the AulaVideo ca
       location: { file: "voice-field.test.ts", line: expect.any(Number), col: expect.any(Number) },
     }),
   ]);
-  const wrong = checkNarrator(await resolvedVideo(makeNarratorVideo("phonon/debora")), { host });
+  const wrong = checkNarrator(await resolvedVideo(makeNarratorVideo("aula/dora-pt")), { host });
   expect(wrong).toEqual([
     expect.objectContaining({
       code: "voice-language",
-      message: 'AulaVideo: theme.narration.narrator: "phonon/debora" cannot speak a en video',
+      message: 'AulaVideo: theme.narration.narrator: "aula/dora-pt" cannot speak a en video',
       hint: expect.stringContaining('"phonon/maeve"'),
       location: { file: "voice-field.test.ts", line: expect.any(Number), col: expect.any(Number) },
     }),

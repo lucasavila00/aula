@@ -12,7 +12,6 @@ import { noticeText, type ResolvedVideo } from "@beff/aula";
 import {
   type AssetsCapability,
   chapterNames,
-  getEngine,
   getEngineMemoized,
   type Host,
   type CheckedChapter,
@@ -126,7 +125,6 @@ async function predictedClock(
 
 /** The runs of chapters `drawn` on one clock, and the unclear words of each cue. */
 async function clockRuns(
-  capabilities: Capabilities<RunStorageCapability>,
   project: ResolvedVideo,
   work: ChapterWork,
   cues: readonly ScriptCue[][],
@@ -139,11 +137,10 @@ async function clockRuns(
     return { runs: new Map(), unclear: cues.map((chapter) => chapter.map(() => [])), unspoken: new Map() };
   const { narrations, unclear, unspoken } = clocked;
   if (unspoken.size > 0) return { runs: new Map(), unclear: null, unspoken };
-  const voice = getEngine(capabilities).site.defaultVoice(project.language);
   let done = 0;
   const runs = drawn.map(async (index): Promise<[number, ChapterDraw]> => {
     const narration = narrationAt(narrations, index);
-    const run = await work.draw(project.id, index, narration, voice, snapshot ? "files" : "timeline");
+    const run = await work.draw(project.id, index, narration, snapshot ? "files" : "timeline");
     done += 1;
     working?.(`drew ${String(done)}/${String(drawn.length)} chapters`);
     return [index, run];
@@ -218,8 +215,7 @@ async function checkTimelineOf(
     parts,
     working,
   );
-  const timed =
-    clocked == null ? null : await clockRuns(capabilities, project, work, cues, drawn, clocked, snapshot, working);
+  const timed = clocked == null ? null : await clockRuns(project, work, cues, drawn, clocked, snapshot, working);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const indexes = [...new Set(targets.map((t) => t.chapter).filter((i) => i > 0))];
   const chapters: CheckedChapter[] = indexes.map((index) => {

@@ -150,8 +150,9 @@ fn work(isolate: usize, waiting: &Waiting<Work>, stop: &Stop) {
         if stop.check().is_err() {
             return;
         }
-        let result = catch_unwind(AssertUnwindSafe(|| job(stop)))
-            .unwrap_or_else(|panic| Err(text_of_panic(&*panic).into()));
+        let result = catch_unwind(AssertUnwindSafe(|| job(stop))).unwrap_or_else(|panic| {
+            Err(format!("a defect of aula: {}", text_of_panic(&*panic)).into())
+        });
         platform::post_call(isolate, move |scope| finish(scope, id, result));
     }
 }
@@ -159,7 +160,7 @@ fn work(isolate: usize, waiting: &Waiting<Work>, stop: &Stop) {
 pub fn text_of_panic(panic: &(dyn Any + Send)) -> String {
     let text = panic.downcast_ref::<String>().map(String::as_str);
     let text = text.or_else(|| panic.downcast_ref::<&str>().copied());
-    format!("a defect of aula: {}", text.unwrap_or("a thread panicked"))
+    text.unwrap_or("a thread panicked").to_owned()
 }
 
 /// Starts `job`, and gives its promise to `given`.

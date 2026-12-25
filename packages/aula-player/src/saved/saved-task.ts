@@ -4,7 +4,6 @@
 
 import type { Capabilities } from "@beff/diy";
 import type { PrebuiltSite } from "aula-engine/contract";
-import type { VoiceChoice } from "aula-voice";
 
 import type { ToBuild } from "../build/protocol.ts";
 import { type SavedIo, savedHost } from "./host.ts";
@@ -17,13 +16,11 @@ export interface SavedStart {
   slidePort: MessagePort;
   /** The voices and the files of each video, with the URL of their folder absolute. */
   site: PrebuiltSite;
-  /** The player's setting of the voice. */
-  voices: VoiceChoice;
 }
 
 /** Starts the saved videos in this worker, on the ports of `start`. */
 export function open(capabilities: Capabilities<SavedIo>, start: SavedStart): Promise<void> {
-  const { port, slidePort, site, voices } = start;
+  const { port, slidePort, site } = start;
   const host = savedHost(
     capabilities,
     site,
@@ -33,7 +30,6 @@ export function open(capabilities: Capabilities<SavedIo>, start: SavedStart): Pr
     (message, transfer) => {
       slidePort.postMessage(message, transfer);
     },
-    voices,
   );
   port.addEventListener("message", (event: MessageEvent<ToBuild>) => {
     host(event.data);

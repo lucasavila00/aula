@@ -1121,7 +1121,9 @@ fn close_archives_a_draft() {
     assert_eq!(archive.rsplit_once('-').unwrap().1, time.to_string());
     assert!(time > 1_700_000_000);
     assert_eq!(site.at(archive), Some(first.clone()));
-    assert_eq!(site.at("refs/heads/ana/rates"), Some(first));
+    assert_eq!(site.at("refs/heads/ana/rates"), Some(first.clone()));
+    let refused = site.publish("ana/rates", &first, None).unwrap_err();
+    assert_eq!(refused, "the draft is closed: a push opens the draft again");
     // A later push opens the draft again, and it can be published.
     let next = ana.commit("next.txt", "next");
     ana.git(&["push", "-q", "origin", "ana/rates"]);

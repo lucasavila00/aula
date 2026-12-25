@@ -40,7 +40,7 @@ import type { SiteCapability } from "aula-project/program";
 import { cueSentences, narratedChapter, type Narrator } from "aula-voice";
 import type { FsCapability } from "aula-voice/program";
 
-import type { RepositoryModulesCapability } from "./capabilities.ts";
+import type { RepositoryModulesCapability, TypeCheckCapability } from "./capabilities.ts";
 import { resolveRepositoryProjects } from "./repository-load.ts";
 
 /** What the mix step uses: it asks no voice. */
@@ -85,7 +85,7 @@ export async function mixSite(
   thumbnailOf: ThumbnailOf,
   folder: string,
 ): Promise<MixedFiles> {
-  const { engine, catalog, music, site, tts } = await getEngineMemoized(capabilities);
+  const { engine, catalog, music, tts } = await getEngineMemoized(capabilities);
   const files = new Set<string>();
   const count = projects.reduce((sum, { chapters, prebuiltVoices }) => sum + chapters * prebuiltVoices.length, 0);
   let done = 0;
@@ -134,7 +134,7 @@ export async function mixSite(
           spoken.map((sentences, i) => tts.joinSpeech(sentences, cues[i]?.sentencePause ?? fault("no cue"))),
         );
         await project.readChapter?.(index);
-        const drawn = project.render(index, narration, voice);
+        const drawn = project.render(index, narration);
         if (drawn._tag === "Left") throw new Problems(drawn.left);
         const { scene, timeline, background } = drawn.right;
         const samples = speeches.map((one) => one.samples);
@@ -172,7 +172,7 @@ export async function mixSite(
       );
       const made: VideoTimes = {
         language: project.language,
-        notice: site.runNotice(voice, project.notice),
+        notice: project.notice,
         captions: project.captions,
         markdown,
         outlines: [...video.outlines],
@@ -237,6 +237,7 @@ export async function mix(
     | RepositoryModulesCapability
     | RunStorageCapability
     | SiteCapability
+    | TypeCheckCapability
   >,
   folder: string,
   speech: string,

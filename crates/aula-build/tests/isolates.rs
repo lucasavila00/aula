@@ -127,7 +127,7 @@ fn a_limit_ends_all_the_isolates() {
     assert!(matches!(ran, Err(RunError::Memory(_))), "{ran:?}");
 }
 
-/// An isolate has the files of the run, and no server, no program and no other isolate.
+/// An isolate reads the files of the run, and changes nothing: the run keeps its files.
 #[test]
 fn an_isolate_has_no_more_than_the_run() {
     let folder = std::env::temp_dir().join(format!("aula-isolates-{}", std::process::id()));
@@ -141,13 +141,16 @@ fn an_isolate_has_no_more_than_the_run() {
              await tried(() => host.fs.readFile('/etc/passwd')),
              await tried(() => host.ffmpeg([])),
              await tried(() => host.install('{0}', '1.0.0', false)),
-             (await tried(() => host.fetch('https://example.com/', {{ method: 'GET', headers: {{}} }}))) !== '200',
-             'isolates' in host,
+             await tried(() => host.fetch('https://example.com/', {{ method: 'GET', headers: {{}} }})),
+             await tried(() => host.fs.writeFile('{0}/a.txt', new Uint8Array(1))),
+             await tried(() => host.fs.mkdtemp('{0}/new')),
+             await tried(() => host.fs.keep('{0}/kept.txt', new TextEncoder().encode('kept'))),
+             'isolates' in host || 'guard' in host,
              Object.getOwnPropertyNames(globalThis).includes('host'),
          ] }});
          export async function run(args, host) {{
              const {{ value }} = await host.isolates.run(host.isolates.add(null), null);
-             host.stdout(value.join('|'));
+             host.stdout([...value, new TextDecoder().decode(host.fs.readFile('{0}/kept.txt'))].join('|'));
              return 0;
          }}",
         folder.display()
@@ -160,7 +163,9 @@ fn an_isolate_has_no_more_than_the_run() {
     let parts: Vec<&str> = output.split('|').collect();
     assert_eq!(parts[0], "in");
     assert!(parts[1].starts_with("EACCES"), "{output}");
-    assert!(parts[2].contains(refused) || parts[2].contains("EACCES"), "{output}");
-    assert!(parts[3].contains(refused) || parts[3].contains("EACCES"), "{output}");
-    assert_eq!(parts[4..], ["true", "false", "false"], "{output}");
+    assert!(parts[3].starts_with("EACCES"), "{output}");
+    for part in [2, 4, 5, 6] {
+        assert_eq!(parts[part], refused, "{output}");
+    }
+    assert_eq!(parts[7..], ["undefined", "false", "false", "kept"], "{output}");
 }

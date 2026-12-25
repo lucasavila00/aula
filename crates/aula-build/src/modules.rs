@@ -36,6 +36,13 @@ impl Modules {
     }
 }
 
+impl Modules {
+    /// The module `name` of the caller, which this run did not load.
+    pub fn given(&self, name: &str) -> Option<&Module> {
+        self.given.get(&url_of(name))
+    }
+}
+
 /// The URL of the module `name` of the caller.
 pub fn url_of(name: &str) -> String {
     let path = Path::new("/").join(name);

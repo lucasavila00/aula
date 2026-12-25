@@ -1,6 +1,6 @@
 // Load the videos of a repository the way the page does: from the canonical `RepositoryBundle` of the
 // synthetic entry that its `aula.json` declares, split at each `import()` (ADR 16). The host is the
-// compiler frontend: it bundles the repository with esbuild, checks its types (type-check.ts), writes the files to a scratch folder and
+// compiler frontend: it bundles the repository with esbuild, starts the check of its types (type-check.ts), writes the files to a scratch folder and
 // imports them (`repositoryModules`). Every command loads the repository through `withRepository`, which keeps the one bundle and
 // its scratch files for the run in `runStorage`.
 //
@@ -63,13 +63,12 @@ import {
 } from "aula-engine";
 
 import { diskTree, type DiskTree } from "./disk-tree.ts";
-import type { RepositoryModulesCapability } from "./capabilities.ts";
+import type { RepositoryModulesCapability, TypeCheckCapability } from "./capabilities.ts";
 
 import { tempFolder } from "./temp.ts";
-import { typeErrors } from "./type-check.ts";
 import { repositoryHost } from "./video.ts";
 
-/** The commands that load the videos of a repository, and whether each one checks their types before their code runs
+/** The commands that load the videos of a repository, and whether each one checks their types while their code runs
  * (ADR 51). A command of an author does. `aula mix` is a step of a host on a repository that `aula build` accepted, in
  * another process: it does not check the same files again. */
 const CHECKS_TYPES = {
@@ -157,8 +156,8 @@ interface PreparedRepository {
 /** The bundles of the repositories of one run, kept in `runStorage`. */
 class RepositoryCache implements AsyncDisposable {
   readonly entries = new Map<string, Promise<Either<Diagnostic[], PreparedRepository>>>();
-  /** The folders whose types are correct: `aula build` can bundle a folder two times, from two roots. */
-  readonly typed = new Set<string>();
+  /** Whether the check of the types started: one time in a run. */
+  typed = false;
 
   async [Symbol.asyncDispose](): Promise<void> {
     const entries = [...this.entries.values()];
@@ -253,23 +252,17 @@ export async function loadCopy(
   return { videos: loaded.right.videos, host };
 }
 
-/** The type errors of the videos of `folder`, before their code runs: none when `command` does not check the types
- * (`CHECKS_TYPES`). One check in the run finds them. */
-async function repositoryTypeErrors(
-  capabilities: Capabilities<FsCapability | LogCapability | RepositoryModulesCapability | RunStorageCapability>,
-  command: RepositoryCommand,
-  folder: string,
-  treeRoot: string,
-  { bundled, tree }: PreparedRepository,
-): Promise<Diagnostic[]> {
-  if (!CHECKS_TYPES[command]) return [];
-  const { typed } = getRepositoryCacheMemoized(capabilities);
-  if (typed.has(folder)) return [];
+/** Gives the end of the bundle to the check of the types of the run. */
+function finishTypeCheck(
+  capabilities: Capabilities<LogCapability | TypeCheckCapability>,
+  { bundle, broken }: BundledRepository,
+): void {
   capabilities.log.progress?.("checking the types");
-  const entry = (await tree.read(REPOSITORY_ENTRY)) ?? fault("the repository has no entry", "report it");
-  const wrong = await typeErrors(capabilities, treeRoot, tree.folder, REPOSITORY_ENTRY, entry, bundled);
-  if (wrong.length === 0) typed.add(folder);
-  return wrong;
+  const imports = Object.entries(bundle.metafile.inputs).map(([file, input]): [string, string[]] => [
+    file.slice(SOURCE_PREFIX.length),
+    input.imports.flatMap((one) => one.original ?? []),
+  ]);
+  capabilities.typeCheck.finish({ broken, imports: Object.fromEntries(imports) });
 }
 
 /** The bundle of the repository of `folder`: one time in the run for its declared modules, with its
@@ -305,6 +298,7 @@ export async function withRepository<T>(
     | RepositoryModulesCapability
     | RunStorageCapability
     | SiteCapability
+    | TypeCheckCapability
   >,
   repository: string,
   folder: string,
@@ -342,7 +336,6 @@ export async function withRepository<T>(
     language: declared.language,
     warningsAreErrors: declared.warningsAreErrors,
   };
-  const preparedRepository = await getPreparedRepository(capabilities, folder, tree, treeRoot, modules);
   const host = await builtHost(capabilities, repository, declared.folder, tree);
   const shown = (left: readonly Diagnostic[]): Diagnostic[] =>
     left.map((d) =>
@@ -350,17 +343,27 @@ export async function withRepository<T>(
         ? d
         : { ...d, location: { ...d.location, file: host.name(d.location.file) ?? d.location.file } },
     );
+  const { found } = capabilities.typeCheck;
+  if (found != null) return { _tag: "Left", left: shown(found) };
+  const cache = getRepositoryCacheMemoized(capabilities);
+  const checksTypes = CHECKS_TYPES[options.command] && !cache.typed;
+  if (checksTypes) {
+    cache.typed = true;
+    const withEntry = declaredEntryTree(tree, modules);
+    const entry = (await withEntry.read(REPOSITORY_ENTRY)) ?? fault("the repository has no entry", "report it");
+    capabilities.typeCheck.start({ root: treeRoot, folder: withEntry.folder, entryName: REPOSITORY_ENTRY, entry });
+  }
+  const preparedRepository = await getPreparedRepository(capabilities, folder, tree, treeRoot, modules);
   if (preparedRepository.result._tag === "Left") {
     return { _tag: "Left", left: shown(preparedRepository.result.left) };
   }
   const prepared = preparedRepository.result.right;
-  const wrong = await repositoryTypeErrors(capabilities, options.command, folder, treeRoot, prepared);
-  if (wrong.length > 0) return { _tag: "Left", left: shown(wrong) };
+  if (checksTypes) finishTypeCheck(capabilities, prepared.bundled);
   const { bundle, inputs } = prepared.bundled;
   capabilities.log.progress?.("loading the videos");
   const loaded = await loadBuiltVideos(capabilities, bundle, host, prepared.load, options.rules);
   if (loaded._tag === "Left") {
-    getRepositoryCacheMemoized(capabilities).entries.delete(preparedRepository.key);
+    cache.entries.delete(preparedRepository.key);
     await prepared.close();
     return loaded;
   }
@@ -381,20 +384,10 @@ export async function withRepository<T>(
   const listed = ids.map(
     (id) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
   );
-  if (declared.cloud != null) {
-    const { voices } = engine.catalog;
-    const problems = listed.flatMap((video) => {
-      const { narrator, prebuiltVoices } = video.theme.narration;
-      // The check of the video reports an id that is not a voice (`voice-unknown`).
-      const known = (prebuiltVoices ?? [narrator]).filter((id) => voices.some((voice) => voice.id === id));
-      return capabilities.site.notOnCloud(video.id, known, declared.language) ?? [];
-    });
-    if (problems.length > 0) return { _tag: "Left", left: problems };
-  }
   if (options.prebuilt === true) {
     const problems = listed.flatMap((video) => {
       const { narrator, prebuiltVoices } = video.theme.narration;
-      return capabilities.site.unspoken(prebuiltVoices ?? [narrator], declared.language) ?? [];
+      return capabilities.site.notLive(prebuiltVoices ?? [narrator], declared.language) ?? [];
     });
     if (problems.length > 0) return { _tag: "Left", left: problems };
   }
@@ -551,9 +544,6 @@ interface ResolvedRepository {
   projects: LocalVideo[];
   bundle: RepositoryBundle;
   inputs: string[];
-  /** `bundle.voices` of the repository's aula.json: `"all"`, or the voices that `--copy-cdn`
-   * bundles besides the aula voice. */
-  bundled: "all" | readonly string[];
   /** `cloud` of the root's aula.json: the aula-cloud install that the page loads the hosted files
    * from. */
   cloud: string | null | undefined;
@@ -571,6 +561,7 @@ export async function resolveRepositoryProjects(
     | RepositoryModulesCapability
     | RunStorageCapability
     | SiteCapability
+    | TypeCheckCapability
   >,
   command: RepositoryCommand,
   repository: string,
@@ -595,9 +586,6 @@ export async function resolveRepositoryProjects(
   );
   if (resolved._tag === "Left") return resolved;
   const { declared, bundle, inputs, loaded, projects } = resolved.right;
-  // The voices that `--copy-cdn` bundles besides the aula voice (#1560): `bundle.voices` of the
-  // repository's aula.json.
-  const bundledVoices = declared.bundle?.voices ?? [];
   const { root: kind, title, description, playlists } = loaded;
   return {
     _tag: "Right",
@@ -610,7 +598,6 @@ export async function resolveRepositoryProjects(
       projects,
       bundle,
       inputs,
-      bundled: bundledVoices,
       cloud: declared.cloud,
     },
   };

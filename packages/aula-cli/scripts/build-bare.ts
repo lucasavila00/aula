@@ -3,10 +3,11 @@
 // crates/aula-cli/dist, for the `aula` program. It is a package folder as npm has it (its dist/ mirrors
 // this package):
 // - `dist/src/run.js`: the entry, with no import;
-// - `dist/src/typescript.js`: the TypeScript compiler, which only the check of the types loads;
+// - `dist/src/type-check.js`: the check of the types with the TypeScript compiler (src/type-check.ts), a module for an
+//   isolate of its own;
 // - `dist/src/types/`: what that check reads: the options (`tsconfig.json`), the declarations of the language
 //   (`lib/`) and those of the packages that aula gives to the videos (`node_modules/`);
-// - `dist/src/*.wasm`: esbuild and the Phonon runtime; `dist/src/generated/`: the engine and the G2P data;
+// - `dist/src/*.wasm`: esbuild; `dist/src/generated/`: the engine and the G2P data;
 // - `dist/web/site/`: the player, for the site;
 // - `package.json`: the version.
 //
@@ -67,10 +68,6 @@ export async function bundleBare(outfile: string): Promise<string[]> {
             if (instead != null) return { path: instead };
             return { path, external: true, sideEffects: false };
           });
-          // The Phonon runtime writes a line about its model with `console.log`: it goes to stderr.
-          build.onLoad({ filter: /phonon_tts\.js$/ }, ({ path }) => ({
-            contents: `const console = Object.create(globalThis.console, { log: { value: globalThis.console.error } });\n${readFileSync(path, "utf8")}`,
-          }));
         },
       },
     ],
@@ -80,17 +77,17 @@ export async function bundleBare(outfile: string): Promise<string[]> {
   return Object.keys(metafile.inputs);
 }
 
-/** Writes the module of the TypeScript compiler to `outfile`: its default export is the compiler. Gives the
+/** Writes the module of the check of the types to `outfile`, with the TypeScript compiler. Gives the
  * files that it inlines, from the folder of this package. */
-export async function bundleTypeScript(outfile: string): Promise<string[]> {
+export async function bundleTypeCheck(outfile: string): Promise<string[]> {
   const { metafile } = await esbuild.build({
     absWorkingDir: PACKAGE,
-    stdin: { contents: `export { default } from "typescript";`, resolveDir: PACKAGE },
+    entryPoints: ["src/type-check.ts"],
     outfile,
     bundle: true,
     format: "esm",
     platform: "neutral",
-    mainFields: ["main"],
+    mainFields: ["module", "main"],
     target: "es2024",
     minify: true,
     metafile: true,
@@ -99,6 +96,11 @@ export async function bundleTypeScript(outfile: string): Promise<string[]> {
       {
         name: "no-node",
         setup(build) {
+          build.onResolve({ filter: /^node:/ }, ({ path }) => {
+            const instead = NODE[path];
+            if (instead != null) return { path: instead };
+            return { path, external: true, sideEffects: false };
+          });
           // The compiler loads these only when it finds Node, for the parts that aula does not use.
           build.onResolve({ filter: /^[^./]/ }, ({ path, kind }) =>
             kind === "require-call" ? { path, namespace: "none" } : undefined,
@@ -108,6 +110,8 @@ export async function bundleTypeScript(outfile: string): Promise<string[]> {
       },
     ],
   });
+  const kept = Object.values(metafile.outputs).flatMap((output) => output.imports.map((one) => one.path));
+  if (kept.length > 0) throw new Error(`the check of the types imports ${kept.join(", ")}`);
   return Object.keys(metafile.inputs);
 }
 
@@ -143,13 +147,11 @@ function writeTypes(out: string): void {
 async function writeBare(out: string): Promise<void> {
   const src = join(out, "dist/src");
   await bundleBare(join(src, "run.js"));
-  await bundleTypeScript(join(src, "typescript.js"));
+  await bundleTypeCheck(join(src, "type-check.js"));
   writeTypes(join(src, "types"));
   const copy = (from: string, to: string): void => cpSync(from, join(out, to), { recursive: true });
   mkdirSync(join(src, "generated"), { recursive: true });
   copy(fileURLToPath(import.meta.resolve("esbuild-wasm/esbuild.wasm")), "dist/src/esbuild.wasm");
-  const phonon = "phonon_tts_simd_bg.wasm";
-  copy(fileURLToPath(import.meta.resolve(`phonon-tts/wasm/${phonon}`)), `dist/src/${phonon}`);
   for (const name of readdirSync(ENGINE)) {
     if (/\.(wasm|bin)$/.test(name)) copy(join(ENGINE, name), join("dist/src/generated", name));
   }

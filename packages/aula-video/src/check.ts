@@ -115,10 +115,9 @@ export async function clockPredicted(
   only: readonly number[] | null | undefined,
   working: Working,
 ): Promise<Clocked> {
-  const { site } = await getEngineMemoized(capabilities);
   const { id, language } = project;
   // The files of the voice, before the work needs them.
-  await projectNarrator(capabilities, project, site.defaultVoice(language), host);
+  await projectNarrator(capabilities, project, host);
   const { timings, unspoken } = await timeCues(capabilities, work, id, chapters, only, working);
   const narrations = new Map<number, Narration>();
   const unclear: UnclearWord[][][] = chapters.map((cues) => cues.map(() => []));
@@ -190,7 +189,7 @@ export interface CheckedAndTimed<T> {
  * video have `parts` too: the diagnostics of the lazy parts (the thumbnail, and a
  * chapter that loads with the entry), which the caller runs from the bundle (ADR 16). */
 export async function checkTimed<T>(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  capabilities: Capabilities<RunStorageCapability>,
   project: ResolvedVideo,
   host: Host,
   work: ChapterWork,

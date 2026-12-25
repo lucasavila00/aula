@@ -1273,6 +1273,8 @@ data! {
         pub comments: Vec<DraftComment>,
         /// All the threads of the draft, the oldest first. An open one stops Publish.
         pub threads: Vec<Thread>,
+        /// Why nobody can publish the draft now: Publish is disabled then. Null: a person can publish it.
+        pub not_publishable: Option<String>,
         /// Which action was refused, and why: "Publish refused: …", or null.
         pub refused: Option<String>,
         /// Null when no build has videos to show.

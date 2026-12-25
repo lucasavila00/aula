@@ -3,7 +3,7 @@
 //! data), the site list (`site-<hash>.json`) and `llms.txt` as text, the bundle of each video
 //! (`<video>/`: its manifest `aula-bundle-<hash>.json`, its code and its media files), the paths
 //! of the site (the page of each view of each video and of each playlist, the folder of each video
-//! bundle, the name of its manifest), the hosted files that a site has and the place of each, and the headers of cross-origin isolation. It also has the one registry of the narration languages and
+//! bundle, the name of its manifest), and the hosted files that a site has and the place of each. It also has the one registry of the narration languages and
 //! of the voices (`catalog`), the text models (`text_models`) and the music stem library (`stems`):
 //! a site lists them, and each hosted file is pinned there. It reads and checks `aula.json`
 //! (`aula_json`) with that catalog, and writes its diagnostics. It diffs two snapshots
@@ -42,11 +42,11 @@ mod voices;
 
 pub use code::{BundledContent, BundledFile, NamedFile, named_files};
 pub use files::{
-    BundleManifest, BundleRead, CodeOutput, CopyFile, FileRepository, Formulas, LiveVoices,
-    PROVIDE, PageData, PageWeights, PlayerPage, PlayerPageData, SiteCode, SiteContent, SiteFile,
-    SiteFiles, SiteFilesOptions, SiteHost, SiteRoot, SiteSource, SiteSourcePlaylist,
-    SiteSourceVideo, VIDEO_PAGE_MARK, View, content_type, earlier_files, escape_html, link_bundle,
-    player_page, read_bundle, site_files,
+    BundleManifest, BundleRead, CodeOutput, CopyFile, FileRepository, Formulas, PROVIDE, PageData,
+    PageWeights, PlayerPage, PlayerPageData, SiteCode, SiteContent, SiteFile, SiteFiles,
+    SiteFilesOptions, SiteHost, SiteRoot, SiteSource, SiteSourcePlaylist, SiteSourceVideo,
+    VIDEO_PAGE_MARK, View, content_type, earlier_files, escape_html, link_bundle, player_page,
+    read_bundle, site_files,
 };
 pub use out::SiteRemoval;
 use serde::Serialize;
@@ -238,21 +238,6 @@ pub(crate) fn site_paths(videos: &[String], options: &SiteOptions) -> SitePaths 
             })
             .collect(),
     }
-}
-
-/// The headers of a page that is cross-origin isolated: the service worker of a static site adds
-/// them to each response of the site. aula's pages load files of
-/// their own origin, and the hosted files with CORS (`fetch`), which `require-corp` accepts. So
-/// `require-corp` blocks nothing, and it works in Safari, which has no `credentialless`.
-pub fn isolation_headers() -> Vec<(String, String)> {
-    [
-        ("Cross-Origin-Opener-Policy", "same-origin"),
-        ("Cross-Origin-Embedder-Policy", "require-corp"),
-        ("Cross-Origin-Resource-Policy", "same-origin"),
-    ]
-    .into_iter()
-    .map(|(name, value)| (name.to_owned(), value.to_owned()))
-    .collect()
 }
 
 #[cfg(test)]

@@ -33,7 +33,7 @@ import {
 import { expect, test } from "vitest";
 
 import { type FsCapability } from "aula-voice/program";
-import { cueSpeech, voiceNarrator } from "aula-voice";
+import { cueSpeech, liveNarrator } from "aula-voice";
 import { sharedStorage, voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import type { EsbuildCapability } from "aula-project";
@@ -70,7 +70,7 @@ test(
   async () => {
     await using _run = await videoRun(await pageEngine());
     await using _lazies = Lazy.scope();
-    const narrator = voiceNarrator(voiceBag(sharedStorage), "aula/george", "en");
+    const narrator = liveNarrator(voiceBag(sharedStorage), "en");
     const found = projects();
     expect(found.length).toBeGreaterThan(0);
     let characters = 0;

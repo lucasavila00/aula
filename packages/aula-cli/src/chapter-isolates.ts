@@ -69,8 +69,7 @@ export function chapterIsolates(
   only: readonly number[] | null | undefined,
   thumbnails: boolean,
 ): ChapterIsolates {
-  const { isolates, log } = capabilities;
-  const run = isolates({ repository: built.copy, videos: built.ids, only, thumbnails });
+  const run = capabilities.isolates({ repository: built.copy, videos: built.ids, only, thumbnails });
   const written: { place: readonly number[]; message: boolean; text: string }[] = [];
   const print = (): void => {
     const inPlace = written.splice(0).toSorted((a, b) => {
@@ -78,8 +77,8 @@ export function chapterIsolates(
       return at < 0 ? 0 : (a.place[at] ?? 0) - (b.place[at] ?? 0);
     });
     for (const { message, text } of inPlace) {
-      if (message) log.err(text.replace(/\n$/, ""));
-      else log.write(text);
+      if (message) capabilities.log.err(text.replace(/\n$/, ""));
+      else capabilities.log.write(text);
     }
   };
   const step =
