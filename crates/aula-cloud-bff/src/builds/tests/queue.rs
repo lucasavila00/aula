@@ -15,7 +15,7 @@ use tokio::net::TcpListener;
 use tokio::time::sleep;
 use url::Url;
 
-use super::support::{processes, until, version, video};
+use super::support::{processes, until, video};
 use super::{Install, git_settings};
 use crate::builds::{move_to_top, restart, stop};
 use crate::pages::tests::ana;
@@ -152,7 +152,7 @@ async fn a_server_to_stop() {
     // The test asks it nothing: it makes the builds.
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let settings = git_settings(&folder, &fakes, 4, "052", port, database, &bucket);
-    let server = GitBuild::open(settings, version()).await.unwrap();
+    let server = GitBuild::open(settings).await.unwrap();
     serve(&server, listener).await.unwrap();
 }
 

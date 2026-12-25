@@ -103,7 +103,7 @@ impl Install {
         let mut of_git =
             git_settings(folder.path(), &fakes, 1, "054", 80, database.clone(), &bucket.0);
         of_git.app = origin("http://app.test");
-        let git_build = GitBuild::open(of_git, OF_AULA.to_owned()).await.unwrap();
+        let git_build = GitBuild::open(of_git).await.unwrap();
         let (url, git_listens) = listens(&git_build).await;
         let mut settings = settings(access(database, &bucket.0), url);
         change(&mut settings);

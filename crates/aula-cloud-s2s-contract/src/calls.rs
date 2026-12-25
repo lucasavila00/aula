@@ -3,7 +3,9 @@
 use aula_cloud_contract::Platform;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
+use crate::contract::Contract;
 use crate::{Commit, CommitId, Entry, RepositoryId, Squashed, Version};
 
 /// A call: a `POST` with the JSON of this type. The answer is the JSON of `Answer`.
@@ -21,6 +23,11 @@ macro_rules! calls {
             const PATH: &'static str = $path;
             type Answer = $answer;
         })+
+
+        /// Adds each call to `contract`.
+        pub fn add_calls(contract: &mut Contract) {
+            $(contract.json_call::<$name, $answer>($path);)+
+        }
     };
 }
 
@@ -40,21 +47,21 @@ calls! {
 }
 
 /// Makes the repository of a new project, with no commit. A repository that is there does not change.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, TS)]
 pub struct MakeRepository {
     /// The repository.
     pub repository: RepositoryId,
 }
 
 /// The versions with their commits, newest first.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, TS)]
 pub struct Versions {
     /// The repository.
     pub repository: RepositoryId,
 }
 
 /// The commits of a branch or of a commit id, newest first.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, TS)]
 pub struct Log {
     /// The repository.
     pub repository: RepositoryId,
@@ -67,7 +74,7 @@ pub struct Log {
 }
 
 /// The commit `commit`.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, TS)]
 pub struct OneCommit {
     /// The repository.
     pub repository: RepositoryId,
@@ -76,7 +83,7 @@ pub struct OneCommit {
 }
 
 /// The newest version in the history of `commit`.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, TS)]
 pub struct Base {
     /// The repository.
     pub repository: RepositoryId,
@@ -85,7 +92,7 @@ pub struct Base {
 }
 
 /// The commits that a publish of `commit` puts in its version, oldest first.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, TS)]
 pub struct SquashedBy {
     /// The repository.
     pub repository: RepositoryId,
@@ -94,7 +101,7 @@ pub struct SquashedBy {
 }
 
 /// The first branch whose history has `commit`.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, TS)]
 pub struct BranchWith {
     /// The repository.
     pub repository: RepositoryId,
@@ -103,7 +110,7 @@ pub struct BranchWith {
 }
 
 /// The entries of the folder `id`. The id of a commit gives its root folder.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, TS)]
 pub struct Tree {
     /// The repository.
     pub repository: RepositoryId,
@@ -112,7 +119,7 @@ pub struct Tree {
 }
 
 /// The path of each file of a folder.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, TS)]
 pub struct Paths {
     /// The repository.
     pub repository: RepositoryId,
@@ -123,7 +130,7 @@ pub struct Paths {
 }
 
 /// Publishes a draft at its head, with the name of the draft: a new version with its rows. The answer says why not.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, TS)]
 pub struct Publish {
     /// The repository.
     pub repository: RepositoryId,
@@ -140,7 +147,7 @@ pub struct Publish {
 }
 
 /// Closes a draft at its head `commit`. Nothing changes when the draft is closed already. The answer says why not.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, TS)]
 pub struct CloseDraft {
     /// The repository.
     pub repository: RepositoryId,
@@ -154,7 +161,7 @@ pub struct CloseDraft {
 
 /// Starts the first build of a commit that has none. Only the head of a branch gets one. The answer says whether this
 /// call did it: another one can do it at the same time.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, TS)]
 pub struct BuildHead {
     /// The repository.
     pub repository: RepositoryId,
@@ -167,7 +174,7 @@ pub struct BuildHead {
 }
 
 /// Why a commit gets no new build.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum NoBuild {
     /// The caller read an old list of the builds.
@@ -188,7 +195,7 @@ impl NoBuild {
 pub const READ_FILE: &str = "/file";
 
 /// The bytes of a file: the raw body of the answer, or 404 when there is no such file.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, TS)]
 pub struct ReadFile {
     /// The repository.
     pub repository: RepositoryId,
@@ -197,7 +204,7 @@ pub struct ReadFile {
 }
 
 /// The name of a file in a repository.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum FileOf {
     /// The id of its object.

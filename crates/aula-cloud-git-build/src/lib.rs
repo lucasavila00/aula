@@ -86,8 +86,8 @@ pub struct GitBuild {
     pub settings: Settings,
     /// The database and the bucket.
     store: Store,
-    /// The version of aula-cloud, for example `0.54.0`.
-    version: String,
+    /// The contract of the calls of this server.
+    contract: String,
     /// The token of the requests of the frontend server.
     token: String,
     /// The files that the builds keep for themselves.
@@ -117,7 +117,7 @@ impl GitBuild {
     /// # Errors
     ///
     /// The database or the bucket does not open, or another server uses the folder `data`.
-    pub async fn open(settings: Settings, version: String) -> Result<Arc<Self>, Failure> {
+    pub async fn open(settings: Settings) -> Result<Arc<Self>, Failure> {
         fs::create_dir_all(&settings.data)?;
         let data_lock = lock(&settings.data)?;
         let store = Store::open(&settings.access).await?;
@@ -139,7 +139,7 @@ impl GitBuild {
         Ok(Arc::new(Self {
             settings,
             store,
-            version,
+            contract: aula_cloud_s2s_contract::contract(),
             token,
             files,
             git: ProjectGit::new(repositories.clone()),

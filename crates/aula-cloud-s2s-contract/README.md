@@ -14,8 +14,8 @@ the plain values of git that the pages show.
 | `ReadFile` | A `POST` with JSON. The answer is the bytes of the file, or 404. |
 | `/git/<repository>.git/…` | A clone, a fetch or a push of git, as a stream. `PERSON` and `EMAIL` say who does it. |
 
-Each request has `Authorization: Bearer <token>`, with the token of the table `s2s` of Postgres, and the version of
-aula-cloud in `VERSION`. The git + build server answers another token with 401, and another version with 409 and its own
-version. It answers an error of its own with 500, and its log has the error.
+Each request has `Authorization: Bearer <token>`, with the token of the table `s2s` of Postgres, and `contract()`
+in `CONTRACT`: a hash of the calls and of their types. The git + build server answers another token with 401, and
+another contract with 409 and its own one. It answers an error of its own with 500, and its log has the error.
 
 <!-- cargo-rdme end -->

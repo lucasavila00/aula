@@ -5,7 +5,7 @@ FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada1
 RUN apk add --no-cache ca-certificates git~2.52 tini~0.19 \
   && adduser -D -H -u 1000 aula \
   && install -d -o aula -g aula /data /builds
-COPY aula-cloud-git-build version /opt/aula-cloud/
+COPY aula-cloud-git-build /opt/aula-cloud/
 # GitHub links the package of the image to this repository.
 LABEL org.opencontainers.image.source=https://github.com/lucasavila00/aula
 USER 1000:1000

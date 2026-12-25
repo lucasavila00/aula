@@ -51,7 +51,7 @@ impl Server {
                 .build()?,
             url: settings.git_build.clone(),
             token: store.s2s_token().await?,
-            version: web_app.version.clone(),
+            contract: aula_cloud_s2s_contract::contract(),
         };
         Ok(Arc::new(Self {
             settings,

@@ -290,7 +290,8 @@ export async function installImages(
       const containers = execFileSync("docker", ["ps", "--quiet", "--filter", `volume=${data}`], { encoding: "utf8" });
       execFileSync("docker", ["kill", containers.trim()], { stdio: "ignore" });
     },
-    // The images of the new version: these ones, with another version in the file that has it.
+    // The image of the new version of the frontend server: this one, with another version in the file that has it. The
+    // git + build server has the same calls.
     deploy: async (from, to) => {
       const about = "/opt/aula-cloud/app.json";
       const cat = ["run", "--rm", "--network", "none", "--entrypoint", "cat", "aula-cloud-bff", about];
@@ -299,8 +300,6 @@ export async function installImages(
       if (next === text) throw new Error(`the image is not of aula-cloud ${from}`);
       await writeFile(join(app, "app.json"), next);
       bffVolumes.push(`${join(app, "app.json")}:${about}:ro`);
-      await writeFile(join(app, "version"), to);
-      gitBuildVolumes.push(`${join(app, "version")}:/opt/aula-cloud/version:ro`);
       await running?.[Symbol.asyncDispose]();
       before += running?.log() ?? "";
       running = await servers();
