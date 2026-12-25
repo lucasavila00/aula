@@ -8,7 +8,7 @@ import { playerFrame } from "../../../aula-cloud-client/src/player-messages.ts";
 import { type PlayerMessage } from "aula-engine/contract";
 import { PageStory, storyCapabilities } from "../cloud/inertia.tsx";
 import { type Mode, storyUrl } from "./overview.tsx";
-import { NARRATOR, SENTENCES } from "./sentences.ts";
+import { NARRATOR, PARAGRAPHS } from "./paragraphs.ts";
 
 /** The page with the props `of`, which get the page of the player. */
 export function VideoPage({
@@ -28,8 +28,8 @@ export function VideoPage({
 export const PLAYING = 225;
 /** The press of the comment button of the player at `second`. */
 export function pressedAt(second: number): PlayerMessage {
-  const at = SENTENCES.findLast(({ starts }) => (starts[NARRATOR] ?? 0) <= second);
-  if (at == null) throw new Error("the video has no sentence");
+  const at = PARAGRAPHS.findLast(({ starts }) => (starts[NARRATOR] ?? 0) <= second);
+  if (at == null) throw new Error("the video has no paragraph");
   return {
     type: "aula-comment",
     at: { chapterNumber: at.chapterNumber, number: at.number },
@@ -51,7 +51,7 @@ export async function openComment(page: HTMLElement): Promise<HTMLElement> {
 }
 
 /** Presses the button **The next sentence** of the dialog `times` times. */
-export async function nextSentence(times: number): Promise<void> {
+export async function nextParagraph(times: number): Promise<void> {
   for (let at = 0; at < times; at += 1)
     await userEvent.click(await screen.findByRole("button", { name: "The next sentence" }));
 }

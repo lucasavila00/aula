@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use aula_cloud_contract::{
-    LOGIN, ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow, ProjectSettingsProps,
-    Published, PublishedVideo, Series, SiteRoot, VideosProps, WelcomeProps,
+    LOGIN, Playlist, ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow,
+    ProjectSettingsProps, Published, PublishedVideo, SiteRoot, VideosProps, WelcomeProps,
 };
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::stored::Said;
@@ -46,7 +46,8 @@ pub async fn videos(
         let published = app.server.published(&project).await?;
         let said = app.server.said_of(published.as_ref().map(|published| &published.build)).await?;
         projects.push(ProjectRow {
-            published: series_of(&app.server, &project, published.as_ref(), said.as_ref()).await?,
+            published: playlists_of(&app.server, &project, published.as_ref(), said.as_ref())
+                .await?,
             open_drafts: app.server.open_drafts(&project.id).await?,
             address: project.address.to_string(),
             name: project.name,
@@ -83,8 +84,8 @@ pub async fn videos_page(
     let project = view.project(&path.address).await?;
     let published = server.published(&project).await?;
     let said = server.said_of(published.as_ref().map(|published| &published.build)).await?;
-    let Published { kind, series } =
-        series_of(server, &project, published.as_ref(), said.as_ref()).await?;
+    let Published { kind, playlists } =
+        playlists_of(server, &project, published.as_ref(), said.as_ref()).await?;
     let closed =
         server.closed_comments(&project, ClosedOf::DeletedVideos, said.as_ref(), shown).await?;
     let closed = closed.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
@@ -94,7 +95,7 @@ pub async fn videos_page(
         project: head_of(server, &project, published.as_ref()).await?,
         connector: view.connector(),
         kind,
-        series,
+        playlists,
         comments: server.comments_of_deleted_videos(&project.id, said.as_ref()).await?,
         closed,
     })
@@ -124,11 +125,11 @@ pub async fn head_of(
     project: &Project,
     published: Option<&Passed>,
 ) -> sqlx::Result<ProjectHead> {
-    let series: Vec<_> =
-        published.into_iter().flat_map(|published| published.site.series()).collect();
-    let kind = published.map_or(SiteRoot::Series, |published| kind_of(&published.site.site));
-    let playlists = (kind != SiteRoot::Video).then_some(series.len());
-    let videos = series.iter().map(|(_, videos)| videos.len()).sum();
+    let listed: Vec<_> =
+        published.into_iter().flat_map(|published| published.site.playlists()).collect();
+    let kind = published.map_or(SiteRoot::Playlist, |published| kind_of(&published.site.site));
+    let playlists = (kind != SiteRoot::Video).then_some(listed.len());
+    let videos = listed.iter().map(|(_, videos)| videos.len()).sum();
     Ok(ProjectHead {
         address: project.address.to_string(),
         name: project.name.clone(),
@@ -145,20 +146,20 @@ pub async fn head_of(
 pub const fn kind_of(site: &BuildSite) -> SiteRoot {
     match site.root {
         BuildRoot::Video => SiteRoot::Video,
-        BuildRoot::Series => SiteRoot::Series,
+        BuildRoot::Playlist => SiteRoot::Playlist,
         BuildRoot::Library => SiteRoot::Library,
     }
 }
 
-/// The videos of the published version `published`, by series. `said` is what they say.
-async fn series_of(
+/// The videos of the published version `published`, by playlist. `said` is what they say.
+async fn playlists_of(
     server: &Server,
     project: &Project,
     published: Option<&Passed>,
     said: Option<&Said>,
 ) -> Result<Published, Failure> {
     let Some(Passed { site, .. }) = published else {
-        return Ok(Published { kind: SiteRoot::Series, series: Vec::new() });
+        return Ok(Published { kind: SiteRoot::Playlist, playlists: Vec::new() });
     };
     let lost = match said {
         Some(said) => server.lost_comments(&project.id, &said.snapshot).await?,
@@ -167,17 +168,17 @@ async fn series_of(
     let has_pages = !playlists(&site.site).is_empty();
     let links = server.links_of(&project.id).await?;
     let mut shown = Vec::new();
-    for (series, videos) in site.series() {
+    for (playlist, videos) in site.playlists() {
         let videos = published_videos(&project.address, videos, &links)?.into_iter();
         let videos = videos.map(|video| PublishedVideo {
             lost_comments: lost.get(&video.video).copied().unwrap_or_default(),
             video,
         });
-        shown.push(Series {
-            title: series.title.clone(),
-            link: has_pages.then(|| playlist_href(&project.address, None, &series.id)),
+        shown.push(Playlist {
+            title: playlist.title.clone(),
+            link: has_pages.then(|| playlist_href(&project.address, None, &playlist.id)),
             videos: videos.collect(),
         });
     }
-    Ok(Published { kind: kind_of(&site.site), series: shown })
+    Ok(Published { kind: kind_of(&site.site), playlists: shown })
 }

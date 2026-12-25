@@ -134,7 +134,7 @@ impl GitBuild {
             registry: settings.npm_registry_url.clone(),
             programs,
             app: settings.app_url.root.clone(),
-            language: settings.video_language.clone(),
+            language: settings.video_language,
             limits: Limits { memory: MEMORY, time: TIME },
         };
         Ok(Arc::new(Self {

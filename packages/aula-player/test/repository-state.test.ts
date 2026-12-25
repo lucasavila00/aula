@@ -1,4 +1,4 @@
-import type { Listing, Series, Video, ViewName } from "aula-engine";
+import type { Listing, Playlist, Video, ViewName } from "aula-engine";
 import { uiStrings } from "../src/ui-catalog/index.ts";
 import { describe, expect, test } from "vitest";
 
@@ -21,21 +21,26 @@ const video = (name: string): Video => ({
   bundle: `${name}/`,
   manifest: "aula-bundle-0a1b2c3d.json",
 });
-const series = (id: string, videos: Video[]): Series => ({ id, title: `The ${id} series`, description: null, videos });
+const playlist = (id: string, videos: Video[]): Playlist => ({
+  id,
+  title: `The ${id} playlist`,
+  description: null,
+  videos,
+});
 const SITE = "The site";
-const listing = (root: Listing["root"], ...all: Series[]): Listing => ({
+const listing = (root: Listing["root"], ...all: Playlist[]): Listing => ({
   root,
   title: SITE,
   description: null,
-  series: all,
+  playlists: all,
 });
-/** A root series of two videos. */
-const TWO = listing("series", series("s", [video("a"), video("b")]));
+/** A root playlist of two videos. */
+const TWO = listing("playlist", playlist("s", [video("a"), video("b")]));
 /** A root video. */
-const ONE = listing("video", series("a", [video("a")]));
-/** A library of two series: `s` (`a`, `b`) and `t` (`d`). */
-const LIBRARY = listing("library", series("s", [video("a"), video("b")]), series("t", [video("d")]));
-const EMPTY = listing("series");
+const ONE = listing("video", playlist("a", [video("a")]));
+/** A library of two playlists: `s` (`a`, `b`) and `t` (`d`). */
+const LIBRARY = listing("library", playlist("s", [video("a"), video("b")]), playlist("t", [video("d")]));
+const EMPTY = listing("playlist");
 const CRASH: Crash = { message: "boom", place: null, stack: [] };
 const EN_LABELS = (view: ViewName): string => uiStrings("en").views[view];
 
@@ -181,11 +186,11 @@ describe("the URL and the title", () => {
 });
 
 describe("the title of the page", () => {
-  test("is the title of the video or the series of the URL, or the site's title for the landing page", () => {
+  test("is the title of the video or the playlist of the URL, or the site's title for the landing page", () => {
     expect(title(run(start("b", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe("The b");
     expect(title(run(start(null, "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe(SITE);
-    expect(title(run(start("t", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe("The t series");
-    expect(title(run(start(null, "video"), listed(TWO, SITE)), EN_LABELS)).toBe("The s series");
+    expect(title(run(start("t", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe("The t playlist");
+    expect(title(run(start(null, "video"), listed(TWO, SITE)), EN_LABELS)).toBe("The s playlist");
     // A URL of no video in the list: the site's title.
     expect(title(run(start("c", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe(SITE);
   });

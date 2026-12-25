@@ -47,25 +47,25 @@ test("the last part that gives a field wins; a part leaves the other fields", as
   expect(full.captions).toEqual({ on: true, size: "large", colors: "white-on-dark" });
 });
 
-test("the captions of a series give their colours, and a video's part wins over each field; there is no position (#1356)", async () => {
+test("the captions of a playlist give their colours, and a video's part wins over each field; there is no position (#1356)", async () => {
   await using _run = await videoRun(await pageEngine());
-  const series: m.ThemePart = { captions: { colors: "yellow-on-dark" } };
+  const playlist: m.ThemePart = { captions: { colors: "yellow-on-dark" } };
   const video: m.ThemePart = { captions: { colors: "white-on-dark" } };
-  expect(m.mergeTheme(m.theme, series).captions).toEqual({
+  expect(m.mergeTheme(m.theme, playlist).captions).toEqual({
     on: true,
     size: "medium",
     colors: "yellow-on-dark",
   });
-  expect(m.mergeTheme(m.theme, series, video).captions).toMatchObject({ colors: "white-on-dark" });
+  expect(m.mergeTheme(m.theme, playlist, video).captions).toMatchObject({ colors: "white-on-dark" });
   expect("position" in m.theme.captions).toBe(false);
 });
 
-test("the ink of the video wins over the ink of the series, and the series over the kit", async () => {
+test("the ink of the video wins over the ink of the playlist, and the playlist over the kit", async () => {
   await using _run = await videoRun(await pageEngine());
   const kit: m.ThemePart = { picture: { ink: "#111111", background: "#FAFAFA" } };
-  const series: m.ThemePart = { picture: { ink: "#222222" } };
-  expect(m.mergeTheme(m.theme, kit, series).picture.ink).toBe("#222222");
-  expect(m.mergeTheme(m.theme, kit, series, { picture: { ink: "#333333" } }).picture).toMatchObject({
+  const playlist: m.ThemePart = { picture: { ink: "#222222" } };
+  expect(m.mergeTheme(m.theme, kit, playlist).picture.ink).toBe("#222222");
+  expect(m.mergeTheme(m.theme, kit, playlist, { picture: { ink: "#333333" } }).picture).toMatchObject({
     ink: "#333333",
     background: "#FAFAFA",
   });
@@ -129,7 +129,7 @@ test("a group, a field or a value that a theme does not have is an error at the 
   expect(() => m.mergeTheme({ picture: { logo: "x" } })).toThrow("m.mergeTheme: theme.picture has no field logo");
 });
 
-test("the music track of a series wins over the kit, and a video's over the series; a track that aula does not have is track-unknown (#1379)", async () => {
+test("the music track of a playlist wins over the kit, and a video's over the playlist; a track that aula does not have is track-unknown (#1379)", async () => {
   await using _run = await videoRun(await pageEngine());
   const kit: m.ThemePart = { music: { track: "minor-94" } };
   expect(m.mergeTheme(m.theme, kit).music.track).toBe("minor-94");
@@ -247,15 +247,15 @@ test("a theme setting wins over the language defaults of a rule for every langua
   const wordy: Rule<{ maxWords: number }> = {
     summary: "A paragraph reports its words.",
     options: { maxWords: 45 },
-    languages: { "pt-br": { maxWords: 40 }, es: { maxWords: 40 } },
+    languages: { "pt-BR": { maxWords: 40 }, es: { maxWords: 40 } },
     create: () => ({}),
   };
   const merged = m.mergeTheme(m.theme, { rules: { wordy } }, { rules: { wordy: ["warn", { maxWords: 50 }] } });
   expect(merged.rules["wordy"]?.options).toEqual({ maxWords: 50 });
-  expect(merged.rules["wordy"]?.languages).toEqual({ "pt-br": {}, es: {} });
+  expect(merged.rules["wordy"]?.languages).toEqual({ "pt-BR": {}, es: {} });
   const later = m.mergeTheme(merged, { rules: { wordy: "error" } });
   expect(later.rules["wordy"]?.options).toEqual({ maxWords: 50 });
-  expect(later.rules["wordy"]?.languages).toEqual({ "pt-br": {}, es: {} });
+  expect(later.rules["wordy"]?.languages).toEqual({ "pt-BR": {}, es: {} });
 });
 
 test("a rule setting names an id of the theme, and an unknown id is an error with the nearest id", async () => {

@@ -8,7 +8,7 @@ import { MODE_FRAME, type PlayerMessage } from "aula-engine/contract";
 import { SETTINGS } from "../../../aula-player/src/settings.ts";
 import { playerFile } from "./data.ts";
 import type { Mode } from "./overview.tsx";
-import { NARRATOR } from "./sentences.ts";
+import { NARRATOR } from "./paragraphs.ts";
 
 /** The root of the site of the player, as aula-cloud gives it, and of the site of a static host, which has
  * the pages of the lists. */

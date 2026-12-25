@@ -266,8 +266,8 @@ One row for each comment on a video. A row is never deleted.
 | `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
 | `video` | `TEXT` | No | `<video>` |
 | `chapter` | `TEXT` | No | The id of the chapter. |
-| `number` | `BIGINT` | No | The number of the sentence in its chapter. The first is 1. |
-| `sentence` | `TEXT` | No | The sentence that the narrator said: one paragraph of the snapshot. |
+| `number` | `BIGINT` | No | The number of the paragraph in its chapter. The first is 1. |
+| `paragraph` | `TEXT` | No | The paragraph that the narrator said, with its text in the snapshot. |
 | `"commit"` | `TEXT` | No | The `<commit>` that the person watched: a published version. |
 | `text` | `TEXT` | No | What the person wrote. It is not empty, and has 10,000 characters or less. |
 | `created_by` | `TEXT`, foreign key of `people` | No | The person. |
@@ -285,7 +285,7 @@ The database does not have the place where a comment shows. aula-cloud finds it 
 
 1. It looks for a paragraph with the same text in the chapter `chapter`, then in the other chapters of the video.
 2. If more than one paragraph has the text, it takes the one with the closest number. If two are as close, it takes the first.
-3. If no paragraph has the text, the comment stays open. It is first in the list below the video, with its old sentence, and the video gets a warning on the page of the project.
+3. If no paragraph has the text, the comment stays open. It is first in the list below the video, with its old paragraph, and the video gets a warning on the page of the project.
 
 ### `fixes`
 

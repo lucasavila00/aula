@@ -15,7 +15,7 @@ const END = "<!-- rules:end -->";
 /** The labels of the narration languages in the table. */
 const LANGUAGES = [
   { key: "en", label: "en" },
-  { key: "pt-br", label: "pt-BR" },
+  { key: "pt-BR", label: "pt-BR" },
   { key: "es", label: "es-419" },
 ] as const;
 

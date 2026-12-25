@@ -39,7 +39,7 @@ function voiceOption(values: ReadonlyMap<string, number | string>): string | und
 
 /** The options of `check`: the repository (absolute), the chapter numbers (only when the repository gives one
  * video, or with `--video`), `--json`,
- * `--video <id>` (the one video of a series that it checks) and `--snapshot <file>`.
+ * `--video <id>` (the one video of a playlist that it checks) and `--snapshot <file>`.
  * `check` has no voice (#1384): it times the cues with aula-voice's durations only. */
 export function checkOptions(
   cwd: string,

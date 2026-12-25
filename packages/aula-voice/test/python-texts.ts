@@ -22,7 +22,7 @@ export const reader =
       .map((batch) => batch.phonemes)
       .join(" ");
 
-const FILES = { "pt-br": "neural_pt.tsv", es: "neural_es.tsv" } as const;
+const FILES = { "pt-BR": "neural_pt.tsv", es: "neural_es.tsv" } as const;
 
 /** A text that the engine changes before the model: a digit, a power, a symbol or a file name, or a text with
  * no letter, which the model does not read. */

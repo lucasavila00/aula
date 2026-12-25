@@ -108,7 +108,7 @@ test("a pt-BR page with JavaScript off shows its splash in Portuguese, and no En
     head: "",
     data: {
       list: "site.json",
-      language: "pt-br",
+      language: "pt-BR",
     },
   });
   await using context = await browser.newContext({ javaScriptEnabled: false });

@@ -77,7 +77,7 @@ export async function loadFixtures(
   /** `language` is the tag of a language of the catalog: `pt-BR`. */
   const json: { entry: string; theme: string; language: string } = JSON.parse(await fs.readFile(declared, "utf8"));
   const language = (await getCatalogMemoized(capabilities)).languages.find(
-    (row) => row.tag === json.language,
+    (row) => row.language === json.language,
   )?.language;
   if (language == null) throw new Error(`the catalog has no language ${json.language}`);
   const rel = (at: string): string => path.relative(ROOT, path.resolve(repository, at)).split(path.sep).join("/");

@@ -1,6 +1,6 @@
 // The videos of a listed project for a person with no sign-in, in the lists of aula-ui: no menu, no draft and no comment.
 import type { Capabilities } from "@beff/diy";
-import { Playlist } from "aula-ui/playlist";
+import { Playlists } from "aula-ui/playlist";
 import type { PlaylistPageVideo } from "aula-ui/playlist-page";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
@@ -31,7 +31,7 @@ export const listedVideo = ({
 /** The playlists of a listed project, one row for each. */
 export function ListedRows({
   capabilities,
-  project: { address, name, kind, series },
+  project: { address, name, kind, playlists },
   headingLevel,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
@@ -40,18 +40,18 @@ export function ListedRows({
   readonly headingLevel: 2 | 3;
 }) {
   return (
-    <Playlist
-      series={series.map((one, at) => ({
+    <Playlists
+      playlists={playlists.map((one, at) => ({
         id: `${address}-${String(at)}`,
         title: kind === "video" ? name : one.title,
         href: one.link,
         videos: one.videos.map(listedVideo),
       }))}
       strings={PLAYLIST_STRINGS}
-      showSeriesTitles={kind !== "video"}
+      showPlaylistTitles={kind !== "video"}
       headingLevel={headingLevel}
       onPlay={(video) => visitHref(capabilities, video.href)}
-      onSeries={({ href }) => {
+      onPlaylist={({ href }) => {
         if (href != null) visitHref(capabilities, href);
       }}
     />

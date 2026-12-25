@@ -90,7 +90,7 @@ const VOICES = [
   },
   {
     voice: "aula/dora-pt",
-    language: "pt-br",
+    language: "pt-BR",
     folder: "fixtures/language-pt-br",
     video: "language-pt-br",
     chapter: 2,

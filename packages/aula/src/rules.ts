@@ -150,7 +150,7 @@ export interface Hooks {
   /** The narrator's clock: one call for each chapter (not the title card). */
   timedChapter?: ((chapter: TimedChapter, report: Report) => void) | null | undefined;
   /** `aula check`: one call with the videos of the repository. */
-  series?: ((videos: readonly VideoFacts[], report: Report) => void) | null | undefined;
+  playlist?: ((videos: readonly VideoFacts[], report: Report) => void) | null | undefined;
   /** `aula check` of whole videos (no chapter numbers): one call with the files of the repository, its
    * modules and their imports. Give a finding the `place` of its file, module or import. */
   repository?: ((repository: RepositoryFacts, report: Report) => void) | null | undefined;
@@ -197,7 +197,7 @@ export interface Rule<Options extends object = object> {
    * one. An option given in the theme wins for every language. */
   readonly languages?: Partial<Record<NarrationLanguage, Partial<Options>>> | null | undefined;
   /** aula calls it one time for each pass of a chapter (the order pass, the clock) and one time for
-   * the series hook and for the repository hook. A rule that remembers something between two hooks keeps it in the closure. */
+   * the playlist hook and for the repository hook. A rule that remembers something between two hooks keeps it in the closure. */
   create(options: Options): Hooks;
 }
 
@@ -434,14 +434,14 @@ export async function repositoryFindings(
   return run.findings.list;
 }
 
-/** The findings of the `series` hooks of the rules of `rules` on the videos of a checked folder,
+/** The findings of the `playlist` hooks of the rules of `rules` on the videos of a checked folder,
  * in the narration `language` of the repository. Each finding gives its place (`at`). */
-export function seriesFindings(
+export function playlistFindings(
   rules: Readonly<Record<string, Rule>>,
   videos: readonly VideoFacts[],
   language: NarrationLanguage,
 ): Diagnostic[] {
   const run = new Run(rules, undefined, language);
-  run.call("series", videos[0]?.place, (hooks, report) => hooks.series?.(videos, report));
+  run.call("playlist", videos[0]?.place, (hooks, report) => hooks.playlist?.(videos, report));
   return run.findings.list;
 }

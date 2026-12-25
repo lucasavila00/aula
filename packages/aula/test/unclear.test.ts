@@ -152,8 +152,8 @@ test("a Portuguese cue has the words that its G2P guesses, and no word of the En
   await using _run = await videoRun(await pageEngine());
   // `GB` and `3:00` are ambiguous in English only. "nginx" is a word of the training that the model is
   // not sure of.
-  expect(lines("O Vrelkin de GB roda o nginx às 3:00.", "pt-br")).toEqual(["unknown Vrelkin", "unsure nginx"]);
-  expect(lines("O café e o pão estão na mesa.", "pt-br")).toEqual([]);
+  expect(lines("O Vrelkin de GB roda o nginx às 3:00.", "pt-BR")).toEqual(["unknown Vrelkin", "unsure nginx"]);
+  expect(lines("O café e o pão estão na mesa.", "pt-BR")).toEqual([]);
 });
 
 test("a Spanish cue has the words that its G2P guesses, and no word of the English list", async () => {

@@ -128,5 +128,5 @@ export function videoRowLine(video: VideoChange, many: boolean): string {
 export const actorOf = ({ person, platform }: { readonly person: string; readonly platform: Platform }): string =>
   platform === "mcp" ? `${person}'s agent` : person;
 
-/** The sentence that the video does not have any more. */
-export const oldSentence = ({ sentence }: Pick<Comment, "sentence">): string => `The sentence was: “${sentence}”`;
+/** The paragraph that the video does not have any more. */
+export const oldParagraph = ({ paragraph }: Pick<Comment, "paragraph">): string => `The sentence was: “${paragraph}”`;

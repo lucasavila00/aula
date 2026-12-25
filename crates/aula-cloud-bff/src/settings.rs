@@ -5,6 +5,7 @@ use std::path::Path;
 
 use aula_cloud_store::bucket::Place;
 use aula_cloud_store::settings::{Access, Origin, check_language, necessary, read};
+use aula_contract::NarrationLanguage;
 use serde::Deserialize;
 use url::Url;
 
@@ -20,7 +21,7 @@ struct File {
     app_url: Url,
     oidc_issuer_url: String,
     oidc_client_id: String,
-    video_language: String,
+    video_language: NarrationLanguage,
     database_url: Url,
     s3: Place,
     git_build_url: Url,
@@ -57,8 +58,8 @@ pub struct Settings {
     pub client_secret: String,
     /// The email of the person who is always an admin, in lower case.
     pub forced_admin: String,
-    /// The language of the repositories that the app builds: a tag of `aula.json`.
-    pub video_language: String,
+    /// The language of the repositories that the app builds.
+    pub video_language: NarrationLanguage,
     /// The database and the bucket.
     pub access: Access,
     /// The URL of the git + build server.
@@ -73,7 +74,7 @@ impl Settings {
     pub fn read(path: &Path, variable: impl Fn(&str) -> Option<String>) -> Result<Self, Failure> {
         let file: File = read(path)?;
         let app_url = Origin::of(&file.app_url)?;
-        check_language(path, &file.video_language)?;
+        check_language(path, file.video_language)?;
         Ok(Self {
             app_url,
             oidc_issuer_url: file.oidc_issuer_url,

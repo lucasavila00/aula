@@ -7,7 +7,7 @@ The `aula` command is in `@beff/aula-cli`. Run it as `npx aula <command>`. `aula
 - The repository is the current folder. Its `aula.json` names the entry module, the theme module and the narration language: `{ "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }`. The language is `en`, `pt-BR` or `es`. The optional `bundle` field is for [`build`](#build). The optional `"warningsAreErrors": true` makes each warning of each video an error ([Exit codes](#exit-codes)). The optional `"cloud": "https://videos.example.com"` names an aula-cloud install: aula downloads the voice files from it, and the pages of a site load them from it. When you set `cloud`, name only voices that aula-cloud makes ([Voices](./narration.md#voices)). A missing or unknown field is `bad-aula-json`. `entry` and `theme` are relative paths ([The theme](./kits.md#the-theme-of-the-repository-and-the-two-contracts)).
 - `--repository <folder>` reads the `aula.json` of `<folder>` in place of the current folder.
 - `<chapter>` is the number of the chapter in the chapter list of the page: `1` is the first item of `chapters`, and `0` is the title card. A command loads only the chapters that it names.
-- On a series, `timeline`, `preview` and `export` need `--video <id>`.
+- On a playlist, `timeline`, `preview` and `export` need `--video <id>`.
 
 When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build` print one line on stderr: `aula <version> is out of date`. Refer to [Update aula](../METHOD.md#update-aula).
 
@@ -58,7 +58,7 @@ The method has one layout for a repository. The rules `repository-layout` and `r
 ```text
 finance/
 ├── aula.json  package.json  theme.ts
-├── index.ts                    the list: AulaLibrary or AulaSeries of the videos
+├── index.ts                    the list: AulaLibrary or AulaPlaylist of the videos
 ├── shared/                     code that any video can import
 └── compound-interest/          one video: the folder has the name of the video id
     ├── index.ts                AulaVideo
@@ -70,7 +70,7 @@ finance/
 - The module of a video is `<id>/index.ts`. A chapter module is a file directly in the folder of its video (`repository-layout`).
 - Each other module of the repository is in a video folder or in `shared/`, or is the entry or the theme (`repository-layout`).
 - A file of a video imports only its own folder, `shared/` and packages. `shared/` and the theme import only `shared/` and packages (`repository-import`).
-- A repository of one video with no folders (`aula.json` beside the chapters) gets no warning for this layout. The rules start when the entry is a series or a library.
+- A repository of one video with no folders (`aula.json` beside the chapters) gets no warning for this layout. The rules start when the entry is a playlist or a library.
 - These two rules read only the modules that the entry, the theme or a video loads. A module of a package is not a module of the repository. `file-names` checks each code file, also one that no module imports.
 
 ## check

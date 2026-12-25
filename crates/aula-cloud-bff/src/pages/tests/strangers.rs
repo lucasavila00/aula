@@ -350,7 +350,7 @@ impl Install {
             sqlx::query(remove).bind(site).execute(database).await.unwrap();
         }
         let ids = if bonds { json!(["bonds", "loans"]) } else { json!(["loans"]) };
-        let list = "UPDATE sites SET playlists = jsonb_set(playlists, '{series,0,videos}', $2) WHERE site = $1";
+        let list = "UPDATE sites SET playlists = jsonb_set(playlists, '{playlists,0,videos}', $2) WHERE site = $1";
         sqlx::query(list).bind(site).bind(&ids).execute(database).await.unwrap();
         for (video, times) in [("bonds", &["a1", "b2"][..]), ("loans", &["c3"])] {
             let mut files = serde_json::Map::new();
@@ -897,10 +897,9 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     let videos = json!([video("bonds", "Bonds", &key), video("loans", "How loans work", &other)]);
     let (component, props) = install.page_of("none", project).await;
     assert_eq!(component, "ListedProject");
-    let series = json!([{ "title": "Money", "description": "On money.", "link": playlist, "videos": videos }]);
+    let playlists = json!([{ "title": "Money", "description": "On money.", "link": playlist, "videos": videos }]);
     let head = json!({ "title": "finance", "description": "On money." });
-    let data =
-        json!({ "address": "finance", "name": "finance", "kind": "series", "series": series });
+    let data = json!({ "address": "finance", "name": "finance", "kind": "playlist", "playlists": playlists });
     assert_eq!(props, json!({ "errors": {}, "bar": bar, "head": head, "project": data }));
     let (component, props) = install.page_of("none", playlist).await;
     assert_eq!(component, "ListedPlaylist");
@@ -1048,7 +1047,7 @@ async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_vi
     let before = install.rows().await;
     let (_, props) = install.page_of("none", "/projects/finance").await;
     let project = props["project"].clone();
-    assert_eq!(project["series"][0]["videos"].as_array().unwrap().len(), 2);
+    assert_eq!(project["playlists"][0]["videos"].as_array().unwrap().len(), 2);
     let description = "Narrated videos that anyone can watch.";
     let home = |projects: Value| {
         json!({

@@ -52,7 +52,9 @@ async function siteListOf(page: string, get: Get): Promise<SiteList> {
 export async function manifestUrl(page: string, get: Get): Promise<string> {
   const { pathname } = new URL(page);
   const id = decodeURIComponent(pathname.split("/").at(-2) ?? "");
-  const video = (await siteListOf(page, get)).series.flatMap((series) => series.videos).find((one) => one.id === id);
+  const video = (await siteListOf(page, get)).playlists
+    .flatMap((playlist) => playlist.videos)
+    .find((one) => one.id === id);
   if (video == null) throw new Error(`the site list of ${page} has no video ${id}`);
   return new URL(video.manifest, page).href;
 }

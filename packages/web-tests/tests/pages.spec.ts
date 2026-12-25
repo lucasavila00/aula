@@ -327,7 +327,7 @@ test.afterAll(async () => {
   await page.close();
 });
 
-/** The list of videos that the series button opens. */
+/** The list of videos that the playlist button opens. */
 const videos = () => playlistItems(page);
 
 /** The fixture videos of `fixtures/pages/`, in the order of `videos` in its index.ts: the name of each
@@ -961,9 +961,9 @@ const oldPage = (): string =>
     .replace(`src="./${playerChunk("index")}"`, 'src="./aula-npm/assets/index-0ld0b11d.js"')
     .replace(/("kind":"static","version":")[^"]*/, "$1old");
 
-/** The row of `VIDEO` in the list of the page of the series at the site root (#1642): the root of
- * fixtures/pages is a series. */
-const seriesItem = (other: Page) => other.locator(`.playlist-page ol.videos .item[data-id="${VIDEO.name}"]`);
+/** The row of `VIDEO` in the list of the page of the playlist at the site root (#1642): the root of
+ * fixtures/pages is a playlist. */
+const playlistItem = (other: Page) => other.locator(`.playlist-page ol.videos .item[data-id="${VIDEO.name}"]`);
 
 /** A new page with an idle narrator. It counts its document requests, and the answers to the
  * inline script's fetch of the page (`checks`). */
@@ -991,7 +991,7 @@ test("an old page from the cache loads the page again one time", async ({ browse
     return route.fulfill({ contentType: "text/html; charset=utf-8", body: oldPage() });
   });
   await other.goto("/");
-  await expect(seriesItem(other)).toBeVisible();
+  await expect(playlistItem(other)).toBeVisible();
   expect(documents).toHaveLength(2);
 });
 
@@ -1015,7 +1015,7 @@ test("a current page does not load again", async ({ browser }) => {
   await using _opened = other;
   await other.goto("/");
   await expect.poll(() => checks.length).toBe(1);
-  await expect(seriesItem(other)).toBeVisible();
+  await expect(playlistItem(other)).toBeVisible();
   await other.waitForTimeout(1_000);
   expect(documents).toHaveLength(1);
 });

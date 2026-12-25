@@ -12,7 +12,7 @@ import {
   readChapter,
   renderChapter,
   say,
-  seriesFindings,
+  playlistFindings,
   show,
   type NarrationLanguage,
   type Rule,
@@ -160,19 +160,19 @@ test("the options of a rule go to create", async () => {
   expect(checkChapter(await video({ sized: { ...sized, options: { least: 10 } } }), 1, {}).diagnostics).toEqual([]);
 });
 
-test("the series hook gets the videos of the folder", async () => {
+test("the playlist hook gets the videos of the folder", async () => {
   await using _run = await videoRun(await pageEngine());
   const place = { file: "index.ts", line: 1, col: 1 };
   const counted: Rule = {
     summary: "A rule reports a finding.",
     options: {},
-    create: () => ({ series: (videos, report) => report({ message: videos.map((v) => v.id).join(" "), at: place }) }),
+    create: () => ({ playlist: (videos, report) => report({ message: videos.map((v) => v.id).join(" "), at: place }) }),
   };
   const videos = [
     { id: "a", place, music: undefined },
     { id: "b", place, music: { seed: "b", bed: "x" } },
   ];
-  expect(seriesFindings({ counted }, videos, "en").map((d) => d.message)).toEqual(["a b"]);
+  expect(playlistFindings({ counted }, videos, "en").map((d) => d.message)).toEqual(["a b"]);
 });
 
 test("the options of a rule come from its language defaults, then its defaults", async () => {
@@ -180,7 +180,7 @@ test("the options of a rule come from its language defaults, then its defaults",
   const language: Rule<{ words: number }> = {
     summary: "A rule reports a finding.",
     options: { words: 45 },
-    languages: { "pt-br": { words: 40 }, es: { words: 40 } },
+    languages: { "pt-BR": { words: 40 }, es: { words: 40 } },
     create: ({ words }) => ({
       chapter: (_, report) => report({ message: String(words) }),
     }),
@@ -190,7 +190,7 @@ test("the options of a rule come from its language defaults, then its defaults",
       .diagnostics.filter((d) => d.code === "language-options")
       .map((d) => d.message);
   expect(await messageIn("en")).toEqual(["45"]);
-  expect(await messageIn("pt-br")).toEqual(["40"]);
+  expect(await messageIn("pt-BR")).toEqual(["40"]);
   expect(await messageIn("es")).toEqual(["40"]);
 });
 

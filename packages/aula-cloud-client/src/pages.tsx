@@ -5,7 +5,7 @@
 // code and builds with code mode on. A video opens at its published link, in the player of its aula version. The git views of a draft and
 // of the code page are Cloudflare's Kumo block (kumo/artifacts/, copied in by
 // `npx @cloudflare/kumo add Artifacts`) and the hooks of @cloudflare/artifacts, which read the
-// server at /api/artifacts/. The playlist of videos is `Playlist` of aula-ui
+// server at /api/artifacts/. The list of playlists is `Playlists` of aula-ui
 // (#2155), at its small size. Each card shows the thumbnail that the build stored.
 //
 // Each move between pages of the app is an Inertia visit (#2246), through the `inertia` capability
@@ -564,16 +564,16 @@ export function Project({
   project,
   connector,
   kind,
-  series,
+  playlists,
   comments,
   closed,
 }: ProjectProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { address, name } = project;
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="videos">
-      {series.length === 0 && bar.archived ? (
+      {playlists.length === 0 && bar.archived ? (
         <Empty title="No video" />
-      ) : series.length === 0 ? (
+      ) : playlists.length === 0 ? (
         <LayerCard className={STEPS}>
           <FirstVideo capabilities={capabilities} name={name} connector={connector} />
         </LayerCard>
@@ -585,7 +585,7 @@ export function Project({
             address={address}
             name={name}
             kind={kind}
-            series={series}
+            playlists={playlists}
             archived={project.archived}
             headingLevel={2}
           />
@@ -2318,15 +2318,15 @@ export function ListedProject({
   head,
   project,
 }: ListedProjectProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const { address, name, kind, series } = project;
+  const { address, name, kind, playlists } = project;
   const counts = {
-    playlists: kind === "video" ? null : series.length,
-    videos: series.flatMap((one) => one.videos).length,
+    playlists: kind === "video" ? null : playlists.length,
+    videos: playlists.flatMap((one) => one.videos).length,
   };
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title={name} below={<ProjectCounts codeMode={false} address={address} counts={counts} />} />
-      {series.length === 0 ? (
+      {playlists.length === 0 ? (
         <Empty title="No video yet" description="Each published video of this project shows here." />
       ) : (
         <LayerCard>
@@ -2376,9 +2376,9 @@ export function Video({
   ...video
 }: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { url } = usePage();
-  const { address, draft, title, sentences } = video;
+  const { address, draft, title, paragraphs } = video;
   const [writing, setWriting] = useState(false);
-  /** The index of the sentence of the last press, or the one that the person selected in the dialog. */
+  /** The index of the paragraph of the last press, or the one that the person selected in the dialog. */
   const [at, setAt] = useState(0);
   /** The text box of a new comment. */
   const field = useField();
@@ -2386,7 +2386,7 @@ export function Video({
   const state = bar.draft?.state;
   /** The voice that the player has now. Null: the page does not know its times, or the player did not start. */
   const [narrator, setNarrator] = useState<string | null | undefined>(null);
-  const sentence = sentences[at];
+  const paragraph = paragraphs[at];
   return (
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
       <PageHead head={head} />
@@ -2413,14 +2413,14 @@ export function Video({
             full
             heard={{
               onComment: ({ chapterNumber, number }) => {
-                // The frame can send a false sentence.
-                const index = sentences.findIndex(
+                // The frame can send a false paragraph.
+                const index = paragraphs.findIndex(
                   (one) => one.chapterNumber === chapterNumber && one.number === number,
                 );
                 if (index < 0) return;
                 setAt(index);
                 setWriting(true);
-                // The dialog can be open: the person then writes on the new sentence.
+                // The dialog can be open: the person then writes on the new paragraph.
                 field.current?.focus();
               },
               onNarrator: setNarrator,
@@ -2437,7 +2437,7 @@ export function Video({
             archived={bar.archived}
             comments={comments}
             closed={closed}
-            video={{ link, sentences, narrator, way }}
+            video={{ link, paragraphs, narrator, way }}
           />
         ) : (
           <DraftComments
@@ -2446,7 +2446,7 @@ export function Video({
             draft={{ address, branch: draft, state, threads, comments: draftComments }}
             archived={bar.archived}
             closed={closed}
-            video={{ link, sentences, narrator, way }}
+            video={{ link, paragraphs, narrator, way }}
           />
         )}
       </div>
@@ -2466,7 +2466,7 @@ export function Video({
           capabilities={capabilities}
           address={address}
           branch={draft}
-          place={`Video "${title}", chapter "${sentence?.title ?? ""}": "${sentence?.text ?? ""}"`}
+          place={`Video "${title}", chapter "${paragraph?.title ?? ""}": "${paragraph?.text ?? ""}"`}
           field={field}
           open={writing}
           onOpenChange={setWriting}

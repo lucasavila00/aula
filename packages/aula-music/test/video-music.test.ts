@@ -4,7 +4,7 @@ import { type Host } from "aula-engine";
 import { pickBed } from "../src/music.ts";
 import { expect, test } from "vitest";
 
-import { seriesChecks } from "../src/video-music.ts";
+import { playlistChecks } from "../src/video-music.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -20,12 +20,12 @@ const host: Host = {
   exists: () => false,
 };
 
-/** A rule that keeps the videos that its series hook gets, and reports one finding. */
+/** A rule that keeps the videos that its playlist hook gets, and reports one finding. */
 const keeping = (seen: VideoFacts[][]): Rule => ({
-  summary: "A series reports its videos.",
+  summary: "A playlist reports its videos.",
   options: {},
   create: () => ({
-    series(videos, report) {
+    playlist(videos, report) {
       seen.push([...videos]);
       report({ message: `${String(videos.length)} videos`, at: videos[0]?.place });
     },
@@ -40,11 +40,11 @@ const video = (id: string, title: SayTimelineItem, music: false | { seed: string
       title,
       music,
       chapters: [],
-      theme: { music: { track: "major-125" }, ...(rule == null ? {} : { rules: { "test-series": rule } }) },
+      theme: { music: { track: "major-125" }, ...(rule == null ? {} : { rules: { "test-playlist": rule } }) },
     }),
   );
 
-test("the series hook of each rule runs one time with the facts of every video", async () => {
+test("the playlist hook of each rule runs one time with the facts of every video", async () => {
   await using _run = await videoRun(await pageEngine());
   const seen: VideoFacts[][] = [];
   const rule = keeping(seen);
@@ -53,7 +53,7 @@ test("the series hook of each rule runs one time with the facts of every video",
     video("b", say`b`, false, rule),
     video("c", say`c`, false),
   ]);
-  const found = seriesChecks(tested, videos, host);
+  const found = playlistChecks(tested, videos, host);
   expect(seen).toEqual([
     [
       {
@@ -65,11 +65,11 @@ test("the series hook of each rule runs one time with the facts of every video",
       { id: "c", place: { file: "index.ts", line: 1, col: 1 }, music: undefined },
     ],
   ]);
-  expect(found.map((d) => [d.severity, d.code, d.message])).toEqual([["warning", "test-series", "3 videos"]]);
+  expect(found.map((d) => [d.severity, d.code, d.message])).toEqual([["warning", "test-playlist", "3 videos"]]);
 });
 
 test("videos with no rule give no finding", async () => {
   await using _run = await videoRun(await pageEngine());
   const videos = await Promise.all([video("a", say`a`, { seed: "same" }), video("b", say`b`, { seed: "same" })]);
-  expect(seriesChecks(tested, videos, host)).toEqual([]);
+  expect(playlistChecks(tested, videos, host)).toEqual([]);
 });

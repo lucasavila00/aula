@@ -87,8 +87,8 @@ pub struct LlmsVideo {
     pub notice: Option<String>,
 }
 
-/// A list of `llms.txt`: its `##` heading (the title of a series of a library; none in a site of
-/// one series) and its videos, in list order.
+/// A list of `llms.txt`: its `##` heading (the title of a playlist of a library; none in a site of
+/// one playlist) and its videos, in list order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LlmsSection {
     /// The `##` heading of the section, when it has one.
@@ -189,7 +189,7 @@ mod tests {
         }
     }
 
-    /// The sections of a site of one series with the videos `videos`.
+    /// The sections of a site of one playlist with the videos `videos`.
     fn course(videos: Vec<LlmsVideo>) -> Vec<LlmsSection> {
         vec![LlmsSection { heading: None, videos }]
     }

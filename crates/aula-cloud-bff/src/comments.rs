@@ -1,5 +1,5 @@
-//! The comments on the videos. A comment has the sentence that the narrator said, not a time: each page
-//! finds the sentence in the version that it shows. `docs/contracts/stored-data.md` has the rules.
+//! The comments on the videos. A comment has the paragraph that the narrator said, not a time: each page
+//! finds the paragraph in the version that it shows. `docs/contracts/stored-data.md` has the rules.
 //!
 //! A comment closes in two ways: a person closes it and writes why, or the publish of a draft that has it in
 //! its list. An agent can also take back a comment that it wrote (`undo.rs`): no list then has it.
@@ -9,7 +9,7 @@ use std::fmt;
 
 use aula_cloud_contract::{
     ClosedComment, ClosedComments, Comment, CommentAnswer, CommentPlace, DraftComment, DraftSays,
-    OpenComment, VideoSentence,
+    OpenComment, VideoParagraph,
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::{Action, Actor, OnVideo, platform, record};
@@ -36,7 +36,7 @@ struct Row {
     video: String,
     chapter: String,
     number: i64,
-    sentence: String,
+    paragraph: String,
     text: String,
     /// The email of the person who wrote it.
     person: String,
@@ -45,11 +45,11 @@ struct Row {
 }
 
 impl Row {
-    /// Its video in `snapshot`, and the place of its sentence there.
+    /// Its video in `snapshot`, and the place of its paragraph there.
     fn find<'a>(&self, snapshot: &'a Snapshot) -> Option<(&'a SnapshotVideo, Place)> {
         let video = snapshot.videos.iter().find(|video| video.id == self.video)?;
         let number = usize::try_from(self.number).unwrap_or_default();
-        Some((video, find_paragraph(video, &self.chapter, number, &self.sentence)?))
+        Some((video, find_paragraph(video, &self.chapter, number, &self.paragraph)?))
     }
 
     /// The comment, with its place in `said`, and its time with the voice `narrator`. No name: the first narrator.
@@ -60,13 +60,14 @@ impl Row {
             Some(CommentPlace {
                 chapter: video.chapters[place.chapter].id.clone(),
                 number: place.number,
-                seconds: times.map(|(_, starts)| starts.sentences[place.chapter][place.number - 1]),
+                seconds: times
+                    .map(|(_, starts)| starts.paragraphs[place.chapter][place.number - 1]),
             })
         };
         OpenComment { place: place(), comment: self.into() }
     }
 
-    /// Its sentence is in `published` and not in `draft`.
+    /// Its paragraph is in `published` and not in `draft`.
     fn lost(&self, published: &Said, draft: &Said) -> bool {
         self.find(&published.snapshot).is_some() && self.find(&draft.snapshot).is_none()
     }
@@ -74,9 +75,9 @@ impl Row {
 
 impl From<Row> for Comment {
     fn from(row: Row) -> Self {
-        let Row { id, video, chapter, sentence, text, person, created_at, .. } = row;
+        let Row { id, video, chapter, paragraph, text, person, created_at, .. } = row;
         let platform = platform(&row.platform);
-        Self { id, video, chapter, sentence, text, person, platform, time: iso(created_at) }
+        Self { id, video, chapter, paragraph, text, person, platform, time: iso(created_at) }
     }
 }
 
@@ -85,7 +86,7 @@ macro_rules! comments {
     ($end:literal, $($value:expr),+ $(,)?) => {
         sqlx::query_as!(
             Row,
-            r#"SELECT id, video, chapter, number, sentence, text,
+            r#"SELECT id, video, chapter, number, paragraph, text,
                  (SELECT email FROM people WHERE people.id = created_by) AS "person!",
                  platform, created_at FROM comments "#
                 + $end,
@@ -154,16 +155,16 @@ pub struct DraftSaid<'a> {
     pub before: &'a Before,
 }
 
-/// How an agent names a sentence of a video.
+/// How an agent names a paragraph of a video.
 pub enum Named<'a> {
-    /// Words of the sentence.
+    /// Words of the paragraph.
     Words(&'a str),
     /// A time in the video, in seconds.
     At(f64),
 }
 
-/// A sentence of a video.
-pub struct Sentence<'a> {
+/// A paragraph of a video.
+pub struct Paragraph<'a> {
     pub chapter: &'a str,
     /// Its number in the chapter, from 1.
     pub number: usize,
@@ -172,7 +173,7 @@ pub struct Sentence<'a> {
     pub text: String,
 }
 
-impl fmt::Display for Sentence<'_> {
+impl fmt::Display for Paragraph<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{:.1} s: {:?}", self.seconds, self.text)
     }
@@ -193,23 +194,23 @@ pub fn voice_of<'a>(
     })
 }
 
-/// The one sentence of `video` that an agent names, with its time in `starts`, or why there is none, with the
-/// sentences to choose from.
-pub fn sentence<'a>(
+/// The one paragraph of `video` that an agent names, with its time in `starts`, or why there is none, with the
+/// paragraphs to choose from.
+pub fn paragraph<'a>(
     video: &'a SnapshotVideo,
     starts: &Starts,
     named: &Named<'_>,
-) -> std::result::Result<Sentence<'a>, String> {
+) -> std::result::Result<Paragraph<'a>, String> {
     let mut all: Vec<_> = paragraphs(video)
         .into_iter()
-        .map(|(Place { chapter, number, .. }, text)| Sentence {
+        .map(|(Place { chapter, number, .. }, text)| Paragraph {
             chapter: &video.chapters[chapter].id,
             number,
-            seconds: starts.sentences[chapter][number - 1],
+            seconds: starts.paragraphs[chapter][number - 1],
             text,
         })
         .collect();
-    let choose = |why: &str, all: &[Sentence]| {
+    let choose = |why: &str, all: &[Paragraph]| {
         let lines: Vec<_> = all.iter().map(|one| format!("\n  {one}")).collect();
         Err(format!(
             "{why}: give words of only one of these sentences, or its time{}",
@@ -221,7 +222,7 @@ pub fn sentence<'a>(
             let plain =
                 |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
             let words = plain(words);
-            let has = |one: &Sentence| plain(&one.text).contains(&words);
+            let has = |one: &Paragraph| plain(&one.text).contains(&words);
             match all.iter().filter(|one| has(one)).count() {
                 0 => choose("no sentence of the video has these words", &all),
                 1 => Ok(all.swap_remove(all.iter().position(has).unwrap_or_default())),
@@ -233,7 +234,7 @@ pub fn sentence<'a>(
         }
         Named::At(at) => {
             // A person sees a start in whole seconds, and the agent gives that time.
-            let started = |one: &Sentence| one.seconds.floor() <= *at;
+            let started = |one: &Paragraph| one.seconds.floor() <= *at;
             match all.iter().rposition(started).filter(|_| *at <= starts.end) {
                 Some(index) => Ok(all.swap_remove(index)),
                 None => choose("the narrator says no sentence at this time", &all),
@@ -253,14 +254,14 @@ pub const fn fixed_list(draft: Option<&DraftRow>) -> Option<&'static str> {
     }
 }
 
-/// The sentences of `video`, in order.
-pub fn sentences_of(video: SaidVideo<'_>) -> Vec<VideoSentence> {
-    let sentence = |(place, text): (Place, String)| {
+/// The paragraphs of `video`, in order.
+pub fn paragraphs_of(video: SaidVideo<'_>) -> Vec<VideoParagraph> {
+    let paragraph = |(place, text): (Place, String)| {
         let chapter = &video.video.chapters[place.chapter];
         let start = |(voice, starts): (&String, &Starts)| {
-            (voice.clone(), starts.sentences[place.chapter][place.number - 1])
+            (voice.clone(), starts.paragraphs[place.chapter][place.number - 1])
         };
-        VideoSentence {
+        VideoParagraph {
             chapter: chapter.id.clone(),
             chapter_number: place.chapter + 1,
             title: chapter.heading.clone(),
@@ -269,7 +270,7 @@ pub fn sentences_of(video: SaidVideo<'_>) -> Vec<VideoSentence> {
             text,
         }
     };
-    paragraphs(video.video).into_iter().map(sentence).collect()
+    paragraphs(video.video).into_iter().map(paragraph).collect()
 }
 
 impl Server {
@@ -294,7 +295,7 @@ impl Server {
         Ok(rows.map(|row| row.placed(said, narrator)).collect())
     }
 
-    /// The open comments of the video `video`, in the order of the video. Those whose sentence is not in
+    /// The open comments of the video `video`, in the order of the video. Those whose paragraph is not in
     /// `said` are first.
     pub async fn comments_of_video(
         &self,
@@ -340,7 +341,7 @@ impl Server {
             return Ok(Ok(ClosedComments { count: usize::try_from(count)?, page: None }));
         };
         let rows = sqlx::query!(
-            r#"SELECT id, video, chapter, number, sentence, text,
+            r#"SELECT id, video, chapter, number, paragraph, text,
                  (SELECT email FROM people WHERE people.id = created_by) AS "person!",
                  platform, created_at, closed_at AS "closed_at!", closed_in, closed_text,
                  (SELECT number FROM versions WHERE versions.project = comments.project
@@ -371,7 +372,7 @@ impl Server {
                 video: row.video,
                 chapter: row.chapter,
                 number: row.number,
-                sentence: row.sentence,
+                paragraph: row.paragraph,
                 text: row.text,
                 person: row.person,
                 platform: row.platform,
@@ -399,7 +400,7 @@ impl Server {
         Ok(rows.into_iter().map(Comment::from).collect())
     }
 
-    /// How many open comments of each video have a sentence that is not in `snapshot`.
+    /// How many open comments of each video have a paragraph that is not in `snapshot`.
     pub async fn lost_comments(
         &self,
         project: &ProjectId,
@@ -427,7 +428,7 @@ impl Server {
         Ok(rows.into_iter().map(Comment::from).collect())
     }
 
-    /// The open comments that the open draft `branch` does not fix, and whose sentence is in the published
+    /// The open comments that the open draft `branch` does not fix, and whose paragraph is in the published
     /// version and not in `said`, of its newest commit. None when one of the two has no build that passed.
     pub async fn removed_comments(
         &self,
@@ -456,9 +457,9 @@ impl Server {
     }
 
     /// The comments on the published videos, for the pages of the draft `of`: those that its publish closes or
-    /// closed, then other open ones. The page of the draft has the ones whose sentence the draft does not have. The
+    /// closed, then other open ones. The page of the draft has the ones whose paragraph the draft does not have. The
     /// page of its video `video` has all of that video. Each part is in the order of the videos and of their
-    /// sentences.
+    /// paragraphs.
     pub async fn draft_comments(
         &self,
         project: &Project,
@@ -543,8 +544,8 @@ impl Server {
         Ok(part(fixed, true).chain(part(others, false)).collect())
     }
 
-    /// Writes a comment on a sentence of `said`, of the build of a commit, and gives its id. `None` when the
-    /// commit has no such sentence.
+    /// Writes a comment on a paragraph of `said`, of the build of a commit, and gives its id. `None` when the
+    /// commit has no such paragraph.
     pub async fn write_comment(
         &self,
         project: &Unarchived<Project>,
@@ -557,20 +558,20 @@ impl Server {
             let video = said.snapshot.videos.iter().find(|one| one.id == video)?;
             Some((paragraph_at(video, chapter, number)?, video.title.clone()))
         });
-        let Some((sentence, video_title)) = found else { return Ok(None) };
+        let Some((paragraph, video_title)) = found else { return Ok(None) };
         let platform = by.column();
         let (id, number) = (Uuid::new_v4().to_string(), i64::try_from(number)?);
         let mut change = self.store.database.begin().await?;
         sqlx::query!(
             r#"INSERT INTO comments
-                 (id, project, video, chapter, number, sentence, "commit", text, created_by, platform, created_at)
+                 (id, project, video, chapter, number, paragraph, "commit", text, created_by, platform, created_at)
                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())"#,
             id,
             project.id.key(),
             video,
             chapter,
             number,
-            sentence,
+            paragraph,
             commit,
             text.as_str(),
             by.person.key(),

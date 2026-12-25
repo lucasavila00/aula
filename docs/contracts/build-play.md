@@ -25,7 +25,7 @@ The metadata of a build has the contract number (`CONTRACT`), and a host accepts
 
 ### The command
 
-After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. It must be the language of the install. A repository with no `language`, or with another one, is refused before its packages are installed. For Brazilian Portuguese, the configuration uses `pt-BR` and the metadata uses `pt-br`. The host also reads the `cloud` URL. A repository without it is refused before `aula build`. Each prebuilt voice of a video must be a [cloud voice](voices.md#the-cloud-voices), and the initial voice must be a prebuilt voice. The pinned CLI interprets the rest of the repository.
+After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. It must be the language of the install. A repository with no `language`, or with another one, is refused before its packages are installed. Each program writes a language as this file does: `en`, `pt-BR` or `es`. The host also reads the `cloud` URL. A repository without it is refused before `aula build`. Each prebuilt voice of a video must be a [cloud voice](voices.md#the-cloud-voices), and the initial voice must be a prebuilt voice. The pinned CLI interprets the rest of the repository.
 
 The host runs this command in the repository.
 
@@ -50,7 +50,7 @@ Use the site and thumbnails only after exit code `0` and a valid `built` result.
 
 In the snapshot, the `head` of a video and the `fingerprint` of each of its chapters change when the video changes: what it shows, what it says, its captions, its notice and its music. Two builds with the same version of aula, the same `head` and the same list of fingerprints give the same MP4 for the narrator of the theme.
 
-A sentence of a chapter is one paragraph of its snapshot: the `say` items after one `paragraph` item, with one space between their texts. A paragraph with no text is not a sentence. The CLI, the player and the host count the sentences in this way, and the starts, the messages and the comments have these numbers. So the count never changes.
+A paragraph of a chapter is the `say` items after one `paragraph` item of its snapshot, with one space between their texts. A paragraph with no text does not count. The CLI, the player and the host count the paragraphs in this way, and the starts, the messages and the comments have these numbers. So the count never changes.
 
 ### The program
 
@@ -170,7 +170,7 @@ A `<name>` is the SHA-256, in lowercase hexadecimal, of the bytes of the file.
 | Field of a video | Meaning | What the host does |
 | --- | --- | --- |
 | `files` | The name of each file of the video in `<out>` | It checks that each name is the SHA-256 of that file, and keeps the file. For a person with no sign-in, the key of the video opens only these names. |
-| `starts` | For each prebuilt voice: the start of each chapter and of each sentence, and the length of the video, in seconds | It refuses a video with no starts of a prebuilt voice, or with another number of sentences than the snapshot. It shows these times around the player. |
+| `starts` | For each prebuilt voice: the start of each chapter and of each paragraph, and the length of the video, in seconds | It refuses a video with no starts of a prebuilt voice, or with another number of paragraphs than the snapshot. It shows these times around the player. |
 | `player` | What the player of this build reads of the video: its voices, and the names of its times and of its thumbnail | It gives it back in [the host data](#the-host-data-aula-hostjson), with no change. It reads nothing of it. |
 
 `mix.json` is the only file of `<out>` that the host reads. The code of the videos can write each file there, so the host uses a file only after the check of its name.
@@ -367,15 +367,15 @@ The host can add a start to the URL of the page of a video:
 
 | Query | Where the full player starts |
 | --- | --- |
-| `?chapterNumber=3&sentence=2` | At the start of sentence 2 of chapter 3 |
+| `?chapterNumber=3&paragraph=2` | At the start of paragraph 2 of chapter 3 |
 | `?chapterNumber=3` | At the start of chapter 3 |
 
-- The numbers are those of [`aula-go`](#the-messages-of-a-player-in-a-frame): the first chapter is 1, and the first sentence of a chapter is 1.
-- The video starts at that sentence with each narrator. It is paused.
+- The numbers are those of [`aula-go`](#the-messages-of-a-player-in-a-frame): the first chapter is 1, and the first paragraph of a chapter is 1.
+- The video starts at that paragraph with each narrator. It is paused.
 - The player reads the start one time, when its page loads. It never changes it.
 - A redirect of the host to this URL must keep the start.
 
-The web app of aula-cloud makes this start from the `?at=` of a [video link](public-urls.md#video-links). [ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md) has the reason.
+The web app of aula-cloud makes this start from the `?at=` of a [video link](public-urls.md#video-links). [ADR 57](../adr/57-a-link-has-a-paragraph-not-a-time.md) has the reason.
 
 ### What the player needs of its page
 
@@ -423,7 +423,7 @@ A player in a frame and the page that shows it send messages with `postMessage`.
 | `aula-comment`      | Each player      | The page that shows it      | A person pressed the comment button. The player stopped and left full screen.     |
 | `aula-paused`       | The lite player  | The card                    | The video paused.                                                                 |
 | `aula-narrator`     | Each player      | The page that shows it      | The voice that the player has now.                                                |
-| `aula-go`           | The web app      | The full player             | Move to the start of a sentence. The player does not start and does not stop.     |
+| `aula-go`           | The web app      | The full player             | Move to the start of a paragraph. The player does not start and does not stop.    |
 | `aula-mode` | The web app | The full player | The page is in light or dark mode. |
 
 A message of a player is a [`PlayerMessage`](../../crates/aula-contract/src/lib.rs). A message to a player is a `PageMessage` of the same file. `postMessage` sends the JavaScript object that the serde JSON gives, not its text.
@@ -436,11 +436,11 @@ A message of a player is a [`PlayerMessage`](../../crates/aula-contract/src/lib.
 | Lite player | An opaque origin | The card        | `*`. The chat gives the card its origin, and the player cannot know it. The message has no secret. |
 | The web app | The app origin   | The full player | The origin of the URL of the frame, never `*`.                                                     |
 
-A message has the sentence and no time: the time of a sentence depends on the narrator of the viewer. The page has the start of each sentence with each prebuilt voice, and shows the one of the last `aula-narrator`. For a voice that has no times, it shows the chapter and no time ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)).
+A message has the paragraph and no time: the time of a paragraph depends on the narrator of the viewer. The page has the start of each paragraph with each prebuilt voice, and shows the one of the last `aula-narrator`. For a voice that has no times, it shows the chapter and no time ([ADR 57](../adr/57-a-link-has-a-paragraph-not-a-time.md)).
 
 No sender waits for an answer. For a missing file, the player shows its error by itself.
 
-A player shows the comment button only when the video has a sentence. The full player also needs `comment` in its [host data](#the-host-data-aula-hostjson), and the lite player needs `comment` in its [start data](#the-lite-start-data-the-aula-lite-element). With no `comment`, the lite player also does not send `aula-paused` and `aula-narrator`. The end of the video is not a pause.
+A player shows the comment button only when the video has a paragraph. The full player also needs `comment` in its [host data](#the-host-data-aula-hostjson), and the lite player needs `comment` in its [start data](#the-lite-start-data-the-aula-lite-element). With no `comment`, the lite player also does not send `aula-paused` and `aula-narrator`. The end of the video is not a pause.
 
 On the embed page, `comment` is false, and the page around the player needs no message.
 
@@ -461,12 +461,12 @@ The receiver ignores a message that fails one of these checks:
 | Message                          | The web app                                                                                                                      | The card                                                                                                                                                                                                 |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `aula-file-missing`              | It asks the host if the web app has a new version.                                                                               | It calls the tool `watch` again and makes a new frame, one time for each click on Play. The second time, or when `watch` fails, it removes the frame and shows the error. The button of the card stays. |
-| `aula-comment`                   | It opens the dialog of a comment on that sentence, or of a new thread on the video of a draft. It ignores a sentence that is not in its own list of the sentences of the video. | It opens its text box for that sentence. It takes the words of the sentence from the answer of `watch`, never from the frame, and ignores a sentence that is not there. |
+| `aula-comment`                   | It opens the dialog of a comment on that paragraph, or of a new thread on the video of a draft. It ignores a paragraph that is not in its own list of the paragraphs of the video. | It opens its text box for that paragraph. It takes the words of the paragraph from the answer of `watch`, never from the frame, and ignores a paragraph that is not there. |
 | `aula-narrator` | It shows the times of that voice. For a voice that has no times, it shows the chapter. | The same. It also gives the voice to the agent with each time. |
-| `aula-paused` | Nothing. | It tells the agent the place, with the words from the answer of `watch`. It ignores a sentence that is not there. |
+| `aula-paused` | Nothing. | It tells the agent the place, with the words from the answer of `watch`. It ignores a paragraph that is not there. |
 | Another type | Nothing.                                                                                                                         | Nothing.                                                                                                                                                                                                 |
 
-For `aula-go`, the full player shows the video at the start of the sentence. If the video does not have the sentence, or the player does not have the video yet, it does not move.
+For `aula-go`, the full player shows the video at the start of the paragraph. If the video does not have the paragraph, or the player does not have the video yet, it does not move.
 
 When the web app has a new version, the browser loads its page in full. The video starts from its start. When the version is the same, the page and the frame do not change.
 
@@ -496,11 +496,11 @@ An install has programs of different versions of aula. The host is the newest: a
 | Each file of `dist/` and of `aula-mix/`. `player` of `mix.json`, which is also the value of a video in `prebuilt.videos` of the host data. The files that the CLI keeps in `AULA_CACHE` | The CLI | The player and the CLI of the same release | Private |
 | `BuildMetadata`. `files` and `starts` of `mix.json`. `version` and `aulaPlayer` of the package. The name and the file `aula` of the package of the program. `language` and `cloud` of `aula.json`. In `dist/`: the folder `aula-npm/`, and the kinds of the files of `<id>/` | The CLI | The host | Stable |
 | `AULA_SERVER`, `AULA_CACHE` and `TMPDIR`. `missing.json`. The answer to `POST /speech` | The host | The CLI | Stable |
-| The rest of `HostData`, and the name `aula-host.json`. `FullStart` and `LiteStart`, and the names `aula-full` and `aula-lite`. `PageMessage`. The start of a video (`?chapterNumber=&sentence=`). The mode of the page (`aula-mode-…`). What the host serves, with the range requests. What the player needs of its page | The host | The player | Stable |
+| The rest of `HostData`, and the name `aula-host.json`. `FullStart` and `LiteStart`, and the names `aula-full` and `aula-lite`. `PageMessage`. The start of a video (`?chapterNumber=&paragraph=`). The mode of the page (`aula-mode-…`). What the host serves, with the range requests. What the player needs of its page | The host | The player | Stable |
 | `PlayerMessage` | The player | The page of the host | Stable |
 | The settings of the viewer in the storage of the browser | A player | The player of each release on the same origin | Stable: a key keeps its form, and a new form gets a new key |
 | The command lines of `aula build`, `aula narrate` and `aula mix` | The host | The CLI | Fixed |
-| The stored speech and its name. The count of the sentences of a chapter | The CLI | The host, and the CLI and the player of each release | Fixed |
+| The stored speech and its name. The count of the paragraphs of a chapter | The CLI | The host, and the CLI and the player of each release | Fixed |
 
 ### The contract number
 
