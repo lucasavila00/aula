@@ -727,7 +727,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     assert_eq!(install.ended(&id).await.0, "Failed");
     let result = install.result(&id).await.unwrap();
     let error = aula_cloud_build::text(result.end.errors());
-    let expected = "the video one has the prebuilt voice aula/dora-pt, but aula-cloud does not make this voice\n  fix: name only these voices";
+    let expected = r#"theme.narration.narrator: "aula/dora-pt" cannot speak a en video"#;
     assert!(error.contains(expected), "{error}");
     let none = "finance@0 has no build, and only the newest commit of a draft or of main gets one";
     assert_eq!(install.retry("0").await.unwrap_err(), none);

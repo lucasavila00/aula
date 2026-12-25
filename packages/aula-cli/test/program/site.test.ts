@@ -320,7 +320,6 @@ test(
       fix: give an output folder that is outside the repository folder
       exit 1
 
-      repository: 2 videos, 0 errors, 0 warnings, 0 open moves, 0 notes
       error[voice-not-live]: this computer cannot speak phonon/hugh: only an aula-cloud install makes its speech
       fix: push the video to aula-cloud, or name only aula/george in theme.narration.narrator and prebuiltVoices
       exit 1
