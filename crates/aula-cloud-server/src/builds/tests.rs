@@ -576,7 +576,9 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     // The log has the lines from before the stop, then why it ended.
     let lines = install.server.files.log(&id, 0).unwrap().0;
     let texts: Vec<_> = lines.iter().filter_map(|line| line.text.as_deref()).collect();
-    assert_eq!(texts[..2], ["the build has a place to run", &format!("commit {commit}")]);
+    // Before these two, it can say that it waits for the slot that the test had.
+    let start = ["the build has a place to run", &format!("commit {commit}")];
+    assert!(texts.windows(2).any(|two| two == start), "{texts:?}");
     assert!(texts.iter().any(|text| text.contains("phonon/debora")), "{texts:?}");
     let last = lines.last().unwrap();
     assert!(last.error && last.text.as_deref().unwrap().contains("the server stopped"));

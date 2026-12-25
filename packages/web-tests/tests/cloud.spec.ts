@@ -2378,11 +2378,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByText("failed", { exact: true }).first()).toBeVisible();
     await expect(page.locator("pre").first()).toContainText("a broken chapter");
     const steps = page.getByRole("region", { name: "Steps" });
-    await expect(steps).toContainText(/npm ci, passed\s*(\d+m )?\d+s\s*aula program, passed\s*(\d+m )?\d+s/);
-    await expect(steps.getByRole("button", { name: /^aula build, failed/ })).toHaveAttribute("aria-expanded", "true");
+    await expect(steps).toContainText(/npm ci passed\s*(\d+m )?\d+s\s*aula program passed\s*(\d+m )?\d+s/);
+    await expect(steps.getByRole("button", { name: /^aula build failed/ })).toHaveAttribute("aria-expanded", "true");
     await expect(steps.getByRole("listitem").filter({ hasText: "a broken chapter" }).last()).toBeVisible();
     await expect(steps).not.toContainText("installed 1/");
-    await steps.getByRole("button", { name: /^npm ci, passed/ }).click();
+    await steps.getByRole("button", { name: /^npm ci passed/ }).click();
     await expect(steps).toContainText("installed 1/");
     await expect(steps.getByRole("link", { name: "Raw log" })).toHaveAttribute(
       "href",

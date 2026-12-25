@@ -108,8 +108,7 @@ function Step({ step, state, end }: { readonly step: LogStep; readonly state: St
           <span
             className={`min-w-0 flex-1 font-mono text-[13px] wrap-anywhere ${step.ms == null ? "text-kumo-subtle" : "text-kumo-strong"}`}
           >
-            {step.name}
-            <span className="sr-only">, {state}</span>
+            {step.name} <span className="sr-only">{state}</span>
           </span>
           {step.ms != null && <span className="flex-none text-kumo-subtle tabular-nums">{duration(step.ms)}</span>}
         </Collapsible.Trigger>
