@@ -7,12 +7,14 @@
 //! does nothing. The result file is written before the row ends, one time. A server that stops leaves
 //! rows that are not ended: the next start ends them, and a person retries.
 
+use std::cmp::Reverse;
+use std::collections::BTreeMap;
 use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
 use aula_cloud_build::{State, text};
-use aula_cloud_contract::Page;
+use aula_cloud_contract::{Page, WarningCount};
 use aula_contract::Finding;
 use aula_git_server::{CommitId, Version};
 use serde_json::json;
@@ -163,6 +165,24 @@ pub fn warnings(
     page(cursor, size, kept.clone().count(), |range| {
         kept.skip(range.start).take(range.len()).cloned().collect()
     })
+}
+
+/// How many warnings have each video and rule, most first.
+pub fn summary_of(warnings: &[Finding]) -> Vec<WarningCount> {
+    let mut counts = BTreeMap::new();
+    for Finding { video, rule, .. } in warnings {
+        *counts.entry((video, rule)).or_default() += 1;
+    }
+    let mut summary: Vec<_> = counts
+        .into_iter()
+        .map(|((video, rule), count)| WarningCount {
+            video: video.clone(),
+            rule: rule.clone(),
+            count,
+        })
+        .collect();
+    summary.sort_by_key(|one| Reverse(one.count));
+    summary
 }
 
 /// Why the ended build `build` with the result `result` has no site ([`End::errors`]). A build with no result has the
@@ -432,10 +452,8 @@ async fn slot(
         let builds = if most == 1 { "build" } else { "builds" };
         let errors = format!(
             "Build limit reached: {most} {builds} in one hour (buildsPerPersonPerHour) for {}.\n\
-             The commit {} was not built. After {}, push a new commit to build it:\n\
-             git commit --allow-empty -m \"Build again\" && git push",
+             The build did not start. Retry it after {} UTC.",
             server.email_of(person).await?,
-            &order.commit.as_str()[..7],
             after.unwrap_or_default(),
         );
         return Ok(Err(End::Refused { errors: vec![Finding::text(errors)] }));

@@ -7,7 +7,7 @@ const SPACE = 16;
 export interface EndFollower {
   /** The `ref` of the text that grows. The next text goes on as this one was. */
   readonly text: (text: HTMLElement | null | undefined) => () => void;
-  /** Whether there is a text whose end went out of the window. */
+  /** Whether the person scrolled, and the end of the text is not in the window. */
   readonly lost: () => boolean;
   readonly subscribe: (changed: () => void) => () => void;
   /** Goes to the end and follows again. */
@@ -24,9 +24,10 @@ export function endFollower(): EndFollower {
   const changes = new Set<() => void>();
   let text: HTMLElement | null | undefined;
   let following = false;
+  let scrolled = false;
   let lost = false;
   const update = (): void => {
-    const now = text != null && !following;
+    const now = text != null && scrolled && !following;
     if (now === lost) return;
     lost = now;
     for (const changed of changes) changed();
@@ -41,6 +42,7 @@ export function endFollower(): EndFollower {
       text = next;
       let last = view.scrollY;
       const onScroll = (): void => {
+        scrolled = true;
         if (below(next) <= 1) following = true;
         else if (view.scrollY < last) following = false;
         last = view.scrollY;

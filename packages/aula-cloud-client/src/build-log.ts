@@ -4,7 +4,7 @@ import type { Capabilities } from "@beff/diy";
 import { parseJson, settled } from "aula-engine/errors";
 
 import type { HttpCapability } from "./capabilities.ts";
-import { type BuildLog, buildLogParser, type LogLine } from "./generated/contract.ts";
+import { type BuildLog, buildLogParser, type Finding, type LogLine } from "./generated/contract.ts";
 
 /** What the page knows of the log now. */
 export interface ShownLog extends Pick<BuildLog, "steps" | "lines" | "until"> {
@@ -110,4 +110,20 @@ export function stepsOf({ steps: names, lines, until }: ShownLog): LogStep[] {
     })),
     ...names.filter((name) => !started.has(name)).map((name) => ({ name, ms: null, lines: [] })),
   ];
+}
+
+/** For each error, the number of the line of the log that says it, or null. The errors and their lines have the same
+ * order, and a line of a report starts with its place in the file: `15:9 error[wait-bad-duration]: …`. */
+export function linesOfErrors(
+  steps: readonly LogStep[],
+  errors: readonly Finding[],
+): readonly (number | null | undefined)[] {
+  const left = steps.flatMap(({ lines }) => lines).filter(({ level }) => level === "error");
+  return errors.map(({ message, line }) => {
+    const [first = ""] = message.split("\n");
+    const at = left.findIndex(
+      ({ text }) => text?.includes(first) === true && (line == null || text.trimStart().startsWith(`${String(line)}:`)),
+    );
+    return at === -1 ? null : left.splice(at, 1)[0]?.number;
+  });
 }

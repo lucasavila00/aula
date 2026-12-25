@@ -224,6 +224,8 @@ pub struct ShowWarnings {
     pub address: String,
     pub commit: String,
     pub n: f64,
+    /// The place of the group in `groups` of [`ShownWarnings`].
+    pub group: f64,
     /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
     pub cursor: Option<String>,
 }
@@ -468,7 +470,7 @@ data! {
         pub home: String,
         /// The way up of the page, or null on the pages of the list of the projects.
         pub up: Option<TopBarUp>,
-        /// The draft of the page of a video, or null.
+        /// The draft that a person can review from the page of a video or of a build, or null.
         pub draft: Option<TopBarDraft>,
         /// The email of the signed-in person, or null.
         pub user: Option<String>,
@@ -671,15 +673,40 @@ data! {
     pub struct BuildDetail {
         #[serde(flatten)]
         pub build: BuildRow,
-        pub ended_time: Option<String>,
         /// Why it has no videos: the errors of its check, or one error with the text of the step `step`. Empty while it
         /// is not ended, and when it passed.
         pub errors: Vec<Finding>,
-        pub videos: Vec<VideoLink>,
+        pub videos: Vec<BuiltVideo>,
         /// The link of its [`BuildLog`]: `BUILD_LOG`.
         pub log: String,
         /// The link of the whole log as plain text: `RAW_BUILD_LOG`.
         pub raw_log: String,
+    }
+    /// A video that a build made.
+    pub struct BuiltVideo {
+        pub video: String,
+        pub title: String,
+        pub link: String,
+        pub chapters: usize,
+        /// Its length, with its first narrator.
+        pub seconds: f64,
+    }
+    /// The newest build of a draft, for the page of an older one.
+    pub struct NewestBuild {
+        pub commit: String,
+        pub n: i64,
+        pub state: BuildState,
+        /// The first line of the message of the commit.
+        pub subject: String,
+    }
+    /// The warnings of a build on its page.
+    pub struct ShownWarnings {
+        /// The number of the warnings for each video and rule, most first. Empty when the build has only a few: then
+        /// `page` has all of them.
+        pub groups: Vec<WarningCount>,
+        /// The place in `groups` of the group of `page`.
+        pub group: usize,
+        pub page: Page<Finding>,
     }
     /// The number of the warnings of a build that have this video and this rule.
     #[derive(JsonSchema)]
@@ -1368,14 +1395,16 @@ data! {
         pub bar: TopBarData,
         pub head: PageHead,
         pub build: BuildDetail,
-        /// A page of the warnings of the check: no items until the build has a result.
-        pub warnings: Page<Finding>,
+        /// The warnings of the check: none until the build has a result.
+        pub warnings: ShownWarnings,
         /// The name of the draft of the build, or `main`.
         pub name: String,
         /// The first line of the message of the commit.
         pub subject: String,
         /// The builds of the commit, newest first. The build of the page is the attempt `build.n` of them.
         pub attempts: Vec<BuildRow>,
+        /// Null when the build of the page is the newest one of the newest commit of its draft.
+        pub newest: Option<NewestBuild>,
         /// Null when the build has no videos.
         pub info: Option<Info>,
         /// Whether the newest build of the commit is ended: Retry is enabled then.

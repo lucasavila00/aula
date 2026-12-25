@@ -1,7 +1,8 @@
 // What a person can ask the agent about a playlist and about a video: the items of their "…" menus, and
-// the prompt of each. Then what they ask about a comment, and about a thread of a draft. The app does none of this itself: the agent works in a clone of the project.
+// the prompt of each. Then what they ask about a comment, about a thread of a draft, and about a build that failed. The app does none of this itself: the agent works in a clone of the project.
 
-import type { BranchProps, Comment, Thread } from "./generated/contract.ts";
+import type { BranchProps, BuildRow, Comment, Finding, Thread } from "./generated/contract.ts";
+import { findingFile, findingPlace } from "./page-texts.ts";
 
 /** What a prompt names. */
 export interface PromptOf {
@@ -142,4 +143,22 @@ export const threadPrompt = (
     "Then close the comment with the tool answer, with the commit that you pushed.",
     "If you cannot do it, answer the comment and tell me.",
   ].join(" "),
+});
+
+/** The prompt about a build that failed. */
+export const buildPrompt = (
+  { address, branch, id, step }: Pick<BuildRow, "address" | "branch" | "id" | "step">,
+  errors: readonly Finding[],
+): PromptText => ({
+  title: "Ask your agent about this build",
+  description: "Your agent corrects the errors in the draft. Copy this and give it to your agent.",
+  text: [
+    `In the aula-cloud project with the address ${address}, the build ${id} of ${branch === "main" ? "the published version" : `the draft ${branch}`} failed${step == null ? "" : ` at ${step}`}.`,
+    `Correct these errors in ${branch === "main" ? "a new draft" : "the draft"} and push it. Then show me the draft.`,
+    ...errors.map((error) => {
+      const file = findingFile(error);
+      const place = [findingPlace(error), file == null ? null : `(${file})`].filter((part) => part != null).join(" ");
+      return `\n${place === "" ? "" : `${place}: `}${error.message}${error.fix == null ? "" : `\nFix: ${error.fix}`}`;
+    }),
+  ].join("\n"),
 });

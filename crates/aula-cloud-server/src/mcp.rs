@@ -3,17 +3,16 @@
 //!
 //! Each call stands alone: there is no session, and `oauth.rs` gives the person of its token.
 
-use std::cmp::Reverse;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
 use aula_cloud_build::text;
 use aula_cloud_contract::{
     BuildErrors, BuildState, BuildWarnings, Comment, DoneBy, DraftThreads, FilePath, GIT,
-    ProjectComments, Visibility, WarningCount,
+    ProjectComments, Visibility,
 };
-use aula_contract::{ChangeState, Finding};
+use aula_contract::ChangeState;
 use aula_diagnostic::plural;
 use aula_git_server::{CommitId, DraftState, Version, remote};
 use aula_site::catalog;
@@ -662,7 +661,7 @@ impl Tools {
             Ok(warnings) => warnings,
             Err(reason) => return Ok(Err(reason)),
         };
-        let summary = summary_of(&all);
+        let summary = builds::summary_of(&all);
         let data = serde_json::to_value(BuildWarnings { build: id, summary, warnings })?;
         Ok(Ok(card::Told { text: data.to_string(), data }))
     }
@@ -1016,24 +1015,6 @@ const COMMENTS_OF_PAGE: usize = 50;
 
 /// The most threads of an answer of the tool `threads`.
 const THREADS_OF_PAGE: usize = 50;
-
-/// How many warnings have each video and rule, most first.
-fn summary_of(warnings: &[Finding]) -> Vec<WarningCount> {
-    let mut counts = BTreeMap::new();
-    for Finding { video, rule, .. } in warnings {
-        *counts.entry((video, rule)).or_default() += 1;
-    }
-    let mut summary: Vec<_> = counts
-        .into_iter()
-        .map(|((video, rule), count)| WarningCount {
-            video: video.clone(),
-            rule: rule.clone(),
-            count,
-        })
-        .collect();
-    summary.sort_by_key(|one| Reverse(one.count));
-    summary
-}
 
 /// The steps of a build on a line of their own: `npm ci 31 s · aula check 6 s (total 37 s)`.
 fn step_line(steps: &[StepTime]) -> String {

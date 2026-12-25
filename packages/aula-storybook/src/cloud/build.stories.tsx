@@ -1,7 +1,7 @@
 // The Build page of the aula-cloud web app, with the builds of builds.ts. In code mode: one story for each state. Without code
 // mode ("Plain"): what a person opens from the button Error of a draft or a version.
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { screen } from "storybook/test";
+import { screen, within } from "storybook/test";
 
 import { Build } from "../../../aula-cloud-client/src/pages.tsx";
 
@@ -15,6 +15,7 @@ import {
   buildFailedWarningsPlain,
   buildInCheck,
   buildInNarration,
+  buildLongLog,
   buildLongNames,
   buildManyWarnings,
   buildManyWarningsPlain,
@@ -46,10 +47,34 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Passed: Story = { args: buildPassed };
-/** The first of the seven pages of its warnings. */
 export const ManyWarnings: Story = { args: buildManyWarnings };
-/** Errors in four videos, and two warnings. */
+/** The first group of its warnings. */
+export const WarningsOpen: Story = {
+  args: buildManyWarnings,
+  play: async ({ canvas, userEvent }) => {
+    const [first] = within(canvas.getByRole("region", { name: "Annotations" })).getAllByRole("button");
+    if (first != null) await userEvent.click(first);
+  },
+};
+/** Errors in four videos, and four warnings. */
 export const FailedInCheck: Story = { args: buildFailedInCheck };
+/** The line of the first error in the log. */
+export const ErrorInLog: Story = {
+  args: buildFailedInCheck,
+  play: async ({ canvas, userEvent }) => {
+    const [first] = await canvas.findAllByRole("button", { name: /^Log line/ });
+    if (first != null) await userEvent.click(first);
+  },
+};
+/** The text for the agent. */
+export const AskAgentOpen: Story = {
+  args: buildFailedInCheck,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Ask agent" }));
+  },
+};
+/** A step with 7,000 lines: the page shows its last ones. */
+export const LongLog: Story = { args: buildLongLog };
 export const FailedInPackages: Story = { args: buildFailedInPackages };
 export const FailedInNarration: Story = { args: buildFailedInNarration };
 /** A scene that never ends. */

@@ -361,7 +361,7 @@ const rateLabel: StoryDraft = {
           at: "2026-12-21T17:52:07Z",
           recorded: ended(
             "refused",
-            `Build limit reached: 5 builds in one hour (buildsPerPersonPerHour) for ${DIEGO}.\nThe commit 84490cc was not built. After 18:04, push a new commit to build it:\ngit commit --allow-empty -m "Build again" && git push`,
+            `Build limit reached: 5 builds in one hour (buildsPerPersonPerHour) for ${DIEGO}.\nThe build did not start. Retry it after 18:04 UTC.`,
             [QUEUE],
             6,
           ),
@@ -708,8 +708,16 @@ const videosAt = (commit: string): TabVideos["videos"] =>
     link: video.link.replace(HEAD, commit),
     chapters: video.chapters.map((chapter) => ({ ...chapter, link: chapter.link.replace(HEAD, commit) })),
   }));
-const linksAt = (commit: string): BuildProps["build"]["videos"] =>
+const linksAt = (commit: string): CommitProps["commit"]["videos"] =>
   videosAt(commit).map(({ id, title, link }) => ({ video: id, title, link }));
+const builtAt = (commit: string): BuildProps["build"]["videos"] =>
+  videosAt(commit).map(({ id, title, link, seconds, chapters }) => ({
+    video: id,
+    title,
+    link,
+    seconds,
+    chapters: chapters.length,
+  }));
 const BOND = "bond-prices";
 const INFO: Info = {
   aula: "0.53.1",
@@ -807,34 +815,64 @@ const place = (draft: StoryDraft, at: number): Place => {
 
 /** The most warnings of the page of a build. */
 const PAGE = 10;
+/** The most warnings with no groups. */
+const FEW = 5;
+/** The warnings of a build as the server gives them first: `shown_warnings` of
+ * `crates/aula-cloud-server/src/pages/builds.rs`. */
+const shownWarnings = (all: readonly Finding[]): BuildProps["warnings"] => {
+  const counts = new Map<string, BuildProps["warnings"]["groups"][number]>();
+  for (const { video, rule } of all) {
+    const key = JSON.stringify([video, rule]);
+    counts.set(key, { video, rule, count: (counts.get(key)?.count ?? 0) + 1 });
+  }
+  const groups = all.length <= FEW ? [] : [...counts.values()].toSorted((a, b) => b.count - a.count);
+  const [first] = groups;
+  const items = first == null ? all : all.filter(({ video, rule }) => video === first.video && rule === first.rule);
+  return {
+    groups,
+    group: 0,
+    page: {
+      items: items.slice(0, PAGE),
+      total: items.length,
+      start: 0,
+      size: PAGE,
+      previousCursor: null,
+      nextCursor: items.length > PAGE ? String(PAGE) : null,
+    },
+  };
+};
+/** The newest build of the draft when build `n` of `commit` is not it. */
+const newestOf = ({ draft, commit }: Place, n: number): BuildProps["newest"] => {
+  const head = draft.commits.at(-1);
+  const at = head == null || head.hash === commit.hash ? commit : head;
+  const run = at.runs.at(-1);
+  if (run == null || (at.hash === commit.hash && at.runs.length === n)) return null;
+  return { commit: at.hash, n: at.runs.length, state: run.state, subject: at.subject };
+};
 /** The page of build `n` of a commit. Each page here is in code mode. */
 const attemptPage = ({ draft, commit }: Place, n: number): BuildProps => {
   const run = commit.runs[n - 1];
   if (run == null) throw new Error(`${commit.subject} has no build ${String(n)}`);
   const row = rowOf(draft, commit, run, n);
   const isPassed = run.state === "passed";
-  const warnings = run.recorded?.warnings ?? [];
+  const isOpen = isPassed && draft.version == null;
   return {
-    bar: barBelow(BUILDS_LEVEL),
+    bar: {
+      ...barBelow(BUILDS_LEVEL),
+      draft: isOpen ? { state: "open", href: draftLevel(draft).href } : null,
+    },
     head: headOf(`Build of ${draft.name}`, PROJECT_NAME),
     subject: commit.subject,
     attempts: rowsOf(draft, commit),
+    newest: newestOf({ draft, commit }, n),
     build: {
       ...row,
-      endedTime: row.endedAt == null ? null : ago(row.endedAt),
       errors: isActive(run) ? [] : (run.recorded?.errors ?? []),
-      videos: isPassed ? linksAt(commit.hash) : [],
+      videos: isPassed ? builtAt(commit.hash) : [],
       log: `/projects/${ADDRESS}/builds/${commit.hash}/${String(n)}/log`,
       rawLog: `/projects/${ADDRESS}/builds/${commit.hash}/${String(n)}/log.txt`,
     },
-    warnings: {
-      items: warnings.slice(0, PAGE),
-      total: warnings.length,
-      start: 0,
-      size: PAGE,
-      previousCursor: null,
-      nextCursor: warnings.length > PAGE ? String(PAGE) : null,
-    },
+    warnings: shownWarnings(run.recorded?.warnings ?? []),
     name: draft.name,
     info: isPassed ? INFO : null,
     retryable: commit.runs.every((one) => !isActive(one)),
@@ -938,6 +976,23 @@ const atStart: Place = {
   commit: { ...inCheck.commit, runs: [{ state: "running", at: "2026-12-22T16:59:58Z", recorded: passedVoice }] },
 };
 const inNarration = place(fullName, 1);
+/** A check that prints more lines than a step shows at first. */
+const longLog: Place = {
+  draft: pictures,
+  commit: {
+    ...failedInCheck.commit,
+    runs: [
+      fail("2026-12-22T14:20:17Z", {
+        ...failedScenes,
+        lines: failedScenes.lines.flatMap((line) =>
+          line.text === "$ aula build"
+            ? [line, ...Array.from({ length: 7400 }, (_, at) => ({ ...line, text: `checking ${String(at + 1)}/7400` }))]
+            : [line],
+        ),
+      }),
+    ],
+  },
+};
 /** A push whose build the server lost. */
 const notBuilt = early(inNarration, 0);
 
@@ -966,7 +1021,7 @@ const logOf = ({ hash, subject }: StoryCommit, run: Run): BuildLog => {
     until: isActive(run) ? window.Date.parse(NOW) : start + (run.recorded?.ms ?? 0),
   };
 };
-const RUNS = [...DRAFTS.flatMap(({ commits }) => commits), accepted.commit, atStart.commit].flatMap((commit) =>
+const RUNS = [...DRAFTS.flatMap(({ commits }) => commits), accepted.commit, atStart.commit, longLog.commit].flatMap((commit) =>
   commit.runs.map((run) => ({ commit, run })),
 );
 /** The fake `http` of the page of `build`: its log. */
@@ -986,6 +1041,7 @@ export const buildManyWarnings = buildPage(manyWarnings);
 export const buildFailedInCheck = buildPage(failedInCheck);
 export const buildFailedInPackages = buildPage(failedInPackages);
 export const buildFailedInNarration = buildPage(failedInNarration);
+export const buildLongLog = buildPage(longLog);
 export const buildTooLong = buildPage(tooLong);
 export const buildStopped = buildPage(stopped);
 export const buildRefused = buildPage(refused);
