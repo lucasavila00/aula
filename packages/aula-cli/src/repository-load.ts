@@ -12,6 +12,7 @@
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import type { LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
 import { type LazyVideo, type NarrationLanguage, repositoryFindings, rulesOf } from "@beff/aula";
 
@@ -190,7 +191,7 @@ async function prepareRepository(
 /** The type errors of the videos of `folder`, before their code runs: none when `command` does not check the types
  * (`CHECKS_TYPES`). One check in the run finds them. */
 async function repositoryTypeErrors(
-  capabilities: Capabilities<FsCapability | RepositoryModulesCapability | RunStorageCapability>,
+  capabilities: Capabilities<FsCapability | LogCapability | RepositoryModulesCapability | RunStorageCapability>,
   command: RepositoryCommand,
   folder: string,
   treeRoot: string,
@@ -199,6 +200,7 @@ async function repositoryTypeErrors(
   if (!CHECKS_TYPES[command]) return [];
   const { typed } = getRepositoryCacheMemoized(capabilities);
   if (typed.has(folder)) return [];
+  capabilities.log.progress?.("checking the types");
   const entry = (await tree.read(REPOSITORY_ENTRY)) ?? fault("the repository has no entry", "report it");
   const wrong = await typeErrors(capabilities, treeRoot, tree.folder, REPOSITORY_ENTRY, entry, bundled);
   if (wrong.length === 0) typed.add(folder);
@@ -234,6 +236,7 @@ export async function withRepository<T>(
     | AssetsCapability
     | EsbuildCapability
     | FsCapability
+    | LogCapability
     | RepositoryModulesCapability
     | RunStorageCapability
     | SiteCapability
@@ -294,6 +297,7 @@ export async function withRepository<T>(
   const wrong = await repositoryTypeErrors(capabilities, options.command, folder, treeRoot, prepared);
   if (wrong.length > 0) return { _tag: "Left", left: shown(wrong) };
   const { bundle, inputs } = prepared.bundled;
+  capabilities.log.progress?.("loading the videos");
   const loaded = await loadBuiltVideos(capabilities, bundle, host, prepared.load, options.rules);
   if (loaded._tag === "Left") {
     getRepositoryCacheMemoized(capabilities).entries.delete(preparedRepository.key);
@@ -375,7 +379,7 @@ interface CheckedParts {
  * the bundle (`partFindings`), and the thumbnail, drawn here (ADR 10), with the errors of its module and of its
  * drawing. It loads the chapters of `ids` only. */
 export async function repositoryPartsOf(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | LogCapability | RunStorageCapability>,
   built: BuiltRepository,
   ids: readonly string[],
 ): Promise<Map<string, CheckedParts>> {
@@ -395,8 +399,9 @@ export async function repositoryPartsOf(
     projects.map(async (project) => ({ project, module: await project.thumbnailModule() })),
   );
   return new Map(
-    modules.map(({ project, module }): [string, CheckedParts] => {
+    modules.map(({ project, module }, at): [string, CheckedParts] => {
       const drawn = module._tag === "Left" ? null : project.thumbnail(module.right);
+      capabilities.log.working?.(`drew ${String(at + 1)}/${String(modules.length)} thumbnails`);
       const findings = engine.engine.partFindings(
         partFindingsOf.get(project.id) ?? [],
         module._tag === "Left" ? module.left : [],
@@ -494,6 +499,7 @@ export async function resolveRepositoryProjects(
     | AssetsCapability
     | EsbuildCapability
     | FsCapability
+    | LogCapability
     | RepositoryModulesCapability
     | RunStorageCapability
     | SiteCapability

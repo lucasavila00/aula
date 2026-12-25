@@ -89,6 +89,7 @@ export async function mixSite(
   const files = new Set<string>();
   const count = projects.reduce((sum, { chapters, prebuiltVoices }) => sum + chapters * prebuiltVoices.length, 0);
   let done = 0;
+  capabilities.log.progress?.(`mixing ${String(count)} chapters`);
   await capabilities.fs.mkdir(folder, { recursive: true });
   const videos: SiteMix["videos"] = {};
   for (const project of projects) {
@@ -242,6 +243,7 @@ export async function mix(
   out: string,
 ): Promise<void> {
   const { tts } = await getEngineMemoized(capabilities);
+  capabilities.log.progress?.("loading the repository");
   const resolved = await resolveRepositoryProjects(capabilities, "mix", folder);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const stored: SpeechOf = (voice, language) => async (sentence) => {

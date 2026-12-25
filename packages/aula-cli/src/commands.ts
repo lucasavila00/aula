@@ -393,6 +393,7 @@ export async function checkRepository(
       // A check of whole videos reads the lazy parts from the bundle of the repository, as `aula build`
       // does (ADR 16): the one bundle of the repository. It draws each thumbnail, so it finds a thumbnail
       // that throws. A video whose chapters do not resolve fails in its own check.
+      if (only.length === 0) capabilities.log.progress?.("drawing the thumbnails");
       const parts = only.length > 0 ? null : await repositoryPartsOf(capabilities, built, built.ids);
       const errors = new Set<Error>();
       const failedVideo = async (index: number, id: string, error: Error): Promise<void> => {

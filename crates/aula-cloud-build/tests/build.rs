@@ -68,11 +68,20 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
         "-- aula build",
         "$ aula build",
         "loading the repository",
+        "checking the types",
+        "loading the videos",
+        "drawing the thumbnails",
         "checking 1/1 one",
         "checked 1/1 one",
         "one: 0 errors, 0 warnings, 0 open moves, 0 notes",
         "making the site",
+        "loading the videos",
     ];
+    // On a slow computer, a long check says each part that ended.
+    said.retain(|line| {
+        let parts = [" chapters", " thumbnails", " parts of the narration"];
+        !(line.contains('/') && parts.iter().any(|end| line.ends_with(end)))
+    });
     assert_eq!(said[..said.len() - 1], expected);
     assert!(said.last().unwrap().contains(": 1 videos, "), "{said:?}");
     let mut site = one.result.unwrap();
@@ -111,8 +120,8 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let mut say = |line: &str| said.push(line.to_owned());
     let stored = move |name: &str| fs::File::open(audio.join(name));
     let mixed = mix(&server.install, &site, stored, &mut say).await;
-    assert_eq!((said.len(), &*said[0]), (6, "$ aula mix"));
-    assert_eq!(said[4..], ["mixed 4/4 chapters", "aula mix: 12 files"]);
+    assert_eq!((said.len(), &*said[0]), (9, "$ aula mix"));
+    assert_eq!(said[7..], ["mixed 4/4 chapters", "aula mix: 12 files"]);
     let step = mixed.steps[0].step;
     let mixed = mixed.result.unwrap();
     let video = &mixed.videos["one"];

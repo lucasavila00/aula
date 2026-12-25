@@ -260,7 +260,12 @@
     {
       "ms": 15059,
       "step": "store",
-      "text": "the server keeps the site: 10 videos"
+      "text": "the thumbnails: 10 files, 412 kB"
+    },
+    {
+      "ms": 15059,
+      "step": "store",
+      "text": "the site: 63 files, 5.1 MB"
     },
     {
       "ms": 15059,
