@@ -52,7 +52,7 @@ import { rpc, showInHost } from "../mcp-host.ts";
 import { fixtureSiteList, manifestUrl } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
-// aula-cloud end to end, as a company runs it (../cloud-setup.ts): the Docker image of the server, with the
+// aula-cloud end to end, as a company runs it (../cloud-setup.ts): the Docker images of the servers, with the
 // voices of the image phonon-native-en and a local fake aula host that serves the hosted files of the asset cache.
 // The server starts with no player and no hosted file: the first build gets each hosted file that its site
 // names from the fake host one time, and the player of its aula from a fake npm registry one time, and the
@@ -226,7 +226,7 @@ async function servedNames(root: string, video: string, init: RequestInit): Prom
 /** Makes the last yes of Keycloak one hour older for each sign-in: the server asks it again. */
 const OLD_YES = "UPDATE sign_ins SET confirmed_at = confirmed_at - interval '1 hour'";
 
-/** A token of `claims`, signed as the app signs one (crates/aula-cloud-server/src/grants.rs). */
+/** A token of `claims`, signed as the app signs one (crates/aula-cloud-bff/src/grants.rs). */
 function signedToken(claims: object): string {
   const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
   return `${payload}.${createHmac("sha256", CLIENT_SECRET).update(payload).digest("base64url")}`;

@@ -1,10 +1,8 @@
 //! A new row of `builds`, and the hourly limit of a person. The queue then finds the row, and each side can write one.
 //! `docs/adr/39-cloud-build-states.md` has the states.
 
-use std::num::NonZeroU32;
-
+use aula_cloud_s2s_contract::CommitId;
 use aula_contract::Finding;
-use aula_git_server::CommitId;
 use chrono::TimeDelta;
 use serde_json::json;
 use sqlx::PgConnection;
@@ -26,23 +24,6 @@ pub enum Cause {
     Moved,
     /// A person or an agent asks for the build.
     Retried,
-}
-
-/// Why a commit gets no new build.
-#[derive(Debug)]
-pub enum Refused {
-    /// The caller read an old list of the builds.
-    Old(String),
-    /// The commit is of `main`, and the build of its draft must come first.
-    Draft(String),
-}
-
-impl Refused {
-    /// The text for the agent.
-    pub fn why(self) -> String {
-        let (Self::Old(why) | Self::Draft(why)) = self;
-        why
-    }
 }
 
 /// A build to run.
@@ -72,11 +53,9 @@ pub enum Queued {
     Refused(BuildResult),
 }
 
-/// Writes the row of the build in its own transaction (`insert`). Gives whether the build has its row. A person starts at
-/// most `most` builds in one hour.
+/// Writes the row of the build in its own transaction (`insert`). Gives whether the build has its row.
 pub async fn start(
     store: &Store,
-    most: NonZeroU32,
     order: Order,
     subject: &str,
     by: Actor<'_>,
@@ -84,7 +63,7 @@ pub async fn start(
 ) -> Result<bool, Failure> {
     let id = order.id();
     let mut change = store.database.begin().await?;
-    let Some(queued) = insert(&mut change, most, order, subject, by, cause).await? else {
+    let Some(queued) = insert(&mut change, order, subject, by, cause).await? else {
         return Ok(false);
     };
     change.commit().await?;
@@ -99,7 +78,6 @@ pub async fn start(
 /// line of the message of the commit.
 pub async fn insert(
     change: &mut PgConnection,
-    most: NonZeroU32,
     order: Order,
     subject: &str,
     by: Actor<'_>,
@@ -107,7 +85,7 @@ pub async fn insert(
 ) -> Result<Option<Queued>, Failure> {
     let id = order.id();
     let (commit, platform) = (order.commit.as_str(), by.column());
-    let refused = over_limit(change, most, by.person).await?;
+    let refused = over_limit(change, by.person).await?;
     let state = if refused.is_some() { "refused" } else { "queued" };
     let error = refused.as_ref().map(ToString::to_string);
     let error = error.as_deref().and_then(|error| error.lines().next());
@@ -155,14 +133,12 @@ pub async fn insert(
     Ok(Some(refused.map_or(Queued::Waits, Queued::Refused)))
 }
 
-/// Why the person `person` can start no build now, if they started `most` (`buildsPerPersonPerHour`) in this hour. A build that
+/// Why the person `person` can start no build now, if they started all those of `buildsPerPersonPerHour` in this hour. A build that
 /// the queue made does not count.
 async fn over_limit(
     change: &mut PgConnection,
-    most: NonZeroU32,
     person: &PersonId,
 ) -> Result<Option<Finding>, Failure> {
-    let most = most.get();
     // Two starts at the same time do not count the same builds. `NO KEY`: a new row that names the person does not wait.
     let email = sqlx::query_scalar!(
         "SELECT email FROM people WHERE id = $1 FOR NO KEY UPDATE",
@@ -171,18 +147,20 @@ async fn over_limit(
     .fetch_one(&mut *change)
     .await?;
     let hour = sqlx::query!(
-        r#"SELECT COUNT(*) AS "started!", MIN(queued_at) AS oldest
+        r#"SELECT COUNT(*) AS "started!", MIN(queued_at) AS oldest,
+             (SELECT builds_per_person_per_hour FROM s2s) AS "most!"
            FROM builds WHERE pushed_by = $1 AND NOT by_queue
              AND queued_at >= now() - interval '1 hour'"#,
         person.key(),
     )
     .fetch_one(change)
     .await?;
-    if hour.started < i64::from(most) {
+    if hour.started < hour.most {
         return Ok(None);
     }
     let after =
         hour.oldest.map(|oldest| (oldest + TimeDelta::hours(1)).format("%H:%M").to_string());
+    let most = hour.most;
     let builds = if most == 1 { "build" } else { "builds" };
     Ok(Some(Finding::text(format!(
         "Build limit reached: {most} {builds} in one hour (buildsPerPersonPerHour) for {}.\n\

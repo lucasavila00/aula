@@ -8,16 +8,16 @@ Each Playwright project is a group of tests in one browser: `<group>-<browser>`,
 
 `groups.ts` lists the groups: their spec files, their browsers and the workspace packages that each group tests. Firefox and WebKit run only the files where the browser engine changes the result (`BROWSERS_OF`); every other file runs only in Chromium.
 
-On a pull request, CI runs only the groups that the change can affect (`packages/dev-scripts/ci-jobs.ts`): a group runs when a change reaches one of its packages, or a package that they use. On main, all the groups run, in 2 jobs (`WEB_SHARDS`): one also has Firefox, and the other one WebKit. A job with no selected group does not run. The group `cloud` runs in the job `cloud`, which builds the Docker image of the server.
+On a pull request, CI runs only the groups that the change can affect (`packages/dev-scripts/ci-jobs.ts`): a group runs when a change reaches one of its packages, or a package that they use. On main, all the groups run, in 2 jobs (`WEB_SHARDS`): one also has Firefox, and the other one WebKit. A job with no selected group does not run. The group `cloud` runs in the job `cloud`, which builds the Docker images of the servers.
 
 The tests build their sites with `target/aula`: run `pnpm build:aula` first.
 
 `tests/playback.spec.ts` goes through each path of the player (play, a click on a chapter, pause, seek, the end, a reload, an error, a slow network) and checks what the viewer sees: the loading indicator, the spinner on the chapter that loads and the play button.
 
-The group `cloud` (Chromium only) tests the Docker image of [`aula-cloud-server`](../../crates/aula-cloud-server/README.md) with a real Keycloak in Docker and the voices of the image [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en), which Docker downloads. [`compose.yaml`](../../compose.yaml) has the versions of the two images. Build the image of the server first:
+The group `cloud` (Chromium only) tests the Docker images of [`aula-cloud-bff`](../../crates/aula-cloud-bff/README.md) and [`aula-cloud-git-build`](../../crates/aula-cloud-git-build/README.md) with a real Keycloak in Docker and the voices of the image [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en), which Docker downloads. [`compose.yaml`](../../compose.yaml) has the versions of these two. Build the images of the servers first:
 
 ```bash
-pnpm build:cloud-image
+pnpm build:cloud-images
 pnpm --filter web-tests exec playwright test --project=cloud-chromium
 ```
 

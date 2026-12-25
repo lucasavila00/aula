@@ -1,0 +1,6 @@
+---
+"@beff/aula-cli": patch
+"@beff/aula-method": patch
+---
+
+aula-cloud: the server is now two programs with two Docker images. `ghcr.io/lucasavila00/aula-cloud-bff` has the web app, the videos, MCP and the sign-in: it needs no volume, and an install can run more than one copy. `ghcr.io/lucasavila00/aula-cloud-git-build` has the git repositories and the builds, with the two volumes. The image `aula-cloud` ends. Each program has its own settings file ([the install page](https://github.com/lucasavila00/aula/blob/main/docs/cloud/install.md)). The videos and the lists work while the git + build server is stopped, and what needs git says "Try again after 30 seconds." The database tables changed: start the servers with no data.

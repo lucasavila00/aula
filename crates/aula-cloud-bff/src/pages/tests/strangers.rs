@@ -1,0 +1,1103 @@
+//! What a request with no sign-in can read (`src/strangers.rs`), through the router.
+
+use std::collections::HashMap;
+
+use aula_cloud_contract::typescript;
+use axum::http::{HeaderMap, Method};
+
+use super::*;
+
+const APP: &str = "app.test";
+/// The picture of each video: the hash of its bytes, `png`.
+pub const PICTURE: &str = "8f8cbb7dcf46e0bc7d53265749a6c17d116093a6ba95e442764060c76fd4a86c";
+/// What an answer for a stranger who has the key of `bonds` never has: the id and the title of the other video.
+const OTHER: [&str; 2] = ["loans", "How loans work"];
+/// The files of a video in the times `a1`, by the end of their names.
+const PARTS: [&str; 5] = ["sound", "scene", "picture", "words", "thumbnail"];
+
+/// The names of the files of a video whose times are the files `times`. No video has `b2-thumbnail`.
+fn files_of(times: &[&str]) -> Vec<String> {
+    let parts = times.iter().flat_map(|times| PARTS.map(|part| format!("{times}-{part}")));
+    let names = times.iter().map(|&times| times.to_owned()).chain(parts);
+    names.filter(|name| name != "b2-thumbnail").collect()
+}
+
+/// The one action that a stranger can send. It shows the listed projects.
+const SHOW: &str = "projects/show";
+
+/// An answer to a request.
+#[derive(Debug, PartialEq)]
+pub struct Answer {
+    pub status: StatusCode,
+    pub headers: HeaderMap,
+    pub body: String,
+}
+
+impl Answer {
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers.get(name).map(|value| value.to_str().unwrap())
+    }
+}
+
+impl Install {
+    /// The answer to a request with no sign-in. It never names a person.
+    async fn stranger(&self, method: Method, path: &str) -> Answer {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header(header::HOST, APP)
+            .header(header::ORIGIN, "http://app.test")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from("{}"))
+            .unwrap();
+        let answer = self.answered(request).await;
+        assert!(!answer.body.contains("@example.com"), "{path}: {answer:?}");
+        answer
+    }
+
+    pub async fn answered(&self, request: Request<Body>) -> Answer {
+        let answer = router(&self.server).oneshot(request).await.unwrap();
+        let (parts, body) = answer.into_parts();
+        let body = to_bytes(body, usize::MAX).await.unwrap();
+        let body = String::from_utf8_lossy(&body).into_owned();
+        Answer { status: parts.status, headers: parts.headers, body }
+    }
+
+    async fn read(&self, path: &str) -> Answer {
+        self.stranger(Method::GET, path).await
+    }
+
+    /// The answer to a request for the bytes `range` of a file, as the player asks for a sound.
+    async fn part(&self, path: &str, range: &str) -> Answer {
+        let request = Request::builder()
+            .uri(path)
+            .header(header::HOST, APP)
+            .header(header::RANGE, format!("bytes={range}"));
+        self.answered(request.body(Body::empty()).unwrap()).await
+    }
+
+    /// Requires that the request signs in and comes back, as for a project that does not exist.
+    pub async fn closed(&self, path: &str) {
+        let next: String = url::form_urlencoded::byte_serialize(path.as_bytes()).collect();
+        let answer = self.read(path).await;
+        assert_eq!(answer.status, StatusCode::FOUND, "{path}: {answer:?}");
+        // The two ways to write a path in a query differ in a few characters.
+        let link = Url::parse(&format!("http://app.test{}", answer.header("location").unwrap()));
+        let link = link.unwrap();
+        assert_eq!(link.path(), "/login", "{path}");
+        let back = link.query_pairs().next().unwrap();
+        assert_eq!((&*back.0, &*back.1), ("next", path), "{next}");
+        // The answer has no other trace of the project.
+        // A path of a build has the headers of one, also when it is of no project.
+        let ghost =
+            if path.starts_with("/stills/") { "/stills/ghost/none" } else { "/projects/ghost" };
+        let ghost = self.read(ghost).await;
+        assert_eq!(
+            (&answer.body, answer.headers.len()),
+            (&ghost.body, ghost.headers.len()),
+            "{path}"
+        );
+    }
+
+    /// Requires that the action signs in.
+    async fn closed_action(&self, action: &str) {
+        let answer = self.stranger(Method::POST, &format!("/actions/{action}")).await;
+        assert_eq!(answer.header("location"), Some("/login?next=%2F"), "{action}: {answer:?}");
+    }
+
+    /// The answers of git, of its files and of the MCP server.
+    async fn others(&self) -> [Answer; 3] {
+        let git = "/git/finance.git/info/refs?service=git-upload-pack";
+        let raw = "/api/artifacts/namespaces/default/repos/finance/raw/main/videos/index.ts";
+        [self.read(git).await, self.read(raw).await, self.stranger(Method::POST, "/mcp").await]
+    }
+
+    /// The number of the rows of each table.
+    pub async fn rows(&self) -> Vec<(String, i64)> {
+        let database = &self.server.store.database;
+        let tables: Vec<String> = sqlx::query_scalar(
+            "SELECT tablename::TEXT FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
+        )
+        .fetch_all(database)
+        .await
+        .unwrap();
+        let mut rows = Vec::new();
+        for table in tables {
+            let count = format!(r#"SELECT count(*) FROM "{table}""#);
+            let count = sqlx::query_scalar(sqlx::AssertSqlSafe(count)).fetch_one(database);
+            rows.push((table, count.await.unwrap()));
+        }
+        rows
+    }
+}
+
+/// A project with two published videos, `bonds` and `loans`, and an open draft. Each version has a site.
+pub struct Finance {
+    pub install: Install,
+    project: RepositoryId,
+    pub main: String,
+    pub draft: String,
+    /// The picture of the videos of the draft.
+    of_draft: String,
+}
+
+impl Finance {
+    pub async fn new() -> Self {
+        let install = Install::with(|settings| {
+            settings.limits.tool_calls_per_person_per_hour = NonZeroU32::MAX;
+            settings.limits.tokens_per_person_per_hour = NonZeroU32::MAX;
+        })
+        .await;
+        let project = install.finance().await;
+        let first = install.commit("ana/bonds", "first").await;
+        let main = publish(&install, &project, "ana/bonds", &first, None).await;
+        let draft = install.commit("ana/more-bonds", "second").await;
+        let chapters = json!([chapter("one", "The interest is on 100.")]);
+        install.passed("main", &main, "2026-12-02T10:00:00.000Z", chapters.clone()).await;
+        install.passed("ana/more-bonds", &draft, "2026-12-03T10:00:00.000Z", chapters).await;
+        for commit in [&main, &draft] {
+            install.gives_site(&project, commit, true).await;
+        }
+        install.stores("png").await;
+        let of_draft = install.stores("the picture of the draft").await;
+        sqlx::query("UPDATE site_videos SET picture = $1 WHERE site = $2")
+            .bind(&of_draft)
+            .bind(&draft[..8])
+            .execute(&install.server.store.database)
+            .await
+            .unwrap();
+
+        let comment = json!({ "address": "finance", "video": "bonds", "commit": main, "back": "/r/finance/bonds/",
+            "chapter": "one", "number": 1, "text": "Too fast." });
+        assert_eq!(install.act("comment/write", comment).await.0, StatusCode::SEE_OTHER);
+        let thread = json!({ "address": "finance", "branch": "ana/more-bonds", "text": "Say who speaks.",
+            "back": "/projects/finance/drafts/ana/more-bonds" });
+        assert_eq!(install.act("thread/start", thread).await.0, StatusCode::SEE_OTHER);
+        Self { install, project, main, draft, of_draft }
+    }
+
+    pub async fn set(&self, visibility: &str) {
+        let body =
+            json!({ "address": "finance", "visibility": visibility, "back": "/projects/finance" });
+        let changed = self.install.act("project/visibility", body).await;
+        assert_eq!(changed, (StatusCode::SEE_OTHER, json!("/projects/finance")));
+    }
+
+    /// The key of `video`, from the dialog **Share** of a public project.
+    pub async fn key(&self, video: &str) -> String {
+        let address =
+            self.install.server.unarchived_projects().await.unwrap().remove(0).address.clone();
+        let (_, props) = self.install.page(&format!("/r/{address}/{video}/")).await;
+        assert_ne!(props["share"]["visibility"], "private");
+        let link = props["share"]["link"].as_str().unwrap();
+        let key = link.strip_prefix("http://app.test/v/").unwrap();
+        // 128 bits in base64url.
+        assert_eq!(key.len(), 22, "{key}");
+        key.to_owned()
+    }
+
+    /// Each path of the app that a stranger cannot open, also when the project is public: each page of the web
+    /// app but the home page and the one of a key, and other links.
+    pub fn closed(&self) -> Vec<String> {
+        let (main, draft) = (&self.main, &self.draft);
+        let contract = typescript();
+        let paths =
+            contract.lines().filter_map(|line| line.trim().strip_prefix("\"/")?.split_once("\":"));
+        let paths: Vec<_> = paths.map(|(path, _)| format!("/{path}")).collect();
+        for path in ["/", "/people", "/v/{key}"] {
+            assert!(paths.iter().any(|one| one == path), "{paths:?}");
+        }
+        let mut closed: Vec<_> = paths
+            .iter()
+            .filter(|path| !["/", "/v/{key}"].contains(&&***path) && !path.starts_with("/actions/"))
+            .map(|path| {
+                path.replace("{address}", "finance")
+                    .replace("{...branch}", "ana/more-bonds")
+                    .replace("{commit}", main)
+                    .replace("{version}", "1")
+                    .replace("{video}", "bonds")
+                    .replace("{playlist}", "money")
+                    .replace("{...path}", "videos/index.ts")
+                    .replace("{n}", "1")
+            })
+            .collect();
+        assert!(closed.iter().all(|path| !path.contains('{')), "{closed:?}");
+        closed.extend([
+            "/projects/other".to_owned(),
+            "/r/other/bonds/".to_owned(),
+            format!("/r/finance/@{draft}/bonds/"),
+            format!("/stills/finance/{PICTURE}"),
+            "/stills/finance/none".to_owned(),
+        ]);
+        closed
+    }
+}
+
+/// Each action of the web app.
+pub fn actions() -> Vec<String> {
+    let contract = typescript();
+    let actions = contract.lines().filter_map(|line| line.trim().strip_prefix("\"/actions/"));
+    let actions: Vec<_> = actions.map(|line| line.split_once('"').unwrap().0.to_owned()).collect();
+    for action in ["project/visibility", SHOW] {
+        assert!(actions.iter().any(|one| one == action), "{actions:?}");
+    }
+    actions
+}
+
+/// Publishes `commit` of `draft`, and gives the commit of `main`.
+async fn publish(
+    install: &Install,
+    project: &RepositoryId,
+    draft: &str,
+    commit: &str,
+    base: Option<&str>,
+) -> String {
+    let base = base.map(|base| CommitId::parse(base).unwrap());
+    let publish = Publish {
+        draft,
+        commit: &CommitId::parse(commit).unwrap(),
+        base: base.as_ref(),
+        title: "Bonds",
+        published_by: ANA,
+        aula: "1.9.0",
+    };
+    install.publishes(project, &publish).await
+}
+
+/// A picture with a script.
+const PICTURE_WITH_SCRIPT: &str =
+    r#"<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>"#;
+
+/// The files of a site: the path of each, and its text.
+const FILES: [(&str, &str); 8] = [
+    ("bonds/page-01234567.json", "the data of the page of Bonds"),
+    ("bonds/media/art-01234567.svg", PICTURE_WITH_SCRIPT),
+    ("bonds/site-01234567.json", "the list of Bonds"),
+    ("bonds/media/bell-01234567.wav", "the clip of Bonds"),
+    ("loans/page-01234567.json", "the data of the page of How loans work"),
+    ("loans/media/bell-01234567.wav", "the clip of How loans work"),
+    ("site-01234567.json", "Bonds, How loans work"),
+    ("llms.txt", "Bonds, How loans work"),
+];
+
+/// Each path of a site that a player or a person can ask for.
+fn paths() -> Vec<String> {
+    let times = ["a1", "b2", "c3"];
+    let parts = times.iter().flat_map(|times| PARTS.map(|part| format!("aula-mix/{times}-{part}")));
+    let mixed = times.iter().chain(&["none"]).map(|name| format!("aula-mix/{name}"));
+    let more = [
+        "aula-host.json",
+        "bonds/",
+        "bonds/article/",
+        "bonds/slides/",
+        "bonds/index.html",
+        "bonds/none/",
+        "bonds/../loans/page-01234567.json",
+        "loans/",
+        "loans/article/",
+        "none/",
+    ];
+    let files = FILES.iter().map(|(path, _)| (*path).to_owned());
+    files.chain(more.map(str::to_owned)).chain(mixed).chain(parts).collect()
+}
+
+/// Whether the key of `bonds` opens `path`: the times `a1` and `b2` are of `bonds`, and `c3` is of `loans`.
+fn opens(path: &str) -> bool {
+    let times = path.strip_prefix("aula-mix/").and_then(|name| name.get(..2));
+    path != "aula-mix/b2-thumbnail" && matches!(times, Some("a1" | "b2")) || OPEN.contains(&path)
+}
+
+/// The paths that the key of `bonds` opens, with its files in `aula-mix/` (`opens`).
+const OPEN: [&str; 8] = [
+    "bonds/page-01234567.json",
+    "bonds/media/art-01234567.svg",
+    "bonds/site-01234567.json",
+    "bonds/media/bell-01234567.wav",
+    "aula-host.json",
+    "bonds/",
+    "bonds/article/",
+    "bonds/slides/",
+];
+
+/// The kind of the file `path` of `FILES`.
+fn kind_of(path: &str) -> &'static str {
+    match path.rsplit_once('.').unwrap().1 {
+        "json" => "application/json",
+        "svg" => "image/svg+xml",
+        "wav" => "audio/wav",
+        other => panic!("{other}"),
+    }
+}
+
+impl Install {
+    /// Puts `text` in the bucket as a file of a site, and gives its hash.
+    pub async fn stores(&self, text: &'static str) -> String {
+        let hash = format!("{:x}", Sha256::digest(text));
+        let body = text.as_bytes().to_vec().into();
+        self.server.store.bucket.put(&format!("files/{hash}"), body).await.unwrap();
+        hash
+    }
+
+    /// Gives the site of `commit` its files, and with `bonds` the video of `passed` beside `loans`.
+    async fn gives_site(&self, project: &RepositoryId, commit: &str, bonds: bool) {
+        let (site, database) = (&commit[..8], &self.server.store.database);
+        let loans = r#"
+            INSERT INTO site_videos (site, project, video, place, title, chapters, seconds, page, picture, narrator,
+                voices, aula, player, files)
+              SELECT site, project, 'loans', 1, 'How loans work', chapters, seconds, 'loans/page-01234567.json', picture, narrator,
+                voices, aula, '{ "of the player": "loans" }', '{}'
+              FROM site_videos WHERE site = $1"#;
+        sqlx::query(loans).bind(site).execute(database).await.unwrap();
+        if !bonds {
+            let remove = "DELETE FROM site_videos WHERE site = $1 AND video = 'bonds'";
+            sqlx::query(remove).bind(site).execute(database).await.unwrap();
+        }
+        let ids = if bonds { json!(["bonds", "loans"]) } else { json!(["loans"]) };
+        let list = "UPDATE sites SET playlists = jsonb_set(playlists, '{series,0,videos}', $2) WHERE site = $1";
+        sqlx::query(list).bind(site).bind(&ids).execute(database).await.unwrap();
+        for (video, times) in [("bonds", &["a1", "b2"][..]), ("loans", &["c3"])] {
+            let mut files = serde_json::Map::new();
+            for (path, text) in FILES.iter().filter(|(path, _)| path.starts_with(video)) {
+                let hash = self.stores(text).await;
+                let file = json!({ "hash": hash, "size": text.len(), "type": kind_of(path) });
+                files.insert((*path).to_owned(), file);
+            }
+            for name in files_of(times) {
+                let hash = self.stores("sound").await;
+                let file = json!({ "hash": hash, "size": 5, "type": "application/octet-stream" });
+                files.insert(format!("aula-mix/{name}"), file);
+            }
+            sqlx::query("UPDATE site_videos SET files = $3 WHERE site = $1 AND video = $2")
+                .bind(site)
+                .bind(video)
+                .bind(Value::Object(files))
+                .execute(database)
+                .await
+                .unwrap();
+        }
+
+        let build = BuildId::of(&ProjectId::of(project.clone()), commit, 1);
+        let result = "SELECT result FROM builds WHERE id = $1";
+        let mut value: Value =
+            sqlx::query_scalar(result).bind(&build).fetch_one(database).await.unwrap();
+        value["videos"] = ids;
+        let videos = value["snapshot"]["videos"].as_array_mut().unwrap();
+        let mut copy = videos[0].clone();
+        copy["id"] = json!("loans");
+        copy["title"] = json!("How loans work");
+        videos.push(copy);
+        if !bonds {
+            videos.remove(0);
+        }
+        let nova = value["audio"]["bonds"]["starts"]["nova"].clone();
+        value["audio"]["loans"] = json!({ "narrator": "nova", "starts": { "nova": nova } });
+        let result = "UPDATE builds SET result = $1 WHERE id = $2";
+        sqlx::query(result).bind(&value).bind(&build).execute(database).await.unwrap();
+        let end = serde_json::from_value::<BuildResult>(value).unwrap().end;
+        let mut database = self.server.store.database.acquire().await.unwrap();
+        make_keys(&mut database, &ProjectId::of(project.clone()), &end).await.unwrap();
+        for (key, text) in [
+            ("npm/1.9.0/index-01234567.js", "player"),
+            ("npm/1.9.0.json", r#"{"full":"full-01234567.html","lite":"lite-01234567.html"}"#),
+            ("npm/1.9.0/lite-01234567.html", "<html><head><title>aula</title></head></html>"),
+            ("npm/1.9.0/full-01234567.html", "<html><head><title>full</title></head></html>"),
+        ] {
+            self.server.store.bucket.put(key, text.as_bytes().to_vec().into()).await.unwrap();
+        }
+    }
+
+    /// Requires that the page of `key` and each file of the site `site` with it are closed, as for a key that does not
+    /// exist.
+    async fn requires_no_video(&self, key: &str, site: &str) {
+        let none = "A".repeat(22);
+        let page = self.read(&format!("/v/{none}")).await;
+        assert_eq!(page.status, StatusCode::NOT_FOUND);
+        assert_eq!(page.header("x-robots-tag"), Some("noindex"));
+        let answer = self.read(&format!("/v/{key}")).await;
+        let same = |answer: &Answer| {
+            (answer.status, answer.headers.clone(), answer.body.replace(key, &none))
+        };
+        assert_eq!(same(&answer), same(&page));
+        let missing = self.read(&format!("/v/{none}/{site}/bonds/")).await;
+        assert_eq!((missing.status, &*missing.body), (StatusCode::NOT_FOUND, "not found\n"));
+        assert_eq!(missing.header("x-robots-tag"), Some("noindex"));
+        for path in paths() {
+            assert_eq!(self.read(&format!("/v/{key}/{site}/{path}")).await, missing, "{path}");
+        }
+        assert_eq!(missing.header("access-control-allow-origin"), None);
+        let missing = self.read(&format!("/embed/{none}")).await;
+        assert_eq!((missing.status, &*missing.body), (StatusCode::NOT_FOUND, "not found\n"));
+        assert_eq!(missing.header("x-robots-tag"), Some("noindex"));
+        assert_eq!(self.read(&format!("/embed/{key}")).await, missing);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    install.create("other").await;
+    let closed = install.others().await;
+    finance.set("public-unlisted").await;
+    let (key, other) = (finance.key("bonds").await, finance.key("loans").await);
+    assert_ne!(key, other);
+    let before = install.rows().await;
+
+    // The page. A signed-in person sees the same.
+    let link = format!("/v/{key}");
+    let inertia = [("x-inertia", "true"), ("x-inertia-version", "1.10.0")];
+    let answer = install.send(&link, &inertia).await;
+    assert_eq!(answer.headers()["x-robots-tag"], "noindex");
+    assert_eq!(answer.headers().get(header::SET_COOKIE), None);
+    let page = to_bytes(answer.into_body(), usize::MAX).await.unwrap();
+    let page = String::from_utf8(page.into()).unwrap();
+    let props = serde_json::from_str::<Value>(&page).unwrap()["props"].take();
+    let main = &finance.main[..8];
+    let frame = format!("http://app.test/v/{key}/{main}/bonds/");
+    assert_eq!((&props["head"]["title"], &props["frame"]), (&json!("Bonds"), &json!(frame)));
+    assert_eq!((&props["bar"]["user"], &props["bar"]["signIn"]), (&json!(null), &json!("/login")));
+    assert_eq!((&props["playlist"], &props["next"]), (&json!(null), &json!(null)));
+    assert_eq!(install.page(&link).await, ("Watch".to_owned(), props));
+    let private = [
+        "ana",
+        "example.com",
+        "Too fast.",
+        "Say who speaks.",
+        &finance.main,
+        &finance.draft[..8],
+        "finance",
+        "Money",
+        "money",
+        "The interest",
+        "grant",
+        "/mcp",
+        finance.project.as_str(),
+        &other,
+    ];
+    let says_no_more = |text: &str| {
+        for word in private.iter().chain(&OTHER) {
+            assert!(!text.contains(word), "{word}: {text}");
+        }
+    };
+    says_no_more(&page);
+    assert_eq!(install.stranger(Method::HEAD, &link).await.status, StatusCode::OK);
+    assert_eq!(install.stranger(Method::POST, &link).await.status, StatusCode::METHOD_NOT_ALLOWED);
+
+    // Each file of the site.
+    for path in paths() {
+        let answer = install.read(&format!("/v/{key}/{main}/{path}")).await;
+        let status = if opens(&path) { StatusCode::OK } else { StatusCode::NOT_FOUND };
+        assert_eq!(answer.status, status, "{path}: {answer:?}");
+        assert_eq!(answer.header("x-robots-tag"), Some("noindex"), "{path}");
+        assert_eq!(answer.header("set-cookie"), None, "{path}");
+        // The player of `/embed/<key>` reads them, with no cookie.
+        let file = status == StatusCode::OK && !path.ends_with('/');
+        let open = file.then_some("*");
+        assert_eq!(answer.header("access-control-allow-origin"), open, "{path}");
+        assert_eq!(answer.header("access-control-allow-credentials"), None, "{path}");
+        if status == StatusCode::OK {
+            says_no_more(&answer.body);
+        }
+    }
+    let hashed = "public, max-age=31536000, immutable";
+    for (path, kept) in [
+        ("bonds/", "no-store"),
+        ("bonds/site-01234567.json", hashed),
+        ("aula-host.json", "no-store"),
+    ] {
+        let answer = install.read(&format!("/v/{key}/{main}/{path}")).await;
+        assert_eq!(
+            (answer.status, answer.header("cache-control")),
+            (StatusCode::OK, Some(kept)),
+            "{path}"
+        );
+    }
+    let script = install.read("/aula-npm/1.9.0/index-01234567.js").await;
+    assert_eq!((&*script.body, script.header("cache-control")), ("player", Some(hashed)));
+
+    // The page of the video: the server writes it, with the player of npm. Only the app shows it in a frame.
+    for view in ["", "article/", "slides/"] {
+        let page = install.read(&format!("/v/{key}/{main}/bonds/{view}")).await;
+        assert_eq!(
+            page.body,
+            format!(
+                "<html><head><base href=\"http://app.test/aula-npm/1.9.0/\">\
+                 <script id=\"aula-full\" type=\"application/json\">\
+                 {{\"site\":\"http://app.test/v/{key}/{main}/\",\"page\":\"bonds/page-01234567.json\"}}\
+                 </script><title>full</title></head></html>"
+            )
+        );
+        assert_eq!(page.header("content-type"), Some("text/html; charset=utf-8"));
+        assert_eq!(page.header("content-security-policy"), Some("frame-ancestors 'self'"));
+        assert_eq!(page.header("x-content-type-options"), Some("nosniff"));
+    }
+
+    // The player asks for a sound in parts.
+    let sound = format!("/v/{key}/{main}/aula-mix/a1-sound");
+    let part = install.part(&sound, "1-3").await;
+    assert_eq!((part.status, &*part.body), (StatusCode::PARTIAL_CONTENT, "oun"));
+    assert_eq!(part.header("content-range"), Some("bytes 1-3/5"));
+    let past = install.part(&sound, "5-9").await;
+    assert_eq!(past.status, StatusCode::RANGE_NOT_SATISFIABLE);
+    for answer in [part, past] {
+        assert_eq!(answer.header("x-robots-tag"), Some("noindex"));
+    }
+    for name in ["c3-sound", "none"] {
+        let path = format!("/v/{key}/{main}/aula-mix/{name}");
+        assert_eq!(install.part(&path, "1-3").await, install.read(&path).await, "{name}");
+    }
+    let host = install.read(&format!("/v/{key}/{main}/aula-host.json")).await;
+    let host: Value = serde_json::from_str(&host.body).unwrap();
+    assert_eq!(host["comment"], json!(false));
+    // What the CLI wrote for the player, with no change.
+    assert_eq!(host["prebuilt"]["videos"], json!({ "bonds": { "of the player": "bonds" } }));
+
+    // The player for a page of another site: the lite player, in an opaque origin.
+    let embed = install.read(&format!("/embed/{key}")).await;
+    assert_eq!(
+        embed.body,
+        format!(
+            "<html><head><base href=\"http://app.test/aula-npm/1.9.0/\">\
+             <script id=\"aula-lite\" type=\"application/json\">\
+             {{\"site\":\"http://app.test/v/{key}/{main}/\",\"video\":\"bonds\",\"page\":\"bonds/page-01234567.json\",\"comment\":false,\"fills\":true}}\
+             </script><title>aula</title></head></html>"
+        )
+    );
+    let headers: HashMap<_, _> = embed
+        .headers
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.to_str().unwrap()))
+        .collect();
+    let size = embed.body.len().to_string();
+    assert_eq!(
+        headers,
+        HashMap::from([
+            ("content-type", "text/html; charset=utf-8"),
+            ("content-length", &*size),
+            (
+                "content-security-policy",
+                "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; frame-ancestors *"
+            ),
+            ("cross-origin-resource-policy", "cross-origin"),
+            ("cache-control", "no-store"),
+            ("x-robots-tag", "noindex"),
+        ])
+    );
+    // Some browsers ask before a range. The answer is the same for each key.
+    let none = format!("/v/{}/{main}/aula-mix/a1-sound", "A".repeat(22));
+    let asked = install.stranger(Method::OPTIONS, &sound).await;
+    assert_eq!(asked.header("access-control-allow-headers"), Some("range"));
+    assert_eq!(asked, install.stranger(Method::OPTIONS, &none).await);
+
+    // The site of a draft or of no build, and a site with no sign-in.
+    for site in [&finance.draft[..8], "none"] {
+        assert_eq!(
+            install.read(&format!("/v/{key}/{site}/bonds/")).await.status,
+            StatusCode::NOT_FOUND
+        );
+    }
+    for path in ["bonds/", "aula-host.json"] {
+        let answer = install.read(&format!("/s/{main}/{path}")).await;
+        assert_eq!(answer.status, StatusCode::FORBIDDEN, "{path}");
+    }
+
+    // The links with an address, each other page and each action.
+    for path in finance.closed() {
+        install.closed(&path).await;
+    }
+    for action in actions().iter().filter(|action| *action != SHOW) {
+        install.closed_action(action).await;
+    }
+    // Git, its files, and the MCP server give what they give when the project is private.
+    assert_eq!(closed, install.others().await);
+    for answer in closed {
+        assert!(
+            answer.status == StatusCode::UNAUTHORIZED
+                || answer.body.contains("ERR the aula-cloud token"),
+            "{answer:?}"
+        );
+    }
+
+    // The stranger wrote nothing, and started no work.
+    assert_eq!(install.rows().await, before);
+}
+
+/// The files of a build are on the origin of the app: a browser runs none of them.
+#[tokio::test(flavor = "multi_thread")]
+async fn each_answer_at_a_path_of_a_build_runs_nothing() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    install.agent().await;
+    finance.set("public-unlisted").await;
+    let (key, main) = (finance.key("bonds").await, &finance.main[..8]);
+    let card = install.card("ana").await;
+    let card = card.strip_prefix("http://app.test").unwrap();
+    let safe = async |method: Method, path: &str, asked: (&str, &str), status: StatusCode| {
+        let request = Request::builder().method(method).uri(path).header(header::HOST, APP);
+        let answer =
+            install.answered(request.header(asked.0, asked.1).body(Body::empty()).unwrap());
+        let answer = answer.await;
+        assert_eq!(answer.status, status, "{path}: {answer:?}");
+        let policy = answer.header("content-security-policy");
+        assert_eq!(policy, Some("sandbox; default-src 'none'"), "{path}: {answer:?}");
+        assert_eq!(answer.header("x-content-type-options"), Some("nosniff"), "{path}");
+        answer
+    };
+    let cookie = ("cookie", "aula-session=ana");
+    let roots = [format!("/v/{key}/{main}/"), format!("/s/{main}/"), card.to_owned()];
+    for root in &roots {
+        let svg = format!("{root}bonds/media/art-01234567.svg");
+        let answer = safe(Method::GET, &svg, cookie, StatusCode::OK).await;
+        assert_eq!(answer.header("content-type"), Some("image/svg+xml"));
+        assert_eq!(answer.body, PICTURE_WITH_SCRIPT);
+        let mix = format!("{root}aula-mix/a1-sound");
+        let mix = safe(Method::GET, &mix, cookie, StatusCode::OK).await;
+        assert_eq!(mix.header("content-type"), Some("application/octet-stream"));
+        safe(Method::GET, &format!("{root}aula-host.json"), cookie, StatusCode::OK).await;
+        safe(Method::HEAD, &svg, cookie, StatusCode::OK).await;
+        safe(Method::GET, &format!("{root}none"), cookie, StatusCode::NOT_FOUND).await;
+        safe(Method::POST, &svg, cookie, StatusCode::METHOD_NOT_ALLOWED).await;
+    }
+    // Each root but `/s/` opens with no cookie.
+    let [with_key, signed, with_token] = &roots;
+    for root in [with_key, with_token] {
+        let svg = format!("{root}bonds/media/art-01234567.svg");
+        safe(Method::GET, &svg, ("range", "bytes=1-3"), StatusCode::PARTIAL_CONTENT).await;
+        safe(Method::GET, &svg, ("range", "bytes=999-"), StatusCode::RANGE_NOT_SATISFIABLE).await;
+        safe(Method::GET, &svg, ("if-none-match", "*"), StatusCode::NOT_MODIFIED).await;
+        safe(Method::OPTIONS, &svg, ("origin", "null"), StatusCode::NO_CONTENT).await;
+    }
+    let none = ("cookie", "none=none");
+    safe(Method::GET, &format!("{signed}bonds/"), none, StatusCode::FORBIDDEN).await;
+    let wrong = format!("/card/wrong/s/{main}/bonds/");
+    safe(Method::GET, &wrong, none, StatusCode::FORBIDDEN).await;
+    let still = format!("/stills/finance/{PICTURE}");
+    safe(Method::GET, &still, cookie, StatusCode::OK).await;
+    safe(Method::GET, "/stills/finance/none", cookie, StatusCode::NOT_FOUND).await;
+
+    // The server fails.
+    install.sql("DROP TABLE site_videos CASCADE").await;
+    for root in &roots {
+        let svg = format!("{root}bonds/media/art-01234567.svg");
+        safe(Method::GET, &svg, cookie, StatusCode::INTERNAL_SERVER_ERROR).await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_home_page_of_a_stranger_is_the_same_for_each_install() {
+    let (empty, finance) = (Install::new().await, Finance::new().await);
+    let install = &finance.install;
+    let expected = empty.read("/").await;
+    assert_eq!(expected.status, StatusCode::OK);
+    assert_eq!(expected.header("x-robots-tag"), Some("noindex"));
+    assert_eq!(expected.header("set-cookie"), None);
+    assert!(expected.body.contains(r#""component":"Welcome""#), "{expected:?}");
+    let before = install.rows().await;
+    assert_eq!(install.read("/").await, expected, "a private project");
+    assert_eq!(install.rows().await, before);
+    finance.set("public-unlisted").await;
+    assert_eq!(install.read("/").await, expected, "a public, unlisted project");
+
+    // A signed-in person has the projects at the same path.
+    let visit = [("x-inertia", "true"), ("x-inertia-version", "1.10.0")];
+    let page = install.send("/", &visit).await.into_body();
+    let page: Value = serde_json::from_slice(&to_bytes(page, usize::MAX).await.unwrap()).unwrap();
+    assert_eq!(page["props"]["signIn"], "/login");
+    assert_eq!(install.page("/").await.0, "Videos");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_stays_and_opens_only_a_published_video_of_a_public_project() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    let first = &finance.main[..8];
+    let (_, props) = install.page("/r/finance/bonds/").await;
+    let share = json!({ "link": "http://app.test/r/finance/bonds/", "embed": null, "visibility": "private" });
+    assert_eq!(props["share"], share);
+    let commit = format!("/r/finance/@{}/bonds/", finance.main);
+    assert_eq!(install.page(&commit).await.1["share"], json!(null));
+
+    finance.set("public-unlisted").await;
+    let key = finance.key("bonds").await;
+    let link = format!("/v/{key}");
+    let page = format!("/v/{key}/{first}/bonds/");
+    let code = format!(
+        "<iframe src=\"http://app.test/embed/{key}\" style=\"width:100%;aspect-ratio:16/9;border:0\" \
+         allow=\"autoplay *; fullscreen *\" allowfullscreen title=\"Bonds\"></iframe>"
+    );
+    assert_eq!(install.page("/r/finance/bonds/").await.1["share"]["embed"], json!(code));
+    assert_eq!(install.read(&link).await.status, StatusCode::OK);
+    finance.set("private").await;
+    install.requires_no_video(&key, first).await;
+    finance.set("public-unlisted").await;
+    assert_eq!(install.read(&link).await.status, StatusCode::OK);
+
+    // Another address.
+    let (renamed, money) = (install.project("finance").await, Address::parse("money").unwrap());
+    install.server.rename_project(&renamed, "Money", &money, &ana()).await.unwrap();
+    assert_eq!(finance.key("bonds").await, key);
+    assert_eq!(install.read(&link).await.status, StatusCode::OK);
+    let finance_again = Address::parse("finance").unwrap();
+    install.server.rename_project(&renamed, "finance", &finance_again, &ana()).await.unwrap();
+
+    // The next version: the link plays it, and a person who watches the first one continues.
+    let chapters = json!([chapter("one", "a")]);
+    let second =
+        publish(install, &finance.project, "ana/more-bonds", &finance.draft, Some(&finance.main))
+            .await;
+    install.passed("main", &second, "2026-12-04T10:00:00.000Z", chapters.clone()).await;
+    install.gives_site(&finance.project, &second, true).await;
+    assert_eq!(finance.key("bonds").await, key);
+    let answer = install.read(&link).await;
+    let site = format!("/v/{key}/{}/", &second[..8]);
+    assert!(answer.body.contains(&format!("{site}bonds/")), "{answer:?}");
+    assert!(install.read(&format!("/embed/{key}")).await.body.contains(&site));
+    for path in ["bonds/", "aula-mix/a1-sound"] {
+        assert_eq!(install.read(&format!("/v/{key}/{first}/{path}")).await.status, StatusCode::OK);
+    }
+
+    // A version with no such video closes its link and its files. The other video stays open.
+    let loans = finance.key("loans").await;
+    let draft = install.commit("ana/no-bonds", "third").await;
+    let third = publish(install, &finance.project, "ana/no-bonds", &draft, Some(&second)).await;
+    install.passed("main", &third, "2026-12-05T10:00:00.000Z", chapters).await;
+    install.gives_site(&finance.project, &third, false).await;
+    install.requires_no_video(&key, first).await;
+    assert_eq!(install.read(&page).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(install.read(&format!("/v/{loans}")).await.status, StatusCode::OK);
+
+    install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;
+    install.requires_no_video(&loans, &third[..8]).await;
+    install.requires_no_video(&key, first).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    let (project, playlist) = ("/projects/finance", "/projects/finance/playlists/money");
+    let still = format!("/stills/finance/{PICTURE}");
+    let listed = [project, playlist, &still];
+    assert_eq!(install.page(project).await.1["project"]["share"], json!(null));
+    finance.set("public-listed").await;
+    let (key, other) = (finance.key("bonds").await, finance.key("loans").await);
+    let before = install.rows().await;
+
+    // The pages: the data of each one, whole.
+    let bar = install.page(&format!("/v/{key}")).await.1["bar"].clone();
+    let video = |id: &str, title: &str, key: &str| {
+        json!({
+            "video": id, "title": title, "description": null, "chapters": 1, "seconds": 7,
+            "link": format!("/v/{key}"), "still": still,
+        })
+    };
+    let videos = json!([video("bonds", "Bonds", &key), video("loans", "How loans work", &other)]);
+    let (component, props) = install.page_of("none", project).await;
+    assert_eq!(component, "ListedProject");
+    let series = json!([{ "title": "Money", "description": "On money.", "link": playlist, "videos": videos }]);
+    let head = json!({ "title": "finance", "description": "On money." });
+    let data =
+        json!({ "address": "finance", "name": "finance", "kind": "series", "series": series });
+    assert_eq!(props, json!({ "errors": {}, "bar": bar, "head": head, "project": data }));
+    let (component, props) = install.page_of("none", playlist).await;
+    assert_eq!(component, "ListedPlaylist");
+    let mut below = bar.clone();
+    below["up"] = json!({ "project": "finance", "href": project, "level": null });
+    let head = json!({ "title": "Money", "description": "On money." });
+    assert_eq!(props, json!({ "errors": {}, "bar": below, "head": head, "videos": videos }));
+    let (_, props) = install.page_of("none", &format!("/v/{key}")).await;
+    let place = json!({ "title": "Money", "href": playlist, "position": 1, "count": 2 });
+    assert_eq!(props["playlist"], place);
+    assert_eq!(props["next"], json!({ "title": "How loans work", "link": format!("/v/{other}") }));
+    assert_eq!(install.page(&format!("/v/{other}")).await.1["next"], json!(null));
+
+    // A search engine finds the pages. It does not find the player alone.
+    for path in [project, playlist, &format!("/v/{key}")] {
+        let answer = install.read(path).await;
+        assert_eq!((answer.status, answer.header("x-robots-tag")), (StatusCode::OK, None));
+        assert_eq!(answer.header("set-cookie"), None);
+        assert!(answer.body.starts_with("<html><title data-inertia=\"\">"), "{}", answer.body);
+    }
+    let html = install.read(playlist).await.body;
+    assert!(html.contains("<title data-inertia=\"\">Money</title>"), "{html}");
+    assert!(html.contains("<meta name=\"description\" content=\"On money.\""), "{html}");
+    let frame = format!("/v/{key}/{}/bonds/", &finance.main[..8]);
+    assert_eq!(install.read(&frame).await.header("x-robots-tag"), Some("noindex"));
+
+    // The picture of the published version opens, and that of the draft does not. All else is closed.
+    assert_eq!(install.read(&still).await.body, "png");
+    let none = "/stills/finance/none";
+    let missing = install.read(none).await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND);
+    assert_eq!(install.read(&format!("/stills/finance/{}", finance.of_draft)).await, missing);
+    let missing = install.read("/projects/finance/playlists/none").await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND);
+    for path in finance.closed() {
+        if !listed.contains(&&*path) && path != none {
+            install.closed(&path).await;
+        }
+    }
+    assert_eq!(install.rows().await, before);
+
+    // A person who is signed in sees the pages of today, with the link to share.
+    let (component, props) = install.page(project).await;
+    let share = json!({ "link": "http://app.test/projects/finance", "embed": null, "visibility": "public-listed" });
+    assert_eq!((&*component, &props["project"]["share"]), ("Project", &share));
+    let (component, props) = install.page(playlist).await;
+    let share = json!({ "link": format!("http://app.test{playlist}"), "embed": null, "visibility": "public-listed" });
+    assert_eq!((&*component, &props["share"]), ("Playlist", &share));
+
+    // An old address goes to the main one.
+    let (renamed, money) = (install.project("finance").await, Address::parse("money").unwrap());
+    install.server.rename_project(&renamed, "finance", &money, &ana()).await.unwrap();
+    let answer = install.read(playlist).await;
+    let main = Some("/projects/money/playlists/money");
+    assert_eq!((answer.status, answer.header("location")), (StatusCode::SEE_OTHER, main));
+    finance.set("public-unlisted").await;
+    install.closed(playlist).await;
+    finance.set("public-listed").await;
+    let address = Address::parse("finance").unwrap();
+    install.server.rename_project(&renamed, "finance", &address, &ana()).await.unwrap();
+
+    // The next version has no `bonds`.
+    let draft = install.commit("ana/no-bonds", "third").await;
+    let next =
+        publish(install, &finance.project, "ana/no-bonds", &draft, Some(&finance.main)).await;
+    install.passed("main", &next, "2026-12-05T10:00:00.000Z", json!([chapter("one", "a")])).await;
+    install.gives_site(&finance.project, &next, false).await;
+    let (_, props) = install.page_of("none", playlist).await;
+    assert_eq!(props["videos"], json!([video("loans", "How loans work", &other)]));
+
+    // The pages close at the next request.
+    for visibility in ["public-unlisted", "private"] {
+        finance.set(visibility).await;
+        for path in listed {
+            install.closed(path).await;
+        }
+    }
+    finance.set("public-listed").await;
+    install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;
+    for path in listed {
+        install.closed(path).await;
+    }
+}
+
+impl Finance {
+    /// Makes the listed project `address`, with the published version of `finance`.
+    async fn copy(&self, address: &str) {
+        let install = &self.install;
+        assert!(install.create(address).await);
+        let id = install.id(address).await;
+        let repositories = &install.git_build.settings.repositories;
+        let bare = |key: &str| repositories.join(format!("{key}.git"));
+        let to = bare(id.key());
+        git(&bare(self.project.as_str()), &["push", "-q", to.to_str().unwrap(), "main:main"]);
+        let from = BuildId::of(&ProjectId::of(self.project.clone()), &self.main, 1);
+        let build = BuildId::of(&id, &self.main, 1);
+        sqlx::query(
+            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, site, result, pushed_by, platform, created_at, ended_at)
+               SELECT $1, $2, branch, "commit", subject, n, state, site, result, pushed_by, platform, created_at, ended_at FROM builds WHERE id = $3"#,
+        )
+        .bind(&build)
+        .bind(id.key())
+        .bind(&from)
+        .execute(&install.server.store.database)
+        .await
+        .unwrap();
+        sqlx::query(
+            r#"INSERT INTO versions (project, number, "commit", draft, source, site, title, published_by, published_at)
+               SELECT $1, number, "commit", draft, source, site, title, published_by, published_at
+               FROM versions WHERE project = $2 AND "commit" = $3"#,
+        )
+        .bind(id.key())
+        .bind(self.project.as_str())
+        .bind(&self.main)
+        .execute(&install.server.store.database)
+        .await
+        .unwrap();
+        let build = install.server.store.build(&build).await.unwrap().unwrap();
+        let end = install.server.store.result(&build).await.unwrap().unwrap().end;
+        let mut database = install.server.store.database.acquire().await.unwrap();
+        make_keys(&mut database, &id, &end).await.unwrap();
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_video() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    let show =
+        async |cursor: Value| install.act_of("none", SHOW, json!({ "cursor": cursor })).await;
+    let welcome = install.read("/").await;
+
+    // With no project to show: nothing is published in `nothing`, and `finance` is private or unlisted.
+    install.create("nothing").await;
+    install.sql("UPDATE projects SET visibility = 'public-listed' WHERE name = 'nothing'").await;
+    for visibility in ["private", "public-unlisted"] {
+        finance.set(visibility).await;
+        assert_eq!(install.read("/").await, welcome, "{visibility}");
+        assert_eq!(show(json!(null)).await.1["props"]["projects"]["items"], json!([]));
+    }
+
+    // One project: the data of the page, whole.
+    finance.set("public-listed").await;
+    let bar = install.page(&format!("/v/{}", finance.key("bonds").await)).await.1["bar"].clone();
+    let before = install.rows().await;
+    let (_, props) = install.page_of("none", "/projects/finance").await;
+    let project = props["project"].clone();
+    assert_eq!(project["series"][0]["videos"].as_array().unwrap().len(), 2);
+    let description = "Narrated videos that anyone can watch.";
+    let home = |projects: Value| {
+        json!({
+            "errors": {}, "bar": bar, "projects": projects,
+            "head": { "title": "aula-cloud", "description": description },
+        })
+    };
+    let one = home(json!({
+        "items": [project], "total": 1, "start": 0, "size": 10, "previousCursor": null, "nextCursor": null,
+    }));
+    assert_eq!(install.page_of("none", "/").await, ("ListedHome".to_owned(), one.clone()));
+    let answer = install.read("/").await;
+    assert_eq!((answer.status, answer.header("x-robots-tag")), (StatusCode::OK, None));
+    assert_eq!(answer.header("set-cookie"), None);
+    assert!(answer.body.contains("<title data-inertia=\"\">aula-cloud</title>"), "{answer:?}");
+    let meta = format!("<meta name=\"description\" content=\"{description}\"");
+    assert!(answer.body.contains(&meta), "{answer:?}");
+
+    // The action shows the same page, at the URL of the home page. The other actions are closed.
+    let (status, page) = show(json!(null)).await;
+    assert_eq!((status, &page["url"], &page["props"]), (StatusCode::OK, &json!("/"), &one));
+    for cursor in ["1", "10", "none", ""] {
+        let (status, page) = show(json!(cursor)).await;
+        assert_eq!((status, &page["component"]), (StatusCode::BAD_REQUEST, &json!("Error")));
+        let message = page["props"]["message"].as_str().unwrap();
+        assert!(message.contains("is not of this list"), "{message}");
+    }
+    for action in actions().iter().filter(|action| *action != SHOW) {
+        install.closed_action(action).await;
+    }
+    assert_eq!(install.rows().await, before);
+    assert_eq!(install.page("/").await.0, "Videos");
+
+    // Two pages: 11 projects to show, and 3 more that are not.
+    for n in 10..23 {
+        finance.copy(&format!("p{n}")).await;
+    }
+    install
+        .sql(
+            "UPDATE projects SET visibility = 'public-listed' WHERE name LIKE 'p%';
+             UPDATE projects SET visibility = 'private' WHERE name = 'p10';
+             UPDATE projects SET visibility = 'public-unlisted' WHERE name = 'p11';
+             UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04' WHERE name = 'p12'",
+        )
+        .await;
+    let names = |page: &Value| -> Vec<String> {
+        let items = page["items"].as_array().unwrap().iter();
+        items.map(|item| item["name"].as_str().unwrap().to_owned()).collect()
+    };
+    let (_, props) = install.page_of("none", "/").await;
+    let mut first = vec!["finance".to_owned()];
+    first.extend((13..22).map(|n| format!("p{n}")));
+    assert_eq!(names(&props["projects"]), first);
+    assert_eq!(props["projects"]["nextCursor"], "10");
+    let (_, last) = install.page_of("none", "/projects/p22").await;
+    let second = home(json!({
+        "items": [last["project"]], "total": 11, "start": 10, "size": 10, "previousCursor": "0", "nextCursor": null,
+    }));
+    assert_eq!(show(json!("10")).await.1["props"], second);
+    assert_eq!(show(json!("0")).await.1["props"], props);
+
+    // With no project again, the first page is back.
+    install.sql("UPDATE projects SET visibility = 'private'").await;
+    assert_eq!(install.read("/").await, welcome);
+    assert_eq!(show(json!(null)).await.1["props"]["projects"]["items"], json!([]));
+}
+
+/// Each signed-in person opens the settings and changes the name and the address. The rest is for an admin.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_settings_of_a_project() {
+    const PAGE: &str = "/projects/finance/settings";
+    let install = Install::new().await;
+    install.create("finance").await;
+    install.sign_in("bruno").await;
+    for (person, level) in [("ana", "admin"), ("bruno", "write")] {
+        let (component, props) = install.page_of(person, PAGE).await;
+        assert_eq!((&*component, &props["bar"]["level"]), ("ProjectSettings", &json!(level)));
+        assert_eq!(props["app"], "http://app.test");
+        assert_eq!(props["project"]["visibility"], "private");
+    }
+
+    // With no sign-in, the answer is that of a project that does not exist, also when the project is listed.
+    let set =
+        |visibility: &str| json!({ "address": "finance", "visibility": visibility, "back": PAGE });
+    let archive = |address: &str| json!({ "address": address });
+    install.closed(PAGE).await;
+    let listed = install.act("project/visibility", set("public-listed")).await;
+    assert_eq!(listed, (StatusCode::SEE_OTHER, json!(PAGE)));
+    install.closed(PAGE).await;
+    install.closed("/projects/ghost/settings").await;
+
+    for (action, body) in
+        [("project/visibility", set("private")), ("project/archive", archive("finance"))]
+    {
+        let (status, _) = install.act_of("bruno", action, body).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{action}");
+    }
+    let (_, props) = install.page_of("bruno", PAGE).await;
+    assert_eq!(props["project"]["visibility"], "public-listed");
+    let rename =
+        json!({ "address": "finance", "name": "Money", "newAddress": "money", "back": PAGE });
+    let renamed = install.act_of("bruno", "project/rename", rename).await;
+    assert_eq!(renamed, (StatusCode::SEE_OTHER, json!(PAGE)));
+
+    // The page of the old address goes to that of the new one.
+    let moved = install.send(PAGE, &[("cookie", "aula-session=bruno")]).await;
+    assert_eq!(moved.headers().get(header::LOCATION).unwrap(), "/projects/money/settings");
+    let (_, props) = install.page_of("bruno", "/projects/money/settings").await;
+    assert_eq!(
+        (&props["project"]["name"], &props["project"]["address"]),
+        (&json!("Money"), &json!("money"))
+    );
+    let archived = install.act("project/archive", archive("money")).await;
+    assert_eq!(archived, (StatusCode::SEE_OTHER, json!("/")));
+    assert_eq!(install.get("/projects/money/settings").await.0, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_an_admin_makes_a_project_public() {
+    let install = Install::new().await;
+    install.create("finance").await;
+    install.sign_in("bruno").await;
+    let body = |visibility: &str| json!({ "address": "finance", "visibility": visibility, "back": "/projects/finance" });
+    let (status, page) =
+        install.act_of("bruno", "project/visibility", body("public-unlisted")).await;
+    let why = json!("Only an admin can change who watches a project.");
+    assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &why));
+    assert_eq!(install.page("/projects/finance").await.1["project"]["visibilitySet"], json!(null));
+
+    // The second request changes nothing: it has no row of the activity.
+    for visibility in ["public-unlisted", "public-unlisted", "public-listed", "private"] {
+        let before = install.page("/projects/finance").await.1["project"].take();
+        let changed = install.act("project/visibility", body(visibility)).await;
+        assert_eq!(changed, (StatusCode::SEE_OTHER, json!("/projects/finance")));
+        let after = install.page("/projects/finance").await.1["project"].take();
+        assert_eq!(after["visibility"], visibility);
+        if before["visibility"] == visibility {
+            assert_eq!(before, after);
+        } else {
+            assert_eq!(after["visibilitySet"]["person"], ANA);
+        }
+    }
+    let (_, props) = install.page("/activity").await;
+    let rows = props["activity"]["items"].as_array().unwrap();
+    let texts: Vec<_> = rows.iter().map(|row| row["text"].as_str().unwrap()).collect();
+    assert_eq!(
+        texts,
+        [
+            "made the project finance private",
+            "made the project finance public, listed",
+            "made the project finance public, unlisted",
+            "created the project finance"
+        ]
+    );
+}

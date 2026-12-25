@@ -8,12 +8,14 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::{fs, io};
 
+use aula_cloud_s2s_contract::{
+    Commit, CommitId, Entry, EntryType, RepositoryId, Signature, Squashed, Version,
+};
 use gix::object::Kind;
 use gix::object::tree::EntryKind;
 use gix::objs::{CommitRef, TreeRef};
 
 use crate::git::{BRANCH, Git, MAIN};
-use crate::ids::{CommitId, RepositoryId};
 use crate::repositories::Repositories;
 
 /// The start of the ref of a draft that was published or closed.
@@ -61,113 +63,6 @@ impl Refs {
     }
 }
 
-/// A published version: a commit of `main`, from its message (`docs/contracts/git.md`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Version {
-    /// 1 is the first.
-    pub number: usize,
-    /// The commit of `main`.
-    pub commit: CommitId,
-    /// The time of that commit, in Unix seconds.
-    pub time: i64,
-    /// The title.
-    pub title: String,
-    /// The draft that it published.
-    pub draft: String,
-    /// The head of that draft.
-    pub source: CommitId,
-    /// The commit of `main` before it.
-    pub base: Option<CommitId>,
-    /// The person who published it.
-    pub published_by: String,
-    /// The version of aula that built it.
-    pub aula: String,
-    /// The commits of the draft that it has, oldest first.
-    pub squashed: Vec<Squashed>,
-}
-
-/// A commit of a draft that a version has.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Squashed {
-    /// The commit.
-    pub commit: CommitId,
-    /// The first line of its message.
-    pub subject: String,
-}
-
-/// A person of a commit.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Signature {
-    /// The name.
-    pub name: String,
-    /// The email.
-    pub email: String,
-    /// The time, in Unix seconds.
-    pub time: i64,
-}
-
-/// A commit.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Commit {
-    /// Its id.
-    pub id: CommitId,
-    /// The id of its tree.
-    pub tree: String,
-    /// Its message, without one line end at the end.
-    pub message: String,
-    /// Who wrote the change.
-    pub author: Signature,
-    /// Who made the commit.
-    pub committer: Signature,
-    /// Its parents.
-    pub parents: Vec<CommitId>,
-}
-
-impl Commit {
-    /// The email of the person who made it part of the project: who published it when it is one of `versions`, else who
-    /// pushed it. Each is checked. `versions` are all those of the repository. The author of a commit is a text that
-    /// nobody checks: do not show it.
-    pub fn person<'a>(&'a self, versions: &'a [Version]) -> &'a str {
-        let version = versions.iter().find(|version| version.commit == self.id);
-        version.map_or(&self.committer.email, |version| &version.published_by)
-    }
-
-    /// The first line of its message, and the other lines.
-    pub fn subject_and_body(&self) -> (String, String) {
-        let (subject, body) = self.message.split_once('\n').unwrap_or((&self.message, ""));
-        let subject = Some(subject.trim()).filter(|subject| !subject.is_empty());
-        (subject.unwrap_or("(no message)").to_owned(), body.trim().to_owned())
-    }
-}
-
-/// What an entry of a folder is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EntryType {
-    /// A folder.
-    Tree,
-    /// A file.
-    Blob,
-    /// A program.
-    Exec,
-    /// A symbolic link.
-    Symlink,
-    /// A commit of another repository.
-    Gitlink,
-}
-
-/// An entry of a folder.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Entry {
-    /// Its name.
-    pub name: String,
-    /// Its mode, as git writes it.
-    pub mode: &'static str,
-    /// The id of its object.
-    pub id: String,
-    /// What it is.
-    pub kind: EntryType,
-}
-
 /// A repository, open to read. More than one thread can use it.
 pub struct Repository {
     pub(crate) folder: PathBuf,
@@ -210,7 +105,7 @@ impl Repository {
         for reference in references.all().map_err(io::Error::other)? {
             let reference = reference.map_err(io::Error::other)?;
             if let Some(id) = reference.try_id() {
-                refs.insert(reference.name().as_bstr().to_string(), id.detach().into());
+                refs.insert(reference.name().as_bstr().to_string(), commit_id(id.detach())?);
             }
         }
         Ok(Refs(refs))
@@ -228,7 +123,7 @@ impl Repository {
             message: message.strip_suffix('\n').unwrap_or(&message).to_owned(),
             author: signature(&commit.author().map_err(io::Error::other)?),
             committer: signature(&commit.committer().map_err(io::Error::other)?),
-            parents: commit.parents().map(CommitId::from).collect(),
+            parents: commit.parents().map(commit_id).collect::<io::Result<_>>()?,
         }))
     }
 
@@ -315,14 +210,14 @@ impl Repository {
         let tree = TreeRef::from_bytes(&data, gix::hash::Kind::Sha1).map_err(io::Error::other)?;
         let entries = tree.entries;
         let entries = entries.iter().map(|entry| {
-            let (mode, kind) = match entry.mode.kind() {
-                EntryKind::Tree => ("40000", EntryType::Tree),
-                EntryKind::Blob => ("100644", EntryType::Blob),
-                EntryKind::BlobExecutable => ("100755", EntryType::Exec),
-                EntryKind::Link => ("120000", EntryType::Symlink),
-                EntryKind::Commit => ("160000", EntryType::Gitlink),
+            let kind = match entry.mode.kind() {
+                EntryKind::Tree => EntryType::Tree,
+                EntryKind::Blob => EntryType::Blob,
+                EntryKind::BlobExecutable => EntryType::Exec,
+                EntryKind::Link => EntryType::Symlink,
+                EntryKind::Commit => EntryType::Gitlink,
             };
-            Entry { name: entry.filename.to_string(), mode, id: entry.oid.to_string(), kind }
+            Entry { name: entry.filename.to_string(), id: entry.oid.to_string(), kind }
         });
         Ok(Some(entries.collect()))
     }
@@ -375,6 +270,11 @@ impl Repository {
         let object = git.try_find_object(id).map_err(io::Error::other)?;
         Ok(object.map(|object| (object.kind, object.detach().data)))
     }
+}
+
+fn commit_id(id: gix::ObjectId) -> io::Result<CommitId> {
+    let id = id.to_string();
+    CommitId::parse(&id).ok_or_else(|| io::Error::other(format!("{id} is no id of a commit")))
 }
 
 fn signature(signature: &gix::actor::SignatureRef<'_>) -> Signature {

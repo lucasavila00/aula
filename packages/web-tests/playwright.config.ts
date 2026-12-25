@@ -41,12 +41,12 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   another folder, or with a manifest that the player refuses; player-package.spec.ts plays two
 //   bundles from the built page under another path, as a host of players serves it;
 //   library.spec.ts the page of a series and the link "All videos" (#1642).
-// - "cloud": aula-cloud, one test at a time (it uses the ports of the server and of Keycloak) in one worker,
-//   which starts Keycloak in Docker one time (cloud-setup.ts). cloud.spec.ts runs the Docker image of the
-//   server (`pnpm build:cloud-image`) with the speech server phonon-native-en, pushes a repository in git,
+// - "cloud": aula-cloud, one test at a time (it uses the ports of the servers and of Keycloak) in one worker,
+//   which starts Keycloak in Docker one time (cloud-setup.ts). cloud.spec.ts runs the Docker images of the
+//   servers (`pnpm build:cloud-images`) with the speech server phonon-native-en, pushes a repository in git,
 //   which the server builds, plays the links and publishes it. cloud-sign-in.spec.ts: the sign-in of the
 //   server. cloud-conformance.spec.ts: the official MCP tests against the server.
-//   cloud-lock.spec.ts: two servers on one folder.
+//   cloud-lock.spec.ts: two git + build servers on one folder.
 // - "cloud-app": the web app and the card of aula-cloud with a server of the test (cloud-app.spec.ts). It needs no
 //   image and no Keycloak, so it is not in the group "cloud".
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts

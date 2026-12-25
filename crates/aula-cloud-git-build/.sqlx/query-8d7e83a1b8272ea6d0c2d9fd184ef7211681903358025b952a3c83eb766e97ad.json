@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO versions (project, number, \"commit\", draft, source, site, title, published_by, published_at)\n           VALUES ($1, $2, $3, $4, $5, $6, $7,\n             (SELECT id FROM people WHERE email = $8 ORDER BY created_at DESC LIMIT 1), $9)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8d7e83a1b8272ea6d0c2d9fd184ef7211681903358025b952a3c83eb766e97ad"
+}

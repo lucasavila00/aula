@@ -1,16 +1,16 @@
 // What the tests of aula-cloud (tests/cloud.spec.ts, tests/cloud-sign-in.spec.ts,
 // tests/cloud-conformance.spec.ts, tests/cloud-lock.spec.ts) use: a real Keycloak in
-// Docker (the realm of keycloak/), an install of the Docker image of the server, a fake of aula's
+// Docker (the realm of keycloak/), an install of the two Docker images of aula-cloud, a fake of aula's
 // CDN, a fake npm registry that has the packed aula and its program,
 // the sign-in of an MCP client at the OAuth server of the app, and the calls of the MCP server and of git.
 //
-// The image is the one of crates/aula-cloud-server (`pnpm build:cloud-image`), with a settings file and two
-// volumes. Its database is in the Postgres of compose.yaml, and its bucket in the S3 server, which run before the
+// The images are those of crates/aula-cloud-bff and crates/aula-cloud-git-build (`pnpm build:cloud-images`), each with
+// its settings file, and two volumes. The database is in the Postgres of compose.yaml, and the bucket in the S3 server, which run before the
 // tests: `docker compose up --detach --wait postgres s3`. The speech server of the voices is the image of
 // https://github.com/lucasavila00/phonon-native-en.
 //
 // The ports are fixed: the realm has the redirect URI of the app, and
-// the server serves the app at http://localhost:8787. So the cloud project of
+// the frontend server serves the app at http://localhost:8787, and reaches the git + build server at the port 8080. So the cloud project of
 // playwright.config.ts runs one test at a time, in one worker: the fixture `cloud`
 // starts Keycloak one time.
 import { execFileSync, spawn, spawnSync, type SpawnOptions } from "node:child_process";
@@ -31,10 +31,12 @@ import { AULA } from "../aula-cli/test/program.ts";
 
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const REALMS = fileURLToPath(new URL("keycloak", import.meta.url));
-const KEYCLOAK = "http://127.0.0.1:8080";
+const KEYCLOAK = "http://127.0.0.1:8082";
 export const ISSUER = `${KEYCLOAK}/realms/aula`;
 /** The app of the install. */
 export const APP = "http://localhost:8787";
+/** The git + build server of the install. */
+export const GIT_BUILD = "http://127.0.0.1:8080";
 
 /** The image of a service of compose.yaml, with its digest. */
 function imageOf(service: "keycloak" | "phonon-native-en"): string {
@@ -88,7 +90,7 @@ function keycloak() {
     "--name",
     name,
     "-p",
-    "127.0.0.1:8080:8080",
+    "127.0.0.1:8082:8080",
     "-v",
     `${REALMS}:/opt/keycloak/data/import:ro`,
   ];
@@ -104,7 +106,7 @@ function keycloak() {
   );
 }
 
-/** The server of the tests while it runs. */
+/** The two servers of the tests while they run. */
 interface Running extends AsyncDisposable {
   /** All its output so far. */
   readonly log: () => string;
@@ -145,11 +147,11 @@ interface LocalState {
 /** An install of the server. */
 interface Install {
   readonly state: LocalState;
-  /** Starts the server on the data of the install, with another client secret when `secret` is one. */
+  /** Starts the two servers on the data of the install, with another client secret when `secret` is one. */
   start(secret?: string | null | undefined): Promise<Running>;
-  /** Ends the running server with `SIGKILL`. */
+  /** Ends the running git + build server with `SIGKILL`. */
   kill(): void;
-  /** Deploys the server again, as version `to` of aula-cloud in place of `from`. It runs. */
+  /** Deploys the two servers again, as version `to` of aula-cloud in place of `from`. They run. */
   deploy(from: string, to: string): Promise<void>;
 }
 
@@ -195,11 +197,11 @@ function installState(): LocalState {
   };
 }
 
-/** An install of the image `aula-cloud` in the folder `app`: its settings file and its volumes. The
- * container has the network of this machine: the issuer and the fakes are at 127.0.0.1, and Docker makes no
- * network interface (Chromium fails its requests with `ERR_NETWORK_CHANGED` when the interfaces change). It runs as the
+/** An install of the two images in the folder `app`: their settings files and the volumes. The
+ * containers have the network of this machine: the issuer and the fakes are at 127.0.0.1, and Docker makes no
+ * network interface (Chromium fails its requests with `ERR_NETWORK_CHANGED` when the interfaces change). They run as the
  * user of the tests, who then reads the volumes. */
-export async function installImage(
+export async function installImages(
   app: string,
   issuer: string,
   limits: InstallLimits,
@@ -211,65 +213,71 @@ export async function installImage(
   // The server makes the database again.
   psql("postgres", `DROP DATABASE IF EXISTS "${DATABASE}" WITH (FORCE)`);
   inService("s3", "sh", "-c", 'rm -rf "$0" && mkdir "$0"', `/data/${BUCKET}`);
-  const settings = join(app, "aula-cloud.jsonc");
-  const sources =
-    fakes == null
-      ? undefined
-      : {
-          npm: `${fakes.npm.url}/`,
-          cdn: fakes.host.url,
-        };
-  await writeFile(
-    settings,
-    JSON.stringify(
-      {
-        app: APP,
-        issuer,
-        clientId: CLIENT_ID,
-        language: "en",
-        database: `postgres://aula@127.0.0.1:5432/${DATABASE}`,
-        data: "/data",
-        repositoriesFolderName: "repositories",
-        builds: "/builds",
-        s3: { endpoint: "http://127.0.0.1:7070", region: "us-east-1", bucket: BUCKET },
-        speech: fakes?.speech ?? "http://127.0.0.1:9",
-        limits,
-        sources,
-      },
-      null,
-      2,
-    ),
-  );
+  const { buildsPerPersonPerHour, buildsAtOnce, tokensPerPersonPerHour, toolCallsPerPersonPerHour } = limits;
+  const both = {
+    app: APP,
+    language: "en",
+    database: `postgres://aula@127.0.0.1:5432/${DATABASE}`,
+    s3: { endpoint: "http://127.0.0.1:7070", region: "us-east-1", bucket: BUCKET },
+  };
+  const bff = {
+    ...both,
+    issuer,
+    clientId: CLIENT_ID,
+    gitBuild: GIT_BUILD,
+    limits: { tokensPerPersonPerHour, toolCallsPerPersonPerHour },
+    sources: fakes == null ? undefined : { cdn: fakes.host.url },
+  };
+  const gitBuild = {
+    ...both,
+    data: "/data",
+    repositoriesFolderName: "repositories",
+    builds: "/builds",
+    speech: fakes?.speech ?? "http://127.0.0.1:9",
+    limits: { buildsPerPersonPerHour, buildsAtOnce },
+    sources: fakes == null ? undefined : { npm: `${fakes.npm.url}/` },
+  };
   const user = `${String(process.getuid?.())}:${String(process.getgid?.())}`;
-  // Keycloak gives alice's email in lower case: the server ignores the case.
-  const variables = {
-    OIDC_CLIENT_SECRET: CLIENT_SECRET,
+  const secrets = {
     DATABASE_PASSWORD,
     AWS_ACCESS_KEY_ID: "aula",
     AWS_SECRET_ACCESS_KEY: DATABASE_PASSWORD,
-    FORCED_ADMIN_EMAIL: "Alice@Example.com",
   };
-  const options = ["--rm", "--network", "host", "--user", user];
-  options.push(...Object.keys(variables).flatMap((name) => ["-e", name]));
-  const mounts = [
-    "-v",
-    `${settings}:/etc/aula-cloud/aula-cloud.jsonc:ro`,
-    "-v",
-    `${data}:/data`,
-    "-v",
-    `${builds}:/builds`,
-  ];
-  const env = { ...process.env, ...variables };
-  // `docker run` gives the container the signal that stops it.
-  const container = () =>
-    started("docker", ["run", ...options, ...mounts, "aula-cloud"], { env }, "aula-cloud is ready", () => undefined);
+  /** The image `name` with its settings, the environment and the volumes: the function that starts it. */
+  const server = async (name: string, settings: object, variables: Record<string, string>, volumes: string[]) => {
+    const file = join(app, `${name}.jsonc`);
+    await writeFile(file, JSON.stringify(settings, null, 2));
+    volumes.push(`${file}:/etc/aula-cloud/${name}.jsonc:ro`);
+    // `docker run` gives the container the signal that stops it.
+    return () => {
+      const options = ["--rm", "--network", "host", "--user", user];
+      options.push(...Object.keys(variables).flatMap((variable) => ["-e", variable]));
+      options.push(...volumes.flatMap((volume) => ["-v", volume]));
+      const env = { ...process.env, ...variables };
+      return started("docker", ["run", ...options, name], { env }, " is ready ", () => undefined);
+    };
+  };
+  // Keycloak gives alice's email in lower case: the server ignores the case.
+  const ofBff = { ...secrets, OIDC_CLIENT_SECRET: CLIENT_SECRET, FORCED_ADMIN_EMAIL: "Alice@Example.com" };
+  const bffVolumes: string[] = [];
+  const gitBuildVolumes = [`${data}:/data`, `${builds}:/builds`];
+  const startBff = await server("aula-cloud-bff", bff, ofBff, bffVolumes);
+  const startGitBuild = await server("aula-cloud-git-build", gitBuild, secrets, gitBuildVolumes);
+  /** The two servers. When one does not start, the other one stops. */
+  const servers = async (): Promise<Running> => {
+    await using stack = new AsyncDisposableStack();
+    const other = stack.use(await startGitBuild());
+    const front = stack.use(await startBff());
+    const all = stack.move();
+    return { log: () => front.log() + other.log(), [Symbol.asyncDispose]: () => all.disposeAsync() };
+  };
   let running: Running | null | undefined;
   let before = "";
   return {
     state: installState(),
     start: async (secret) => {
-      env.OIDC_CLIENT_SECRET = secret ?? CLIENT_SECRET;
-      running = await container();
+      ofBff.OIDC_CLIENT_SECRET = secret ?? CLIENT_SECRET;
+      running = await servers();
       return logged(
         {
           log: () => before + (running?.log() ?? ""),
@@ -282,23 +290,20 @@ export async function installImage(
       const containers = execFileSync("docker", ["ps", "--quiet", "--filter", `volume=${data}`], { encoding: "utf8" });
       execFileSync("docker", ["kill", containers.trim()], { stdio: "ignore" });
     },
-    // The image of the new version: this one, with another version of the web app.
+    // The images of the new version: these ones, with another version in the file that has it.
     deploy: async (from, to) => {
       const about = "/opt/aula-cloud/app.json";
-      const text = execFileSync(
-        "docker",
-        ["run", "--rm", "--network", "none", "--entrypoint", "cat", "aula-cloud", about],
-        {
-          encoding: "utf8",
-        },
-      );
+      const cat = ["run", "--rm", "--network", "none", "--entrypoint", "cat", "aula-cloud-bff", about];
+      const text = execFileSync("docker", cat, { encoding: "utf8" });
       const next = text.replace(`"version":"${from}"`, `"version":"${to}"`);
       if (next === text) throw new Error(`the image is not of aula-cloud ${from}`);
       await writeFile(join(app, "app.json"), next);
-      mounts.push("-v", `${join(app, "app.json")}:${about}:ro`);
+      bffVolumes.push(`${join(app, "app.json")}:${about}:ro`);
+      await writeFile(join(app, "version"), to);
+      gitBuildVolumes.push(`${join(app, "version")}:/opt/aula-cloud/version:ro`);
       await running?.[Symbol.asyncDispose]();
       before += running?.log() ?? "";
-      running = await container();
+      running = await servers();
     },
   };
 }
@@ -311,7 +316,7 @@ async function speechServer(): Promise<{
   [Symbol.asyncDispose]: () => Promise<void>;
 }> {
   await mkdir(ASSETS, { recursive: true });
-  // The network and the user of this machine, as `installImage`.
+  // The network and the user of this machine, as `installImages`.
   const user = `${String(process.getuid?.())}:${String(process.getgid?.())}`;
   const options = ["--rm", "--network", "host", "--user", user, "-v", `${ASSETS}:/voices`];
   const phonon = await started(
@@ -593,7 +598,7 @@ export const test = base.extend<object, { cloud: Cloud }>({
       await use({
         ...fakes,
         issuer,
-        install: (app, limits) => installImage(app, ISSUER, limits, { ...fakes, speech: speech.url }),
+        install: (app, limits) => installImages(app, ISSUER, limits, { ...fakes, speech: speech.url }),
         speechCalls: speech.calls,
         packages: () => packPackages(folder.path),
         otherCli: async (manifest, version) => {
@@ -626,7 +631,7 @@ export const CLIENT_ID = "aula-cloud";
  * the app. */
 export const CLIENT_SECRET = "the client secret of the tests";
 
-/** The limits of an install (`limits` of aula-cloud.jsonc). */
+/** The limits of an install (`limits` of the two settings files). */
 interface InstallLimits {
   readonly buildsPerPersonPerHour: number;
   readonly buildsAtOnce: number;

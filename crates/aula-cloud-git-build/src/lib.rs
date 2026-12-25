@@ -1,0 +1,239 @@
+//! The git + build server of aula-cloud: the git repositories, what comes after a push, the queue, and the steps of a
+//! build. `docs/adr/46-cloud-server.md` has its design.
+//!
+//! It is a separate crate because an install has one copy of it, with a volume, and more than one copy of the frontend
+//! server (`crates/aula-cloud-bff`). The two share the rows and the bucket (`crates/aula-cloud-store`). It answers only
+//! the frontend server, with the calls of `crates/aula-cloud-s2s-contract`: a browser, a git client and an agent never
+//! reach it. The library is only for the tests of the frontend server, which start it.
+//!
+//! # Run it
+//!
+//! `aula-cloud-git-build <settings file>`, with the password of the database in `DATABASE_PASSWORD`, and the access key
+//! of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. `example/aula-cloud-git-build.jsonc` has each
+//! setting. It listens on the port 8080. It ships only as a Docker image: `pnpm build:cloud-images`.
+//!
+//! # The two volumes
+//!
+//! `data` has what nobody can make again: back it up with the database. `builds` has what a build can make again: it
+//! needs no backup. `database` and `repositoriesFolderName` are settings: with new names, the server starts with no data,
+//! and the old data stays.
+//!
+//! | Volume | Path | What it is |
+//! | --- | --- | --- |
+//! | `data` | `<repositoriesFolderName>/<id>.git` | The git repository of each project. |
+//! | `data` | `aula-cloud.lock` | An empty file. The server that runs has its lock: a second one does not start. |
+//! | `builds` | `files/<key>` | The speech of each sentence: `docs/contracts/stored-data.md`. |
+//! | `builds` | `programs/aula-<version>` | The aula program of each version that a repository pins. |
+//! | `builds` | `tmp/` | The files that are being written, and the work folder of each build. |
+//!
+//! # The code
+//!
+//! `s2s.rs` answers the frontend server. `project_git.rs` reads git, `pushes.rs` does what follows a push, and
+//! `drafts.rs` and `versions.rs` write the rows of a draft and of a publish. `queue.rs` runs the builds that wait: it
+//! reads the rows each second. `making.rs` makes one build, and `sites.rs` checks the kinds of its files, puts them in
+//! the bucket and writes its rows. The server that speaks the voices of Phonon is another program: `speech` of the
+//! settings has its URL.
+//!
+//! # Change a query
+//!
+//! `src/log.rs` and the other modules of `crates/aula-cloud-store` have the queries that the two servers need, and this
+//! crate has its own ones. The README of `crates/aula-cloud-store` says how to write the data of the queries again.
+//!
+//! # Tests
+//!
+//! The tests are in `crates/aula-cloud-bff`: they start the two servers, and use an install as a person and an agent do.
+
+use std::fs::{self, File, TryLockError};
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use aula_cloud_build::{Install, Limits};
+use aula_cloud_store::{Failure, Store};
+use aula_git_server::Repositories;
+use reqwest::redirect::Policy;
+use tokio::net::TcpListener;
+use tokio::signal::unix::{SignalKind, signal};
+use tokio::sync::watch;
+
+mod drafts;
+mod files;
+mod making;
+mod players;
+mod project_git;
+mod pushes;
+pub mod queue;
+mod s2s;
+pub mod settings;
+mod sites;
+mod speech;
+mod starts;
+mod steps;
+mod versions;
+
+use files::Files;
+pub use project_git::ProjectGit;
+pub use s2s::router;
+use settings::Settings;
+pub use versions::make_keys;
+
+/// Why a project that was archived a moment ago does not change.
+const ARCHIVED: &str = "the project is archived";
+
+/// What git and the builds need of the install.
+pub struct GitBuild {
+    /// The settings.
+    pub settings: Settings,
+    /// The database and the bucket.
+    store: Store,
+    /// The version of aula-cloud, for example `0.54.0`.
+    version: String,
+    /// The token of the requests of the frontend server.
+    token: String,
+    /// The files that the builds keep for themselves.
+    files: Files,
+    /// The git repositories of the projects, for the git server and for a build.
+    repositories: Repositories,
+    /// What all else asks of git.
+    pub git: ProjectGit,
+    /// The network.
+    http: reqwest::Client,
+    /// What is the same for each build.
+    pub install: Install,
+    /// Whether the server stops: the queue starts no build.
+    stopping: watch::Sender<bool>,
+    /// The lock of the folder `data`. Each task that uses the server keeps it.
+    pub _data_lock: File,
+}
+
+/// The most memory of a run of the aula program.
+const MEMORY: u64 = 4 << 30;
+/// The most time of a run of the aula program.
+const TIME: Duration = Duration::from_secs(15 * 60);
+
+impl GitBuild {
+    /// The git and the builds of `settings`, with their folders. `queue::start` starts the builds.
+    ///
+    /// # Errors
+    ///
+    /// The database or the bucket does not open, or another server uses the folder `data`.
+    pub async fn open(settings: Settings, version: String) -> Result<Arc<Self>, Failure> {
+        fs::create_dir_all(&settings.data)?;
+        let data_lock = lock(&settings.data)?;
+        let store = Store::open(&settings.access).await?;
+        let token = store.s2s_token().await?;
+        write_limits(&store, settings.limits).await?;
+        let files = Files::open(&settings.builds)?;
+        fs::create_dir_all(&settings.repositories)?;
+        let repositories = Repositories::open(&settings.repositories, settings.app.root.clone())?;
+        let programs = settings.builds.join("programs");
+        fs::create_dir_all(&programs)?;
+        let install = Install {
+            http: aula_cloud_build::client().build()?,
+            registry: settings.sources.npm.clone(),
+            programs,
+            app: settings.app.root.clone(),
+            language: settings.language.clone(),
+            limits: Limits { memory: MEMORY, time: TIME },
+        };
+        Ok(Arc::new(Self {
+            settings,
+            store,
+            version,
+            token,
+            files,
+            git: ProjectGit::new(repositories.clone()),
+            repositories,
+            http: aula_cloud_build::client().redirect(Policy::none()).build()?,
+            install,
+            stopping: watch::Sender::default(),
+            _data_lock: data_lock,
+        }))
+    }
+}
+
+/// Shows the limits of the settings to the frontend server: it starts builds too, and shows the places of the queue.
+async fn write_limits(store: &Store, limits: settings::Limits) -> sqlx::Result<()> {
+    sqlx::query!(
+        "UPDATE s2s SET builds_per_person_per_hour = $1, builds_at_once = $2",
+        i64::from(limits.builds_per_person_per_hour.get()),
+        i64::from(limits.builds_at_once.get()),
+    )
+    .execute(&store.database)
+    .await?;
+    Ok(())
+}
+
+/// Runs `server` until a signal stops it. Then the queue ends its builds, and at the same time the requests that run get
+/// their answers. The next signals change nothing.
+///
+/// # Errors
+///
+/// The server cannot start.
+pub async fn serve(server: &Arc<GitBuild>, listener: TcpListener) -> Result<(), Failure> {
+    let mut stop = signal(SignalKind::terminate())?;
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    let app = router(server)?;
+    let queue = queue::start(server);
+    let stopped = server.clone();
+    axum::serve(listener, app)
+        .with_graceful_shutdown(async move {
+            tokio::select! { _ = stop.recv() => {}, _ = interrupt.recv() => {} }
+            stopped.stopping.send_replace(true);
+        })
+        .await?;
+    queue.await?;
+    server.store.database.close().await;
+    Ok(())
+}
+
+/// Takes the lock of the folder `data`, for one server at a time. The system frees it when the process ends, also
+/// after a `SIGKILL`. A child process does not get the open file, so it cannot keep the lock.
+fn lock(data: &Path) -> Result<File, Failure> {
+    let file = File::create(data.join("aula-cloud.lock"))?;
+    match file.try_lock() {
+        Err(TryLockError::WouldBlock) => Err(format!(
+            "another server of aula-cloud uses the folder {}: stop it first, then start this one. In Kubernetes, \
+             use a StatefulSet with one copy",
+            data.display()
+        )
+        .into()),
+        done => Ok(done.map(|()| file)?),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::process::Command;
+    use std::thread::sleep;
+    use std::time::Instant;
+
+    use super::*;
+
+    #[test]
+    fn a_child_process_does_not_keep_the_lock_of_data() {
+        let data = tempfile::tempdir().unwrap();
+        let first = lock(data.path()).unwrap();
+        let mut child = Command::new("sleep").arg("60").spawn().unwrap();
+        let error = lock(data.path()).unwrap_err().to_string();
+        let says =
+            format!("another server of aula-cloud uses the folder {}", data.path().display());
+        assert!(error.starts_with(&says), "{error}");
+        // The end of a process closes its files, as this does.
+        drop(first);
+        // A process that another test starts has a copy of each open file until its `exec`, some moments later.
+        let start = Instant::now();
+        let second = loop {
+            let second = lock(data.path());
+            if second.is_ok() || start.elapsed() > Duration::from_secs(10) {
+                break second;
+            }
+            sleep(Duration::from_millis(5));
+        };
+        let runs = child.try_wait().unwrap().is_none();
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert!(runs);
+        second.unwrap();
+    }
+}

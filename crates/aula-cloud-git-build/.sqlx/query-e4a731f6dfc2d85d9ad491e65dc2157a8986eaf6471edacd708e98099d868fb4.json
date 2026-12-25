@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE s2s SET builds_per_person_per_hour = $1, builds_at_once = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e4a731f6dfc2d85d9ad491e65dc2157a8986eaf6471edacd708e98099d868fb4"
+}

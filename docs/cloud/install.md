@@ -1,6 +1,17 @@
 # Install aula-cloud with Docker
 
-This page is for the person who runs the server of aula-cloud. An install is one Docker image, one Postgres, one S3 bucket, one settings file, five environment variables and two volumes.
+This page is for the person who runs aula-cloud. An install is two servers of aula-cloud, one Postgres, one S3 bucket and one speech server.
+
+| | The frontend server | The git + build server |
+| --- | --- | --- |
+| Image | `ghcr.io/lucasavila00/aula-cloud-bff` | `ghcr.io/lucasavila00/aula-cloud-git-build` |
+| What it does | The web app, the videos, MCP and the sign-in | The git repositories and the builds |
+| Port | 8787 | 8080 |
+| Who reaches it | The proxy | Only the frontend server: keep it private |
+| Copies | One or more | One |
+| Volumes | None | `data` and `builds` |
+
+The two images have the same version.
 
 To try it on your own computer first, with one command, refer to [Test aula-cloud on one computer](compose.md).
 
@@ -8,53 +19,66 @@ To try it on your own computer first, with one command, refer to [Test aula-clou
 
 | Part | What it must be |
 | --- | --- |
-| A computer | Linux x64 with Docker. Each build can use 4 GiB of memory. |
+| A computer | Linux x64 with Docker. Each build can use 4 GiB of memory, in the git + build server. |
 | A host name | For the app, for example `videos.example.com`. |
-| A proxy | It has the TLS certificate of the host name, and sends its requests to the server. |
+| A proxy | It has the TLS certificate of the host name, and sends its requests to the frontend server. |
 | A Postgres | Version 18, for [the database](#postgres). |
 | An S3 bucket | It is for [the files that the viewers load](#the-s3-bucket). |
 | An OIDC issuer | The sign-in of your company, for example Keycloak. |
 | A speech server | It speaks the English voices of Phonon: the image of [`phonon-native-en`](#the-speech-server). Its CPU must have AVX2. |
 
-The server must reach these addresses:
+The servers must reach these addresses:
 
-| Address | For |
-| --- | --- |
-| The URL of the app | A build downloads its voice files from the app, as a browser does. |
-| The issuer | The sign-in. |
-| Postgres | The database. |
-| The S3 server | The files that the viewers load. |
-| The speech server | The audio of the videos. |
-| `registry.npmjs.org` | The packages of a repository, and the program and the player of each version of aula. |
-| aula's CDN: the constant `HOSTED_ORIGIN` in [`lib.rs`](../../crates/aula-cdn/src/lib.rs) | The voice files and the music. |
+| Address | Which server | For |
+| --- | --- | --- |
+| Postgres | The two | The database. |
+| The S3 server | The two | The files that the viewers load. |
+| The git + build server | The frontend server | Git, and the pages that read it. |
+| The issuer | The frontend server | The sign-in. |
+| The URL of the app | The git + build server | A build downloads its voice files from the app, as a browser does. |
+| The speech server | The git + build server | The audio of the videos. |
+| `registry.npmjs.org` | The git + build server | The packages of a repository, and the program and the player of each version of aula. |
+| aula's CDN: the constant `HOSTED_ORIGIN` in [`lib.rs`](../../crates/aula-cdn/src/lib.rs) | The frontend server | The voice files and the music. |
 
 ## Install it
 
 1. Make a client for the app at your issuer. [The OIDC issuer](#the-oidc-issuer) has its settings.
 2. Make the network with `docker network create aula-cloud`, and start [Postgres](#postgres), [the S3 server](#the-s3-bucket) and the [speech server](#the-speech-server) in it.
-3. Copy [`aula-cloud.jsonc`](../../crates/aula-cloud-server/example/aula-cloud.jsonc), and change [the settings](#the-settings).
+3. Copy [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc), and change [the settings](#the-settings).
 4. Put the secret of the client in the environment variable `OIDC_CLIENT_SECRET`, the password of Postgres in `DATABASE_PASSWORD`, the access key of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and your email in `FORCED_ADMIN_EMAIL` ([the levels](#the-levels)).
-5. Start the server. Use the version of [a release](https://github.com/lucasavila00/aula/releases), without its `v`:
+5. Start the two servers, in any order. Use the version of [a release](https://github.com/lucasavila00/aula/releases), without its `v`:
 
    ```bash
-   docker run --detach --name aula-cloud --restart unless-stopped --stop-timeout 30 \
+   docker run --detach --name aula-cloud-git-build --restart unless-stopped --stop-timeout 30 \
+     --network aula-cloud \
+     --env DATABASE_PASSWORD --env AWS_ACCESS_KEY_ID --env AWS_SECRET_ACCESS_KEY \
+     --volume ./aula-cloud-git-build.jsonc:/etc/aula-cloud/aula-cloud-git-build.jsonc:ro \
+     --volume aula-cloud-data:/data --volume aula-cloud-builds:/builds \
+     ghcr.io/lucasavila00/aula-cloud-git-build:<version>
+   docker run --detach --name aula-cloud-bff --restart unless-stopped --stop-timeout 30 \
      --network aula-cloud --publish 127.0.0.1:8787:8787 \
      --env OIDC_CLIENT_SECRET --env DATABASE_PASSWORD --env AWS_ACCESS_KEY_ID --env AWS_SECRET_ACCESS_KEY \
      --env FORCED_ADMIN_EMAIL \
-     --volume ./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro \
-     --volume aula-cloud-data:/data --volume aula-cloud-builds:/builds \
-     ghcr.io/lucasavila00/aula-cloud:<version>
+     --volume ./aula-cloud-bff.jsonc:/etc/aula-cloud/aula-cloud-bff.jsonc:ro \
+     ghcr.io/lucasavila00/aula-cloud-bff:<version>
    ```
 
 6. Set up [the proxy](#the-proxy).
-7. Read the log with `docker logs aula-cloud`. The server is ready when it says `aula-cloud is ready at <app>`. A setting that is not correct stops the server, and the log says which one.
+7. Read the two logs. A setting that is not correct stops its server, and the log says which one.
 
-For the probes of Kubernetes or a monitor, use `GET /health`, on the port 8787 and with any `Host` header. It answers 200 when the server can read its database, and 503 when it cannot, or when the database does not answer in 2 seconds: the log then has the cause.
+   | Command | The server is ready when the log says |
+   | --- | --- |
+   | `docker logs aula-cloud-git-build` | `aula-cloud-git-build is ready on the port 8080` |
+   | `docker logs aula-cloud-bff` | `aula-cloud is ready at <app>` |
 
-To check that GitHub built the image from this repository:
+The frontend server also runs when it cannot use the git + build server: the videos and the lists work, and what needs git says "Try again after 30 seconds." Its log says why, for example that the two servers have different versions or different databases.
+
+For the probes of Kubernetes or a monitor, use `GET /health` of each server, on its port and with any `Host` header. It answers 200 when the server can read the database, and 503 when it cannot, or when the database does not answer in 2 seconds: the log then has the cause. The answer of the frontend server says nothing about the git + build server.
+
+To check that GitHub built an image from this repository:
 
 ```bash
-gh attestation verify oci://ghcr.io/lucasavila00/aula-cloud:<version> --repo lucasavila00/aula
+gh attestation verify oci://ghcr.io/lucasavila00/aula-cloud-bff:<version> --repo lucasavila00/aula
 ```
 
 To connect Claude Code, use the URL of the app and `/mcp`. Another MCP client takes the same URL:
@@ -111,40 +135,64 @@ Each person who signs in can use each page and each tool. A level decides the re
 
 A new person has the level `Write`. An admin changes a level on the page **People**. The change works at the next request of the person: they do not sign in again.
 
-The person with the email of `FORCED_ADMIN_EMAIL` is always an admin, and nobody can change that. So an install has an admin from its first sign-in. Capital letters make no difference. To change this person, start the server with another email.
+The person with the email of `FORCED_ADMIN_EMAIL` is always an admin, and nobody can change that. So an install has an admin from its first sign-in. Capital letters make no difference. To change this person, start the frontend server with another email.
 
 ## The settings
 
-The server reads the file one time, when it starts. Each setting is necessary.
+Each server has its own file, and reads it one time, when it starts. Each setting is necessary.
+
+These settings are in the two files, with the same values:
 
 | Setting | What it is |
 | --- | --- |
 | `app` | The URL of the app. The MCP server is at `<app>/mcp`. |
-| `issuer` | The URL of the OIDC issuer, as its discovery document gives it. |
-| `clientId` | The client of the app at the issuer. |
 | `language` | The language of the videos. It must be `en`: aula-cloud supports only English for now. |
-| `speech` | The URL of the speech server. |
-| `limits.buildsPerPersonPerHour` | The builds that one person starts in one hour. A retry and a restart are builds too. |
-| `limits.buildsAtOnce` | The builds that run at the same time. The next build waits. |
-| `limits.tokensPerPersonPerHour` | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |
-| `limits.toolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour. |
-| `data` | The folder of the volume `data` in the container. Keep `/data`. |
 | `database` | The URL of the database in [Postgres](#postgres), with its user and no password, for example `postgres://aula@postgres/aula-cloud-054`. |
-| `repositoriesFolderName` | The name of the folder of the git repositories in `data`, for example `repositories-053`. |
-| `builds` | The folder of the volume `builds` in the container. Keep `/builds`. |
 | `s3.endpoint` | The URL of [the S3 server](#the-s3-bucket), for example `https://s3.eu-central-1.amazonaws.com`. |
 | `s3.region` | The region of the bucket. |
 | `s3.bucket` | The name of the bucket. |
 
+These are only in the file of the frontend server:
+
+| Setting | What it is |
+| --- | --- |
+| `issuer` | The URL of the OIDC issuer, as its discovery document gives it. |
+| `clientId` | The client of the app at the issuer. |
+| `gitBuild` | The URL of the git + build server, for example `http://aula-cloud-git-build:8080`. |
+| `limits.tokensPerPersonPerHour` | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |
+| `limits.toolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour. |
+
+These are only in the file of the git + build server:
+
+| Setting | What it is |
+| --- | --- |
+| `data` | The folder of the volume `data` in the container. Keep `/data`. |
+| `repositoriesFolderName` | The name of the folder of the git repositories in `data`, for example `repositories-054`. |
+| `builds` | The folder of the volume `builds` in the container. Keep `/builds`. |
+| `speech` | The URL of the speech server. |
+| `limits.buildsPerPersonPerHour` | The builds that one person starts in one hour. A retry and a restart are builds too. |
+| `limits.buildsAtOnce` | The builds that run at the same time. The next build waits. |
+
 Each limit is a whole number of 1 or more.
 
-`repositoriesFolderName` is one name, with no `/`, and not `..`. The server makes the database and the folder when they do not exist. Change the name of the database and that of the folder together: they belong to [one set of data](#start-with-no-data).
+`repositoriesFolderName` is one name, with no `/`, and not `..`. The servers make the database and the folder when they do not exist. Change the name of the database and that of the folder together: they belong to [one set of data](#start-with-no-data).
 
-The secrets are not in the file. The server reads them from the environment variables `OIDC_CLIENT_SECRET`, `DATABASE_PASSWORD`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and does not start without them. The server also does not start without `FORCED_ADMIN_EMAIL`. After a change of the secret of the client, each person signs in again, in the web app and in their MCP clients.
+The secrets are not in the files. A server reads them from its environment variables, and does not start without one of them:
+
+| Environment variable | Which server | What it is |
+| --- | --- | --- |
+| `DATABASE_PASSWORD` | The two | The password of Postgres |
+| `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` | The two | The access key of the bucket |
+| `OIDC_CLIENT_SECRET` | The frontend server | The secret of the client at the issuer |
+| `FORCED_ADMIN_EMAIL` | The frontend server | The email of the person who is always an admin ([the levels](#the-levels)) |
+
+After a change of the secret of the client, each person signs in again, in the web app and in their MCP clients.
+
+The two servers know each other by a token in the database. They make it and read it themselves: you set nothing.
 
 ## The proxy
 
-The server listens on one port, 8787, with HTTP. The proxy must:
+The frontend server listens on one port, 8787, with HTTP. The proxy must:
 
 - send the requests of the host name of `app` to this port;
 - keep the `Host` header of the request;
@@ -172,7 +220,7 @@ Anyone with the link of a published video of a public project can watch it, with
 
 ## Postgres
 
-Start it in the network of aula-cloud, with the same `DATABASE_PASSWORD` as the server:
+Start it in the network of aula-cloud, with the same `DATABASE_PASSWORD` as the two servers:
 
 ```bash
 docker run --detach --name postgres --restart unless-stopped \
@@ -181,7 +229,7 @@ docker run --detach --name postgres --restart unless-stopped \
   postgres:18.7-alpine
 ```
 
-- Its data is in the volume `aula-cloud-database`. Make [the backup](#the-volumes-and-the-backup) with `pg_dump`.
+- Its data is in the volume `aula-cloud-database`. Make [the backup](#make-a-backup) with `pg_dump`.
 - This Postgres has no TLS. Keep it in a private network.
 - You can use a Postgres 18 that you already have. The `sslmode` in the URL of the setting `database` decides the TLS, for example `postgres://aula@db.example.com/aula-cloud-054?sslmode=verify-full`.
 - The user of the URL needs the right to make a database (`CREATEDB`) only when the database does not exist.
@@ -198,10 +246,10 @@ docker run --detach --name s3 --restart unless-stopped \
 ```
 
 - Its settings are `"endpoint": "http://s3:7070"`, `"region": "us-east-1"` and `"bucket": "aula-cloud"`.
-- The bucket must be there before the server of aula-cloud starts. The command above makes it.
-- Keep the bucket private. Only the server of aula-cloud reads it, and it checks who can watch.
+- The bucket must be there before the servers of aula-cloud start. The command above makes it.
+- Keep the bucket private. Only the servers of aula-cloud read it, and the frontend server checks who can watch.
 - The access key must be able to read and write the objects, and to list the bucket: with no `s3:ListBucket`, AWS answers 403 for an object that is not there.
-- The server never deletes an object.
+- aula-cloud never deletes an object.
 
 ## The speech server
 
@@ -214,10 +262,10 @@ docker run --detach --name phonon-native-en --restart unless-stopped \
 ```
 
 - When it starts for the first time, it downloads its voices (71 MB) into the volume. The volume needs no backup.
-- Set `speech` to its URL: `http://phonon-native-en:8080`. The container of aula-cloud must reach this URL: `localhost` is the container itself.
+- Set `speech` to its URL: `http://phonon-native-en:8080`. The container of the git + build server must reach this URL: `localhost` is the container itself.
 - It has no authentication. Keep it in a private network.
 
-The server of aula-cloud starts without a speech server. Then this is what works:
+The servers of aula-cloud start without a speech server. Then this is what works:
 
 | Part | Without a speech server |
 | --- | --- |
@@ -236,31 +284,49 @@ The server of aula-cloud starts without a speech server. Then this is what works
 | The bucket | The files that the viewers load. A build makes them again. | Not necessary. |
 | `builds` | The speech and the `aula` programs. Only the builds use them, and make them again. | Not necessary. |
 
-The server of aula-cloud runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
+The two volumes are of the git + build server. It runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
 
-Only one server can use the volumes. A second one on the same `data` does not start.
+Only one git + build server can use the volumes. A second one on the same `data` does not start.
 
-In Kubernetes, use:
+## Kubernetes
 
-| Part | Value | Why |
+| | The frontend server | The git + build server |
 | --- | --- | --- |
-| The replicas of the Deployment | `replicas: 1` | Only one server can use the volumes. |
-| The strategy of the Deployment | `strategy.type: Recreate` | It stops the old pod before it starts the new one. The default, `RollingUpdate`, starts the new pod first, and that pod cannot start its server. |
-| The access mode of the two volumes | `ReadWriteOnce` | The server sees a second one only on the same computer. |
+| Kind | A `Deployment` | A `StatefulSet` |
+| `replicas` | `2` or more: the app then answers during a deploy | `1`: only one server can use the volumes |
+| Volumes | None | `/data` and `/builds`, with the access mode `ReadWriteOnce` |
+| `Service` | The port 8787, for the ingress | The port 8080, with no ingress. `gitBuild` has its URL. |
+| Settings file | A `ConfigMap` at `/etc/aula-cloud/aula-cloud-bff.jsonc` | A `ConfigMap` at `/etc/aula-cloud/aula-cloud-git-build.jsonc` |
+| Probes | `GET /health` on the port 8787 | `GET /health` on the port 8080 |
 
-A deploy can come at any time. The server ends the builds that run, and the next server starts them again before the builds that wait. A build that makes speech first ends the sentences that it started, in 20 seconds at most, so the next build does not make them again. Give the server 30 seconds to stop. That is the default grace period of Kubernetes, and `--stop-timeout 30` gives it to each `docker stop` of this page.
+The strategy of an update and the grace period keep their defaults.
 
-The database and the git repositories must be of the same moment. To make a backup, stop the server, write the database to a file, copy the volume `data`, and start the server. `aula-cloud-054` is the name of the database in your settings:
+## A deploy
+
+A deploy can come at any time. Deploy the two servers in any order, with the same version.
+
+| Server | What happens when it stops |
+| --- | --- |
+| The frontend server | It ends the requests that it started. A push that needs more than 30 seconds fails, and the agent runs it again. |
+| The git + build server | It ends the builds that run, and the next server starts them again before the builds that wait. A build that makes speech first ends the sentences that it started, in 20 seconds at most, so the next build does not make them again. |
+
+Give each server 30 seconds to stop. That is the default grace period of Kubernetes, and `--stop-timeout 30` gives it to each `docker stop` of this page.
+
+While the git + build server is stopped, or the two servers have different versions, what needs git says "Try again after 30 seconds." The videos and the lists work.
+
+## Make a backup
+
+The database and the git repositories must be of the same moment. To make a backup, stop the two servers, write the database to a file, copy the volume `data`, and start the servers. `aula-cloud-054` is the name of the database in your settings:
 
 ```bash
-docker stop aula-cloud
+docker stop aula-cloud-bff aula-cloud-git-build
 docker exec postgres pg_dump --username aula --create --clean --if-exists aula-cloud-054 > aula-cloud-database.sql
 docker run --rm --volume aula-cloud-data:/data:ro --volume "$PWD:/backup" \
   alpine tar -czf /backup/aula-cloud-data.tar.gz -C /data .
-docker start aula-cloud
+docker start aula-cloud-git-build aula-cloud-bff
 ```
 
-To put a backup back, use the two files of the same backup. Stop the server, and copy `data` into an empty volume. The first command replaces the database:
+To put a backup back, use the two files of the same backup. Stop the two servers, and copy `data` into an empty volume. The first command replaces the database:
 
 ```bash
 docker exec --interactive postgres psql --username aula --dbname postgres --set ON_ERROR_STOP=1 < aula-cloud-database.sql
@@ -270,23 +336,23 @@ docker run --rm --volume aula-cloud-data:/data --volume "$PWD:/backup:ro" \
 
 ### When the bucket is lost
 
-No video plays until its commit is built again. Make an empty bucket and start the server. Turn on **Code mode** in the profile menu, open **Builds**, open the newest build of each version or draft that you want to watch, and click **Retry**.
+No video plays until its commit is built again. Make an empty bucket and start the servers. Turn on **Code mode** in the profile menu, open **Builds**, open the newest build of each version or draft that you want to watch, and click **Retry**.
 
 ## Start with no data
 
-Before aula v1, a new release can need a start with no data. Write two new names. Keep the bucket and the volume `builds`: their files belong to no database. The old data stays next to the new data:
+Before aula v1, a new release can need a start with no data. Write two new names: that of the database in the two settings files, and that of the folder in the file of the git + build server. Keep the bucket and the volume `builds`: their files belong to no database. The old data stays next to the new data:
 
 | | The database, in Postgres | The git repositories |
 | --- | --- | --- |
 | Old | `aula-cloud-054` | `/data/repositories-054/` |
 | New | `aula-cloud-055` | `/data/repositories-055/` |
 
-The folder `data` does not change, so its backup continues to work. Write the new name of the database in the command of [the backup](#the-volumes-and-the-backup).
+The folder `data` does not change, so its backup continues to work. Write the new name of the database in the command of [the backup](#make-a-backup).
 
 | To do this | Do this |
 | --- | --- |
-| Start a new release with no data | Stop the old server. Write two new names, and start the new release. |
-| Go back | Stop the new server. Write the two old names, and start the old release. The projects and their videos are there. |
+| Start a new release with no data | Stop the old servers. Write two new names, and start the new release. |
+| Go back | Stop the new servers. Write the two old names, and start the old release. The projects and their videos are there. |
 | Get the videos of an old project | Clone its repository from the old folder, for example `/data/repositories-054/`, with git. It is a normal bare repository. |
 
 ## Restore an archived project
@@ -300,16 +366,16 @@ docker exec postgres psql --username aula --dbname aula-cloud-054 --command \
 
 ## Update to a new version
 
-1. Make [a backup](#the-volumes-and-the-backup) of the database and of the volume `data`.
+1. Make [a backup](#make-a-backup) of the database and of the volume `data`.
 2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). Until aula v1, a release can need [a start with no data](#start-with-no-data).
-3. Compare your settings file with the [`aula-cloud.jsonc`](../../crates/aula-cloud-server/example/aula-cloud.jsonc) of the release. The server does not start with a setting that is missing or that it does not know.
-4. Stop and remove the container. Then start the new version with the command of [the installation](#install-it), and the same volumes:
+3. Compare your settings files with [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc) of the release. A server does not start with a setting that is missing or that it does not know.
+4. Stop and remove the two containers. Then start the new version with the commands of [the installation](#install-it), and the same volumes:
 
    ```bash
-   docker stop aula-cloud
-   docker rm aula-cloud
+   docker stop aula-cloud-bff aula-cloud-git-build
+   docker rm aula-cloud-bff aula-cloud-git-build
    ```
 
 To go back to the old version, put back the backup. If you started the new version with new names, [write the old names](#start-with-no-data) again: you need no backup.
 
-The app does not answer during the change. A build that runs gets the state `stopped`, and its next build starts by itself in the new version.
+With Docker, the app does not answer during the change. A build that runs gets the state `stopped`, and its next build starts by itself in the new version.

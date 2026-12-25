@@ -8,8 +8,8 @@ use std::process::ExitCode;
 use std::{env, fs};
 
 use crate::git::{BRANCH, Git, MAIN};
-use crate::ids::CommitId;
 use crate::read::Refs;
+use aula_cloud_s2s_contract::CommitId;
 
 /// The name of the hook: git starts the program with it.
 pub(crate) const HOOK: &str = "pre-receive";

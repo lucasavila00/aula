@@ -3,7 +3,7 @@
 //
 // `recorded/` has the log, the errors and the warnings of real runs of the build runner (`crates/aula-cloud-build`) with
 // a repository of these ten videos. The commits that fail have a real mistake. The texts of the server itself (the queue,
-// the store, and a stopped, a late and a refused build) are those of `crates/aula-cloud-server/src/`.
+// the store, and a stopped, a late and a refused build) are those of `crates/aula-cloud-bff/src/`.
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import type {
   BranchProps,
@@ -516,7 +516,7 @@ export const buildsHttp = storyHttpOf({
   },
 });
 
-/** The time of a build as the server gives it: `relative_time` of `crates/aula-cloud-server/src/pages/view.rs`. */
+/** The time of a build as the server gives it: `relative_time` of `crates/aula-cloud-bff/src/pages/view.rs`. */
 const ago = (time: string): string => {
   const minutes = Math.floor((window.Date.parse(NOW) - window.Date.parse(time)) / 60_000);
   if (minutes < 1) return "just now";
@@ -816,7 +816,7 @@ const PAGE = 10;
 /** The most warnings with no groups. */
 const FEW = 5;
 /** The warnings of a build as the server gives them first: `shown_warnings` of
- * `crates/aula-cloud-server/src/pages/builds.rs`. */
+ * `crates/aula-cloud-bff/src/pages/builds.rs`. */
 const shownWarnings = (all: readonly Finding[]): BuildProps["warnings"] => {
   const counts = new Map<string, BuildProps["warnings"]["groups"][number]>();
   for (const { video, rule } of all) {
@@ -1002,7 +1002,7 @@ const longLog: Place = {
 /** A push whose build the server lost. */
 const notBuilt = early(inNarration, 0);
 
-/** The level of a line: `level` of `crates/aula-cloud-server/src/log.rs`. */
+/** The level of a line: `level` of `crates/aula-cloud-bff/src/log.rs`. */
 const levelOf = (text: LogLine["text"], failed: boolean): LogLine["level"] => {
   const kind = failed ? "error" : /^[ :\d]*(error|warning)(\[.*?\])?: /.exec(text ?? "")?.[1];
   return kind === "error" || kind === "warning" ? kind : null;

@@ -98,7 +98,7 @@ jobs:
       needs.changes.outputs.lint == 'true' || needs.changes.outputs.web != '') }}
     uses: ./.github/workflows/program.yml
     with:
-      server: ${{ contains(format(' {0} ', needs.changes.outputs.web), ' cloud ') }}
+      servers: ${{ contains(format(' {0} ', needs.changes.outputs.web), ' cloud ') }}
 
   # The aula program for Linux arm64: built, packed, and one test of it.
   arm-programs:
@@ -108,7 +108,7 @@ jobs:
     with:
       systems: '["linux-arm64"]'
 
-  # The Rust tests: `pnpm test rust`. crates/aula-cloud-build and crates/aula-cloud-server start the aula program. The
+  # The Rust tests: `pnpm test rust`. crates/aula-cloud-build and crates/aula-cloud-bff start the aula program. The
   # tests of the commands of the program are in Vitest (the tag `program`). The golden frames need a scene of the
   # engine and a binary of crates/. The job runs also for a change that only `vitest` sees: crates/aula-build and the
   # crates of the cloud run the JavaScript of aula.
@@ -144,7 +144,7 @@ jobs:
           files: program
       - uses: ./.github/actions/ffmpeg
         timeout-minutes: 2
-      # The database and the S3 bucket of the tests of crates/aula-cloud-store and crates/aula-cloud-server.
+      # The database and the S3 bucket of the tests of crates/aula-cloud-store and crates/aula-cloud-bff.
       - run: docker compose up --detach --wait postgres s3
         timeout-minutes: 2
       - run: |
@@ -384,9 +384,9 @@ jobs:
             packages/web-tests/test-results/**/error-context.md
           if-no-files-found: ignore
 
-  # The Docker image of the server of aula-cloud (crates/aula-cloud-server), and the
-  # aula-cloud tests on it, with the voices of the image phonon-native-en: the group `cloud` of
-  # packages/web-tests/groups.ts, one test at a time. The job `program` compiles the server.
+  # The Docker images of aula-cloud (crates/aula-cloud-bff and crates/aula-cloud-git-build), and the
+  # aula-cloud tests on them, with the voices of the image phonon-native-en: the group `cloud` of
+  # packages/web-tests/groups.ts, one test at a time. The job `program` compiles the servers.
   cloud:
     needs: [changes, program]
     if: ${{ !cancelled() && !failure() && contains(format(' {0} ', needs.changes.outputs.web), ' cloud ') }}
@@ -402,16 +402,16 @@ jobs:
         timeout-minutes: 2
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: cloud-server
+          name: cloud-servers
           path: target/x86_64-unknown-linux-musl/release
-      - run: chmod +x target/x86_64-unknown-linux-musl/release/aula-cloud-server
+      - run: chmod +x target/x86_64-unknown-linux-musl/release/aula-cloud-{bff,git-build}
       - uses: ./.github/actions/playwright
         timeout-minutes: 4
         with:
           browsers: chromium
-      - run: node packages/dev-scripts/build-cloud-image.ts
+      - run: node packages/dev-scripts/build-cloud-images.ts
         timeout-minutes: 3
-      # The database and the S3 bucket of the server.
+      # The database and the S3 bucket of the servers.
       - run: docker compose up --detach --wait postgres s3
         timeout-minutes: 2
       # The files of the voices.

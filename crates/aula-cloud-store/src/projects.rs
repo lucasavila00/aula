@@ -8,14 +8,14 @@
 use std::ops::Deref;
 
 use aula_cloud_contract::{DoneBy, Visibility};
-use aula_git_server::{RepositoryId, is_name};
+use aula_cloud_s2s_contract::{RepositoryId, is_name};
 use chrono::{DateTime, Utc};
 use serde::Deserialize as _;
 use serde::de::IntoDeserializer as _;
 use serde::de::value::{Error as WrongVisibility, StrDeserializer};
 use sqlx::error::BoxDynError;
 use sqlx::postgres::{PgTypeInfo, PgValueRef};
-use sqlx::{Decode, Postgres, Result, Type};
+use sqlx::{Decode, PgConnection, Postgres, Result, Type};
 use uuid::Uuid;
 
 use crate::{Failure, Store, iso};
@@ -201,6 +201,20 @@ impl From<VisibilityColumn> for Visibility {
     fn from(column: VisibilityColumn) -> Self {
         column.0
     }
+}
+
+/// Locks the row of the project `id` until the end of the transaction, and gives the project, when it is not archived
+/// now. A publish, a close, a message of a thread and an undo take it, so each one sees what the others wrote.
+pub async fn lock(
+    change: &mut PgConnection,
+    id: &ProjectId,
+) -> Result<Option<Unarchived<Project>>> {
+    // `NO KEY`: a new row that names the project does not wait.
+    let project = projects!(
+        "WHERE projects.id = $1 AND archived_at IS NULL FOR NO KEY UPDATE OF projects",
+        id.key()
+    );
+    Ok(project.fetch_optional(change).await?.map(Unarchived))
 }
 
 impl Store {
