@@ -1,6 +1,6 @@
 # Install aula-cloud with Docker
 
-This page is for the person who runs the server of aula-cloud. An install is one Docker image, one Postgres, one settings file, three environment variables and two volumes.
+This page is for the person who runs the server of aula-cloud. An install is one Docker image, one Postgres, one S3 bucket, one settings file, five environment variables and two volumes.
 
 To try it on your own computer first, with one command, refer to [Test aula-cloud on one computer](compose.md).
 
@@ -12,6 +12,7 @@ To try it on your own computer first, with one command, refer to [Test aula-clou
 | Two host names | One for the app and one for the media, for example `videos.example.com` and `media.example.com`. |
 | A proxy | It has the TLS certificates of the two host names, and sends their requests to the server. |
 | A Postgres | Version 18, for [the database](#postgres). |
+| An S3 bucket | It is for [the files that the viewers load](#the-s3-bucket). |
 | An OIDC issuer | The sign-in of your company, for example Keycloak. |
 | A speech server | It speaks the English voices of Phonon: the image of [`phonon-native-en`](#the-speech-server). Its CPU must have AVX2. |
 
@@ -22,6 +23,7 @@ The server must reach these addresses:
 | The URL of the app | A build downloads its voice files from the app, as a browser does. |
 | The issuer | The sign-in. |
 | Postgres | The database. |
+| The S3 server | The files that the viewers load. |
 | The speech server | The audio of the videos. |
 | `registry.npmjs.org` | The packages of a repository, and the player. |
 | `github.com`, and the hosts to which it redirects a download | The `aula` program of each version. |
@@ -30,14 +32,16 @@ The server must reach these addresses:
 ## Install it
 
 1. Make a client for the app at your issuer. [The OIDC issuer](#the-oidc-issuer) has its settings.
-2. Make the network with `docker network create aula-cloud`, and start [Postgres](#postgres) and the [speech server](#the-speech-server) in it.
+2. Make the network with `docker network create aula-cloud`, and start [Postgres](#postgres), [the S3 server](#the-s3-bucket) and the [speech server](#the-speech-server) in it.
 3. Copy [`aula-cloud.jsonc`](../../crates/aula-cloud-server/example/aula-cloud.jsonc), and change [the settings](#the-settings).
-4. Put the secret of the client in the environment variable `OIDC_CLIENT_SECRET`, the password of Postgres in `DATABASE_PASSWORD`, and your email in `FORCED_ADMIN_EMAIL` ([the levels](#the-levels)).
+4. Put the secret of the client in the environment variable `OIDC_CLIENT_SECRET`, the password of Postgres in `DATABASE_PASSWORD`, the access key of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and your email in `FORCED_ADMIN_EMAIL` ([the levels](#the-levels)).
 5. Start the server. Use the version of [a release](https://github.com/lucasavila00/aula/releases), without its `v`:
 
    ```bash
    docker run --detach --name aula-cloud --restart unless-stopped --stop-timeout 30 \
-     --network aula-cloud --publish 127.0.0.1:8787:8787 --env OIDC_CLIENT_SECRET --env DATABASE_PASSWORD --env FORCED_ADMIN_EMAIL \
+     --network aula-cloud --publish 127.0.0.1:8787:8787 \
+     --env OIDC_CLIENT_SECRET --env DATABASE_PASSWORD --env AWS_ACCESS_KEY_ID --env AWS_SECRET_ACCESS_KEY \
+     --env FORCED_ADMIN_EMAIL \
      --volume ./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro \
      --volume aula-cloud-data:/data --volume aula-cloud-builds:/builds \
      ghcr.io/lucasavila00/aula-cloud:<version>
@@ -131,12 +135,15 @@ The server reads the file one time, when it starts. Each setting is necessary.
 | `database` | The URL of the database in [Postgres](#postgres), with its user and no password, for example `postgres://aula@postgres/aula-cloud-054`. |
 | `repositoriesFolderName` | The name of the folder of the git repositories in `data`, for example `repositories-053`. |
 | `builds` | The folder of the volume `builds` in the container. Keep `/builds`. |
+| `s3.endpoint` | The URL of [the S3 server](#the-s3-bucket), for example `https://s3.eu-central-1.amazonaws.com`. |
+| `s3.region` | The region of the bucket. |
+| `s3.bucket` | The name of the bucket. |
 
 Each limit is a whole number of 1 or more.
 
 `repositoriesFolderName` is one name, with no `/`, and not `..`. The server makes the database and the folder when they do not exist. Change the name of the database and that of the folder together: they belong to [one set of data](#start-with-no-data).
 
-The secrets are not in the file. The server reads them from the environment variables `OIDC_CLIENT_SECRET` and `DATABASE_PASSWORD`, and does not start without them. The server also does not start without `FORCED_ADMIN_EMAIL`. After a change of the secret of the client, each person signs in again, in the web app and in their MCP clients.
+The secrets are not in the file. The server reads them from the environment variables `OIDC_CLIENT_SECRET`, `DATABASE_PASSWORD`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and does not start without them. The server also does not start without `FORCED_ADMIN_EMAIL`. After a change of the secret of the client, each person signs in again, in the web app and in their MCP clients.
 
 ## The two origins and the proxy
 
@@ -184,6 +191,23 @@ docker run --detach --name postgres --restart unless-stopped \
 - You can use a Postgres 18 that you already have. The `sslmode` in the URL of the setting `database` decides the TLS, for example `postgres://aula@db.example.com/aula-cloud-054?sslmode=verify-full`.
 - The user of the URL needs the right to make a database (`CREATEDB`) only when the database does not exist.
 
+## The S3 bucket
+
+The bucket has the files that the viewers load: the files of the videos, the pictures, the players and the copies of the CDN files. Use the bucket of a cloud, or start an S3 server in the network of aula-cloud. This one is [Versity S3 Gateway](https://github.com/versity/versitygw):
+
+```bash
+docker run --detach --name s3 --restart unless-stopped \
+  --network aula-cloud --env ROOT_ACCESS_KEY="$AWS_ACCESS_KEY_ID" --env ROOT_SECRET_KEY="$AWS_SECRET_ACCESS_KEY" \
+  --volume aula-cloud-files:/data --entrypoint sh \
+  versity/versitygw:v1.12.0 -c "mkdir -p /data/aula-cloud && exec versitygw posix /data"
+```
+
+- Its settings are `"endpoint": "http://s3:7070"`, `"region": "us-east-1"` and `"bucket": "aula-cloud"`.
+- The bucket must be there before the server of aula-cloud starts. The command above makes it.
+- Keep the bucket private. Only the server of aula-cloud reads it, and it checks who can watch.
+- The access key must be able to read and write the objects, and to list the bucket: with no `s3:ListBucket`, AWS answers 403 for an object that is not there.
+- The server never deletes an object.
+
 ## The speech server
 
 The speech server is another Docker image, [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en). Start it in the network of aula-cloud:
@@ -214,7 +238,8 @@ The server of aula-cloud starts without a speech server. Then this is what works
 | --- | --- | --- |
 | The volume of Postgres | The database. Nobody can make it again. | With `data`: the two are one backup. |
 | `data` | The git repositories of the projects. Nobody can make them again. | Each day, for example. |
-| `builds` | The sites, the players, the audio and the `aula` programs. A build makes them again. | Not necessary. |
+| The bucket | The files that the viewers load. A build makes them again. | Not necessary. |
+| `builds` | The results of the builds, the speech and the `aula` programs. A build makes them again. | Not necessary. |
 
 The server of aula-cloud runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
 
@@ -248,13 +273,13 @@ docker run --rm --volume aula-cloud-data:/data --volume "$PWD:/backup:ro" \
   alpine tar -xzf /backup/aula-cloud-data.tar.gz -C /data
 ```
 
-### When the volume `builds` is lost
+### When the volume `builds` or the bucket is lost
 
-No video plays until its commit is built again. Turn on **Code mode** in the profile menu, open **Builds**, open the newest build of each version or draft that you want to watch, and click **Retry**.
+No video plays until its commit is built again. If the bucket is lost, make an empty bucket. Turn on **Code mode** in the profile menu, open **Builds**, open the newest build of each version or draft that you want to watch, and click **Retry**.
 
 ## Start with no data
 
-Before aula v1, a new release can need a start with no data. Write two new names, and empty the volume `builds`: its files belong to the old database. The old data stays next to the new data:
+Before aula v1, a new release can need a start with no data. Write two new names, and empty the volume `builds`: its files belong to the old database. Keep the bucket: its files belong to no database. The old data stays next to the new data:
 
 | | The database, in Postgres | The git repositories |
 | --- | --- | --- |
@@ -266,7 +291,7 @@ The folder `data` does not change, so its backup continues to work. Write the ne
 | To do this | Do this |
 | --- | --- |
 | Start a new release with no data | Stop the old server. Write two new names, empty `builds`, and start the new release. |
-| Go back | Stop the new server. Write the two old names, empty `builds`, and start the old release. The projects are there. Then [retry the build](#when-the-volume-builds-is-lost) of each video that you want to watch. |
+| Go back | Stop the new server. Write the two old names, empty `builds`, and start the old release. The projects are there. Then [retry the build](#when-the-volume-builds-or-the-bucket-is-lost) of each video that you want to watch. |
 | Get the videos of an old project | Clone its repository from the old folder, for example `/data/repositories-054/`, with git. It is a normal bare repository. |
 
 To empty `builds` when the server is stopped:

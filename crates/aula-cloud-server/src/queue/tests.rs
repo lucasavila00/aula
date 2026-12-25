@@ -53,7 +53,9 @@ impl Install {
         self.close().await;
         self.server._data_lock.unlock().unwrap();
         let port = self.server.settings.app.root.port().unwrap();
-        let install = (self.fakes.at(""), &self.fakes.install.app, port, self.databases.url("052"));
+        let database = self.databases.url("052");
+        let fakes = &self.fakes.install.app;
+        let install = (self.fakes.at(""), fakes, port, database, &self.bucket.0);
         let mut other = Command::new(env::current_exe().unwrap());
         other.args(["--exact", "queue::tests::a_server_to_stop", "--ignored", "--nocapture"]);
         other.env(INSTALL, serde_json::to_string(&install).unwrap());
@@ -145,11 +147,13 @@ const EXPIRE: &str = "UPDATE builds SET lock_until = '2026-01-01' WHERE state = 
 #[ignore = "other_server starts it"]
 async fn a_server_to_stop() {
     let install = env::var(INSTALL).expect("the test that starts it gives the install");
-    let (folder, fakes, port, database): (PathBuf, Url, u16, Url) =
+    let (folder, fakes, port, database, bucket): (PathBuf, Url, u16, Url, String) =
         serde_json::from_str(&install).unwrap();
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await.unwrap();
     let server =
-        Server::open(settings(&folder, &fakes, 4, "052", port, database), web_app()).await.unwrap();
+        Server::open(settings(&folder, &fakes, 4, "052", port, database, &bucket), web_app())
+            .await
+            .unwrap();
     serve(&server, listener).await.unwrap();
 }
 

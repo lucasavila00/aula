@@ -28,6 +28,7 @@ use crate::projects::ProjectId;
 use crate::records::BuildId;
 use crate::server::Server;
 use crate::session::random;
+use crate::sites::NewSite;
 use crate::steps::{NARRATION, QUEUE, Steps};
 use crate::stored::{BuildResult, End};
 
@@ -173,7 +174,9 @@ async fn run(
         } => None,
     };
     let done = match ended {
-        Some(ended) if !*stop.borrow() => end(&server, &lock, ended, warnings, steps).await,
+        Some((ended, site)) if !*stop.borrow() => {
+            end(&server, &lock, &order.project, ended, site, warnings, steps).await
+        }
         _ => {
             steps.printed = false;
             end_stopped(&server, &lock, Why::Server, warnings, steps).await
@@ -223,16 +226,16 @@ async fn hold(
     }
 }
 
-/// Makes the site and the audio of a build.
+/// Makes the site and the audio of a build: its end, and the rows of its site when it passes.
 async fn work(
     server: &Arc<Server>,
     order: &Order,
     steps: &mut Steps,
     warnings: &mut Vec<Finding>,
     stop: impl Future<Output = ()>,
-) -> End {
-    match timeout(RUNNING, make(server, order, steps, warnings, stop)).await {
-        Ok(Ok(passed)) => passed,
+) -> (End, Option<NewSite>) {
+    let end = match timeout(RUNNING, make(server, order, steps, warnings, stop)).await {
+        Ok(Ok((passed, site))) => return (passed, Some(site)),
         Ok(Err(failure)) => {
             steps.printed = failure.printed;
             match failure.state {
@@ -241,14 +244,17 @@ async fn work(
             }
         }
         Err(_) => end_of("the build stopped: it ran for more than 60 minutes. Retry the build."),
-    }
+    };
+    (end, None)
 }
 
-/// Ends the build of `lock`. With no lock, it writes nothing.
+/// Ends the build of `lock`, with the rows of its site. With no lock, it writes nothing.
 async fn end(
     server: &Server,
     lock: &Lock,
+    project: &ProjectId,
     end: End,
+    site: Option<NewSite>,
     warnings: Vec<Finding>,
     steps: Steps,
 ) -> Result<(), Failure> {
@@ -262,9 +268,12 @@ async fn end(
     if held.fetch_optional(&mut *change).await?.is_none() {
         return Ok(());
     }
+    if let Some(site) = site {
+        site.write(&mut change, project).await?;
+    }
     let step = *steps.shown().borrow();
     let result = keep_end(&server.files, &lock.id, end, warnings, steps)?;
-    end_row(&mut change, lock, &result, step).await?;
+    end_row(&mut change, lock, &result.end, result.warnings.len(), step).await?;
     change.commit().await?;
     tell_end(server, &lock.id, &result);
     Ok(())
@@ -299,8 +308,8 @@ enum Why {
     Server,
 }
 
-/// Ends the build of `lock` as stopped, and puts its next build at the top of the queue. A build with a stored result has
-/// its end already: it gets that one, and no next build. With no lock, it writes nothing.
+/// Ends the build of `lock` as stopped, and puts its next build at the top of the queue. A build with a stored result that
+/// did not pass has its end already: it gets that one, and no next build. With no lock, it writes nothing.
 async fn end_stopped(
     server: &Server,
     lock: &Lock,
@@ -330,9 +339,10 @@ async fn end_stopped(
         return Ok(());
     };
     // A stop of the server is not a fault of the build, so it is not one of its `STALLED` times.
-    let again = (!lost || build.stalled < STALLED)
-        && build.open
-        && server.files.result(&lock.id)?.is_none();
+    // The result of a build that passed can be there with no rows of its site: then the build did not pass.
+    let kept = server.files.result(&lock.id)?;
+    let kept = kept.is_some_and(|kept| !matches!(kept.end, End::Passed { .. }));
+    let again = (!lost || build.stalled < STALLED) && build.open && !kept;
     let n = build.n + 1;
     let next = if again {
         format!("Build {n} of the commit starts by itself.")
@@ -345,8 +355,10 @@ async fn end_stopped(
     };
     let why = format!("the build stopped before it ended: {why}. {next}");
     let step = *steps.shown().borrow();
-    let result = keep_end(&server.files, &lock.id, end_of(why), warnings, steps)?;
-    end_row(&mut change, lock, &result, step).await?;
+    let stopped = end_of(why);
+    let result = keep_end(&server.files, &lock.id, stopped.clone(), warnings, steps)?;
+    let end = if kept { &result.end } else { &stopped };
+    end_row(&mut change, lock, end, result.warnings.len(), step).await?;
     if again {
         let next = BuildId::of(&build.project, &build.commit, n);
         let stalled = build.stalled + i64::from(lost);
@@ -368,22 +380,23 @@ async fn end_stopped(
     Ok(())
 }
 
-/// Writes the end of the build of `lock` in its row, from its stored result. `step` is its last step: `None` keeps the
-/// one of the row.
+/// Writes the end `end` of the build of `lock` in its row, with the number of its warnings. `step` is its last step: `None`
+/// keeps the one of the row.
 async fn end_row(
     change: &mut PgConnection,
     Lock { id, token }: &Lock,
-    result: &BuildResult,
+    end: &End,
+    warnings: usize,
     step: Option<&str>,
 ) -> Result<(), Failure> {
-    let state = state_of(&result.end);
-    let site = match &result.end {
+    let state = state_of(end);
+    let site = match end {
         End::Passed { site, .. } => Some(site),
         End::Failed { .. } | End::Refused { .. } | End::Stopped { .. } => None,
     };
-    let error = result.end.errors().first().map(ToString::to_string);
+    let error = end.errors().first().map(ToString::to_string);
     let error = error.as_deref().and_then(|error| error.lines().next());
-    let warnings = i64::try_from(result.warnings.len())?;
+    let warnings = i64::try_from(warnings)?;
     sqlx::query!(
         "UPDATE builds SET state = $1, site = $2, error = $3, warnings = $4,
            step = CASE $1 WHEN 'passed' THEN NULL ELSE COALESCE($5, step) END,

@@ -1,9 +1,6 @@
 //! The media origin: the sites, their players and their audio. The code of a video runs here, so it
 //! cannot act as the app. `docs/contracts/public-urls.md` has the URLs and who can open each one.
 
-use std::fs::File;
-use std::io::{Seek as _, SeekFrom};
-
 use aula_cloud_contract::{
     CardFilePath, CardPath, KeyFilePath, PlayerPath, SiteFilePath, SitePath, WatchPath,
 };
@@ -15,19 +12,17 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
-use tokio::io::AsyncReadExt as _;
 use tokio_util::io::ReaderStream;
 
 use crate::answer::{Failure, SAME_ORIGIN, text};
+use crate::bucket::{Bucket, Object};
 use crate::embed;
-use crate::files::Files;
 use crate::grants::{self, Access};
-use crate::making::mix_file;
 use crate::pages::WebApp;
 use crate::players;
 use crate::server::Server;
-use crate::stored::Site;
-use crate::strangers::OpenedSite;
+use crate::sites::{self, StoredFile};
+use crate::strangers::OpenedFile;
 
 /// The headers of a file for anyone: a page of another origin can read it.
 pub const OPEN: [(HeaderName, HeaderValue); 2] = [
@@ -66,18 +61,22 @@ pub async fn watch_file(
         return Ok(may_ask_range());
     }
     let (Parts { headers, .. }, _) = request.into_parts();
+    let path = file_of(path);
     let opened = app.server.opens_file(&key, &site, &path).await?;
-    let Some(OpenedSite { site: opened, video }) = opened else { return Ok(not_found()) };
-    if let Some(file) = path.strip_prefix(PLAYER_FOLDER) {
-        return player(&app.server, &headers, &opened.aula, file);
-    }
-    let viewer = Viewer::Stranger { video: &video };
-    let mut answer = in_site(&app.server, &headers, &site, &opened, &path, viewer).await?;
+    let mut answer = match opened {
+        Some(OpenedFile::Player { aula, path }) => {
+            return player(&app.server, &headers, &aula, &path).await;
+        }
+        Some(OpenedFile::Host { video }) => {
+            host_data(&app.server, &site, Viewer::Stranger { video: &video }).await?
+        }
+        Some(OpenedFile::Stored(file)) => {
+            stored(&app.server.bucket, &headers, &path, &file, false).await?
+        }
+        None => return Ok(not_found()),
+    };
     // The player of `/embed/<key>` loads these files, and its origin is opaque. A request has no cookie.
-    // A file that the video does not have gets the answer of a closed one.
-    if answer.status() != StatusCode::NOT_FOUND {
-        put(&mut answer, OPEN);
-    }
+    put(&mut answer, OPEN);
     Ok(answer)
 }
 
@@ -88,7 +87,7 @@ pub async fn player_file(
     request: Request,
     PlayerPath { version, path }: PlayerPath,
 ) -> Result<Response, Failure> {
-    let mut answer = player(&app.server, request.headers(), &version, &path)?;
+    let mut answer = player(&app.server, request.headers(), &version, &path).await?;
     put(&mut answer, OPEN);
     Ok(answer)
 }
@@ -111,7 +110,7 @@ pub async fn site_file(
     SiteFilePath { site, path }: SiteFilePath,
 ) -> Result<Response, Failure> {
     let (Parts { uri, headers, .. }, _) = request.into_parts();
-    if let Some(answer) = player_of(&app.server, &headers, &site, &path)? {
+    if let Some(answer) = player_of(&app.server, &headers, &site, &path).await? {
         return Ok(answer);
     }
     let access = grants::authorize(&app.server, &uri, &headers, &site).await?;
@@ -140,7 +139,7 @@ pub async fn card_file(
         return Ok(may_ask_range());
     }
     let (Parts { headers, .. }, _) = request.into_parts();
-    let mut answer = if let Some(answer) = player_of(&app.server, &headers, &site, &path)? {
+    let mut answer = if let Some(answer) = player_of(&app.server, &headers, &site, &path).await? {
         answer
     } else {
         let access = grants::card(&app.server, &token, &site).await?;
@@ -152,15 +151,15 @@ pub async fn card_file(
 }
 
 /// The file `path` of the site `id`, when it is one of its player. It is the same for each site, so it needs no access.
-fn player_of(
+async fn player_of(
     server: &Server,
     headers: &HeaderMap,
     id: &str,
     path: &str,
 ) -> Result<Option<Response>, Failure> {
     let Some(file) = path.strip_prefix(PLAYER_FOLDER) else { return Ok(None) };
-    Ok(Some(match server.files.site(id)? {
-        Some(site) => player(server, headers, &site.aula, file)?,
+    Ok(Some(match server.aula_of(id).await? {
+        Some(aula) => player(server, headers, &aula, file).await?,
         None => no_site(),
     }))
 }
@@ -175,12 +174,16 @@ async fn with_access(
     denied: &str,
 ) -> Result<Response, Failure> {
     Ok(match access {
-        Access::Open { archived } => match server.files.site(id)? {
-            Some(site) => {
-                in_site(server, headers, id, &site, path, Viewer::Person { archived }).await?
+        Access::Open { archived } if path == HOST_FILE => {
+            host_data(server, id, Viewer::Person { archived }).await?
+        }
+        Access::Open { .. } => {
+            let path = file_of(path.to_owned());
+            match server.site_file(id, &path).await? {
+                Some(file) => stored(&server.bucket, headers, &path, &file, true).await?,
+                None => not_found(),
             }
-            None => no_site(),
-        },
+        }
         Access::Granted(redirect) => redirect,
         Access::Denied => text(StatusCode::FORBIDDEN, denied),
         Access::Unavailable => text(StatusCode::SERVICE_UNAVAILABLE, server.try_again()),
@@ -202,18 +205,24 @@ fn not_found() -> Response {
     text(StatusCode::NOT_FOUND, "not found")
 }
 
+/// The path of the file of a path of a site: that of a folder gives its page.
+fn file_of(path: String) -> String {
+    if path.ends_with('/') { path + INDEX } else { path }
+}
+
 fn no_site() -> Response {
     text(StatusCode::NOT_FOUND, "no video at this link")
 }
 
 /// A file of the player of aula `version`, for anyone.
-fn player(
+async fn player(
     server: &Server,
     headers: &HeaderMap,
     version: &str,
     path: &str,
 ) -> Result<Response, Failure> {
-    let Some(mut answer) = whole(&server.files, headers, &players::key(version, path))? else {
+    let Some(mut answer) = whole(&server.bucket, headers, &players::key(version, path)).await?
+    else {
         return Ok(text(StatusCode::NOT_FOUND, "not found"));
     };
     put(&mut answer, [SAME_ORIGIN]);
@@ -236,49 +245,22 @@ enum Viewer<'a> {
     Person { archived: bool },
 }
 
-/// A file of the site `site`, whose id is `id`, its host data or its audio, for a browser that has access.
-async fn in_site(
-    server: &Server,
+/// The file `path` of a site, or the part of it that the request asks for. `signed`: a person must sign in to get it.
+async fn stored(
+    bucket: &Bucket,
     headers: &HeaderMap,
-    id: &str,
-    site: &Site,
     path: &str,
-    viewer: Viewer<'_>,
+    file: &StoredFile,
+    signed: bool,
 ) -> Result<Response, Failure> {
-    if path == HOST_FILE {
-        return host_data(server, id, viewer).await;
-    }
-    let signed = matches!(viewer, Viewer::Person { .. });
-    let kept = HeaderValue::from_static(aula_cdn::cache_control(path, signed));
-    if let Some(hash) = path.strip_prefix(MIX_FOLDER) {
-        // The build made each scene, picture and sound that its player asks for. The player asks for a sound in
-        // parts.
-        let key = mix_file(hash);
-        let Some(file) = server.files.read(&key)? else {
-            return Ok(text(StatusCode::NOT_FOUND, "aula-cloud has no such file of a video"));
-        };
-        let size = file.metadata()?.len();
-        let mut answer = ranged(headers, &key, size, |first| {
-            let mut file = file;
-            file.seek(SeekFrom::Start(first))?;
-            Ok(file)
-        })?;
-        let kind = HeaderValue::from_static("application/octet-stream");
-        put(&mut answer, [(header::CONTENT_TYPE, kind), SAME_ORIGIN]);
-        if answer.status() != StatusCode::RANGE_NOT_SATISFIABLE {
-            put(&mut answer, [(header::CACHE_CONTROL, kept)]);
-        }
-        return Ok(answer);
-    }
-    let index = if path.ends_with('/') { INDEX } else { "" };
-    let path = format!("{path}{index}");
-    let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, signed));
-    let Some(mut answer) = file(&server.files, headers, site, id, &path)? else {
-        return Ok(text(StatusCode::NOT_FOUND, "not found"));
-    };
+    let mut answer = ranged(bucket, headers, file).await?;
     put(&mut answer, [SAME_ORIGIN]);
     if answer.status() != StatusCode::RANGE_NOT_SATISFIABLE {
+        let kept = HeaderValue::from_static(aula_cdn::cache_control(path, signed));
         put(&mut answer, [(header::CACHE_CONTROL, kept)]);
+    }
+    if answer.status() != StatusCode::NOT_MODIFIED {
+        put(&mut answer, [(header::CONTENT_TYPE, HeaderValue::from_str(&file.kind)?)]);
     }
     Ok(answer)
 }
@@ -286,15 +268,18 @@ async fn in_site(
 /// `aula-host.json`: what the player needs of its host. For a stranger, it has only the one video. The page
 /// takes a comment only of a signed-in person, and only while the project is not archived.
 async fn host_data(server: &Server, id: &str, viewer: Viewer<'_>) -> Result<Response, Failure> {
-    let Some(said) = server.said_in(id).await? else {
-        return Ok(text(StatusCode::NOT_FOUND, "this site has no passed narration"));
-    };
     let (only, comment) = match viewer {
         Viewer::Stranger { video } => (Some(video), false),
         Viewer::Person { archived } => (None, !archived),
     };
-    let audio = said.audio.into_iter().filter(|(video, _)| only.is_none_or(|only| video == only));
-    let videos = audio.map(|(video, audio)| (video, audio.mix.player)).collect();
+    let videos = sqlx::query!(
+        "SELECT video, player FROM site_videos WHERE site = $1 AND ($2::TEXT IS NULL OR video = $2)",
+        id,
+        only,
+    )
+    .fetch_all(&server.database)
+    .await?;
+    let videos = videos.into_iter().map(|row| (row.video, row.player)).collect();
     let data = HostData {
         app: server.settings.app.url.clone(),
         prebuilt: PrebuiltSite { videos, mix_folder: MIX_FOLDER.to_owned() },
@@ -319,57 +304,45 @@ pub fn put(answer: &mut Response, headers: impl IntoIterator<Item = (HeaderName,
     }
 }
 
-/// The answer of the file `key` of the store, or `None` when there is none.
-pub fn whole(files: &Files, request: &HeaderMap, key: &str) -> Result<Option<Response>, Failure> {
-    let Some(file) = files.read(key)? else { return Ok(None) };
-    let size = file.metadata()?.len();
-    Ok(Some(match known(request, key)? {
-        Tag::Known(answer) => answer,
-        Tag::New(tag) => {
-            let mut answer = body(file, size);
-            answer.headers_mut().insert(header::ETAG, tag);
-            answer
-        }
-    }))
-}
-
-/// The answer of the file `path` of a site, or of the part of it that the request asks for.
-fn file(
-    files: &Files,
+/// The answer of the object `key` of the bucket, or `None` when there is none.
+pub async fn whole(
+    bucket: &Bucket,
     request: &HeaderMap,
-    site: &Site,
-    id: &str,
-    path: &str,
+    key: &str,
 ) -> Result<Option<Response>, Failure> {
-    let Some(place) = site.files.get(path) else { return Ok(None) };
-    let name = format!("{id}:{path}");
-    let mut answer = ranged(request, &name, place.size, |first| Ok(place.open(files, id, first)?))?;
-    if answer.status() != StatusCode::NOT_MODIFIED {
-        put(&mut answer, [(header::CONTENT_TYPE, HeaderValue::from_str(&place.kind)?)]);
-    }
+    let tag = match known(request, key)? {
+        Tag::Known(answer) => return Ok(Some(answer)),
+        Tag::New(tag) => tag,
+    };
+    let Some(object) = bucket.get(key, None).await? else { return Ok(None) };
+    let mut answer = body(object);
+    put(&mut answer, [(header::ETAG, tag)]);
     Ok(Some(answer))
 }
 
-/// The answer of the file `name` of `size` bytes, or of the part of it that the request asks for. `open` gives the file
-/// from a byte on.
-fn ranged(
+/// The answer of `file`, or of the part of it that the request asks for.
+async fn ranged(
+    bucket: &Bucket,
     request: &HeaderMap,
-    name: &str,
-    size: u64,
-    open: impl FnOnce(u64) -> Result<File, Failure>,
+    file: &StoredFile,
 ) -> Result<Response, Failure> {
-    let tag = match known(request, name)? {
+    let StoredFile { hash, size, .. } = file;
+    let tag = match known(request, hash)? {
         Tag::Known(answer) => return Ok(answer),
         Tag::New(tag) => tag,
     };
+    let object = async |range| {
+        let object = bucket.get(&sites::key(hash), range).await?;
+        object.ok_or_else(|| Failure::from(format!("the bucket has no file {hash}")))
+    };
     let asked = request.get(header::RANGE).and_then(|range| range.to_str().ok());
-    let mut answer = match range(asked, size) {
-        Range::Whole => body(open(0)?, size),
+    let mut answer = match range(asked, *size) {
+        Range::Whole => body(object(None).await?),
         Range::Part { first, last } => {
-            let mut answer = body(open(first)?, last - first + 1);
+            let mut answer = body(object(Some((first, last))).await?);
             *answer.status_mut() = StatusCode::PARTIAL_CONTENT;
             let part = HeaderValue::from_str(&format!("bytes {first}-{last}/{size}"))?;
-            answer.headers_mut().insert(header::CONTENT_RANGE, part);
+            put(&mut answer, [(header::CONTENT_RANGE, part)]);
             answer
         }
         Range::None => {
@@ -382,11 +355,10 @@ fn ranged(
     Ok(answer)
 }
 
-/// The next `size` bytes of `file` as an answer.
-fn body(file: File, size: u64) -> Response {
-    let bytes = tokio::fs::File::from_std(file).take(size);
-    let mut answer = Body::from_stream(ReaderStream::new(bytes)).into_response();
-    answer.headers_mut().insert(header::CONTENT_LENGTH, HeaderValue::from(size));
+/// The bytes of `object` as an answer: a stream.
+fn body(Object { size, body }: Object) -> Response {
+    let mut answer = Body::from_stream(ReaderStream::new(body.into_async_read())).into_response();
+    put(&mut answer, [(header::CONTENT_LENGTH, HeaderValue::from(size))]);
     answer
 }
 
@@ -397,7 +369,7 @@ enum Tag {
     New(HeaderValue),
 }
 
-/// The ETag of the file with the name `name`. A name of the store never gets other bytes.
+/// The ETag of the file with the name `name`. A name never gets other bytes.
 fn known(request: &HeaderMap, name: &str) -> Result<Tag, Failure> {
     let name = utf8_percent_encode(name, QUOTED).to_string();
     let tag = format!("\"{name}\"");

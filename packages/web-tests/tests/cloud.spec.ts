@@ -507,7 +507,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   const local = installed.state;
   const { url: hostedUrl, sha256: hostedSha256, name: hostedName } = weightsOfFixtures();
   await step("the install starts with no hosted file", async () => {
-    expect(await local.hasFile(`cdn/${keyOfHostedUrl(hostedUrl)}`)).toBe(false);
+    expect(local.hasObject(`cdn/${keyOfHostedUrl(hostedUrl)}`)).toBe(false);
     expect(cloud.host.requests).toEqual([]);
   });
   // The server starts while the test publishes the packed aula and CLI on the fake npm registry and
@@ -945,10 +945,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(new Set(firstHosted).size, firstHosted.join("\n")).toBe(firstHosted.length);
       expect(firstHosted).toContain(new URL(hostedUrl).pathname);
       for (const path of firstHosted)
-        expect(await local.hasFile(`cdn/${path.slice(1 + CDN_FOLDER.length)}`), path).toBe(true);
+        expect(local.hasObject(`cdn/${path.slice(1 + CDN_FOLDER.length)}`), path).toBe(true);
       // The player of this aula is stored, from npm.
       expect(askedPlayer(VERSION)).toBe(1);
-      expect(await local.hasFile(`npm/${VERSION}.json`)).toBe(true);
+      expect(local.hasObject(`npm/${VERSION}.json`)).toBe(true);
       // The result of a build is at its build id, and no route writes a running/ object.
       expect(await local.hasFile(`builds/${financeId}@${base}/1.json`)).toBe(true);
       expect(await local.hasFile(`running/${financeId}/${base}.json`)).toBe(false);
@@ -1199,7 +1199,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       `aula-${BAD_PROGRAM}-linux-x64.tar.gz of the release of aula ${BAD_PROGRAM} does not have its SHA-256`,
     );
     expect(badProgram).not.toContain(`${APP}/r/`);
-    expect(await local.hasFile("npm/99.0.0.json")).toBe(false);
+    expect(local.hasObject("npm/99.0.0.json")).toBe(false);
     const badVersion = await listed("finance", "bad-version");
     expect(badVersion).toContain("the version of the installed @beff/aula-cli is not x.y.z");
     expect(badVersion).toMatch(/\) at npm ci\n/);
@@ -1221,7 +1221,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // its player: they have the same aula.
     for (const path of firstHosted) expect(asked(path), path).toBe(1);
     expect(askedPlayer(VERSION)).toBe(1);
-    expect(await local.hasFile(`npm/${VERSION}.json`)).toBe(true);
+    expect(local.hasObject(`npm/${VERSION}.json`)).toBe(true);
   });
 
   await step("the builds list has the passed and failed states, and a failed build names its step", async () => {
@@ -1359,7 +1359,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(pageRequests.filter((url) => url.endsWith(`/${hostedName}`))).toEqual([]);
     // The video plays with no request to aula's host.
     expect(cloud.host.requests.length).toBe(hostRequests);
-    // The built site serves a Range request of a file of its tar and a 404 for a missing path.
+    // The built site serves a Range request of a file and a 404 for a missing path.
     const id = /\/s\/([a-z2-7]+)\//.exec(frame)?.[1] ?? "";
     expect(id).not.toBe("");
     site = id;
@@ -1634,7 +1634,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         404,
         `this app cannot get this CDN file: ${cloud.host.url}/${CDN_FOLDER}${wrong} does not have its SHA-256\n`,
       ]);
-      expect(await local.hasFile(`cdn/${wrong}`)).toBe(false);
+      expect(local.hasObject(`cdn/${wrong}`)).toBe(false);
       // The token has no end of its own. A changed token and a token of another site get 403.
       const [payload = "", signature = ""] = token.split(".");
       const changed = `${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
@@ -2036,7 +2036,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const bobVideo = draftVideos.getByRole("listitem").filter({ hasText: "Two Columns by Bob" }).first();
     const bobWatch = bobVideo.getByRole("link", { name: "Watch Two Columns by Bob", exact: true });
     await expect(bobWatch).toHaveAttribute("href", bobLink);
-    await expect(bobWatch.locator("img")).toHaveAttribute("src", /^\/stills\/finance\/two-columns-[0-9a-f]{8}\.png$/);
+    await expect(bobWatch.locator("img")).toHaveAttribute("src", /^\/stills\/finance\/[0-9a-f]{64}$/);
     const bobChapters = bobVideo.getByRole("button", { name: /^\d+ chapters?$/ });
     if ((await bobChapters.getAttribute("aria-expanded")) !== "true") await bobChapters.click();
     // A link of a chapter has its place, and the page of the video takes it out of the address bar.
@@ -3054,7 +3054,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const thumb = finance.getByRole("link", { name: videoCard("Two Columns") }).locator("img");
     await expect(thumb).toBeVisible();
     expect(await thumb.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
-    // The name of a picture has the hash of its bytes, so the browser keeps it. It needs a session.
+    // The name of a picture is the hash of its bytes, so the browser keeps it. It needs a session.
     const still = (await thumb.getAttribute("src")) ?? "";
     const picture = await readStill(still, `aula-session=${session}`);
     expect(picture.status).toBe(200);
@@ -3062,11 +3062,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(picture.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
     const stillHash = createHash("sha256")
       .update(new Uint8Array(await picture.arrayBuffer()))
-      .digest("hex")
-      .slice(0, 8);
-    expect(still).toBe(`/stills/finance/two-columns-${stillHash}.png`);
-    const wrongHash = stillHash === "00000000" ? "11111111" : "00000000";
-    expect((await readStill(still.replace(stillHash, wrongHash), `aula-session=${session}`)).status).toBe(404);
+      .digest("hex");
+    expect(still).toBe(`/stills/finance/${stillHash}`);
+    expect((await readStill(still.replace(stillHash, "0".repeat(64)), `aula-session=${session}`)).status).toBe(404);
     expect((await readStill(still, "")).status).toBe(302);
 
     // The tab Settings changes the name of the project. Its address stays.

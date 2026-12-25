@@ -410,16 +410,14 @@ async fn over_limit(
     ))))
 }
 
-/// Stops each build that passed and whose files are gone (a lost volume `builds`). Call it before the server takes a
+/// Stops each build that passed and whose result is gone (a lost volume `builds`). Call it before the server takes a
 /// push.
 pub async fn stop_without_files(server: &Server) -> Result<(), Failure> {
-    let passed = sqlx::query!(
-        r#"SELECT id AS "id: BuildId", site AS "site!" FROM builds WHERE state = 'passed'"#
-    )
-    .fetch_all(&server.database)
-    .await?;
+    let passed = sqlx::query!(r#"SELECT id AS "id: BuildId" FROM builds WHERE state = 'passed'"#)
+        .fetch_all(&server.database)
+        .await?;
     for build in passed {
-        if server.files.has_build(&build.id, &build.site) {
+        if server.files.has_result(&build.id) {
             continue;
         }
         sqlx::query!(

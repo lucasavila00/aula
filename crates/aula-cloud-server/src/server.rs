@@ -18,6 +18,7 @@ use sqlx::PgPool;
 use tokio::sync::{Mutex, Notify, watch};
 
 use crate::answer::{Failure, text};
+use crate::bucket::Bucket;
 use crate::files::Files;
 use crate::issuer::Discovery;
 use crate::pages::WebApp;
@@ -30,7 +31,10 @@ use crate::{builds, database, web_app};
 pub struct Server {
     pub settings: Settings,
     pub database: PgPool,
+    /// The files that the builds keep for themselves.
     pub files: Files,
+    /// The files that the viewers load.
+    pub bucket: Bucket,
     /// The git repositories of the projects.
     pub repositories: Repositories,
     /// The network.
@@ -62,12 +66,13 @@ const MEMORY: u64 = 4 << 30;
 const TIME: Duration = Duration::from_secs(15 * 60);
 
 impl Server {
-    /// The server of `settings`, and its folders. The builds whose files are gone are stopped. `queue::start` starts
+    /// The server of `settings`, and its folders. The builds whose results are gone are stopped. `queue::start` starts
     /// its builds.
     pub async fn open(settings: Settings, web_app: web_app::WebApp) -> Result<Arc<Self>, Failure> {
         fs::create_dir_all(&settings.data)?;
         let data_lock = lock(&settings.data)?;
         let database = database::open(&settings.database, &settings.database_password).await?;
+        let bucket = Bucket::open(&settings.s3, &settings.s3_key).await?;
         let files = Files::open(&settings.builds)?;
         fs::create_dir_all(&settings.repositories)?;
         let repositories = Repositories::open(&settings.repositories, settings.app.root.clone())?;
@@ -88,6 +93,7 @@ impl Server {
             settings,
             database,
             files,
+            bucket,
             repositories,
             http,
             discovery: Discovery::default(),

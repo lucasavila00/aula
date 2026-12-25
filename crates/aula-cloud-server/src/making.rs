@@ -1,5 +1,5 @@
-//! Makes a build: the site with the build runner (`crates/aula-cloud-build`), what the store keeps of
-//! it, and its audio.
+//! Makes a build: the site with the build runner (`crates/aula-cloud-build`), its audio, and the files of the two in the
+//! bucket.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -8,13 +8,13 @@ use std::time::Duration;
 use std::{fs, io};
 
 use aula_cloud_build::{Commit, Event, Failure, Say, Site, Work, build, mix};
-use aula_contract::{BuildBuilt, BuildVideo, Finding, MIX_FOLDER, MissingSpeech, SPEECH_FOLDER};
+use aula_contract::{BuildBuilt, BuildVideo, Finding, MissingSpeech, SPEECH_FOLDER};
 use aula_diagnostic::plural;
-use sha2::{Digest as _, Sha256};
 
 use crate::builds::Order;
 use crate::files::Files;
 use crate::server::Server;
+use crate::sites::NewSite;
 use crate::steps::{NARRATION, Steps};
 use crate::stored::{Audio, End, Said};
 use crate::{players, sites, speech, starts};
@@ -22,7 +22,8 @@ use crate::{players, sites, speech, starts};
 /// The time between two looks at the speech that `aula narrate` made.
 const KEEP: Duration = Duration::from_secs(1);
 
-/// Makes the build of `order`. Everything that its players ask for is in the store when it passes.
+/// Makes the build of `order`: its end, and the rows of its site. Everything that its players ask for is in the bucket
+/// then.
 /// `warnings` gets the warnings of its check. The queue can drop it at any moment: its programs end, and it waits for no
 /// file step. When `stop` ends, the narration starts no other sentence.
 pub async fn make(
@@ -31,7 +32,7 @@ pub async fn make(
     steps: &mut Steps,
     warnings: &mut Vec<Finding>,
     stop: impl Future<Output = ()>,
-) -> Result<End, Failure> {
+) -> Result<(End, NewSite), Failure> {
     let work = Work::new(server.files.work()?)?;
     let git = server.repositories.command(order.project.repository());
     let git =
@@ -63,16 +64,9 @@ pub async fn make(
     players::store(server, &site.metadata.aula, &mut |line| steps.log.line(line))
         .await
         .map_err(|failure| failure.within("the player"))?;
-    let id = sites::id(order.id().key());
-    {
-        let (files, id) = (server.files.clone(), id.clone());
-        let (folder, metadata) = (site.folder.clone(), site.metadata.clone());
-        let stills = format!("stills/{}", order.project.key());
-        let kept = work.blocking(move || store(&files, &id, &folder, metadata, &stills));
-        for line in kept.await? {
-            steps.log.line(&line);
-        }
-    }
+    let (folder, metadata) = (site.folder.clone(), site.metadata.clone());
+    let folders = sites::send_folders(server, &work, folder, metadata).await?;
+    steps.log.line(&folders.line);
 
     steps.next(NARRATION);
     let count = speech.len();
@@ -99,58 +93,22 @@ pub async fn make(
     };
     let mixed =
         mix(&server.install, &site, stored, &mut |line| steps.log.line(line)).await.result?;
-    let (files, metadata) = (server.files.clone(), site.metadata);
-    let said = work.blocking(move || {
-        starts::check(&metadata.snapshot, &mixed)?;
-        for name in mixed.videos.values().flat_map(|mix| &mix.files) {
-            files.write(&mix_file(name), &fs::read(mixed.folder.join(name))?)?;
-        }
-        let mut mixes = mixed.videos;
-        let audio = metadata.videos.iter().filter_map(|BuildVideo { id, narrator, .. }| {
-            let audio = Audio { narrator: narrator.clone(), mix: mixes.remove(id)? };
-            Some((id.clone(), audio))
-        });
-        let audio = audio.collect();
-        let videos = metadata.videos.into_iter().map(|video| video.id).collect();
-        Ok((videos, Said { audio, snapshot: metadata.snapshot }))
+    starts::check(&site.metadata.snapshot, &mixed)?;
+    let BuildBuilt { videos, snapshot, .. } = site.metadata.clone();
+    let audio = videos.iter().filter_map(|BuildVideo { id, narrator, .. }| {
+        let starts = mixed.videos.get(id)?.starts.clone();
+        Some((id.clone(), Audio { narrator: narrator.clone(), starts }))
     });
-    let (videos, said) = said.await?;
-    Ok(End::Passed { site: id, videos, said })
+    let said = Said { audio: audio.collect(), snapshot };
+    let videos = videos.into_iter().map(|video| video.id).collect();
+    let id = sites::id(order.id().key());
+    let new = sites::send_mix(server, &work, id.clone(), folders, site.metadata, mixed).await?;
+    Ok((End::Passed { site: id, videos, said }, new))
 }
 
 /// The key of the speech `name` of a sentence.
 pub fn speech_file(name: &str) -> String {
     format!("{SPEECH_FOLDER}{name}")
-}
-
-/// The key of the file `name` of `aula mix`.
-pub fn mix_file(name: &str) -> String {
-    format!("{MIX_FOLDER}{name}")
-}
-
-/// Keeps the pictures and the site of a build. It gives the lines of the log, and blocks its thread.
-fn store(
-    files: &Files,
-    id: &str,
-    folder: &Path,
-    mut metadata: BuildBuilt,
-    stills: &str,
-) -> Result<[String; 2], Failure> {
-    let (mut count, mut bytes) = (0, 0);
-    for video in &mut metadata.videos {
-        // `build` refuses a site that has a video with no thumbnail.
-        let Some(thumbnail) = &mut video.thumbnail else { continue };
-        let png = fs::read(&*thumbnail)?;
-        let hash = format!("{:x}", Sha256::digest(&png));
-        let name = format!("{}-{}.png", video.id, &hash[..8]);
-        files.write(&format!("{stills}/{name}"), &png)?;
-        *thumbnail = name;
-        count += 1;
-        bytes += png.len() as u64;
-    }
-    let thumbnails =
-        format!("the thumbnails: {}, {}", plural(count, "file", "files"), size_text(bytes));
-    Ok([thumbnails, sites::store(files, id, folder, metadata)?])
 }
 
 /// A size as people read it: `640 kB`, `12.3 MB`.

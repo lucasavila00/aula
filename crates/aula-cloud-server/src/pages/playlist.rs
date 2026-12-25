@@ -143,7 +143,7 @@ pub async fn shown_build(
     let at = commit.or_else(|| project.refs.main());
     let at = at.ok_or_else(|| missing(format!("{} has no published video", project.address)))?;
     let builds = view.server.builds_of(&project.id, at.as_str()).await?;
-    let passed = view.server.passed(current(&builds))?;
+    let passed = view.server.passed(current(&builds)).await?;
     passed.ok_or_else(|| missing("this version has no build yet"))
 }
 
