@@ -307,8 +307,8 @@ impl Install {
 
     /// Each row of the activity of a draft or a build: the person, the platform and the kind.
     pub async fn activity(&self) -> Vec<(String, String, String)> {
-        let rows = "SELECT person, platform, action ->> 'kind' FROM activity
-                    WHERE action ->> 'kind' <> 'projectCreated' ORDER BY id";
+        let rows = "SELECT person, platform, action::JSON ->> 'kind' FROM activity
+                    WHERE action::JSON ->> 'kind' <> 'projectCreated' ORDER BY id";
         sqlx::query_as(rows).fetch_all(&self.server.database).await.unwrap()
     }
 
