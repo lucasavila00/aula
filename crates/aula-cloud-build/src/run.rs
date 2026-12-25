@@ -430,7 +430,7 @@ mod tests {
         let mixed = |name: &str, voice: &str| {
             let mix = json!({ "videos": { "one": {
                 "files": [name],
-                "starts": { "nova": { "chapters": [], "sentences": [], "end": 1 } },
+                "starts": { "nova": { "chapters": [], "paragraphs": [], "end": 1 } },
                 "player": null,
             } } });
             fs::write(out.join(MIX_FILE), mix.to_string()).unwrap();

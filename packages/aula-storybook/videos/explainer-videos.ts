@@ -1,4 +1,4 @@
-import { AulaSeries, AulaThumbnail, m, say } from "@beff/aula";
+import { AulaPlaylist, AulaThumbnail, m, say } from "@beff/aula";
 import { kit, theme } from "example-kit";
 
 import bankFunding from "fixture-videos/bank-funding-and-solvency";
@@ -220,7 +220,7 @@ const seesaw = () =>
 
 /** The three playlists of the project "Explainer videos" (data.ts). */
 export const explainerVideos = [
-  AulaSeries({
+  AulaPlaylist({
     id: "how-banks-work",
     title: "How banks work",
     theme,
@@ -239,7 +239,7 @@ export const explainerVideos = [
       storyVideo({ id: "central-bank", title: say`What a Central Bank Does`, chapters: 4, picture: centralBank }),
     ],
   }),
-  AulaSeries({
+  AulaPlaylist({
     id: "reading-the-numbers",
     title: "Reading the numbers",
     theme: m.mergeTheme(theme, { picture: { background: "#14283F" } }),
@@ -249,7 +249,7 @@ export const explainerVideos = [
       storyVideo({ id: "three-statements", title: say`The Three Statements`, chapters: 3, picture: statements }),
     ],
   }),
-  AulaSeries({
+  AulaPlaylist({
     id: "markets",
     title: "Markets",
     theme,

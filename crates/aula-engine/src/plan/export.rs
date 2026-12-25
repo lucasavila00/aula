@@ -32,7 +32,7 @@ pub(crate) fn export_format(height: Option<u32>, fps: Option<u32>) -> VideoForma
 
 /// The ISO 639-2 code of `language`, for the subtitle track of an MP4: `en` is `eng`.
 fn subtitle_language(language: NarrationLanguage) -> String {
-    aula_site::catalog::NarrationLanguage::from(language).info().subtitle.to_string()
+    aula_site::catalog::info(language.into()).subtitle.to_string()
 }
 
 /// The error of an output path that is not an MP4 file (`wrong-argument`).

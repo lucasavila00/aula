@@ -122,7 +122,7 @@ test("each setting has one key on every site of the origin, and a page of anothe
       .toSorted(),
   );
   expect(origin.getItem("aula.speed")).toBe('{"speed":1.5}');
-  expect(readSettings(origin, pageVoices("pt-br"))).toEqual({ ...picked, narrator: VIDEO });
+  expect(readSettings(origin, pageVoices("pt-BR"))).toEqual({ ...picked, narrator: VIDEO });
   expect(readSettings(origin, pageVoices("en")).narrator).toEqual(picked.narrator);
   // The reset removes the key.
   keepChoice(origin, "speed", VIDEO);
@@ -285,7 +285,7 @@ test("the video's value comes from the theme of the video: its narrator, its cap
     mix: MIX,
     mode: "light",
   });
-  expect(videoValues(null, "light", CATALOG, null, "pt-br").narrator).toBe("aula/dora-pt");
+  expect(videoValues(null, "light", CATALOG, null, "pt-BR").narrator).toBe("aula/dora-pt");
   expect(videoValues(null, "light", CATALOG, null, "es").narrator).toBe("aula/dora-es");
   const slow = { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 };
   const theme = {

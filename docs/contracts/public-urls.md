@@ -10,7 +10,7 @@ People share the links of aula-cloud, and pages embed them. Each URL in this doc
 | `<address>`      | An address of a project ([Addresses](#addresses)).                                                         | `finance`                                     |
 | `<commit>`       | A commit id: 40 lowercase hexadecimal characters.                                                          | `3f2a…`                                       |
 | `<video>`        | The id of a video (`BuildVideo.id`, `docs/contracts/build-play.md`).                                       | `first-week`                                  |
-| `<playlist>`     | The id of a series of the site (`BuildSeries.id`, `docs/contracts/build-play.md`).                        | `money`                                       |
+| `<playlist>`     | The id of a playlist of the site (`BuildPlaylist.id`, `docs/contracts/build-play.md`).                        | `money`                                       |
 | `<site id>`      | The id of the site of a build (`docs/contracts/stored-data.md`).                                           | `k3j…`                                        |
 | `<path>`         | A path in a site, from its root.                                                                           | `first-week/`                                 |
 | `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters.                               | `0a7f…`                                       |
@@ -90,14 +90,14 @@ The `*` of each `allow` is necessary: with no `*`, a permission is only for the 
 
 ### The place in a link: `?at=`
 
-A link from one page of the app to a video can have the place where the video starts. It is only for the navigation in the app, not for a person to share ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)).
+A link from one page of the app to a video can have the place where the video starts. It is only for the navigation in the app, not for a person to share ([ADR 57](../adr/57-a-link-has-a-paragraph-not-a-time.md)).
 
 | Query | Where the video starts, paused |
 | --- | --- |
-| `?at=<chapter>.<number>` | At this sentence |
+| `?at=<chapter>.<number>` | At this paragraph |
 | `?at=<chapter>` | At the start of this chapter |
 
-`<chapter>` is the id of a chapter, and `<number>` is the number of a sentence in it. The first sentence is 1. For example, `/r/finance/first-week/?at=loans.2` starts at the second sentence of the chapter `loans`.
+`<chapter>` is the id of a chapter, and `<number>` is the number of a paragraph in it. The first paragraph is 1. For example, `/r/finance/first-week/?at=loans.2` starts at the second paragraph of the chapter `loans`.
 
 - The page gives the place to the frame of the player and removes `at` from the address bar at once. A reload starts the video at its start.
 - A video that does not have the place starts at its start.

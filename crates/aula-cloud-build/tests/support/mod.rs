@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use aula_cloud_build::{Commit, Event, Install, Limits, Report, Site, Work, build};
+use aula_contract::NarrationLanguage;
 use axum::Router;
 use axum::extract::State;
 use axum::http::{Method, StatusCode, Uri};
@@ -177,7 +178,7 @@ impl Server {
             registry: url("/registry/"),
             programs,
             app: url("/"),
-            language: "en".to_owned(),
+            language: NarrationLanguage::En,
             limits: Limits { memory: 2 << 30, time: Duration::from_secs(60) },
         };
         let mut server = Self { temp, install, shared, files: repository(Some(&app)) };

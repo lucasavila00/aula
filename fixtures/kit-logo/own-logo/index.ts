@@ -7,7 +7,7 @@ export default AulaVideo({
   music: false,
   title: say`Our Own Logo`,
   // The project replaces the logo of the kit with its own file, imported in this file. The other
-  // fields of the theme come from the series.
+  // fields of the theme come from the playlist.
   theme: { picture: { card: makeCard({ logo }) } },
   storyboard: `An example of a project that replaces a file of a kit (#922): \`makeCard({ logo })\`, with \`import logo from "./brand/logo.svg"\`, gives the kit \`logo-kit\` the logo of this project.`,
   thumbnail: () => import("./thumbnail.ts"),

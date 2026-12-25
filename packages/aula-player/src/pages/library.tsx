@@ -3,7 +3,7 @@
 // its description and "Play", then the numbered list of its videos). They
 // are routes of the app, as the article is: the player is hidden there (`main` has `data-view="list"`),
 // and no video builds until the viewer picks one. What a path shows comes from the list of the site
-// (`shownAt` of src/library.ts), because a playlist (a series of the site) and a video share the one
+// (`shownAt` of src/library.ts), because a playlist and a video share the one
 // namespace of `<site>/<id>/`.
 //
 // The head, the box and the rows are the components of aula-ui (#2155): the same look as the web app
@@ -18,8 +18,8 @@ import { useMatches, useNavigate, useRouter } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { useRef, useState } from "react";
 
-import type { Listing, Series, Video } from "aula-engine";
-import { Playlist, Thumbnail, type PlaylistSeries, type PlaylistStrings } from "aula-ui/playlist";
+import type { Listing, Playlist, Video } from "aula-engine";
+import { type PlaylistRow, Playlists, type PlaylistStrings, Thumbnail } from "aula-ui/playlist";
 import { ListHead, PlaylistPage, type PlaylistPageVideo } from "aula-ui/playlist-page";
 
 import { listedVideos, type Shown, shownAt } from "../library.ts";
@@ -44,8 +44,8 @@ function playlistStrings(strings: UiStrings): PlaylistStrings {
     (value: number): string =>
       counted(strings, forms, value);
   return {
-    previousVideos: (series) => fill(strings.library.previousVideos, { series }),
-    moreVideos: (series) => fill(strings.library.moreVideos, { series }),
+    previousVideos: (playlist) => fill(strings.library.previousVideos, { playlist }),
+    moreVideos: (playlist) => fill(strings.library.moreVideos, { playlist }),
     videosCount: count(strings.library.videosCount),
     chaptersCount: count(strings.library.chaptersCount),
   };
@@ -60,10 +60,10 @@ const playlistVideo = (video: Video, href: (video: string) => string): PlaylistP
   href: href(video.id),
 });
 
-/** The series of the list as the shared playlist takes them, with the link of each series and
+/** The playlists of the list as the shared component takes them, with the link of each playlist and
  * video. */
-function playlistSeries(series: readonly Series[], href: (video: string) => string): PlaylistSeries[] {
-  return series.map((one) => ({
+function playlistRows(playlists: readonly Playlist[], href: (video: string) => string): PlaylistRow[] {
+  return playlists.map((one) => ({
     id: one.id,
     title: one.title,
     href: href(one.id),
@@ -182,7 +182,7 @@ function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listin
         description={listing.description}
         stacked
         counts={[
-          counted(shell.strings, library.playlistsCount, listing.series.length),
+          counted(shell.strings, library.playlistsCount, listing.playlists.length),
           counted(shell.strings, library.videosCount, videos.length),
         ]}
         video={videos[0] == null ? null : playlistVideo(videos[0], href)}
@@ -192,14 +192,14 @@ function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listin
         }}
       />
       <LayerCard>
-        <Playlist
-          series={playlistSeries(listing.series, href)}
+        <Playlists
+          playlists={playlistRows(listing.playlists, href)}
           strings={playlistStrings(shell.strings)}
           onPlay={(video) => {
             shell.playback.choose(video.id);
           }}
-          onSeries={(series) => {
-            void navigate({ to: "/$video/", params: { video: series.id } });
+          onPlaylist={(playlist) => {
+            void navigate({ to: "/$video/", params: { video: playlist.id } });
           }}
           renderThumbnail={(video, className) => (
             <PaintedThumbnail shell={shell} video={video.id} className={className} />
@@ -212,14 +212,14 @@ function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listin
 
 /** The page of a playlist: the link up to all videos (none when the root is the playlist), its title,
  * its counts, its description and "Play", then the numbered list of its videos. */
-function SeriesPage({
+function PageOfPlaylist({
   shell,
   listing,
-  series,
+  playlist,
 }: {
   shell: Pick<Shell, ListPageShell>;
   listing: Listing;
-  series: Series;
+  playlist: Playlist;
 }) {
   const settles = useSettles(shell);
   const router = useRouter();
@@ -228,9 +228,9 @@ function SeriesPage({
     <div ref={settles} className={`playlist-page ${COLUMN}`}>
       <PlaylistPage
         up={listing.root === "library" ? <UpLink to="/">{shell.strings.library.allVideos}</UpLink> : null}
-        title={series.title}
-        description={series.description}
-        videos={series.videos.map((video) => playlistVideo(video, href))}
+        title={playlist.title}
+        description={playlist.description}
+        videos={playlist.videos.map((video) => playlistVideo(video, href))}
         strings={{ ...playlistStrings(shell.strings), play: shell.strings.library.play }}
         onPlay={(video) => {
           shell.playback.choose(video.id);
@@ -259,6 +259,6 @@ export function ListPage({
   return shown.kind === "landing" ? (
     <Landing shell={shell} listing={listing} />
   ) : (
-    <SeriesPage key={shown.series.id} shell={shell} listing={listing} series={shown.series} />
+    <PageOfPlaylist key={shown.playlist.id} shell={shell} listing={listing} playlist={shown.playlist} />
   );
 }

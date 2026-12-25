@@ -425,7 +425,7 @@ export function checkNarrator(
       continue;
     }
     if (!language.locales.includes(voice.locale)) {
-      const tag = language.tag;
+      const tag = language.language;
       const spoken = voices.filter((each) => language.locales.includes(each.locale));
       const fitting = [
         ...spoken.filter((each) => each.id === defaultVoice),

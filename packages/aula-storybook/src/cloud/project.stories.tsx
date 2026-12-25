@@ -1,4 +1,4 @@
-// The Project page of the aula-cloud web app: its heading line, series and video cards.
+// The Project page of the aula-cloud web app: its heading line, playlists and video cards.
 // Look at the project tabs with code mode on and off, at 1280 px and at 375 px. The tabs
 // scroll at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -51,7 +51,7 @@ export const ListedShareOpen: Story = {
   },
 };
 
-/** The warning of a comment that lost its sentence, and a comment whose video was deleted. */
+/** The warning of a comment that lost its paragraph, and a comment whose video was deleted. */
 export const LostComments: Story = { args: projectLostComments };
 /** The closed comments of the deleted videos too. */
 export const ClosedCommentsOfDeletedVideos: Story = {

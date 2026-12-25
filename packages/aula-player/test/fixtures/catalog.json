@@ -2,7 +2,6 @@
   "languages": [
     {
       "language": "en",
-      "tag": "en",
       "locales": [
         "en-GB",
         "en-US"
@@ -10,8 +9,7 @@
       "defaultVoice": "aula/george"
     },
     {
-      "language": "pt-br",
-      "tag": "pt-BR",
+      "language": "pt-BR",
       "locales": [
         "pt-BR"
       ],
@@ -19,7 +17,6 @@
     },
     {
       "language": "es",
-      "tag": "es",
       "locales": [
         "es-419",
         "es-MX",
@@ -2475,7 +2472,7 @@
       ]
     },
     {
-      "language": "pt-br",
+      "language": "pt-BR",
       "files": [
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-models/g2p/",

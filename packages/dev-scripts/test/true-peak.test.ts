@@ -47,7 +47,7 @@ const SEED = "warm-field";
  * later chapters repeat the same set. */
 const VOICES = [
   { voice: "aula/george", language: "en", folder: "fixtures/pages", video: "a-long-music-video" },
-  { voice: "aula/dora-pt", language: "pt-br", folder: "fixtures/language-pt-br", video: "language-pt-br" },
+  { voice: "aula/dora-pt", language: "pt-BR", folder: "fixtures/language-pt-br", video: "language-pt-br" },
 ] as const;
 
 const capabilities = Capabilities.create<

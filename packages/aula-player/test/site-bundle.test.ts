@@ -66,8 +66,8 @@ const LISTING: Listing = {
   root: "library",
   title: "Videos",
   description: "All the videos.",
-  series: [
-    { id: "s", title: "S", description: "The series s.", videos: VIDEOS },
+  playlists: [
+    { id: "s", title: "S", description: "The playlist s.", videos: VIDEOS },
     { id: "t", title: "T", description: null, videos: [] },
   ],
 };
@@ -104,12 +104,12 @@ const SITE: SiteList = {
 const shaped = (listing: Record<string, unknown>): string =>
   JSON.stringify({ hosted: HOSTED, catalog: CATALOG, files: [], ...listing });
 
-/** A listing of one series with the video `video`, as fields of a listing. */
+/** A listing of one playlist with the video `video`, as fields of a listing. */
 const withVideo = (video: Record<string, unknown>): Record<string, unknown> => ({
-  root: "series",
+  root: "playlist",
   title: "Videos",
   description: null,
-  series: [{ id: "s", title: "S", description: null, videos: [video] }],
+  playlists: [{ id: "s", title: "S", description: null, videos: [video] }],
 });
 
 /** A site that serves the list `list` and a file of the bundle of each video, by URL: the files
@@ -182,7 +182,7 @@ test("a file of a video that the site does not have, or that its folder does not
   expect(missing._tag === "Left" ? String(missing.left) : missing).toBe("Error: 404 a/media/missing.mp4");
 });
 
-test("the listing is the site's root, title, description and series, with no code and no media request", async () => {
+test("the listing is the site's root, title, description and playlists, with no code and no media request", async () => {
   const { files, asked } = site(SITE, Promise.resolve(null));
   expect(await files.listing()).toEqual(LISTING);
   expect(asked).toEqual([LIST_URL]);
@@ -194,7 +194,7 @@ test("a page of one video has the site of that video: its root is the video, and
     root: "video",
     title: "A",
     description: "The text of a.",
-    series: [{ ...LISTING.series[0], videos: [VIDEOS[0]] }],
+    playlists: [{ ...LISTING.playlists[0], videos: [VIDEOS[0]] }],
   });
   expect(await files.videos()).toEqual({ aula: AULA, videos: [BUNDLES.videos[0]] });
   const other = await files.file("b c", "media/my photo.png");
@@ -247,12 +247,12 @@ test("a malformed list did not load, naming the parser's failure path", async ()
       shaped(
         withVideo({ id: "a", title: "A", description: null, bundle: "a/", manifest: "aula-bundle-0a1b2c3d.json" }),
       ),
-      "(series[0].videos[0].chapters) expected number, received: undefined",
+      "(playlists[0].videos[0].chapters) expected number, received: undefined",
     ],
-    // A root that is not a library, a series or a video.
+    // A root that is not a library, a playlist or a video.
     [
-      shaped({ root: "shelf", title: "Videos", description: null, series: [] }),
-      '(root) expected one of "library", "series", "video"..., received: "shelf"',
+      shaped({ root: "shelf", title: "Videos", description: null, playlists: [] }),
+      '(root) expected one of "library", "playlist", "video"..., received: "shelf"',
     ],
     // `files` is not a list of strings.
     [shaped({ ...LISTING, files: [3] }), "(files[0]) expected string, received: 3"],

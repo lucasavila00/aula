@@ -1,9 +1,9 @@
 // The parts of a project that its panel on the home page and its own page share: the line with its
-// counts, and its playlists (`Playlist` of aula-ui).
+// counts, and its playlists (`Playlists` of aula-ui).
 import type { Capabilities } from "@beff/diy";
 import { LayerCard, Link } from "@cloudflare/kumo";
 import { Link as InertiaLink } from "aula-inertia/react";
-import { Playlist, type PlaylistStrings } from "aula-ui/playlist";
+import { Playlists, type PlaylistStrings } from "aula-ui/playlist";
 import type { ReactNode } from "react";
 
 import type { ProjectCounts as Counts, ProjectRow } from "./generated/contract.ts";
@@ -80,7 +80,7 @@ export function PlaylistRows({
   address,
   name,
   kind,
-  series,
+  playlists,
   archived,
   headingLevel,
 }: Omit<ProjectRow, "openDrafts"> & {
@@ -89,11 +89,11 @@ export function PlaylistRows({
   /** The heading of the name of a playlist: one level below the name of the project. */
   readonly headingLevel: 2 | 3;
 }) {
-  const lost = new Map(series.flatMap((one) => one.videos).map((video) => [video.video, video.lostComments]));
+  const lost = new Map(playlists.flatMap((one) => one.videos).map((video) => [video.video, video.lostComments]));
   const project = codeMode ? `${quoted(name)} (address: ${address})` : quoted(name);
   return (
-    <Playlist
-      series={series.map((one, at) => ({
+    <Playlists
+      playlists={playlists.map((one, at) => ({
         id: `${address}-${String(at)}`,
         title: kind === "video" ? name : one.title,
         href: one.link,
@@ -106,10 +106,10 @@ export function PlaylistRows({
         })),
       }))}
       strings={PLAYLIST_STRINGS}
-      showSeriesTitles={kind !== "video"}
+      showPlaylistTitles={kind !== "video"}
       headingLevel={headingLevel}
       onPlay={(video) => visitHref(capabilities, video.href)}
-      onSeries={({ href }) => {
+      onPlaylist={({ href }) => {
         if (href != null) visitHref(capabilities, href);
       }}
       renderNote={(video) => <LostComments count={lost.get(video.id) ?? 0} />}
@@ -143,7 +143,7 @@ export function PlaylistRows({
 export function ProjectBox({
   capabilities,
   codeMode,
-  project: { address, name, kind, series, archived },
+  project: { address, name, kind, playlists, archived },
   actions,
   children,
 }: {
@@ -151,15 +151,15 @@ export function ProjectBox({
   readonly codeMode: boolean;
   readonly project: Pick<ProjectRow, "address" | "name" | "kind"> & {
     readonly archived?: ProjectRow["archived"] | null | undefined;
-    readonly series: readonly { readonly videos: readonly unknown[] }[];
+    readonly playlists: readonly { readonly videos: readonly unknown[] }[];
   };
   readonly actions?: ReactNode | null | undefined;
   /** The rows of the playlists. */
   readonly children: ReactNode;
 }) {
   const counts = {
-    playlists: kind === "video" ? null : series.length,
-    videos: series.flatMap((one) => one.videos).length,
+    playlists: kind === "video" ? null : playlists.length,
+    videos: playlists.flatMap((one) => one.videos).length,
   };
   return (
     <LayerCard>
@@ -184,7 +184,7 @@ export function ProjectBox({
         </div>
         {actions}
       </div>
-      {series.length > 0 && <div className="border-t border-kumo-interact">{children}</div>}
+      {playlists.length > 0 && <div className="border-t border-kumo-interact">{children}</div>}
     </LayerCard>
   );
 }

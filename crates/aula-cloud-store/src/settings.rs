@@ -111,13 +111,13 @@ pub fn read<T: DeserializeOwned>(path: &Path) -> Result<T, Failure> {
 /// # Errors
 ///
 /// It is another one.
-pub fn check_language(path: &Path, language: &str) -> Result<(), Failure> {
-    let english = NarrationLanguage::En.tag();
-    if language == english {
+pub fn check_language(path: &Path, language: NarrationLanguage) -> Result<(), Failure> {
+    if language == NarrationLanguage::En {
         return Ok(());
     }
     let reason = format!(
-        "language is \"{language}\", but aula-cloud supports only English for now: set \"language\": \"{english}\""
+        "language is \"{}\", but aula-cloud supports only English for now: set \"language\": \"en\"",
+        language.tag()
     );
     Err(wrong(path, reason))
 }

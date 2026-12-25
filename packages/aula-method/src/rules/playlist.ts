@@ -1,4 +1,4 @@
-// The rules of the videos of a series: one call with every video of the checked folder.
+// The rules of the videos of a playlist: one call with every video of the checked folder.
 
 import type { NoOptions, Rule, VideoFacts } from "@beff/aula";
 
@@ -25,12 +25,12 @@ const places = (group: readonly VideoFacts[]) => ({
   related: group.slice(1).map((v) => ["and here", v.place] as const),
 });
 
-/** `music-same-seed`: two videos of the series with the same music seed. */
+/** `music-same-seed`: two videos of the playlist with the same music seed. */
 export const musicSameSeed: Rule<NoOptions> = {
-  summary: "Two videos of the series have the same music seed.",
+  summary: "Two videos of the playlist have the same music seed.",
   options: {},
   create: () => ({
-    series(videos, report) {
+    playlist(videos, report) {
       for (const [seed, group] of groups(videos, (m) => m.seed)) {
         if (group.length < 2) continue;
         const names = group.map((v) => v.id).join(", ");
@@ -44,12 +44,12 @@ export const musicSameSeed: Rule<NoOptions> = {
   }),
 };
 
-/** `music-same-bed`: two videos of the series whose seeds pick the same music bed. */
+/** `music-same-bed`: two videos of the playlist whose seeds pick the same music bed. */
 export const musicSameBed: Rule<NoOptions> = {
-  summary: "Two videos of the series with different seeds get the same music bed.",
+  summary: "Two videos of the playlist with different seeds get the same music bed.",
   options: {},
   create: () => ({
-    series(videos, report) {
+    playlist(videos, report) {
       for (const [bed, group] of groups(videos, (m) => m.bed)) {
         if (group.length < 2 || new Set(group.map((v) => v.music.seed)).size < 2) continue;
         const names = group.map((v) => `${v.id} (seed ${JSON.stringify(v.music.seed)})`).join(", ");

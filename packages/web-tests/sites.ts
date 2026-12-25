@@ -29,8 +29,8 @@ export const SPANISH_SITE = here("site/spanish");
 /** The port of the server of `SPANISH_SITE`. */
 export const SPANISH_PORT = "8771";
 
-/** The series of two videos, as a host serves it under a base path: `aula build --base /videos/` in
- * fixtures/series. */
+/** The playlist of two videos, as a host serves it under a base path: `aula build --base /videos/` in
+ * fixtures/playlist. */
 export const BASE_SITE = here("site/base");
 
 /** The base path of `BASE_SITE` on its server. */

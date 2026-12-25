@@ -1,7 +1,7 @@
 // The parts of the project operations that only the command uses: the host over the files of the disk
 // and the load of the entry module of a repository. The default export of the entry is a video
 // (`AulaVideo` in @beff/aula: its id, its title, its theme and its chapters in order) or a
-// series (`AulaSeries`: its videos, in order) or a library (`AulaLibrary`: its series, in order).
+// playlist (`AulaPlaylist`: its videos, in order) or a library (`AulaLibrary`: its playlists, in order).
 
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";

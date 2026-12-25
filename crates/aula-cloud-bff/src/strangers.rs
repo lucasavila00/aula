@@ -128,7 +128,7 @@ impl Server {
                 continue;
             }
             let Some(site) = self.published_site(&project.id).await? else { continue };
-            if site.series().next().is_some() {
+            if site.playlists().next().is_some() {
                 listed.push((project.into_inner(), site));
             }
         }

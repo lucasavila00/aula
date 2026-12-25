@@ -25,7 +25,7 @@ test("the narration script of an en video after a pt-BR one is the first en scri
   const bag = { assets: countingAssets(), runStorage: memoryStorage() };
   await loadTestEngine(bag);
   const english = script(bag, "en");
-  const portuguese = script(bag, "pt-br");
+  const portuguese = script(bag, "pt-BR");
   expect(portuguese[0]?.[0]?.plain).not.toEqual(english[0]?.[0]?.plain);
   expect(script(bag, "en")).toEqual(english);
 });

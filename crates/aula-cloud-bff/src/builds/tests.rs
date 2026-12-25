@@ -20,6 +20,7 @@ use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived}
 use aula_cloud_store::records::BuildId;
 use aula_cloud_store::settings::{Access, Origin};
 use aula_cloud_store::stored::BuildResult;
+use aula_contract::NarrationLanguage;
 use aula_git_server::Push;
 use axum::http::{HeaderMap, StatusCode, header};
 use reqwest::redirect::Policy;
@@ -124,7 +125,7 @@ pub fn git_settings(
         access: access(database, bucket),
         repositories: folder.join(format!("data/repositories-{names}")),
         builds: folder.join("builds"),
-        language: "en".to_owned(),
+        language: NarrationLanguage::En,
         speech: fakes.clone(),
         limits: aula_cloud_git_build::settings::Limits {
             builds_per_person_per_hour: hourly.try_into().unwrap(),
@@ -194,7 +195,7 @@ impl Install {
             client_id: "aula".to_owned(),
             client_secret: "secret".to_owned(),
             forced_admin: ANA.to_owned(),
-            language: "en".to_owned(),
+            language: NarrationLanguage::En,
             access: access(database, &bucket.0),
             git_build: url,
             limits: Limits {
@@ -462,9 +463,9 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     let (status, _, body) = install.get(&page, &[]).await;
     assert_eq!((status, &*body), (StatusCode::FORBIDDEN, &b"sign in to watch this video\n"[..]));
     let cookie = [SESSION];
-    // The page of the player of npm, with the data of the page of the video. The frame gets the sentence where it starts.
+    // The page of the player of npm, with the data of the page of the video. The frame gets the paragraph where it starts.
     let (status, _, body) =
-        install.get(&format!("{page}?chapterNumber=1&sentence=1"), &cookie).await;
+        install.get(&format!("{page}?chapterNumber=1&paragraph=1"), &cookie).await;
     let body = String::from_utf8(body).unwrap();
     assert_eq!(status, StatusCode::OK, "{body}");
     assert!(body.ends_with("<p>the full player</p>"), "{body}");
@@ -700,7 +701,7 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     let real: f64 = times["chapters"].as_array().unwrap().iter().map(length).sum();
     assert!((seconds(&starts["end"]) - real).abs() < 1e-9, "{starts}, not {real}");
     let [chapter, said, end] =
-        [&starts["chapters"][0], &starts["sentences"][0][0], &starts["end"]].map(seconds);
+        [&starts["chapters"][0], &starts["paragraphs"][0][0], &starts["end"]].map(seconds);
     assert!(0.0 < chapter && chapter < said && said < end, "{starts}");
     assert!((0.001..1.0).contains(&(end - predicted).abs()), "{starts}, not {predicted}");
 }

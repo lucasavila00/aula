@@ -4,15 +4,15 @@ import { expect, test } from "vitest";
 import { videoRun } from "@beff/aula";
 import { engineCapabilities, engineTokens, pythonTokens, reader } from "./python-texts.ts";
 
-const phonemize = reader({}, "pt-br");
+const phonemize = reader({}, "pt-BR");
 
 test("the engine gives the voice the tokens of the Python model", { timeout: 120_000 }, async () => {
   await using _run = await videoRun(engineCapabilities);
-  const python = pythonTokens("pt-br");
+  const python = pythonTokens("pt-BR");
   expect(python.length).toBe(397);
   expect(
     engineTokens(
-      "pt-br",
+      "pt-BR",
       python.map(({ text }) => text),
     ),
   ).toEqual(python);
@@ -57,7 +57,7 @@ test("the spoken step writes the numbers as words before the G2P: 3,5 and 1.024 
 
 test("a word of the project lexicon is read with its Portuguese say", async () => {
   await using _run = await videoRun(engineCapabilities);
-  const withLexicon = reader({ nginx: { say: "engine xis" } }, "pt-br");
+  const withLexicon = reader({ nginx: { say: "engine xis" } }, "pt-BR");
   expect(withLexicon("o nginx roda")).toBe("ʊ ˈẽʤĩ ʃˈis xˈɔdɐ".normalize("NFD"));
   expect(withLexicon("o nginx roda")).not.toBe(phonemize("o nginx roda"));
 });

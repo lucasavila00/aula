@@ -24,7 +24,7 @@ import {
 } from "./layout.ts";
 import { methodMissingSource, methodNoMechanism } from "./method.ts";
 import { fileNames, repositoryImport, repositoryLayout } from "./repository.ts";
-import { musicSameBed, musicSameSeed } from "./series.ts";
+import { musicSameBed, musicSameSeed } from "./playlist.ts";
 import { embedNoSentence, heldPictureSays, noMetaphor, paragraphNoMove, sparsePictures } from "./story.ts";
 
 /** Every rule of the method by id, in the order of its findings in a play, a paragraph and a

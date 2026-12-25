@@ -86,7 +86,7 @@ export interface RepositoryLoadOptions {
   /** The command of the run on the repository: the engine's `run-videos` picks its videos, and `CHECKS_TYPES` says
    * if it checks their types. */
   command: RepositoryCommand;
-  /** The `--video <id>` of the run: one video of a series. */
+  /** The `--video <id>` of the run: one video of a playlist. */
   only?: string | null | undefined;
   /** True when the command needs one video. */
   one?: boolean | null | undefined;
@@ -311,7 +311,7 @@ export async function withRepository<T>(
       {
         command: options.command,
         entry: plan.entryName,
-        series: loaded.right.root !== "video",
+        playlist: loaded.right.root !== "video",
         ...(options.only == null ? {} : { only: options.only }),
         one: options.one ?? false,
       },
@@ -479,7 +479,7 @@ interface ResolvedRepository {
   language: NarrationLanguage;
   title: string;
   description: LoadedRepository["description"];
-  series: LoadedRepository["series"];
+  playlists: LoadedRepository["playlists"];
   projects: LocalVideo[];
   bundle: RepositoryBundle;
   inputs: string[];
@@ -530,7 +530,7 @@ export async function resolveRepositoryProjects(
   // The voices that `--copy-cdn` bundles besides the aula voice (#1560): `bundle.voices` of the
   // repository's aula.json.
   const bundledVoices = declared.bundle?.voices ?? [];
-  const { root: kind, title, description, series } = loaded;
+  const { root: kind, title, description, playlists } = loaded;
   return {
     _tag: "Right",
     right: {
@@ -538,7 +538,7 @@ export async function resolveRepositoryProjects(
       language: declared.language,
       title,
       description,
-      series,
+      playlists,
       projects,
       bundle,
       inputs,

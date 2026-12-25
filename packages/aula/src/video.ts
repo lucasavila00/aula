@@ -1,13 +1,13 @@
-// The video, the series and the library (#1003): `AulaVideo`, one project, `AulaSeries`, a
-// playlist of videos, and `AulaLibrary`, the series of a site. Each keeps only what its author
+// The video, the playlist and the library (#1003): `AulaVideo`, one project, `AulaPlaylist`, its
+// videos in order, and `AulaLibrary`, the playlists of a site. Each keeps only what its author
 // wrote (#1461).
 // Everything else is derived in one place, `resolveVideos`, from them and the inputs of the run
 // (`VideoInputs`: the repository's theme, language and warnings-are-errors mode). The theme of each
 // video (#1157, #1433) is `m.theme`, then the repository's theme, then the part of its library and of
-// its series, then its own part. Its narrator is the initial voice (ADR 22), and
+// its playlist, then its own part. Its narrator is the initial voice (ADR 22), and
 // its notice is only the one its author wrote: the voice that speaks and its notice are chosen at
 // the narration step (`renderChapter`, the build, `aula export`). The warnings-are-errors mode
-// (#1409) resolves the same way: the video's value, else its series'. A change of any input
+// (#1409) resolves the same way: the video's value, else its playlist's. A change of any input
 // resolves again: no derived value is kept and patched.
 // Apart from `engine.ts`: the default theme holds the default card, which is made of the classes
 // of the engine.
@@ -53,7 +53,7 @@ export interface AulaVideoFields {
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string | null | undefined;
   /** The house style of the video: its part of a theme. For each field, the video's value wins,
-   * then its series, then its library, then the theme of the repository's `aula.json`,
+   * then its playlist, then its library, then the theme of the repository's `aula.json`,
    * then `m.theme` (`resolveVideos`). The font files, the words of
    * the lexicon and the rules (`rules`) add up. */
   theme?: ThemePart | null | undefined;
@@ -204,34 +204,34 @@ export function isAulaVideo(v: unknown): v is AulaVideo {
   return hasTag(v, "AulaVideo");
 }
 
-/** The fields of `AulaSeries`: a playlist of videos, in order, with one house style. */
-export interface AulaSeriesFields {
-  /** The id of the series: lowercase letters and digits, in words joined by one `-`. In a
-   * library it is the URL of its page (`/<id>/`): the ids of the series and of the videos of a
+/** The fields of `AulaPlaylist`: videos, in order, with one house style. */
+export interface AulaPlaylistFields {
+  /** The id of the playlist: lowercase letters and digits, in words joined by one `-`. In a
+   * library it is the URL of its page (`/<id>/`): the ids of the playlists and of the videos of a
    * repository are one namespace. */
   id: string;
-  /** The title of the series: a plain string, for people. */
+  /** The title of the playlist: a plain string, for people. */
   title: string;
-  /** What the series is about: a plain string, for people. The page of the series shows it. */
+  /** What the playlist is about: a plain string, for people. The page of the playlist shows it. */
   description?: string | null | undefined;
-  /** The videos, in order. A series holds only videos: `AulaLibrary` holds series. */
+  /** The videos, in order. A playlist holds only videos: `AulaLibrary` holds playlists. */
   videos: readonly AulaVideo[];
   /** The house style of its videos: its part of a theme. A video takes each field from its own
-   * part, else from its series, else from its library, else from the theme of the repository's
+   * part, else from its playlist, else from its library, else from the theme of the repository's
    * `aula.json`, else from `m.theme` (`resolveVideos`); the font files, the words of the lexicon
    * and the rules (`rules`) add up. */
   theme?: ThemePart | null | undefined;
 }
 
-/** What `AulaSeries` returns: a plain object with the tag `"AulaSeries"`. */
-export interface AulaSeries extends Readonly<AulaSeriesFields> {
-  /** The kind of the value: aula recognizes a series only by this tag (`isAulaSeries`). */
-  readonly _tag: "AulaSeries";
-  /** The AulaSeries call. */
+/** What `AulaPlaylist` returns: a plain object with the tag `"AulaPlaylist"`. */
+export interface AulaPlaylist extends Readonly<AulaPlaylistFields> {
+  /** The kind of the value: aula recognizes a playlist only by this tag (`isAulaPlaylist`). */
+  readonly _tag: "AulaPlaylist";
+  /** The AulaPlaylist call. */
   readonly call: Error;
 }
 
-/** The fields of `AulaLibrary`: the series of a site, in order. */
+/** The fields of `AulaLibrary`: the playlists of a site, in order. */
 export interface AulaLibraryFields {
   /** The id of the library: lowercase letters and digits, in words joined by one `-`. */
   id: string;
@@ -239,9 +239,9 @@ export interface AulaLibraryFields {
   title: string;
   /** What the site is about: a plain string, for people. The landing page shows it. */
   description?: string | null | undefined;
-  /** The series, in order. A library holds only series. */
-  series: readonly AulaSeries[];
-  /** The house style of all its videos: its part of a theme, under the part of each series. */
+  /** The playlists, in order. A library holds only playlists. */
+  playlists: readonly AulaPlaylist[];
+  /** The house style of all its videos: its part of a theme, under the part of each playlist. */
   theme?: ThemePart | null | undefined;
 }
 
@@ -253,17 +253,17 @@ export interface AulaLibrary extends Readonly<AulaLibraryFields> {
   readonly call: Error;
 }
 
-/** The fields that a series has. */
-const SERIES_KEYS: readonly (keyof AulaSeriesFields)[] = ["id", "title", "description", "videos", "theme"];
+/** The fields that a playlist has. */
+const PLAYLIST_KEYS: readonly (keyof AulaPlaylistFields)[] = ["id", "title", "description", "videos", "theme"];
 
 /** The fields that a library has. */
-const LIBRARY_KEYS: readonly (keyof AulaLibraryFields)[] = ["id", "title", "description", "series", "theme"];
+const LIBRARY_KEYS: readonly (keyof AulaLibraryFields)[] = ["id", "title", "description", "playlists", "theme"];
 
-/** Faults when the fields of a series or a library are not what `name` takes: the id, a title
+/** Faults when the fields of a playlist or a library are not what `name` takes: the id, a title
  * that is not empty, a description that is a string, only `keys` and the theme part. */
 function checkGroup(
-  name: "AulaSeries" | "AulaLibrary",
-  fields: AulaSeriesFields | AulaLibraryFields,
+  name: "AulaPlaylist" | "AulaLibrary",
+  fields: AulaPlaylistFields | AulaLibraryFields,
   keys: readonly string[],
   call: Error,
 ): void {
@@ -280,7 +280,7 @@ function checkGroup(
   for (const key of Object.keys(fields)) {
     if (!keys.includes(key)) {
       fault(
-        `${name}: a ${name === "AulaSeries" ? "series" : "library"} has no field ${key}`,
+        `${name}: a ${name === "AulaPlaylist" ? "playlist" : "library"} has no field ${key}`,
         `give only ${keys.join(", ")}; the other fields belong to each video`,
       );
     }
@@ -288,56 +288,56 @@ function checkGroup(
   checkThemePart(name, fields.theme, call, "theme");
 }
 
-/** `export default AulaSeries({ id, title, description, videos, theme })`: a
- * playlist of videos. The series gives its videos its part of a theme (`resolveVideos`). Makes no
+/** `export default AulaPlaylist({ id, title, description, videos, theme })`: a
+ * list of videos, in order. The playlist gives its videos its part of a theme (`resolveVideos`). Makes no
  * engine call. */
-export function AulaSeries(fields: AulaSeriesFields): AulaSeries {
-  const call = new Error("AulaSeries");
-  checkGroup("AulaSeries", fields, SERIES_KEYS, call);
+export function AulaPlaylist(fields: AulaPlaylistFields): AulaPlaylist {
+  const call = new Error("AulaPlaylist");
+  checkGroup("AulaPlaylist", fields, PLAYLIST_KEYS, call);
   const videos: unknown = fields.videos;
   if (!Array.isArray(videos) || videos.length === 0) {
-    fault("AulaSeries: videos must be a list of videos", "videos: [firstVideo, secondVideo]");
+    fault("AulaPlaylist: videos must be a list of videos", "videos: [firstVideo, secondVideo]");
   }
   for (const [i, entry] of (videos as readonly unknown[]).entries()) {
-    if (isAulaSeries(entry)) {
+    if (isAulaPlaylist(entry)) {
       fault(
-        `AulaSeries: videos[${String(i)}] is a series: a series holds only videos`,
-        "put the series in an AulaLibrary: AulaLibrary({ id, title, series: [firstSeries, secondSeries] })",
+        `AulaPlaylist: videos[${String(i)}] is a playlist: a playlist holds only videos`,
+        "put the playlist in an AulaLibrary: AulaLibrary({ id, title, playlists: [firstPlaylist, secondPlaylist] })",
       );
     }
     if (!isAulaVideo(entry)) {
       fault(
-        `AulaSeries: videos[${String(i)}] is not an AulaVideo`,
+        `AulaPlaylist: videos[${String(i)}] is not an AulaVideo`,
         "import the default export of the module of the video",
       );
     }
   }
-  return { ...fields, _tag: "AulaSeries", call };
+  return { ...fields, _tag: "AulaPlaylist", call };
 }
 
-/** `export default AulaLibrary({ id, title, description, series, theme })`: the series of a
- * site. The landing page has one row for each series. Makes no engine call. */
+/** `export default AulaLibrary({ id, title, description, playlists, theme })`: the playlists of a
+ * site. The landing page has one row for each playlist. Makes no engine call. */
 export function AulaLibrary(fields: AulaLibraryFields): AulaLibrary {
   const call = new Error("AulaLibrary");
   checkGroup("AulaLibrary", fields, LIBRARY_KEYS, call);
-  const series: unknown = fields.series;
-  if (!Array.isArray(series) || series.length === 0) {
-    fault("AulaLibrary: series must be a list of series", "series: [firstSeries, secondSeries]");
+  const playlists: unknown = fields.playlists;
+  if (!Array.isArray(playlists) || playlists.length === 0) {
+    fault("AulaLibrary: playlists must be a list of playlists", "playlists: [firstPlaylist, secondPlaylist]");
   }
-  for (const [i, entry] of (series as readonly unknown[]).entries()) {
-    if (!isAulaSeries(entry)) {
+  for (const [i, entry] of (playlists as readonly unknown[]).entries()) {
+    if (!isAulaPlaylist(entry)) {
       fault(
-        `AulaLibrary: series[${String(i)}] is not an AulaSeries`,
-        "import the default export of the module of the series; put each video in a series",
+        `AulaLibrary: playlists[${String(i)}] is not an AulaPlaylist`,
+        "import the default export of the module of the playlist; put each video in a playlist",
       );
     }
   }
   return { ...fields, _tag: "AulaLibrary", call };
 }
 
-/** True for an `AulaSeries`: an object with the tag `"AulaSeries"`. */
-export function isAulaSeries(v: unknown): v is AulaSeries {
-  return hasTag(v, "AulaSeries");
+/** True for an `AulaPlaylist`: an object with the tag `"AulaPlaylist"`. */
+export function isAulaPlaylist(v: unknown): v is AulaPlaylist {
+  return hasTag(v, "AulaPlaylist");
 }
 
 /** True for an `AulaLibrary`: an object with the tag `"AulaLibrary"`. */
@@ -346,7 +346,7 @@ export function isAulaLibrary(v: unknown): v is AulaLibrary {
 }
 
 /** The inputs of a run beside what the authors wrote: `resolveVideos` derives every
- * video from them and the entry module's video, series or library. */
+ * video from them and the entry module's video, playlist or library. */
 export interface VideoInputs {
   /** The theme part of the repository's `aula.json`, `{}` with no `aula.json`. */
   readonly repositoryTheme: ThemePart;
@@ -363,7 +363,7 @@ export interface LazyVideo extends Omit<AulaVideo, "_tag" | "theme" | "music"> {
   /** The kind of the value: a video that `resolveVideos` derived. */
   readonly _tag: "LazyVideo";
   /** The complete theme: `m.theme`, then the repository's theme, then the part of its library and of
-   * its series, then its own part. Its narrator is the initial voice and its notice
+   * its playlist, then its own part. Its narrator is the initial voice and its notice
    * only the notice of the video. */
   readonly theme: Theme;
   /** The music of the video: `false`, or its seed and the track of its theme. */
@@ -372,8 +372,8 @@ export interface LazyVideo extends Omit<AulaVideo, "_tag" | "theme" | "music"> {
   readonly language: NarrationLanguage;
   /** The warnings-are-errors mode of the repository's `aula.json`. */
   readonly warningsAreErrors: boolean;
-  /** The id of its series. A single video is its own series: its id. */
-  readonly series: string;
+  /** The id of its playlist. A single video is its own playlist: its id. */
+  readonly playlist: string;
 }
 
 /** One video of a run with its chapters loaded (`resolveChapters`): the chapter runs take it. */
@@ -458,26 +458,26 @@ export async function resolveChapters(
   };
 }
 
-/** A series of a run: its id, its title, its description (null: none) and the ids of its videos,
+/** A playlist of a run: its id, its title, its description (null: none) and the ids of its videos,
  * in order. */
-export interface ResolvedSeries {
+export interface ResolvedPlaylist {
   readonly id: string;
   readonly title: string;
   readonly description: string | null | undefined;
   readonly videos: readonly string[];
 }
 
-/** What `resolveVideos` gives: the kind of the root, its title and description, its series and
+/** What `resolveVideos` gives: the kind of the root, its title and description, its playlists and
  * all its videos, in order. */
 export interface ResolvedRoot {
-  /** What the entry module exports: a library (a landing page with the series), a series (its
+  /** What the entry module exports: a library (a landing page with the playlists), a playlist (its
    * page is the root) or a video (the root is its player). */
-  readonly kind: "library" | "series" | "video";
+  readonly kind: "library" | "playlist" | "video";
   readonly title: string;
   readonly description: string | null | undefined;
-  /** The series, in order. A series or a video exported alone is one series. */
-  readonly series: readonly ResolvedSeries[];
-  /** Every video, in the order of the series, then of `videos`. */
+  /** The playlists, in order. A playlist or a video exported alone is one playlist. */
+  readonly playlists: readonly ResolvedPlaylist[];
+  /** Every video, in the order of the playlists, then of `videos`. */
   readonly videos: LazyVideo[];
 }
 
@@ -538,9 +538,9 @@ function checkRules(theme: Theme, call: Error): void {
   }
 }
 
-/** `video`, in the series `series`, under the theme parts `parts` from the repository down, for
+/** `video`, in the playlist `playlist`, under the theme parts `parts` from the repository down, for
  * `inputs`. */
-function resolved(video: AulaVideo, series: string, parts: readonly ThemePart[], inputs: VideoInputs): LazyVideo {
+function resolved(video: AulaVideo, playlist: string, parts: readonly ThemePart[], inputs: VideoInputs): LazyVideo {
   const theme = mergeTheme(
     defaultTheme,
     { narration: { narrator: runDefaultVoice(inputs.language) } },
@@ -556,25 +556,25 @@ function resolved(video: AulaVideo, series: string, parts: readonly ThemePart[],
     music: video.music === false ? false : { seed: video.music.seed, track: theme.music.track },
     language: inputs.language,
     warningsAreErrors: inputs.warningsAreErrors,
-    series,
+    playlist,
   };
 }
 
-/** The `id-duplicate` error of a second use of `id`: its first use `first` (a video or a series)
- * and the second `second`, at the call of the second. The ids of the videos and of the series are
+/** The `id-duplicate` error of a second use of `id`: its first use `first` (a video or a playlist)
+ * and the second `second`, at the call of the second. The ids of the videos and of the playlists are
  * one namespace: each is a URL. */
-function duplicate(first: AulaVideo | AulaSeries, second: AulaVideo | AulaSeries): never {
-  const name = (one: AulaVideo | AulaSeries): string =>
-    `${isAulaSeries(one) ? "the series" : "the video"} ${JSON.stringify(one.title)}`;
+function duplicate(first: AulaVideo | AulaPlaylist, second: AulaVideo | AulaPlaylist): never {
+  const name = (one: AulaVideo | AulaPlaylist): string =>
+    `${isAulaPlaylist(one) ? "the playlist" : "the video"} ${JSON.stringify(one.title)}`;
   throw new AulaError(
     {
       severity: "error",
       code: "id-duplicate",
       message:
         first === second
-          ? `${isAulaSeries(second) ? "AulaLibrary: the series" : "AulaSeries: the video"} ${JSON.stringify(second.id)} is listed two times`
+          ? `${isAulaPlaylist(second) ? "AulaLibrary: the playlist" : "AulaPlaylist: the video"} ${JSON.stringify(second.id)} is listed two times`
           : `two parts of the site have the id ${JSON.stringify(second.id)}: ${name(first)} and ${name(second)}`,
-      hint: "list each video and each series one time, and give each one its own id: the id is its URL",
+      hint: "list each video and each playlist one time, and give each one its own id: the id is its URL",
       stack: [],
       related: [],
     },
@@ -582,32 +582,32 @@ function duplicate(first: AulaVideo | AulaSeries, second: AulaVideo | AulaSeries
   );
 }
 
-/** The videos of `entry` (the default export of the entry module), in order, with its series,
+/** The videos of `entry` (the default export of the entry module), in order, with its playlists,
  * its title and its description, each video derived from what its authors wrote and `inputs`
- * (`ResolvedVideo`). A video alone is a series of one. Two videos or series with one id, or the
+ * (`ResolvedVideo`). A video alone is a playlist of one. Two videos or playlists with one id, or the
  * same video two times, throw `id-duplicate` at the call of the second. */
-export function resolveVideos(entry: AulaVideo | AulaSeries | AulaLibrary, inputs: VideoInputs): ResolvedRoot {
+export function resolveVideos(entry: AulaVideo | AulaPlaylist | AulaLibrary, inputs: VideoInputs): ResolvedRoot {
   if (isAulaVideo(entry)) {
     const video = resolveVideo(entry, inputs);
     return {
       kind: "video",
       title: entry.title,
       description: null,
-      series: [{ id: entry.id, title: entry.title, description: null, videos: [entry.id] }],
+      playlists: [{ id: entry.id, title: entry.title, description: null, videos: [entry.id] }],
       videos: [video],
     };
   }
   const library = isAulaLibrary(entry) ? entry : null;
-  const all = isAulaLibrary(entry) ? entry.series : [entry];
+  const all = isAulaLibrary(entry) ? entry.playlists : [entry];
   const above = library?.theme == null ? [] : [library.theme];
   const videos: LazyVideo[] = [];
-  const seen = new Map<string, AulaVideo | AulaSeries>();
-  const see = (one: AulaVideo | AulaSeries): void => {
+  const seen = new Map<string, AulaVideo | AulaPlaylist>();
+  const see = (one: AulaVideo | AulaPlaylist): void => {
     const first = seen.get(one.id);
     if (first != null) duplicate(first, one);
     seen.set(one.id, one);
   };
-  const series = all.map((group): ResolvedSeries => {
+  const playlists = all.map((group): ResolvedPlaylist => {
     if (library != null) see(group);
     const parts = group.theme == null ? above : [...above, group.theme];
     for (const video of group.videos) {
@@ -622,15 +622,15 @@ export function resolveVideos(entry: AulaVideo | AulaSeries | AulaLibrary, input
     };
   });
   return {
-    kind: library == null ? "series" : "library",
+    kind: library == null ? "playlist" : "library",
     title: entry.title,
     description: entry.description,
-    series,
+    playlists,
     videos,
   };
 }
 
-/** `video` alone (not in a series), derived for `inputs`. */
+/** `video` alone (not in a playlist), derived for `inputs`. */
 export function resolveVideo(video: AulaVideo, inputs: VideoInputs): LazyVideo {
   return resolved(video, video.id, [], inputs);
 }

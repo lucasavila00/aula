@@ -1,4 +1,4 @@
-// The dialog of the comment button on a published video: a comment on a sentence of the video. The dialog
+// The dialog of the comment button on a published video: a comment on a paragraph of the video. The dialog
 // leaves the video free. The arrows move the video too: the person sees the picture that the comment is about.
 import type { Capabilities } from "@beff/diy";
 import { Button } from "@cloudflare/kumo";
@@ -15,7 +15,7 @@ import { type Field, ONLY_COMMENTS, ReasonDialog } from "./reason-dialog.tsx";
 
 export function NewCommentDialog({
   capabilities,
-  video: { address, commit, video, sentences },
+  video: { address, commit, video, paragraphs },
   narrator,
   at,
   onAt,
@@ -24,10 +24,10 @@ export function NewCommentDialog({
   onOpenChange,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly video: Pick<VideoProps, "address" | "commit" | "video" | "sentences">;
+  readonly video: Pick<VideoProps, "address" | "commit" | "video" | "paragraphs">;
   /** The voice of the time. Null: the page does not know the time, and shows the chapter. */
   readonly narrator: string | null | undefined;
-  /** The index of the selected sentence in `sentences`. */
+  /** The index of the selected paragraph in `paragraphs`. */
   readonly at: number;
   readonly onAt: (at: number) => void;
   /** The text box. */
@@ -37,9 +37,9 @@ export function NewCommentDialog({
 }) {
   const { url } = usePage();
   const write = useAction(capabilities, "/actions/comment/write");
-  const sentence = sentences[at];
+  const paragraph = paragraphs[at];
   const move = (next: number) => (event: MouseEvent) => {
-    const to = sentences[next];
+    const to = paragraphs[next];
     if (to == null) return;
     onAt(next);
     goTo(event.currentTarget.ownerDocument, { chapterNumber: to.chapterNumber, number: to.number });
@@ -54,13 +54,13 @@ export function NewCommentDialog({
       open={open}
       onOpenChange={onOpenChange}
       onSend={(text, sent) => {
-        if (sentence == null) return;
-        const { chapter, number } = sentence;
+        if (paragraph == null) return;
+        const { chapter, number } = paragraph;
         const comment = { address, commit, video, chapter, number, text, back: url };
         void write.submit(comment, { ...ONLY_COMMENTS, ...sent });
       }}
     >
-      {sentence != null && (
+      {paragraph != null && (
         <div role="group" aria-label="Sentence" className="flex flex-col gap-2">
           <div className="flex items-center gap-3">
             <Button
@@ -71,24 +71,24 @@ export function NewCommentDialog({
               onClick={move(at - 1)}
               icon={<CaretLeftIcon aria-hidden="true" size={16} />}
             />
-            <span className="tabular-nums">{placeOf(sentence, narrator)}</span>
+            <span className="tabular-nums">{placeOf(paragraph, narrator)}</span>
             <Button
               shape="square"
               variant="secondary"
               aria-label="The next sentence"
-              disabled={at === sentences.length - 1}
+              disabled={at === paragraphs.length - 1}
               onClick={move(at + 1)}
               icon={<CaretRightIcon aria-hidden="true" size={16} />}
             />
             <span className="min-w-0 text-kumo-subtle wrap-anywhere">
-              {`${String(sentence.chapterNumber)}. ${sentence.title}`}
+              {`${String(paragraph.chapterNumber)}. ${paragraph.title}`}
             </span>
           </div>
           <p
             aria-live="polite"
             className="m-0 max-h-22 overflow-y-auto rounded-lg bg-page-canvas px-3 py-2 wrap-anywhere"
           >
-            “{sentence.text}”
+            “{paragraph.text}”
           </p>
         </div>
       )}

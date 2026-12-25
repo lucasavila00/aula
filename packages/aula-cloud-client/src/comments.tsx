@@ -8,17 +8,17 @@ import { useAction } from "aula-inertia/react";
 import { useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
-import type { ClosedComments, Comment, OpenComment, VideoProps, VideoSentence } from "./generated/contract.ts";
+import type { ClosedComments, Comment, OpenComment, VideoProps, VideoParagraph } from "./generated/contract.ts";
 import { placeOf, startOf } from "./clock.ts";
 import { ClosedRow, CommentsHead, useClosedList } from "./closed-comments.tsx";
 import { ITEM, MessageAction, MessageText } from "./message.tsx";
-import { oldSentence, plural } from "./page-texts.ts";
+import { oldParagraph, plural } from "./page-texts.ts";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { commentPrompt } from "./prompts.ts";
 import { ONLY_COMMENTS, ReasonDialog } from "./reason-dialog.tsx";
 import type { BelowVideo } from "./way-back.tsx";
 
-/** The warning of a published video whose open comments lost their sentences. */
+/** The warning of a published video whose open comments lost their paragraphs. */
 export function LostComments({ count }: { readonly count: number }) {
   if (count === 0) return null;
   return <Badge variant="warning">{plural(count, "comment lost its sentence", "comments lost their sentences")}</Badge>;
@@ -78,10 +78,10 @@ export function useClosing(
   };
 }
 
-/** The comments of a video that have their sentence in it, by chapter and then by sentence, in the order of the
+/** The comments of a video that have their paragraph in it, by chapter and then by paragraph, in the order of the
  * video. */
-function byChapter(sentences: readonly VideoSentence[], comments: readonly OpenComment[]) {
-  const said = sentences.flatMap((at) => {
+function byChapter(paragraphs: readonly VideoParagraph[], comments: readonly OpenComment[]) {
+  const said = paragraphs.flatMap((at) => {
     const own = comments.filter(({ place }) => place?.chapter === at.chapter && place.number === at.number);
     return own.length === 0 ? [] : [{ at, comments: own }];
   });
@@ -89,8 +89,8 @@ function byChapter(sentences: readonly VideoSentence[], comments: readonly OpenC
 }
 
 /** The comments of a published video, below it: a list of the open ones for each chapter, then the closed ones. Those that
- * lost their sentence are first. A
- * click on the time of a sentence moves the video to it. */
+ * lost their paragraph are first. A
+ * click on the time of a paragraph moves the video to it. */
 export function VideoComments({
   capabilities,
   codeMode,
@@ -107,7 +107,7 @@ export function VideoComments({
   readonly video: BelowVideo;
 }) {
   const {
-    sentences,
+    paragraphs,
     narrator,
     way: { go, forget, button: wayBack },
   } = video;
@@ -119,7 +119,7 @@ export function VideoComments({
       text={comment.text}
       said={comment}
       id={idIn(codeMode, comment)}
-      below={comment.place == null ? oldSentence(comment) : null}
+      below={comment.place == null ? oldParagraph(comment) : null}
       actions={
         archived ? null : (
           <>
@@ -170,7 +170,7 @@ export function VideoComments({
             </LayerCard>
           </div>
         )}
-        {byChapter(sentences, comments).map((said) => {
+        {byChapter(paragraphs, comments).map((said) => {
           const chapter = said[0]?.at;
           return (
             <div key={chapter?.chapter} className="flex flex-col gap-2 wrap-anywhere">
@@ -258,7 +258,7 @@ export function DeletedVideoComments({
                       text={comment.text}
                       said={comment}
                       id={idIn(codeMode, comment)}
-                      below={oldSentence(comment)}
+                      below={oldParagraph(comment)}
                       actions={
                         archived ? null : <MessageAction icon={CheckIcon} name="Close" onClick={() => close(comment)} />
                       }

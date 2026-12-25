@@ -37,7 +37,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::answer::Failure;
-use crate::comments::{Named, NewComment, fixed_list, sentence, voice_of};
+use crate::comments::{Named, NewComment, fixed_list, paragraph, voice_of};
 use crate::git::remote;
 use crate::pages::changes::{base_of, commit_of};
 use crate::paging::page;
@@ -225,7 +225,7 @@ impl ServerHandler for Tools {
         let instructions = include_str!("mcp/instructions.txt")
             .trim_end()
             .replace("{app}", &settings.app.url)
-            .replace("{language}", &settings.language);
+            .replace("{language}", settings.language.tag());
         ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_resources().build())
             .with_server_info(Implementation::new("aula-cloud", "1.0.0"))
             .with_instructions(instructions)
@@ -425,12 +425,12 @@ impl Tools {
             description: &'a str,
             languages: [&'a str; 1],
         }
-        let language = &*self.server.settings.language;
+        let language = self.server.settings.language;
         let voices = catalog::cloud_voices(language).map(|voice| Offered {
             id: voice.id,
             name: voice.name,
             description: voice.description,
-            languages: [language],
+            languages: [language.tag()],
         });
         Ok(Ok(serde_json::to_string(&voices.collect::<Vec<_>>())?))
     }
@@ -794,7 +794,7 @@ impl Tools {
         })
     }
 
-    /// Writes a comment on a sentence of the published video for the person.
+    /// Writes a comment on a paragraph of the published video for the person.
     async fn write_comment(&self, person: &Person, input: WriteCommentInput) -> Answer {
         let WriteCommentInput { address, video, text, sentence: words, seconds, narrator } = &input;
         let refused = |why: &str| Ok(Err(format!("write_comment refused: {why}")));
@@ -822,7 +822,7 @@ impl Tools {
             Ok(voice) => voice,
             Err(why) => return refused(&why),
         };
-        let said = match sentence(found.video, starts, &named) {
+        let said = match paragraph(found.video, starts, &named) {
             Ok(said) => said,
             Err(why) => return refused(&why),
         };
@@ -864,7 +864,7 @@ impl Tools {
         Ok(project.map_err(|closed| closed.why(address)))
     }
 
-    /// The comments that an open draft fixes, and the warning of those whose sentence it removes.
+    /// The comments that an open draft fixes, and the warning of those whose paragraph it removes.
     async fn comments_of_draft(
         &self,
         project: &Project,
@@ -880,7 +880,7 @@ impl Tools {
             lines.push(format!(
                 "    warning: this draft removes a sentence that has an open comment\n      {}\n      the sentence was: {:?}",
                 line(&comment),
-                comment.sentence,
+                comment.paragraph,
             ));
         }
         Ok(lines)

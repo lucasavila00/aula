@@ -5,7 +5,7 @@
 //! | `/r/<address>/<video>/` | The published video |
 //! | `/r/<address>/@<commit>/<video>/` | The video of the build of a commit |
 //!
-//! `?at=<chapter id>.<number>` is the sentence where the video starts, and `?at=<chapter id>` is the start of the
+//! `?at=<chapter id>.<number>` is the paragraph where the video starts, and `?at=<chapter id>` is the start of the
 //! chapter (ADR 57). The page gives the place to the frame.
 
 use aula_cloud_contract::{
@@ -24,7 +24,7 @@ use super::changes::base_of;
 use super::playlist::{bar_of, playlist_of, shown_build};
 use super::view::{Passed, View, head, missing, video_href};
 use crate::answer::Failure;
-use crate::comments::{ClosedOf, ClosedPage, DraftSaid, sentences_of};
+use crate::comments::{ClosedOf, ClosedPage, DraftSaid, paragraphs_of};
 use crate::embed::code;
 use crate::projects::Closed;
 use crate::server::Server;
@@ -149,7 +149,7 @@ pub async fn video_page(
         frame: format!("{}{}{start}", server.settings.app.url, SITE_FILE.href(&page)),
         playlist: playlist.map(|(playlist, _)| playlist),
         share,
-        sentences: sentences_of(spoken),
+        paragraphs: paragraphs_of(spoken),
         comments,
         draft_comments,
         closed,
@@ -187,5 +187,5 @@ fn start_of(video: &SnapshotVideo, at: &str) -> Option<String> {
     let chapter = video.chapters.iter().position(|chapter| chapter.id == id)? + 1;
     let Some(number) = number else { return Some(format!("?chapterNumber={chapter}")) };
     let number = number.parse().ok()?;
-    paragraph_at(video, id, number).map(|_| format!("?chapterNumber={chapter}&sentence={number}"))
+    paragraph_at(video, id, number).map(|_| format!("?chapterNumber={chapter}&paragraph={number}"))
 }

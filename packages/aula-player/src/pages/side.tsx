@@ -553,11 +553,11 @@ function Up({ shell, id }: { shell: Pick<Shell, "side">; id: string | null | und
   const shown = listing == null ? null : shownAt(listing, id);
   if (listing == null || listing.root === "video" || shown?.kind !== "video") return null;
   return listing.root === "library" ? (
-    <UpLink to="/$video/" params={{ video: shown.series.id }}>
-      {shown.series.title}
+    <UpLink to="/$video/" params={{ video: shown.playlist.id }}>
+      {shown.playlist.title}
     </UpLink>
   ) : (
-    <UpLink to="/">{shown.series.title}</UpLink>
+    <UpLink to="/">{shown.playlist.title}</UpLink>
   );
 }
 

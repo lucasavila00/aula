@@ -17,25 +17,25 @@ The web app builds and plays the videos of a repository in the browser. For the 
 
 The entry module gives the videos and their order. It exports one of three values:
 
-- `AulaLibrary({ id, title, description, series })`: the site is a library. The root shows the page of all videos, with one row for each series. The page calls a series a playlist.
-- `AulaSeries({ id, title, description, videos })`: the site is one series. The root shows the page of the series.
+- `AulaLibrary({ id, title, description, playlists })`: the site is a library. The root shows the page of all videos, with one row for each playlist.
+- `AulaPlaylist({ id, title, description, videos })`: the site is one playlist. The root shows the page of the playlist.
 - `AulaVideo`: the site is one video. The root shows its player.
 
 ```ts
 // course/index.ts
 import { AulaLibrary } from "@beff/aula";
-import basics from "./basics/index.ts"; // AulaSeries({ id: "basics", title: "Basics", videos: [rows, moves] })
+import basics from "./basics/index.ts"; // AulaPlaylist({ id: "basics", title: "Basics", videos: [rows, moves] })
 import extras from "./extras/index.ts";
 
-export default AulaLibrary({ id: "course", title: "A Course", series: [basics, extras] });
+export default AulaLibrary({ id: "course", title: "A Course", playlists: [basics, extras] });
 ```
 
-- A library holds only series. A series holds only videos.
-- The order of `series` and `videos` is the order of the site. Folder and file names do not change it.
+- A library holds only playlists. A playlist holds only videos.
+- The order of `playlists` and `videos` is the order of the site. Folder and file names do not change it.
 - To keep a video out of the site, remove its line from `videos` and its import.
-- The `id` of a video or a series is its URL. The ids of a repository are one namespace: two with one id are an error. Titles can repeat.
-- The number of a video is its place in its series. Do not write a number in a title.
-- The page of a video has a link up to the page of its series.
+- The `id` of a video or a playlist is its URL. The ids of a repository are one namespace: two with one id are an error. Titles can repeat.
+- The number of a video is its place in its playlist. Do not write a number in a title.
+- The page of a video has a link up to the page of its playlist.
 
 ## The settings
 
@@ -66,7 +66,7 @@ The page and the bars around the picture have the same colours for each video.
 `aula build <out>` writes a website of the repository as static files ([`build`](./cli.md#build)).
 
 - Deploy the whole output folder. Do not depend on a file name inside it.
-- The root of a library is the page of all videos. Each series of a library has a page at `<site>/<series>/`.
+- The root of a library is the page of all videos. Each playlist of a library has a page at `<site>/<playlist>/`.
 - A video is at `<site>/<video>/`, where `<video>` is its id. aula never changes or redirects an id: keep ids stable.
 - Each video also has two views:
 

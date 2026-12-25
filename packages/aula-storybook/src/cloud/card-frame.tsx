@@ -5,7 +5,7 @@
 import type { Card } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { type CardActions, CARD_CLASS, cardView } from "../../../aula-cloud-client/src/card-view.ts";
 import { playerFile } from "../happy-path/data.ts";
-import { NARRATOR, SENTENCES } from "../happy-path/sentences.ts";
+import { NARRATOR, PARAGRAPHS } from "../happy-path/paragraphs.ts";
 import { VIDEO } from "../happy-path/team.ts";
 import { PLAYING, pressedAt } from "../happy-path/video-page.tsx";
 
@@ -57,7 +57,7 @@ export function CardFrame({
       },
       say: CHAT[chat ?? "refuses"],
       tell: () => undefined,
-      play: async () => ({ frame: await picturePage(), sentences: SENTENCES }),
+      play: async () => ({ frame: await picturePage(), paragraphs: PARAGRAPHS }),
     };
     element.replaceChildren(...cards.map((card) => cardView(card, actions)));
   };

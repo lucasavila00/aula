@@ -40,7 +40,7 @@ export const narrationWaits: Rule<{ seconds: number }> = {
 export const longParagraph: Rule<{ maxWords: number }> = {
   summary: "A paragraph that the narrator counted speaks more than the maximum words with no pause.",
   options: { maxWords: 45 },
-  languages: { "pt-br": { maxWords: 40 }, es: { maxWords: 40 } },
+  languages: { "pt-BR": { maxWords: 40 }, es: { maxWords: 40 } },
   create: ({ maxWords }) => ({
     timedChapter(chapter, report) {
       chapter.timed.forEach((p, i) => {
@@ -112,7 +112,7 @@ export const heavyObject: Rule<{ maxBytes: number }> = {
 export const fastChapter: Rule<{ maxWordsAMinute: number }> = {
   summary: "A chapter speaks more words a minute than the maximum over its length on the narrator's clock.",
   options: { maxWordsAMinute: 185 },
-  languages: { "pt-br": { maxWordsAMinute: 165 }, es: { maxWordsAMinute: 165 } },
+  languages: { "pt-BR": { maxWordsAMinute: 165 }, es: { maxWordsAMinute: 165 } },
   create: ({ maxWordsAMinute }) => ({
     timedChapter(chapter, report) {
       const pace = chapter.pace;

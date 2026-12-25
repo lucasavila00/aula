@@ -56,7 +56,7 @@ pub async fn make(
     steps.add(&report.steps);
     *warnings = report.warnings;
     let site = report.result?;
-    speech::check(&site.metadata, &server.settings.language)
+    speech::check(&site.metadata, server.settings.language)
         .map_err(|error| Failure::check(vec![error]))?;
     let speech = site.speech()?;
 

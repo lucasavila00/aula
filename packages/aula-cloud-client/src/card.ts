@@ -65,7 +65,7 @@ async function playerFrame(card: Card): Promise<CardPlay> {
   const watched = watchedParser.safeParse(result.structuredContent);
   if (!watched.success) return { refused: `This card cannot read the answer of aula-cloud. Press ${buttonOf(card)}.` };
   if (watched.data.state !== "ready") return { state: watched.data.state };
-  const { player, start, sentences } = watched.data;
+  const { player, start, paragraphs } = watched.data;
   const got = await settled(fetch(player));
   if (got._tag === "Left") return { refused: `${player}: ${String(got.left)}` };
   const page = got.right;
@@ -86,7 +86,7 @@ async function playerFrame(card: Card): Promise<CardPlay> {
   lite.textContent = JSON.stringify(start).replaceAll("<", "\\u003c");
   parsed.head.prepend(lite);
   const html = `<!doctype html>\n${parsed.documentElement.outerHTML}`;
-  return { frame: URL.createObjectURL(new Blob([html], { type: "text/html" })), sentences };
+  return { frame: URL.createObjectURL(new Blob([html], { type: "text/html" })), paragraphs };
 }
 
 /** The frames of the players, and what hears the messages of each. */

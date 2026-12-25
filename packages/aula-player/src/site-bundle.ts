@@ -2,7 +2,7 @@
 // (`<video>/`), as `aula build` writes them (ADR 04). The page's data names the site list
 // (`PageData.list`, src/page-data.ts): its name has the hash of its content, so a page never reads a
 // list of another build (#1314). The list is a `SiteList` of aula-engine: what the site lists (its
-// title, its series and their videos, so the list shows before the engine loads), the folder and the
+// title, its playlists and their videos, so the list shows before the engine loads), the folder and the
 // manifest of the bundle of each video, the hosted files of the site and the catalog.
 //
 // A video plays from its bundle: the build worker reads its manifest (`aula-bundle-<hash>.json`,
@@ -43,15 +43,15 @@ function decode(url: string, bytes: Uint8Array): SiteList {
 
 /** `site` with the one video `only`: its root is the video. */
 function siteOf(site: SiteList, only: string): SiteList {
-  for (const series of site.series) {
-    const video = series.videos.find(({ id }) => id === only);
+  for (const playlist of site.playlists) {
+    const video = playlist.videos.find(({ id }) => id === only);
     if (video == null) continue;
     return {
       ...site,
       root: "video",
       title: video.title,
       description: video.description,
-      series: [{ ...series, videos: [video] }],
+      playlists: [{ ...playlist, videos: [video] }],
     };
   }
   throw new Error(`the site has no video ${only}`);
@@ -77,7 +77,7 @@ export function siteFiles(
     const json = only == null ? site : siteOf(site, only);
     const hosted = new Map(json.hosted.map((file) => [file.sha256, new URL(file.url, siteRoot).href]));
     const bundles = new Map<string, ListedBundle>(
-      json.series.flatMap((series) => series.videos.map((video) => [video.id, video] as const)),
+      json.playlists.flatMap((playlist) => playlist.videos.map((video) => [video.id, video] as const)),
     );
     return { json, bundles, hosted };
   });
@@ -114,8 +114,8 @@ export function siteFiles(
     file: (video, path) => settled(read(video, path)),
     media: (video, path) => settled(readMedia(video, path)),
     listing: async () => {
-      const { root, title, description, series } = (await getSite()).json;
-      return { root, title, description, series };
+      const { root, title, description, playlists } = (await getSite()).json;
+      return { root, title, description, playlists };
     },
     catalog: async () => (await getSite()).json.catalog,
     prebuilt,

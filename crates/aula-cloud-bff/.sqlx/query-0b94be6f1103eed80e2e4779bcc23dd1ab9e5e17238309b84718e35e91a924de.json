@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, video, chapter, number, sentence, text,\n                 (SELECT email FROM people WHERE people.id = created_by) AS \"person!\",\n                 platform, created_at FROM comments WHERE id IN (SELECT comment FROM fixes WHERE project = $1 AND branch = $2)\n               AND archived_at IS NULL AND (closed_at IS NULL OR closed_in = $3)\n             ORDER BY created_at, id",
+  "query": "SELECT id, video, chapter, number, paragraph, text,\n                 (SELECT email FROM people WHERE people.id = created_by) AS \"person!\",\n                 platform, created_at FROM comments WHERE id IN (SELECT comment FROM fixes WHERE project = $1 AND branch = $2)\n               AND archived_at IS NULL AND (closed_at IS NULL OR closed_in = $3)\n             ORDER BY created_at, id",
   "describe": {
     "columns": [
       {
@@ -49,12 +49,12 @@
       },
       {
         "ordinal": 4,
-        "name": "sentence",
+        "name": "paragraph",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "comments",
-            "name": "sentence"
+            "name": "paragraph"
           }
         }
       },
@@ -117,5 +117,5 @@
       false
     ]
   },
-  "hash": "8f2c532b77a0fa174995b3af3ec2a674523a59e28b41fd7714800bcec5a39c93"
+  "hash": "0b94be6f1103eed80e2e4779bcc23dd1ab9e5e17238309b84718e35e91a924de"
 }

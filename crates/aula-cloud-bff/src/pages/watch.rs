@@ -27,10 +27,10 @@ pub async fn watch(
     let (mut playlist, mut next) = (None, None);
     if visibility == Visibility::PublicListed
         && let Some(site) = app.server.site(&site).await?
-        && let Some((shown, series)) = playlist_of(&site.site, &address, None, &video.id)
+        && let Some((shown, of)) = playlist_of(&site.site, &address, None, &video.id)
     {
         let mut links = app.server.links_of(&project).await?;
-        next = series.videos.get(shown.position).and_then(|id| {
+        next = of.videos.get(shown.position).and_then(|id| {
             Some(NextVideo {
                 title: site.video(id)?.title.clone(),
                 link: WATCH.href(&links.remove(id)?, &()),

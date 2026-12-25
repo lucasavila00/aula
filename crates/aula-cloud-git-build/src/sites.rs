@@ -277,7 +277,7 @@ mod tests {
         let picture = root.join("one.png");
         let metadata = json!({
             "contract": 1, "aula": "1.9.0", "warnings": [], "times": { "check": 1, "site": 1 },
-            "site": { "root": "video", "series": [] },
+            "site": { "root": "video", "playlists": [] },
             "videos": [{
                 "id": "one", "title": "One", "description": null, "chapters": 1,
                 "page": "one/page-01234567.json", "thumbnail": picture, "narrator": "nova",

@@ -6,7 +6,7 @@
 //! are in `aula-cloud-contract`.
 
 use aula_cloud_contract::{
-    Card, CardDraft, DraftState, PLAYER_FILE, PlayerPath, Shown, VideoSentence, Watched,
+    Card, CardDraft, DraftState, PLAYER_FILE, PlayerPath, Shown, VideoParagraph, Watched,
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::projects::Project;
@@ -16,7 +16,7 @@ use serde_json::Value;
 use url::Url;
 
 use crate::answer::Failure;
-use crate::comments::sentences_of;
+use crate::comments::paragraphs_of;
 use crate::grants::card_url;
 use crate::pages::changes::{base_of, commit_of, version_at};
 use crate::pages::video::VideoAt;
@@ -51,7 +51,7 @@ struct Linked {
 
 /// The state of the build of a link.
 enum State {
-    Ready { passed: Box<Passed>, sentences: Vec<VideoSentence> },
+    Ready { passed: Box<Passed>, paragraphs: Vec<VideoParagraph> },
     Loading,
     Error,
 }
@@ -93,8 +93,8 @@ pub async fn watch(
         Err(why) => return Ok(Err(why)),
     };
     let comment = takes_comment(server, &linked).await?;
-    let (Passed { id, site, .. }, sentences) = match linked.state {
-        State::Ready { passed, sentences } => (*passed, sentences),
+    let (Passed { id, site, .. }, paragraphs) = match linked.state {
+        State::Ready { passed, paragraphs } => (*passed, paragraphs),
         State::Loading => {
             let data = serde_json::to_value(Watched::Loading)?;
             return Ok(Ok(Told { text: "loading".to_owned(), data }));
@@ -114,7 +114,7 @@ pub async fn watch(
     let (site, page) = (card_url(server, person.sign_in, &id, "")?, video.page.clone());
     let text = format!("{site}{page}\n{player}");
     let start = LiteStart { site, video: video.id.clone(), page, comment, fills: false };
-    Ok(Ok(Told { text, data: serde_json::to_value(Watched::Ready { player, start, sentences })? }))
+    Ok(Ok(Told { text, data: serde_json::to_value(Watched::Ready { player, start, paragraphs })? }))
 }
 
 /// Whether an agent can write a comment on the video of a card: it is the published video, or a video of an open
@@ -173,8 +173,8 @@ async fn read(
         if passed.site.video(&video).is_none() {
             return no(format!("is no video: the build of {at} has no video {video}"));
         }
-        let sentences = said.video(&video).map(sentences_of).unwrap_or_default();
-        State::Ready { passed: Box::new(passed), sentences }
+        let paragraphs = said.video(&video).map(paragraphs_of).unwrap_or_default();
+        State::Ready { passed: Box::new(passed), paragraphs }
     } else if newest(&builds).is_none_or(|build| build.is_active()) {
         State::Loading
     } else {

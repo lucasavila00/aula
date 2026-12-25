@@ -1,48 +1,29 @@
 // Written by packages/dev-scripts/phonon-voices.ts from the pinned catalogue. Do not edit, except a cache number.
-//! The one registry of the narration languages and of the voices: the tags and the
-//! locales of the languages, the default voice of each language, the files of the Phonon models,
+//! The one registry of the narration languages and of the voices: the locales
+//! of the languages, the default voice of each language, the files of the Phonon models,
 //! and the facts and the files of each voice. The rules that read it are in
 //! [`crate::catalog`].
 
 use aula_cdn::{Pin, hosted};
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
-use crate::catalog::{CloudSpeech, Family, Gender, Language, Voice};
-
-/// A narration language: the required `language` of a repository's `aula.json`. `En` narrates in
-/// English (its voices are British and American English), `PtBr` in Brazilian Portuguese and
-/// `Es` in Spanish.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[serde(rename_all = "kebab-case")]
-pub enum NarrationLanguage {
-    /// `en`.
-    En,
-    /// `pt-BR`.
-    PtBr,
-    /// `es`.
-    Es,
-}
+use crate::catalog::{CloudSpeech, Family, Gender, Language, NarrationLanguage, Voice};
 
 /// The narration languages, in the order of [`NarrationLanguage`].
 pub(crate) const LANGUAGES: [Language; 3] = [
     Language {
         language: NarrationLanguage::En,
-        tag: "en",
         subtitle: "eng",
         locales: &["en-GB", "en-US"],
         default_voice: "aula/george",
     },
     Language {
         language: NarrationLanguage::PtBr,
-        tag: "pt-BR",
         subtitle: "por",
         locales: &["pt-BR"],
         default_voice: "aula/dora-pt",
     },
     Language {
         language: NarrationLanguage::Es,
-        tag: "es",
         subtitle: "spa",
         locales: &["es-419", "es-MX", "es-ES"],
         default_voice: "aula/dora-es",

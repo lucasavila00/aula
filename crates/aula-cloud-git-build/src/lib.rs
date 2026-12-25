@@ -133,7 +133,7 @@ impl GitBuild {
             registry: settings.sources.npm.clone(),
             programs,
             app: settings.app.root.clone(),
-            language: settings.language.clone(),
+            language: settings.language,
             limits: Limits { memory: MEMORY, time: TIME },
         };
         Ok(Arc::new(Self {
