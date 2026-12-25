@@ -10,6 +10,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
+use std::time::Duration;
 
 use aula_git_server::{CommitId, Push};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -18,6 +19,7 @@ use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
+use tokio::time::{sleep, timeout};
 use url::Url;
 
 use super::{Refused, retry};
@@ -147,10 +149,18 @@ impl Install {
     /// Stops the server, empties the volume `builds`, and starts the server with the names of the release
     /// `names` in `data`.
     async fn reset(&mut self, names: &str) {
+        self.stop().await;
+        fs::remove_dir_all(&self.server.settings.builds).unwrap();
+        self.start(names).await;
+    }
+
+    async fn stop(&mut self) {
         self.listens.abort();
         assert!((&mut self.listens).await.unwrap_err().is_cancelled());
         self.server.database.close().await;
-        fs::remove_dir_all(&self.server.settings.builds).unwrap();
+    }
+
+    async fn start(&mut self, names: &str) {
         let port = self.server.settings.app.root.port().unwrap();
         (self.server, self.listens) = Self::serve(&self.fakes, 10, names, port).await;
         self.http = client();
@@ -498,6 +508,52 @@ async fn only_a_new_sentence_is_spoken() {
     fs::set_permissions(&kept, fs::Permissions::from_mode(0o755)).unwrap();
     lock_aula(&mut install.fakes, &next);
     assert_eq!(install.spoken().await, [""; 0]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_build_that_does_not_end_keeps_the_speech_that_it_made() {
+    const LAST: &str = "Vello draws a square.";
+    let mut install = Install::new(10).await;
+    let shared = install.fakes.shared.clone();
+    shared.unspoken.send_replace(Some((LAST, None)));
+    let commit = install.push().await;
+    // The store gets the two other sentences while `aula narrate` runs.
+    let stored = install.server.settings.builds.join("files/aula-speech");
+    let count = || fs::read_dir(&stored).map_or(0, Iterator::count);
+    let both = async {
+        while count() < 2 {
+            sleep(Duration::from_millis(50)).await;
+        }
+    };
+    timeout(Duration::from_secs(60), both).await.unwrap();
+
+    // The server stops in the narration, and starts again.
+    install.stop().await;
+    install.start("052").await;
+    assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Stopped");
+    let log = |id: &BuildId| {
+        let log = format!("files/builds/{}.log", id.key());
+        fs::read_to_string(install.server.settings.builds.join(log)).unwrap()
+    };
+    let asked = || {
+        let mut requests = shared.requests.lock().unwrap();
+        let asked: Vec<_> = requests.drain(..).filter(|one| one.starts_with("POST ")).collect();
+        asked
+    };
+    asked();
+    // The next build asks only for the last sentence. It fails, and the store keeps the others.
+    shared.unspoken.send_replace(Some((LAST, Some(StatusCode::SERVICE_UNAVAILABLE))));
+    let failed = install.retry(&commit).await.unwrap();
+    assert_eq!(install.ended(&failed).await.0, "Failed");
+    assert_eq!(count(), 2);
+    shared.unspoken.send_replace(None);
+    let passed = install.retry(&commit).await.unwrap();
+    assert_eq!(install.ended(&passed).await.0, "Passed", "{}", log(&passed));
+    for id in [&failed, &passed] {
+        assert!(log(id).contains("3 sentences: 1 to make, 2 on the server"), "{}", log(id));
+    }
+    let last = format!("POST /speech?voice=phonon%2Fzoey {LAST}");
+    assert_eq!((asked(), count()), (vec![last.clone(), last], 3));
 }
 
 #[tokio::test(flavor = "multi_thread")]
