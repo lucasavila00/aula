@@ -60,9 +60,9 @@
       "files": [
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-voice/models/aula-voice-pt-br/",
-          "name": "aula-voice-82d21584.avw",
-          "bytes": 20317904,
-          "sha256": "82d21584893796a671d6c31606de290f2c7e35f17b0972124cf6773ea9df5fd5"
+          "name": "aula-voice-abd1b8af.avw",
+          "bytes": 20318096,
+          "sha256": "abd1b8afb1b719274ec64efc0a8fd7568156ad24eb57f2d40e0c4019d8db8f5f"
         }
       ],
       "notice": null,
@@ -80,9 +80,9 @@
       "files": [
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-voice/models/aula-voice-es-419/",
-          "name": "aula-voice-389f62a0.avw",
-          "bytes": 20317920,
-          "sha256": "389f62a085039d8e2fb097d63382f5796fc12bb64b9ee0838642b3705e9170f8"
+          "name": "aula-voice-139224ff.avw",
+          "bytes": 20318096,
+          "sha256": "139224fff6a2b2591f6282eac82cf86672735651969d69e546100d574a2dded4"
         }
       ],
       "notice": null,

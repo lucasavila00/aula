@@ -89,8 +89,8 @@ The weight file `aula-voice-<hash>.avw` (AVW2, about 20.3 MB) of each aula voice
 | Voice | Language | Family | Release |
 | --- | --- | --- | --- |
 | `aula/george` | en | `aula-voice-george` | `v0.0.7-george` |
-| `aula/dora-pt` | pt-BR | `aula-voice-pt-br` | `v0.0.2-pt-br` |
-| `aula/dora-es` | es | `aula-voice-es-419` | `v0.0.3-es-419` |
+| `aula/dora-pt` | pt-BR | `aula-voice-pt-br` | `v0.0.3-pt-br` |
+| `aula/dora-es` | es | `aula-voice-es-419` | `v0.0.4-es-419` |
 
 To make it again: give `model.safetensors` and `config.json` of the release to `weight-file` of the engine (the float32 AVW2 file), then in aula-voice run `uv run --frozen python -m aula_voice.avw2 IN OUT` (`src/aula_voice/avw2.py`).
 

@@ -20,14 +20,14 @@ export const AULA_VOICE_ONNX: ModelFile = {
 export const AULA_VOICE_ONNX_PT: ModelFile = {
   name: "model.onnx",
   bytes: 34_580_229,
-  sha256: "1b18adaaa7d59a5615c5dc5e16820f91b60fb28d7ad2ad08d0d146e02198bad0",
+  sha256: "88e7eba9654cb7aaec76a163a97be457ff3d6c90325a687d5aa51734623874bd",
 };
 
 /** The Spanish release's ONNX export (`AULA_VOICE_RELEASE_ES`). */
 export const AULA_VOICE_ONNX_ES: ModelFile = {
   name: "model.onnx",
   bytes: 34_580_229,
-  sha256: "9e6de6b1835fa101e2f18895c34a1e2c4eed2e96a00870fc47e9185cb6b86020",
+  sha256: "24dd1c3fad1a50b2ed7ffdccdbc03aa5847675481c02f7b20133f7c9a7d21ded",
 };
 
 /** The tensor of the graph with the spectrum that the model asks for: `TtsOutput.spectrum`. */
