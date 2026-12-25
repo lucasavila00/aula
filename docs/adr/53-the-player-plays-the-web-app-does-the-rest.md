@@ -14,7 +14,7 @@ When a feature of aula-cloud needs something from the player, the two send messa
 - **The player sends an event.** It says what happened, with the data that only the player knows. It does not say what to do next.
 - **The web app sends a command.** It is something that the player can already do, for example move to a place in the video.
 
-A button is in the controls of the player only when a person needs it on the video, also in full screen. It does what the player must do, and sends its event. The full player on a page of aula-cloud shows it, and the lite player in a card that can take a comment. A static site does not.
+A button is in the controls of the player only when a person needs it on the video, also in full screen. It does what the player must do, and sends its event. The full player on a page of aula-cloud shows it when the page takes a comment, and the lite player in a card that can take a comment. A static site does not.
 
 ## Example: a comment on a video
 

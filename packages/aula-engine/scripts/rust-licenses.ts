@@ -7,7 +7,9 @@
 // holds the files of their repository (i_overlay: github.com/iShape-Rust/iOverlay, i_key_sort:
 // github.com/iShape-Rust/iKeySort; ts-rs: github.com/Aleph-Alpha/ts-rs; objc2-core-foundation and objc2-io-kit, which only macOS has:
 // github.com/madsmtm/objc2; v8: github.com/denoland/rusty_v8, with the license of each part of
-// V8 that its library has, at the commits of its submodules), for that one version, so a new version stops the build until
+// V8 that its library has, at the commits of its submodules; the crates of github.com/oxc-project,
+// github.com/rolldown/rolldown and github.com/Nugine/simd; base-encode and typedmap: their repositories have no license
+// file, so the folder has the text of the license that they name), for that one version, so a new version stops the build until
 // someone checks its license again. Any other crate with no license file stops the build.
 // - engine-build.ts writes the file (`writeRustLicenses`) next to the engine component, so it
 //   always matches the wasm; the player copies it.
@@ -113,6 +115,13 @@ const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 /** The license files of the crates that publish none, from their repositories. */
 const HELD = fileURLToPath(new URL("../licenses", import.meta.url));
 
+/** The crates with the license files of another crate: one repository publishes them together, at one version. */
+const FAMILIES: ReadonlyArray<readonly [crates: RegExp, head: string]> = [
+  [/^(?:rolldown_.+|string_wizard)$/, "rolldown"],
+  [/^oxc_.+$/, "oxc"],
+  [/^vsimd$/, "base64-simd"],
+];
+
 const LICENSE_NAME = /^(licen[cs]e|copying|copyright|unlicense|notice)/i;
 
 /** The license files of a crate's source: the top-level files named like a license, the files of a
@@ -149,13 +158,19 @@ export function writeRustLicenses(root: string, path: string, shipped: Shipped):
   const crates = shippedCrates(root, shipped);
   const missing: string[] = [];
   const entries = crates.map((crate) => {
+    const top = `${RULE}\n${header(crate)}\nLicense: ${crate.license}\n${RULE}\n\n`;
     const files = licenseFiles(crate);
-    if (files.length === 0) missing.push(`${crate.name} ${crate.version}`);
+    if (files.length === 0) {
+      const family = FAMILIES.find(([names]) => names.test(crate.name))?.[1];
+      const head = crates.find((one) => one.name === family && one.version === crate.version);
+      if (head != null) return `${top}Its license files are those of the crate ${head.name} ${head.version}.\n`;
+      missing.push(`${crate.name} ${crate.version}`);
+    }
     const texts = files.map(
       (file) =>
         `--- ${file.startsWith(HELD) ? relative(join(HELD, `${crate.name}-${crate.version}`), file) : relative(crate.dir, file)} ---\n\n${readFileSync(file, "utf8").trimEnd()}\n`,
     );
-    return `${RULE}\n${header(crate)}\nLicense: ${crate.license}\n${RULE}\n\n${texts.join("\n")}`;
+    return `${top}${texts.join("\n")}`;
   });
   if (missing.length > 0) {
     throw new Error(`These crates have no license file in their source: ${missing.join(", ")}`);

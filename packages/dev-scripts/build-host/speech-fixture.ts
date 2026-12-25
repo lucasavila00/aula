@@ -7,7 +7,7 @@ import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { build } from "esbuild-wasm";
+import { build } from "rolldown";
 
 import { fault, getEngineMemoized } from "aula-engine";
 import { CORE } from "aula-engine/core-files";
@@ -21,12 +21,9 @@ const at = (file: string): string => fileURLToPath(new URL(file, import.meta.url
 for (const folder of ["modules", "files", "isolate", "node"]) await mkdir(path.join(out, folder), { recursive: true });
 
 await build({
-  entryPoints: [at("speech.ts")],
-  bundle: true,
-  format: "esm",
+  input: at("speech.ts"),
   platform: "browser",
-  splitting: true,
-  outdir: path.join(out, "modules"),
+  output: { dir: path.join(out, "modules"), format: "esm", entryFileNames: "[name].js" },
 });
 
 const bag = voiceBag(sharedStorage);

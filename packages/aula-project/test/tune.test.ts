@@ -11,7 +11,6 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/program";
-import type { EsbuildCapability } from "../src/bundler.ts";
 import { loadFixture } from "./bundled-repository.ts";
 import type { BuildState, Tuning, VoiceCapability } from "../src/video-types.ts";
 import {
@@ -45,11 +44,8 @@ function trackOf(track: string) {
   if (found == null) throw new Error(`the catalog has no track ${track}`);
   return found;
 }
-const capabilities = Capabilities.create<
-  AssetsCapability | EsbuildCapability | FsCapability | RunStorageCapability | TexCapability
->({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
-  esbuild: () => import("esbuild-wasm"),
   fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });
 

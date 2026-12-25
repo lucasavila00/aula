@@ -29,7 +29,7 @@ use super::playlist::{bar_of, playlist_of, shown_build};
 use super::view::{Passed, View, bar_of_stranger, head, missing};
 use super::{Visitor, WebApp};
 use crate::answer::Failure;
-use crate::comments::{ClosedOf, ClosedPage, DraftSaid, paragraphs_of};
+use crate::comments::{ClosedOf, ClosedPage, DraftSaid, paragraphs_of, takes};
 use crate::embed::code;
 use crate::levels::Reader;
 use crate::server::Server;
@@ -222,7 +222,12 @@ pub async fn video_page(
     // A place that the video does not have does not count.
     let start = query.at.as_ref().and_then(|at| start_of(spoken.video, at)).unwrap_or_default();
     let page = SiteFilePath { site: id, path: format!("{video}/") };
-    let draft = bar.draft.as_ref().map(|_| build.branch.clone());
+    let row = match commit {
+        Some(_) => server.store.draft(&project.id, &build.branch).await?,
+        None => None,
+    };
+    let takes_comment = takes(project, row.as_ref()).writes();
+    let draft = row.as_ref().map(|draft| draft.branch.clone());
     let threads = match &draft {
         Some(branch) => server.threads(&project.id, branch).await?,
         None => Vec::new(),
@@ -235,7 +240,6 @@ pub async fn video_page(
                 Some(main) => server.said_video(&project.id, main.commit.as_str(), video).await?,
                 None => None,
             };
-            let row = server.store.draft(&project.id, branch).await?;
             let version = row.and_then(|draft| draft.version).map(|(_, commit)| commit);
             let before = &server.before(project, &base, published, Some(video)).await?;
             let of =
@@ -271,6 +275,7 @@ pub async fn video_page(
         closed,
         link,
         threads,
+        takes_comment,
         draft,
         bar,
     })

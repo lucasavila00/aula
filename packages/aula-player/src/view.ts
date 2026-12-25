@@ -190,7 +190,7 @@ export class Page implements View {
   readonly busy: HTMLElement;
   readonly volume: HTMLInputElement;
   readonly fullscreen: HTMLButtonElement;
-  /** The comment button: it shows only on aula-cloud (`onComment`), for a video with a paragraph. */
+  /** The comment button: it shows only on aula-cloud (`takesComment`), for a video with a paragraph. */
   readonly comment: HTMLButtonElement;
   /** The settings button (a cog) and its menu (#987): a main panel with a row for each setting and
    * its value. The Narrator row opens the dialog of the prebuilt voices (#934). The Captions row opens its submenu in the same menu: it shows or hides the captions,
@@ -281,7 +281,7 @@ export class Page implements View {
   /** Called when the page shows an error of the video or of a clip (`fail`). */
   onFail: () => void = () => undefined;
   /** Called on a click of the comment button. Null: the page has no such button. */
-  onComment: (() => void) | null | undefined = null;
+  private onComment: (() => void) | null | undefined = null;
   /** Called with the name of the video that the viewer clicks in the list. The app chooses it
    * (`pick`). */
   onViewerChoice: (name: string) => void = () => undefined;
@@ -814,7 +814,18 @@ export class Page implements View {
     if (same) return;
     this.shownParagraphs = paragraphs;
     this.publish({ paragraphs, markdown });
-    this.writes.hidden(this.comment, this.onComment == null || paragraphs.every((chapter) => chapter.length === 0));
+    this.paintComment();
+  }
+
+  /** Shows the comment button. `commented` is called on each click of it. */
+  takesComment(commented: () => void): void {
+    this.onComment = commented;
+    this.paintComment();
+  }
+
+  private paintComment(): void {
+    const none = this.shownParagraphs.every((chapter) => chapter.length === 0);
+    this.writes.hidden(this.comment, this.onComment == null || none);
   }
 
   /** Marks the caption block `at` (the block that the captions show) as the current one, and its

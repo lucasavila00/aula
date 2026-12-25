@@ -56,7 +56,9 @@ const {
   commitsMoreWriter,
   storyHttp,
   versionTypicalWriter,
+  videoOfClosedDraft,
   videoOfOpenDraft,
+  videoOfPublishedDraft,
   videoTypical,
 }: {
   branchChanges: BranchProps;
@@ -64,7 +66,9 @@ const {
   commitsMoreWriter: CommitsProps;
   storyHttp: (input: URL) => Promise<Response>;
   versionTypicalWriter: VersionProps;
+  videoOfClosedDraft: VideoProps;
   videoOfOpenDraft: VideoProps;
+  videoOfPublishedDraft: VideoProps;
   videoTypical: VideoProps;
 } = await import(FIXTURES);
 const { card: publishedCard }: { card: Card } = await import(
@@ -832,6 +836,37 @@ test("a jump to a comment before the narration is there stays at its paragraph w
   expect({ position: await position(), length: await length() }).toEqual(before);
   await press(player.getByRole("button", { name: "Comment", exact: true }), player);
   await expect(page.getByRole("dialog", { name: "New comment" })).toContainText("Sentence 4 of the chapter.");
+});
+
+test("the player has the comment button for the published video and an open draft, and not for a published or closed draft", async ({
+  page,
+}) => {
+  let appUrl = "";
+  await using media = await mediaServer(
+    () => appUrl,
+    () => true,
+    ALL_SOUNDS,
+  );
+  const cases = [
+    { path: VIDEO_PAGE, props: videoTypical, has: true },
+    { path: "/open", props: videoOfOpenDraft, has: true },
+    { path: "/published", props: videoOfPublishedDraft, has: false },
+    { path: "/closed", props: videoOfClosedDraft, has: false },
+  ];
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    Object.fromEntries(
+      cases.map(({ path, props }) => [path, { component: "Video", props: videoProps(media.url, props) }]),
+    ),
+    () => true,
+  );
+  appUrl = server.url;
+  const player = page.frameLocator("main iframe");
+  for (const { path, has } of cases) {
+    await page.goto(new URL(path, server.url).href);
+    await expect(player.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+    await expect(player.locator("button.comment")).toBeVisible({ visible: has });
+  }
 });
 
 /** The answer to a post: the page, with an error for an empty text. */

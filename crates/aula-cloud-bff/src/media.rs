@@ -95,9 +95,7 @@ pub async fn watch_file(
             let folder = WATCH_FILE.href(&KeyFilePath { key, site, path: String::new() });
             return video_page(&app.server, &folder, page).await;
         }
-        Some(OpenedFile::Host { video }) => {
-            host_data(&app.server, &site, Viewer::Stranger { video: &video }).await?
-        }
+        Some(OpenedFile::Host { video }) => host_data(&app.server, &site, Some(&video)).await?,
         Some(OpenedFile::Stored(file)) => {
             stored(&app.server.store.bucket, &headers, &path, &file, false).await?
         }
@@ -131,7 +129,7 @@ pub async fn site_file(
     let server = &app.server;
     let person = server.person(&headers).await?;
     let access = grants::access(server, person, &site, Person::in_web_app).await?;
-    if let (Access::Open { .. }, Some(video)) = (&access, page_of(&path)) {
+    if let (Access::Open, Some(video)) = (&access, page_of(&path)) {
         return match server.video_page(&site, video).await? {
             Some(page) => {
                 let folder = SITE_FILE.href(&SiteFilePath { site, path: String::new() });
@@ -171,10 +169,8 @@ async fn with_access(
     denied: &str,
 ) -> Result<Response, Failure> {
     Ok(match access {
-        Access::Open { archived } if path == HOST_FILE => {
-            host_data(server, id, Viewer::Person { archived }).await?
-        }
-        Access::Open { .. } => match server.site_file(id, path).await? {
+        Access::Open if path == HOST_FILE => host_data(server, id, None).await?,
+        Access::Open => match server.site_file(id, path).await? {
             Some(file) => stored(&server.store.bucket, headers, path, &file, true).await?,
             None => not_found(),
         },
@@ -243,15 +239,6 @@ async fn player(
     Ok(answer)
 }
 
-/// Who asks for a file of a site.
-#[derive(Clone, Copy)]
-enum Viewer<'a> {
-    /// A person with no sign-in, who watches only `video`.
-    Stranger { video: &'a str },
-    /// A signed-in person, who can open each file. `archived`: the project of the site is archived.
-    Person { archived: bool },
-}
-
 /// The file `path` of a site, or the part of it that the request asks for. `signed`: a person must sign in to get it.
 async fn stored(
     bucket: &Bucket,
@@ -272,13 +259,8 @@ async fn stored(
     Ok(answer)
 }
 
-/// `aula-host.json`: what the player needs of its host. For a stranger, it has only the one video. The page
-/// takes a comment only of a signed-in person, and only while the project is not archived.
-async fn host_data(server: &Server, id: &str, viewer: Viewer<'_>) -> Result<Response, Failure> {
-    let (only, comment) = match viewer {
-        Viewer::Stranger { video } => (Some(video), false),
-        Viewer::Person { archived } => (None, !archived),
-    };
+/// `aula-host.json`: what the player needs of its host. For a stranger, it has only the video `only`.
+async fn host_data(server: &Server, id: &str, only: Option<&str>) -> Result<Response, Failure> {
     let videos = sqlx::query!(
         "SELECT video, player FROM site_videos WHERE site = $1 AND ($2::TEXT IS NULL OR video = $2)",
         id,
@@ -290,7 +272,6 @@ async fn host_data(server: &Server, id: &str, viewer: Viewer<'_>) -> Result<Resp
     let data = HostData {
         app: server.settings.app_url.url.clone(),
         prebuilt: PrebuiltSite { videos, mix_folder: MIX_FOLDER.to_owned() },
-        comment,
     };
     let mut answer = serde_json::to_string(&data)?.into_response();
     put(

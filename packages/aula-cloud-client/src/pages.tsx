@@ -139,7 +139,7 @@ import { clockOf } from "./clock.ts";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
-import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode } from "./player-messages.ts";
+import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode, sendTakesComment } from "./player-messages.ts";
 import { PLAYLIST_STRINGS, PlaylistRows, ProjectBox, ProjectCounts, ProjectPanel } from "./project.tsx";
 import { SettingsSections } from "./project-settings.tsx";
 import { ReloadWhileBuilding } from "./reload-while-building.tsx";
@@ -412,12 +412,15 @@ function VideoFrame({
   title,
   src,
   full,
+  takesComment,
   heard,
 }: {
   capabilities: Capabilities<AppearanceCapability>;
   title: string;
   src: string;
   full?: boolean | null | undefined;
+  /** The player shows the comment button. */
+  takesComment?: boolean | null | undefined;
   /** What the page does with the messages of the player. */
   heard?: PlayerHeard | null | undefined;
 }) {
@@ -429,7 +432,10 @@ function VideoFrame({
       name={MODE_FRAME + useSyncExternalStore(subscribe, mode)}
       title={title}
       src={src}
-      onLoad={(event) => sendMode(event.currentTarget, mode())}
+      onLoad={({ currentTarget: frame }) => {
+        sendMode(frame, mode());
+        if (takesComment === true) sendTakesComment(frame);
+      }}
       allow="autoplay *; fullscreen *; screen-wake-lock *"
       className={full ? "block h-full w-full border-0" : "w-full rounded-lg border border-kumo-hairline"}
       {...(full ? {} : { style: { height: 480 } })}
@@ -1148,6 +1154,7 @@ export function Branch({
   refused,
   comments,
   threads,
+  takesComment,
   info,
 }: BranchProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability | CalendarCapability> }) {
   const [chosen, setView] = useState<PageView>("changes");
@@ -1265,7 +1272,7 @@ export function Branch({
             <DraftComments
               capabilities={capabilities}
               codeMode={bar.codeMode}
-              draft={{ address, branch, state, threads, comments }}
+              draft={{ address, branch, state, threads, comments, takesComment }}
               archived={bar.archived}
             />
           ) : view === "videos" ? (
@@ -2374,6 +2381,7 @@ export function Video({
   closed,
   link,
   threads,
+  takesComment,
   share,
   ...video
 }: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
@@ -2413,8 +2421,10 @@ export function Video({
             title={title}
             src={frame}
             full
+            takesComment={takesComment}
             heard={{
               onComment: ({ chapterNumber, number }) => {
+                if (!takesComment) return;
                 // The frame can send a false paragraph.
                 const index = paragraphs.findIndex(
                   (one) => one.chapterNumber === chapterNumber && one.number === number,
@@ -2445,14 +2455,14 @@ export function Video({
           <DraftComments
             capabilities={capabilities}
             codeMode={bar.codeMode}
-            draft={{ address, branch: draft, state, threads, comments: draftComments }}
+            draft={{ address, branch: draft, state, threads, comments: draftComments, takesComment }}
             archived={bar.archived}
             closed={closed}
             video={{ link, paragraphs, narrator, way }}
           />
         )}
       </div>
-      {bar.archived ? null : draft == null ? (
+      {draft == null ? (
         <NewCommentDialog
           capabilities={capabilities}
           video={video}

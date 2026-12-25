@@ -11,7 +11,7 @@ import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-engine";
 
 import { voiceScript } from "../early.ts";
 
-const SCRIPT = voiceScript();
+const SCRIPT = await voiceScript();
 
 /** The fake page of a run, and the request. */
 interface FakeWindow {

@@ -92,7 +92,6 @@ export const mediaServer = async (app: () => string, has: Has, heard: Heard | nu
           videos: { [VIDEO]: player },
           mixFolder: "aula-mix/",
         },
-        comment: true,
       };
       response.writeHead(200, mediaHeaders(path));
       response.end(JSON.stringify(host));

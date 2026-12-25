@@ -10,7 +10,6 @@ const host = {
     videos: {},
     mixFolder: "aula-mix/",
   },
-  comment: true,
 };
 
 test("the host data and the lite start data parse", () => {

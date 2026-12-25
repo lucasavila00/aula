@@ -5,6 +5,7 @@
 
 import { MODE_FRAME, type PlayerMessage } from "aula-engine/contract";
 
+import { sendTakesComment } from "../../../aula-cloud-client/src/player-messages.ts";
 import { SETTINGS } from "../../../aula-player/src/settings.ts";
 import { playerFile } from "./data.ts";
 import type { Mode } from "./overview.tsx";
@@ -130,6 +131,8 @@ export function PlayerAt({ moment, mode }: { readonly moment: Moment; readonly m
       // The page of the video shows this story in its frame: it gets the voice, as from the player of aula-cloud.
       const voice: PlayerMessage = { type: "aula-narrator", narrator: NARRATOR };
       parent.postMessage(voice, "*");
+      // As the web app does for a video that takes a comment: the player shows the comment button.
+      sendTakesComment(frame);
       const page = frame.contentDocument;
       if (page != null) await show?.(page);
     };

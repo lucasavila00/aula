@@ -2,6 +2,7 @@
 // that scripts/build-bare.ts lists. This type is the contract with the host.
 
 import type { Diagnostic } from "aula-engine";
+import type { Bundle } from "aula-project";
 import type { Site } from "aula-project/program";
 
 import type { Drawing, Ffmpeg } from "../capabilities.ts";
@@ -42,6 +43,8 @@ export interface GuardHost {
   readonly fs: HostFs;
   /** Waits for the text of `answerGuard`. */
   readonly answer: () => string;
+  /** The function of `Site`. */
+  readonly outsideImports: Site["outsideImports"];
 }
 
 /** The answer of a server. */
@@ -95,6 +98,8 @@ export interface Host {
   readonly draw: Drawing;
   /** The functions of crates/aula-site that only a command uses. */
   readonly site: Site;
+  /** Bundles a repository while the code goes on. It reads the files of `fs`. */
+  readonly bundle: Bundle;
   /** Runs ffmpeg while the code goes on. A host that starts no program rejects. */
   readonly ffmpeg: Ffmpeg;
   /** Sends one request, after redirects, and gives the answer with its whole body. A server that cannot be

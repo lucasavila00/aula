@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { faviconLink } from "aula-engine/mark";
-import * as esbuild from "esbuild-wasm";
+import { build as bundle } from "rolldown";
 import { build } from "vite";
 
 import { writeLicenses } from "./licenses.ts";
@@ -23,21 +23,17 @@ mkdirSync(DIST, { recursive: true });
 await build({ root: PACKAGE, configFile: join(PACKAGE, "vite.config.ts"), logLevel: "warn" });
 
 // The view of show: one HTML file with its script inside, since it can load nothing.
-const card = await esbuild.build({
-  absWorkingDir: PACKAGE,
-  entryPoints: ["src/card.ts"],
-  bundle: true,
-  write: false,
-  format: "esm",
+const {
+  output: [card],
+} = await bundle({
+  input: join(PACKAGE, "src/card.ts"),
   platform: "browser",
-  target: "es2024",
-  minify: true,
-  logLevel: "warning",
-  metafile: true,
+  transform: { target: "es2024" },
+  write: false,
+  output: { format: "esm", minify: true, codeSplitting: false },
 });
-await esbuild.stop();
-writeLicenses(PACKAGE, Object.keys(card.metafile.inputs));
-const script = card.outputFiles[0]?.text.replaceAll("</script", "<\\/script") ?? "";
+writeLicenses("/", card.moduleIds);
+const script = card.code.replaceAll("</script", "<\\/script");
 const style = readFileSync(join(PACKAGE, "../aula-ui/generated/app.css"), "utf8");
 const page = readFileSync(join(PACKAGE, "src/card.html"), "utf8");
 for (const marker of ["<!-- CARD_FAVICON -->", "/* CARD_STYLE */", "/* CARD_SCRIPT */"]) {

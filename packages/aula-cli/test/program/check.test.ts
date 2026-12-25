@@ -6,7 +6,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { aula, newCache, NO_PROGRAMS, ROOT, said, temporary } from "./run.ts";
-import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, videoModule, writtenRepository } from "./written.ts";
+import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, thumbnailWith, videoModule, writtenRepository } from "./written.ts";
 
 const FINDINGS = path.join(ROOT, "packages/aula-cli/test/fixtures/findings");
 
@@ -25,7 +25,7 @@ test(
   "a file that does not load is an error at its import, and the other videos are checked",
   { tags: ["program"], timeout: 120_000 },
   async () => {
-    const ids = ["no-file", "not-a-module", "not-parsed", "static", "kit", "good"];
+    const ids = ["no-file", "not-a-module", "not-parsed", "static", "drawn", "linked", "kit", "good"];
     await using loaded = await writtenRepository({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
@@ -46,6 +46,15 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.map((_, i)
         chapters: "() => Promise.resolve({ default: chapter })",
       }),
       "static/chapter.ts": CHAPTER,
+      // A thumbnail cannot import a chapter, and it can import the module of its video.
+      "drawn/index.ts": videoModule("drawn", ONE_CHAPTER),
+      "drawn/chapter.ts": `export const RADIUS = 2;\n${CHAPTER}`,
+      "drawn/thumbnail.ts": thumbnailWith('import { RADIUS } from "./chapter.ts";\nexport const size = RADIUS;'),
+      "linked/index.ts": videoModule("linked", ONE_CHAPTER),
+      "linked/chapter.ts": CHAPTER,
+      "linked/thumbnail.ts": thumbnailWith(
+        'import video from "./index.ts";\nexport const id = (): string => video.id;',
+      ),
       "kit/index.ts": videoModule("kit", {
         head: 'import { card } from "a-kit";',
         fields: "theme: { picture: { card } },",
@@ -66,20 +75,27 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.map((_, i)
              fix: import a module (.ts, .mts, .cts, .js, .mjs, .cjs, .json) or a file with one of these extensions: mp4, webm, wav, mp3, png, jpg, jpeg, webp, gif, svg, ttf, otf
       not-a-module: 1 error, 0 warnings, 0 open moves, 0 notes
       not-parsed/chapter.ts
-        15:3 error[bundle-error]: Expected ")" but found ";"
+        15:3 error[bundle-error]: Expected \`,\` or \`)\` but found \`;\`
       not-parsed: 1 error, 0 warnings, 0 open moves, 0 notes
       static/chapter.ts
         2:16 error[chapter-static-import]: video static: the chapter module static/chapter.ts loads with the entry of the site: an import statement in static/index.ts imports it
              fix: write chapters: [() => import("./chapter.ts")], and import the chapter nowhere else
         11:9 warning[test-warning]: a warning of a move
       static: 1 error, 1 warning, 0 open moves, 0 notes
+      drawn/chapter.ts
+        3:16 error[chapter-static-import]: video drawn: the chapter module drawn/chapter.ts loads with the entry of the site: an import statement in drawn/thumbnail.ts imports it
+        12:9 warning[test-warning]: a warning of a move
+      drawn: 1 error, 1 warning, 0 open moves, 0 notes
+      linked/chapter.ts
+        11:9 warning[test-warning]: a warning of a move
+      linked: 0 errors, 1 warning, 0 open moves, 0 notes
       node_modules/a-kit/card.js
         2:9 error[thrown]: the card failed
       kit: 1 error, 0 warnings, 0 open moves, 0 notes
       good/chapter.ts
         11:9 warning[test-warning]: a warning of a move
       good: 0 errors, 1 warning, 0 open moves, 0 notes
-      repository: 6 videos, 5 errors, 2 warnings, 0 open moves, 0 notes
+      repository: 8 videos, 6 errors, 4 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video no-file
       exit 1
       "

@@ -350,11 +350,11 @@ const expectListed = async () => {
   }
 };
 
-test("the page lists the fixture videos; one click narrates a video and plays it without loading esbuild", async () => {
+test("the page lists the fixture videos; one click narrates a video and plays it without loading a source", async () => {
   await test.step("the page lists the fixture videos in the order of videos in fixtures/pages/index.ts, with numbers and their counts of chapters", async () => {
     await expectListed();
-    // Cold visit: the list needs no esbuild, and no MathJax: no fixture of this site has a formula.
-    expect(siteRequests.filter((p) => /esbuild|mathjax/i.test(p))).toEqual([]);
+    // Cold visit: the list needs no MathJax: no fixture of this site has a formula.
+    expect(siteRequests.filter((p) => /mathjax/i.test(p))).toEqual([]);
   });
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   await videos().filter({ hasText: VIDEO.title }).click();
@@ -367,7 +367,6 @@ test("the page lists the fixture videos; one click narrates a video and plays it
   expect(spoken).not.toEqual([]);
   expect(siteRequests.some((p) => /^\/site-[0-9a-f]+\.json$/.test(p))).toBe(true);
   expect(siteRequests).not.toContain("/site.json");
-  expect(siteRequests.filter((p) => /esbuild/i.test(p))).toEqual([]);
   expect(siteRequests.filter((p) => p.endsWith(".ts"))).toEqual([]);
   expect(siteRequests.filter((p) => p.startsWith("/tree/"))).toEqual([]);
 });
@@ -1141,7 +1140,6 @@ test("one held load: the splash paints before any script, the voice downloads fr
   // The one site list request is at the name that the page gives (#1314).
   expect(requests.filter((p) => /^\/site-[0-9a-f]{8}\.json$/.test(p))).toHaveLength(1);
   expect(requests).not.toContain("/site.json");
-  expect(requests.filter((p) => /esbuild/i.test(p))).toEqual([]);
   expect(requests.filter((p) => p.endsWith(".ts"))).toEqual([]);
   expect(requests.filter((p) => p.startsWith("/tree/"))).toEqual([]);
 });

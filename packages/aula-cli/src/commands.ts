@@ -67,7 +67,7 @@ import {
   type VideoTimeline,
   videoTimeline,
 } from "aula-video";
-import { type DrawnThumbnail, type EsbuildCapability, thumbnailModule, thumbnailScene } from "aula-project";
+import { type DrawnThumbnail, type BundleCapability, thumbnailModule, thumbnailScene } from "aula-project";
 import type { Formulas } from "aula-engine/site";
 import { diskPath, type SiteCapability } from "aula-project/program";
 import type { FsCapability } from "aula-voice/program";
@@ -335,7 +335,7 @@ export async function checkRepository(
     | FsCapability
     | RunStorageCapability
     | LogCapability
-    | EsbuildCapability
+    | BundleCapability
     | IsolatesCapability
     | RepositoryModulesCapability
     | SiteCapability

@@ -1,6 +1,6 @@
 // The DIY capabilities of the aula tools: every effect (files, drawing, the network) is a
 // service that `bare/run.ts` provides once and tests replace with plain fakes. Values built from them
-// (the bundler, the source maps) are functions of the bag, kept in its `runStorage`. The time and the log are
+// (the bundles, the source maps) are functions of the bag, kept in its `runStorage`. The time and the log are
 // root capabilities of aula-engine (`aula-engine/capability`).
 
 import type { Capability } from "@beff/diy";

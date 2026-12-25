@@ -194,15 +194,15 @@ interface Row {
 export function DraftComments({
   capabilities,
   codeMode,
-  draft: { address, branch, state, threads, comments },
+  draft: { address, branch, state, threads, comments, takesComment },
   archived,
   closed,
   video,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
-  readonly draft: Pick<BranchProps, "address" | "branch" | "state" | "threads" | "comments">;
-  /** The project is archived: nobody writes a comment. */
+  readonly draft: Pick<BranchProps, "address" | "branch" | "state" | "threads" | "comments" | "takesComment">;
+  /** The project is archived: nobody closes a comment. */
   readonly archived: boolean;
   /** On the page of a video of the draft: the closed comments on the published video. */
   readonly closed?: VideoProps["closed"] | null | undefined;
@@ -217,7 +217,6 @@ export function DraftComments({
   const list = useClosedList(capabilities, { address, link: video?.link }, closed, closedHere);
   const { ask, dialog } = useWriting(capabilities, { address, branch }, () => list.focus() ?? start.current);
   const closing = useClosing(capabilities, address, list.hide);
-  const writable = state === "open" && !archived;
   const onDraft = threads.toReversed().map((thread): Row | null | undefined => {
     const [first, ...answers] = thread.messages;
     if (first == null) return null;
@@ -245,7 +244,7 @@ export function DraftComments({
           </ol>
         ),
       actions:
-        !writable || thread.archived ? null : thread.open ? (
+        !takesComment || thread.archived ? null : thread.open ? (
           <>
             <MessageAction icon={ArrowBendUpLeftIcon} name="Answer" onClick={(event) => ask("answer", thread, event)} />
             <AskAgent capabilities={capabilities} prompt={threadPrompt({ address, branch }, thread)} />
@@ -281,7 +280,7 @@ export function DraftComments({
       actions:
         archived || done ? null : (
           <>
-            {writable && (video != null || !comment.closes) && (
+            {takesComment && (video != null || !comment.closes) && (
               <AskAgent
                 capabilities={capabilities}
                 prompt={commentPrompt({ address, branch }, comment, says?.kind === "same" ? "in the video" : "gone")}
@@ -308,7 +307,7 @@ export function DraftComments({
   return (
     <section aria-label="Comments" className="flex max-w-[880px] flex-col gap-4">
       <CommentsHead count={video == null ? null : open.length} closed={list.button}>
-        {writable && video == null && (
+        {takesComment && video == null && (
           <Button ref={start} variant="secondary" onClick={() => setStarting(true)}>
             New comment
           </Button>
@@ -316,7 +315,7 @@ export function DraftComments({
         {video?.way.button}
       </CommentsHead>
       {rows.length + list.items.length === 0 ? (
-        <Empty title="No open comment" {...(writable ? { description: `To write one, ${how}.` } : {})} />
+        <Empty title="No open comment" {...(takesComment ? { description: `To write one, ${how}.` } : {})} />
       ) : (
         <LayerCard render={<ul />}>
           {rows.map(({ id, said, mark, below: under, actions }) => (
