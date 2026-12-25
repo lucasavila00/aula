@@ -42,7 +42,7 @@ pub async fn page(server: &Server, key: &str) -> Result<Option<Response>, Failur
     };
     let folder = KeyFilePath { key: key.to_owned(), site, path: String::new() };
     let start = LiteStart {
-        site: format!("{}{}", server.settings.app.url, WATCH_FILE.href(&folder)),
+        site: format!("{}{}", server.settings.app_url.url, WATCH_FILE.href(&folder)),
         video: video.id,
         page: video.page,
         comment: false,
@@ -61,7 +61,7 @@ pub fn code(server: &Server, link: &WatchPath, title: &str) -> String {
     format!(
         "<iframe src=\"{}{}\" style=\"width:100%;aspect-ratio:16/9;border:0\" \
          allow=\"autoplay *; fullscreen *\" allowfullscreen title=\"{}\"></iframe>",
-        server.settings.app.url,
+        server.settings.app_url.url,
         EMBED.href(link),
         escape_html(title),
     )

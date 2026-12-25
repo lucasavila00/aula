@@ -98,12 +98,11 @@ impl Examples<'_> {
             Name::BUILDS => page!(BUILDS, ()),
             Name::ACTIVITY => page!(ACTIVITY, ()),
             Name::PEOPLE => page!(PEOPLE, ()),
-            Name::VIDEO => page!(VIDEO, VideoPath { address, video }, VideoQuery { at: None }),
             Name::COMMIT_VIDEO => {
                 let params = CommitVideoPath { address, commit, video };
                 page!(COMMIT_VIDEO, params, VideoQuery { at: None })
             }
-            Name::WATCH => page!(WATCH, WatchPath { key }),
+            Name::WATCH => page!(WATCH, WatchPath { key }, VideoQuery { at: None }),
             Name::CREATE_PROJECT => action!(CREATE_PROJECT),
             Name::RENAME_PROJECT => action!(RENAME_PROJECT),
             Name::ARCHIVE_PROJECT => action!(ARCHIVE_PROJECT),
@@ -209,10 +208,10 @@ fn expected(route: &Route, public: bool) -> [StatusCode; 3] {
             _ => [passed; 3],
         },
         Who::Visitor => [passed; 3],
-        Who::Listed => [if public { passed } else { SIGN_IN }, passed, passed],
+        Who::Listed | Who::Key => [if public { passed } else { SIGN_IN }, passed, passed],
         Who::Person => [SIGN_IN, passed, passed],
         Who::Admin(_) => [SIGN_IN, NO, passed],
-        Who::Key | Who::Own(Credential::Key) => [open(public); 3],
+        Who::Own(Credential::Key) => [open(public); 3],
         Who::Own(Credential::Session) if route.name == Name::SITE_FILE => [NO, passed, passed],
         Who::Own(Credential::Session) => [StatusCode::UNAUTHORIZED, passed, passed],
         Who::Own(Credential::CardToken) => [NO; 3],
@@ -325,7 +324,7 @@ async fn a_link_is_of_one_row() {
 async fn a_path_of_no_row_is_not_found_for_each_person() {
     let install = Install::new().await;
     install.create("finance").await;
-    let app = ["/none", "/projects", "/projects/finance/none", "/r/finance/", "/r/finance/bonds"];
+    let app = ["/none", "/projects", "/projects/finance/none"];
     let more = ["/stills/finance", "/actions/none", "/v/", "/v/none/none", "/s/none", "//s/none/"];
     for path in app.into_iter().chain(more) {
         for person in ["none", "ana"] {

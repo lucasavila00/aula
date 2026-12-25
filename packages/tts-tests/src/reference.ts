@@ -1,5 +1,5 @@
-// A plain JavaScript copy of the body's first part (embeddings, the text encoder, the duration predictor
-// and the durations) that follows ONNX Runtime Web 1.31.1's arithmetic step by step (one WASM thread,
+// A plain JavaScript copy of the body's first part (embeddings, the text encoder and the
+// durations) that follows ONNX Runtime Web 1.31.1's arithmetic step by step (one WASM thread,
 // graph optimizations disabled). Each float32 step is rounded by Math.fround. It is slow, but it shows
 // whether the op recipes of the parity study (#432) are enough for byte parity on a whole model part: if this
 // copy gives ONNX Runtime's bytes, a parity build of the engine can too, with the same order of
@@ -9,7 +9,6 @@
 //   MatMul, constant weight  K in blocks of 256; each block summed from +0 in k order; C = S0, then
 //                            C = Sj + C; then the bias by the separate Add: y = bias + C
 //   MatMul, two activations  the same, with the block size of MLAS's stride rule (strideK below)
-//   Conv (kernel 3, Cout > T) im2col (k index = ci * 3 + kx) and the stride rule; then + bias
 //   Conv (depthwise, k 7)    M = 1 GEMV: w0x0, then 4 taps one by one (the last T % 4 outputs add them
 //                            as ((w1x1 + w2x2) + w3x3) + w4x4), then w5x5, w6x6; then + bias
 //   LayerNormalization       Welford's mean and M2 in float32, std = sqrt(M2 / n + eps), (x - mean) / std
@@ -119,26 +118,6 @@ function strideK(n: number, k: number): number {
   return strides(n, k)[1];
 }
 
-/** The K blocks of a convolution's GEMM for output column `o` (convolve.cpp): with Cout > T one
- * MlasGemm (blocks of strideK(T, K)); else MlasConvOperation: slices of N and K by the stride rule,
- * and each slice's MlasSgemmOperation splits K again by the rule of its own sizes. */
-function convBlocks(cout: number, t: number, k: number, o: number): number[] {
-  if (cout > t) {
-    const sk = strideK(t, k);
-    return Array.from({ length: Math.ceil(k / sk) }, (_, i) => Math.min(sk, k - i * sk));
-  }
-  const [sn, sk] = strides(t, k);
-  const start = Math.floor(o / sn) * sn;
-  const countN = Math.min(sn, t - start);
-  const blocks: number[] = [];
-  for (let k0 = 0; k0 < k; k0 += sk) {
-    const countK = Math.min(sk, k - k0);
-    const inner = strideK(countN, countK);
-    for (let i = 0; i < countK; i += inner) blocks.push(Math.min(inner, countK - i));
-  }
-  return blocks;
-}
-
 /** y [rows, n] = blocked sum over k of a(r, i) * b(i, j). */
 function gemm(
   rows: number,
@@ -209,34 +188,6 @@ function softmaxRow(row: Float32Array) {
   for (let i = body; i < d; i++) sum = f(sum + e[i]);
   const scale = f(1 / sum);
   for (let i = 0; i < d; i++) row[i] = f(e[i] * scale);
-}
-
-/** Conv with kernel 3, pads 1 (x [T, cin] rows, w in the engine's layout [3, cin, cout]): im2col (k index
- * ci * 3 + kx), MLAS's K blocks, each from +0, chained C = Sj + C; then + bias. */
-function conv3(x: Float32Array, t: number, cin: number, w: Float32Array, b: Float32Array, cout: number): Float32Array {
-  const k = cin * 3;
-  const out = new Float32Array(t * cout);
-  for (let o = 0; o < t; o++) {
-    const blocks = convBlocks(cout, t, k, o);
-    const column = new Float32Array(k);
-    for (let i = 0; i < k; i++) {
-      const s = o + (i % 3) - 1;
-      column[i] = s >= 0 && s < t ? x[s * cin + Math.floor(i / 3)] : 0;
-    }
-    for (let co = 0; co < cout; co++) {
-      let c = 0,
-        k0 = 0;
-      for (const size of blocks) {
-        let acc = 0;
-        for (let i = k0; i < k0 + size; i++)
-          acc = f(acc + f(column[i] * w[((i % 3) * cin + Math.floor(i / 3)) * cout + co]));
-        c = k0 === 0 ? acc : f(acc + c);
-        k0 += size;
-      }
-      out[o * cout + co] = f(c + b[co]);
-    }
-  }
-  return out;
 }
 
 function depthwise7(x: Float32Array, t: number, c: number, w: Float32Array, b: Float32Array): Float32Array {
@@ -331,8 +282,8 @@ const INVERSE_FREQUENCIES = new Float32Array(
   ).buffer,
 );
 
-/** The encoder output [T, C] and the duration logit of each token [T]. */
-export function encoderAndLogits(
+/** The encoder output [T, C]. */
+export function encoder(
   wt: Weights,
   trig: Trig,
   ids: number[],
@@ -425,16 +376,7 @@ export function encoderAndLogits(
     x = x.map((v, i) => f(v + back[i]));
     trace(`${l} out`, x);
   }
-  const encoder = layerNorm(x, t, C, wt.get("model.encoder.norm.weight"), wt.get("model.encoder.norm.bias"));
-  const d = "model.duration";
-  const a = conv3(encoder, t, C, wt.get(`${d}.conv1.weight`), wt.get(`${d}.conv1.bias`), 128);
-  gelu(a);
-  const an = layerNorm(a, t, 128, wt.get(`${d}.norm1.weight`), wt.get(`${d}.norm1.bias`));
-  const b = conv3(an, t, 128, wt.get(`${d}.conv2.weight`), wt.get(`${d}.conv2.bias`), 128);
-  gelu(b);
-  const bn = layerNorm(b, t, 128, wt.get(`${d}.norm2.weight`), wt.get(`${d}.norm2.bias`));
-  const logits = linear(bn, t, 128, wt.get(`${d}.out.weight`), wt.get(`${d}.out.bias`), 1);
-  return { encoder, logits };
+  return layerNorm(x, t, C, wt.get("model.encoder.norm.weight"), wt.get("model.encoder.norm.bias"));
 }
 
 /** The durations from the logits, as the graph: Round((Exp(Clip(x, 0, log 401)) - 1) / speed), at

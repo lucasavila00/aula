@@ -210,7 +210,7 @@ impl Discovery {
         mut last: OwnedMutexGuard<Option<Read>>,
         server: &Server,
     ) -> Result<Arc<ProviderMetadataWithLogout>, Unread> {
-        let (http, issuer) = (server.http.clone(), server.settings.issuer.clone());
+        let (http, issuer) = (server.http.clone(), server.settings.oidc_issuer_url.clone());
         // A browser that goes away does not stop the read: the next one has its result.
         let read = tokio::spawn(async move {
             let result = timeout(READ_TIME, discovered(http, issuer)).await;
@@ -261,11 +261,11 @@ impl<'a> Issuer<'a> {
 
     fn of(server: &'a Server, metadata: Arc<ProviderMetadataWithLogout>) -> Result<Self, Unread> {
         let settings = &server.settings;
-        let redirect = RedirectUrl::new(format!("{}{}", settings.app.url, CALLBACK.href(&())))
+        let redirect = RedirectUrl::new(format!("{}{}", settings.app_url.url, CALLBACK.href(&())))
             .map_err(|error| Unread { down: false, causes: causes(&error) })?;
         let client = CoreClient::from_provider_metadata(
             (*metadata).clone(),
-            ClientId::new(settings.client_id.clone()),
+            ClientId::new(settings.oidc_client_id.clone()),
             Some(ClientSecret::new(settings.client_secret.clone())),
         )
         .set_auth_type(AuthType::RequestBody)
@@ -297,8 +297,8 @@ impl<'a> Issuer<'a> {
         let end = self.metadata.additional_metadata().end_session_endpoint.as_ref()?;
         let mut url = end.url().clone();
         url.query_pairs_mut()
-            .append_pair("client_id", &self.settings.client_id)
-            .append_pair("post_logout_redirect_uri", &format!("{}/", self.settings.app.url));
+            .append_pair("client_id", &self.settings.oidc_client_id)
+            .append_pair("post_logout_redirect_uri", &format!("{}/", self.settings.app_url.url));
         Some(url)
     }
 
@@ -323,7 +323,7 @@ impl<'a> Issuer<'a> {
                 };
             }
         };
-        let issuer = &self.settings.issuer;
+        let issuer = &self.settings.oidc_issuer_url;
         let Some(token) = tokens.id_token() else {
             return Ok(Err(Refused(format!("{issuer} gave no ID token"))));
         };

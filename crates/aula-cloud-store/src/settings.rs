@@ -48,7 +48,7 @@ impl Origin {
 /// The database and the bucket, with their secrets.
 pub struct Access {
     /// The URL of the Postgres database, with no password.
-    pub database: Url,
+    pub database_url: Url,
     /// Its password.
     pub password: String,
     /// The S3 bucket of the files that the viewers load.
@@ -58,27 +58,27 @@ pub struct Access {
 }
 
 impl Access {
-    /// The access to `database` and `s3` of the settings file at `path`, with the secrets that `variable` gives.
+    /// The access to `databaseUrl` and `s3` of the settings file at `path`, with the secrets that `variable` gives.
     ///
     /// # Errors
     ///
     /// The URL is not one of Postgres, or a secret is missing.
     pub fn of(
         path: &Path,
-        database: Url,
+        database_url: Url,
         s3: Place,
         variable: &impl Fn(&str) -> Option<String>,
     ) -> Result<Self, Failure> {
-        if database.scheme() != "postgres" || database.password().is_some() {
+        if database_url.scheme() != "postgres" || database_url.password().is_some() {
             let reason = format!(
-                "database must be a URL such as postgres://aula@postgres/aula-cloud, with no password: the environment \
+                "databaseUrl must be a URL such as postgres://aula@postgres/aula-cloud, with no password: the environment \
                  variable {PASSWORD} has it"
             );
             return Err(wrong(path, reason));
         }
         let password = necessary(variable, PASSWORD)?;
         let key = Key { id: necessary(variable, S3_KEY)?, secret: necessary(variable, S3_SECRET)? };
-        Ok(Self { database, password, s3, key })
+        Ok(Self { database_url, password, s3, key })
     }
 }
 
@@ -106,7 +106,7 @@ pub fn read<T: DeserializeOwned>(path: &Path) -> Result<T, Failure> {
         .map_err(|error| wrong(path, error))
 }
 
-/// Refuses each `language` of the settings but English.
+/// Refuses each `videoLanguage` of the settings but English.
 ///
 /// # Errors
 ///
@@ -117,7 +117,7 @@ pub fn check_language(path: &Path, language: &str) -> Result<(), Failure> {
         return Ok(());
     }
     let reason = format!(
-        "language is \"{language}\", but aula-cloud supports only English for now: set \"language\": \"{english}\""
+        "videoLanguage is \"{language}\", but aula-cloud supports only English for now: set \"videoLanguage\": \"{english}\""
     );
     Err(wrong(path, reason))
 }

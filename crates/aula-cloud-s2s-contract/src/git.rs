@@ -1,11 +1,12 @@
 //! What git has: the values of the answers.
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::CommitId;
 
 /// A published version: a commit of `main`, from its message (`docs/contracts/git.md`).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Version {
     /// 1 is the first.
     pub number: usize,
@@ -30,7 +31,7 @@ pub struct Version {
 }
 
 /// A commit of a draft that a version has.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Squashed {
     /// The commit.
     pub commit: CommitId,
@@ -39,7 +40,7 @@ pub struct Squashed {
 }
 
 /// A person of a commit.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Signature {
     /// The name.
     pub name: String,
@@ -50,7 +51,7 @@ pub struct Signature {
 }
 
 /// A commit.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Commit {
     /// Its id.
     pub id: CommitId,
@@ -84,7 +85,7 @@ impl Commit {
 }
 
 /// What an entry of a folder is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum EntryType {
     /// A folder.
@@ -113,7 +114,7 @@ impl EntryType {
 }
 
 /// An entry of a folder.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Entry {
     /// Its name.
     pub name: String,

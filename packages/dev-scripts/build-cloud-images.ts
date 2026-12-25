@@ -3,7 +3,7 @@
 // servers first (in CI, the job `program` does). Then this file builds the web app, puts what each image has in
 // target/cloud-images/<image>/, and builds each image from its folder. app.json has what the frontend server says of the
 // web app: its version, its commit, the HTML document of its pages and of its messages, and the HTML of the cards
-// (crates/aula-cloud-bff/src/web_app.rs). The file `version` has the same version for the git + build server.
+// (crates/aula-cloud-bff/src/web_app.rs).
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -99,6 +99,5 @@ const about = {
   card: readFileSync(path.join(root, "packages/aula-cloud-client/dist/card.html"), "utf8"),
 };
 writeFileSync(path.join(context, "app.json"), JSON.stringify(about));
-writeFileSync(path.join(contexts, GIT_BUILD, "version"), about.version);
 for (const image of [BFF, GIT_BUILD])
   run("docker", ["build", "--tag", image, "--file", `crates/${image}/Dockerfile`, path.join(contexts, image)]);

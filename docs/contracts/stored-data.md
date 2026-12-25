@@ -21,7 +21,7 @@ An aula-cloud install stores its data in a Postgres database, in an S3 bucket an
 
 ## The places
 
-The name of the database is the end of the setting `database`, for example `aula-cloud-054`. `<repositoriesFolderName>` is a setting too: a name in `data`, for example `repositories-054`. A reset is new names. The data of the old names then stays in Postgres and in `data`. The bucket and `builds` stay: no name in them depends on the database.
+The name of the database is the end of the setting `databaseUrl`, for example `aula-cloud-054`. `<repositoriesFolderName>` is a setting too: a name in `data`, for example `repositories-054`. A reset is new names. The data of the old names then stays in Postgres and in `data`. The bucket and `builds` stay: no name in them depends on the database.
 
 The bucket has [the files that the viewers load](#the-bucket). The volumes have the rest:
 
@@ -73,7 +73,7 @@ One row for each project. The list of the projects comes from this table.
 
 ### `video_keys`
 
-The key of the [link for anyone](public-urls.md#video-links) of each published video. The transaction that publishes a version makes the rows of its new videos. A key opens nothing while the project is private. A row never changes and is never deleted.
+The key of the [link](public-urls.md#video-links) of each published video. The transaction that publishes a version makes the rows of its new videos. While the project is private, a key opens its video only for a person who is signed in. A row never changes and is never deleted.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |

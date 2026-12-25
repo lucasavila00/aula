@@ -73,8 +73,9 @@ impl Server {
         let SnapshotDiff { aula, videos } =
             diff_snapshots(before.map(|before| &before.snapshot), &head.snapshot);
         let videos = videos.into_iter().map(|video| {
-            let commit = if video.state == ChangeState::Removed { base } else { Some(commit) };
-            let link = self.video_link(&project.address, commit, &video.id);
+            // Only the base has a removed video.
+            let commit = base.filter(|_| video.state == ChangeState::Removed).unwrap_or(commit);
+            let link = self.commit_link(&project.address, commit, &video.id);
             let href = href(&video.id);
             video_change(video, before, head, link, href)
         });

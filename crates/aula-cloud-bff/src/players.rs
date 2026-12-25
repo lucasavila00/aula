@@ -30,7 +30,7 @@ pub async fn page(
     let (before, after) =
         html.split_once("<head>").ok_or_else(|| format!("the page {path} has no <head>"))?;
     let folder = PlayerPath { version: version.to_owned(), path: String::new() };
-    let folder = format!("{}{}", server.settings.app.url, PLAYER_FILE.href(&folder));
+    let folder = format!("{}{}", server.settings.app_url.url, PLAYER_FILE.href(&folder));
     Ok(Html(format!(
         "{before}<head><base href=\"{}\"><script id=\"{element}\" type=\"application/json\">{start}</script>{after}",
         escape_html(&folder),
