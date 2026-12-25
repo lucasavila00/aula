@@ -58,7 +58,7 @@ So a person whom the issuer cut off has access for one hour at most, with each k
 | An access token of an MCP client | 1 hour | With its sign-in |
 | A refresh token of an MCP client | None | When the client ends it, and when the same person signs in again with the same client |
 | A git token of the tool `remote` | 1 hour | With the sign-in of the MCP client that asked for it |
-| The path of a card in a chat | 1 hour | With the sign-in of its MCP client |
+| The path of a card in a chat | None | With the sign-in of its MCP client |
 
 The delete of a sign-in ends all its keys. **Sign out** ends the sign-in of the browser. The MCP clients of the person stay signed in. A sign-in that nobody uses for 90 days ends.
 

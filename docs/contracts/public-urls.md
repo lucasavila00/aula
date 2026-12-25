@@ -17,7 +17,7 @@ People share the links of aula-cloud, and pages embed them. Each URL in this doc
 | `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters.                               | `0a7f…`                                       |
 | `<aula version>` | The version of the aula of a video.                                                                        | `0.46.0`                                      |
 | `<key>`          | The key of a CDN file (`docs/contracts/cdn.md`).                                                           | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
-| `<token>`        | A signed token that the MCP tool `watch` makes for one site. It is valid for one hour.                     |                                               |
+| `<token>`        | A signed token that the MCP tool `watch` makes for one site. It works while the MCP client is signed in.   |                                               |
 
 ## Addresses
 
@@ -115,7 +115,7 @@ The access of a signed-in person stops when the person signs out in that browser
 | `<media>/s/<site id>/aula-host.json`      | The host data of the site (`HostData`, `docs/contracts/build-play.md`).                               | A browser with access to this site. |
 | `<media>/s/<site id>/aula-mix/<hash>`     | The final sound of one chapter, or the times of one video, by one voice.                              | A browser with access to this site. |
 | `<media>/s/<site id>/aula-npm/<path>`     | A file of the player of the site.                                                                     | Anyone.                             |
-| `<media>/card/<token>/s/<site id>/<path>` | The same site files for the card of `watch`. No cookie is sent or needed.                             | Anyone with the token, for 1 hour, while the MCP client is signed in. |
+| `<media>/card/<token>/s/<site id>/<path>` | The same site files for the card of `watch`. No cookie is sent or needed.                             | Anyone with the token, while the MCP client is signed in. |
 | `<media>/v/<key>/<site id>/<path>`        | The files of one video of the site, for the pages `<app>/v/<key>` and `<media>/embed/<key>`. | Anyone with the key.                |
 
 Player files under `aula-npm/` are public on the routes `s/` and `card/`. A card token is valid only for the site that it names. Each answer of the card route has `Access-Control-Allow-Origin: *`, because the frame of the card has an opaque origin.
