@@ -3,7 +3,7 @@
 
 use aula_cloud_contract::{
     ListedHomeProps, ListedPlaylistProps, ListedProject, ListedProjectProps, ListedSeries,
-    ListedVideo, Page, PageHead, SiteRoot, TopBarData, TopBarUp,
+    ListedVideo, Page, PageHead, SiteRoot, TopBarData, TopBarUp, WATCH,
 };
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
@@ -18,15 +18,12 @@ use crate::server::Server;
 /// The most projects that the home page shows at a time.
 const PROJECTS_OF_PAGE: usize = 10;
 
-/// The home page with the page at `cursor` of the listed projects, or `None` when there is no such project.
+/// The home page with the page at `cursor` of the projects `listed` (`Server::listed_projects`).
 pub async fn home_page(
     server: &Server,
+    mut listed: Vec<(Project, Passed)>,
     cursor: Option<&str>,
-) -> Result<Option<ListedHomeProps>, Reply> {
-    let mut listed = server.listed_projects().await?;
-    if listed.is_empty() {
-        return Ok(None);
-    }
+) -> Result<ListedHomeProps, Reply> {
     let shown = page(cursor, PROJECTS_OF_PAGE, listed.len(), |range| listed.drain(range).collect());
     let shown: Page<(Project, Passed)> =
         shown.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
@@ -40,7 +37,7 @@ pub async fn home_page(
         description: Some("Narrated videos that anyone can watch.".to_owned()),
     };
     let projects = Page { items, total, start, size, previous_cursor, next_cursor };
-    Ok(Some(ListedHomeProps { bar: bar_of_stranger(server), head, projects }))
+    Ok(ListedHomeProps { bar: bar_of_stranger(server), head, projects })
 }
 
 /// The page of the project.
@@ -107,7 +104,7 @@ async fn listed_project(
                 description: video.description.clone(),
                 chapters: video.chapters,
                 seconds: said.starts().end,
-                link: link.clone(),
+                link: WATCH.href(link, &()),
                 still: still_url(&project.address, video),
             });
         }

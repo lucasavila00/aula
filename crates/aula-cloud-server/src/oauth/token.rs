@@ -4,9 +4,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use aula_cloud_contract::{MCP, TOKEN};
 use axum::Json;
 use axum::body::Body;
-use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use base64::Engine as _;
@@ -16,7 +16,7 @@ use sha2::{Digest as _, Sha256};
 use url::{Url, form_urlencoded};
 
 use super::client::Client;
-use super::{MOST_BYTES, NOT_KEPT, OAuthError, read};
+use super::{NOT_KEPT, OAuthError, read};
 use crate::server::Server;
 use crate::session::{id_of, now, random};
 use crate::sign_in::Renewed;
@@ -28,20 +28,20 @@ const AGAIN_SECONDS: i64 = 60;
 
 type Form = HashMap<String, String>;
 
-/// `/token`.
+/// Gives the client its tokens.
 pub async fn token(
-    State(server): State<Arc<Server>>,
-    headers: HeaderMap,
+    server: &Arc<Server>,
+    headers: &HeaderMap,
     body: Body,
 ) -> Result<Response, OAuthError> {
-    let body = read(body, MOST_BYTES).await?;
-    let form = form(&headers, &body)?;
-    let client = client(&server, &headers, &form)?;
+    let body = read(body, TOKEN.most()).await?;
+    let form = form(headers, &body)?;
+    let client = client(server, headers, &form)?;
     let grant_type = form.get("grant_type").map(String::as_str);
     let Some(grant_type) = grant_type else {
         let token = form.get("token");
         let token = token.ok_or_else(|| OAuthError::new("unsupported_grant_type", UNSUPPORTED))?;
-        end(&server, &client, token).await?;
+        end(server, &client, token).await?;
         return Ok((StatusCode::OK, NOT_KEPT).into_response());
     };
     if !server.asks_for_mcp(&body) {
@@ -49,8 +49,8 @@ pub async fn token(
         return Err(OAuthError::new("invalid_target", reason));
     }
     let answer = match grant_type {
-        "authorization_code" => of_code(&server, &client, &form).await?,
-        "refresh_token" => of_refresh(&server, &client, &form).await?,
+        "authorization_code" => of_code(server, &client, &form).await?,
+        "refresh_token" => of_refresh(server, &client, &form).await?,
         _ => return Err(OAuthError::new("unsupported_grant_type", UNSUPPORTED)),
     };
     Ok((StatusCode::OK, NOT_KEPT, Json(answer)).into_response())
@@ -365,7 +365,7 @@ fn answer(server: &Server, access: &str, refresh: &str, scope: &str) -> serde_js
         "expires_in": ACCESS_SECONDS,
         "refresh_token": refresh,
         "scope": scope,
-        "resource": format!("{}/mcp", server.settings.app.url),
+        "resource": format!("{}{}", server.settings.app.url, MCP.href(&())),
     })
 }
 
@@ -377,7 +377,9 @@ impl Server {
             .filter(|(name, value)| name == "resource" && !value.is_empty());
         resources.all(|(_, resource)| {
             Url::parse(&resource).is_ok_and(|url| {
-                url.origin() == app.origin() && url.path() == "/mcp" && url.fragment().is_none()
+                url.origin() == app.origin()
+                    && MCP.read(url.path()).is_some()
+                    && url.fragment().is_none()
             })
         })
     }

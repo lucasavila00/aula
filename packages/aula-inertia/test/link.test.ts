@@ -20,3 +20,21 @@ test("linkAt reads back the link of a URL that href wrote", () => {
   expect(app.linkAt("/missing")).toBeNull();
   expect(app.linkAt("/repositories/demo/jobs/abc/build/3/more")).toBeNull();
 });
+
+test("a path that ends with /, and a segment with text around its parameter", () => {
+  const video = {
+    to: "/r/{repository}/@{commit}/{video}/",
+    params: { repository: "demo", commit: "abc", video: "one two" },
+  } as const;
+  expect(app.href(video)).toBe("/r/demo/@abc/one%20two/");
+  expect(app.linkAt("/r/demo/@abc/one%20two/")).toEqual(video);
+  expect(app.linkAt("/r/demo/%40abc/one%20two/")).toEqual(video);
+  expect(app.linkAt("/r/demo/one/")?.to).toBe("/r/{repository}/{video}/");
+  const remote = { to: "/git/{repository}.git", params: { repository: "demo" } } as const;
+  expect(app.href(remote)).toBe("/git/demo.git");
+  expect(app.linkAt("/git/demo.git")).toEqual(remote);
+  const others = ["/r/demo/@abc/one", "/r/demo/abc/one/", "/r/demo/@/one/", "/r/demo/one", "/git/demo", "/git/.git"];
+  expect(others.filter((path) => app.linkAt(path) != null)).toEqual([]);
+  expect(app.linkAt("/repositories/demo/jobs/abc/build/3/")).toBeNull();
+  expect(app.linkAt("/")).toEqual({ to: "/", params: {} });
+});

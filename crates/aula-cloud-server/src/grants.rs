@@ -13,6 +13,7 @@
 
 use std::sync::Arc;
 
+use aula_cloud_contract::{CARD_FILE, CardFilePath, SITE, SITE_FILE, SiteFilePath, SitePath};
 use axum::http::{HeaderMap, HeaderValue, Uri, header};
 use axum::response::Response;
 use base64::Engine as _;
@@ -85,7 +86,8 @@ pub async fn frame_url(
     )
     .execute(&server.database)
     .await?;
-    Ok(format!("{}/s/{site}/{path}?{GRANT}={grant}", server.settings.media.url))
+    let file = SITE_FILE.href(&SiteFilePath { site: site.to_owned(), path: path.to_owned() });
+    Ok(format!("{}{file}?{GRANT}={grant}", server.settings.media.url))
 }
 
 /// The URL of `path` of a site, for the card of a chat. The token is in the path, so each file of the
@@ -93,7 +95,8 @@ pub async fn frame_url(
 pub fn card_url(server: &Server, sign_in: i64, site: &str, path: &str) -> Result<String, Failure> {
     let (site, exp) = (site.to_owned(), Some(now()? + TOKEN_SECONDS));
     let token = sign(server, &Claims { kind: Kind::MediaCard, site: site.clone(), sign_in, exp })?;
-    Ok(format!("{}/card/{token}/s/{site}/{path}", server.settings.media.url))
+    let file = CARD_FILE.href(&CardFilePath { token, site, path: path.to_owned() });
+    Ok(format!("{}{file}", server.settings.media.url))
 }
 
 /// The access of a card with `token` to `site`.
@@ -171,8 +174,9 @@ fn cookie_of(server: &Server, uri: &Uri, sign_in: i64, site: &str) -> Result<Res
     let token = sign(server, &claims)?;
     // The frame is on another site than the page: such a cookie needs these attributes. It ends with the
     // browser: each video page gives a new one.
+    let folder = SITE.href(&SitePath { site: site.to_owned() });
     let cookie =
-        format!("{COOKIE}={token}; Path=/s/{site}/; HttpOnly; SameSite=None; Secure; Partitioned");
+        format!("{COOKIE}={token}; Path={folder}; HttpOnly; SameSite=None; Secure; Partitioned");
     answer.headers_mut().insert(header::SET_COOKIE, HeaderValue::from_str(&cookie)?);
     Ok(answer)
 }

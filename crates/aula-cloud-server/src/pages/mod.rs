@@ -5,65 +5,71 @@
 //! In one request, a page finds a build one time ([`view::Passed`], and [`Said`](crate::stored::Said) when it needs
 //! what the videos say) and passes these values on.
 
-mod actions;
-mod activity;
-mod builds;
+pub mod actions;
+pub mod activity;
+pub mod builds;
 pub mod changes;
-mod code;
+pub mod code;
 pub mod drafts;
-mod history;
+pub mod history;
 mod listed;
-mod people;
-mod playlist;
-mod projects;
+pub mod people;
+pub mod playlist;
+pub mod projects;
 #[cfg(test)]
 pub mod tests;
-mod video;
+pub mod video;
 pub mod view;
-mod watch;
+pub mod watch;
 
 use std::io::Read as _;
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 
-use aula_cloud_contract::{Actions, ErrorProps, PageHead, Pages, web_app};
-use aula_inertia::{
-    App, Fault, Inertia, Reply, action_handler, away, failure, fault, page_handler, redirect,
-};
+use aula_cloud_contract::{ErrorProps, LOGIN, PageHead, StillPath};
+use aula_inertia::{App, Fault, Reply, away, failure};
 use aula_site::escape_html;
-use axum::body::Body;
-use axum::extract::{Request, State};
-use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
+use axum::Router;
+use axum::extract::Request;
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
-use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Deserialize;
 use url::Url;
 
-use self::view::{SIGN_IN, bar_below_projects, bar_of_stranger, reading};
-use crate::answer::{Failure, text};
-use crate::media::{UNLISTED, put};
-use crate::projects::{Address, Closed, ProjectRow, Unarchived};
+use self::view::{Project, View, bar_below_projects, bar_of_stranger, reading};
+use crate::answer::Failure;
+use crate::mcp;
 use crate::server::Server;
-use crate::session;
-use crate::sign_in::{Person, Renewed};
-use crate::strangers;
+use crate::sign_in::Renewed;
 
-/// The state of the handlers of the pages.
+/// The state of the handlers.
 #[derive(Clone)]
 pub struct WebApp {
     pub server: Arc<Server>,
+    /// The git server of the projects.
+    pub git: Router,
+    /// The MCP server.
+    pub tools: mcp::Service,
+}
+
+/// Who asks for a page that a person with no sign-in can open. `T` is what the guard found for the stranger.
+pub enum Visitor<T = ()> {
+    Stranger(T),
+    Person(View),
 }
 
 impl WebApp {
-    /// The person who asks. With no sign-in, the browser signs in and comes back: the answer does not say what is
-    /// there.
-    async fn person(&self, request: &aula_inertia::Request) -> Result<Person, Reply> {
+    /// The view of the person who asks. With no sign-in, the browser signs in and comes back: the answer does not say
+    /// what is there.
+    pub async fn view(&self, request: &aula_inertia::Request) -> Result<View, Reply> {
         self.visitor(request).await?.ok_or_else(|| self.sign_in(request))
     }
 
-    /// The person who asks, or `None` for a stranger. Only a page that a stranger can open calls it.
-    async fn visitor(&self, request: &aula_inertia::Request) -> Result<Option<Person>, Reply> {
+    /// The view of the person who asks, or `None` for a stranger. A handler does not call it: it gets what the guard
+    /// (`routes.rs`) gives.
+    pub async fn visitor(&self, request: &aula_inertia::Request) -> Result<Option<View>, Reply> {
         match self.server.person(&request.headers).await? {
-            Renewed::Signed(person) => Ok(Some(person)),
+            Renewed::Signed(person) => Ok(Some(View { server: self.server.clone(), person })),
             Renewed::Unavailable => {
                 let reason = self.server.try_again().to_string();
                 Err(failure(StatusCode::SERVICE_UNAVAILABLE, reason))
@@ -72,78 +78,12 @@ impl WebApp {
         }
     }
 
-    /// The project that `address` opens for who sends `request`. A stranger never gets an archived one.
-    async fn readable(
-        &self,
-        request: &aula_inertia::Request,
-        address: &str,
-    ) -> Result<Result<ProjectRow, Closed>, Reply> {
-        Ok(match self.visitor(request).await? {
-            Some(person) => self.server.readable(address, person.in_web_app()).await?,
-            None => self.server.unarchived(address).await?.map(Unarchived::into_inner),
-        })
-    }
-
     /// The sign-in, and then the page of `request`.
-    fn sign_in(&self, request: &aula_inertia::Request) -> Reply {
+    pub fn sign_in(&self, request: &aula_inertia::Request) -> Reply {
         let next = utf8_percent_encode(&request.page(), COMPONENT).to_string();
-        away(format!("{SIGN_IN}?next={next}"), HeaderMap::new())
+        away(format!("{}?next={next}", LOGIN.href(&())), HeaderMap::new())
     }
 }
-
-/// The pages and the actions, each with its handler.
-pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
-    let pages = Pages {
-        VIDEOS: page_handler(projects::videos),
-        PROJECT: page_handler(projects::project),
-        DRAFTS: page_handler(drafts::drafts),
-        DRAFT: page_handler(drafts::draft),
-        DRAFT_VIDEO: page_handler(drafts::video),
-        COMMITS: page_handler(drafts::commits),
-        COMMIT: page_handler(drafts::commit),
-        PLAYLIST: page_handler(playlist::playlist),
-        COMMIT_PLAYLIST: page_handler(playlist::commit_playlist),
-        HISTORY: page_handler(history::history),
-        VERSION: page_handler(history::version),
-        VERSION_VIDEO: page_handler(history::video),
-        PROJECT_SETTINGS: page_handler(projects::settings),
-        TREE_ROOT: page_handler(code::root),
-        TREE: page_handler(code::folder),
-        BLOB: page_handler(code::file),
-        PROJECT_BUILDS: page_handler(builds::project_builds),
-        BUILDS: page_handler(builds::builds),
-        ACTIVITY: page_handler(activity::activity),
-        PEOPLE: page_handler(people::people),
-        BUILD: page_handler(builds::build),
-        VIDEO: page_handler(video::video),
-        WATCH: page_handler(watch::watch),
-    };
-    let actions = Actions {
-        CREATE_PROJECT: action_handler(actions::create),
-        RENAME_PROJECT: action_handler(actions::rename),
-        ARCHIVE_PROJECT: action_handler(actions::archive),
-        SET_VISIBILITY: action_handler(actions::set_visibility),
-        RENAME_DRAFT: action_handler(actions::rename_draft),
-        CLOSE_DRAFT: action_handler(actions::close),
-        PUBLISH_DRAFT: action_handler(actions::publish),
-        WRITE_COMMENT: action_handler(actions::write_comment),
-        CLOSE_COMMENT: action_handler(actions::close_comment),
-        START_THREAD: action_handler(actions::start_thread),
-        WRITE_MESSAGE: action_handler(actions::write_message),
-        SHOW_CLOSED_COMMENTS: action_handler(actions::show_closed_comments),
-        SHOW_COMMITS: action_handler(actions::show_commits),
-        SHOW_WARNINGS: action_handler(actions::show_warnings),
-        SHOW_ACTIVITY: action_handler(actions::show_activity),
-        SHOW_PEOPLE: action_handler(actions::show_people),
-        SHOW_PROJECTS: action_handler(actions::show_projects),
-        SET_LEVEL: action_handler(actions::set_level),
-        RETRY_BUILD: action_handler(actions::retry),
-        SET_CODE_MODE: action_handler(actions::code_mode),
-        SET_SHOW_ARCHIVED: action_handler(actions::show_archived),
-        SIGN_OUT: action_handler(session::sign_out),
-    };
-    web_app(pages, actions)
-});
 
 impl App for WebApp {
     type Error = ErrorProps;
@@ -171,19 +111,6 @@ impl App for WebApp {
         self.server.web_app.document.replace("<!--head-->", &head).replace("<!--page-->", page)
     }
 
-    async fn guard(&self, request: &aula_inertia::Request) -> Result<(), Reply> {
-        // `strangers.rs` decides what is for anyone.
-        if request.url.path().starts_with(strangers::LINKS) {
-            return Ok(());
-        }
-        if self.visitor(request).await?.is_none()
-            && !self.server.opens_page(request.url.path()).await?
-        {
-            return Err(self.sign_in(request));
-        }
-        Ok(())
-    }
-
     fn fault(&self, fault: Fault) -> (StatusCode, String) {
         Failure(fault).told()
     }
@@ -201,7 +128,7 @@ impl App for WebApp {
             _ => bar_of_stranger(&self.server),
         };
         // The bar has the home page.
-        let back = request.sender().filter(|page| page != bar.home);
+        let back = request.sender().filter(|page| *page != bar.home);
         ErrorProps { bar, status: status.as_u16(), message, back }
     }
 }
@@ -233,130 +160,35 @@ const COMPONENT: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'(')
     .remove(b')');
 
-/// The answer of each path of the web app, and of a path that does not exist.
-pub async fn page(
-    State(server): State<Arc<Server>>,
+/// The picture of a video. Its name has a hash of its bytes.
+pub async fn still(
+    app: WebApp,
+    visitor: Visitor<Project>,
     request: Request,
+    StillPath { address, name }: StillPath,
 ) -> Result<Response, Failure> {
-    let app = WebApp { server };
-    let (parts, body) = request.into_parts();
+    let (parts, _) = request.into_parts();
     let request = aula_inertia::Request::new(&app, &parts);
-    let (found, answered) = match app.server.finds(parts.uri.path()).await {
-        Ok(found) => (found, answer(&app, &request, &parts.uri, body).await),
-        Err(failure) => (false, Err(failure.into())),
+    let missing = failure(StatusCode::NOT_FOUND, "not found");
+    let project = match visitor {
+        Visitor::Person(view) => {
+            let project = app.server.readable(&address, view.person.in_web_app()).await?;
+            project.ok().map(|project| project.id)
+        }
+        Visitor::Stranger(project) => {
+            // Only a picture of the published version of now: a draft has pictures too.
+            let published = app.server.published(&project).await?;
+            let shown = published.is_some_and(|published| {
+                let mut videos = published.site.videos.iter();
+                videos.any(|video| video.thumbnail.as_deref() == Some(&*name))
+            });
+            shown.then_some(project.id)
+        }
     };
-    let mut answer = match answered {
-        Ok(answer) => answer,
-        Err(reply) => PAGES.reply(&app, &request, reply).await?,
+    let Some(project) = project else {
+        return Ok(aula_inertia::answer(&app, &request, missing).await?);
     };
-    if !found {
-        put(&mut answer, [UNLISTED]);
-    }
-    Ok(answer)
-}
-
-async fn answer(
-    app: &WebApp,
-    request: &aula_inertia::Request,
-    uri: &Uri,
-    body: Body,
-) -> Result<Response, Reply> {
-    let path = uri.path();
-    if let Some(asked) = Asked::of(path)
-        // When the issuer is down, the guard below gives the answer.
-        && let Ok(project) = app.readable(request, &asked.address).await
-    {
-        let reads = request.method == Method::GET || request.method == Method::HEAD;
-        let to = match project {
-            // The link of an archived project is gone. With no sign-in, the answer is that of no project.
-            Err(Closed::Archived) if asked.start == LINKS => {
-                Some(failure(StatusCode::NOT_FOUND, Closed::Archived.why(&asked.address)))
-            }
-            Ok(project) if project.address.as_str() != asked.address && reads => {
-                Some(redirect(asked.at(&project.address, uri.query())))
-            }
-            _ => None,
-        };
-        if let Some(to) = to {
-            return Err(app.guard(request).await.err().unwrap_or(to));
-        }
-    }
-    if let Some(answer) = PAGES.fetch(app, request, body).await.map_err(fault)? {
-        return Ok(answer);
-    }
-    if !in_web_app(path) {
-        return Ok(text(StatusCode::NOT_FOUND, "not found"));
-    }
-    app.guard(request).await?;
-    if let Some(picture) = path.strip_prefix("/stills/") {
-        if request.method != Method::GET && request.method != Method::HEAD {
-            return Ok(StatusCode::METHOD_NOT_ALLOWED.into_response());
-        }
-        if let Some(answer) = still(app, request, picture).await? {
-            return Ok(answer);
-        }
-    }
-    Err(failure(StatusCode::NOT_FOUND, "not found"))
-}
-
-/// Whether `path` is in the web app: a page, an action or a picture, also one that does not exist.
-fn in_web_app(path: &str) -> bool {
-    const PREFIXES: [&str; 7] =
-        ["/projects/", "/activity", "/people", "/builds", "/r/", "/actions/", "/stills/"];
-    path == "/" || path == "/projects" || PREFIXES.iter().any(|prefix| path.starts_with(prefix))
-}
-
-/// The start of the path of a video link.
-const LINKS: &str = "/r/";
-/// The start of the path of a page of a project.
-const PROJECTS: &str = "/projects/";
-/// What the rest of a link writes with `%`: a `/` stays, and an `@`, as a path allows them.
-const REST: &AsciiSet = &COMPONENT.remove(b'/').remove(b'@').remove(b':');
-
-/// The address in the path of a page of a project or of a video link.
-struct Asked {
-    start: &'static str,
-    address: String,
-    /// The path after the address.
-    rest: String,
-}
-
-impl Asked {
-    fn of(path: &str) -> Option<Self> {
-        let decoded = |text| percent_decode_str(text).decode_utf8().ok();
-        if let Some(link) = path.strip_prefix(LINKS) {
-            // The page of a video link decodes its whole path (`/r/finance%2Fvideo/`), so this does too.
-            let link = decoded(link)?;
-            let (address, _) = link.split_once('/')?;
-            let rest = utf8_percent_encode(&link[address.len()..], REST).to_string();
-            return Some(Self { start: LINKS, address: address.to_owned(), rest });
-        }
-        let page = path.strip_prefix(PROJECTS)?;
-        let (address, rest) = page.split_at(page.find('/').unwrap_or(page.len()));
-        let address = decoded(address)?.into_owned();
-        Some(Self { start: PROJECTS, address, rest: rest.to_owned() })
-    }
-
-    /// The same page, at the address `address`.
-    fn at(&self, address: &Address, query: Option<&str>) -> String {
-        let query = query.map(|query| format!("?{query}")).unwrap_or_default();
-        format!("{}{address}{}{query}", self.start, self.rest)
-    }
-}
-
-/// The picture of a video: `<address>/<name>`. Its name has a hash of its bytes.
-async fn still(
-    app: &WebApp,
-    request: &aula_inertia::Request,
-    path: &str,
-) -> Result<Option<Response>, Reply> {
-    let Some((address, name)) = path.split_once('/') else { return Ok(None) };
-    let decoded = |part| percent_decode_str(part).decode_utf8().ok();
-    let (Some(address), Some(name)) = (decoded(address), decoded(name)) else {
-        return Ok(None);
-    };
-    let Ok(project) = app.readable(request, &address).await? else { return Ok(None) };
-    let key = format!("stills/{}/{name}", project.id.key());
+    let key = format!("stills/{}/{name}", project.key());
     let bytes = reading(|| {
         let Some(mut file) = app.server.files.read(&key)? else {
             return Ok(None);
@@ -365,10 +197,13 @@ async fn still(
         file.read_to_end(&mut bytes)?;
         std::io::Result::Ok(Some(bytes))
     })?;
+    let Some(bytes) = bytes else {
+        return Ok(aula_inertia::answer(&app, &request, missing).await?);
+    };
     let kept = HeaderValue::from_static(aula_cdn::cache_control(&name, true));
     let headers = [
         (header::CONTENT_TYPE, HeaderValue::from_static("image/png")),
         (header::CACHE_CONTROL, kept),
     ];
-    Ok(bytes.map(|bytes| (headers, bytes).into_response()))
+    Ok((headers, bytes).into_response())
 }

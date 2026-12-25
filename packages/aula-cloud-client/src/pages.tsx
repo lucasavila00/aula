@@ -31,12 +31,14 @@ import {
 import { MODE_FRAME } from "aula-engine/contract";
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
 import { usePage, usePoll } from "@inertiajs/react";
+import { WarningCircleIcon } from "@phosphor-icons/react";
 import type { Link as LinkOf } from "aula-inertia";
 import { Link, navigate, useAction } from "aula-inertia/react";
 import { useId, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
-import { appArtifactsUrl, ARTIFACTS_API } from "./artifacts.ts";
+import { appArtifactsUrl } from "./artifacts.ts";
+import { ARTIFACTS_API } from "./generated/contract.ts";
 import type {
   ActivityProps,
   ActivityRow,
@@ -886,13 +888,16 @@ function RetryButton({
 /** The color of the title and of the icon of a `StateBanner`. */
 const TONE_COLOR = { error: "text-kumo-danger", alert: "text-kumo-warning", default: "text-kumo-info" } as const;
 
-/** The banner of the state of a build, on the page of a draft, of a version and of a build. */
+/** The banner of the state of a build, on the page of a draft, of a version and of a build. `building`: the build
+ * waits or runs, and the icon is a spinner. */
 function StateBanner({
   tone,
+  building,
   action,
   children,
 }: {
   readonly tone: "error" | "alert" | "default";
+  readonly building?: boolean | null | undefined;
   readonly action?: ReactNode | null | undefined;
   readonly children: ReactNode;
 }) {
@@ -902,16 +907,13 @@ function StateBanner({
       variant={tone}
       className="text-[14px] leading-5 text-kumo-default"
       icon={
-        <svg viewBox="0 0 16 16" aria-hidden="true" className={`mt-0.5 size-4 shrink-0 ${TONE_COLOR[tone]}`}>
-          {tone === "default" ? (
-            <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="30 12" />
-          ) : (
-            <>
-              <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M8 4.5v4M8 11v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </>
-          )}
-        </svg>
+        building === true ? (
+          <span aria-hidden="true" className={`mt-0.5 block shrink-0 ${TONE_COLOR[tone]}`}>
+            <Loader size="sm" />
+          </span>
+        ) : (
+          <WarningCircleIcon size={16} aria-hidden="true" className={`mt-0.5 shrink-0 ${TONE_COLOR[tone]}`} />
+        )
       }
       description={<span>{children}</span>}
       action={action}
@@ -1103,7 +1105,7 @@ function HeadBanner({
     );
   }
   return (
-    <StateBanner tone={tone}>
+    <StateBanner tone={tone} building={check.state === "building"}>
       <Link
         capabilities={capabilities}
         to="/projects/{address}/builds/{commit}/{n}"
@@ -2145,7 +2147,7 @@ export function Build({
       {active ? (
         <>
           <ReloadWhileBuilding />
-          <StateBanner tone="default">
+          <StateBanner tone="default" building>
             <span className={`font-medium ${TONE_COLOR.default}`}>
               {build.state === "running" ? "This build is running" : "This build waits for its turn"}
             </span>
@@ -2516,7 +2518,7 @@ export function Version({
         <div className="flex flex-col gap-4">
           <PageTabs capabilities={capabilities} label="Version views" current={view} tabs={VIEW_TABS} onTab={setView} />
           {check.state === "building" && (
-            <StateBanner tone="default">
+            <StateBanner tone="default" building>
               <span className={`font-medium ${TONE_COLOR.default}`}>Building this version</span>.
             </StateBanner>
           )}

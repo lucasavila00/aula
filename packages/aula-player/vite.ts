@@ -11,11 +11,13 @@ import { fileURLToPath } from "node:url";
 import { AULA_VOICE_RELEASE } from "aula-voice";
 import { BROWSER_TARGETS, BROWSERS } from "aula-project";
 import compat from "core-js-compat";
-import { type Manifest, type Plugin, type UserConfig } from "vite";
+import { type HtmlTagDescriptor, type Manifest, type Plugin, type UserConfig } from "vite";
 
 import { buildTag } from "./src/build-tag.ts";
 import { versionScript, voiceScript } from "./early.ts";
-import { byLanguage, SPLASH_STYLE, splashMarkup, splashScript } from "./src/splash/markup.ts";
+import { CARD_STYLE, cardMarkup } from "./src/splash/card-markup.ts";
+import { byLanguage, splashScript } from "./src/splash/markup.ts";
+import { SKELETONS, skeletonMarkup, skeletonStyle } from "./src/splash/skeleton.ts";
 import { faviconHref, getEngine, PAGE_DATA_ID, PAGE_STYLE } from "aula-engine";
 import { PLAYER_FOLDER } from "aula-engine/contract";
 import { nameFiles, reactCompiler } from "aula-engine/web";
@@ -59,7 +61,12 @@ const STYLESHEET = here("../aula-ui/generated/app.css");
 const stylesheetBytes = (): Buffer => readFileSync(STYLESHEET);
 const stylesheetName = (): string => `assets/app-${contentHash(stylesheetBytes())}.css`;
 
-/** Copies the one stylesheet of the repository into the site and links it from the page. */
+/** The CSS of the layout of the skeletons, from the same Tailwind entry: it goes into the page. */
+const skeletonCss = (): string => readFileSync(here("../aula-ui/generated/skeleton.css"), "utf8");
+
+/** Copies the one stylesheet of the repository into the site and links it from the page. The link is at the end of the
+ * body: a stylesheet in the head holds the first paint, and one in the body holds only what comes after it. So the
+ * loading screen paints first, and the script of the page still waits for the stylesheet. */
 function stylesheet(): Plugin {
   return {
     name: "aula-stylesheet",
@@ -68,13 +75,31 @@ function stylesheet(): Plugin {
       this.emitFile({ type: "asset", fileName: stylesheetName(), source: stylesheetBytes() });
     },
     transformIndexHtml: () => [
-      { tag: "link", attrs: { rel: "stylesheet", href: `./${stylesheetName()}` }, injectTo: "head" },
+      { tag: "link", attrs: { rel: "stylesheet", href: `./${stylesheetName()}` }, injectTo: "body" },
     ],
   };
 }
 
-/** The loading splash (src/splash/): its style, its error script and its markup go into the
- * page's HTML, so it paints on the first response, before the script bundle. With them go the
+/** The loading screen `name`, with its HTML `children`. */
+const screen = (name: string, children: string): HtmlTagDescriptor => ({
+  tag: "section",
+  attrs: { id: "splash", "data-aula-screen": name },
+  children,
+  injectTo: "body-prepend",
+});
+
+/** The style `children` of the card or of the skeletons. */
+const screenStyle = (name: "card" | "skeleton", children: string): HtmlTagDescriptor => ({
+  tag: "style",
+  attrs: { "data-aula-screen": name },
+  children,
+  injectTo: "head-prepend",
+});
+
+/** The loading screens (src/splash/): their style, their error script and their markup go into the
+ * page's HTML, so they paint on the first response, before the script bundle. `index.html` has the card of a page whose
+ * browser speaks and the skeleton of each kind of prebuilt page, each marked with `data-aula-screen`: `player_page` of
+ * aula-site keeps one. With them go the
  * page's favicon (aula's mark), the page's data element (src/page-data.ts), and two scripts of
  * early.ts: the check of the version of the site, and the request for the weight file, which
  * starts in parallel with the page's finished bundle. The page is a
@@ -82,51 +107,56 @@ function stylesheet(): Plugin {
  * host fills in each page it writes (`player-page` of the engine). It carries the text of each
  * language, and shows the text of its `lang` (#1943). The player lite (`lite.html`,
  * src/main-lite.ts) fills its data itself, downloads no voice and keeps no setting: it has none of
- * these two scripts, and its splash reads no kept mode. */
+ * these two scripts, it has only the skeleton of its video box, and its script reads no kept mode. */
 function splash(): Plugin {
   return {
     name: "aula-splash",
-    transformIndexHtml: (_, context) => [
-      {
-        tag: "script",
-        attrs: { id: PAGE_DATA_ID, type: "application/json" },
-        children: "{{aula:data}}",
-        injectTo: "head-prepend",
-      },
-      ...(context.filename.endsWith("/lite.html")
-        ? []
-        : [
-            // The engine keeps the first script only in a page of a static host, and the second only in a
-            // page whose browser speaks (`player-page`).
-            {
-              tag: "script",
-              attrs: { "data-aula-host": "static" },
-              children: versionScript(),
-              injectTo: "head-prepend" as const,
-            },
-            {
-              tag: "script",
-              attrs: { "data-aula-voice": true },
-              children: voiceScript(
-                ISOLATION,
-                byLanguage((strings) => strings.app.isolationError),
-              ),
-              injectTo: "head-prepend" as const,
-            },
-          ]),
-      {
-        tag: "script",
-        children: splashScript(!context.filename.endsWith("/lite.html")),
-        injectTo: "head-prepend",
-      },
-      // The page tokens first (#1270): PAGE_STYLE has the one copy of the page colours, and
-      // SPLASH_STYLE (and, later, the one stylesheet, which maps them to Tailwind theme values)
-      // uses them.
-      { tag: "style", children: PAGE_STYLE, injectTo: "head-prepend" },
-      { tag: "style", children: SPLASH_STYLE, injectTo: "head-prepend" },
-      { tag: "link", attrs: { rel: "icon", type: "image/svg+xml", href: faviconHref(MARK) }, injectTo: "head" },
-      { tag: "div", attrs: { id: "splash" }, children: splashMarkup(), injectTo: "body-prepend" },
-    ],
+    transformIndexHtml: (_, context) => {
+      const lite = context.filename.endsWith("/lite.html");
+      return [
+        {
+          tag: "script",
+          attrs: { id: PAGE_DATA_ID, type: "application/json" },
+          children: "{{aula:data}}",
+          injectTo: "head-prepend",
+        },
+        ...(lite
+          ? []
+          : [
+              // The engine keeps the first script only in a page of a static host, and the second only in a
+              // page whose browser speaks (`player-page`).
+              {
+                tag: "script",
+                attrs: { "data-aula-host": "static" },
+                children: versionScript(),
+                injectTo: "head-prepend" as const,
+              },
+              {
+                tag: "script",
+                attrs: { "data-aula-voice": true },
+                children: voiceScript(
+                  ISOLATION,
+                  byLanguage((strings) => strings.app.isolationError),
+                ),
+                injectTo: "head-prepend" as const,
+              },
+            ]),
+        {
+          tag: "script",
+          children: splashScript(!lite),
+          injectTo: "head-prepend",
+        },
+        // The page tokens first (#1270): PAGE_STYLE has the one copy of the page colours, and
+        // the loading screens (and, later, the one stylesheet, which maps them to Tailwind theme values)
+        // use them.
+        { tag: "style", children: PAGE_STYLE, injectTo: "head-prepend" },
+        ...(lite ? [] : [screenStyle("card", CARD_STYLE)]),
+        screenStyle("skeleton", skeletonStyle(skeletonCss())),
+        { tag: "link", attrs: { rel: "icon", type: "image/svg+xml", href: faviconHref(MARK) }, injectTo: "head" },
+        ...(lite ? [] : [screen("card", cardMarkup())]),
+        ...(lite ? (["box"] as const) : SKELETONS).map((name) => screen(name, skeletonMarkup(name))),
+      ];
+    },
   };
 }
 

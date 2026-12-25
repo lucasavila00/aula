@@ -8,12 +8,13 @@ use super::WebApp;
 use super::view::View;
 
 pub async fn activity(
-    app: WebApp,
-    request: Request,
+    _: WebApp,
+    view: View,
+    _: Request,
     (): (),
     (): (),
 ) -> Result<ActivityProps, Reply> {
-    activity_page(&View::of(&app, &request).await?, None).await
+    activity_page(&view, None).await
 }
 
 /// The page at `cursor` of the actions.

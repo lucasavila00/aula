@@ -68,13 +68,9 @@ async fn an_unexpected_error_gives_the_error_page() {
     // The server cannot read the person: the page has no name.
     install.sql("ALTER TABLE sign_ins RENAME TO broken_sign_ins").await;
     failed(read(install.send(path, &VISIT).await).await, path, None);
-    // The first thing that the server reads for a video link is its key.
-    install.sql("ALTER TABLE projects RENAME TO broken_projects").await;
-    let link = "/r/finance/bonds/";
-    failed(read(install.send(link, &VISIT).await).await, link, None);
 }
 
-/// The test above, in a program of its own: its log has each of the 5 errors one time.
+/// The test above, in a program of its own: its log has each of the 4 errors one time.
 #[test]
 fn the_log_has_each_unexpected_error_one_time() {
     let test = "pages::tests::faults::an_unexpected_error_gives_the_error_page";
@@ -83,8 +79,8 @@ fn the_log_has_each_unexpected_error_one_time() {
     let log = String::from_utf8(output.stderr).unwrap();
     assert!(output.status.success(), "{log}");
     let errors: Vec<_> = log.lines().filter(|line| line.contains("aula-cloud error: ")).collect();
-    assert_eq!(errors.len(), 5, "{log}");
-    let causes = ["builds", "builds", "broken", "sign_ins", ""];
+    assert_eq!(errors.len(), 4, "{log}");
+    let causes = ["builds", "builds", "broken", "sign_ins"];
     for (error, cause) in errors.iter().zip(causes) {
         assert!(error.contains("database") && error.contains(cause), "{error}");
     }

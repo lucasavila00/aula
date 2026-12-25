@@ -4,18 +4,18 @@
 use std::io::ErrorKind;
 use std::io::{self, BufReader};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
+use aula_cloud_contract::FilePath;
 use aula_site::escape_html;
-use axum::extract::{Path as Route, State};
-use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
+use axum::extract::Request;
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{Html, IntoResponse as _, Response};
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 
 use crate::answer::{Failure, SAME_ORIGIN};
 use crate::files::inside;
-use crate::server::Server;
+use crate::pages;
 
 /// The built web app. `pnpm build:cloud-image` writes it next to the program: the folder `app` has the
 /// files, and `app.json` the other fields.
@@ -51,14 +51,14 @@ impl WebApp {
     }
 }
 
-/// The file at `/app/<path>`.
+/// A file of the built web app.
 pub async fn file(
-    State(server): State<Arc<Server>>,
-    Route(path): Route<String>,
-    method: Method,
-    headers: HeaderMap,
+    app: pages::WebApp,
+    (): (),
+    request: Request,
+    FilePath { path }: FilePath,
 ) -> Result<Response, Failure> {
-    let Some(file) = inside(&server.web_app.folder, &path) else {
+    let Some(file) = inside(&app.server.web_app.folder, &path) else {
         return Ok(StatusCode::NOT_FOUND.into_response());
     };
     let bytes = match tokio::fs::read(&file).await {
@@ -68,11 +68,9 @@ pub async fn file(
         }
         Err(error) => return Err(error.into()),
     };
-    if method != Method::GET && method != Method::HEAD {
-        return Ok(StatusCode::METHOD_NOT_ALLOWED.into_response());
-    }
     let etag = format!("\"{:x}\"", Sha256::digest(&bytes));
-    let known = headers
+    let known = request
+        .headers()
         .get(header::IF_NONE_MATCH)
         .is_some_and(|tag| tag == etag.as_str() || tag == format!("W/{etag}").as_str());
     let mut answer =

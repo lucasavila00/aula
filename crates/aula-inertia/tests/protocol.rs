@@ -3,13 +3,13 @@
 use std::collections::BTreeMap;
 
 use aula_inertia::{
-    Action, App, Fault, Inertia, Page, Props, Reply, Request, away, failure, page_again, page_at,
-    redirect,
+    Action, App, Endpoint, Fault, Inertia, Let, Lets, Page, Params, Props, Reply, Request,
+    action_handler, away, endpoint_handler, failure, page_again, page_at, page_handler, redirect,
 };
 use axum::Router;
-use axum::extract::State;
-use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
-use axum::response::Response;
+use axum::extract::{Request as Asked, State};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
+use axum::response::{IntoResponse as _, Response};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
@@ -69,6 +69,21 @@ struct ErrorProps {
     message: String,
 }
 
+#[derive(Deserialize, Serialize)]
+struct Video {
+    repository: String,
+    commit: String,
+    video: String,
+}
+
+#[derive(Deserialize, Serialize)]
+struct Remote {
+    repository: String,
+}
+
+impl Props for Video {
+    const COMPONENT: &str = "Video";
+}
 impl Props for HomeProps {
     const COMPONENT: &str = "Home";
 }
@@ -111,14 +126,24 @@ struct RetryJob {
 #[derive(Deserialize)]
 struct Leave {}
 
-const HOME: Page<(), (), HomeProps> = Page::new("/");
-const BRANCH: Page<Branch, (), Branch> = Page::new("/projects/{repository}/drafts/{...branch}");
-const COMMITS: Page<Branch, CommitsSearch, CommitsProps> =
-    Page::new("/projects/{repository}/commits/{...branch}");
-const JOB: Page<Job, (), Job> = Page::new("/repositories/{project}/jobs/{commit}/{kind}/{n}");
-const PUBLISH: Action<PublishDraft> = Action::new("/actions/draft/publish");
-const RETRY: Action<RetryJob> = Action::new("/actions/job/retry");
-const LEAVE: Action<Leave> = Action::new("/actions/leave");
+/// Each person with no header `X-Signed-Out`: the handler gets the name of the header `X-Name`. The repository `old` has the
+/// main name `demo`.
+struct Person;
+
+const HOME: Page<(), (), HomeProps, Person> = Page::new("/", Person);
+const BRANCH: Page<Branch, (), Branch, Person> =
+    Page::new("/projects/{repository}/drafts/{...branch}", Person);
+const COMMITS: Page<Branch, CommitsSearch, CommitsProps, Person> =
+    Page::new("/projects/{repository}/commits/{...branch}", Person);
+const JOB: Page<Job, (), Job, Person> =
+    Page::new("/repositories/{project}/jobs/{commit}/{kind}/{n}", Person);
+const VIDEO: Page<Video, (), Video, Person> =
+    Page::new("/r/{repository}/@{commit}/{video}/", Person);
+const PUBLISH: Action<PublishDraft, Person> = Action::new("/actions/draft/publish", Person);
+const RETRY: Action<RetryJob, Person> = Action::new("/actions/job/retry", Person);
+const LEAVE: Action<Leave, Person> = Action::new("/actions/leave", Person);
+const REMOTE: Endpoint<Remote, Person> =
+    Endpoint::new(&[Method::GET, Method::POST], "/git/{repository}.git", Person, 0);
 
 #[derive(Clone)]
 struct Server {
@@ -140,13 +165,6 @@ impl App for Server {
         format!("<html>{page}</html>")
     }
 
-    async fn guard(&self, request: &Request) -> Result<(), Reply> {
-        if request.headers.contains_key("x-signed-out") {
-            return Err(away("/login?next=%2F", HeaderMap::new()));
-        }
-        Ok(())
-    }
-
     fn fault(&self, fault: Fault) -> (StatusCode, String) {
         assert_eq!(fault.to_string(), "invalid HTTP header name");
         (StatusCode::INTERNAL_SERVER_ERROR, "the server failed".to_owned())
@@ -157,16 +175,44 @@ impl App for Server {
     }
 }
 
-async fn home(_: Server, _: Request, (): (), (): ()) -> Result<HomeProps, Reply> {
+impl Lets<Person> for Server {
+    type Asker = String;
+
+    async fn let_in(
+        &self,
+        _: &Person,
+        request: &Request,
+        params: &Params,
+    ) -> Result<Let<String>, Reply> {
+        if request.headers.contains_key("x-signed-out") {
+            return Err(away("/login?next=%2F", HeaderMap::new()));
+        }
+        let name = request.headers.get("x-name").map_or(Ok(""), |name| name.to_str())?;
+        let old = params.get("repository") == Some("old");
+        let main = old.then(|| ("repository", "demo".to_owned()));
+        Ok(Let { main, ..Let::new(name.to_owned()) })
+    }
+}
+
+async fn home(_: Server, _: String, _: Request, (): (), (): ()) -> Result<HomeProps, Reply> {
     Ok(HomeProps { title: "Home" })
 }
 
-async fn branch(_: Server, _: Request, path: Branch, (): ()) -> Result<Branch, Reply> {
+async fn branch(_: Server, _: String, _: Request, path: Branch, (): ()) -> Result<Branch, Reply> {
     Ok(path)
+}
+
+async fn video(_: Server, _: String, _: Request, path: Video, (): ()) -> Result<Video, Reply> {
+    Ok(path)
+}
+
+async fn remote(_: Server, name: String, request: Asked, path: Remote) -> String {
+    format!("{} asks {} for {}", name, request.uri(), path.repository)
 }
 
 async fn commits(
     _: Server,
+    _: String,
     _: Request,
     path: Branch,
     search: CommitsSearch,
@@ -175,11 +221,16 @@ async fn commits(
     Ok(CommitsProps { repository, branch, offset: search.offset.unwrap_or(0.0), view: search.view })
 }
 
-async fn job(_: Server, _: Request, path: Job, (): ()) -> Result<Job, Reply> {
+async fn job(_: Server, _: String, _: Request, path: Job, (): ()) -> Result<Job, Reply> {
     Ok(path)
 }
 
-async fn publish(_: Server, request: Request, body: PublishDraft) -> Result<Reply, Reply> {
+async fn publish(
+    _: Server,
+    _: String,
+    request: Request,
+    body: PublishDraft,
+) -> Result<Reply, Reply> {
     let path = Branch { repository: body.repository, branch: body.branch };
     Ok(match request.url.query() {
         Some("reply=away") => {
@@ -197,7 +248,7 @@ async fn publish(_: Server, request: Request, body: PublishDraft) -> Result<Repl
     })
 }
 
-async fn retry(_: Server, _: Request, body: RetryJob) -> Result<Reply, Reply> {
+async fn retry(_: Server, _: String, _: Request, body: RetryJob) -> Result<Reply, Reply> {
     let kind = match (body.redirect, body.code_mode) {
         (After::Build, true) => "build",
         (After::Build, false) | (After::Commit, _) => "commit",
@@ -206,26 +257,16 @@ async fn retry(_: Server, _: Request, body: RetryJob) -> Result<Reply, Reply> {
     Ok(redirect(JOB.href(&path, &())))
 }
 
-async fn leave(_: Server, _: Request, _: Leave) -> Result<Reply, Reply> {
+async fn leave(_: Server, _: String, _: Request, _: Leave) -> Result<Reply, Reply> {
     Ok(redirect("/"))
 }
 
-/// The answer of the server: a path that the app does not have is `no page`.
 async fn answer(
     State((server, inertia)): State<(Server, Arc<Inertia<Server>>)>,
-    request: axum::extract::Request,
+    request: Asked,
 ) -> Response {
-    let (parts, body) = request.into_parts();
-    let request = Request::new(&server, &parts);
-    let answer = inertia.fetch(&server, &request, body).await.unwrap();
-    answer.unwrap_or_else(|| {
-        let mut missing = Response::new("no page".into());
-        *missing.status_mut() = StatusCode::NOT_FOUND;
-        missing
-            .headers_mut()
-            .insert("content-type", HeaderValue::from_static("text/plain; charset=utf-8"));
-        missing
-    })
+    let found = inertia.fetch(&server, request).await.unwrap();
+    found.unwrap_or_else(|| (StatusCode::NOT_FOUND, "not found").into_response())
 }
 
 /// A request of `requests.json`.
@@ -250,19 +291,21 @@ struct Answer {
     body: Option<Value>,
 }
 
-const HEADERS: [&str; 6] =
-    ["content-type", "location", "set-cookie", "vary", "x-inertia", "x-inertia-location"];
+const HEADERS: [&str; 7] =
+    ["allow", "content-type", "location", "set-cookie", "vary", "x-inertia", "x-inertia-location"];
 
 #[tokio::test]
 async fn each_request_gets_its_answer() {
     let inertia = Inertia::new()
-        .page(HOME, home)
-        .page(BRANCH, branch)
-        .page(COMMITS, commits)
-        .page(JOB, job)
-        .action(PUBLISH, publish)
-        .action(RETRY, retry)
-        .action(LEAVE, leave);
+        .page(HOME, page_handler(home))
+        .page(BRANCH, page_handler(branch))
+        .page(COMMITS, page_handler(commits))
+        .page(JOB, page_handler(job))
+        .page(VIDEO, page_handler(video))
+        .action(PUBLISH, action_handler(publish))
+        .action(RETRY, action_handler(retry))
+        .action(LEAVE, action_handler(leave))
+        .endpoint(REMOTE, endpoint_handler(remote));
     let server = Server { url: ORIGIN.parse().unwrap() };
     let router = Router::new().fallback(answer).with_state((server, Arc::new(inertia)));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -301,6 +344,6 @@ async fn each_request_gets_its_answer() {
 #[test]
 #[should_panic(expected = "the parameters of /projects/{name} are the fields of its type")]
 fn a_page_whose_type_is_not_its_path_is_refused() {
-    let page: Page<Branch, (), Branch> = Page::new("/projects/{name}");
-    let _ = Inertia::<Server>::new().page(page, branch);
+    let page: Page<Branch, (), Branch, Person> = Page::new("/projects/{name}", Person);
+    let _ = Inertia::<Server>::new().page(page, page_handler(branch));
 }

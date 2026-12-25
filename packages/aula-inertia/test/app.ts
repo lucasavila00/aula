@@ -66,6 +66,9 @@ export const app = defineApp({
     "/projects/{repository}/drafts/{...branch}": { component: "Branch" },
     "/projects/{repository}/commits/{...branch}": { component: "Commits", search: CommitsSearch },
     "/repositories/{project}/jobs/{commit}/{kind}/{n}": { component: "Job", params: JobParams },
+    "/r/{repository}/{video}/": { component: "Branch" },
+    "/r/{repository}/@{commit}/{video}/": { component: "Branch" },
+    "/git/{repository}.git": { component: "Branch" },
   },
   actions: { "/actions/draft/publish": PublishDraft },
 });

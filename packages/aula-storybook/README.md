@@ -1,6 +1,6 @@
 # aula-storybook
 
-The Storybook of aula's web UI: the player (`aula-player`) and the aula-cloud web app and MCP card (`aula-cloud-client`). It shows frozen states of their parts, such as the loading splash and each page of aula-cloud, to look at and debug without the timing of a real load or a server.
+The Storybook of aula's web UI: the player (`aula-player`) and the aula-cloud web app and MCP card (`aula-cloud-client`). It shows frozen states of their parts, such as the loading screens and each page of aula-cloud, to look at and debug without the timing of a real load or a server.
 
 ## The two happy paths
 
@@ -9,7 +9,7 @@ The first two folders of the sidebar show how aula looks. Look at them first:
 | Folder                    | What it shows                                                                             |
 | ------------------------- | ----------------------------------------------------------------------------------------- |
 | **aula-cloud happy path** | One of three projects, from the home page to the published video, one story for each page |
-| **Player happy path**     | The player on its own, from the loading splash and the list of the videos to the end of a video |
+| **Player happy path**     | The player on its own, from the loading card and the list of the videos to the end of a video |
 
 The story **Overview** of each folder shows all its steps on one page.
 
