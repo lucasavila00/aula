@@ -209,6 +209,15 @@ pub struct ShowCommits {
     pub shown: f64,
 }
 
+/// Shows another page of a list of builds. It changes nothing on the server.
+#[derive(Deserialize, TS)]
+pub struct ShowBuilds {
+    /// The project of the list. `null`: the list of all the projects.
+    pub address: Option<String>,
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
+    pub cursor: Option<String>,
+}
+
 /// Shows another page of the warnings of a build. It changes nothing on the server.
 #[derive(Deserialize, TS)]
 pub struct ShowWarnings {
@@ -607,12 +616,24 @@ data! {
         pub error: Option<String>,
         /// The number of the warnings of its check.
         pub warning_count: i64,
+        /// The email of the person who pushed, retried or published.
+        pub person: String,
+        pub platform: Platform,
+        /// How long it ran, or runs until now, in milliseconds. Null: it did not run.
+        pub milliseconds: Option<i64>,
         pub created_at: String,
         pub queued_at: Option<String>,
         pub ended_at: Option<String>,
         pub time: String,
         /// The number of the version of main that this build is, or null.
         pub version: Option<usize>,
+    }
+    /// A row of a list of builds: a commit with its newest build. The number of its builds is `n`.
+    pub struct ListedBuild {
+        #[serde(flatten)]
+        pub build: BuildRow,
+        /// The first line of the message of the commit.
+        pub subject: String,
     }
     /// One build: its row and its result.
     pub struct BuildDetail {
@@ -1257,14 +1278,14 @@ data! {
     pub struct BuildsProps {
         pub bar: TopBarData,
         pub head: PageHead,
-        pub builds: Vec<BuildRow>,
+        pub builds: Page<ListedBuild>,
     }
     /// The page of the builds of one project.
     pub struct ProjectBuildsProps {
         pub bar: TopBarData,
         pub head: PageHead,
         pub project: ProjectHead,
-        pub builds: Vec<BuildRow>,
+        pub builds: Page<ListedBuild>,
     }
     /// The page of the activity: the actions in all the projects, newest first.
     pub struct ActivityProps {

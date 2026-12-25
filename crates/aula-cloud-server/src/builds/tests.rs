@@ -446,6 +446,13 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     assert_eq!(install.ended(&next).await.0, "Passed");
     let requests = install.fakes.shared.requests.lock().unwrap().clone();
     assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
+
+    // The commit is one row of the list, with its newest build. The person clicked Retry.
+    let builds = install.props("/projects/finance/builds").await["builds"].take();
+    let row = &builds["items"][0];
+    let who = json!([row["n"], row["subject"], row["person"], row["platform"]]);
+    assert_eq!((&builds["total"], who), (&json!(1), json!([2, "One", ANA, "web"])));
+    assert!(row["milliseconds"].as_i64().unwrap() > 0, "{row}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -796,6 +803,14 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let project = install.project().await;
     assert!(server.links_of(&project.id).await.unwrap().is_empty());
     assert_eq!(install.act("draft/publish", draft.clone()).await, (SEE, json!(DRAFT)));
+    // The person published, and their agent pushed. The build of a publish did not run.
+    let builds = install.props("/builds").await["builds"].take();
+    let row = |at: usize| {
+        let row = &builds["items"][at];
+        json!([row["branch"], row["person"], row["platform"], row["milliseconds"].is_null()])
+    };
+    assert_eq!(row(0), json!(["main", ANA, "web", true]));
+    assert_eq!(row(1), json!(["draft", ANA, "mcp", false]));
     let project = install.project().await;
     assert!(server.links_of(&project.id).await.unwrap().contains_key("one"));
     let main = project.refs.main().unwrap().as_str().to_owned();

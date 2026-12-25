@@ -152,7 +152,7 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     let (_, props) = install.page(VIDEO).await;
     assert_eq!(json!([props["bar"]["archived"], props["share"]]), json!([true, null]));
     let (_, props) = install.page("/projects/finance/builds").await;
-    assert_eq!(props["builds"].as_array().unwrap().len(), 2);
+    assert_eq!(props["builds"]["total"], json!(2));
     let (_, props) = install.page(&format!("/projects/finance/commit/{}", finance.draft)).await;
     assert_eq!(props["retryable"], json!(false));
     let repository = install.sees("ana", api).await.body;
@@ -357,6 +357,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         "comments/closed",
         "commits/show",
         "build/warnings",
+        "builds/show",
         "activity/show",
         "people/show",
         "projects/show",

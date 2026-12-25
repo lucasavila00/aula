@@ -191,8 +191,8 @@ impl Install {
         let project = self.id("finance").await;
         let id = BuildId::of(&project, commit, 1);
         sqlx::query(
-            r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, created_at, ended_at)
-               VALUES (?, ?, ?, ?, 1, 'passed', ?, ?, ?)"#,
+            r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at)
+               VALUES (?, ?, ?, ?, 1, 'passed', ?, 'ana', 'mcp', ?, ?)"#,
         )
         .bind(&id)
         .bind(&project)
@@ -501,12 +501,12 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!((&props["name"], &props["retryable"]), (&json!("More bonds"), &json!(true)));
     assert_eq!(props["info"], info);
     let (_, props) = install.page("/builds").await;
-    assert_eq!(props["builds"].as_array().unwrap().len(), 3);
+    assert_eq!((&props["builds"]["total"], &props["builds"]["size"]), (&json!(3), &json!(50)));
     let published = json!(["main", 1]);
-    let row = &props["builds"][1];
+    let row = &props["builds"]["items"][1];
     assert_eq!(json!([row["branch"], row["version"]]), published);
     let (_, props) = install.page("/projects/finance/builds").await;
-    let row = &props["builds"][1];
+    let row = &props["builds"]["items"][1];
     assert_eq!(json!([row["branch"], row["version"]]), published);
     let (_, props) = install.page(&format!("/projects/finance/builds/{second}/1")).await;
     assert_eq!(props["info"], info);
@@ -614,15 +614,6 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(answer.status(), StatusCode::FOUND);
     assert_eq!(answer.headers()[header::LOCATION], "/login?next=%2Fprojects%2Ffinance%3Fa%3Db");
 
-    // An archived project is gone.
-    install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;
-    assert_eq!(install.page("/").await.1["projects"], json!([]));
-    assert_eq!(install.page("/projects/finance").await.0, "Error");
-    let (status, page) = install.get("/r/finance/bonds/").await;
-    assert_eq!(status, StatusCode::NOT_FOUND);
-    assert!(String::from_utf8(page).unwrap().contains("the project finance is archived"));
-    assert_eq!(install.get(&raw).await.0, StatusCode::NOT_FOUND);
-
     // The way up of a commit and of a build. Only code mode has the tab Builds. A commit that is not the newest
     // of its push has no build, as `first` and `third` here.
     install.sql("DELETE FROM builds WHERE branch = 'ana/bonds'").await;
@@ -654,6 +645,15 @@ async fn a_project_with_a_version_and_a_draft() {
             assert_eq!(&install.page(&path).await.1["bar"]["up"], up, "{path}");
         }
     }
+
+    // An archived project is gone.
+    install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;
+    assert_eq!(install.page("/").await.1["projects"], json!([]));
+    assert_eq!(install.page("/projects/finance").await.0, "Error");
+    let (status, page) = install.get("/r/finance/bonds/").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(String::from_utf8(page).unwrap().contains("the project finance is archived"));
+    assert_eq!(install.get(&raw).await.0, StatusCode::NOT_FOUND);
 }
 
 /// The page of a draft says what the draft has in the place of the sentence of each comment.
@@ -2009,13 +2009,15 @@ async fn each_page_has_a_title() {
             "Build of Two bonds · Finance course · aula-cloud",
         ),
         (&format!("/r/finance/@{commit}/bonds/"), "Bonds · Finance course · aula-cloud"),
-        ("/projects/finance/history/7", "Error 404 · aula-cloud"),
     ];
     for (path, title) in titles {
         let html = String::from_utf8(install.get(path).await.1).unwrap();
         let title = format!("<title data-inertia=\"\">{title}</title>");
         assert!(html.contains(&title), "{path}: {html}");
     }
+    // Only a visit gets the error page: another request gets text.
+    let (_, props) = install.page("/projects/finance/history/7").await;
+    assert_eq!(props["head"]["title"], "Error 404 · aula-cloud");
 
     // A build knows the subject of its commit, and all the builds of the commit.
     let (_, props) = install.page(&format!("/projects/finance/builds/{commit}/1")).await;
