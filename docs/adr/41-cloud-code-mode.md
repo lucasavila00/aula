@@ -47,7 +47,7 @@ The video card of the MCP tools is for the person in the chat. It always follows
 
 | Place | What it shows |
 | --- | --- |
-| The dialog that creates a project | The address of the project, which ends with its id, because the person can change it there. |
+| The dialog that creates a project | The address of the project, which the dialog makes from the name, because the person can change it there. |
 | The start of the id of a comment, for example `#3f2a91c4` | A person gives it to their agent, and finds the comment of a draft with it. |
 | **About** in the profile menu | The version and the commit of the install. They identify the app, not a project. |
 | **Info** in the "…" menu of a draft, a version, a commit or a build | The version of aula that made the videos, the version of the app, and the ids of the voices. It is the same in both modes. No page and no video card shows them. |

@@ -8,7 +8,7 @@ aula-cloud looks in its stored files first. For the missing sentences only, it r
 
 `aula narrate` speaks a voice of aula itself. For another voice, it asks the host for the speech of one sentence at a time, and the host chooses the model and speaker by the voice id. A failure of the speech fails the build.
 
-The install keeps each speech at `aula-speech/<hash>` forever. The first write wins. Then `aula mix` makes the final sound of each chapter from the speech and the music, and the player plays only that sound. The narrators of a video are in its source (`theme.narration`): a change of them is a new commit.
+The install keeps each speech at `aula-speech/<hash>` forever, unless it [loses the volume `builds`](46-cloud-server.md#the-built-videos-have-no-backup). The first write wins. Then `aula mix` makes the final sound of each chapter from the speech and the music, and the player plays only that sound. The narrators of a video are in its source (`theme.narration`): a change of them is a new commit.
 
 ## A site of `aula build`
 

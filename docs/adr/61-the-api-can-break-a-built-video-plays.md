@@ -19,7 +19,7 @@ After aula v1, a release can still break the source of a video. It can never bre
 ## How a built video keeps playing
 
 - A built video plays with the player and the engine of the release that built it. An upgrade of aula in the project, or of the host, does not replace them.
-- The files that it loads never change and are never deleted: [the CDN files](38-asset-host.md) and [the files of a site](44-each-name-has-a-hash.md).
+- The files that it loads never change and are never deleted: [the CDN files](38-asset-host.md) and [the files of a site](44-each-name-has-a-hash.md). The one limit is an install that loses its volume `builds`: a person then [builds the site again](46-cloud-server.md#the-built-videos-have-no-backup).
 - So after v1, what an old player exchanges with a newer host must continue to work: [the host data, the start and the messages](../contracts/build-play.md), and the [stored speech](59-speech-is-one-sentence.md).
 
 ## Consequences

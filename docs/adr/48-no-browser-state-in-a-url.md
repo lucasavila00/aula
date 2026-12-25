@@ -25,6 +25,8 @@ A link to a video can have the sentence where the video starts, for example `?at
 - Nothing writes `at` again: not the video that plays, and not a person who moves in it.
 - The page of a video has no link with `at` to the same video. Its comments move the player with a message.
 
+The web app gives the place to the player in the URL of the frame, as [`?chapterNumber=` and `?sentence=`](../contracts/build-play.md#the-start-of-a-video). This is the same exception: the player reads the start one time, when its page loads, and nothing writes it again.
+
 So `at` never loads the player again. No other state goes in a URL.
 
 ### The parameters of a protocol
