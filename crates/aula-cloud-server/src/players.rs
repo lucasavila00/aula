@@ -9,7 +9,7 @@ use std::fs::File;
 use std::io::{self, BufReader, Read as _};
 use std::path::Path;
 
-use aula_cloud_build::{Failure, REGISTRY, download};
+use aula_cloud_build::{Failure, REGISTRY, Say, download};
 use aula_contract::{AulaPlayer, AulaPlayerFile};
 use flate2::read::MultiGzDecoder;
 use serde::Deserialize;
@@ -62,10 +62,12 @@ pub fn lite(files: &Files, version: &str) -> io::Result<String> {
 }
 
 /// Makes sure that the store has the player of aula `version`.
-pub async fn store(server: &Server, version: &str) -> Result<(), Failure> {
+pub async fn store(server: &Server, version: &str, say: Say<'_>) -> Result<(), Failure> {
     if server.files.has(&record(version)) {
+        say(&format!("the server has the player of aula {version}"));
         return Ok(());
     }
+    say(&format!("the player of aula {version} comes from npm"));
     let npm =
         |path: &str| Url::parse(&format!("{}{path}", server.settings.sources.npm)).map_err(stopped);
     let folder = server.files.work()?;

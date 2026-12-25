@@ -12,7 +12,7 @@ use serde::de::DeserializeOwned;
 use tokio::process::Command;
 
 use crate::steps::within;
-use crate::{Commit, Failure, Install, Step};
+use crate::{Commit, Failure, Install, Say, Step};
 
 /// The most time of the checkout.
 const TIME: Duration = Duration::from_secs(45);
@@ -20,7 +20,13 @@ const TIME: Duration = Duration::from_secs(45);
 const LARGEST: u64 = 64 << 20;
 
 /// Writes the files of `commit` in the new folder `repository`.
-pub async fn checkout(commit: Commit<'_>, work: &Path, repository: &Path) -> Result<(), Failure> {
+pub async fn checkout(
+    commit: Commit<'_>,
+    work: &Path,
+    repository: &Path,
+    say: Say<'_>,
+) -> Result<(), Failure> {
+    say(&format!("commit {}", commit.id));
     std::fs::create_dir(repository)?;
     let mut git = Command::from(commit.git);
     // The index of the bare repository stays as it is.

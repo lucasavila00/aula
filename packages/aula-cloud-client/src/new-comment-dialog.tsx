@@ -2,9 +2,9 @@
 // leaves the video free. The arrows move the video too: the person sees the picture that the comment is about.
 import type { Capabilities } from "@beff/diy";
 import { Button } from "@cloudflare/kumo";
+import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
-import { Icon } from "aula-ui/icon";
 import type { MouseEvent } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
@@ -69,7 +69,7 @@ export function NewCommentDialog({
               aria-label="The sentence before"
               disabled={at === 0}
               onClick={move(at - 1)}
-              icon={<Icon name="caret-left" />}
+              icon={<CaretLeftIcon aria-hidden="true" size={16} />}
             />
             <span className="tabular-nums">{placeOf(sentence, narrator)}</span>
             <Button
@@ -78,7 +78,7 @@ export function NewCommentDialog({
               aria-label="The next sentence"
               disabled={at === sentences.length - 1}
               onClick={move(at + 1)}
-              icon={<Icon name="caret-right" />}
+              icon={<CaretRightIcon aria-hidden="true" size={16} />}
             />
             <span className="min-w-0 text-kumo-subtle wrap-anywhere">
               {`${String(sentence.chapterNumber)}. ${sentence.title}`}

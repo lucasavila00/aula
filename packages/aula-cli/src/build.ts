@@ -527,6 +527,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   const { drawn } = checked;
 
   start = capabilities.clock.now();
+  capabilities.log.progress?.("making the site");
   const resolved = await resolveRepositoryProjects(capabilities, "build", options.folder);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const { language, projects } = resolved.right;

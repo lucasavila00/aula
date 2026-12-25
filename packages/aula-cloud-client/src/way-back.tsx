@@ -5,7 +5,6 @@ import { type MouseEvent, useState } from "react";
 import { placeOf } from "./clock.ts";
 import type { VideoProps, VideoSentence } from "./generated/contract.ts";
 import { goTo, playerFrame } from "./player-messages.ts";
-import { LINK } from "./videos.tsx";
 
 /** Puts the focus on an element that the page just made. */
 const focusNow = (element: HTMLElement | null | undefined): void => element?.focus({ preventScroll: true });
@@ -60,12 +59,13 @@ export function GoTo({
   const sentence = sentences.find((one) => one.chapter === place?.chapter && one.number === place.number);
   if (sentence == null) return null;
   return (
-    <button
-      type="button"
-      className={`cursor-pointer self-start border-0 bg-transparent p-0 text-sm pointer-coarse:min-h-10 ${LINK}`}
+    <Button
+      variant="ghost"
+      size="sm"
+      className="-ml-2 self-start pointer-coarse:h-10"
       onClick={(event) => way.go(event, sentence)}
     >
       Go to {placeOf(sentence, narrator)}
-    </button>
+    </Button>
   );
 }

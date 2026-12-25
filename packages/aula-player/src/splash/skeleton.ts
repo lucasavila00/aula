@@ -47,6 +47,9 @@ export type SkeletonName = (typeof SKELETONS)[number] | "box";
 /** A grey shape in the place of a text or of a control, with its size `size`. */
 const shape = (size: string): string => `<div class="rounded-md bg-page-line ${size}"></div>`;
 
+/** The look of Kumo's `LayerCard`, which the page has in the same places. */
+const CARD = "overflow-hidden rounded-lg bg-kumo-base shadow-xs ring ring-kumo-line";
+
 /** `count` lines of a text. */
 const lines = (count: number): string =>
   Array.from({ length: count }, (_, at) => shape(`my-1.5 h-4 ${at === count - 1 ? "w-3/5" : "w-full"}`)).join("");
@@ -60,7 +63,7 @@ const PLAYER_BOX = `<div class="splash-picture ${PLAYER}"><div class="${STAGE}">
 const side = (place: string, list: string): string => {
   const rows = ["w-3/5", "w-4/5", "w-1/2", "w-2/3", "w-3/4", "w-1/2"].map((width) => shape(`h-5 flex-none ${width}`));
   const tabs = `<div class="flex h-10 flex-none items-center gap-5 px-4 max-wide:h-11">${shape("h-4 w-16")}${shape("h-4 w-20")}</div>`;
-  return `<div class="${SIDE} ${place}"><div class="${SIDE_BOX}"><div class="${SIDE_HEAD}">${shape("h-7 w-3/4")}${shape("h-9 w-64 max-w-full max-wide:h-12")}</div>${tabs}<div class="${list}">${rows.join("")}</div></div></div>`;
+  return `<div class="${SIDE} ${place}"><div class="${CARD} ${SIDE_BOX}"><div class="${SIDE_HEAD}">${shape("h-7 w-3/4")}${shape("h-9 w-64 max-w-full max-wide:h-12")}</div>${tabs}<div class="${list}">${rows.join("")}</div></div></div>`;
 };
 
 /** The list of the side column: the height of the panel of the page. */
@@ -78,8 +81,8 @@ const PARTS: Readonly<Record<SkeletonName, string>> = {
   box: PLAYER_BOX,
   video: PLAYER_BOX + side(SIDE_OF_PLAYER, SIDE_LIST),
   slides: `<div class="splash-picture ${SLIDES_PLACE}"><div class="${SLIDES}"><div class="${SLIDES_FRAME}">${SPINNER}</div><div class="${SLIDES_BUTTONS}"><div class="h-9 max-wide:h-11"></div></div></div></div>${side(SIDE_OF_PLAYER, SIDE_LIST)}`,
-  article: `<div class="${ARTICLE_PLACE}"><div class="border border-page-fg-2/40 bg-page-bg ${ARTICLE}"><div class="${ARTICLE_TEXT}">${shape("h-10 w-3/4 max-wide:hidden")}${shape("mt-10 mb-3 h-8 w-1/2 max-wide:mt-0")}${paragraph(SPINNER)}${paragraph("")}</div></div></div>${side(SIDE_OF_ARTICLE, `${SIDE_LIST} max-wide:hidden`)}`,
-  list: `<div class="h-dvh overflow-hidden ${LIST}"><div class="flex flex-none flex-col gap-4">${shape("h-9 w-64 max-w-full")}${shape("h-5 w-96 max-w-full")}</div><div class="overflow-hidden rounded-xl border border-page-fg-2/40 bg-page-bg">${LIST_ROW.repeat(8)}</div></div>`,
+  article: `<div class="${ARTICLE_PLACE}"><div class="${CARD} ${ARTICLE}"><div class="${ARTICLE_TEXT}">${shape("h-10 w-3/4 max-wide:hidden")}${shape("mt-10 mb-3 h-8 w-1/2 max-wide:mt-0")}${paragraph(SPINNER)}${paragraph("")}</div></div></div>${side(SIDE_OF_ARTICLE, `${SIDE_LIST} max-wide:hidden`)}`,
+  list: `<div class="h-dvh overflow-hidden ${LIST}"><div class="flex flex-none flex-col gap-4">${shape("h-9 w-64 max-w-full")}${shape("h-5 w-96 max-w-full")}</div><div class="${CARD}">${LIST_ROW.repeat(8)}</div></div>`,
 };
 
 /** The inside of `#splash` of the skeleton `name`: the build writes it into the page. A screen reader gets "Loading". */
