@@ -1,27 +1,36 @@
-// The Build page of the aula-cloud web app: a passed, failed (with its errors and steps), stopped, not started, queued and running build (Retry disabled), long names, with a
-// signed-in user in code mode; and a failed build outside code mode, as one item: the draft, the state, the failed step and the errors. Also a passed build and a failed build with warnings, and a build whose warnings have pages.
+// The Build page of the aula-cloud web app, with the builds of builds.ts. In code mode: one story for each state. Without code
+// mode ("Plain"): what a person opens from the button Error of a draft or a version.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
 
 import { Build } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
-  buildBuilding,
-  buildBuildingPlain,
-  buildFailedBuild,
-  buildFailedBuildPlain,
-  buildFailedWarnings,
+  buildAccepted,
+  buildAtStart,
+  buildFailedInCheck,
+  buildFailedInNarration,
+  buildFailedInPackages,
+  buildFailedPlain,
+  buildFailedWarningsPlain,
+  buildInCheck,
+  buildInNarration,
   buildLongNames,
   buildManyWarnings,
-  buildNotStarted,
+  buildManyWarningsPlain,
+  buildOlder,
+  buildPassed,
   buildQueued,
-  buildSeveralVoices,
+  buildRefused,
+  buildRefusedPlain,
   buildRetried,
+  buildRunningPlain,
   buildStopped,
-  buildTypicalWriter,
-  buildWarnings,
+  buildStoppedPlain,
+  buildTooLong,
+  buildWarningsPlain,
   logHttp,
-} from "./fixtures.ts";
+} from "./builds.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
@@ -36,31 +45,48 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Typical: Story = { args: buildTypicalWriter };
-export const Writer: Story = { args: buildTypicalWriter };
-/** The dialog of Info of a build whose videos have different voices. */
-export const InfoOpen: Story = {
-  args: buildSeveralVoices,
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: `More about the build of ${buildSeveralVoices.name}` }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Info" }));
-  },
-};
-export const Warnings: Story = { args: buildWarnings };
+export const Passed: Story = { args: buildPassed };
+/** The first of the seven pages of its warnings. */
 export const ManyWarnings: Story = { args: buildManyWarnings };
-export const FailedWarnings: Story = { args: buildFailedWarnings };
-export const FailedBuild: Story = { args: buildFailedBuild };
-export const FailedBuildPlain: Story = { args: buildFailedBuildPlain };
-/** The third attempt of a commit, with the menu of its attempts open. */
-export const Retried: Story = {
+/** Errors in four videos, and two warnings. */
+export const FailedInCheck: Story = { args: buildFailedInCheck };
+export const FailedInPackages: Story = { args: buildFailedInPackages };
+export const FailedInNarration: Story = { args: buildFailedInNarration };
+/** A scene that never ends. */
+export const TooLong: Story = { args: buildTooLong };
+/** The server stopped: it has no step of the build. */
+export const Stopped: Story = { args: buildStopped };
+/** The person started too many builds in one hour. */
+export const Refused: Story = { args: buildRefused };
+export const Accepted: Story = { args: buildAccepted };
+export const Queued: Story = { args: buildQueued };
+export const RunningAtStart: Story = { args: buildAtStart };
+export const RunningInCheck: Story = { args: buildInCheck };
+export const RunningInNarration: Story = { args: buildInNarration };
+/** The third build of a commit: the first one failed, and the second one stopped. */
+export const Retried: Story = { args: buildRetried };
+/** The menu of the three builds. */
+export const AttemptsOpen: Story = {
   args: buildRetried,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Attempt 3 of 3" }));
   },
 };
-export const StoppedBuild: Story = { args: buildStopped };
-export const NotStarted: Story = { args: buildNotStarted };
-export const Queued: Story = { args: buildQueued };
-export const Building: Story = { args: buildBuilding };
-export const BuildingPlain: Story = { args: buildBuildingPlain };
+/** The first build of the same commit: two newer ones are there. */
+export const OlderAttempt: Story = { args: buildOlder };
 export const LongNames: Story = { args: buildLongNames };
+/** The dialog of Info of a build whose videos have different voices. */
+export const InfoOpen: Story = {
+  args: buildPassed,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: `More about the build of ${buildPassed.name}` }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Info" }));
+  },
+};
+export const PlainWarnings: Story = { args: buildWarningsPlain };
+export const PlainManyWarnings: Story = { args: buildManyWarningsPlain };
+export const PlainFailed: Story = { args: buildFailedPlain };
+export const PlainFailedWarnings: Story = { args: buildFailedWarningsPlain };
+export const PlainStopped: Story = { args: buildStoppedPlain };
+export const PlainRefused: Story = { args: buildRefusedPlain };
+export const PlainRunning: Story = { args: buildRunningPlain };

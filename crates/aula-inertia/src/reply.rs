@@ -10,11 +10,11 @@ use crate::page::{Fields, Props, fields};
 use crate::path::Page;
 use crate::server::Request;
 
-/// An error that no part of the web app handles: the server that uses this crate answers 500.
+/// An error that no handler handles.
 pub type Fault = Box<dyn Error + Send + Sync>;
 
 /// The answer of a handler that is not the props of its page. An error of Rust is one too: `?` ends the
-/// handler, and [`Inertia::fetch`](crate::Inertia::fetch) gives the error to its caller.
+/// handler, and [`App::fault`](crate::App::fault) says what the person reads.
 pub struct Reply {
     pub(crate) kind: Kind,
     /// More headers of the answer.
@@ -48,8 +48,14 @@ pub(crate) enum Kind {
 
 impl<E: Error + Send + Sync + 'static> From<E> for Reply {
     fn from(error: E) -> Self {
-        Kind::Fault(error.into()).reply()
+        fault(error.into())
     }
+}
+
+/// An error of Rust that is in a box already: `?` of a handler takes the other ones.
+#[must_use]
+pub fn fault(fault: Fault) -> Reply {
+    Kind::Fault(fault).reply()
 }
 
 /// 303 to a page of the app.

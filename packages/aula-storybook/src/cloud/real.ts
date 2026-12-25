@@ -7,13 +7,10 @@
 // its pages, mapped to the props of this page shape: the author is the person who pushed, the time
 // is the start of the build of the head, and the builds, commits and version come from its Builds,
 // Build and History pages. The other files are derived from them with the smallest change:
-// draft-passed is the same draft before Publish (its 8 real commits), draft-building and
-// draft-failed are that draft with its build running or failed, and version-later is a version 2
+// draft-passed is the same draft before Publish (its 8 real commits), and version-later is a version 2
 // that rewrites one line. `packages/dev-scripts/cloud-fixtures.ts` saves the pages again.
 import { declaration } from "../../../aula-cloud-client/src/generated/contract.ts";
 
-import draftBuilding from "./real/draft-building.json" with { type: "json" };
-import draftFailed from "./real/draft-failed.json" with { type: "json" };
 import draftPassed from "./real/draft-passed.json" with { type: "json" };
 import draftPublished from "./real/draft-published.json" with { type: "json" };
 import versionFirst from "./real/version-first.json" with { type: "json" };
@@ -21,9 +18,7 @@ import versionLater from "./real/version-later.json" with { type: "json" };
 
 const { Branch, Version } = declaration.components;
 
-export const realDraftBuilding = Branch.parse(draftBuilding);
 export const realDraftPassed = Branch.parse(draftPassed);
-export const realDraftFailed = Branch.parse(draftFailed);
 export const realDraftPublished = Branch.parse(draftPublished);
 export const realVersionFirst = Version.parse(versionFirst);
 export const realVersionLater = Version.parse(versionLater);

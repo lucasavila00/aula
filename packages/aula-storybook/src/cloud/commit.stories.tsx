@@ -1,19 +1,28 @@
-// The Commit page of the aula-cloud web app: one commit's message, author, time, build state,
-// builds with their Retry button, videos and, with code mode on, its code diff against its
-// parent.
+// The Commit page of the aula-cloud web app, with the commits and the builds of builds.ts: one commit's message, author,
+// time and videos, and in code mode its builds with their Retry button and its code diff against its parent.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Commit } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
-  commitBuildingWriter,
-  commitChanges,
-  commitCodeModeOff,
-  commitFailedWriter,
+  commitAtStart,
+  commitFailedInCheck,
+  commitFailedInNarration,
+  commitFailedInPackages,
+  commitInCheck,
+  commitInNarration,
   commitLongNames,
+  commitManyWarnings,
   commitNotBuilt,
-  commitTypicalWriter,
-} from "./fixtures.ts";
+  commitPassed,
+  commitPlain,
+  commitQueued,
+  commitRefused,
+  commitRetried,
+  commitStopped,
+  commitTooLong,
+  buildsHttp,
+} from "./builds.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
@@ -21,18 +30,30 @@ const meta = {
   component: Commit,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Commit} name="Commit" props={args} />,
+  render: (args) => <PageStory component={Commit} name="Commit" props={args} http={buildsHttp} />,
 } satisfies Meta<typeof Commit>;
 
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Typical: Story = { args: commitTypicalWriter };
-export const Writer: Story = { args: commitTypicalWriter };
-export const FailedBuild: Story = { args: commitFailedWriter };
-export const Building: Story = { args: commitBuildingWriter };
+export const Passed: Story = { args: commitPassed };
+/** The first commit of the project: each video is new. */
+export const ManyWarnings: Story = { args: commitManyWarnings };
+export const FailedInCheck: Story = { args: commitFailedInCheck };
+export const FailedInPackages: Story = { args: commitFailedInPackages };
+export const FailedInNarration: Story = { args: commitFailedInNarration };
+export const TooLong: Story = { args: commitTooLong };
+/** The second build of the commit: the first one failed. */
+export const Stopped: Story = { args: commitStopped };
+export const Refused: Story = { args: commitRefused };
+export const Queued: Story = { args: commitQueued };
+export const RunningAtStart: Story = { args: commitAtStart };
+export const RunningInCheck: Story = { args: commitInCheck };
+export const RunningInNarration: Story = { args: commitInNarration };
+/** Three builds: failed, stopped and passed. */
+export const Retried: Story = { args: commitRetried };
 export const NotBuilt: Story = { args: commitNotBuilt };
 export const LongNames: Story = { args: commitLongNames };
-export const CodeModeOff: Story = { args: commitCodeModeOff };
-export const Changes: Story = { args: commitChanges };
+/** Without code mode. */
+export const Plain: Story = { args: commitPlain };

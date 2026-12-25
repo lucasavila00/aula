@@ -3,7 +3,7 @@
 // with a fake bag that visits, posts and copies nothing, and reads the git views from the fixture
 // repositories. The bag stays out of the page props that Inertia keeps in the history state.
 import { Capabilities } from "@beff/diy";
-import { App } from "@inertiajs/react";
+import { App, router } from "@inertiajs/react";
 import type { ComponentType } from "react";
 
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
@@ -14,7 +14,12 @@ import { storyHttp } from "./fixtures.ts";
 /** The time zone of the team of the stories, and "now": 22 December, 14:00 there. The pictures are the same on each
  * computer. */
 const ZONE = "America/Sao_Paulo";
-const NOW = "2026-12-22T17:00:00.000Z";
+export const NOW = "2026-12-22T17:00:00.000Z";
+
+// The page of a build that is not ended asks the server for its data again each 2 seconds. The Storybook has no server, and
+// Inertia shows an answer that is not of Inertia in a dialog over the page. So no request of its router starts here: the
+// visits and the actions of a story go to its bag.
+router.on("before", () => false);
 
 /** The bag of a story: links have their real `href`; a visit, an action and a copy do nothing. */
 export const storyCapabilities = Capabilities.create<CloudAppCapability>({
