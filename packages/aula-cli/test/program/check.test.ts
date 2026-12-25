@@ -1,10 +1,11 @@
 // `aula check` and `aula timeline`: the findings of a repository. short-output.test.ts has the text of a timeline
 // with no error. snapshot.test.ts has the errors of a command, the snapshot and `aula diff`.
+import * as fs from "node:fs/promises";
 import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { aula, NO_PROGRAMS, ROOT, said, temporary } from "./run.ts";
+import { aula, newCache, NO_PROGRAMS, ROOT, said, temporary } from "./run.ts";
 import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, videoModule, writtenRepository } from "./written.ts";
 
 const FINDINGS = path.join(ROOT, "packages/aula-cli/test/fixtures/findings");
@@ -158,6 +159,52 @@ test(
         "result": "failed",
       }
     `);
+  },
+);
+
+test(
+  "a command with a type error shows and saves nothing of the run of the video",
+  { tags: ["program"], timeout: 120_000 },
+  async () => {
+    await using typed = await writtenRepository({
+      "aula.json": aulaJson({}),
+      "theme.ts": NO_THEME,
+      "index.ts": videoModule("one", ONE_CHAPTER),
+    });
+    const AULA_CACHE = await newCache(typed.at("cache"));
+    const TMPDIR = typed.at("temporary");
+    await fs.mkdir(TMPDIR);
+    const kept = await fs.readdir(AULA_CACHE);
+    const wrong = `${CHAPTER}export const text: string = 1;\n`;
+    const timeline = "timeline: () => [";
+    const chapters = {
+      runs: wrong,
+      throws: wrong
+        .replace(timeline, `timeline: () => { throw new Error("no timeline"); return [`)
+        .replace("  ],\n});", "  ]; },\n});"),
+      "does not end": wrong
+        .replace(timeline, "timeline: () => { while (true) {} return [")
+        .replace("  ],\n});", "  ]; },\n});"),
+      "rejects with no handler": `void Promise.reject(new Error("no handler"));\n${wrong}`,
+    };
+    for (const [code, chapter] of Object.entries(chapters)) {
+      await typed.write({ "chapter.ts": chapter });
+      const others = [["timeline"], ["preview", typed.out], ["export", path.join(typed.out, "a.mp4")]];
+      for (const args of [["check"], ...(code === "runs" ? others : [])]) {
+        const { files, ...ran } = await aula(args, {
+          cwd: typed.cwd,
+          out: typed.out,
+          input: "",
+          env: { ...NO_PROGRAMS, AULA_CACHE, TMPDIR },
+        });
+        expect({ code: ran.code, stdout: ran.stdout, files: files.size }).toEqual({ code: 1, stdout: "", files: 0 });
+        expect(ran.stderr).toMatch(
+          /^chapter\.ts\n {2}\d+:14 error\[TS2322\]: Type 'number' is not assignable to type 'string'\.\n$/,
+        );
+        expect(await fs.readdir(TMPDIR)).toEqual([]);
+        expect(await fs.readdir(AULA_CACHE)).toEqual(kept);
+      }
+    }
   },
 );
 

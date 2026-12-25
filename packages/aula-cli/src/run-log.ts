@@ -21,6 +21,9 @@ export interface RunLog extends Disposable {
 /** Who reads the progress of a run: a person at a terminal (stderr is one), a server that builds, or no one. */
 export type ProgressReader = "terminal" | "server" | "none";
 
+/** Empties the line of a terminal that has the progress. */
+export const CLEAR_LINE = "\r\x1b[2K";
+
 /** The time with no line before `log.working` prints one, in milliseconds. */
 const QUIET_MS = 5000;
 
@@ -37,7 +40,7 @@ export function runLog(
   const clear = (): void => {
     if (!showing) return;
     showing = false;
-    stderr("\r\x1b[2K");
+    stderr(CLEAR_LINE);
   };
   const replace = (line: string | null | undefined): void => {
     if (line == null) {
@@ -45,7 +48,7 @@ export function runLog(
       return;
     }
     showing = true;
-    stderr(`\r\x1b[2K${line}`);
+    stderr(`${CLEAR_LINE}${line}`);
   };
   const print = (line: string | null | undefined): void => {
     if (line == null) return;
