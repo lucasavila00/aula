@@ -63,6 +63,23 @@ The pushes to one repository run one at a time.
 
 A push that started continues to its end, also when the token expires.
 
+### The output of a push
+
+After a push that passes, the server sends lines in side band 2, and git shows them. The wording can change.
+
+```text
+remote: Build finance@3f2a…/1 started. Call list until it shows links or errors.
+remote: Draft page, for the person to review when the build passed:
+remote:   https://videos.example.com/projects/finance/drafts/leverage-ratio
+```
+
+| Line | For | When it is absent |
+| --- | --- | --- |
+| The build, with the id that the MCP tools `list`, `retry` and `warnings` use | The agent | The push started no build. |
+| The draft page | The person | The work that follows the push failed (the log of the server has the error), or a person archived the project at the same time. Then the line of the build is absent too. |
+
+A refused push has none of these lines. A client that does not ask for the side band gets none.
+
 ### A push to a published draft
 
 The message has the commands that put the new commits in a new draft. They work as they are, in the clone that made the push:

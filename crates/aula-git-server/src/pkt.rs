@@ -17,13 +17,17 @@ pub(crate) fn pkt(payload: &[u8]) -> Vec<u8> {
     line
 }
 
-/// `data` in band 1 of the side band, and its end.
-pub(crate) fn band(data: &[u8]) -> Vec<u8> {
+/// The band of the side band with the report.
+pub(crate) const REPORT: u8 = 1;
+/// The band of the side band with the text that git shows with `remote:` before each line.
+pub(crate) const TEXT: u8 = 2;
+
+/// `data` in the band `number` of the side band.
+pub(crate) fn band(number: u8, data: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     for part in data.chunks(BAND_DATA) {
-        out.extend(pkt(&[&[1], part].concat()));
+        out.extend(pkt(&[&[number], part].concat()));
     }
-    out.extend_from_slice(FLUSH);
     out
 }
 

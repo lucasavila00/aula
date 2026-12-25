@@ -18,6 +18,7 @@ use crate::pages::WebApp;
 use crate::pages::view::{Project, reading};
 use crate::people::PersonId;
 use crate::projects::{ProjectId, Unarchived};
+use crate::records::build_name;
 use crate::server::Server;
 use crate::session::{id_of, now, random};
 use crate::sign_in::Renewed;
@@ -53,11 +54,12 @@ impl Host for Git {
         self.0.heads(&ProjectId::of(repository.clone())).await.map_err(io::Error::other)
     }
 
-    async fn pushed(&self, push: Push) {
+    async fn pushed(&self, push: Push) -> Vec<String> {
         // Git has the commit: the push passed. The start of the server or Retry does what this did not.
-        if let Err(failure) = self.0.pushed(&push).await {
+        self.0.pushed(&push).await.unwrap_or_else(|failure| {
             eprintln!("aula-cloud error: the push to {}: {failure}", push.repository);
-        }
+            Vec::new()
+        })
     }
 }
 
@@ -116,16 +118,25 @@ impl Server {
         })
     }
 
-    /// Does what follows a push.
-    pub async fn pushed(self: &Arc<Self>, push: &Push) -> Result<(), Failure> {
-        let Some(draft) = push.reference.strip_prefix(BRANCH) else { return Ok(()) };
+    /// Does what follows a push. It gives what git shows to the agent that pushed: the build that started, and the
+    /// page for the person. `mcp/instructions.txt` says the same next steps.
+    pub async fn pushed(self: &Arc<Self>, push: &Push) -> Result<Vec<String>, Failure> {
+        let Some(draft) = push.reference.strip_prefix(BRANCH) else { return Ok(Vec::new()) };
         let project = ProjectId::of(push.repository.clone());
         // It was archived after the push.
-        let Some(project) = self.unarchived_now(&project).await? else { return Ok(()) };
+        let Some(project) = self.unarchived_now(&project).await? else { return Ok(Vec::new()) };
         // The tool `remote` gave the token of the push.
         let person = PersonId::of(push.by.clone());
-        builds::follow(self, &project, draft, Actor::agent(&person), Cause::Moved).await??;
-        Ok(())
+        let started =
+            builds::follow(self, &project, draft, Actor::agent(&person), Cause::Moved).await??;
+        let mut lines = Vec::new();
+        if started {
+            let build = build_name(&project.address, push.new.as_str(), 1);
+            lines.push(format!("Build {build} started. Call list until it shows links or errors."));
+        }
+        lines.push("Draft page, for the person to review when the build passed:".to_owned());
+        lines.push(format!("  {}", self.draft_link(&project.address, draft)));
+        Ok(lines)
     }
 
     /// Does what follows a push or a publish for each branch whose head has no build: a crash can lose it. Call it

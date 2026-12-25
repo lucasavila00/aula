@@ -39,6 +39,11 @@ impl BuildId {
     }
 }
 
+/// `<main address>@<commit>/<n>`: what people and agents call the build `n` of a commit.
+pub fn build_name(address: &Address, commit: &str, n: i64) -> String {
+    format!("{address}@{commit}/{n}")
+}
+
 /// The most builds of a page of their list.
 const BUILDS_OF_PAGE: usize = 50;
 
@@ -69,9 +74,9 @@ pub struct Build {
 }
 
 impl Build {
-    /// `<main address>@<commit>/<n>`: what people and agents call the build.
+    /// What people and agents call the build.
     pub fn name(&self, address: &Address) -> String {
-        format!("{address}@{}/{}", self.commit, self.n)
+        build_name(address, &self.commit, self.n)
     }
 
     /// Whether it is not ended.
