@@ -2725,7 +2725,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const loaded = loads;
     const link = page
       .getByRole("region", { name: "Changes" })
-      .locator('a[href$="/two-columns/?at=a-bank-in-two-columns.2"]');
+      .locator('a[href$="/videos/two-columns?at=a-bank-in-two-columns.2"]');
     const video = (await link.getAttribute("href"))?.split("?")[0] ?? "";
     await link.click();
     await expect(page).toHaveURL(new RegExp(`${video}$`));

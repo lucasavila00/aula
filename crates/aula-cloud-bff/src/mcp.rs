@@ -517,16 +517,18 @@ impl Tools {
         };
         let id = shown.name(&project.address);
         let result = server.store.result(shown).await?;
+        let said = server.said_of(Some(shown)).await?;
         let steps = result.as_ref().map(|result| step_line(&result.steps)).unwrap_or_default();
         let mut text = if shown.is_active() {
             building(shown)
-        } else if let Some(BuildResult { end: End::Passed { videos, said, .. }, .. }) = &result {
+        } else if let Some(said) = &said {
+            let videos = said.snapshot.videos.iter().map(|video| &*video.id);
             let links = if draft {
                 self.commit_links(project, commit, videos)
             } else {
                 let links = server.links_of(&project.id).await?;
-                let named = |video: &String| Ok(named(video, &links.link(video)?));
-                videos.iter().map(named).collect::<Result<_, Failure>>()?
+                let named = |video| Ok(named(video, &links.link(video)?));
+                videos.map(named).collect::<Result<_, Failure>>()?
             };
             let mut text = format!("{} ({id})", links.join(" · "));
             if draft
@@ -574,13 +576,18 @@ impl Tools {
                 other.name(&project.address)
             )?;
         }
-        Ok((text, result.and_then(|result| result.end.said())))
+        Ok((text, said))
     }
 
     /// The links of the videos `videos` of a commit, each with the id of its video.
-    fn commit_links(&self, project: &Project, commit: &str, videos: &[String]) -> Vec<String> {
+    fn commit_links<'a>(
+        &self,
+        project: &Project,
+        commit: &str,
+        videos: impl Iterator<Item = &'a str>,
+    ) -> Vec<String> {
         let link = |video: &str| self.server.commit_link(&project.address, commit, video);
-        videos.iter().map(|video| named(video, &link(video))).collect()
+        videos.map(|video| named(video, &link(video))).collect()
     }
 
     /// Runs a new build of the commit that the id of a build has to its end.
@@ -609,8 +616,9 @@ impl Tools {
             )));
         }
         let of = format!("build {} of {address}@{}", build.n, build.commit);
-        if let Some(BuildResult { end: End::Passed { videos, .. }, .. }) = &result {
+        if let Some(passed) = server.passed(Some(&build)).await? {
             let mut lines = vec![format!("{of} passed ({id})")];
+            let videos = passed.site.videos.iter().map(|video| &*video.id);
             lines.extend(self.commit_links(&project, &build.commit, videos));
             return Ok(Ok(
                 lines.join("\n") + &warnings_line(result.as_ref(), build.branch != "main")
@@ -827,7 +835,7 @@ impl Tools {
         }
         let version = self.server.latest(&project.id).await?;
         let VersionRow { commit, .. } = version.ok_or("a video with a key has no version")?;
-        let published = self.server.said(&project.id, commit.as_str()).await?;
+        let published = self.server.said_video(&project.id, commit.as_str(), &video).await?;
         let Some(found) = published.as_ref().and_then(|published| published.video(&video)) else {
             return refused(&format!("the published version has no video {video}"));
         };

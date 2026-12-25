@@ -213,7 +213,7 @@ pub async fn write_comment(
     let by = Actor::web(&view.person.id);
     let comment =
         NewComment { commit: &commit, video: &video, chapter: &chapter, number, text, by };
-    let said = app.server.said(&project.id, commit.as_str()).await?;
+    let said = app.server.said_video(&project.id, commit.as_str(), &video).await?;
     if app.server.write_comment(&project, said.as_ref(), comment).await?.is_none() {
         return Err(missing("the version has no such paragraph"));
     }
