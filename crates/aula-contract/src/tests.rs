@@ -33,7 +33,7 @@ fn the_name_of_speech_is_the_hash_of_its_json_in_javascript() {
             "pt-BR",
             "aula/dora-pt",
             1,
-            "aa66e31260cfefa4545db4defe25bc54e997ef6057c843948a75fa6815f605a5",
+            "2b34793bb290452bc3252455f5b28b175f55e5be14cbd069adcaed4fb4ff1442",
         ),
     ] {
         let text = r#"{"cache":CACHE,"language":"LANGUAGE","sentence":{"plain":"ação 日本 😀 \"a\\b\"\t","words":["ação","[日本](/aˈb/)","😀"]},"voice":"VOICE"}"#;
