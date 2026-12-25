@@ -1443,11 +1443,7 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
     let row = &props["activity"]["items"][0];
     assert_eq!(
         (&row["person"], &row["platform"], &row["text"]),
-        (
-            &json!(ANA),
-            &json!("mcp"),
-            &json!("archived a comment on the draft homework in finance")
-        )
+        (&json!(ANA), &json!("mcp"), &json!("archived a comment on the draft homework in finance"))
     );
 
     // Nobody writes in an archived thread, and no thread is open.
