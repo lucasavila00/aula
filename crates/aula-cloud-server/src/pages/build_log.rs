@@ -19,7 +19,7 @@ use crate::answer::{Failure, text};
 use crate::session::parameter;
 use crate::steps::ORDER;
 
-/// The lines after `?after=<next>`.
+/// The lines after `?after=<next>`, or from the first one.
 pub async fn lines(
     app: WebApp,
     view: View,
@@ -32,7 +32,7 @@ pub async fn lines(
 }
 
 async fn lines_of(view: &View, path: &BuildPath, query: Option<&str>) -> Result<Response, Reply> {
-    let after = parameter(query, "after").unwrap_or_default();
+    let after = parameter(query, "after").unwrap_or_else(|| "0".to_owned());
     let wrong = |_| failure(StatusCode::BAD_REQUEST, "after is not the next of an answer");
     let after = after.parse().map_err(wrong)?;
     // The state is read before the file: with an end, the file has each line.
