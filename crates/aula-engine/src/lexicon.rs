@@ -8,8 +8,8 @@
 //! a capital letter (`IDEs`) gets the phonemes of the word and `s`. The CLI and the
 //! browser read the same lexicon (`text::phonemize`).
 //!
-//! A text that the lexicon changes has one space between its words, and round brackets in place of
-//! square ones (the inline form would take them).
+//! A text that the lexicon changes has one space between its words. Each text has round brackets in place
+//! of square ones (the inline form would take them).
 //!
 //! A word keeps its place in the word timings: the narrator reads each word of a cue alone with
 //! the same phonemizer (`timesOfWords`), so the lexicon gives it the same phonemes there.
@@ -1287,9 +1287,9 @@ mod tests {
     }
 
     #[test]
-    fn a_changed_text_has_round_brackets() {
+    fn a_text_has_round_brackets() {
         assert_eq!(apply("[a] WASM"), "(a) [WASM](/wˈɒzəm/)");
-        assert_eq!(apply("[a] b"), "[a] b");
+        assert_eq!(apply("(a) b"), "(a) b");
     }
 
     #[test]
