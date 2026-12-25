@@ -14,7 +14,6 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::Response;
 use reqwest::Url;
 use sha2::{Digest as _, Sha256};
-use tempfile::TempPath;
 
 use crate::answer::{Failure, text};
 use crate::media::{OPEN, put, whole};
@@ -36,10 +35,10 @@ fn url(server: &Server, key: &str) -> Option<Url> {
     Some(url)
 }
 
-/// Makes sure that the store has the CDN file `key`, whose SHA-256 is `sha256`. A key never gets other
+/// Makes sure that the bucket has the CDN file `key`, whose SHA-256 is `sha256`. A key never gets other
 /// bytes, so a file that is there is that file.
 async fn mirror(server: &Server, key: &str, sha256: &str) -> Result<(), Unbuilt> {
-    if server.files.has(&stored(key)) {
+    if server.bucket.has(&stored(key)).await.map_err(Unbuilt::stopped)? {
         return Ok(());
     }
     let mut hash = DefaultHasher::new();
@@ -47,7 +46,7 @@ async fn mirror(server: &Server, key: &str, sha256: &str) -> Result<(), Unbuilt>
     let locks = &server.mirrors;
     let _turn = locks[hash.finish() as usize % locks.len()].lock().await;
     // Another request got it while this one waited.
-    if server.files.has(&stored(key)) {
+    if server.bucket.has(&stored(key)).await.map_err(Unbuilt::stopped)? {
         return Ok(());
     }
     let Some(url) = url(server, key) else {
@@ -60,8 +59,7 @@ async fn mirror(server: &Server, key: &str, sha256: &str) -> Result<(), Unbuilt>
     if format!("{:x}", hash.finalize()) != sha256 {
         return Err(Unbuilt::failed(format!("{url} does not have its SHA-256")));
     }
-    let file = TempPath::try_from_path(file).map_err(Unbuilt::stopped)?;
-    Ok(server.files.keep(&stored(key), file)?)
+    server.bucket.put_file(&stored(key), &file).await.map_err(Unbuilt::stopped)
 }
 
 /// `/aula-cdn/<key>`. The first request of a file gets it from aula's CDN.
@@ -76,7 +74,7 @@ pub async fn file(
         return Ok(text(StatusCode::NOT_FOUND, "not found"));
     };
     let kept = HeaderValue::from_static(aula_cdn::cache_control(&key, false));
-    if !server.files.has(&stored(&key)) {
+    if !server.bucket.has(&stored(&key)).await? {
         // A client that goes away does not stop this: the next one has the file.
         let (got, name) = (server.clone(), key.clone());
         let got = tokio::spawn(async move { mirror(&got, &name, sha256).await });
@@ -85,8 +83,8 @@ pub async fn file(
             return Ok(text(StatusCode::NOT_FOUND, refused));
         }
     }
-    let Some(mut answer) = whole(&server.files, &parts.headers, &stored(&key))? else {
-        return Err(format!("the store lost the CDN file {key}").into());
+    let Some(mut answer) = whole(&server.bucket, &parts.headers, &stored(&key)).await? else {
+        return Err(format!("the bucket lost the CDN file {key}").into());
     };
     put(&mut answer, OPEN);
     put(&mut answer, [(header::CACHE_CONTROL, kept)]);

@@ -5,8 +5,8 @@
 // the sign-in of an MCP client at the OAuth server of the app, and the calls of the MCP server and of git.
 //
 // The image is the one of crates/aula-cloud-server (`pnpm build:cloud-image`), with a settings file and two
-// volumes. Its database is in the Postgres of compose.yaml, which runs before the tests:
-// `docker compose up --detach --wait postgres`. The speech server of the voices is the image of
+// volumes. Its database is in the Postgres of compose.yaml, and its bucket in the S3 server, which run before the
+// tests: `docker compose up --detach --wait postgres s3`. The speech server of the voices is the image of
 // https://github.com/lucasavila00/phonon-native-en.
 //
 // The ports are fixed: the realm puts the app's URL in the audience of its tokens, and
@@ -133,8 +133,10 @@ const logged = (server: Running, log: string): Running => ({
 /** The files and the database of an install. The keys and the tables are those of
  * docs/contracts/stored-data.md. */
 interface LocalState {
-  /** Whether the file `key` is stored. */
+  /** Whether the volume `builds` has the file `key`. */
   hasFile(key: string): Promise<boolean>;
+  /** Whether the bucket has the object `key`. */
+  hasObject(key: string): boolean;
   /** The rows of `sql` (one statement). */
   rows(sql: string): Promise<Record<string, unknown>[]>;
   /** Runs `sql`. */
@@ -157,26 +159,32 @@ interface Install {
 const objectsOf = (rows: readonly unknown[]): Record<string, unknown>[] =>
   rows.flatMap((row) => (row != null && typeof row === "object" ? [Object.fromEntries(Object.entries(row))] : []));
 
-/** The database of the install. One test runs at a time, and each install starts with a new one. */
+/** The database and the bucket of the install. One test runs at a time, and each install starts with new ones. */
 const DATABASE = "aula-cloud-web-tests";
-/** The password of the Postgres of compose.yaml. */
+const BUCKET = DATABASE;
+/** The password of the Postgres and of the S3 server of compose.yaml. */
 const DATABASE_PASSWORD = "the-password-of-the-tests";
 
-/** The output of a program in the container of the Postgres of compose.yaml. */
+/** The output of a program in the container of a service of compose.yaml. */
+const inService = (service: string, ...command: string[]): string =>
+  execFileSync("docker", ["compose", "--file", join(ROOT, "compose.yaml"), "exec", "-T", service, ...command], {
+    encoding: "utf8",
+    maxBuffer: 1 << 28,
+  });
+
 const postgres = (program: string, ...args: string[]): string =>
-  execFileSync(
-    "docker",
-    ["compose", "--file", join(ROOT, "compose.yaml"), "exec", "-T", "postgres", program, "--username", "aula", ...args],
-    { encoding: "utf8", maxBuffer: 1 << 28 },
-  );
+  inService("postgres", program, "--username", "aula", ...args);
 
 const psql = (database: string, sql: string): string =>
   postgres("psql", "--no-psqlrc", "-v", "ON_ERROR_STOP=1", "-qAt", "--dbname", database, "--command", sql);
 
-/** The state of an install of the image: its volume `builds`, and its database. */
+/** The state of an install of the image: its volume `builds`, its bucket and its database. */
 function installState(builds: string): LocalState {
   return {
     hasFile: (key) => Promise.resolve(existsSync(join(builds, "files", key))),
+    // The S3 server keeps an object as a file.
+    hasObject: (key) =>
+      inService("s3", "sh", "-c", 'test -f "$0" && echo yes || echo no', `/data/${BUCKET}/${key}`).trim() === "yes",
     rows: (sql) => {
       const rows: unknown[] = JSON.parse(
         psql(DATABASE, `SELECT COALESCE(json_agg(found), '[]') FROM (${sql}) AS found`),
@@ -206,6 +214,7 @@ export async function installImage(
   for (const volume of [data, builds]) await mkdir(volume, { recursive: true });
   // The server makes the database again.
   psql("postgres", `DROP DATABASE IF EXISTS "${DATABASE}" WITH (FORCE)`);
+  inService("s3", "sh", "-c", 'rm -rf "$0" && mkdir "$0"', `/data/${BUCKET}`);
   const settings = join(app, "aula-cloud.jsonc");
   const sources =
     fakes == null
@@ -228,6 +237,7 @@ export async function installImage(
         data: "/data",
         repositoriesFolderName: "repositories",
         builds: "/builds",
+        s3: { endpoint: "http://127.0.0.1:7070", region: "us-east-1", bucket: BUCKET },
         speech: fakes?.speech ?? "http://127.0.0.1:9",
         limits,
         sources,
@@ -238,7 +248,13 @@ export async function installImage(
   );
   const user = `${String(process.getuid?.())}:${String(process.getgid?.())}`;
   // Keycloak gives alice's email in lower case: the server ignores the case.
-  const variables = { OIDC_CLIENT_SECRET: CLIENT_SECRET, DATABASE_PASSWORD, FORCED_ADMIN_EMAIL: "Alice@Example.com" };
+  const variables = {
+    OIDC_CLIENT_SECRET: CLIENT_SECRET,
+    DATABASE_PASSWORD,
+    AWS_ACCESS_KEY_ID: "aula",
+    AWS_SECRET_ACCESS_KEY: DATABASE_PASSWORD,
+    FORCED_ADMIN_EMAIL: "Alice@Example.com",
+  };
   const options = ["--rm", "--network", "host", "--user", user];
   options.push(...Object.keys(variables).flatMap((name) => ["-e", name]));
   const mounts = [

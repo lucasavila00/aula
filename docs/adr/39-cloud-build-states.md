@@ -65,7 +65,7 @@ This rule covers a crash, a `SIGKILL` and a task that ended in an unexpected way
 The new build is for the same person. It does not count for their hourly limit, and has no row in the activity. There is no new build in these cases:
 
 - The lost build is already the new one of a lost build. A build that makes the server crash runs two times at most, and then a person retries.
-- The lost build has a result file. It gets the state of that result.
+- The lost build has a result file that says that it did not pass. It gets the state of that result. A result that says `passed` does not count: the rows of its site are missing.
 - The project is archived.
 
 BullMQ puts the same job back in the queue. aula makes a new build, because a build runs one time: the file of its result and the id of its site never change.

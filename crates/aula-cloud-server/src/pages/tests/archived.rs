@@ -109,7 +109,7 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
                 assert_eq!(answer.body.replace("finance", "missing"), ghost.body, "{path}");
                 assert_eq!(answer.headers, ghost.headers, "{path}");
             } else if path.starts_with("/stills/") {
-                let none = install.sees(person, "/stills/finance/none.png").await;
+                let none = install.sees(person, "/stills/finance/none").await;
                 assert_eq!((answer.body, answer.headers), (none.body, none.headers), "{path}");
             } else if path.starts_with("/api/") {
                 let ghost = install.sees(person, &path.replace("finance", "missing")).await;

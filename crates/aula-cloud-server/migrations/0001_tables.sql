@@ -96,6 +96,44 @@ CREATE INDEX builds_project_created_at ON builds (project, created_at);
 CREATE INDEX builds_pushed_by_queued_at ON builds (pushed_by, queued_at);
 CREATE INDEX builds_site ON builds (site);
 
+-- The site of each build that passed. A row never changes. A publish shares the site of its draft.
+CREATE TABLE sites (
+  site TEXT PRIMARY KEY,
+  project TEXT NOT NULL REFERENCES projects (id),
+  -- The JSON of a `BuildSite`: what the root of the site is, and its playlists.
+  playlists JSONB NOT NULL
+);
+
+-- The videos of the sites: what a viewer loads. A row never changes.
+CREATE TABLE site_videos (
+  site TEXT NOT NULL REFERENCES sites (site),
+  project TEXT NOT NULL REFERENCES projects (id),
+  video TEXT NOT NULL,
+  -- The order of the videos in the site.
+  place BIGINT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT,
+  -- How many chapters it has.
+  chapters BIGINT NOT NULL,
+  -- Its length with `narrator`.
+  seconds DOUBLE PRECISION NOT NULL,
+  -- The path of its page in the site: `<video>/`.
+  page TEXT NOT NULL,
+  -- The SHA-256 of its picture, a PNG: the object `files/<picture>`.
+  picture TEXT NOT NULL,
+  -- Its first narrator, and each of its prebuilt voices.
+  narrator TEXT NOT NULL,
+  voices TEXT[] NOT NULL,
+  -- The version of aula that made it, and so of its player.
+  aula TEXT NOT NULL,
+  -- What its player reads of `aula-host.json`, as the CLI wrote it.
+  player JSONB NOT NULL,
+  -- The JSON of its files: a `StoredFile` of src/sites.rs for each path in the site.
+  files JSONB NOT NULL,
+  PRIMARY KEY (site, video)
+);
+CREATE INDEX site_videos_project_picture ON site_videos (project, picture);
+
 CREATE TABLE drafts (
   project TEXT NOT NULL REFERENCES projects (id),
   branch TEXT NOT NULL,

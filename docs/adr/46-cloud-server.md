@@ -1,16 +1,17 @@
-# ADR 46: The server of aula-cloud is one Rust process with Postgres and two volumes
+# ADR 46: The server of aula-cloud is one Rust process with Postgres, an S3 bucket and two volumes
 
 [`crates/aula-cloud-server`](../../crates/aula-cloud-server) is aula-cloud: one program that a company runs on its own computer.
 
 ## Decision
 
-An install is one Docker image, one Postgres, one settings file, two secrets and two volumes.
+An install is one Docker image, one Postgres, one S3 bucket, one settings file, three secrets and two volumes.
 
 | Part | What it is |
 | --- | --- |
 | Process | One. It serves the app and the media origin on one port, and tells them apart by the `Host` header. |
 | Database | Postgres 18, a server of its own. Refer to [The migrations](#the-migrations) and [Two changes at the same time](#two-changes-at-the-same-time). |
-| Files | A folder of the volume `builds`. A file is written under a temporary name, then moved to its key. |
+| Files of the viewers | An S3 bucket, with `aws-sdk-s3`, the client of AWS. Refer to [The files of the viewers](#the-files-of-the-viewers). |
+| Files of the builds | A folder of the volume `builds`. A file is written under a temporary name, then moved to its key. |
 | Git | The program `/usr/bin/git` of the image, on repositories in the volume `data`. |
 | OAuth server of the MCP clients | Our own code ([ADR 28](28-cloud-own-oauth-for-mcp.md)). The core of `oxide-auth` has had no release since June 2024, and the newer crates have almost no users. |
 | Image | Alpine with `git`, `tini`, the static server and the built web app. The base image has a fixed digest; `git` and `tini` have a fixed minor version and take its security fixes. The server does not run as root. |
@@ -19,11 +20,24 @@ An install is one Docker image, one Postgres, one settings file, two secrets and
 | --- | --- | --- |
 | Postgres | What nobody can make again: the rows | A dump, made at the same time as the backup of `data` |
 | `data` | What nobody can make again: the git repositories | One snapshot of the volume |
-| `builds` | What a build can make again: the stored files and the aula programs | None |
+| The bucket | What a build can make again: the files that the viewers load | None |
+| `builds` | What a build can make again: the results, the speech and the aula programs | None |
 
 ### The built videos have no backup
 
-A build is cheap and fast: that is a goal of aula. The source of each video is in the git repository, in `data`, and a build makes the video again from it. So `builds` normally has no backup. When its files are lost, no video plays until a person clicks **Retry** on its build. This is on purpose: do not move the built videos to `data`, and do not ask for a backup of `builds`.
+A build is cheap and fast: that is a goal of aula. The source of each video is in the git repository, in `data`, and a build makes the video again from it. So the bucket and `builds` normally have no backup. When their files are lost, no video plays until a person clicks **Retry** on its build. This is on purpose: do not move the built videos to `data`, and do not ask for a backup of the bucket or of `builds`.
+
+## The files of the viewers
+
+An object of the bucket is only bytes, and its name is the hash of the bytes. The rows of `site_videos` say which files a video has ([the contract](../contracts/stored-data.md#site_videos)).
+
+| When | What the server does |
+| --- | --- |
+| A build ends | It sends each file that the bucket does not have. Then one transaction writes the rows of the site and ends the build as `passed`. |
+| A viewer asks for a file | It checks the access and reads the row with one query. Then it sends the answer of S3 as a stream, with the range that the viewer asked for. |
+| S3 fails | The build stops, or the request gets an error. The server does not try again, and has no copy of the file. |
+
+The server does not make the bucket: it does not start when the bucket is not there.
 
 ## A file never changes
 
@@ -33,15 +47,15 @@ The one file that grows is [the log of a build](../contracts/stored-data.md#the-
 
 | What names the file | Examples |
 | --- | --- |
-| Its bytes | The copies of the [CDN files](38-asset-host.md), and the thumbnails |
+| Its bytes | The files of a video, its picture, and the copies of the [CDN files](38-asset-host.md) |
 | What made it | The player of a version of aula, and the speech of a [sentence by a voice](32-the-host-makes-the-speech-once.md) |
-| The build | The result, the log and the site of a build |
+| The build | The result and the log of a build |
 
 [The contract of the stored data](../contracts/stored-data.md) has the keys. The server can change which result it serves without a change of a file. [The access checks](25-cloud-visibility.md) do not use the key.
 
 ### The form of a stored JSON file
 
-The server reads the result of a build and the record of its site each time a person opens the video. A file never changes, so from aula v1 a server must read the files that each earlier 1.x release wrote.
+The server reads the result of a build each time a person opens the page of the video. A file never changes, so from aula v1 a server must read the files that each earlier 1.x release wrote.
 
 | When | How the type of a file changes |
 | --- | --- |
@@ -99,7 +113,7 @@ The data of [the build and play contract](../contracts/build-play.md) is not in 
 
 ## What the server keeps in memory
 
-Each request reads Postgres, the files and git again. The server keeps the discovery and the keys of the issuer.
+Each request reads Postgres, the bucket, the files and git again. The server keeps the discovery and the keys of the issuer.
 
 | When | What the server does |
 | --- | --- |

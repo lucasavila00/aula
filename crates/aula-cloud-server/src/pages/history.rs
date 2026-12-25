@@ -88,7 +88,7 @@ pub async fn version(
     let version = find(&versions, &project.address, path.version)?;
     let commit = version.commit.as_str();
     let builds = app.server.builds_of(&project.id, commit).await?;
-    let passed = app.server.passed(current(&builds))?;
+    let passed = app.server.passed(current(&builds)).await?;
     let said = app.server.said_of(current(&builds))?;
     let videos = passed.as_ref().zip(said.as_ref());
     let videos = videos.map(|(passed, said)| app.server.tab_videos(&project.address, passed, said));

@@ -7,13 +7,16 @@
 //! # Run it
 //!
 //! `aula-cloud-server <settings file>`, with the secret of the client at the issuer in
-//! `OIDC_CLIENT_SECRET`, the password of the database in `DATABASE_PASSWORD`, and the email of the person who is
-//! always an admin in `FORCED_ADMIN_EMAIL`. Its database is Postgres 18.
+//! `OIDC_CLIENT_SECRET`, the password of the database in `DATABASE_PASSWORD`, the access key of the bucket in
+//! `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and the email of the person who is
+//! always an admin in `FORCED_ADMIN_EMAIL`. Its database is Postgres 18, and its bucket is
+//! one of any S3 server.
 //! It listens on the port 8787. It ships only as a Docker image:
 //!
 //! ```sh
 //! pnpm build:cloud-image
-//! docker run -p 8787:8787 -e OIDC_CLIENT_SECRET -e DATABASE_PASSWORD -e FORCED_ADMIN_EMAIL \
+//! docker run -p 8787:8787 -e OIDC_CLIENT_SECRET -e DATABASE_PASSWORD -e AWS_ACCESS_KEY_ID \
+//!   -e AWS_SECRET_ACCESS_KEY -e FORCED_ADMIN_EMAIL \
 //!   -v ./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro \
 //!   -v aula-cloud-data:/data -v aula-cloud-builds:/builds aula-cloud
 //! ```
@@ -29,7 +32,8 @@
 //! # The two volumes
 //!
 //! `data` has what nobody can make again: back it up. `builds` has what a build can make again: it
-//! needs no backup. The database is in Postgres: back it up with `data`. `database` and
+//! needs no backup. The database is in Postgres: back it up with `data`. The files that the viewers load are in the
+//! S3 bucket (`src/bucket.rs`): a build can make them again too. `database` and
 //! `repositoriesFolderName` are settings: with new names and an empty `builds`, the server starts with no data, and the
 //! old data stays.
 //!
@@ -37,13 +41,14 @@
 //! | --- | --- | --- |
 //! | `data` | `<repositoriesFolderName>/<id>.git` | The git repository of each project. |
 //! | `data` | `aula-cloud.lock` | An empty file. The server that runs has its lock: a second one does not start. |
-//! | `builds` | `files/<key>` | The files that never change, and the log of each build. The keys are those of `docs/contracts/stored-data.md`. |
+//! | `builds` | `files/<key>` | The result and the log of each build, and the speech. The keys are those of `docs/contracts/stored-data.md`. |
 //! | `builds` | `programs/aula-<version>` | The aula program of each version that a repository pins. |
 //! | `builds` | `tmp/` | The files that are being written, and the work folder of each build. |
 //!
 //! # The builds
 //!
-//! `src/builds.rs` makes the row of a build, `src/queue.rs` runs the rows, `src/making.rs` makes one build, and `src/media.rs` serves it. The
+//! `src/builds.rs` makes the row of a build, `src/queue.rs` runs the rows, `src/making.rs` makes one build,
+//! `src/sites.rs` puts its files in the bucket and writes its rows, and `src/media.rs` serves it. The
 //! server that speaks the voices of Phonon is another program: `speech` of the settings has its URL.
 //!
 //! # A new page
@@ -82,7 +87,7 @@
 //! tables, write the data again, with `sqlx-cli` 0.9:
 //!
 //! ```sh
-//! docker compose up --detach --wait postgres
+//! docker compose up --detach --wait postgres s3
 //! export DATABASE_URL=postgres://aula:the-password-of-the-tests@127.0.0.1:5432/aula-cloud-queries
 //! cargo sqlx database reset -y
 //! cargo sqlx prepare
@@ -90,8 +95,8 @@
 //!
 //! # Tests
 //!
-//! The tests use the Postgres of `compose.yaml`: run `docker compose up --detach --wait postgres` first. Each test has
-//! a database of its own (`src/database/tests.rs`).
+//! The tests use the Postgres and the S3 server of `compose.yaml`: run `docker compose up --detach --wait postgres s3`
+//! first. Each test has a database (`src/database/tests.rs`) and a bucket (`src/bucket/tests.rs`) of its own.
 //!
 //! `src/pages/tests.rs` sends the requests of the web app to a project with a version and a draft.
 //!
@@ -105,6 +110,7 @@
 mod activity;
 mod answer;
 mod artifacts;
+mod bucket;
 mod builds;
 mod card;
 mod cdn;

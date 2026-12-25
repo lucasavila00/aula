@@ -15,7 +15,7 @@ A step draws a chapter one time for one clock, and gives its answers to the next
 | | `aula build` | aula-cloud |
 | --- | --- | --- |
 | How the steps start | One command | One command for each step |
-| Where the files are stored | The asset cache, and the site | The volumes of the install |
+| Where the files are stored | The asset cache, and the site | The bucket and the volumes of the install |
 | Who speaks a voice | The computer of the author | The CLI, or the speech server of the install |
 
 aula-cloud keeps a command for each step because `aula build` runs the code of the video, and that code must not reach the speech server ([ADR 32](32-the-host-makes-the-speech-once.md#the-speech-service)). On their own computer, the author trusts that code.

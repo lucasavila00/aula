@@ -12,7 +12,7 @@
 # tests. docs/cloud/install.md is the page for a real install.
 #
 # The browser tests (packages/web-tests/cloud-setup.ts) use the images of `keycloak` and `phonon-native-en`
-# of this file, and its service `postgres`.
+# of this file, and its services `postgres` and `s3`.
 name: aula-cloud-local
 
 services:
@@ -31,7 +31,8 @@ services:
       interval: 2s
       retries: 300
 
-  # The database. The Rust tests and the browser tests use it too: `docker compose up --detach --wait postgres`.
+  # The database. The Rust tests and the browser tests use it and `s3` too:
+  # `docker compose up --detach --wait postgres s3`.
   postgres:
     image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     # Each Rust test has a server of its own, with its connections.
@@ -45,14 +46,31 @@ services:
       interval: 1s
       retries: 60
 
+  # The S3 server of the files that the viewers load. A bucket is a folder of `/data`.
+  s3:
+    image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    entrypoint: ["sh", "-c", "mkdir -p /data/aula-cloud && exec versitygw posix /data"]
+    ports: ["127.0.0.1:7070:7070"]
+    environment: { ROOT_ACCESS_KEY: aula, ROOT_SECRET_KEY: the-password-of-the-tests }
+    volumes: ["files:/data"]
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "7070"]
+      interval: 1s
+      retries: 60
+
   # `pnpm version-packages` writes the version of the image.
   aula-cloud:
     image: ${AULA_CLOUD_IMAGE:-ghcr.io/lucasavila00/aula-cloud:0.53.1}
     network_mode: service:keycloak
-    depends_on: { keycloak: { condition: service_healthy }, postgres: { condition: service_healthy } }
+    depends_on:
+      keycloak: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+      s3: { condition: service_healthy }
     environment:
       OIDC_CLIENT_SECRET: the client secret of the tests
       DATABASE_PASSWORD: the-password-of-the-tests
+      AWS_ACCESS_KEY_ID: aula
+      AWS_SECRET_ACCESS_KEY: the-password-of-the-tests
       FORCED_ADMIN_EMAIL: alice@example.com
     configs: [{ source: settings, target: /etc/aula-cloud/aula-cloud.jsonc }]
     volumes: ["data:/data", "builds:/builds"]
@@ -86,10 +104,12 @@ configs:
         "data": "/data",
         "repositoriesFolderName": "repositories",
         "builds": "/builds",
+        "s3": { "endpoint": "http://s3:7070", "region": "us-east-1", "bucket": "aula-cloud" },
       }
 
 volumes:
   database:
+  files:
   data:
   builds:
   voices:

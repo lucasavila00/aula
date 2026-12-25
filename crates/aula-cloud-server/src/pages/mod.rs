@@ -23,7 +23,6 @@ pub mod video;
 pub mod view;
 pub mod watch;
 
-use std::io::Read as _;
 use std::sync::Arc;
 
 use aula_cloud_contract::{ErrorProps, LOGIN, PageHead, StillPath};
@@ -32,16 +31,18 @@ use aula_site::escape_html;
 use axum::Router;
 use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
-use axum::response::{IntoResponse as _, Response};
+use axum::response::Response;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Deserialize;
 use url::Url;
 
-use self::view::{Project, View, bar_below_projects, bar_of_stranger, head, reading};
+use self::view::{Project, View, bar_below_projects, bar_of_stranger, head};
 use crate::answer::Failure;
 use crate::mcp;
+use crate::media::{put, whole};
 use crate::server::Server;
 use crate::sign_in::Renewed;
+use crate::sites;
 
 /// The state of the handlers.
 #[derive(Clone)]
@@ -162,50 +163,38 @@ const COMPONENT: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'(')
     .remove(b')');
 
-/// The picture of a video. Its name has a hash of its bytes.
+/// The picture of a video.
 pub async fn still(
     app: WebApp,
     visitor: Visitor<Project>,
     request: Request,
-    StillPath { address, name }: StillPath,
+    StillPath { address, hash }: StillPath,
 ) -> Result<Response, Failure> {
     let (parts, _) = request.into_parts();
     let request = aula_inertia::Request::new(&app, &parts);
     let missing = failure(StatusCode::NOT_FOUND, "not found");
-    let project = match visitor {
+    let shown = match visitor {
         Visitor::Person(view) => {
-            let project = app.server.readable(&address, view.person.in_web_app()).await?;
-            project.map(|project| project.id)
+            match app.server.readable(&address, view.person.in_web_app()).await? {
+                Some(project) => app.server.has_picture(&project.id, &hash).await?,
+                None => false,
+            }
         }
         Visitor::Stranger(project) => {
             // Only a picture of the published version of now: a draft has pictures too.
             let published = app.server.published(&project).await?;
-            let shown = published.is_some_and(|published| {
-                let mut videos = published.site.videos.iter();
-                videos.any(|video| video.thumbnail.as_deref() == Some(&*name))
-            });
-            shown.then_some(project.id)
+            published.is_some_and(|published| {
+                published.site.videos.iter().any(|video| video.picture == hash)
+            })
         }
     };
-    let Some(project) = project else {
+    if !shown {
         return Ok(aula_inertia::answer(&app, &request, missing).await?);
-    };
-    let key = format!("stills/{}/{name}", project.key());
-    let bytes = reading(|| {
-        let Some(mut file) = app.server.files.read(&key)? else {
-            return Ok(None);
-        };
-        let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes)?;
-        std::io::Result::Ok(Some(bytes))
-    })?;
-    let Some(bytes) = bytes else {
-        return Ok(aula_inertia::answer(&app, &request, missing).await?);
-    };
-    let kept = HeaderValue::from_static(aula_cdn::cache_control(&name, true));
-    let headers = [
-        (header::CONTENT_TYPE, HeaderValue::from_static("image/png")),
-        (header::CACHE_CONTROL, kept),
-    ];
-    Ok((headers, bytes).into_response())
+    }
+    let answer = whole(&app.server.bucket, &parts.headers, &sites::key(&hash)).await?;
+    let mut answer = answer.ok_or_else(|| format!("the bucket has no picture {hash}"))?;
+    let kept = HeaderValue::from_static(aula_cdn::cache_control(&hash, true));
+    let kind = HeaderValue::from_static("image/png");
+    put(&mut answer, [(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, kept)]);
+    Ok(answer)
 }

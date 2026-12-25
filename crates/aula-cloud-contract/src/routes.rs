@@ -284,7 +284,7 @@ routes! {
         HEALTH: Both, &[GET, HEAD], "/health" (()), Anyone, NO_BODY;
         APP_FILE: Both, &[GET, HEAD], "/app/{...path}" (FilePath), Anyone, NO_BODY;
         CDN_FILE: Both, &[GET, HEAD], "/aula-cdn/{...path}" (FilePath), Anyone, NO_BODY;
-        STILL: App, &[GET, HEAD], "/stills/{address}/{name}" (StillPath), Listed, NO_BODY;
+        STILL: App, &[GET, HEAD], "/stills/{address}/{hash}" (StillPath), Listed, NO_BODY;
         ARTIFACTS: App, ANY, "/api/artifacts/{...path}" (FilePath), Own(Credential::Session), NO_BODY;
         // The lines that the page of the build asks for: after those that it has.
         BUILD_LOG: App, &[GET, HEAD], "/projects/{address}/builds/{commit}/{n}/log" (BuildPath), Person, NO_BODY;
@@ -317,11 +317,12 @@ pub struct FilePath {
     pub path: String,
 }
 
-/// The path of the picture of a video. Its name has a hash of its bytes.
+/// The path of the picture of a video.
 #[derive(Deserialize, Serialize)]
 pub struct StillPath {
     pub address: String,
-    pub name: String,
+    /// The SHA-256 of the picture.
+    pub hash: String,
 }
 
 /// The path of a file of a site, for anyone with the key of one of its videos.
