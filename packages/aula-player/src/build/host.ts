@@ -164,7 +164,7 @@ export function buildHost(
     if (module._tag === "Left") return error(module.left);
     return async () => {
       const drawn = await read(() => thumbnailScene(video, module.right, host));
-      return drawn._tag === "Left" ? failed(drawn.left) : { scene: drawn.right, problem: null };
+      return drawn._tag === "Left" ? failed(drawn.left) : { scene: drawn.right.scene, problem: null };
     };
   };
   /** The thumbnail requests of a wave: its id and its loaded thumbnail. The build loads all the

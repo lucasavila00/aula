@@ -28,7 +28,7 @@ The list is [in pages](52-a-long-list-is-in-pages.md). The action that shows ano
 
 ## A public project
 
-**Visibility** of a project has three values. An [admin](65-two-access-levels.md) changes it in **⋯ → Settings**.
+**Visibility** of a project has three values. An [admin](65-two-access-levels.md) changes it in the tab **Settings** of the project.
 
 | Value | Who can watch |
 | --- | --- |
@@ -85,7 +85,7 @@ In an unlisted project, a person with one key does not learn that another video 
 
 ## Archive
 
-Only an [admin](65-two-access-levels.md) in the web app can archive a project. The confirmation names the project so an agent cannot close it through MCP by mistake. Archiving hides it and closes it: nobody changes it, and an admin does not either. Its Git history and [stored sites](46-cloud-server.md#a-file-never-changes) remain available for [restoration by the operator](../cloud/install.md#restore-an-archived-project).
+Only an [admin](65-two-access-levels.md) can archive a project, in its tab **Settings** of the web app. The confirmation names the project so an agent cannot close it through MCP by mistake. Archiving hides it and closes it: nobody changes it, and an admin does not either. Its Git history and [stored sites](46-cloud-server.md#a-file-never-changes) remain available for [restoration by the operator](../cloud/install.md#restore-an-archived-project).
 
 ### Who reads an archived project
 
@@ -98,7 +98,7 @@ Only an [admin](65-two-access-levels.md) in the web app can archive a project. T
 
 The setting is off at first, and the app keeps it for each person. In a chat, a person asks for a project by its name, so no list becomes longer for them.
 
-- Each page has the mark **Archived**, and no control that changes the project.
+- Each page has the mark **Archived**, and no control that changes the project. There is no tab **Settings**.
 - Each write is refused: a push, a publish, a retry, a comment, a thread and a change of a name or a setting. A clone is refused too, because it is the start of a push.
 - The level is read with each request. A person who is not an admin any more reads nothing at the next one, also in a page and in a card that are open.
 

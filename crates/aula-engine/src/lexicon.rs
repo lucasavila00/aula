@@ -289,7 +289,7 @@ fn possessive_at(after: &str) -> &str {
 
 /// One token of the text (no spaces in it). A word of the table gets the inline form only when
 /// it is the first word of the token, after opening marks only, and no other word is joined to
-/// it (a hyphen can join one: `WASM-based`). Elsewhere (`x(WASM`, `a/WASM`, `WASM'll`) the
+/// it (a hyphen can join one: `WASM-based`). Elsewhere (`x(WASM`, `-WASM`, `WASM'll`) the
 /// word stays as the G2P reads it.
 fn token(token: &str) -> String {
     let mut out = String::with_capacity(token.len());
@@ -1273,7 +1273,7 @@ mod tests {
             ("WASM-based", "[WASM](/wˈɒzəm/)-based"),
             ("x(WASM", "x(WASM"),
             ("-WASM", "-WASM"),
-            ("a/WASM", "a/WASM"),
+            ("a/WASM", "a [WASM](/wˈɒzəm/)"),
             ("WASM/WASM", "[WASM](/wˈɒzəm/) [WASM](/wˈɒzəm/)"),
         ] {
             assert_eq!(apply(text), expected, "{text}");

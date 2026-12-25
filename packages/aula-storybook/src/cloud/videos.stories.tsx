@@ -1,5 +1,5 @@
 // The home page of the aula-cloud web app: one project, three projects, no project, each state of the
-// dialog New project, the menu of a project, and the page with code mode off (no row of tabs).
+// dialog New project, and the page with code mode off (no row of tabs).
 // Look at each at 1280 px and at 375 px. The tabs scroll at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
@@ -8,13 +8,7 @@ import type { ProjectErrors } from "../../../aula-cloud-client/src/generated/con
 import { Videos } from "../../../aula-cloud-client/src/pages.tsx";
 import { home } from "../happy-path/data.ts";
 
-import {
-  videosCodeModeOff,
-  videosEmptyWriter,
-  videosOneWriter,
-  videosTypicalWriter,
-  videosWriteLevel,
-} from "./fixtures.ts";
+import { videosCodeModeOff, videosEmptyWriter, videosOneWriter, videosTypicalWriter } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
@@ -74,31 +68,6 @@ export const NewProjectPending: Story = {
     <PageStory component={Videos} name="Videos" props={args} post={() => new Promise(() => undefined)} />
   ),
   play: inDialog("Customer training", "Create project"),
-};
-const openMenu = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-  await userEvent.click(within(canvasElement).getByRole("button", { name: "More about Demo videos" }));
-};
-/** The menu of a project: Rename, then Archive. */
-export const MenuOpen: Story = { args: videosTypicalWriter, play: openMenu };
-/** The menu for a person with the level `write`: Archive is disabled. */
-export const MenuOpenWrite: Story = { args: videosWriteLevel, play: openMenu };
-const openRename: NonNullable<Story["play"]> = async (context) => {
-  await openMenu(context);
-  await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
-};
-/** The dialog of Rename: the name and the address. */
-export const RenameOpen: Story = { args: videosTypicalWriter, play: openRename };
-export const RenameAddressTaken: Story = {
-  args: videosTypicalWriter,
-  render: refusedWith({ address: "Another project has this address. Change it." } satisfies ProjectErrors),
-  play: async (context) => {
-    await openRename(context);
-    const dialog = within(await screen.findByRole("dialog"));
-    const address = dialog.getByRole("textbox", { name: "Address" });
-    await userEvent.clear(address);
-    await userEvent.type(address, "product-launch");
-    await userEvent.click(dialog.getByRole("button", { name: "Rename" }));
-  },
 };
 /** The steps to connect an agent, on the page with projects. */
 export const ConnectOpen: Story = {

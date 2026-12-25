@@ -888,6 +888,56 @@ async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_vi
     install.closed_action(SHOW).await;
 }
 
+/// Each signed-in person opens the settings and changes the name and the address. The rest is for an admin.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_settings_of_a_project() {
+    const PAGE: &str = "/projects/finance/settings";
+    let install = Install::new().await;
+    install.create("finance").await;
+    install.sign_in("bruno").await;
+    for (person, level) in [("ana", "admin"), ("bruno", "write")] {
+        let (component, props) = install.page_of(person, PAGE).await;
+        assert_eq!((&*component, &props["bar"]["level"]), ("ProjectSettings", &json!(level)));
+        assert_eq!(props["app"], "http://app.test");
+        assert_eq!(props["project"]["visibility"], "private");
+    }
+
+    // With no sign-in, the answer is that of a project that does not exist, also when the project is listed.
+    let set =
+        |visibility: &str| json!({ "address": "finance", "visibility": visibility, "back": PAGE });
+    let archive = |address: &str| json!({ "address": address });
+    install.closed(PAGE).await;
+    let listed = install.act("project/visibility", set("public-listed")).await;
+    assert_eq!(listed, (StatusCode::SEE_OTHER, json!(PAGE)));
+    install.closed(PAGE).await;
+    install.closed("/projects/ghost/settings").await;
+
+    for (action, body) in
+        [("project/visibility", set("private")), ("project/archive", archive("finance"))]
+    {
+        let (status, _) = install.act_of("bruno", action, body).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{action}");
+    }
+    let (_, props) = install.page_of("bruno", PAGE).await;
+    assert_eq!(props["project"]["visibility"], "public-listed");
+    let rename =
+        json!({ "address": "finance", "name": "Money", "newAddress": "money", "back": PAGE });
+    let renamed = install.act_of("bruno", "project/rename", rename).await;
+    assert_eq!(renamed, (StatusCode::SEE_OTHER, json!(PAGE)));
+
+    // The page of the old address goes to that of the new one.
+    let moved = install.send(PAGE, &[("cookie", "aula-session=bruno")]).await;
+    assert_eq!(moved.headers().get(header::LOCATION).unwrap(), "/projects/money/settings");
+    let (_, props) = install.page_of("bruno", "/projects/money/settings").await;
+    assert_eq!(
+        (&props["project"]["name"], &props["project"]["address"]),
+        (&json!("Money"), &json!("money"))
+    );
+    let archived = install.act("project/archive", archive("money")).await;
+    assert_eq!(archived, (StatusCode::SEE_OTHER, json!("/")));
+    assert_eq!(install.get("/projects/money/settings").await.0, StatusCode::NOT_FOUND);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn only_an_admin_makes_a_project_public() {
     let install = Install::new().await;

@@ -16,6 +16,7 @@ import type {
   PlaylistProps,
   ProjectHead,
   ProjectProps,
+  ProjectSettingsProps,
   TabVideos,
   TopBarData,
   Version,
@@ -257,7 +258,7 @@ const tabOf = (
   openDrafts: number,
 ): { readonly bar: TopBarData; readonly project: ProjectHead } => ({
   ...page({ project: null, href: "/" }),
-  project: { app: APP, address: ADDRESS, name: PROJECT_NAME, visibility: "private", share: null, counts, openDrafts },
+  project: { address: ADDRESS, name: PROJECT_NAME, visibility: "private", share: null, counts, openDrafts },
 });
 const projectTab = tabOf(
   {
@@ -287,7 +288,6 @@ const seriesOf = (address: string, series: readonly StorySeries[]): Row["series"
 const row: Row = {
   address: ADDRESS,
   name: PROJECT_NAME,
-  visibility: "private",
   archived: false,
   openDrafts: OPEN_DRAFTS,
   kind: "library",
@@ -298,7 +298,6 @@ const projects: readonly Row[] = [
   {
     address: "team-onboarding",
     name: "Team onboarding",
-    visibility: "private",
     archived: false,
     openDrafts: 0,
     kind: "library",
@@ -308,7 +307,6 @@ const projects: readonly Row[] = [
   {
     address: "product-launch",
     name: "Product launch",
-    visibility: "private",
     archived: false,
     openDrafts: 2,
     kind: "series",
@@ -329,6 +327,7 @@ export const newProject: ProjectProps = {
   series: [],
   comments: [],
 };
+export const settings: ProjectSettingsProps = { ...projectTab, app: APP };
 export const project: ProjectProps = {
   ...projectTab,
   connector,

@@ -12,7 +12,6 @@ import { noticeText, renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
   type AssetsCapability,
   chapterNames,
-  estimateNarration,
   getEngine,
   getEngineMemoized,
   type Host,
@@ -72,9 +71,13 @@ export interface SnapshotVideoData {
   chapters: SnapshotChapterData[];
 }
 
-/** The model of a check and, when asked, the snapshot data of the same run. */
-export interface SnapshotCheck {
+/** What one check of a video gives: a step after the check reads it here and draws nothing again. */
+export interface VideoCheck {
   model: VideoTimeline;
+  /** True when a chapter that the check drew has a formula. The check draws every chapter and the title card when it
+   * has no target and finds no error. */
+  formula: boolean;
+  /** The data of the snapshot: none when the caller does not ask for it, and after an error. */
   snapshot: SnapshotVideoData | null | undefined;
 }
 
@@ -83,6 +86,8 @@ interface ClockRun {
   /** The timeline of the run, or undefined when the run failed. */
   timeline: DrawnTimeline | undefined | null;
   pace: Pace | undefined | null;
+  /** True when it drew a formula. */
+  formula: boolean;
   diagnostics: Diagnostic[];
   /** The bytes of its scene, when the snapshot is captured. */
   scene?: Uint8Array | null | undefined;
@@ -99,26 +104,32 @@ interface Clock {
   unspoken: ReadonlyMap<number, Diagnostic[]>;
 }
 
-/** The chapters of `only` (all when null) that have a clock: not the title card. */
-function timedChapters(project: ResolvedVideo, only: readonly number[] | null | undefined): number[] {
-  return (only ?? chapterNames(project).map((_, i) => i)).filter((i) => i > 0);
+/** The chapters that a check of `only` (all when null) draws on the clock. The length of the video needs them all, with
+ * the title card (0), and a snapshot has the title card too. */
+function drawnChapters(
+  project: ResolvedVideo,
+  only: readonly number[] | null | undefined,
+  snapshot: boolean,
+): number[] {
+  if (only == null) return chapterNames(project).map((_, i) => i);
+  return [...(snapshot ? [0] : []), ...only.filter((i) => i > 0)];
 }
 
 /** The predicted clock of a run (#1362, #1384): the cues on the clock of aula-voice's duration
  * predictor alone, whatever the voice of the run. No sound is made and no other voice runs, so
  * only aula-voice's weight file is needed. `check`, `timeline` and `preview` time the cues with
- * it, and the narrator of the theme is not read. Null when no chapter has a clock. */
+ * it, and the narrator of the theme is not read. Null when the check draws no chapter (`drawn`). */
 async function predictedClock(
   capabilities: Capabilities<AssetsCapability | NarratorCapability | RunStorageCapability>,
   project: ResolvedVideo,
   host: Host,
   cues: readonly ScriptCue[][],
-  only: readonly number[] | null | undefined,
+  drawn: readonly number[],
 ): Promise<Clocked | null | undefined> {
-  if (timedChapters(project, only).length === 0) return null;
+  if (drawn.length === 0) return null;
   const { site } = await getEngineMemoized(capabilities);
   const narrator = await projectNarrator(capabilities, project, site.defaultVoice(project.language), host);
-  return clockPredicted(capabilities, project.language, narrator, cues, only);
+  return clockPredicted(capabilities, project.language, narrator, cues, drawn);
 }
 
 /** True for a file that a chapter shows: a picture or a clip, not a font. */
@@ -138,14 +149,13 @@ function recordingHost(host: Host, files: Map<string, MediaSource>): Host {
   };
 }
 
-/** The runs of chapters `only` on one clock, and the unclear words of each cue. When null, the title
- * card and every chapter: the length of the video needs them all. */
+/** The runs of chapters `drawn` on one clock, and the unclear words of each cue. */
 function clockRuns(
   capabilities: Capabilities<RunStorageCapability>,
   project: ResolvedVideo,
   host: Host,
   cues: readonly ScriptCue[][],
-  only: readonly number[] | null | undefined,
+  drawn: readonly number[],
   clocked: Clocked | null | undefined,
   snapshot: boolean,
 ): Clock {
@@ -154,7 +164,7 @@ function clockRuns(
   const { narrations, unclear, unspoken } = clocked;
   if (unspoken.size > 0) return { runs, unclear: null, unspoken };
   const voice = getEngine(capabilities).site.defaultVoice(project.language);
-  for (const index of only == null ? [0, ...timedChapters(project, only)] : timedChapters(project, only)) {
+  for (const index of drawn) {
     const media = new Map<string, MediaSource>();
     const run = renderChapter(project, index, {
       host: snapshot ? recordingHost(host, media) : host,
@@ -165,6 +175,7 @@ function clockRuns(
     runs.set(index, {
       timeline: value?.timeline,
       pace: value?.pace,
+      formula: value?.formula ?? false,
       diagnostics: run.diagnostics,
       ...(snapshot
         ? {
@@ -199,7 +210,7 @@ export async function videoTimeline(
   ).model;
 }
 
-/** The check of `project` with the snapshot data of the same run (`checkModelSnapshot`). */
+/** The check of `project`, with the snapshot data of the same run when `snapshot` is true. */
 async function checkTimelineOf(
   capabilities: TimelineCapabilities,
   project: ResolvedVideo,
@@ -209,12 +220,13 @@ async function checkTimelineOf(
   warningsAreErrors: boolean,
   openMovesAreErrors: boolean,
   snapshot: boolean,
-): Promise<SnapshotCheck> {
+): Promise<VideoCheck> {
   const engine = await getEngineMemoized(capabilities);
   const { targets, chapters: wanted } = planned(capabilities, () =>
     engine.engine.runTargets(chapterNames(project), [...given]),
   );
   const only = wanted == null ? null : [...wanted];
+  const drawn = drawnChapters(project, only, snapshot);
   const {
     checked,
     cues,
@@ -224,10 +236,10 @@ async function checkTimelineOf(
     project,
     host,
     only,
-    (script) => predictedClock(capabilities, project, host, script, only),
+    (script) => predictedClock(capabilities, project, host, script, drawn),
     parts,
   );
-  const timed = clocked == null ? null : clockRuns(capabilities, project, host, cues, only, clocked, snapshot);
+  const timed = clocked == null ? null : clockRuns(capabilities, project, host, cues, drawn, clocked, snapshot);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const indexes = [...new Set(targets.map((t) => t.chapter).filter((i) => i > 0))];
   const chapters: CheckedChapter[] = indexes.map((index) => {
@@ -249,6 +261,7 @@ async function checkTimelineOf(
   });
   const unclear = timed?.unclear;
   const titleRun = timed?.runs.get(0);
+  const formula = [...(timed?.runs.values() ?? [])].some((run) => run.formula);
   const model = engine.engine.videoCheck(chapters, {
     name: project.id,
     title: project.title,
@@ -269,11 +282,11 @@ async function checkTimelineOf(
     warningsAreErrors,
     openMovesAreErrors,
   });
-  if (!snapshot || model.errors > 0) return { model, snapshot: null };
+  if (!snapshot || model.errors > 0) return { model, formula, snapshot: null };
   const snapshotChapters: SnapshotChapterData[] = [];
   for (const index of indexes) {
     const run = timed?.runs.get(index);
-    if (run?.scene == null || run.files == null) return { model, snapshot: null };
+    if (run?.scene == null || run.files == null) return { model, formula, snapshot: null };
     snapshotChapters.push({
       scene: run.scene,
       script: cues[index] ?? [],
@@ -281,13 +294,11 @@ async function checkTimelineOf(
       files: run.files,
     });
   }
-  const voice = engine.site.defaultVoice(project.language);
-  const titleNarration = clocked?.narrations.get(0) ?? estimateNarration(capabilities, cues[0] ?? [], project.language);
-  const titleCard = renderChapter(project, 0, { host, narration: titleNarration, voice });
-  if (!titleCard.ok || titleCard.value == null) return { model, snapshot: null };
+  if (titleRun?.scene == null || titleRun.timeline == null) return { model, formula, snapshot: null };
   const description = cues.flat().find((cue) => cue.kind === "paragraph")?.text;
   return {
     model,
+    formula,
     snapshot: {
       description,
       narrator: project.theme.narration.narrator,
@@ -295,9 +306,9 @@ async function checkTimelineOf(
       notice: noticeText(project.theme.picture.notice),
       captions: project.theme.captions,
       music: project.music === false ? null : { track: project.music.track, seed: project.music.seed },
-      titleCard: titleCard.value.scene.bytes,
+      titleCard: titleRun.scene,
       titleScript: cues[0] ?? [],
-      titleTimeline: titleCard.value.timeline,
+      titleTimeline: titleRun.timeline,
       chapters: snapshotChapters,
     },
   };
@@ -318,25 +329,16 @@ export function checkModel(
   return videoTimeline(capabilities, project, host, given, parts, project.warningsAreErrors, openMovesAreErrors);
 }
 
-/** The model of `check` of `project` and the snapshot data of the same run (`aula check
- * --snapshot`): each chapter's scene, script and files come from its timed run, and no chapter
- * runs a second time. */
-export function checkModelSnapshot(
+/** The check of one video of a repository, for the targets `given` (every chapter when none): its model, whether it
+ * draws a formula and, with `snapshot`, the data of its snapshot. Each scene, script and file comes from the timed run
+ * of its chapter: no chapter is drawn a second time. */
+export function checkVideo(
   capabilities: TimelineCapabilities,
   project: ResolvedVideo,
   host: Host,
   given: readonly string[],
   parts: readonly Diagnostic[],
-  openMovesAreErrors: boolean,
-): Promise<SnapshotCheck> {
-  return checkTimelineOf(
-    capabilities,
-    project,
-    host,
-    given,
-    parts,
-    project.warningsAreErrors,
-    openMovesAreErrors,
-    true,
-  );
+  snapshot: boolean,
+): Promise<VideoCheck> {
+  return checkTimelineOf(capabilities, project, host, given, parts, project.warningsAreErrors, false, snapshot);
 }

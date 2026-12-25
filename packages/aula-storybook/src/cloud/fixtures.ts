@@ -32,6 +32,7 @@ import type {
   ProjectBuildsProps,
   ProjectHead,
   ProjectProps,
+  ProjectSettingsProps,
   PublishedVideo,
   Version,
   VersionProps,
@@ -344,7 +345,7 @@ const tabOf = (
   options?: PageOptions | null | undefined,
 ): PageBase & { readonly project: ProjectHead } => ({
   ...page(PROJECTS, options),
-  project: { app: APP, address, name: projectName(address), visibility: "private", share: null, counts, openDrafts: 2 },
+  project: { address, name: projectName(address), visibility: "private", share: null, counts, openDrafts: 2 },
 });
 /** The title of a long playlist. */
 const LONG_PLAYLIST = "A very long series title for the company's video catalog and its many chapters";
@@ -364,7 +365,6 @@ const typicalProjects: VideosProps["projects"] = [
   {
     address: "demo-videos",
     name: projectName("demo-videos"),
-    visibility: "private",
     archived: false,
     openDrafts: 2,
     kind: "library",
@@ -376,7 +376,6 @@ const typicalProjects: VideosProps["projects"] = [
   {
     address: "product-launch",
     name: projectName("product-launch"),
-    visibility: "private",
     archived: false,
     openDrafts: 2,
     kind: "series",
@@ -385,7 +384,6 @@ const typicalProjects: VideosProps["projects"] = [
   {
     address: "safety",
     name: projectName("safety"),
-    visibility: "private",
     archived: false,
     openDrafts: 0,
     kind: "series",
@@ -411,8 +409,6 @@ export const videosTypicalWriter: VideosProps = {
   ...INSTALL,
   projects: typicalProjects,
 };
-/** A person who is not an admin cannot archive a project. */
-export const videosWriteLevel: VideosProps = { ...videosTypicalWriter, ...page(null, { level: "write" }) };
 export const videosCodeModeOff: VideosProps = {
   ...page(null, { codeMode: false }),
   app: APP,
@@ -441,11 +437,6 @@ export const projectPublic: ProjectProps = {
   ...projectTypicalWriter,
   project: { ...projectTypicalWriter.project, visibility: "public-unlisted" },
 };
-/** The page of a public project for a person whose level is `write`. */
-export const projectOfLevelWrite: ProjectProps = {
-  ...projectPublic,
-  bar: { ...projectPublic.bar, level: "write" },
-};
 /** The page of a listed project, for a person who is signed in. */
 export const projectListed: ProjectProps = {
   ...projectTypicalWriter,
@@ -467,6 +458,20 @@ export const projectLongNames: ProjectProps = {
       videos: [{ ...makeVideo("long-video", longTitle, 24, longTitle), lostComments: 0 }],
     },
   ],
+};
+/** The settings of a private project, of a public one, of one with a long name, and for a person with the level `write`. */
+export const settingsPrivate: ProjectSettingsProps = { ...tabOf("demo-videos", TWO_PLAYLISTS), app: APP };
+export const settingsPublic: ProjectSettingsProps = {
+  ...settingsPrivate,
+  project: { ...settingsPrivate.project, visibility: "public-unlisted" },
+};
+export const settingsOfLevelWrite: ProjectSettingsProps = {
+  ...settingsPublic,
+  bar: { ...settingsPublic.bar, level: "write" },
+};
+export const settingsLongName: ProjectSettingsProps = {
+  ...tabOf(longAddress, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
+  app: APP,
 };
 export const projectFailedBuild: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),

@@ -3,7 +3,7 @@
 // scroll at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { screen, userEvent, within } from "storybook/test";
+import { userEvent, within } from "storybook/test";
 
 import { Project } from "../../../aula-cloud-client/src/pages.tsx";
 
@@ -14,7 +14,6 @@ import {
   projectFailedBuild,
   projectLongNames,
   projectListed,
-  projectOfLevelWrite,
   projectPublic,
   projectTypicalWriter,
 } from "./fixtures.ts";
@@ -52,34 +51,5 @@ export const ListedShareOpen: Story = {
   },
 };
 
-/** Opens **⋯ → Settings**. */
-const openSettings = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-  await userEvent.click(within(canvasElement).getByRole("button", { name: /^More about Demo/ }));
-  await userEvent.click(await screen.findByRole("menuitem", { name: "Settings" }));
-  await screen.findByRole("dialog");
-};
-export const SettingsOpen: Story = { args: projectPublic, play: openSettings };
-/** The setting **Visibility** for a person who is not an admin. */
-export const SettingsOfLevelWrite: Story = { args: projectOfLevelWrite, play: openSettings };
-/** The question before everyone can find a project. */
-export const SettingsAsksListed: Story = {
-  args: projectPublic,
-  play: async (context) => {
-    await openSettings(context);
-    await userEvent.click(screen.getByRole("combobox", { name: "Visibility" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Public, listed" }));
-    await screen.findByRole("alertdialog");
-  },
-};
-/** The question before a project gets public. */
-export const SettingsAsks: Story = {
-  args: projectTypicalWriter,
-  play: async (context) => {
-    await openSettings(context);
-    await userEvent.click(screen.getByRole("combobox", { name: "Visibility" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Public, unlisted" }));
-    await screen.findByRole("alertdialog");
-  },
-};
 /** The warning of a comment that lost its sentence, and a comment whose video was deleted. */
 export const LostComments: Story = { args: projectLostComments };

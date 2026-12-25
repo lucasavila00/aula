@@ -1,8 +1,8 @@
 // The pages of the web app: each shows the props that its route of the server gives
 // (src/web.ts). The home page shows each project as one panel, with one row for each playlist, and
 // its button New project opens the dialog that creates a project. The page of a project has tabs
-// for its published videos, its drafts and its history (the versions of main), and its code
-// and builds with code mode on. A video opens at its published link, in the player of its aula version. The git views of a draft and
+// for its published videos, its drafts, its history (the versions of main) and its settings, and its
+// code and builds with code mode on. A video opens at its published link, in the player of its aula version. The git views of a draft and
 // of the code page are Cloudflare's Kumo block (kumo/artifacts/, copied in by
 // `npx @cloudflare/kumo add Artifacts`) and the hooks of @cloudflare/artifacts, which read the
 // server at /api/artifacts/. The playlist of videos is `Playlist` of aula-ui
@@ -21,7 +21,6 @@ import {
   Collapsible,
   DropdownMenu,
   Empty,
-  LayerCard,
   LinkButton,
   Loader,
   Pagination,
@@ -63,6 +62,7 @@ import type {
   BuildRow,
   ProjectBuildsProps,
   ProjectProps,
+  ProjectSettingsProps,
   Squashed,
   TopBarData,
   VersionProps,
@@ -110,11 +110,13 @@ import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
 import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode } from "./player-messages.ts";
-import { PLAYLIST_STRINGS, PlaylistRows, ProjectBox, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
+import { PLAYLIST_STRINGS, PlaylistRows, ProjectBox, ProjectCounts, ProjectPanel } from "./project.tsx";
+import { SettingsSections } from "./project-settings.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { Threads } from "./threads.tsx";
 import { ListedRows, listedVideo } from "./listed.tsx";
 import { PageHead } from "./page-head.tsx";
+import { Part } from "./part.tsx";
 import { Share } from "./share.tsx";
 import { VISIBILITY } from "./visibility.ts";
 import { SURFACE } from "aula-ui/surface";
@@ -361,7 +363,7 @@ function HomeTabs({
   return <PageTabs capabilities={capabilities} label="Home tabs" current={current} tabs={tabs} />;
 }
 
-type ProjectTab = "videos" | "code" | "branches" | "builds" | "history";
+type ProjectTab = "videos" | "code" | "branches" | "builds" | "history" | "settings";
 
 /** A page of the app: the top bar, then the page on its grey background. */
 function Shell({
@@ -390,12 +392,12 @@ function Shell({
   );
 }
 
-/** A tab of a project: the name of the project with its counts and its menu, its tabs (Videos, Drafts
- * and History, then Code and Builds with code mode on), then the content of the tab. */
+/** A tab of a project: the name of the project with its counts, its tabs (Videos, Drafts, History and
+ * Settings, then Code and Builds with code mode on), then the content of the tab. */
 function ProjectShell({
   capabilities,
   bar,
-  project: { app, address, name, visibility, share, counts, openDrafts },
+  project: { address, name, visibility, share, counts, openDrafts },
   tab,
   children,
 }: {
@@ -416,6 +418,9 @@ function ProjectShell({
     },
     { id: "history", link: { to: "/projects/{address}/history", params }, label: "History" },
   ];
+  // Nobody changes an archived project.
+  if (!bar.archived)
+    tabs.push({ id: "settings", link: { to: "/projects/{address}/settings", params }, label: "Settings" });
   const codeTabs: TabItem<ProjectTab>[] = [
     { id: "code", link: { to: "/projects/{address}/tree", params }, label: "Code" },
     { id: "builds", link: { to: "/projects/{address}/builds", params }, label: "Builds" },
@@ -439,17 +444,7 @@ function ProjectShell({
         title={name}
         below={<ProjectCounts codeMode={bar.codeMode} address={address} counts={counts} />}
       >
-        {share != null && <Share capabilities={capabilities} title={name} share={share} large />}
-        {!bar.archived && (
-          <ProjectMenu
-            capabilities={capabilities}
-            app={app}
-            level={bar.level}
-            address={address}
-            name={name}
-            visibility={visibility}
-          />
-        )}
+        {share == null ? null : <Share capabilities={capabilities} title={name} share={share} large />}
       </PageHeader>
       <PageTabs capabilities={capabilities} label="Project tabs" current={tab} tabs={tabs} />
       {children}
@@ -657,13 +652,7 @@ export function Videos({
           <ul className="flex flex-col gap-6 upto640:gap-4">
             {projects.map((project) => (
               <li key={project.address} aria-label={`Project ${project.name}`}>
-                <ProjectPanel
-                  capabilities={capabilities}
-                  app={app}
-                  level={bar.level}
-                  codeMode={bar.codeMode}
-                  {...project}
-                />
+                <ProjectPanel capabilities={capabilities} codeMode={bar.codeMode} {...project} />
               </li>
             ))}
           </ul>
@@ -891,32 +880,6 @@ const newestBuild = (builds: readonly BuildRow[]): BuildRow | null | undefined =
     (newest, build) => (newest == null || build.n > newest.n ? build : newest),
     null,
   );
-
-/** A part of the page of a draft or of a version: a Kumo layer card with its title, and actions
- * at the end of the title. */
-function Part({
-  label,
-  title,
-  actions,
-  children,
-}: {
-  label: string;
-  title: ReactNode;
-  actions?: ReactNode | null | undefined;
-  children: ReactNode;
-}) {
-  return (
-    <section aria-label={label}>
-      <LayerCard>
-        <LayerCard.Secondary className="flex flex-wrap items-center gap-3">
-          <span className="font-medium text-kumo-strong">{title}</span>
-          {actions != null && <span className="ml-auto flex items-center gap-2">{actions}</span>}
-        </LayerCard.Secondary>
-        <LayerCard.Primary className="flex flex-col gap-3">{children}</LayerCard.Primary>
-      </LayerCard>
-    </section>
-  );
-}
 
 /** The commits of a draft or of a version in code mode: one disclosure row with the number of
  * commits and All commits, and under it each commit hash and subject. A subject links to its commit
@@ -1248,7 +1211,7 @@ export function Branch({
         {refused != null && <Banner variant="error" description={refused} />}
         {check.state === "building" && <ReloadWhileBuilding />}
         {bar.codeMode && (check.state === "failed" || check.state === "refused" || check.state === "stopped") && (
-          <Part label="Errors" title="Errors">
+          <Part title="Errors">
             <pre className="m-0 overflow-x-auto text-xs whitespace-pre-wrap">{check.errors}</pre>
           </Part>
         )}
@@ -2422,6 +2385,20 @@ export function History({
   );
 }
 
+/** The Settings tab: the name, the address, who can watch, and the archive. */
+export function ProjectSettings({
+  capabilities,
+  bar,
+  project,
+  app,
+}: ProjectSettingsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  return (
+    <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="settings">
+      <SettingsSections capabilities={capabilities} app={app} level={bar.level} project={project} />
+    </ProjectShell>
+  );
+}
+
 /** The page of one version: who published it, when, and from which draft, then the same tabs as
  * the page of a draft (Changes from the version before it, the default, and its Videos). A version
  * is read-only: it has no Publish and no Close. Code mode adds the ids, the commits that it
@@ -2676,6 +2653,7 @@ export const pages = {
   People,
   Build,
   History,
+  ProjectSettings,
   Version,
   Video,
   Watch,

@@ -115,6 +115,12 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     install.show_archived(true).await;
     for (path, before) in paths.iter().zip(&before) {
         let answer = install.sees("ana", path).await;
+        if path.ends_with("/settings") {
+            // Each control of the page writes.
+            assert_eq!(answer.status, StatusCode::FORBIDDEN, "{path}: {answer:?}");
+            assert!(answer.body.contains(ARCHIVED), "{answer:?}");
+            continue;
+        }
         assert_eq!(answer.status, *before, "{path}: {answer:?}");
     }
     let (_, home) = install.page("/").await;

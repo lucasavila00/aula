@@ -178,7 +178,7 @@ function setup(options: {
     chapterPlaces: [],
     unloaded: () => new Map(),
     thumbnailModule: () => Promise.resolve({ _tag: "Right", right: {} }),
-    thumbnail: () => ({ _tag: "Right", right: { bytes: new Uint8Array(), pictures: [] } }),
+    thumbnail: () => ({ _tag: "Right", right: { scene: { bytes: new Uint8Array(), pictures: [] }, formula: false } }),
     render: (index, narration) => {
       if (name === "demo") events.push(`render ${String(index)}`);
       if (index === options.fail) return { _tag: "Left", left: [broke(index)] };

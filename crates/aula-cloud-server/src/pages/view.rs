@@ -181,7 +181,7 @@ impl View {
         found.ok_or_else(|| missing(Closed::Missing.why(address)))
     }
 
-    /// The project that `address` opens, for an action that writes, or the answer when there is none. It is never
+    /// The project that `address` opens, for an action that writes or a page that only writes, or the answer when there is none. It is never
     /// archived. Only a person who can read the archived project gets the reason.
     pub async fn unarchived(&self, address: &str) -> Result<Unarchived<Project>, Reply> {
         let found = match self.server.unarchived(address).await? {
