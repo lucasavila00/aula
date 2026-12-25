@@ -68,7 +68,7 @@ camera/none.ts
 camera: 1 error, 0 warnings, 0 open moves, 0 notes
 held-picture/held.ts
   5:12 warning[test-clock]: the chapter speaks 22 words
-  9:5 warning[test-clock]: 20 words in 8 s, word times true, says at 2.5 7.0 10.7
+  9:5 warning[test-clock]: 20 words in 9 s, word times true, says at 2.6 7.2 11.0
   13:5 warning[test-clock]: the move runs 1.1 s, 1.0 s in Manim
 held-picture: 0 errors, 3 warnings, 0 open moves, 0 notes
 voice-language/index.ts

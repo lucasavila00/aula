@@ -390,7 +390,7 @@
     {
       "severity": "warning",
       "code": "test-clock",
-      "message": "20 words in 8 s, word times true, says at 2.5 7.0 10.7",
+      "message": "20 words in 9 s, word times true, says at 2.6 7.2 11.0",
       "location": {
         "file": "held-picture/held.ts",
         "line": 9,
