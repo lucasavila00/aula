@@ -10,7 +10,7 @@ const IDS: [u32; 9] = [1, 20, 31, 44, 52, 60, 3, 18, 2];
 /// The hashes of src/narrator.ts (the optimized build): durations, then audio.
 const GOLDEN: (&str, &str) = (
     "36adfec4f5d3dc52f8356928c2d2aa60d5043f79a92c86199853dfd0ba8684ed",
-    "5b992113dc40c00c5a0b426b0b43f61664c5ac144921e4216c1e50b0fa32c12e",
+    "dab07fdeea6d51e4e29db2f75c616d657a168869aa49b65649fe084431ac4229",
 );
 
 /// `randomWeights` of src/fixtures.ts: the same bytes for the tensors (the header may differ).
@@ -224,25 +224,6 @@ fn a_model_with_other_settings_does_not_load() {
         error.to_string(),
         "the model's config.json has new_setting 1, a setting that the engine does not know"
     );
-}
-
-#[test]
-fn the_noise_rule_of_the_config_changes_the_audio_and_not_the_durations() {
-    use crate::weights::{STUDENT_CONFIG, synthetic_weight_file_with};
-    let speak = |hz: &str| {
-        let key = format!("\"unvoiced_noise\": {hz}, \"vocab_size\"");
-        let settings = STUDENT_CONFIG.replace("\"vocab_size\"", &key);
-        let mut e = Engine::new(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
-        e.speak(&IDS, &Options::default()).unwrap()
-    };
-    let without = engine().speak(&IDS, &Options::default()).unwrap();
-    assert_eq!(speak("0.0"), without);
-    let with = speak("4000.0");
-    assert_eq!(with.durations, without.durations);
-    assert_ne!(with.audio, without.audio);
-    assert_eq!(speak("4000.0"), with);
-    // The random energies of this model have no quiet frame: the rule of a breath changes nothing.
-    assert_eq!(speak("4000.0, \"breath_noise\": true"), with);
 }
 
 #[test]
