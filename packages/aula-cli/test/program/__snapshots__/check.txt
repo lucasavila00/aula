@@ -62,7 +62,7 @@ notes/words.ts
   10 note[unknown]: "Vrelkin": the G2P does not know it, and guesses /vɹˈɛlkɪn/
   10 note[ambiguous]: "sin": the context decides its reading, and the lexicon says "sine"
   16 note[ambiguous]: "GB": the context decides its reading, and the lexicon says "gigabytes"
-  16 note[unread]: "Ca2+": no rule reads this number or sign, and the voice says "Ca two+"
+  16 note[unread]: "Ca2+": no rule reads this number or sign, and the voice says "Ca two"
      fix: write the words, or ${pronounce("Ca2+", { say: "<your words>" })}
 notes: 1 errors, 0 warnings, 0 open moves, 5 notes
 camera/none.ts
@@ -86,8 +86,9 @@ bad-title/index.ts
   9:10 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
   9:10 error[pronounce-symbols]: pronounce: the reading of "GB" has symbols that the voices do not read: "/"
   9:10 error[pronounce-empty]: pronounce: the reading of "x" has no phonemes
+note[unsure]: "of": the G2P is not sure of it, and says /ˌəʊv/
 note[reader]: "GB](/ɡ/b": it has no say, so a voice that reads text says it as written
-bad-title: 3 errors, 0 warnings, 0 open moves, 1 notes
+bad-title: 3 errors, 0 warnings, 0 open moves, 2 notes
 bad-lexicon/index.ts
   4:16 error[lexicon-key]: lexicon: the key "two words" is not one word
        fix: write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`
@@ -96,6 +97,6 @@ bad-lexicon/thumbnail.ts
        fix: write `export default AulaThumbnail((theme) => ...)` and give one mobject: m.VGroup(a, b) for more
 bad-lexicon: 2 errors, 0 warnings, 0 open moves, 0 notes
 open: 0 errors, 0 warnings, 1 open moves, 0 notes
-findings: 12 videos, 28 errors, 4 warnings, 1 open moves, 7 notes
+findings: 12 videos, 28 errors, 4 warnings, 1 open moves, 8 notes
 next: fix the first error of each file, then run aula check --video errors
 exit 1

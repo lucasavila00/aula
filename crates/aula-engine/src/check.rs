@@ -681,6 +681,9 @@ fn note_message(note: &WordNote) -> String {
         NoteKind::Ambiguous => {
             format!("the context decides its reading, and the lexicon says \"{r}\"")
         }
+        NoteKind::Unread if r.is_empty() => {
+            "no rule reads this number or sign, and the voice says nothing for it".to_string()
+        }
         NoteKind::Unread => {
             format!("no rule reads this number or sign, and the voice says \"{r}\"")
         }

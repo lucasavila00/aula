@@ -87,7 +87,7 @@ pub(crate) const VOICES: [Voice; 65] = [
         license: "Apache-2.0",
         files: &[hosted("d9f4c5959bc2b885628c0ce332fbd44e6da23c56110f6796ad091b247c73654b")],
         cloud: Some(CloudSpeech::Engine),
-        cache: 3,
+        cache: 4,
     },
     Voice {
         id: "aula/dora-pt",
@@ -99,7 +99,7 @@ pub(crate) const VOICES: [Voice; 65] = [
         license: "Apache-2.0",
         files: &[hosted("82d21584893796a671d6c31606de290f2c7e35f17b0972124cf6773ea9df5fd5")],
         cloud: Some(CloudSpeech::Engine),
-        cache: 1,
+        cache: 2,
     },
     Voice {
         id: "aula/dora-es",
@@ -111,7 +111,7 @@ pub(crate) const VOICES: [Voice; 65] = [
         license: "Apache-2.0",
         files: &[hosted("389f62a085039d8e2fb097d63382f5796fc12bb64b9ee0838642b3705e9170f8")],
         cloud: Some(CloudSpeech::Engine),
-        cache: 1,
+        cache: 2,
     },
     Voice {
         id: "phonon/zoey",
