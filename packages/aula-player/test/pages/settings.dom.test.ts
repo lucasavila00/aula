@@ -163,18 +163,20 @@ const currentVoices = (): (string | null | undefined)[] =>
 const heading = (section: Element | undefined | null): string | null | undefined =>
   section && document.getElementById(section.getAttribute("aria-labelledby") ?? "")?.textContent;
 
+/** Checks that the row `id` of the menu is in its panel, with its label. */
+const checkRow = (id: string, { label, panel: panelId }: { label: string; panel: string }): void => {
+  expect(isItem(id)).toBe(true);
+  const element = item(id);
+  expect(element.querySelector(".name")?.textContent).toBe(label);
+  expect(element.closest("[data-panel]")?.getAttribute("data-panel")).toBe(panelId);
+  expect(element.getAttribute("role")).toBe("menuitem");
+  expect(element.getAttribute("tabindex")).toBe("-1");
+};
+
 test("the menu is in the player box, and each row of the table has one row in its panel, with its label", async () => {
   const { page } = await settingsPage(memory(), null);
   expect(menu().closest(".player")).toBe(page.box);
   const { narrator, ...rows } = MENU_ROWS;
-  const checkRow = (id: string, { label, panel: panelId }: { label: string; panel: string }): void => {
-    expect(isItem(id)).toBe(true);
-    const element = item(id);
-    expect(element.querySelector(".name")?.textContent).toBe(label);
-    expect(element.closest("[data-panel]")?.getAttribute("data-panel")).toBe(panelId);
-    expect(element.getAttribute("role")).toBe("menuitem");
-    expect(element.getAttribute("tabindex")).toBe("-1");
-  };
   for (const [id, row] of Object.entries(rows)) checkRow(id, row);
   // Only a video with two or more prebuilt voices has the Narrator row.
   shown(() => {
