@@ -15,13 +15,14 @@ uses the types of this crate, and its program writes them as TypeScript for the 
 | `BuildMetadata`, with its `Snapshot` | `aula build --json-metadata` | The host |
 | `VideoScript`, in the bundle of a video | `aula build` | The player |
 | `MissingSpeech` | The host | `aula narrate` |
-| `SiteMix`, with the saved scenes, the final sounds and the `VideoTimes` | `aula mix` | The host |
-| `VideoTimes`, next to the scenes and the final sounds of a video | `aula mix`, or `aula build --prebuilt` | The player, the host |
+| `SiteMix` | `aula mix` | The host. Its `player` is for the player of the same release |
+| `VideoTimes`, next to the scenes and the final sounds of a video | `aula mix`, or `aula build --prebuilt` | The player of the same release |
 | `HostData` | The host | The player |
 | `LiteStart` | The host | The lite player |
 | `PlayerMessage` | The player in a frame | The page of the host |
 | `PageMessage` | The page of the host | The player in a frame |
-| `AulaProgram`, `AulaPlayer` | The npm package `@beff/aula-cli` | The host |
+| `AulaPlayer` | The npm package `@beff/aula-cli` | The host |
+| `AulaProgram` | The npm package `@beff/aula-cli` | The `aula` command of the same package |
 
 ## Change a record
 

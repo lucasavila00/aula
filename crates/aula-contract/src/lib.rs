@@ -11,13 +11,14 @@
 //! | `BuildMetadata`, with its `Snapshot` | `aula build --json-metadata` | The host |
 //! | `VideoScript`, in the bundle of a video | `aula build` | The player |
 //! | `MissingSpeech` | The host | `aula narrate` |
-//! | `SiteMix`, with the saved scenes, the final sounds and the `VideoTimes` | `aula mix` | The host |
-//! | `VideoTimes`, next to the scenes and the final sounds of a video | `aula mix`, or `aula build --prebuilt` | The player, the host |
+//! | `SiteMix` | `aula mix` | The host. Its `player` is for the player of the same release |
+//! | `VideoTimes`, next to the scenes and the final sounds of a video | `aula mix`, or `aula build --prebuilt` | The player of the same release |
 //! | `HostData` | The host | The player |
 //! | `LiteStart` | The host | The lite player |
 //! | `PlayerMessage` | The player in a frame | The page of the host |
 //! | `PageMessage` | The page of the host | The player in a frame |
-//! | `AulaProgram`, `AulaPlayer` | The npm package `@beff/aula-cli` | The host |
+//! | `AulaPlayer` | The npm package `@beff/aula-cli` | The host |
+//! | `AulaProgram` | The npm package `@beff/aula-cli` | The `aula` command of the same package |
 //!
 //! # Change a record
 //!
@@ -31,6 +32,7 @@ use std::fmt;
 use std::io::{self, Read};
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 use ts_rs::TS;
 
@@ -137,15 +139,39 @@ pub fn file_name(bytes: &[u8]) -> String {
 }
 
 /// What `aula mix` made: the file [`MIX_FILE`].
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct SiteMix {
     /// Each video, by its id.
     pub videos: BTreeMap<String, VideoMix>,
 }
 
 /// What `aula mix` made of a video.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct VideoMix {
+    /// The name of each file of the video in the folder, one time.
+    pub files: Vec<String>,
+    /// When its parts start, by the id of each prebuilt voice.
+    pub starts: BTreeMap<String, Starts>,
+    /// What the player of this build reads of the video. A host keeps it and gives it back in the host data. It reads
+    /// nothing of it.
+    #[ts(as = "PrebuiltVideo")]
+    pub player: Value,
+}
+
+/// When the parts of a video start with one voice, in seconds.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct Starts {
+    /// The start of each chapter. The title card is before the first one.
+    pub chapters: Vec<f64>,
+    /// For each chapter: the start of each sentence.
+    pub sentences: Vec<Vec<f64>>,
+    /// The length of the video.
+    pub end: f64,
+}
+
+/// The files of a video that its player loads first.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PrebuiltMix {
     /// Its thumbnail: a scene of one frame.
     pub thumbnail: SavedScene,
     /// The name of the file of the times ([`VideoTimes`]) of each of its prebuilt voices, by its id.
@@ -161,13 +187,6 @@ pub struct SavedFile {
     pub bytes: u32,
 }
 
-impl SavedFile {
-    /// Its name, and the number of its bytes.
-    pub fn pair(&self) -> (&str, u64) {
-        (&self.name, u64::from(self.bytes))
-    }
-}
-
 /// A scene and the pictures that it shows.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SavedScene {
@@ -175,13 +194,6 @@ pub struct SavedScene {
     pub scene: SavedFile,
     /// The file of each picture, one time.
     pub pictures: Vec<SavedFile>,
-}
-
-impl SavedScene {
-    /// Its files.
-    pub fn files(&self) -> impl Iterator<Item = &SavedFile> {
-        std::iter::once(&self.scene).chain(&self.pictures)
-    }
 }
 
 /// A video by one voice: its text, its times, and the names of its files. The player has all that it shows from it, but
@@ -273,17 +285,6 @@ pub struct ChapterTimes {
     pub clips: Vec<ClipTimes>,
     /// Its caption blocks.
     pub captions: Vec<CaptionTimes>,
-}
-
-impl ChapterTimes {
-    /// The name of each of its files, and the number of the bytes of it.
-    pub fn files(&self) -> impl Iterator<Item = (&str, u64)> {
-        // A sample has 2 bytes.
-        let sound = 2 * (u64::from(self.samples) + u64::from(self.tail));
-        let scenes =
-            std::iter::once(&self.scene).chain(&self.slide_texts).flat_map(SavedScene::files);
-        std::iter::once((&*self.sound, sound)).chain(scenes.map(SavedFile::pair))
-    }
 }
 
 /// A paragraph of a chapter.
@@ -781,7 +782,7 @@ pub struct PrebuiltVideo {
     /// The ids of the prebuilt voices: the player offers only these.
     pub prebuilt_voices: Vec<String>,
     /// Its files in `mixFolder`: its thumbnail, and the times ([`VideoTimes`]) of each of these voices.
-    pub mix: VideoMix,
+    pub mix: PrebuiltMix,
 }
 
 /// The host data, `aula-host.json`. A URL is absolute, or relative to the URL of the file.
@@ -801,8 +802,9 @@ pub struct HostData {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct PrebuiltSite {
-    /// The voices of each video, by its id.
-    pub videos: BTreeMap<String, PrebuiltVideo>,
+    /// The `player` of the [`VideoMix`] of each video, by its id.
+    #[ts(as = "BTreeMap<String, PrebuiltVideo>")]
+    pub videos: BTreeMap<String, Value>,
     /// The base URL of the files of the videos ([`MIX_FOLDER`]): the name of a file comes after it. It ends
     /// with `/`.
     pub mix_folder: String,

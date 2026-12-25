@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
-import type { BuildBuilt, PrebuiltSite, SavedScene, SiteMix, VideoMix, VideoTimes } from "aula-engine/contract";
+import type { BuildBuilt, PrebuiltSite, PrebuiltMix, SavedScene, SiteMix, VideoTimes } from "aula-engine/contract";
 import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
@@ -13,12 +13,15 @@ import { aula, dynamicFiles, newCache, NO_PROGRAMS, repositoryIn, ROOT, temporar
 
 const MIX = "site/aula-mix/";
 
+/** The second of the sample `sample` of a video. */
+const seconds = (sample: number): number => sample / 24_000;
+
 /** The names of the files of `saved`. */
 const sceneNames = (saved: SavedScene | null | undefined): string[] =>
   saved == null ? [] : [saved.scene.name, ...saved.pictures.map(({ name }) => name)];
 
 /** The names of the files of a video with the files `mix` and the times `times`. */
-const namesOf = (mix: VideoMix, { chapters }: VideoTimes): string[] => {
+const namesOf = (mix: PrebuiltMix, { chapters }: VideoTimes): string[] => {
   const parts = chapters.flatMap((one) => [one.sound, ...sceneNames(one.scene), ...sceneNames(one.slideTexts)]);
   return [...new Set([...Object.values(mix.times), ...sceneNames(mix.thumbnail), ...parts])];
 };
@@ -94,8 +97,21 @@ test(
     expect([mixed.code, mixed.stderr]).toEqual([0, ""]);
     const files = new Map([...mixed.files].map(([file, bytes]) => [file.slice("mix/".length), bytes]));
     const mix: SiteMix = JSON.parse(String(files.get("mix.json")));
-    expect(mix).toEqual({ videos: { "one-frame-streak": first.mix } });
+    const video = mix.videos["one-frame-streak"];
+    // The player of the site and that of a host read the same.
+    expect(video?.player).toEqual(first.prebuilt.videos["one-frame-streak"]);
+    // The host reads the names of all the files and the starts, which are those of the times.
     files.delete("mix.json");
+    expect(video?.files.toSorted()).toEqual([...files.keys()].toSorted());
+    const [title, said] = chapters;
+    if (title == null || said == null) throw new Error("the times have no chapter");
+    expect(video?.starts).toEqual({
+      "aula/george": {
+        chapters: [seconds(title.samples)],
+        sentences: [said.cues.slice(1).map(({ start }) => seconds(start))],
+        end: seconds(title.samples + said.samples),
+      },
+    });
     expect(files).toEqual(first.files);
     // A site for a host has no sound of its own.
     expect(await fs.readdir(at("hosted"))).not.toContain("aula-mix");

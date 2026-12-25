@@ -35,6 +35,8 @@ An aula-cloud install stores its data in two volumes: `data` and `builds`. Befor
 
 The database is SQLite. The file `crates/aula-cloud-server/migrations/0001_tables.sql` makes its tables ([the rule for a change](../adr/46-cloud-server.md#the-migrations)).
 
+From aula v1, a text that a column has never changes: for example the values of `state` and of `visibility`. A column can get a new value.
+
 ### `people`
 
 One row for each person who signed in one time or more. A row is never deleted. Only this table has an email: each other table has the id of the person. So a person whose email changes at the identity provider keeps their level, comments and activity.
@@ -254,15 +256,17 @@ Each row, but not a consent, belongs to a row of `sign_ins`, and is deleted with
 
 If you delete the rows of `sign_ins`, each person signs in again, in the web app and in their MCP clients.
 
+The id of an MCP client is not in a table. It is the registration of the client ([`Client`](../../crates/aula-cloud-server/src/oauth/client.rs)), sealed, and the client keeps it with no end. So from aula v1, `Client` gets only new fields that can be absent, and the purpose texts of `sealed.rs` never change.
+
 ## The files
 
 [Serde JSON](README.md#the-rules) is the format of most records. aula-cloud writes each key one time. It never changes or deletes a key.
 
-From aula v1, the type of a JSON file gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-a-stored-json-file)). The rule is for `builds/<build id>.json`, `sites/<site id>.json` and `npm/<aula version>.json`, and for each type in them. Some of these types are also in the metadata of `aula build`: `Snapshot`, `BuildSite`, `BuildVideo` and `Finding`. The rule holds for them there too, also when the contract number changes.
+From aula v1, the type of a JSON file gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-a-stored-json-file)). The rule is for `builds/<build id>.json`, `sites/<site id>.json` and `npm/<aula version>.json`, and for each type in them. Some of these types are also in the metadata of `aula build`: `Snapshot`, `BuildSite`, `BuildVideo` and `Finding`. `Starts` is also in `mix.json`. The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in these files. `player` of a video in the result is not one of these types: the server keeps it as the CLI wrote it, and does not read it.
 
 | Key | What it is | Format |
 | --- | --- | --- |
-| `builds/<build id>.json` | The end of a build, with the snapshot of a build that passed. The diffs read the snapshot. | [`BuildResult`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |
+| `builds/<build id>.json` | The end of a build. For a build that passed: the snapshot, and for each video its first narrator, the names of its files in `aula-mix/`, its starts and its `player`. | [`BuildResult`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |
 | `stills/<project>/<thumbnail>` | The thumbnail of a video. Builds of one project that make the same picture share the file. | PNG |
 | `sites/<site id>.tar` | The user content of a site: each file of `dist/` but `aula-npm/`. | tar |
 | `sites/<site id>.json` | The index of that tar. | [`Site`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |
@@ -270,14 +274,11 @@ From aula v1, the type of a JSON file gets only new fields that can be absent ([
 | `npm/<aula version>.json` | The record of that player, written after all its files. If it exists, the complete player is there. | A JSON object with one field, `lite`: the `<path>` of the page of the lite player |
 | `cdn/<key>` | A copy of a CDN file. | The bytes |
 | `aula-speech/<hash>` | The speech of one sentence by one voice. | [The stored speech](build-play.md#the-narration-step) |
-| `aula-mix/<hash>` | The final sound of one chapter by one voice. The hash is that of its bytes. | [The mix step](build-play.md#the-mix-step) |
-| `aula-mix/<hash>` | A saved scene: of one chapter by one voice, of the slide texts of a chapter, or of a thumbnail. | [The mix step](build-play.md#the-mix-step) |
-| `aula-mix/<hash>` | A picture that a saved scene shows. | [The mix step](build-play.md#the-mix-step) |
-| `aula-mix/<hash>` | The times of one video by one voice. The hash is that of its bytes. The result of the build names it (`narrators`). | [`VideoTimes`](build-play.md#the-times-of-a-video) |
+| `aula-mix/<hash>` | A file that `aula mix` made for the player: the times of a video, a saved scene, a picture or a final sound. The hash is that of its bytes. The server does not read it. | [The mix step](build-play.md#the-mix-step) |
 
 - The files of a site are 500 MB or less, without `aula-npm/`. The package of a player is 200 MB or less with no compression. A build over a limit fails.
 - Each build that makes a site gives it a new id. A publish of the same tree has the site of its draft.
-- Both players read the narrators of the result through `aula-host.json`.
+- Both players read the `player` of each video of the result through `aula-host.json`.
 
 ## The build states
 

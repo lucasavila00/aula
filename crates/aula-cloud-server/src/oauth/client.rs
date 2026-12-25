@@ -29,6 +29,8 @@ pub const MOST_BYTES: usize = 16 * 1024;
 const MOST_SEALED: usize = 2048;
 
 /// A registered client.
+///
+/// A client keeps its sealed registration with no end. From aula v1, add only a field that can be absent.
 #[derive(Deserialize, Serialize)]
 pub struct Client {
     /// The SHA-256 of the id: the client in the database and in a sign-in.

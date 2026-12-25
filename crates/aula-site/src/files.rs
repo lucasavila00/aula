@@ -7,7 +7,7 @@
 //! (`{{aula:data}}`, the JSON of the page's data element). The page carries the text of each
 //! language, and shows the text of its `lang`: no host gives a string. Another slot is an error.
 
-use aula_contract::{MIX_FOLDER, PrebuiltSite, PrebuiltVideo, SiteMix, VideoScript};
+use aula_contract::{MIX_FOLDER, PrebuiltSite, SiteMix, VideoScript};
 use aula_diagnostic::Diagnostic;
 use aula_media::is_asset_file;
 use aula_stage::markdown;
@@ -161,11 +161,11 @@ pub struct SiteSourceVideo {
 }
 
 /// What the mix step made for a site (`aula build --prebuilt`).
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Deserialize, TS)]
 pub struct MixedSite {
-    /// The name of each file: the final sound of a chapter, or the times of a video by a voice.
+    /// The name of each file.
     pub files: Vec<String>,
-    /// The names of the times.
+    /// The record of each video.
     pub mix: SiteMix,
 }
 
@@ -248,7 +248,7 @@ pub enum SiteHost {
 }
 
 /// What a site is made with besides its videos and its page.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteFilesOptions {
     /// The version of aula that makes the site: each video bundle names it.
@@ -831,17 +831,10 @@ struct HtmlPage<'a> {
     head: String,
 }
 
-/// The voices of `videos` and what `aula mix` made of them, which the site has.
-fn prebuilt_site(videos: &[PageVideo], mix: &SiteMix) -> PrebuiltSite {
-    let made = videos.iter().filter_map(|video| {
-        let voices = PrebuiltVideo {
-            narrator: video.narrator.clone(),
-            prebuilt_voices: video.prebuilt_voices.clone(),
-            mix: mix.videos.get(&video.id)?.clone(),
-        };
-        Some((video.id.clone(), voices))
-    });
-    PrebuiltSite { videos: made.collect(), mix_folder: MIX_FOLDER.to_owned() }
+/// What the player reads of the videos of `mix`, whose files the site has.
+fn prebuilt_site(mix: &SiteMix) -> PrebuiltSite {
+    let videos = mix.videos.iter().map(|(id, video)| (id.clone(), video.player.clone()));
+    PrebuiltSite { videos: videos.collect(), mix_folder: MIX_FOLDER.to_owned() }
 }
 
 /// The files of the site of `projects`, with the built page `page` (its `index.html`) whose files
@@ -1037,7 +1030,7 @@ pub fn site_files(
         language,
         live,
         host: options.host.clone(),
-        prebuilt: options.mixed.as_ref().map(|mixed| prebuilt_site(videos, &mixed.mix)),
+        prebuilt: options.mixed.as_ref().map(|mixed| prebuilt_site(&mixed.mix)),
     };
     files.push(file(data.list.as_str(), SiteContent::Text(list)));
     for one in pages {
@@ -1447,7 +1440,7 @@ pub fn earlier_files(bundle: &str) -> Result<Vec<String>, Diagnostic> {
 
 #[cfg(test)]
 mod tests {
-    use aula_contract::{SavedFile, SavedScene, VideoMix};
+    use aula_contract::VideoMix;
 
     use super::*;
 
@@ -1728,11 +1721,9 @@ mod tests {
                 videos: BTreeMap::from([(
                     "start-here".to_owned(),
                     VideoMix {
-                        thumbnail: SavedScene {
-                            scene: SavedFile { name: "cd".to_owned(), bytes: 1 },
-                            pictures: vec![],
-                        },
-                        times: BTreeMap::from([("aula/george".to_owned(), "ab".to_owned())]),
+                        files: vec!["ab".into()],
+                        starts: BTreeMap::new(),
+                        player: serde_json::json!({ "narrator": "aula/george" }),
                     },
                 )]),
             },

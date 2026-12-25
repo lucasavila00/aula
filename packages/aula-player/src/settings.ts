@@ -116,8 +116,9 @@ const times =
 
 /** The settings of the player.
  *
- * Each key has one shape, and a changed shape changes in place. A value that this player cannot
- * parse is ignored and kept: its key changes only when the viewer changes that setting.
+ * The players of all releases on one origin share these keys. So a key keeps its shape, and a new
+ * shape gets a new key. A value that this player cannot parse is ignored and kept: its key changes
+ * only when the viewer changes that setting.
  *
  * - `aula.narrator`: `{ "narrator": "phonon/hugh" }` (#1040). The id of a voice
  *   that is not a voice of the page (`PageData.voices`) or of the video (`offeredNarrators`), for

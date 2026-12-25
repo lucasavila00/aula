@@ -124,6 +124,8 @@ Squashed: <commit> <subject>
 | `Aula:` | The version of aula that built `Source`. | 1 |
 | `Squashed:` | One commit of the draft, and its subject. The subject can be empty. Oldest first. | 1 or more |
 
+From aula v1, no line of today changes or is removed. A new kind of line can be absent: the server reads each version that an earlier release published.
+
 The lines are in this order. A line break inside a value becomes a space.
 
 Use full commit IDs for `Source`, `Base` (after version 1) and `Squashed`. Each ID has 40 lowercase hexadecimal characters. Use one space after each colon. When a commit has no subject, end its `Squashed` line immediately after its ID.

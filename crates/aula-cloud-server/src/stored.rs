@@ -5,14 +5,15 @@ use std::collections::BTreeMap;
 use std::io::{self, BufReader};
 
 use aula_cloud_contract::BuildStep;
-use aula_contract::{BuildSite, BuildVideo, BuildWarning, PrebuiltVideo, Snapshot, SnapshotVideo};
+use aula_contract::{
+    BuildSite, BuildVideo, BuildWarning, Snapshot, SnapshotVideo, Starts, VideoMix,
+};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::files::Files;
 use crate::records::BuildId;
 use crate::sites::Place;
-use crate::starts::{AllStarts, Starts};
 
 /// The end of a build, the warnings of its check, and the time of each step that ran.
 #[derive(Deserialize, Serialize)]
@@ -22,7 +23,22 @@ pub struct BuildResult {
     /// `warnings` of the metadata file. It is empty when the build has none.
     pub warnings: Vec<BuildWarning>,
     /// The steps that ran, in order. A publish has none.
-    pub steps: Vec<BuildStep>,
+    pub steps: Vec<StepTime>,
+}
+
+/// The time of one step of a build.
+#[derive(Deserialize, Serialize)]
+pub struct StepTime {
+    /// The name of the step: `npm ci`.
+    pub step: String,
+    /// Its time in milliseconds.
+    pub ms: f64,
+}
+
+impl From<StepTime> for BuildStep {
+    fn from(StepTime { step, ms }: StepTime) -> Self {
+        Self { step, ms }
+    }
 }
 
 #[derive(Deserialize, Serialize)]
@@ -60,12 +76,20 @@ impl End {
 /// What the videos of a build that passed say and show, and when.
 #[derive(Deserialize, Serialize)]
 pub struct Said {
-    /// The voices of each video, by its id.
-    pub narrators: BTreeMap<String, PrebuiltVideo>,
+    /// The audio of each video, by its id.
+    pub audio: BTreeMap<String, Audio>,
     /// `snapshot` of the metadata file.
     pub snapshot: Snapshot,
-    /// The real times of each video, by its id and then by the id of each of its prebuilt voices.
-    pub starts: AllStarts,
+}
+
+/// The audio of a video.
+#[derive(Deserialize, Serialize)]
+pub struct Audio {
+    /// `narrator` of the metadata file: its first narrator.
+    pub narrator: String,
+    /// Its record in `mix.json`. The server checked its `files` and its `starts`, and does not read its `player`.
+    #[serde(flatten)]
+    pub mix: VideoMix,
 }
 
 /// A video of a build, with its times.
@@ -81,10 +105,11 @@ pub struct SaidVideo<'a> {
 impl Said {
     /// The video `id`.
     pub fn video(&self, id: &str) -> Option<SaidVideo<'_>> {
+        let Audio { narrator, mix } = self.audio.get(id)?;
         Some(SaidVideo {
             video: self.snapshot.videos.iter().find(|video| video.id == id)?,
-            narrator: &self.narrators.get(id)?.narrator,
-            voices: self.starts.get(id)?,
+            narrator,
+            voices: &mix.starts,
         })
     }
 }

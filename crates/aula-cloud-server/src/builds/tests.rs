@@ -497,15 +497,20 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     let mix = install.server.settings.builds.join("files/aula-mix");
     let result = install.server.files.result(&id).unwrap().unwrap();
     let result = serde_json::to_value(result).unwrap();
-    let pick = &result["narrators"]["one"];
-    assert_eq!((&pick["narrator"], &pick["prebuiltVoices"]), (&json!(GEORGE), &json!([GEORGE])));
-    let times = fs::read(mix.join(pick["mix"]["times"][GEORGE].as_str().unwrap())).unwrap();
+    let audio = &result["audio"]["one"];
+    let player = &audio["player"];
+    assert_eq!((&audio["narrator"], &player["prebuiltVoices"]), (&json!(GEORGE), &json!([GEORGE])));
+    let times = player["mix"]["times"][GEORGE].as_str().unwrap();
+    let files = audio["files"].as_array().unwrap();
+    assert!(files.iter().any(|name| name == times));
+    assert!(files.iter().all(|name| mix.join(name.as_str().unwrap()).is_file()));
+    let times = fs::read(mix.join(times)).unwrap();
     let times: Value = serde_json::from_slice(&times).unwrap();
     // The times are those of the drawn chapters: near the prediction, and not the same.
     let video = &result["snapshot"]["videos"][0];
     let seconds = |of: &Value| of.as_f64().unwrap();
     let predicted = seconds(&video["titleSeconds"]) + seconds(&video["chapters"][0]["seconds"]);
-    let starts = &result["starts"]["one"][GEORGE];
+    let starts = &audio["starts"][GEORGE];
     let length = |chapter: &Value| seconds(&chapter["samples"]) / 24_000.0;
     let real: f64 = times["chapters"].as_array().unwrap().iter().map(length).sum();
     assert!((seconds(&starts["end"]) - real).abs() < 1e-9, "{starts}, not {real}");

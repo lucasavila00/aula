@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { type HostData, MIX_FILE, type SiteMix, type VideoMix, type VideoTimes } from "aula-engine/contract";
+import { type HostData, MIX_FILE, type PrebuiltVideo, type SiteMix, type VideoTimes } from "aula-engine/contract";
 
 import { partOf, plainHeaders, siteServer } from "./site-server.ts";
 import { HOSTED_MIX, HOSTED_SITE } from "./sites.ts";
@@ -38,22 +38,22 @@ export const NO_SOUND = null;
 /** The prebuilt voice of the media origin. */
 export const PREBUILT = "aula/george";
 
-/** The files of the video. */
-const videoMix = (): VideoMix => {
+/** What the player reads of the video. */
+const videoPlayer = (): PrebuiltVideo => {
   const { videos }: SiteMix = JSON.parse(readFileSync(join(HOSTED_MIX, MIX_FILE), "utf8"));
   const mix = videos[VIDEO];
   if (mix == null) throw new Error(`aula mix made no files of ${VIDEO}`);
-  return mix;
+  return mix.player;
 };
 
 /** The times of the video. */
 export const videoTimes = (): VideoTimes =>
-  JSON.parse(readFileSync(join(HOSTED_MIX, videoMix().times[PREBUILT] ?? ""), "utf8"));
+  JSON.parse(readFileSync(join(HOSTED_MIX, videoPlayer().mix.times[PREBUILT] ?? ""), "utf8"));
 
 /** The media origin: the site of `HOSTED_SITE` as aula-cloud serves it to the web app at `app`. The answer to
  * a grant is a redirect to the same URL with no grant. */
 export const mediaServer = async (app: () => string, has: Has, heard: Heard | null | undefined) => {
-  const mix = videoMix();
+  const player = videoPlayer();
   const sounds = new Set(videoTimes().chapters.map(({ sound }) => sound));
   return siteServer(HOSTED_SITE, (path, response, request) => {
     const { search } = new URL(request.url ?? "/", "http://media.test");
@@ -67,7 +67,7 @@ export const mediaServer = async (app: () => string, has: Has, heard: Heard | nu
       const host: HostData = {
         app: new URL(app()).origin,
         prebuilt: {
-          videos: { [VIDEO]: { narrator: PREBUILT, prebuiltVoices: [PREBUILT], mix } },
+          videos: { [VIDEO]: player },
           mixFolder: "aula-mix/",
         },
         comment: true,

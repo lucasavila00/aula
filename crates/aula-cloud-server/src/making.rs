@@ -6,17 +6,18 @@ use std::sync::Arc;
 use std::{fs, io};
 
 use aula_cloud_build::{Commit, Failure, Site, State, build, mix};
-use aula_contract::{BuildBuilt, BuildWarning, MIX_FOLDER, MissingSpeech, SPEECH_FOLDER};
+use aula_contract::{
+    BuildBuilt, BuildVideo, BuildWarning, MIX_FOLDER, MissingSpeech, SPEECH_FOLDER,
+};
 use sha2::{Digest as _, Sha256};
 use tokio::task::spawn_blocking;
 
 use crate::builds::Order;
 use crate::files::Files;
 use crate::server::Server;
-use crate::starts::starts;
 use crate::steps::Steps;
-use crate::stored::{End, Said};
-use crate::{players, sites, speech};
+use crate::stored::{Audio, End, Said};
+use crate::{players, sites, speech, starts};
 
 /// Makes the build of `order`. Everything that its players ask for is in the store when it passes.
 /// `warnings` gets the warnings of its check.
@@ -66,13 +67,18 @@ pub async fn make(
     let mixed = mix(&server.install, &site, stored).await.result?;
     let (files, metadata) = (server.files.clone(), site.metadata);
     let said = spawn_blocking(move || -> io::Result<_> {
-        for name in &mixed.files {
+        starts::check(&metadata.snapshot, &mixed)?;
+        for name in mixed.videos.values().flat_map(|mix| &mix.files) {
             files.write(&mix_file(name), &fs::read(mixed.folder.join(name))?)?;
         }
-        let narrators = speech::picks(&metadata, &mixed);
-        let starts = starts(&metadata.snapshot, &mixed)?;
+        let mut mixes = mixed.videos;
+        let audio = metadata.videos.iter().filter_map(|BuildVideo { id, narrator, .. }| {
+            let audio = Audio { narrator: narrator.clone(), mix: mixes.remove(id)? };
+            Some((id.clone(), audio))
+        });
+        let audio = audio.collect();
         let videos = metadata.videos.into_iter().map(|video| video.id).collect();
-        Ok((videos, Said { narrators, snapshot: metadata.snapshot, starts }))
+        Ok((videos, Said { audio, snapshot: metadata.snapshot }))
     });
     let (videos, said) = said.await.map_err(stopped)??;
     Ok(End::Passed { site: id, videos, said })
@@ -83,7 +89,7 @@ pub fn speech_file(name: &str) -> String {
     format!("{SPEECH_FOLDER}{name}")
 }
 
-/// The key of a file of `aula mix`: the final sound `name` of a chapter, or the times `name` of a video by a voice.
+/// The key of the file `name` of `aula mix`.
 pub fn mix_file(name: &str) -> String {
     format!("{MIX_FOLDER}{name}")
 }

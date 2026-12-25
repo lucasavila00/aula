@@ -20,7 +20,8 @@ use crate::answer::Failure;
 pub enum Use {
     /// The refresh token of the issuer, in the row of its sign-in.
     Refresh,
-    /// The registration of an MCP client: its id.
+    /// The registration of an MCP client: its id. A client keeps it with no end, so from aula v1 the text of its
+    /// purpose never changes.
     Client,
     /// What a client asks for, in the consent page.
     Consent,

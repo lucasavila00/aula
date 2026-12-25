@@ -99,7 +99,7 @@ pub async fn build_page(
             ended_time: build.ended_at.as_deref().map(relative_time),
             errors: errors.map(ToOwned::to_owned),
             videos: links_of(server.videos(&project.address, Some(&build), Some(commit))?),
-            steps: result.as_ref().map(|result| result.steps.clone()).unwrap_or_default(),
+            steps: result.into_iter().flat_map(|result| result.steps).map(Into::into).collect(),
         },
     })
 }
