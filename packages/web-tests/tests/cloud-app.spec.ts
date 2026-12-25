@@ -271,7 +271,13 @@ test("a reload in the background that fails changes nothing on the page, and the
   page,
 }) => {
   const path = "/projects/demo-videos/drafts/building";
-  let check: BranchProps["check"] = { commit: branchChanges.commit, n: 1, state: "running", warningCount: 0 };
+  let check: BranchProps["check"] = {
+    commit: branchChanges.commit,
+    n: 1,
+    state: "running",
+    warningCount: 0,
+    errors: null,
+  };
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     { [path]: { component: "Branch", props: () => ({ ...branchChanges, check }) } },
