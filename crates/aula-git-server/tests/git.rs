@@ -37,6 +37,7 @@ fn main() -> ExitCode {
         ("only_one_branch_moves", only_one_branch_moves),
         ("a_draft_only_grows", a_draft_only_grows),
         ("the_committer_is_the_person", the_committer_is_the_person),
+        ("a_file_has_a_size_limit", a_file_has_a_size_limit),
         ("a_draft_is_a_commit", a_draft_is_a_commit),
         ("tokens", tokens),
         ("bad_urls", bad_urls),
@@ -487,6 +488,32 @@ fn the_committer_is_the_person() {
     let author = format!("Bob <{BOB}>");
     ana.git(&["commit", "-q", "--amend", "--no-edit", "--author", &author]);
     ana.git(&["push", "-q", "origin", "mail"]);
+}
+
+fn a_file_has_a_size_limit() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let file = "mídia/vídeo de abertura.mp4";
+    let commit = |size: u64| {
+        fs::create_dir_all(ana.0.join("mídia")).unwrap();
+        fs::File::create(ana.0.join(file)).unwrap().set_len(size).unwrap();
+        ana.git(&["add", "."]);
+        ana.git(&["commit", "-q", "-m", "a video"]);
+    };
+    let message = format!(
+        "`{file}` has 50.1 MB, and a file can have 50 MB at most: make it smaller, and take it out of each commit of this push."
+    );
+    ana.git(&["switch", "-q", "-c", "large"]);
+    commit(50_000_001);
+    site.refused(&ana, &["large"], &message);
+    // The history still has a file that a later commit deletes.
+    ana.git(&["rm", "-q", file]);
+    ana.git(&["commit", "-q", "-m", "no video"]);
+    site.refused(&ana, &["large"], &message);
+
+    ana.git(&["switch", "-q", "--orphan", "small"]);
+    commit(50_000_000);
+    ana.git(&["push", "-q", "origin", "small"]);
 }
 
 fn a_draft_is_a_commit() {
