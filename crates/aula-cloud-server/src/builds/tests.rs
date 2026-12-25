@@ -678,8 +678,8 @@ while (Date.now() < end);"#;
     let slot = install.server.slots.clone().acquire_owned().await.unwrap();
     install
         .sql(
-            r#"INSERT INTO builds (id, project, branch, "commit", n, state, created_at, queued_at)
-               VALUES ('older', 'other', 'draft', '0', 1, 'queued', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')"#,
+            r#"INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at, queued_at)
+               SELECT 'older', 'other', 'draft', '0', 1, 'queued', id, 'mcp', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z' FROM people LIMIT 1"#,
         )
         .await;
     let commit = install.push().await;

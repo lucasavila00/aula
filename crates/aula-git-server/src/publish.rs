@@ -124,11 +124,14 @@ impl Repositories {
         if refs.state(draft, commit) == DraftState::Closed {
             return Ok(false);
         }
-        let archive = format!("{ARCHIVE}{draft}/closed-{}", now()?);
-        if refs.has(&archive) {
-            // The draft was closed, pushed and closed again in one second.
-            return refused("the draft could not be closed: close it again");
+        // A draft that was closed, pushed and closed again in one second has a close with this second: an archive ref
+        // never moves, so the new one takes the next second.
+        let name = |second: u64| format!("{ARCHIVE}{draft}/closed-{second}");
+        let mut second = now()?;
+        while refs.has(&name(second)) {
+            second += 1;
         }
+        let archive = name(second);
         let moved = transaction(
             &git,
             &[format!("create {archive} {commit}"), format!("verify {BRANCH}{draft} {commit}")],
