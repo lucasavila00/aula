@@ -66,7 +66,7 @@ fn text_refused(back: String, text: String) -> Reply {
 
 /// The path and the query of the page `back` of the app.
 fn page_of(app: &WebApp, back: &str) -> Result<String, Reply> {
-    let root = &app.server.settings.app.root;
+    let root = &app.server.settings.app_url.root;
     let page = root.join(back).ok().filter(|page| page.origin() == root.origin());
     // A path of no page can be `//other.test/`, which a browser reads as another site.
     let page = page.filter(|page| is_page(page.path()));
@@ -396,7 +396,7 @@ pub async fn show_projects(
         return Ok(redirect(home()));
     }
     let page = home_page(&app.server, listed, body.cursor.as_deref()).await?;
-    let home = Request { url: app.server.settings.app.root.clone(), ..request };
+    let home = Request { url: app.server.settings.app_url.root.clone(), ..request };
     Ok(page_here(&home, &page, HeaderMap::new()))
 }
 

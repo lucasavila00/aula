@@ -12,8 +12,8 @@ Each install sets its limits in the required field `limits` of the settings file
 | --- | --- | --- |
 | `buildsPerPersonPerHour` | The git + build server | The builds that one person's pushes and retries start in one hour |
 | `buildsAtOnce` | The git + build server | The builds that run at once in the install; the others wait in the queue |
-| `tokensPerPersonPerHour` | The frontend server | The write tokens that `remote` gives one person in one hour |
-| `toolCallsPerPersonPerHour` | The frontend server | The MCP tool calls of one person in one hour |
+| `gitTokensPerPersonPerHour` | The frontend server | The write tokens that `remote` gives one person in one hour |
+| `mcpToolCallsPerPersonPerHour` | The frontend server | The MCP tool calls of one person in one hour |
 
 The git + build server writes its two limits in the row of the table [`s2s`](../contracts/stored-data.md#s2s) when it starts. The frontend server reads them there.
 

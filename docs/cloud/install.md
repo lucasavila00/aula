@@ -93,7 +93,7 @@ The issuer is only the sign-in. The web app and the MCP clients sign in with one
 
 | Setting of the client | Value |
 | --- | --- |
-| Its id | The setting `clientId` |
+| Its id | The setting `oidcClientId` |
 | Its secret | `OIDC_CLIENT_SECRET` |
 | Flow | The authorization code, with PKCE (`S256`) |
 | Redirect URI | `<app>/callback` |
@@ -113,7 +113,7 @@ These settings of the refresh token say when a person signs in again:
 
 After 90 days with no use of aula-cloud, a person signs in again, also when the refresh token still works.
 
-In Keycloak, make one client in the realm of `issuer`:
+In Keycloak, make one client in the realm of `oidcIssuerUrl`:
 
 | Setting | Value |
 | --- | --- |
@@ -145,31 +145,31 @@ These settings are in the two files, with the same values:
 
 | Setting | What it is |
 | --- | --- |
-| `app` | The URL of the app. The MCP server is at `<app>/mcp`. |
-| `language` | The language of the videos. It must be `en`: aula-cloud supports only English for now. |
-| `database` | The URL of the database in [Postgres](#postgres), with its user and no password, for example `postgres://aula@postgres/aula-cloud-054`. |
-| `s3.endpoint` | The URL of [the S3 server](#the-s3-bucket), for example `https://s3.eu-central-1.amazonaws.com`. |
+| `appUrl` | The URL of the app. The MCP server is at `<app>/mcp`. |
+| `videoLanguage` | The language of the videos. It must be `en`: aula-cloud supports only English for now. |
+| `databaseUrl` | The URL of the database in [Postgres](#postgres), with its user and no password, for example `postgres://aula@postgres/aula-cloud-054`. |
+| `s3.endpointUrl` | The URL of [the S3 server](#the-s3-bucket), for example `https://s3.eu-central-1.amazonaws.com`. |
 | `s3.region` | The region of the bucket. |
-| `s3.bucket` | The name of the bucket. |
+| `s3.bucketName` | The name of the bucket. |
 
 These are only in the file of the frontend server:
 
 | Setting | What it is |
 | --- | --- |
-| `issuer` | The URL of the OIDC issuer, as its discovery document gives it. |
-| `clientId` | The client of the app at the issuer. |
-| `gitBuild` | The URL of the git + build server, for example `http://aula-cloud-git-build:8080`. |
-| `limits.tokensPerPersonPerHour` | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |
-| `limits.toolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour. |
+| `oidcIssuerUrl` | The URL of the OIDC issuer, as its discovery document gives it. |
+| `oidcClientId` | The client of the app at the issuer. |
+| `gitBuildUrl` | The URL of the git + build server, for example `http://aula-cloud-git-build:8080`. |
+| `limits.gitTokensPerPersonPerHour` | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |
+| `limits.mcpToolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour. |
 
 These are only in the file of the git + build server:
 
 | Setting | What it is |
 | --- | --- |
-| `data` | The folder of the volume `data` in the container. Keep `/data`. |
-| `repositoriesFolderName` | The name of the folder of the git repositories in `data`, for example `repositories-054`. |
-| `builds` | The folder of the volume `builds` in the container. Keep `/builds`. |
-| `speech` | The URL of the speech server. |
+| `dataFolder` | The folder of the volume `data` in the container. Keep `/data`. |
+| `repositoriesFolderName` | The name of the folder of the git repositories in `dataFolder`, for example `repositories-054`. |
+| `buildsFolder` | The folder of the volume `builds` in the container. Keep `/builds`. |
+| `speechServerUrl` | The URL of the speech server. |
 | `limits.buildsPerPersonPerHour` | The builds that one person starts in one hour. A retry and a restart are builds too. |
 | `limits.buildsAtOnce` | The builds that run at the same time. The next build waits. |
 
@@ -194,7 +194,7 @@ The two servers know each other by a token in the database. They make it and rea
 
 The frontend server listens on one port, 8787, with HTTP. The proxy must:
 
-- send the requests of the host name of `app` to this port;
+- send the requests of the host name of `appUrl` to this port;
 - keep the `Host` header of the request;
 - accept large requests: a git push can have the pictures and the recordings of a video.
 
@@ -231,7 +231,7 @@ docker run --detach --name postgres --restart unless-stopped \
 
 - Its data is in the volume `aula-cloud-database`. Make [the backup](#make-a-backup) with `pg_dump`.
 - This Postgres has no TLS. Keep it in a private network.
-- You can use a Postgres 18 that you already have. The `sslmode` in the URL of the setting `database` decides the TLS, for example `postgres://aula@db.example.com/aula-cloud-054?sslmode=verify-full`.
+- You can use a Postgres 18 that you already have. The `sslmode` in the URL of the setting `databaseUrl` decides the TLS, for example `postgres://aula@db.example.com/aula-cloud-054?sslmode=verify-full`.
 - The user of the URL needs the right to make a database (`CREATEDB`) only when the database does not exist.
 
 ## The S3 bucket
@@ -245,7 +245,7 @@ docker run --detach --name s3 --restart unless-stopped \
   versity/versitygw:v1.12.0 -c "mkdir -p /data/aula-cloud && exec versitygw posix /data"
 ```
 
-- Its settings are `"endpoint": "http://s3:7070"`, `"region": "us-east-1"` and `"bucket": "aula-cloud"`.
+- Its settings are `"endpointUrl": "http://s3:7070"`, `"region": "us-east-1"` and `"bucketName": "aula-cloud"`.
 - The bucket must be there before the servers of aula-cloud start. The command above makes it.
 - Keep the bucket private. Only the servers of aula-cloud read it, and the frontend server checks who can watch.
 - The access key must be able to read and write the objects, and to list the bucket: with no `s3:ListBucket`, AWS answers 403 for an object that is not there.
@@ -262,7 +262,7 @@ docker run --detach --name phonon-native-en --restart unless-stopped \
 ```
 
 - When it starts for the first time, it downloads its voices (71 MB) into the volume. The volume needs no backup.
-- Set `speech` to its URL: `http://phonon-native-en:8080`. The container of the git + build server must reach this URL: `localhost` is the container itself.
+- Set `speechServerUrl` to its URL: `http://phonon-native-en:8080`. The container of the git + build server must reach this URL: `localhost` is the container itself.
 - It has no authentication. Keep it in a private network.
 
 The servers of aula-cloud start without a speech server. Then this is what works:
@@ -295,7 +295,7 @@ Only one git + build server can use the volumes. A second one on the same `data`
 | Kind | A `Deployment` | A `StatefulSet` |
 | `replicas` | `2` or more: the app then answers during a deploy | `1`: only one server can use the volumes |
 | Volumes | None | `/data` and `/builds`, with the access mode `ReadWriteOnce` |
-| `Service` | The port 8787, for the ingress | The port 8080, with no ingress. `gitBuild` has its URL. |
+| `Service` | The port 8787, for the ingress | The port 8080, with no ingress. `gitBuildUrl` has its URL. |
 | Settings file | A `ConfigMap` at `/etc/aula-cloud/aula-cloud-bff.jsonc` | A `ConfigMap` at `/etc/aula-cloud/aula-cloud-git-build.jsonc` |
 | Probes | `GET /health` on the port 8787 | `GET /health` on the port 8080 |
 

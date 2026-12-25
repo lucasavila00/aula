@@ -53,7 +53,7 @@ pub async fn videos(
             archived: project.archived,
         });
     }
-    let (bar, app) = (view.bar_of_home(), app.server.settings.app.url.clone());
+    let (bar, app) = (view.bar_of_home(), app.server.settings.app_url.url.clone());
     Ok(VideosProps { bar, head: head(&[]), app, connector: view.connector(), projects })
 }
 
@@ -114,7 +114,7 @@ pub async fn settings(
         bar: view.bar_of_project(&project),
         head: head(&["Settings", &project.name]),
         project: view.head_of(&project).await?,
-        app: app.server.settings.app.url.clone(),
+        app: app.server.settings.app_url.url.clone(),
     })
 }
 

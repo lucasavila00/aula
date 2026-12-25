@@ -22,9 +22,9 @@ pub fn key() -> Key {
 pub fn place(bucket: &str) -> Place {
     let endpoint = env::var(S3).unwrap_or_else(|_| COMPOSE.to_owned());
     Place {
-        endpoint: Url::parse(&endpoint).unwrap(),
+        endpoint_url: Url::parse(&endpoint).unwrap(),
         region: "us-east-1".to_owned(),
-        bucket: bucket.to_owned(),
+        bucket_name: bucket.to_owned(),
     }
 }
 

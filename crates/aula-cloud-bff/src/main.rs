@@ -23,7 +23,7 @@
 //! runs them.
 //!
 //! `example/aula-cloud-bff.jsonc` has each setting. aula-cloud supports only English for now: the server does
-//! not start with another `language`. `app` is the one origin of the install: the web app, the videos,
+//! not start with another `videoLanguage`. `appUrl` is the one origin of the install: the web app, the videos,
 //! MCP and git. A proxy in front of the server must keep the `Host` header.
 //!
 //! # The builds
@@ -150,7 +150,7 @@ async fn run() -> Result<(), Failure> {
     let web_app = WebApp::read(program.parent().ok_or("the program has no folder")?)?;
     let server = Server::open(settings, web_app).await?;
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;
-    println!("aula-cloud is ready at {}", server.settings.app.url);
+    println!("aula-cloud is ready at {}", server.settings.app_url.url);
     serve(&server, listener).await
 }
 

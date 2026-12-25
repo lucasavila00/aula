@@ -55,13 +55,13 @@ pub type Service = StreamableHttpService<Tools, NeverSessionManager>;
 
 /// The MCP server.
 pub fn service(server: Arc<Server>) -> Service {
-    let app = &server.settings.app.root;
+    let app = &server.settings.app_url.root;
     // `rmcp` lets an origin with no port match each port.
     let port = app.port_or_known_default().unwrap_or_default();
     let config = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
         .with_max_request_body_bytes(MCP.most())
-        .with_allowed_hosts([server.settings.app.host.clone()])
+        .with_allowed_hosts([server.settings.app_url.host.clone()])
         // A page of another site cannot call the tools: the MCP specification asks for this check.
         .with_allowed_origins([format!(
             "{}://{}:{port}",
@@ -224,8 +224,8 @@ impl ServerHandler for Tools {
         let settings = &self.server.settings;
         let instructions = include_str!("mcp/instructions.txt")
             .trim_end()
-            .replace("{app}", &settings.app.url)
-            .replace("{language}", &settings.language);
+            .replace("{app}", &settings.app_url.url)
+            .replace("{language}", &settings.video_language);
         ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_resources().build())
             .with_server_info(Implementation::new("aula-cloud", "1.0.0"))
             .with_instructions(instructions)
@@ -286,7 +286,7 @@ impl ServerHandler for Tools {
         }
         let Server { web_app, settings, .. } = &*self.server;
         // A card loads the player and the video from the app only.
-        let app = [&settings.app.url];
+        let app = [&settings.app_url.url];
         let csp = json!({ "resourceDomains": app, "connectDomains": app });
         let view = ResourceContents::text(&web_app.card, CARD_URI)
             .with_mime_type(CARD_TYPE)
@@ -425,7 +425,7 @@ impl Tools {
             description: &'a str,
             languages: [&'a str; 1],
         }
-        let language = &*self.server.settings.language;
+        let language = &*self.server.settings.video_language;
         let voices = catalog::cloud_voices(language).map(|voice| Offered {
             id: voice.id,
             name: voice.name,
@@ -918,7 +918,7 @@ impl Tools {
             )));
         }
         let token = server.git_token(&project, person.sign_in).await?;
-        let app = &server.settings.app.url;
+        let app = &server.settings.app_url.url;
         let url = remote(app, &project.address);
         let empty = server.drafts(&project.id).await?.is_empty();
         let git = GIT.href(&FilePath { path: String::new() });

@@ -101,26 +101,26 @@ configs:
   bff:
     content: |
       {
-        "app": "http://localhost:8787",
-        "issuer": "http://127.0.0.1:8082/realms/aula",
-        "clientId": "aula-cloud",
-        "language": "en",
-        "gitBuild": "http://127.0.0.1:8080",
-        "database": "postgres://aula@postgres/aula-cloud",
-        "s3": { "endpoint": "http://s3:7070", "region": "us-east-1", "bucket": "aula-cloud" },
-        "limits": { "tokensPerPersonPerHour": 30, "toolCallsPerPersonPerHour": 600 },
+        "appUrl": "http://localhost:8787",
+        "oidcIssuerUrl": "http://127.0.0.1:8082/realms/aula",
+        "oidcClientId": "aula-cloud",
+        "videoLanguage": "en",
+        "gitBuildUrl": "http://127.0.0.1:8080",
+        "databaseUrl": "postgres://aula@postgres/aula-cloud",
+        "s3": { "endpointUrl": "http://s3:7070", "region": "us-east-1", "bucketName": "aula-cloud" },
+        "limits": { "gitTokensPerPersonPerHour": 30, "mcpToolCallsPerPersonPerHour": 600 },
       }
   git-build:
     content: |
       {
-        "app": "http://localhost:8787",
-        "language": "en",
-        "database": "postgres://aula@postgres/aula-cloud",
-        "s3": { "endpoint": "http://s3:7070", "region": "us-east-1", "bucket": "aula-cloud" },
-        "data": "/data",
+        "appUrl": "http://localhost:8787",
+        "videoLanguage": "en",
+        "databaseUrl": "postgres://aula@postgres/aula-cloud",
+        "s3": { "endpointUrl": "http://s3:7070", "region": "us-east-1", "bucketName": "aula-cloud" },
+        "dataFolder": "/data",
         "repositoriesFolderName": "repositories",
-        "builds": "/builds",
-        "speech": "http://127.0.0.1:8081",
+        "buildsFolder": "/builds",
+        "speechServerUrl": "http://127.0.0.1:8081",
         "limits": { "buildsPerPersonPerHour": 30, "buildsAtOnce": 2 },
       }
 
