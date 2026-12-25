@@ -110,11 +110,11 @@ export const VIDEO_PROMPTS: readonly Prompt[] = [
 /** The prompt about an open comment: in the draft `branch`, or in a new draft when the page is not of a draft. */
 export const commentPrompt = (
   { address, branch }: { readonly address: string; readonly branch?: string | null | undefined },
-  { id, video, text, sentence }: Comment,
-  /** Whether the video still has the sentence of the comment. */
+  { id, video, text, paragraph }: Comment,
+  /** Whether the video still has the paragraph of the comment. */
   said: "in the video" | "gone",
 ): PromptText => {
-  const where = `on the sentence ${quoted(sentence)}${said === "gone" ? ", which the video does not have any more" : ""}`;
+  const where = `on the sentence ${quoted(paragraph)}${said === "gone" ? ", which the video does not have any more" : ""}`;
   const about = `The comment is ${quoted(text)}, ${where}.`;
   const project = `In the aula-cloud project with the address ${address}`;
   const list = "with the tool fixes. Keep the comments that the list already has.";

@@ -75,7 +75,7 @@ test("a video with no formula plays with no MathJax", async ({ page }) => {
   page.on("request", (request) => {
     requests.push(new URL(request.url()).pathname);
   });
-  // No video of its series has a formula, in a chapter or in a thumbnail.
+  // No video of its playlist has a formula, in a chapter or in a thumbnail.
   await page.goto("/counter/");
   await press(page.locator("main button.play"));
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });

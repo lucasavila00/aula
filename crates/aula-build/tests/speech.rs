@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use aula_build::{Disk, Limits, Program};
+use aula_build::{Disk, Limits, Module, Program};
 use support::host;
 
 /// The files in `folder`, by their name.
@@ -35,9 +35,9 @@ fn the_voice_speaks_as_in_node() {
         .expect("node is on PATH");
     assert!(made.success(), "speech-fixture.ts: {made}");
 
-    let modules: BTreeMap<String, String> = read_folder(&out.join("modules"))
+    let modules: BTreeMap<String, Module> = read_folder(&out.join("modules"))
         .into_iter()
-        .map(|(name, source)| (name, String::from_utf8(source).expect("a module in UTF-8")))
+        .map(|(name, source)| (name, String::from_utf8(source).expect("a module in UTF-8").into()))
         .collect();
     let program = Program {
         modules: &modules,

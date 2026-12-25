@@ -23,14 +23,14 @@ import {
 import {
   video,
   videoLongEmail,
-  videoLostSentence,
+  videoLostParagraph,
   videoManyClosed,
   videoManyComments,
   videoNoComment,
   videoOfDraft,
 } from "../happy-path/data.ts";
 import { modeOf } from "../happy-path/overview.tsx";
-import { nextSentence, openComment, VideoPage } from "../happy-path/video-page.tsx";
+import { nextParagraph, openComment, VideoPage } from "../happy-path/video-page.tsx";
 import { done, PageStory, storyCapabilities } from "./inertia.tsx";
 import { paintPlayer } from "./paint-player.ts";
 
@@ -74,12 +74,12 @@ export const ClosedCommentsOfDraft = withClosed(videoOfDraft);
 export const NoComment = withComments(videoNoComment);
 /** Twenty comments. */
 export const ManyComments = withComments(videoManyComments);
-/** A comment whose sentence is not in the video any more. */
-export const LostSentence = withComments(videoLostSentence);
-/** Two comments on one sentence, of a person with a long email. */
+/** A comment whose paragraph is not in the video any more. */
+export const LostParagraph = withComments(videoLostParagraph);
+/** Two comments on one paragraph, of a person with a long email. */
 export const LongEmail = withComments(videoLongEmail);
-/** After a click on a sentence far down in the list: the page is at the video, with the button that goes back. */
-export const WentToSentence = withComments(videoManyComments, {
+/** After a click on a paragraph far down in the list: the page is at the video, with the button that goes back. */
+export const WentToParagraph = withComments(videoManyComments, {
   play: async ({ canvasElement }) => {
     const button = within(canvasElement)
       .getAllByRole("button", { name: /^Go to / })
@@ -89,7 +89,7 @@ export const WentToSentence = withComments(videoManyComments, {
   },
 });
 /** The comments below the video of a draft: those on the draft, then those on the published video. The draft closes
- * the first one, changes the sentence of the second one, and keeps that of the third one. */
+ * the first one, changes the paragraph of the second one, and keeps that of the third one. */
 export const CommentsOfDraft = withComments(videoOfDraft);
 /** The dialog that closes a comment with an answer. */
 export const CloseCommentOpen = withComments(video, {
@@ -98,11 +98,11 @@ export const CloseCommentOpen = withComments(video, {
     if (button != null) await userEvent.click(button);
   },
 });
-/** The dialog **New comment** with a sentence of many lines. */
-export const NewCommentLongSentence = withComments(video, {
+/** The dialog **New comment** with a paragraph of many lines. */
+export const NewCommentLongParagraph = withComments(video, {
   play: async ({ canvasElement }) => {
     await openComment(canvasElement);
-    await nextSentence(4);
+    await nextParagraph(4);
   },
 });
 /** The dialog **New comment** after **Save** with no text. The server gives the error. */
@@ -118,7 +118,7 @@ export const NewCommentNoText = withComments(video, {
   ),
   play: async ({ canvasElement }) => {
     await openComment(canvasElement);
-    await nextSentence(1);
+    await nextParagraph(1);
     await userEvent.type(screen.getByRole("textbox", { name: "Comment" }), " ");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
   },

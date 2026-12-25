@@ -63,7 +63,7 @@ test("the data is parsed with `Parsers.PageData`: a missing or wrong-typed field
     `the page's data (#${PAGE_DATA_ID}): (list) expected string, received: undefined`,
   );
   expect(() => pageData(page(at, data(3, "en")))).toThrow(
-    `the page's data (#${PAGE_DATA_ID}): (live.weights) expected object, received: 3`,
+    `the page's data (#${PAGE_DATA_ID}): (live) Failed to decode one of (expected nullish value | expected object), received: 3`,
   );
   // The language of the repository is required declared data: null does not parse.
   expect(() => pageData(page(at, data(WEIGHTS, null)))).toThrow(
@@ -108,8 +108,10 @@ test("the data of the page of a host goes in the page, with its language", () =>
 
 test("the page of a host refuses the data of a page whose browser speaks, and that of a static host", () => {
   const host = { kind: "cloud", data: "aula-host.json", video: "intro" };
-  const live = { weights: WEIGHTS, voices: ["aula/george"] };
-  for (const other of [data(WEIGHTS, "en"), JSON.stringify({ list: "site-ab.json", language: "en", live, host })])
+  for (const other of [
+    data(WEIGHTS, "en"),
+    JSON.stringify({ list: "site-ab.json", language: "en", live: WEIGHTS, host }),
+  ])
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the parts of a document that the function uses
     expect(() => putPageData(emptyPage() as unknown as Document, other)).toThrow(
       "the data of the page is not of a page of a host",

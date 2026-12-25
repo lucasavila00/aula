@@ -365,7 +365,8 @@ fn print_errors(errors: &[BeffError]) -> String {
 
 /// The tags of the languages of the catalog, as Beff lists them in a hint: `"en", "pt-BR" or "es"`.
 fn tag_list() -> String {
-    let tags: Vec<String> = catalog::languages().iter().map(|row| quote(row.tag)).collect();
+    let tags: Vec<String> =
+        catalog::languages().iter().map(|row| quote(row.language.tag())).collect();
     if tags.len() < 2 {
         tags.join("")
     } else {
@@ -386,7 +387,8 @@ fn bad_aula_json(shown: &str, reason: &str) -> Diagnostic {
 
 /// The reason of an `aula.json` whose `language` is `given`, not a tag of the catalog.
 fn not_a_language(given: &str) -> String {
-    let tags: Vec<String> = catalog::languages().iter().map(|row| quote(row.tag)).collect();
+    let tags: Vec<String> =
+        catalog::languages().iter().map(|row| quote(row.language.tag())).collect();
     format!("(language) expected one of {}, received: {}", tags.join(", "), quote(given))
 }
 
@@ -429,7 +431,7 @@ pub fn read(shown: &str, text: Option<&str>) -> Result<AulaJsonFields, Diagnosti
     let Some(language_tag) = object.get("language").and_then(Value::as_str) else {
         return Err(bad_aula_json(shown, "invalid JSON"));
     };
-    let found = catalog::languages().iter().find(|row| row.tag == language_tag);
+    let found = catalog::languages().iter().find(|row| row.language.tag() == language_tag);
     let Some(language) = found.map(|row| row.language) else {
         return Err(bad_aula_json(shown, &not_a_language(language_tag)));
     };

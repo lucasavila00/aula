@@ -40,9 +40,9 @@ interface types {
   /// the words of its reading, else the written word.
   record say { place: location, text: string, spoken: string, plain: list<string> }
   /// A narration language (the registry of crates/aula-site): `en` (British and American
-  /// English), `pt-br` (Brazilian Portuguese) and `es` (Spanish). Every call that reads a `say`
+  /// English), `pt-BR` (Brazilian Portuguese) and `es` (Spanish). Every call that reads a `say`
   /// or a cue takes it.
-  enum narration-language { en, pt-br, es }
+  enum narration-language { en, pt-BR, es }
   /// One move: an open move (done false) or a move with a function (done true), after say number `say`.
   record move { place: location, note: string, timing: string, done: bool, say: u32 }
   /// What a prepared clip is: a video (with its sound), or a sound.
@@ -1559,13 +1559,13 @@ interface engine {
   sound-start: func(start: u32, sample-rate: f64, sound-rate: u32, speed: f64) -> u32;
 
   /// What a command runs on: `command` is its name (`check`, `preview`), `entry` the entry file of
-  /// the repository as the messages name it, `series` true when the repository lists a series, `only` the
+  /// the repository as the messages name it, `playlist` true when the repository lists a playlist, `only` the
   /// `--video <id>`, and `one` true when the command needs one video (every command but `check`
   /// of whole videos).
-  record video-run { command: string, entry: string, series: bool, only: option<string>, one: bool }
+  record video-run { command: string, entry: string, playlist: bool, only: option<string>, one: bool }
   /// The ids of the videos of a run, in the order of `videos`, the ids of the videos of the
   /// repository. With `only`, that video; with `one` and no `only`, the video of a repository that
-  /// is not a series. An id that is not there is an error with the ids.
+  /// is not a playlist. An id that is not there is an error with the ids.
   run-videos: func(run: video-run, videos: list<string>) -> result<list<string>, diagnostic>;
   /// One target of `timeline`: a chapter (0 the title card), the line of a paragraph in it, and
   /// the folder of its pictures (`<chapter>` or `<chapter>-L<line>`).
@@ -1963,7 +1963,7 @@ interface engine {
   resource check-run {
     /// A check of `videos` (the result of `run-videos`) with the repository `label`: their ids,
     /// in order. With `json`, each result is one JSON object; with
-    /// `warnings-are-errors`, each warning of the series checks becomes an error. With `site`,
+    /// `warnings-are-errors`, each warning of the playlist checks becomes an error. With `site`,
     /// these are the checks of a plain `aula build`: they print no `next:` line.
     constructor(label: string, videos: list<string>, json: bool, warnings-are-errors: bool, site: bool);
     /// True when the run found no error so far.
@@ -1974,8 +1974,8 @@ interface engine {
     checked: func(index: u32, v: checked-video) -> check-lines;
     /// A video whose check stopped with an error.
     failed: func(index: u32, findings: list<diagnostic>) -> check-lines;
-    /// The findings of the series checks.
-    series: func(name: string, findings: list<diagnostic>) -> check-lines;
+    /// The findings of the playlist checks.
+    playlist: func(name: string, findings: list<diagnostic>) -> check-lines;
     /// The whole report of the run, in the order of its videos, and whether the check passed.
     end: func() -> check-end;
   }
@@ -2011,7 +2011,7 @@ interface engine {
   record repository-video { id: string, module: repository-module, chapters: list<repository-module> }
   /// The repository, as a rule of the theme reads it. Each path is from the folder of `aula.json`.
   record repository-facts {
-    /// True when the entry is one video, and not a series or a library.
+    /// True when the entry is one video, and not a playlist or a library.
     single-video: bool,
     /// The entry module.
     entry: string,

@@ -6,7 +6,7 @@ import { BASE_PATH } from "../sites.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { playlistItems, views, waitForPage } from "../test.ts";
 
-// The URL of each video (#904), on the site of fixtures/series that `aula build --base` made,
+// The URL of each video (#904), on the site of fixtures/playlist that `aula build --base` made,
 // served under a base path (sites.ts). The site is one app (#1281): a click in the list puts the
 // URL and the title of the video in the page, back and forward move between the list and the
 // videos, and the view switch of a video opens its article and back — deep-links.spec.ts checks
@@ -23,25 +23,25 @@ test.beforeEach(async ({ page }) => {
 // The views of a video (#1260, #1261): the switch of a video whose theme turns its article off is
 // gone. The switch moves themselves are in deep-links.spec.ts.
 
-test("the root of a root series is the page of the series: no link up, its list, Play; the link up of a video goes back to it", async ({
+test("the root of a root playlist is the page of the playlist: no link up, its list, Play; the link up of a video goes back to it", async ({
   page,
 }) => {
   await page.goto("");
-  const series = page.locator(".playlist-page");
-  await expect(series.getByRole("heading", { level: 1 })).toHaveText("Series");
+  const playlist = page.locator(".playlist-page");
+  await expect(playlist.getByRole("heading", { level: 1 })).toHaveText("Playlist");
   await expect(page.locator("main")).toHaveAttribute("data-view", "list");
   await expect(page.locator("main > .player")).toBeHidden();
-  await expect(series.locator(".up-link")).toHaveCount(0);
-  await expect(series.locator(".counts")).toHaveText("2 videos · 2 chapters");
-  await expect(series.locator("ol.videos .item")).toHaveCount(2);
-  await expect(series.locator("ol.videos .item").nth(0)).toHaveAttribute("data-id", "start-here");
-  await expect(series.locator("ol.videos .item").nth(1)).toHaveAttribute("data-id", "next-steps");
-  await series.locator(".play-first").click();
+  await expect(playlist.locator(".up-link")).toHaveCount(0);
+  await expect(playlist.locator(".counts")).toHaveText("2 videos · 2 chapters");
+  await expect(playlist.locator("ol.videos .item")).toHaveCount(2);
+  await expect(playlist.locator("ol.videos .item").nth(0)).toHaveAttribute("data-id", "start-here");
+  await expect(playlist.locator("ol.videos .item").nth(1)).toHaveAttribute("data-id", "next-steps");
+  await playlist.locator(".play-first").click();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/`);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await page.locator(".up-link").click();
   await expect(page).toHaveURL((url) => url.pathname === BASE_PATH);
-  await expect(page.locator(".playlist-page h1")).toHaveText("Series");
+  await expect(page.locator(".playlist-page h1")).toHaveText("Playlist");
   await expect(page.locator("main")).toHaveAttribute("data-playback", "paused");
 });
 
@@ -56,7 +56,7 @@ test("the article, the slides and the Markdown have the link up to the page of t
     await page.goto(path);
     await views(page).getByRole("tab", { name: tab }).click();
     const up = page.locator(".side .up-link");
-    await expect(up, tab).toHaveText("Series");
+    await expect(up, tab).toHaveText("Playlist");
     await expect(page.getByRole("list", { name: "Videos" }), tab).toHaveCount(0);
     await up.click();
     await expect(page).toHaveURL((url) => url.pathname === BASE_PATH);

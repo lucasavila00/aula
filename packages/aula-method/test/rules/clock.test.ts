@@ -196,7 +196,7 @@ async function longParagraphCodes(language: NarrationLanguage): Promise<string[]
 test("the language of the repository gives the long-paragraph limit: 42 words is long for pt-BR and es, not for en", async () => {
   await using _run = await videoRun(await pageEngine());
   expect(await longParagraphCodes("en")).toEqual([]);
-  expect(await longParagraphCodes("pt-br")).toEqual(["long-paragraph"]);
+  expect(await longParagraphCodes("pt-BR")).toEqual(["long-paragraph"]);
   expect(await longParagraphCodes("es")).toEqual(["long-paragraph"]);
 });
 

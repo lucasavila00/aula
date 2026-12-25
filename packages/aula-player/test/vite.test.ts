@@ -39,7 +39,6 @@ test("the files that only a dynamic page loads: no other chunk has one as a stat
     "aula-npm/assets/load.js",
     "aula-npm/assets/pool-worker.js",
     "aula-npm/assets/render-task.js",
-    "aula-npm/assets/run-engine.js",
     "aula-npm/assets/sentence-task.js",
     "aula-npm/assets/src.js",
     "aula-npm/assets/tex-mathjax.js",

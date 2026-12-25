@@ -8,7 +8,7 @@
 //! A person gets the page of the app, with the comments. A stranger gets a page with its own data type, which has only
 //! what anyone can see.
 //!
-//! `?at=<chapter id>.<number>` is the sentence where the video starts, and `?at=<chapter id>` is the start of the
+//! `?at=<chapter id>.<number>` is the paragraph where the video starts, and `?at=<chapter id>` is the start of the
 //! chapter (ADR 57). The page of a person gives the place to the frame. No page of a stranger has such a link.
 
 use std::collections::HashMap;
@@ -29,7 +29,7 @@ use super::playlist::{bar_of, playlist_of, shown_build};
 use super::view::{Passed, View, bar_of_stranger, head, missing};
 use super::{Visitor, WebApp};
 use crate::answer::Failure;
-use crate::comments::{ClosedOf, ClosedPage, DraftSaid, sentences_of};
+use crate::comments::{ClosedOf, ClosedPage, DraftSaid, paragraphs_of};
 use crate::embed::code;
 use crate::levels::Reader;
 use crate::server::Server;
@@ -185,9 +185,9 @@ async fn page_of_stranger(
     let (mut playlist, mut next) = (None, None);
     if visibility == Visibility::PublicListed
         && let Some(site) = server.site(&site).await?
-        && let Some((shown, series)) = playlist_of(&site.site, &address, None, &video.id)
+        && let Some((shown, of)) = playlist_of(&site.site, &address, None, &video.id)
     {
-        let after = series.videos.get(shown.position).and_then(|id| site.video(id));
+        let after = of.videos.get(shown.position).and_then(|id| site.video(id));
         if let Some(after) = after {
             let link = server.links_of(&project).await?.href(&after.id)?;
             next = Some(NextVideo { title: after.title.clone(), link });
@@ -265,7 +265,7 @@ pub async fn video_page(
         frame: format!("{}{}{start}", server.settings.app_url.url, SITE_FILE.href(&page)),
         playlist: playlist.map(|(playlist, _)| playlist),
         share,
-        sentences: sentences_of(spoken),
+        paragraphs: paragraphs_of(spoken),
         comments,
         draft_comments,
         closed,
@@ -302,5 +302,5 @@ fn start_of(video: &SnapshotVideo, at: &str) -> Option<String> {
     let chapter = video.chapters.iter().position(|chapter| chapter.id == id)? + 1;
     let Some(number) = number else { return Some(format!("?chapterNumber={chapter}")) };
     let number = number.parse().ok()?;
-    paragraph_at(video, id, number).map(|_| format!("?chapterNumber={chapter}&sentence={number}"))
+    paragraph_at(video, id, number).map(|_| format!("?chapterNumber={chapter}&paragraph={number}"))
 }

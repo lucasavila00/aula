@@ -1,5 +1,5 @@
-// The theme (#1157): the house style of a video, all that a kit exports and a series shares. The
-// complete default theme (`m.theme`), the part that a kit, a series and a video give
+// The theme (#1157): the house style of a video, all that a kit exports and a playlist shares. The
+// complete default theme (`m.theme`), the part that a kit, a playlist and a video give
 // (`m.ThemePart`), the one rule that lays the parts over each other (`m.mergeTheme`), and the
 // check of a part.
 import { runDefaultVoice } from "./run-engine.ts";
@@ -27,7 +27,7 @@ export type Track = (typeof TRACKS)[number];
 
 /** The house style of a video: what the engine draws (`picture`), what the narrator speaks
  * (`narration`), and the captions of the player (`captions`). `m.theme` is
- * the complete default; a kit, a series and a video each give a part (`ThemePart`). The card reads
+ * the complete default; a kit, a playlist and a video each give a part (`ThemePart`). The card reads
  * the complete theme of the video (`Heading.theme`). The theme
  * does not change the page around the picture. */
 /** The captions group of a theme: the defaults of the captions of the player. */
@@ -105,7 +105,7 @@ export interface Theme {
      * bottom edge, and `aula check` warns at content in it (`notice-overlap`). A non-commercial
      * voice puts its notice before this one when it speaks the video (`run-notice`); `false`
      * removes only the notice of the video. The pages of the video show the notice too. In the
-     * part of a video, `false` removes the notice of its series. */
+     * part of a video, `false` removes the notice of its playlist. */
     notice: Notice;
   };
   /** What the narrator speaks. The same in the player and in the export. */
@@ -147,7 +147,7 @@ export interface Theme {
 export type ThemeGroup = Exclude<keyof Theme, "rules">;
 
 /** A part of a theme: each group and each field is optional. A
- * kit exports one, and a series and a video give one (`AulaSeries({ theme })`,
+ * kit exports one, and a playlist and a video give one (`AulaPlaylist({ theme })`,
  * `AulaVideo({ theme })`). */
 export type ThemePart = {
   readonly rules?:
@@ -299,7 +299,7 @@ const pause: FieldCheck = (at, value, call) => {
       severity: "error",
       code: "pause-invalid",
       message: `${at} must be a number of seconds, 0 or more; it is ${typeof value === "number" ? String(value) : JSON.stringify(value)}`,
-      hint: "give a number such as 1.5, or leave it out for the value of the series or the default",
+      hint: "give a number such as 1.5, or leave it out for the value of the playlist or the default",
       stack: [],
       related: [],
     },
@@ -560,7 +560,7 @@ function addFonts(earlier: readonly FontFile[] | undefined | null, later: readon
  * reading, and for one rule id the parts are applied in order. A later rule replaces the rule and
  * its settings. A later setting changes the severity and lays its options over the options before
  * them and the defaults of the rule. The rules stay in the order in which their ids first appear.
- * With `m.theme` first, the result is a complete theme. A video with a kit and no series:
+ * With `m.theme` first, the result is a complete theme. A video with a kit and no playlist:
  * `theme: m.mergeTheme(kit.theme, { narration: { narrator: "phonon/maeve" } })`. */
 export function mergeTheme(base: Theme, ...parts: readonly ThemePart[]): Theme;
 export function mergeTheme(...parts: readonly ThemePart[]): ThemePart;

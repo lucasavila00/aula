@@ -9,5 +9,5 @@ import { teamOnboarding } from "./team-onboarding.ts";
 export default AulaLibrary({
   id: "storybook",
   title: "Storybook",
-  series: [...explainerVideos, teamOnboarding],
+  playlists: [...explainerVideos, teamOnboarding],
 });

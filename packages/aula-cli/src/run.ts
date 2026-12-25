@@ -31,7 +31,7 @@ export function repositoryOf(cwd: string, args: Args): string {
 
 /** The options of `check`: the repository (absolute), the chapter numbers (only when the repository gives one
  * video, or with `--video`), `--json`,
- * `--video <id>` (the one video of a series that it checks) and `--snapshot <file>`.
+ * `--video <id>` (the one video of a playlist that it checks) and `--snapshot <file>`.
  * `check` times the cues with the durations of the live voice (#1384). */
 export function checkOptions(
   cwd: string,

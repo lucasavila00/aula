@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use aula_build::{Files, Limits, Program, RunError};
+use aula_build::{Files, Limits, Module, Program, RunError};
 
 use crate::support::{Output, host};
 
@@ -28,10 +28,10 @@ pub fn run_with_ffmpeg(
     limits: Limits,
     files: impl Files + 'static,
 ) -> Result<(i32, Output), RunError> {
-    let modules: BTreeMap<String, String> = more
+    let modules: BTreeMap<String, Module> = more
         .iter()
         .chain(&[("main.js", main)])
-        .map(|(name, source)| ((*name).to_owned(), (*source).to_owned()))
+        .map(|(name, source)| ((*name).to_owned(), (*source).to_owned().into()))
         .collect();
     let program = Program { modules: &modules, entry: "main.js", limits };
     let (mut host, output) = host(files);

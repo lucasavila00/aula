@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 
 import {
   AulaChapter,
-  AulaSeries,
+  AulaPlaylist,
   AulaVideo,
   checkChapter,
   m,
@@ -89,7 +89,7 @@ function stages<T>(project: ResolvedVideo, index: number, read: (stage: Stage) =
   return seen;
 }
 
-test("a notice is a text, { text } or false; a video takes the notice of its series, and false removes it", async () => {
+test("a notice is a text, { text } or false; a video takes the notice of its playlist, and false removes it", async () => {
   await using _run = await videoRun(await pageEngine());
   expect(noticeText(m.theme.picture.notice)).toBeUndefined();
   const chapters: Lazy<AulaChapter>[] = [];
@@ -116,13 +116,13 @@ test("a notice is a text, { text } or false; a video takes the notice of its ser
     theme: { picture: { notice: false } },
     chapters,
   });
-  const series = AulaSeries({
+  const playlist = AulaPlaylist({
     id: "course",
     title: "Course",
     theme: { picture: { notice: NOTICE } },
     videos: [plain, own, open],
   });
-  expect(resolveVideos(series, EN).videos.map((each) => noticeText(each.theme.picture.notice))).toEqual([
+  expect(resolveVideos(playlist, EN).videos.map((each) => noticeText(each.theme.picture.notice))).toEqual([
     NOTICE,
     "Draft",
     undefined,

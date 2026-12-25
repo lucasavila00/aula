@@ -1,5 +1,5 @@
 // The videos of a tree of files, as the web app runs them: the entry module of its repository, a video
-// (`AulaVideo`) or a series (`AulaSeries`), in the order of `videos`. Each load imports the built
+// (`AulaVideo`) or a playlist (`AulaPlaylist`), in the order of `videos`. Each load imports the built
 // bundle with the caller's `LoadFile`, and runs the chapters on the engine with the same functions as the CLI.
 
 import { printErrors } from "@beff/client";
@@ -56,8 +56,8 @@ export interface LocalVideo {
   file: string;
   /** The place of its `AulaVideo` call. */
   place: Location;
-  /** The id of its series (`ResolvedVideo.series`). */
-  series: string;
+  /** The id of its playlist (`ResolvedVideo.playlist`). */
+  playlist: string;
   title: string;
   /** The music of `AulaVideo({ music })`: false, or the seed of its bed and the track of its
    * theme (`theme.music.track`, #1379), fixed for the build. */
@@ -138,14 +138,14 @@ export const bundledRepositoryHost = (frames: Host["frames"], media?: Host["medi
 });
 
 /** The videos of a repository, in order, with their chapters not loaded (`loadProject`), and what
- * its root gives the site: its kind, its title, its description and its series (`ResolvedRoot` of
+ * its root gives the site: its kind, its title, its description and its playlists (`ResolvedRoot` of
  * `@beff/aula`). */
 export interface LoadedRepository {
   root: Engine.ResolvedRoot["kind"];
   title: string;
   description: string | null | undefined;
-  /** The series, in order: each with the ids of its videos. */
-  series: readonly Engine.ResolvedSeries[];
+  /** The playlists, in order: each with the ids of its videos. */
+  playlists: readonly Engine.ResolvedPlaylist[];
   videos: Engine.LazyVideo[];
 }
 
@@ -271,14 +271,14 @@ export async function entryVideos(
   const declared = declaredModulesOf(loaded.right.exports);
   const at = host.name(declared.entryPath) ?? declared.entryPath;
   const shownFile = host.name(declared.file) ?? declared.file;
-  if (!Engine.isAulaVideo(exported) && !Engine.isAulaSeries(exported) && !Engine.isAulaLibrary(exported)) {
+  if (!Engine.isAulaVideo(exported) && !Engine.isAulaPlaylist(exported) && !Engine.isAulaLibrary(exported)) {
     return {
       _tag: "Left",
       left: [
         error(
           exported == null
             ? `${at} has no default export: ${shownFile} declares it as the entry`
-            : `the default export of ${at} is not an AulaVideo, an AulaSeries or an AulaLibrary, as ${shownFile} declares it as entry`,
+            : `the default export of ${at} is not an AulaVideo, an AulaPlaylist or an AulaLibrary, as ${shownFile} declares it as entry`,
           { code: "not-entry", location: { file: at, line: 1, col: 0 }, hint: ENTRY_HINT },
         ),
       ],
@@ -302,7 +302,7 @@ export async function entryVideos(
       root: tree.kind,
       title: tree.title,
       description: tree.description,
-      series: tree.series,
+      playlists: tree.playlists,
       videos: tree.videos,
     },
   };
@@ -412,7 +412,7 @@ export function localProject(
     id: definition.id,
     file: place.file,
     place: { file: place.file, line: place.line, col: place.col },
-    series: definition.series,
+    playlist: definition.playlist,
     title: definition.title,
     music: definition.music,
     narrator: definition.theme.narration.narrator,

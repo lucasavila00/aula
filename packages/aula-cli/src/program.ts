@@ -251,7 +251,7 @@ export async function runCommand(
     const options = diffOptions(cwd, args);
     return (await diffSnapshots(capabilities, options.base, options.head)) ? 0 : 1;
   }
-  // The commands of one video: the video of the repository, or `--video <id>` of its series.
+  // The commands of one video: the video of the repository, or `--video <id>` of its playlist.
   const repository = repositoryOf(cwd, args);
   const videoArg = args.values.get("--video");
   const found = await withRepository(

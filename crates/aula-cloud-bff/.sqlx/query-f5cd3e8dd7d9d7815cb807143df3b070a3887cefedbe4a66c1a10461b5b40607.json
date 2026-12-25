@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, video, chapter, number, sentence, text,\n                 (SELECT email FROM people WHERE people.id = created_by) AS \"person!\",\n                 platform, created_at, closed_at AS \"closed_at!\", closed_in, closed_text,\n                 (SELECT number FROM versions WHERE versions.project = comments.project\n                   AND versions.\"commit\" = closed_in) AS version,\n                 (SELECT email FROM people WHERE people.id = closed_by) AS closed_by\n               FROM comments\n               WHERE project = $1 AND closed_at IS NOT NULL AND archived_at IS NULL\n               ORDER BY closed_at DESC, id",
+  "query": "SELECT id, video, chapter, number, paragraph, text,\n                 (SELECT email FROM people WHERE people.id = created_by) AS \"person!\",\n                 platform, created_at, closed_at AS \"closed_at!\", closed_in, closed_text,\n                 (SELECT number FROM versions WHERE versions.project = comments.project\n                   AND versions.\"commit\" = closed_in) AS version,\n                 (SELECT email FROM people WHERE people.id = closed_by) AS closed_by\n               FROM comments\n               WHERE project = $1 AND closed_at IS NOT NULL AND archived_at IS NULL\n               ORDER BY closed_at DESC, id",
   "describe": {
     "columns": [
       {
@@ -49,12 +49,12 @@
       },
       {
         "ordinal": 4,
-        "name": "sentence",
+        "name": "paragraph",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "comments",
-            "name": "sentence"
+            "name": "paragraph"
           }
         }
       },
@@ -165,5 +165,5 @@
       null
     ]
   },
-  "hash": "b31da5bf409fefc16d91f454c26ac46f2e0c8d116c29fcc15fe0bc9efdac3941"
+  "hash": "f5cd3e8dd7d9d7815cb807143df3b070a3887cefedbe4a66c1a10461b5b40607"
 }

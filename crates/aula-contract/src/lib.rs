@@ -163,8 +163,8 @@ pub struct VideoMix {
 pub struct Starts {
     /// The start of each chapter. The title card is before the first one.
     pub chapters: Vec<f64>,
-    /// For each chapter: the start of each sentence.
-    pub sentences: Vec<Vec<f64>>,
+    /// For each chapter: the start of each paragraph.
+    pub paragraphs: Vec<Vec<f64>>,
     /// The length of the video.
     pub end: f64,
 }
@@ -202,7 +202,7 @@ pub struct SavedScene {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct VideoTimes {
     /// The narration language.
-    pub language: SpeechLanguage,
+    pub language: NarrationLanguage,
     /// The notice of the video.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
@@ -398,7 +398,7 @@ pub struct BuildBuilt {
     /// Each video, in the order of the site. A host refuses a build with no video.
     pub videos: Vec<BuildVideo>,
     /// The narration language of the repository.
-    pub language: SpeechLanguage,
+    pub language: NarrationLanguage,
     /// The cache number of each prebuilt voice, by its id.
     pub cache_numbers: BTreeMap<String, u32>,
     /// The cues of each video, in the order of the video.
@@ -501,8 +501,8 @@ impl fmt::Display for Finding {
 pub struct BuildSite {
     /// What the root of the site is.
     pub root: BuildRoot,
-    /// Each series, in order.
-    pub series: Vec<BuildSeries>,
+    /// Each playlist, in order.
+    pub playlists: Vec<BuildPlaylist>,
 }
 
 /// What the root of a site is.
@@ -511,15 +511,15 @@ pub struct BuildSite {
 pub enum BuildRoot {
     /// One video.
     Video,
-    /// One series.
-    Series,
-    /// More series.
+    /// One playlist.
+    Playlist,
+    /// More playlists.
     Library,
 }
 
-/// A series of a site.
+/// A playlist of a site.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
-pub struct BuildSeries {
+pub struct BuildPlaylist {
     /// Its id.
     pub id: String,
     /// Its title.
@@ -581,7 +581,7 @@ pub struct SpeechKey {
     /// The cache number of the voice: `cacheNumbers` of the metadata.
     pub cache: u32,
     /// `language` of the metadata.
-    pub language: SpeechLanguage,
+    pub language: NarrationLanguage,
     /// The sentence.
     pub sentence: SpokenSentence,
     /// The id of the voice.
@@ -607,7 +607,7 @@ pub fn speech_hash(key: &SpeechKey) -> String {
 impl MissingSpeech {
     /// `sentence` in `language` by `voice`. None when `cache_numbers` has no number of the voice.
     fn of(
-        language: SpeechLanguage,
+        language: NarrationLanguage,
         cache_numbers: &BTreeMap<String, u32>,
         voice: &str,
         sentence: &SpokenSentence,
@@ -633,7 +633,7 @@ impl MissingSpeech {
 ///
 /// A cue is of a video that is not there, or a voice has no cache number.
 pub fn site_speech<'a>(
-    language: SpeechLanguage,
+    language: NarrationLanguage,
     cache_numbers: &BTreeMap<String, u32>,
     prebuilt_voices: &BTreeMap<&str, &[String]>,
     cues: impl IntoIterator<Item = (&'a str, &'a [SpokenSentence])>,
@@ -654,16 +654,29 @@ pub fn site_speech<'a>(
     Ok(speech)
 }
 
-/// The language of speech.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "kebab-case")]
-pub enum SpeechLanguage {
-    /// English.
+/// The language of a narration: the required `language` of the `aula.json` of a repository. The JSON has its tag
+/// (BCP 47).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum NarrationLanguage {
+    /// English: British and American English.
     En,
+    /// Brazilian Portuguese.
+    #[serde(rename = "pt-BR")]
+    PtBr,
     /// Spanish.
     Es,
-    /// Brazilian Portuguese.
-    PtBr,
+}
+
+impl NarrationLanguage {
+    /// Its tag, as the JSON has it: `en`, `pt-BR` or `es`.
+    pub const fn tag(self) -> &'static str {
+        match self {
+            Self::En => "en",
+            Self::PtBr => "pt-BR",
+            Self::Es => "es",
+        }
+    }
 }
 
 /// A sentence to speak.
@@ -857,14 +870,14 @@ pub enum PlayerMessage {
     },
     /// A person pressed the comment button. The player stopped and left full screen.
     AulaComment {
-        /// The sentence of the position: the last one that starts at or before it. Before the first sentence of the
+        /// The paragraph of the position: the last one that starts at or before it. Before the first paragraph of the
         /// video, it is the first one.
-        at: Sentence,
+        at: Paragraph,
     },
     /// The video paused. Only the lite player sends it.
     AulaPaused {
-        /// The sentence of the position, as in `AulaComment`.
-        at: Sentence,
+        /// The paragraph of the position, as in `AulaComment`.
+        at: Paragraph,
     },
     /// The player has this voice now. It sends this when a video opens, and when the person changes the voice.
     AulaNarrator {
@@ -873,11 +886,11 @@ pub enum PlayerMessage {
     },
 }
 
-/// The place of a sentence in a video. A sentence is a paragraph of narration.
+/// The place of a paragraph of narration in a video.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct Sentence {
-    /// The number of its chapter. The first is 1: the title card is 0, and it has no sentence.
+pub struct Paragraph {
+    /// The number of its chapter. The first is 1: the title card is 0, and it has no paragraph.
     pub chapter_number: u32,
     /// Its number in the chapter. The first is 1.
     pub number: u32,
@@ -905,10 +918,10 @@ pub enum PageMessage {
         /// The mode of the page.
         mode: PageMode,
     },
-    /// Move to the start of a sentence. The player does not start and does not stop.
+    /// Move to the start of a paragraph. The player does not start and does not stop.
     AulaGo {
-        /// The sentence.
-        at: Sentence,
+        /// The paragraph.
+        at: Paragraph,
     },
 }
 

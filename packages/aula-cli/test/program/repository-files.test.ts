@@ -36,10 +36,10 @@ test(
     await using written = await writtenRepository({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
-      "index.ts": `import { AulaSeries } from "@beff/aula";
+      "index.ts": `import { AulaPlaylist } from "@beff/aula";
 import one from "./one/index.ts";
 export { default as two } from "../two/index.ts";
-export default AulaSeries({ id: "all", title: "All", videos: [one] });
+export default AulaPlaylist({ id: "all", title: "All", videos: [one] });
 `,
       "one/index.ts": VIDEO.replace("./chapter.ts", "../../../three/chapter.ts"),
       "one/thumbnail.ts": `import photo from "../../pictures/photo.svg";
@@ -146,10 +146,10 @@ test(
     await using written = await writtenRepository({
       "aula.json": aulaJson({}),
       "theme.ts": 'export { method as default } from "@beff/aula-method";\n',
-      "index.ts": `import { AulaSeries } from "@beff/aula";
+      "index.ts": `import { AulaPlaylist } from "@beff/aula";
 import one from "some-videos/one";
 import two from "./two/index.ts";
-export default AulaSeries({ id: "all", title: "All", videos: [one, two] });
+export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
 `,
       "two/index.ts": videoModule("two", { head: "", fields: "", chapters: '() => import("./chapter.ts")' }),
       "two/chapter.ts": chapter('import { size } from "../shared/size.ts";', "m.Square({ sideLength: size })"),

@@ -46,7 +46,6 @@ test("every registered catalog covers the English keys, with the same placeholde
 test("the resolver: exact tag, then base subtag, then English; unknown languages get English", () => {
   expect(uiStrings("pt-BR").language).toBe("pt-BR");
   expect(uiStrings("pt-BR").splash.loadingAula).toBe("Carregando o aula…");
-  expect(uiStrings("pt-br").language).toBe("pt-BR");
   expect(uiStrings("en-US").language).toBe("en");
   expect(uiStrings("es").language).toBe("es");
   expect(uiStrings("es").splash.loadingAula).toBe("Cargando aula…");

@@ -26,7 +26,7 @@ export interface HostPaths {
 /** The list of the host and the page (`player` is the folder of a player). */
 export async function hostPage(player: string, paths: HostPaths): Promise<{ list: SiteList; html: string }> {
   const { list } = fixtureSiteList();
-  for (const video of list.series.flatMap((series) => series.videos))
+  for (const video of list.playlists.flatMap((playlist) => playlist.videos))
     video.bundle = paths.bundles[video.id] ?? "/nowhere/";
   for (const file of list.hosted) file.url = `${paths.hosted}${file.url.replace(/^aula-cdn\//, "")}`;
   // The weight file of the site of the fixtures.

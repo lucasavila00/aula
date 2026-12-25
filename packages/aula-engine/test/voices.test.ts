@@ -13,15 +13,11 @@ test("the catalog has the languages, the voices and the shared numbers", { timeo
   const bag = { assets: countingAssets(), runStorage };
   const catalog = await getCatalogMemoized(bag);
   expect(await getCatalogMemoized(bag)).toBe(catalog);
-  expect(catalog.languages.map((row) => [row.language, row.tag])).toEqual([
-    ["en", "en"],
-    ["pt-br", "pt-BR"],
-    ["es", "es"],
-  ]);
+  expect(catalog.languages.map((row) => row.language)).toEqual(["en", "pt-BR", "es"]);
   expect(catalogLanguage(catalog, "es").locales).toEqual(["es-419"]);
   expect(catalog.voices[0]?.id).toBe("aula/george");
   expect(catalog.languages.map((row) => row.defaultVoice)).toEqual(["aula/george", "aula/dora-pt", "aula/dora-es"]);
-  expect(getEngine(bag).site.defaultVoice("pt-br")).toBe("aula/dora-pt");
+  expect(getEngine(bag).site.defaultVoice("pt-BR")).toBe("aula/dora-pt");
   expect(catalog.voices.map((voice) => voice.id)).toContain("phonon/hugh");
   expect({
     rate: catalog.sampleRate,
@@ -45,7 +41,7 @@ test("the files of the live voice of a language", { timeout: 30_000 }, async () 
   const catalog = await getCatalogMemoized(bag);
   const { site } = getEngine(bag);
   expect(site.voiceFiles("en")).toEqual(catalogVoice(catalog, "aula/george").files);
-  const portuguese = site.voiceFiles("pt-br");
+  const portuguese = site.voiceFiles("pt-BR");
   expect(portuguese).toEqual(catalogVoice(catalog, "aula/dora-pt").files);
   expect(portuguese.map((file) => [file.host, file.name])).toEqual([
     [

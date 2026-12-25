@@ -208,7 +208,7 @@ async function servedNames(root: string, video: string, init: RequestInit): Prom
   const data = (await read(page)).toString("utf8");
   const list = /"list":"([^"]+)"/.exec(data)?.[1] ?? "";
   const siteList: SiteList = JSON.parse((await read(list)).toString("utf8"));
-  for (const { bundle } of siteList.series.flatMap((series) => series.videos))
+  for (const { bundle } of siteList.playlists.flatMap((playlist) => playlist.videos))
     for (const view of VIEWS) await read(`${bundle}${view.path}`);
   const files = new Map<string, Buffer>();
   // The player is at `/aula-npm/` of the app.
@@ -288,13 +288,13 @@ const retryCall = { jsonrpc: "2.0", id: 404, method: "tools/call", params: { nam
 for (const target of [intruder["parent"], intruder["parent"]?.parent, intruder["top"]]) target?.postMessage?.(retryCall, "*");
 `;
 
-/** The entry of the repository "finance": a series of two videos. */
+/** The entry of the repository "finance": a playlist of two videos. */
 const FINANCE = [
-  'import { AulaSeries } from "@beff/aula";',
+  'import { AulaPlaylist } from "@beff/aula";',
   'import twoColumns from "./two-columns/index.ts";',
   'import twoColumnsShort from "./two-columns-short/index.ts";',
   "",
-  'export default AulaSeries({ id: "finance", title: "Finance", description: "Two videos.", videos: [twoColumns, twoColumnsShort] });',
+  'export default AulaPlaylist({ id: "finance", title: "Finance", description: "Two videos.", videos: [twoColumns, twoColumnsShort] });',
   "",
 ].join("\n");
 
@@ -329,7 +329,7 @@ function weightsOfFixtures(): { url: string; sha256: string; name: string } {
   const data: unknown = JSON.parse(
     /<script id="aula-page" type="application\/json">(.*?)<\/script>/.exec(html)?.[1] ?? "{}",
   );
-  const weights: unknown = Reflect.get(Object(Reflect.get(Object(data), "live")), "weights");
+  const weights: unknown = Reflect.get(Object(data), "live");
   const field = (key: string) => String(Reflect.get(Object(weights), key));
   return { url: `${field("host")}${field("name")}`, sha256: field("sha256"), name: field("name") };
 }
@@ -1512,13 +1512,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // A change of the narrator does not load the player again.
     await expect(full.locator("html")).toHaveAttribute("data-mark", "the first load");
     // The time of a comment is that of the voice, and a click on it moves the player to that time (ADR 57).
-    const data: { props: Pick<VideoProps, "sentences" | "video"> } = JSON.parse(
+    const data: { props: Pick<VideoProps, "paragraphs" | "video"> } = JSON.parse(
       (await page.locator('script[data-page="app"]').textContent()) ?? "null",
     );
-    const { sentences, video } = data.props;
-    const last = sentences.at(-1);
-    if (last == null || sentences.length < 2) throw new Error("the video has no second sentence");
-    await local.run(`INSERT INTO comments (id, project, video, chapter, number, sentence, "commit", text, created_by, platform, created_at)
+    const { paragraphs, video } = data.props;
+    const last = paragraphs.at(-1);
+    if (last == null || paragraphs.length < 2) throw new Error("the video has no second paragraph");
+    await local.run(`INSERT INTO comments (id, project, video, chapter, number, paragraph, "commit", text, created_by, platform, created_at)
        VALUES ('voices', '${financeId}', '${video}', '${last.chapter}', ${String(last.number)}, '${last.text.replaceAll("'", "''")}', '${base}', 'Voices', (SELECT id FROM people WHERE email = 'alice@example.com'), 'web', '2026-01-01T00:00:00Z')`);
     await page.reload();
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
@@ -1743,9 +1743,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("heading", { level: 1, name: "your first week", exact: true })).toBeVisible();
     await local.run("DROP FUNCTION broken CASCADE");
     await page.goto(`${APP}/projects/onboarding/history/1`);
-    const retry = page.getByRole("button", { name: "Retry", exact: true });
-    await retry.click();
-    await expect(retry).toHaveCount(0);
+    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    // The page has this menu only when the version has its rows. The button Retry has another name while it works.
+    await expect(page.getByRole("button", { name: "More about version 1", exact: true })).toBeVisible();
     await page.goto(draftPage);
     await expect(page.getByRole("main")).toContainText(/Published as\s*version 1/);
     const onboardingMain = mainVersion(onboarding);
@@ -1979,8 +1979,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.waitForURL(`${APP}/projects/finance`);
     // The repository of finance is one playlist of two videos, and its main is published.
     await expect(page.getByRole("heading", { level: 2, name: "Finance", exact: true })).toBeVisible();
-    const series = page.getByRole("region", { name: "Finance", exact: true });
-    await expect(series.getByRole("link", { name: /Two Columns(?! Short)/ })).toHaveAttribute(
+    const playlist = page.getByRole("region", { name: "Finance", exact: true });
+    await expect(playlist.getByRole("link", { name: /Two Columns(?! Short)/ })).toHaveAttribute(
       "href",
       published("two-columns"),
     );
@@ -2709,7 +2709,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     if (desktop != null) await page.setViewportSize(desktop);
   });
 
-  await step("a time in Changes opens the video at its sentence, and the player loads one time", async () => {
+  await step("a time in Changes opens the video at its paragraph, and the player loads one time", async () => {
     const player = page.frameLocator("iframe");
     const controls = player.locator("main");
     let players = 0;
@@ -2722,7 +2722,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const loaded = loads;
     const link = page
       .getByRole("region", { name: "Changes" })
-      .locator('a[href$="/two-columns/?at=a-bank-in-two-columns.2"]');
+      .locator('a[href$="/videos/two-columns?at=a-bank-in-two-columns.2"]');
     const video = (await link.getAttribute("href"))?.split("?")[0] ?? "";
     await link.click();
     await expect(page).toHaveURL(new RegExp(`${video}$`));
@@ -2731,7 +2731,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await player.locator("html").evaluate((html) => {
       html.dataset["mark"] = "the first load";
     });
-    // The comment button has the sentence of the position.
+    // The comment button has the paragraph of the position.
     await press(player.getByRole("button", { name: "Comment", exact: true }), player);
     const dialog = page.getByRole("dialog", { name: "New comment" });
     await expect(dialog).toContainText("“So the gap between them is the equity.”");
@@ -2799,7 +2799,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(bar).toHaveText("Project onboarding");
   });
 
-  await step("a person comments on a sentence from the player, goes to it, and closes the comment", async () => {
+  await step("a person comments on a paragraph from the player, goes to it, and closes the comment", async () => {
     await page.goto(published("two-columns"));
     const comments = page.getByRole("region", { name: "Comments", exact: true });
     await expect(comments).toContainText("No open comment");
@@ -2815,7 +2815,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(controls).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     await controls.locator(".play").click();
     await expect(controls).toHaveAttribute("data-playback", "playing");
-    // The video stops, and the dialog has the sentence of its position.
+    // The video stops, and the dialog has the paragraph of its position.
     await press(player.getByRole("button", { name: "Comment", exact: true }), player);
     const written = page.getByRole("dialog", { name: "New comment" });
     await expect(controls).toHaveAttribute("data-playback", "paused");
@@ -2835,10 +2835,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await written.getByRole("button", { name: "Save" }).click();
     await expect(written).toHaveCount(0);
     expect((await tool(bearer, "comments", { address: "finance" })).text).toContain("Say what equity is.");
-    // The list has the text of the comment, and not the sentence.
+    // The list has the text of the comment, and not the paragraph.
     await expect(comments).toContainText("Say what equity is.");
     await expect(comments).not.toContainText("So the gap between them is the equity.");
-    // The sentence of the list moves the video: the comment button then has it.
+    // The paragraph of the list moves the video: the comment button then has it.
     const second = await controls.locator(".time").innerText();
     await press(player.getByRole("button", { name: "Comment", exact: true }), player);
     await written.getByRole("button", { name: "The sentence before" }).click();
@@ -2877,12 +2877,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(await page.locator("iframe").getAttribute("src")).toBe(frame);
 
     // More comments than the window can show: the player keeps its size, and the page scrolls to the last one.
-    await local.run(`INSERT INTO comments (id, project, video, chapter, number, sentence, "commit", text, created_by, platform, created_at)
+    await local.run(`INSERT INTO comments (id, project, video, chapter, number, paragraph, "commit", text, created_by, platform, created_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 20)
-       SELECT 'many-' || i, project, video, chapter, number, sentence, "commit", 'Comment ' || i, created_by, platform, created_at
+       SELECT 'many-' || i, project, video, chapter, number, paragraph, "commit", 'Comment ' || i, created_by, platform, created_at
        FROM comments, k WHERE text = 'Say what equity is.'`);
     await page.reload();
-    // They are on one sentence, so the list has it one time.
+    // They are on one paragraph, so the list has it one time.
     const rows = comments.getByRole("button", { name: "Close", exact: true });
     const go = comments.getByRole("button", { name: /^Go to / });
     await expect(go).toHaveCount(1);
@@ -2897,7 +2897,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     ).toBe(true);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect(rows.last()).toBeInViewport();
-    // A sentence moves the page to the video, and the button below the video goes back to the same place.
+    // A paragraph moves the page to the video, and the button below the video goes back to the same place.
     await go.evaluate((button) => button.scrollIntoView());
     const place = await page.evaluate(() => window.scrollY);
     await go.click();
@@ -3350,7 +3350,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await press(player.getByRole("button", { name: "Comment", exact: true }), player);
     const text = started.getByRole("textbox", { name: "Comment" });
     await expect(text).toBeFocused();
-    // The dialog has the chapter of the sentence and no time: each reader can hear another voice.
+    // The dialog has the chapter of the paragraph and no time: each reader can hear another voice.
     await expect(started).toContainText(
       /Video "Two Columns by Bob", chapter "A bank in two columns": "A bank owns loans\..*"/,
     );
@@ -4101,6 +4101,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const player = page.frameLocator("iframe");
     await expect(player.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     await expect(player.getByRole("alert")).toBeHidden();
-    expect(page.frames().at(-1)?.url()).toMatch(/\?chapterNumber=1&sentence=2$/);
+    expect(page.frames().at(-1)?.url()).toMatch(/\?chapterNumber=1&paragraph=2$/);
   });
 }

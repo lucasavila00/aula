@@ -38,7 +38,7 @@ test("the messages before the origin is known count, and a message of another or
   const app = webAppAt(HOST);
   const heard: unknown[] = [];
   app.mode.watch((mode) => heard.push(mode));
-  app.onGo((sentence) => heard.push(sentence));
+  app.onGo((paragraph) => heard.push(paragraph));
   from("https://other.test", go);
   from("https://app.test", go);
   from("https://app.test", { ...dark, mode: "light" });

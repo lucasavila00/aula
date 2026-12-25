@@ -28,7 +28,7 @@ export const OPTIONS = {
   "--repository": { value: "<folder>", about: "read the aula.json of this folder (default: the current folder)" },
   "--video": {
     value: "<id>",
-    about: "the video of a series, by the id of AulaVideo({ id })",
+    about: "the video of a playlist, by the id of AulaVideo({ id })",
   },
   "--json": { about: "print the result as one JSON object" },
   "--for-server": {
@@ -108,7 +108,7 @@ interface Command {
 }
 
 const ONE_VIDEO =
-  "It needs one video: on a series, give --video <id>. <chapter>[:<line>] limits it to a chapter, or to the paragraph that holds that line of the chapter module.";
+  "It needs one video: on a playlist, give --video <id>. <chapter>[:<line>] limits it to a chapter, or to the paragraph that holds that line of the chapter module.";
 
 const CHAPTER_LINE: Argument = {
   name: "<chapter>[:<line>]",
@@ -137,7 +137,7 @@ export const COMMANDS = {
     options: ["--video", "--json", "--snapshot"],
     summary: "The gate: every check that draws no frames, on each video.",
     description:
-      "The gate: every check that draws no frames, on each video in order. Each finding prints one time, with its fix once; a note is a finding with the severity note. A series prints its progress on stderr when stderr is a terminal, and its videos print in repository order at the end. A run that is not clean ends with one next: line. With --video <id>, it checks only that video, loaded from its series, so the theme of the series applies, and chapters are allowed with it; with no --video, a series is checked every video, with no chapters. With --snapshot <file>, it writes one JSON file that says what each checked video and chapter shows and says; an error writes no snapshot.",
+      "The gate: every check that draws no frames, on each video in order. Each finding prints one time, with its fix once; a note is a finding with the severity note. A playlist prints its progress on stderr when stderr is a terminal, and its videos print in repository order at the end. A run that is not clean ends with one next: line. With --video <id>, it checks only that video, loaded from its playlist, so the theme of the playlist applies, and chapters are allowed with it; with no --video, a playlist is checked every video, with no chapters. With --snapshot <file>, it writes one JSON file that says what each checked video and chapter shows and says; an error writes no snapshot.",
   },
   timeline: {
     arguments: [CHAPTER_LINE],
@@ -156,7 +156,7 @@ export const COMMANDS = {
     options: ["--video", "--captions", "--resolution", "--fps", "--host-url"],
     summary: "The video file to send to a person, never a check: narrated in this run.",
     description:
-      "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline or preview. A person who cannot open an address of this machine (Claude chat, a cloud session) watches this file. It needs one video: on a series, give --video <id>.",
+      "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline or preview. A person who cannot open an address of this machine (Claude chat, a cloud session) watches this file. It needs one video: on a playlist, give --video <id>.",
   },
   narrate: {
     arguments: [
@@ -290,7 +290,7 @@ export function commandList(): string {
     "aula: storyboard-first narrated aula videos.",
     "",
     ...wrap(
-      "Repository commands read the entry module that aula.json names: one video or a series of videos. <chapter> is the number of a chapter in the chapter list of the page: 1 is the first, 0 the title card. Messages name the lines of the chapter modules (file:line:col).",
+      "Repository commands read the entry module that aula.json names: one video or a playlist of videos. <chapter> is the number of a chapter in the chapter list of the page: 1 is the first, 0 the title card. Messages name the lines of the chapter modules (file:line:col).",
       WIDTH,
       "",
     ),

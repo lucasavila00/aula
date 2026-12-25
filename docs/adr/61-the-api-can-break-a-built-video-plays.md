@@ -26,7 +26,7 @@ After aula v1, a release can still break the source of a video. It can never bre
 
 One host serves the videos of all releases. So it reads only the records that the CLI writes for a host: the metadata of a build and `mix.json`. It never opens a file that a release writes for its own player. It keeps the bytes and serves them.
 
-When a host needs a fact of such a file, the CLI writes the fact in a record for the host. For example, `mix.json` has the names of the files of a video and the start of each sentence.
+When a host needs a fact of such a file, the CLI writes the fact in a record for the host. For example, `mix.json` has the names of the files of a video and the start of each paragraph.
 
 [What can change](../contracts/build-play.md#what-can-change) lists each part and its rule.
 

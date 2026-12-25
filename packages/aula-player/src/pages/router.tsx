@@ -1,10 +1,10 @@
 // The router of the page (#1281): TanStack Router, with the routes in code (no code generator). The
 // site root is its base path, so a site works under any path on any static host. The routes:
 //
-// - `<root>/`: the landing page of a library, the page of a root series, or the player of a root
+// - `<root>/`: the landing page of a library, the page of a root playlist, or the player of a root
 //   video;
-// - `<root>/<series>/`: the page of a series of a library. It is the route of the player of a
-//   video: a series and a video share the one namespace of the ids, and the list of the site
+// - `<root>/<playlist>/`: the page of a playlist of a library. It is the route of the player of a
+//   video: a playlist and a video share the one namespace of the ids, and the list of the site
 //   tells which one an id is (`useListPage` of library.tsx);
 // - `<root>/<video>/<path>` for each view of `VIEWS` (the engine, the one list of the views
 //   and their paths, which `aula build` reads too): the player at `<video>/`, the
@@ -75,7 +75,7 @@ function routeTree(shell: Pick<Shell, RoutesShell>) {
     errorComponent: Failed,
   });
 
-  /** The root of the site: the landing page, the page of a root series, or the player of a root
+  /** The root of the site: the landing page, the page of a root playlist, or the player of a root
    * video (`useListPage` of library.tsx). */
   const listRoute = createRoute({
     getParentRoute: () => rootRoute,

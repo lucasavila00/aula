@@ -166,14 +166,21 @@ const heading = (section: Element | undefined | null): string | null | undefined
 test("the menu is in the player box, and each row of the table has one row in its panel, with its label", async () => {
   const { page } = await settingsPage(memory(), null);
   expect(menu().closest(".player")).toBe(page.box);
-  for (const [id, { label, panel: panelId }] of Object.entries(MENU_ROWS)) {
+  const { narrator, ...rows } = MENU_ROWS;
+  const checkRow = (id: string, { label, panel: panelId }: { label: string; panel: string }): void => {
     expect(isItem(id)).toBe(true);
     const element = item(id);
     expect(element.querySelector(".name")?.textContent).toBe(label);
     expect(element.closest("[data-panel]")?.getAttribute("data-panel")).toBe(panelId);
     expect(element.getAttribute("role")).toBe("menuitem");
     expect(element.getAttribute("tabindex")).toBe("-1");
-  }
+  };
+  for (const [id, row] of Object.entries(rows)) checkRow(id, row);
+  // Only a video with two or more prebuilt voices has the Narrator row.
+  shown(() => {
+    page.send({ type: "offer narrators", offered: MAEVE, narrator: VIDEO });
+  });
+  checkRow("narrator", narrator);
 });
 
 test("the captions off, small: 'Off' and 'Small' are checked, and the row says 'Off'; on, large: checked, and 'On · Large'", async () => {
@@ -278,11 +285,10 @@ test("the menu closed, open on its main panel, open on the Captions submenu, clo
 });
 
 test("each row that opens a submenu is described by the note at the top of its submenu (#1266); the Narrator row has none", async () => {
-  await settingsPage(memory(), null);
+  const { page } = await settingsPage(memory(), null);
   const submenus = ["captions", "speed", "advanced", "words", "colors", "pauses", "mix", "mode"] as const;
   // The list is each row of the table with a note.
   expect(submenus).toHaveLength(Object.values(MENU_ROWS).filter((entry) => "note" in entry).length);
-  expect(item("narrator").getAttribute("aria-describedby")).toBeNull();
   for (const id of submenus) {
     const element = item(id);
     expect(element.getAttribute("data-open")).toBe(id);
@@ -297,6 +303,10 @@ test("each row that opens a submenu is described by the note at the top of its s
     // The note is under the Back row of its panel.
     expect(item(`back:${id}`).compareDocumentPosition(noted) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
   }
+  shown(() => {
+    page.send({ type: "offer narrators", offered: MAEVE, narrator: VIDEO });
+  });
+  expect(item("narrator").getAttribute("aria-describedby")).toBeNull();
 });
 
 test("the open menu is described by the note of the panel that shows (#1266); the main panel has none", async () => {
@@ -336,7 +346,7 @@ test("the 'Highlight spoken word' row opens the submenu with that name (#1266)",
 
 test("the menu of a page whose browser speaks has no Narrator row; the radio items only have aria-checked", async () => {
   await settingsPage(memory(), null);
-  expect(item("narrator").hidden).toBe(true);
+  expect(document.querySelector('[data-item="narrator"]')).toBeNull();
   for (const id of ["captions", "back:captions"] as const) expect(item(id).hasAttribute("aria-checked")).toBe(false);
 });
 
@@ -400,7 +410,6 @@ test("a pick in a submenu checks it, keeps it, and the reset removes its key", a
 
 test("the Narrator row shows the setting: 'Auto · <initial>', or the name of the picked voice", async () => {
   const { page } = await settingsPage(memory(), MAEVE);
-  expect(item("narrator").hidden).toBe(false);
   expect(item("narrator").querySelector(".value")?.textContent).toBe("Auto · Maeve");
   expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Auto · Maeve");
   expect(item("narrator").getAttribute("title")).toBe("Narrator: Auto · Maeve");
@@ -487,7 +496,6 @@ test("the Appearance row says 'Auto · <mode>', and picks keep the viewer's mode
     page.send({ type: "scheme", mode: "dark" });
   });
   expect(item("mode").querySelector(".value")?.textContent).toBe("Auto · Dark");
-  expect(item("mode").hidden).toBe(false);
   expect(item("reset:mode").textContent).toBe("Auto: the browser's mode (Dark)");
   expect(checked()).toContain("mode:dark");
   click(settingsButton());

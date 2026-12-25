@@ -1,4 +1,4 @@
-// The site of `aula build`: the pages of a library and a series, the imported files, and a second
+// The site of `aula build`: the pages of a library and a playlist, the imported files, and a second
 // build in the same folder. commands.test.ts has the files of the site of one video, and the tests of
 // packages/web-tests open the pages.
 import * as fs from "node:fs/promises";
@@ -21,28 +21,28 @@ const withLogo = (kit: string) => ({
   head: `import logo from "${kit}/index.ts";\nexport const picture = logo;`,
 });
 
-const series = (ids: readonly string[]): string => `import { AulaSeries } from "@beff/aula";
+const playlist = (ids: readonly string[]): string => `import { AulaPlaylist } from "@beff/aula";
 ${ids.map((id) => `import ${id} from "./${id}/index.ts";`).join("\n")}
-export default AulaSeries({ id: "all", title: 'A & "B" <c>', videos: [${ids.join(", ")}] });
+export default AulaPlaylist({ id: "all", title: 'A & "B" <c>', videos: [${ids.join(", ")}] });
 `;
 
 test(
-  "a site has the pages of its series and videos and the files that they import, and a second build takes the others away",
+  "a site has the pages of its playlists and videos and the files that they import, and a second build takes the others away",
   { tags: ["program"], timeout: 120_000 },
   async () => {
     await using written = await writtenRepository({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
       // The order of the code is the order of the site.
-      "index.ts": `import { AulaLibrary, AulaSeries } from "@beff/aula";
+      "index.ts": `import { AulaLibrary, AulaPlaylist } from "@beff/aula";
 import one from "./one/index.ts";
 import two from "./two/index.ts";
 export default AulaLibrary({
   id: "library",
   title: "My videos",
-  series: [
-    AulaSeries({ id: "last", title: "The last series", videos: [two] }),
-    AulaSeries({ id: "first", title: "The first series", videos: [one] }),
+  playlists: [
+    AulaPlaylist({ id: "last", title: "The last playlist", videos: [two] }),
+    AulaPlaylist({ id: "first", title: "The first playlist", videos: [one] }),
   ],
 });
 `,
@@ -99,17 +99,17 @@ export default AulaLibrary({
     expect(String(library.files.get("llms.txt"))).toMatchInlineSnapshot(`
       "# My videos
 
-      ## The last series
+      ## The last playlist
 
       - [The video two](two/article/)
 
-      ## The first series
+      ## The first playlist
 
       - [The video one](one/article/)
       "
     `);
     const page = (name: string): string => String(library.files.get(name));
-    expect(page("last/index.html")).toContain("<title>The last series</title>");
+    expect(page("last/index.html")).toContain("<title>The last playlist</title>");
     expect(page("last/index.html")).toContain('<base href="/videos/" />');
     expect(page("one/index.html")).toContain('<meta property="og:title" content="The video one" />');
     const hashed = new Map([...library.files].filter(([file]) => library.own.includes(file) && HASHED.test(file)));
@@ -129,8 +129,8 @@ export default AulaLibrary({
       ]
     `);
 
-    // A series has no page of its own: it is the root page. No file of the library stays.
-    await written.write({ "index.ts": series(["one", "three"]), "three/index.ts": videoModule("three", NONE) });
+    // A playlist has no page of its own: it is the root page. No file of the library stays.
+    await written.write({ "index.ts": playlist(["one", "three"]), "three/index.ts": videoModule("three", NONE) });
     const one = await build();
     expect(one.names.filter((name) => !name.includes("/code/"))).toMatchInlineSnapshot(`
       [
@@ -185,7 +185,7 @@ test(
     await using written = await writtenRepository({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
-      "index.ts": series(["one", "two"]),
+      "index.ts": playlist(["one", "two"]),
       "one/index.ts": videoModule("one", ONE_CHAPTER),
       "one/chapter.ts": middleOfMove('m.MathTex("x^2")'),
       "two/index.ts": videoModule("two", ONE_CHAPTER),
@@ -274,7 +274,7 @@ test(
     await using written = await writtenRepository({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
-      "index.ts": series(["one", "two"]),
+      "index.ts": playlist(["one", "two"]),
       "one/index.ts": videoModule("one", NONE),
       "two/index.ts": videoModule("one", NONE),
     });
@@ -300,7 +300,7 @@ test(
     const exported = await written.run(["export", written.at("two.mp4"), "--video", "two"]);
     errors.push(`${exported.stderr}exit ${String(exported.code)}`);
     // A site list that names no files.
-    await written.write({ "index.ts": series(["one"]) });
+    await written.write({ "index.ts": playlist(["one"]) });
     await fs.writeFile(path.join(out, "site-deadbeef.json"), JSON.stringify({ _tag: "Right", right: { videos: [] } }));
     await build(out);
     // A thumbnail that throws.
@@ -312,7 +312,7 @@ test(
     expect(errors.join("\n\n")).toMatchInlineSnapshot(`
       "two/index.ts
         3:16 error[id-duplicate]: two parts of the site have the id "one": the video "The video one" and the video "The video one"
-             fix: list each video and each series one time, and give each one its own id: the id is its URL
+             fix: list each video and each playlist one time, and give each one its own id: the id is its URL
       exit 1
 
       repository: 2 videos, 0 errors, 0 warnings, 0 open moves, 0 notes

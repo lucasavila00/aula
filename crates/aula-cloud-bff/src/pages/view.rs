@@ -392,7 +392,7 @@ fn video_of(address: &Address, video: &SiteVideo, link: String) -> Video {
     }
 }
 
-/// The video link `link` that starts at the sentence `number` of the chapter `chapter`, or at the start of the
+/// The video link `link` that starts at the paragraph `number` of the chapter `chapter`, or at the start of the
 /// chapter (ADR 57).
 pub fn video_at(link: &str, chapter: &str, number: Option<usize>) -> String {
     let number = number.map(|number| format!(".{number}")).unwrap_or_default();

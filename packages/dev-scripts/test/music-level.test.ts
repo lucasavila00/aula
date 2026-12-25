@@ -88,7 +88,7 @@ const VOICES = [
     gains: [0, 6, -6],
   },
   {
-    language: "pt-br",
+    language: "pt-BR",
     folder: "fixtures/language-pt-br",
     video: "language-pt-br",
     chapter: 2,

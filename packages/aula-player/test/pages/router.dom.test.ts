@@ -2,7 +2,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, expect, test } from "vitest";
 
 import { VIEWS } from "aula-engine";
-import { seriesListing, video } from "../fixtures/listing.ts";
+import { playlistListing, video } from "../fixtures/listing.ts";
 import { type LoadedText, openPage, pageShell, shown as showSync, type TestPage } from "../fixtures/page.ts";
 import { placeOf, type ScrollPlatform, siteRouter } from "../../src/pages/router.tsx";
 
@@ -29,7 +29,7 @@ const LOADED: LoadedText = {
   paragraphs: [[], ["A dot appears.", "It moves."], ["Two dots."]],
 };
 
-const COURSE = seriesListing("Course", [video("intro", "Intro"), video("rates", "Rates")]);
+const COURSE = playlistListing("Course", [video("intro", "Intro"), video("rates", "Rates")]);
 
 /** A fake window for keeping a restored scroll (`ScrollPlatform`): the page's scroll, its
  * size and its frames are the test's to move, as a browser moves them — a scroll clamped to
@@ -262,9 +262,9 @@ test("Back to the article restores a fractional scroll exactly (#1481), and a wh
   expect(fake.y).toBe(120);
 });
 
-test("each page of the app on a site (the site paths that aula build writes) shows its video and its view, the page of a series its id; a path below a view is not found", async () => {
+test("each page of the app on a site (the site paths that aula build writes) shows its video and its view, the page of a playlist its id; a path below a view is not found", async () => {
   const videos = [video("intro", "Intro"), video("rates", "Rates")];
-  // The pages of the site of a library with the series `basics` and these videos.
+  // The pages of the site of a library with the playlist `basics` and these videos.
   const pages = [
     { path: "", video: null, view: "video" },
     { path: "basics/", video: "basics", view: "video" },
@@ -272,7 +272,7 @@ test("each page of the app on a site (the site paths that aula build writes) sho
   ];
   for (const page of pages) {
     const router = await at(`${ROOT.pathname}${page.path}`);
-    // The page of a series has no video: its route has its id.
+    // The page of a playlist has no video: its route has its id.
     expect([page.path, placeOf(router)]).toEqual([page.path, { video: page.video, view: page.view }]);
   }
   for (const one of videos)

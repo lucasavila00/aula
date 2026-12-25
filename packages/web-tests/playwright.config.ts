@@ -23,7 +23,7 @@ const offline = 8769;
 //   breaks the answer for the weight file (#1530); bundles.spec.ts serves the bundle of a video from
 //   another folder, or with a manifest that the player refuses; player-package.spec.ts plays two
 //   bundles from the built page under another path, as a host of players serves it;
-//   library.spec.ts the page of a series and the link "All videos" (#1642).
+//   library.spec.ts the page of a playlist and the link "All videos" (#1642).
 // - "cloud": aula-cloud, one test at a time (it uses the ports of the servers and of Keycloak) in one worker,
 //   which starts Keycloak in Docker one time (cloud-setup.ts). cloud.spec.ts runs the Docker images of the
 //   servers (`pnpm build:cloud-images`) with the speech server phonon-native-en, pushes a repository in git,
@@ -32,7 +32,7 @@ const offline = 8769;
 //   cloud-lock.spec.ts: two git + build servers on one folder.
 // - "cloud-app": the web app and the card of aula-cloud with a server of the test (cloud-app.spec.ts). It needs no
 //   image and no Keycloak, so it is not in the group "cloud".
-// - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
+// - "base": the site of fixtures/playlist, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos;
 //   deep-links.spec.ts opens the links to a chapter and a time.
 // - "offline": the site of a project with music, made with `aula build --copy-cdn`.

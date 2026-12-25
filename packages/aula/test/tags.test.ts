@@ -1,4 +1,4 @@
-// AulaVideo, AulaSeries, AulaLibrary and AulaChapter (#1023): each is a plain function that
+// AulaVideo, AulaPlaylist, AulaLibrary and AulaChapter (#1023): each is a plain function that
 // returns a plain object with a `_tag`. aula recognizes the values only by the tag: not by a symbol, a
 // class or other fields.
 import { expect, test } from "vitest";
@@ -6,11 +6,11 @@ import { expect, test } from "vitest";
 import {
   AulaChapter,
   AulaLibrary,
-  AulaSeries,
+  AulaPlaylist,
   AulaVideo,
   m,
   isAulaChapter,
-  isAulaSeries,
+  isAulaPlaylist,
   isAulaVideo,
   resolveChapters,
   say,
@@ -39,7 +39,7 @@ test("each value is a plain object with its tag and no symbol key", async () => 
   const values = [
     [chapter("one"), "AulaChapter"],
     [video("v", [chapter("one")]), "AulaVideo"],
-    [AulaSeries({ id: "s", title: "S", videos: [video("v", [chapter("one")])] }), "AulaSeries"],
+    [AulaPlaylist({ id: "s", title: "S", videos: [video("v", [chapter("one")])] }), "AulaPlaylist"],
   ] as const;
   for (const [value, tag] of values) {
     expect(value._tag).toBe(tag);
@@ -52,18 +52,18 @@ test("a value keeps its tag after a spread", async () => {
   await using _run = await videoRun(await pageEngine());
   const one = chapter("one");
   const v = video("v", [chapter("one")]);
-  const s = AulaSeries({ id: "s", title: "S", videos: [v] });
+  const s = AulaPlaylist({ id: "s", title: "S", videos: [v] });
   expect(isAulaChapter({ ...one })).toBe(true);
   expect(isAulaVideo({ ...v })).toBe(true);
-  expect(isAulaSeries({ ...s })).toBe(true);
-  const copied = AulaSeries({
+  expect(isAulaPlaylist({ ...s })).toBe(true);
+  const copied = AulaPlaylist({
     id: "copy",
     title: "Copy",
     videos: [{ ...video("w", [{ ...one }]) }, { ...v }],
   });
   expect(resolveVideos(copied, EN).videos.map((each) => each.id)).toEqual(["w", "v"]);
-  const library = AulaLibrary({ id: "l", title: "L", series: [{ ...s }] });
-  expect(resolveVideos(library, EN).series.map((each) => each.id)).toEqual(["s"]);
+  const library = AulaLibrary({ id: "l", title: "L", playlists: [{ ...s }] });
+  expect(resolveVideos(library, EN).playlists.map((each) => each.id)).toEqual(["s"]);
 });
 
 test("a hand-made object with the tag and the fields is accepted", async () => {
@@ -95,18 +95,18 @@ test("a hand-made object with the tag and the fields is accepted", async () => {
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     call,
   };
-  const handSeries: AulaSeries = {
-    _tag: "AulaSeries",
+  const handPlaylist: AulaPlaylist = {
+    _tag: "AulaPlaylist",
     id: "inner",
     title: "Inner",
     videos: [handVideo],
     call,
   };
   expect(isAulaVideo(handVideo)).toBe(true);
-  expect(isAulaSeries(handSeries)).toBe(true);
-  const made = AulaSeries({ id: "outer", title: "Outer", videos: [madeVideo] });
-  const entry = AulaLibrary({ id: "root", title: "Root", series: [made, handSeries] });
-  expect(resolveVideos(entry, EN).videos.map((each) => [each.id, each.series])).toEqual([
+  expect(isAulaPlaylist(handPlaylist)).toBe(true);
+  const made = AulaPlaylist({ id: "outer", title: "Outer", videos: [madeVideo] });
+  const entry = AulaLibrary({ id: "root", title: "Root", playlists: [made, handPlaylist] });
+  expect(resolveVideos(entry, EN).videos.map((each) => [each.id, each.playlist])).toEqual([
     ["made", "outer"],
     ["hand", "inner"],
   ]);
@@ -118,13 +118,13 @@ test("a value with other fields but no tag is not recognized", async () => {
   expect(isAulaChapter(noTag)).toBe(false);
   const { _tag: _videoTag, ...noVideoTag } = video("v", [chapter("one")]);
   expect(isAulaVideo(noVideoTag)).toBe(false);
-  expect(isAulaVideo({ ...video("v", [chapter("one")]), _tag: "AulaSeries" })).toBe(false);
+  expect(isAulaVideo({ ...video("v", [chapter("one")]), _tag: "AulaPlaylist" })).toBe(false);
 });
 
 test("an entry of videos that is not a video is an error at its index", async () => {
   await using _run = await videoRun(await pageEngine());
   expect(() =>
-    AulaSeries({
+    AulaPlaylist({
       id: "s",
       title: "S",
       // @ts-expect-error An entry of videos is a video.
@@ -132,7 +132,7 @@ test("an entry of videos that is not a video is an error at its index", async ()
     }),
   ).toThrow(
     expect.objectContaining({
-      message: "AulaSeries: videos[2] is not an AulaVideo",
+      message: "AulaPlaylist: videos[2] is not an AulaVideo",
       hint: "import the default export of the module of the video",
     }),
   );

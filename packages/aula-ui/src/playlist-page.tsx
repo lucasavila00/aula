@@ -1,6 +1,6 @@
 // The page of a playlist: its title, its description, its counts and "Play", then the numbered list of
 // its videos. The player and the web app of aula-cloud show it. It takes its data, its links and its
-// texts as props, as `Playlist` does, and the host gives the column of the page. `ListHead` is the head
+// texts as props, as `Playlists` does, and the host gives the column of the page. `ListHead` is the head
 // alone, for the page of all videos of the player.
 
 import { LayerCard, LinkButton } from "@cloudflare/kumo";
@@ -10,7 +10,7 @@ import { PageHeader } from "./page-header.tsx";
 import {
   onPlainClick,
   PlayLink,
-  type PlaylistProps,
+  type PlaylistsProps,
   type PlaylistStrings,
   type PlaylistVideo,
   sizeOf,
@@ -99,7 +99,7 @@ function Item({
   readonly at: number;
   readonly strings: PlaylistPageStrings;
   readonly onPlay: (video: PlaylistVideo) => void;
-  readonly renderThumbnail?: PlaylistProps["renderThumbnail"] | null | undefined;
+  readonly renderThumbnail?: PlaylistsProps["renderThumbnail"] | null | undefined;
 }) {
   return (
     <li className="border-t border-kumo-interact first:border-t-0">
@@ -156,7 +156,7 @@ export function PlaylistPage({
   readonly actions?: ReactNode | null | undefined;
   /** Called on a plain click on a video and on the button. */
   readonly onPlay: (video: PlaylistVideo) => void;
-  readonly renderThumbnail?: PlaylistProps["renderThumbnail"] | null | undefined;
+  readonly renderThumbnail?: PlaylistsProps["renderThumbnail"] | null | undefined;
 }) {
   return (
     <>

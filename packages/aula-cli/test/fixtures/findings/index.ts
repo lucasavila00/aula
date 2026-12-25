@@ -1,5 +1,5 @@
 // A repository in which each video but `clean` has its own kind of finding (test/program/check.test.ts).
-import { AulaSeries } from "@beff/aula";
+import { AulaPlaylist } from "@beff/aula";
 
 import errors from "./errors/index.ts";
 import moveErrors from "./move-errors/index.ts";
@@ -14,7 +14,7 @@ import badLexicon from "./bad-lexicon/index.ts";
 import clean from "./clean/index.ts";
 import open from "./open/index.ts";
 
-export default AulaSeries({
+export default AulaPlaylist({
   id: "findings",
   title: "Findings",
   videos: [

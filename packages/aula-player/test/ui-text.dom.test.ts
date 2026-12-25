@@ -6,7 +6,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 
 import { showCrash } from "../src/crash.ts";
-import { seriesListing, video } from "./fixtures/listing.ts";
+import { playlistListing, video } from "./fixtures/listing.ts";
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import { pageData } from "../src/page-data.ts";
 import { uiStrings } from "../src/ui-catalog/index.ts";
@@ -39,20 +39,20 @@ test("the language of the page's data picks the text: pt-BR gets Portuguese, en 
     live: { ...weights, bytes: 3, sha256: "sha" },
     host: { kind: "static", version: "ab" },
   };
-  expect(pageData(documentOf(JSON.stringify({ ...base, language: "pt-br" })))).toMatchObject({ language: "pt-br" });
-  expect(uiStrings(pageData(documentOf(JSON.stringify({ ...base, language: "pt-br" }))).language)).toEqual(PORTUGUESE);
+  expect(pageData(documentOf(JSON.stringify({ ...base, language: "pt-BR" })))).toMatchObject({ language: "pt-BR" });
+  expect(uiStrings(pageData(documentOf(JSON.stringify({ ...base, language: "pt-BR" }))).language)).toEqual(PORTUGUESE);
   expect(uiStrings(pageData(documentOf(JSON.stringify({ ...base, language: "en" }))).language)).toEqual(ENGLISH);
   // No declared language, no page: the parse error of the page's data, not a silent English assumption.
   expect(() => pageData(documentOf(JSON.stringify(base)))).toThrow(/\(language\) expected one of/);
 });
 
-const COURSE = seriesListing("Curso", [video("intro", "Intro"), video("rates", "Rates")]);
+const COURSE = playlistListing("Curso", [video("intro", "Intro"), video("rates", "Rates")]);
 
 test("a pt-BR page: Portuguese controls, settings, side column and view labels", async () => {
-  open = await openPage("intro/", {}, undefined, [], "pt-br");
+  open = await openPage("intro/", {}, undefined, [], "pt-BR");
   const page = open.page;
   const theme: VideoTheme = {
-    language: "pt-br",
+    language: "pt-BR",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
   };
@@ -106,7 +106,7 @@ test("a pt-BR page: Portuguese controls, settings, side column and view labels",
 });
 
 test("a pt-BR page: the error screen in Portuguese", async () => {
-  open = await openPage("intro/", {}, undefined, [], "pt-br");
+  open = await openPage("intro/", {}, undefined, [], "pt-BR");
   showCrash(
     document,
     { message: "boom", place: "a.ts:1:1", stack: ["at a.ts:1:1"] },

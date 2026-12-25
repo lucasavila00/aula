@@ -1,10 +1,11 @@
 //! The files of the release, which are in this program: the JavaScript, the WebAssembly and the player.
 
 use std::collections::BTreeMap;
+use std::error::Error;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-use aula_build::{Files, Kind};
+use aula_build::{Files, Kind, Module};
 use rustix::io::Errno;
 
 // `static FILES`: the path of each file in the package, and its bytes (build.rs).
@@ -15,6 +16,20 @@ const PACKAGE: &str = "/dev/null/aula";
 
 /// The path of the module that exports `run`.
 pub const ENTRY: &str = "/dev/null/aula/dist/src/run.js";
+
+/// The other module of the release: the TypeScript compiler. The commands load it with `importModule`.
+const TYPESCRIPT: &str = "/dev/null/aula/dist/src/typescript.js";
+
+/// The JavaScript modules of the release. `<name>.code` is the compiled code of a module, which the program for macOS
+/// does not have (`packages/dev-scripts/build-aula.ts`).
+pub fn modules() -> Result<BTreeMap<String, Module>, Box<dyn Error>> {
+    let read = |name: &str| packaged(Path::new(name)).and_then(file);
+    let module = |name: &str| {
+        let text = str::from_utf8(read(name).ok_or(Errno::NOENT)?)?.into();
+        Ok((name.to_owned(), Module { text, code: read(&format!("{name}.code")).map(Into::into) }))
+    };
+    [ENTRY, TYPESCRIPT].into_iter().map(module).collect()
+}
 
 /// The files of the release below `PACKAGE`, and those of `D` for each other path. A write below `PACKAGE`
 /// goes to `D`, which refuses it: the release does not change.

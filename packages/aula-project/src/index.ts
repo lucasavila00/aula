@@ -1,4 +1,4 @@
-// aula-project: repositories, series, the bundler, the video load, the worker pool, the build
+// aula-project: repositories, playlists, the bundler, the video load, the worker pool, the build
 // loop and its schedule. `./program` has the parts that only the command uses: the host over the disk and the video load.
 export { BROWSERS, BROWSER_TARGETS } from "./browsers.ts";
 export {

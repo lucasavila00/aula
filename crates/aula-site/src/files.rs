@@ -19,7 +19,7 @@ use crate::catalog::pinned_file;
 use crate::catalog::{self, NarrationLanguage};
 use crate::code::{NamedCode, hashed_name, named_code, sha256, with_hash};
 use crate::out::list_name;
-use crate::site_list::{SiteList, SiteListSeries, SiteListVideo, narration_catalog};
+use crate::site_list::{SiteList, SiteListPlaylist, SiteListVideo, narration_catalog};
 use crate::{HostedFile, PinnedFile, SiteOptions, encode_component, hosted_file, site_paths};
 
 /// Where a copied file comes from: a file of the built page, or a file of the repository (an imported
@@ -76,10 +76,10 @@ pub struct SiteFile {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum SiteRoot {
-    /// A library: the landing page lists its series.
+    /// A library: the landing page lists its playlists.
     Library,
-    /// One series: its page is the root page.
-    Series,
+    /// One playlist: its page is the root page.
+    Playlist,
     /// One video: its player is the root page.
     Video,
 }
@@ -125,7 +125,7 @@ struct PageVideo {
     pub chapters: Vec<String>,
 }
 
-/// A video of a repository, as the shell reads it, for `site_files`: its id, title, series, first
+/// A video of a repository, as the shell reads it, for `site_files`: its id, title, playlist, first
 /// paragraph, chapters and what its theme asks the site to load.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -134,8 +134,8 @@ pub struct SiteSourceVideo {
     pub id: String,
     /// Its title.
     pub title: String,
-    /// The id of its series.
-    pub series: String,
+    /// The id of its playlist.
+    pub playlist: String,
     /// The first paragraph of its text; none when it has none or its text does not read.
     pub description: Option<String>,
     /// The module of each of its chapters, from the repository.
@@ -169,10 +169,10 @@ pub struct MixedSite {
     pub mix: SiteMix,
 }
 
-/// A series of a site's repository, for `site_files`.
+/// A playlist of a site's repository, for `site_files`.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct SiteSourceSeries {
+pub struct SiteSourcePlaylist {
     /// Its id.
     pub id: String,
     /// Its title.
@@ -193,8 +193,8 @@ pub struct SiteSource {
     pub description: Option<String>,
     /// The language of the repository's `aula.json`.
     pub language: NarrationLanguage,
-    /// The series of the repository, in order.
-    pub series: Vec<SiteSourceSeries>,
+    /// The playlists of the repository, in order.
+    pub playlists: Vec<SiteSourcePlaylist>,
 }
 
 /// A file of the code of the repository's bundle.
@@ -308,9 +308,9 @@ pub struct BuiltVideo {
     pub page: Option<String>,
 }
 
-/// A series of a site, as the metadata file of `aula build --for-server` gives it.
+/// A playlist of a site, as the metadata file of `aula build --for-server` gives it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
-pub struct BuiltSeries {
+pub struct BuiltPlaylist {
     /// Its id.
     pub id: String,
     /// Its title.
@@ -321,14 +321,14 @@ pub struct BuiltSeries {
     pub videos: Vec<String>,
 }
 
-/// What a site is: what its root is, each series with the ids of its videos, and each video in the
+/// What a site is: what its root is, each playlist with the ids of its videos, and each video in the
 /// order of the site.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct SiteBuilt {
     /// What the site root is.
     pub root: SiteRoot,
-    /// Each series, in order.
-    pub series: Vec<BuiltSeries>,
+    /// Each playlist, in order.
+    pub playlists: Vec<BuiltPlaylist>,
     /// Each video.
     pub videos: Vec<BuiltVideo>,
 }
@@ -721,18 +721,18 @@ fn picked_stems(track_id: &str, seed: &str) -> Result<Vec<PinnedFile>, Diagnosti
         .collect()
 }
 
-/// The series of the site list: the series of the repository, each with its videos in order.
+/// The playlists of the site list: the playlists of the repository, each with its videos in order.
 /// `manifests` has the name of the manifest of each of `projects`.
-fn listed_series(
+fn listed_playlists(
     source: &SiteSource,
     projects: &[SiteSourceVideo],
     manifests: &[String],
-) -> Vec<SiteListSeries> {
+) -> Vec<SiteListPlaylist> {
     let videos = |id: &str| {
         projects
             .iter()
             .zip(manifests)
-            .filter(|(project, _)| project.series == id)
+            .filter(|(project, _)| project.playlist == id)
             .map(|(project, manifest)| SiteListVideo {
                 id: project.id.clone(),
                 title: project.title.clone(),
@@ -744,13 +744,13 @@ fn listed_series(
             .collect()
     };
     source
-        .series
+        .playlists
         .iter()
-        .map(|series| SiteListSeries {
-            id: series.id.clone(),
-            title: series.title.clone(),
-            description: series.description.clone(),
-            videos: videos(&series.id),
+        .map(|playlist| SiteListPlaylist {
+            id: playlist.id.clone(),
+            title: playlist.title.clone(),
+            description: playlist.description.clone(),
+            videos: videos(&playlist.id),
         })
         .collect()
 }
@@ -796,7 +796,7 @@ fn prebuilt_site(mix: &SiteMix) -> PrebuiltSite {
 
 /// The files of the site of `projects`, with the built page `page` (its `index.html`) whose files
 /// are `page_files` (paths from its folder): each file of the page, the site list, on a static host the root page,
-/// the page of each series and of each view of each video, on another host the data of the page of each video, the bundle of each video (its
+/// the page of each playlist and of each view of each video, on another host the data of the page of each video, the bundle of each video (its
 /// manifest, its code and its media files), `llms.txt`, with
 /// `local_assets` the copies of the hosted files, and with `mixed` the final sounds of the videos. A prebuilt site
 /// has no hosted file, none of `dynamic_files` and no code of a video. `source` is what the repository gives the site. An error when the page is not a template of this version, when
@@ -816,8 +816,9 @@ pub fn site_files(
             .hint("for example --base /aula/"));
     }
     let language = source.language;
-    if let Some(lost) =
-        projects.iter().find(|one| source.series.iter().all(|series| series.id != one.series))
+    if let Some(lost) = projects
+        .iter()
+        .find(|one| source.playlists.iter().all(|playlist| playlist.id != one.playlist))
     {
         return Err(
             Diagnostic::error(format!("the site lists no video {}", lost.id)).code("site-page")
@@ -839,14 +840,14 @@ pub fn site_files(
         manifests.push(bundle.manifest);
         bundles.extend(bundle.files);
     }
-    let series = listed_series(source, projects, &manifests);
-    let page_series: &[SiteListSeries] =
-        if source.root == SiteRoot::Library { &series } else { &[] };
+    let playlists = listed_playlists(source, projects, &manifests);
+    let page_playlists: &[SiteListPlaylist] =
+        if source.root == SiteRoot::Library { &playlists } else { &[] };
     let ids: Vec<String> = videos.iter().map(|video| video.id.clone()).collect();
     let paths = site_paths(
         &ids,
         &SiteOptions {
-            series: page_series.iter().map(|series| series.id.clone()).collect(),
+            playlists: page_playlists.iter().map(|playlist| playlist.id.clone()).collect(),
             hosted: hosted.clone(),
             local_assets: options.local_assets,
             cloud: options.cloud.clone(),
@@ -894,7 +895,7 @@ pub fn site_files(
     for name in options.mixed.iter().flat_map(|mixed| &mixed.files) {
         files.push(file(format!("{MIX_FOLDER}{name}"), SiteContent::Mixed(name.clone())));
     }
-    // The pages of a static host: the root, each series and each view of each video. They name the site list, so they
+    // The pages of a static host: the root, each playlist and each view of each video. They name the site list, so they
     // come after it. A host that follows the contract of aula-cloud writes its pages.
     let base = options.base.as_deref();
     let mut pages = Vec::new();
@@ -907,12 +908,12 @@ pub fn site_files(
             base,
             head: String::new(),
         });
-        for (series, series_page) in page_series.iter().zip(&paths.series) {
+        for (playlist, playlist_page) in page_playlists.iter().zip(&paths.playlists) {
             pages.push(HtmlPage {
-                path: &series_page.file,
-                title: &series.title,
+                path: &playlist_page.file,
+                title: &playlist.title,
                 video: None,
-                base: Some(base.unwrap_or(&series_page.root)),
+                base: Some(base.unwrap_or(&playlist_page.root)),
                 head: String::new(),
             });
         }
@@ -937,13 +938,13 @@ pub fn site_files(
     // of only that one: its data and its site list are in the folder of the video, and name no other video.
     let mut own_pages = BTreeMap::new();
     if let SiteHost::Cloud(host_data) = &options.host {
-        for video in series.iter().flat_map(|series| &series.videos) {
+        for video in playlists.iter().flat_map(|playlist| &playlist.videos) {
             let folder = format!("{}/", video.id);
             let list = json(&SiteList {
                 root: SiteRoot::Video,
                 title: video.title.clone(),
                 description: video.description.clone(),
-                series: vec![SiteListSeries {
+                playlists: vec![SiteListPlaylist {
                     id: video.id.clone(),
                     title: video.title.clone(),
                     description: None,
@@ -976,7 +977,7 @@ pub fn site_files(
         root: source.root,
         title: source.title.clone(),
         description: source.description.clone(),
-        series: series.clone(),
+        playlists: playlists.clone(),
         hosted: paths.hosted.clone(),
         catalog: narration_catalog(),
         files: every,
@@ -1003,13 +1004,13 @@ pub fn site_files(
     }
     let built = SiteBuilt {
         root: source.root,
-        series: series
+        playlists: playlists
             .iter()
-            .map(|series| BuiltSeries {
-                id: series.id.clone(),
-                title: series.title.clone(),
-                description: series.description.clone(),
-                videos: series.videos.iter().map(|video| video.id.clone()).collect(),
+            .map(|playlist| BuiltPlaylist {
+                id: playlist.id.clone(),
+                title: playlist.title.clone(),
+                description: playlist.description.clone(),
+                videos: playlist.videos.iter().map(|video| video.id.clone()).collect(),
             })
             .collect(),
         videos: videos
@@ -1325,28 +1326,28 @@ pub fn link_bundle(code: &str, player: &[(String, String)]) -> String {
 }
 
 /// The sections of `llms.txt`: the videos, each linking its article page, under the title of each
-/// series in a library, else in one list.
+/// playlist in a library, else in one list.
 fn llms_sections(source: &SiteSource, projects: &[SiteSourceVideo]) -> Vec<markdown::LlmsSection> {
-    let series = source.series.iter().map(|series| {
+    let playlists = source.playlists.iter().map(|playlist| {
         let videos: Vec<markdown::LlmsVideo> = projects
             .iter()
-            .filter(|project| project.series == series.id)
+            .filter(|project| project.playlist == playlist.id)
             .map(|project| markdown::LlmsVideo {
                 href: crate::page(&project.id, View::Article.folder()).href,
                 title: project.title.clone(),
                 notice: project.notice.clone(),
             })
             .collect();
-        (series.title.clone(), videos)
+        (playlist.title.clone(), videos)
     });
     if source.root == SiteRoot::Library {
-        series
+        playlists
             .map(|(heading, videos)| markdown::LlmsSection { heading: Some(heading), videos })
             .collect()
     } else {
         vec![markdown::LlmsSection {
             heading: None,
-            videos: series.flat_map(|(_, videos)| videos).collect(),
+            videos: playlists.flat_map(|(_, videos)| videos).collect(),
         }]
     }
 }
@@ -1420,7 +1421,7 @@ mod tests {
         SiteSourceVideo {
             id: id.into(),
             title: format!("The {id}"),
-            series: "course".into(),
+            playlist: "course".into(),
             description: full.then(|| "A dot & a \"line\".".into()),
             chapters: vec![format!("{id}/one.ts")],
             notice: None,
@@ -1437,11 +1438,11 @@ mod tests {
 
     fn source() -> SiteSource {
         SiteSource {
-            root: SiteRoot::Series,
+            root: SiteRoot::Playlist,
             title: "Course".into(),
             description: None,
             language: NarrationLanguage::En,
-            series: vec![SiteSourceSeries {
+            playlists: vec![SiteSourcePlaylist {
                 id: "course".into(),
                 title: "Course".into(),
                 description: None,
@@ -1614,8 +1615,8 @@ mod tests {
         }
         assert_eq!(built.root, SiteRoot::Library);
         assert_eq!(
-            built.series,
-            vec![BuiltSeries {
+            built.playlists,
+            vec![BuiltPlaylist {
                 id: "course".into(),
                 title: "Course".into(),
                 description: None,

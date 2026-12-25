@@ -122,7 +122,7 @@ test("each setting has one key on every site of the origin, and a page of anothe
       .toSorted(),
   );
   expect(origin.getItem("aula.speed")).toBe('{"speed":1.5}');
-  expect(readSettings(origin, spokenBy("pt-br"))).toEqual({ ...picked, narrator: VIDEO });
+  expect(readSettings(origin, spokenBy("pt-BR"))).toEqual({ ...picked, narrator: VIDEO });
   expect(readSettings(origin, spokenBy("en")).narrator).toEqual(picked.narrator);
   // The reset removes the key.
   keepChoice(origin, "speed", VIDEO);

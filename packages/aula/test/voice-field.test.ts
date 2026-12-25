@@ -45,7 +45,7 @@ test("the default voice is the default voice of the language", async () => {
           music: false,
           chapters: [],
         }),
-        { ...EN, language: "pt-br" },
+        { ...EN, language: "pt-BR" },
       )
     ).theme.narration.narrator,
   ).toBe("aula/dora-pt");
@@ -153,7 +153,7 @@ test("checkNarrator reports voice-unknown and voice-language at the AulaVideo ca
     }),
   ]);
   expect(checkNarrator(await resolvedVideo(makeNarratorVideo("aula/george")), { host })).toEqual([]);
-  const extra = checkNarrator(await resolvedVideo(makeNarratorVideo("aula/george"), { ...EN, language: "pt-br" }), {
+  const extra = checkNarrator(await resolvedVideo(makeNarratorVideo("aula/george"), { ...EN, language: "pt-BR" }), {
     host,
   });
   expect(extra).toEqual([

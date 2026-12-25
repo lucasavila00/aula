@@ -106,7 +106,7 @@ function videoOf(videos: readonly Video[], path: string): Video | null | undefin
 
 /** `repository-layout`: a module is not at its place. A repository of one video has no layout. */
 export const repositoryLayout: Rule<NoOptions> = {
-  summary: "A module of a series or a library is not in the folder of its video or in `shared/`.",
+  summary: "A module of a playlist or a library is not in the folder of its video or in `shared/`.",
   options: {},
   create: () => ({
     repository({ singleVideo, entry, theme, modules, videos }, report) {

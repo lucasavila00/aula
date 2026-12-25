@@ -37,7 +37,7 @@ const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
   ["hosted", "fixtures/pages", [HOSTED_SITE, "--copy-cdn", "--for-server", HOSTED_METADATA]],
   ["fixtures", "fixtures", [FIXTURES_SITE, "--copy-cdn"]],
   ["spanish", "fixtures/language-es", [SPANISH_SITE, "--copy-cdn"]],
-  ["base", "fixtures/series", [BASE_SITE, "--base", BASE_PATH, "--copy-cdn"]],
+  ["base", "fixtures/playlist", [BASE_SITE, "--base", BASE_PATH, "--copy-cdn"]],
   ["offline", "packages/aula-cli/test/fixtures/offline-site", [OFFLINE_SITE, "--copy-cdn"]],
   ["prebuilt", "packages/aula-cli/test/fixtures/offline-site", [PREBUILT_SITE, "--copy-cdn", "--prebuilt"]],
 ];

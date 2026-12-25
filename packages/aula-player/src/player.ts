@@ -68,8 +68,8 @@
 //
 // When the timeline moves (a chapter before the position is drawn, or a new setting), the position keeps
 // its place in its chapter, and the worklet moves with it. The asked start of the video (`start` of
-// `choose`, or `go`) is a sentence: until the sound plays or the viewer seeks, the position stays at the start
-// of that sentence when the timeline moves, for example from the estimates to the real narration. A new setting that
+// `choose`, or `go`) is a paragraph: until the sound plays or the viewer seeks, the position stays at the start
+// of that paragraph when the timeline moves, for example from the estimates to the real narration. A new setting that
 // changes a sample that the worklet can play makes a new generation of its timeline: it cross-fades
 // to it (feed.ts). A new picture alone never touches the sound. The audio of a chapter before the position (its last
 // second, under the next chapter) plays to its end when the build drops that chapter.
@@ -132,7 +132,7 @@ import {
   type TimelineChapter,
 } from "aula-project";
 import type { UiStrings } from "./ui-catalog/index.ts";
-import type { Sentence } from "aula-engine/contract";
+import type { Paragraph } from "aula-engine/contract";
 import { captionAt, type RunStorageCapability } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
 
@@ -162,7 +162,7 @@ import {
   wants,
 } from "./playback.ts";
 import type { ShapedCaptions } from "./render/protocol.ts";
-import { chapterAt, makingAt, placeAt, sentenceAt, type Start, startSecond } from "./timeline.ts";
+import { chapterAt, makingAt, placeAt, paragraphAt, type Start, startSecond } from "./timeline.ts";
 import type { FromProcessor } from "./worklet.ts";
 
 /** True when two timeline chapters show the same. */
@@ -371,11 +371,11 @@ export interface Player {
   seek(seconds: number): void;
   /** Seeks to a chapter's start and plays. */
   chapter(start: number): void;
-  /** Goes to the start of a sentence, as `choose` with a start: the position stays at that sentence when the
+  /** Goes to the start of a paragraph, as `choose` with a start: the position stays at that paragraph when the
    * timeline moves. */
   go(at: Start): void;
-  /** The last sentence that starts at or before the position (`sentenceAt`). */
-  sentence(): Sentence | null | undefined;
+  /** The last paragraph that starts at or before the position (`paragraphAt`). */
+  paragraph(): Paragraph | null | undefined;
   /** The position now, in video seconds: 0 before a video is chosen. */
   position(): number;
   /** Whether the viewer wants playback now: the video plays, or it plays when it is ready. */
@@ -569,7 +569,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     // another video and an error let it sleep.
     capabilities.page.holdWake(awake(state));
     if (state.kind === "paused" && wants(old)) {
-      const at = sentenceAt(current.video.chapters, state.at);
+      const at = paragraphAt(current.video.chapters, state.at);
       if (at != null) capabilities.page.card?.paused(at);
     }
   };
@@ -795,7 +795,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
       video.start = at;
       toStart(video);
     },
-    sentence: () => sentenceAt(video?.video.chapters ?? [], position()),
+    paragraph: () => paragraphAt(video?.video.chapters ?? [], position()),
     position,
     plays: () => wants(state),
     place: () => placeAt(video?.chapters ?? [], position()),

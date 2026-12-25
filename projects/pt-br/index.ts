@@ -1,8 +1,8 @@
-import { AulaSeries } from "@beff/aula";
+import { AulaPlaylist } from "@beff/aula";
 import fromRequestToVideo from "./from-request-to-video/index.ts";
 
 // Os vídeos reais do site público, nesta ordem.
-export default AulaSeries({
+export default AulaPlaylist({
   id: "aula-videos-pt-br",
   title: "Vídeos do aula",
   description:

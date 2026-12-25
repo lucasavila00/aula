@@ -190,7 +190,7 @@ export class Page implements View {
   readonly busy: HTMLElement;
   readonly volume: HTMLInputElement;
   readonly fullscreen: HTMLButtonElement;
-  /** The comment button: it shows only on aula-cloud (`onComment`), for a video with a sentence. */
+  /** The comment button: it shows only on aula-cloud (`onComment`), for a video with a paragraph. */
   readonly comment: HTMLButtonElement;
   /** The settings button (a cog) and its menu (#987): a main panel with a row for each setting and
    * its value. The Narrator row opens the dialog of the prebuilt voices (#934). The Captions row opens its submenu in the same menu: it shows or hides the captions,
@@ -1035,7 +1035,7 @@ export class Page implements View {
   /** What the site lists (null: it failed): the pages of the list show it, and a click on a video there
    * calls `onViewerChoice` with its name (`choose`). */
   videos(listing: Listing | null | undefined): void {
-    this.publish({ listing: listing ?? { root: "series", title: "", description: null, series: [] } });
+    this.publish({ listing: listing ?? { root: "playlist", title: "", description: null, playlists: [] } });
   }
 
   /** Shows the video `name` as the chosen one: the controls work, and the title block names it. */

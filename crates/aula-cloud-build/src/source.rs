@@ -5,6 +5,7 @@ use std::io::{self, ErrorKind, Read as _};
 use std::path::Path;
 use std::time::Duration;
 
+use aula_contract::NarrationLanguage;
 use aula_diagnostic::plural;
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
@@ -99,12 +100,13 @@ struct Config {
 }
 
 /// Fails when the install, with the web app at `app` and the language `expected`, does not build the repository.
-pub fn check(app: &Url, expected: &str, repository: &Path) -> Result<(), Failure> {
+pub fn check(app: &Url, expected: NarrationLanguage, repository: &Path) -> Result<(), Failure> {
     let config: Config = json(repository, "aula.json").map_err(Failure::failed)?;
     if config.cloud.is_none() {
         let app = app.origin().ascii_serialization();
         return Err(Failure::failed(format!("aula.json has no cloud: set \"cloud\": \"{app}\"")));
     }
+    let expected = expected.tag();
     let problem = match config.language {
         Some(language) if language == expected => return Ok(()),
         Some(language) => format!("the repository is in {language}"),

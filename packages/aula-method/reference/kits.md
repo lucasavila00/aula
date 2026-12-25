@@ -94,10 +94,10 @@ The rules of the method, their default severity, their options and their values 
 | `held-picture-speech` | `warn` | `seconds = 14` | — | One picture holds over two or more spoken lines for more than the given seconds of speech. |
 | `fast-chapter` | `warn` | `maxWordsAMinute = 185` | `pt-BR`: `maxWordsAMinute = 165`; `es-419`: `maxWordsAMinute = 165` | A chapter speaks more words a minute than the maximum over its length on the narrator's clock. |
 | `heavy-object` | `warn` | `maxBytes = 250000` | — | The objects that one line shows take more bytes of the scene, after gzip, than the maximum. |
-| `music-same-seed` | `warn` | — | — | Two videos of the series have the same music seed. |
-| `music-same-bed` | `warn` | — | — | Two videos of the series with different seeds get the same music bed. |
+| `music-same-seed` | `warn` | — | — | Two videos of the playlist have the same music seed. |
+| `music-same-bed` | `warn` | — | — | Two videos of the playlist with different seeds get the same music bed. |
 | `file-names` | `warn` | `names = {"**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}":"kebab-case"}` | — | The name of a file does not have the style of its pattern. |
-| `repository-layout` | `warn` | — | — | A module of a series or a library is not in the folder of its video or in `shared/`. |
+| `repository-layout` | `warn` | — | — | A module of a playlist or a library is not in the folder of its video or in `shared/`. |
 | `repository-import` | `warn` | — | — | A module of a video imports another video, or `shared/` or the theme imports a module that is not shared. |
 <!-- rules:end -->
 
@@ -176,7 +176,7 @@ export const noJpeg: Rule<NoOptions> = {
 
 | Field of `RepositoryFacts` | Meaning |
 | --- | --- |
-| `singleVideo` | True when the entry is one video, and not a series or a library. |
+| `singleVideo` | True when the entry is one video, and not a playlist or a library. |
 | `entry`, `theme` | The path of the entry module and of the theme module. |
 | `files` | Each file, a `RepositoryFile`: `{ path, place }`. |
 | `modules` | Each module that the entry, the theme or a video loads, a `RepositoryModule`: `{ path, place }`. A picture or a font that a module imports is here too. `place` is the first `import` statement of the module. |
@@ -197,7 +197,7 @@ The theme of a video is these parts, in order. For each field, the nearest part 
 
 1. `m.theme`.
 2. The theme module of the repository's `aula.json`.
-3. The `theme` of each series, from the repository down.
+3. The `theme` of each playlist, from the repository down.
 4. The `theme` of the video.
 
 Three fields add up: `picture.fonts`, `narration.lexicon` and `rules`. For one font face or word, the nearest part wins; for one rule id, the parts are applied in order ([Editorial rules](#editorial-rules)).
@@ -228,7 +228,7 @@ export default m.mergeTheme(method, { music: { track: "major-125" } });
 
 ## The notice
 
-A notice is a short text on every frame that says who can see the video: `theme.picture.notice`. It merges as the other fields. `false` in a video removes the notice of its series.
+A notice is a short text on every frame that says who can see the video: `theme.picture.notice`. It merges as the other fields. `false` in a video removes the notice of its playlist.
 
 - The text is in a band at the bottom of the frame. Every video reserves the band, with or without a notice. The [safe area](./chapters.md#safe-area) ends above the band.
 - `toEdge` and `toCorner` take the top of the band as the bottom edge.
