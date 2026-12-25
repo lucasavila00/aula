@@ -34,6 +34,18 @@
 //! with Zig and the names of the functions in `macos-sdk/` (`packages/dev-scripts/build-aula.ts`). CI runs all
 //! the tests on Linux x64, and one export of a video on each of the other two: on a Mac, one time each day.
 //!
+//! ## The start
+//!
+//! The program for Linux has its JavaScript, with the TypeScript compiler, as bytecode of V8 too, next to the text. So a
+//! command does not compile it. The V8 of the program makes the bytecode in the build of the program. The bytecode
+//! does not depend on the CPU of the computer. V8 refuses the bytecode of another version, of other flags or of another
+//! text: each command then fails with an error, and the build of the program is wrong.
+//!
+//! The program for macOS has no bytecode: Linux builds it, and cannot start its V8. It compiles the JavaScript at each
+//! start.
+//!
+//! V8 compiles the WebAssembly (the engine and esbuild) at each start, on each system.
+//!
 //! ## Limits
 //!
 //! `AULA_SERVER` gives the limits of a build on a server. A person runs their own code, so a command has no time limit. The JavaScript heap has the limit that
@@ -47,8 +59,8 @@
 //! pnpm build:aula                  # makes target/aula
 //! ```
 //!
-//! It writes the files of the release into `crates/aula-cli/dist` (`pnpm build:bare`), and then it builds
-//! this crate. The build of the crate stops when `dist` is not there, or when git does not give the commit.
+//! It writes the files of the release into `crates/aula-cli/dist` (`pnpm build:bare`), it compiles their JavaScript
+//! (`aula-compile`), and then it builds the program. The build of the crate stops when `dist` is not there, or when git does not give the commit.
 //!
 //! `pnpm test rust` runs the tests of `aula-build`. The tests of the commands (the tag `program` of
 //! Vitest, `packages/aula-cli/test/program/`) start `target/aula`: run `pnpm build:aula` first. No test
@@ -198,9 +210,7 @@ fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
         Some(server) => server.limits(),
         None => Limits::Machine { memory: most_memory() },
     };
-    let source = String::from_utf8(files.read(Path::new(ENTRY))?)?;
-    let program =
-        Program { modules: &BTreeMap::from([(ENTRY.to_owned(), source)]), entry: ENTRY, limits };
+    let program = Program { modules: &release::modules()?, entry: ENTRY, limits };
     Ok(program.run(args, Terminal { env, server, files, stopping: None })?)
 }
 

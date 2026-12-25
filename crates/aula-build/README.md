@@ -15,7 +15,7 @@ use std::time::Duration;
 
 let modules = BTreeMap::from([(
     "main.js".to_owned(),
-    "export const run = async (args, host) => { host.stdout(args[0]); return 0; }".to_owned(),
+    "export const run = async (args, host) => { host.stdout(args[0]); return 0; }".to_owned().into(),
 )]);
 let program = aula_build::Program {
     modules: &modules,

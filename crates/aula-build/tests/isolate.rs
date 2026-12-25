@@ -4,13 +4,14 @@
 mod runs;
 mod support;
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use aula_build::{Disk, Folders, Limits, RunError};
+use aula_build::{Disk, Folders, Limits, Module, Program, RunError, compile};
 use aula_mobject::color::WHITE;
 use aula_mobject::shapes::square;
 use aula_scene::Recording;
@@ -67,6 +68,24 @@ fn an_import_finds_only_the_modules_of_the_program() {
         let fixed = format!("import {name:?}; export const run = () => 0");
         assert_eq!(message(run_with(&fixed, &[], LIMITS, folders(&[]))), expected, "{what}");
     }
+}
+
+#[test]
+fn a_module_runs_from_its_compiled_code_and_v8_refuses_the_code_of_another_text() {
+    let run = |text: &'static str, code: Vec<u8>| {
+        let module = Module { text: text.into(), code: Some(code.into()) };
+        let modules = BTreeMap::from([("main.js".to_owned(), module)]);
+        let (host, output) = support::host(folders(&[]));
+        Program { modules: &modules, entry: "main.js", limits: LIMITS }
+            .run(&[], host)
+            .map(|_| output.stdout.take())
+    };
+    let main = "export const run = (_, host) => { host.stdout(new Error().stack); return 0; }";
+    let code = compile(main).expect("the text is right");
+    let stack = run(main, code.clone()).expect("V8 takes the code");
+    assert!(stack.contains("file:///main.js:1:"), "{stack}");
+    let other = "export const run = (_, host) => { host.stdout('other'); return 0; }";
+    assert_eq!(message(run(other, code)), "Error: V8 refuses the compiled code of file:///main.js");
 }
 
 #[test]
