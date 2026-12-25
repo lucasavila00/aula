@@ -55,8 +55,8 @@ async function timeCues(
   const count = wanted.reduce((sum, [, cues]) => sum + cues.length, 0);
   let done = 0;
   const times = await inChapterOrder(
-    wanted.map(async ([, own]) => {
-      const time = await work.time(video, own);
+    wanted.map(async ([index, own]) => {
+      const time = await work.time(video, index, own);
       done += own.length;
       working?.(`timed ${String(done)}/${String(count)} parts of the narration`);
       return time;
