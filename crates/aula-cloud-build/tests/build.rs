@@ -57,7 +57,8 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let version = version();
     let expected = [
         "-- git checkout",
-        &format!("commit {}", commit.1),
+        &format!("commit {} a commit", commit.1),
+        "7 files",
         "-- npm ci",
         "package-lock.json has 1 packages to install",
         "installed 1/1 node_modules/@beff/aula-cli",

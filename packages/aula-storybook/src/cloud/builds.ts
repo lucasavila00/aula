@@ -392,10 +392,7 @@ const pictures: StoryDraft = {
           at: "2026-12-22T16:59:52Z",
           recorded: {
             ms: 0,
-            lines: [
-              QUEUE,
-              { ...QUEUE, text: "the build waits: 2 other builds run now, which is the most (buildsAtOnce)" },
-            ],
+            lines: [QUEUE, { ...QUEUE, text: "waits for a free place (buildsAtOnce: 2). Builds before this one: 1" }],
             errors: null,
             warnings: [],
           },
@@ -779,24 +776,30 @@ const inNarration = place(fullName, 1);
 /** A push whose build the server lost. */
 const notBuilt = early(inNarration, 0);
 
+const levelOf = (text: LogLine["text"], failed: boolean): LogLine["level"] =>
+  failed ? "error" : text?.includes(" warning[") === true ? "warning" : null;
+
 /** The log of a build of the commit `hash`, as the server gives it. */
-const logOf = (hash: string, run: Run): BuildLog => {
+const logOf = ({ hash, subject }: StoryCommit, run: Run): BuildLog => {
   const start = window.Date.parse(run.at);
   return {
     steps: ["queue", "git checkout", "npm ci", "aula program", "aula build", "store", "narration", "aula mix"],
-    lines: linesOf(run).map(({ ms, step, text, error }) => ({
-      at: start + ms,
-      step,
+    lines: linesOf(run).flatMap(({ ms, step, text, error }) => {
+      const line = { at: start + ms, step, text, level: levelOf(text, error === true) };
       // The recorded commit is that of another repository.
-      text: text === "commit" ? `commit ${hash}` : text,
-      error: error === true,
-    })),
+      return text === "commit"
+        ? [
+            { ...line, text: `commit ${hash} ${subject}` },
+            { ...line, text: "38 files" },
+          ]
+        : [line];
+    }),
     next: 1,
     until: isActive(run) ? window.Date.parse(NOW) : start + (run.recorded?.ms ?? 0),
   };
 };
-const RUNS = [...DRAFTS.flatMap(({ commits }) => commits), accepted.commit, atStart.commit].flatMap(({ hash, runs }) =>
-  runs.map((run) => ({ hash, run })),
+const RUNS = [...DRAFTS.flatMap(({ commits }) => commits), accepted.commit, atStart.commit].flatMap((commit) =>
+  commit.runs.map((run) => ({ commit, run })),
 );
 /** The fake `http` of the page of `build`: its log. */
 export const logHttp =
@@ -804,7 +807,7 @@ export const logHttp =
   async (input) => {
     const found = RUNS.find(({ run }) => run.at === createdAt);
     if (found == null) throw new Error(`no build started at ${createdAt}`);
-    const log = logOf(found.hash, found.run);
+    const log = logOf(found.commit, found.run);
     // The page asked for the lines after these ones.
     const more = !new Request(input).url.endsWith("after=0");
     return Response.json(more ? { ...log, lines: [] } : log);

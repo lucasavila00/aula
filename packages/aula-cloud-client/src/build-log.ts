@@ -1,12 +1,16 @@
 // The log of a build in the browser: the lines that the page has, and the request for the next ones. The server
 // (`build_log.rs`) gives only the lines after those that the page has.
 import type { Capabilities } from "@beff/diy";
+import { parseJson, settled } from "aula-engine/errors";
 
 import type { HttpCapability } from "./capabilities.ts";
 import { type BuildLog, buildLogParser, type LogLine } from "./generated/contract.ts";
 
 /** What the page knows of the log now. */
-export interface ShownLog extends Pick<BuildLog, "steps" | "lines" | "until"> {}
+export interface ShownLog extends Pick<BuildLog, "steps" | "lines" | "until"> {
+  /** The last request failed: the page does not have the newest lines. */
+  readonly behind: boolean;
+}
 
 /** The log of one build, for `useSyncExternalStore`. */
 export interface LogStore {
@@ -17,27 +21,41 @@ export interface LogStore {
   readonly more: () => void;
 }
 
-/** The log at the link `url`. */
+/** The answer of the server for the link `url`, with its text. */
+async function answerOf(capabilities: Capabilities<HttpCapability>, url: string) {
+  const answer = await capabilities.http(url, { redirect: "manual" });
+  return { answer, text: await answer.text() };
+}
+
+/** The log at the link `url`. A request that fails changes no line: the next one asks for the same lines. */
 export function logStore(capabilities: Capabilities<HttpCapability>, url: string): LogStore {
   const changes = new Set<() => void>();
-  let shown: ShownLog = { steps: [], lines: [], until: 0 };
+  let shown: ShownLog = { steps: [], lines: [], until: 0, behind: false };
   let next: BuildLog["next"] = 0;
   let turn = Promise.resolve();
+  const show = (log: ShownLog): void => {
+    shown = log;
+    for (const changed of changes) changed();
+  };
   const load = async (): Promise<void> => {
-    const answer = await capabilities.http(`${url}?after=${String(next)}`, {
-      redirect: "manual",
-    });
+    const got = await settled(answerOf(capabilities, `${url}?after=${String(next)}`));
+    // The network or the server failed.
+    if (got._tag === "Left" || got.right.answer.status >= 500) {
+      show({ ...shown, behind: true });
+      return;
+    }
+    const { answer, text } = got.right;
     // The sign-in ended: the next visit of the page goes to the sign-in.
     if (answer.type === "opaqueredirect") return;
-    if (!answer.ok) throw new Error(`the log of the build: ${String(answer.status)} ${await answer.text()}`);
-    const log = buildLogParser.parse(await answer.json());
+    if (!answer.ok) throw new Error(`the log of the build: ${String(answer.status)} ${text}`);
+    const log = buildLogParser.parse(parseJson(text));
     next = log.next;
-    shown = {
+    show({
       steps: log.steps,
       lines: log.lines.length === 0 ? shown.lines : [...shown.lines, ...log.lines],
       until: log.until,
-    };
-    for (const changed of changes) changed();
+      behind: false,
+    });
   };
   const more = (): void => {
     // One request at a time: two would get the same lines.
