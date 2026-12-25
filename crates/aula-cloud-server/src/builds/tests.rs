@@ -325,7 +325,7 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     assert_eq!(
         steps,
         [
-            "wait",
+            "queue",
             "git checkout",
             "npm ci",
             "aula program",
@@ -548,9 +548,11 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
 async fn a_build_that_does_not_run_or_pass_says_why() {
     let mut install = Install::new(2).await;
     install.narrator("phonon/debora");
+    let slot = install.server.slots.clone().acquire_owned().await.unwrap();
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
     let active = install.retry(&commit).await.unwrap_err();
+    drop(slot);
     assert!(active.contains("has a build that is not ended"), "{active}");
     assert_eq!(install.ended(&id).await.0, "Failed");
     let result = install.server.files.result(&id).unwrap().unwrap();
@@ -571,6 +573,13 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let (state, error) = install.ended(&id).await;
     assert_eq!(state, "Stopped");
     assert!(error.contains("the server stopped"), "{error}");
+    // The log has the lines from before the stop, then why it ended.
+    let lines = install.server.files.log(&id, 0).unwrap().0;
+    let texts: Vec<_> = lines.iter().filter_map(|line| line.text.as_deref()).collect();
+    assert_eq!(texts[..2], ["the build has a place to run", &format!("commit {commit}")]);
+    assert!(texts.iter().any(|text| text.contains("phonon/debora")), "{texts:?}");
+    let last = lines.last().unwrap();
+    assert!(last.error && last.text.as_deref().unwrap().contains("the server stopped"));
 
     // The two builds of this hour, then one more.
     let second = install.retry(&commit).await.unwrap();
@@ -630,9 +639,90 @@ impl Install {
         serde_json::from_slice::<Value>(&page).unwrap()["props"].take()
     }
 
+    /// The lines of the log of `build` after `next`, as its page gets them.
+    async fn lines(&self, build: &str, next: u64) -> Value {
+        let url = format!("{}{build}/log?after={next}", self.server.settings.app.url);
+        let (status, headers, log) = self.get(&url, &[("cookie", "aula-session=ana")]).await;
+        assert_eq!(
+            (status, &headers["x-content-type-options"]),
+            (StatusCode::OK, &"nosniff".parse().unwrap())
+        );
+        serde_json::from_slice(&log).unwrap()
+    }
+
     async fn tool(&self, name: &str, arguments: Value) -> (StatusCode, Value) {
         self.mcp("tools/call", json!({ "name": name, "arguments": arguments })).await
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_signed_in_person_reads_the_log_of_a_build_while_it_runs() {
+    let mut install = Install::new(10).await;
+    install.sign_in().await;
+    // It prints, and works for some seconds.
+    let code = r#"console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");
+const end = Date.now() + 4000;
+while (Date.now() < end);"#;
+    install.fakes.files.insert("index.ts".to_owned(), support::video(code));
+    let commit = install.push().await;
+    let id = install.build(&commit, 1).await;
+    let page = format!("/projects/finance/builds/{commit}/1");
+    let script = json!("<script>alert(1)</script>");
+    let (next, count) = loop {
+        let log = install.lines(&page, 0).await;
+        let lines = log["lines"].as_array().unwrap();
+        if let Some(line) = lines.iter().find(|line| line["text"] == script) {
+            assert_eq!((&line["step"], &line["error"]), (&json!("aula build"), &json!(false)));
+            break (log["next"].as_u64().unwrap(), lines.len());
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    };
+    assert!(install.server.build(&id).await.unwrap().unwrap().is_active());
+
+    // Only who can open the page gets the log.
+    let app = &install.server.settings.app.url;
+    for path in ["", "/log.txt", "/log?after=0"] {
+        let url = format!("{app}{page}{path}");
+        for headers in [&[][..], &[("cookie", "aula-session=other")]] {
+            let (status, headers, body) = install.get(&url, headers).await;
+            assert_eq!((status, body.len()), (StatusCode::FOUND, 0), "{url}");
+            assert!(headers["location"].to_str().unwrap().starts_with("/login?"), "{headers:?}");
+        }
+    }
+    let ana = [("cookie", "aula-session=ana")];
+    for path in ["finance/builds/0/1/log.txt", "other/builds/0/1/log?after=0"] {
+        let (status, ..) = install.get(&format!("{app}/projects/{path}"), &ana).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+    let (status, ..) = install.get(&format!("{app}{page}/log?after=../a"), &ana).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    assert_eq!(install.ended(&id).await.0, "Passed");
+    let all = install.lines(&page, 0).await["lines"].take();
+    let rest = install.lines(&page, next).await["lines"].take();
+    assert_eq!(all.as_array().unwrap()[count..], *rest.as_array().unwrap());
+    let starts = all.as_array().unwrap().iter().filter(|line| line["text"].is_null());
+    let steps: Vec<_> = starts.map(|line| line["step"].as_str().unwrap()).collect();
+    assert_eq!(steps, crate::steps::ORDER);
+    let (_, headers, text) = install.get(&format!("{app}{page}/log.txt"), &ana).await;
+    assert_eq!(headers[header::CONTENT_TYPE], "text/plain; charset=utf-8");
+    assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+    let text = String::from_utf8(text).unwrap();
+    assert!(
+        text.contains("Z ## npm ci\n") && text.contains("Z <script>alert(1)</script>\n"),
+        "{text}"
+    );
+
+    // A build that prints more than the limit ends as each other one.
+    let code = "for (let i = 0; i < 30000; i++) console.log(`line ${String(i)}`);";
+    install.fakes.files.insert("index.ts".to_owned(), support::video(code));
+    let id = install.build(&install.push().await, 1).await;
+    let (state, error) = install.ended(&id).await;
+    assert_eq!(state, "Passed", "{error}");
+    let log = install.server.settings.builds.join(format!("files/builds/{}.log", id.key()));
+    assert!((900_000..=1_000_000).contains(&fs::metadata(log).unwrap().len()));
+    let lines = install.server.files.log(&id, 0).unwrap().0;
+    assert_eq!(lines.last().unwrap().step, "aula mix");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -644,6 +734,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     install.sign_in().await;
 
     // Before the build passed.
+    let slot = server.slots.clone().acquire_owned().await.unwrap();
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
     let draft =
@@ -658,6 +749,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let Renewed::Signed(chat) = server.renew(CHAT).await.unwrap() else { panic!("no sign-in") };
     let loading = crate::card::watch(server, &chat, &link).await.unwrap().ok().unwrap();
     assert_eq!(loading.data, json!({ "state": "loading" }));
+    drop(slot);
     assert_eq!(install.ended(&id).await.0, "Passed");
     // The card of an open draft opens the page of the draft.
     let open = crate::card::show(server, &chat, std::slice::from_ref(&link)).await.unwrap();
@@ -708,13 +800,16 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!((refused.0, &refused.1["props"]["message"]), (StatusCode::CONFLICT, &message));
     let path = format!("/projects/finance/builds/{commit}/2");
     let props = install.props(&path).await;
-    let state = props["build"]["state"].as_str().unwrap();
-    assert!(matches!(state, "accepted" | "queued"), "{state}");
+    // The build goes from `accepted` to `queued` at any moment, also between two pages.
+    let waits = |state: &Value| {
+        assert!(matches!(state.as_str(), Some("accepted" | "queued")), "{state}");
+    };
+    waits(&props["build"]["state"]);
     assert_eq!(props["retryable"], false);
     // The commit has the build that passed before, and its page has the new one too.
     let props = install.props(&format!("/projects/finance/commit/{commit}")).await;
     assert_eq!(props["commit"]["check"]["state"], "passed");
-    assert_eq!(props["commit"]["builds"][0]["state"], state);
+    waits(&props["commit"]["builds"][0]["state"]);
     drop(slot);
     assert_eq!(install.ended(&install.build(&commit, 2).await).await.0, "Passed");
     assert_eq!(install.props(&path).await["build"]["state"], "passed");

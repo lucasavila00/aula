@@ -1,7 +1,8 @@
 // The dialog with a prompt to copy (prompts.ts): of an item of a "…" menu, of a comment, and of a thread of a
 // draft.
 import type { Capabilities } from "@beff/diy";
-import { LayerDialog } from "@cloudflare/kumo";
+import { LayerDialog, Text } from "@cloudflare/kumo";
+import { RobotIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import type { ClipboardCapability } from "./capabilities.ts";
@@ -32,7 +33,7 @@ export function PromptDialog({
           {prompt != null && (
             <div className="flex flex-col gap-3">
               <CopyText capabilities={capabilities} text={prompt.text} label="Copy the prompt" />
-              {prompt.example != null && <p className="m-0 text-[14px] leading-5 text-kumo-subtle">{prompt.example}</p>}
+              {prompt.example != null && <Text variant="secondary">{prompt.example}</Text>}
               {prompt.options != null && (
                 <div className="text-[14px] leading-5 text-kumo-subtle">
                   <p className="m-0">You can also ask for:</p>
@@ -62,7 +63,7 @@ export function AskAgent({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <MessageAction icon="robot" name="Ask agent" onClick={() => setOpen(true)} />
+      <MessageAction icon={RobotIcon} name="Ask agent" onClick={() => setOpen(true)} />
       <PromptDialog capabilities={capabilities} prompt={prompt} open={open} onOpenChange={setOpen} />
     </>
   );

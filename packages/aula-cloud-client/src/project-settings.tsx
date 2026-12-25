@@ -1,7 +1,7 @@
 // The sections of the tab Settings of a project, one card for each: the name and the address, who can
 // watch, and the archive. The new values come from the server, with the page.
 import type { Capabilities } from "@beff/diy";
-import { Button, LayerDialog, Select } from "@cloudflare/kumo";
+import { Button, LayerDialog, Select, Text } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
 import { type FormEvent, useId, useState } from "react";
@@ -28,9 +28,6 @@ const ASKS: Readonly<
   "public-unlisted": { title: (name) => `Make ${name} public?`, button: "Make public" },
   "public-listed": { title: (name) => `List ${name} for everyone?`, button: "List for everyone" },
 };
-
-/** The text below a control. */
-const NOTE = "m-0 text-[14px] leading-5 text-kumo-subtle";
 
 /** Why the control of a section is disabled. */
 const ONLY_ADMIN = "Only an admin changes this.";
@@ -118,9 +115,9 @@ function General({
           <Button type="submit" variant="primary" disabled={!changed} loading={rename.pending}>
             Save
           </Button>
-          <span role="status" className={NOTE}>
+          <Text variant="secondary" as="span" role="status">
             {saved && "Saved."}
-          </span>
+          </Text>
         </div>
       </form>
     </Part>
@@ -165,10 +162,10 @@ function WhoCanWatch({
           setAsks(true);
         }}
       />
-      <p id={about} className={NOTE}>
+      <Text variant="secondary" id={about}>
         {MEANS[visibility]}
         {level !== "admin" && <span className="block">{ONLY_ADMIN}</span>}
-      </p>
+      </Text>
       <LayerDialog.Alert open={asks} onOpenChange={setAsks} dismissDisabled={change.pending}>
         <LayerDialog.Content size="sm">
           <LayerDialog.Title>{ASKS[asked]?.title(name)}</LayerDialog.Title>
@@ -195,10 +192,10 @@ function Archive({
   const about = useId();
   return (
     <Part title="Archive">
-      <p id={about} className={NOTE}>
+      <Text variant="secondary" id={about}>
         The videos of the project stop playing, and nobody can push to it.
         {level !== "admin" && <span className="block">{ONLY_ADMIN}</span>}
-      </p>
+      </Text>
       <div>
         <Button
           variant="secondary-destructive"

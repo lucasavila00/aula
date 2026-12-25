@@ -1,6 +1,6 @@
 // The state of a build, a commit and a branch: one form on each page, and each opens its own page.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Loader } from "@cloudflare/kumo";
+import { Badge, Link, Loader } from "@cloudflare/kumo";
 import {
   CheckCircleIcon,
   CircleDashedIcon,
@@ -12,7 +12,7 @@ import {
   StopCircleIcon,
   XCircleIcon,
 } from "@phosphor-icons/react";
-import { Link } from "aula-inertia/react";
+import { Link as InertiaLink } from "aula-inertia/react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { BuildRow, BuildState as State } from "./generated/contract.ts";
@@ -41,6 +41,23 @@ const LOOKS: { readonly [Name in State | "none"]: Look } = {
   refused: { word: "Refused", icon: ProhibitIcon, weight: "bold", color: "text-kumo-subtle" },
 };
 
+/** The icon of a state of a build. */
+export function StateIcon({
+  state,
+  size,
+}: {
+  readonly state: State | "none";
+  /** In pixels. */
+  readonly size: number;
+}) {
+  const { icon: Icon, weight, color } = LOOKS[state];
+  return (
+    <span aria-hidden="true" className={`inline-flex flex-none ${color}`}>
+      {Icon == null ? <Loader size={size} /> : <Icon size={size} weight={weight ?? "regular"} />}
+    </span>
+  );
+}
+
 /** Where the word is when it is not beside the icon: beside it but not on a phone, or only the label of the icon. */
 type Word = "wide" | "label";
 
@@ -63,15 +80,13 @@ export function BuildState({
   /** The size of the icon in pixels. Null: 16. */
   readonly size?: number | null | undefined;
 }) {
-  const { word: text, icon: Icon, weight, color } = LOOKS[build?.state ?? "none"];
+  const state = build?.state ?? "none";
+  const text = LOOKS[state].word;
   const warnings = build?.warningCount ?? 0;
-  const px = size ?? 16;
   const box = "group inline-flex flex-none align-middle items-center gap-1.5 whitespace-nowrap text-kumo-default";
   const look = (
     <>
-      <span aria-hidden="true" className={`inline-flex flex-none ${color}`}>
-        {Icon == null ? <Loader size={px} /> : <Icon size={px} weight={weight ?? "regular"} />}
-      </span>
+      <StateIcon state={state} size={size ?? 16} />
       <span
         className={
           word === "label" ? "sr-only" : `group-[a]:group-hover:underline ${word === "wide" ? "upto640:sr-only" : ""}`
@@ -81,13 +96,13 @@ export function BuildState({
       </span>
     </>
   );
-  const state =
+  const part =
     build == null || !link ? (
       <span className={box} title={text}>
         {look}
       </span>
     ) : (
-      <Link
+      <InertiaLink
         capabilities={capabilities}
         to="/projects/{address}/builds/{commit}/{n}"
         params={{ address, commit: build.commit, n: build.n }}
@@ -96,12 +111,12 @@ export function BuildState({
         onClick={(event) => event.stopPropagation()}
       >
         {look}
-      </Link>
+      </InertiaLink>
     );
-  if (warnings === 0 || word === "label") return state;
+  if (warnings === 0 || word === "label") return part;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      {state}
+      {part}
       <span className={word === "wide" ? "inline-flex upto640:hidden" : "inline-flex"}>
         <Badge variant="warning">{plural(warnings, "warning", "warnings")}</Badge>
       </span>
@@ -138,12 +153,17 @@ export function CommitRef({
   }
   return (
     <Link
-      capabilities={capabilities}
-      to="/projects/{address}/commit/{commit}"
-      params={{ address, commit }}
-      className={`${box} text-kumo-link hover:underline`}
+      variant="plain"
+      className={box}
       title={commit}
-      onClick={(event) => event.stopPropagation()}
+      render={
+        <InertiaLink
+          capabilities={capabilities}
+          to="/projects/{address}/commit/{commit}"
+          params={{ address, commit }}
+          onClick={(event) => event.stopPropagation()}
+        />
+      }
     >
       {look}
     </Link>
@@ -166,11 +186,10 @@ export function BranchRef({
       : ({ to: "/projects/{address}/drafts/{...branch}", params: { address, branch } } as const);
   return (
     <Link
-      capabilities={capabilities}
-      {...link}
-      className="inline-flex h-5 max-w-80 min-w-0 items-center gap-1 rounded-md bg-kumo-info-tint px-1.5 align-middle font-mono text-[13px] text-kumo-link hover:underline upto640:max-w-full"
+      variant="plain"
+      render={<InertiaLink capabilities={capabilities} {...link} onClick={(event) => event.stopPropagation()} />}
+      className="inline-flex h-5 max-w-80 min-w-0 items-center gap-1 rounded-md bg-kumo-info-tint px-1.5 align-middle font-mono text-[13px] upto640:max-w-full"
       title={branch}
-      onClick={(event) => event.stopPropagation()}
     >
       <GitBranchIcon size={14} aria-hidden="true" className="flex-none" />
       <span className="truncate">{branch}</span>

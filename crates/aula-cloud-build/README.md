@@ -21,15 +21,21 @@ the server and the program is [`docs/contracts/build-play.md`](../../docs/contra
 ```rust
 use std::{fs::File, path::Path};
 
-use aula_cloud_build::{Commit, Install, build, mix, narrate};
+use aula_cloud_build::{Commit, Event, Install, build, mix, narrate};
 let work = tempfile::tempdir()?;
-let report = build(&install, commit, work.path(), |step| println!("{}", step.name())).await;
+let report = build(&install, commit, work.path(), |event| match event {
+    Event::Started(step) => println!("{}", step.name()),
+    Event::Line(line) => println!("  {line}"),
+})
+.await;
 let site = report.result?;
 let missing: Vec<_> = site.speech()?.into_iter().filter(|one| !stored(&one.hash)).collect();
 let speech = "http://127.0.0.1:9000".parse().expect("a URL");
-let folder = narrate(&install, &site, &missing, &speech).await.result?;
+let mut say = |line: &str| println!("  {line}");
+let folder = narrate(&install, &site, &missing, &speech, &mut say).await.result?;
 // The server keeps the files of `folder` in its store.
-let mixed = mix(&install, &site, |name| File::open(Path::new("store").join(name))).await.result?;
+let stored = |name: &str| File::open(Path::new("store").join(name));
+let mixed = mix(&install, &site, stored, &mut say).await.result?;
 ```
 
 ### The steps
@@ -44,6 +50,14 @@ A report has the time of each step, by the name that the web app shows.
 | `aula check`, `aula build` | Runs `aula build`. The program gives the time of the two parts. |
 | `narration` | Runs `aula narrate`. |
 | `aula mix` | Runs `aula mix` in the repository, with a copy of the speech of the server. |
+
+### The lines
+
+The caller gets each line of a step at the moment that it comes: those that the aula program prints, and those of
+the steps that the runner does itself. The code of a video can print, so a line can have any text. The runner
+keeps no line: it reads the output as fast as it comes, and cuts a line after 4,000 bytes.
+
+The errors of a program that fails are what it wrote on stderr. Its progress is on stdout.
 
 ### The work folder
 

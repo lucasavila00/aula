@@ -136,6 +136,10 @@ impl Examples<'_> {
                     FilePath { path: format!("namespaces/default/repos/{address}") }
                 )
             }
+            Name::BUILD_LOG => endpoint!(BUILD_LOG, BuildPath { address, commit, n: 1.0 }),
+            Name::RAW_BUILD_LOG => {
+                endpoint!(RAW_BUILD_LOG, BuildPath { address, commit, n: 1.0 })
+            }
             Name::LOGIN => endpoint!(LOGIN, ()),
             Name::CALLBACK => endpoint!(CALLBACK, ()),
             Name::AUTHORIZE => endpoint!(AUTHORIZE, ()),

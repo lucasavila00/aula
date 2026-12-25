@@ -67,7 +67,7 @@ const CHAPTERS = [
 ];
 
 const busy = (): string => page.busy.textContent;
-/** The index of each chapter button with the ring (`aria-busy`). */
+/** The index of each chapter button with the spinner (`aria-busy`). */
 const rings = (): number[] =>
   [...chapterList().querySelectorAll("button")].flatMap((button, index) =>
     button.getAttribute("aria-busy") === "true" ? [index] : [],

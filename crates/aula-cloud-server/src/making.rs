@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::{fs, io};
 
-use aula_cloud_build::{Commit, Failure, Site, State, build, mix};
+use aula_cloud_build::{Commit, Event, Failure, Say, Site, State, build, mix};
 use aula_contract::{
     BuildBuilt, BuildVideo, BuildWarning, MIX_FOLDER, MissingSpeech, SPEECH_FOLDER,
 };
@@ -32,7 +32,11 @@ pub async fn make(
     let git = git.ok_or_else(|| stopped("the project has no git repository on the server"))?;
     let commit = Commit { git, id: order.commit.as_str() };
     steps.close();
-    let report = build(&server.install, commit, work.path(), |step| steps.say(step.name())).await;
+    let report = build(&server.install, commit, work.path(), |event| match event {
+        Event::Started(step) => steps.say(step.name()),
+        Event::Line(line) => steps.log.line(line),
+    });
+    let report = report.await;
     steps.add(&report.steps);
     *warnings = report.warnings;
     let site = report.result?;
@@ -40,7 +44,7 @@ pub async fn make(
     let speech = site.speech()?;
 
     steps.next("store");
-    players::store(server, &site.metadata.aula)
+    players::store(server, &site.metadata.aula, &mut |line| steps.log.line(line))
         .await
         .map_err(|failure| within("the player", failure))?;
     let id = sites::id(order.id().key());
@@ -51,13 +55,18 @@ pub async fn make(
         spawn_blocking(move || store(&files, &id, &folder, metadata, &stills))
             .await
             .map_err(stopped)??;
+        let videos = site.metadata.videos.len();
+        steps.log.line(&format!("the server keeps the site: {videos} videos"));
     }
 
     steps.next("narration");
+    let count = speech.len();
     let missing: Vec<_> =
         speech.into_iter().filter(|one| !server.files.has(&speech_file(&one.hash))).collect();
+    let new = missing.len();
+    steps.log.line(&format!("{count} sentences: {new} are new, and the server has the others"));
     if !missing.is_empty() {
-        narrate(server, &site, missing).await?;
+        narrate(server, &site, missing, &mut |line| steps.log.line(line)).await?;
     }
 
     steps.next("aula mix");
@@ -65,7 +74,8 @@ pub async fn make(
     let stored = move |name: &str| {
         files.read(&speech_file(name))?.ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))
     };
-    let mixed = mix(&server.install, &site, stored).await.result?;
+    let mixed =
+        mix(&server.install, &site, stored, &mut |line| steps.log.line(line)).await.result?;
     let (files, metadata) = (server.files.clone(), site.metadata);
     let said = spawn_blocking(move || -> io::Result<_> {
         starts::check(&metadata.snapshot, &mixed)?;
@@ -120,8 +130,9 @@ async fn narrate(
     server: &Arc<Server>,
     site: &Site,
     missing: Vec<MissingSpeech>,
+    say: Say<'_>,
 ) -> Result<(), Failure> {
-    let folder = speech::narrate(server, site, &missing).await?;
+    let folder = speech::narrate(server, site, &missing, say).await?;
     let files = server.files.clone();
     let kept = spawn_blocking(move || {
         missing.iter().try_for_each(|MissingSpeech { hash, .. }| {
@@ -134,12 +145,16 @@ async fn narrate(
 
 /// A failure of the repository.
 pub fn failed(errors: impl Into<String>) -> Failure {
-    Failure { state: State::Failed, errors: errors.into() }
+    Failure { state: State::Failed, errors: errors.into(), printed: false }
 }
 
 /// A failure of the server or of its network.
 pub fn stopped(error: impl std::fmt::Display) -> Failure {
-    Failure { state: State::Stopped, errors: format!("the build stopped:\n{error}") }
+    Failure {
+        state: State::Stopped,
+        errors: format!("the build stopped:\n{error}"),
+        printed: false,
+    }
 }
 
 /// `failure` with what failed in its first line.

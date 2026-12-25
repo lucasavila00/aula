@@ -13,7 +13,8 @@
 // dom-effects.ts). The class names without a utility (`side`, `chapters`, `cue`…) name the parts for
 // the tests.
 
-import { Banner, Button, TableOfContents, Tabs } from "@cloudflare/kumo";
+import { Banner, Button, LayerCard, Loader, TableOfContents, Tabs, Text } from "@cloudflare/kumo";
+import { CaretDownIcon } from "@phosphor-icons/react";
 import { Link, useMatches, useNavigate } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
@@ -21,7 +22,6 @@ import { Fragment, type ReactElement, type Ref, type RefCallback, useRef, useSta
 import { flushSync } from "react-dom";
 
 import { type Video, type ViewName, VIEWS } from "aula-engine";
-import { Icon } from "aula-ui/icon";
 import { shownAt } from "../library.ts";
 import { chapterLabel, viewOf } from "../views.ts";
 import { fill, type UiStrings } from "../ui-catalog/index.ts";
@@ -141,8 +141,8 @@ interface ChapterRow {
   readonly title: string;
   /** The start of the chapter, or null in a list with no times. */
   readonly start?: string | null | undefined;
-  /** The player waits for the chapter: a ring shows in place of its start. */
-  readonly busy?: boolean | null | undefined;
+  /** The player waits for the chapter: a spinner with this name shows in place of its start. */
+  readonly loading?: string | null | undefined;
   /** The control of the row: a button or a link. */
   readonly control: ReactElement;
 }
@@ -163,14 +163,14 @@ function ChapterList({
   return (
     <TableOfContents aria-label={label}>
       <TableOfContents.List className="chapters m-0 list-none gap-0 p-0">
-        {rows.map(({ title, start, busy, control }, at) => (
+        {rows.map(({ title, start, loading, control }, at) => (
           <TableOfContents.Item
             key={at}
             {...(at === current && currentRef != null ? { ref: currentRef } : {})}
             active={at === current}
             render={control}
             aria-label={chapterLabel(at, title, start)}
-            {...(busy === true ? { "aria-busy": true } : {})}
+            {...(loading == null ? {} : { "aria-busy": true })}
             className={`row cursor-pointer overflow-visible border-y-0 border-r-0 bg-transparent py-2 pr-2 pl-3 text-[14px] whitespace-normal hover:bg-kumo-tint hover:font-normal focus-visible:-outline-offset-2 max-wide:py-3 ${
               at === current ? "bg-kumo-tint font-semibold hover:font-semibold" : ""
             }`}
@@ -178,8 +178,8 @@ function ChapterList({
             <span className="flex items-baseline gap-2">
               <span className="number w-4 flex-none tabular-nums">{at}</span>
               <span className="title min-w-0 flex-1 wrap-anywhere text-kumo-default">{title}</span>
-              {busy === true ? (
-                <span className="size-ring flex-none animate-ring self-center rounded-full border-2 border-accent border-b-page-line border-l-page-line motion-reduce:animate-none" />
+              {loading != null ? (
+                <Loader size="sm" className="flex-none self-center text-accent" aria-label={loading} />
               ) : start == null ? null : (
                 <span className="at flex-none font-normal text-kumo-subtle tabular-nums">{start}</span>
               )}
@@ -224,7 +224,7 @@ function Chapters({ shell, hidden }: { shell: Pick<Shell, "side" | "strings" | "
         rows={chapters.map((chapter, at) => ({
           title: chapter.title,
           start: clock(chapter.start),
-          busy: at === busy,
+          loading: at === busy ? shell.strings.splash.loading : null,
           control: (
             <button
               type="button"
@@ -259,7 +259,11 @@ function TranscriptChapter({
 }) {
   return (
     <section className="flex flex-col gap-1">
-      <h2 className="m-0 px-2 pb-1 text-[14px] leading-5 font-semibold">{chapter.title}</h2>
+      <div className="px-2 pb-1">
+        <Text as="h2" bold>
+          {chapter.title}
+        </Text>
+      </div>
       {chapter.blocks.map((one, j) => {
         const block = chapter.timed ? one : null;
         const here = j === at;
@@ -477,7 +481,7 @@ function ViewChapters({
           className="chapters-button h-11 w-full flex-none justify-between rounded-none border-t border-kumo-line px-4 wide:hidden"
         >
           {name}
-          <Icon name="caret-down" className={`size-4 ${open ? "rotate-180" : ""}`} />
+          <CaretDownIcon aria-hidden="true" className={`size-4 ${open ? "rotate-180" : ""}`} />
         </Button>
       ) : null}
       <h2
@@ -584,14 +588,18 @@ export function Side({ shell }: { shell: Pick<Shell, SideColumnShell> }) {
         : `${SIDE_OF_PLAYER} short:h-auto print:hidden!`;
   return (
     <aside className={`side ${SIDE} ${place} ${PAGE_PART}`}>
-      <div className={SIDE_BOX}>
+      <LayerCard className={SIDE_BOX}>
         <header className={`title-block ${SIDE_HEAD}`}>
           <div className="flex min-w-0 flex-col gap-1">
             <Up shell={shell} id={chosen} />
             <Title className="video-title m-0 text-[20px] leading-7 font-bold tracking-tight wrap-anywhere">
               {video?.title ?? ""}
             </Title>
-            {notice == null ? null : <p className="notice m-0 text-[13px] text-kumo-subtle">{notice}</p>}
+            {notice == null ? null : (
+              <Banner variant="secondary" size="sm" className="notice mt-1">
+                {notice}
+              </Banner>
+            )}
           </div>
           {video == null ? null : <ViewSwitch shell={shell} video={video} view={view} />}
           <Errors shell={shell} />
@@ -603,7 +611,7 @@ export function Side({ shell }: { shell: Pick<Shell, SideColumnShell> }) {
         ) : (
           <SlideChapters key={shown.video} shell={shell} />
         )}
-      </div>
+      </LayerCard>
     </aside>
   );
 }

@@ -281,7 +281,7 @@ function printCheckLines(capabilities: Capabilities<LogCapability>, lines: Check
   for (const line of lines.out) capabilities.log.out(line);
 }
 
-/** Shows the progress lines of a check-run step, when stderr is a terminal. */
+/** Shows the progress lines of a check-run step. */
 function showProgress(capabilities: Capabilities<LogCapability>, lines: CheckLines): void {
   for (const line of lines.err) capabilities.log.progress?.(line);
 }
@@ -328,7 +328,7 @@ async function checkProjectLines(
  * and a short summary on stderr. All the videos run at the same time.
  * In a series a cue that fails fails only its video, and the other videos give their results. The
  * results print at the end in the order of the repository, and a progress line on stderr
- * (`checking N/M <id>`, when stderr is a terminal) follows the start of each video. A Left has the errors of a
+ * (`checking N/M <id>`, when stderr is a terminal) follows the start of each video, and one its end. A Left has the errors of a
  * repository that does not load. */
 export async function checkRepository(
   capabilities: Capabilities<
@@ -344,6 +344,7 @@ export async function checkRepository(
   cwd: string,
   { folder, only, json, videoId, site, snapshot, prebuilt }: RepositoryCheckOptions,
 ): Promise<Either<Diagnostic[], RepositoryCheck>> {
+  capabilities.log.progress?.("loading the repository");
   return await withRepository(
     capabilities,
     cwd,
@@ -435,10 +436,13 @@ export async function checkRepository(
       };
 
       // Every video starts now, in the order of the series.
+      let done = 0;
       await Promise.all(
         videos.map(async (video, index) => {
           showProgress(capabilities, checks.started(index));
           await checkOne(video, index);
+          done += 1;
+          capabilities.log.progress?.(`checked ${String(done)}/${String(videos.length)} ${video.id}`);
         }),
       );
 

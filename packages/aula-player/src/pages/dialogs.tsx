@@ -8,12 +8,12 @@
 
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
-import { LayerDialog } from "@cloudflare/kumo";
+import { LayerDialog, Text } from "@cloudflare/kumo";
+import { CheckIcon } from "@phosphor-icons/react";
 import { type ReactNode, type Ref, useRef } from "react";
 
 import type { NarrationCatalog, NarrationLanguage, Voice } from "@beff/aula";
 import { catalogLanguage } from "aula-engine";
-import { Icon } from "aula-ui/icon";
 
 import type { Shell } from "../shell.ts";
 import { fill, type UiStrings } from "../ui-catalog/index.ts";
@@ -99,7 +99,7 @@ function VoiceRow({
           </span>
         )}
       </span>
-      {current ? <Icon name="check" className="size-4 flex-none text-accent" /> : null}
+      {current ? <CheckIcon aria-hidden="true" className="size-4 flex-none text-accent" /> : null}
     </button>
   );
 }
@@ -141,12 +141,11 @@ function Voices({
     ];
     sections.push(
       <section key={group.language} aria-labelledby={`voices-group-${String(index)}`}>
-        <h3
-          id={`voices-group-${String(index)}`}
-          className="m-0 px-3 pt-4 pb-1 text-[13px] leading-5 font-normal text-kumo-subtle"
-        >
-          {group.heading}
-        </h3>
+        <div className="px-3 pt-4 pb-1">
+          <Text as="h3" variant="secondary" size="sm" id={`voices-group-${String(index)}`}>
+            {group.heading}
+          </Text>
+        </div>
         {sorted.map((voice) => {
           const { id, name, gender, description } = voice;
           return (

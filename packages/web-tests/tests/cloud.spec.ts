@@ -423,6 +423,9 @@ const linear = (v: number) => (v / 255 <= 0.040_45 ? v / 255 / 12.92 : ((v / 255
 const onWhite = ([r = 0, g = 0, b = 0]: number[]) =>
   1.05 / (0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) + 0.05);
 
+/** The link with the name `name` in a row of a list. */
+const linkOf = (row: Locator, name: string) => row.getByRole("link", { name, exact: true });
+
 /** Kumo's emphasis `button` has the colour of `token` as its fill, and its white text is 4.5:1 or more
  * on the top and the bottom of the gradient of the fill, at rest and on hover (ADR 37). */
 const expectWhiteText = async (button: Locator, token: string) => {
@@ -1090,7 +1093,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(line.split("\n")[0]).toMatch(/: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times = new RegExp(
-      `^ {4}wait \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · aula check \\d+ s · aula build \\d+ s · store \\d+ s · narration \\d+ s · aula mix \\d+ s \\(total \\d+ s\\)$`,
+      `^ {4}queue \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · aula check \\d+ s · aula build \\d+ s · store \\d+ s · narration \\d+ s · aula mix \\d+ s \\(total \\d+ s\\)$`,
     );
     const changes = /^ {4}changes \d+ videos?, \d+ chapters? · base none$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
@@ -2334,7 +2337,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(passedRow).toContainText("Passed");
     await expect(passedRow).toContainText("finance");
     await expect(passedRow).toContainText("maria/two-columns");
-    const linkOf = (row: Locator, name: string) => row.getByRole("link", { name, exact: true });
     await expect(linkOf(passedRow, "Passed")).toHaveAttribute("href", `/projects/finance/builds/${base}/1`);
     await expect(linkOf(passedRow, base.slice(0, 7))).toHaveAttribute("href", `/projects/finance/commit/${base}`);
     const failedRow = page.getByRole("row").filter({ hasText: broken.slice(0, 7) });
@@ -2360,16 +2362,23 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.waitForURL(`${APP}/projects/finance/drafts/broken`);
     await expect(page).toHaveTitle("broken · finance · aula-cloud");
 
-    // In code mode, the page of a failing build shows its step and its errors, and
-    // the time of each step.
+    // In code mode, the page of a failed build shows its errors and its steps, each with its time. The step
+    // that failed is open at its error, and the others are closed.
     await page.goto(`${APP}/builds`);
     await linkOf(failedRow, "Failed").click();
     await page.waitForURL(`${APP}/projects/finance/builds/${broken}/1`);
     await expect(page.getByText("Failed", { exact: true }).first()).toBeVisible();
-    await expect(page.locator("dl").getByText("aula build", { exact: true })).toBeVisible();
     await expect(page.locator("pre").first()).toContainText("a broken chapter");
-    await expect(page.getByRole("region", { name: "Steps" })).toContainText(
-      /npm ci\s*\d+ s\s*aula program\s*\d+ s\s*aula check\s*\d+ s/,
+    const steps = page.getByRole("region", { name: "Steps" });
+    await expect(steps).toContainText(/npm ci, passed\s*(\d+m )?\d+s\s*aula program, passed\s*(\d+m )?\d+s/);
+    await expect(steps.getByRole("button", { name: /^aula build, failed/ })).toHaveAttribute("aria-expanded", "true");
+    await expect(steps.getByRole("listitem").filter({ hasText: "a broken chapter" }).last()).toBeVisible();
+    await expect(steps).not.toContainText("installed 1/");
+    await steps.getByRole("button", { name: /^npm ci, passed/ }).click();
+    await expect(steps).toContainText("installed 1/");
+    await expect(steps.getByRole("link", { name: "Raw log" })).toHaveAttribute(
+      "href",
+      `/projects/finance/builds/${broken}/1/log.txt`,
     );
     await expect(page.locator("dl").getByRole("link", { name: "finance", exact: true })).toHaveAttribute(
       "href",
@@ -2836,8 +2845,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const item = page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2, name: stepTitle }) });
       await expect(item.getByText(text, { exact: true })).toBeVisible();
       await item.getByRole("button", { name: button }).click();
-      await expect(item.getByRole("button", { name: "Copied" }).first()).toBeVisible();
-      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+      await expect(item.getByText("Copied", { exact: true }).first()).toBeVisible();
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text);
     }
     expect((await tool(bearer, "list", {})).text).toContain("Safety training (safety): no version yet");
     const noName = await actionAs(session, "/actions/project/create", "POST", { address: "nameless", name: " " });
@@ -3105,6 +3114,30 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(gitOk(work, "ls-remote", "origin", "refs/heads/erin/two")).toBe("");
     },
   );
+
+  await step("the page of a build shows a line of its log while the build runs", async () => {
+    gitOk(work, "switch", "-c", "frank/log", base);
+    const entry = await readFile(join(work, "index.ts"), "utf8");
+    // It prints a line, then works for a time.
+    const code =
+      'console.log("<b>a line of the code</b>");\nfor (const end = Date.now() + 8000; Date.now() < end; );\n';
+    await writeFile(join(work, "index.ts"), `${entry}\n${code}`);
+    gitOk(work, "commit", "-am", "a slow entry");
+    gitOk(work, "push", "origin", "frank/log");
+    await page.goto(`${APP}/projects/finance/builds/${gitOk(work, "rev-parse", "HEAD")}/1`);
+    const steps = page.getByRole("region", { name: "Steps" });
+    await expect(steps.getByText("<b>a line of the code</b>", { exact: true })).toBeVisible({ timeout: 180_000 });
+    await expect(steps.getByRole("button", { name: /^aula build, running/ })).toBeVisible();
+    await expect(page.getByText("This build is running")).toBeVisible();
+    // The build ends: the page has the last lines, and no step runs.
+    await expect(page.getByText("This build is running")).toHaveCount(0, { timeout: 180_000 });
+    await steps.getByRole("button", { name: /^aula mix, passed/ }).click();
+    await expect(steps).toContainText(/aula mix: \d+ files/);
+    await page.goto(`${APP}/projects/finance/drafts/frank/log`);
+    await page.getByRole("button", { name: /^More about/ }).click();
+    await page.getByRole("menuitem", { name: "Close" }).click();
+    await page.waitForURL(`${APP}/projects/finance/drafts`);
+  });
 
   await step("a branch in code mode shows its commit, its code diff and its commits", async () => {
     const bob = commits["bob/columns"] ?? "";

@@ -1540,10 +1540,17 @@ async fn the_actions_of_a_project() {
         json!({ "address": "finance", "name": "Money", "newAddress": "finance", "back": back });
     assert_eq!(install.act("project/rename", named).await, (SEE, json!(back)));
     assert_eq!(install.page("/").await.1["projects"][0]["name"], "Money");
-    let away = json!({ "address": "finance", "name": "Money", "newAddress": "finance", "back": "//other.test/" });
-    let (status, page) = install.act("project/rename", away).await;
     let message = json!("back is a path of the web app");
-    assert_eq!((status, &page["props"]["message"]), (StatusCode::BAD_REQUEST, &message));
+    for back in ["http://app.test//other.host/", "//other.host/", "/\\other.host", "/none"] {
+        let rename =
+            json!({ "address": "finance", "name": "Money", "newAddress": "finance", "back": back });
+        let retry = json!({ "address": "finance", "commit": "0", "back": back });
+        for (action, body) in [("project/rename", rename), ("build/retry", retry)] {
+            let (status, page) = install.act(action, body).await;
+            let refused = (status, &page["props"]["message"]);
+            assert_eq!(refused, (StatusCode::BAD_REQUEST, &message), "{action} {back}");
+        }
+    }
     install.clone_of("finance").await;
     let first = install.commit("ana/bonds", "first");
     let draft = |more: Value| {
@@ -1783,8 +1790,9 @@ async fn the_activity_of_all_projects() {
         let to = json!({ "address": "course", "branch": "intro", "name": "Fix the intro" });
         assert_eq!(install.act("draft/rename", to).await.0, SEE);
     }
-    let again = json!({ "address": "course", "commit": commit });
-    assert_eq!(install.act("build/retry", again).await.0, SEE);
+    let back = "/projects/course/drafts/intro?a=b";
+    let again = json!({ "address": "course", "commit": commit, "back": back });
+    assert_eq!(install.act("build/retry", again).await, (SEE, json!(back)));
     let ready = install.commit("intro", "fourth");
     let chapters = json!([chapter("one", "a")]);
     install.passed("intro", &ready, "2026-12-01T10:00:00.000Z", chapters).await;
