@@ -3,7 +3,7 @@
 //!
 //! A thread is not a comment on a published video: `comments.rs` has those.
 
-use aula_cloud_contract::{DraftState, Message, Thread, ThreadChange};
+use aula_cloud_contract::{Message, Thread, ThreadChange};
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::{Action, Actor, Draft, OnDraft, platform, record};
 use aula_cloud_store::iso;
@@ -13,7 +13,7 @@ use sqlx::{PgConnection, Result};
 use uuid::Uuid;
 
 use crate::answer::Failure;
-use crate::comments::CommentText;
+use crate::comments::{CommentText, Takes, takes};
 use crate::server::Server;
 
 /// Why a message with no text is refused.
@@ -95,17 +95,8 @@ impl Server {
             return refused("the project has no such draft".to_owned());
         };
         let head = &draft.head;
-        match draft.state() {
-            DraftState::Open => {}
-            DraftState::Published => {
-                return refused("the draft is published: nobody writes on it".to_owned());
-            }
-            DraftState::Closed => {
-                return refused(
-                    "the draft is closed: nobody writes on it. A push opens the draft again"
-                        .to_owned(),
-                );
-            }
+        if let Takes::Nothing(why) = takes(project, Some(&draft)) {
+            return refused(why.to_owned());
         }
         let thread = match write {
             Write::Start => Uuid::new_v4().to_string(),

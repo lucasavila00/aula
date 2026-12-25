@@ -162,7 +162,7 @@ interface PageLike {
   /** The web app of aula-cloud around the full player (src/frame-host.ts). Null on every other page. */
   webApp: WebApp | null | undefined;
   /** The card of aula-cloud around the lite player, when it takes a comment. Null on every other page. With no
-   * `card` and no `webApp` that takes a comment, the player has no comment button. */
+   * `card` and no message `aula-takes-comment` of `webApp`, the player has no comment button. */
   card: Card | null | undefined;
   /** Where the mode of the page comes from (src/page-mode.ts). */
   mode: PageModeSource;

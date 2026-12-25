@@ -586,6 +586,7 @@ export const draft: BranchProps = {
   base: VERSION_2,
   comments: commentsOfPage(draftLink(VIDEO)),
   threads: finishedReview,
+  takesComment: true,
   notPublishable: null,
   refused: null,
 };
@@ -595,6 +596,7 @@ export const published: BranchProps = {
   state: "published",
   version: 3,
   notPublishable: "the draft is published as version 3",
+  takesComment: false,
   comments: draft.comments.filter(({ closes }) => closes),
 };
 export const draftNoComment: BranchProps = { ...draft, comments: [], threads: [] };
@@ -655,6 +657,7 @@ export const video = (frame: string): VideoProps => ({
   closed: closedOfVideo,
   link: `${ADDRESS}/${VIDEO}/`,
   threads: [],
+  takesComment: true,
 });
 export const videoNoComment = (frame: string): VideoProps => ({ ...video(frame), comments: [], closed: NO_CLOSED });
 export const videoManyComments = (frame: string): VideoProps => ({ ...video(frame), comments: manyComments });

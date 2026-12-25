@@ -301,12 +301,12 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   const { webApp, card } = capabilities.page;
   const around = webApp ?? card;
   if (around != null) {
-    const { commented } = around;
-    if (commented != null) {
-      page.onComment = () => {
-        void comment(commented);
-      };
-    }
+    const takesComment = (): void =>
+      page.takesComment(() => {
+        void comment(around.commented);
+      });
+    if (webApp == null) takesComment();
+    else webApp.onTakesComment(takesComment);
     /** The voice of the last message. */
     let told: string | null | undefined;
     page.ui.store.subscribe((shown: UiState) => {

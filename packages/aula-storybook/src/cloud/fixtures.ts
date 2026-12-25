@@ -720,6 +720,7 @@ export const branchEmptyWriter: BranchProps = {
   changes: null,
   base: VERSION_3,
   threads: [],
+  takesComment: true,
   comments: [],
   notPublishable: null,
   refused: null,
@@ -739,6 +740,7 @@ const branchTypicalWriter: BranchProps = {
   changes: null,
   base: VERSION_3,
   threads: [],
+  takesComment: true,
   comments: [],
   notPublishable: null,
   refused: null,
@@ -769,6 +771,7 @@ export const branchLongNames: BranchProps = {
   changes: null,
   base: VERSION_3,
   threads: [],
+  takesComment: true,
   comments: [],
   notPublishable: null,
   refused: null,
@@ -788,6 +791,7 @@ export const branchPublishRefused: BranchProps = {
   changes: null,
   base: VERSION_3,
   threads: [],
+  takesComment: true,
   comments: [],
   notPublishable: null,
   refused: "Publish refused: main moved: merge main into the draft, then review the new diff",
@@ -1026,6 +1030,7 @@ export const branchClosed: BranchProps = {
   state: "closed",
   closed: { person: LONG_AUTHOR, time: "2026-12-18T14:05:00.000Z" },
   notPublishable: "the draft is closed: a push opens the draft again",
+  takesComment: false,
 };
 export const branchFirstVersion: BranchProps = {
   ...branchTypicalWriter,
@@ -1281,6 +1286,7 @@ export const videoTypical: VideoProps = {
   closed: NO_CLOSED,
   link: "/v/3q2-7wAAECk0NTY3ODkxMg",
   threads: [],
+  takesComment: true,
 };
 /** The same video in a public project. */
 export const videoOfPublic: VideoProps = {
@@ -1423,6 +1429,7 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
   closed: NO_CLOSED,
   link: "/v/3q2-7wAAECk0NTY3ODkxMg",
   threads: [],
+  takesComment: state === "open",
 });
 /** With a playlist of six videos. */
 const inLongerPlaylist = (of: VideoProps): VideoProps => ({
@@ -1450,6 +1457,7 @@ export const videoLongNames: VideoProps = {
   closed: NO_CLOSED,
   link: "/v/3q2-7wAAECk0NTY3ODkxMg",
   threads: [],
+  takesComment: true,
 };
 
 // The page of a playlist.
@@ -1614,6 +1622,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   changes: scriptChanges,
   base: { kind: "version", number: 2, commit: DEMO_MAIN },
   threads: [],
+  takesComment: true,
   comments: [],
   notPublishable: null,
   refused: null,

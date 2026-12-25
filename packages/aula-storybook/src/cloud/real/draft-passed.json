@@ -241,5 +241,6 @@
   "base": {
     "kind": "first"
   },
-  "threads": []
+  "threads": [],
+  "takesComment": true
 }

@@ -573,7 +573,6 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     }
     let host = install.read(&format!("/v/{key}/{main}/aula-host.json")).await;
     let host: Value = serde_json::from_str(&host.body).unwrap();
-    assert_eq!(host["comment"], json!(false));
     // What the CLI wrote for the player, with no change.
     assert_eq!(host["prebuilt"]["videos"], json!({ "bonds": { "of the player": "bonds" } }));
 

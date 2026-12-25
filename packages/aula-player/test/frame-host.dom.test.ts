@@ -5,7 +5,7 @@ import { viewer } from "../src/settings.ts";
 import { prebuiltVoice, reduce } from "../src/ui/state.ts";
 import { started } from "./fixtures/catalog.ts";
 
-const HOST = { app: "https://app.test", comment: true };
+const HOST = { app: "https://app.test" };
 
 test("the first mode of the frame is the one before the player draws, with no message of the web app", () => {
   const root = document.documentElement;
@@ -43,7 +43,12 @@ test("the messages before the origin is known count, and a message of another or
   from("https://app.test", go);
   from("https://app.test", { ...dark, mode: "light" });
   expect(heard).toEqual(["dark", at, "light"]);
-  expect(webAppAt({ ...HOST, comment: false }).commented).toBeNull();
+  // Only the message of the web app gives the comment button.
+  from("https://other.test", { type: "aula-takes-comment" });
+  app.onTakesComment(() => heard.push("comment"));
+  expect(heard).toHaveLength(3);
+  from("https://app.test", { type: "aula-takes-comment" });
+  expect(heard.at(-1)).toBe("comment");
 });
 
 test("the player has a voice for the page only when it is a prebuilt voice", () => {

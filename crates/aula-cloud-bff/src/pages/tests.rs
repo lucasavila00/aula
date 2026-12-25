@@ -660,6 +660,15 @@ async fn a_project_with_a_version_and_a_draft() {
         assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
     }
 
+    // A person writes on the published video and on the video of an open draft, and not on that of a published draft.
+    for (link, takes) in [
+        (video_link.clone(), true),
+        (format!("/projects/finance/commit/{second}/videos/bonds"), true),
+        (format!("/projects/finance/commit/{first}/videos/bonds"), false),
+    ] {
+        assert_eq!(install.page(&link).await.1["takesComment"], takes, "{link}");
+    }
+
     // The playlists: each link goes to the build of its page.
     let (component, props) = install.page("/projects/finance/playlists/money").await;
     assert_eq!(component, "Playlist");
@@ -1812,7 +1821,8 @@ async fn the_actions_of_a_project() {
     assert_eq!(install.act("draft/close", short).await.0, StatusCode::BAD_REQUEST);
     let answer = install.act("draft/close", draft(json!({ "commit": second }))).await;
     assert_eq!(answer, (SEE, json!("/projects/finance/drafts")));
-    assert_eq!(install.page(link).await.1["state"], "closed");
+    let (_, props) = install.page(link).await;
+    assert_eq!((&props["state"], &props["takesComment"]), (&json!("closed"), &json!(false)));
 
     // The code mode of the person.
     let on = json!({ "codeMode": true, "back": "/" });

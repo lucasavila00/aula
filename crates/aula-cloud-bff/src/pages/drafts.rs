@@ -23,7 +23,7 @@ use super::view::{
 };
 use crate::answer::Failure;
 use crate::builds::errors;
-use crate::comments::DraftSaid;
+use crate::comments::{DraftSaid, takes};
 use crate::server::Server;
 
 /// The commits of the page of the commits of a branch, those that **Show more** adds, and the most commits of the page of
@@ -193,6 +193,7 @@ pub async fn draft_page(
     };
     let threads = server.threads(id, branch).await?;
     let open_threads = threads.iter().filter(|thread| thread.open).count();
+    let takes_comment = takes(&project, Some(&draft)).writes();
     let not_publishable = not_publishable(&draft, ShownBuild::of(&builds), open_threads);
     let (commits, mut listed_builds) = view.squashed_commits(&project, &squashed).await?;
     listed_builds.sort_by(|a, b| b.build.created_at.cmp(&a.build.created_at));
@@ -217,6 +218,7 @@ pub async fn draft_page(
         base,
         comments,
         threads,
+        takes_comment,
         not_publishable,
         refused,
         info: shown.as_ref().map(|shown| info(&shown.site)),

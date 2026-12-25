@@ -1,6 +1,6 @@
 // The messages between the web app and the player in the frame of a video page
-// (docs/contracts/build-play.md). The web app sends its mode, light or dark, and the paragraph to go to. The code
-// of the video runs in that frame too, so a message of the frame can be false. It can do three things: ask the
+// (docs/contracts/build-play.md). The web app sends its mode, light or dark, if it takes a comment, and the
+// paragraph to go to. The code of the video runs in that frame too, so a message of the frame can be false. It can do three things: ask the
 // server if it has a new version of the web app, open the dialog of a comment on a paragraph that the page
 // knows, and choose the voice whose times the page shows.
 
@@ -27,6 +27,9 @@ const send = (frame: HTMLIFrameElement, message: PageMessage): void =>
 
 /** Tells the player in `frame` the mode of the page. */
 export const sendMode = (frame: HTMLIFrameElement, mode: PageMode): void => send(frame, { type: "aula-mode", mode });
+
+/** Tells the player in `frame` that the page takes a comment on its video. */
+export const sendTakesComment = (frame: HTMLIFrameElement): void => send(frame, { type: "aula-takes-comment" });
 
 /** Moves the player of `document` to the paragraph `at`. */
 export function goTo(document: Document, at: Paragraph): void {

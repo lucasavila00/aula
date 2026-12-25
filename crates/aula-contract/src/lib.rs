@@ -817,8 +817,6 @@ pub struct HostData {
     pub app: String,
     /// The audio of the videos.
     pub prebuilt: PrebuiltSite,
-    /// The page around the player takes a comment on the video: the player shows the comment button.
-    pub comment: bool,
 }
 
 /// The data that makes a page prebuilt: the scenes and the audio that a host has, or that a site of `aula build --prebuilt` has.
@@ -923,6 +921,8 @@ pub enum PageMessage {
         /// The paragraph.
         at: Paragraph,
     },
+    /// The page takes a comment on the video: the player shows the comment button. Without this message, it has none.
+    AulaTakesComment,
 }
 
 /// The field `aulaPlayer` of the package.json of `@beff/aula-cli`: the player that the package has.
