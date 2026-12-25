@@ -13,5 +13,5 @@ export const BROWSERS = {
   ios: "18.2",
 } as const;
 
-/** The list as the targets of esbuild and of Vite's `build.target`, as `chrome132`. */
+/** The list as the targets of the bundler of the projects and of Vite's `build.target`, as `chrome132`. */
 export const BROWSER_TARGETS: readonly string[] = Object.entries(BROWSERS).map(([name, version]) => name + version);

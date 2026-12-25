@@ -48,7 +48,7 @@ text: each command then fails with an error, and the build of the program is wro
 The program for macOS has no bytecode: Linux builds it, and cannot start its V8. It compiles the JavaScript at each
 start.
 
-V8 compiles the WebAssembly (the engine and esbuild) at each start, on each system.
+V8 compiles the WebAssembly of the engine one time at each start, for all the isolates of the command.
 
 ### Limits
 

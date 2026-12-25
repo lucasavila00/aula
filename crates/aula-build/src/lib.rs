@@ -1,4 +1,4 @@
-//! The build host of aula: runs the JavaScript and WebAssembly of a release in a V8 isolate.
+//! The build host of aula: runs the JavaScript and WebAssembly of a release in V8 isolates.
 //!
 //! aula ships as code: JavaScript modules, and the WebAssembly that they load. This crate runs that
 //! code for the `aula` command and for the aula-cloud server, with no Node. The code exports one
@@ -40,10 +40,13 @@
 //! | `install(folder, version, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
 //! | `draw` | Draws the frames of a scene to PNG files and videos, in native code |
 //! | `site` | The functions of `aula-site` that only a command uses: `aula.json`, the plan of a repository and the files of a site |
+//! | `bundle(repository)` | Bundles a repository, in native code |
 //! | `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
 //! | `fetch(url, { method, headers, body })` | Sends a request to a URL that the caller permits |
 //! | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
 //! | `guard(module, input)`, `answerGuard(text)`, `found` | Runs a check of the run on another thread, while the code goes on |
+//! | `isolates` | Gives work to other isolates of the run |
+//! | `wasm` | Keeps a compiled WebAssembly module for all the isolates of the run |
 //!
 //! ### `fs`
 //!
@@ -70,7 +73,7 @@
 //!
 //! | The guard | The run |
 //! | --- | --- |
-//! | gives `null` | goes on, and does what waited |
+//! | gives `null` | goes on, and does what waited at once, also while its code is busy |
 //! | gives a text | ends at any place, also in a loop with no end. What waited is dropped. Then `run` starts again in a new isolate, with the text in `host.found`: it shows it. |
 //! | fails, or goes over a limit | ends with that error |
 //!
@@ -88,6 +91,27 @@
 //! that is already loaded, or that the caller gave, keeps its text: the made code and the code of the
 //! caller then share it.
 //!
+//! ### `isolates`
+//!
+//! ```js
+//! export const serve = (start, host) => (call) => ({ value: start + call });
+//! export const run = async (args, host) => {
+//!   const start = host.isolates.add(100);
+//!   const all = await Promise.all([1, 2, 3].map((call) => host.isolates.run(start, call)));
+//!   …
+//! };
+//! ```
+//!
+//! An isolate runs on its own thread. It loads the same module as the run, calls `serve(start, host)`, and then calls the
+//! function that `serve` gives, for one call at a time. The values are copies, as those of `structuredClone`. The
+//! promise gives `value`, and in `printed` what the isolate wrote in the call. After an error, and after a call that
+//! gives `last: true`, the next call gets a new isolate.
+//!
+//! The number of isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. The `host` of
+//! an isolate reads the files of the run. Its output and the files of `fs.keep` go to the run with the result of the
+//! call; each other change, a request and a program are an error. It has no guard and no `isolates`. The end of the
+//! run ends each isolate.
+//!
 //! ### `draw`
 //!
 //! The engine gives the scene of a chapter: its draw commands over time. `aula-render` draws its frames
@@ -96,6 +120,13 @@
 //!
 //! The number of threads follows `Env::cores` and `Host::free_memory`. When the run ends, a job stops
 //! at its next picture, and the jobs that wait do not start.
+//!
+//! ### `bundle`
+//!
+//! [Rolldown](https://rolldown.rs) makes the bundle of a repository, on threads: the function gives a promise. It gets
+//! each module from the files of `fs`, and an import cannot leave the folder of `aula.json`
+//! ([ADR 58](../../docs/adr/58-every-file-is-in-the-folder-of-aula-json.md)). Rolldown itself has an empty file system,
+//! and it looks for no configuration file.
 //!
 //! ### `ffmpeg`
 //!
@@ -133,17 +164,17 @@
 //!
 //! | `Limits` | For | Memory | Time |
 //! | --- | --- | --- | --- |
-//! | `Machine` | A person who runs their own code | The JavaScript heap has the limit of Node on that machine. The array buffers and the WebAssembly memories have none. | No limit |
-//! | `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories, of the run and of its guard together | `time`, since the start of the run |
+//! | `Machine` | A person who runs their own code | The JavaScript heap of each isolate has the limit of Node on that machine. The array buffers and the WebAssembly memories have none. | No limit |
+//! | `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories of all the isolates together, with that of the guard | `time`, since the start of the run |
 //!
-//! A run that goes over a limit ends with an error, and the host continues. The limits are for code
+//! A run that goes over a limit in one of its isolates ends with an error, and the host continues. The limits are for code
 //! that has a defect. They are not a wall against code that attacks the host:
 //!
 //! - The host looks at the limits of `Run` each 10 ms, and only between two steps of the code. One call
 //!   of a built-in function on a very large value can go over them before it ends.
 //! - V8 stops the process, and not only the isolate, when code asks for an array over its largest size
 //!   (`split("")` on a text of 268 million characters). Node does the same.
-//! - A `SharedArrayBuffer` is not counted, and the memory of the threads that draw and of ffmpeg is not.
+//! - A `SharedArrayBuffer` is not counted, and the memory of the threads that draw, of the bundler and of ffmpeg is not.
 //! - The body of an answer is counted only when the code has it.
 //! - A picture that a thread draws at the end of the time is drawn first.
 //!
@@ -162,11 +193,13 @@
 //! in the isolate with that in Node. The tests of the commands are in `packages/aula-cli/test/program/`. Cargo downloads the
 //! prebuilt library of V8 (40 MB) on the first build.
 
+mod bundle;
 mod draw;
 mod ffmpeg;
 mod files;
 mod guard;
 mod host;
+mod isolates;
 mod jobs;
 mod limits;
 mod modules;
@@ -176,6 +209,7 @@ mod platform;
 mod proxy;
 mod run;
 mod site;
+mod wasm;
 mod web;
 
 use std::borrow::Cow;
@@ -197,7 +231,7 @@ pub struct Program<'a> {
     /// Each JavaScript module by its name, a path such as `chunks/a.js`: the URL of
     /// the module is that of the file `/chunks/a.js`. An import is a path from the importing module (`./a.js`) or a URL.
     pub modules: &'a BTreeMap<String, Module>,
-    /// The name of the module that exports `run`.
+    /// The name of the module that exports `run`, and `serve` for the other isolates of a run.
     pub entry: &'a str,
     /// The limits of a run.
     pub limits: Limits,
@@ -248,7 +282,8 @@ pub enum Limits {
 }
 
 impl Program<'_> {
-    /// Calls `run(args, host)` in a new isolate, on this thread: the exit code.
+    /// Calls `run(args, host)` in a new isolate, on this thread: the exit code. Its other isolates are on their own
+    /// threads, and end before it gives the exit code.
     ///
     /// # Errors
     ///

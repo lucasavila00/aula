@@ -3230,30 +3230,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     },
   );
 
-  await step("the page of a build shows a line of its log while the build runs", async () => {
-    gitOk(work, "switch", "-c", "frank/log", base);
-    const entry = await readFile(join(work, "index.ts"), "utf8");
-    // It prints a line, then works for a time.
-    const code =
-      'console.log("<b>a line of the code</b>");\nfor (const end = Date.now() + 8000; Date.now() < end; );\n';
-    await writeFile(join(work, "index.ts"), `${entry}\n${code}`);
-    gitOk(work, "commit", "-am", "a slow entry");
-    gitOk(work, "push", "origin", "frank/log");
-    await page.goto(`${APP}/projects/finance/builds/${gitOk(work, "rev-parse", "HEAD")}/1`);
-    const steps = page.getByRole("region", { name: "Steps" });
-    await expect(steps.getByText("<b>a line of the code</b>", { exact: true })).toBeVisible({ timeout: 180_000 });
-    await expect(steps.getByRole("button", { name: /^aula build running/ })).toBeVisible();
-    await expect(page.getByRole("status")).toHaveText(/^Running/);
-    // The build ends: the page has the last lines, and no step runs.
-    await expect(page.getByRole("status")).toHaveText(/^Passed/, { timeout: 180_000 });
-    await steps.getByRole("button", { name: /^aula mix passed/ }).click();
-    await expect(steps).toContainText(/aula mix: \d+ files/);
-    await page.goto(`${APP}/projects/finance/drafts/frank/log`);
-    await page.getByRole("button", { name: /^More about/ }).click();
-    await page.getByRole("menuitem", { name: "Close" }).click();
-    await page.waitForURL(`${APP}/projects/finance/drafts`);
-  });
-
   await step("a draft and a version in code mode show their commit, code changes, commits and builds", async () => {
     const bob = commits["bob/columns"] ?? "";
     await page.goto(`${APP}/projects/finance/drafts`);

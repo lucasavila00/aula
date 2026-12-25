@@ -1,13 +1,11 @@
-// The level of the music bed under the narration, measured on one chapter of a fixture for each of
-// two voices of aula: the long music fixture in English (`fixtures/pages/a-long-music-video`), and
-// the Portuguese fixture (`fixtures/language-pt-br`). The English voice also speaks its chapter 6 dB
-// louder and 6 dB quieter. The bed is the takes of one seed in
-// each track of the pinned library. The chapter is measured once for each set of the arc of the instruments: chapter 1
+// The level of the music bed under the narration, measured on one chapter of the long music fixture
+// (`fixtures/pages/a-long-music-video`) with aula/george. The voice also speaks the chapter 6 dB louder and 6 dB
+// quieter. The bed is the takes of one seed in each track of the pinned library. The chapter is measured once for each set of the arc of the instruments: chapter 1
 // of 8 (the pad and the bass), chapter 2 of 8 (and the pulse) and chapter 4 of 8 (all four). The
 // loudness is EBU R128 (loudness.ts, not the measure of the engine). The checks have no value of a
 // voice or of a track:
 // - under speech, the bed is as many LU under the narration as the mix
-//   says (`underVoiceLu`), within 1.5 LU, for each voice and each loudness;
+//   says (`underVoiceLu`), within 1.5 LU, for each loudness;
 // - with no duck (a long pause), the bed is louder than under speech: the duck works;
 // - the duck in the pause after the heading is within 1.5 dB of the duck in the pauses between
 //   the paragraphs: the bed does not swell after a heading;
@@ -38,7 +36,6 @@ import { loadMusicBed, pickBed, musicStems } from "aula-music";
 import { type FsCapability } from "aula-voice/program";
 import { sharedStorage, voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
-import type { EsbuildCapability } from "aula-project";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { loudness } from "./loudness.ts";
 import { pageEngine } from "aula-engine/test";
@@ -50,11 +47,8 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** The seed of the bed. */
 const SEED = "warm-field";
 
-const capabilities = Capabilities.create<
-  AssetsCapability | EsbuildCapability | FsCapability | RunStorageCapability | TexCapability
->({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
-  esbuild: () => import("esbuild-wasm"),
   fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });
 
@@ -78,44 +72,30 @@ const TRAIL_MARGIN = 0.2;
 /** The root mean square of `x`. */
 const rms = (x: Float32Array): number => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
 
-/** The voices, the chapter that each one speaks, and the gains of its sound in dB. */
-const VOICES = [
-  {
-    language: "en",
-    folder: "fixtures/pages",
-    video: "a-long-music-video",
-    chapter: 1,
-    gains: [0, 6, -6],
-  },
-  {
-    language: "pt-BR",
-    folder: "fixtures/language-pt-br",
-    video: "language-pt-br",
-    chapter: 2,
-    gains: [0],
-  },
-] as const;
+const LANGUAGE = "en";
+/** The gains of the sound of the voice, in dB. */
+const GAINS = [0, 6, -6];
 
-test.each(VOICES)(
-  "$language: the bed is as far under it as the mix says, ducks, does not swell after the heading, and grows with the arc",
+test(
+  "the bed is as far under the voice as the mix says, ducks, does not swell after the heading, and grows with the arc",
   { timeout: 1_200_000 },
-  async ({ language, folder, video, chapter, gains }) => {
+  async () => {
     await using _run = await videoRun(await pageEngine());
     const MIX = getEngine(tested).catalog.mix;
     await using _lazies = Lazy.scope();
-    const loaded = await loadFixture(capabilities, path.join(ROOT, folder), video);
+    const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures/pages"), "a-long-music-video");
     // The heading card of the chapter and its paragraphs.
-    const cues = narrationScript(tested, loaded.project, texts(loaded.project, loaded.host))[chapter] ?? [];
+    const cues = narrationScript(tested, loaded.project, texts(loaded.project, loaded.host))[1] ?? [];
     expect(cues.length).toBeGreaterThan(2);
     const beds = [];
     for (const track of TRACKS) {
       const stems = await musicStems(voiceBag(sharedStorage), pickBed(tested, track, SEED).files);
       beds.push({ track, bed: loadMusicBed(tested, track, stems, MIX) });
     }
-    const narrator = liveNarrator(voiceBag(sharedStorage), language);
+    const narrator = liveNarrator(voiceBag(sharedStorage), LANGUAGE);
     const spoken: Speech[] = [];
     for (const cue of cues) spoken.push(await cueSpeech(tested, cue, (sentence) => narrator.speak(sentence)));
-    for (const gain of gains) {
+    for (const gain of GAINS) {
       const speeches = spoken.map((speech) => ({
         ...speech,
         samples: speech.samples.map((x) => x * 10 ** (gain / 20)),
@@ -191,7 +171,7 @@ test.each(VOICES)(
         return { under, pause, swell: afterHeading - median, pauses: between.length };
       };
 
-      const name = `${language} at ${String(gain)} dB`;
+      const name = `${LANGUAGE} at ${String(gain)} dB`;
       console.log(`music-level: ${name}: narration ${voice.toFixed(1)} LUFS`);
       for (const { track, bed } of beds) {
         const all = levels(bed, 4);

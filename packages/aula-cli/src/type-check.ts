@@ -13,7 +13,7 @@ import type { CompilerHost } from "typescript";
 import ts from "typescript";
 
 import { type Diagnostic, error, parseJson } from "aula-engine";
-import { inFolder, outsideProblem, PROVIDED_IMPORTS } from "aula-project";
+import { PROVIDED_IMPORTS } from "aula-project";
 import type { Capabilities } from "@beff/diy";
 import type { FsCapability } from "aula-voice/program";
 
@@ -81,11 +81,11 @@ const placeOf = ({ location: at }: Diagnostic): string => `${at?.file}:${at?.lin
  * the errors of the modules that do not build (`broken`). None when there is no type error. `entry` is the text of the
  * module `entryName` at `root`. Each path is from `root`. The errors also have each import of these files that leaves
  * `folder` (ADR 58), also one for the types only, which the bundler does not see. A file out of the folder has no errors
- * of its own. `more` waits for the end of the bundler: the check does all that it can before it. */
+ * of its own. `answer` waits for the end of the bundler: the check does all that it can before it. */
 function typeErrors(
   capabilities: Capabilities<FsCapability>,
   { root, folder, entryName, entry }: TypeCheckInput,
-  more: () => TypeCheckMore,
+  { answer, outsideImports }: Pick<GuardHost, "answer" | "outsideImports">,
 ): Diagnostic[] {
   const config = parseJson(capabilities.fs.readFileSync(path.join(TYPES, "tsconfig.json"), "utf8"));
   if (config._tag === "Left") throw config.left;
@@ -103,24 +103,29 @@ function typeErrors(
   const sources = program.getSourceFiles().flatMap((source) => {
     if (source.fileName === entryFile || program.isSourceFileFromExternalLibrary(source)) return [];
     const named = path.relative(real, source.fileName).split(path.sep).join("/");
-    if (!inFolder(folder, named)) return [];
+    if (named.startsWith("../") || (folder !== "" && !named.startsWith(`${folder}/`))) return [];
     const file = path.relative(real, capabilities.fs.realpathSync(source.fileName));
     const checked = !source.isDeclarationFile && /\.[cm]?ts$/.test(source.fileName);
     const syntax = checked ? program.getSyntacticDiagnostics(source) : [];
     const types = checked ? program.getSemanticDiagnostics(source) : [];
     return [{ source, named, file, checked, syntax, types }];
   });
-  const { broken, imports } = more();
+  const { broken, imports } = ownJson<TypeCheckMore>(answer());
   const known = new Set(broken.map(placeOf));
   const found: Diagnostic[] = [];
   for (const { source, named, file, checked, syntax, types } of sources) {
     const { importedFiles, referencedFiles } = ts.preProcessFile(source.text);
-    for (const { fileName, pos } of [...importedFiles, ...referencedFiles]) {
-      const problem = outsideProblem(folder, named, fileName);
+    const written = [...importedFiles, ...referencedFiles];
+    const problems = outsideImports(
+      folder,
+      named,
+      written.map(({ fileName }) => fileName),
+    );
+    for (const [index, { pos }] of written.entries()) {
+      const problem = problems[index];
       if (problem == null) continue;
       const { line, character } = source.getLineAndCharacterOfPosition(pos);
-      const { code, message, hint } = problem;
-      const one = error(message, { code, hint, location: { file, line: line + 1, col: character + 1 } });
+      const one = { ...problem, location: { file, line: line + 1, col: character + 1 } };
       // TypeScript has an error at the same place when the file is not there.
       known.add(placeOf(one));
       found.push(one);
@@ -161,6 +166,6 @@ function typeErrors(
  * `TypeCheckMore`, as JSON. Gives the type errors as JSON, or null. */
 export function guard(input: string, host: GuardHost): string | null | undefined {
   const capabilities = { fs: hostFs(host.fs, () => "") };
-  const wrong = typeErrors(capabilities, ownJson<TypeCheckInput>(input), () => ownJson<TypeCheckMore>(host.answer()));
+  const wrong = typeErrors(capabilities, ownJson<TypeCheckInput>(input), host);
   return wrong.length === 0 ? null : JSON.stringify(wrong);
 }

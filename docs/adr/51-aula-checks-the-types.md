@@ -33,7 +33,7 @@ There is no flag, no setting and no cache.
 
 - The output waits in memory until the types are correct. A file that stays, a request to a server and ffmpeg wait too.
 - With a type error, the command uses CPU for a result that it drops, and starts a second time to show the errors.
-- Two isolates use more memory than one. The memory limit of a build of aula-cloud is for the two together.
+- The isolate of the check uses memory next to those of the command ([ADR 02](02-worker-pool.md)). The memory limit of a build of aula-cloud is for all of them together.
 - An author installs nothing for the check and does not run `tsc`.
 - A video with a type error does not build, in aula-cloud too.
 - TypeScript stays at 6.0.3: it is the last version whose compiler is JavaScript.

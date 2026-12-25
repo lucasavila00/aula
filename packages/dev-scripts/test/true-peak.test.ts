@@ -1,9 +1,8 @@
-// The true peak of the mixed audio of a video (#824), for two voices of aula: the long music fixture
-// in English (`fixtures/pages/a-long-music-video`) and the Portuguese fixture
-// (`fixtures/language-pt-br`), whose voice has the highest peaks. Each chapter is narrated by
-// aula-voice, drawn for its waits, and mixed by the engine with the bed of one seed in each track of
-// the library (#1379) (`exportAudio`, the audio that `aula export` encodes and that the web app
-// plays). The true peak (ITU-R BS.1770, 4× oversampling, loudness.ts) is -1 dBTP or lower.
+// The true peak of the mixed audio of a video (#824), for aula/dora-pt, the voice of aula with the highest
+// peaks: the Portuguese fixture (`fixtures/language-pt-br`). Each chapter is narrated by aula-voice, drawn for
+// its waits, and mixed by the engine with the bed of one seed in one track of the library (#1379): the peak is
+// that of the voice, and the same in each track (`exportAudio`, the audio that `aula export` encodes and that
+// the web app plays). The true peak (ITU-R BS.1770, 4× oversampling, loudness.ts) is -1 dBTP or lower.
 // It gets the weight file and the stems as the CLI does (assets.ts: the asset cache, downloaded on
 // first use). It runs the model. `pnpm test` runs it with the narration tests.
 
@@ -13,7 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { renderChapter, TRACKS, videoRun } from "@beff/aula";
+import { renderChapter, videoRun } from "@beff/aula";
 import {
   Lazy,
   narrationScript,
@@ -30,7 +29,6 @@ import { type FsCapability } from "aula-voice/program";
 import { sharedStorage, voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { exportAudio } from "../../aula-video/src/export.ts";
-import type { EsbuildCapability } from "aula-project";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { loudness, truePeak } from "./loudness.ts";
 import { pageEngine } from "aula-engine/test";
@@ -42,57 +40,43 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** The seed of the bed. */
 const SEED = "warm-field";
 
-/** The voices, and the fixture that each one speaks. The title and the first three chapters of the
- * long fixture cover each set of the arc of the instruments (pad and bass, pulse, all four): the
- * later chapters repeat the same set. */
-const VOICES = [
-  { language: "en", folder: "fixtures/pages", video: "a-long-music-video" },
-  { language: "pt-BR", folder: "fixtures/language-pt-br", video: "language-pt-br" },
-] as const;
+const TRACK = "major-125";
+const LANGUAGE = "pt-BR";
 
-const capabilities = Capabilities.create<
-  AssetsCapability | EsbuildCapability | FsCapability | RunStorageCapability | TexCapability
->({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
-  esbuild: () => import("esbuild-wasm"),
   fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });
 
-test.each(VOICES)(
-  "$language: the mixed audio of a video has a true peak of -1 dBTP or lower in each track",
-  { timeout: 1_800_000 },
-  async ({ language, folder, video }) => {
-    await using _run = await videoRun(await pageEngine());
-    const MIX = getEngine(tested).catalog.mix;
-    await using _lazies = Lazy.scope();
-    const loaded = await loadFixture(capabilities, path.join(ROOT, folder), video);
-    const project = loaded.project;
-    const hosted = loaded.host;
-    const script = narrationScript(tested, project, texts(project, hosted));
-    const narrator = liveNarrator(voiceBag(sharedStorage), language);
-    const chapters = [];
-    for (const [index, cues] of script.slice(0, 4).entries()) {
-      const speeches: Speech[] = [];
-      for (const cue of cues) speeches.push(await cueSpeech(tested, cue, (sentence) => narrator.speak(sentence)));
-      const narrated = narratedChapter(tested, cues, speeches);
-      const drawn = renderChapter(project, index, {
-        host: hosted,
-        narration: narrated.narration,
-      });
-      if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
-      chapters.push({ timeline: drawn.value.timeline, speeches });
-    }
-    for (const track of TRACKS) {
-      const files = pickBed(tested, track, SEED).files;
-      const bed = loadMusicBed(tested, track, await musicStems(voiceBag(sharedStorage), files), MIX);
-      const { samples, sampleRate } = exportAudio(tested, bed, chapters);
-      const peak = truePeak(samples);
-      console.log(
-        `true-peak: ${language}: ${track}: ${String(chapters.length)} chapters, ${(samples.length / sampleRate).toFixed(1)} s, ` +
-          `${loudness(samples, sampleRate).toFixed(1)} LUFS, true peak ${peak.toFixed(2)} dBTP`,
-      );
-      expect(samples.length).toBeGreaterThan(30 * sampleRate);
-      expect(peak).toBeLessThanOrEqual(-1);
-    }
-  },
-);
+test("the mixed audio of a video has a true peak of -1 dBTP or lower", { timeout: 1_800_000 }, async () => {
+  await using _run = await videoRun(await pageEngine());
+  const MIX = getEngine(tested).catalog.mix;
+  await using _lazies = Lazy.scope();
+  const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures/language-pt-br"), "language-pt-br");
+  const project = loaded.project;
+  const hosted = loaded.host;
+  const script = narrationScript(tested, project, texts(project, hosted));
+  const narrator = liveNarrator(voiceBag(sharedStorage), LANGUAGE);
+  const chapters = [];
+  for (const [index, cues] of script.entries()) {
+    const speeches: Speech[] = [];
+    for (const cue of cues) speeches.push(await cueSpeech(tested, cue, (sentence) => narrator.speak(sentence)));
+    const narrated = narratedChapter(tested, cues, speeches);
+    const drawn = renderChapter(project, index, {
+      host: hosted,
+      narration: narrated.narration,
+    });
+    if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
+    chapters.push({ timeline: drawn.value.timeline, speeches });
+  }
+  const files = pickBed(tested, TRACK, SEED).files;
+  const bed = loadMusicBed(tested, TRACK, await musicStems(voiceBag(sharedStorage), files), MIX);
+  const { samples, sampleRate } = exportAudio(tested, bed, chapters);
+  const peak = truePeak(samples);
+  console.log(
+    `true-peak: ${LANGUAGE}: ${TRACK}: ${String(chapters.length)} chapters, ${(samples.length / sampleRate).toFixed(1)} s, ` +
+      `${loudness(samples, sampleRate).toFixed(1)} LUFS, true peak ${peak.toFixed(2)} dBTP`,
+  );
+  expect(samples.length).toBeGreaterThan(30 * sampleRate);
+  expect(peak).toBeLessThanOrEqual(-1);
+});

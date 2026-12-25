@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import { type Host, getEngine, once, type RunStorageCapability, stackFrames } from "aula-engine";
-import type { BundleOutput } from "./bundle.ts";
+import type { CodeOutput } from "aula-engine/site";
 import type { LoadFile } from "./loaded-repository.ts";
 import type { FsCapability } from "aula-voice/program";
 
@@ -27,6 +27,18 @@ export { type FetchLatest, refreshLatest } from "./update.ts";
 /** Imports a module by its URL (`import()` of the caller). */
 export type LoadModule = (url: string) => Promise<unknown>;
 
+/** The path of the file `file` of a bundle in `folder`. */
+const fileAt = (folder: string, file: string): string => path.join(folder, ...file.split("/"));
+
+/** The function that imports the files that `writtenBundle` wrote into `folder`, by their paths in the bundle, with
+ * `load`. */
+export const loadWritten =
+  (folder: string, load: LoadModule): LoadFile =>
+  async (file) => {
+    const url = pathToFileURL(fileAt(folder, file)).href;
+    return { url, exports: await load(url) };
+  };
+
 /** Writes `files` (the files of a `RepositoryBundle`) into `folder`, each linked to the provided
  * packages with `link`, and gives the function that imports them by their paths in the bundle, with
  * `load`. A file names no source map: a test runner maps the frames of a file through the map
@@ -35,22 +47,19 @@ export type LoadModule = (url: string) => Promise<unknown>;
 export async function writtenBundle(
   capabilities: Capabilities<FsCapability>,
   folder: string,
-  files: readonly BundleOutput[],
+  files: readonly Pick<CodeOutput, "path" | "code" | "map">[],
   link: (code: string) => string,
   load: LoadModule,
   written?: ((at: string, map: string) => void) | null | undefined,
 ): Promise<LoadFile> {
-  const at = (file: string): string => path.join(folder, ...file.split("/"));
   for (const file of files) {
-    await capabilities.fs.mkdir(path.dirname(at(file.path)), { recursive: true });
+    const at = fileAt(folder, file.path);
+    await capabilities.fs.mkdir(path.dirname(at), { recursive: true });
     const code = link(file.code).replace(/^\/\/# sourceMappingURL=.*$/m, "");
-    await capabilities.fs.writeFile(at(file.path), code);
-    written?.(at(file.path), file.map);
+    await capabilities.fs.writeFile(at, code);
+    written?.(at, file.map);
   }
-  return async (file) => {
-    const url = pathToFileURL(at(file)).href;
-    return { url, exports: await load(url) };
-  };
+  return loadWritten(folder, load);
 }
 
 export { declaredRepository };

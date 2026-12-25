@@ -22,11 +22,12 @@ fn run(name: &str, guard: &str, body: &str) -> Ran {
     let main = format!(
         "export async function run(args, host) {{
             if (host.found != null) {{ host.stdout(`found ${{host.found}}`); return 1; }}
+            const FILE = {file:?};
             host.guard('guard.js', 'input');
             const effects = () => {{
                 host.answerGuard('go');
                 host.stdout('made');
-                host.fs.keep({file:?}, new Uint8Array(2));
+                host.fs.keep(FILE, new Uint8Array(2));
             }};
             {body}
         }}"
@@ -76,6 +77,42 @@ fn what_the_run_made_waits_for_its_guard() {
         ),
     ] {
         assert_eq!(run(name, &finds, body), found, "{name}");
+    }
+}
+
+#[test]
+fn what_waited_goes_out_while_the_code_is_busy() {
+    let passes = slow("return null");
+    // `stat` asks nothing of the guard. The run kept the file after its text.
+    let body = "effects();
+        const end = performance.now() + 5000;
+        while (host.fs.stat(FILE) == null) {
+            if (performance.now() > end) throw new Error('it waited for the end of the loop');
+        }
+        host.stdout(' more');
+        return 0";
+    let (made, text, file) = run("busy", &passes, body);
+    assert_eq!((made, &*text, file), (Ok(0), "made more", true));
+    // An error of what waited is that of the next output, or of the run.
+    let fails = |then: &str| {
+        let body = format!(
+            "host.answerGuard('go');
+             host.stdout('made');
+             host.fs.keep('/dev/null/no', new Uint8Array(1));
+             {then}
+             return 0"
+        );
+        run("busy-fails", &passes, &body)
+    };
+    let busy = "for (const end = performance.now() + 1000; performance.now() < end;) {}";
+    let output = "try { host.stdout(' more'); } catch (error) { host.stdout(` ${error.code}`); }";
+    let (made, text, _) = fails(&format!("{busy} {output}"));
+    assert_eq!((made, &*text), (Ok(0), "made EEXIST"));
+    for then in [busy, "await new Promise((done) => setTimeout(done, 1000));"] {
+        let (made, text, _) = fails(then);
+        let error = made.expect_err("the file is not there");
+        assert!(error.starts_with("EEXIST: "), "{error}");
+        assert_eq!(text, "made");
     }
 }
 

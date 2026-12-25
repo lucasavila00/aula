@@ -16,8 +16,7 @@
     "aula-ui": "workspace:*",
     "aula-video": "workspace:*",
     "aula-voice": "workspace:*",
-    "es-check": "^9.9.1",
-    "esbuild-wasm": "^0.28.2"
+    "es-check": "^9.9.1"
   },
   "devDependencies": {}
 }

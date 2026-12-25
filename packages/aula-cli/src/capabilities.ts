@@ -1,6 +1,6 @@
 // The DIY capabilities of the aula tools: every effect (files, drawing, the network) is a
 // service that `bare/run.ts` provides once and tests replace with plain fakes. Values built from them
-// (the bundler, the source maps) are functions of the bag, kept in its `runStorage`. The time and the log are
+// (the bundles, the source maps) are functions of the bag, kept in its `runStorage`. The time and the log are
 // root capabilities of aula-engine (`aula-engine/capability`).
 
 import type { Capability } from "@beff/diy";
@@ -9,6 +9,8 @@ import type { Diagnostic, HostedFile } from "aula-engine";
 import type { Clip, Pictures, Ran } from "aula-engine/site";
 import type { ImportMap } from "aula-project";
 import type { LoadModule } from "aula-project/program";
+
+import type { ChapterAnswer, ChapterCall, ChapterStart } from "./chapter-isolates.ts";
 
 /** What the check of the types of a repository starts with (type-check.ts). */
 export interface TypeCheckInput {
@@ -52,6 +54,17 @@ interface RepositoryModules {
   readonly load: LoadModule;
 }
 export type RepositoryModulesCapability = Capability<"repositoryModules", RepositoryModules>;
+
+/** Runs work on chapters in other isolates of the run: each one starts with `start`, which gives the function of the
+ * calls. The calls run at the same time, as far as the cores and the memory hold them. `printed` is what the code of the
+ * chapters wrote in the call, to stdout or to stderr (`message`). */
+export type IsolatesCapability = Capability<
+  "isolates",
+  (start: ChapterStart) => (call: ChapterCall) => Promise<{
+    readonly value: ChapterAnswer["value"];
+    readonly printed: readonly { readonly message: boolean; readonly text: string }[];
+  }>
+>;
 
 /** Draws frames of a scene to pictures. */
 export interface Drawing {

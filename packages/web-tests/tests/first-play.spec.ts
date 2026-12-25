@@ -155,9 +155,8 @@ test("an error thrown in a build step stops the app with the error screen and it
   await expect(playlistItems(other).filter({ hasText: title })).toBeVisible();
 });
 
-test("cold load and playback never fetch esbuild or raw .ts sources", () => {
+test("cold load and playback never fetch raw .ts sources", () => {
   expect(requestedPaths.some((p) => /^\/site-[0-9a-f]+\.json$/.test(p))).toBe(true);
   expect(requestedPaths).not.toContain("/site.json");
-  expect(requestedPaths.filter((p) => /esbuild/i.test(p))).toEqual([]);
   expect(requestedPaths.filter((p) => p.endsWith(".ts"))).toEqual([]);
 });

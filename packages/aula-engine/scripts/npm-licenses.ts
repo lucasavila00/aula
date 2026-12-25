@@ -1,5 +1,5 @@
-// The licenses of the npm packages that a bundle inlines, from its inputs: the metafile of esbuild has
-// them, and the module ids of the chunks of Vite.
+// The licenses of the npm packages that a bundle inlines, from its inputs: the module ids of the
+// chunks of Rolldown and of Vite.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 

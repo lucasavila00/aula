@@ -62,7 +62,7 @@ export function timeChapter(
  * `items`, whatever order they end in. The narrator decides how many cues it makes at the same
  * time. `reading` gets the index of each item before its result is read. The first failure is the
  * error. No rejection is left unhandled. */
-export async function inScriptOrder<T, R>(
+async function inScriptOrder<T, R>(
   items: readonly T[],
   make: (item: T) => Promise<R>,
   reading: (index: number) => void,

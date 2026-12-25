@@ -18,7 +18,7 @@ import {
   type TexCapability,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
-import type { EsbuildCapability } from "aula-project";
+import type { BundleCapability } from "aula-project";
 import {
   type FetchLatest,
   getDeclaredRepositoryMemoized,
@@ -37,10 +37,12 @@ import type {
   EnvCapability,
   FfmpegCapability,
   HostedFilesCapability,
+  IsolatesCapability,
   RepositoryModulesCapability,
   StoppingCapability,
   TypeCheckCapability,
 } from "./capabilities.ts";
+import { chapterIsolates } from "./chapter-isolates.ts";
 import { startCloud } from "./cloud.ts";
 import { checkRepository, diffSnapshots } from "./commands.ts";
 import { cliVersion } from "./package.ts";
@@ -60,9 +62,10 @@ type CommandCapability =
   | FsCapability
   | HostedFilesCapability
   | HttpCapability
+  | IsolatesCapability
   | LogCapability
   | NarratorCapability
-  | EsbuildCapability
+  | BundleCapability
   | RepositoryModulesCapability
   | RunStorageCapability
   | SiteCapability
@@ -274,7 +277,9 @@ export async function runCommand(
       const targets = command === "preview" ? args.positional.slice(1) : args.positional;
       const only = command === "export" ? null : targetChapters(capabilities, picked, targets, command === "preview");
       const video = await resolveChapters(picked, only);
-      const ok = await run(capabilities, cwd, command, video, args.positional, args.flags, args.values, built.host);
+      using work = chapterIsolates(capabilities, built, only, false);
+      const { positional, flags, values } = args;
+      const ok = await run(capabilities, cwd, command, video, positional, flags, values, built.host, work);
       return { _tag: "Right", right: ok };
     },
   );

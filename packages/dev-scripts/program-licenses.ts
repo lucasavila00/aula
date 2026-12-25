@@ -14,7 +14,6 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { inlinedPackages } from "aula-engine/npm-licenses";
-import * as esbuild from "esbuild-wasm";
 
 import { bundleBare, bundleTypeCheck } from "../aula-cli/scripts/build-bare.ts";
 import { writeRustLicenses } from "../aula-engine/scripts/rust-licenses.ts";
@@ -34,10 +33,9 @@ const inputs = [
   ...(await bundleBare(join(temp.path, "run.js"))),
   ...(await bundleTypeCheck(join(temp.path, "type-check.js"))),
 ];
-await esbuild.stop();
 writeFileSync(
   join(out, "npm-packages-LICENSES.txt"),
-  inlinedPackages(join(root, "packages/aula-cli"), inputs)
+  inlinedPackages("/", inputs)
     .map(({ name, license }) => `${"=".repeat(80)}\nPackage: ${name}\n${"=".repeat(80)}\n\n${license.trimEnd()}\n`)
     .join("\n"),
 );

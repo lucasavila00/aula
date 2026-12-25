@@ -18,9 +18,11 @@ import {
 } from "aula-engine";
 import type { DrawCapability, EnvCapability, FfmpegCapability } from "./capabilities.ts";
 import type { SiteCapability } from "aula-project/program";
+import type { ChapterWork } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/program";
 import { argumentAt, type Args } from "./args.ts";
+import type { ChapterPrint } from "./chapter-isolates.ts";
 import * as commands from "./commands.ts";
 
 /** The repository of a command (absolute): the current folder `cwd`, or the folder of `--repository`. */
@@ -79,7 +81,7 @@ function exportFormat(
 
 /** Runs project command `command` on `project`, which the CLI entry loaded, with the arguments
  * `rest`; resolves true when it found no error. `cwd` is the
- * working directory of the command line: paths are relative to it. `folder` is the repository. */
+ * working directory of the command line: paths are relative to it. `work` does the steps of its chapters. */
 export async function run(
   capabilities: Capabilities<
     | AssetsCapability
@@ -100,6 +102,7 @@ export async function run(
   flags: ReadonlySet<string>,
   values: ReadonlyMap<string, number | string>,
   files: Host,
+  work: ChapterWork & ChapterPrint,
 ): Promise<boolean> {
   const [first = "", ...more] = rest;
   switch (command) {
@@ -113,6 +116,7 @@ export async function run(
         more,
         flags.has("--no-guides"),
         files,
+        work,
       );
     case "export": {
       const format = exportFormat(capabilities, values);
@@ -128,12 +132,13 @@ export async function run(
         format,
         mode,
         files,
+        work,
         hostUrl == null ? null : String(hostUrl),
       );
     }
     case "timeline":
       // `timeline` times the cues with the durations of the live voice (#1384).
-      return commands.timeline(capabilities, project, rest, flags.has("--json"), files);
+      return commands.timeline(capabilities, project, rest, flags.has("--json"), files, work);
     default:
       throw new Error(`aula ${command} is not a command of one video`);
   }

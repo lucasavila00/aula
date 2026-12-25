@@ -29,6 +29,13 @@ export interface Site {
   /** The problem of the `linkId` of each video of a repository, in the order of `videos`: null for a good one. With
    * `cloud` (`aula.json` has it), each video needs a `linkId`. */
   readonly linkIds: (videos: readonly LinkedVideo[], cloud: boolean) => readonly (Diagnostic | null | undefined)[];
+  /** For each of the imports `specifiers` of `module`, the error of a path that leaves the folder `folder` of
+   * `aula.json` (ADR 58), or null. The paths are from the root of the tree. */
+  readonly outsideImports: (
+    folder: string,
+    module: string,
+    specifiers: readonly string[],
+  ) => readonly (Diagnostic | null | undefined)[];
   /** `code`, a file of a bundle, with each package that the player provides linked to its module: `player`
    * gives the name and the URL of each one. Each line stays at its place, for the source map. */
   readonly linkBundle: (code: string, player: readonly (readonly [name: string, url: string])[]) => string;

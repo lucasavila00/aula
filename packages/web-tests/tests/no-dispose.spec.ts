@@ -34,11 +34,12 @@ function withoutDisposeSymbols(): void {
   Object.defineProperty(self, "Symbol", { value: copy, writable: true, configurable: true });
 }
 
-/** The worker of the pool, with `withoutDisposeSymbols` before its code: the entry chunk has no
- * static import, so this is the first code of the worker. */
+/** The worker of the pool, with `withoutDisposeSymbols` before its code. The function is a module that the entry chunk
+ * imports first: the modules run in the order of the imports, so this is the first code of the worker. */
 const workerWithoutSymbols = async (route: Route): Promise<void> => {
   const response = await route.fetch();
-  const body = `(${withoutDisposeSymbols.toString()})();\n${await response.text()}`;
+  const first = `data:text/javascript,${encodeURIComponent(`(${withoutDisposeSymbols.toString()})();`)}`;
+  const body = `import ${JSON.stringify(first)};\n${await response.text()}`;
   await route.fulfill({ response, body });
 };
 

@@ -28,10 +28,13 @@ export type RunCapabilities = Capabilities<AssetsCapability | RunStorageCapabili
 interface Pass {
   /** True when its code made a formula (`m.MathTex`, `m.Tex` and what uses them), or a module did when it loaded. */
   formula: boolean;
+  /** The numbers of `randomColor` (seed 0): each pass has its own, so a chapter gets the same colours with and without
+   * the other chapters. */
+  readonly random: () => number;
 }
 
 /** The open run: its bag, its engine, its project lexicons, the pass that runs now, whether a module made a formula
- * when it loaded, how many `videoRun` calls hold it, and the numbers of `randomColor` (seed 0). */
+ * when it loaded, how many `videoRun` calls hold it, and the numbers of `randomColor` outside a pass (seed 0). */
 interface OpenRun {
   readonly capabilities: RunCapabilities;
   readonly engine: ReturnType<typeof getEngine>;
@@ -119,6 +122,7 @@ export function openPass(): Pass & Disposable {
   const open = currentRun();
   const pass = {
     formula: open.formula,
+    random: seededRandom(0),
     [Symbol.dispose]: () => {
       open.pass = null;
     },
@@ -127,8 +131,11 @@ export function openPass(): Pass & Disposable {
   return pass;
 }
 
-/** The next number of `randomColor` in the open run, from 0 to 1. */
-export const runRandom = (): number => currentRun().random();
+/** The next number of `randomColor` in the pass that runs now, from 0 to 1. */
+export function runRandom(): number {
+  const open = currentRun();
+  return (open.pass ?? open).random();
+}
 
 /** A generator of numbers from 0 to 1 from `seed`: the engine's one generator (mulberry32), so
  * the same seed gives the same numbers in each run. It works while a run is open. */

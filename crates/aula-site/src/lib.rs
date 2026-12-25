@@ -8,7 +8,8 @@
 //! a site lists them, and each hosted file is pinned there. It reads and checks `aula.json`
 //! (`aula_json`) with that catalog, and writes its diagnostics. It checks the link ids of the videos (`link_id`). It diffs two snapshots
 //! of `aula check --snapshot` (`snapshot`), for `aula diff` and aula-cloud. It has the jobs of the
-//! renderer of the `aula` program (`render`). TypeScript has the types of a site and of the jobs from this
+//! renderer of the `aula` program (`render`), and the bundle of a repository with the rules of its imports
+//! (`bundle`). TypeScript has the types of a site, of the jobs and of the bundle from this
 //! crate (`src/bin/typescript.rs`).
 //!
 //! It is a separate crate because every file and every path of a site is made here and only here.
@@ -27,6 +28,7 @@
 //! manifest of `aula-cdn`, which has the origin of the host. No drawing code.
 
 pub mod aula_json;
+pub mod bundle;
 pub mod catalog;
 mod code;
 mod files;

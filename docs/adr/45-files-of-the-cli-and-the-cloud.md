@@ -1,9 +1,9 @@
 # ADR 45: The CLI reads the disk; aula-cloud reads only its folders
 
-The code of aula and of the videos runs in a V8 isolate of the build host ([`crates/aula-build`](../../crates/aula-build)). The isolate has no global that reaches a file. Only the function `run(args, host)` of aula gets `host`, and `host.fs` reads and writes the files. aula does not give `host` to the code of a video.
+The code of aula and of the videos runs in V8 isolates of the build host ([`crates/aula-build`](../../crates/aula-build)). An isolate has no global that reaches a file. Only the functions `run(args, host)` and `serve(start, host)` of aula get `host`, and `host.fs` reads and writes the files. aula does not give `host` to the code of a video.
 The native drawing of `host.draw` uses the same files.
 
-The program that starts the isolate chooses the files:
+The program that starts the isolates chooses the files, the same for each isolate:
 
 | Program | Files | Value |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ A path that leaves the folders is an error. This is also so for a link: its targ
 
 Why: the repositories come from other people, and the server holds the files of all the projects.
 
-The rule of `host` is not sufficient for this. The code of a video and the code of aula are in one isolate, so the code of a video can change the JavaScript functions that aula uses. `Folders` is outside the isolate: the code cannot change it.
+The rule of `host` is not sufficient for this. The code of a video is in the same isolates as the code of aula, so the code of a video can change the JavaScript functions that aula uses. `Folders` is outside the isolates: the code cannot change it.
 
 ## What follows
 

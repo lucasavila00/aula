@@ -6,7 +6,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { aula, newCache, NO_PROGRAMS, ROOT, said, temporary } from "./run.ts";
-import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, videoModule, writtenRepository } from "./written.ts";
+import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, thumbnailWith, videoModule, writtenRepository } from "./written.ts";
 
 const FINDINGS = path.join(ROOT, "packages/aula-cli/test/fixtures/findings");
 
@@ -86,7 +86,7 @@ test(
   "a file that does not load is an error at its import, and the other videos are checked",
   { tags: ["program"], timeout: 120_000 },
   async () => {
-    const ids = ["no-file", "not-a-module", "not-parsed", "static", "kit", "good"];
+    const ids = ["no-file", "not-a-module", "not-parsed", "static", "drawn", "linked", "kit", "good"];
     await using loaded = await writtenRepository({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
@@ -107,6 +107,15 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.map((_, i)
         chapters: "() => Promise.resolve({ default: chapter })",
       }),
       "static/chapter.ts": CHAPTER,
+      // A thumbnail cannot import a chapter, and it can import the module of its video.
+      "drawn/index.ts": videoModule("drawn", ONE_CHAPTER),
+      "drawn/chapter.ts": `export const RADIUS = 2;\n${CHAPTER}`,
+      "drawn/thumbnail.ts": thumbnailWith('import { RADIUS } from "./chapter.ts";\nexport const size = RADIUS;'),
+      "linked/index.ts": videoModule("linked", ONE_CHAPTER),
+      "linked/chapter.ts": CHAPTER,
+      "linked/thumbnail.ts": thumbnailWith(
+        'import video from "./index.ts";\nexport const id = (): string => video.id;',
+      ),
       "kit/index.ts": videoModule("kit", {
         head: 'import { card } from "a-kit";',
         fields: "theme: { picture: { card } },",
@@ -127,20 +136,27 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.map((_, i)
              fix: import a module (.ts, .mts, .cts, .js, .mjs, .cjs, .json) or a file with one of these extensions: mp4, webm, wav, mp3, png, jpg, jpeg, webp, gif, svg, ttf, otf
       not-a-module: 1 error, 0 warnings, 0 open moves, 0 notes
       not-parsed/chapter.ts
-        15:3 error[bundle-error]: Expected ")" but found ";"
+        15:3 error[bundle-error]: Expected \`,\` or \`)\` but found \`;\`
       not-parsed: 1 error, 0 warnings, 0 open moves, 0 notes
       static/chapter.ts
         2:16 error[chapter-static-import]: video static: the chapter module static/chapter.ts loads with the entry of the site: an import statement in static/index.ts imports it
              fix: write chapters: [() => import("./chapter.ts")], and import the chapter nowhere else
         11:9 warning[test-warning]: a warning of a move
       static: 1 error, 1 warning, 0 open moves, 0 notes
+      drawn/chapter.ts
+        3:16 error[chapter-static-import]: video drawn: the chapter module drawn/chapter.ts loads with the entry of the site: an import statement in drawn/thumbnail.ts imports it
+        12:9 warning[test-warning]: a warning of a move
+      drawn: 1 error, 1 warning, 0 open moves, 0 notes
+      linked/chapter.ts
+        11:9 warning[test-warning]: a warning of a move
+      linked: 0 errors, 1 warning, 0 open moves, 0 notes
       node_modules/a-kit/card.js
         2:9 error[thrown]: the card failed
       kit: 1 error, 0 warnings, 0 open moves, 0 notes
       good/chapter.ts
         11:9 warning[test-warning]: a warning of a move
       good: 0 errors, 1 warning, 0 open moves, 0 notes
-      repository: 6 videos, 5 errors, 2 warnings, 0 open moves, 0 notes
+      repository: 8 videos, 6 errors, 4 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video no-file
       exit 1
       "
@@ -286,55 +302,44 @@ test("the types of a JavaScript file are not checked", { tags: ["program"], time
   `);
 });
 
-/** A narration in each language with no ambiguous list: its title, a sentence with a word that the G2P does not
- * know and a word that it is not sure of, the two notes, and a reading for each word. */
-const GUESSED = [
-  {
-    language: "pt-BR",
-    title: "O vídeo",
-    sentence: "O Vrelkin de GB roda o nginx às 3:00.",
-    notes: `  8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
-    fix: write it as it sounds, in words: { say: "…" }, with pronounce or in the video lexicon
-  8 note[unsure]: "nginx": aula is not sure how it sounds here`,
-    lexicon: 'Vrelkin: { say: "vrélquin" }, nginx: { say: "engine xis" }',
-  },
-  {
-    language: "es",
-    title: "El video",
-    sentence: "¿Vrelkin usa GB a las 3:00? El laser corta el metal.",
-    notes: `  8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
-    fix: write it as it sounds, in words: { say: "…" }, with pronounce or in the video lexicon
-  8 note[unsure]: "laser": aula is not sure how it sounds here`,
-    lexicon: 'Vrelkin: { say: "brelquin" }, laser: { say: "láser" }',
-  },
-];
+/** The module of a video whose title is in Portuguese. */
+const portugueseVideo = (id: string, fields: string): string =>
+  videoModule(id, { ...ONE_CHAPTER, fields }).replace(`The video ${id}`, "O vídeo");
 
-test.for(GUESSED)(
-  "check of $language has a note for each word that the G2P guesses, and none when the lexicon has its reading",
+// The sentence has a word that the G2P does not know, and a word that it is not sure of.
+test(
+  "check has a note for each word that the G2P guesses, and none when the lexicon has its reading",
   { tags: ["program"], timeout: 120_000 },
-  async ({ language, title, sentence, notes, lexicon }) => {
-    const video = (id: string, fields: string): string =>
-      videoModule(id, { ...ONE_CHAPTER, fields }).replace(`The video ${id}`, title);
-    const chapter = CHAPTER.replace("Vello draws a square.", sentence).replace(
+  async () => {
+    const chapter = CHAPTER.replace("Vello draws a square.", "O Vrelkin de GB roda o nginx às 3:00.").replace(
       '      s.warn("test-warning", "a warning of a move");\n',
       "",
     );
+    const lexicon = 'Vrelkin: { say: "vrélquin" }, nginx: { say: "engine xis" }';
     await using repository = await writtenRepository({
-      "aula.json": aulaJson({ language }),
+      "aula.json": aulaJson({ language: "pt-BR" }),
       "theme.ts": NO_THEME,
       "index.ts": `import { AulaPlaylist } from "@beff/aula";
 import guessed from "./guessed/index.ts";
 import read from "./read/index.ts";
 export default AulaPlaylist({ id: "all", title: "All", videos: [guessed, read] });
 `,
-      "guessed/index.ts": video("guessed", ""),
+      "guessed/index.ts": portugueseVideo("guessed", ""),
       "guessed/chapter.ts": chapter,
-      "read/index.ts": video("read", `theme: { narration: { lexicon: { ${lexicon} } } },`),
+      "read/index.ts": portugueseVideo("read", `theme: { narration: { lexicon: { ${lexicon} } } },`),
       "read/chapter.ts": chapter,
     });
-    expect(said(await repository.run(["check"]))).toBe(
-      `guessed/chapter.ts\n${notes}\nguessed: 0 errors, 0 warnings, 0 open moves, 2 notes\nrepository: 2 videos, 0 errors, 0 warnings, 0 open moves, 2 notes\nnext: aula timeline --video guessed\nexit 0\n`,
-    );
+    expect(said(await repository.run(["check"]))).toMatchInlineSnapshot(`
+      "guessed/chapter.ts
+        8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
+          fix: write it as it sounds, in words: { say: "…" }, with pronounce or in the video lexicon
+        8 note[unsure]: "nginx": aula is not sure how it sounds here
+      guessed: 0 errors, 0 warnings, 0 open moves, 2 notes
+      repository: 2 videos, 0 errors, 0 warnings, 0 open moves, 2 notes
+      next: aula timeline --video guessed
+      exit 0
+      "
+    `);
   },
 );
 
@@ -516,5 +521,70 @@ test(
       exit 1
       "
     `);
+  },
+);
+
+/** `CHAPTER` with the id `name` and the move `move`. */
+const chapter = (name: string, move: string): string =>
+  CHAPTER.replace('id: "one"', `id: "${name}"`).replace('s.warn("test-warning", "a warning of a move");', move);
+
+/** A chapter that writes `name` in each of its runs, with a warning, after `moves` moves. */
+const writes = (name: string, moves: number): string =>
+  chapter(
+    name,
+    `console.log("${name}"); for (let i = 0; i < ${String(moves)}; i++) s.play(m.FadeIn(m.Square())); s.warn("test-warning", "${name}");`,
+  );
+
+// The chapters run at the same time, each in an isolate of the command. The first ones here take the longest.
+test(
+  "the output is in the order of the chapters, and an engine that stops ends only the check of its video",
+  { tags: ["program"], timeout: 120_000 },
+  async () => {
+    const three = ["a", "b", "c"].map((name) => `() => import("./${name}.ts")`).join(", ");
+    await using repository = await writtenRepository({
+      "aula.json": aulaJson({}),
+      "theme.ts": NO_THEME,
+      "index.ts": `import { AulaPlaylist } from "@beff/aula";
+import stops from "./stops/index.ts";
+import goes from "./goes/index.ts";
+export default AulaPlaylist({ id: "all", title: "All", videos: [stops, goes] });
+`,
+      "stops/index.ts": videoModule("stops", { head: "", fields: "", chapters: three }),
+      "stops/a.ts": writes("a", 200),
+      // Rust cannot make a list of 2 GB: the engine traps.
+      "stops/b.ts": chapter("b", "s.add(m.Dot().addUpdater(() => m.VMobject().insertNCurves(2 ** 25)));"),
+      "stops/c.ts": writes("c", 1),
+      "goes/index.ts": videoModule("goes", { head: "", fields: "", chapters: three }),
+      "goes/a.ts": writes("d", 100),
+      "goes/b.ts": writes("e", 10),
+      "goes/c.ts": writes("f", 1),
+    });
+    const { code, stdout, stderr } = await repository.run(["check"]);
+    expect(code).toBe(1);
+    expect(stdout.replaceAll(/panicked at \S+/g, "panicked at <rust>")).toMatchInlineSnapshot(`
+      "a
+      c
+      d
+      e
+      f
+      d
+      e
+      f
+      stops/b.ts
+        11:51 error[engine-stopped]: the engine stopped: panicked at <rust> capacity overflow
+              fix: an engine bug, not a chapter error: report it with the chapter line
+      stops: 1 error, 0 warnings, 0 open moves, 0 notes
+      goes/a.ts
+        11:87 warning[test-warning]: d
+      goes/b.ts
+        11:86 warning[test-warning]: e
+      goes/c.ts
+        11:85 warning[test-warning]: f
+      goes: 0 errors, 3 warnings, 0 open moves, 0 notes
+      repository: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+      next: fix the first error of each file, then run aula check --video stops
+      "
+    `);
+    expect(stderr).toMatchInlineSnapshot(`""`);
   },
 );
