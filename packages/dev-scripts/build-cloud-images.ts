@@ -1,6 +1,6 @@
 // `pnpm build:cloud-images`: makes the two Docker images of aula-cloud of this checkout, `aula-cloud-bff` and
 // `aula-cloud-git-build` (the `Dockerfile` in the folder of each crate). `pnpm build:cloud-servers` builds the static
-// servers first (in CI, the job `program` does). Then this file builds the web app, puts what each image has in
+// servers first (in CI, the job `cloud-servers` does). Then this file builds the web app, puts what each image has in
 // target/cloud-images/<image>/, and builds each image from its folder. app.json has what the frontend server says of the
 // web app: its version, its commit, the HTML document of its pages and of its messages, and the HTML of the cards
 // (crates/aula-cloud-bff/src/web_app.rs).

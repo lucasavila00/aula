@@ -3,16 +3,16 @@
 // "narration" (vitest.config.ts). The tests get the model and music files as a user's install does: the product's
 // download puts a missing file in the asset cache (#1530).
 // Agents run this same command. Every suite runs, also after a failure.
-// `pnpm test <suite> [args]` runs one suite (rust or vitest), with the args added to its command:
+// `pnpm test <suite> [args]` runs one suite (rust, rust-cloud or vitest), with the args added to its command:
 // CI runs each suite in its own job. `pnpm test vitest --project narration` runs only the
 // narration tests.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { RUST_TESTS } from "./program-target.ts";
+import { RUST_CLOUD_TESTS, RUST_TESTS } from "./program-target.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
-// The suite `rust` runs every crate's parallel suite and aula-bench's serial
+// The suites `rust` and `rust-cloud` (the crates of aula-cloud) run every crate's parallel suite and aula-bench's serial
 // alloc-peak target (`tests/alloc_peak.rs`, harness = false; #616). Do not move peak
 // asserts into unit tests.
 const all: {
@@ -27,6 +27,13 @@ const all: {
     name: "Rust",
     command: "cargo",
     args: [...RUST_TESTS],
+    cwd: root,
+  },
+  {
+    id: "rust-cloud",
+    name: "Rust of aula-cloud",
+    command: "cargo",
+    args: [...RUST_CLOUD_TESTS],
     cwd: root,
   },
   {

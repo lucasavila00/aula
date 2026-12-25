@@ -17,8 +17,8 @@ concurrency:
 
 # A failed job shows as "failure", and the other jobs run to their end: nothing cancels the run
 # (#966), the other shards of the web matrix too.
-# Jobs in parallel: the aula program of Linux x64 and arm64, the Rust tests, the static checks of Rust with the
-# aula program of macOS, the Vitest tests (the narration tests too), the lint and `aula check` with the npm
+# Jobs in parallel: the aula program of Linux x64, Linux arm64 and macOS, the servers of aula-cloud, the Rust tests in
+# 2 jobs, the static checks of Rust, the Vitest tests (the narration tests too), the lint and `aula check` with the npm
 # packages from their tarballs, the web player in 2 jobs of mixed browsers, and the Docker image of aula-cloud.
 # Each job pays a fixed cost before its work (the runner, the setup, the browser: about 1 minute with Rust), so
 # a short suite is a step of a job, not a job of its own (#1177).
@@ -27,13 +27,15 @@ concurrency:
 # (packages/aula-engine/scripts/components.ts). `changes` looks the key up; on a miss, the job
 # `engine` builds the components once and saves them, and the other jobs wait for it and restore them. On a hit,
 # `engine` is skipped. No other job builds them: the setup of a job fails when they are not in the cache.
-# The aula program (`target/aula`) is built once for the run, in the job `program`. `rust`, `vitest`, `lint`,
-# `web` and `cloud` wait for it and get it with .github/actions/program.
+# The aula program (`target/aula`) is built once for the run, in the job `program`. `rust`, `rust-cloud`,
+# `vitest`, `lint`, `web` and `cloud` wait for it and get it with .github/actions/program.
 # The narrator here is aula-voice on aula's engine (aula-voice-tts, WebAssembly), the one narrator of the
 # CLI.
 # Time limits: a run that takes more than 10 minutes fails (#966). Each job has `timeout-minutes`
 # of 10 or less, its setup included, and each long step has a smaller limit. A test that needs
 # more time is a bad test: make it faster, and do not raise a limit. A hang fails at its limit.
+# A job that compiles Rust must end in this time with an old cache too: only main saves the caches, so a pull request
+# that changes Cargo.lock compiles its new crates in each of its runs. A job that takes too long becomes two jobs.
 # A pull request runs only the jobs that its changed paths can affect. The first job, `changes`,
 # gives them (packages/dev-scripts/ci-jobs.ts):
 # - only the docs (docs/, .changeset/, a *.md at the root): no job;
@@ -44,7 +46,7 @@ concurrency:
 #   Vitest;
 # - the engine (the inputs of the components), .github/, .githooks/, packages/dev-scripts/, a
 #   root file that is not *.md, or a path with no rule: all the jobs. Only these run
-#   `arm-programs`, the program of macOS and `pnpm test rust`.
+#   `arm-programs`, `program-macos` and `pnpm test rust`.
 # On main, all the jobs run. `checks` is the one result of the run.
 jobs:
   # The jobs that this run runs, from the changed paths of the pull request: `git diff` of the
@@ -97,8 +99,6 @@ jobs:
       ${{ !cancelled() && !failure() && (needs.changes.outputs.vitest != '' ||
       needs.changes.outputs.lint == 'true' || needs.changes.outputs.web != '') }}
     uses: ./.github/workflows/program.yml
-    with:
-      servers: ${{ contains(format(' {0} ', needs.changes.outputs.web), ' cloud ') }}
 
   # The aula program for Linux arm64: built, packed, and one test of it.
   arm-programs:
@@ -108,13 +108,48 @@ jobs:
     with:
       systems: '["linux-arm64"]'
 
-  # The Rust tests: `pnpm test rust`. crates/aula-cloud-build and crates/aula-cloud-bff start the aula program. The
-  # tests of the commands of the program are in Vitest (the tag `program`). The golden frames need a scene of the
-  # engine and a binary of crates/. The job runs also for a change that only `vitest` sees: crates/aula-build and the
-  # crates of the cloud run the JavaScript of aula.
-  # On main the job saves the compiled dependencies at its end, also when a test fails or the tests reach their
-  # limit: rust-cache reads `CACHE_ON_FAILURE` after the last step. The step that compiles sets it, so a build that
-  # stopped halfway is never saved. The limits of the steps leave time for the save.
+  # The aula program for macOS, which Linux builds, packs and checks. macos-test.yml tests it on a Mac.
+  program-macos:
+    needs: [changes, engine]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
+    uses: ./.github/workflows/program-macos.yml
+
+  # The two servers of aula-cloud, for the job `cloud`. A job of its own: the servers have no crate of V8 or Rolldown.
+  cloud-servers:
+    needs: [changes, engine]
+    if: ${{ !cancelled() && !failure() && contains(format(' {0} ', needs.changes.outputs.web), ' cloud ') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+        timeout-minutes: 7
+        with:
+          rust: "true"
+      # musl-gcc: the servers have C code (aws-lc-rs).
+      - uses: ./.github/actions/musl
+        timeout-minutes: 2
+      - run: |
+          pnpm build:cloud-servers
+          echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
+        timeout-minutes: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cloud-servers
+          path: |
+            target/x86_64-unknown-linux-musl/release/aula-cloud-bff
+            target/x86_64-unknown-linux-musl/release/aula-cloud-git-build
+          if-no-files-found: error
+          retention-days: 1
+
+  # The Rust tests: `pnpm test rust` here, and `pnpm test rust-cloud` in the next job. The tests of the commands of the
+  # program are in Vitest (the tag `program`). The golden frames need a scene of the engine and a binary of crates/.
+  # The two jobs run also for a change that only `vitest` sees: crates/aula-build and the crates of the cloud run the
+  # JavaScript of aula.
+  #
+  # Each job that compiles Rust saves the compiled dependencies at its end on main, also when a later step fails or
+  # reaches its limit: rust-cache reads `CACHE_ON_FAILURE` after the last step. The step that compiles sets it, so a
+  # build that stopped halfway is never saved. The limits of the steps leave time for the save.
   # No debug info: the tests build about 10% faster, and the target folder (the Rust cache) is 4 times smaller.
   # A failed test still names its file and line.
   # No link-time optimization inside each crate (Cargo does it by default for an optimized crate):
@@ -144,15 +179,12 @@ jobs:
           files: program
       - uses: ./.github/actions/ffmpeg
         timeout-minutes: 2
-      # The database and the S3 bucket of the tests of crates/aula-cloud-store and crates/aula-cloud-bff.
-      - run: docker compose up --detach --wait postgres s3
-        timeout-minutes: 2
       - run: |
           pnpm test rust --no-run
           echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
         timeout-minutes: 6
       - run: pnpm test rust
-        timeout-minutes: 7
+        timeout-minutes: 4
       # The test that draws with a binary of crates/ (the tag `rust`): the golden frames of the export. By its
       # file: the other test files are of the job `vitest`.
       - run: pnpm exec vitest run packages/dev-scripts/test/golden-frames.test.ts
@@ -165,6 +197,40 @@ jobs:
           name: golden-frames-export
           path: test-results/golden-frames/
           if-no-files-found: ignore
+
+  # The Rust tests of the crates of aula-cloud, which start the aula program.
+  rust-cloud:
+    needs: [changes, program]
+    if: >-
+      ${{ !cancelled() && !failure() &&
+      (needs.changes.outputs.rust == 'true' || needs.changes.outputs.vitest != '') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_DEV_LTO: "off"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+        timeout-minutes: 7
+        with:
+          rust: "true"
+      - uses: ./.github/actions/musl
+        timeout-minutes: 2
+      - uses: ./.github/actions/program
+        timeout-minutes: 2
+      - uses: ./.github/actions/asset-cache
+        with:
+          files: program
+      # The database and the S3 bucket of the tests of crates/aula-cloud-store and crates/aula-cloud-bff.
+      - run: docker compose up --detach --wait postgres s3
+        timeout-minutes: 2
+      - run: |
+          pnpm test rust-cloud --no-run
+          echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
+        timeout-minutes: 6
+      - run: pnpm test rust-cloud
+        timeout-minutes: 6
 
   # `pnpm test vitest`: the Vitest projects (node, dom, the narration tests and the kit) in one
   # run, so the long narration files share the workers with the other files. When the change
@@ -194,7 +260,19 @@ jobs:
   checks:
     if: always()
     needs:
-      [changes, engine, program, arm-programs, rust, vitest, rust-lint, lint, web, cloud]
+      - changes
+      - engine
+      - program
+      - arm-programs
+      - program-macos
+      - cloud-servers
+      - rust
+      - rust-cloud
+      - vitest
+      - rust-lint
+      - lint
+      - web
+      - cloud
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -212,8 +290,6 @@ jobs:
   # `pnpm check:static rust`: the static checks of Rust (packages/dev-scripts/check-static.ts): the formatting,
   # clippy, the docs, cargo shear and the crate READMEs. aula-cli needs the files of `build:bare`, and they need the
   # Node packages and the engine components.
-  # Then the aula program for macOS, which Linux builds, packs and checks (as program-macos.yml, for a release).
-  # macos-test.yml tests it on a Mac.
   rust-lint:
     needs: [changes, engine]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.lint == 'true' }}
@@ -230,15 +306,9 @@ jobs:
       - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-shear@1.14.1,cargo-rdme@2.2.3
-      - run: pnpm check:static rust
-        timeout-minutes: 8
-      - if: needs.changes.outputs.rust == 'true'
-        uses: ./.github/actions/v8
-        timeout-minutes: 2
-        with:
-          target: aarch64-apple-darwin
-      - if: needs.changes.outputs.rust == 'true'
-        run: bash packages/dev-scripts/pack-program.sh darwin-arm64 "$RUNNER_TEMP/program"
+      - run: |
+          pnpm check:static rust
+          echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
         timeout-minutes: 7
 
   # The formatting, the lint, `aula check` and the npm packages. The benchmark
@@ -386,9 +456,9 @@ jobs:
 
   # The Docker images of aula-cloud (crates/aula-cloud-bff and crates/aula-cloud-git-build), and the
   # aula-cloud tests on them, with the voices of the image phonon-native-en: the group `cloud` of
-  # packages/web-tests/groups.ts, one test at a time. The job `program` compiles the servers.
+  # packages/web-tests/groups.ts, one test at a time.
   cloud:
-    needs: [changes, program]
+    needs: [changes, program, cloud-servers]
     if: ${{ !cancelled() && !failure() && contains(format(' {0} ', needs.changes.outputs.web), ' cloud ') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
