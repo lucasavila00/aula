@@ -81,7 +81,7 @@ impl Build {
 
     /// Whether it is not ended.
     pub const fn is_active(&self) -> bool {
-        matches!(self.state, BuildState::Accepted | BuildState::Queued | BuildState::Running)
+        matches!(self.state, BuildState::Queued | BuildState::Running)
     }
 }
 

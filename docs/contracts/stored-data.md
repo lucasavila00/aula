@@ -121,9 +121,13 @@ One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39
 | `pushed_by` | `TEXT`, foreign key of `people` | No | The person who pushed, retried or published. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool, or pushed. |
 | `created_at` | `TEXT` | No | The time of the row, ISO 8601. For a push, it is the time of the push. |
-| `queued_at` | `TEXT` | Yes | The time when the run of the build took it, ISO 8601. It is null for a publish, which has no run. |
+| `queued_at` | `TEXT` | Yes | The time when the build went in the queue, ISO 8601. It is null for a refused build, and for a publish, which has no run. |
 | `started_at` | `TEXT` | Yes | The time when the build got a place to run, ISO 8601. |
 | `ended_at` | `TEXT` | Yes | The time when the build ended, ISO 8601. |
+| `lock_token` | `TEXT` | Yes | [The lock](../adr/39-cloud-build-states.md#the-lock) of a running build: a random token of the task that took it. An ended build keeps its last one. |
+| `lock_until` | `TEXT` | Yes | The time when the lock expires, ISO 8601. |
+| `stalled` | `INTEGER` | No | How many builds before this one, for the same request, lost their lock: 0 or 1. |
+| `moved_at` | `TEXT` | Yes | The time when the server put the build at the top of the queue, after a lost lock, ISO 8601. When it is null, `queued_at` gives the place. |
 
 The number `n` is unique for each project and commit.
 
@@ -318,10 +322,9 @@ The column `state` of `builds` is a [`BuildState`](../../crates/aula-cloud-contr
 
 | State | Ended | What it means | What a person does |
 | --- | --- | --- | --- |
-| `accepted` | No | The app wrote the row, and no run has it. | |
-| `queued` | No | Its run waits for a slot of `buildsAtOnce`. | |
-| `running` | No | It has a slot. | |
+| `queued` | No | It waits for a place of `buildsAtOnce`. | |
+| `running` | No | It has a place, and a lock. | |
 | `passed` | Yes | The build made a site. | |
 | `failed` | Yes | The video or the repository is wrong. | A new commit fixes it. |
-| `stopped` | Yes | The install stopped the build, for example in a deploy or at a deadline. | They retry it. |
+| `stopped` | Yes | The install stopped the build: it lost it, for example in a crash, or it ended it at a deadline. | They retry it. After a lost build, the first line of the error says if the next build starts by itself. |
 | `refused` | Yes | The person has no build left in this hour (`buildsPerPersonPerHour`). | They push again at the time that the text gives. |

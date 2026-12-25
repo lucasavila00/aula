@@ -916,7 +916,6 @@ fn no_repository(address: &str) -> String {
 /// What a build that is not ended does, and the seconds since its push.
 fn building(build: &Build) -> String {
     let doing = match build.state {
-        BuildState::Accepted => "not started",
         BuildState::Queued => "in the queue",
         _ => build.step.as_deref().unwrap_or("starting"),
     };

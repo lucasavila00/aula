@@ -50,7 +50,7 @@ pub enum End {
     Failed { errors: String },
     /// The person has no build left in this hour. The text says when they can push again.
     Refused { errors: String },
-    /// The server stopped the build, for example in a deploy or at a deadline: a person retries it.
+    /// The install stopped the build: it lost it, for example in a crash, or it ended it at a deadline.
     Stopped { errors: String },
 }
 

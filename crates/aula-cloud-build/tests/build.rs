@@ -4,14 +4,17 @@ mod support;
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::Path;
+use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use aula_cloud_build::{Event, Failure, State, Step, client, download, mix, narrate};
 use serde_json::json;
-use support::{Server, Shared, assets, by_hand, serve, tarball, version, video, write};
+use support::{
+    Server, Shared, assets, by_hand, processes, serve, tarball, until, version, video, write,
+};
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpListener;
@@ -364,4 +367,49 @@ for (const say of [console.log, console.error]) {
     let built = built.await.result;
     assert!(built.is_ok(), "{built:?}");
     assert!(lines > 40_000 && longest < 4100, "{lines} {longest}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_process_of_a_build_stays() {
+    let server = Arc::new(Server::start().await);
+    let commit = server.commit(|_| ());
+    let program = server.install.programs.join(format!("aula-{}", version()));
+    // The program leaves a process behind that has its output open.
+    let leaves = |end: &str| {
+        let script = server.at("script");
+        fs::write(&script, format!("#!/bin/sh\nsleep 300 &\necho started\n{end}\n")).unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        // This process never has the program open to write: a test that starts a process then would make it busy.
+        let copied = Command::new("cp").args([&script, &program]).status();
+        assert!(copied.unwrap().success());
+    };
+    let folder = server.at("").canonicalize().unwrap().join("work");
+
+    // The program ends: the run does not wait for the other process.
+    leaves("exit 3");
+    let start = Instant::now();
+    let errors = server.build(&commit, "work").await.result.unwrap_err().errors;
+    assert!(errors.contains("the program ended with exit status: 3"), "{errors}");
+    assert!(start.elapsed() < Duration::from_secs(30));
+    until(async || processes(&folder).is_empty() && !folder.exists()).await;
+
+    // The caller drops the build while the two processes run.
+    leaves("sleep 300");
+    let (started, mut starts) = tokio::sync::mpsc::unbounded_channel();
+    let built = tokio::spawn({
+        let server = server.clone();
+        async move {
+            let happens = |event: Event<'_>| {
+                if event == Event::Line("started") {
+                    started.send(()).unwrap();
+                }
+            };
+            server.build_with(&commit, "work", happens).await.result.is_ok()
+        }
+    });
+    starts.recv().await.unwrap();
+    until(async || processes(&folder).len() == 3).await;
+    built.abort();
+    assert!(built.await.unwrap_err().is_cancelled());
+    until(async || processes(&folder).is_empty() && !folder.exists()).await;
 }

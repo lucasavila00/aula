@@ -11,9 +11,11 @@ use semver::Version;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use tokio::process::Command;
+use url::Url;
 
+use crate::group::Group;
 use crate::steps::within;
-use crate::{Commit, Failure, Install, Say, Step};
+use crate::{Commit, Failure, Say, Step, Work};
 
 /// The most time of the checkout.
 const TIME: Duration = Duration::from_secs(45);
@@ -23,27 +25,29 @@ const LARGEST: u64 = 64 << 20;
 /// Writes the files of `commit` in the new folder `repository`.
 pub async fn checkout(
     commit: Commit<'_>,
-    work: &Path,
+    work: &Work,
     repository: &Path,
     say: Say<'_>,
 ) -> Result<(), Failure> {
     say(&format!("commit {} {}", commit.id, commit.subject));
-    std::fs::create_dir(repository)?;
+    let folder = repository.to_owned();
+    work.blocking(move || Ok(std::fs::create_dir(folder)?)).await?;
     let mut git = Command::from(commit.git);
     // The index of the bare repository stays as it is.
-    git.env("GIT_INDEX_FILE", work.join("index"))
+    git.env("GIT_INDEX_FILE", work.path().join("index"))
         .arg("--work-tree")
         .arg(repository)
         .args(["checkout", "--quiet", "--force", commit.id, "--", "."])
-        .current_dir(repository)
-        .kill_on_drop(true);
-    let ran = within(Step::GitCheckout, TIME, async { Ok(git.output().await?) }).await?;
-    if ran.status.success() {
-        say(&plural(files(repository)?, "file", "files"));
+        .current_dir(repository);
+    let ran = async { Ok(Group::start(&mut git, work)?.end(&mut |_| ()).await?) };
+    let (status, error) = within(Step::GitCheckout, TIME, ran).await?;
+    if status.success() {
+        let folder = repository.to_owned();
+        let count = work.blocking(move || Ok(files(&folder)?)).await?;
+        say(&plural(count, "file", "files"));
         return Ok(());
     }
-    let error = String::from_utf8_lossy(&ran.stderr);
-    Err(Failure::stopped(format!("git checkout of {} failed: {}", commit.id, error.trim())))
+    Err(Failure::stopped(format!("git checkout of {} failed: {error}", commit.id)))
 }
 
 /// How many files `folder` has, with those of its folders.
@@ -92,16 +96,15 @@ struct Config {
     language: Option<String>,
 }
 
-/// Fails when the install does not build the repository.
-pub fn check(install: &Install, repository: &Path) -> Result<(), Failure> {
+/// Fails when the install, with the web app at `app` and the language `expected`, does not build the repository.
+pub fn check(app: &Url, expected: &str, repository: &Path) -> Result<(), Failure> {
     let config: Config = json(repository, "aula.json").map_err(Failure::failed)?;
     if config.cloud.is_none() {
-        let app = install.app.origin().ascii_serialization();
+        let app = app.origin().ascii_serialization();
         return Err(Failure::failed(format!("aula.json has no cloud: set \"cloud\": \"{app}\"")));
     }
-    let expected = &install.language;
     let problem = match config.language {
-        Some(language) if language == *expected => return Ok(()),
+        Some(language) if language == expected => return Ok(()),
         Some(language) => format!("the repository is in {language}"),
         None => "aula.json has no language".to_owned(),
     };

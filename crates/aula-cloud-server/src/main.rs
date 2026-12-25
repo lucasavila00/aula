@@ -41,7 +41,7 @@
 //!
 //! # The builds
 //!
-//! `src/builds.rs` is the queue, `src/making.rs` makes one build, and `src/media.rs` serves it. The
+//! `src/builds.rs` makes the row of a build, `src/queue.rs` runs the rows, `src/making.rs` makes one build, and `src/media.rs` serves it. The
 //! server that speaks the voices of Phonon is another program: `speech` of the settings has its URL.
 //!
 //! # A new page
@@ -121,6 +121,7 @@ mod paging;
 mod people;
 mod players;
 mod projects;
+mod queue;
 mod records;
 mod routes;
 mod sealed;
@@ -174,6 +175,7 @@ async fn run() -> Result<(), Failure> {
     let web_app = WebApp::read(program.parent().ok_or("the program has no folder")?)?;
     let server = Server::open(settings, web_app).await?;
     server.follow_lost().await?;
+    queue::start(&server);
     let app = router(&server)?;
     let mut stop = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;

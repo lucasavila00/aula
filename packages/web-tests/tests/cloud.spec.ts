@@ -746,7 +746,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "a new build of the commit of a build, from the start",
       "the newest build of the commit is ended",
       "<address>@<commit>/<n>",
-      "no automatic retries",
+      "makes a new build by itself in one case only",
     ]) {
       expect(description("retry")).toContain(phrase);
     }
@@ -858,7 +858,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         "remote: Draft page, for the person to review when the build passed:",
         `remote:   ${APP}/projects/finance/drafts/maria/two-columns`,
       ]);
-      // The server writes an accepted build when git accepts the push: list shows the draft before its
+      // The server puts the build in the queue when git accepts the push: list shows the draft before its
       // build ends.
       expect(await listed("finance", "maria/two-columns")).toMatch(
         /^ {2}two columns \(maria\/two-columns\) @[0-9a-f]{40}, pushed by alice@example\.com: building: [a-zA-Z: ]+, \d+ s\n {4}draft page: \S+$/,
@@ -1073,7 +1073,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step("the builds list shows a build while it is building, and then its state", async () => {
     await expect
       .poll(() => writerHtml(session, "/builds"), { timeout: 180_000, intervals: [1000] })
-      .toMatch(/"state":"(?:accepted|queued|running)"/);
+      .toMatch(/"state":"(?:queued|running)"/);
   });
   await step("each push is built: list gives its step while it runs, then its links or its errors", async () => {
     const names = [
@@ -1912,7 +1912,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const commit = "e".repeat(40);
     const at = new Date().toISOString();
     await local.run(
-      `INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at) VALUES ('${financeId}@${commit}/1', '${financeId}', 'waiting-draft', '${commit}', 1, 'accepted', '${await personId("alice@example.com")}', 'mcp', '${at}')`,
+      `INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at) VALUES ('${financeId}@${commit}/1', '${financeId}', 'waiting-draft', '${commit}', 1, 'running', '${await personId("alice@example.com")}', 'mcp', '${at}')`,
     );
     const link = `${APP}/r/finance/@${commit}/two-columns/`;
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
@@ -2470,7 +2470,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // `stopped`, with no site; the commit has no links until a build passes.
       const stoppedAt = new Date().toISOString();
       const stoppedError =
-        "the build stopped before it ended: the server stopped (for example in a deploy). Retry the build.";
+        "the build stopped before it ended: the server stopped, or it lost the build. Retry the build.";
       await local.run(
         `UPDATE builds SET state = 'stopped', site = NULL, error = '${stoppedError}', ended_at = '${stoppedAt}' WHERE id = '${financeId}@${carol}/1'`,
       );
@@ -2524,14 +2524,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // disabled. A request with no session goes to the sign-in page.
       const at = new Date().toISOString();
       await local.run(
-        `INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at) VALUES ('${financeId}@${carol}/3', '${financeId}', 'carol/columns', '${carol}', 3, 'accepted', '${await personId("alice@example.com")}', 'web', '${at}')`,
+        `INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at) VALUES ('${financeId}@${carol}/3', '${financeId}', 'carol/columns', '${carol}', 3, 'running', '${await personId("alice@example.com")}', 'web', '${at}')`,
       );
-      for (const buildState of ["accepted", "running"]) {
-        await local.run(`UPDATE builds SET state = '${buildState}' WHERE id = '${financeId}@${carol}/3'`);
-        const refused = await tool(bearer, "retry", { build: `finance@${carol}/2` });
-        expect(refused.refused, refused.text).toBe(true);
-        expect(refused.text).toContain(`a build that is not ended (build 3 is ${buildState})`);
-      }
+      const refused = await tool(bearer, "retry", { build: `finance@${carol}/2` });
+      expect(refused.refused, refused.text).toBe(true);
+      expect(refused.text).toContain("a build that is not ended (build 3 is running)");
       const retry = { address: "finance", commit: carol };
       const webRefused = await actionAs(session, "/actions/build/retry", "POST", retry);
       expect(webRefused.status).toBe(409);

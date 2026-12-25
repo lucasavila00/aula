@@ -6,7 +6,6 @@ import { screen } from "storybook/test";
 import { Build } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
-  buildAccepted,
   buildAtStart,
   buildFailedInCheck,
   buildFailedInNarration,
@@ -54,11 +53,10 @@ export const FailedInPackages: Story = { args: buildFailedInPackages };
 export const FailedInNarration: Story = { args: buildFailedInNarration };
 /** A scene that never ends. */
 export const TooLong: Story = { args: buildTooLong };
-/** The server stopped: it has no step of the build. */
+/** The server stopped, and lost the build a second time: a person retries it. */
 export const Stopped: Story = { args: buildStopped };
 /** The person started too many builds in one hour. */
 export const Refused: Story = { args: buildRefused };
-export const Accepted: Story = { args: buildAccepted };
 export const Queued: Story = { args: buildQueued };
 export const RunningAtStart: Story = { args: buildAtStart };
 export const RunningInCheck: Story = { args: buildInCheck };

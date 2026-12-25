@@ -105,7 +105,7 @@ const ended = (errors: string, from: readonly RecordedLine[], ms: number): Recor
   };
 };
 const SERVER_STOPPED = ended(
-  "the build stopped before it ended: the server stopped (for example in a deploy). Retry the build.",
+  "the build stopped before it ended: the server stopped, or it lost the build. Retry the build.",
   passedSentence.lines,
   9000,
 );
@@ -412,7 +412,7 @@ const pictures: StoryDraft = {
           at: "2026-12-22T16:59:52Z",
           recorded: {
             ms: 0,
-            lines: [QUEUE, { ...QUEUE, text: "waits for a free place (buildsAtOnce: 2). Builds before this one: 0" }],
+            lines: [QUEUE],
             errors: null,
             warnings: [],
           },
@@ -509,7 +509,7 @@ const ago = (time: string): string => {
 };
 const later = (time: string, ms: number): string => new window.Date(window.Date.parse(time) + ms).toISOString();
 
-const isActive = ({ state }: Pick<Run, "state">): boolean => ["accepted", "queued", "running"].includes(state);
+const isActive = ({ state }: Pick<Run, "state">): boolean => state === "queued" || state === "running";
 /** The log of a build: all of it, or until now. */
 const linesOf = (run: Run): readonly RecordedLine[] => {
   const lines = run.recorded?.lines ?? [];
@@ -519,8 +519,6 @@ const linesOf = (run: Run): readonly RecordedLine[] => {
 /** The step of a build that waits, or the last step that started. A build that passed or did not start has none. */
 const stepOf = (run: Run): string | null | undefined => {
   switch (run.state) {
-    case "accepted":
-      return "Not started";
     case "queued":
       return "In the queue";
     case "passed":
@@ -533,7 +531,7 @@ const stepOf = (run: Run): string | null | undefined => {
 
 /** How long a build ran, or runs until now. */
 const millisecondsOf = (run: Run): number | null | undefined => {
-  if (run.state === "accepted" || run.state === "queued" || run.state === "refused") return null;
+  if (run.state === "queued" || run.state === "refused") return null;
   return run.state === "running" ? window.Date.parse(NOW) - window.Date.parse(run.at) : run.recorded?.ms;
 };
 
@@ -553,7 +551,7 @@ const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): Bui
   platform: n > 1 ? "web" : "mcp",
   milliseconds: millisecondsOf(run),
   createdAt: run.at,
-  queuedAt: run.state === "accepted" || run.state === "refused" ? null : run.at,
+  queuedAt: run.state === "refused" ? null : run.at,
   endedAt: isActive(run) ? null : later(run.at, run.recorded?.ms ?? 0),
   time: ago(run.at),
   version: null,
@@ -852,11 +850,6 @@ const tooLong = place(rateLabel, 3);
 const refused = place(rateLabel, 5);
 const queued = place(pictures, 1);
 const inCheck = place(darkPages, 0);
-/** The same build before a run has it. */
-const accepted: Place = {
-  draft: darkPages,
-  commit: { ...inCheck.commit, runs: [{ state: "accepted", at: NOW }] },
-};
 /** The same build two seconds after its start. */
 const atStart: Place = {
   draft: darkPages,
@@ -891,7 +884,7 @@ const logOf = ({ hash, subject }: StoryCommit, run: Run): BuildLog => {
     until: isActive(run) ? window.Date.parse(NOW) : start + (run.recorded?.ms ?? 0),
   };
 };
-const RUNS = [...DRAFTS.flatMap(({ commits }) => commits), accepted.commit, atStart.commit].flatMap((commit) =>
+const RUNS = [...DRAFTS.flatMap(({ commits }) => commits), atStart.commit].flatMap((commit) =>
   commit.runs.map((run) => ({ commit, run })),
 );
 /** The fake `http` of the page of `build`: its log. */
@@ -914,7 +907,6 @@ export const buildFailedInNarration = buildPage(failedInNarration);
 export const buildTooLong = buildPage(tooLong);
 export const buildStopped = buildPage(stopped);
 export const buildRefused = buildPage(refused);
-export const buildAccepted = buildPage(accepted);
 export const buildQueued = buildPage(queued);
 export const buildAtStart = buildPage(atStart);
 export const buildInCheck = buildPage(inCheck);

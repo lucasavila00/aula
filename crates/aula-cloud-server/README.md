@@ -45,7 +45,7 @@ empty `builds`, the server starts with no data, and the old data stays in `data`
 
 ## The builds
 
-`src/builds.rs` is the queue, `src/making.rs` makes one build, and `src/media.rs` serves it. The
+`src/builds.rs` makes the row of a build, `src/queue.rs` runs the rows, `src/making.rs` makes one build, and `src/media.rs` serves it. The
 server that speaks the voices of Phonon is another program: `speech` of the settings has its URL.
 
 ## A new page
