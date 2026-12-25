@@ -67,6 +67,7 @@ import type {
   DrawCapability,
   EnvCapability,
   HostedFilesCapability,
+  IsolatesCapability,
   RepositoryModulesCapability,
 } from "./capabilities.ts";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
@@ -431,6 +432,7 @@ type BuildCapabilities = Capabilities<
   | EnvCapability
   | FsCapability
   | HostedFilesCapability
+  | IsolatesCapability
   | LogCapability
   | NarratorCapability
   | EsbuildCapability

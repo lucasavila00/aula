@@ -1,4 +1,4 @@
-//! One run: the isolate, the call of `run`, and the loop that runs its promises and timers.
+//! The code of an isolate: its start, the call of a function, and the loop that runs its promises and timers.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -6,11 +6,13 @@ use std::time::Instant;
 
 use v8::script_compiler::CompileOptions;
 
+use crate::isolates::Isolates;
 use crate::jobs::Jobs;
-use crate::limits::Watch;
+use crate::limits::{Own, Watch};
 use crate::modules::{self, Modules};
 use crate::outside::Outside;
 use crate::platform::Arrival;
+use crate::wasm::Compiled;
 use crate::{Files, Host, Limits, Program, RunError, host, platform, web};
 
 /// A `setTimeout` that waits: its function and the arguments of the call.
@@ -22,9 +24,15 @@ pub struct Timer {
 /// What the callbacks of an isolate use: V8 keeps it in a slot of the isolate.
 pub struct State {
     pub start: Instant,
+    /// The address of the isolate.
+    pub address: usize,
+    pub own: Own,
     pub host: Box<dyn Host>,
     pub files: Arc<dyn Files>,
     pub jobs: Jobs,
+    /// The other isolates of the run. `None` in one of them: it starts no isolate.
+    pub isolates: Option<Isolates>,
+    pub compiled: Compiled,
     pub outside: Outside,
     pub modules: Modules,
     /// The waiting timers, by their time and their id.
@@ -57,31 +65,49 @@ macro_rules! thrown {
     };
 }
 
-pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Result<i32, RunError> {
+/// What starts the code of an isolate.
+pub struct Start {
+    pub host: Box<dyn Host>,
+    pub modules: Modules,
+    pub isolates: Option<Isolates>,
+    pub compiled: Compiled,
+}
+
+/// Calls `code` in a new isolate, on this thread.
+pub fn in_isolate<T>(
+    own: &Own,
+    start: Start,
+    code: impl FnOnce(&mut v8::PinScope<'_, '_>) -> Result<T, String>,
+) -> Result<T, RunError> {
     platform::start();
-    let limits;
+    let _watch;
     let address;
     let made = {
         let params = v8::CreateParams::default().allow_atomics_wait(false);
-        let params = match program.limits {
+        let params = match own.limits {
             Limits::Machine { memory } => params.heap_limits_from_system_memory(memory, 0),
             Limits::Run { memory, .. } => params.heap_limits(0, memory),
         };
         let isolate = &mut v8::Isolate::new(params);
-        limits = Watch::start(isolate, program.limits);
+        _watch = Watch::start(isolate, own);
         address = address_of(isolate);
         isolate.set_microtasks_policy(v8::MicrotasksPolicy::Explicit);
         isolate.set_host_import_module_dynamically_callback(modules::import_dynamically);
         isolate.set_host_initialize_import_meta_object_callback(modules::fill_import_meta);
         isolate.set_promise_reject_callback(keep_rejection);
         isolate.add_message_listener(keep_uncaught);
+        let Start { host, modules, isolates, compiled } = start;
         isolate.set_slot(State {
             start: Instant::now(),
+            address,
+            own: own.clone(),
             files: host.files(),
-            jobs: Jobs::new(address, host.env().cores),
+            jobs: Jobs::new(host.env().cores),
+            isolates,
+            compiled,
             outside: Outside::new(address),
             host,
-            modules: Modules::new(program.modules.clone().into_iter()),
+            modules,
             timers: BTreeMap::new(),
             last_timer: 0,
             uncaught: None,
@@ -90,10 +116,30 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
         v8::scope!(let scope, isolate);
         let context = v8::Context::new(scope, v8::ContextOptions::default());
         let scope = &mut v8::ContextScope::new(scope, context);
-        call(scope, program.entry, args, &limits, address)
+        web::install(scope);
+        code(scope)
     };
     platform::forget(address);
-    made.map_err(|error| limits.over().unwrap_or(RunError::Code(error)))
+    made.map_err(|error| own.over().unwrap_or(RunError::Code(error)))
+}
+
+pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Result<i32, RunError> {
+    let own = Own::new(program.limits);
+    let compiled = Compiled::default();
+    let isolates = Isolates::new(program, &*host, &own, &compiled);
+    let modules = Modules::new(program.modules);
+    let start = Start { host, modules, isolates: Some(isolates), compiled };
+    in_isolate(&own, start, |scope| {
+        v8::tc_scope!(let tc, scope);
+        let args: Vec<v8::Local<'_, v8::Value>> =
+            args.iter().map(|arg| string(tc, arg).into()).collect();
+        let args = v8::Array::new_with_elements(tc, &args).into();
+        let host = host::object(tc).into();
+        let code = call(tc, program.entry, "run", [args, host])?;
+        v8::Local::<v8::Int32>::try_from(code)
+            .map(|code| code.value())
+            .map_err(|_| format!("run of {} gave no exit code", program.entry))
+    })
 }
 
 /// Compiles a module with the text `text`, and each function in it.
@@ -121,54 +167,54 @@ fn address_of(isolate: &v8::Isolate) -> usize {
     unsafe { std::mem::transmute::<v8::UnsafeRawIsolatePtr, usize>(isolate.as_raw_isolate_ptr()) }
 }
 
-/// Loads the module `entry` and calls its function `run`: the exit code.
-fn call(
-    scope: &mut v8::PinScope<'_, '_>,
+/// Loads the module `entry` and calls its function `name`: its value.
+pub fn call<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
     entry: &str,
-    args: &[String],
-    limits: &Watch,
-    isolate: usize,
-) -> Result<i32, String> {
-    web::install(scope);
+    name: &str,
+    args: [v8::Local<'s, v8::Value>; 2],
+) -> Result<v8::Local<'s, v8::Value>, String> {
     v8::tc_scope!(let tc, scope);
     let Some((module, loaded)) = modules::load(tc, &modules::url_of(entry), None, None) else {
         return Err(thrown!(tc));
     };
-    settle(tc, loaded, limits, isolate)?;
+    settle(tc, loaded)?;
     let namespace = module.get_module_namespace().cast::<v8::Object>();
-    let key = string(tc, "run").into();
-    let run = namespace
+    let key = string(tc, name).into();
+    let function = namespace
         .get(tc, key)
         .and_then(|value| v8::Local::<v8::Function>::try_from(value).ok())
-        .ok_or_else(|| format!("{entry} exports no function run"))?;
+        .ok_or_else(|| format!("{entry} exports no function {name}"))?;
+    ended(tc, function, &args)
+}
 
-    let args: Vec<v8::Local<'_, v8::Value>> =
-        args.iter().map(|arg| string(tc, arg).into()).collect();
-    let args = v8::Array::new_with_elements(tc, &args).into();
-    let host = host::object(tc).into();
+/// The value of the call of `function` with `args`: the one of its promise when it gives a promise.
+pub fn ended<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    function: v8::Local<'s, v8::Function>,
+    args: &[v8::Local<'s, v8::Value>],
+) -> Result<v8::Local<'s, v8::Value>, String> {
+    v8::tc_scope!(let tc, scope);
     let nothing = v8::undefined(tc).into();
-    let Some(result) = run.call(tc, nothing, &[args, host]) else {
+    let Some(result) = function.call(tc, nothing, args) else {
         return Err(thrown!(tc));
     };
-    let result = match v8::Local::<v8::Promise>::try_from(result) {
-        Ok(promise) => settle(tc, promise, limits, isolate)?,
-        Err(_) => result,
-    };
-    v8::Local::<v8::Int32>::try_from(result)
-        .map(|code| code.value())
-        .map_err(|_| format!("run of {entry} gave no exit code"))
+    match v8::Local::<v8::Promise>::try_from(result) {
+        Ok(promise) => settle(tc, promise),
+        Err(_) => Ok(result),
+    }
 }
 
 /// Runs the promises, the tasks of V8, the calls of other threads and the timers until `promise` has its value.
 fn settle<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     promise: v8::Local<'s, v8::Promise>,
-    limits: &Watch,
-    isolate: usize,
 ) -> Result<v8::Local<'s, v8::Value>, String> {
+    let State { address, own, .. } = State::of(scope);
+    let (address, own) = (*address, own.clone());
     loop {
         scope.perform_microtask_checkpoint();
-        if limits.ended() {
+        if own.ended() {
             return Err(String::new());
         }
         let result = match promise.state() {
@@ -187,16 +233,16 @@ fn settle<'s>(
             return Err(error);
         }
         // Asked before the look at the tasks: work that ends between the two is a task.
-        let State { jobs, outside, .. } = State::of(scope);
-        let working = jobs.any() || outside.any();
+        let State { jobs, isolates, outside, .. } = State::of(scope);
+        let working = jobs.any() || isolates.as_ref().is_some_and(Isolates::any) || outside.any();
         let working = working || scope.has_pending_background_tasks();
         let timer = State::of(scope).timers.keys().next().copied();
         let until = match timer {
-            Some((due, _)) => Some(limits.deadline().map_or(due, |end| due.min(end))),
-            None if working => limits.deadline(),
+            Some((due, _)) => Some(own.deadline().map_or(due, |end| due.min(end))),
+            None if working => own.deadline(),
             None => Some(Instant::now()),
         };
-        let arrived = platform::wait(isolate, until);
+        let arrived = platform::wait(address, until);
         if !arrived.is_empty() {
             for work in arrived {
                 match work {

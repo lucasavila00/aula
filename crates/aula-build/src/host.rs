@@ -17,7 +17,7 @@ use crate::jobs::{self, Done};
 use crate::modules::import_module;
 use crate::run::{State, string};
 use crate::web::{IN_HEAP, bytes, method, number, throw_type};
-use crate::{Env, draw, outside, site};
+use crate::{Env, draw, isolates, outside, site, wasm};
 
 pub type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
 pub type Args<'s> = v8::FunctionCallbackArguments<'s>;
@@ -55,6 +55,17 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, host, "ffmpeg", ffmpeg);
     let site = site::object(scope);
     set(scope, host, "site", site.into());
+
+    let wasm = v8::Object::new(scope);
+    method(scope, wasm, "get", wasm::get);
+    method(scope, wasm, "keep", wasm::keep);
+    set(scope, host, "wasm", wasm.into());
+    if State::of(scope).isolates.is_some() {
+        let isolates = v8::Object::new(scope);
+        method(scope, isolates, "add", isolates::add);
+        method(scope, isolates, "run", isolates::run);
+        set(scope, host, "isolates", isolates.into());
+    }
     host
 }
 

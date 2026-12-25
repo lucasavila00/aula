@@ -2,7 +2,7 @@
 
 <!-- cargo-rdme start -->
 
-The build host of aula: runs the JavaScript and WebAssembly of a release in a V8 isolate.
+The build host of aula: runs the JavaScript and WebAssembly of a release in V8 isolates.
 
 aula ships as code: JavaScript modules, and the WebAssembly that they load. This crate runs that
 code for the `aula` command and for the aula-cloud server, with no Node. The code exports one
@@ -44,6 +44,8 @@ import finds only the modules of the caller: any other import is an error that n
 | `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
 | `fetch(url, { method, headers, body })` | Sends a request to a URL that the caller permits |
 | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
+| `isolates` | Gives work to other isolates of the run |
+| `wasm` | Keeps a compiled WebAssembly module for all the isolates of the run |
 
 #### `fs`
 
@@ -63,6 +65,26 @@ const { a } = await host.importModule("file:///made/a.js", (url) => texts[url]);
 `source` gives the text of the module and of each module that it imports, `import()` too. A module
 that is already loaded, or that the caller gave, keeps its text: the made code and the code of the
 caller then share it.
+
+#### `isolates`
+
+```js
+export const serve = (start, host) => (call) => ({ value: start + call });
+export const run = async (args, host) => {
+  const start = host.isolates.add(100);
+  const all = await Promise.all([1, 2, 3].map((call) => host.isolates.run(start, call)));
+  …
+};
+```
+
+An isolate runs on its own thread. It loads the same module as the run, calls `serve(start, host)`, and then calls the
+function that `serve` gives, for one call at a time. The values are copies, as those of `structuredClone`. The
+promise gives `value`, and in `printed` what the isolate wrote in the call. After an error, and after a call that
+gives `last: true`, the next call gets a new isolate.
+
+The number of isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. The `host` of
+an isolate has the files of the run, and no server, no program and no `isolates`. The end of the run ends each
+isolate.
 
 #### `draw`
 
@@ -109,10 +131,10 @@ With the variable `NODE_USE_ENV_PROXY=1` of `Env`, the requests go through a pro
 
 | `Limits` | For | Memory | Time |
 | --- | --- | --- | --- |
-| `Machine` | A person who runs their own code | The JavaScript heap has the limit of Node on that machine. The array buffers and the WebAssembly memories have none. | No limit |
-| `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories | `time`, since the start of the run |
+| `Machine` | A person who runs their own code | The JavaScript heap of each isolate has the limit of Node on that machine. The array buffers and the WebAssembly memories have none. | No limit |
+| `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories of all the isolates together | `time`, since the start of the run |
 
-A run that goes over a limit ends with an error, and the host continues. The limits are for code
+A run that goes over a limit in one of its isolates ends with an error, and the host continues. The limits are for code
 that has a defect. They are not a wall against code that attacks the host:
 
 - The host looks at the limits of `Run` each 10 ms, and only between two steps of the code. One call

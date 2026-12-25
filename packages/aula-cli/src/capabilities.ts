@@ -10,6 +10,8 @@ import type { Clip, Pictures, Ran } from "aula-engine/site";
 import type { ImportMap } from "aula-project";
 import type { LoadModule } from "aula-project/program";
 
+import type { ChapterAnswer, ChapterCall, ChapterStart } from "./chapter-isolates.ts";
+
 /** The TypeScript compiler. */
 export type TypeScript = typeof import("typescript");
 
@@ -28,6 +30,17 @@ interface RepositoryModules {
   readonly load: LoadModule;
 }
 export type RepositoryModulesCapability = Capability<"repositoryModules", RepositoryModules>;
+
+/** Runs work on chapters in other isolates of the run: each one starts with `start`, which gives the function of the
+ * calls. The calls run at the same time, as far as the cores and the memory hold them. `printed` is what the code of the
+ * chapters wrote in the call, to stdout or to stderr (`message`). */
+export type IsolatesCapability = Capability<
+  "isolates",
+  (start: ChapterStart) => (call: ChapterCall) => Promise<{
+    readonly value: ChapterAnswer["value"];
+    readonly printed: readonly { readonly message: boolean; readonly text: string }[];
+  }>
+>;
 
 /** Draws frames of a scene to pictures. */
 export interface Drawing {

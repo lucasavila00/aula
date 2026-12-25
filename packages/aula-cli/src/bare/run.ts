@@ -3,10 +3,11 @@
 // import of Node.
 //
 // It is an entry: it makes the bag of the run from what the host gives, and runs the
-// same code (program.ts). The bundler is the browser build of esbuild-wasm.
+// same code (program.ts). `serve` is the entry of the other isolates of a run (chapter-isolates.ts). The bundler is the browser build of esbuild-wasm.
 
 import { fileURLToPath } from "node:url";
 
+import { videoRun } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
 import * as esbuild from "esbuild-wasm/esm/browser.js";
 
@@ -20,10 +21,11 @@ import {
   memoryStorage,
   once,
   type PinnedFile,
+  type RunStorage,
   type RunStorageCapability,
   type TexCapability,
 } from "aula-engine";
-import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import type { ClockCapability, HttpCapability, Log, LogCapability } from "aula-engine/capability";
 import type { EsbuildCapability } from "aula-project";
 import type { SiteCapability } from "aula-project/program";
 import { type NarratorCapability, type Narrators, type PhononCapability } from "aula-voice";
@@ -36,14 +38,16 @@ import type {
   EnvCapability,
   FfmpegCapability,
   HostedFilesCapability,
+  IsolatesCapability,
   RepositoryModulesCapability,
   StoppingCapability,
   TypeScript,
 } from "../capabilities.ts";
+import { type ChapterAnswer, type ChapterCall, type ChapterStart, serveChapters } from "../chapter-isolates.ts";
 import { getCloud } from "../cloud.ts";
 import { cliVersion } from "../package.ts";
 import { printInstall, runCommand, runLine, startCommand, withErrors } from "../program.ts";
-import { runLog } from "../run-log.ts";
+import { runLog, type RunLog } from "../run-log.ts";
 import { repositoryOf } from "../run.ts";
 import { engineFiles } from "./engine-files.ts";
 import { hostHttp } from "./host-http.ts";
@@ -70,6 +74,7 @@ type HostCapability =
   | FsCapability
   | HostedFilesCapability
   | HttpCapability
+  | IsolatesCapability
   | LogCapability
   | NarratorCapability
   | PhononCapability
@@ -100,19 +105,28 @@ async function stopped(ended: Promise<void>): Promise<never> {
   throw new Error("the command ended");
 }
 
-/** Runs `aula <args>` on `host`: the exit code. */
-export async function run(args: readonly string[], host: Host, provided: Provided): Promise<number> {
-  const { cwd, home, temp, terminal, variables } = host.env;
+/** The output of a run, for its reader. */
+function outputOf({ env, stdout, stderr }: Host): RunLog {
   // `AULA_SERVER`: docs/contracts/build-play.md.
-  const reader = variables["AULA_SERVER"] != null ? "server" : terminal ? "terminal" : "none";
-  using output = runLog(host.stdout, host.stderr, reader, () => performance.now());
-  await using runStorage = memoryStorage();
+  const reader = env.variables["AULA_SERVER"] != null ? "server" : env.terminal ? "terminal" : "none";
+  return runLog(stdout, stderr, reader, () => performance.now());
+}
+
+/** The bag of an isolate on `host`. */
+function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage): Capabilities<HostCapability> {
+  const { home, temp, variables } = host.env;
   const fs = hostFs(host.fs, randomName);
   const http = hostHttp(host);
   const cache = assetCache(variables, home);
   /** The files of aula's packages, and their compiled modules. */
   const own: Pick<Assets, "wasm"> = {
-    wasm: async (url) => WebAssembly.compile(await fs.readFile(new URL(url.href))),
+    wasm: async ({ href }) => {
+      const kept = host.wasm.get(href);
+      if (kept != null) return kept;
+      const made = await WebAssembly.compile(await fs.readFile(new URL(href)));
+      host.wasm.keep(href, made);
+      return made;
+    },
   };
   const source = (url: string): string => {
     if (!url.startsWith(PROVIDED)) return fs.readFileSync(fileURLToPath(url), "utf8");
@@ -127,7 +141,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     fs,
     engineFiles: engineFiles(host.fs, randomName),
     draw: host.draw,
-    log: output.log,
+    log,
     assets: {
       ...own,
       hosted: async (file: PinnedFile) => hostedBytes(capabilities, cache, await getCloud(capabilities), file),
@@ -173,7 +187,32 @@ export async function run(args: readonly string[], host: Host, provided: Provide
       of: (voice, language) => getNarratorsMemoized().of(voice, language),
       files: (voice, language) => getNarratorsMemoized().files(voice, language),
     },
+    isolates: (start) => {
+      const kept = host.isolates.add(start);
+      return (call) => host.isolates.run(kept, call);
+    },
   });
+  return capabilities;
+}
+
+/** Does the steps of chapters in another isolate of a run, on its `host`: the function that does one. The bag stays
+ * open until the end of the isolate. */
+export async function serve(
+  start: ChapterStart,
+  host: Host,
+  provided: Provided,
+): Promise<(call: ChapterCall) => Promise<ChapterAnswer>> {
+  const capabilities = bagOf(host, provided, outputOf(host).log, memoryStorage());
+  await videoRun(capabilities);
+  return await serveChapters(capabilities, start);
+}
+
+/** Runs `aula <args>` on `host`: the exit code. */
+export async function run(args: readonly string[], host: Host, provided: Provided): Promise<number> {
+  const { cwd } = host.env;
+  using output = outputOf(host);
+  await using runStorage = memoryStorage();
+  const capabilities = bagOf(host, provided, output.log, runStorage);
   const start = async (command: CommandName, given: Args): Promise<number> => {
     // `install` puts the three aula packages at one version: it runs on any versions.
     if (command === "install") {
@@ -186,7 +225,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     }
     return await startCommand(capabilities, cwd, command, given, {
       output,
-      fetchLatest: (url, ended) => Promise.race([http(url), stopped(ended)]),
+      fetchLatest: (url, ended) => Promise.race([capabilities.http(url), stopped(ended)]),
       run: (repositoryCommand) => runCommand(capabilities, cwd, repositoryCommand, given),
     });
   };

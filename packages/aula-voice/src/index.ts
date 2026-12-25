@@ -20,7 +20,7 @@ export { getReferenceMemoized } from "./speech-narrator.ts";
 export { warpedSpeech } from "./warped.ts";
 export { getPhononModelMemoized, phononLanguage } from "./phonon.ts";
 export type { PhononCapability, PhononRuntime } from "./phonon.ts";
-export { inScriptOrder, narrateScript, narratedChapter, timeChapter } from "./script.ts";
+export { narrateScript, narratedChapter, timeChapter } from "./script.ts";
 export type { NarratedChapter } from "./script.ts";
 export { effectiveVoice, projectNarrator } from "./voice.ts";
 export type { VoiceChoice } from "./voice.ts";

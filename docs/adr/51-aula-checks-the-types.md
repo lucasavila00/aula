@@ -11,7 +11,7 @@ The commands of an author check the types of the videos first. A type error is a
 | Which errors? | Those of the TypeScript files of the author. A package in `node_modules` is not the author's. A link to a package in the project is. |
 | Which options? | [One file](../../crates/aula-install/src/video-tsconfig.json), in the program. `aula install` writes the same file for the editor. aula does not read the `tsconfig.json` of a project. |
 | Which types of `@beff/aula`? | Those in the program: the same version as the code that runs. |
-| Which compiler? | TypeScript 6.0.3, in the program. It runs in the V8 of the commands. |
+| Which compiler? | TypeScript 6.0.3, in the program. It runs in the first isolate of the command ([ADR 02](02-worker-pool.md)). |
 
 There is no flag, no setting and no cache.
 

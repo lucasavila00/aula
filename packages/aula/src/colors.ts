@@ -329,8 +329,8 @@ export function RandomColorGenerator(
 }
 export type RandomColorGenerator = RandomColorGeneratorObject;
 
-/** A colour of the CE palette, as `"#RRGGBB"`: the numbers of the open run, with seed 0, pick it
- * (`RandomColorGenerator()` with one generator for each run). */
+/** A colour of the CE palette, as `"#RRGGBB"`. The generator starts with seed 0 for each chapter, as
+ * `RandomColorGenerator()`: a chapter gets the same colours in each run. */
 export function randomColor(): Color {
   const colors = [...names.values()];
   return ManimColor(colors[Math.floor(runRandom() * colors.length)] ?? WHITE).toHex();

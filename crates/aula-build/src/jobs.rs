@@ -32,59 +32,75 @@ pub enum Done {
     Json(String),
 }
 
-type Work = Box<dyn FnOnce(&Stop) -> Result<Done, Failure> + Send>;
+/// The way of the work to the threads: each piece with its id.
+pub type Waiting<W> = Arc<Mutex<Receiver<(u32, W)>>>;
 
-/// The jobs of one isolate. The drop stops them and their processes, and waits for their threads.
-pub struct Jobs {
-    isolate: usize,
+/// The next work of `waiting`. `None`: there is no more.
+pub fn next<W>(waiting: &Waiting<W>) -> Option<(u32, W)> {
+    waiting.lock().unwrap_or_else(PoisonError::into_inner).recv().ok()
+}
+
+/// Work on threads, with a promise for each piece.
+pub struct Threads<W> {
     cores: u64,
-    /// The promise of each job that has no result yet, by its id.
+    /// The memory that one thread can use, in bytes.
+    memory: u64,
+    /// The promise of each piece that has no result yet, by its id.
     promises: HashMap<u32, v8::Global<v8::PromiseResolver>>,
     last: u32,
-    /// The jobs that wait for a thread. `None` only in the drop.
-    queue: Option<Sender<(u32, Work)>>,
-    waiting: Arc<Mutex<Receiver<(u32, Work)>>>,
-    stop: Arc<Stop>,
+    /// `None` after `end`.
+    queue: Option<Sender<(u32, W)>>,
+    waiting: Waiting<W>,
     threads: Vec<JoinHandle<()>>,
 }
 
-impl Jobs {
-    /// The jobs of the isolate with the address `isolate`, on at most `cores` threads.
-    pub fn new(isolate: usize, cores: u32) -> Self {
+impl<W> Threads<W> {
+    /// At most `cores` threads, each of which can use `memory` bytes.
+    pub fn new(cores: u32, memory: u64) -> Self {
         let (queue, waiting) = channel();
         Self {
-            isolate,
             cores: cores.into(),
+            memory,
             promises: HashMap::new(),
             last: 0,
             queue: Some(queue),
             waiting: Arc::new(Mutex::new(waiting)),
-            stop: Arc::default(),
             threads: Vec::new(),
         }
     }
 
-    /// Whether a job has no result yet.
+    /// Whether a piece has no result yet.
     pub fn any(&self) -> bool {
         !self.promises.is_empty()
     }
 
-    /// Starts a thread for each job with none, as far as the cores and the `free` memory hold it. One
-    /// thread always runs.
-    fn grow(&mut self, free: u64) {
-        let hold = free.saturating_sub(RESERVE) / JOB_MEMORY;
-        let most = self.cores.min(hold).max(1).min(self.promises.len() as u64);
-        while (self.threads.len() as u64) < most {
-            let (isolate, waiting, stop) =
-                (self.isolate, Arc::clone(&self.waiting), Arc::clone(&self.stop));
-            self.threads.push(thread::spawn(move || work(isolate, &waiting, &stop)));
+    /// Gives `work` to the threads: `promise` gets its result.
+    pub fn add(&mut self, promise: v8::Global<v8::PromiseResolver>, work: W) {
+        self.last += 1;
+        self.promises.insert(self.last, promise);
+        if let Some(queue) = &self.queue {
+            // `waiting` is there as long as `self`: the queue is open.
+            let _ = queue.send((self.last, work));
         }
     }
-}
 
-impl Drop for Jobs {
-    fn drop(&mut self) {
-        self.stop.end();
+    /// The promise of the piece `id`, which ended.
+    pub fn take(&mut self, id: u32) -> Option<v8::Global<v8::PromiseResolver>> {
+        self.promises.remove(&id)
+    }
+
+    /// Starts a thread with `start` for each piece with none, as far as the cores and the `free` memory hold it. One
+    /// thread always runs.
+    pub fn grow(&mut self, free: u64, start: impl Fn(Waiting<W>) -> JoinHandle<()>) {
+        let hold = free.saturating_sub(RESERVE) / self.memory;
+        let most = self.cores.min(hold).max(1).min(self.promises.len() as u64);
+        while (self.threads.len() as u64) < most {
+            self.threads.push(start(Arc::clone(&self.waiting)));
+        }
+    }
+
+    /// Waits for the end of the threads.
+    pub fn end(&mut self) {
         self.queue = None;
         for thread in self.threads.drain(..) {
             let _ = thread.join();
@@ -92,11 +108,45 @@ impl Drop for Jobs {
     }
 }
 
+type Work = Box<dyn FnOnce(&Stop) -> Result<Done, Failure> + Send>;
+
+/// The jobs of one isolate. The drop stops them and their processes, and waits for their threads.
+pub struct Jobs {
+    threads: Threads<Work>,
+    stop: Arc<Stop>,
+}
+
+impl Jobs {
+    /// Jobs on at most `cores` threads.
+    pub fn new(cores: u32) -> Self {
+        Self { threads: Threads::new(cores, JOB_MEMORY), stop: Arc::default() }
+    }
+
+    /// Whether a job has no result yet.
+    pub fn any(&self) -> bool {
+        self.threads.any()
+    }
+
+    /// The threads for the jobs of the isolate with the address `isolate`.
+    fn grow(&mut self, isolate: usize, free: u64) {
+        let stop = &self.stop;
+        self.threads.grow(free, |waiting| {
+            let stop = Arc::clone(stop);
+            thread::spawn(move || work(isolate, &waiting, &stop))
+        });
+    }
+}
+
+impl Drop for Jobs {
+    fn drop(&mut self) {
+        self.stop.end();
+        self.threads.end();
+    }
+}
+
 /// One thread: does the jobs of `waiting` until the run ends.
-fn work(isolate: usize, waiting: &Mutex<Receiver<(u32, Work)>>, stop: &Stop) {
-    loop {
-        let next = waiting.lock().unwrap_or_else(PoisonError::into_inner).recv();
-        let Ok((id, job)) = next else { return };
+fn work(isolate: usize, waiting: &Waiting<Work>, stop: &Stop) {
+    while let Some((id, job)) = next(waiting) {
         if stop.check().is_err() {
             return;
         }
@@ -106,10 +156,10 @@ fn work(isolate: usize, waiting: &Mutex<Receiver<(u32, Work)>>, stop: &Stop) {
     }
 }
 
-fn text_of_panic(panic: &(dyn Any + Send)) -> String {
+pub fn text_of_panic(panic: &(dyn Any + Send)) -> String {
     let text = panic.downcast_ref::<String>().map(String::as_str);
     let text = text.or_else(|| panic.downcast_ref::<&str>().copied());
-    format!("a defect of aula: {}", text.unwrap_or("a job panicked"))
+    format!("a defect of aula: {}", text.unwrap_or("a thread panicked"))
 }
 
 /// Starts `job`, and gives its promise to `given`.
@@ -121,21 +171,16 @@ pub fn start(
     let Some(promise) = v8::PromiseResolver::new(scope) else { return };
     given.set(promise.get_promise(scope).into());
     let promise = v8::Global::new(scope, promise);
-    let State { host, jobs, .. } = State::of(scope);
-    jobs.last += 1;
-    jobs.promises.insert(jobs.last, promise);
-    if let Some(queue) = &jobs.queue {
-        // `waiting` is there as long as `jobs`: the queue is open.
-        let _ = queue.send((jobs.last, Box::new(job)));
-    }
-    jobs.grow(host.free_memory());
+    let State { address, host, jobs, .. } = State::of(scope);
+    jobs.threads.add(promise, Box::new(job));
+    jobs.grow(*address, host.free_memory());
 }
 
 /// Gives the `result` of the job `id` to its promise.
 fn finish(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Done, Failure>) {
-    let State { host, jobs, .. } = State::of(scope);
-    let Some(promise) = jobs.promises.remove(&id) else { return };
-    jobs.grow(host.free_memory());
+    let State { address, host, jobs, .. } = State::of(scope);
+    let Some(promise) = jobs.threads.take(id) else { return };
+    jobs.grow(*address, host.free_memory());
     let promise = v8::Local::new(scope, promise);
     let value = match result {
         Ok(Done::Text(text)) => Ok(string(scope, &text).into()),

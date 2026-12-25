@@ -5,6 +5,7 @@ import type { Diagnostic } from "aula-engine";
 import type { Site } from "aula-project/program";
 
 import type { Drawing, Ffmpeg } from "../capabilities.ts";
+import type { ChapterAnswer, ChapterCall, ChapterStart } from "../chapter-isolates.ts";
 
 /** What is at a path. */
 interface Entry {
@@ -88,6 +89,26 @@ export interface Host {
       readonly body: Uint8Array | null | undefined;
     },
   ) => Promise<HostResponse>;
+  /** The compiled WebAssembly modules of the run: all its isolates have the same ones. */
+  readonly wasm: {
+    readonly get: (name: string) => unknown;
+    readonly keep: (name: string, module: unknown) => void;
+  };
+  /** Other isolates of the run, each on its own thread: as many as the cores and the free memory hold. An isolate calls
+   * `serve(start, host)` of the module of `run`, and then the function that it gives, for one call at a time. Each value
+   * is a copy (`structuredClone`). There, `host` has the files, and no server, no program and no `isolates`. */
+  readonly isolates: {
+    /** Keeps a value to start isolates with: its number. */
+    readonly add: (start: ChapterStart) => number;
+    /** Gives `call` to an isolate that started with the value `start`: what it gave, and what the isolate wrote. */
+    readonly run: (
+      start: number,
+      call: ChapterCall,
+    ) => Promise<{
+      readonly value: ChapterAnswer["value"];
+      readonly printed: readonly { readonly message: boolean; readonly text: string }[];
+    }>;
+  };
   /** Imports the ES module at `url` and gives its exports. `source` gives the text of the module at a
    * URL. The host resolves an `import` or `import()` of a module against the URL of that module, asks
    * `source` for each module one time, and gives the module of `run` for its own URL. */
