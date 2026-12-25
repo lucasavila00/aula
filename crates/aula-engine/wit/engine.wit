@@ -2293,14 +2293,14 @@ interface tts {
     /// Bytes of the weights and the work space.
     memory-bytes: func() -> u64;
     /// One model call of `tokens` (with the pads), for the tests that compare the engine with
-    /// ONNX Runtime.
+    /// ONNX Runtime. The audio is before the equalizer of the voice.
     speak: func(tokens: list<u32>, options: speak-options) -> result<tts-output, diagnostic>;
     /// The durations only (no audio), for the same tests.
     durations: func(tokens: list<u32>, options: speak-options) -> result<list<u32>, diagnostic>;
     encode: func(tokens: list<u32>, options: speak-options) -> result<encoding, diagnostic>;
     /// The speech of a sentence: phonemized with the G2P of the language, spoken in one call of at most
     /// 250 phonemes, its words timed from the frames of their tokens, and cut to its sound and its
-    /// margins. Each word starts at a sample.
+    /// margins. The equalizer of the voice is the last step. Each word starts at a sample.
     speak-sentence: func(sentence: sentence, language: narration-language) -> result<result<sentence-speech, no-speech>, diagnostic>;
     /// The same with the duration predictor only: no sound. The sound of a sentence is from its
     /// first sound token to its last one.

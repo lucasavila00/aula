@@ -69,6 +69,9 @@ impl speech::Voice for Model<'_> {
     fn durations(&mut self, ids: &[u32]) -> Result<Vec<u32>, Diagnostic> {
         self.0.durations(ids, &Options::default()).map(<[u32]>::to_vec).map_err(fail)
     }
+    fn equalize(&self, samples: &mut [f32]) {
+        self.0.equalize(samples);
+    }
 }
 
 /// Samples a second of the speech.

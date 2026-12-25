@@ -9,11 +9,15 @@
 //! is an error too, because the engine does not guess a default. A key that the engine does not know
 //! is an error too: a new setting of aula-voice can change the sound (as `source_fade` did,
 //! aula-voice PR #139), so the engine must learn it before it loads such a model.
+//!
+//! Two keys are not constants: the engine reads `g2p` ([`G2p`]) and `eq`, the equalizer of the voice, which a
+//! model can have ([`crate::eq`]).
 
 use aula_kernels::json::Value;
 use aula_kernels::transformer::HEADS;
 
 use crate::Error;
+use crate::eq::{EQ, Equalizer};
 use crate::model::{
     F0_MAX, F0_MIN, FFT, HARMONIC_LIMIT, HOP, PITCH_REF, SAMPLE_RATE, SOURCE_FADE, UNVOICED_NOISE,
 };
@@ -124,10 +128,19 @@ pub(crate) const NOT_USED: &[&str] = &[
     "voiced_vowels",
 ];
 
+/// What the engine takes from the model's settings.
+#[derive(Clone, Debug)]
+pub(crate) struct Settings {
+    /// The G2P whose phonemes the model reads.
+    pub g2p: G2p,
+    /// The equalizer of the voice: none = no filter.
+    pub eq: Option<Equalizer>,
+}
+
 /// Checks the model's settings (`student_config` of its config.json) against the engine's
 /// constants, and its `vocab_size` and `head_blocks` against the weight file's header. Returns
-/// the G2P whose phonemes the model reads.
-pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Result<G2p, Error> {
+/// the settings that are not constants of the engine.
+pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Result<Settings, Error> {
     let Value::Object(fields) = settings else {
         return Err(Error::new("the model's config.json: student_config is not an object"));
     };
@@ -136,6 +149,7 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
         SETTINGS.iter().any(|&(k, _)| k == key)
             || header.iter().any(|&(k, _)| k == key)
             || key == G2P
+            || key == EQ
             || NOT_USED.contains(&key)
     };
     if let Some((key, value)) = fields.iter().find(|(key, _)| !known(key)) {
@@ -159,14 +173,16 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
     }
     let got = settings.get(G2P);
     let g2p = G2PS.iter().find(|(name, _)| got.is_some_and(|got| Setting::Text(name).matches(got)));
-    g2p.map(|(_, g2p)| *g2p).ok_or_else(|| {
+    let g2p = g2p.map(|(_, g2p)| *g2p).ok_or_else(|| {
         let names: Vec<String> = G2PS.iter().map(|(name, _)| format!("{name:?}")).collect();
         let got = got.map_or_else(|| format!("no {G2P}"), |got| format!("{G2P} {got}"));
         Error::new(format!(
             "the model's config.json has {got}; the engine has {}",
             names.join(" or ")
         ))
-    })
+    })?;
+    let eq = settings.get(EQ).filter(|eq| **eq != Value::Null);
+    Ok(Settings { g2p, eq: eq.map(Equalizer::read).transpose()? })
 }
 
 #[cfg(test)]
@@ -228,7 +244,7 @@ mod tests {
 
     #[test]
     fn the_model_names_the_g2p_that_it_reads() {
-        let g2p = |value| check(&with(G2P, value), 178, 8);
+        let g2p = |value| check(&with(G2P, value), 178, 8).map(|settings| settings.g2p);
         assert_eq!(g2p(Some("\"aula-en\"")).unwrap(), G2p::AulaEn);
         assert_eq!(g2p(Some("\"aula-pt\"")).unwrap(), G2p::AulaPt);
         assert_eq!(g2p(Some("\"aula-es\"")).unwrap(), G2p::AulaEs);
@@ -239,6 +255,42 @@ mod tests {
         assert_eq!(
             g2p(Some("\"other\"")).unwrap_err().to_string(),
             "the model's config.json has g2p \"other\"; the engine has \"aula-en\" or \"aula-pt\" or \"aula-es\""
+        );
+    }
+
+    #[test]
+    fn a_wrong_equalizer_is_an_error_that_names_the_key() {
+        let error = |eq: &str| {
+            message(&with(EQ, Some(eq))).strip_prefix("the model's config.json").unwrap().to_owned()
+        };
+        let filter = |filter: &str| {
+            error(&format!(
+                r#"{{"gain": 0, "filters": [{{"type": "highshelf", "hz": 8000, "db": 1}}, {filter}]}}"#
+            ))
+        };
+        assert_eq!(error("3"), ": eq is not an object");
+        assert_eq!(error(r#"{"filters": []}"#), " has no eq.gain");
+        assert_eq!(error(r#"{"gain": 0, "filters": 3}"#), " has eq.filters 3; it must be an array");
+        assert_eq!(
+            error(r#"{"gain": 0, "filters": [], "limit": 1}"#),
+            " has eq.limit 1, a setting that the engine does not know"
+        );
+        assert_eq!(
+            filter(r#"{"type": "notch", "hz": 300, "q": 1}"#),
+            r#" has eq.filters[1].type "notch"; it must be "highpass", "lowshelf", "peaking", "highshelf" or "lowpass""#
+        );
+        assert_eq!(filter(r#"{"type": "peaking", "q": 1, "db": 1}"#), " has no eq.filters[1].hz");
+        assert_eq!(
+            filter(r#"{"type": "lowpass", "hz": 12000, "q": 0.7}"#),
+            " has eq.filters[1].hz 12000; it must be a number above 0 and below 12000"
+        );
+        assert_eq!(
+            filter(r#"{"type": "peaking", "hz": 300, "q": 0, "db": 1}"#),
+            " has eq.filters[1].q 0; it must be a number above 0"
+        );
+        assert_eq!(
+            filter(r#"{"type": "lowshelf", "hz": 300, "q": 1, "db": 1}"#),
+            " has eq.filters[1].q 1, a setting that the engine does not know"
         );
     }
 

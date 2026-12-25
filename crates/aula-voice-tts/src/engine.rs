@@ -1,4 +1,4 @@
-//! The public API: [`Engine::new`], [`Engine::speak`] and [`Engine::durations`].
+//! The public API: [`Engine::new`], [`Engine::speak`], [`Engine::equalize`] and [`Engine::durations`].
 //!
 //! The engine has no fused multiply-add, no fast-math and no host math; its exp, erf, log, sin
 //! and cos are its own code. The order of operations of each value is that of ONNX Runtime 1.31.1
@@ -13,7 +13,7 @@
 //! Both give the same durations; the audio of the two builds is within 1e-5 of the peak (SNR above
 //! 100 dB) on the random weights of the tests.
 
-use crate::config::G2p;
+use crate::config::{G2p, Settings};
 use crate::model::{HOP, Model, Scratch};
 use crate::weights::{CHANNELS, Weights};
 
@@ -85,7 +85,7 @@ pub struct Encoding {
 /// assert_eq!(speech.audio.len(), speech.durations.iter().sum::<u32>() as usize * engine.hop());
 /// ```
 pub struct Engine {
-    g2p: G2p,
+    settings: Settings,
     model: Model,
     scratch: Scratch,
 }
@@ -107,12 +107,12 @@ impl Engine {
         // The duration path is sized for the longest token list. The matrix product is sized
         // for the longest frame list, because attention scores have one column per frame.
         scratch.prepare(MAX_TOKENS, MAX_FRAMES);
-        Ok(Engine { g2p: weights.g2p, model: Model::new(weights), scratch })
+        Ok(Engine { settings: weights.settings.clone(), model: Model::new(weights), scratch })
     }
 
     /// The G2P whose phonemes the model reads: `g2p` of its config.json.
     pub fn g2p(&self) -> G2p {
-        self.g2p
+        self.settings.g2p
     }
 
     /// Samples a frame: 300.
@@ -179,7 +179,7 @@ impl Engine {
         Ok(&scratch.duration_out[..n])
     }
 
-    /// The audio and the frames of each token.
+    /// The audio and the frames of each token, before the equalizer of the voice ([`Engine::equalize`]).
     pub fn speak(&mut self, ids: &[u32], o: &Options) -> Result<Speech, Error> {
         let call = self.check(ids, o)?;
         self.model.encode(ids, call.voice, &mut self.scratch);
@@ -198,6 +198,16 @@ impl Engine {
         }
         let audio = self.model.audio(ids, &durations, call.voice, &mut self.scratch);
         Ok(Speech { audio, durations })
+    }
+
+    /// Applies the equalizer of the voice (`eq` of the model's settings) to `samples`, the whole speech of a
+    /// sentence. It is the last step of a sentence, after the cut to its sound: the cut finds the sound by its
+    /// level, so the equalizer does not change the length of a sentence or the times of its words. A model
+    /// with no equalizer changes no sample.
+    pub fn equalize(&self, samples: &mut [f32]) {
+        if let Some(eq) = &self.settings.eq {
+            eq.apply(samples);
+        }
     }
 
     /// The spectrum that the model asks for in `speech`, the last call of [`Engine::speak`]: for
