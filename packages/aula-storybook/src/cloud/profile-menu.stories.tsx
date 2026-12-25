@@ -1,5 +1,5 @@
-// The profile menu of the top bar (Kumo's DropdownMenu), in both states of its switches: who is
-// signed in, the Appearance, the Code mode switch, for an admin the Show archived projects switch, About and Sign out. About opens its dialog, with the commit
+// The profile menu of the top bar (Kumo's DropdownMenu), in both states of its check items: who is
+// signed in, the Appearance, Code mode, for an admin Show archived projects, About and Sign out. About opens its dialog, with the commit
 // of the build.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";

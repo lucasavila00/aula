@@ -2172,10 +2172,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.keyboard.press("Enter");
     const menu = page.getByRole("menu", { name: "Profile" });
     await expect(menu).toContainText("alice@example.com");
-    // Code mode is a menu item that holds a switch.
-    const codeMode = menu.getByRole("menuitem", { name: "Code mode" });
-    await expect(codeMode.getByRole("switch", { name: "Code mode" })).toHaveAttribute("aria-checked", "false");
-    const showArchived = menu.getByRole("menuitem", { name: "Show archived projects" });
+    const codeMode = menu.getByRole("menuitemcheckbox", { name: "Code mode" });
+    await expect(codeMode).toHaveAttribute("aria-checked", "false");
+    const showArchived = menu.getByRole("menuitemcheckbox", { name: "Show archived projects" });
     const about = menu.getByRole("menuitem", { name: "About" });
     const signOut = menu.getByRole("menuitem", { name: "Sign out" });
     // The choices of the appearance are the first items.
@@ -2220,9 +2219,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // Turning it on saves the preference, and an Inertia visit gives the page its new props with
     // the menu open: the code diff is there, and the document did not load again.
     const loaded = loads;
-    await codeMode.getByRole("switch").click();
+    await codeMode.click();
     await expect(page.getByRole("region", { name: "Code diff" })).toBeVisible();
-    await expect(codeMode.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+    await expect(codeMode).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("region", { name: "Builds", exact: true })).toBeVisible();
 
@@ -3566,7 +3565,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step("an admin shows the archived projects, plays a video of one, and hides them again", async () => {
     await page.goto(`${APP}/`);
     const profile = page.getByRole("button", { name: "alice@example.com" });
-    const show = page.getByRole("menuitem", { name: "Show archived projects" }).getByRole("switch");
+    const show = page.getByRole("menuitemcheckbox", { name: "Show archived projects" });
     await profile.click();
     await show.click();
     await expect(section("onboarding").getByText("Archived", { exact: true })).toBeVisible();
