@@ -20,7 +20,7 @@ use super::drafts::state_of;
 use super::projects::head_of;
 use super::{COMPONENT, WebApp};
 use crate::answer::Failure;
-use crate::projects::{Address, ProjectId, ProjectRow};
+use crate::projects::{Address, Closed, ProjectId, ProjectRow, Unarchived};
 use crate::records::{Build, current};
 use crate::server::Server;
 use crate::sign_in::Person;
@@ -101,6 +101,8 @@ pub struct Project {
     pub address: Address,
     pub name: String,
     pub visibility: Visibility,
+    /// A function that writes takes an [`Unarchived`] project.
+    pub archived: bool,
     pub refs: Refs,
     git: Repository,
 }
@@ -130,7 +132,7 @@ impl Project {
     }
 }
 
-/// The top bar of a page below `up`. `person` is `None` with no sign-in.
+/// The top bar of a page below `up`, of a project that is not archived. `person` is `None` with no sign-in.
 fn bar_of(server: &Server, person: Option<&Person>, up: Option<TopBarUp>) -> TopBarData {
     let web_app = &server.web_app;
     TopBarData {
@@ -140,6 +142,8 @@ fn bar_of(server: &Server, person: Option<&Person>, up: Option<TopBarUp>) -> Top
         user: person.map(|person| person.email.clone()),
         level: person.map(|person| person.level),
         code_mode: person.is_some_and(|person| person.code_mode),
+        show_archived: person.is_some_and(|person| person.show_archived),
+        archived: false,
         about: TopBarAbout {
             name: "aula-cloud",
             version: web_app.version.clone(),
@@ -171,11 +175,24 @@ impl View {
         Ok(Self { server: app.server.clone(), person: app.person(request).await? })
     }
 
-    /// The project that `address` opens, or the answer when there is none.
+    /// The project that `address` opens, for a page, or the answer when the person can read none there.
     pub async fn project(&self, address: &str) -> Result<Project, Reply> {
-        let row = self.server.project_at(address).await?.filter(|row| !row.archived);
+        let row = self.server.readable(address, self.person.in_web_app()).await?.ok();
         let found = row.map(|row| self.server.open_project(row)).transpose()?.flatten();
-        found.ok_or_else(|| missing(format!("there is no project {address}")))
+        found.ok_or_else(|| missing(Closed::Missing.why(address)))
+    }
+
+    /// The project that `address` opens, for an action that writes or a page that only writes, or the answer when there is none. It is never
+    /// archived. Only a person who can read the archived project gets the reason.
+    pub async fn unarchived(&self, address: &str) -> Result<Unarchived<Project>, Reply> {
+        let found = match self.server.unarchived(address).await? {
+            Ok(row) => row.open(&self.server)?,
+            Err(Closed::Archived) if self.person.in_web_app().reads_archived() => {
+                return Err(failure(StatusCode::FORBIDDEN, Closed::Archived.why(address)));
+            }
+            Err(_) => None,
+        };
+        found.ok_or_else(|| missing(Closed::Missing.why(address)))
     }
 
     /// The top bar of a page of all the projects.
@@ -184,14 +201,16 @@ impl View {
     }
 
     /// The top bar of a tab of a project.
-    pub fn bar_of_project(&self) -> TopBarData {
-        bar_below_projects(&self.server, &self.person)
+    pub fn bar_of_project(&self, project: &Project) -> TopBarData {
+        let bar = bar_below_projects(&self.server, &self.person);
+        TopBarData { archived: project.archived, ..bar }
     }
 
     /// The top bar of a page below a project. `href` is the tab of the project that has the page.
     pub fn bar_in_project(&self, project: &Project, href: String) -> TopBarData {
         let up = TopBarUp { project: Some(project.name.clone()), href };
-        bar_of(&self.server, Some(&self.person), Some(up))
+        let bar = bar_of(&self.server, Some(&self.person), Some(up));
+        TopBarData { archived: project.archived, ..bar }
     }
 
     /// The URL of the MCP server of the app.
@@ -260,10 +279,10 @@ pub struct Passed {
 impl Server {
     /// A project with its git repository. It can be archived.
     pub fn open_project(&self, project: ProjectRow) -> io::Result<Option<Project>> {
-        let ProjectRow { id, address, name, visibility, .. } = project;
+        let ProjectRow { id, address, name, visibility, archived } = project;
         reading(|| {
             let Some(git) = self.repositories.read(id.repository())? else { return Ok(None) };
-            Ok(Some(Project { id, address, name, visibility, refs: git.refs()?, git }))
+            Ok(Some(Project { id, address, name, visibility, archived, refs: git.refs()?, git }))
         })
     }
 

@@ -19,7 +19,7 @@ pub async fn builds(app: WebApp, request: Request, (): (), (): ()) -> Result<Bui
     let view = View::of(&app, &request).await?;
     let server = &view.server;
     let builds = server.builds(None).await?;
-    let rows = server.projects().await?.into_iter();
+    let rows = server.unarchived_projects().await?.into_iter();
     let projects: HashMap<_, _> = rows.map(|project| (project.id.clone(), project)).collect();
     // The versions of each project that has a build of `main` in the list.
     let mut versions = HashMap::new();
@@ -28,7 +28,7 @@ pub async fn builds(app: WebApp, request: Request, (): (), (): ()) -> Result<Bui
         // It was archived after the read of the builds.
         let Some(project) = projects.get(&build.project) else { continue };
         if build.branch == "main" && !versions.contains_key(&project.id) {
-            let opened = server.open_project(project.clone())?;
+            let opened = project.clone().open(server)?;
             let read = opened.map(|project| project.versions()).transpose()?;
             versions.insert(project.id.clone(), read.unwrap_or_default());
         }
@@ -49,7 +49,7 @@ pub async fn project_builds(
     let project = view.project(&path.address).await?;
     let builds = view.server.builds(Some(&project.id)).await?;
     Ok(ProjectBuildsProps {
-        bar: view.bar_of_project(),
+        bar: view.bar_of_project(&project),
         project: view.head_of(&project).await?,
         builds: View::rows_of(&project, &builds, &project.versions()?),
     })
@@ -95,7 +95,7 @@ pub async fn build_page(
         name: server.branch_name(&project.id, &build.branch).await?,
         info: passed.as_ref().map(|passed| info(&passed.site)),
         warnings,
-        retryable: newest(&all).is_none_or(|build| !build.is_active()),
+        retryable: !project.archived && newest(&all).is_none_or(|build| !build.is_active()),
         build: BuildDetail {
             build: View::row_of(&project.address, &project.name, &build, &versions),
             ended_time: build.ended_at.as_deref().map(relative_time),

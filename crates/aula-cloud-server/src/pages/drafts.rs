@@ -52,9 +52,9 @@ pub fn draft_of(project: &Project, branch: &str) -> Option<TopBarDraft> {
     Some(TopBarDraft { state, href: draft_href(&project.address, branch) })
 }
 
-/// Whether the page offers Retry: the newest build is ended.
-fn retryable(builds: &[Build]) -> bool {
-    newest(builds).is_none_or(|build| !build.is_active())
+/// Whether the page offers Retry: the newest build is ended. An archived project takes no build.
+fn retryable(project: &Project, builds: &[Build]) -> bool {
+    !project.archived && newest(builds).is_none_or(|build| !build.is_active())
 }
 
 /// Each draft, the one with the newest commit first.
@@ -84,7 +84,7 @@ pub async fn drafts(
     // The branches are in the order of their names, and the sort keeps it for the same time.
     branches.sort_by(|a, b| b.time.cmp(&a.time));
     let head = view.head_of(&project).await?;
-    Ok(BranchesProps { bar: view.bar_of_project(), project: head, branches })
+    Ok(BranchesProps { bar: view.bar_of_project(&project), project: head, branches })
 }
 
 pub async fn draft(
@@ -148,7 +148,7 @@ pub async fn draft_page(
         state: state_of(&project, branch, head),
         version: version.map(|version| version.number),
         check: server.check(&builds)?,
-        retryable: retryable(&builds),
+        retryable: retryable(&project, &builds),
         builds: View::rows_of(&project, &builds, &versions),
         commits: squashed.iter().map(squashed_of).collect(),
         videos: videos.map(|video| BranchVideo { main: main(&video.video), video }).collect(),
@@ -295,7 +295,7 @@ pub async fn commit(
         changes,
         base,
         info: passed.as_ref().map(|passed| info(&passed.site)),
-        retryable: retryable(&builds),
+        retryable: retryable(&project, &builds),
         address: project.address.to_string(),
     })
 }

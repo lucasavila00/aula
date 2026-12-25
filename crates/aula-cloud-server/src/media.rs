@@ -96,8 +96,11 @@ pub async fn answer(
             }
         };
         match access {
-            Access::Open => match server.files.site(id)? {
-                Some(site) => in_site(&server, &headers, id, &site, file, None).await?,
+            Access::Open { archived } => match server.files.site(id)? {
+                Some(site) => {
+                    let viewer = Viewer::Person { archived };
+                    in_site(&server, &headers, id, &site, file, viewer).await?
+                }
                 None => no_site(),
             },
             Access::Granted(redirect) => redirect,
@@ -142,7 +145,8 @@ async fn watched(
     if let Some(file) = path.strip_prefix(PLAYER_FOLDER) {
         return player(server, headers, &site.aula, file).map(Some);
     }
-    let mut answer = in_site(server, headers, id, &site, path, Some(&video)).await?;
+    let viewer = Viewer::Stranger { video: &video };
+    let mut answer = in_site(server, headers, id, &site, path, viewer).await?;
     // The player of `/embed/<key>` loads these files, and its origin is opaque. A request has no cookie.
     // A file that the video does not have gets the answer of a closed one.
     if answer.status() != StatusCode::NOT_FOUND {
@@ -180,21 +184,29 @@ fn player(
     Ok(answer)
 }
 
-/// A file of the site `site`, whose id is `id`, its host data or its audio, for a browser that has access. `only`: the
-/// one video that a stranger watches. `None`: a signed-in person asks, who can open each file.
+/// Who asks for a file of a site.
+#[derive(Clone, Copy)]
+enum Viewer<'a> {
+    /// A person with no sign-in, who watches only `video`.
+    Stranger { video: &'a str },
+    /// A signed-in person, who can open each file. `archived`: the project of the site is archived.
+    Person { archived: bool },
+}
+
+/// A file of the site `site`, whose id is `id`, its host data or its audio, for a browser that has access.
 async fn in_site(
     server: &Server,
     headers: &HeaderMap,
     id: &str,
     site: &Site,
     path: &str,
-    only: Option<&str>,
+    viewer: Viewer<'_>,
 ) -> Result<Response, Failure> {
     let path = percent_decode_str(path).decode_utf8_lossy();
     if path == HOST_FILE {
-        return host_data(server, id, only).await;
+        return host_data(server, id, viewer).await;
     }
-    let signed = only.is_none();
+    let signed = matches!(viewer, Viewer::Person { .. });
     let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, signed));
     if let Some(hash) = path.strip_prefix(MIX_FOLDER) {
         // The build made each scene, picture and sound that its player asks for. The player asks for a sound in
@@ -229,18 +241,22 @@ async fn in_site(
     Ok(answer)
 }
 
-/// `aula-host.json`: what the player needs of its host. For a stranger, it has only the video `only`, and
-/// the page takes no comment.
-async fn host_data(server: &Server, id: &str, only: Option<&str>) -> Result<Response, Failure> {
+/// `aula-host.json`: what the player needs of its host. For a stranger, it has only the one video. The page
+/// takes a comment only of a signed-in person, and only while the project is not archived.
+async fn host_data(server: &Server, id: &str, viewer: Viewer<'_>) -> Result<Response, Failure> {
     let Some(said) = server.said_in(id).await? else {
         return Ok(text(StatusCode::NOT_FOUND, "this site has no passed narration"));
+    };
+    let (only, comment) = match viewer {
+        Viewer::Stranger { video } => (Some(video), false),
+        Viewer::Person { archived } => (None, !archived),
     };
     let audio = said.audio.into_iter().filter(|(video, _)| only.is_none_or(|only| video == only));
     let videos = audio.map(|(video, audio)| (video, audio.mix.player)).collect();
     let data = HostData {
         app: server.settings.app.url.clone(),
         prebuilt: PrebuiltSite { videos, mix_folder: MIX_FOLDER.to_owned() },
-        comment: only.is_none(),
+        comment,
     };
     let mut answer = serde_json::to_string(&data)?.into_response();
     put(

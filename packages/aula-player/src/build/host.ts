@@ -84,10 +84,10 @@ const shown = (
   capabilities: Capabilities<RunStorageCapability>,
   diagnostics: readonly Diagnostic[],
 ): ShownDiagnostic[] => {
-  const { engine } = getEngine(capabilities);
+  const { report } = getEngine(capabilities);
   return diagnostics.map((diagnostic) => ({
     ...diagnostic,
-    text: engine.renderDiagnostics([diagnostic]).trimEnd(),
+    text: report.renderDiagnostics([diagnostic]).trimEnd(),
   }));
 };
 

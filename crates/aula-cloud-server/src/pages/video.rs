@@ -56,6 +56,7 @@ pub async fn video(
     };
     let share = match commit {
         Some(_) => None,
+        None if project.archived => None,
         None => Some(share_of(&app.server, &project, video, &known.title).await?),
     };
     Ok(VideoProps {

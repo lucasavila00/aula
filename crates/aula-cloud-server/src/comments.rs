@@ -18,7 +18,7 @@ use crate::activity::{Action, Actor, OnVideo, platform, record};
 use crate::answer::Failure;
 use crate::pages::view::Project;
 use crate::people::PersonId;
-use crate::projects::ProjectId;
+use crate::projects::{ProjectId, Unarchived};
 use crate::server::Server;
 use crate::stored::{Said, SaidVideo};
 
@@ -340,7 +340,7 @@ impl Server {
     /// commit has no such sentence.
     pub async fn write_comment(
         &self,
-        project: &Project,
+        project: &Unarchived<Project>,
         said: Option<&Said>,
         comment: NewComment<'_>,
     ) -> Result<Option<String>, Failure> {
@@ -380,7 +380,7 @@ impl Server {
     /// Closes a comment of a project. `text` is why `person` closes it. A comment that is closed does not change.
     pub async fn close_comment(
         &self,
-        project: &Project,
+        project: &Unarchived<Project>,
         id: &str,
         text: &str,
         person: &PersonId,
@@ -431,10 +431,11 @@ impl Server {
     /// the list then does not change.
     pub async fn set_fixes<'a>(
         &self,
-        project: &ProjectId,
+        project: &Unarchived<Project>,
         branch: &str,
         ids: &'a BTreeSet<String>,
     ) -> Result<Result<(), &'a str>> {
+        let project = &project.id;
         let mut change = self.database.begin().await?;
         sqlx::query!("DELETE FROM fixes WHERE project = ? AND branch = ?", project, branch)
             .execute(&mut *change)

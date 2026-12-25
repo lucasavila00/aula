@@ -301,7 +301,9 @@ function closeRun(): void {
   current.run += 1;
   // The engine gives an id of a freed node to a node of a later run: keep only this run's wrappers.
   current.wrappers.clear();
-  for (const handle of current.chapters.splice(0)) handle.close();
+  const chapters = current.chapters.splice(0);
+  // A stopped engine has no objects to free.
+  if (currentEngine().stop.error == null) for (const handle of chapters) handle.close();
 }
 
 /** The run of one pass of a chapter: disposing it ends the run (`closeRun`). `renderChapter`,

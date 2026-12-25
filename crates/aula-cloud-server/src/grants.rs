@@ -6,7 +6,8 @@
 //! | The cookie `aula-media` | The browser | It opens one site. It has no end of its own. |
 //! | A card token | The path of the card of a chat, which has no cookie | It opens one site for one hour. |
 //!
-//! Each one is a key of a sign-in, and `Server::renew` says if it still works. A grant is a row of
+//! Each one is a key of a sign-in, and `Server::renew` says if it still works. It opens a site of an archived
+//! project only while the person can read that project. A grant is a row of
 //! `media_grants`. The cookie and the card token are signed: a JSON payload and its
 //! HMAC-SHA256 with the secret of the client, each in base64url.
 
@@ -22,9 +23,10 @@ use sha2::Sha256;
 use url::form_urlencoded;
 
 use crate::answer::{Failure, found};
+use crate::levels::Reader;
 use crate::server::Server;
 use crate::session::{cookie, id_of, now, parameter, random};
-use crate::sign_in::Renewed;
+use crate::sign_in::{Person, Renewed};
 
 const COOKIE: &str = "aula-media";
 const GRANT: &str = "grant";
@@ -50,7 +52,10 @@ struct Claims {
 
 /// What the media origin does with a request.
 pub enum Access {
-    Open,
+    Open {
+        /// The project of the site is archived: the player takes no comment.
+        archived: bool,
+    },
     /// The answer that sets the cookie: the browser comes back with no grant.
     Granted(Response),
     Denied,
@@ -93,7 +98,7 @@ pub fn card_url(server: &Server, sign_in: i64, site: &str, path: &str) -> Result
 
 /// The access of a card with `token` to `site`.
 pub async fn card(server: &Arc<Server>, token: &str, site: &str) -> Result<Access, Failure> {
-    access(server, signed(server, token, Kind::MediaCard, site)?).await
+    access(server, signed(server, token, Kind::MediaCard, site)?, site, Person::in_chat).await
 }
 
 /// The access of a browser to `site`.
@@ -114,8 +119,8 @@ pub async fn authorize(
         .fetch_optional(&server.database)
         .await?;
         if let Some(sign_in) = sign_in {
-            let access = access(server, Some(sign_in)).await?;
-            if !matches!(access, Access::Open) {
+            let access = access(server, Some(sign_in), site, Person::in_web_app).await?;
+            if !matches!(access, Access::Open { .. }) {
                 return Ok(access);
             }
             let used = sqlx::query!("DELETE FROM media_grants WHERE id = ?", id);
@@ -127,14 +132,27 @@ pub async fn authorize(
     }
     let token = cookie(headers, COOKIE);
     let sign_in = token.map(|token| signed(server, token, Kind::MediaSession, site)).transpose()?;
-    access(server, sign_in.flatten()).await
+    access(server, sign_in.flatten(), site, Person::in_web_app).await
 }
 
-/// The access that a key of `sign_in` gives.
-async fn access(server: &Arc<Server>, sign_in: Option<i64>) -> Result<Access, Failure> {
+/// The access to `site` that a key of `sign_in` gives. `reader` says where the person watches. The project can be
+/// archived, and the level of the person can change, after the person got the key: each request asks for the two.
+async fn access(
+    server: &Arc<Server>,
+    sign_in: Option<i64>,
+    site: &str,
+    reader: fn(&Person) -> Reader,
+) -> Result<Access, Failure> {
     let Some(sign_in) = sign_in else { return Ok(Access::Denied) };
     Ok(match server.renew(sign_in).await? {
-        Renewed::Signed(_) => Access::Open,
+        Renewed::Signed(person) => {
+            let archived = server.archived_site(site).await?;
+            if archived && !reader(&person).reads_archived() {
+                Access::Denied
+            } else {
+                Access::Open { archived }
+            }
+        }
         Renewed::Ended => Access::Denied,
         Renewed::Unavailable => Access::Unavailable,
     })

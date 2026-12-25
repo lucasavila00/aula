@@ -22,10 +22,10 @@ use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
 use crate::comments::close_fixed;
 use crate::making::make;
-use crate::pages::view::reading;
+use crate::pages::view::{Project, reading};
 use crate::paging::page;
 use crate::people::PersonId;
-use crate::projects::{ProjectId, ProjectRow};
+use crate::projects::{ProjectId, ProjectRow, Unarchived};
 use crate::records::{Build, BuildId, current, newest};
 use crate::server::Server;
 use crate::steps::Steps;
@@ -76,20 +76,16 @@ pub async fn accept(server: &Arc<Server>, pushed: Pushed) -> Result<(), Failure>
     Ok(())
 }
 
-/// The build `<address>@<commit>/<n>` that an agent names, with its project, or why there is none for it.
-pub async fn known(
+/// The build `<address>@<commit>/<n>` that an agent names, with this address, or why there is none for it. The
+/// caller then asks if the person can read or change the project of the address.
+pub async fn known<'a>(
     server: &Server,
-    name: &str,
-) -> Result<Result<(ProjectRow, Build), String>, Failure> {
+    name: &'a str,
+) -> Result<Result<(&'a str, Build), String>, Failure> {
     let none = || Ok(Err(format!("there is no build {name}")));
     let Some((address, commit, n)) = parts(name) else { return none() };
-    let Some(project) = server.project_at(address).await? else { return none() };
-    let build = server.build(&BuildId::of(&project.id, commit, n)).await?;
-    let Some(build) = build else { return none() };
-    if project.archived {
-        return Ok(Err(format!("the project {address} is archived")));
-    }
-    Ok(Ok((project, build)))
+    let Some(build) = server.build_at(address, commit, n).await? else { return none() };
+    Ok(Ok((address, build)))
 }
 
 /// The address, the commit and the number of the name of a build.
@@ -126,14 +122,11 @@ fn warning(BuildWarning { video, chapter_number, message, fix, rule }: BuildWarn
 /// the new build, or why there is none. `by` retries, and the build counts for the hour of the person.
 pub async fn retry(
     server: &Arc<Server>,
-    project: &ProjectRow,
+    project: &Unarchived<ProjectRow>,
     commit: &str,
     by: Actor<'_>,
 ) -> Result<Result<BuildId, String>, Failure> {
     let address = &project.address;
-    if project.archived {
-        return Ok(Err(format!("the project {address} is archived")));
-    }
     let builds = server.builds_of(&project.id, commit).await?;
     let Some(newest) = newest(&builds) else {
         return Ok(Err(format!("{address}@{commit} has no build")));
@@ -164,12 +157,13 @@ pub async fn retry(
 /// comments that the draft fixes: a server that stops before it leaves no build, and the next start does all.
 pub async fn copy_to_main(
     server: &Server,
-    project: &ProjectId,
+    project: &Unarchived<Project>,
     source: &CommitId,
     main: &CommitId,
     draft: &str,
     person: &PersonId,
 ) -> Result<(), Failure> {
+    let project = &project.id;
     let builds = server.builds_of(project, source.as_str()).await?;
     let build = current(&builds).ok_or_else(|| format!("{source} has no build that passed"))?;
     let result = server.result(build)?;

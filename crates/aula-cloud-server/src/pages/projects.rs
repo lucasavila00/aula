@@ -31,7 +31,7 @@ pub async fn videos(app: WebApp, request: Request, (): (), (): ()) -> Result<Vid
     };
     let view = View { server: app.server.clone(), person };
     let mut projects = Vec::new();
-    for row in app.server.projects().await? {
+    for row in app.server.readable_projects(view.person.in_web_app()).await? {
         let Some(project) = app.server.open_project(row)? else { continue };
         let published = app.server.published(&project).await?;
         let said = app.server.said_of(published.as_ref().map(|published| &published.build))?;
@@ -40,6 +40,7 @@ pub async fn videos(app: WebApp, request: Request, (): (), (): ()) -> Result<Vid
             open_drafts: project.open_drafts(),
             address: project.address.to_string(),
             name: project.name,
+            archived: project.archived,
         });
     }
     let (bar, app) = (view.bar_of_home(), app.server.settings.app.url.clone());
@@ -68,7 +69,7 @@ pub async fn project(
     let Published { kind, series } =
         series_of(&app.server, &project, published.as_ref(), said.as_ref()).await?;
     Ok(ProjectProps {
-        bar: view.bar_of_project(),
+        bar: view.bar_of_project(&project),
         project: head_of(&app.server, &project, published.as_ref()),
         connector: view.connector(),
         kind,
@@ -77,7 +78,8 @@ pub async fn project(
     })
 }
 
-/// The settings of a project. Each action checks the level of the person.
+/// The settings of a project. Each action checks the level of the person. Each control of the page writes, so an
+/// archived project has no such page.
 pub async fn settings(
     app: WebApp,
     request: Request,
@@ -85,9 +87,9 @@ pub async fn settings(
     (): (),
 ) -> Result<ProjectSettingsProps, Reply> {
     let view = View::of(&app, &request).await?;
-    let project = view.project(&path.address).await?;
+    let project = view.unarchived(&path.address).await?;
     Ok(ProjectSettingsProps {
-        bar: view.bar_of_project(),
+        bar: view.bar_of_project(&project),
         project: view.head_of(&project).await?,
         app: app.server.settings.app.url.clone(),
     })

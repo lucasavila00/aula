@@ -20,6 +20,7 @@ use crate::pages::changes::{base_of, commit_of, version_at};
 use crate::pages::drafts::draft_of;
 use crate::pages::view::{Passed, Project};
 use crate::players;
+use crate::projects::Closed;
 use crate::records::{current, newest};
 use crate::server::Server;
 use crate::sign_in::Person;
@@ -55,13 +56,17 @@ enum State {
 }
 
 /// The cards of `links`, or why some of them are no video.
-pub async fn show(server: &Server, links: &[String]) -> Result<Result<Told, String>, Failure> {
+pub async fn show(
+    server: &Server,
+    person: &Person,
+    links: &[String],
+) -> Result<Result<Told, String>, Failure> {
     if !(1..=MOST).contains(&links.len()) {
         return Ok(Err(format!("show takes 1 to {MOST} links, not {}", links.len())));
     }
     let (mut cards, mut lines, mut refused) = (Vec::new(), Vec::new(), Vec::new());
     for link in links {
-        match read(server, link).await? {
+        match read(server, person, link).await? {
             Ok(linked) => {
                 let (line, card) = card(server, linked).await?;
                 lines.push(line);
@@ -82,7 +87,7 @@ pub async fn watch(
     person: &Person,
     link: &str,
 ) -> Result<Result<Told, String>, Failure> {
-    let linked = match read(server, link).await? {
+    let linked = match read(server, person, link).await? {
         Ok(linked) => linked,
         Err(why) => return Ok(Err(why)),
     };
@@ -111,9 +116,12 @@ pub async fn watch(
 }
 
 /// Whether an agent can write a comment on the video of a card: it is the published video, or a video of an open
-/// draft.
+/// draft. An archived project takes none.
 fn takes_comment(linked: &Linked) -> bool {
     let Linked { project, commit, branch, .. } = linked;
+    if project.archived {
+        return false;
+    }
     if commit.is_none() {
         return true;
     }
@@ -123,7 +131,11 @@ fn takes_comment(linked: &Linked) -> bool {
 
 /// Reads a link, or says why it is not one of a video. A link whose build runs or failed is one: its card
 /// says so.
-async fn read(server: &Server, link: &str) -> Result<Result<Linked, String>, Failure> {
+async fn read(
+    server: &Server,
+    person: &Person,
+    link: &str,
+) -> Result<Result<Linked, String>, Failure> {
     let app = &server.settings.app;
     let no = |why: String| Ok(Err(format!("{link} {why}")));
     let url = Url::parse(link).ok().filter(|url| {
@@ -139,14 +151,12 @@ async fn read(server: &Server, link: &str) -> Result<Result<Linked, String>, Fai
     let Some((address, commit, video)) = parts(url.path()) else {
         return no("is not a link of a video of this app".to_owned());
     };
-    let Some(project) = server.project_at(address).await? else {
-        return no(format!("is no video: there is no project {address}"));
+    let project = match server.readable(address, person.in_chat()).await? {
+        Ok(project) => project,
+        Err(closed) => return no(format!("is no video: {}", closed.why(address))),
     };
-    if project.archived {
-        return no(format!("is no video: the project {address} is archived"));
-    }
     let Some(project) = server.open_project(project)? else {
-        return no(format!("is no video: there is no project {address}"));
+        return no(format!("is no video: {}", Closed::Missing.why(address)));
     };
     let Some(at) = commit.as_ref().or_else(|| project.refs.main()) else {
         return no(format!("is no video: {address} has no published video"));
@@ -192,6 +202,7 @@ fn parts(path: &str) -> Option<(&str, Option<CommitId>, &str)> {
 async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure> {
     let Linked { link, project, commit, video, branch, state } = linked;
     let (name, address) = (project.name.clone(), project.address.to_string());
+    let mark = if project.archived { ", archived" } else { "" };
     let site = match &state {
         State::Ready { passed, .. } => Some(&passed.site),
         State::Loading | State::Error => None,
@@ -201,7 +212,7 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
         None => &video,
     };
     let Some(commit) = commit else {
-        let line = format!("{title} ({name}, published): {link}");
+        let line = format!("{title} ({name}{mark}, published): {link}");
         let title = title.clone();
         return Ok((
             line,
@@ -216,6 +227,8 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
     let mut draft = None;
     if let Some(branch) = &branch
         && let Some(TopBarDraft { state, href }) = draft_of(&project, branch)
+        // The card of an open draft has the button Review and publish: nobody publishes an archived project.
+        && !(project.archived && matches!(state, DraftState::Open))
     {
         if matches!(state, DraftState::Open) {
             page = format!("{}{href}", server.settings.app.url);
@@ -227,7 +240,7 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
     states.extend(branch.iter().map(|branch| format!("draft {branch}")));
     let state = if states.is_empty() { "not published".to_owned() } else { states.join(", ") };
     let base = commit_of(&base).unwrap_or("none");
-    let line = format!("{title} ({name} · {state} · base {base}): {link}");
+    let line = format!("{title} ({name}{mark} · {state} · base {base}): {link}");
     let title = title.clone();
     Ok((line, Card::Commit { link, page, title, address, project_name: name, draft, version }))
 }
