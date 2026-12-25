@@ -18,7 +18,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import { once, type RunStorageCapability, copyScene } from "aula-engine";
-import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import type { HttpCapability, LogCapability } from "aula-engine/capability";
 
 import { getBuildClientMemoized } from "./build/page-build.ts";
 import type { Thumbnailed } from "./build/protocol.ts";
@@ -28,14 +28,12 @@ import type {
   PageAssetsCapability,
   PageCapability,
   PageNarratorCapability,
-  SettingsCapability,
   ThreadCapability,
 } from "./capabilities.ts";
 import { paintStills, paintThumbnail } from "./render/client.ts";
 
 /** What the stills use: the build of the videos and the render worker. */
 type StillsCapabilities = Capabilities<
-  | ClockCapability
   | DocumentCapability
   | FilesCapability
   | HttpCapability
@@ -44,7 +42,6 @@ type StillsCapabilities = Capabilities<
   | PageCapability
   | PageNarratorCapability
   | RunStorageCapability
-  | SettingsCapability
   | ThreadCapability
 >;
 

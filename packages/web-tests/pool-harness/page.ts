@@ -5,7 +5,7 @@
 import { WASM_FILES } from "aula-engine/core-files";
 import { wasmName } from "../../aula-player/src/pool/voice-files.ts";
 import { browserPool } from "../../aula-player/src/pool/pool-browser.ts";
-import { compileWasm, PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
+import { compileWasm } from "../../aula-player/src/pool/wasm.ts";
 import type { TaskRef } from "aula-project";
 import type { SpokenSentence } from "aula-voice/sentence-task";
 import type { Sentence, SentenceSpeech } from "aula-engine";
@@ -30,14 +30,8 @@ const DIE = {
 } satisfies Record<string, TaskRef<undefined, never>>;
 const SIGNAL: TaskRef<number, { samples: Float32Array }> = { module: "tasks", name: "signal" };
 
-/** The WebAssembly file of each build of Phonon, by its shared name (serve.ts serves them). */
-const PHONON_FILES = {
-  [PHONON_WASM.one]: "phonon/wasm/phonon_tts_simd_bg.wasm",
-  [PHONON_WASM.threads]: "phonon/wasm-threads/phonon_tts_simd_bg.wasm",
-};
-
 /** A pool of `size` workers of `url`, and the workers that it started, the crashes, and the
- * compiles of each build of Phonon by the page. */
+ * number of compiles of each WebAssembly file by the page. */
 function pool(url: string, size: number, files: Record<string, string>) {
   const started: Worker[] = [];
   const crashes: string[] = [];
@@ -54,20 +48,13 @@ function pool(url: string, size: number, files: Record<string, string>) {
       ...Object.fromEntries(
         Object.entries(WASM_FILES).map(([name, file]) => [
           wasmName(name),
-          () => compileWasm(file.href, (given) => fetch(given)),
-        ]),
-      ),
-      // Each build of Phonon's runtime, compiled by the page, as the player's page does.
-      ...Object.fromEntries(
-        Object.entries(PHONON_FILES).map(([name, at]) => [
-          name,
           () => {
             compiles[name] = (compiles[name] ?? 0) + 1;
-            return compileWasm(at, (given) => fetch(given));
+            return compileWasm(file.href, (given) => fetch(given));
           },
         ]),
       ),
-      // The hosted files (aula-voice's weight file, the files of a Phonon voice), by their shared
+      // The hosted files (aula-voice's weight file, the files of the G2P), by their shared
       // name (aula-player's `hostedFileName`).
       ...Object.fromEntries(
         Object.entries(files).map(([name, at]) => [name, async () => (await fetch(at)).arrayBuffer()]),
@@ -80,23 +67,16 @@ function pool(url: string, size: number, files: Record<string, string>) {
 }
 
 const harness = {
-  /** The speech of one sentence of a Phonon voice, by the speech task of the player's pool with the
-   * one-thread build (`speech`, on two workers at the same time) and with the thread build
-   * (`speech-threads`, on its own worker). Each worker has its affinity, as the Phonon workers of the
-   * player's page have. `files` gives the URL of each hosted file (aula-voice's weight file and
-   * the files of the voice) by its shared name. With it: the workers that started, and the compiles of each build by the page. */
-  async phonon(url: string, files: Record<string, string>, voice: string, sentence: Sentence) {
-    const { pool: workers, started, compiles } = pool(url, 1, files);
+  /** The speech of one sentence of the live voice of English, by the speech task of the player's pool, on two
+   * workers at the same time. `files` gives the URL of each hosted file by its shared name. With it: the workers
+   * that started, and the compiles of each WebAssembly file by the page. */
+  async speech(url: string, files: Record<string, string>, sentence: Sentence) {
+    const { pool: workers, started, compiles } = pool(url, 2, files);
     await using made = workers;
-    type SpeechRun = TaskRef<SpokenSentence, SentenceSpeech>;
-    const spoken: SpokenSentence = { sentence, voice, language: "en" };
-    const one: SpeechRun = { module: "speech", name: "speak" };
-    const threads: SpeechRun = { module: "speech-threads", name: "speak" };
-    const [single, second] = await Promise.all(
-      ["phonon-1", "phonon-2"].map(async (affinity) => hash(await made.run(one, spoken, { affinity }))),
-    );
-    const threaded = await hash(await made.run(threads, spoken, { affinity: "phonon-threads" }));
-    return { single, second, threaded, isolated: crossOriginIsolated, workers: started.length, compiles };
+    const speak: TaskRef<SpokenSentence, SentenceSpeech> = { module: "speech", name: "speak" };
+    const spoken: SpokenSentence = { sentence, language: "en" };
+    const speeches = await Promise.all([1, 2].map(async () => hash(await made.run(speak, spoken, {}))));
+    return { speeches, workers: started.length, compiles };
   },
   /** The answer of a task that puts a task on the pool. */
   async nested(url: string) {

@@ -82,7 +82,6 @@ const app = await createApp(platform, {
   settings: localStorage,
   // undefined when the page is not a secure context.
   caches: window.isSecureContext ? caches : null,
-  isolated: crossOriginIsolated,
   events: await handlerOf(),
   webApp,
   mode: webApp?.mode ?? browserMode(window),

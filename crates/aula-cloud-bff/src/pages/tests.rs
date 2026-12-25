@@ -651,7 +651,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["playlist"], playlist("/projects/finance/playlists/money"));
     let (_, props) = install.page(&format!("/projects/finance/commit/{second}/videos/bonds")).await;
     let of_commit = format!("/projects/finance/commit/{second}/playlists/money");
-    assert_eq!(props["playlists"], playlist(&of_commit));
+    assert_eq!(props["playlist"], playlist(&of_commit));
     let draft = json!({ "state": "open", "href": "/projects/finance/drafts/ana/more-bonds" });
     assert_eq!((&props["bar"]["up"]["href"], &props["bar"]["draft"]), (&drafts, &draft));
     assert_eq!(install.get("/v/none").await.0, StatusCode::NOT_FOUND);

@@ -1,5 +1,5 @@
-//! The `aula.json` of a repository, checked in Rust from its text: its six fields, the language tag
-//! in the catalog, and the voice ids of `bundle.voices` (#1756).
+//! The `aula.json` of a repository, checked in Rust from its text: its five fields and the language tag
+//! in the catalog (#1756).
 
 use aula_diagnostic::{Diagnostic, Location};
 use serde::Serialize;
@@ -8,19 +8,7 @@ use ts_rs::TS;
 
 use crate::catalog::{self, NarrationLanguage};
 
-/// The voices that `bundle.voices` of `aula.json` bundles: every voice, or the ids it
-/// names.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
-#[serde(tag = "tag", content = "val", rename_all = "lowercase")]
-pub enum BundledVoices {
-    /// Every voice of the catalog.
-    All,
-    /// The voice ids that the field lists.
-    Ids(Vec<String>),
-}
-
-/// The fields of an `aula.json`: its entry and theme modules as written, the language of the catalog, `bundle.voices` (none when the file
-/// has no `bundle`) and `warningsAreErrors` (false when the file has no value).
+/// The fields of an `aula.json`: its entry and theme modules as written, the language of the catalog and `warningsAreErrors` (false when the file has no value).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AulaJsonFields {
@@ -30,8 +18,6 @@ pub struct AulaJsonFields {
     pub theme: String,
     /// The narration language whose tag is the `language` field.
     pub language: NarrationLanguage,
-    /// The `bundle.voices` field: none when the file has no `bundle` (or `bundle` is null).
-    pub bundle_voices: Option<BundledVoices>,
     /// The `warningsAreErrors` field: false when the file has none (or it is null).
     pub warnings_are_errors: bool,
     /// The `cloud` field: the URL of the aula-cloud install that the hosted files come from, with
@@ -254,94 +240,11 @@ fn extra_errors(key: &str, allowed: &[&str], value: &Input, base: &[String]) -> 
 }
 
 /// The fields of `aula.json`, in the sorted order of the generated Beff schema.
-const REPOSITORY_FIELDS: [&str; 6] =
-    ["bundle", "cloud", "entry", "language", "theme", "warningsAreErrors"];
-
-/// The fields of `bundle` of `aula.json`.
-const BUNDLE_FIELDS: [&str; 1] = ["voices"];
-
-/// True when `input` is a valid `bundle` value: absent, null, or an object whose fields are valid.
-fn valid_optional_bundle(input: &Input) -> bool {
-    input.is_nullish() || valid_bundle(input)
-}
-
-/// True when `input` is an object with only `voices`, and valid voices.
-fn valid_bundle(input: &Input) -> bool {
-    let Some(object) = input.as_object() else {
-        return false;
-    };
-    if object.keys().any(|key| key.as_str() != "voices") {
-        return false;
-    }
-    valid_voices(&input.get("voices"))
-}
-
-/// True when `input` is `"all"` or a list of strings.
-fn valid_voices(input: &Input) -> bool {
-    match input {
-        Input::Value(Value::String(text)) => text == "all",
-        Input::Value(Value::Array(items)) => items.iter().all(Value::is_string),
-        _ => false,
-    }
-}
+const REPOSITORY_FIELDS: [&str; 5] = ["cloud", "entry", "language", "theme", "warningsAreErrors"];
 
 /// True when `input` is a valid optional boolean: absent, null, or true or false.
 fn valid_optional_bool(input: &Input) -> bool {
     input.is_nullish() || input.is_bool()
-}
-
-/// The errors of `bundle` where it may be absent, null or an object (Beff's any-of: nullish or
-/// the `AulaJsonBundle` object).
-fn report_bundle_optional(input: &Input, base: &[String]) -> Vec<BeffError> {
-    let nullish = vec![regular(&[], "expected nullish value", input)];
-    let bundle = report_bundle(input, &[]);
-    union_error(base, input, vec![nullish, bundle])
-}
-
-/// The errors of the `AulaJsonBundle` object of `bundle`.
-fn report_bundle(input: &Input, base: &[String]) -> Vec<BeffError> {
-    let Some(object) = input.as_object() else {
-        return vec![regular(base, "expected object", input)];
-    };
-    let extras: Vec<&str> =
-        object.keys().map(String::as_str).filter(|key| *key != "voices").collect();
-    if !extras.is_empty() {
-        return extras
-            .into_iter()
-            .flat_map(|key| extra_errors(key, &BUNDLE_FIELDS, &input.get(key), base))
-            .collect();
-    }
-    let voices = input.get("voices");
-    if valid_voices(&voices) {
-        return Vec::new();
-    }
-    let mut path = base.to_vec();
-    path.push("voices".to_string());
-    report_voices(&voices, &path)
-}
-
-/// The errors of `bundle.voices`: `"all"` or a list of strings (Beff's any-of).
-fn report_voices(input: &Input, base: &[String]) -> Vec<BeffError> {
-    let literal = if matches!(input, Input::Value(Value::String(text)) if text == "all") {
-        Vec::new()
-    } else {
-        vec![regular(&[], "expected \"all\"", input)]
-    };
-    let list = match input {
-        Input::Value(Value::Array(items)) => {
-            let mut errors = Vec::new();
-            for (index, item) in items.iter().enumerate() {
-                let item = Input::Value(item.clone());
-                if !item.is_string() {
-                    let path = [format!("[{index}]")];
-                    errors.push(regular(&path, "expected string", &item));
-                }
-            }
-            errors
-        }
-        _ => vec![regular(&[], "expected array", input)],
-    };
-    union_error(base, input, vec![literal, list])
 }
 
 /// The errors of `cloud` where it may be absent, null or a string (Beff's any-of).
@@ -378,11 +281,6 @@ fn report_root(input: &Input, base: &[String]) -> Vec<BeffError> {
         let mut path = base.to_vec();
         path.push(field.to_string());
         match field {
-            "bundle" => {
-                if !valid_optional_bundle(&value) {
-                    errors.extend(report_bundle_optional(&value, &path));
-                }
-            }
             "entry" | "language" | "theme" => {
                 if !value.is_string() {
                     errors.push(regular(&path, "expected string", &value));
@@ -508,8 +406,8 @@ fn cloud_url(given: &str) -> Option<String> {
 
 /// The `aula.json` `shown` from its text (`text` is none when the file cannot be read): its
 /// fields, or the `bad-aula-json` diagnostic of the first problem, in the documented order: the
-/// file can be read, the text is JSON, the six fields have their types, `language` is a tag of
-/// the catalog, each id of `bundle.voices` is a voice of the catalog, and `cloud` is a URL.
+/// file can be read, the text is JSON, the five fields have their types, `language` is a tag of
+/// the catalog, and `cloud` is a URL.
 pub fn read(shown: &str, text: Option<&str>) -> Result<AulaJsonFields, Diagnostic> {
     let Some(text) = text else {
         return Err(bad_aula_json(shown, "cannot be read"));
@@ -537,30 +435,6 @@ pub fn read(shown: &str, text: Option<&str>) -> Result<AulaJsonFields, Diagnosti
     let Some(language) = found.map(|row| row.language) else {
         return Err(bad_aula_json(shown, &not_a_language(language_tag)));
     };
-    let bundle_voices = match object.get("bundle") {
-        Some(Value::Object(bundle)) => match bundle.get("voices") {
-            Some(Value::String(text)) if text == "all" => Some(BundledVoices::All),
-            Some(Value::Array(items)) => {
-                let ids: Vec<String> =
-                    items.iter().filter_map(Value::as_str).map(str::to_string).collect();
-                Some(BundledVoices::Ids(ids))
-            }
-            _ => None,
-        },
-        _ => None,
-    };
-    if let Some(BundledVoices::Ids(ids)) = &bundle_voices {
-        let known = catalog::voices();
-        if let Some(index) = ids.iter().position(|id| !known.iter().any(|voice| voice.id == id)) {
-            let at = format!(
-                "(bundle.voices[{index}]) expected a voice id, received: {}",
-                quote(&ids[index])
-            );
-            let list = known.iter().map(|voice| voice.id).collect::<Vec<_>>().join(", ");
-            let known = format!("bundle.voices is \"all\" or a list of these voice ids: {list}");
-            return Err(bad_aula_json(shown, &format!("{at}; {known}")));
-        }
-    }
     let cloud = match object.get("cloud").and_then(Value::as_str) {
         Some(given) => Some(cloud_url(given).ok_or_else(|| {
             bad_aula_json(
@@ -577,7 +451,6 @@ pub fn read(shown: &str, text: Option<&str>) -> Result<AulaJsonFields, Diagnosti
         entry: entry.to_string(),
         theme: theme.to_string(),
         language,
-        bundle_voices,
         warnings_are_errors: object
             .get("warningsAreErrors")
             .and_then(Value::as_bool)
@@ -626,7 +499,6 @@ mod tests {
             entry: "./main.ts".into(),
             theme: "./theme.ts".into(),
             language: NarrationLanguage::PtBr,
-            bundle_voices: None,
             warnings_are_errors: false,
             cloud: None,
         };
@@ -637,36 +509,5 @@ mod tests {
         );
         let error = read_with(r#", "warningsAreErrors": "yes""#).unwrap_err();
         assert!(error.message.contains("(warningsAreErrors)"), "{}", error.message);
-    }
-
-    #[test]
-    fn bundle_voices_is_all_or_a_list_of_voice_ids() {
-        let voices = |json: &str| {
-            read_with(&format!(r#", "bundle": {json}"#)).map(|fields| fields.bundle_voices)
-        };
-        assert_eq!(voices(r#"{"voices": "all"}"#), Ok(Some(BundledVoices::All)));
-        assert_eq!(
-            voices(r#"{"voices": ["phonon/hugh"]}"#),
-            Ok(Some(BundledVoices::Ids(vec!["phonon/hugh".into()])))
-        );
-        let wrong = voices(r#"{"voices": ["phonon/nope"]}"#).unwrap_err();
-        assert_eq!(wrong.code.as_deref(), Some("bad-aula-json"));
-        let ids: Vec<&str> = catalog::voices().iter().map(|voice| voice.id).collect();
-        assert_eq!(
-            wrong.message,
-            format!(
-                "aula.json: (bundle.voices[0]) expected a voice id, received: \"phonon/nope\"; \
-                 bundle.voices is \"all\" or a list of these voice ids: {}",
-                ids.join(", ")
-            )
-        );
-        let list = voices(r#"["phonon/hugh"]"#).unwrap_err();
-        assert!(
-            list.message.contains(
-                "(bundle) Failed to decode one of (expected nullish value | expected object)"
-            ),
-            "{}",
-            list.message
-        );
     }
 }

@@ -4,16 +4,14 @@
 // page for the clock and the speech of each cue on a second port (narrator/port.ts): the page runs
 // each cue as a task on the pool. So the build never puts a task on the pool and waits for it.
 //
-// The entry of the worker (pool-worker-main.ts) makes the one bag of capabilities: its four
+// The entry of the worker (pool-worker.ts) makes the one bag of capabilities: its four
 // capabilities (`voice`, `repository`, `modules` and `stage`) read the worker's slot of the build's
 // ports. `open` fills the slot from `BuildStart`, then starts the build over that bag. An error
 // that no code handles goes to the handler of the pool worker, which gives it to the page with its
 // stack as the browser gives it.
 
 import type { Capabilities, Capability } from "@beff/diy";
-import type { VoiceChoice } from "aula-voice";
 
-import type { NarratorWorkers } from "../narrator/port.ts";
 import { type BuildWorkerIo, buildHost } from "./host.ts";
 import type { FromBuild, ToBuild } from "./protocol.ts";
 
@@ -26,10 +24,8 @@ export interface BuildStart {
   slidePort: MessagePort;
   /** The port to the page's narrator (narrator/port.ts). */
   narrator: MessagePort;
-  /** The player's setting of the voice, and the voices that the page can run. */
-  voices: VoiceChoice;
-  /** The workers of the page that speak the cues of each family of voices. */
-  workers: NarratorWorkers;
+  /** The workers of the page that speak at the same time (`narratorWorkers`). */
+  workers: number;
 }
 
 /** The I/O of the worker that fills the build's slot of ports (`BuildStart`) in its bag. */
@@ -48,17 +44,12 @@ export function open(capabilities: Capabilities<BuildTaskIo>, start: BuildStart)
   const post = (message: FromBuild, transfer: Transferable[]): void => {
     port.postMessage(message, transfer);
   };
-  const host = buildHost(
-    capabilities,
-    post,
-    (message, transfer) => {
-      slidePort.postMessage(message, transfer);
-    },
-    start.voices,
-  );
+  const host = buildHost(capabilities, post, (message, transfer) => {
+    slidePort.postMessage(message, transfer);
+  });
   port.addEventListener("message", (event: MessageEvent<ToBuild>) => {
     const message = event.data;
-    if (message.kind !== "files") host(message);
+    if (message.kind !== "files" && message.kind !== "voice") host(message);
   });
   port.start();
   return Promise.resolve();

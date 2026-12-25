@@ -2,68 +2,39 @@
 // kept in its `runStorage`. Each worker of the app is on the pool: the build (src/build/build-task.ts:
 // the bundles, the engine, the narration, off the page's thread) and the frames
 // (src/render/render-task.ts) are tasks with an affinity, each on a worker of its own; each sentence
-// that a voice speaks in the browser is a task (sentence-task.ts of aula-voice) on the next free worker.
+// that the live voice speaks is a task (sentence-task.ts of aula-voice) on the next free worker.
 //
 // A worker asks the page for a shared value on its first use: the page compiles the engine one
-// time, and reads each G2P data file, the weight file and the files of a voice one time, when a
-// worker first asks for it. A page that is cross-origin isolated shares the bytes with each worker
-// (a SharedArrayBuffer); another page posts a copy to each worker that asks. The values of the voices
+// time, and reads each G2P data file and the weight file one time, when a
+// worker first asks for it. It posts a copy to each worker that asks. The values of the live voice
 // come from the code that only a page whose browser speaks loads (`liveVoices`).
 
 import type { Capabilities } from "@beff/diy";
 import { once, type RunStorageCapability } from "aula-engine";
-import { type ClockCapability, type HttpCapability, type LogCapability, SAMPLER } from "aula-engine/capability";
-import { browserSize, phononWorkers, type Pool } from "aula-project";
+import { type HttpCapability, type LogCapability, SAMPLER } from "aula-engine/capability";
+import { browserSize, type Pool } from "aula-project";
 import { CrashError } from "aula-ui/crash";
 
-import type { FilesCapability, PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
+import type { DocumentCapability, FilesCapability, PageAssetsCapability, ThreadCapability } from "../capabilities.ts";
 import { liveVoices } from "../narrator/live.ts";
-import type { NarratorWorkers } from "../narrator/port.ts";
-import { voiceLoads, type VoiceLoad } from "../narrator/voice-load.ts";
-import { PHONON_WASM } from "./phonon-wasm.ts";
 import { browserPool } from "./pool-browser.ts";
 import { hostedSha256, SAMPLER_NAME, SITE_ROOT } from "./voice-files.ts";
 
 /** What the pool of the page is made from. */
-export type PagePoolCapabilities = Capabilities<
-  | ClockCapability
+type PagePoolCapabilities = Capabilities<
+  | DocumentCapability
   | FilesCapability
   | HttpCapability
   | LogCapability
   | PageAssetsCapability
-  | PageCapability
   | RunStorageCapability
   | ThreadCapability
 >;
 
-/** The workers of the pool, and the Phonon workers: the build has at most this many sentences
- * of a voice in work (narrator/port.ts). */
-export const narratorWorkers = (capabilities: Capabilities<ThreadCapability>): NarratorWorkers => ({
-  aulaVoice: browserSize(capabilities.thread.cores, capabilities.thread.memory),
-  phonon: phononWorkers(capabilities.thread.cores ?? 2),
-});
-
-/** Shows no load: the player gives where loads show. */
-const showNothing = (): void => undefined;
-
-/** The loads of the voices of the page (narrator/voice-load.ts), kept for the run. The player
- * shows them: `show` gives where. */
-export function getVoiceLoadsMemoized(
-  capabilities: Capabilities<RunStorageCapability>,
-): ReturnType<typeof voiceLoads> & { show(report: (load: VoiceLoad | null | undefined) => void): void } {
-  return once(capabilities, "voice-loads", () => {
-    let report: (load: VoiceLoad | null | undefined) => void = showNothing;
-    const loads = voiceLoads((load) => {
-      report(load);
-    });
-    return {
-      ...loads,
-      show: (to: (load: VoiceLoad | null | undefined) => void) => {
-        report = to;
-      },
-    };
-  });
-}
+/** The workers of the pool that speak: the build has at most this many sentences in work, so no sentence waits in
+ * the queue of the pool. */
+export const narratorWorkers = (capabilities: Capabilities<ThreadCapability>): number =>
+  browserSize(capabilities.thread.cores, capabilities.thread.memory);
 
 /** The name of each worker of the pool (in the browser's tools). */
 const POOL_WORKER = "aula-pool";
@@ -75,7 +46,7 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
     browserPool({
       worker: () => capabilities.thread.start(POOL_WORKER),
       script: capabilities.thread.script,
-      size: narratorWorkers(capabilities).aulaVoice,
+      size: narratorWorkers(capabilities),
       shared: {
         [SITE_ROOT]: async () => {
           const files = capabilities.files.files();
@@ -83,12 +54,8 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
           return files.root;
         },
         [SAMPLER_NAME]: () => capabilities.assets.wasm(SAMPLER),
-        // Each build of Phonon's runtime, compiled one time for all the Phonon workers.
-        [PHONON_WASM.one]: async () => (await liveVoices(capabilities)).phononModule(capabilities, "one"),
-        [PHONON_WASM.threads]: async () => (await liveVoices(capabilities)).phononModule(capabilities, "threads"),
       },
-      // The core modules of the engine, and the files of the voices and of the music, which the catalog of the
-      // site list pins.
+      // The core modules of the engine, and the files of the live voice and of the music.
       unlisted: (name) => {
         const sha256 = hostedSha256(name);
         return async () => {

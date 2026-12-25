@@ -73,14 +73,9 @@ export interface Progress {
 /** The step that a wait is for: the first one that blocks the sound.
  *
  * - `build`: the build has no timeline yet (it loads the project).
- * - `voice`: the page loads the files of the voice named `name` (a voice that is not aula-voice):
- *   `received` of `total` bytes.
- * - `start`: the files of the voice named `name` are here, and a worker starts it: it loads the runtime and the
- *   model, and makes the first answer.
  * - `music`: the stems of the music load.
  * - `speak`: chapter `chapter` has no drawing, and the narrator makes the speech of its cues,
- *   which the drawing needs for their clocks (a voice whose clock is its speech: Phonon): `done`
- *   of `total` cues.
+ *   which the drawing needs for their clocks: `done` of `total` cues.
  * - `draw`: chapter `chapter` has no drawing (the engine draws it).
  * - `sound`: chapter `chapter` is drawn, and the build mixes its sound, or loads the file of its sound (a prebuilt
  *   voice), or changes the sound to the speed.
@@ -88,8 +83,6 @@ export interface Progress {
  *   sentences. */
 export type WaitReason =
   | { kind: "build" }
-  | { kind: "voice"; name: string; received: number; total: number }
-  | { kind: "start"; name: string }
   | ({ kind: "music" } & Progress)
   | ({ kind: "speak"; chapter: number } & Progress)
   | { kind: "draw"; chapter: number }
@@ -154,7 +147,7 @@ export type Event =
   | { type: "shift"; by: number }
   /** A new state of the build. */
   | { type: "built"; facts: Facts }
-  /** The viewer picked another voice: the sound of the old voice stops, and a wanted playback
+  /** The viewer picked another prebuilt voice: the sound of the old voice stops, and a wanted playback
    * waits at the position for the new voice. */
   | { type: "voice"; facts: Facts }
   /** The viewer picked another speed (#1151): the same, for the sound at the new speed. */

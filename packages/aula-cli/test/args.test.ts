@@ -133,11 +133,11 @@ describe("aula", () => {
   test("a value: a missing value and a number that is not one", () => {
     expectFails(["export", "--fps"], "missing <30|60> after --fps");
     expectFails(["export", "--fps", "x"], "--fps x is not a number");
-    expect(parseArgs("export", ["out.mp4", "--fps", "30", "--voice", "aula/george"])).toEqual({
+    expect(parseArgs("export", ["out.mp4", "--fps", "30", "--captions", "picture"])).toEqual({
       positional: ["out.mp4"],
       values: new Map<string, number | string>([
         ["--fps", 30],
-        ["--voice", "aula/george"],
+        ["--captions", "picture"],
       ]),
       flags: new Set(),
     });

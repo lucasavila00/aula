@@ -125,7 +125,7 @@ A stop of the git + build server ends its builds. After their locks expire, the 
 
 ## The speech is another server
 
-The setting `speechServerUrl` has the URL of [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en), which speaks the English voices of Phonon. It has its own repository and its own image, because it can need another computer. Its voices are English, so aula-cloud supports only English for now ([#2589](https://github.com/lucasavila00/aula/issues/2589)): a server does not start when its setting `videoLanguage` is not `en`. An install has one language, and the build of a repository in another language fails before its packages are installed.
+The setting `speechServerUrl` has the URL of a server that answers a text with a WAV file ([the narration step](../contracts/build-play.md#the-narration-step)). It can be of any maker, because aula finds the word times in the sound. The one that we use is [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en): it has its own repository and its own image, because it can need another computer. Its voices are English, so aula-cloud supports only English for now ([#2589](https://github.com/lucasavila00/aula/issues/2589)): a server does not start when its setting `videoLanguage` is not `en`. An install has one language, and the build of a repository in another language fails before its packages are installed.
 
 ## The types of the pages
 

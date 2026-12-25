@@ -20,9 +20,7 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     let site = v8::Object::new(scope);
     method(scope, site, "aulaJson", aula_json);
     method(scope, site, "planRepository", plan_repository);
-    method(scope, site, "runVoice", run_voice);
-    method(scope, site, "notOnCloud", not_on_cloud);
-    method(scope, site, "unspoken", unspoken);
+    method(scope, site, "notLive", not_live);
     method(scope, site, "linkBundle", link_bundle);
     method(scope, site, "siteFiles", site_files);
     method(scope, site, "siteOut", site_out);
@@ -91,32 +89,13 @@ fn plan_repository(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) 
     answer(scope, given, &repository::plan(&input));
 }
 
-/// `runVoice(given, recommended, language, hosted)`: the id of the voice and its notice, or why it cannot
-/// speak.
-fn run_voice(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    type Input = (Option<String>, String, catalog::NarrationLanguage, bool);
-    let input = arguments::<Input>(scope, &args, 4, "site.runVoice");
-    let Some((chosen, recommended, language, hosted)) = input else { return };
-    let voice = catalog::run_voice(chosen.as_deref(), &recommended, language, hosted);
-    answer(scope, given, &Either::from(voice));
-}
-
-/// `notOnCloud(video, prebuiltVoices, language)`: the error of the first prebuilt voice that aula-cloud does
-/// not make, or null.
-fn not_on_cloud(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    type Input = (String, Vec<String>, catalog::NarrationLanguage);
-    let input = arguments::<Input>(scope, &args, 3, "site.notOnCloud");
-    let Some((video, voices, language)) = input else { return };
-    answer(scope, given, &catalog::not_on_cloud(&video, &voices, language));
-}
-
-/// `unspoken(prebuiltVoices, language)`: the error of the first prebuilt voice that the engine does not speak,
+/// `notLive(voices, language)`: the error of the first of `voices` that the engine does not speak,
 /// or null.
-fn unspoken(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+fn not_live(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     type Input = (Vec<String>, catalog::NarrationLanguage);
-    let input = arguments::<Input>(scope, &args, 2, "site.unspoken");
+    let input = arguments::<Input>(scope, &args, 2, "site.notLive");
     let Some((voices, language)) = input else { return };
-    answer(scope, given, &catalog::unspoken(&voices, language));
+    answer(scope, given, &catalog::not_live(&voices, language));
 }
 
 /// `linkBundle(code, player)`: the linked code.

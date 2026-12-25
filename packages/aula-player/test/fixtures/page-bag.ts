@@ -119,15 +119,12 @@ function taskWorker(render: FakeRender): Worker {
   return worker as unknown as Worker;
 }
 
-/** The JSON of the page's data of a site in `language` whose voices are `voices`. */
-export const pageDataJson = (language: NarrationLanguage, voices: readonly string[]): string =>
+/** The JSON of the page's data of a site in `language`. */
+export const pageDataJson = (language: NarrationLanguage): string =>
   JSON.stringify({
     list: "site.json",
     language,
-    live: {
-      weights: { url: "aula-voice.avw", host: "https://host.example/", name: "aula-voice.avw", bytes: 0, sha256: "" },
-      voices,
-    },
+    live: { url: "aula-voice.avw", host: "https://host.example/", name: "aula-voice.avw", bytes: 0, sha256: "" },
     host: { kind: "static", version: "ab" },
   });
 
@@ -135,8 +132,7 @@ export const pageDataJson = (language: NarrationLanguage, voices: readonly strin
 export function dataDocument(language: NarrationLanguage): Document {
   const document = {
     baseURI: "https://host.example/site/",
-    getElementById: (id: string) =>
-      id === PAGE_DATA_ID ? { textContent: pageDataJson(language, ["aula/george"]) } : null,
+    getElementById: (id: string) => (id === PAGE_DATA_ID ? { textContent: pageDataJson(language) } : null),
     querySelectorAll: () => [],
   };
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the views read only the page's data and the splash, which it has not
@@ -171,7 +167,6 @@ export function fakePageBag(given: FakePage): PageCapabilities {
     narrator: { speak: unused },
     http: unused,
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
-    clock: { now: unused, wall: unused, after: unused },
     assets: { wasm: unused, hosted: unused, cache: { caches: null, subtle: null } },
     audio: {
       resume: unused,
@@ -204,7 +199,6 @@ export function fakePageBag(given: FakePage): PageCapabilities {
       onServer: unused,
       onError: unused,
       userAgent: "test",
-      isolated: true,
       player: "full",
     },
   });

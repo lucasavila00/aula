@@ -324,20 +324,10 @@ export async function withRepository<T>(
   const listed = ids.map(
     (id) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
   );
-  if (declared.cloud != null) {
-    const { voices } = engine.catalog;
-    const problems = listed.flatMap((video) => {
-      const { narrator, prebuiltVoices } = video.theme.narration;
-      // The check of the video reports an id that is not a voice (`voice-unknown`).
-      const known = (prebuiltVoices ?? [narrator]).filter((id) => voices.some((voice) => voice.id === id));
-      return capabilities.site.notOnCloud(video.id, known, declared.language) ?? [];
-    });
-    if (problems.length > 0) return { _tag: "Left", left: problems };
-  }
   if (options.prebuilt === true) {
     const problems = listed.flatMap((video) => {
       const { narrator, prebuiltVoices } = video.theme.narration;
-      return capabilities.site.unspoken(prebuiltVoices ?? [narrator], declared.language) ?? [];
+      return capabilities.site.notLive(prebuiltVoices ?? [narrator], declared.language) ?? [];
     });
     if (problems.length > 0) return { _tag: "Left", left: problems };
   }
@@ -486,9 +476,6 @@ interface ResolvedRepository {
   projects: LocalVideo[];
   bundle: RepositoryBundle;
   inputs: string[];
-  /** `bundle.voices` of the repository's aula.json: `"all"`, or the voices that `--copy-cdn`
-   * bundles besides the aula voice. */
-  bundled: "all" | readonly string[];
   /** `cloud` of the root's aula.json: the aula-cloud install that the page loads the hosted files
    * from. */
   cloud: string | null | undefined;
@@ -531,9 +518,6 @@ export async function resolveRepositoryProjects(
   );
   if (resolved._tag === "Left") return resolved;
   const { declared, bundle, inputs, loaded, projects } = resolved.right;
-  // The voices that `--copy-cdn` bundles besides the aula voice (#1560): `bundle.voices` of the
-  // repository's aula.json.
-  const bundledVoices = declared.bundle?.voices ?? [];
   const { root: kind, title, description, playlists } = loaded;
   return {
     _tag: "Right",
@@ -546,7 +530,6 @@ export async function resolveRepositoryProjects(
       projects,
       bundle,
       inputs,
-      bundled: bundledVoices,
       cloud: declared.cloud,
     },
   };

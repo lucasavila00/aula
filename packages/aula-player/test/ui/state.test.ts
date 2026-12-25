@@ -8,15 +8,15 @@ import {
   type ItemId,
   items,
   pageMode,
+  prebuiltVoice,
   reduce,
   rowShown,
   setting,
   start as startOn,
   type UiEvent,
   type UiState,
-  voiceChoice,
 } from "../../src/ui/state.ts";
-import { CATALOG, pageVoices, started as start } from "../fixtures/catalog.ts";
+import { CATALOG, spokenBy, started as start } from "../fixtures/catalog.ts";
 
 const KEEP: UiEffect[] = [{ kind: "keep", setting: "captions" }];
 const KEEP_NARRATOR: UiEffect = { kind: "keep", setting: "narrator" };
@@ -42,29 +42,18 @@ const key = (name: Extract<UiEvent, { type: "menu key" }>["key"], at: ItemId | n
   at,
 });
 
-/** The start state after the kept settings: the menu has a Narrator row. */
-const twoVoices = (): UiState =>
-  reduce(start("en"), {
-    type: "kept",
-    settings: {
-      narrator: VIDEO,
-      captions: VIDEO,
-      captionColors: VIDEO,
-      captionWords: VIDEO,
-      speed: VIDEO,
-      volume: VIDEO,
-      pauses: VIDEO,
-      mix: VIDEO,
-      mode: VIDEO,
-    },
-  }).state;
+/** The prebuilt voices of a video that starts with Maeve, with the kept choice `narrator`. */
+const offerMaeve = (narrator: Choice<string>): UiEvent => ({
+  type: "offer narrators",
+  offered: { initial: "phonon/maeve", prebuilt: spokenBy("en") },
+  narrator,
+});
 
-/** The kept settings: the captions at the video's value, the narrator `narrator` and the speed
- * `speed`. */
-const kept = (narrator: Choice<string>, speed: Choice<Speed>): UiEvent => ({
+/** The kept settings: the captions at the video's value and the speed `speed`. */
+const kept = (speed: Choice<Speed>): UiEvent => ({
   type: "kept",
   settings: {
-    narrator,
+    narrator: VIDEO,
     captions: VIDEO,
     captionColors: VIDEO,
     captionWords: VIDEO,
@@ -76,33 +65,17 @@ const kept = (narrator: Choice<string>, speed: Choice<Speed>): UiEvent => ({
   },
 });
 
-/** The fields of the theme of a video that recommends `narrator`, with the default captions; null
- * for a video that the build has not loaded. */
-const themeOf = (narrator: string | null | undefined): VideoTheme | null | undefined =>
-  narrator == null
-    ? null
-    : {
-        narrator,
-        captions: { on: true, size: "medium", colors: "white-on-dark" },
-        pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-      };
-
-/** The state of an isolated page on fixtures/voice-phonon (it recommends Maeve), with the kept
- * narrator `narrator`. */
-const onMaeve = (narrator?: Choice<string> | null | undefined): UiState =>
-  after(start("en"), kept(narrator == null ? VIDEO : narrator, VIDEO), {
-    type: "video",
-    name: "voice-phonon",
-    theme: themeOf("phonon/maeve"),
-  }).state;
-
-/** The id of the pick that downloads in `state`. */
-const pickId = (state: UiState): number => {
-  if (state.picking == null) throw new Error("no pick downloads");
-  return state.picking.id;
+/** The fields of the theme of a video with the default captions. */
+const THEME: VideoTheme = {
+  captions: { on: true, size: "medium", colors: "white-on-dark" },
+  pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
 };
 
-test("the start state: the menu closed, each setting at the video's value (the captions on at medium size, the speed 1, aula-voice), the sound on at full volume, no dialog and no context menu, the controls shown, the Chapters tab selected", () => {
+/** The state of a prebuilt page on a video that starts with Maeve, with the kept narrator `narrator`. */
+const onMaeve = (narrator: Choice<string>): UiState =>
+  after(start("en"), kept(VIDEO), offerMaeve(narrator), { type: "video", name: "intro", theme: THEME }).state;
+
+test("the start state: the menu closed, each setting at the video's value (the captions on at medium size, the speed 1), the sound on at full volume, no dialog and no context menu, the controls shown, the Chapters tab selected", () => {
   expect(start("en")).toEqual({
     menu: { open: false },
     settings: {
@@ -117,13 +90,12 @@ test("the start state: the menu closed, each setting at the video's value (the c
       mode: VIDEO,
     },
     language: "en",
-    voices: pageVoices("en"),
-    hostNarrator: null,
+    offered: null,
     hostMode: false,
     page: "full",
     catalog: CATALOG,
     videoValues: {
-      narrator: "aula/george",
+      narrator: "",
       captions: { on: true, size: "medium" },
       captionColors: "white-on-dark",
       captionWords: false,
@@ -137,7 +109,6 @@ test("the start state: the menu closed, each setting at the video's value (the c
     info: false,
     context: null,
     video: null,
-    picking: null,
     toast: null,
     ids: 0,
     controls: {
@@ -215,17 +186,15 @@ test("a pick of a size sets the size, and shows the captions", () => {
   });
 });
 
-test("items: none while the menu is closed; the rows of the main panel, with the Narrator row; the Advanced submenu; the submenus", () => {
+test("items: none while the menu is closed; the rows of the main panel; the Advanced submenu; the submenus", () => {
   expect(items(start("en"))).toEqual([]);
   expect(items(reduce(start("en"), { type: "settings click" }).state)).toEqual([
     "captions",
-    "narrator",
     "speed",
     "advanced",
     "info",
   ]);
-  const open = reduce(twoVoices(), { type: "settings click" }).state;
-  expect(items(open)).toEqual(["captions", "narrator", "speed", "advanced", "info"]);
+  const open = reduce(start("en"), { type: "settings click" }).state;
   expect(items(reduce(open, { type: "menu click", item: "advanced" }).state)).toEqual([
     "back:advanced",
     "words",
@@ -287,9 +256,8 @@ test("items: none while the menu is closed; the rows of the main panel, with the
 });
 
 test("Up, Down, Home and End move the focus in the panel that shows; Up and Down wrap", () => {
-  const main = reduce(twoVoices(), { type: "settings click" }).state;
-  expect(reduce(main, key("ArrowDown", "captions")).effects).toEqual(focus("narrator"));
-  expect(reduce(main, key("ArrowDown", "narrator")).effects).toEqual(focus("speed"));
+  const main = reduce(start("en"), { type: "settings click" }).state;
+  expect(reduce(main, key("ArrowDown", "captions")).effects).toEqual(focus("speed"));
   expect(reduce(main, key("ArrowDown", "speed")).effects).toEqual(focus("advanced"));
   expect(reduce(main, key("ArrowDown", "advanced")).effects).toEqual(focus("info"));
   expect(reduce(main, key("ArrowDown", "info")).effects).toEqual(focus("captions"));
@@ -308,7 +276,7 @@ test("Up, Down, Home and End move the focus in the panel that shows; Up and Down
 });
 
 test("the Advanced row: Right and a click open its submenu on its first row; its rows open their submenus; Left and 'Back' go back one level, to the row", () => {
-  const main = reduce(twoVoices(), { type: "settings click" }).state;
+  const main = reduce(start("en"), { type: "settings click" }).state;
   const right = reduce(main, key("ArrowRight", "advanced"));
   expect(right.state.menu).toEqual({ open: true, panel: "advanced" });
   expect(right.effects).toEqual(focus("words"));
@@ -347,22 +315,18 @@ test("the Advanced row: Right and a click open its submenu on its first row; its
 
 test("each setting with no kept key is the video's value: the captions of the theme of the video, the speed 1", () => {
   const theme: VideoTheme = {
-    narrator: "phonon/maeve",
     captions: { on: false, size: "large", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
   };
-  const { state, effects } = after(start("en"), kept(VIDEO, VIDEO), { type: "video", name: "quiet", theme });
+  const { state, effects } = after(start("en"), kept(VIDEO), { type: "video", name: "quiet", theme });
   expect(effects).toEqual([[{ kind: "volume" }], []]);
   expect(setting(state, "captions")).toEqual({ on: false, size: "large" });
   expect(setting(state, "speed")).toBe(1);
-  expect(setting(state, "narrator")).toBe("phonon/maeve");
   // The next video gives its own value; the viewer's value holds for each video.
-  const next = reduce(state, { type: "video", name: "loud", theme: themeOf("aula/george") }).state;
+  const next = reduce(state, { type: "video", name: "loud", theme: THEME }).state;
   expect(setting(next, "captions")).toEqual({ on: true, size: "medium" });
   const picked = reduce(state, { type: "menu click", item: "size:small" }).state;
-  expect(
-    setting(reduce(picked, { type: "video", name: "loud", theme: themeOf("aula/george") }).state, "captions"),
-  ).toEqual({
+  expect(setting(reduce(picked, { type: "video", name: "loud", theme: THEME }).state, "captions")).toEqual({
     on: true,
     size: "small",
   });
@@ -370,13 +334,12 @@ test("each setting with no kept key is the video's value: the captions of the th
 
 test("'Auto: the video's value' of the Captions and the Speed submenus sets the video's value, and keeps it (its key goes)", () => {
   const theme: VideoTheme = {
-    narrator: "aula/george",
     captions: { on: false, size: "small", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
   };
   const state = after(
     start("en"),
-    kept(VIDEO, viewer(2)),
+    kept(viewer(2)),
     { type: "video", name: "quiet", theme },
     { type: "captions click" },
     { type: "settings click" },
@@ -396,7 +359,7 @@ test("'Auto: the video's value' of the Captions and the Speed submenus sets the 
 });
 
 test("the kept speed is the speed of the state, with no effect of its own", () => {
-  const read = reduce(start("en"), kept(VIDEO, viewer(1.75)));
+  const read = reduce(start("en"), kept(viewer(1.75)));
   expect(setting(read.state, "speed")).toBe(1.75);
   expect(read.effects).toEqual([{ kind: "volume" }]);
 });
@@ -415,7 +378,7 @@ test("the kept settings are the state, and the sound takes the kept volume: the 
   const { state, effects } = after(start("en"), {
     type: "kept",
     settings: {
-      narrator: viewer("phonon/hugh"),
+      narrator: VIDEO,
       captions: viewer({ on: false, size: "small" }),
       captionColors: VIDEO,
       captionWords: viewer(true),
@@ -430,21 +393,29 @@ test("the kept settings are the state, and the sound takes the kept volume: the 
   expect(setting(state, "volume")).toEqual({ level: 0.5, muted: false });
   expect(setting(state, "captions")).toEqual({ on: false, size: "small" });
   expect(setting(state, "captionWords")).toBe(true);
-  // The first build of the page uses this setting: it asks for no other voice.
-  expect(voiceChoice(state)).toEqual({ picked: "phonon/hugh" });
-  expect(state.settings.narrator).toEqual(viewer("phonon/hugh"));
-  expect(voiceChoice(after(start("en"), kept(VIDEO, VIDEO)).state)).toEqual({ picked: null });
 });
 
-test("the Narrator row shows on a page with a voice to pick: at the start, and after the kept settings", () => {
-  expect(rowShown(start("en"), "narrator")).toBe(true);
-  expect(rowShown(twoVoices(), "narrator")).toBe(true);
-  expect(items(reduce(twoVoices(), { type: "settings click" }).state)).toContain("narrator");
+test("the Narrator row shows only on a prebuilt page whose video has two or more voices: a page whose browser speaks has none", () => {
+  expect(rowShown(start("en"), "narrator")).toBe(false);
+  expect(rowShown(onMaeve(VIDEO), "narrator")).toBe(true);
+  const one = reduce(onMaeve(VIDEO), {
+    type: "offer narrators",
+    offered: { initial: "phonon/maeve", prebuilt: ["phonon/maeve"] },
+    narrator: VIDEO,
+  }).state;
+  expect(rowShown(one, "narrator")).toBe(false);
+  // A prebuilt page plays final sounds: it has no setting of the pauses and of the music.
+  expect(items(reduce(onMaeve(VIDEO), { type: "menu click", item: "advanced" }).state)).toEqual([
+    "back:advanced",
+    "words",
+    "colors",
+    "mode",
+  ]);
 });
 
 test("on a page of a host with the setting of the mode, the page has the mode of the host, and the menu has no Appearance row", () => {
   const cloud = after(
-    startOn("en", pageVoices("en"), "full", CATALOG, null, true),
+    startOn("en", "full", CATALOG, true),
     { type: "scheme", mode: "dark" },
     { type: "kept", settings: { ...start("en").settings, mode: viewer("light") } },
   ).state;
@@ -453,128 +424,46 @@ test("on a page of a host with the setting of the mode, the page has the mode of
   expect(rowShown(start("en"), "mode")).toBe(true);
 });
 
-/** The video two-columns of aula/george on the player `page`, with the voices aula/george and
- * phonon/zoey, and phonon/zoey picked. */
-const onZoey = (page: "full" | "lite"): UiState =>
-  after(startOn("en", ["aula/george", "phonon/zoey"], page, CATALOG, null, false), kept(viewer("phonon/zoey"), VIDEO), {
-    type: "video",
-    name: "two-columns",
-    theme: themeOf("aula/george"),
-  }).state;
-
-test("the narrator of the host starts the player and is 'Use initial' for every video; a kept voice wins; with none, the video's voice", () => {
-  const voices = ["phonon/zoey", "aula/george", "phonon/maeve"];
-  const prebuilt = ["phonon/zoey", "aula/george"];
-  const cloud = (narrator: Choice<string>, hostNarrator: string | null | undefined): UiState =>
-    after(
-      startOn("en", voices, "full", CATALOG, null, false),
-      kept(narrator, VIDEO),
-      ...(hostNarrator == null
-        ? []
-        : [{ type: "offer narrators" as const, initial: hostNarrator, prebuilt, narrator }]),
-      { type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") },
-    ).state;
-  const first = cloud(VIDEO, "phonon/zoey");
-  expect(first.videoValues.narrator).toBe("phonon/zoey");
-  expect(voiceChoice(first)).toEqual({ picked: "phonon/zoey" });
-  // "Use initial" changes at once: it is a prebuilt voice.
-  const used = after(cloud(viewer("aula/george"), "phonon/zoey"), { type: "voice click", picked: null });
-  expect(used.effects[0]).toContainEqual({ kind: "expect", voice: "phonon/zoey" });
-  expect(used.effects[0]).toContainEqual({
-    kind: "use voice",
-    choice: { picked: "phonon/zoey" },
-  });
-  expect(used.state.settings.narrator).toEqual(VIDEO);
-  // The kept voice of a viewer wins.
-  const george = cloud(viewer("aula/george"), "phonon/zoey");
-  expect(voiceChoice(george)).toEqual({ picked: "aula/george" });
-  // A Phonon voice that the browser speaks downloads its files first.
-  const live = after(cloud(VIDEO, null), { type: "voice click", picked: "phonon/maeve" });
-  expect(live.effects[0]).toContainEqual({ kind: "prepare", id: pickId(live.state), voice: "phonon/maeve" });
-  // With no narrator of the host, the voice is that of the video.
-  const none = cloud(VIDEO, null);
-  expect(voiceChoice(none)).toEqual({ picked: null });
-  expect(none.videoValues.narrator).toBe("phonon/maeve");
-});
-
 test("the player lite has a Narrator row, as the player full", () => {
-  const full = onZoey("full");
-  expect(rowShown(full, "narrator")).toBe(true);
-  const lite = onZoey("lite");
-  expect(voiceChoice(lite)).toEqual({ picked: "phonon/zoey" });
-  expect(rowShown(lite, "narrator")).toBe(true);
+  const lite = after(startOn("en", "lite", CATALOG, false), offerMaeve(viewer("phonon/zoey"))).state;
+  expect(prebuiltVoice(lite)).toBe("phonon/zoey");
   expect(items(reduce(lite, { type: "settings click" }).state)).toContain("narrator");
 });
 
-test("'Use initial' of a Phonon initial voice downloads it, then keeps the default setting", () => {
-  const picked = after(onMaeve(viewer("aula/george")), { type: "voice click", picked: null });
-  const id = pickId(picked.state);
-  expect(picked.effects[0]).toContainEqual({ kind: "prepare", id, voice: "phonon/maeve" });
-  const ready = reduce(picked.state, { type: "prepared", id });
-  expect(ready.state.settings.narrator).toEqual(VIDEO);
-  expect(ready.effects).toContainEqual(KEEP_NARRATOR);
-});
-
-test("Cancel during a pick stops it, and keeps the voice that played; its result then changes nothing", () => {
-  const picked = after(onMaeve(), { type: "voice click", picked: "phonon/hugh" });
-  const id = pickId(picked.state);
-  const cancelled = reduce(picked.state, { type: "cancel click" });
-  expect(cancelled.state.picking).toBeNull();
-  expect(voiceChoice(cancelled.state).picked).toBeNull();
-  expect(cancelled.effects).toEqual([{ kind: "cancel load" }, { kind: "expect", voice: null }]);
-  expect(reduce(cancelled.state, { type: "prepared", id }).state).toEqual(cancelled.state);
-});
-
-test("Cancel during the load of the initial voice plays the video with aula-voice, and keeps no setting", () => {
-  const { state, effects } = after(onMaeve(), { type: "cancel click" });
-  expect(voiceChoice(state).picked).toBe("aula/george");
-  expect(effects).toEqual([
-    [
-      { kind: "cancel load" },
-      { kind: "expect", voice: "aula/george" },
-      { kind: "use voice", choice: { picked: "aula/george" } },
-    ],
+test("a pick of a voice waits for it, is kept and plays; 'Use initial' is the initial voice of the video, and its key goes", () => {
+  const hugh = after(onMaeve(VIDEO), { type: "voice click", picked: "phonon/hugh" });
+  expect(hugh.effects).toEqual([
+    [{ kind: "expect", voice: "phonon/hugh" }, KEEP_NARRATOR, { kind: "use voice", voice: "phonon/hugh" }],
   ]);
-  // No `keep`: the stored setting stays "Use initial", so a reload is back on it.
-  expect(effects.flat().some((effect) => effect.kind === "keep")).toBe(false);
-});
-
-test("'Use aula-voice' under the indicator is the pick of aula-voice in the dialog", () => {
-  const use = reduce(onMaeve(viewer("phonon/hugh")), { type: "slow click" });
-  expect(use.effects).toEqual([
-    { kind: "expect", voice: "aula/george" },
-    KEEP_NARRATOR,
-    { kind: "use voice", choice: { picked: "aula/george" } },
+  expect(prebuiltVoice(hugh.state)).toBe("phonon/hugh");
+  const initial = after(hugh.state, { type: "voice click", picked: null });
+  expect(initial.effects).toEqual([
+    [{ kind: "expect", voice: "phonon/maeve" }, KEEP_NARRATOR, { kind: "use voice", voice: "phonon/maeve" }],
   ]);
-  expect(voiceChoice(use.state).picked).toBe("aula/george");
+  expect(initial.state.settings.narrator).toEqual(VIDEO);
 });
 
 test("a kept voice stays the voice of a video that starts with another voice (#2823)", () => {
-  const voices = after(start("en"), kept(viewer("aula/george"), VIDEO), {
-    type: "video",
-    name: "voice-phonon",
-    theme: themeOf("phonon/maeve"),
-  });
-  expect(voices.state.videoValues.narrator).toBe("phonon/maeve");
-  expect(voiceChoice(voices.state).picked).toBe("aula/george");
-  expect(voices.effects.flat()).toEqual([{ kind: "volume" }]);
+  const { state } = after(onMaeve(viewer("aula/george")), { type: "video", name: "intro", theme: THEME });
+  expect(state.videoValues.narrator).toBe("phonon/maeve");
+  expect(prebuiltVoice(state)).toBe("aula/george");
 });
 
-test("a video with no initial voice keeps the initial voice of the build", () => {
-  expect(after(onMaeve(), { type: "video", name: "x", theme: themeOf(null) }).state.videoValues.narrator).toBe(
+test("a video that the build has not loaded keeps the initial voice of the page", () => {
+  expect(after(onMaeve(VIDEO), { type: "video", name: "x", theme: null }).state.videoValues.narrator).toBe(
     "phonon/maeve",
   );
 });
 
 test("a toast hides at the end of its time; the end of an older toast changes nothing", () => {
-  const one = reduce(onMaeve(), { type: "lock failed" }).state;
+  const one = reduce(onMaeve(VIDEO), { type: "lock failed" }).state;
   const two = reduce(one, { type: "lock failed" }).state;
   expect(reduce(two, { type: "toast expired", id: one.toast?.id ?? -1 }).state.toast).toEqual(two.toast);
   expect(reduce(two, { type: "toast expired", id: two.toast?.id ?? -1 }).state.toast).toBeNull();
 });
 
 test("reduce does not change the state that it gets", () => {
-  const state = onMaeve();
+  const state = onMaeve(VIDEO);
   const copy = structuredClone(state);
   for (const event of [
     { type: "captions click" },
@@ -583,7 +472,6 @@ test("reduce does not change the state that it gets", () => {
     { type: "mute click" },
     { type: "volume", value: 0.2 },
     { type: "voice click", picked: "phonon/hugh" },
-    { type: "cancel click" },
   ] as const)
     reduce(state, event);
   expect(state).toEqual(copy);
@@ -749,11 +637,11 @@ test("the context menu opens at its point with the focus on Info, and closes wit
 });
 
 test("the Appearance row (#1214): Auto follows the browser's mode; a pick keeps the viewer's mode; the reset is Auto again, and its key goes", () => {
-  const { state } = after(start("en"), kept(VIDEO, VIDEO), { type: "scheme", mode: "dark" });
+  const { state } = after(start("en"), kept(VIDEO), { type: "scheme", mode: "dark" });
   expect(pageMode(state)).toBe("dark");
   expect(pageMode(reduce(state, { type: "scheme", mode: "light" }).state)).toBe("light");
   // A video keeps the browser's mode as the Auto of the mode.
-  const loaded = reduce(state, { type: "video", name: "v", theme: themeOf("aula/george") }).state;
+  const loaded = reduce(state, { type: "video", name: "v", theme: THEME }).state;
   expect(pageMode(loaded)).toBe("dark");
   const open = reduce(reduce(loaded, { type: "settings click" }).state, { type: "menu click", item: "mode" });
   expect(open.effects).toEqual(focus("mode:dark"));

@@ -26,7 +26,7 @@ import { createStore, type Readable } from "@tanstack/store";
 
 import type { Capabilities } from "@beff/diy";
 import { once, settled, type Either, type RunStorageCapability } from "aula-engine";
-import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import type { HttpCapability, LogCapability } from "aula-engine/capability";
 
 import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideRefs, type SlideRef } from "./slide-list.ts";
 import { getBuildClientMemoized } from "./build/page-build.ts";
@@ -37,7 +37,6 @@ import type {
   PageAssetsCapability,
   PageCapability,
   PageNarratorCapability,
-  SettingsCapability,
   ThreadCapability,
 } from "./capabilities.ts";
 import { getSideMemoized } from "./page-views.ts";
@@ -49,7 +48,6 @@ import { getSplashMemoized } from "./splash/splash.ts";
 
 /** What the slides use: the build of the videos and the render worker. */
 type SlidesCapabilities = Capabilities<
-  | ClockCapability
   | DocumentCapability
   | FilesCapability
   | HttpCapability
@@ -58,7 +56,6 @@ type SlidesCapabilities = Capabilities<
   | PageCapability
   | PageNarratorCapability
   | RunStorageCapability
-  | SettingsCapability
   | ThreadCapability
 >;
 

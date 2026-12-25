@@ -1,33 +1,25 @@
 // The pauses that the viewer hears (#1009): two paragraphs of two sentences each, spoken by
-// aula-voice and by one Phonon voice with the default pauses, each speech at its place in the
+// aula-voice with the default pauses, each speech at its place in the
 // engine's narration of the chapter (no music, no waits). The silences are measured in the audio: a 10 ms frame is sound when its RMS
 // level is above -40 dBFS. Between the paragraphs the pause is 2.0 s, and between the sentences of
-// a paragraph 1.0 s, within 20 ms (one frame of the scan at each end) for each voice.
+// a paragraph 1.0 s, within 20 ms (one frame of the scan at each end).
 //
 // It gets the models as the CLI does (assets.ts: the asset cache, downloaded on first use). It
 // runs the models. `pnpm test` runs it with the narration tests.
 
-import * as fs from "node:fs/promises";
-import { createRequire } from "node:module";
 import path from "node:path";
 
 import { Lazy, narrationScript, stackFrames } from "aula-engine";
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
-import * as runtime from "phonon-tts/raw";
-import { beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 
-import { narrateScript, voiceNarrator } from "aula-voice";
-import { PHONON_TEST_VOICE, sharedStorage, voiceBag } from "../assets.ts";
+import { narrateScript, liveNarrator } from "aula-voice";
+import { sharedStorage, voiceBag } from "../assets.ts";
 import { lazy, resolvedVideo, spokenSamples } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
 const tested = await pageEngine();
-
-beforeAll(async () => {
-  const wasm = createRequire(import.meta.url).resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm");
-  await runtime.default({ module_or_path: await fs.readFile(wasm) });
-});
 
 /** The silences between sounds of `samples` at `rate`, in seconds, of `shortest` or more: each run
  * of 10 ms frames at or below -40 dBFS RMS between two frames above it. */
@@ -87,32 +79,28 @@ async function paragraphs() {
   return (narrationScript(tested, project, [read.value])[1] ?? []).slice(1);
 }
 
-test.each(["aula/george", PHONON_TEST_VOICE] as const)(
-  "%s: the pauses that the viewer hears are the set pauses",
-  { timeout: 600_000 },
-  async (voice) => {
-    await using _run = await videoRun(await pageEngine());
-    await using _lazies = Lazy.scope();
-    const cues = await paragraphs();
-    expect(cues.map((cue) => [cue.sentences.length, cue.sentencePause])).toEqual([
-      [2, 1],
-      [2, 1],
-    ]);
-    expect(cues[0]?.pause).toBe(2);
-    const narrator = voiceNarrator(voiceBag(sharedStorage), voice, "en");
-    const chapters = await narrateScript(
-      tested,
-      (sentence) => narrator.speak(sentence),
-      [cues],
-      () => undefined,
-    );
-    const [chapter] = chapters;
-    if (!chapter) throw new Error("no chapter");
-    const samples = spokenSamples(chapter);
-    const { sampleRate } = chapter.narration;
-    const heard = silences(samples, sampleRate, 0.6);
-    console.log(`pauses: ${voice} hears ${heard.map((s) => s.toFixed(2)).join(", ")} s`);
-    expect(heard).toHaveLength(3);
-    for (const [i, set] of [1, 2, 1].entries()) expect(Math.abs((heard[i] ?? 0) - set)).toBeLessThanOrEqual(0.02);
-  },
-);
+test("the pauses that the viewer hears are the set pauses", { timeout: 600_000 }, async () => {
+  await using _run = await videoRun(await pageEngine());
+  await using _lazies = Lazy.scope();
+  const cues = await paragraphs();
+  expect(cues.map((cue) => [cue.sentences.length, cue.sentencePause])).toEqual([
+    [2, 1],
+    [2, 1],
+  ]);
+  expect(cues[0]?.pause).toBe(2);
+  const narrator = liveNarrator(voiceBag(sharedStorage), "en");
+  const chapters = await narrateScript(
+    tested,
+    (sentence) => narrator.speak(sentence),
+    [cues],
+    () => undefined,
+  );
+  const [chapter] = chapters;
+  if (!chapter) throw new Error("no chapter");
+  const samples = spokenSamples(chapter);
+  const { sampleRate } = chapter.narration;
+  const heard = silences(samples, sampleRate, 0.6);
+  console.log(`pauses: the viewer hears ${heard.map((s) => s.toFixed(2)).join(", ")} s`);
+  expect(heard).toHaveLength(3);
+  for (const [i, set] of [1, 2, 1].entries()) expect(Math.abs((heard[i] ?? 0) - set)).toBeLessThanOrEqual(0.02);
+});

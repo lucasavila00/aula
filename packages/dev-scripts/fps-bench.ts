@@ -31,7 +31,7 @@ const WINDOW = 6;
 const DISPLAY_MS = 1000 / 60;
 
 const since = (start: number): number => (performance.now() - start) / 1000;
-/** Serves the files of `folder` on a free port of 127.0.0.1, cross-origin isolated (`await using`
+/** Serves the files of `folder` on a free port of 127.0.0.1 (`await using`
  * stops the server). */
 async function serve(folder: string): Promise<{ url: string } & AsyncDisposable> {
   const types: Record<string, string> = {
@@ -51,13 +51,7 @@ async function serve(folder: string): Promise<{ url: string } & AsyncDisposable>
       return;
     }
     void fs.readFile(file).then((body) => {
-      // The isolation headers: the page is cross-origin isolated at once and does not
-      // load again through the service worker.
-      response.writeHead(200, {
-        "content-type": types[path.extname(file)] ?? "application/octet-stream",
-        "cross-origin-opener-policy": "same-origin",
-        "cross-origin-embedder-policy": "require-corp",
-      });
+      response.writeHead(200, { "content-type": types[path.extname(file)] ?? "application/octet-stream" });
       response.end(body);
     });
   });

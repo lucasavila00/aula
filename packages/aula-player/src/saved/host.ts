@@ -19,7 +19,6 @@ import {
 import type { ClockCapability, HttpCapability } from "aula-engine/capability";
 import type { ChapterTimes, PrebuiltSite, PrebuiltVideo, VideoTimes } from "aula-engine/contract";
 import type { BuildState, BuiltChapter, Place, PlayedVideo } from "aula-project";
-import { effectiveVoice, type VoiceChoice } from "aula-voice";
 
 import type { FromBuild, ToBuild } from "../build/protocol.ts";
 import { statePost } from "../build/state-post.ts";
@@ -78,17 +77,17 @@ interface Open {
   shown: Map<number, BuiltChapter>;
 }
 
-/** The saved videos of `site`, with the player's setting of the voice `voices` at the start: `post` posts a message to
+/** The saved videos of `site`: `post` posts a message to
  * the page, and `sendSlides` sends the scenes of a slide straight to the render task. Give it each message of the page. */
 export function savedHost(
   capabilities: Capabilities<SavedIo>,
   site: PrebuiltSite,
   post: (message: FromBuild, transfer: Transferable[]) => void,
   sendSlides: (message: SlideChapterBytes, transfer: Transferable[]) => void,
-  voices: VoiceChoice,
 ): (message: ToBuild) => void {
   const states = statePost(post);
-  let choice = voices;
+  /** The voice that the viewer picked: null for the initial narrator. */
+  let picked: string | null | undefined = null;
   let rate: number | null | undefined = null;
   let speed = 1;
   let place: Place = { chapter: 0, seconds: 0 };
@@ -103,7 +102,7 @@ export function savedHost(
   const videoOf = (name: string): PrebuiltVideo =>
     (Object.hasOwn(site.videos, name) ? site.videos[name] : null) ??
     fault(`the page has no saved video ${name}`, "build the site again");
-  const voiceOf = (video: PrebuiltVideo): string => effectiveVoice(video.narrator, choice);
+  const voiceOf = (video: PrebuiltVideo): string => picked ?? video.narrator;
   /** The times of the video `name` by the voice of the setting. */
   const timesOf = (name: string): Promise<VideoTimes> => {
     const video = videoOf(name);
@@ -277,8 +276,8 @@ export function savedHost(
         open?.loader.place(position(open.video));
         changed();
         return;
-      case "voices":
-        choice = message.voices;
+      case "voice":
+        picked = message.voice;
         place = message.place;
         void load();
         return;

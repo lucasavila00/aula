@@ -102,10 +102,9 @@ async function webChapters(
       clock: fakeClock(() => 0),
       voice: {
         speak: (sentence) => Promise.resolve(speak(sentence)),
-        workers: () => 1,
+        workers: 1,
       },
     }),
-    { picked: null },
     () => Promise.resolve(listedOf([local])),
     () => Promise.resolve({ _tag: "Right", right: stems }),
   );
@@ -151,7 +150,7 @@ async function exportedChapters(
     () => undefined,
   );
   const chapters = spoken.map((narrated, index) => {
-    const drawn = renderChapter(project, index, { voice: "aula/george", host: hosted, narration: narrated.narration });
+    const drawn = renderChapter(project, index, { host: hosted, narration: narrated.narration });
     if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
     return { scene: drawn.value.scene, timeline: drawn.value.timeline, speeches: narrated.speeches };
   });

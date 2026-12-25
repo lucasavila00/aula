@@ -7,7 +7,7 @@
 //   isolate of its own;
 // - `dist/src/types/`: what that check reads: the options (`tsconfig.json`), the declarations of the language
 //   (`lib/`) and those of the packages that aula gives to the videos (`node_modules/`);
-// - `dist/src/*.wasm`: esbuild and the Phonon runtime; `dist/src/generated/`: the engine and the G2P data;
+// - `dist/src/*.wasm`: esbuild; `dist/src/generated/`: the engine and the G2P data;
 // - `dist/web/site/`: the player, for the site;
 // - `package.json`: the version.
 //
@@ -67,10 +67,6 @@ export async function bundleBare(outfile: string): Promise<string[]> {
             if (instead != null) return { path: instead };
             return { path, external: true, sideEffects: false };
           });
-          // The Phonon runtime writes a line about its model with `console.log`: it goes to stderr.
-          build.onLoad({ filter: /phonon_tts\.js$/ }, ({ path }) => ({
-            contents: `const console = Object.create(globalThis.console, { log: { value: globalThis.console.error } });\n${readFileSync(path, "utf8")}`,
-          }));
         },
       },
     ],
@@ -155,8 +151,6 @@ async function writeBare(out: string): Promise<void> {
   const copy = (from: string, to: string): void => cpSync(from, join(out, to), { recursive: true });
   mkdirSync(join(src, "generated"), { recursive: true });
   copy(fileURLToPath(import.meta.resolve("esbuild-wasm/esbuild.wasm")), "dist/src/esbuild.wasm");
-  const phonon = "phonon_tts_simd_bg.wasm";
-  copy(fileURLToPath(import.meta.resolve(`phonon-tts/wasm/${phonon}`)), `dist/src/${phonon}`);
   for (const name of readdirSync(ENGINE)) {
     if (/\.(wasm|bin)$/.test(name)) copy(join(ENGINE, name), join("dist/src/generated", name));
   }

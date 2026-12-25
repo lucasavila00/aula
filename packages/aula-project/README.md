@@ -13,5 +13,5 @@ The player has one pool for each page ([ADR 02](../../docs/adr/02-worker-pool.md
 To add a task:
 
 1. Write it in a `*-task.ts` module: `export function name(capabilities: Capabilities<…>, arg: A): Promise<R>`. It takes at most `TaskCapabilities` and a structured-clone argument. It never imports the pool.
-2. Add the module to `TaskModules` (`packages/aula-player/src/pool/tasks.ts`) and to `pool-worker-main.ts`.
+2. Add the module to `TaskModules` (`packages/aula-player/src/pool/tasks.ts`) and to `pool-worker.ts`.
 3. Run it: `capabilities.pool.run(task, arg)`.

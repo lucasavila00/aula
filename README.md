@@ -27,15 +27,15 @@ For example Claude Code, Codex or Cursor on your computer, or Claude in a chat.
 
 ## Languages and licenses
 
-**English is free for any use, commercial too.** aula is MIT, and every English voice (`aula/george` and the 25 Phonon 31M voices) is Apache-2.0. A video in English has no limit.
+**A video is free for any use, commercial too.** aula is MIT, and its voices are Apache-2.0. aula has one voice for each language, which speaks in the browser and on your computer.
 
-**Brazilian Portuguese and Spanish:** the aula voices (`aula/dora-pt` and `aula/dora-es`) are Apache-2.0, with no limit. The Phonon 40M voices (12 for Portuguese, 25 for Spanish) are CC BY-NC 4.0: a video narrated with one of them may not be used commercially, and aula shows this notice on every frame of it: "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use."
+| Language             | Voice of aula  |
+| -------------------- | -------------- |
+| English              | `aula/george`  |
+| Brazilian Portuguese | `aula/dora-pt` |
+| Spanish              | `aula/dora-es` |
 
-| Language             | aula voice (`aula/<name>`)    | Phonon voices                               |
-| -------------------- | ----------------------------- | ------------------------------------------- |
-| English              | `aula/george`, Apache-2.0, free for any use | Phonon 31M, Apache-2.0, free for any use |
-| Brazilian Portuguese | `aula/dora-pt`, Apache-2.0, free for any use | Phonon 40M, CC BY-NC 4.0, non-commercial |
-| Spanish | `aula/dora-es`, Apache-2.0, free for any use | Phonon 40M, CC BY-NC 4.0, non-commercial |
+An [aula-cloud](docs/cloud/install.md) install in English also has the 25 voices of its speech server.
 
 ## For agents
 

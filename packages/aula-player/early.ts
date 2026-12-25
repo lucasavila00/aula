@@ -1,5 +1,5 @@
-// The request for aula-voice's weight file. The build writes this classic script into the
-// `<head>` of `index.html` (vite.ts), and `player_page` of aula-site removes it from a prebuilt page. The script is the one place that starts the 34 MB download
+// The request for the weight file of the live voice. The build writes this classic script into the
+// `<head>` of `index.html` (vite.ts), and `player_page` of aula-site removes it from a prebuilt page. The script is the one place that starts the download
 // (`startVoiceRequest`, src/narrator/voice-request.ts, a lazy of the page's `Lazy.scope`). On a
 // page that plays a video (`VIDEO_PAGE_MARK`, which `aula build` writes), it starts at the first
 // byte of the HTML: in parallel with the 3 MB entry script and the engine, not after them.
@@ -20,16 +20,12 @@ import { ASSET_CACHE } from "./src/asset-cache.ts";
 import type { VoiceRequestConfig } from "./src/narrator/voice-request.ts";
 
 /** The script for the head: voice-request.ts, bundled with esbuild into one classic script that
- * runs `startVoiceRequest` on `window`, with the file name of the service worker of isolation at the
- * site root (`isolationWorker`) and the message of a page that is not cross-origin
- * isolated in each language (`isolationError`, by tag). */
-export function voiceScript(isolationWorker: string, isolationError: Record<string, string>): string {
+ * runs `startVoiceRequest` on `window`. */
+export function voiceScript(): string {
   const config: VoiceRequestConfig = {
     pageDataId: PAGE_DATA_ID,
     cache: ASSET_CACHE,
     videoMark: VIDEO_PAGE_MARK,
-    isolationWorker,
-    isolationError,
   };
   return headScript(
     `import { startVoiceRequest } from "./src/narrator/voice-request.ts";\nstartVoiceRequest(window, ${JSON.stringify(config)});\n`,

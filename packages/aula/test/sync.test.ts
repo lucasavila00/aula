@@ -79,7 +79,7 @@ async function draw(timeline: () => TimelineItem[]) {
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
   const narration = narrate(narrationScript(tested, project, [read.value])[1] ?? []);
-  return { project, narration, run: renderChapter(project, 1, { voice: "aula/george", narration }), moves };
+  return { project, narration, run: renderChapter(project, 1, { narration }), moves };
 }
 
 /** Whether a segment of this kind is an animation. */

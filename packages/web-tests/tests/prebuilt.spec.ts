@@ -8,16 +8,13 @@ import type { VideoTimes } from "aula-engine/contract";
 import { SPINNER_DELAY_MS } from "../../aula-player/src/splash/skeleton.ts";
 import { press, twiceSpeed } from "../controls.ts";
 import { FIRST_LOAD, FULL_PLAYER, playerChunk, PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
-import { partOf, plainHeaders, sendFile, siteServer } from "../site-server.ts";
+import { partOf, sendFile, siteServer } from "../site-server.ts";
 import { PREBUILT_SITE } from "../sites.ts";
 import { test } from "../test.ts";
 
 // A site of `aula build --prebuilt` (sites.ts): the page plays the scene and the final sound of each chapter, which the build
 // saved. The browser draws nothing, speaks nothing and mixes nothing. The video has music. Its title and its lexicon have readings in words,
 // which the build of the site read.
-
-// The server has no special headers, and a page may use a service worker: the page needs none.
-test.use({ serviceWorkers: "allow" });
 
 /** Each file that the page downloads until the end of the video, but the saved files. A name has no hash, and the page
  * itself has the empty name. */
@@ -52,22 +49,18 @@ test("the page plays the saved scenes and sounds of the site, with no engine, no
   let loads = 0;
   page.on("domcontentloaded", () => (loads += 1));
   const audio = Promise.withResolvers<undefined>();
-  await using server = await siteServer(
-    PREBUILT_SITE,
-    (path, response, request) => {
-      asked.push(path.slice(1));
-      const file = path.replace("/aula-mix/", "");
-      if (!sounds.includes(file)) return false;
-      const part = partOf(request, join(folder, file));
-      if (part == null || part.bytes.length > 480_000) throw new Error(`no range of 10 seconds: ${file}`);
-      heard.get(file)?.set(part.bytes, part.first);
-      void audio.promise.then(() => {
-        sendFile(response, join(folder, file), plainHeaders);
-      });
-      return true;
-    },
-    plainHeaders,
-  );
+  await using server = await siteServer(PREBUILT_SITE, (path, response, request) => {
+    asked.push(path.slice(1));
+    const file = path.replace("/aula-mix/", "");
+    if (!sounds.includes(file)) return false;
+    const part = partOf(request, join(folder, file));
+    if (part == null || part.bytes.length > 480_000) throw new Error(`no range of 10 seconds: ${file}`);
+    heard.get(file)?.set(part.bytes, part.first);
+    void audio.promise.then(() => {
+      sendFile(response, join(folder, file));
+    });
+    return true;
+  });
   await page.goto(server.url);
   const main = page.locator("main");
   const seek = page.getByRole("slider", { name: "Seek" });
@@ -109,9 +102,7 @@ test("the page plays the saved scenes and sounds of the site, with no engine, no
   // The page has each byte of the sounds: no sound is lost where a chapter ends. The change of the speed asked for nothing.
   for (const [sound, bytes] of heard) expect(Buffer.from(bytes).equals(readFileSync(join(folder, sound)))).toBe(true);
   expect(asked.length).toBe(requests);
-  // The page loads one time, is not isolated and downloads no other file: no code and no model of a voice, no stem.
-  expect(await page.evaluate(() => crossOriginIsolated)).toBe(false);
-  expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
+  // The page loads one time and downloads no other file: no code and no model of a voice, no stem.
   expect(loads).toBe(1);
   expect(failed).toEqual([]);
   const [saved, site] = [true, false].map((mixed) => asked.filter((path) => path.startsWith("aula-mix/") === mixed));
@@ -124,18 +115,14 @@ test("the page shows the skeleton of the video before the stylesheet and the sce
 }) => {
   const stylesheet = Promise.withResolvers<undefined>();
   const scenes = Promise.withResolvers<undefined>();
-  await using server = await siteServer(
-    PREBUILT_SITE,
-    (path, response) => {
-      const held = path.endsWith(".css") ? stylesheet : path.startsWith("/aula-mix/") ? scenes : null;
-      if (held == null) return false;
-      void held.promise.then(() => {
-        sendFile(response, join(PREBUILT_SITE, path), plainHeaders);
-      });
-      return true;
-    },
-    plainHeaders,
-  );
+  await using server = await siteServer(PREBUILT_SITE, (path, response) => {
+    const held = path.endsWith(".css") ? stylesheet : path.startsWith("/aula-mix/") ? scenes : null;
+    if (held == null) return false;
+    void held.promise.then(() => {
+      sendFile(response, join(PREBUILT_SITE, path));
+    });
+    return true;
+  });
   // The layout shifts of the skeleton, the player and the side column, as the browser reports them.
   await page.addInitScript(() => {
     const moved: string[] = [];
@@ -199,16 +186,12 @@ test("the page shows the skeleton of the video before the stylesheet and the sce
 test("a script of a prebuilt page that does not load: the page says it, with a button that loads it again", async ({
   page,
 }) => {
-  await using server = await siteServer(
-    PREBUILT_SITE,
-    (path, response) => {
-      if (!path.endsWith(".js")) return false;
-      response.writeHead(404);
-      response.end();
-      return true;
-    },
-    plainHeaders,
-  );
+  await using server = await siteServer(PREBUILT_SITE, (path, response) => {
+    if (!path.endsWith(".js")) return false;
+    response.writeHead(404);
+    response.end();
+    return true;
+  });
   await page.goto(server.url);
   await expect(page.getByRole("alert")).toHaveText("The app did not load.", { useInnerText: true });
   await expect(page.getByRole("button", { name: "Reload" })).toBeVisible();
@@ -224,23 +207,19 @@ test("the first picture waits for no file of React, and the files before it keep
   /** The answers that wait: the code of React and of the error screen. */
   const held: (() => void)[] = [];
   const later = withNoHash([playerChunk("site"), playerChunk("crash")]);
-  await using server = await siteServer(
-    PREBUILT_SITE,
-    (path, response) => {
-      const name = path.slice(1);
-      if (name.startsWith("aula-mix/")) return false;
-      const [plain = ""] = withNoHash([name]);
-      if (later.includes(plain)) {
-        held.push(() => {
-          sendFile(response, join(PREBUILT_SITE, name), plainHeaders);
-        });
-        return true;
-      }
-      asked.push(name);
-      return false;
-    },
-    plainHeaders,
-  );
+  await using server = await siteServer(PREBUILT_SITE, (path, response) => {
+    const name = path.slice(1);
+    if (name.startsWith("aula-mix/")) return false;
+    const [plain = ""] = withNoHash([name]);
+    if (later.includes(plain)) {
+      held.push(() => {
+        sendFile(response, join(PREBUILT_SITE, name));
+      });
+      return true;
+    }
+    asked.push(name);
+    return false;
+  });
   await page.goto(server.url);
   await expect(page.locator("#splash")).toHaveAttribute("data-state", "done", { timeout: 60_000 });
   await expect(page.locator("main .stage > canvas")).toBeVisible();
