@@ -213,29 +213,29 @@ export async function installImages(
   // The server makes the database again.
   psql("postgres", `DROP DATABASE IF EXISTS "${DATABASE}" WITH (FORCE)`);
   inService("s3", "sh", "-c", 'rm -rf "$0" && mkdir "$0"', `/data/${BUCKET}`);
-  const { buildsPerPersonPerHour, buildsAtOnce, tokensPerPersonPerHour, toolCallsPerPersonPerHour } = limits;
+  const { buildsPerPersonPerHour, buildsAtOnce, gitTokensPerPersonPerHour, mcpToolCallsPerPersonPerHour } = limits;
   const both = {
-    app: APP,
-    language: "en",
-    database: `postgres://aula@127.0.0.1:5432/${DATABASE}`,
-    s3: { endpoint: "http://127.0.0.1:7070", region: "us-east-1", bucket: BUCKET },
+    appUrl: APP,
+    videoLanguage: "en",
+    databaseUrl: `postgres://aula@127.0.0.1:5432/${DATABASE}`,
+    s3: { endpointUrl: "http://127.0.0.1:7070", region: "us-east-1", bucketName: BUCKET },
   };
   const bff = {
     ...both,
-    issuer,
-    clientId: CLIENT_ID,
-    gitBuild: GIT_BUILD,
-    limits: { tokensPerPersonPerHour, toolCallsPerPersonPerHour },
-    sources: fakes == null ? undefined : { cdn: fakes.host.url },
+    oidcIssuerUrl: issuer,
+    oidcClientId: CLIENT_ID,
+    gitBuildUrl: GIT_BUILD,
+    limits: { gitTokensPerPersonPerHour, mcpToolCallsPerPersonPerHour },
+    cdnUrl: fakes?.host.url,
   };
   const gitBuild = {
     ...both,
-    data: "/data",
+    dataFolder: "/data",
     repositoriesFolderName: "repositories",
-    builds: "/builds",
-    speech: fakes?.speech ?? "http://127.0.0.1:9",
+    buildsFolder: "/builds",
+    speechServerUrl: fakes?.speech ?? "http://127.0.0.1:9",
     limits: { buildsPerPersonPerHour, buildsAtOnce },
-    sources: fakes == null ? undefined : { npm: `${fakes.npm.url}/` },
+    npmRegistryUrl: fakes == null ? undefined : `${fakes.npm.url}/`,
   };
   const user = `${String(process.getuid?.())}:${String(process.getgid?.())}`;
   const secrets = {
@@ -635,16 +635,16 @@ export const CLIENT_SECRET = "the client secret of the tests";
 interface InstallLimits {
   readonly buildsPerPersonPerHour: number;
   readonly buildsAtOnce: number;
-  readonly tokensPerPersonPerHour: number;
-  readonly toolCallsPerPersonPerHour: number;
+  readonly gitTokensPerPersonPerHour: number;
+  readonly mcpToolCallsPerPersonPerHour: number;
 }
 
 /** The limits of an install of a test that builds nothing. */
 export const LOW_LIMITS: InstallLimits = {
   buildsPerPersonPerHour: 1,
   buildsAtOnce: 1,
-  tokensPerPersonPerHour: 1,
-  toolCallsPerPersonPerHour: 1,
+  gitTokensPerPersonPerHour: 1,
+  mcpToolCallsPerPersonPerHour: 1,
 };
 
 /** aula's asset cache (`AULA_CACHE`, or ~/.cache/aula/assets): CI keeps it between runs. */

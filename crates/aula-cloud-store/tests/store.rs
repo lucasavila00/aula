@@ -23,7 +23,10 @@ async fn a_database_with_the_tables_of_another_version_says_to_write_new_names()
         .unwrap();
     database.close().await;
     let error = open(&url, &password).await.unwrap_err().to_string();
-    assert!(error.contains("write a new name of a database in the setting `database`"), "{error}");
+    assert!(
+        error.contains("write a new name of a database in the setting `databaseUrl`"),
+        "{error}"
+    );
 }
 
 #[tokio::test]
@@ -46,7 +49,7 @@ async fn a_bucket_that_does_not_open_says_why() {
     let wrong = Key { secret: "wrong".to_owned(), ..key() };
     let refused = opened(place(&bucket.0), wrong).await.unwrap();
     assert!(refused.contains("HTTP 403") && !refused.contains("wrong"), "{refused}");
-    let nobody = Place { endpoint: Url::parse("http://127.0.0.1:1").unwrap(), ..place("none") };
+    let nobody = Place { endpoint_url: Url::parse("http://127.0.0.1:1").unwrap(), ..place("none") };
     let down = opened(nobody, key()).await.unwrap();
     assert!(down.contains("http://127.0.0.1:1") && down.contains("refused"), "{down}");
 }

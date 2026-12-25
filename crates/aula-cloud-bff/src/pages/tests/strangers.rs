@@ -144,8 +144,8 @@ pub struct Finance {
 impl Finance {
     pub async fn new() -> Self {
         let install = Install::with(|settings| {
-            settings.limits.tool_calls_per_person_per_hour = NonZeroU32::MAX;
-            settings.limits.tokens_per_person_per_hour = NonZeroU32::MAX;
+            settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+            settings.limits.git_tokens_per_person_per_hour = NonZeroU32::MAX;
         })
         .await;
         let project = install.finance().await;

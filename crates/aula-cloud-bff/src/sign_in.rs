@@ -92,7 +92,7 @@ impl Server {
         if let Some(down) = row.unknown {
             return self.unknown(down);
         }
-        let (issuer, secret) = (&self.settings.issuer, &self.settings.client_secret);
+        let (issuer, secret) = (&self.settings.oidc_issuer_url, &self.settings.client_secret);
         let upstream = sealed::open(secret, Use::Refresh, &row.subject, &row.upstream);
         let Some(upstream) = upstream.and_then(|token| String::from_utf8(token).ok()) else {
             // The client secret changed.
@@ -149,7 +149,7 @@ impl Server {
         if down {
             Ok(Renewed::Unavailable)
         } else {
-            Err(format!("{} refused a request of this app", self.settings.issuer).into())
+            Err(format!("{} refused a request of this app", self.settings.oidc_issuer_url).into())
         }
     }
 
@@ -200,14 +200,14 @@ impl Server {
         let Some(upstream) = tokens.refresh else {
             return Ok(Err(Refused(format!(
                 "{} gave no refresh token: turn on the refresh tokens of the client {}",
-                settings.issuer, settings.client_id
+                settings.oidc_issuer_url, settings.oidc_client_id
             ))));
         };
         let person = tokens.person;
         let Some(email) = person.email else {
             return Ok(Err(Refused(format!(
                 "{} gave no email for this person: give the person an email, and put the claim email in the ID token of the client {}",
-                settings.issuer, settings.client_id
+                settings.oidc_issuer_url, settings.oidc_client_id
             ))));
         };
         let secret = &settings.client_secret;
@@ -225,7 +225,7 @@ impl Server {
 
     /// What a person reads when the issuer is down.
     pub fn try_again(&self) -> impl fmt::Display {
-        format!("{} is down: try again", self.settings.issuer)
+        format!("{} is down: try again", self.settings.oidc_issuer_url)
     }
 }
 

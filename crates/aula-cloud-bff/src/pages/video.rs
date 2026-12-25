@@ -151,12 +151,12 @@ impl Server {
             sqlx::query!("SELECT video, key FROM video_keys WHERE project = $1", project.key());
         let rows = rows.fetch_all(&self.store.database).await?.into_iter();
         let paths = rows.map(|row| (row.video, WatchPath { key: row.key })).collect();
-        Ok(Links { app: self.settings.app.url.clone(), paths })
+        Ok(Links { app: self.settings.app_url.url.clone(), paths })
     }
 
     /// The link of the video `video` of the build of a commit.
     pub fn commit_link(&self, address: &Address, commit: &str, video: &str) -> String {
-        format!("{}{}", self.settings.app.url, commit_href(address, commit, video))
+        format!("{}{}", self.settings.app_url.url, commit_href(address, commit, video))
     }
 }
 
@@ -181,7 +181,7 @@ async fn page_of_stranger(
     let Opened { project, address, visibility, site, video } = opened;
     // The site is in the URL, so the player loads each file from one version.
     let file = KeyFilePath { key, site: site.clone(), path: format!("{}/", video.id) };
-    let frame = format!("{}{}", server.settings.app.url, WATCH_FILE.href(&file));
+    let frame = format!("{}{}", server.settings.app_url.url, WATCH_FILE.href(&file));
     let (mut playlist, mut next) = (None, None);
     if visibility == Visibility::PublicListed
         && let Some(site) = server.site(&site).await?
@@ -262,7 +262,7 @@ pub async fn video_page(
         commit: build.commit.clone(),
         video: video.clone(),
         title: known.title.clone(),
-        frame: format!("{}{}{start}", server.settings.app.url, SITE_FILE.href(&page)),
+        frame: format!("{}{}{start}", server.settings.app_url.url, SITE_FILE.href(&page)),
         playlist: playlist.map(|(playlist, _)| playlist),
         share,
         sentences: sentences_of(spoken),

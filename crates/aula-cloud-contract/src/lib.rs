@@ -775,7 +775,7 @@ data! {
         pub name: Option<&'static str>,
         #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional = nullable)]
-        pub address: Option<&'static str>,
+        pub address: Option<String>,
     }
     /// Why the server refused the text of a comment or of a thread.
     pub struct TextErrors {

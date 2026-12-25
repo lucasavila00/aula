@@ -90,7 +90,7 @@ async fn only_a_frontend_server_of_the_same_version_and_database_gets_an_answer(
     assert_ne!(asks(&git.token, OF_AULA).await.0, 409);
     assert_eq!(http.get(git.url.join("/health").unwrap()).send().await.unwrap().status(), 200);
 
-    let access = access(install.server.settings.access.database.clone(), &install._bucket.0);
+    let access = access(install.server.settings.access.database_url.clone(), &install._bucket.0);
     let next = web_app(install.folder.path(), "1.11.0");
     let next = Server::open(settings(access, git.url.clone()), next).await.unwrap();
     refused(&self::asks(&next, REFS, &[&install.token().await]).await, AGAIN);
@@ -104,7 +104,7 @@ async fn only_a_frontend_server_of_the_same_version_and_database_gets_an_answer(
 #[tokio::test(flavor = "multi_thread")]
 async fn with_no_git_build_server_what_needs_git_says_to_try_again() {
     let mut install = Install::with(|settings| {
-        settings.limits.tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
     })
     .await;
     install.agent().await;

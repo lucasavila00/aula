@@ -44,16 +44,18 @@ fn bad(message: &str) -> Reply {
 async fn project_errors(
     server: &Server,
     name: &str,
-    address: Option<&Address>,
+    address: &Result<Address, String>,
     of: Option<&ProjectId>,
 ) -> Result<ProjectErrors, Failure> {
     let address = match address {
-        None => Some("Type an address with 1 to 63 letters, digits and hyphens."),
-        Some(address) => match server.store.owner(address.as_str()).await? {
+        Err(refused) => Some(refused.clone()),
+        Ok(address) => match server.store.owner(address.as_str()).await? {
             None => None,
-            Some(Owner::Archived(_)) => Some("An archived project has this address. Change it."),
+            Some(Owner::Archived(_)) => {
+                Some("An archived project has this address. Change it.".to_owned())
+            }
             Some(Owner::Open(owner)) if Some(&owner.id) == of => None,
-            Some(Owner::Open(_)) => Some("Another project has this address. Change it."),
+            Some(Owner::Open(_)) => Some("Another project has this address. Change it.".to_owned()),
         },
     };
     Ok(ProjectErrors { name: name.is_empty().then_some("Type a name."), address })
@@ -66,7 +68,7 @@ fn text_refused(back: String, text: String) -> Reply {
 
 /// The path and the query of the page `back` of the app.
 fn page_of(app: &WebApp, back: &str) -> Result<String, Reply> {
-    let root = &app.server.settings.app.root;
+    let root = &app.server.settings.app_url.root;
     let page = root.join(back).ok().filter(|page| page.origin() == root.origin());
     // A path of no page can be `//other.test/`, which a browser reads as another site.
     let page = page.filter(|page| is_page(page.path()));
@@ -91,12 +93,12 @@ pub async fn create(
     body: CreateProject,
 ) -> Result<Reply, Reply> {
     let (name, address) = (clean_name(&body.name), Address::parse(&body.address));
-    if let (false, Some(address)) = (name.is_empty(), &address)
+    if let (false, Ok(address)) = (name.is_empty(), &address)
         && app.server.create_project(address, &name, Actor::web(&view.person.id)).await?
     {
         return Ok(redirect(project_href(address)));
     }
-    let errors = project_errors(&app.server, &name, address.as_ref(), None).await?;
+    let errors = project_errors(&app.server, &name, &address, None).await?;
     Ok(page_again(home(), &errors))
 }
 
@@ -110,14 +112,14 @@ pub async fn rename(
     let project = view.unarchived(&body.address).await?;
     let back = page_of(&app, &body.back)?;
     let (name, address) = (clean_name(&body.name), Address::parse(&body.new_address));
-    if let (false, Some(address)) = (name.is_empty(), &address)
+    if let (false, Ok(address)) = (name.is_empty(), &address)
         && app.server.rename_project(&project, &name, address, &view.person.id).await?
     {
         // A page of the project moves to its main address.
         return Ok(redirect(back));
     }
     let of = Some(&project.id);
-    let errors = project_errors(&app.server, &name, address.as_ref(), of).await?;
+    let errors = project_errors(&app.server, &name, &address, of).await?;
     Ok(page_again(back, &errors))
 }
 
@@ -391,7 +393,7 @@ pub async fn show_projects(
         return Ok(redirect(home()));
     }
     let page = home_page(&app.server, listed, body.cursor.as_deref()).await?;
-    let home = Request { url: app.server.settings.app.root.clone(), ..request };
+    let home = Request { url: app.server.settings.app_url.root.clone(), ..request };
     Ok(page_here(&home, &page, HeaderMap::new()))
 }
 

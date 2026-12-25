@@ -49,20 +49,17 @@ use crate::sign_in::Person;
 use crate::threads::Write;
 use crate::{builds, card, limits};
 
-const ADDRESS_RULE: &str =
-    "An address has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
-
 pub type Service = StreamableHttpService<Tools, NeverSessionManager>;
 
 /// The MCP server.
 pub fn service(server: Arc<Server>) -> Service {
-    let app = &server.settings.app.root;
+    let app = &server.settings.app_url.root;
     // `rmcp` lets an origin with no port match each port.
     let port = app.port_or_known_default().unwrap_or_default();
     let config = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
         .with_max_request_body_bytes(MCP.most())
-        .with_allowed_hosts([server.settings.app.host.clone()])
+        .with_allowed_hosts([server.settings.app_url.host.clone()])
         // A page of another site cannot call the tools: the MCP specification asks for this check.
         .with_allowed_origins([format!(
             "{}://{}:{port}",
@@ -96,7 +93,7 @@ struct NoInput {}
 
 #[derive(Deserialize, JsonSchema)]
 struct RemoteInput {
-    /// The address of the project, as list gives it, or a new address.
+    /// The address of the project, as list gives it, or a new address: lowercase letters, digits, - and _.
     address: String,
     /// The name that people read, for a new project only, for example Finance course. With no name, the name is the address.
     name: Option<String>,
@@ -223,8 +220,8 @@ impl ServerHandler for Tools {
         let settings = &self.server.settings;
         let instructions = include_str!("mcp/instructions.txt")
             .trim_end()
-            .replace("{app}", &settings.app.url)
-            .replace("{language}", &settings.language);
+            .replace("{app}", &settings.app_url.url)
+            .replace("{language}", &settings.video_language);
         ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_resources().build())
             .with_server_info(Implementation::new("aula-cloud", "1.0.0"))
             .with_instructions(instructions)
@@ -285,7 +282,7 @@ impl ServerHandler for Tools {
         }
         let Server { web_app, settings, .. } = &*self.server;
         // A card loads the player and the video from the app only.
-        let app = [&settings.app.url];
+        let app = [&settings.app_url.url];
         let csp = json!({ "resourceDomains": app, "connectDomains": app });
         let view = ResourceContents::text(&web_app.card, CARD_URI)
             .with_mime_type(CARD_TYPE)
@@ -424,7 +421,7 @@ impl Tools {
             description: &'a str,
             languages: [&'a str; 1],
         }
-        let language = &*self.server.settings.language;
+        let language = &*self.server.settings.video_language;
         let voices = catalog::cloud_voices(language).map(|voice| Offered {
             id: voice.id,
             name: voice.name,
@@ -908,8 +905,9 @@ impl Tools {
     /// push a folder that has the source. The first call makes the project.
     async fn remote(&self, person: &Person, input: RemoteInput) -> Answer {
         let server = &self.server;
-        let Some(address) = Address::parse(&input.address) else {
-            return Ok(Err(ADDRESS_RULE.to_owned()));
+        let address = match Address::parse(&input.address) {
+            Ok(address) => address,
+            Err(refused) => return Ok(Err(refused)),
         };
         let name = input.name.as_deref().map(clean_name);
         if name.as_ref().is_some_and(String::is_empty) {
@@ -936,7 +934,7 @@ impl Tools {
             )));
         }
         let token = server.git_token(&project, person.sign_in).await?;
-        let app = &server.settings.app.url;
+        let app = &server.settings.app_url.url;
         let url = remote(app, &project.address);
         let empty = server.drafts(&project.id).await?.is_empty();
         let git = GIT.href(&FilePath { path: String::new() });

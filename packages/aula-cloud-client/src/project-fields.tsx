@@ -8,13 +8,14 @@ import { cloudApp } from "./app.ts";
 export const addressStart = (app: string): string =>
   `${new URL(app).host}${cloudApp.href({ to: "/projects/{address}", params: { address: "" } })}`;
 
-/** The address while a person types it: letters and digits with no accent, `_`, and `-` for each other
- * text. */
+/** The address while a person types it: lowercase letters and digits with no accent, `_`, and `-` for each
+ * other text. The server has the rule of an address. */
 export const typedAddress = (text: string): string =>
   text
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
-    .replace(/[^A-Za-z0-9_-]+/g, "-")
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, "-")
     .replace(/^[-_]+/, "")
     .slice(0, 63);
 

@@ -102,7 +102,7 @@ impl Asked {
         if !self.state.is_empty() {
             query.append_pair("state", &self.state);
         }
-        query.append_pair("iss", &server.settings.app.url);
+        query.append_pair("iss", &server.settings.app_url.url);
         drop(query);
         url.into()
     }
@@ -282,7 +282,7 @@ async fn signed_in(
     }
     let code = parameter(query, "code").filter(|_| parameter(query, "error").is_none());
     let Some(code) = code else {
-        let reason = format!("the sign-in at {} failed", settings.issuer);
+        let reason = format!("the sign-in at {} failed", settings.oidc_issuer_url);
         let failed = [("error", "access_denied"), ("error_description", &*reason)];
         return Ok(goes(&asked.back(server, &failed), [step_cookie(&key, "", 0)?])?);
     };

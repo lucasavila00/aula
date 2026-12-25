@@ -102,7 +102,7 @@ pub async fn watch(
         return Err(format!("the site {id} has no video {}", linked.at.video).into());
     };
     let player = players::pages(&server.store.bucket, &video.aula).await?.lite;
-    let origin = &server.settings.app.url;
+    let origin = &server.settings.app_url.url;
     let player = PLAYER_FILE.href(&PlayerPath { version: video.aula.clone(), path: player });
     let player = format!("{origin}{player}");
     let (site, page) = (card_url(server, person.sign_in, &id, "")?, video.page.clone());
@@ -174,7 +174,7 @@ pub async fn linked(
     person: &Person,
     link: &str,
 ) -> sqlx::Result<Result<VideoAt, String>> {
-    let app = &server.settings.app;
+    let app = &server.settings.app_url;
     let url = Url::parse(link).ok().filter(|url| {
         let more = [url.query(), url.fragment()];
         url.origin() == app.root.origin() && more.into_iter().flatten().all(str::is_empty)

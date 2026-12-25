@@ -402,7 +402,7 @@ test("an MCP client can refresh its sign-in after the server restarts", async ()
     () => ({ client: CLIENT_ID, refresh: "issuer-refresh" }),
     () => down,
   );
-  const limits = { ...LOW_LIMITS, toolCallsPerPersonPerHour: 2 };
+  const limits = { ...LOW_LIMITS, mcpToolCallsPerPersonPerHour: 2 };
   const installed = await installImages(temp.path, issuer.url, limits, null);
   const signIn = async () => {
     await using _stopped = await installed.start();
@@ -441,7 +441,7 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   let refresh: string | null | undefined = "the refresh token of the issuer";
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-oauth-"));
   await using issuer = await plainIssuer(() => ({ client: CLIENT_ID, status, refresh }));
-  const limits = { ...LOW_LIMITS, toolCallsPerPersonPerHour: 1000 };
+  const limits = { ...LOW_LIMITS, mcpToolCallsPerPersonPerHour: 1000 };
   const installed = await installImages(temp.path, issuer.url, limits, null);
   await using _stopped = await installed.start();
 
@@ -665,7 +665,7 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
     await hold?.();
     return { client: CLIENT_ID, refresh };
   });
-  const limits = { ...LOW_LIMITS, toolCallsPerPersonPerHour: 1000 };
+  const limits = { ...LOW_LIMITS, mcpToolCallsPerPersonPerHour: 1000 };
   const installed = await installImages(temp.path, issuer.url, limits, null);
   const { state } = installed;
   const ended = { status: 400, error: "invalid_grant" };

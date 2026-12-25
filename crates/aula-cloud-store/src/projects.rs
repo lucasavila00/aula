@@ -65,15 +65,24 @@ impl<'r> Decode<'r, Postgres> for ProjectId {
     }
 }
 
-/// An address of a project: 1 to 63 letters, digits, `-` and `_`. The first is a letter or a digit.
+/// An address of a project: 1 to 63 lowercase letters, digits, `-` and `_`. The first is a letter or a digit.
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::Type)]
 #[sqlx(transparent)]
 pub struct Address(String);
 
 impl Address {
-    /// The address, or `None` when `text` cannot be one.
-    pub fn parse(text: &str) -> Option<Self> {
-        is_name(text).then(|| Self(text.to_owned()))
+    /// The address, or why `text` cannot be one: a sentence for a person or an agent. When only its capitals are
+    /// wrong, the sentence has the correct address.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let rule = "an address has 1 to 63 lowercase letters, digits, - and _, and starts with a letter or a digit";
+        let lower = text.to_ascii_lowercase();
+        if !is_name(text) {
+            Err(format!("The address is not correct: {rule}."))
+        } else if lower != text {
+            Err(format!("Use the address {lower}: {rule}."))
+        } else {
+            Ok(Self(lower))
+        }
     }
 
     /// The address as text.
