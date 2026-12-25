@@ -67,23 +67,23 @@ exit 1
 ## held-picture
 Metaphor: a square
 Camera: off
-Held picture (11.3 s, starts at 2.8 s)  held-picture/held.ts
+Held picture (10.8 s, starts at 2.9 s)  held-picture/held.ts
               5:12 warning[test-clock]: the chapter speaks 22 words
-    9    2.3s paragraph
-              warning[test-clock]: 20 words in 9 s, word times true, says at 2.5 7.3 11.3
+    9    2.4s paragraph
+              warning[test-clock]: 20 words in 8 s, word times true, says at 2.5 7.0 10.7
    12    2.5s   say  Node.js reads 1,024 GPU rows.
    13    2.5s   show a square fades in (25%)
-              warning[test-clock]: the move runs 1.2 s, 1.0 s in Manim
-   16    7.3s   say  Node.js reads 1,024 GPU rows.
+              warning[test-clock]: the move runs 1.1 s, 1.0 s in Manim
+   16    7.0s   say  Node.js reads 1,024 GPU rows.
 
-Pace: 117 words a minute (22 words in 11.3 s of narration)
-  Longest paragraph: 20 words, 8.9 s  held-picture/held.ts:9
-  Silence: 13% (1.4 s)
+Pace: 123 words a minute (22 words in 10.7 s of narration)
+  Longest paragraph: 20 words, 8.4 s  held-picture/held.ts:9
+  Silence: 14% (1.4 s)
   Longest silence: 1.3 s at 1.2 s  held-picture/held.ts:5
-  Longest still picture: 8.8 s at 2.5 s  held-picture/held.ts:13
+  Longest still picture: 8.2 s at 2.5 s  held-picture/held.ts:13
   Mean shot length: none
   Waits: 0 (0.0 s)
 
-Length: 14.1 s (title card 2.8 s)
+Length: 13.6 s (title card 2.9 s)
 held-picture: 0 errors, 3 warnings, 0 open moves, 0 notes
 exit 0

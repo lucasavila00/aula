@@ -1,5 +1,5 @@
-//! The network that samples the pitch, the voicing and the energy of a call (aula-voice's `flow.py`, the
-//! setting `prosody` "flow"). It goes from noise to one contour (flow matching) in [`STEPS`] steps of
+//! The network that samples the pitch, the voicing and the energy of a call (the setting `prosody` "flow"), or the
+//! lengths of its tokens (the setting `durations` "flow"): aula-voice's `flow.py`. It goes from noise to one contour (flow matching) in [`STEPS`] steps of
 //! DPM-Solver++ (2M), where `prosody_head` gives the average of the ways to say a text.
 //!
 //! The noise is a function of the tokens only ([`text_key`]), so the same tokens give the same audio on every
@@ -17,8 +17,6 @@ const HEAD_WIDTH: usize = WIDTH / HEADS;
 const INNER: usize = 384;
 const KERNEL: usize = 7;
 const BLOCKS: usize = 4;
-/// Log F0, voicing and energy.
-const CURVES: usize = 3;
 /// The cosines, and the sines, of the time.
 const WAVES: usize = FREQUENCIES.len();
 /// The scale and the shift of the input of the attention, then those of the feed-forward part.
@@ -26,7 +24,9 @@ const SCALES: usize = 4;
 const STEPS: usize = TIMES.len();
 /// The token at both ends of a call. It is not a part of the text.
 const PAD: u32 = 0;
-const FLOW_SEED: u32 = SEED.wrapping_add(2_000_003);
+/// The start number of the noise of the pitch, and that of the lengths.
+pub(crate) const FLOW_SEED: u32 = SEED.wrapping_add(2_000_003);
+pub(crate) const DURATION_SEED: u32 = SEED.wrapping_add(3_000_017);
 
 /// The time of the flow at each step, 0 to 1: `grid(8)` of `flow.py` in float32. The last time, 1, has no step.
 const TIMES: [u32; 8] = [
@@ -115,13 +115,13 @@ const AFTER: usize = BEFORE + BLOCKS * BLOCK;
 pub(crate) const TENSORS: usize = AFTER + 6;
 
 /// Calls `add` with the name and the shape of each tensor, in the order of [`Flow::sample`].
-pub(crate) fn tensors(prefix: &str, add: &mut dyn FnMut(String, &[usize])) {
+pub(crate) fn tensors(prefix: &str, curves: usize, add: &mut dyn FnMut(String, &[usize])) {
     let linear = |name: String, from: usize, to: usize, add: &mut dyn FnMut(String, &[usize])| {
         add(format!("{name}.weight"), &[from, to]);
         add(format!("{name}.bias"), &[to]);
     };
     linear(format!("{prefix}.states"), CHANNELS, WIDTH, add);
-    linear(format!("{prefix}.curves"), CURVES, WIDTH, add);
+    linear(format!("{prefix}.curves"), curves, WIDTH, add);
     linear(format!("{prefix}.time1"), 2 * WAVES, WIDTH, add);
     linear(format!("{prefix}.time2"), WIDTH, SCALES * WIDTH, add);
     for b in 0..BLOCKS {
@@ -137,22 +137,23 @@ pub(crate) fn tensors(prefix: &str, add: &mut dyn FnMut(String, &[usize])) {
     }
     add(format!("{prefix}.norm.weight"), &[WIDTH]);
     add(format!("{prefix}.norm.bias"), &[WIDTH]);
-    linear(format!("{prefix}.out"), WIDTH, CURVES, add);
-    add(format!("{prefix}.mean"), &[CURVES]);
-    add(format!("{prefix}.scale"), &[CURVES]);
+    linear(format!("{prefix}.out"), WIDTH, curves, add);
+    add(format!("{prefix}.mean"), &[curves]);
+    add(format!("{prefix}.scale"), &[curves]);
 }
 
-/// The number of a text: the sum of a hash of each place and its token. The pads do not count.
-fn text_key(ids: &[u32]) -> u32 {
+/// The number of a text: the sum of a hash of each place and its token, from the start number `seed`. The pads
+/// do not count.
+fn text_key(ids: &[u32], seed: u32) -> u32 {
     ids.iter().enumerate().filter(|&(_, &id)| id != PAD).fold(
-        FLOW_SEED.wrapping_add(hash32(0)),
+        seed.wrapping_add(hash32(0)),
         |key, (place, &id)| {
             key.wrapping_add(hash32((place as u32).wrapping_mul(1 << 16).wrapping_add(id)))
         },
     )
 }
 
-/// Normal numbers [frames, CURVES], by the formula of Box and Muller from two hashes each.
+/// Normal numbers, by the formula of Box and Muller from two hashes each.
 fn noise(key: u32, out: &mut [f32]) {
     let uniform = |n: u32| (hash32(key.wrapping_add(n)) as f64 + 0.5) / 4_294_967_296.0;
     for (i, value) in out.iter_mut().enumerate() {
@@ -166,7 +167,7 @@ fn noise(key: u32, out: &mut [f32]) {
 #[derive(Default)]
 pub(crate) struct FlowWork {
     rotary: Vec<f32>,
-    /// The states of the frames, in the channels of the network: the same for each step.
+    /// The states of the rows, in the channels of the network: the same for each step.
     states: Vec<f32>,
     x: Vec<f32>,
     h: Vec<f32>,
@@ -193,8 +194,12 @@ impl FlowWork {
     }
 }
 
-/// What the network computes from the time of each step only.
+/// A network: its numbers for each row, and what it computes from the time of each step only.
 pub(crate) struct Flow {
+    /// 3 for the pitch, the voicing and the energy, or 1 for the lengths.
+    curves: usize,
+    /// The start number of its noise.
+    seed: u32,
     /// For each step and each block: 1 + the scale and the shift of the attention, then the same for the
     /// feed-forward part [STEPS, BLOCKS, SCALES, WIDTH].
     scales: Vec<f32>,
@@ -204,7 +209,7 @@ pub(crate) struct Flow {
 
 impl Flow {
     /// From the tensors of the network, each linear weight packed.
-    pub fn new(w: &[Vec<f32>]) -> Flow {
+    pub fn new(w: &[Vec<f32>], seed: u32) -> Flow {
         let mut work = GemmScratch::new((SCALES * WIDTH).div_ceil(STRIP), WIDTH);
         let mut scales = Vec::with_capacity(STEPS * BLOCKS * SCALES * WIDTH);
         for bits in TIMES {
@@ -233,7 +238,13 @@ impl Flow {
                 }
             }
         }
-        Flow { scales, ones: vec![1.0; WIDTH], zeros: vec![0.0; WIDTH] }
+        Flow {
+            curves: w[AFTER + 4].len(),
+            seed,
+            scales,
+            ones: vec![1.0; WIDTH],
+            zeros: vec![0.0; WIDTH],
+        }
     }
 
     /// The floats it holds.
@@ -241,8 +252,8 @@ impl Flow {
         self.scales.len() + self.ones.len() + self.zeros.len()
     }
 
-    /// One contour of the text `ids` (`out` [rows, CURVES]), from the states of its frames [rows, CHANNELS], in
-    /// the units of `prosody_head`: a frame is voiced when its voicing is above 0. `w` are the tensors of
+    /// One contour of the text `ids` (`out` [rows, curves]), from the states of its rows [rows, CHANNELS], in
+    /// the units of the labels. `w` are the tensors of
     /// [`tensors`], each linear weight packed.
     pub fn sample(
         &self,
@@ -254,7 +265,8 @@ impl Flow {
         s: &mut FlowWork,
         work: &mut StackWork,
     ) {
-        noise(text_key(ids), out);
+        let curves = self.curves;
+        noise(text_key(ids, self.seed), out);
         let rotary = take(&mut s.rotary, rows * HEAD_WIDTH);
         rotary_table(rows, &INVERSE_FREQUENCIES, rotary);
         let from = take(&mut s.states, rows * WIDTH);
@@ -263,13 +275,13 @@ impl Flow {
         let h = take(&mut s.h, rows * WIDTH);
         let qkv = take(&mut s.qkv, rows * 3 * WIDTH);
         let inner = take(&mut s.inner, rows * INNER);
-        let end = take(&mut s.end, rows * CURVES);
-        let before = take(&mut s.before, rows * CURVES);
+        let end = take(&mut s.end, rows * curves);
+        let before = take(&mut s.before, rows * curves);
         for (step, [rest, gain, turn]) in
             MOVES.map(|m| m.map(f32::from_bits)).into_iter().enumerate()
         {
             x.copy_from_slice(from);
-            linear(out, rows, CURVES, &w[2], &w[3], WIDTH, x, true, &mut work.gemm);
+            linear(out, rows, curves, &w[2], &w[3], WIDTH, x, true, &mut work.gemm);
             for b in 0..BLOCKS {
                 let t = &w[BEFORE + b * BLOCK..BEFORE + (b + 1) * BLOCK];
                 let at = (step * BLOCKS + b) * SCALES * WIDTH;
@@ -293,7 +305,7 @@ impl Flow {
                 WIDTH,
                 &w[AFTER + 2],
                 &w[AFTER + 3],
-                CURVES,
+                curves,
                 end,
                 false,
                 &mut work.gemm,
@@ -305,12 +317,10 @@ impl Flow {
             }
         }
         let (mean, scale) = (&w[AFTER + 4], &w[AFTER + 5]);
-        for row in out.as_chunks_mut::<CURVES>().0 {
-            for c in 0..CURVES {
+        for row in out.chunks_exact_mut(curves) {
+            for c in 0..curves {
                 row[c] = row[c] * scale[c] + mean[c];
             }
-            // The network has 0 and 1 for the voicing: above 0.5 is voiced.
-            row[1] = 2.0 * row[1] - 1.0;
         }
     }
 
@@ -335,8 +345,8 @@ mod tests {
     /// aula-voice's `flow.text_key` and `flow.noise`: the bits of the first four frames.
     #[test]
     fn the_noise_of_a_text_is_that_of_aula_voice() {
-        assert_eq!(text_key(&[0, 50, 83, 156, 0]), 255_237_063);
-        let mut got = [0.0f32; 4 * CURVES];
+        assert_eq!(text_key(&[0, 50, 83, 156, 0], FLOW_SEED), 255_237_063);
+        let mut got = [0.0f32; 4 * 3];
         noise(255_237_063, &mut got);
         assert_eq!(
             got.map(f32::to_bits),

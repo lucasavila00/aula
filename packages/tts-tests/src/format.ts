@@ -42,9 +42,8 @@ function stack(prefix: string, layers: number): string[] {
 /** The tensor names of a layer. */
 const layer = (name: string) => [`${name}.weight`, `${name}.bias`];
 
-/** The tensor names of the network that samples the pitch (`prosody` "flow"). */
-function flow(): string[] {
-  const p = "model.prosody_flow";
+/** The tensor names of a network that samples (`prosody` or `durations` "flow"). */
+function flow(p: string): string[] {
   const blocks = [0, 1, 2, 3].flatMap((b) => [
     ...["attention.qkv", "attention.out", "depthwise", "expand", "project"].flatMap((name) =>
       layer(`${p}.blocks.${String(b)}.${name}`),
@@ -61,9 +60,9 @@ function flow(): string[] {
   ];
 }
 
-/** The names of the tensors of a weight file, in order (as aula_voice.engine_weights.order). `prosody` is that of the
+/** The names of the tensors of a weight file, in order (as aula_voice.engine_weights.order). `config` is the
  * `student_config`. */
-export function tensorNames(headBlocks: number, prosody: unknown): string[] {
+export function tensorNames(headBlocks: number, config: Readonly<Record<string, unknown>>): string[] {
   const d = "model.duration";
   const predictor = [
     `${d}.conv1.weight`,
@@ -82,7 +81,7 @@ export function tensorNames(headBlocks: number, prosody: unknown): string[] {
     "model.frame_position.weight",
     "model.frame_position.bias",
     ...stack("model.prosody_stack", 2),
-    ...(prosody === "flow" ? flow() : ["model.prosody_head.weight", "model.prosody_head.bias"]),
+    ...(config["prosody"] === "flow" ? flow("model.prosody_flow") : ["model.prosody_head.weight", "model.prosody_head.bias"]),
     "model.prosody_projection.weight",
     "model.prosody_projection.bias",
     ...stack("model.acoustic_stack", 5),
@@ -119,7 +118,7 @@ export function tensorNames(headBlocks: number, prosody: unknown): string[] {
     "model.tokens.weight",
     "model.voices.weight",
     ...stack("model.encoder", 4),
-    ...predictor,
+    ...(config["durations"] === "flow" ? flow("model.duration_flow") : predictor),
     ...frames,
     ...head,
     "vowel_tokens",

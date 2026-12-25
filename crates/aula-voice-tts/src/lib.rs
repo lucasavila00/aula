@@ -6,7 +6,7 @@
 //! plain safe Rust on one thread, with its own math, and it does no I/O.
 //!
 //! A model can take its pitch, its voicing and its energy from a network that starts from noise (`prosody` in the
-//! `student_config` of its config.json: `src/flow.rs`). The noise is a function of the tokens, so the same text
+//! `student_config` of its config.json: `src/flow.rs`), and the lengths of its tokens from another one (`durations`). The noise is a function of the tokens, so the same text
 //! still gives the same bytes.
 //!
 //! A model can have an equalizer (`eq` in the `student_config` of its config.json: `src/eq.rs`). `Engine::equalize`
