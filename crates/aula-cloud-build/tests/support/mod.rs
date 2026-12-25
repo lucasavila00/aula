@@ -8,9 +8,9 @@ use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use aula_cloud_build::{Commit, Event, Install, Limits, Report, Site, build};
+use aula_cloud_build::{Commit, Event, Install, Limits, Report, Site, Work, build};
 use axum::Router;
 use axum::extract::State;
 use axum::http::{Method, StatusCode, Uri};
@@ -266,8 +266,8 @@ impl Server {
         work: &str,
         happens: impl FnMut(Event<'_>) + Send,
     ) -> Report<Site> {
-        let work = self.at(work);
-        fs::create_dir(&work).unwrap();
+        let work = tempfile::Builder::new().prefix(work).rand_bytes(0).tempdir_in(&self.temp);
+        let work = Work::new(work.unwrap()).unwrap();
         let mut git = Command::new("git");
         git.arg("--git-dir").arg(repository);
         build(&self.install, Commit { git, id, subject: "a commit" }, &work, happens).await
@@ -277,6 +277,25 @@ impl Server {
     pub async fn errors(&self) -> String {
         let report = self.build(&self.commit(|_| ()), "work").await;
         report.result.expect_err("the build fails").to_string()
+    }
+}
+
+/// The processes that run in the folder `folder`, or in one of its folders.
+pub fn processes(folder: &Path) -> Vec<String> {
+    let all = fs::read_dir("/proc").unwrap().map(|entry| entry.unwrap());
+    let inside = all.filter(|process| {
+        let current = fs::read_link(process.path().join("cwd"));
+        current.is_ok_and(|current| current.starts_with(folder))
+    });
+    inside.map(|process| process.file_name().into_string().unwrap()).collect()
+}
+
+/// Waits some seconds for `done`.
+pub async fn until(done: impl AsyncFn() -> bool) {
+    let start = Instant::now();
+    while !done().await {
+        assert!(start.elapsed() < Duration::from_secs(60), "it does not come");
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }
 

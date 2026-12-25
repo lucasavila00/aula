@@ -7,11 +7,10 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 use std::{fs, io};
 
-use aula_cloud_build::{Commit, Event, Failure, Say, Site, build, mix};
+use aula_cloud_build::{Commit, Event, Failure, Say, Site, Work, build, mix};
 use aula_contract::{BuildBuilt, BuildVideo, Finding, MIX_FOLDER, MissingSpeech, SPEECH_FOLDER};
 use aula_diagnostic::plural;
 use sha2::{Digest as _, Sha256};
-use tokio::task::spawn_blocking;
 
 use crate::builds::Order;
 use crate::files::Files;
@@ -24,24 +23,30 @@ use crate::{players, sites, speech, starts};
 const KEEP: Duration = Duration::from_secs(1);
 
 /// Makes the build of `order`. Everything that its players ask for is in the store when it passes.
-/// `warnings` gets the warnings of its check.
+/// `warnings` gets the warnings of its check. The queue can drop it at any moment: its programs end, and it waits for no
+/// file step.
 pub async fn make(
     server: &Arc<Server>,
     order: &Order,
     steps: &mut Steps,
     warnings: &mut Vec<Finding>,
 ) -> Result<End, Failure> {
-    let work = server.files.work()?;
+    let work = Work::new(server.files.work()?)?;
     let git = server.repositories.command(order.project.repository());
     let git =
         git.ok_or_else(|| Failure::stopped("the project has no git repository on the server"))?;
-    let repository = server.repositories.read(order.project.repository())?;
-    let commit = repository.map(|repository| repository.commit(&order.commit)).transpose()?;
-    let message = commit.flatten().map(|commit| commit.message).unwrap_or_default();
+    let (repositories, project, id) =
+        (server.repositories.clone(), order.project.clone(), order.commit.clone());
+    let message = work.blocking(move || {
+        let repository = repositories.read(project.repository())?;
+        let commit = repository.map(|repository| repository.commit(&id)).transpose()?;
+        Ok(commit.flatten().map(|commit| commit.message).unwrap_or_default())
+    });
+    let message = message.await?;
     let subject = message.lines().next().unwrap_or_default();
     let commit = Commit { git, id: order.commit.as_str(), subject };
     steps.close();
-    let report = build(&server.install, commit, work.path(), |event| match event {
+    let report = build(&server.install, commit, &work, |event| match event {
         Event::Started(step) => steps.say(step.name()),
         Event::Line(line) => steps.log.line(line),
     });
@@ -62,16 +67,20 @@ pub async fn make(
         let (files, id) = (server.files.clone(), id.clone());
         let (folder, metadata) = (site.folder.clone(), site.metadata.clone());
         let stills = format!("stills/{}", order.project.key());
-        let kept = spawn_blocking(move || store(&files, &id, &folder, metadata, &stills));
-        for line in kept.await.map_err(Failure::stopped)?? {
+        let kept = work.blocking(move || store(&files, &id, &folder, metadata, &stills));
+        for line in kept.await? {
             steps.log.line(&line);
         }
     }
 
     steps.next("narration");
     let count = speech.len();
-    let missing: Vec<_> =
-        speech.into_iter().filter(|one| !server.files.has(&speech_file(&one.hash))).collect();
+    let files = server.files.clone();
+    let missing = work.blocking(move || {
+        let missing = speech.into_iter().filter(|one| !files.has(&speech_file(&one.hash)));
+        Ok(missing.collect::<Vec<_>>())
+    });
+    let missing = missing.await?;
     let new = missing.len();
     steps.log.line(&format!(
         "{}: {new} to make, {} on the server",
@@ -90,7 +99,7 @@ pub async fn make(
     let mixed =
         mix(&server.install, &site, stored, &mut |line| steps.log.line(line)).await.result?;
     let (files, metadata) = (server.files.clone(), site.metadata);
-    let said = spawn_blocking(move || -> io::Result<_> {
+    let said = work.blocking(move || {
         starts::check(&metadata.snapshot, &mixed)?;
         for name in mixed.videos.values().flat_map(|mix| &mix.files) {
             files.write(&mix_file(name), &fs::read(mixed.folder.join(name))?)?;
@@ -104,7 +113,7 @@ pub async fn make(
         let videos = metadata.videos.into_iter().map(|video| video.id).collect();
         Ok((videos, Said { audio, snapshot: metadata.snapshot }))
     });
-    let (videos, said) = said.await.map_err(Failure::stopped)??;
+    let (videos, said) = said.await?;
     Ok(End::Passed { site: id, videos, said })
 }
 
@@ -159,28 +168,28 @@ async fn narrate(
     missing: &[MissingSpeech],
     say: Say<'_>,
 ) -> Result<(), Failure> {
-    let folder = server.files.work()?;
+    let folder = Work::new(server.files.work()?)?;
     let made = folder.path().to_owned();
     let files = server.files.clone();
     let mut left: Vec<_> = missing.iter().map(|one| one.hash.clone()).collect();
     // The end of the command drops `runs`, and so does a stop of the build, which drops this function. Then the thread
-    // looks one more time and removes the folder.
+    // looks one more time. It has the folder until its end.
     let (runs, ended) = mpsc::channel::<()>();
-    let keeper = spawn_blocking(move || {
+    let keeper = folder.blocking(move || {
         loop {
             let last = ended.recv_timeout(KEEP) == Err(RecvTimeoutError::Disconnected);
             // The next look tries a file again that the store did not take.
-            let kept = keep(&files, folder.path(), &mut left);
+            let kept = keep(&files, &made, &mut left);
             if last {
-                return kept;
+                return Ok(kept?);
             }
         }
     });
-    let spoken = speech::narrate(server, site, missing, &made, say).await;
+    let spoken = speech::narrate(server, site, missing, &folder, say).await;
     drop(runs);
-    let kept = keeper.await.map_err(Failure::stopped)?;
+    let kept = keeper.await;
     spoken?;
-    Ok(kept?)
+    kept
 }
 
 /// Keeps each speech of `left` that `folder` has, and takes it out of `left`. It blocks its thread.

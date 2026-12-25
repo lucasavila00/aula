@@ -1,16 +1,16 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: BuildId\" FROM builds WHERE state IN ('accepted', 'queued', 'running')",
+  "query": "SELECT lock_token AS \"token!\" FROM builds WHERE state = 'running' AND lock_token IS NOT NULL",
   "describe": {
     "columns": [
       {
-        "name": "id: BuildId",
+        "name": "token!",
         "ordinal": 0,
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "builds",
-            "name": "id"
+            "name": "lock_token"
           }
         }
       }
@@ -19,8 +19,8 @@
       "Right": 0
     },
     "nullable": [
-      false
+      true
     ]
   },
-  "hash": "833676d0064aa26841b50ca11dad3d6f3ef4db235d4c1cb0242b26404c26d47e"
+  "hash": "aa205bdaf13ee159641841ff59c8f090fad190b5851a108a1c487cb365923c12"
 }

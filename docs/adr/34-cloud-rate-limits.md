@@ -11,7 +11,7 @@ Each install sets its limits in the required field `limits` of `aula-cloud.jsonc
 | Field | Limits |
 | --- | --- |
 | `buildsPerPersonPerHour` | The builds that one person's pushes and retries start in one hour |
-| `buildsAtOnce` | The builds that run at once in the install; a new build waits for a free one |
+| `buildsAtOnce` | The builds that run at once in the install; the others wait in the queue |
 | `tokensPerPersonPerHour` | The write tokens that `remote` gives one person in one hour |
 | `toolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour |
 
@@ -19,8 +19,8 @@ These limits count by person. A request with no sign-in has no person, so it has
 
 ## Enforcement
 
-The database counts queued starts by person over a rolling hour. A retry counts against the person who requests it. A build over the hourly limit ends as `refused` before it runs. It needs a new request to run again.
+The database counts the builds that each person puts in the queue over a rolling hour. A retry counts against the person who requests it. A build that the queue makes again [after a lost lock](39-cloud-build-states.md#the-lock) does not count. The transaction that writes the row of a build counts first: over the limit, the build never waits, and its row is `refused` from the start. It needs a new request to run again.
 
-The server gives the slots of `buildsAtOnce` in queue order. A build holds its slot until it ends ([ADR 39](39-cloud-build-states.md)).
+The queue starts a build only while fewer than `buildsAtOnce` rows are `running` ([ADR 39](39-cloud-build-states.md#the-queue)).
 
 The database also records the starts of each kind of [token or tool request](../../crates/aula-cloud-server/src/limits.rs). An over-limit request gets HTTP 429 and the time to try again.

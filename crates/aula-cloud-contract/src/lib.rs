@@ -584,10 +584,10 @@ data! {
         pub title: String,
         pub link: String,
     }
-    /// The state of a build (ADR 39): `accepted` (no run has it), `queued` (its run waits for a slot) and
-    /// `running` are not ended; `passed`, `failed`, `refused` and `stopped` are ended.
+    /// The state of a build (ADR 39): `queued` (it waits for a place to run) and `running` are not ended;
+    /// `passed`, `failed`, `refused` and `stopped` are ended.
     #[derive(Copy, Debug, Deserialize, PartialEq)]
-    pub enum BuildState { Accepted, Queued, Running, Passed, Failed, Refused, Stopped }
+    pub enum BuildState { Queued, Running, Passed, Failed, Refused, Stopped }
     /// A line of the log of a build.
     pub struct LogLine {
         /// Its time, in milliseconds since 1970-01-01 UTC.

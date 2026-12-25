@@ -27,13 +27,10 @@ type Look = {
   readonly weight?: "fill" | "bold" | null | undefined;
 };
 
-const QUEUED: Look = { word: "Queued", icon: ClockIcon, color: "text-kumo-warning" };
-
 /** The word and the icon of each state. */
 const LOOKS: { readonly [Name in State | "none"]: Look } = {
   none: { word: "No build", icon: CircleDashedIcon, color: "text-kumo-subtle" },
-  accepted: QUEUED,
-  queued: QUEUED,
+  queued: { word: "Queued", icon: ClockIcon, color: "text-kumo-warning" },
   running: { word: "Running", color: "text-kumo-warning" },
   passed: { word: "Passed", icon: CheckCircleIcon, weight: "fill", color: "text-kumo-success" },
   failed: { word: "Failed", icon: XCircleIcon, weight: "fill", color: "text-kumo-danger" },

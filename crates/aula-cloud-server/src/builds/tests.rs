@@ -3,7 +3,7 @@
 
 #[expect(dead_code, reason = "the tests of the build runner use the rest")]
 #[path = "../../../aula-cloud-build/tests/support/mod.rs"]
-mod support;
+pub mod support;
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
@@ -29,6 +29,7 @@ use crate::grants::{card_url, frame_url};
 use crate::pages::tests::ana;
 use crate::pages::view::Project;
 use crate::projects::{Address, Owner, ProjectId, ProjectRow, Unarchived};
+use crate::queue;
 use crate::records::BuildId;
 use crate::server::{Server, router};
 use crate::settings::{Limits, Origin, Settings, Sources};
@@ -64,16 +65,53 @@ fn lock_aula(fakes: &mut support::Server, version: &str) {
     fakes.shared.files.lock().unwrap().insert(path, about.to_string().into_bytes());
 }
 
-struct Install {
-    server: Arc<Server>,
-    fakes: support::Server,
+pub struct Install {
+    pub server: Arc<Server>,
+    pub fakes: support::Server,
     http: reqwest::Client,
     listens: JoinHandle<std::io::Result<()>>,
+    /// The queue of the builds, with one place.
+    pub queue: JoinHandle<()>,
+}
+
+/// The settings of an install in `folder`, at `port`, with the names of the release `names` in `data`. npm, the
+/// releases, the CDN and the speech are at `fakes`.
+pub fn settings(folder: &Path, fakes: &Url, hourly: u32, names: &str, port: u16) -> Settings {
+    let origin = |host: &str| {
+        let host = format!("{host}:{port}");
+        let url = format!("http://{host}");
+        Origin { root: Url::parse(&url).unwrap(), url, host }
+    };
+    Settings {
+        app: origin("127.0.0.1"),
+        media: origin("localhost"),
+        issuer: "http://issuer.test".to_owned(),
+        client_id: "aula".to_owned(),
+        client_secret: "secret".to_owned(),
+        forced_admin: ANA.to_owned(),
+        data: folder.join("data"),
+        database: folder.join(format!("data/aula-cloud-{names}.sqlite")),
+        repositories: folder.join(format!("data/repositories-{names}")),
+        builds: folder.join("builds"),
+        language: "en".to_owned(),
+        speech: fakes.clone(),
+        limits: Limits {
+            builds_per_person_per_hour: hourly.try_into().unwrap(),
+            builds_at_once: 1.try_into().unwrap(),
+            tokens_per_person_per_hour: 1.try_into().unwrap(),
+            tool_calls_per_person_per_hour: 5.try_into().unwrap(),
+        },
+        sources: Sources {
+            npm: fakes.join("registry/").unwrap(),
+            releases: fakes.join("releases/").unwrap(),
+            cdn: fakes.clone(),
+        },
+    }
 }
 
 impl Install {
     /// An install that listens, with a project at `finance`. A person has `hourly` builds in an hour.
-    async fn new(hourly: u32) -> Self {
+    pub async fn new(hourly: u32) -> Self {
         let mut fakes = support::Server::start().await;
         fakes.keep_program();
         lock_aula(&mut fakes, &support::version());
@@ -91,7 +129,8 @@ impl Install {
             }
             files
         };
-        let mut install = Self { server, fakes, http: client(), listens };
+        let queue = queue::start(&server);
+        let mut install = Self { server, fakes, http: client(), listens, queue };
         install.narrator(VOICE);
         install
     }
@@ -105,37 +144,7 @@ impl Install {
     ) -> (Arc<Server>, JoinHandle<std::io::Result<()>>) {
         let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
         let port = listener.local_addr().unwrap().port();
-        let origin = |host: &str| {
-            let host = format!("{host}:{port}");
-            let url = format!("http://{host}");
-            Origin { root: Url::parse(&url).unwrap(), url, host }
-        };
-        let limits = Limits {
-            builds_per_person_per_hour: hourly.try_into().unwrap(),
-            builds_at_once: 1.try_into().unwrap(),
-            tokens_per_person_per_hour: 1.try_into().unwrap(),
-            tool_calls_per_person_per_hour: 5.try_into().unwrap(),
-        };
-        let settings = Settings {
-            app: origin("127.0.0.1"),
-            media: origin("localhost"),
-            issuer: "http://issuer.test".to_owned(),
-            client_id: "aula".to_owned(),
-            client_secret: "secret".to_owned(),
-            forced_admin: ANA.to_owned(),
-            data: fakes.at("data"),
-            database: fakes.at(&format!("data/aula-cloud-{names}.sqlite")),
-            repositories: fakes.at(&format!("data/repositories-{names}")),
-            builds: fakes.at("builds"),
-            language: "en".to_owned(),
-            speech: fakes.install.app.clone(),
-            limits,
-            sources: Sources {
-                npm: fakes.install.registry.clone(),
-                releases: fakes.install.releases.clone(),
-                cdn: fakes.install.app.clone(),
-            },
-        };
+        let settings = settings(&fakes.at(""), &fakes.install.app, hourly, names, port);
         let server = Server::open(settings, web_app()).await.unwrap();
         let person = "INSERT INTO people (id, subject, email) VALUES ('ana', 'ana', ?) ON CONFLICT DO NOTHING";
         sqlx::query(person).bind(ANA).execute(&server.database).await.unwrap();
@@ -146,6 +155,20 @@ impl Install {
         }
         let app = router(&server).unwrap();
         (server, tokio::spawn(async move { axum::serve(listener, app).await }))
+    }
+
+    /// Takes the one place of the queue, until `free`.
+    pub async fn occupy(&self) {
+        self.sql(
+            r#"INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at, lock_token, lock_until)
+               VALUES ('occupied', '00000000-0000-0000-0000-000000000000', 'draft', '0', 1, 'running', 'ana', 'web', '2026-01-01T00:00:00.000Z', 'other', '9999')"#,
+        )
+        .await;
+    }
+
+    pub async fn free(&self) {
+        self.sql("DELETE FROM builds WHERE id = 'occupied'").await;
+        self.server.queue.notify_one();
     }
 
     /// Stops the server, empties the volume `builds`, and starts the server with the names of the release
@@ -159,6 +182,8 @@ impl Install {
     async fn stop(&mut self) {
         self.listens.abort();
         assert!((&mut self.listens).await.unwrap_err().is_cancelled());
+        self.queue.abort();
+        assert!((&mut self.queue).await.unwrap_err().is_cancelled());
         self.server.database.close().await;
         // An open connection can keep the stopped server in the process of the test.
         self.server._data_lock.unlock().unwrap();
@@ -167,6 +192,7 @@ impl Install {
     async fn start(&mut self, names: &str) {
         let port = self.server.settings.app.root.port().unwrap();
         (self.server, self.listens) = Self::serve(&self.fakes, 10, names, port).await;
+        self.queue = queue::start(&self.server);
         self.http = client();
     }
 
@@ -184,7 +210,7 @@ impl Install {
         rows.execute(&self.server.database).await.unwrap();
     }
 
-    fn narrator(&mut self, voice: &str) {
+    pub fn narrator(&mut self, voice: &str) {
         let theme = format!(
             "export default {{ narration: {{ narrator: \"{voice}\", prebuiltVoices: [\"{voice}\"] }} }};"
         );
@@ -192,7 +218,7 @@ impl Install {
     }
 
     /// Commits the files of the repository, pushes them and starts their build: the commit.
-    async fn push(&self) -> String {
+    pub async fn push(&self) -> String {
         let commit = self.commit().await;
         self.accept(&commit).await;
         commit
@@ -244,12 +270,12 @@ impl Install {
         self.server.pushed(&push).await
     }
 
-    async fn sql(&self, text: &'static str) {
+    pub async fn sql(&self, text: &'static str) {
         sqlx::raw_sql(text).execute(&self.server.database).await.unwrap();
     }
 
     /// Each row of the activity of a draft or a build: the person, the platform and the kind.
-    async fn activity(&self) -> Vec<(String, String, String)> {
+    pub async fn activity(&self) -> Vec<(String, String, String)> {
         let rows = "SELECT person, platform, action ->> 'kind' FROM activity
                     WHERE action ->> 'kind' <> 'projectCreated' ORDER BY id";
         sqlx::query_as(rows).fetch_all(&self.server.database).await.unwrap()
@@ -270,18 +296,18 @@ impl Install {
     }
 
     /// The build `n` of a commit of the project.
-    async fn build(&self, commit: &str, n: i64) -> BuildId {
+    pub async fn build(&self, commit: &str, n: i64) -> BuildId {
         BuildId::of(&self.finance().await, commit, n)
     }
 
     /// Retries the newest build of a commit of the project.
-    async fn retry(&self, commit: &str) -> Result<BuildId, String> {
+    pub async fn retry(&self, commit: &str) -> Result<BuildId, String> {
         let next = retry(&self.server, &self.project().await, commit, Actor::web(&ana())).await;
         next.unwrap().map_err(Refused::why)
     }
 
     /// The build `id` when it ended: its state and its error.
-    async fn ended(&self, id: &BuildId) -> (String, String) {
+    pub async fn ended(&self, id: &BuildId) -> (String, String) {
         let build = super::ended(&self.server, id).await.unwrap();
         (format!("{:?}", build.state), build.error.unwrap_or_default())
     }
@@ -305,7 +331,7 @@ fn client() -> reqwest::Client {
     reqwest::Client::builder().redirect(Policy::none()).build().unwrap()
 }
 
-fn web_app() -> WebApp {
+pub fn web_app() -> WebApp {
     WebApp {
         folder: Path::new("/none").to_owned(),
         version: support::version(),
@@ -531,26 +557,28 @@ async fn a_build_that_does_not_end_keeps_the_speech_that_it_made() {
     };
     timeout(Duration::from_secs(60), both).await.unwrap();
 
-    // The server stops in the narration, and starts again.
-    install.stop().await;
-    install.start("052").await;
-    assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Stopped");
-    let log = |id: &BuildId| {
-        let log = format!("files/builds/{}.log", id.key());
-        fs::read_to_string(install.server.settings.builds.join(log)).unwrap()
-    };
     let asked = || {
         let mut requests = shared.requests.lock().unwrap();
         let asked: Vec<_> = requests.drain(..).filter(|one| one.starts_with("POST ")).collect();
         asked
     };
+    // The server stops in the narration, and starts again. The build that starts by itself asks only for the last
+    // sentence. It fails, and the store keeps the others.
+    install.stop().await;
     asked();
-    // The next build asks only for the last sentence. It fails, and the store keeps the others.
     shared.unspoken.send_replace(Some((LAST, Some(StatusCode::SERVICE_UNAVAILABLE))));
-    let failed = install.retry(&commit).await.unwrap();
+    install.start("052").await;
+    install.sql("UPDATE builds SET lock_until = '2026'").await;
+    install.server.queue.notify_one();
+    assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Stopped");
+    let failed = install.build(&commit, 2).await;
     assert_eq!(install.ended(&failed).await.0, "Failed");
     assert_eq!(count(), 2);
     shared.unspoken.send_replace(None);
+    let log = |id: &BuildId| {
+        let log = format!("files/builds/{}.log", id.key());
+        fs::read_to_string(install.server.settings.builds.join(log)).unwrap()
+    };
     let passed = install.retry(&commit).await.unwrap();
     assert_eq!(install.ended(&passed).await.0, "Passed", "{}", log(&passed));
     for id in [&failed, &passed] {
@@ -615,12 +643,12 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
 async fn a_build_that_does_not_run_or_pass_says_why() {
     let mut install = Install::new(2).await;
     install.narrator("phonon/debora");
-    let slot = install.server.slots.clone().acquire_owned().await.unwrap();
+    install.occupy().await;
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
     let active = install.retry(&commit).await.unwrap_err();
-    drop(slot);
-    assert!(active.contains("has a build that is not ended"), "{active}");
+    install.free().await;
+    assert!(active.contains("(build 1 is queued)"), "{active}");
     assert_eq!(install.ended(&id).await.0, "Failed");
     let result = install.server.files.result(&id).unwrap().unwrap();
     let error = aula_cloud_build::text(result.end.errors());
@@ -629,21 +657,27 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let none = "finance@0 has no build, and only the newest commit of a draft or of main gets one";
     assert_eq!(install.retry("0").await.unwrap_err(), none);
 
-    // The server stops while a build runs. The next start ends it.
-    sqlx::query("UPDATE builds SET state = 'running', ended_at = NULL")
-        .execute(&install.server.database)
-        .await
-        .unwrap();
+    // The lock of the build expires, and the server stopped after it wrote the result: that is the end.
+    let expire = "UPDATE builds SET state = 'running', ended_at = NULL, lock_until = '2026'";
+    install.sql(expire).await;
+    install.server.queue.notify_one();
+    assert_eq!(install.ended(&id).await.0, "Failed");
+    // The same with no result. A lost build of an archived project gets no next build.
+    install.sql("UPDATE projects SET archived_at = '2026'").await;
     let result = install.server.settings.builds.join(format!("files/builds/{}.json", id.key()));
     fs::remove_file(result).unwrap();
-    super::stop_unfinished(&install.server).await.unwrap();
+    install.sql(expire).await;
+    install.server.queue.notify_one();
     let (state, error) = install.ended(&id).await;
     assert_eq!(state, "Stopped");
-    assert!(error.contains("the server stopped"), "{error}");
+    assert!(error.contains("the server stopped") && error.ends_with("Retry the build."), "{error}");
+    install.sql("UPDATE projects SET archived_at = NULL").await;
+    let builds = "SELECT COUNT(*) FROM builds";
+    let builds: i64 = sqlx::query_scalar(builds).fetch_one(&install.server.database).await.unwrap();
+    assert_eq!(builds, 1);
     // The log has the lines from before the stop, then why it ended.
     let lines = install.server.files.log(&id, 0).unwrap().0;
     let texts: Vec<_> = lines.iter().filter_map(|line| line.text.as_deref()).collect();
-    // Before these two, it can say that it waits for the slot that the test had.
     let start = ["the build has a place to run", &format!("commit {commit} One")];
     assert!(texts.windows(2).any(|two| two == start), "{texts:?}");
     assert!(texts.iter().any(|text| text.contains("phonon/debora")), "{texts:?}");
@@ -661,6 +695,9 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
         error,
         format!("Build limit reached: 2 builds in one hour (buildsPerPersonPerHour) for {ANA}.")
     );
+    let result = install.server.files.result(&third).unwrap().unwrap();
+    let said = result.end.errors()[0].to_string();
+    assert!(said.contains("\nThe build did not start. Retry it after "), "{said}");
 }
 
 impl Install {
@@ -792,27 +829,17 @@ console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");
 const end = Date.now() + 4000;
 while (Date.now() < end);"#;
     install.fakes.files.insert("index.ts".to_owned(), support::video(code));
-    let slot = install.server.slots.clone().acquire_owned().await.unwrap();
-    install
-        .sql(
-            r#"INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at, queued_at)
-               SELECT 'older', 'other', 'draft', '0', 1, 'queued', id, 'mcp', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z' FROM people LIMIT 1"#,
-        )
-        .await;
+    install.occupy().await;
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
     let page = format!("/projects/finance/builds/{commit}/1");
-    // It waits for the one slot, first after another build and then as the next one.
-    for before in [1, 0] {
-        let queue =
-            format!("waits for a free place (buildsAtOnce: 1). Builds before this one: {before}");
-        let at = 2 - before;
-        while install.lines(&page, 0).await["lines"][at]["text"] != json!(queue) {
-            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-        }
-        install.sql("DELETE FROM builds WHERE id = 'older'").await;
-    }
-    drop(slot);
+    // It waits for the one place.
+    assert_eq!(install.props(&page).await["build"]["state"], "queued");
+    let queue = &install.lines(&page, 0).await["lines"];
+    let queue = queue.as_array().unwrap().iter();
+    let queue: Vec<_> = queue.map(|line| (&line["step"], &line["text"])).collect();
+    assert_eq!(queue, [(&json!("queue"), &Value::Null)]);
+    install.free().await;
     let script = json!("<script>alert(1)</script>");
     let (next, count) = loop {
         let log = install.lines(&page, 0).await;
@@ -896,7 +923,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     install.sign_in().await;
 
     // Before the build passed.
-    let slot = server.slots.clone().acquire_owned().await.unwrap();
+    install.occupy().await;
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
     let draft =
@@ -911,7 +938,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let Renewed::Signed(chat) = server.renew(CHAT).await.unwrap() else { panic!("no sign-in") };
     let loading = crate::card::watch(server, &chat, &link).await.unwrap().ok().unwrap();
     assert_eq!(loading.data, json!({ "state": "loading" }));
-    drop(slot);
+    install.free().await;
     assert_eq!(install.ended(&id).await.0, "Passed");
     // The card of an open draft opens the page of the draft.
     let open = crate::card::show(server, &chat, std::slice::from_ref(&link)).await.unwrap();
@@ -959,8 +986,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     server.follow_lost().await.unwrap();
     assert_eq!(of(&main).await.site, built.site);
 
-    // Retry of the web app answers while the build waits for its slot. Two at the same time start one build.
-    let slot = server.slots.clone().acquire_owned().await.unwrap();
+    // Retry of the web app answers while the build waits for its place. Two at the same time start one build.
+    install.occupy().await;
     let mut again = json!({ "address": "finance", "commit": commit });
     let retry = || install.act("build/retry", again.clone());
     let (one, two) = tokio::join!(retry(), retry());
@@ -970,17 +997,13 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!((refused.0, &refused.1["props"]["message"]), (StatusCode::CONFLICT, &message));
     let path = format!("/projects/finance/builds/{commit}/2");
     let props = install.props(&path).await;
-    // The build goes from `accepted` to `queued` at any moment, also between two pages.
-    let waits = |state: &Value| {
-        assert!(matches!(state.as_str(), Some("accepted" | "queued")), "{state}");
-    };
-    waits(&props["build"]["state"]);
+    assert_eq!(props["build"]["state"], "queued");
     assert_eq!(props["retryable"], false);
     // The commit has the build that passed before, and its page has the new one too.
     let props = install.props(&format!("/projects/finance/commit/{commit}")).await;
     assert_eq!(props["commit"]["check"]["state"], "passed");
-    waits(&props["commit"]["builds"][0]["state"]);
-    drop(slot);
+    assert_eq!(props["commit"]["builds"][0]["state"], "queued");
+    install.free().await;
     assert_eq!(install.ended(&install.build(&commit, 2).await).await.0, "Passed");
     assert_eq!(install.props(&path).await["build"]["state"], "passed");
     again["commit"] = json!("7");
@@ -1092,8 +1115,8 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert!(listed.to_string().contains(&first), "{listed}");
 
     // The push, the start and two clicks of Ana at the same time make one build. It is of who made it.
-    // The page of the draft and of the commit show it while it runs.
-    let slot = server.slots.clone().acquire_owned().await.unwrap();
+    // The page of the draft and of the commit show it while it waits.
+    install.occupy().await;
     let again = json!({ "address": "finance", "commit": commit, "back": DRAFT });
     let click = || install.act("build/retry", again.clone());
     let (one, two) = tokio::join!(click(), click());
@@ -1102,14 +1125,13 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert_eq!(statuses, [StatusCode::SEE_OTHER, StatusCode::CONFLICT]);
     let shown = if one.0 == StatusCode::SEE_OTHER { one.1 } else { two.1 };
     assert_eq!(shown, json!(DRAFT));
-    let running = |check: &Value| {
-        let state = check["state"].as_str().unwrap();
-        assert!(matches!(state, "accepted" | "queued"), "{state}");
+    let waits = |check: &Value| {
         assert_eq!((&check["commit"], &check["n"]), (&json!(commit), &json!(1)));
+        assert_eq!(check["state"], "queued");
     };
-    running(&install.props(DRAFT).await["check"]);
-    running(&install.props(&of_commit).await["commit"]["check"]);
-    drop(slot);
+    waits(&install.props(DRAFT).await["check"]);
+    waits(&install.props(&of_commit).await["commit"]["check"]);
+    install.free().await;
     assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Passed");
     // This push started no build.
     let told = install.pushed("bruno", &commit).await.unwrap();
@@ -1386,6 +1408,24 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     assert_eq!((&first["structuredContent"], &first["isError"]), (&expected, &json!(false)));
     assert_eq!(first["content"].as_array().unwrap().len(), 1);
     assert_eq!(serde_json::from_str::<Value>(&text_of(&first)).unwrap(), expected);
+
+    // The page of the build has the same groups, and shows one page of one group.
+    let props = install.props(&format!("/projects/finance/builds/{commit}/1")).await;
+    let shown = |props: &Value| {
+        let shown = &props["warnings"];
+        json!([shown["group"], shown["page"]["items"], shown["page"]["total"]])
+    };
+    assert_eq!(props["warnings"]["groups"], summary);
+    assert_eq!(shown(&props), json!([0, warnings[..10], 55]));
+    let show = async |group: u32, cursor: Value| {
+        let asked = json!({ "address": "finance", "commit": commit, "n": 1, "group": group, "cursor": cursor });
+        install.act("build/warnings", asked).await
+    };
+    let last = show(0, json!("50")).await.1;
+    assert_eq!(shown(&last["props"]), json!([0, warnings[50..55], 55]));
+    let of_one = show(1, Value::Null).await.1;
+    assert_eq!(shown(&of_one["props"]), json!([1, warnings[55..58], 3]));
+    assert_eq!(show(4, Value::Null).await.0, StatusCode::BAD_REQUEST);
 
     // Each warning one time, to the end.
     let mut read = Vec::new();

@@ -18,7 +18,7 @@ pub const ORDER: [&str; 8] = [
     "narration",
     "aula mix",
 ];
-/// The step before the slot of the build.
+/// The step before the build has a place to run.
 pub const QUEUE: &str = "queue";
 
 /// Measures the steps of a build, and writes its log.
@@ -28,23 +28,24 @@ pub struct Steps {
     pub printed: bool,
     now: Option<(&'static str, Instant)>,
     pub times: Vec<StepTime>,
-    shown: Option<watch::Sender<&'static str>>,
+    /// The step that runs. `None`: no step started.
+    shown: watch::Sender<Option<&'static str>>,
 }
 
 impl Steps {
     /// The steps of a build that continues `log`.
     pub fn new(log: Log) -> Self {
-        Self { log, printed: false, now: None, times: Vec::new(), shown: None }
+        Self { log, printed: false, now: None, times: Vec::new(), shown: watch::Sender::default() }
     }
 
-    /// Gives each next step to `shown`.
-    pub fn show(&mut self, shown: watch::Sender<&'static str>) {
-        self.shown = Some(shown);
+    /// The step that runs, and each next one.
+    pub fn shown(&self) -> watch::Receiver<Option<&'static str>> {
+        self.shown.subscribe()
     }
 
-    /// Closes the channel of `show`.
-    pub fn hide(&mut self) {
-        self.shown = None;
+    /// The build waited `ms` milliseconds in the queue.
+    pub fn waited(&mut self, ms: f64) {
+        self.times.push(StepTime { step: QUEUE.to_owned(), ms: ms.round() });
     }
 
     /// Ends the step that runs, and starts `step`.
@@ -57,9 +58,7 @@ impl Steps {
     /// Shows `step`. Its time comes with `add`.
     pub fn say(&mut self, step: &'static str) {
         self.log.step(step);
-        if let Some(shown) = &self.shown {
-            shown.send_replace(step);
-        }
+        self.shown.send_replace(Some(step));
     }
 
     /// Ends the step that runs.

@@ -1,0 +1,90 @@
+//! A program of a build, in a process group of its own. No process of the group stays after the run.
+
+use std::io;
+use std::process::{ExitStatus, Stdio};
+
+use rustix::io::retry_on_intr;
+use rustix::process::{Pid, Signal, WaitId, WaitIdOptions, kill_process_group, waitid};
+use tokio::process::{Child, Command};
+use tokio::runtime::Handle;
+use tokio::task::spawn_blocking;
+
+use crate::run::read;
+use crate::{Say, Work};
+
+/// A program that runs, as the leader of its group. A drop kills the group.
+pub struct Group {
+    child: Option<Child>,
+    /// The folders where it works.
+    works: Vec<Work>,
+}
+
+impl Group {
+    /// Starts `command`, which works in `works`.
+    pub fn start(command: &mut Command, works: &[&Work]) -> io::Result<Self> {
+        let child = command
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .process_group(0)
+            .spawn()?;
+        Ok(Self { child: Some(child), works: works.iter().copied().cloned().collect() })
+    }
+
+    /// The id of the leader.
+    pub fn id(&self) -> u32 {
+        self.child.as_ref().and_then(Child::id).unwrap_or_default()
+    }
+
+    /// Reads the output of the program to its end, and gives each line to `say` when it comes: how the program ended,
+    /// and the end of its stderr. A process that the program leaves behind is killed when the program ends.
+    pub async fn end(mut self, say: Say<'_>) -> io::Result<(ExitStatus, String)> {
+        let none = || io::Error::other("the program has no output");
+        let child = self.child.as_mut().ok_or_else(none)?;
+        let stdout = child.stdout.take().ok_or_else(none)?;
+        let stderr = child.stderr.take().ok_or_else(none)?;
+        let leader = leader(child).ok_or_else(none)?;
+        let ended = async {
+            // `NOWAIT` does not take the end: until `Child::wait` does, no other process gets the id of the group.
+            let options = WaitIdOptions::EXITED | WaitIdOptions::NOWAIT;
+            let ended =
+                spawn_blocking(move || retry_on_intr(|| waitid(WaitId::Pid(leader), options)));
+            ended.await??;
+            // The others of the group can have the output open.
+            self.kill();
+            Ok(())
+        };
+        let (errors, ()) = tokio::try_join!(read(stdout, stderr, say), ended)?;
+        let child = self.child.as_mut().ok_or_else(none)?;
+        Ok((child.wait().await?, errors))
+    }
+
+    fn kill(&self) {
+        if let Some(leader) = self.child.as_ref().and_then(leader) {
+            // The one error is that the group has no process.
+            let _ = kill_process_group(leader, Signal::KILL);
+        }
+    }
+}
+
+/// The leader of the group of `child`. `None` after `Child::wait` took its end.
+fn leader(child: &Child) -> Option<Pid> {
+    Pid::from_raw(child.id()?.cast_signed())
+}
+
+impl Drop for Group {
+    fn drop(&mut self) {
+        self.kill();
+        let Some(mut child) = self.child.take().filter(|child| child.id().is_some()) else {
+            return;
+        };
+        // The end of a killed program comes some moments later. Until then, it can write in its folders.
+        let works = std::mem::take(&mut self.works);
+        if let Ok(runtime) = Handle::try_current() {
+            runtime.spawn(async move {
+                let _ended = child.wait().await;
+                drop(works);
+            });
+        }
+    }
+}

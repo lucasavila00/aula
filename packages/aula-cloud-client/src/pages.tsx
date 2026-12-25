@@ -2021,7 +2021,6 @@ const madeBy = ({ person, n, branch }: Pick<BuildRow, "person" | "n" | "branch">
 
 /** How a build is now, after "The newest attempt". */
 const SAYS: Readonly<Record<BuildRow["state"], string>> = {
-  accepted: "waits for its turn",
   queued: "waits for its turn",
   running: "is running",
   passed: "passed",

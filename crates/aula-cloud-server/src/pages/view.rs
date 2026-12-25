@@ -300,7 +300,6 @@ pub fn milliseconds_of(build: &Build) -> Option<i64> {
 /// What a build that is not ended does.
 fn step_of(build: &Build) -> Option<String> {
     match build.state {
-        BuildState::Accepted => Some("Not started".to_owned()),
         BuildState::Queued => Some("In the queue".to_owned()),
         _ => build.step.clone(),
     }
