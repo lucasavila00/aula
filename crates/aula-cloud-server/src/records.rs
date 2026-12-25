@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use aula_cloud_contract::BuildState;
+use aula_cloud_contract::{BuildState, Page};
 use aula_git_server::{CommitId, Head};
 use serde::Deserialize as _;
 use serde::de::IntoDeserializer as _;
@@ -17,6 +17,7 @@ use sqlx::{Decode, Result, Sqlite, Type};
 use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
 use crate::pages::view::Project;
+use crate::paging::page;
 use crate::people::PersonId;
 use crate::projects::{Address, ProjectId, Unarchived};
 use crate::server::Server;
@@ -43,6 +44,9 @@ pub fn build_name(address: &Address, commit: &str, n: i64) -> String {
     format!("{address}@{commit}/{n}")
 }
 
+/// The most builds of a page of their list.
+const BUILDS_OF_PAGE: usize = 50;
+
 /// A row of `builds`.
 #[derive(Clone)]
 pub struct Build {
@@ -58,8 +62,14 @@ pub struct Build {
     pub error: Option<String>,
     /// The number of the warnings of the check.
     pub warnings: i64,
+    /// The email of the person who pushed, retried or published.
+    pub person: String,
+    /// The column `platform`.
+    pub platform: String,
     pub created_at: String,
     pub queued_at: Option<String>,
+    /// When it got a place to run.
+    pub started_at: Option<String>,
     pub ended_at: Option<String>,
 }
 
@@ -113,8 +123,9 @@ macro_rules! builds {
         sqlx::query_as!(
             Build,
             r#"SELECT id AS "id: BuildId", project AS "project: ProjectId", branch, "commit", n,
-                 state AS "state: StateColumn", step, site, error, warnings, created_at, queued_at,
-                 ended_at FROM builds "# + $end,
+                 state AS "state: StateColumn", step, site, error, warnings,
+                 (SELECT email FROM people WHERE people.id = pushed_by) AS "person!: String",
+                 platform, created_at, queued_at, started_at, ended_at FROM builds "# + $end,
             $($value),+
         )
     };
@@ -181,16 +192,44 @@ impl Server {
         .await
     }
 
-    /// The 50 newest builds of one project, or of all the projects that are not archived.
-    pub async fn builds(&self, project: Option<&ProjectId>) -> Result<Vec<Build>> {
-        builds!(
-            "WHERE project = ?1
-               OR (?1 IS NULL AND project IN (SELECT id FROM projects WHERE archived_at IS NULL))
-             ORDER BY created_at DESC, id DESC LIMIT 50",
+    /// The page at `cursor` of the commits that have a build, each with its newest build, or why there is none. The
+    /// newest build is first. It is of one project, or of all the projects that are not archived.
+    pub async fn builds(
+        &self,
+        project: Option<&ProjectId>,
+        cursor: Option<&str>,
+    ) -> Result<std::result::Result<Page<Build>, String>, Failure> {
+        // Each commit with a build has one build with the number 1.
+        let total = sqlx::query_scalar!(
+            "SELECT COUNT(*) FROM builds WHERE n = 1 AND (project = ?1
+               OR (?1 IS NULL AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))",
             project,
         )
+        .fetch_one(&self.database)
+        .await?;
+        let mut asked = 0..0;
+        let page = page(cursor, BUILDS_OF_PAGE, usize::try_from(total)?, |range| {
+            asked = range;
+            Vec::new()
+        });
+        let page = match page {
+            Ok(page) => page,
+            Err(why) => return Ok(Err(why)),
+        };
+        let (count, start) = (i64::try_from(asked.len())?, i64::try_from(asked.start)?);
+        let items = builds!(
+            r#"WHERE (project = ?1
+                 OR (?1 IS NULL AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))
+                 AND n = (SELECT MAX(n) FROM builds AS other
+                   WHERE other.project = builds.project AND other."commit" = builds."commit")
+               ORDER BY created_at DESC, id DESC LIMIT ?2 OFFSET ?3"#,
+            project,
+            count,
+            start,
+        )
         .fetch_all(&self.database)
-        .await
+        .await?;
+        Ok(Ok(Page { items, ..page }))
     }
 
     /// The names of the drafts of a project, by branch.
