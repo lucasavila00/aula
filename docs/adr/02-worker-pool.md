@@ -36,7 +36,7 @@ A command (`aula check`, `timeline`, `preview`, `export` and `build`) runs in on
 | The read of a chapter, its run in order, its predicted times and its drawing (`ChapterWork`) | The other isolates |
 
 1. **Each step takes data and gives data.** V8 copies the values, as `structuredClone`. A step needs no other chapter, so any isolate can do it. The first isolate puts the results in the order of the chapters: the output does not depend on the number of isolates.
-2. **There is one way.** With one core, one other isolate does all the steps. No option changes the number. It follows the cores, the free memory and the steps that wait.
+2. **There is one way.** With one core, one other isolate does all the steps. No option changes the number. It follows the cores, the free memory (on a server, no more than the memory limit) and the steps that wait.
 3. **An isolate loads the same modules as the first one**, from the files of the bundle on the disk. V8 compiles the engine one time: the isolates share the machine code, and each one has its own engine and its own memory.
 4. **An error is data.** The first isolate reports the first error in the order of the chapters. A chapter that stops its engine stops only that isolate, and the next step gets a new one.
 5. **The limits of a server are for all the isolates together**: the memory, and the time of the run. An isolate over a limit ends the run. The end of the run ends each isolate.

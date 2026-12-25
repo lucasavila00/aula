@@ -21,6 +21,67 @@ test("check and timeline give each finding at its line", { tags: ["program"], ti
   await expect(timelines.join("\n")).toMatchFileSnapshot("__snapshots__/timeline.txt");
 });
 
+test("check gives a new linkId for one that is missing or wrong", { tags: ["program"], timeout: 120_000 }, async () => {
+  const linkIds = {
+    missing: "",
+    wrong: 'linkId: "my-first-video",',
+    first: 'linkId: "3q2-7wAAECk0NTY3ODkxMg",',
+    copy: 'linkId: "3q2-7wAAECk0NTY3ODkxMg",',
+  };
+  const ids = Object.keys(linkIds);
+  await using written = await writtenRepository({
+    "aula.json": aulaJson({ cloud: "https://videos.example.com" }),
+    "theme.ts": NO_THEME,
+    "index.ts": `import { AulaPlaylist } from "@beff/aula";
+${ids.map((id) => `import ${id} from "./${id}/index.ts";`).join("\n")}
+export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.join(", ")}] });
+`,
+    ...Object.fromEntries(
+      Object.entries(linkIds).map(([id, fields]) => [
+        `${id}/index.ts`,
+        videoModule(id, { head: "", fields, chapters: "" }),
+      ]),
+    ),
+  });
+  const given: string[] = [];
+  const check = async (): Promise<string> =>
+    said(await written.run(["check"])).replace(/(?<=fix: .*linkId: ")[\w-]{22}(?=",)/g, (linkId) => {
+      given.push(linkId);
+      return "<new>";
+    });
+  expect(await check()).toMatchInlineSnapshot(`
+    "missing/index.ts
+      3:16 error[link-id-missing]: the video missing has no linkId: with cloud in aula.json, each video needs one for its link
+           fix: add this line to the AulaVideo: linkId: "<new>",
+    missing: 1 error, 0 warnings, 0 open moves, 0 notes
+    wrong/index.ts
+      3:16 error[link-id-invalid]: the linkId "my-first-video" of the video wrong has a wrong form: aula makes each linkId, 22 random characters
+           fix: write this line in the AulaVideo: linkId: "<new>",
+    wrong: 1 error, 0 warnings, 0 open moves, 0 notes
+    copy/index.ts
+      3:16 error[link-id-duplicate]: the videos first and copy have the same linkId: a link opens one video
+           fix: in the video that is the copy, write this line: linkId: "<new>",
+    copy: 1 error, 0 warnings, 0 open moves, 0 notes
+    repository: 4 videos, 3 errors, 0 warnings, 0 open moves, 0 notes
+    next: fix the first error of each file, then run aula check --video missing
+    exit 1
+    "
+  `);
+  expect(new Set(given).size).toBe(3);
+
+  // The new ones pass. With no `cloud`, a video needs none.
+  const [missing = "", wrong = "", copy = ""] = given;
+  const linkId = async (id: string, text: string): Promise<void> =>
+    written.write({ [`${id}/index.ts`]: videoModule(id, { head: "", fields: text, chapters: "" }) });
+  await linkId("missing", `linkId: "${missing}",`);
+  await linkId("wrong", `linkId: "${wrong}",`);
+  await linkId("copy", `linkId: "${copy}",`);
+  expect(await written.run(["check"])).toMatchObject({ code: 0 });
+  await linkId("missing", "");
+  await written.write({ "aula.json": aulaJson({}) });
+  expect(await written.run(["check"])).toMatchObject({ code: 0 });
+});
+
 test(
   "a file that does not load is an error at its import, and the other videos are checked",
   { tags: ["program"], timeout: 120_000 },

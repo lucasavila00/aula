@@ -17,10 +17,13 @@ version that a repository pins.
 ## Run it
 
 `aula-cloud-bff <settings file>`, with the secret of the client at the issuer in
-`OIDC_CLIENT_SECRET`, the password of the database in `DATABASE_PASSWORD`, the access key of the bucket in
+`OIDC_CLIENT_SECRET`, the secret of the install in `TOKEN_SIGNING_SECRET` (32 characters or more: make it with
+`openssl rand -base64 32`), the password of the database in `DATABASE_PASSWORD`, the access key of the bucket in
 `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and the email of the person who is
 always an admin in `FORCED_ADMIN_EMAIL`. Its database is Postgres 18, and its bucket is
 one of any S3 server.
+The keys of the sign-ins, the MCP clients and the cards come from `TOKEN_SIGNING_SECRET`. After a change of it, each
+person signs in again and each MCP client connects again.
 It listens on the port 8787. It ships only as a Docker image: `pnpm build:cloud-images`.
 
 A release publishes the images: [the install page](../../docs/cloud/install.md) is for the person who
@@ -51,7 +54,7 @@ project, a draft, Publish, Retry, Stop and Restart. Publish makes no build: the 
 `src/people.rs` has the persons who signed in, and `src/levels.rs` what the level of a person lets them do.
 
 `src/strangers.rs` says what a request with no sign-in can read: the home page, one published video of a public
-project, with its key, and the pages of a listed project. `src/embed.rs` is the player of such a video in a page of
+project, with its link id, and the pages of a listed project. `src/embed.rs` is the player of such a video in a page of
 another site.
 
 `src/comments.rs` has the comments on the videos, and the list of the comments that a draft fixes.
@@ -74,7 +77,7 @@ first. Each test has a database and a bucket of its own (`crates/aula-cloud-stor
 Each test starts the git + build server too, and reaches it over HTTP.
 
 `src/builds/tests.rs` builds a repository from the push to the player, publishes it, and reads its cards
-over MCP. It starts `target/aula`: run `pnpm build:aula` first, then `pnpm test rust`.
+over MCP. It starts `target/aula`: run `pnpm build:aula` first, then `pnpm test rust-cloud`.
 
 The browser tests run the two images with the speech server
 [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en): the Playwright project

@@ -111,7 +111,11 @@ import { AulaThumbnail, m } from "@beff/aula";
 export default AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.picture.accent }));
 ```
 
-- `id` is the URL of the video. aula never makes or changes it, and has no redirect. The video module is `<id>/index.ts`, in the folder named by `id` ([Repository layout](./cli.md#repository-layout)).
+- `id` names the video in the commands and in the URL of a site. It is unique in the repository. aula never makes or changes it, and has no redirect. The video module is `<id>/index.ts`, in the folder named by `id` ([Repository layout](./cli.md#repository-layout)).
+- `linkId` is the link of the video on aula-cloud, for example `linkId: "3q2-7wAAECk0NTY3ODkxMg"`. It is required when `aula.json` has `cloud`. It is 22 random characters:
+  - Never write one by hand. With no `linkId`, the fix of `aula check` has a new one: copy it.
+  - Never change it: the old link then opens nothing. It stays the same with a new `id`, title or folder.
+  - When you copy a video or a repository, take a new one for each copy: remove the `linkId` and run `aula check`.
 - `music` is required: `{ seed }` or `false`.
 - `chapters` lists the chapter modules in order, each as `() => import("./chapter.ts")`. Do not import a chapter module with an `import` statement: the page then loads it to list the videos (`chapter-static-import`).
 - `thumbnail` is required: `() => import("./thumbnail.ts")`, the picture of the video in the lists of the site. The module exports `AulaThumbnail((theme) => m.Mobject)` as its default. It imports only what it draws, never a chapter: move the shapes that both use to a module of their own. aula puts the one mobject (`m.VGroup` for more) on `theme.picture.background` in the 16:9 frame and draws one frame in the browser. It gets no scene: no `play`, no `wait`, no narration. Do not write the title in it. `aula check` runs it with the whole video, not with one chapter.

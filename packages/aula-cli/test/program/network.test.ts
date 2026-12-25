@@ -108,6 +108,11 @@ async function online() {
       JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", cloud }),
     );
   await setCloud(server.url);
+  // With `cloud`, each video needs its link id.
+  const module = path.join(cwd, "index.ts");
+  const text = await fs.readFile(module, "utf8");
+  const id = 'id: "two-columns",';
+  await fs.writeFile(module, text.replace(id, `${id} linkId: "3q2-7wAAECk0NTY3ODkxMg",`));
   await fs.writeFile(path.join(cwd, "theme.ts"), 'export default { narration: { narrator: "aula/george" } };\n');
   /** The arguments of `aula narrate` for the first sentence of the site in each of `voices`. */
   const narrate = async (...voices: string[]): Promise<string[]> => {

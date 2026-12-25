@@ -509,7 +509,7 @@ async fn only_a_sign_in_that_the_server_started_asks_the_issuer() {
     let issuer = Provider::start().await;
     let install = start(&issuer).await;
     let server = &install.server;
-    let secret = &server.settings.client_secret;
+    let secret = &server.settings.token_signing_secret;
     let login = open(server, "/login?next=%2Fv%2F3q2-7wAAECk0NTY3ODkxMg%3Fat%3Dloans.2", "").await;
     let url = callback_url(&login, "a");
     let state = login.parameter("state").unwrap();

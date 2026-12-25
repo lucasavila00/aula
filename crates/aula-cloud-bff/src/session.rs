@@ -57,7 +57,8 @@ pub async fn login(
     let mut answer = found(url.as_str())?;
     let next = back_to(parameter(uri.query(), "next").as_deref());
     let login = Login { pending, next, expires_at: now()? + LOGIN_SECONDS };
-    let login = sealed::seal_value(&server.settings.client_secret, Use::Login, &state, &login)?;
+    let login =
+        sealed::seal_value(&server.settings.token_signing_secret, Use::Login, &state, &login)?;
     let name = login_name(&state);
     set_cookie(&server, answer.headers_mut(), &name, &login, &CALLBACK.href(&()), LOGIN_SECONDS)?;
     Ok(answer)
@@ -74,7 +75,7 @@ pub async fn callback(
     let (Parts { uri, headers, .. }, _) = request.into_parts();
     let query = uri.query();
     let state = parameter(query, "state").unwrap_or_default();
-    let secret = &server.settings.client_secret;
+    let secret = &server.settings.token_signing_secret;
     let name = login_name(&state);
     let login: Option<Login> = cookie(&headers, &name)
         .and_then(|login| sealed::open_value(secret, Use::Login, &state, login));

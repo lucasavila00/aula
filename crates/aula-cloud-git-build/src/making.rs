@@ -10,9 +10,11 @@ use std::{fs, io};
 use aula_cloud_build::{Commit, Event, Failure, Say, Site, Work, build, mix};
 use aula_cloud_store::log::NARRATION;
 use aula_cloud_store::new_build::Order;
+use aula_cloud_store::random_bytes;
 use aula_cloud_store::stored::End;
-use aula_contract::{Finding, MissingSpeech, SPEECH_FOLDER};
-use aula_diagnostic::plural;
+use aula_contract::{BuildBuilt, BuildVideo, Finding, MissingSpeech, SPEECH_FOLDER};
+use aula_diagnostic::{Diagnostic, plural};
+use aula_site::link_id::{self, LinkedVideo};
 
 use crate::files::Files;
 use crate::sites::NewSite;
@@ -58,6 +60,7 @@ pub async fn make(
     let site = report.result?;
     speech::check(&site.metadata, server.settings.video_language)
         .map_err(|error| Failure::check(vec![error]))?;
+    check_links(&site.metadata)?;
     let speech = site.speech()?;
 
     steps.next("store");
@@ -157,4 +160,26 @@ fn keep(files: &Files, folder: &Path, left: &mut Vec<String>) -> io::Result<()> 
         kept.is_err()
     });
     kept
+}
+
+/// Refuses a video with no good link id. `aula check` gives the same errors: the code of the video can write another
+/// metadata file.
+fn check_links(metadata: &BuildBuilt) -> Result<(), Failure> {
+    let videos = metadata.videos.iter().map(|BuildVideo { id, link_id, .. }| LinkedVideo {
+        id: id.clone(),
+        link_id: link_id.clone(),
+        place: None,
+    });
+    let videos: Vec<_> = videos.collect();
+    let problems = link_id::problems(&videos, true, random_bytes)
+        .map_err(|error| Failure::stopped(error.to_string()))?;
+    let findings: Vec<_> = videos
+        .into_iter()
+        .zip(problems)
+        .filter_map(|(video, problem)| {
+            let Diagnostic { message, hint: fix, code: rule, .. } = problem?;
+            Some(Finding { video: Some(video.id), fix, rule, ..Finding::text(message) })
+        })
+        .collect();
+    if findings.is_empty() { Ok(()) } else { Err(Failure::check(findings)) }
 }

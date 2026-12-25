@@ -2,7 +2,7 @@
 //!
 //! | Link | What it plays | Who opens it |
 //! | --- | --- | --- |
-//! | `/v/<key>` | The published video | A person, and a stranger when the project is public (`strangers.rs`) |
+//! | `/v/<link id>` | The published video | A person, and a stranger when the project is public (`strangers.rs`) |
 //! | `/projects/<address>/commit/<commit>/videos/<video>` | The video of the build of a commit | A person |
 //!
 //! A person gets the page of the app, with the comments. A stranger gets a page with its own data type, which has only
@@ -11,14 +11,12 @@
 //! `?at=<chapter id>.<number>` is the paragraph where the video starts, and `?at=<chapter id>` is the start of the
 //! chapter (ADR 57). The page of a person gives the place to the frame. No page of a stranger has such a link.
 
-use std::collections::HashMap;
-
 use aula_cloud_contract::{
-    COMMIT_VIDEO, CommitVideoPath, KeyFilePath, NextVideo, PageHead, SITE_FILE, Share,
+    COMMIT_VIDEO, CommitVideoPath, LinkFilePath, NextVideo, PageHead, SITE_FILE, Share,
     SiteFilePath, VideoProps, VideoQuery, Visibility, WATCH, WATCH_FILE, WatchPath, WatchProps,
 };
 use aula_cloud_s2s_contract::CommitId;
-use aula_cloud_store::projects::{Address, Project, ProjectId};
+use aula_cloud_store::projects::{Address, Project};
 use aula_contract::SnapshotVideo;
 use aula_inertia::{Reply, Request, failure, page_here};
 use aula_site::snapshot::paragraph_at;
@@ -33,9 +31,10 @@ use crate::comments::{ClosedOf, ClosedPage, DraftSaid, paragraphs_of, takes};
 use crate::embed::code;
 use crate::levels::Reader;
 use crate::server::Server;
+use crate::sites::SiteVideo;
 use crate::strangers::Opened;
 
-/// The published video of a key.
+/// The published video of a link id.
 pub async fn watch(
     app: WebApp,
     visitor: Visitor<Opened>,
@@ -74,10 +73,12 @@ pub struct VideoAt {
     pub commit: Option<CommitId>,
     /// The id of the video.
     pub video: String,
+    /// The path of its page, at the main address of the project.
+    pub href: String,
 }
 
 impl VideoAt {
-    /// The video of the link with the path `path`. `None`: it is not a video link, or its key or its project does not
+    /// The video of the link with the path `path`. `None`: it is not a video link, or its link id or its project does not
     /// exist for `reader`.
     pub async fn read(server: &Server, path: &str, reader: Reader) -> sqlx::Result<Option<Self>> {
         if let Some(path) = WATCH.read(path) {
@@ -89,21 +90,26 @@ impl VideoAt {
         }
     }
 
-    /// The published video of a key.
+    /// The published video of a link id.
     pub async fn published(
         server: &Server,
         path: &WatchPath,
         reader: Reader,
     ) -> sqlx::Result<Option<Self>> {
         let row = sqlx::query!(
-            r#"SELECT k.video, a.address AS "address: Address"
-               FROM video_keys k JOIN project_addresses a ON a.project = k.project AND a.main
-               WHERE k.key = $1"#,
-            path.key,
+            r#"SELECT v.video, a.address AS "address: Address"
+               FROM link_ids l
+               JOIN project_addresses a ON a.project = l.project AND a.main
+               JOIN versions n ON n.project = l.project
+                 AND n.number = (SELECT MAX(number) FROM versions WHERE project = l.project)
+               JOIN site_videos v ON v.site = n.site AND v.link_id = l.link_id
+               WHERE l.link_id = $1"#,
+            path.link_id,
         );
         let Some(row) = row.fetch_optional(&server.store.database).await? else { return Ok(None) };
         let project = server.readable(row.address.as_str(), reader).await?;
-        Ok(project.map(|project| Self { project, commit: None, video: row.video }))
+        let href = watch_href(&path.link_id);
+        Ok(project.map(|project| Self { project, commit: None, video: row.video, href }))
     }
 
     /// The video of the build of a commit.
@@ -115,43 +121,23 @@ impl VideoAt {
         let CommitVideoPath { address, commit, video } = path;
         let Some(commit) = CommitId::parse(&commit) else { return Ok(None) };
         let project = server.readable(&address, reader).await?;
-        Ok(project.map(|project| Self { project, commit: Some(commit), video }))
+        Ok(project.map(|project| {
+            let href = commit_href(&project.address, commit.as_str(), &video);
+            Self { project, commit: Some(commit), video, href }
+        }))
     }
 }
 
-/// The links of the published videos of a project. Nothing else makes the link of a published video.
-pub struct Links {
-    app: String,
-    /// By the id of the video.
-    paths: HashMap<String, WatchPath>,
-}
-
-impl Links {
-    /// The path of the page of the published video `video`.
-    pub fn href(&self, video: &str) -> Result<String, Failure> {
-        Ok(WATCH.href(self.path(video)?, &VideoQuery { at: None }))
-    }
-
-    /// The link of the published video `video`.
-    pub fn link(&self, video: &str) -> Result<String, Failure> {
-        Ok(format!("{}{}", self.app, self.href(video)?))
-    }
-
-    /// The transaction that publishes a version makes the keys of its videos, so a published video has one.
-    fn path(&self, video: &str) -> Result<&WatchPath, Failure> {
-        let path = self.paths.get(video);
-        path.ok_or_else(|| format!("the published video {video} has no key").into())
-    }
+/// The path of the page of the published video with the link id `link_id`.
+pub fn watch_href(link_id: &str) -> String {
+    let path = WatchPath { link_id: link_id.to_owned() };
+    WATCH.href(&path, &VideoQuery { at: None })
 }
 
 impl Server {
-    /// The links of the published videos of a project.
-    pub async fn links_of(&self, project: &ProjectId) -> sqlx::Result<Links> {
-        let rows =
-            sqlx::query!("SELECT video, key FROM video_keys WHERE project = $1", project.key());
-        let rows = rows.fetch_all(&self.store.database).await?.into_iter();
-        let paths = rows.map(|row| (row.video, WatchPath { key: row.key })).collect();
-        Ok(Links { app: self.settings.app_url.url.clone(), paths })
+    /// The link of the published video with the link id `link_id`.
+    pub fn watch_link(&self, link_id: &str) -> String {
+        format!("{}{}", self.settings.app_url.url, watch_href(link_id))
     }
 
     /// The link of the video `video` of the build of a commit.
@@ -171,16 +157,16 @@ pub fn no_video() -> Reply {
     missing("no video at this link")
 }
 
-/// The page of a stranger: the one video that the key opens. Only for a listed project, it has the link of the playlist
+/// The page of a stranger: the one video that the link id opens. Only for a listed project, it has the link of the playlist
 /// and the next video.
 async fn page_of_stranger(
     server: &Server,
-    WatchPath { key }: WatchPath,
+    WatchPath { link_id }: WatchPath,
     opened: Opened,
 ) -> Result<WatchProps, Failure> {
-    let Opened { project, address, visibility, site, video } = opened;
+    let Opened { address, visibility, site, video, .. } = opened;
     // The site is in the URL, so the player loads each file from one version.
-    let file = KeyFilePath { key, site: site.clone(), path: format!("{}/", video.id) };
+    let file = LinkFilePath { link_id, site: site.clone(), path: format!("{}/", video.id) };
     let frame = format!("{}{}", server.settings.app_url.url, WATCH_FILE.href(&file));
     let (mut playlist, mut next) = (None, None);
     if visibility == Visibility::PublicListed
@@ -189,8 +175,7 @@ async fn page_of_stranger(
     {
         let after = of.videos.get(shown.position).and_then(|id| site.video(id));
         if let Some(after) = after {
-            let link = server.links_of(&project).await?.href(&after.id)?;
-            next = Some(NextVideo { title: after.title.clone(), link });
+            next = Some(NextVideo { title: after.title.clone(), link: watch_href(&after.link_id) });
         }
         playlist = Some(shown);
     }
@@ -211,7 +196,7 @@ pub async fn video_page(
     shown: Option<ClosedPage<'_>>,
 ) -> Result<VideoProps, Reply> {
     let server = &view.server;
-    let VideoAt { project, commit, video } = asked;
+    let VideoAt { project, commit, video, href } = asked;
     let address = &project.address;
     let Passed { build, id, site } = shown_build(view, project, commit.as_ref()).await?;
     let known = site.video(video).ok_or_else(no_video)?;
@@ -251,15 +236,7 @@ pub async fn video_page(
     let closed =
         server.closed_comments(project, ClosedOf::Video(video), Some(&said), shown).await?;
     let closed = closed.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
-    let (link, share) = match commit {
-        Some(commit) => (commit_href(address, commit.as_str(), video), None),
-        None => {
-            let links = server.links_of(&project.id).await?;
-            let open = project.archived.is_none();
-            let share = open.then(|| share_of(server, project, &links, video, &known.title));
-            (links.href(video)?, share.transpose()?)
-        }
-    };
+    let shared = commit.is_none() && project.archived.is_none();
     Ok(VideoProps {
         head: head(&[&known.title, &project.name]),
         address: address.to_string(),
@@ -268,12 +245,12 @@ pub async fn video_page(
         title: known.title.clone(),
         frame: format!("{}{}{start}", server.settings.app_url.url, SITE_FILE.href(&page)),
         playlist: playlist.map(|(playlist, _)| playlist),
-        share,
+        share: shared.then(|| share_of(server, project, known)),
         paragraphs: paragraphs_of(spoken),
         comments,
         draft_comments,
         closed,
-        link,
+        link: href.clone(),
         threads,
         takes_comment,
         draft,
@@ -283,21 +260,15 @@ pub async fn video_page(
 
 /// The link of the published video `video` for the dialog **Share**: the same for each visibility. The player for a page
 /// of another site opens only when the project is public.
-fn share_of(
-    server: &Server,
-    project: &Project,
-    links: &Links,
-    video: &str,
-    title: &str,
-) -> Result<Share, Failure> {
+fn share_of(server: &Server, project: &Project, video: &SiteVideo) -> Share {
     let visibility = project.visibility;
     let embed = match visibility {
         Visibility::Private => None,
         Visibility::PublicUnlisted | Visibility::PublicListed => {
-            Some(code(server, links.path(video)?, title))
+            Some(code(server, &video.link_id, &video.title))
         }
     };
-    Ok(Share { link: links.link(video)?, embed, visibility })
+    Share { link: server.watch_link(&video.link_id), embed, visibility }
 }
 
 /// The place `at` of a link in the URL of the frame (docs/contracts/build-play.md). `None`: `video` does not

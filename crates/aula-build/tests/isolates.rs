@@ -105,16 +105,16 @@ fn the_isolates_end_with_the_run() {
 fn a_limit_ends_all_the_isolates() {
     // No isolate is over the limit alone.
     let hold = format!(
-        "const all = []; return async () => {{
-            for (let i = 0; i < {}; i++) {{ all.push(new Uint8Array(1e6).fill(1)); await null; }}
-            for (;;) await new Promise((done) => setTimeout(done, 1));
-        }}",
-        MEMORY / 2_500_000
+        "const all = [];
+         for (let i = 0; i < {}; i++) {{ all.push(new Uint8Array(1e6).fill(1)); await null; }}
+         for (;;) await new Promise((done) => setTimeout(done, 1));",
+        MEMORY / 1_600_000
     );
-    let four = "await Promise.all([1, 2, 3, 4].map(go));";
-    let ran = run(&hold, four, LIMITS).map(|(code, _)| code);
-    assert_eq!(ran, Err(RunError::Memory(MEMORY)));
+    let ran =
+        run(&format!("return async () => {{ {hold} }}"), &format!("void go(1); {hold}"), LIMITS);
+    assert_eq!(ran.map(|(code, _)| code), Err(RunError::Memory(MEMORY)));
 
+    let four = "await Promise.all([1, 2, 3, 4].map(go));";
     let time = Duration::from_millis(500);
     let limits = Limits::Run { memory: MEMORY, time };
     let ran = run("return () => { for (;;); }", four, limits).map(|(code, _)| code);

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO link_ids (link_id, project)\n         SELECT link_id, $1 FROM site_videos WHERE site = $2 ORDER BY link_id\n         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "971cb92da4cc1d8ffeabeaa796de9034519c1400998377142b25613266feecf4"
+}

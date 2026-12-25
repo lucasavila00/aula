@@ -51,6 +51,8 @@ const CHAT: i64 = 2;
 /// The cookie of the browser of Ana.
 const SESSION: (&str, &str) = ("cookie", "aula-session=ana");
 const VOICE: &str = "phonon/zoey";
+/// The link of the video of the repository, when it is published.
+const LINK: &str = "/v/b25lLW9uZS1vbmUtb25lLQ";
 
 /// The two players of the package of aula.
 const LITE: &[u8] = b"<head><p>the lite player</p>";
@@ -194,6 +196,7 @@ impl Install {
             oidc_issuer_url: "http://issuer.test".to_owned(),
             oidc_client_id: "aula".to_owned(),
             client_secret: "secret".to_owned(),
+            token_signing_secret: "the signing secret of the tests!".to_owned(),
             forced_admin: ANA.to_owned(),
             video_language: NarrationLanguage::En,
             access: access(database, &bucket.0),
@@ -1034,9 +1037,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     };
     assert_eq!(comment(&link).await, json!(true));
 
-    // Publish starts no build: the commit of main has the site of the draft. It makes the keys of the videos.
-    let project = install.project().await;
-    assert!(server.links_of(&project.id).await.unwrap().link("one").is_err());
+    // Publish starts no build: the commit of main has the site of the draft.
+    assert!(install.get(&format!("{app}{LINK}"), &[SESSION]).await.0 == StatusCode::NOT_FOUND);
     assert_eq!(install.act("draft/publish", draft.clone()).await, (SEE, json!(DRAFT)));
     // The person published, and their agent pushed. The build of a publish did not run.
     let builds = install.props("/builds").await["builds"].take();
@@ -1047,7 +1049,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(row(0), json!(["main", ANA, "web", true]));
     assert_eq!(row(1), json!(["draft", ANA, "mcp", false]));
     let project = install.project().await;
-    let published = server.links_of(&project.id).await.unwrap().link("one").unwrap();
+    let published = format!("{app}{LINK}");
     let main = install.main().await;
     let of =
         async |commit: &str| server.store.builds_of(&project.id, commit).await.unwrap().remove(0);
@@ -1186,7 +1188,6 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     install.sql(BROKEN).await;
     assert!(install.pushed("bruno", &commit).await.is_err());
     install.sql(REPAIRED).await;
-    let project = install.finance().await;
     assert_eq!((builds(&commit).await, install.activity().await), (0, vec![]));
     let of_commit = format!("/projects/finance/commit/{commit}");
     not_built(&install.props(DRAFT).await);
@@ -1248,7 +1249,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     install.sql(REPAIRED).await;
     let main = install.main().await;
     assert_eq!((builds(&main).await, install.activity().await), (0, activity.clone()));
-    assert!(server.links_of(&project).await.unwrap().link("one").is_err());
+    assert!(server.published(&*install.project().await).await.unwrap().is_none());
     not_built(&install.props("/projects/finance/history/1").await);
     let retry = json!({ "build": format!("finance@{main}/1") });
     // The build of the draft is not there: its Retry comes first.
@@ -1268,7 +1269,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert_eq!(builds(&main).await, 1);
     activity.push(row("ana", "mcp", "buildRetried"));
     assert_eq!(install.activity().await, activity);
-    assert!(server.links_of(&project).await.unwrap().link("one").is_ok());
+    assert!(server.published(&*install.project().await).await.unwrap().is_some());
     assert_eq!(install.props("/projects/finance/history/1").await["check"]["state"], "passed");
 
     // With no click, the start makes the two builds. The persons are those of git.
@@ -1286,6 +1287,95 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert_eq!((builds(&commit).await, builds(&main).await), (1, 1));
     let made = [row("ana", "mcp", "draftCreated"), row("ana", "web", "draftPublished")];
     assert_eq!(install.activity().await, made);
+}
+
+/// Pushes the files of the repository as the draft `draft` of the project at `address`, from its version `main`, and waits
+/// until the build passes: what the page of the draft sends to publish it.
+async fn drafts(install: &Install, address: &str, draft: &str, main: Option<&str>) -> Value {
+    let project = install.server.store.owner(address).await.unwrap().and_then(Owner::open).unwrap();
+    let bare = format!("{}.git", project.id.key());
+    let bare = install.git_build.settings.repositories.join(bare);
+    let git = |folder: &Path, args: &[&str]| {
+        let ran = Command::new("git").arg("-C").arg(folder).args(args).status();
+        assert!(ran.unwrap().success(), "{args:?}");
+    };
+    let bare = bare.to_str().unwrap();
+    let (repository, commit) = install.fakes.commit(|folder| {
+        if main.is_some() {
+            git(folder, &["fetch", "--quiet", bare, "main"]);
+            git(folder, &["reset", "--quiet", "--soft", "FETCH_HEAD"]);
+        }
+    });
+    git(&repository, &["push", "--quiet", bare, &format!("{commit}:refs/heads/{draft}")]);
+    let push = Push {
+        repository: project.id.repository().clone(),
+        reference: format!("refs/heads/{draft}"),
+        old: None,
+        new: CommitId::parse(&commit).unwrap(),
+        by: "ana".to_owned(),
+    };
+    install.git_build.pushed(&push).await.unwrap();
+    let (state, error) = install.ended(&BuildId::of(&project.id, &commit, 1)).await;
+    assert_eq!(state, "Passed", "{error}");
+    json!({ "address": address, "branch": draft, "commit": commit, "base": main.unwrap_or("none") })
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_link_comes_from_the_code_and_is_of_one_project() {
+    let mut install = Install::new(10).await;
+    install.sign_in().await;
+    let app = install.server.settings.app_url.url.clone();
+    let publish = async |install: &Install, draft: Value| {
+        let (status, page) = install.act("draft/publish", draft).await;
+        (status == StatusCode::SEE_OTHER, page["props"]["refused"].clone())
+    };
+    let first = drafts(&install, "finance", "first", None).await;
+    assert_eq!(publish(&install, first).await, (true, json!(null)));
+    assert_eq!(install.props(LINK).await["video"], "one");
+
+    // A copy of the repository in another project does not get the link.
+    assert!(
+        install.server.create_project(&address("copy"), "copy", Actor::web(&ana())).await.unwrap()
+    );
+    let copy = drafts(&install, "copy", "first", None).await;
+    let (published, why) = publish(&install, copy).await;
+    let why = why.as_str().unwrap();
+    let start = "Publish refused: another project has the linkId of the video one. Write a new one in its AulaVideo: linkId: \"";
+    assert!(!published && why.starts_with(start), "{why}");
+    assert_eq!(install.props(LINK).await["address"], "finance");
+
+    // The video has another id: the link stays.
+    let edit = |install: &mut Install, from: &str, to: &str| {
+        let video = install.fakes.files.get_mut("index.ts").unwrap();
+        assert!(video.contains(from), "{video}");
+        *video = video.replace(from, to);
+    };
+    edit(&mut install, "id: \"one\"", "id: \"two\"");
+    let main = install.main().await;
+    let second = drafts(&install, "finance", "second", Some(&main)).await;
+    assert_eq!(install.props("/projects/finance/drafts/second").await["newLinks"], json!([]));
+    assert_eq!(publish(&install, second).await, (true, json!(null)));
+    assert_eq!(install.props(LINK).await["video"], "two");
+
+    // The video has another link id: the page of the draft says it, and the old link opens nothing.
+    let new = "dHdvLXR3by10d28tdHdvLQ";
+    edit(&mut install, LINK.strip_prefix("/v/").unwrap(), new);
+    let main = install.main().await;
+    let third = drafts(&install, "finance", "third", Some(&main)).await;
+    let page = install.props("/projects/finance/drafts/third").await;
+    assert_eq!(page["newLinks"], json!(["The first video"]));
+    assert_eq!(publish(&install, third).await, (true, json!(null)));
+    assert_eq!(install.props(&format!("/v/{new}")).await["video"], "two");
+    let old = install.get(&format!("{app}{LINK}"), &[SESSION]).await;
+    assert_eq!(old.0, StatusCode::NOT_FOUND);
+    let page = install.props("/projects/finance/drafts/third").await;
+    assert_eq!(page["newLinks"], json!([]));
+
+    // The old link stays of its project.
+    let row = "SELECT count(*) FROM link_ids JOIN project_addresses USING (project) WHERE address = 'finance'";
+    let count: i64 =
+        sqlx::query_scalar(row).fetch_one(&install.server.store.database).await.unwrap();
+    assert_eq!(count, 2);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1312,9 +1402,7 @@ async fn new_names_are_a_reset_and_the_old_names_have_the_old_videos() {
     let app = install.server.settings.app_url.url.clone();
     let person = [("cookie", "aula-session=ana")];
     let page = async |path: &str| install.get(&format!("{app}{path}"), &person).await;
-    let links = install.server.links_of(&install.finance().await).await.unwrap();
-    let video = links.href("one").unwrap();
-    for path in ["/", "/projects/finance", "/projects/finance/drafts/draft", &video] {
+    for path in ["/", "/projects/finance", "/projects/finance/drafts/draft", LINK] {
         assert_eq!(page(path).await.0, StatusCode::OK, "{path}");
     }
     let build = install.server.store.build(&id).await.unwrap().unwrap();

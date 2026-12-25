@@ -45,7 +45,7 @@ The servers must reach these addresses:
 1. Make a client for the app at your issuer. [The OIDC issuer](#the-oidc-issuer) has its settings.
 2. Make the network with `docker network create aula-cloud`, and start [Postgres](#postgres), [the S3 server](#the-s3-bucket) and the [speech server](#the-speech-server) in it.
 3. Copy [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc), and change [the settings](#the-settings).
-4. Put the secret of the client in the environment variable `OIDC_CLIENT_SECRET`, the password of Postgres in `DATABASE_PASSWORD`, the access key of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and your email in `FORCED_ADMIN_EMAIL` ([the levels](#the-levels)).
+4. Put the secret of the client in the environment variable `OIDC_CLIENT_SECRET`, the output of `openssl rand -base64 32` in `TOKEN_SIGNING_SECRET`, the password of Postgres in `DATABASE_PASSWORD`, the access key of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and your email in `FORCED_ADMIN_EMAIL` ([the levels](#the-levels)).
 5. Start the two servers, in any order. Use the version of [a release](https://github.com/lucasavila00/aula/releases), without its `v`:
 
    ```bash
@@ -57,8 +57,8 @@ The servers must reach these addresses:
      ghcr.io/lucasavila00/aula-cloud-git-build:<version>
    docker run --detach --name aula-cloud-bff --restart unless-stopped --stop-timeout 30 \
      --network aula-cloud --publish 127.0.0.1:8787:8787 \
-     --env OIDC_CLIENT_SECRET --env DATABASE_PASSWORD --env AWS_ACCESS_KEY_ID --env AWS_SECRET_ACCESS_KEY \
-     --env FORCED_ADMIN_EMAIL \
+     --env OIDC_CLIENT_SECRET --env TOKEN_SIGNING_SECRET --env DATABASE_PASSWORD \
+     --env AWS_ACCESS_KEY_ID --env AWS_SECRET_ACCESS_KEY --env FORCED_ADMIN_EMAIL \
      --volume ./aula-cloud-bff.jsonc:/etc/aula-cloud/aula-cloud-bff.jsonc:ro \
      ghcr.io/lucasavila00/aula-cloud-bff:<version>
    ```
@@ -184,9 +184,10 @@ The secrets are not in the files. A server reads them from its environment varia
 | `DATABASE_PASSWORD` | The two | The password of Postgres |
 | `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` | The two | The access key of the bucket |
 | `OIDC_CLIENT_SECRET` | The frontend server | The secret of the client at the issuer |
+| `TOKEN_SIGNING_SECRET` | The frontend server | The secret of the install, with 32 characters or more. The keys of the sign-ins, the MCP clients and the cards come from it. |
 | `FORCED_ADMIN_EMAIL` | The frontend server | The email of the person who is always an admin ([the levels](#the-levels)) |
 
-After a change of the secret of the client, each person signs in again, in the web app and in their MCP clients.
+Keep `TOKEN_SIGNING_SECRET`, and give the same one to each copy of the frontend server. After a change of it, each person signs in again and each MCP client connects again. A new `OIDC_CLIENT_SECRET` signs nobody out.
 
 The two servers know each other by a token in the database. They make it and read it themselves: you set nothing.
 

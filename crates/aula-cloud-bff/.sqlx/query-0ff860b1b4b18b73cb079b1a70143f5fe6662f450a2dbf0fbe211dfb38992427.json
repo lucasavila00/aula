@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT p.id AS \"project: ProjectId\", p.visibility AS \"visibility: VisibilityColumn\",\n                 a.address AS \"address: Address\", v.site, v.video, v.title, v.description, v.chapters, v.seconds, v.page,\n                 v.picture, v.narrator, v.voices, v.aula\n               FROM video_keys k\n               JOIN projects p ON p.id = k.project\n               JOIN project_addresses a ON a.project = k.project AND a.main\n               JOIN versions n ON n.project = k.project\n                 AND n.number = (SELECT MAX(number) FROM versions WHERE project = k.project)\n               JOIN site_videos v ON v.site = n.site AND v.video = k.video\n               WHERE k.key = $1 AND p.visibility <> 'private' AND p.archived_at IS NULL",
+  "query": "SELECT p.id AS \"project: ProjectId\", p.visibility AS \"visibility: VisibilityColumn\",\n                 a.address AS \"address: Address\", v.site, v.video, v.link_id, v.title, v.description, v.chapters, v.seconds, v.page,\n                 v.picture, v.narrator, v.voices, v.aula\n               FROM link_ids l\n               JOIN projects p ON p.id = l.project\n               JOIN project_addresses a ON a.project = l.project AND a.main\n               JOIN versions n ON n.project = l.project\n                 AND n.number = (SELECT MAX(number) FROM versions WHERE project = l.project)\n               JOIN site_videos v ON v.site = n.site AND v.link_id = l.link_id\n               WHERE l.link_id = $1 AND p.visibility <> 'private' AND p.archived_at IS NULL",
   "describe": {
     "columns": [
       {
@@ -60,6 +60,17 @@
       },
       {
         "ordinal": 5,
+        "name": "link_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "link_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
         "name": "title",
         "type_info": "Text",
         "origin": {
@@ -70,7 +81,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "description",
         "type_info": "Text",
         "origin": {
@@ -81,7 +92,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "chapters",
         "type_info": "Int8",
         "origin": {
@@ -92,7 +103,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "seconds",
         "type_info": "Float8",
         "origin": {
@@ -103,7 +114,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "page",
         "type_info": "Text",
         "origin": {
@@ -114,7 +125,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "picture",
         "type_info": "Text",
         "origin": {
@@ -125,7 +136,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "narrator",
         "type_info": "Text",
         "origin": {
@@ -136,7 +147,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "voices",
         "type_info": "TextArray",
         "origin": {
@@ -147,7 +158,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "aula",
         "type_info": "Text",
         "origin": {
@@ -170,6 +181,7 @@
       false,
       false,
       false,
+      false,
       true,
       false,
       false,
@@ -180,5 +192,5 @@
       false
     ]
   },
-  "hash": "c35544e6bd95f981b3b775a00e99680706ad470db94037fd0a342417d8424fdd"
+  "hash": "0ff860b1b4b18b73cb079b1a70143f5fe6662f450a2dbf0fbe211dfb38992427"
 }

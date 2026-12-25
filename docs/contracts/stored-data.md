@@ -17,6 +17,7 @@ An aula-cloud install stores its data in a Postgres database, in an S3 bucket an
 | `<hash>` | The SHA-256 of the bytes of a file: 64 lowercase hexadecimal characters. | `0a7f…` |
 | `<speech>` | The name of the speech of one sentence: 64 lowercase hexadecimal characters. | `77c1…` |
 | `<video>` | The id of a video. | `first-week` |
+| `<link id>` | The `linkId` of a video, from its code. | `3q2-7wAAECk0NTY3ODkxMg` |
 | `<draft>` | The name of a draft branch (`docs/contracts/git.md`). | `ana-intro-1219` |
 
 ## The places
@@ -71,15 +72,14 @@ One row for each project. The list of the projects comes from this table.
 | `visibility_by` | `TEXT`, foreign key of `people` | Yes | The admin who set the visibility. It is null when nobody changed the visibility. |
 | `visibility_at` | `TIMESTAMPTZ` | Yes | The time of that change. It is null when nobody changed the visibility. |
 
-### `video_keys`
+### `link_ids`
 
-The key of the [link](public-urls.md#video-links) of each published video. The transaction that publishes a version makes the rows of its new videos. While the project is private, a key opens its video only for a person who is signed in. A row never changes and is never deleted.
+The project of each `linkId` that was published ([ADR 66](../adr/66-the-link-of-a-video-is-in-its-code.md)). The transaction that publishes a version makes the rows of its new links. A row never changes and is never deleted, so no other project can take the link.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
+| `link_id` | `TEXT`, primary key | No | `<link id>` of the [link](public-urls.md#video-links). |
 | `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
-| `video` | `TEXT` | No | The id of the video. The primary key is `project` and `video`. |
-| `key` | `TEXT`, unique | No | `<key>` of the link. The page **Share** shows it again, so it is not a hash. |
 
 ### `project_addresses`
 
@@ -199,8 +199,9 @@ One row for each video of a site: what a viewer loads, and what the video says. 
 | `files` | `JSONB` | No | The files of the video, by their path in the site: its folder, and its files in `aula-mix/`. |
 | `snapshot` | `JSON` | No | What the video says and shows: a [`SnapshotVideo`](../../crates/aula-contract/src/lib.rs). |
 | `starts` | `JSON` | No | When its parts start: a `Starts` of the same file for each voice of `voices`. |
+| `link_id` | `TEXT` | No | The `linkId` of the video in the code of the build. |
 
-The primary key is (`site`, `video`). Index `site_videos_project_picture` on `project`, `picture`.
+The primary key is (`site`, `video`). (`site`, `link_id`) is unique. Index `site_videos_project_picture` on `project`, `picture`.
 
 An item of `files` is a [`StoredFile`](../../crates/aula-cloud-store/src/sites.rs):
 
@@ -363,7 +364,7 @@ One row for each browser and each MCP client that is signed in. [ADR 28](../adr/
 | --- | --- | --- | --- |
 | `id` | `BIGINT`, primary key | No | The id of the sign-in. It is never used again. |
 | `person` | `TEXT`, foreign key of `people` | No | The person who signed in. |
-| `upstream` | `BYTEA` | No | The refresh token of the identity provider, encrypted with a key of the client secret. |
+| `upstream` | `BYTEA` | No | The refresh token of the identity provider, encrypted with a key of `TOKEN_SIGNING_SECRET`. |
 | `confirmed_at` | `TIMESTAMPTZ` | No | The last time that the provider said that the person has access. |
 | `unknown_at` | `TIMESTAMPTZ` | Yes | The last time that the provider gave no yes and no refusal. aula-cloud does not ask it again for 5 seconds. |
 | `unknown_down` | `BOOLEAN` | Yes | `true`: the provider was down at `unknown_at`. `false`: it refused the app, or its answer was not valid. |

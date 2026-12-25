@@ -5,7 +5,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use aula_site::{aula_json, catalog, out, repository};
+use aula_site::{aula_json, catalog, link_id, out, repository};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -20,6 +20,7 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, site, "aulaJson", aula_json);
     method(scope, site, "planRepository", plan_repository);
     method(scope, site, "notLive", not_live);
+    method(scope, site, "linkIds", link_ids);
     method(scope, site, "linkBundle", link_bundle);
     method(scope, site, "siteFiles", site_files);
     method(scope, site, "siteOut", site_out);
@@ -78,6 +79,20 @@ fn not_live(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let input = arguments::<Input>(scope, &args, 2, "site.notLive");
     let Some((voices, language)) = input else { return };
     answer(scope, given, &catalog::not_live(&voices, language));
+}
+
+/// `linkIds(videos, cloud)`: the problem of the link id of each video, or null.
+fn link_ids(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+    let input = arguments::<(Vec<link_id::LinkedVideo>, bool)>(scope, &args, 2, "site.linkIds");
+    let Some((videos, cloud)) = input else { return };
+    let random = || {
+        let mut random = link_id::Random::default();
+        getrandom::fill(&mut random).map(|()| random)
+    };
+    match link_id::problems(&videos, cloud, random) {
+        Ok(problems) => answer(scope, given, &problems),
+        Err(error) => throw_type(scope, &format!("site.linkIds: {error}")),
+    }
 }
 
 /// `linkBundle(code, player)`: the linked code.

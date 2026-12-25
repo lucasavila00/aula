@@ -64,7 +64,7 @@ pub mod stored;
 mod time;
 
 use crate::bucket::Bucket;
-pub use crate::secrets::{random, secret};
+pub use crate::secrets::{random, random_bytes};
 use crate::settings::Access;
 pub use crate::time::{iso, time_of};
 

@@ -10,14 +10,25 @@ export const PROGRAM_TARGET = `${CPU[process.arch] ?? process.arch}-${process.pl
 /** The arguments of cargo for the target. */
 const TARGET_ARGS: readonly string[] = ["--target", PROGRAM_TARGET];
 
-/** The arguments of cargo for the Rust tests. aula-cli has no Rust tests: its tests start the program (Vitest). Each
- * command that uses the build of the tests has these arguments: with others, Cargo picks other features for the
- * dependencies, and compiles them again. */
+/** The crates of the servers of aula-cloud. They use a database, S3 and git, and the other crates use V8 and Rolldown:
+ * CI compiles and tests each part in a job of its own. */
+const CLOUD_CRATES = ["aula-cloud-*", "aula-git-server", "aula-inertia"];
+
+/** The arguments of cargo for the Rust tests of all the crates but those of aula-cloud. aula-cli has no Rust tests:
+ * its tests start the program (Vitest). Each command that uses the build of the tests has these arguments: with
+ * others, Cargo picks other features for the dependencies, and compiles them again. */
 export const RUST_TESTS: readonly string[] = [
   "test",
   "--workspace",
-  "--exclude",
-  "aula-cli",
+  ...["aula-cli", ...CLOUD_CRATES].flatMap((crate) => ["--exclude", crate]),
+  "--locked",
+  ...TARGET_ARGS,
+];
+
+/** The arguments of cargo for the Rust tests of the crates of aula-cloud. */
+export const RUST_CLOUD_TESTS: readonly string[] = [
+  "test",
+  ...CLOUD_CRATES.flatMap((crate) => ["--package", crate]),
   "--locked",
   ...TARGET_ARGS,
 ];

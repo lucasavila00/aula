@@ -75,7 +75,7 @@ use files::Files;
 pub use project_git::ProjectGit;
 pub use s2s::router;
 use settings::Settings;
-pub use versions::make_keys;
+pub use versions::take_link_ids;
 
 /// Why a project that was archived a moment ago does not change.
 const ARCHIVED: &str = "the project is archived";

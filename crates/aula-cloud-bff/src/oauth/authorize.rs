@@ -139,7 +139,7 @@ fn consent(server: &Server, query: Option<&str>) -> Result<(AuthorizeProps, Head
         is_loopback(&asked.redirect_uri),
     );
     let (browser, expires_at) = (random()?, now()? + STEP_SECONDS);
-    let secret = &server.settings.client_secret;
+    let secret = &server.settings.token_signing_secret;
     let handle =
         sealed::seal_value(secret, Use::Consent, &browser, &Consent { asked, expires_at })?;
     let mut headers = HeaderMap::from_iter(CONSENT);
@@ -234,7 +234,7 @@ async fn decide(
     let (key, browser) = step(headers, handle).ok_or(Stopped::Person(
         "This authorization was not started in this browser; start again",
     ))?;
-    let secret = &server.settings.client_secret;
+    let secret = &server.settings.token_signing_secret;
     let consent: Option<Consent> = sealed::open_value(secret, Use::Consent, browser, handle);
     let now = now()?;
     let Consent { asked, .. } = consent.filter(|consent| consent.expires_at > now).ok_or(USED)?;
@@ -268,7 +268,7 @@ async fn signed_in(
     let state = state.ok_or(Stopped::Person("Missing state parameter"))?;
     let (key, sign_in) = step(headers, &state).ok_or(Stopped::Late)?;
     let settings = &server.settings;
-    let secret = &settings.client_secret;
+    let secret = &settings.token_signing_secret;
     let sign_in: Option<SignIn> = sealed::open_value(secret, Use::SignIn, &state, sign_in);
     let opened = now()?;
     let sign_in = sign_in.filter(|sign_in| sign_in.expires_at > opened).ok_or(Stopped::Late)?;

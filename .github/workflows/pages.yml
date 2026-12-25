@@ -38,8 +38,10 @@ jobs:
         timeout-minutes: 2
       # The aula program, the homepage, then the command for each language: it copies the root with its
       # packages, and writes the page and the narrator's weight file.
-      - run: pnpm build:aula
-        timeout-minutes: 8
+      - run: |
+          pnpm build:aula
+          echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
+        timeout-minutes: 7
       - run: pnpm --filter aula-homepage build "$GITHUB_WORKSPACE/site"
         timeout-minutes: 1
       - run: |

@@ -761,12 +761,15 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
     kept = { client, refresh: (await ownTokens()).refresh };
   }
 
-  // Another client secret: the clients register and sign in again.
+  // Another client secret: the person stays signed in, also when the server asks the issuer again.
+  await state.run(OLD_YES);
+  const asksBefore = count;
   await using server = await installed.start("another secret");
   const grant = { grant_type: "refresh_token", client_id: kept.client, refresh_token: kept.refresh };
-  expect(await appToken(grant)).toMatchObject({ status: 401, error: "invalid_client" });
-  const { newTokens, refresh } = await mcpClient("s");
-  expect((await refresh((await newTokens()).refresh)).status).toBe(200);
+  const stays = await appToken(grant);
+  expect(stays.status).toBe(200);
+  expect(await listStatus(stays.tokens?.access)).toBe(200);
+  expect(count).toBe(asksBefore + 1);
   expect(server.log()).not.toContain("aula-cloud error");
 });
 

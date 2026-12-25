@@ -211,21 +211,21 @@ impl Lets<who::Admin> for WebApp {
     }
 }
 
-impl Lets<who::Key> for WebApp {
+impl Lets<who::LinkId> for WebApp {
     type Asker = Visitor<Opened>;
 
-    /// A closed key gets the sign-in for each reason, with nothing more. A search engine can list only a video of a listed
+    /// A closed link id gets the sign-in for each reason, with nothing more. A search engine can list only a video of a listed
     /// project.
     async fn let_in(
         &self,
-        _: &who::Key,
+        _: &who::LinkId,
         request: &Request,
         params: &Params,
     ) -> Result<Let<Visitor<Opened>>, Reply> {
         if let Some(view) = self.visitor(request).await? {
             return Ok(Let::new(Visitor::Person(view)));
         }
-        let opened = self.server.opens(params.get("key").unwrap_or_default()).await?;
+        let opened = self.server.opens(params.get("linkId").unwrap_or_default()).await?;
         let opened = opened.ok_or_else(|| self.sign_in(request))?;
         let headers = match opened.visibility {
             Visibility::PublicListed => HeaderMap::new(),
@@ -240,7 +240,7 @@ impl Lets<who::Own> for WebApp {
 
     async fn let_in(&self, who: &who::Own, _: &Request, _: &Params) -> Result<Let<()>, Reply> {
         let headers = match who.0 {
-            Credential::Key => HeaderMap::from_iter([UNLISTED]),
+            Credential::LinkId => HeaderMap::from_iter([UNLISTED]),
             Credential::Session
             | Credential::CardToken
             | Credential::Bearer

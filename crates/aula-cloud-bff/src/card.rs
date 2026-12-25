@@ -138,11 +138,11 @@ async fn read(
         Ok(at) => at,
         Err(why) => return Ok(Err(why)),
     };
-    let VideoAt { project, commit, video } = &at;
-    let (address, id) = (&project.address, &project.id);
+    let VideoAt { project, commit, video, .. } = &at;
+    let id = &project.id;
     let of = match commit {
         Some(commit) => commit.clone(),
-        None => server.latest(id).await?.ok_or("a video with a key has no version")?.commit,
+        None => server.latest(id).await?.ok_or("a published video has no version")?.commit,
     };
     let builds = server.store.builds_of(id, of.as_str()).await?;
     let state = match ShownBuild::of(&builds) {
@@ -160,10 +160,7 @@ async fn read(
         ShownBuild::Ended(_) | ShownBuild::None => State::Error,
     };
     let branch = newest(&builds).map(|build| build.branch.clone());
-    let link = match commit {
-        Some(commit) => server.commit_link(address, commit.as_str(), video),
-        None => server.links_of(id).await?.link(video)?,
-    };
+    let link = format!("{}{}", server.settings.app_url.url, at.href);
     Ok(Ok(Linked { link, at, branch, state }))
 }
 
@@ -190,7 +187,7 @@ pub async fn linked(
 
 /// The card of a link. Its line has the ids of git, which the card does not show.
 async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure> {
-    let Linked { link, at: VideoAt { project, commit, video }, branch, state } = linked;
+    let Linked { link, at: VideoAt { project, commit, video, .. }, branch, state } = linked;
     let (name, address) = (project.name.clone(), project.address.to_string());
     let mark = if project.archived.is_some() { ", archived" } else { "" };
     let site = match &state {

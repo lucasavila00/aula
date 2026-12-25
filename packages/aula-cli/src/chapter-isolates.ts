@@ -62,7 +62,8 @@ interface ChapterIsolates extends ChapterWork, ChapterPrint, Disposable {}
 /** The steps, in the order of a check. */
 const STEPS: readonly (keyof ChapterWork)[] = ["read", "order", "time", "draw"];
 
-/** The work on the chapters `only` (all when null) of the videos of `built`, in other isolates. */
+/** The work on the chapters `only` (all when null) of the videos of `built`, in other isolates. The steps of one chapter
+ * follow each other: a second isolate for the same chapter takes more time to start than it saves. */
 export function chapterIsolates(
   capabilities: Capabilities<IsolatesCapability | LogCapability>,
   built: Pick<BuiltRepository, "copy" | "ids">,
@@ -81,12 +82,22 @@ export function chapterIsolates(
       else capabilities.log.write(text);
     }
   };
+  /** Does `call` after the end of the step `before`. */
+  const after = async (before: Promise<unknown> | null | undefined, call: ChapterCall) => {
+    if (before != null) await settled(before);
+    return await run(call);
+  };
+  /** The last step of each chapter. */
+  const last = new Map<string, Promise<unknown>>();
   const step =
     <K extends keyof ChapterWork>(name: K) =>
     async (...args: Parameters<ChapterWork[K]>): Promise<Awaited<ReturnType<ChapterWork[K]>>> => {
-      const { value, printed } = await run({ step: name, args });
       const [video, chapter] = args;
-      const place = [built.ids.indexOf(video), STEPS.indexOf(name), typeof chapter === "number" ? chapter : 0];
+      const key = `${video}:${String(chapter)}`;
+      const answer = after(last.get(key), { step: name, args });
+      last.set(key, answer);
+      const { value, printed } = await answer;
+      const place = [built.ids.indexOf(video), STEPS.indexOf(name), chapter];
       written.push(...printed.map((one) => ({ place, ...one })));
       if (value._tag === "Left") throw new Problems(value.left);
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `serveChapters` calls the step of this name

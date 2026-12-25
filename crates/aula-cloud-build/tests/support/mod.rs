@@ -135,6 +135,7 @@ import {{ AulaVideo, say }} from \"@beff/aula\";
 export default AulaVideo({{
   thumbnail: () => import(\"./thumbnail.ts\"),
   id: \"one\",
+  linkId: \"b25lLW9uZS1vbmUtb25lLQ\",
   music: false,
   title: say`The first video`,
   chapters: [() => import(\"./chapter.ts\")],

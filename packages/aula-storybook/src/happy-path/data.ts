@@ -588,6 +588,7 @@ export const draft: BranchProps = {
   threads: finishedReview,
   takesComment: true,
   notPublishable: null,
+  newLinks: [],
   refused: null,
 };
 /** A published draft keeps its list, and no paragraph of `main` is lost. */

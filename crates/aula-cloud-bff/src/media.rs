@@ -5,7 +5,7 @@
 //! from the player of npm.
 
 use aula_cloud_contract::{
-    CARD_FILE, CardFilePath, KeyFilePath, PlayerPath, SITE_FILE, STILL, SiteFilePath, WATCH_FILE,
+    CARD_FILE, CardFilePath, LinkFilePath, PlayerPath, SITE_FILE, STILL, SiteFilePath, WATCH_FILE,
     WatchPath,
 };
 use aula_cloud_store::bucket::{Bucket, Object};
@@ -68,31 +68,31 @@ pub fn guard(path: &str, answer: &mut Response) {
     }
 }
 
-/// The player of the video of a key, for a page of another site.
+/// The player of the video of a link id, for a page of another site.
 pub async fn embed(
     app: WebApp,
     (): (),
     _: Request,
-    WatchPath { key }: WatchPath,
+    WatchPath { link_id }: WatchPath,
 ) -> Result<Response, Failure> {
-    Ok(embed::page(&app.server, &key).await?.unwrap_or_else(not_found))
+    Ok(embed::page(&app.server, &link_id).await?.unwrap_or_else(not_found))
 }
 
-/// A file of a site, for anyone with the key of one of its videos.
+/// A file of a site, for anyone with the link id of one of its videos.
 pub async fn watch_file(
     app: WebApp,
     (): (),
     request: Request,
-    KeyFilePath { key, site, path }: KeyFilePath,
+    LinkFilePath { link_id, site, path }: LinkFilePath,
 ) -> Result<Response, Failure> {
     if request.method() == Method::OPTIONS {
         return Ok(may_ask_range());
     }
     let (Parts { headers, .. }, _) = request.into_parts();
-    let opened = app.server.opens_file(&key, &site, &path).await?;
+    let opened = app.server.opens_file(&link_id, &site, &path).await?;
     let mut answer = match opened {
         Some(OpenedFile::Page(page)) => {
-            let folder = WATCH_FILE.href(&KeyFilePath { key, site, path: String::new() });
+            let folder = WATCH_FILE.href(&LinkFilePath { link_id, site, path: String::new() });
             return video_page(&app.server, &folder, page).await;
         }
         Some(OpenedFile::Host { video }) => host_data(&app.server, &site, Some(&video)).await?,
@@ -101,7 +101,7 @@ pub async fn watch_file(
         }
         None => return Ok(not_found()),
     };
-    // The player of `/embed/<key>` loads these files, and its origin is opaque. A request has no cookie.
+    // The player of `/embed/<link id>` loads these files, and its origin is opaque. A request has no cookie.
     put(&mut answer, OPEN);
     Ok(answer)
 }
@@ -180,7 +180,7 @@ async fn with_access(
 }
 
 /// The answer to `OPTIONS`. The origin of the lite player is opaque, and it asks for a range: some browsers ask for the
-/// permission first. The answer is the same for each token and each key: it says nothing of them, and the request after
+/// permission first. The answer is the same for each token and each link id: it says nothing of them, and the request after
 /// it is refused.
 fn may_ask_range() -> Response {
     let mut answer = StatusCode::NO_CONTENT.into_response();
