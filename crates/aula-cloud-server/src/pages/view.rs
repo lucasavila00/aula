@@ -120,6 +120,11 @@ impl Project {
         reading(|| self.git.versions(&self.refs))
     }
 
+    /// The branch, a draft or `main`, that has the head `commit`.
+    pub fn branch_at(&self, commit: &str) -> Option<&str> {
+        self.refs.branches().find(|(_, head)| head.as_str() == commit).map(|(branch, _)| branch)
+    }
+
     /// Each draft, open or not, and its head.
     pub fn drafts(&self) -> impl Iterator<Item = (&str, &CommitId)> {
         self.refs.branches().filter(|(branch, _)| *branch != "main")

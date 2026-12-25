@@ -163,7 +163,7 @@ async fn run() -> Result<(), Failure> {
     let program = env::current_exe()?;
     let web_app = WebApp::read(program.parent().ok_or("the program has no folder")?)?;
     let server = Server::open(settings, web_app).await?;
-    server.take_lost_pushes().await?;
+    server.follow_lost().await?;
     let app = router(&server)?;
     let mut stop = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;

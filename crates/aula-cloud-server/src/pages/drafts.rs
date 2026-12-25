@@ -53,9 +53,14 @@ pub fn draft_of(project: &Project, branch: &str) -> Option<TopBarDraft> {
     Some(TopBarDraft { state, href: draft_href(&project.address, branch) })
 }
 
-/// Whether the page offers Retry: the newest build is ended. An archived project takes no build.
-fn retryable(project: &Project, builds: &[Build]) -> bool {
-    !project.archived && newest(builds).is_none_or(|build| !build.is_active())
+/// Whether the page of `commit` offers Retry: its newest build is ended, or it has none and is the head of a branch.
+/// An archived project takes no build.
+pub fn retryable(project: &Project, commit: &CommitId, builds: &[Build]) -> bool {
+    let possible = match newest(builds) {
+        Some(build) => !build.is_active(),
+        None => project.branch_at(commit.as_str()).is_some(),
+    };
+    possible && !project.archived
 }
 
 /// Each draft, the one with the newest commit first.
@@ -153,7 +158,7 @@ pub async fn draft_page(
         state: state_of(&project, branch, head),
         version: version.map(|version| version.number),
         check: server.check(&builds)?,
-        retryable: retryable(&project, &builds),
+        retryable: retryable(&project, head, &builds),
         builds: View::rows_of(&project, &builds, &versions),
         commits: squashed.iter().map(squashed_of).collect(),
         videos: videos.map(|video| BranchVideo { main: main(&video.video), video }).collect(),
@@ -299,7 +304,7 @@ pub async fn commit(
         changes,
         base,
         info: passed.as_ref().map(|passed| info(&passed.site)),
-        retryable: retryable(&project, &builds),
+        retryable: retryable(&project, &id, &builds),
         address: project.address.to_string(),
     })
 }

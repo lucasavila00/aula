@@ -4,11 +4,12 @@
 use std::io;
 use std::sync::Arc;
 
-use aula_git_server::{Access, CommitId, Head, Host, Permission, Push, RepositoryId};
+use aula_git_server::{Access, Head, Host, Permission, Push, RepositoryId};
 use axum::Router;
 
+use crate::activity::Actor;
 use crate::answer::Failure;
-use crate::builds::{self, Pushed};
+use crate::builds::{self, Cause};
 use crate::pages::view::reading;
 use crate::people::PersonId;
 use crate::projects::{Closed, ProjectId, ProjectRow, Unarchived};
@@ -42,7 +43,7 @@ impl Host for Git {
     }
 
     async fn pushed(&self, push: Push) {
-        // Git has the commit: the push passed. The start of the server does what this did not.
+        // Git has the commit: the push passed. The start of the server or Retry does what this did not.
         if let Err(failure) = self.0.pushed(&push).await {
             eprintln!("aula-cloud error: the push to {}: {failure}", push.repository);
         }
@@ -107,96 +108,48 @@ impl Server {
         })
     }
 
-    /// Git moved a draft: a new one gets its name, and its commit gets a build.
-    async fn pushed(self: &Arc<Self>, push: &Push) -> Result<(), Failure> {
+    /// Does what follows a push.
+    pub async fn pushed(self: &Arc<Self>, push: &Push) -> Result<(), Failure> {
         let Some(draft) = push.reference.strip_prefix(BRANCH) else { return Ok(()) };
         let project = ProjectId::of(push.repository.clone());
-        if push.old.is_none() {
-            self.name_draft(&project, draft).await?;
-        }
-        let pushed = Pushed {
-            project,
-            branch: draft.to_owned(),
-            commit: push.new.clone(),
-            person: PersonId::of(push.by.clone()),
-            first: push.old.is_none(),
-        };
-        builds::accept(self, pushed).await
-    }
-
-    /// Does what follows a push or a publish for each branch that misses it: a crash can lose it. Call it
-    /// at the start.
-    pub async fn take_lost_pushes(self: &Arc<Self>) -> Result<(), Failure> {
-        for row in self.unarchived_projects().await? {
-            let Some(project) = row.open(self)? else { continue };
-            let id = &project.id;
-            let names = self.draft_names(id).await?;
-            if let Some(version) = project.versions()?.first() {
-                let builds = self.builds_of(id, version.commit.as_str()).await?;
-                if builds.is_empty() {
-                    let (source, main) = (&version.source, &version.commit);
-                    if let Some(person) = self.person_of(&version.published_by, main).await? {
-                        let draft = &version.draft;
-                        builds::copy_to_main(self, &project, source, main, draft, &person).await?;
-                    }
-                }
-            }
-            for (branch, commit) in project.refs.branches().filter(|(branch, _)| *branch != "main")
-            {
-                let first = !names.contains_key(branch);
-                if first {
-                    self.name_draft(id, branch).await?;
-                }
-                if !self.builds_of(id, commit.as_str()).await?.is_empty() {
-                    continue;
-                }
-                // The committer of a pushed commit is the person who pushed it.
-                let Some(head) = reading(|| project.commit(commit))? else { continue };
-                let Some(person) = self.person_of(&head.committer.email, commit).await? else {
-                    continue;
-                };
-                let pushed = Pushed {
-                    project: id.clone(),
-                    branch: branch.to_owned(),
-                    commit: commit.clone(),
-                    person,
-                    first,
-                };
-                builds::accept(self, pushed).await?;
-            }
-        }
+        // It was archived after the push.
+        let Some(project) = self.unarchived_now(&project).await? else { return Ok(()) };
+        // The tool `remote` gave the token of the push.
+        let person = PersonId::of(push.by.clone());
+        builds::follow(self, &project, draft, Actor::agent(&person), Cause::Moved).await??;
         Ok(())
     }
 
-    /// The person of a commit that a push or a publish wrote. Git has only the email. The log says when nobody
-    /// has it now.
-    async fn person_of(&self, email: &str, commit: &CommitId) -> Result<Option<PersonId>, Failure> {
-        let person = self.person_with(email).await?;
-        if person.is_none() {
-            eprintln!(
-                "aula-cloud error: the commit {commit} gets no build: nobody has the email {email}"
-            );
+    /// Does what follows a push or a publish for each branch whose head has no build: a crash can lose it. Call it
+    /// at the start.
+    pub async fn follow_lost(self: &Arc<Self>) -> Result<(), Failure> {
+        for row in self.unarchived_projects().await? {
+            let Some(project) = row.open(self)? else { continue };
+            for (branch, head) in project.refs.branches() {
+                if !self.builds_of(&project.id, head.as_str()).await?.is_empty() {
+                    continue;
+                }
+                let lost = |why: &str| {
+                    eprintln!(
+                        "aula-cloud error: the commit {head} of {} has no build: {why}",
+                        project.address
+                    );
+                };
+                // Git has only the email of the person. The author of a version is who published it, and the
+                // committer of a pushed commit is who pushed it.
+                let Some(commit) = reading(|| project.commit(head))? else { continue };
+                let main = branch == "main";
+                let email = if main { &commit.author.email } else { &commit.committer.email };
+                let Some(person) = self.person_with(email).await? else {
+                    lost(&format!("nobody has the email {email}. A person can retry it"));
+                    continue;
+                };
+                let by = if main { Actor::web(&person) } else { Actor::agent(&person) };
+                if let Err(why) = builds::follow(self, &project, branch, by, Cause::Moved).await? {
+                    lost(&why);
+                }
+            }
         }
-        Ok(person)
-    }
-
-    /// Names a new draft from the subject of its first new commit: the oldest commit on its first
-    /// parents that no other branch has. A draft that has a name keeps it.
-    async fn name_draft(&self, project: &ProjectId, draft: &str) -> Result<(), Failure> {
-        let first = reading(|| {
-            let repository = self.repositories.read(project.repository())?;
-            repository.map_or(Ok(None), |repository| repository.first_new(draft))
-        })?;
-        let subject = first.as_ref().and_then(|first| first.message.lines().next());
-        let name = subject.map(str::trim).filter(|name| !name.is_empty()).unwrap_or(draft);
-        sqlx::query!(
-            "INSERT INTO drafts (project, branch, name) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
-            project,
-            draft,
-            name,
-        )
-        .execute(&self.database)
-        .await?;
         Ok(())
     }
 }
