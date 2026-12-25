@@ -1,4 +1,4 @@
-// The files that the aula program writes and reads: `preview`, `build`, `tokens` and the notice of a new
+// The files that the aula program writes and reads: `preview`, `build` and the notice of a new
 // version. The program runs with no other program on its PATH. short-output.test.ts has the text of `check` and
 // `timeline`, and snapshot.test.ts has `diff`.
 import * as fs from "node:fs/promises";
@@ -228,48 +228,3 @@ test(
     expect(stderr).toMatch(/^aula \S+ is out of date: 999\.0\.0 is the latest\..*\n$/s);
   },
 );
-
-test(
-  "tokens of a chapter gives the phonemes of each say, with its pronounce words and the lexicon of the video",
-  { tags: ["program"], timeout: 120_000 },
-  async () => {
-    await using good = await repository("good");
-    const tokens = async (...args: string[]) => {
-      const fixtures = ["--repository", path.relative(good.cwd, path.join(ROOT, "fixtures"))];
-      const { code, stdout, stderr } = await good.run(["tokens", ...args, ...fixtures], "");
-      expect([code, stderr]).toEqual([0, ""]);
-      return stdout
-        .trimEnd()
-        .split("\n")
-        .map((line) => {
-          const { file, line: number, text, phonemes } = JSON.parse(line);
-          return `${path.basename(file)}:${number} ${text} /${phonemes}/`;
-        });
-    };
-    const chapter = await tokens("--video", "video-lexicon", "1");
-    expect(chapter).toMatchInlineSnapshot(`
-      [
-        "one-reading.ts:5 How a Mobject is read. /hˈaʊ ə ˈɛm ˈɒbʤɛkt ɪz ɹˈɛd./",
-        "one-reading.ts:13 Aula calls a thing on the screen a Mobject. /ˈaʊlə kˈɔːlz ə θˈɪŋ ɒn ðə skɹˈiːn ə ˈɛm ˈɒbʤɛkt./",
-        "one-reading.ts:17 Aula's narrator reads every Mobject alike. /ˈaʊləz nəɹˈeɪtə ɹˈiːdz ˈɛvəɹi ˈɛm ˈɒbʤɛkt əlˈaɪk./",
-        "one-reading.ts:22 GB is Great Britain. Pronounce comes first, and here the file is 4 GB. /ɡɹˈeɪt bɹˈɪtən ɪz ɡɹˈeɪt bɹˈɪtən. pɹənˈaʊns kˈʌmz fˈɜːst, ənd hˈɪə ðə fˈaɪl ɪz fˈɔː ɡˈɪɡəbˌaɪts./",
-      ]
-    `);
-    expect(await tokens("--video", "video-lexicon", "0", "1:27")).toMatchInlineSnapshot(`
-      [
-        "index.ts:7 The lexicon of aula, read aloud. /ðə lˈɛksɪkɒn əv ˈaʊlə, ɹˈɛd əlˈaʊd./",
-        "one-reading.ts:22 GB is Great Britain. Pronounce comes first, and here the file is 4 GB. /ɡɹˈeɪt bɹˈɪtən ɪz ɡɹˈeɪt bɹˈɪtən. pɹənˈaʊns kˈʌmz fˈɜːst, ənd hˈɪə ðə fˈaɪl ɪz fˈɔː ɡˈɪɡəbˌaɪts./",
-      ]
-    `);
-  },
-);
-
-test("tokens reads its texts from stdin", { tags: ["program"], timeout: 120_000 }, async () => {
-  await using good = await repository("good");
-  const { code, stdout } = await good.run(["tokens", "--language", "en"], '{"id":"a","text":"It costs $3.50."}\n');
-  expect(code).toBe(0);
-  expect(JSON.parse(stdout)).toMatchObject({
-    id: "a",
-    batches: [{ phonemes: "ɪt kˈɒsts θɹˈiː dˈɒləz ənd fˈɪfti sˈɛnts.", ids: expect.arrayContaining([102, 62]) }],
-  });
-});

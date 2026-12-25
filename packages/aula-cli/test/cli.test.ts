@@ -34,15 +34,11 @@ describe("aula CLI", () => {
       const folder = path.join(temp.path, "node_modules", "@beff", "aula");
       await fs.mkdir(folder, { recursive: true });
       await fs.writeFile(path.join(folder, "package.json"), JSON.stringify({ name: "@beff/aula", version: "0.0.1" }));
-      const tokens = spawnSync(AULA, ["tokens", "--language", "en"], {
-        cwd: temp.path,
-        encoding: "utf8",
-        input: "",
-      });
-      expect(tokens.status).toBe(1);
-      expect(tokens.stdout).toBe("");
-      expect(tokens.stderr).toContain("error[version-mismatch]");
-      expect(tokens.stderr).toContain("@beff/aula 0.0.1");
+      const stopped = spawnSync(AULA, ["check"], { cwd: temp.path, encoding: "utf8" });
+      expect(stopped.status).toBe(1);
+      expect(stopped.stdout).toBe("");
+      expect(stopped.stderr).toContain("error[version-mismatch]");
+      expect(stopped.stderr).toContain("@beff/aula 0.0.1");
       // With --json, the error is the finding of one JSON object on stdout.
       const checked = spawnSync(AULA, ["check", "--json"], { cwd: temp.path, encoding: "utf8" });
       expect(checked.status).toBe(1);

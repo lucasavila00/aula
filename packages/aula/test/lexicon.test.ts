@@ -52,7 +52,7 @@ const host = {
 };
 
 const LEXICON: Lexicon = {
-  aula: { phonemes: { aula: "ˈaʊlə" } },
+  aula: { say: "owlah" },
   Mobject: { say: "M object" },
   GB: { say: "Great Britain" },
 };
@@ -95,7 +95,7 @@ test("a word of the lexicon is spoken in the inline form, and the screen shows t
 test("a word of the lexicon keeps its word time, and its time covers all of the reading", async () => {
   await using _run = await videoRun(await pageEngine());
   const c = await cue(one`So (aula's) Mobject is here.`, LEXICON);
-  // The narrator's words: one for each written word, also with spaces in the phonemes.
+  // The narrator's words: one for each written word, also with a reading of two words.
   expect(c.words).toEqual([
     "So",
     "([aula's](/ˈaʊləz/))",
@@ -146,9 +146,7 @@ test("the case is the same; a lowercase key also matches a capital first letter"
 
 test("phonemize takes the lexicon, so a reading can be tested before the narration", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect(phonemize(tested, "I like aula.", { aula: { phonemes: { aula: "ˈaʊlə" } } })).toBe(
-    phonemize(tested, "I like owla.", {}),
-  );
+  expect(phonemize(tested, "I like aula.", LEXICON)).toBe(phonemize(tested, "I like owla.", {}));
   expect(phonemize(tested, "I like aula.", {})).not.toBe(phonemize(tested, "I like owla.", {}));
 });
 
@@ -158,7 +156,7 @@ const at = (d: { location?: { file: string; line: number } | undefined | null })
   d.location?.line,
 ];
 
-test("aula check: a key that is not one word, an empty say and a phoneme not in the token table are errors at AulaVideo", async () => {
+test("aula check: a key that is not one word and a reading with no spoken words are errors at AulaVideo", async () => {
   await using _run = await videoRun(await pageEngine());
   const line = here() + 1;
   const defined = AulaVideo({
@@ -171,11 +169,10 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
       narration: {
         lexicon: {
           "two words": { say: "two" },
-          "(aula)": { phonemes: { aula: "ˈaʊlə" } },
+          "(aula)": { say: "owlah" },
           GB: { say: " " },
-          Mobject: { say: "M object", phonemes: { aula: "ɛm/" } },
-          aula: { phonemes: { aula: "ˈaʊlə" } },
-          Felix: { say: "", phonemes: { aula: "fˈilɪks" } },
+          aula: { say: "owlah" },
+          Felix: { say: "" },
         },
       },
     },
@@ -183,39 +180,28 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
   const project = await resolvedVideo(defined);
   // Readings from JavaScript with no types.
   for (const [word, reading] of [
-    ["bad", { words: "x" }],
-    ["Lottie", { phonemes: { phonon: "lˈɒti" } }],
-    ["Kolmogorov", { phonemes: { espeak: "kˈɒlməɡˌɒɹəf" } }],
+    ["bad", { say: "bad", words: "x" }],
     ["Manim", {}],
-    ["Vite", { phonemes: {} }],
     ["sin", { say: 1 }],
-    ["cos", { phonemes: { aula: 1 } }],
     ["tan", "tan"],
   ] as const) {
     Reflect.set(project.theme.narration.lexicon, word, reading);
   }
   expect(checkLexicon(project, { host }).map((d) => [d.severity, d.message, ...at(d)])).toEqual(
     [
-      'lexicon: the reading of "bad": "words" is not a key of a reading (say or phonemes)',
-      'lexicon: the reading of "Lottie": "phonon" is not a family of voices that reads phonemes (aula)',
-      'lexicon: the reading of "Kolmogorov": "espeak" is not a family of voices that reads phonemes (aula)',
-      'lexicon: the reading of "Manim": it has no say and no phonemes',
-      'lexicon: the reading of "Vite": it has no say and no phonemes',
+      'lexicon: the reading of "bad": "words" is not a key of a reading (say)',
+      'lexicon: the reading of "Manim": it has no say',
       'lexicon: the reading of "sin": its say is not a string',
-      'lexicon: the reading of "cos": its phonemes for aula are not a string',
       'lexicon: the reading of "tan": it is not an object',
       'lexicon: the key "two words" is not one word',
       'lexicon: the key "(aula)" is not one word',
-      'lexicon: the say of "GB" is empty',
-      `lexicon: the aula phonemes of "Mobject" have symbols that the voices do not read: "/"`,
-      'lexicon: the say of "Felix" is empty',
+      'lexicon: the reading of "GB" has no spoken words',
+      'lexicon: the reading of "Felix" has no spoken words',
     ].map((message) => ["error", message, "lexicon.test.ts", line]),
   );
   // An entry with a problem is left out; the others apply.
   const { lexicon } = project.theme.narration;
-  expect(phonemize(tested, "aula Mobject GB Felix", lexicon)).toBe(
-    phonemize(tested, "[aula](/ˈaʊlə/) Mobject GB [Felix](/fˈilɪks/)", {}),
-  );
+  expect(phonemize(tested, "aula GB Felix", lexicon)).toBe(phonemize(tested, "[aula](/ˈaʊlə/) GB Felix", {}));
   expect(
     checkLexicon(
       await resolvedVideo(
@@ -293,59 +279,13 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   expect(plain[1]?.[0]?.words).toEqual(heading.words);
 });
 
-/** `pronounce` of "Felix" with a reading from JavaScript with no types. */
-const bad = (reading: unknown) => () => Reflect.apply(pronounce, undefined, ["Felix", reading]);
-
-test("pronounce takes a say, phonemes for the families that read phonemes, or both", async () => {
+test("a cue has the words of each reading for a voice that reads text", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect(bad({ phonemes: { phonon: "fˈilɪks" } })).toThrow(
-    'pronounce: the reading of "Felix": "phonon" is not a family of voices that reads phonemes (aula)',
-  );
-  expect(bad({ aula: { say: "fee-lix" } })).toThrow(
-    'pronounce: the reading of "Felix": "aula" is not a key of a reading (say or phonemes)',
-  );
-  expect(bad({})).toThrow('pronounce: the reading of "Felix": it has no say and no phonemes');
-  expect(bad({ phonemes: {} })).toThrow('pronounce: the reading of "Felix": it has no say and no phonemes');
-});
-
-test("each family says its phonemes, else the say, else the word as written (#1132)", async () => {
-  await using _run = await videoRun(await pageEngine());
-  const lexicon: Lexicon = {
-    Felix: { say: "fee-lix", phonemes: { aula: "fˈilɪks" } },
-    GB: { say: "Great Britain" },
-    Lottie: { phonemes: { aula: "lˈɒti" } },
-  };
   const c = await cue(
-    () => [
-      paragraph({}, {}),
-      say`Felix's GB, Lottie and ${pronounce("lead", { phonemes: { aula: "lˈɛd" } })} ${pronounce("read", { say: "red" })}.`,
-      show`a hold``25%`,
-    ],
-    lexicon,
+    () => [paragraph({}, {}), say`Felix's GB and ${pronounce("read", { say: "red" })}.`, show`a hold``25%`],
+    { Felix: { say: "fee-lix" }, GB: { say: "Great Britain" } },
   );
-  // aula: its phonemes, else the say, in the inline form.
-  expect(c.words).toEqual([
-    "[Felix's](/fˈilɪksɪz/)",
-    `[GB](/${phonemize(tested, "Great Britain", {})}/),`,
-    "[Lottie](/lˈɒti/)",
-    "and",
-    "[lead](/lˈɛd/)",
-    `[read](/${phonemize(tested, "red", {})}/).`,
-  ]);
-  // The voice that reads text says the say; a word with no say is the written word.
-  expect(c.plain).toEqual(["fee-lix's", "Great Britain,", "Lottie", "and", "lead", "red."]);
-  expect(c.readers).toEqual([
-    { phonemes: true, text: true },
-    { phonemes: true, text: true },
-    { phonemes: true, text: false },
-    { phonemes: false, text: false },
-    { phonemes: true, text: false },
-    { phonemes: true, text: true },
-  ]);
-  // The say of a word with phonemes does not change the phonemes of the voices that read phonemes.
-  expect(phonemize(tested, "Lottie and Felix", lexicon)).toBe(
-    phonemize(tested, "[Lottie](/lˈɒti/) and [Felix](/fˈilɪks/)", {}),
-  );
+  expect(c.plain).toEqual(["fee-lix's", "Great Britain", "and", "red."]);
 });
 
 test("two lexicon calls for one video give the same lexicon: the passes borrow one", async () => {

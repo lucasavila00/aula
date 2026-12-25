@@ -103,33 +103,32 @@ export async function clock(
 }
 
 /** The result of the predicted clock: the narrations and the unclear words of each cue (one list
- * per chapter, one list per cue). The unclear lists come from the phonemes on each `Timing`
- * (`predict` builds them once and returns them). `aula check` gives `unclear` to the engine's model of the check. A
- * cue with no spoken words stops the clock: `unspoken` has its finding, by chapter, and there are
- * no narrations. */
+ * per chapter, one list per cue). The unclear lists come from the guesses of the G2P on each
+ * `Timing`. `aula check` gives `unclear` to the engine's model of the check. A cue with no spoken
+ * words stops the clock: `unspoken` has its finding, by chapter, and there are no narrations. */
 export interface Clocked {
   narrations: ReadonlyMap<number, Narration>;
   unclear: readonly (readonly (readonly UnclearWord[])[])[];
   unspoken: ReadonlyMap<number, Diagnostic[]>;
 }
 
-/** The unclear words of one cue in `language` from the phonemes `predict` already returned. When
- * the clock has no `phonemes` (a fake narrator in a test), fall back to `unclearWords`. */
+/** The unclear words of one cue in `language` from the guesses that `predict` already returned. When
+ * the clock has no `guesses` (a fake narrator in a test), fall back to `unclearWords`. */
 function unclearFromTiming(
   capabilities: Capabilities<RunStorageCapability>,
   language: NarrationLanguage,
   words: readonly string[],
   timing: Timing,
 ): UnclearWord[] {
-  const { phonemes } = timing;
-  if (phonemes == null) return unclearWords(capabilities, language, words);
-  return unclearWordsFrom(capabilities, language, words, phonemes.guesses, phonemes.alone);
+  const { guesses } = timing;
+  if (guesses == null) return unclearWords(capabilities, language, words);
+  return unclearWordsFrom(capabilities, language, words, guesses);
 }
 
 /** Like `clock`, on the predicted clock (#1362, #1384), and also the unclear words of each cue
  * of `chapters` (for chapters `only`) in `language`: the cues are timed by aula-voice's duration predictor
  * alone, whatever the voice of the run, so `check` and `timeline` make no sound and run no other
- * voice. Each `predict` builds the cue phonemes once; this turns that value into the note lists. */
+ * voice. Each `predict` runs the G2P of the cue once; this turns its guesses into the note lists. */
 export async function clockPredicted(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   language: NarrationLanguage,
@@ -180,11 +179,10 @@ export const NO_FINDINGS: ChapterFindings = { read: [], rules: [], timing: [], u
 
 /** The narration script takes a text for each chapter: a chapter that did not load or is not
  * checked counts as empty, so each chapter keeps its index. */
-export const EMPTY: ChapterText = {
+const EMPTY: ChapterText = {
   heading: "",
   headingSpoken: "",
   headingPlain: [],
-  headingReaders: [],
   metaphor: "",
   paragraphs: [],
 };

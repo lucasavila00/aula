@@ -35,12 +35,8 @@ interface types {
   /// times, the script); `spoken` is what the narrator speaks: `text` with each `pronounce` word
   /// in the inline form `[word](/phonemes/)`.
   /// `plain` is the text that a voice that reads text speaks for each word of `spoken` (#934):
-  /// the words of its `say`, else the written word. `readers` is, for each word of
-  /// `spoken`, the readers that have a reading for it (`pronounce` or the project lexicon).
-  record say { place: location, text: string, spoken: string, plain: list<string>, readers: list<readers> }
-  /// The readers of a word (#1071): `phonemes` for a voice that reads phonemes, `text` for a
-  /// voice that reads text.
-  flags readers { phonemes, text }
+  /// the words of its reading, else the written word.
+  record say { place: location, text: string, spoken: string, plain: list<string> }
   /// A narration language (the registry of crates/aula-site): `en` (British and American
   /// English), `pt-br` (Brazilian Portuguese) and `es` (Spanish). Every call that reads a `say`
   /// or a cue takes it.
@@ -73,8 +69,6 @@ interface types {
     heading-spoken: string,
     /// The text that a voice that reads text speaks for each word of `heading-spoken`.
     heading-plain: list<string>,
-    /// The readers that have a reading for each word of `heading-spoken`.
-    heading-readers: list<readers>,
     metaphor: string,
     paragraphs: list<paragraph-text>,
   }
@@ -116,7 +110,7 @@ interface files {
 }
 
 interface engine {
-  use types.{point, color, diagnostic, location, frame, note, chapter-text, embed-kind, readers, narration-language};
+  use types.{point, color, diagnostic, location, frame, note, chapter-text, embed-kind, narration-language};
 
   /// A box (a rectangle) in scene units: its lower-left and upper-right corners.
   record rect { low: point, high: point }
@@ -1317,26 +1311,20 @@ interface engine {
   /// captions").
   record timed-video { sample-rate: f64, end: time, chapters: list<video-chapter>, outlines: list<s32> }
 
-  /// The reading of one word (#1132). `say`: the words that every voice says.
-  /// `phonemes`: the phonemes of Kokoro's token table for a voice that reads phonemes; a voice
-  /// that reads text says only the `say`. A voice says its phonemes, else the `say`, else the
-  /// word as written.
-  record word-reading { say: option<string>, phonemes: option<string> }
-  /// One part of a `say` text: plain text (no reading), or one written word and its reading
-  /// (`pronounce`).
-  record say-part { text: string, reading: option<word-reading> }
+  /// One part of a `say` text: plain text (no `say`), or one written word and the words that the
+  /// voices say for it (`pronounce`).
+  record say-part { text: string, say: option<string> }
   /// Why the reading of a word is not clear. `ambiguous`: the context decides its reading, and
-  /// aula's lexicon gives it one reading. `unknown`: the G2P does not know it and guesses its
-  /// phonemes. `unsure`: the G2P knows it, and is not sure of its phonemes here. `unread`: it has a
-  /// digit or a sign, and no rule reads all of it.
+  /// aula's lexicon gives it one reading. `unknown`: the G2P does not know it and guesses.
+  /// `unsure`: the G2P knows it, and is not sure of it here. `unread`: it has a digit or a sign, and
+  /// no rule reads all of it.
   enum unclear-kind { ambiguous, unknown, unsure, unread }
   /// One use of a word whose reading is not clear: the written word with no marks around it,
-  /// and its reading now. The reading of an `ambiguous` or an `unread` word is in words ("gigabytes"). The
-  /// reading of an `unknown` or an `unsure` word is its phonemes.
-  record unclear-word { word: string, kind: unclear-kind, reading: string }
-  /// One entry of the project lexicon (`theme.narration.lexicon`): a written word and its
-  /// reading.
-  record lexicon-entry { word: string, reading: word-reading }
+  /// and its reading now in words ("gigabytes"), which only an `ambiguous` and an `unread` word have.
+  record unclear-word { word: string, kind: unclear-kind, reading: option<string> }
+  /// One entry of the project lexicon (`theme.narration.lexicon`): a written word and the words
+  /// that the voices say for it.
+  record lexicon-entry { word: string, say: string }
 
   /// The project lexicon of a video (`theme.narration.lexicon`) in the engine's form, made one
   /// time for a run: each pass of each chapter borrows it.
@@ -1349,8 +1337,7 @@ interface engine {
     /// (`saved-script`) draws with no G2P. The chapter has no `text`.
     written: static func() -> project-lexicon;
     /// The problems of the entries, at `place` (the `AulaVideo` call): a key that is not one
-    /// word, an empty `say`, and phonemes with a symbol that is not in Kokoro's token table, or
-    /// a reading with no phonemes for `aula`, in the language of the lexicon.
+    /// word, and a reading with no spoken words.
     problems: func(place: location) -> list<diagnostic>;
   }
 
@@ -1388,8 +1375,8 @@ interface engine {
     /// (0 or more) before the first word of its `say`, but never before the end of the move
     /// before it or before the frame that the chapter reached (the card). 0 is no lead.
     paragraph: func(place: location, notes: list<note>, lead: f64) -> result<_, diagnostic>;
-    /// A say: its parts in order. A written word that is not one word, or a phoneme that is not
-    /// in Kokoro's token table, is a problem of the chapter.
+    /// A say: its parts in order. A written word that is not one word, or a reading with no
+    /// spoken words, is a problem of the chapter.
     say: func(place: location, parts: list<say-part>) -> result<_, diagnostic>;
     /// A move: its note and its timing text, a share of its say (`25%`) or seconds (`3s`). No
     /// timing is an error.
@@ -1533,10 +1520,8 @@ interface engine {
   /// A voice that reads text (not phonemes, #934) speaks `plain`: for word i, the words of its
   /// `say` reading, else the written word, after the rules of aula's lexicon (a unit, a
   /// symbol, a file name). `sentences` is the first word of each sentence of the cue: such a
-  /// voice speaks each sentence in its own call. `readers` is, for word i, the readers that
-  /// have a reading for it (`pronounce` or the project lexicon): `aula check` names each
-  /// reader that has no reading for a word.
-  record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, pause: f64, plain: list<string>, readers: list<readers>, sentences: list<u32>, sentence-pause: f64 }
+  /// voice speaks each sentence in its own call.
+  record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, pause: f64, plain: list<string>, sentences: list<u32>, sentence-pause: f64 }
   /// The narration script, one list of cues for each chapter: the title card (the title), then
   /// each chapter (its heading and paragraphs). The title is the parts of a `say` (a plain
   /// string is one part). Its words have each `pronounce` word and each word of the project
@@ -1553,7 +1538,7 @@ interface engine {
   /// depend on the pauses.
   record saved-cue { kind: cue-kind, text: string, words: list<string>, plain: list<string>, sentences: list<u32> }
   /// The cues of the saved script `chapters` of a video, as `narration-script` gives them for these pauses. A
-  /// cue has no `place` and no `readers`.
+  /// cue has no `place`.
   saved-script: func(chapters: list<list<saved-cue>>, paragraph-pause: f64, sentence-pause: f64) -> list<list<script-cue>>;
   /// The clock of the speech of one cue, in samples from its start: its length, the start of
   /// each word of the cue's `words` (none for a clock with no word times: an estimate), the start
@@ -1821,14 +1806,11 @@ interface engine {
 
   /// One note of a check: a word of the narration whose reading is not clear. `ambiguous`: the
   /// context decides its reading, and aula's lexicon gives it one reading. `unknown`: the
-  /// G2P does not know it and guesses it. `unsure`: the G2P is not sure of its phonemes. `unread`: it has a
-  /// digit or a sign, and no rule reads all of it. `reader`: it has a reading for one reader, but
-  /// none for the other (`reading` names the reader).
-  enum note-kind { ambiguous, unknown, unsure, unread, reader }
-  /// `reading` is the reading now (words, phonemes, or the reader with no reading);
+  /// G2P does not know it and guesses it. `unsure`: the G2P is not sure of it. `unread`: it has a
+  /// digit or a sign, and no rule reads all of it. It is an `unclear-word`, with
   /// `uses` the number of times the narration has the word;
   /// `place` the first use (`file:line`), none for the title.
-  record word-note { word: string, kind: note-kind, reading: string, uses: u32, place: option<string> }
+  record word-note { word: string, kind: unclear-kind, reading: option<string>, uses: u32, place: option<string> }
   /// What the passes of one chapter of a check gave. `read` is the read of its text, or why it
   /// did not load; `rules` the rules of its text; `order` its order pass, which takes the place
   /// of `read` when it ran; `timing` its timed run; `unspoken` a `cue-no-spoken`
@@ -2069,8 +2051,8 @@ interface engine {
   /// The error `cue-no-spoken` of `cue` of chapter `chapter` (0 is the title card): its text has
   /// no word that the narrator can say. At the line of the cue.
   cue-no-spoken: func(cue: script-cue, chapter: u32) -> diagnostic;
-  /// The notes of the words of `script` in `scope`: the word notes and the reader notes, as
-  /// `video-check` gives them. `unclear` is the unclear words of each cue.
+  /// The notes of the words of `script` in `scope`, as `video-check` gives them. `unclear` is the unclear
+  /// words of each cue.
   word-notes: func(
     script: list<list<script-cue>>,
     scope: option<list<u32>>,
@@ -2099,29 +2081,16 @@ interface engine {
   /// `lexicon`: the problems that a `say` item with the same parts gives in `language`, the
   /// language of the narration.
   check-title: func(language: narration-language, place: location, parts: list<say-part>, lexicon: list<lexicon-entry>) -> list<diagnostic>;
-  /// What the voices of `aula` read for a `say` (of a paragraph, a heading or the title): its place,
-  /// its text as written, and the phonemes of its speech.
-  record say-reading { place: location, text: string, phonemes: string }
-  /// `aula tokens <chapter>`: the reading of each `say` of `cues`, the cues of one chapter of
-  /// `narration-script`, or only of its cue `cue`. `text` is the text of the chapter: none for the
-  /// title card, whose title is at `title`. A `say` that starts no sentence is a part of the reading
-  /// of the `say` where its sentence starts.
-  chapter-readings: func(language: narration-language, title: location, cues: list<script-cue>, text: option<chapter-text>, cue: option<u32>) -> result<list<say-reading>, diagnostic>;
   /// The words of one narration text whose reading is not clear, in the order of the text:
   /// each use. `words` is the words of a script cue (`script-cue.words`). A word that
   /// `pronounce` or the project lexicon decides is never in the list. `aula check` gives a note
   /// for each word. `language` is the language of the narration.
   unclear-words: func(language: narration-language, words: list<string>) -> result<list<unclear-word>, diagnostic>;
   /// Like `unclear-words`, but the caller gives the words that the G2P guesses in the spoken cue
-  /// (`cue-phonemes.guesses`) and the alone-phonemes of each word (same order as `words`). No new G2P pass.
-  unclear-words-from: func(
-    language: narration-language,
-    words: list<string>,
-    guesses: list<unclear-word>,
-    alone-phonemes: list<string>,
-  ) -> result<list<unclear-word>, diagnostic>;
+  /// (`cue-timing.guesses`). No new G2P pass.
+  unclear-words-from: func(language: narration-language, words: list<string>, guesses: list<unclear-word>) -> list<unclear-word>;
   /// A command of the CLI: `COMMANDS` of packages/aula-cli/src/args.ts has the arguments of each.
-  enum command-name { install, check, timeline, preview, %export, narrate, mix, build, diff, tokens }
+  enum command-name { install, check, timeline, preview, %export, narrate, mix, build, diff }
 
   // the update check of the CLI (#1755)
   /// The line that says that aula is out of date: when the command `command` prints a notice,
@@ -2149,12 +2118,6 @@ interface engine {
   }
   /// The plan of `command`.
   plan-command: func(command: command-name) -> command-plan;
-  /// The language of `aula tokens` from `--language <tag>` (`language`, as given) and
-  /// `--video <id>` (`video`, as given): the tag must be one of the catalog's, `--language`
-  /// takes no `--video` and no chapter, and without `--video` and with no chapter (`chapters`
-  /// false) a language is needed. A Left is a `wrong-argument` diagnostic with the same text and
-  /// the hint for `aula tokens`.
-  tokens-language: func(language: option<string>, video: option<string>, chapters: bool) -> result<option<narration-language>, diagnostic>;
   /// The `version-mismatch` diagnostic when `@beff/aula` (`aula`) or `@beff/aula-method`
   /// (`method`) has another version than the running CLI `cli`; none when each installed
   /// package has the CLI's version (a package that is not installed is not compared).
@@ -2219,19 +2182,18 @@ interface tts {
   record cue-speech { samples: list<f32>, sample-rate: f64, seconds: f64, words: list<u32>, sentences: list<u32> }
   /// Why a sentence has no speech: no phonemes, or phonemes with no sound.
   enum no-speech { no-phonemes, no-spoken }
-  /// The notes of `aula check`: the phonemes of a text, of each word alone, and the words of
-  /// the text that the G2P guesses (`unknown` or `unsure`).
-  record word-phonemes { phonemes: string, alone: list<string>, guesses: list<unclear-word> }
   /// The predicted clock of one sentence, as the clock of its speech, the number of words that the
-  /// narrator speaks, and its phonemes.
-  record spoken-time { samples: u32, words: list<u32>, spoken: u32, phonemes: word-phonemes }
+  /// narrator speaks, and the words that the G2P guesses (`unknown` or `unsure`), for the notes of
+  /// `aula check`.
+  record spoken-time { samples: u32, words: list<u32>, spoken: u32, guesses: list<unclear-word> }
   /// The predicted time of one sentence, or why it has no speech.
   variant sentence-time { time(spoken-time), no-speech(no-speech) }
-  /// The predicted clock of a cue (`spoken-cue`), the samples a second, and its phonemes.
-  record cue-timing { samples: u32, sample-rate: f64, words: list<u32>, sentences: list<u32>, spoken: u32, phonemes: word-phonemes }
+  /// The predicted clock of a cue (`spoken-cue`), the samples a second, and the words that the G2P
+  /// guesses.
+  record cue-timing { samples: u32, sample-rate: f64, words: list<u32>, sentences: list<u32>, spoken: u32, guesses: list<unclear-word> }
   /// The predicted time of a cue, or why it has no speech.
   variant cue-time { timing(cue-timing), no-speech(no-speech) }
-  /// A text of `aula tokens`: its phonemes, and their token ids without the pads.
+  /// The phonemes of a text, and their token ids without the pads.
   record token-batch { phonemes: string, ids: list<u32> }
 
   /// The sentences of a cue: its `words`, its `plain` and its `sentences` (`script-cue`).
@@ -2312,7 +2274,7 @@ interface tts {
   /// aula-voice of the same sentence: on the DTW path of the log-mel features of the two sounds,
   /// through the first sound of both.
   warped-speech: func(audio: list<f32>, text: string, reference: sentence-speech) -> result<sentence-speech, diagnostic>;
-  /// `aula tokens`: the phonemes and the token ids of `text` (the project lexicon `lexicon`, then
+  /// The phonemes and the token ids of `text`, for the tests (the project lexicon `lexicon`, then
   /// the G2P of the language), in one batch with no cut. No batch when it has no phonemes.
   token-batches: func(text: string, language: narration-language, lexicon: list<lexicon-entry>) -> result<list<token-batch>, diagnostic>;
   /// The engine's weight file from the raw files of a release: `model.safetensors` and

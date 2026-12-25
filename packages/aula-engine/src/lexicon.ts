@@ -1,85 +1,44 @@
 // The readings of words (#1132): of `pronounce`, and of the project lexicon
 // (`theme.narration.lexicon`, issue #483), in the engine's form. The engine
 // (crates/aula-engine/src/lexicon.rs) finds the words of the lexicon in each `say`.
-import type { LexiconEntry, WordReading } from "./generated/interfaces/aula-engine-engine.js";
+import type { LexiconEntry } from "./generated/interfaces/aula-engine-engine.js";
 
-/** The phonemes of a word for each family of voices that reads phonemes: today only `aula`,
- * with the symbols that `aula tokens` shows for a text of the language. A
- * voice that reads text says only the `say`. */
-export interface FamilyPhonemes {
-  readonly aula: string;
+/** How the voices say a word: `say` is the text that each voice says in place of the written word. */
+export interface Reading {
+  readonly say: string;
 }
-
-/** How the voices read a word: `say` is text that every family reads (for the voices
- * of `aula` it goes through aula's lexicon and the G2P), and `phonemes` has the phonemes of each
- * family that reads phonemes. A family says its phonemes, else the `say`, else the word as
- * written. Give a `say`, `phonemes` or both: `{ say: "M object", phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } }`. */
-export type Reading =
-  | { readonly say: string; readonly phonemes?: FamilyPhonemes | null | undefined }
-  | { readonly say?: string | null | undefined; readonly phonemes: FamilyPhonemes };
 
 /** The project lexicon: each key is a written word, and each value is its reading. A kit
  * exports one, and a project spreads it into its own:
  * `lexicon: { ...lexicon, GB: { say: "Great Britain" } }`. */
 export type Lexicon = Readonly<Record<string, Reading>>;
 
-/** The families of voices that read phonemes: the keys of `phonemes`. */
-const PHONEME_READERS: readonly string[] = ["aula"];
-
 /** The form of a reading, for the hints. */
-export const READING_FORM = '{ say: "words" }, { phonemes: { aula: "fˈəʊnimz" } } or both';
+export const READING_FORM = '{ say: "words" }';
 
 /** True for an object that is not an array. */
 const isObject = (v: unknown): v is object => typeof v === "object" && v != null && !Array.isArray(v);
 
 /** The problem of the shape of `reading` (a value from JavaScript with no types), or undefined
- * when it is a reading: a key that is not `say` or `phonemes`, a `say` that is not a string, a
- * family in `phonemes` that does not read phonemes, and a reading with no `say` and no
- * phonemes. */
+ * when it is a reading: a key that is not `say`, and a `say` that is not there or not a string. */
 export function readingProblem(reading: unknown): string | undefined | null {
   if (!isObject(reading)) return "it is not an object";
   for (const key of Object.keys(reading)) {
-    if (key !== "say" && key !== "phonemes") {
-      return `${JSON.stringify(key)} is not a key of a reading (say or phonemes)`;
-    }
+    if (key !== "say") return `${JSON.stringify(key)} is not a key of a reading (say)`;
   }
   const say: unknown = "say" in reading ? reading.say : undefined;
-  if ("say" in reading && typeof say !== "string") return "its say is not a string";
-  const phonemes: unknown = "phonemes" in reading ? reading.phonemes : undefined;
-  if ("phonemes" in reading) {
-    if (!isObject(phonemes)) return "its phonemes are not an object of families, { aula: string }";
-    for (const [family, value] of Object.entries(phonemes)) {
-      if (!PHONEME_READERS.includes(family)) {
-        return `${JSON.stringify(family)} is not a family of voices that reads phonemes (aula)`;
-      }
-      if (typeof value !== "string") return `its phonemes for ${family} are not a string`;
-    }
-  }
-  if (say == null && !(isObject(phonemes) && Object.keys(phonemes).length > 0)) {
-    return "it has no say and no phonemes";
-  }
-  return undefined;
+  if (say == null) return "it has no say";
+  return typeof say === "string" ? undefined : "its say is not a string";
 }
 
-/** `reading` in the engine's form, or undefined when its shape has a problem
- * (`readingProblem`). */
-export function rawReading(reading: unknown): WordReading | undefined | null {
-  if (!isObject(reading) || readingProblem(reading) != null) return undefined;
-  const say = "say" in reading && typeof reading.say === "string" ? reading.say : undefined;
-  const phonemes = "phonemes" in reading && isObject(reading.phonemes) ? reading.phonemes : {};
-  const aula = "aula" in phonemes && typeof phonemes.aula === "string" ? phonemes.aula : undefined;
-  return { ...(say != null && { say }), ...(aula != null && { phonemes: aula }) };
-}
+const isReading = (reading: unknown): reading is Reading => readingProblem(reading) == null;
 
 /** The entries of `lexicon` in the engine's form, in its order. A reading with the wrong shape
  * is left out: `badReadings` gives it. */
 export function lexiconEntries(lexicon: Lexicon): LexiconEntry[] {
   const all: unknown = lexicon;
   if (!isObject(all)) return [];
-  return Object.entries(all).flatMap(([word, value]) => {
-    const reading = rawReading(value);
-    return reading == null ? [] : [{ word, reading }];
-  });
+  return Object.entries(all).flatMap(([word, reading]) => (isReading(reading) ? [{ word, say: reading.say }] : []));
 }
 
 /** The problems of the shape of `lexicon` (a value from JavaScript with no types), each a

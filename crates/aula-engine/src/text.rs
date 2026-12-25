@@ -6,10 +6,10 @@ use std::collections::HashMap;
 use aula_script::narration;
 use aula_script::storyboard;
 
-use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Note, Readers};
+use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    CueKind, ItemClip, ItemKind, LexiconEntry, Narration, SavedCue, SayPart, SayReading, ScriptCue,
-    SpokenCue, TimelineEntry, UnclearKind, UnclearWord,
+    CueKind, ItemClip, ItemKind, LexiconEntry, Narration, SavedCue, SayPart, ScriptCue, SpokenCue,
+    TimelineEntry, UnclearKind, UnclearWord,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
 fn texts(t: Vec<ChapterText>) -> Vec<aula_stage::ChapterText> {
@@ -29,7 +29,7 @@ impl FrontEnd {
         Ok(read_neural(&crate::lexicon::say(text, self), self)?.phonemes)
     }
 
-    /// The words of `text` that the G2P guesses, each use, with its phonemes there.
+    /// The words of `text` that the G2P guesses, each use.
     pub(crate) fn guesses(self, text: &str) -> Result<Vec<UnclearWord>, Diagnostic> {
         let guesses = read_neural(&crate::lexicon::say(text, self), self)?.guesses;
         Ok(guesses
@@ -40,7 +40,7 @@ impl FrontEnd {
                     Doubt::New => UnclearKind::Unknown,
                     Doubt::Unsure => UnclearKind::Unsure,
                 },
-                reading: g.phonemes,
+                reading: None,
             })
             .collect())
     }
@@ -97,8 +97,8 @@ fn line(c: ScriptCue) -> narration::Line {
     }
 }
 
-/// The script cue of `line`, with its text `plain` and its `readers`.
-fn script_cue(line: narration::Line, plain: Vec<String>, readers: Vec<Readers>) -> ScriptCue {
+/// The script cue of `line`, with its text `plain`.
+fn script_cue(line: narration::Line, plain: Vec<String>) -> ScriptCue {
     ScriptCue {
         text: line.text,
         words: line.words,
@@ -110,7 +110,6 @@ fn script_cue(line: narration::Line, plain: Vec<String>, readers: Vec<Readers>) 
         place: line.place,
         pause: line.pause,
         plain,
-        readers,
         sentences: line.sentences.iter().map(|&i| i as u32).collect(),
         sentence_pause: line.sentence_pause,
     }
@@ -155,8 +154,8 @@ fn sentence_too_long(words: &[&str], length: &str, limit: &str) -> aula_diagnost
 /// The error of the sentence `words` (as written) with `count` phonemes: more than one call of the
 /// model takes ([`MAX_CALL_PHONEMES`]).
 pub(crate) fn too_many_phonemes(words: &[&str], count: usize) -> aula_diagnostic::Diagnostic {
-    let limit = format!("{MAX_CALL_PHONEMES} phonemes");
-    sentence_too_long(words, &format!("{count} phonemes"), &limit)
+    let limit = format!("{MAX_CALL_PHONEMES} sounds and marks");
+    sentence_too_long(words, &format!("{count} sounds and marks"), &limit)
 }
 
 /// The error of each sentence of `line` with too many phonemes ([`too_many_phonemes`]). `place` is
@@ -326,11 +325,10 @@ pub(crate) fn narration_script(
     let t = texts(t);
     // The text for a voice that reads text, in the order of the cues: the title, then the
     // heading and the paragraphs of each chapter.
-    // The readers with a reading for each word, in the same order.
-    let mut plain = vec![vec![(title.plain.clone(), title.readers.clone())]];
+    let mut plain = vec![vec![title.plain.clone()]];
     for c in &t {
-        let mut cues = vec![(c.heading_plain.clone(), c.heading_readers.clone())];
-        cues.extend(c.paragraphs.iter().map(|p| (p.plain_words(), p.readers())));
+        let mut cues = vec![c.heading_plain.clone()];
+        cues.extend(c.paragraphs.iter().map(|p| p.plain_words()));
         plain.push(cues);
     }
     Ok(narration::script(&title.text, &title.spoken, &t, pauses)
@@ -340,7 +338,7 @@ pub(crate) fn narration_script(
             chapter
                 .into_iter()
                 .zip(plain)
-                .map(|(line, (plain, readers))| {
+                .map(|(line, plain)| {
                     let mut plain = front_end.plain(&plain);
                     // A title or a heading gets a period when it has no final mark. The last word can have no text.
                     let last = plain.iter_mut().rfind(|w| !w.is_empty());
@@ -349,22 +347,15 @@ pub(crate) fn narration_script(
                     }) {
                         last.push('.');
                     }
-                    (line, plain, readers)
-                })
-                .map(|(line, plain, readers)| {
-                    script_cue(
-                        line,
-                        plain,
-                        readers.iter().map(crate::convert::readers_wit).collect(),
-                    )
+                    script_cue(line, plain)
                 })
                 .collect()
         })
         .collect())
 }
 
-/// The cues of the saved script `chapters` of a video with the pauses `pauses`. A saved cue has no place and no
-/// readers: only the commands of the author use them.
+/// The cues of the saved script `chapters` of a video with the pauses `pauses`. A saved cue has no place:
+/// only the commands of the author use it.
 pub(crate) fn saved_script(
     chapters: Vec<Vec<SavedCue>>,
     pauses: narration::Pauses,
@@ -382,7 +373,6 @@ pub(crate) fn saved_script(
                     place: None,
                     pause: 0.0,
                     plain: Vec::new(),
-                    readers: Vec::new(),
                     sentences,
                     sentence_pause: 0.0,
                 })
@@ -395,55 +385,10 @@ pub(crate) fn saved_script(
     lines
         .into_iter()
         .map(|chapter| {
-            let cue = |line| script_cue(line, plain.next().unwrap_or_default(), Vec::new());
+            let cue = |line| script_cue(line, plain.next().unwrap_or_default());
             chapter.into_iter().map(cue).collect()
         })
         .collect()
-}
-
-/// `aula tokens <chapter>`: what the voices of `aula` read for each `say` of `cues`, the cues of one
-/// chapter, or of its cue `only`. `text` is the text of the chapter (none for the title card, whose
-/// title is at `title`). Each sentence has the phonemes of its speech ([`speech::speak`]), so a
-/// `say` that starts no sentence is in the reading of the `say` where its sentence starts.
-pub(crate) fn chapter_readings(
-    title: aula_stage::Place,
-    cues: Vec<ScriptCue>,
-    text: Option<ChapterText>,
-    only: Option<usize>,
-    front_end: FrontEnd,
-) -> Result<Vec<SayReading>, Diagnostic> {
-    let text = text.map(chapter_text);
-    let mut reader = Readings::new(Vec::new(), front_end);
-    let mut out: Vec<SayReading> = Vec::new();
-    for (i, cue) in cues.iter().enumerate().filter(|(i, _)| only.is_none_or(|k| k == *i)) {
-        let words = aula_stage::words(&cue.text);
-        // Cue 0 is the heading, or the title.
-        let paragraph = text.as_ref().zip(i.checked_sub(1)).and_then(|(t, k)| t.paragraphs.get(k));
-        let place = |word| match paragraph {
-            Some(p) => say_of(p, word),
-            None => text.as_ref().and_then(|t| t.place.as_ref()),
-        };
-        let ranges = aula_script::sentences::sentence_ranges(&cue.sentences, words.len())
-            .map_err(|message| crate::convert::err_code(message, None, "speech-sentences"))?;
-        let mut before = None;
-        for (first, end) in ranges {
-            let written = words[first..end].join(" ");
-            let phonemes = speech::sentence_phonemes(&mut reader, &cue.words[first..end])?;
-            let at = place(first).unwrap_or(&title);
-            match out.last_mut().filter(|_| before == Some(at)) {
-                Some(same) => {
-                    same.text = format!("{} {written}", same.text);
-                    same.phonemes = format!("{} {phonemes}", same.phonemes);
-                }
-                None => {
-                    let place = crate::convert::location(at);
-                    out.push(SayReading { place, text: written, phonemes });
-                }
-            }
-            before = Some(at);
-        }
-    }
-    Ok(out)
 }
 
 /// The narration of a chapter from its script cues and the speech of each cue.
@@ -622,19 +567,15 @@ pub(crate) fn unclear_words(
     given: &[String],
     front_end: FrontEnd,
 ) -> Result<Vec<UnclearWord>, Diagnostic> {
-    unclear_words_from(given, &front_end.guesses(&given.join(" "))?, None, front_end)
+    Ok(unclear_words_from(given, &front_end.guesses(&given.join(" "))?, front_end))
 }
 
-/// Like [`unclear_words`], but the caller gives the words that the G2P guesses in the spoken cue and,
-/// when given, the alone-phonemes of each word (same order as `given`). A guess that is a whole
-/// written word has its phonemes in the cue. A written word with a guess in it (`Node.js`) has the
-/// phonemes of the word alone: from `alone`, else from a G2P pass of `front_end`.
+/// Like [`unclear_words`], but the caller gives the words that the G2P guesses in the spoken cue.
 pub(crate) fn unclear_words_from(
     given: &[String],
     guesses: &[UnclearWord],
-    alone: Option<&[String]>,
     front_end: FrontEnd,
-) -> Result<Vec<UnclearWord>, Diagnostic> {
+) -> Vec<UnclearWord> {
     let words: Vec<&str> = given.iter().map(String::as_str).collect();
     // The words as the G2P reads their letters.
     let said: Vec<String> = words.iter().map(|w| clean(w)).collect();
@@ -683,26 +624,16 @@ pub(crate) fn unclear_words_from(
             out.push(UnclearWord {
                 word,
                 kind: UnclearKind::Ambiguous,
-                reading: reading.to_string(),
+                reading: Some(reading.to_string()),
             });
         } else if let Some(kind) = kind {
             let reading = spoken::marks(&said.words).1.to_string();
-            out.push(UnclearWord { word, kind, reading });
+            out.push(UnclearWord { word, kind, reading: Some(reading) });
         } else if let Some(guess) = guessed[i] {
-            let reading = if guess.word == clean(&word) {
-                guess.reading.clone()
-            } else {
-                match alone.and_then(|alone| alone.get(i)) {
-                    Some(alone) => alone.clone(),
-                    None => front_end.phonemize_words(&word)?,
-                }
-            };
-            let sound = aula_voice_tts::tokens::is_sound;
-            let reading = reading.trim_matches(|c| !sound(c) && !"ˈˌ".contains(c)).to_string();
-            out.push(UnclearWord { word, kind: guess.kind, reading });
+            out.push(UnclearWord { word, kind: guess.kind, reading: None });
         }
     }
-    Ok(out)
+    out
 }
 
 /// Samples of a list from WIT.
@@ -722,13 +653,13 @@ pub(crate) fn spoken_cue(s: SpokenCue) -> narration::Spoken {
 
 #[cfg(test)]
 mod tests {
-    use super::{narration_script, title_texts};
-    use crate::bindings::exports::aula::engine::engine::{SayPart, WordReading};
+    use super::narration_script;
+    use crate::bindings::exports::aula::engine::engine::SayPart;
     use crate::lexicon::FrontEnd;
     use aula_script::narration::Pauses;
 
-    fn part(text: &str, reading: Option<WordReading>) -> SayPart {
-        SayPart { text: text.to_string(), reading }
+    fn part(text: &str) -> SayPart {
+        SayPart { text: text.to_string(), say: None }
     }
 
     fn pauses() -> Pauses {
@@ -736,33 +667,12 @@ mod tests {
     }
 
     #[test]
-    fn a_title_with_a_reading_keeps_each_part() {
-        let parts = vec![
-            part("The ", None),
-            part(
-                "lead",
-                Some(WordReading {
-                    say: Some("led".to_string()),
-                    phonemes: Some("lˈɛd".to_string()),
-                }),
-            ),
-            part(" pipes ", None),
-            // "ã" in one character has the two symbols of the model.
-            part("vin", Some(WordReading { say: None, phonemes: Some("v\u{e3}".to_string()) })),
-        ];
-        let texts = title_texts(parts, &crate::lexicon::Project::default(), FrontEnd::British)
-            .expect("a readable title reading must succeed");
-        assert_eq!(texts.text, "The lead pipes vin");
-        assert_eq!(texts.spoken, "The [lead](/lˈɛd/) pipes [vin](/va\u{303}/)");
-    }
-
-    #[test]
     fn the_english_ambiguous_list_does_not_read_a_portuguese_cue() {
         use super::unclear_words_from;
         // `GB` and `sin` are ambiguous in English; in Portuguese no list gives them a reading.
         let words: Vec<String> = ["GB", "sin", "coração"].iter().map(|s| s.to_string()).collect();
-        let out = unclear_words_from(&words, &[], None, FrontEnd::Portuguese);
-        assert!(out.expect("the pt-BR cue reads").is_empty());
+        let out = unclear_words_from(&words, &[], FrontEnd::Portuguese);
+        assert!(out.is_empty());
     }
 
     #[test]
@@ -771,9 +681,9 @@ mod tests {
         use crate::bindings::exports::aula::engine::engine::UnclearKind;
         let words = "(Ca2+), at 3:00 on 24/7. [x/y](/ks/) ipv4 UTF-8 10 - 3 is (n!).";
         let words: Vec<String> = words.split(' ').map(str::to_string).collect();
-        let out = unclear_words_from(&words, &[], None, FrontEnd::British).expect("the cue reads");
+        let out = unclear_words_from(&words, &[], FrontEnd::British);
         let out: Vec<_> =
-            out.iter().map(|u| (u.word.as_str(), u.kind, u.reading.as_str())).collect();
+            out.iter().map(|u| (u.word.as_str(), u.kind, u.reading.as_deref().unwrap())).collect();
         assert_eq!(
             out,
             [
@@ -791,32 +701,21 @@ mod tests {
         use super::unclear_words_from;
         use crate::bindings::exports::aula::engine::engine::{UnclearKind, UnclearWord};
         let list = |text: &str| text.split(' ').map(str::to_string).collect::<Vec<_>>();
-        let guess = |word: &str, kind, reading: &str| UnclearWord {
-            word: word.to_string(),
-            kind,
-            reading: reading.to_string(),
-        };
+        let guess = |word: &str, kind| UnclearWord { word: word.to_string(), kind, reading: None };
         let (unknown, unsure) = (UnclearKind::Unknown, UnclearKind::Unsure);
         let words = list("jars [js](/x/) “Node.js” vello’s (vello), run");
-        let alone = list("ʤˈɑːz x nˈəʊd. vˈɛləʊz vˈɛləʊ. ɹˈʌn");
         // "js" is not in "jars", and not the word with given phonemes.
         let guesses = [
-            guess("js", unknown, "s"),
-            guess("vello's", unknown, "vz"),
-            guess("vello", unknown, "vl"),
-            guess("run", unsure, "ɹˈn"),
+            guess("js", unknown),
+            guess("vello's", unknown),
+            guess("vello", unknown),
+            guess("run", unsure),
         ];
-        let out = unclear_words_from(&words, &guesses, Some(&alone), FrontEnd::British).unwrap();
-        let out: Vec<_> =
-            out.iter().map(|u| (u.word.as_str(), u.kind, u.reading.as_str())).collect();
+        let out = unclear_words_from(&words, &guesses, FrontEnd::British);
+        let out: Vec<_> = out.iter().map(|u| (u.word.as_str(), u.kind)).collect();
         assert_eq!(
             out,
-            [
-                ("Node.js", unknown, "nˈəʊd"),
-                ("vello", unknown, "vˈɛləʊz"),
-                ("vello", unknown, "vl"),
-                ("run", unsure, "ɹˈn"),
-            ]
+            [("Node.js", unknown), ("vello", unknown), ("vello", unknown), ("run", unsure),]
         );
     }
 
@@ -849,14 +748,9 @@ mod tests {
 
     #[test]
     fn a_plain_title_still_makes_a_script() {
-        let script = narration_script(
-            vec![part("Pipes", None)],
-            vec![],
-            vec![],
-            pauses(),
-            FrontEnd::British,
-        )
-        .expect("a plain title must succeed");
+        let script =
+            narration_script(vec![part("Pipes")], vec![], vec![], pauses(), FrontEnd::British)
+                .expect("a plain title must succeed");
         let cue = &script[0][0];
         assert_eq!(cue.text, "Pipes.");
         assert_eq!(cue.words, ["Pipes."]);
@@ -868,7 +762,7 @@ mod tests {
     fn the_text_rules_of_two_languages_take_the_language_of_each_call() {
         use super::estimate_narration;
         let script = |front_end| {
-            narration_script(vec![part("Diez ms", None)], vec![], vec![], pauses(), front_end)
+            narration_script(vec![part("Diez ms")], vec![], vec![], pauses(), front_end)
                 .expect("a plain title makes a script")
         };
         let spanish = script(FrontEnd::Spanish);

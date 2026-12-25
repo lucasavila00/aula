@@ -203,7 +203,6 @@ test.each(["aula/george", PHONON_TEST_VOICE] as const)(
         text: words.join(" "),
         words,
         plain: words,
-        readers: words.map(() => ({ phonemes: false, text: false })),
         sentences: Uint32Array.of(0, 2),
         sentencePause: 1,
         kind: "paragraph",

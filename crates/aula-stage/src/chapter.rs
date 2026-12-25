@@ -789,7 +789,6 @@ impl Chapter {
         self.written.heading = texts.text;
         self.written.heading_spoken = texts.spoken;
         self.written.heading_plain = texts.plain;
-        self.written.heading_readers = texts.readers;
         self.written.metaphor = metaphor.to_string();
     }
 
@@ -863,8 +862,7 @@ impl Chapter {
 
     /// A `say` with `pronounce` words: the written text is each part as written, and the
     /// spoken text has each `pronounce` word in the inline form `[word](/phonemes/)`.
-    /// A written word that is not one word, or a phoneme that is not in Kokoro's token table,
-    /// is a problem.
+    /// A written word that is not one word, or a reading with no words, is a problem.
     pub fn say_parts(&mut self, place: &Place, parts: &[SayPart]) -> Result<(), Diagnostic> {
         self.end_move()?;
         let place = self.here(place);
@@ -872,8 +870,7 @@ impl Chapter {
         for (code, message, hint) in texts.problems {
             self.problem(code, message, &place, hint);
         }
-        let (text, spoken, plain, readers) = (texts.text, texts.spoken, texts.plain, texts.readers);
-        let text = text.as_str();
+        let text = texts.text.as_str();
         if text.trim().is_empty() {
             self.problem(
                 "empty-say",
@@ -901,13 +898,18 @@ impl Chapter {
         // it: in the written text it is a mistake, also when it starts in the say before.
         let before = p.text();
         let inline = !has_inline_form(&before) && has_inline_form(&format!("{before} {text}"));
-        p.says.push(Say { place: place.clone(), text: text.to_string(), spoken, plain, readers });
+        p.says.push(Say {
+            place: place.clone(),
+            text: text.to_string(),
+            spoken: texts.spoken,
+            plain: texts.plain,
+        });
         if inline {
             self.problem(
                 "say-inline-form",
-                "say: the text has the inline form `[…](/…/)`, and the narrator would read it as phonemes".into(),
+                "say: the text has the form `[…](/…/)`, which aula uses for a reading: the narrator would not say it as it is written".into(),
                 &place,
-                "to give a word a reading, use pronounce: ${pronounce(\"word\", { say: \"…\" })} or ${pronounce(\"word\", { say: \"…\", phonemes: { aula: \"…\" } })}",
+                "to give a word a reading, use pronounce: ${pronounce(\"word\", { say: \"…\" })}",
             );
         }
         if self.pass != Pass::Render {

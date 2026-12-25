@@ -2,8 +2,7 @@
 import { expect, test } from "vitest";
 
 import { videoRun } from "@beff/aula";
-import { textTokens } from "../src/program.ts";
-import { engineCapabilities, engineTokens, pythonTokens, reader } from "./python-texts.ts";
+import { engineCapabilities, engineTokens, pythonTokens, reader, tokensOf } from "./python-texts.ts";
 
 const phonemize = reader({}, "es");
 
@@ -12,7 +11,7 @@ test("the engine gives the voice the tokens of the Python model", { timeout: 120
   const python = pythonTokens("es");
   expect(python.length).toBe(363);
   expect(
-    await engineTokens(
+    engineTokens(
       "es",
       python.map(({ text }) => text),
     ),
@@ -22,8 +21,7 @@ test("the engine gives the voice the tokens of the Python model", { timeout: 120
 test("the opening marks of the G2P do not get to the voice, which has no token for them", async () => {
   await using _run = await videoRun(engineCapabilities);
   for (const text of ["¿Quién llama? ¡Nadie!", "Dime, ¿cuándo llegas?", "¿¡Cómo!?"]) {
-    const batches = await textTokens(engineCapabilities, {}, "es")(text);
-    for (const { phonemes, ids } of batches) {
+    for (const { phonemes, ids } of tokensOf(text, {}, "es")) {
       expect(phonemes).not.toMatch(/[¿¡]/);
       expect(ids).toHaveLength(Array.from(phonemes).length);
     }
@@ -56,22 +54,22 @@ test("the Spanish rules of the lexicon are said as words, then read by the G2P",
     ["Mira la figura No. 5. Es clara.", "Mira la figura número 5. Es clara."],
   ];
   for (const [text, words] of pairs) {
-    expect(await phonemize(text)).toBe(await phonemize(words));
+    expect(phonemize(text)).toBe(phonemize(words));
   }
 });
 
 test("the spoken step writes the numbers as words before the G2P: 3,5 and 1.024 are not read digit by digit", async () => {
   await using _run = await videoRun(engineCapabilities);
   // crates/aula-voice-g2p/src/spoken/es.rs: no digit gets to the G2P.
-  expect(await phonemize("3,5")).toBe(await phonemize("tres coma cinco"));
-  expect(await phonemize("1.024")).toBe(await phonemize("mil veinticuatro"));
-  expect(await phonemize("2024")).toBe(await phonemize("dos mil veinticuatro"));
+  expect(phonemize("3,5")).toBe(phonemize("tres coma cinco"));
+  expect(phonemize("1.024")).toBe(phonemize("mil veinticuatro"));
+  expect(phonemize("2024")).toBe(phonemize("dos mil veinticuatro"));
 });
 
 test("a word of the project lexicon is read with its Spanish say", async () => {
   await using _run = await videoRun(engineCapabilities);
   const withLexicon = reader({ nginx: { say: "énchin equis" } }, "es");
-  expect(await withLexicon("el nginx corre")).toBe("el ˈenʧin ˈekis kˈore");
-  expect(await withLexicon("¿nginx corre?")).toBe("ˈenʧin ˈekis kˈore?");
-  expect(await withLexicon("el nginx corre")).not.toBe(await phonemize("el nginx corre"));
+  expect(withLexicon("el nginx corre")).toBe("el ˈenʧin ˈekis kˈore");
+  expect(withLexicon("¿nginx corre?")).toBe("ˈenʧin ˈekis kˈore?");
+  expect(withLexicon("el nginx corre")).not.toBe(phonemize("el nginx corre"));
 });

@@ -22,7 +22,6 @@ import {
   type Reading,
   engineCall,
   READING_FORM,
-  rawReading,
   readingProblem,
   register,
   type Animation as RawAnimation,
@@ -3891,13 +3890,11 @@ export interface Pronounce {
 
 /** ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``: one word that the screen,
  * the word times and `aula timeline` show as `written`, and that the voices say with `reading`:
- * `say` is text for every family, and `phonemes` has the phonemes of each family that reads
- * phonemes (`{ say: "M object", phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } }`). A family
- * says its phonemes, else the `say`, else the word as written. The written part is one word, and
+ * its `say` is the text that each voice says. The written part is one word, and
  * its word time covers all of the reading. Use it only for a word whose reading changes with the
  * context. It goes in a `say`: a `say` item, the `title` of `AulaVideo` or the `heading` of
- * `AulaChapter`. `aula check` gives an error when the written part is not one word, or when a
- * phoneme is not one that the voices read. */
+ * `AulaChapter`. `aula check` gives an error when the written part is not one word, or when
+ * the reading has no spoken words. */
 export function pronounce(written: string, reading: Reading): Pronounce {
   const usage = `pronounce("word", ${READING_FORM})`;
   if (typeof written !== "string") fault("pronounce: the written word must be a string", usage);
@@ -3934,8 +3931,7 @@ function tagParts(name: string, strings: TemplateStringsArray, values: readonly 
         "the text in the source is the text that is spoken",
       );
     }
-    const reading = rawReading(value.reading);
-    parts.push({ text: value.written, ...(reading != null && { reading }) });
+    parts.push({ text: value.written, say: value.reading.say });
   });
   return parts;
 }

@@ -59,7 +59,7 @@ test("each cue has the text of each word for a text voice, and the first word of
     camera: "off",
     timeline: () => [
       paragraph({}, {}),
-      say`It takes 50 ms. Then the ${pronounce("GB", { say: "Gee Bee" })} drive and the ${pronounce("lead", { phonemes: { aula: "lˈɛd" } })} pipe end.`,
+      say`It takes 50 ms. Then the ${pronounce("GB", { say: "Gee Bee" })} drive and the ${pronounce("lead", { say: "led" })} pipe end.`,
       show`a hold``25%`,
     ],
   });
@@ -79,7 +79,7 @@ test("each cue has the text of each word for a text voice, and the first word of
     "drive",
     "and",
     "the",
-    "lead",
+    "led",
     "pipe",
     "end.",
   ]);

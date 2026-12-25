@@ -4,7 +4,6 @@
 //   place only after that check, so a file at its place is not hashed again. `hostedBytes` is the
 //   `assets.hosted` of the command. With `cloud` (the `cloud` field of the root's aula.json),
 //   each file comes from that aula-cloud install, at the same key.
-// - The token path of `aula tokens` (`tokenBatches` of the engine).
 // - The checks of the files of a voice (`checkVoiceFiles`): `aula` reports a file that cannot be had
 //   as `voice-download`.
 // - The kept speech and predicted times of the sentences (`keptSpeech`, `keptTime`): files in the
@@ -15,17 +14,14 @@ import type * as fsPromises from "node:fs/promises";
 import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
-import type { Lexicon, NarrationLanguage } from "@beff/aula";
+import type { NarrationLanguage } from "@beff/aula";
 import {
   type Either,
   fault,
   type RunStorageCapability,
-  lexiconEntries,
-  type TokenBatch,
   type HostedFile,
   getEngineMemoized,
   type PinnedFile,
-  textEngine,
   type AssetsCapability,
   once,
   type Sentence,
@@ -218,22 +214,6 @@ export async function hostedBytes(
   const { site } = await getEngineMemoized(capabilities);
   const { message } = site.downloadError(got.left.url, got.left.reason);
   return { _tag: "Left", left: message };
-}
-
-/** The token path with no model (`tokenBatches` of the engine): the token ids of a text in
- * `language`, in one batch, with Kokoro v1.0's token table and the G2P of the language. With the video
- * lexicon `lexicon` (`theme.narration.lexicon`), the phonemes are the ones that the narrator reads
- * in that video: `aula tokens --video <id>` tests a reading with it (#1131). Training data that
- * must match the narration at run time takes its tokens from here. */
-export function textTokens(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  lexicon: Lexicon,
-  language: NarrationLanguage,
-): (text: string) => Promise<TokenBatch[]> {
-  return async (text) => {
-    const client = await textEngine(capabilities, language);
-    return client.tts.tokenBatches(text, language, lexiconEntries(lexicon));
-  };
 }
 
 /** The pinned file `pinned` in the asset cache `cache`, kept in `runStorage`: a file at its place
