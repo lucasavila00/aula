@@ -1682,12 +1682,15 @@ async fn the_actions_of_a_project() {
     let (status, page) = install.act(create, json!({ "address": "a b", "name": " \n" })).await;
     let errors = json!({
         "name": "Type a name.",
-        "address": "Type an address with 1 to 63 letters, digits and hyphens.",
+        "address": "The address is not correct: an address has 1 to 63 lowercase letters, digits, - and _, and starts with a letter or a digit.",
     });
     assert_eq!(
         (status, &page["url"], &page["props"]["errors"]),
         (StatusCode::OK, &json!("/"), &errors)
     );
+    let (_, page) = install.act(create, json!({ "address": "Finance", "name": "Finance" })).await;
+    let refused = page["props"]["errors"]["address"].as_str().unwrap();
+    assert!(refused.starts_with("Use the address finance: "), "{refused}");
     let finance = json!({ "address": "finance", "name": " Finance\r\n  course " });
     let project = json!("/projects/finance");
     assert_eq!(install.act(create, finance.clone()).await, (SEE, project));
@@ -1805,9 +1808,12 @@ async fn the_addresses_of_a_project() {
     // An address of another project, and a text that is no address: the page shows it again.
     let used = "Another project has this address. Change it.";
     let archived = "An archived project has this address. Change it.";
-    let rule = "Type an address with 1 to 63 letters, digits and hyphens.";
+    let rule = "The address is not correct: an address has 1 to 63 lowercase letters, digits, - and _, and starts with a letter or a digit.";
     let page = "/projects/finance/drafts?a=b";
-    for (new, error) in [("other", used), ("gone", archived), ("a b", rule), ("", rule)] {
+    let capitals = "Use the address money: an address has 1 to 63 lowercase letters, digits, - and _, and starts with a letter or a digit.";
+    for (new, error) in
+        [("other", used), ("gone", archived), ("a b", rule), ("", rule), ("Money", capitals)]
+    {
         let (status, shown) = rename("finance", new, page).await;
         assert_eq!((status, &shown["url"]), (StatusCode::OK, &json!(page)), "{new}");
         assert_eq!(shown["component"], "Branches");

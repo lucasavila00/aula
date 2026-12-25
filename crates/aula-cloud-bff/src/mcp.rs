@@ -48,9 +48,6 @@ use crate::sign_in::Person;
 use crate::threads::Write;
 use crate::{builds, card, limits};
 
-const ADDRESS_RULE: &str =
-    "An address has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
-
 pub type Service = StreamableHttpService<Tools, NeverSessionManager>;
 
 /// The MCP server.
@@ -95,7 +92,7 @@ struct NoInput {}
 
 #[derive(Deserialize, JsonSchema)]
 struct RemoteInput {
-    /// The address of the project, as list gives it, or a new address.
+    /// The address of the project, as list gives it, or a new address: lowercase letters, digits, - and _.
     address: String,
     /// The name that people read, for a new project only, for example Finance course. With no name, the name is the address.
     name: Option<String>,
@@ -890,8 +887,9 @@ impl Tools {
     /// push a folder that has the source. The first call makes the project.
     async fn remote(&self, person: &Person, input: RemoteInput) -> Answer {
         let server = &self.server;
-        let Some(address) = Address::parse(&input.address) else {
-            return Ok(Err(ADDRESS_RULE.to_owned()));
+        let address = match Address::parse(&input.address) {
+            Ok(address) => address,
+            Err(refused) => return Ok(Err(refused)),
         };
         let name = input.name.as_deref().map(clean_name);
         if name.as_ref().is_some_and(String::is_empty) {

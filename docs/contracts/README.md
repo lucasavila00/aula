@@ -7,7 +7,7 @@ A contract says what two programs exchange, or what a program stores.
 | [Build and play](build-play.md) | What a host exchanges with the CLI and with the player |
 | [Stored data](stored-data.md) | The database and the files of an aula-cloud install |
 | [Git](git.md) | The repositories of aula-cloud: the refs, a push and a publish |
-| [Public URLs](public-urls.md) | The URLs of aula-cloud |
+| [Public URLs](public-urls.md) | The URLs of aula-cloud, and which ones keep working after v1 |
 | [CDN](cdn.md) | The large files that a player loads |
 | [Voices](voices.md) | The ids of the voices, and who speaks each one |
 

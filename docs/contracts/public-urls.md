@@ -1,6 +1,24 @@
 # Contract: aula-cloud public URLs
 
-People share the links of aula-cloud, and pages embed them. Each URL in this document keeps working after v1.
+People share some links of aula-cloud, and other programs keep some of its paths. These URLs keep working after v1. Each other URL in this document can change in a release.
+
+## The URLs that keep working
+
+`P` stands for `/projects/<address>`.
+
+| URL | Who keeps it |
+| --- | --- |
+| `<app>/r/<address>/<video>/`, `<app>/r/<address>/@<commit>/<video>/` | People: the link of a [video](#video-links) |
+| `P/playlists/<playlist>`, `P/commit/<commit>/playlists/<playlist>` | People: the link of a [playlist](#app-pages) |
+| `P` | People: the link of a [project](#app-pages) |
+| `P/drafts/<branch>` | People: the link of a [draft](#app-pages) |
+| `<app>/v/<key>`, `<app>/embed/<key>` | People, and the pages of other sites: the [link for anyone](#video-links) and [the player in a page](#the-player-in-a-page-of-another-site) |
+| `<app>/git/<address>.git` | Each clone of a project |
+| `<app>/mcp` | Each MCP client |
+| `<app>/.well-known/oauth-protected-resource/mcp`, `<app>/.well-known/oauth-authorization-server`, `<app>/authorize`, `<app>/token`, `<app>/register` | Each MCP client, which can keep the addresses that it read |
+| `<app>/callback` | The identity provider, where the operator registered it |
+| `<app>/aula-cdn/<key>` | Each site that `aula build` made with `cloud`, on any web server ([ADR 62](../adr/62-a-video-loads-its-files-from-the-install.md)) |
+| `<app>/health` | The probes of the operator |
 
 ## Terms
 
@@ -24,7 +42,8 @@ A project has one or more addresses. One is the main address: aula-cloud writes 
 
 | Rule | Value |
 | --- | --- |
-| Characters | 1 to 63 letters, digits, `-` and `_`. The first character is a letter or a digit. |
+| Characters | 1 to 63 lowercase letters, digits, `-` and `_`. The first character is a letter or a digit. The name of the project can have capitals. |
+| Another text | The web app and the MCP tool `remote` refuse it. When only its capitals are wrong, the error gives the correct address. |
 | One project | An address opens one project forever, also when the project is archived. No other project can take it. |
 | A page or a video link with another address of the project | It redirects to the same page at the main address, with the rest of the path and the query. |
 | Git and the MCP tools | They take each address, with no redirect. Their answers have the main address. |
@@ -33,7 +52,7 @@ For example, the main address of a project changes from `finance` to `money`. Th
 
 ## App pages
 
-A person signs in to open these links. [Three of the pages](#with-no-sign-in) also open with no sign-in. All paths below start at `<app>`. In this table, `P` stands for `/projects/<address>`. Replace each parameter with its URL-encoded value. Keep the slashes between parts of a draft name such as `maria/two-columns`.
+A person signs in to open these links. [Three of the pages](#with-no-sign-in) also open with no sign-in. All paths below start at `<app>`. In this table, `P` stands for `/projects/<address>`. Only [some of the pages](#the-urls-that-keep-working) keep their path. Replace each parameter with its URL-encoded value. Keep the slashes between parts of a draft name such as `maria/two-columns`.
 
 | Path                                                                      | Page                                                                      |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
