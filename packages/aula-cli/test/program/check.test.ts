@@ -255,7 +255,10 @@ test(
       "
     `);
     const { stdout } = await signs.run(["tokens", "1"]);
-    const phonemes = stdout.trimEnd().split("\n").map((line): unknown => JSON.parse(line).phonemes);
+    const phonemes = stdout
+      .trimEnd()
+      .split("\n")
+      .map((line): unknown => JSON.parse(line).phonemes);
     expect(phonemes).toMatchInlineSnapshot(`
       [
         "wˈʌn.",

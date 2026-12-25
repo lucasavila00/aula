@@ -61,7 +61,7 @@ pub struct Said {
 }
 
 /// The words of each written word of a cue, in `language`, and how sure the step is of them. They have only what
-/// a voice reads ([`readable`]). A word with nothing to read has no words, and its end marks go to the word before it.
+/// a voice reads (`readable`). A word with nothing to read has no words, and its end marks go to the word before it.
 pub fn read(words: &[&str], language: Language) -> Vec<Said> {
     let mut said = match language {
         Language::English => {
