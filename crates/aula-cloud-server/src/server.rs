@@ -159,6 +159,8 @@ async fn checked_again(mut answer: Response) -> Response {
 #[cfg(test)]
 mod tests {
     use std::process::Command;
+    use std::thread::sleep;
+    use std::time::Instant;
 
     use super::*;
 
@@ -173,7 +175,15 @@ mod tests {
         assert!(error.starts_with(&says), "{error}");
         // The end of a process closes its files, as this does.
         drop(first);
-        let second = lock(data.path());
+        // A process that another test starts has a copy of each open file until its `exec`, some moments later.
+        let start = Instant::now();
+        let second = loop {
+            let second = lock(data.path());
+            if second.is_ok() || start.elapsed() > Duration::from_secs(10) {
+                break second;
+            }
+            sleep(Duration::from_millis(5));
+        };
         let runs = child.try_wait().unwrap().is_none();
         child.kill().unwrap();
         child.wait().unwrap();
