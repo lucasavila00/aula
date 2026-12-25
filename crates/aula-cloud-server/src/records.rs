@@ -5,8 +5,8 @@
 
 use std::collections::HashMap;
 
-use aula_cloud_contract::{BuildState, Page};
-use aula_git_server::{CommitId, Head};
+use aula_cloud_contract::{BuildState, DoneBy, Page};
+use aula_git_server::{CommitId, DraftState, Error, Head};
 use serde::Deserialize as _;
 use serde::de::IntoDeserializer as _;
 use serde::de::value::{Error as WrongState, StrDeserializer};
@@ -16,10 +16,10 @@ use sqlx::{Decode, Result, Sqlite, Type};
 
 use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
-use crate::pages::view::Project;
+use crate::pages::view::{Project, iso_time, reading};
 use crate::paging::page;
 use crate::people::PersonId;
-use crate::projects::{Address, ProjectId, Unarchived};
+use crate::projects::{Address, ProjectId, Unarchived, done_by};
 use crate::server::Server;
 
 /// The id of a build: `<project id>@<commit>/<n>`. It is only for the database and the files, so it has no
@@ -250,6 +250,59 @@ impl Server {
         .fetch_optional(&self.database)
         .await?;
         Ok(name.unwrap_or_else(|| branch.to_owned()))
+    }
+
+    /// Closes a draft at its head `commit`. The rows are there only when git has the close: the transaction ends after it.
+    /// Nothing changes when the draft is closed already.
+    pub async fn close_draft(
+        &self,
+        project: &Unarchived<Project>,
+        branch: &str,
+        commit: &CommitId,
+        person: &PersonId,
+    ) -> Result<Result<(), Error>, Failure> {
+        let project = &project.id;
+        // It reads before it writes: no other write can come between the two.
+        let mut change = self.database.begin_with("BEGIN IMMEDIATE").await?;
+        let draft = Draft::of(&mut *change, project, branch).await?;
+        sqlx::query!(
+            "INSERT INTO drafts (project, branch, name, closed_by) VALUES (?, ?, ?, ?)
+                   ON CONFLICT (project, branch) DO UPDATE SET closed_by = excluded.closed_by",
+            project,
+            branch,
+            draft.draft_name,
+            person,
+        )
+        .execute(&mut *change)
+        .await?;
+        record(&mut change, Actor::web(person), &Action::DraftClosed(draft)).await?;
+        match reading(|| self.repositories.close(project.repository(), branch, commit)) {
+            Ok(true) => change.commit().await?,
+            Ok(false) => {}
+            Err(error) => return Ok(Err(error)),
+        }
+        Ok(Ok(()))
+    }
+
+    /// Who closed the draft `branch` with the head `head`. `None`: it is not closed. Git says if it is closed and when.
+    pub async fn closed_by(
+        &self,
+        project: &Project,
+        branch: &str,
+        head: &CommitId,
+    ) -> Result<Option<DoneBy>> {
+        if project.refs.state(branch, head) != DraftState::Closed {
+            return Ok(None);
+        }
+        let person = sqlx::query_scalar!(
+            "SELECT people.email FROM drafts JOIN people ON people.id = drafts.closed_by
+             WHERE drafts.project = ? AND drafts.branch = ?",
+            project.id,
+            branch,
+        )
+        .fetch_optional(&self.database)
+        .await?;
+        Ok(done_by(person, project.refs.closed(branch, head).map(iso_time)))
     }
 
     /// Changes the name of a draft. `name` is one line (`clean_name`).

@@ -21,6 +21,9 @@ export interface Log {
   write(text: string): void;
   err(line: string): void;
   progress?: ((line: string | null | undefined) => void) | null | undefined;
+  /** What one long part of a command did. It is there only for a server that builds, and it prints a line only after some
+   * seconds with no other one. */
+  working?: ((line: string) => void) | null | undefined;
 }
 export type LogCapability = Capability<"log", Log>;
 

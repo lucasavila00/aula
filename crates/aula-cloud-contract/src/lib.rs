@@ -451,6 +451,16 @@ data! {
         pub next_cursor: Option<String>,
     }
 
+    // Who did something.
+    /// Who did something, and when. The page says what.
+    #[derive(PartialEq, Eq)]
+    pub struct DoneBy {
+        /// The email of the person.
+        pub person: String,
+        /// ISO 8601.
+        pub time: String,
+    }
+
     // The top bar.
     /// What the top bar of a page shows.
     pub struct TopBarData {
@@ -539,8 +549,8 @@ data! {
         pub address: String,
         /// The name of the project: what people read.
         pub name: String,
-        /// Only an admin gets an archived project, after the others.
-        pub archived: bool,
+        /// Who archived it. Null: it is not archived. Only an admin gets an archived project, after the others.
+        pub archived: Option<DoneBy>,
         /// The number of the drafts that are open.
         pub open_drafts: usize,
         #[serde(flatten)]
@@ -774,7 +784,7 @@ data! {
         pub others: Vec<String>,
     }
 
-    /// A draft of a project: its name, its id (the branch), its state, its check, and the time of its
+    /// A draft of a project: its name, its id (the branch), its state, its check, and the person and the time of its
     /// newest commit. `updated` is that time as relative text ("12 min ago").
     pub struct BranchRow {
         /// The name of the draft: what people read, and the title that Publish gives the version.
@@ -784,6 +794,8 @@ data! {
         pub state: DraftState,
         /// Null when the commit has no build.
         pub check: Option<Check>,
+        /// The email of the person who pushed the newest commit.
+        pub author: String,
         pub time: String,
         pub updated: String,
     }
@@ -794,6 +806,7 @@ data! {
         pub subject: String,
         /// The other lines of its message.
         pub body: String,
+        /// The email of the person who pushed it, or who published it when it is a version.
         pub author: String,
         pub time: String,
         /// Null when the commit has no build.
@@ -1094,6 +1107,10 @@ data! {
         /// The name of the project: what people read.
         pub name: String,
         pub visibility: Visibility,
+        /// Who set the visibility. Null: nobody changed it.
+        pub visibility_set: Option<DoneBy>,
+        /// Who archived the project. Null: it is not archived.
+        pub archived: Option<DoneBy>,
         /// The link of the page of the project. Null when the project is not listed.
         pub share: Option<Share>,
         /// What is published.
@@ -1138,11 +1155,13 @@ data! {
         /// The branch of git: the id of the draft.
         pub branch: String,
         pub commit: String,
-        /// The author of the head commit.
+        /// The email of the person who pushed the head commit.
         pub author: String,
         /// The time of the head commit (ISO 8601).
         pub time: String,
         pub state: DraftState,
+        /// Who closed the draft. Null: it is not closed.
+        pub closed: Option<DoneBy>,
         /// The version that the draft is, or null when it is not published.
         pub version: Option<usize>,
         /// Null when the commit has no build.
@@ -1313,6 +1332,8 @@ data! {
         pub level: Level,
         /// Whether the server sets the level: nobody can change it here.
         pub forced: bool,
+        /// Who set the level. Null: nobody changed it, or the server sets it.
+        pub level_set: Option<DoneBy>,
     }
     /// The page of one build.
     pub struct BuildProps {

@@ -3,11 +3,17 @@ import type { PeopleProps, PersonRow } from "../../../aula-cloud-client/src/gene
 import { homePage } from "./data.ts";
 import { ANA, BEN, CLARA, DIEGO } from "./team.ts";
 
-const person = (email: string, level: PersonRow["level"], forced: boolean): PersonRow => ({
+const person = (
+  email: string,
+  level: PersonRow["level"],
+  forced: boolean,
+  setBy?: string | null | undefined,
+): PersonRow => ({
   id: email,
   email,
   level,
   forced,
+  levelSet: setBy == null ? null : { person: setBy, time: "2026-12-18T14:05:00.000Z" },
 });
 const LONG_PERSON = "alexandra.vandenberg-oliveira@international-division.acme-corporation.test";
 
@@ -17,7 +23,7 @@ export const people: PeopleProps = {
     items: [
       person(ANA, "admin", true),
       person(BEN, "write", false),
-      person(CLARA, "admin", false),
+      person(CLARA, "admin", false, ANA),
       person(DIEGO, "write", false),
     ],
     total: 4,
@@ -35,7 +41,9 @@ export const longPeople: PeopleProps = {
   people: {
     items: [
       person(LONG_PERSON, "admin", true),
-      ...Array.from({ length: 9 }, (_, at) => person(`person-${String(at + 1)}@acme.test`, "write", false)),
+      ...Array.from({ length: 9 }, (_, at) =>
+        person(`person-${String(at + 1)}@acme.test`, "write", false, at === 0 ? LONG_PERSON : null),
+      ),
     ],
     total: 34,
     start: 10,

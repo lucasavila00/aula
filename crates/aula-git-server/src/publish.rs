@@ -104,14 +104,14 @@ impl Repositories {
         Ok(Published { version, commit: new })
     }
 
-    /// Closes a draft: an archive ref at its head, which must still be `commit`. Nothing when it is
-    /// closed already. It blocks its thread.
+    /// Closes a draft: an archive ref at its head, which must still be `commit`. `false` when it
+    /// was closed already: nothing changes then. It blocks its thread.
     pub fn close(
         &self,
         repository: &RepositoryId,
         draft: &str,
         commit: &CommitId,
-    ) -> Result<(), Error> {
+    ) -> Result<bool, Error> {
         const MOVED: &str = "the draft moved: load its page again";
         let refused = |reason: &str| Err(Error::Refused(reason.to_owned()));
         let _turn = self.turn();
@@ -122,7 +122,7 @@ impl Repositories {
             return refused(MOVED);
         }
         if refs.state(draft, commit) == DraftState::Closed {
-            return Ok(());
+            return Ok(false);
         }
         let archive = format!("{ARCHIVE}{draft}/closed-{}", now()?);
         if refs.has(&archive) {
@@ -139,7 +139,7 @@ impl Repositories {
             }
             return Err(error.into());
         }
-        Ok(())
+        Ok(true)
     }
 
     fn existing(&self, repository: &RepositoryId) -> Result<Repository, Error> {

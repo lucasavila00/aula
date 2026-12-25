@@ -584,7 +584,19 @@ pub(crate) fn count_line(
     open_moves: u32,
     notes: u32,
 ) -> String {
-    format!("{name}: {errors} errors, {warnings} warnings, {open_moves} open moves, {notes} notes")
+    format!("{name}: {}", counts(errors, warnings, open_moves, notes))
+}
+
+/// `1 error, 2 warnings, 0 open moves, 3 notes`.
+fn counts(errors: u32, warnings: u32, open_moves: u32, notes: u32) -> String {
+    let count = |count: u32, one: &str, many: &str| d::plural(count as usize, one, many);
+    format!(
+        "{}, {}, {}, {}",
+        count(errors, "error", "errors"),
+        count(warnings, "warning", "warnings"),
+        count(open_moves, "open move", "open moves"),
+        count(notes, "note", "notes"),
+    )
 }
 
 /// The code of a note: its kind.
@@ -830,10 +842,8 @@ pub(crate) fn check_report(
         }
     }
     if repository_run {
-        lines.push(format!(
-            "{label}: {} videos, {errors} errors, {warnings} warnings, {open_moves} open moves, {notes_count} notes",
-            videos.len()
-        ));
+        let counts = counts(errors, warnings, open_moves, notes_count);
+        lines.push(format!("{label}: {}, {counts}", d::plural(videos.len(), "video", "videos")));
     }
     let not_clean = errors > 0 || warnings > 0 || open_moves > 0 || notes_count > 0;
     if !site && not_clean {

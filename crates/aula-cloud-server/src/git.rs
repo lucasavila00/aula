@@ -154,16 +154,15 @@ impl Server {
                         project.address
                     );
                 };
-                // Git has only the email of the person. The author of a version is who published it, and the
-                // committer of a pushed commit is who pushed it.
+                // Git has only the email of the person.
                 let Some(commit) = reading(|| project.commit(head))? else { continue };
-                let main = branch == "main";
-                let email = if main { &commit.author.email } else { &commit.committer.email };
+                let versions = project.versions()?;
+                let email = commit.person(&versions);
                 let Some(person) = self.person_with(email).await? else {
                     lost(&format!("nobody has the email {email}. A person can retry it"));
                     continue;
                 };
-                let by = if main { Actor::web(&person) } else { Actor::agent(&person) };
+                let by = if branch == "main" { Actor::web(&person) } else { Actor::agent(&person) };
                 if let Err(why) = builds::follow(self, &project, branch, by, Cause::Moved).await? {
                     lost(&why);
                 }

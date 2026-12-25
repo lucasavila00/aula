@@ -238,7 +238,7 @@ impl Site {
             .map_err(|error| error.to_string())
     }
 
-    fn close(&self, draft: &str, commit: &str) -> Result<(), String> {
+    fn close(&self, draft: &str, commit: &str) -> Result<bool, String> {
         self.repositories.close(&finance(), draft, &id(commit)).map_err(|error| error.to_string())
     }
 
@@ -1168,10 +1168,10 @@ fn close_archives_a_draft() {
     assert_eq!(site.close("ana/rates", &"1".repeat(40)), Err(moved));
     let none = "the project has no such draft".to_owned();
     assert_eq!(site.close("rates", &first), Err(none));
-    site.close("ana/rates", &first).unwrap();
+    assert_eq!(site.close("ana/rates", &first), Ok(true));
     // A second close of the same head changes nothing.
     let closed = site.state();
-    site.close("ana/rates", &first).unwrap();
+    assert_eq!(site.close("ana/rates", &first), Ok(false));
     assert_eq!(site.state(), closed);
     let archives = site.archives("ana/rates", "closed");
     let [archive] = &archives[..] else {

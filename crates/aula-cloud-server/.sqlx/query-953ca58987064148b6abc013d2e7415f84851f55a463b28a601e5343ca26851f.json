@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO drafts (project, branch, name, closed_by) VALUES (?, ?, ?, ?)\n                   ON CONFLICT (project, branch) DO UPDATE SET closed_by = excluded.closed_by",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "953ca58987064148b6abc013d2e7415f84851f55a463b28a601e5343ca26851f"
+}

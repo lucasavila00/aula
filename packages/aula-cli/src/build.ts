@@ -114,11 +114,9 @@ interface SiteFileBytes {
   read: () => Promise<Uint8Array>;
 }
 
-/** The files of a site (`siteFiles`) by path (`index.html`, `<video>/media/a/b.png`), how many of
- * them are copies (its media files and its hosted files), and what the site is (`SiteBuilt`). */
+/** The files of a site (`siteFiles`) by path (`index.html`, `<video>/media/a/b.png`), and what the site is (`SiteBuilt`). */
 interface Site {
   files: ReadonlyMap<string, SiteFileBytes>;
-  copied: number;
   built: SiteBuilt;
 }
 
@@ -293,7 +291,7 @@ async function siteFiles(
  * `mixed`. */
 function filesOf(
   capabilities: Capabilities<FsCapability | HostedFilesCapability>,
-  { files: listed, code, copied, built }: SiteFiles,
+  { files: listed, code, built }: SiteFiles,
   page: ReadonlyMap<string, URL>,
   media: ReadonlyMap<string, Uint8Array>,
   mixed: string | null | undefined,
@@ -329,7 +327,7 @@ function filesOf(
       { contentType: file.contentType, mixed: file.content.tag === "mixed", read: read(file.content) },
     ]),
   );
-  return { files, copied, built };
+  return { files, built };
 }
 
 /** The narration step and the mix step of `projects` (`mix.listed` has their sentences): what the mix step wrote into
@@ -377,7 +375,7 @@ async function writeSite(
   }
   // The final sounds and the bytes of each file, before the old site goes: a sentence that cannot be spoken, or a file
   // that cannot be read, stops the command with the old site in place.
-  const { files, copied, built } = await siteFiles(capabilities, folder, resolved, {
+  const { files, built } = await siteFiles(capabilities, folder, resolved, {
     base,
     copyCdn,
     host: options.host ?? { tag: "static-host" },
@@ -413,7 +411,7 @@ async function writeSite(
     await capabilities.fs.writeFile(to, data);
     bytes += data.length;
   }
-  capabilities.log.out(capabilities.site.siteLine(out, resolved.projects.length, copied, bytes));
+  capabilities.log.out(capabilities.site.siteLine(folder, out, resolved.projects.length, files.size, bytes));
   return built;
 }
 

@@ -5,6 +5,7 @@ use aula_cloud_contract::{
     Base, BeforeAfter, Changes, ChapterChange, HeadChange, ParagraphChange, VideoChange,
 };
 use aula_contract::{ChangeState, SnapshotChapter};
+use aula_diagnostic::plural;
 use aula_git_server::{CommitId, Version};
 use aula_site::snapshot::{SnapshotDiff, VideoDiff, diff_snapshots};
 
@@ -256,8 +257,4 @@ fn changes_line(many: bool, videos: &[VideoChange]) -> String {
         (count > 0).then(|| format!("{count} {word}"))
     });
     format!("{count}: {}.", parts.collect::<Vec<_>>().join(", "))
-}
-
-pub fn plural(count: usize, one: &str, many: &str) -> String {
-    format!("{count} {}", if count == 1 { one } else { many })
 }

@@ -77,7 +77,7 @@ test("preview writes the pictures of each chapter", { tags: ["program"], timeout
     code: 1,
     stdout: `a-bank-in-two-columns.ts
   26:24 error[asset-file]: video two-columns, chapter 1: m.Image: "photo.png" is cut short: it is not a complete PNG file
-two-columns: 1 errors, 0 warnings, 0 open moves, 0 notes
+two-columns: 1 error, 0 warnings, 0 open moves, 0 notes
 `,
     stderr: "",
     files: new Map(),
@@ -136,7 +136,9 @@ test("build writes the site, its metadata and the thumbnails", { tags: ["program
   await using good = await repository("good");
   const built = await good.run(buildArgs(good.out), "");
   expect([built.code, built.stderr]).toEqual([0, ""]);
-  expect(built.stdout).toMatch(/^two-columns: 0 errors, .*\n<out>\/site: 1 videos, 0 files, \d+ kB\n$/);
+  expect(built.stdout).toMatch(/^two-columns: 0 errors, .*\n<out>\/site: 1 video, \d+ files, \d+ kB\n$/);
+  const written = [...built.files.keys()].filter((file) => file.startsWith("site/"));
+  expect(built.stdout).toContain(` ${String(written.length)} files, `);
   // The names without their hashes. The files of the player are those of its own build.
   const names = new Set([...built.files.keys()].map((file) => file.replaceAll(/-[0-9a-f]{8}(?=\.)/g, "-<hash>")));
   expect([...names].filter((file) => !file.startsWith("site/aula-npm/")).toSorted()).toMatchInlineSnapshot(`

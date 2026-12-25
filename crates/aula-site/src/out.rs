@@ -1,7 +1,9 @@
 //! The output folder of `aula build`: the files that an earlier site wrote there and the folders
 //! to remove when they are empty, the check of the two folders, and the summary line.
 
-use aula_diagnostic::Diagnostic;
+use std::path::Path;
+
+use aula_diagnostic::{Diagnostic, plural};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -153,9 +155,13 @@ pub fn site_out(repository: &str, out: &str) -> Result<(), Diagnostic> {
     Ok(())
 }
 
-/// The summary line of `aula build`: `<out>: N videos, N files, N kB`, the kB rounded up.
-pub fn site_line(out: &str, videos: u32, copied: u32, bytes: u64) -> String {
-    format!("{out}: {videos} videos, {copied} files, {} kB", bytes.div_ceil(1024))
+/// The summary line of `aula build`: `<out>: N videos, N files, N kB`, the kB rounded up. A folder in the repository
+/// `root` has its path from there.
+pub fn site_line(root: &str, out: &str, videos: usize, files: usize, bytes: u64) -> String {
+    let inside = Path::new(out).strip_prefix(root).ok().and_then(Path::to_str);
+    let out = inside.filter(|path| !path.is_empty()).unwrap_or(out);
+    let (videos, files) = (plural(videos, "video", "videos"), plural(files, "file", "files"));
+    format!("{out}: {videos}, {files}, {} kB", bytes.div_ceil(1024))
 }
 
 #[cfg(test)]
@@ -180,8 +186,8 @@ mod tests {
 
     #[test]
     fn the_summary_line_rounds_bytes_up_and_names_the_folder() {
-        assert_eq!(site_line("/out", 2, 3, 0), "/out: 2 videos, 3 files, 0 kB");
-        assert_eq!(site_line("/out", 2, 3, 1024), "/out: 2 videos, 3 files, 1 kB");
-        assert_eq!(site_line("/out", 2, 3, 1025), "/out: 2 videos, 3 files, 2 kB");
+        assert_eq!(site_line("/root", "/root/dist", 2, 3, 0), "dist: 2 videos, 3 files, 0 kB");
+        assert_eq!(site_line("/root", "/out", 1, 1, 1024), "/out: 1 video, 1 file, 1 kB");
+        assert_eq!(site_line("/root", "/out", 2, 3, 1025), "/out: 2 videos, 3 files, 2 kB");
     }
 }

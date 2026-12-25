@@ -48,6 +48,9 @@ import { cueTime, inScriptOrder, type Narrator, type Timing, timeChapter } from 
  * no sound. */
 export type PredictClock = Pick<Narrator, "predict">;
 
+/** Gets a line for each part of a long check that ended. Null: no one reads it. */
+export type Working = ((line: string) => void) | null | undefined;
+
 /** The timings of the cues of chapters `only` (all when null) of `chapters`, by chapter, and the
  * cue-no-spoken finding of each cue with no spoken words, by chapter, in the order of the script.
  * All the cues go to the narrator at once (`inScriptOrder`), so a narrator with threads times them
@@ -57,14 +60,21 @@ async function timeCues(
   source: PredictClock,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
+  working: Working,
 ): Promise<{ timings: Map<number, Timing[]>; unspoken: Map<number, Diagnostic[]> }> {
   const engine = await getEngineMemoized(capabilities);
   const cues = [...chapters.entries()]
     .filter(([index]) => only == null || only.includes(index))
     .flatMap(([index, chapter]) => chapter.map((cue) => ({ index, cue })));
+  let done = 0;
   const timed = await inScriptOrder(
     cues,
-    ({ cue }) => cueTime(capabilities, cue, (sentence) => source.predict(sentence)),
+    async ({ cue }) => {
+      const time = await cueTime(capabilities, cue, (sentence) => source.predict(sentence));
+      done += 1;
+      working?.(`timed ${String(done)}/${String(cues.length)} parts of the narration`);
+      return time;
+    },
     () => undefined,
   );
   const timings = new Map<number, Timing[]>();
@@ -91,7 +101,7 @@ export async function clock(
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
 ): Promise<ReadonlyMap<number, Narration>> {
-  const { timings, unspoken } = await timeCues(capabilities, source, chapters, only);
+  const { timings, unspoken } = await timeCues(capabilities, source, chapters, only, null);
   const first = [...unspoken.values()].flat()[0];
   if (first != null) throw new Problems([first]);
   const narrations = new Map<number, Narration>();
@@ -135,8 +145,9 @@ export async function clockPredicted(
   source: PredictClock,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
+  working: Working,
 ): Promise<Clocked> {
-  const { timings, unspoken } = await timeCues(capabilities, source, chapters, only);
+  const { timings, unspoken } = await timeCues(capabilities, source, chapters, only, working);
   const narrations = new Map<number, Narration>();
   const unclear: UnclearWord[][][] = chapters.map((cues) => cues.map(() => []));
   if (unspoken.size > 0) return { narrations, unclear, unspoken };
@@ -213,6 +224,7 @@ export async function checkTimed<T>(
   only: readonly number[] | null | undefined,
   time: (cues: ScriptCue[][]) => Promise<T>,
   parts: readonly Diagnostic[],
+  working: Working,
 ): Promise<CheckedAndTimed<T>> {
   const engine = await getEngineMemoized(capabilities);
   const inScope = (index: number): boolean => only == null || only.includes(index);
@@ -243,11 +255,12 @@ export async function checkTimed<T>(
   if (!loaded.some((f) => [...f.read, ...f.rules].some(isError))) {
     // The narrator never gets a text with an error of the read (a paragraph that is too long).
     timing = settled(time(cues));
-    for (const index of targets) {
+    for (const [at, index] of targets.entries()) {
       // The check runs the timeline again, on the text of the read: its diagnostics take the
       // place of the read's.
       const run = checkChapter(project, index, { host, text: reads.get(index)?.value });
       passes.set(index, { ...(passes.get(index) ?? NO_FINDINGS), order: run.diagnostics });
+      working?.(`ran ${String(at + 1)}/${String(targets.length)} chapters`);
     }
   }
   // The lexicon, the title and the fonts are the project's: their problems are in each check, once.

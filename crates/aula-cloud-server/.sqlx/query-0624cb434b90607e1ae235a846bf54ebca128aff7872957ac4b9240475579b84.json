@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT people.email FROM drafts JOIN people ON people.id = drafts.closed_by\n             WHERE drafts.project = ? AND drafts.branch = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "email",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "email"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0624cb434b90607e1ae235a846bf54ebca128aff7872957ac4b9240475579b84"
+}
