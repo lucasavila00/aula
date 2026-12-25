@@ -1,16 +1,9 @@
-// The Builds page of the aula-cloud web app: empty, typical, long names, a failed build and a
-// running build, with a signed-in user.
+// The Builds page of the aula-cloud web app: the builds of ten days, in each state (builds.ts).
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Builds } from "../../../aula-cloud-client/src/pages.tsx";
 
-import {
-  buildsBuilding,
-  buildsEmptyWriter,
-  buildsFailedBuild,
-  buildsLongNames,
-  buildsTypicalWriter,
-} from "./fixtures.ts";
+import { allBuilds, allBuildsEmpty, allBuildsLongNames } from "./builds.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
@@ -25,9 +18,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Empty: Story = { args: buildsEmptyWriter };
-export const Typical: Story = { args: buildsTypicalWriter };
-export const Writer: Story = { args: buildsTypicalWriter };
-export const FailedBuild: Story = { args: buildsFailedBuild };
-export const Building: Story = { args: buildsBuilding };
-export const LongNames: Story = { args: buildsLongNames };
+export const Empty: Story = { args: allBuildsEmpty };
+export const AllStates: Story = { args: allBuilds };
+export const LongNames: Story = { args: allBuildsLongNames };
