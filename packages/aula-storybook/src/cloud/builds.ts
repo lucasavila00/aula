@@ -491,9 +491,20 @@ const linesOf = (run: Run): readonly RecordedLine[] => {
   const now = window.Date.parse(NOW) - window.Date.parse(run.at);
   return isActive(run) ? lines.filter(({ ms }) => ms <= now) : lines;
 };
-/** The step of a build that waits, or the last step that started. */
-const stepOf = (run: Run): string | null | undefined =>
-  run.state === "accepted" ? "Not started" : run.state === "queued" ? "In the queue" : linesOf(run).at(-1)?.step;
+/** The step of a build that waits, or the last step that started. A build that passed or did not start has none. */
+const stepOf = (run: Run): string | null | undefined => {
+  switch (run.state) {
+    case "accepted":
+      return "Not started";
+    case "queued":
+      return "In the queue";
+    case "passed":
+    case "refused":
+      return null;
+    default:
+      return linesOf(run).at(-1)?.step;
+  }
+};
 
 const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): BuildRow => ({
   id: `${ADDRESS}@${commit.hash}/${String(n)}`,
