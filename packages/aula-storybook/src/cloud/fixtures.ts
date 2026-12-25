@@ -11,12 +11,10 @@ import type {
   BranchProps,
   BranchesProps,
   BranchRow,
-  BuildsProps,
   Changes,
   Check,
   CodeProps,
   ClosedComments,
-  CommitProps,
   CommitRow,
   CommitsProps,
   DraftState,
@@ -26,12 +24,8 @@ import type {
   Level,
   TabVideos,
   TopBarData,
-  BuildDetail,
-  BuildLog,
-  BuildProps,
   BuildRow,
   PlaylistProps,
-  ProjectBuildsProps,
   ProjectHead,
   ProjectProps,
   ProjectSettingsProps,
@@ -39,7 +33,6 @@ import type {
   Version,
   VersionProps,
   VersionRow,
-  VideoLink,
   VideoProps,
   WatchProps,
   WelcomeProps,
@@ -60,7 +53,7 @@ type Video = Omit<PublishedVideo, "lostComments">;
 /** The real origin of the fixture links; links are placeholders in Storybook. */
 const APP = "https://videos.example.test";
 const AUTHOR = "alice@acme.test";
-const LONG_AUTHOR = "alexandra.long-name@acme-corporation.example";
+export const LONG_AUTHOR = "alexandra.long-name@acme-corporation.example";
 const OTHER_AUTHOR = "maya.chen@acme.test";
 
 const still = (label: string): string =>
@@ -75,12 +68,6 @@ const makeVideo = (name: string, title: string, chapters: number, description?: 
   chapters,
   link: "/r/demo-videos/first-video/",
   still: still(title),
-});
-
-const videoLink = (name: string, title: string): VideoLink => ({
-  video: name,
-  title,
-  link: "/r/demo-videos/first-video/",
 });
 
 const passed: Check = { state: "passed" };
@@ -156,7 +143,7 @@ const everyState: BranchRow[] = [
   branchRow("Try another music", "maya-try-music-1210", "2026-12-10T10:00:00Z", "5 d ago", passed, "closed"),
 ];
 
-const longBranchName = "feature/add-a-very-long-branch-name-that-describes-the-whole-change";
+export const LONG_BRANCH = "feature/add-a-very-long-branch-name-that-describes-the-whole-change";
 /** The names of the projects by id. A project with no name here shows its id. */
 const PROJECT_NAMES: ReadonlyMap<string, string> = new Map([
   ["demo-videos", "Demo videos"],
@@ -167,13 +154,12 @@ const PROJECT_NAMES: ReadonlyMap<string, string> = new Map([
 ]);
 const projectName = (address: string): string => PROJECT_NAMES.get(address) ?? address;
 
-const longAddress = "a-really-long-address-name-for-a-company-video-catalog";
+export const LONG_ADDRESS = "a-really-long-address-name-for-a-company-video-catalog";
 
 // The mock transport computes its commit hashes deterministically from the repository name, the
 // branch and the files. These are the tips of the fixture branches (fixtures of this file).
 const DEMO_MAIN = "c186fe34cdf1290ea36cfb0274063d8de4c0d1df";
 const DEMO_FEATURE = "8831a6c31cf7ff78b813adb7561f248be40a067c";
-const LONG_MAIN = "ed91898bdd29fcf4665aa54be24a67bf83fef6b4";
 const LONG_FEATURE = "28c0b5a37779442c871c349bbb1d1547394fed1c";
 
 const longFile =
@@ -223,7 +209,7 @@ const mockRepos: Record<string, MockRepoFixture> = {
       },
     },
   },
-  [longAddress]: {
+  [LONG_ADDRESS]: {
     branch: "main",
     commits: [
       {
@@ -238,7 +224,7 @@ const mockRepos: Record<string, MockRepoFixture> = {
       },
     ],
     branches: {
-      [longBranchName]: {
+      [LONG_BRANCH]: {
         from: 0,
         commits: [
           {
@@ -454,7 +440,7 @@ export const projectListed: ProjectProps = {
   },
 };
 export const projectLongNames: ProjectProps = {
-  ...tabOf(longAddress, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
+  ...tabOf(LONG_ADDRESS, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   ...INSTALL,
   comments: [],
   closed: NO_CLOSED,
@@ -462,7 +448,7 @@ export const projectLongNames: ProjectProps = {
   series: [
     {
       title: LONG_PLAYLIST,
-      link: playlistHref(longAddress, "catalog"),
+      link: playlistHref(LONG_ADDRESS, "catalog"),
       videos: [{ ...makeVideo("long-video", longTitle, 24, longTitle), lostComments: 0 }],
     },
   ],
@@ -478,7 +464,7 @@ export const settingsOfLevelWrite: ProjectSettingsProps = {
   bar: { ...settingsPublic.bar, level: "write" },
 };
 export const settingsLongName: ProjectSettingsProps = {
-  ...tabOf(longAddress, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
+  ...tabOf(LONG_ADDRESS, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   app: APP,
 };
 export const projectFailedBuild: ProjectProps = {
@@ -516,11 +502,11 @@ export const branchesEveryState: BranchesProps = {
   branches: everyState,
 };
 export const branchesLongNames: BranchesProps = {
-  ...tabOf(longAddress, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
+  ...tabOf(LONG_ADDRESS, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   branches: [
     branchRow(
       "Add the very long branch's documentation change with an equally long commit message that keeps going",
-      longBranchName,
+      LONG_BRANCH,
       "2026-12-18T14:05:00Z",
       "4 h ago",
       passed,
@@ -556,13 +542,6 @@ const buildRow = (
   time,
   version: null,
   draft: null,
-});
-
-/** The build of a published version: the commit of main, and the draft that it published. */
-const publishedBuild = (address: string, draft: string, commit: string, time: string, version: number): BuildRow => ({
-  ...buildRow(address, "main", commit, 1, "passed", time),
-  version,
-  draft,
 });
 
 // The Branch page.
@@ -664,10 +643,10 @@ const branchTypicalWriter: BranchProps = {
 };
 export const branchLongNames: BranchProps = {
   info: INFO,
-  ...page(inDrafts(longAddress), { user: LONG_AUTHOR }),
-  ...draftHead(longAddress, longBranchName, LONG_FEATURE),
-  address: longAddress,
-  branch: longBranchName,
+  ...page(inDrafts(LONG_ADDRESS), { user: LONG_AUTHOR }),
+  ...draftHead(LONG_ADDRESS, LONG_BRANCH, LONG_FEATURE),
+  address: LONG_ADDRESS,
+  branch: LONG_BRANCH,
   commit: LONG_FEATURE,
   check: passed,
   videos: [
@@ -690,42 +669,6 @@ export const branchLongNames: BranchProps = {
   threads: [],
   comments: [],
   refused: null,
-};
-/** A draft whose build stopped: the cause is the install, and Retry builds it. */
-export const branchStopped: BranchProps = {
-  ...branchTypicalWriter,
-  check: {
-    state: "stopped",
-    errors: "the build did not start: it waited 60 minutes for a free slot (buildsAtOnce). Retry the build.",
-  },
-  builds: [
-    buildRow(
-      "demo-videos",
-      "feature/add-docs",
-      DEMO_FEATURE,
-      1,
-      "stopped",
-      "3 min ago",
-      null,
-      "the build did not start: it waited 60 minutes for a free slot (buildsAtOnce). Retry the build.",
-    ),
-  ],
-  videos: [],
-  current: { ...typicalCurrent, commit: "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2" },
-};
-/** A draft whose newest build passed with warnings. */
-export const branchWarnings: BranchProps = {
-  ...branchTypicalWriter,
-  builds: branchTypicalWriter.builds.map((build) => ({ ...build, warningCount: 2 })),
-};
-/** A draft whose head commit has no build. */
-export const branchNotBuilt: BranchProps = {
-  ...branchTypicalWriter,
-  check: { state: "none" },
-  builds: [],
-  videos: [],
-  current: null,
-  info: null,
 };
 export const branchPublishRefused: BranchProps = {
   info: INFO,
@@ -1066,11 +1009,11 @@ export const commitsMoreWriter: CommitsProps = {
   hasMore: true,
 };
 export const commitsLongNames: CommitsProps = {
-  ...page(inVideos(longAddress), { user: LONG_AUTHOR }),
-  address: longAddress,
-  projectName: projectName(longAddress),
+  ...page(inVideos(LONG_ADDRESS), { user: LONG_AUTHOR }),
+  address: LONG_ADDRESS,
+  projectName: projectName(LONG_ADDRESS),
   name: "Add the docs page and its screenshots",
-  branch: longBranchName,
+  branch: LONG_BRANCH,
   commits: [
     commitRow(
       LONG_FEATURE,
@@ -1081,134 +1024,6 @@ export const commitsLongNames: CommitsProps = {
     ),
   ],
   hasMore: false,
-};
-
-// The Commit page.
-const commitVideos = [
-  videoLink("intro", "Introducing the video catalog"),
-  videoLink("publishing", "Upload and publish a video"),
-];
-
-const typicalCommitBuild = buildRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "passed", "2 min ago");
-
-export const commitTypicalWriter: CommitProps = {
-  info: INFO,
-  ...page(inVideos("demo-videos")),
-  address: "demo-videos",
-  name: "Add the docs page and its screenshots",
-  branch: "feature/add-docs",
-  changes: null,
-  base: VERSION_3,
-  retryable: true,
-  commit: {
-    hash: DEMO_FEATURE,
-    message: "Add the docs page and its screenshots",
-    author: "Maya Chen",
-    time: "2026-12-18T14:05:00Z",
-    check: passed,
-    videos: commitVideos,
-    builds: [typicalCommitBuild],
-  },
-};
-export const commitFailedWriter: CommitProps = {
-  info: null,
-  ...page(inVideos("demo-videos")),
-  address: "demo-videos",
-  name: "Add the docs page and its screenshots",
-  branch: "feature/add-docs",
-  changes: null,
-  base: VERSION_3,
-  retryable: true,
-  commit: {
-    hash: DEMO_FEATURE,
-    message: "Add the docs page and its screenshots",
-    author: "Maya Chen",
-    time: "2026-12-18T14:05:00Z",
-    check: failed,
-    videos: [],
-    builds: [
-      buildRow(
-        "demo-videos",
-        "feature/add-docs",
-        DEMO_FEATURE,
-        1,
-        "failed",
-        "2 min ago",
-        "aula check",
-        "aula check failed in chapter intro:",
-      ),
-    ],
-  },
-};
-export const commitBuildingWriter: CommitProps = {
-  info: null,
-  ...page(inVideos("demo-videos")),
-  address: "demo-videos",
-  name: "Add the docs page and its screenshots",
-  branch: "feature/add-docs",
-  changes: null,
-  base: VERSION_3,
-  retryable: false,
-  commit: {
-    hash: DEMO_FEATURE,
-    message: "Add the docs page and its screenshots",
-    author: "Maya Chen",
-    time: "2026-12-18T14:05:00Z",
-    check: { state: "building", step: "npm ci" },
-    videos: [],
-    builds: [buildRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "running", "1 min ago", "npm ci")],
-  },
-};
-export const commitCodeModeOff: CommitProps = {
-  info: INFO,
-  ...page(inVideos("demo-videos"), {
-    codeMode: false,
-  }),
-  address: "demo-videos",
-  name: "Add the docs page and its screenshots",
-  branch: "feature/add-docs",
-  changes: null,
-  base: VERSION_3,
-  retryable: true,
-  commit: {
-    hash: DEMO_FEATURE,
-    message: "Add the docs page and its screenshots",
-    author: "Maya Chen",
-    time: "2026-12-18T14:05:00Z",
-    check: passed,
-    videos: commitVideos,
-    builds: [typicalCommitBuild],
-  },
-};
-/** The head of a draft when the server lost what follows the push. */
-export const commitNotBuilt: CommitProps = {
-  ...commitTypicalWriter,
-  name: null,
-  branch: null,
-  info: null,
-  commit: { ...commitTypicalWriter.commit, check: none, videos: [], builds: [] },
-};
-export const commitChanges: CommitProps = { ...commitTypicalWriter, changes: scriptChanges };
-export const commitLongNames: CommitProps = {
-  info: INFO,
-  ...page(inVideos(longAddress), {
-    user: LONG_AUTHOR,
-  }),
-  address: longAddress,
-  name: "Add the docs page and its screenshots",
-  branch: longBranchName,
-  changes: null,
-  base: VERSION_3,
-  retryable: true,
-  commit: {
-    hash: LONG_FEATURE,
-    message: "Add the very long branch's documentation change with an equally long commit message that keeps going",
-    author: "Alexandra Long-Name Author",
-    time: "2026-12-18T14:05:00Z",
-    check: passed,
-    videos: [videoLink("long-video", longTitle)],
-    builds: [buildRow(longAddress, longBranchName, LONG_FEATURE, 1, "passed", "2 min ago")],
-  },
 };
 
 // The Code page.
@@ -1225,380 +1040,13 @@ export const codeFileWriter: CodeProps = {
   location: { repo: "demo-videos", ref: "main", path: "src", file: "src/pages.tsx" },
 };
 export const codeLongNames: CodeProps = {
-  ...tabOf(longAddress, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
+  ...tabOf(LONG_ADDRESS, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   location: {
-    repo: longAddress,
+    repo: LONG_ADDRESS,
     ref: "main",
     path: longFile.slice(0, longFile.lastIndexOf("/")),
     file: longFile,
   },
-};
-
-// The builds and build pages.
-const typicalBuilds: BuildRow[] = [
-  publishedBuild("demo-videos", "ana/bonds", DEMO_MAIN, "2 min ago", 3),
-  buildRow(
-    "demo-videos",
-    "feature/retitle",
-    "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
-    1,
-    "running",
-    "1 min ago",
-    "npm ci",
-  ),
-  buildRow(
-    "product-launch",
-    "feature/old-cut",
-    "f0e1d2c3b4a5968778695a4b3c2d1e0f9a8b7c6d",
-    1,
-    "failed",
-    "1 h ago",
-    "aula build",
-    "aula build failed:",
-  ),
-];
-
-const typicalBuildDetail = (state: "passed" | "failed" | "running", project: string): BuildDetail => {
-  const row =
-    state === "passed"
-      ? publishedBuild(project, "feature/add-docs", DEMO_FEATURE, "2 min ago", 4)
-      : buildRow(
-          project,
-          "feature/add-docs",
-          DEMO_FEATURE,
-          1,
-          state,
-          "2 min ago",
-          state === "failed" ? "aula build" : "npm ci",
-          state === "failed" ? "aula build failed:" : null,
-        );
-  return {
-    ...row,
-    endedTime: state === "running" ? null : "2 min ago",
-    errors: state === "failed" ? failed.errors : null,
-    log: `/projects/${project}/builds/${DEMO_FEATURE}/1/log`,
-    rawLog: `/projects/${project}/builds/${DEMO_FEATURE}/1/log.txt`,
-    videos: state === "passed" ? [videoLink("intro", "Introducing the video catalog")] : [],
-  };
-};
-
-/** The lines of a step of a log, and its time in milliseconds. */
-type StepFixture = readonly [step: string, ms: number, ...lines: string[]];
-
-/** The steps before `aula build`. */
-const SETUP: readonly StepFixture[] = [
-  ["queue", 2000, "the build has a place to run"],
-  ["git checkout", 400, `commit ${DEMO_FEATURE}`],
-  [
-    "npm ci",
-    31_000,
-    "package-lock.json has 24 packages to install",
-    ...Array.from({ length: 24 }, (_, at) => `installed ${String(at + 1)}/24 node_modules/package-${String(at + 1)}`),
-  ],
-  ["aula program", 900, "aula 0.38.0: the server has the program"],
-];
-const CHECKED: StepFixture = [
-  "aula build",
-  64_000,
-  "$ aula build",
-  "loading the repository",
-  "checking 1/1 intro",
-  "checked 1/1 intro",
-  "intro: 0 errors, 0 warnings, 0 open moves, 0 notes",
-  "making the site",
-  "dist: 1 videos, 214 files",
-];
-
-const STEP_NAMES = ["queue", "git checkout", "npm ci", "aula program", "aula build", "store", "narration", "aula mix"];
-
-const stepsOfLog = (build: BuildDetail): readonly StepFixture[] => {
-  switch (build.state) {
-    case "accepted":
-    case "queued":
-    case "refused":
-      return [["queue", 14_000, "the build waits: 2 other builds run now, which is the most (buildsAtOnce)"]];
-    case "running":
-      return [
-        ...SETUP,
-        [
-          "aula build",
-          41_000,
-          "$ aula build",
-          "loading the repository",
-          ...Array.from({ length: 40 }, (_, at) => [
-            `checking ${String(at + 1)}/60 lesson-${String(at + 1)}`,
-            `checked ${String(at + 1)}/60 lesson-${String(at + 1)}`,
-          ]).flat(),
-          "checking 41/60 lesson-41",
-        ],
-      ];
-    case "failed":
-    case "stopped":
-      return [...SETUP, ["aula build", 4000, "$ aula build", "loading the repository", "checking 1/1 intro"]];
-    default:
-      return [
-        ...SETUP,
-        CHECKED,
-        ["store", 1200, "the server has the player of aula 0.38.0", "the server keeps the site: 1 videos"],
-        [
-          "narration",
-          5000,
-          "48 sentences: 3 are new, and the server has the others",
-          "$ aula narrate",
-          "narrated 3/3 sentences",
-          "aula narrate: 3 sentences",
-        ],
-        ["aula mix", 3000, "$ aula mix", "mixed 6/6 chapters", "aula mix: 18 files"],
-      ];
-  }
-};
-
-/** The fake `http` of the page of `build`: its log. */
-export const logHttp =
-  (build: BuildDetail): Capabilities<HttpCapability>["http"] =>
-  async (input) => {
-    let at = 1_797_958_680_000;
-    const steps = stepsOfLog(build).flatMap(([step, ms, ...lines]) => {
-      const start = at;
-      at += ms;
-      return [
-        { at: start, step, text: null, error: false },
-        ...lines.map((text) => ({ at: start, step, text, error: false })),
-      ];
-    });
-    const last = steps.at(-1)?.step ?? "queue";
-    const errors = (build.errors ?? "").split("\n").map((text) => ({ at, step: last, text, error: true }));
-    const lines = build.errors == null ? steps : [...steps, ...errors];
-    // The page asked for the lines after these ones.
-    const more = !new Request(input).url.endsWith("after=0");
-    return Response.json({ steps: STEP_NAMES, lines: more ? [] : lines, next: 1, until: at } satisfies BuildLog);
-  };
-
-export const buildsEmptyWriter: BuildsProps = {
-  ...page(null),
-  builds: [],
-};
-export const buildsTypicalWriter: BuildsProps = {
-  ...page(null),
-  builds: typicalBuilds,
-};
-export const buildsFailedBuild: BuildsProps = {
-  ...page(null),
-  builds: [typicalBuilds[2] ?? typicalBuilds[0]].filter((row): row is BuildRow => row != null),
-};
-export const buildsBuilding: BuildsProps = {
-  ...page(null),
-  builds: [typicalBuilds[1] ?? typicalBuilds[0]].filter((row): row is BuildRow => row != null),
-};
-export const buildsLongNames: BuildsProps = {
-  ...page(null, { user: LONG_AUTHOR }),
-  builds: [
-    buildRow(
-      longAddress,
-      longBranchName,
-      LONG_FEATURE,
-      1,
-      "failed",
-      "1 h ago",
-      "aula check in chapter a-very-long-chapter-name",
-      "aula check failed in chapter a-very-long-chapter-name:",
-    ),
-    publishedBuild(longAddress, longBranchName, LONG_MAIN, "2 h ago", 2),
-  ],
-};
-
-export const projectBuildsEmptyWriter: ProjectBuildsProps = {
-  ...tabOf("demo-videos", TWO_PLAYLISTS),
-  builds: [],
-};
-export const projectBuildsTypicalWriter: ProjectBuildsProps = {
-  ...tabOf("demo-videos", TWO_PLAYLISTS),
-  builds: typicalBuilds,
-};
-export const projectBuildsFailedBuild: ProjectBuildsProps = {
-  ...tabOf("demo-videos", TWO_PLAYLISTS),
-  builds: typicalBuilds.filter((one) => one.state === "failed"),
-};
-export const projectBuildsBuilding: ProjectBuildsProps = {
-  ...tabOf("demo-videos", TWO_PLAYLISTS),
-  builds: typicalBuilds.filter((one) => one.state === "running"),
-};
-export const projectBuildsLongNames: ProjectBuildsProps = {
-  ...tabOf(longAddress, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
-  builds: [
-    buildRow(
-      longAddress,
-      longBranchName,
-      LONG_FEATURE,
-      1,
-      "failed",
-      "1 h ago",
-      "aula check in chapter a-very-long-chapter-name",
-      "aula check failed in chapter a-very-long-chapter-name:",
-    ),
-    publishedBuild(longAddress, longBranchName, LONG_MAIN, "2 h ago", 2),
-  ],
-};
-
-type WarningsPage = BuildProps["warnings"];
-/** The first page of the warnings of a build with no warnings. */
-const NO_WARNINGS: WarningsPage = {
-  items: [],
-  total: 0,
-  start: 0,
-  size: 10,
-  previousCursor: null,
-  nextCursor: null,
-};
-const TWO_WARNINGS: WarningsPage["items"] = [
-  {
-    video: "intro",
-    chapterNumber: 2,
-    message: "the narration waits 2.1 s for this move",
-    fix: "start the move earlier, or make it shorter",
-    rule: "narration-waits",
-  },
-  {
-    video: "intro",
-    chapterNumber: 5,
-    message: 'the label "Revenue" covers the axis',
-    fix: "move one of them",
-    rule: "layout-overlap",
-  },
-];
-const WARNINGS: WarningsPage = { ...NO_WARNINGS, items: TWO_WARNINGS, total: 2 };
-export const buildTypicalWriter: BuildProps = {
-  info: INFO,
-  ...page(inVideos("demo-videos")),
-  build: typicalBuildDetail("passed", "demo-videos"),
-  warnings: NO_WARNINGS,
-  name: "Add the docs page and its screenshots",
-  retryable: true,
-};
-/** A build that passed with warnings. */
-/** A build whose videos have different voices. */
-export const buildSeveralVoices: BuildProps = {
-  ...buildTypicalWriter,
-  info: {
-    ...INFO,
-    voices: [
-      ...INFO.voices,
-      { videos: ["Review a branch before publishing", "Publish a version"], narrator: "cloud-phonon/zoey", others: [] },
-    ],
-  },
-};
-export const buildWarnings: BuildProps = {
-  info: INFO,
-  ...page(inVideos("demo-videos"), { codeMode: false }),
-  build: { ...typicalBuildDetail("passed", "demo-videos"), warningCount: 2 },
-  warnings: WARNINGS,
-  name: "Add the docs page and its screenshots",
-  retryable: true,
-};
-/** The second page of the 378 warnings of a build. */
-export const buildManyWarnings: BuildProps = {
-  ...buildWarnings,
-  build: { ...buildWarnings.build, warningCount: 378 },
-  warnings: {
-    items: Array.from({ length: 5 }, () => TWO_WARNINGS).flat(),
-    total: 378,
-    start: 10,
-    size: 10,
-    previousCursor: "0",
-    nextCursor: "20",
-  },
-};
-/** A build that failed, and has warnings too. */
-export const buildFailedWarnings: BuildProps = {
-  info: null,
-  ...page(inVideos("demo-videos"), { codeMode: false }),
-  build: { ...typicalBuildDetail("failed", "demo-videos"), warningCount: 2 },
-  warnings: WARNINGS,
-  name: "Add the docs page and its screenshots",
-  retryable: true,
-};
-export const buildFailedBuild: BuildProps = {
-  info: null,
-  ...page(inVideos("demo-videos")),
-  build: typicalBuildDetail("failed", "demo-videos"),
-  warnings: NO_WARNINGS,
-  name: "Add the docs page and its screenshots",
-  retryable: true,
-};
-/** A failed build outside code mode: one item, with its state, its errors and Retry. */
-export const buildFailedBuildPlain: BuildProps = {
-  info: null,
-  ...page(inVideos("demo-videos"), {
-    codeMode: false,
-  }),
-  build: typicalBuildDetail("failed", "demo-videos"),
-  warnings: NO_WARNINGS,
-  name: "Add the docs page and its screenshots",
-  retryable: true,
-};
-export const buildStopped: BuildProps = {
-  info: null,
-  ...page(inVideos("demo-videos")),
-  build: {
-    ...typicalBuildDetail("failed", "demo-videos"),
-    state: "stopped",
-    step: null,
-    error: "the build stopped:",
-    errors: "the build stopped:\nthe server stopped in the middle of the narration",
-  },
-  warnings: NO_WARNINGS,
-  name: "Add the docs page and its screenshots",
-  retryable: true,
-};
-export const buildNotStarted: BuildProps = {
-  info: null,
-  ...page(inVideos("demo-videos")),
-  build: {
-    ...typicalBuildDetail("running", "demo-videos"),
-    state: "accepted",
-    step: "Not started",
-    queuedAt: null,
-  },
-  warnings: NO_WARNINGS,
-  name: "Add the docs page and its screenshots",
-  retryable: false,
-};
-export const buildQueued: BuildProps = {
-  info: null,
-  ...page(inVideos("demo-videos")),
-  build: { ...typicalBuildDetail("running", "demo-videos"), state: "queued", step: "In the queue" },
-  warnings: NO_WARNINGS,
-  name: "Add the docs page and its screenshots",
-  retryable: false,
-};
-export const buildBuilding: BuildProps = {
-  info: null,
-  ...page(inVideos("demo-videos")),
-  build: typicalBuildDetail("running", "demo-videos"),
-  warnings: NO_WARNINGS,
-  name: "Add the docs page and its screenshots",
-  retryable: false,
-};
-/** A running build outside code mode: what a person sees after Retry. */
-export const buildBuildingPlain: BuildProps = {
-  ...buildBuilding,
-  ...page(inVideos("demo-videos"), { codeMode: false }),
-};
-export const buildLongNames: BuildProps = {
-  info: null,
-  ...page(inVideos(longAddress), {
-    user: LONG_AUTHOR,
-  }),
-  build: {
-    ...typicalBuildDetail("failed", longAddress),
-    branch: longBranchName,
-    commit: LONG_FEATURE,
-    step: "aula check in chapter a-very-long-chapter-name",
-    errors: `aula check failed in chapter a-very-long-chapter-name:\n${failed.errors}`,
-  },
-  warnings: NO_WARNINGS,
-  name: "Add the docs page and its screenshots",
-  retryable: true,
 };
 
 // The History tab and the page of a version.
@@ -1661,16 +1109,6 @@ export const versionWholeAndRemoved: VersionProps = {
   base: { kind: "version", number: 2, commit: DEMO_MAIN },
 };
 export const versionNoChange: VersionProps = { ...versionTypicalWriter, changes: noChanges };
-export const versionBuilding: VersionProps = {
-  ...versionTypicalWriter,
-  check: building,
-  retryable: false,
-  current: null,
-  changes: null,
-  info: null,
-};
-/** The published version when the server lost what follows the publish. */
-export const versionNotBuilt: VersionProps = { ...versionBuilding, check: none, retryable: true };
 
 // The profile menu's code mode off: the project tabs leave out Code.
 export const projectCodeModeOff: ProjectProps = {
@@ -1762,7 +1200,7 @@ export const watchListed: WatchProps = {
 };
 export const watchLongNames: WatchProps = {
   ...watchListed,
-  playlist: { title: LONG_PLAYLIST, href: playlistHref(longAddress, "catalog"), position: 12, count: 120 },
+  playlist: { title: LONG_PLAYLIST, href: playlistHref(LONG_ADDRESS, "catalog"), position: 12, count: 120 },
   next: { title: longTitle, link: "/v/3q2-7wAAECk0NTY3ODkxMw" },
 };
 /** The page of a listed project, for a person with no sign-in. */
@@ -1885,13 +1323,13 @@ export const videoOneInPlaylist: VideoProps = {
 export const videoOfPublishedDraft: VideoProps = inLongerPlaylist(videoOfDraft("published"));
 export const videoOfClosedDraft: VideoProps = inLongerPlaylist(videoOfDraft("closed"));
 export const videoLongNames: VideoProps = {
-  ...page(inDrafts(longAddress), { user: LONG_AUTHOR, draft: videoOfOpenDraft.bar.draft }),
+  ...page(inDrafts(LONG_ADDRESS), { user: LONG_AUTHOR, draft: videoOfOpenDraft.bar.draft }),
   ...VIDEO_DATA,
   draft: "feature/add-docs",
-  address: longAddress,
+  address: LONG_ADDRESS,
   title: longTitle,
   frame: "about:blank",
-  playlist: { title: LONG_PLAYLIST, href: playlistHref(longAddress, "catalog"), position: 12, count: 120 },
+  playlist: { title: LONG_PLAYLIST, href: playlistHref(LONG_ADDRESS, "catalog"), position: 12, count: 120 },
   comments: [],
   draftComments: [],
   closed: NO_CLOSED,
@@ -1917,7 +1355,7 @@ export const playlistListed: PlaylistProps = {
 export const playlistOfDraft: PlaylistProps = { ...playlistTypical, bar: videoOfOpenDraft.bar };
 export const playlistLongNames: PlaylistProps = {
   bar: videoLongNames.bar,
-  address: longAddress,
+  address: LONG_ADDRESS,
   title: LONG_PLAYLIST,
   description: `${longTitle}. ${longTitle}.`,
   share: null,
@@ -1931,11 +1369,26 @@ export const errorNotFound: ErrorProps = {
   ...page(PROJECTS),
   status: 404,
   message: "demo-videos has no version 3",
+  back: "/projects/demo-videos/history",
 };
 export const errorConflict: ErrorProps = {
   ...page(PROJECTS),
   status: 409,
   message: "this build cannot run again now: load its page again",
+  back: "/projects/demo-videos/builds",
+};
+/** An error that nobody expected: the log of the server has it. */
+export const errorUnexpected: ErrorProps = {
+  ...page(PROJECTS),
+  status: 500,
+  message: "aula-cloud failed: its log has the error",
+  back: "/projects/demo-videos/drafts/ana-lending-chart-1217",
+};
+/** The same when the server cannot read the person, and does not know the page before. */
+export const errorNoPerson: ErrorProps = {
+  ...errorUnexpected,
+  bar: { ...page(null).bar, user: null, level: null, codeMode: false },
+  back: null,
 };
 
 // The draft page and the version page of the design of #2410: the draft "Liquidity: add the bank
@@ -1943,7 +1396,6 @@ export const errorConflict: ErrorProps = {
 const LIQUIDITY = "Liquidity: add the bank run chapter";
 const LIQUIDITY_BRANCH = "ana-liquidity-bank-run-1220";
 const LIQUIDITY_HEAD = "3f9c2ab8d1e04f5a6b7c8d9e0f1a2b3c4d5e6f70";
-const LIQUIDITY_OLDER = "b27f913c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f50";
 /** A thumbnail of the design: a dark frame with a chart. */
 const chartStill = (art: string): string =>
   `data:image/svg+xml,${encodeURIComponent(
@@ -2040,31 +1492,9 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   comments: [],
   refused: null,
 });
-const liquidityFailed = (codeMode: boolean): BranchProps => ({
-  ...liquidityDraft(3, codeMode),
-  check: {
-    state: "failed",
-    errors: [
-      'liquidity-runs/03-run.ts:41  The narration names "reserve", but no object on screen has that label.',
-      "  Fix: add the label to the reserve bar, or change the sentence.",
-    ].join("\n"),
-  },
-  builds: [buildRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, 1, "failed", "2 min ago")],
-  current: liquidityVideos(LIQUIDITY_OLDER, 3, "2026-12-20T16:40:00Z"),
-  changes: null,
-});
 export const designMain: BranchProps = liquidityDraft(1, false);
 export const designSeveral: BranchProps = liquidityDraft(3, false);
-export const designFailed: BranchProps = liquidityFailed(false);
-export const designBuilding: BranchProps = {
-  ...liquidityDraft(3, false),
-  check: building,
-  builds: [buildRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, 1, "running", "just now")],
-  current: liquidityVideos(LIQUIDITY_OLDER, 3, "2026-12-20T16:40:00Z"),
-  changes: null,
-};
 export const designCodeMode: BranchProps = liquidityDraft(3, true);
-export const designCodeModeFailed: BranchProps = liquidityFailed(true);
 export const designVersion: VersionProps = {
   info: INFO,
   ...page(inHistory("finance"), { codeMode: false, user: "ana@acme.com" }),

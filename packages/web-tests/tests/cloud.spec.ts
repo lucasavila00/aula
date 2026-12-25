@@ -1730,9 +1730,28 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // The first version of onboarding: a commit with no parent, the tree of the draft, and a
     // message of the title and the trailers.
-    expect(
-      await publishAs(session, { address: "onboarding", branch: "first-week", commit: firstWeek, base: "none" }),
-    ).toBeNull();
+    //
+    // The database refuses the build of the version after git took it. The person gets the error page, and not the
+    // error. Its link opens the draft, which is published, and Retry gives the version its build.
+    await local.run("CREATE TRIGGER broken BEFORE INSERT ON builds BEGIN SELECT RAISE(ABORT, 'broken'); END");
+    const draftPage = `${APP}/projects/onboarding/drafts/first-week`;
+    await page.goto(draftPage);
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    const failed = page.getByRole("main");
+    await expect(failed.getByRole("heading", { level: 1, name: "Error 500", exact: true })).toBeVisible();
+    await expect(failed).toContainText("aula-cloud failed: its log has the error");
+    await expect(failed).not.toContainText("broken");
+    await expect(page.locator("dialog#inertia-error-dialog")).toHaveCount(0);
+    expect(page.url()).toBe(draftPage);
+    await expect(failed.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/");
+    await failed.getByRole("link", { name: "Go back", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "your first week", exact: true })).toBeVisible();
+    await expect(page.getByRole("main")).toContainText(/Published as\s*version 1/);
+    await local.run("DROP TRIGGER broken");
+    await page.goto(`${APP}/projects/onboarding/history/1`);
+    const retry = page.getByRole("button", { name: "Retry", exact: true });
+    await retry.click();
+    await expect(retry).toHaveCount(0);
     const onboardingMain = mainVersion(onboarding);
     expect(onboardingMain.parents).toEqual([]);
     expect(tree(onboarding, onboardingMain.commit)).toBe(tree(onboarding, firstWeek));

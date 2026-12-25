@@ -1,0 +1,934 @@
+// The builds of the project "Explainer videos" of the happy path (`happy-path/team.ts`), from 12 December to "now": each
+// story of the build pages shows them, so a build of a list has the same name, state, time and error on its own page.
+//
+// `recorded/` has the log, the errors and the warnings of real runs of the build runner (`crates/aula-cloud-build`) with
+// a repository of these ten videos. The commits that fail have a real mistake. The texts of the server itself (the queue,
+// the store, and a stopped, a late and a refused build) are those of `crates/aula-cloud-server/src/`.
+import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
+import type {
+  BranchProps,
+  BuildLog,
+  BuildProps,
+  BuildRow,
+  BuildsProps,
+  ChapterChange,
+  Changes,
+  Check,
+  CommitProps,
+  Info,
+  LogLine,
+  ProjectBuildsProps,
+  TabVideos,
+  VersionProps,
+  VideoChange,
+  Warning,
+} from "../../../aula-cloud-client/src/generated/contract.ts";
+import { draft as moneyDraft, history, homePage, project, version as version3 } from "../happy-path/data.ts";
+import {
+  ADDRESS,
+  ANA,
+  BEN,
+  CLARA,
+  DIEGO,
+  FIRST_COMMIT,
+  HEAD,
+  PROJECT_NAME,
+  SECOND_COMMIT,
+} from "../happy-path/team.ts";
+import { LONG_ADDRESS, LONG_AUTHOR, LONG_BRANCH, storyHttpOf } from "./fixtures.ts";
+import { NOW } from "./inertia.tsx";
+import failedNarration from "./recorded/failed-narration.json" with { type: "json" };
+import failedPackages from "./recorded/failed-packages.json" with { type: "json" };
+import failedScenes from "./recorded/failed-scenes.json" with { type: "json" };
+import failedType from "./recorded/failed-type.json" with { type: "json" };
+import failedTypes from "./recorded/failed-types.json" with { type: "json" };
+import passed from "./recorded/passed.json" with { type: "json" };
+import passedFirst from "./recorded/passed-first.json" with { type: "json" };
+import passedFolders from "./recorded/passed-folders.json" with { type: "json" };
+import passedSentence from "./recorded/passed-sentence.json" with { type: "json" };
+import passedVoice from "./recorded/passed-voice.json" with { type: "json" };
+
+interface RecordedLine extends Pick<LogLine, "step"> {
+  readonly ms: number;
+  readonly text?: string | null | undefined;
+  readonly error?: boolean | null | undefined;
+}
+/** What a real run gave. */
+interface Recorded {
+  /** Its time in milliseconds. */
+  readonly ms: number;
+  /** The log, with the time of each line from the start. A line with no text is the start of its step. */
+  readonly lines: readonly RecordedLine[];
+  readonly errors: string | null | undefined;
+  readonly warnings: readonly Warning[];
+}
+/** One build of a commit. `at` is the time of its start. */
+interface Run {
+  readonly state: BuildRow["state"];
+  readonly at: string;
+  /** A build that runs has the lines until now. */
+  readonly recorded?: Recorded | null | undefined;
+}
+interface StoryCommit {
+  readonly hash: string;
+  readonly subject: string;
+  readonly time: string;
+  /** The files that it changes, for the code diff. */
+  readonly files?: Readonly<Record<string, string>> | null | undefined;
+  readonly runs: readonly Run[];
+}
+interface StoryDraft {
+  readonly branch: string;
+  readonly name: string;
+  readonly author: string;
+  /** The oldest first. */
+  readonly commits: readonly StoryCommit[];
+  /** The version that it published: its number, its time and its commit of `main`. */
+  readonly version?: { readonly number: number; readonly at: string; readonly commit: string } | null | undefined;
+  /** The one chapter that it changes, with the sentence that it adds. */
+  readonly adds?: { readonly video: string; readonly chapter: string; readonly sentence: string } | null | undefined;
+}
+
+const pass = (at: string, recorded: Recorded): Run => ({ state: "passed", at, recorded });
+const fail = (at: string, recorded: Recorded): Run => ({ state: "failed", at, recorded });
+/** A build that the server ended after `ms` with `errors`: it has the first lines of `from`. */
+const ended = (errors: string, from: readonly RecordedLine[], ms: number): Recorded => {
+  const lines = from.filter((line) => line.ms < ms);
+  const step = lines.at(-1)?.step ?? "queue";
+  return {
+    ms,
+    lines: [...lines, ...errors.split("\n").map((text) => ({ ms, step, text, error: true }))],
+    errors,
+    warnings: [],
+  };
+};
+const SERVER_STOPPED = ended(
+  "the build stopped before it ended: the server stopped (for example in a deploy). Retry the build.",
+  passedSentence.lines,
+  9000,
+);
+/** A scene that never ends: the server gives a run of the program 15 minutes. */
+const TOO_LONG = ended(
+  "aula build failed:\nthe run took more than its 900s",
+  passed.lines.slice(
+    0,
+    passed.lines.findIndex(({ text }) => text?.startsWith("checked 8/") === true),
+  ),
+  912_000,
+);
+const QUEUE = { ms: 0, step: "queue" };
+
+/** A chapter that shows a picture and says a sentence. */
+const chapterFile = (id: string, heading: string, picture: string, sentence: string, move: string): string =>
+  `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
+
+import { ${picture} } from "../shared/pictures.ts";
+
+export default AulaChapter({
+  id: "${id}",
+  heading: say\`${heading}\`,
+  camera: "off",
+  timeline: () => [
+    paragraph(),
+    say\`${sentence}\`,
+    show\`the picture fades in\`\`25%\`((s) => {
+${move}
+    }),
+  ],
+});
+`;
+const RATE = "central-bank/one-rate-for-all.ts";
+const rateFile = (move: string): string =>
+  chapterFile("one-rate-for-all", "One rate for all", "centralBank", "The central bank sets one rate.", move);
+const MORTGAGE = "mortgage/mostly-interest-at-first.ts";
+const mortgageFile = (move: string): string =>
+  chapterFile(
+    "mostly-interest-at-first",
+    "Mostly interest at first",
+    "mortgage",
+    "At first the loan is large, so most of the payment is interest.",
+    move,
+  );
+const BANKS = "card-payment/two-banks-talk.ts";
+const banksFile = (move: string): string =>
+  chapterFile(
+    "two-banks-talk",
+    "Two banks talk",
+    "payment",
+    "The bank of the shop asks your bank if the money is there.",
+    move,
+  );
+const PACKAGE = "package.json";
+const packageFile = (aula: string): string =>
+  `${JSON.stringify({ name: ADDRESS, private: true, type: "module", dependencies: { "@beff/aula": aula }, devDependencies: { "@beff/aula-cli": aula } }, null, 2)}\n`;
+const FADE = "      s.play(m.FadeIn(mortgage().scale(0.7)));";
+const FADE_BANKS = "      s.play(m.FadeIn(payment().scale(0.7)));";
+
+const [v3, v2, v1] = history.versions;
+const versionOf = (one: typeof v3) => (one == null ? null : { number: one.number, at: one.date, commit: one.commit });
+/** The commit of version 3 in the repository of the code diffs, which makes each hash from the content. */
+const VERSION_3 = "39569dbd6eb05e86807e85373834d575f3d80ba2";
+
+const firstVideos: StoryDraft = {
+  branch: v1?.draft ?? "",
+  name: "The first videos",
+  author: ANA,
+  version: versionOf(v1),
+  commits: [
+    {
+      hash: "069537825fabe19ccc66b83617f95837830047b1",
+      subject: "The first videos",
+      time: "2026-12-12T09:12:00Z",
+      runs: [pass("2026-12-12T09:12:20Z", passedFirst)],
+    },
+    {
+      hash: "57064f5e88919ea0f9c51d9624a632e3f8f9e2e5",
+      subject: "Give each video its own folder",
+      time: "2026-12-12T09:36:00Z",
+      files: {
+        "bank-funding-and-solvency/insured-up-to-a-line.ts": `import { m, AulaChapter, say, show } from "@beff/aula";
+
+import { kit } from "../shared/kit/index.ts";
+import { insuredLine } from "../shared/names.ts";
+import { paragraph } from "@beff/aula-method";
+`,
+        [MORTGAGE]: mortgageFile("      s.play(m.FadeInn(mortgage().scale(0.7)));"),
+      },
+      runs: [fail("2026-12-12T09:36:10Z", failedTypes)],
+    },
+    {
+      hash: "3fe1b87586ebeb1fa78950f2d0006b309c195f22",
+      subject: "Correct the two names",
+      time: "2026-12-12T09:41:00Z",
+      runs: [pass("2026-12-12T09:41:30Z", passedFolders)],
+    },
+    {
+      hash: "aa8cfb18abed982e62243e2efeadfaed84ed7fd3",
+      subject: "Fix the four warnings",
+      time: "2026-12-12T10:20:00Z",
+      runs: [pass("2026-12-12T10:20:15Z", passed)],
+    },
+  ],
+};
+const equityVideo: StoryDraft = {
+  branch: v2?.draft ?? "",
+  name: "Add the equity video",
+  author: BEN,
+  version: versionOf(v2),
+  commits: [
+    {
+      hash: "f3a36d6e92111c062d562a880ea885f50db0a06d",
+      subject: "Add the equity video",
+      time: "2026-12-17T08:40:00Z",
+      runs: [pass("2026-12-17T08:40:12Z", passed)],
+    },
+    {
+      hash: "d2a6ee23ddd21bdfb3a0352ce5d31970eb62af9c",
+      subject: "Show the debts in blue",
+      time: "2026-12-17T10:05:00Z",
+      runs: [pass("2026-12-17T10:05:09Z", passedSentence)],
+    },
+  ],
+};
+/** The draft of the happy path. */
+const insuredLine: StoryDraft = {
+  branch: moneyDraft.branch,
+  name: moneyDraft.name,
+  author: ANA,
+  version: versionOf(v3),
+  commits: [
+    { hash: FIRST_COMMIT, time: "2026-12-19T13:20:00Z" },
+    { hash: SECOND_COMMIT, time: "2026-12-19T13:41:00Z" },
+    { hash: HEAD, time: moneyDraft.time },
+  ].map(({ hash, time }, at) => ({
+    hash,
+    subject: moneyDraft.commits[at]?.subject ?? "",
+    time,
+    runs: [pass(time, passedSentence)],
+  })),
+};
+const bondPrice: StoryDraft = {
+  branch: "diego-old-bond-1221",
+  name: "Say the price of an old bond",
+  author: DIEGO,
+  adds: { video: "bond-prices", chapter: "A better promise next door", sentence: "The old one sells for less." },
+  commits: [
+    {
+      hash: "56e93e09c0c8b86e5fe8d5531e8e8fadcbb51b9e",
+      subject: "Say the price of an old bond",
+      time: "2026-12-21T13:02:00Z",
+      files: {
+        "bond-prices/a-better-promise-next-door.ts": chapterFile(
+          "a-better-promise-next-door",
+          "A better promise next door",
+          "seesaw",
+          "Nobody pays the full price for the old one. The old one sells for less.",
+          "      s.play(m.FadeIn(seesaw().scale(0.7)));",
+        ),
+      },
+      runs: [
+        fail("2026-12-21T13:02:14Z", failedNarration),
+        { state: "stopped", at: "2026-12-21T13:20:41Z", recorded: SERVER_STOPPED },
+        pass("2026-12-21T13:41:05Z", passedSentence),
+      ],
+    },
+  ],
+};
+const rateLabel: StoryDraft = {
+  branch: "diego-rate-label-1221",
+  name: "Label the rate of the central bank",
+  author: DIEGO,
+  version: { number: 4, at: "2026-12-22T11:30:00Z", commit: "2c9e61b7f04a8d35c1e7b90f6a42d8537be01c94" },
+  adds: { video: "central-bank", chapter: "One rate for all", sentence: "Today it is two percent." },
+  commits: [
+    {
+      hash: "9a36ae1686c5690a594540cc75412a411f4a667d",
+      subject: "Label the rate of the central bank",
+      time: "2026-12-21T17:04:00Z",
+      runs: [pass("2026-12-21T17:04:08Z", passedSentence)],
+    },
+    {
+      hash: "00de820e6e1a1ebee3941070ba85893dc7b6f93d",
+      subject: "Put the central bank below its rate",
+      time: "2026-12-21T17:15:00Z",
+      files: { [RATE]: rateFile("      s.play(m.FadeIn(centralBank().scale(0.7).nextTo(rate, m.DOWN)));") },
+      runs: [fail("2026-12-21T17:15:06Z", failedType)],
+    },
+    {
+      hash: "e7e4d7cda04ef5092e226a94d918796e7f2d65da",
+      subject: "Give the rate a name",
+      time: "2026-12-21T17:19:00Z",
+      runs: [pass("2026-12-21T17:19:11Z", passedSentence)],
+    },
+    {
+      hash: "2a1d4718f8f6ba38512727a00e7d36cb363a17fb",
+      subject: "Count up to the rate",
+      time: "2026-12-21T17:28:00Z",
+      runs: [fail("2026-12-21T17:28:10Z", TOO_LONG)],
+    },
+    {
+      hash: "4ec6a5ef111b066b37ce925427cf9b34e1bd1b60",
+      subject: "Fade the rate in",
+      time: "2026-12-21T17:46:00Z",
+      runs: [pass("2026-12-21T17:46:13Z", passedSentence)],
+    },
+    {
+      hash: "a0a38b71a0983469b6f0dff8768a5b8e03a50f96",
+      subject: "Make the rate larger",
+      time: "2026-12-21T17:52:00Z",
+      files: {
+        [RATE]: rateFile('      s.play(m.FadeIn(centralBank().scale(0.7)), m.FadeIn(m.Text("2%", { fontSize: 72 })));'),
+      },
+      runs: [
+        {
+          state: "refused",
+          at: "2026-12-21T17:52:07Z",
+          recorded: ended(
+            `Build limit reached: 5 builds in one hour (buildsPerPersonPerHour) for ${DIEGO}.\nThe commit a0a38b7 was not built. After 18:04, push a new commit to build it:\ngit commit --allow-empty -m "Build again" && git push`,
+            [QUEUE],
+            6,
+          ),
+        },
+      ],
+    },
+    {
+      hash: "c81873aa4123fa56ca54d92cbd4be785819651d9",
+      subject: "Build again",
+      time: "2026-12-22T11:10:00Z",
+      runs: [pass("2026-12-22T11:10:09Z", passedSentence)],
+    },
+  ],
+};
+const newAula: StoryDraft = {
+  branch: "ben-aula-0-53-1-1222",
+  name: "Update aula",
+  author: BEN,
+  commits: [
+    {
+      hash: "f35d4988152eae158295a9813ba779f266a26483",
+      subject: "Update aula",
+      time: "2026-12-22T12:31:00Z",
+      files: { [PACKAGE]: packageFile("0.53.1") },
+      runs: [fail("2026-12-22T12:31:05Z", failedPackages)],
+    },
+    {
+      hash: "655d60f157fd842ef7ecf42bd7dd7eedd39a9ce6",
+      subject: "Update package-lock.json",
+      time: "2026-12-22T12:36:00Z",
+      runs: [pass("2026-12-22T12:36:22Z", passed)],
+    },
+  ],
+};
+const pictures: StoryDraft = {
+  branch: "ben-animate-pictures-1222",
+  name: "Animate the pictures",
+  author: BEN,
+  commits: [
+    {
+      hash: "03fdd1be2fcb508cebdcbb5a6ae8c867641f382d",
+      subject: "Animate the pictures",
+      time: "2026-12-22T14:20:00Z",
+      files: {
+        [BANKS]: banksFile(`${FADE_BANKS}\n      s.wait(-1);`),
+        [MORTGAGE]: mortgageFile(
+          `${FADE}\n      const interest = m.MathTex("\\\\frac{interest}{payment");\n      s.play(m.FadeIn(interest));`,
+        ),
+      },
+      runs: [fail("2026-12-22T14:20:16Z", failedScenes)],
+    },
+    {
+      hash: "195e04067cfd2e2a9c09a31c633249a1ad5d57ad",
+      subject: "Close the formula of the interest",
+      time: "2026-12-22T16:59:50Z",
+      files: {
+        [BANKS]: banksFile(`${FADE_BANKS}\n      s.wait(1);`),
+        [MORTGAGE]: mortgageFile(
+          `${FADE}\n      const interest = m.MathTex("\\\\frac{interest}{payment}");\n      s.play(m.FadeIn(interest));`,
+        ),
+      },
+      runs: [
+        {
+          state: "queued",
+          at: "2026-12-22T16:59:52Z",
+          recorded: {
+            ms: 0,
+            lines: [
+              QUEUE,
+              { ...QUEUE, text: "the build waits: 2 other builds run now, which is the most (buildsAtOnce)" },
+            ],
+            errors: null,
+            warnings: [],
+          },
+        },
+      ],
+    },
+  ],
+};
+const fullName: StoryDraft = {
+  branch: "ana-name-of-the-fdic-1222",
+  name: "Say the full name of the FDIC",
+  author: ANA,
+  commits: [
+    {
+      hash: "4dafe678a0536cf04e011e28f859647398f935eb",
+      subject: "Say the full name of the FDIC",
+      time: "2026-12-22T15:48:00Z",
+      runs: [pass("2026-12-22T15:48:18Z", passedSentence)],
+    },
+    {
+      hash: "b6f52685ba241e2185d831f48f665e3643ce5322",
+      subject: "Read each video with a new voice",
+      time: "2026-12-22T16:58:00Z",
+      runs: [{ state: "running", at: "2026-12-22T16:58:12Z", recorded: passedVoice }],
+    },
+  ],
+};
+const darkPages: StoryDraft = {
+  branch: "clara-dark-statements-1222",
+  name: "Make the three statements dark",
+  author: CLARA,
+  commits: [
+    {
+      hash: "ea7bfa5a0e83802e575432046a9032ede5286019",
+      subject: "Make the three statements dark",
+      time: "2026-12-22T16:59:40Z",
+      runs: [{ state: "running", at: "2026-12-22T16:59:47Z", recorded: passedVoice }],
+    },
+  ],
+};
+/** The drafts of the repository of the code diffs. */
+const OWN_DRAFTS = [firstVideos, equityVideo, bondPrice, rateLabel, newAula, pictures, fullName, darkPages];
+const DRAFTS: readonly StoryDraft[] = [...OWN_DRAFTS, insuredLine];
+
+/** The files of version 3 that a draft changes. */
+const FILES = {
+  [PACKAGE]: packageFile("0.53.0"),
+  [RATE]: rateFile("      s.play(m.FadeIn(centralBank().scale(0.7)));"),
+  [BANKS]: banksFile(FADE_BANKS),
+  [MORTGAGE]: mortgageFile(FADE),
+};
+/** The files of the repository after the commit `at` of a draft. */
+const filesAt = ({ commits }: StoryDraft, at: number): Record<string, string> =>
+  commits.slice(0, at + 1).reduce<Record<string, string>>((all, { files }) => ({ ...all, ...files }), FILES);
+/** The repository of the code diffs: version 3 on `main`, and the drafts. */
+export const buildsHttp = storyHttpOf({
+  [ADDRESS]: {
+    branch: "main",
+    commits: [
+      {
+        message: moneyDraft.name,
+        author: { name: ANA, email: ANA },
+        files: FILES,
+      },
+    ],
+    branches: Object.fromEntries(
+      OWN_DRAFTS.map((draft) => [
+        draft.branch,
+        {
+          from: 0,
+          commits: draft.commits.map(({ subject }, at) => ({
+            message: subject,
+            author: { name: draft.author, email: draft.author },
+            files: filesAt(draft, at),
+          })),
+        },
+      ]),
+    ),
+  },
+});
+
+/** The time of a build as the server gives it: `relative_time` of `crates/aula-cloud-server/src/pages/view.rs`. */
+const ago = (time: string): string => {
+  const minutes = Math.floor((window.Date.parse(NOW) - window.Date.parse(time)) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${String(minutes)} min ago`;
+  if (minutes < 1440) return `${String(Math.floor(minutes / 60))} h ago`;
+  return `${String(Math.floor(minutes / 1440))} d ago`;
+};
+const later = (time: string, ms: number): string => new window.Date(window.Date.parse(time) + ms).toISOString();
+
+const isActive = ({ state }: Pick<Run, "state">): boolean => ["accepted", "queued", "running"].includes(state);
+/** The log of a build: all of it, or until now. */
+const linesOf = (run: Run): readonly RecordedLine[] => {
+  const lines = run.recorded?.lines ?? [];
+  const now = window.Date.parse(NOW) - window.Date.parse(run.at);
+  return isActive(run) ? lines.filter(({ ms }) => ms <= now) : lines;
+};
+/** The step of a build that waits, or the last step that started. */
+const stepOf = (run: Run): string | null | undefined =>
+  run.state === "accepted" ? "Not started" : run.state === "queued" ? "In the queue" : linesOf(run).at(-1)?.step;
+
+const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): BuildRow => ({
+  id: `${ADDRESS}@${commit.hash}/${String(n)}`,
+  address: ADDRESS,
+  projectName: PROJECT_NAME,
+  branch: draft.branch,
+  commit: commit.hash,
+  n,
+  state: run.state,
+  step: stepOf(run),
+  site: null,
+  error: run.recorded?.errors?.split("\n")[0],
+  warningCount: run.recorded?.warnings.length ?? 0,
+  createdAt: run.at,
+  queuedAt: run.state === "accepted" || run.state === "refused" ? null : run.at,
+  endedAt: isActive(run) ? null : later(run.at, run.recorded?.ms ?? 0),
+  time: ago(run.at),
+  version: null,
+  draft: null,
+});
+/** The builds of a commit, the newest first. */
+const rowsOf = (draft: StoryDraft, commit: StoryCommit): readonly BuildRow[] =>
+  commit.runs.map((run, at) => rowOf(draft, commit, run, at + 1)).toReversed();
+
+/** The build of a version is a copy of that of the head of its draft. */
+const versionRows = (draft: StoryDraft): readonly BuildRow[] => {
+  const { version, branch, commits } = draft;
+  const head = commits.at(-1);
+  const run = head?.runs.at(-1);
+  if (head == null || run == null || version == null) return [];
+  const { at, number, commit } = version;
+  const row = rowOf(draft, { ...head, hash: commit }, { ...run, at }, 1);
+  return [{ ...row, branch: "main", endedAt: at, version: number, draft: branch }];
+};
+
+const byTime = (rows: readonly BuildRow[]): readonly BuildRow[] =>
+  rows.toSorted((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+const ROWS = byTime(
+  DRAFTS.flatMap((draft) => [...draft.commits.flatMap((commit) => rowsOf(draft, commit)), ...versionRows(draft)]),
+);
+/** A build of another project, for the page of all the builds. */
+const otherRow = (branch: string, hash: string, at: string): BuildRow => ({
+  ...rowOf(
+    { branch, name: branch, author: CLARA, commits: [] },
+    { hash, subject: "", time: at, runs: [] },
+    pass(at, passed),
+    1,
+  ),
+  id: `team-onboarding@${hash}/1`,
+  address: "team-onboarding",
+  projectName: "Team onboarding",
+});
+const OTHER_ROWS = [
+  otherRow("clara-first-week-1218", "5d2b7f0e9c41a836d07e5b2f94c1a8e36f70d2b9", "2026-12-18T12:10:00Z"),
+  otherRow("clara-safe-account-1220", "b81e40c7d36f925a0e4c7b19f58d2a63c90e7f14", "2026-12-20T16:33:00Z"),
+];
+
+type Bar = BuildProps["bar"];
+/** The top bar of a page of the project, below its tab `to`. */
+const barBelow = (to: "/projects/{address}" | "/projects/{address}/drafts"): Bar => ({
+  ...homePage.bar,
+  up: { project: PROJECT_NAME, href: cloudApp.href({ to, params: { address: ADDRESS } }) },
+  codeMode: true,
+});
+
+const VIDEOS = moneyDraft.current?.videos ?? [];
+/** The videos of the build of `commit`. */
+const videosAt = (commit: string): TabVideos["videos"] =>
+  VIDEOS.map((video) => ({
+    ...video,
+    link: video.link.replace(HEAD, commit),
+    chapters: video.chapters.map((chapter) => ({ ...chapter, link: chapter.link.replace(HEAD, commit) })),
+  }));
+const linksAt = (commit: string): BuildProps["build"]["videos"] =>
+  videosAt(commit).map(({ id, title, link }) => ({ video: id, title, link }));
+const BOND = "bond-prices";
+const INFO: Info = {
+  aula: "0.53.1",
+  voices: [
+    { videos: VIDEOS.filter(({ id }) => id !== BOND).map(({ title }) => title), narrator: "aula/george", others: [] },
+    { videos: VIDEOS.filter(({ id }) => id === BOND).map(({ title }) => title), narrator: "phonon/zoey", others: [] },
+  ],
+};
+
+/** What the draft changes: one chapter with a new sentence, or each video of the first version. */
+const changesOf = ({ adds, branch }: StoryDraft, commit: string): Changes => {
+  const videos = videosAt(commit).map(({ id, title, link, seconds, chapters }): VideoChange => {
+    const isChanged = id === adds?.video;
+    return {
+      id,
+      title,
+      state: adds == null ? "new" : isChanged ? "changed" : "same",
+      whole: false,
+      seconds,
+      head: { changed: false, before: adds == null ? null : "e2c680078e", after: "e2c680078e" },
+      link,
+      href: `/projects/${ADDRESS}/changes/${id}/${branch}`,
+      chapters: isChanged
+        ? chapters.map((chapter): ChapterChange => {
+            const isAdded = chapter.heading === adds.chapter;
+            return {
+              id: chapter.id,
+              heading: chapter.heading,
+              state: isAdded ? "changed" : "same",
+              narration: isAdded,
+              picture: false,
+              fingerprint: { before: "2e955f982b", after: isAdded ? "8c41d07e6a" : "2e955f982b" },
+              link: isAdded ? chapter.link : null,
+              paragraphs: isAdded
+                ? [
+                    {
+                      state: "changed",
+                      seconds: chapter.start + 6.4,
+                      link: chapter.link,
+                      text: [{ text: adds.sentence, change: "added" }],
+                    },
+                  ]
+                : [],
+            };
+          })
+        : [],
+    };
+  });
+  const line = adds == null ? "10 videos: 10 new." : "10 videos: 1 changed, 9 unchanged.";
+  return { many: adds == null, line, videos };
+};
+
+const checkOf = (commit: StoryCommit): Check => {
+  const run = commit.runs.findLast(({ state }) => state === "passed") ?? commit.runs.at(-1);
+  if (run == null) return { state: "none" };
+  switch (run.state) {
+    case "passed":
+      return { state: "passed" };
+    case "failed":
+    case "refused":
+    case "stopped":
+      return { state: run.state, errors: run.recorded?.errors ?? "" };
+    default:
+      return { state: "building", step: stepOf(run) };
+  }
+};
+const baseOf = (draft: StoryDraft): BranchProps["base"] =>
+  draft === firstVideos ? { kind: "first" } : { kind: "version", number: 3, commit: VERSION_3 };
+
+/** A commit of a draft, as its pages show it. */
+interface Place {
+  readonly draft: StoryDraft;
+  readonly commit: StoryCommit;
+}
+const place = (draft: StoryDraft, at: number): Place => {
+  const commit = draft.commits[at];
+  if (commit == null) throw new Error(`${draft.branch} has no commit ${String(at)}`);
+  return { draft, commit };
+};
+
+/** The most warnings of the page of a build. */
+const PAGE = 10;
+/** The page of build `n` of a commit. Each page here is in code mode. */
+const attemptPage = ({ draft, commit }: Place, n: number): BuildProps => {
+  const run = commit.runs[n - 1];
+  if (run == null) throw new Error(`${commit.subject} has no build ${String(n)}`);
+  const row = rowOf(draft, commit, run, n);
+  const isPassed = run.state === "passed";
+  const warnings = run.recorded?.warnings ?? [];
+  return {
+    bar: barBelow("/projects/{address}"),
+    build: {
+      ...row,
+      endedTime: row.endedAt == null ? null : ago(row.endedAt),
+      errors: run.recorded?.errors,
+      videos: isPassed ? linksAt(commit.hash) : [],
+      log: `/projects/${ADDRESS}/builds/${commit.hash}/${String(n)}/log`,
+      rawLog: `/projects/${ADDRESS}/builds/${commit.hash}/${String(n)}/log.txt`,
+    },
+    warnings: {
+      items: warnings.slice(0, PAGE),
+      total: warnings.length,
+      start: 0,
+      size: PAGE,
+      previousCursor: null,
+      nextCursor: warnings.length > PAGE ? String(PAGE) : null,
+    },
+    name: draft.name,
+    info: isPassed ? INFO : null,
+    retryable: commit.runs.every((one) => !isActive(one)),
+  };
+};
+/** The page of the newest build of a commit. */
+const buildPage = (at: Place): BuildProps => attemptPage(at, at.commit.runs.length);
+/** The page of a commit. */
+const commitPage = ({ draft, commit }: Place): CommitProps => {
+  const check = checkOf(commit);
+  const isPassed = check.state === "passed";
+  const builds = rowsOf(draft, commit);
+  const isBuilt = builds.length > 0;
+  return {
+    bar: barBelow("/projects/{address}"),
+    address: ADDRESS,
+    name: isBuilt ? draft.name : null,
+    branch: isBuilt ? draft.branch : null,
+    commit: {
+      hash: commit.hash,
+      message: commit.subject,
+      author: draft.author,
+      time: commit.time,
+      check,
+      videos: isPassed ? linksAt(commit.hash) : [],
+      builds,
+    },
+    changes: isPassed ? changesOf(draft, commit.hash) : null,
+    base: baseOf(draft),
+    info: isPassed ? INFO : null,
+    retryable: commit.runs.every((run) => !isActive(run)),
+  };
+};
+/** The page of a draft when `commit` was its newest commit. */
+const draftPage = ({ draft, commit }: Place): BranchProps => {
+  const check = checkOf(commit);
+  const isPassed = check.state === "passed";
+  const commits = [...draft.commits.filter((one) => one.time < commit.time), commit];
+  const shown = commits.findLast((one) => checkOf(one).state === "passed");
+  return {
+    bar: barBelow("/projects/{address}/drafts"),
+    address: ADDRESS,
+    name: draft.name,
+    branch: draft.branch,
+    commit: commit.hash,
+    author: draft.author,
+    time: commit.time,
+    state: "open",
+    version: null,
+    check,
+    builds: rowsOf(draft, commit),
+    retryable: commit.runs.every((run) => !isActive(run)),
+    commits: commits.map(({ hash, subject }) => ({ commit: hash, subject })),
+    videos: [],
+    current: shown == null ? null : { commit: shown.hash, n: 1, time: shown.time, videos: videosAt(shown.hash) },
+    changes: isPassed ? changesOf(draft, commit.hash) : null,
+    base: baseOf(draft),
+    comments: [],
+    threads: [],
+    refused: null,
+    info: isPassed ? INFO : null,
+  };
+};
+
+/** A page with code mode off. */
+const plain = <P extends { readonly bar: Bar }>(page: P): P => ({ ...page, bar: { ...page.bar, codeMode: false } });
+
+/** `place` when only its first `count` builds were there. */
+const early = ({ draft, commit }: Place, count: number): Place => ({
+  draft,
+  commit: { ...commit, runs: commit.runs.slice(0, count) },
+});
+const passedLast = place(rateLabel, 6);
+const manyWarnings = place(firstVideos, 0);
+const someWarnings = place(firstVideos, 2);
+const failedInCheck = place(pictures, 0);
+const failedInTypes = place(rateLabel, 1);
+const failedInPackages = place(newAula, 0);
+/** Three builds of one commit: the first one failed, the second one stopped, and the third one passed. */
+const retried = place(bondPrice, 0);
+const failedInNarration = early(retried, 1);
+const stopped = early(retried, 2);
+const tooLong = place(rateLabel, 3);
+const refused = place(rateLabel, 5);
+const queued = place(pictures, 1);
+const inCheck = place(darkPages, 0);
+/** The same build before a run has it. */
+const accepted: Place = {
+  draft: darkPages,
+  commit: { ...inCheck.commit, runs: [{ state: "accepted", at: NOW }] },
+};
+/** The same build two seconds after its start. */
+const atStart: Place = {
+  draft: darkPages,
+  commit: { ...inCheck.commit, runs: [{ state: "running", at: "2026-12-22T16:59:58Z", recorded: passedVoice }] },
+};
+const inNarration = place(fullName, 1);
+/** A push whose build the server lost. */
+const notBuilt = early(inNarration, 0);
+
+/** The log of a build of the commit `hash`, as the server gives it. */
+const logOf = (hash: string, run: Run): BuildLog => {
+  const start = window.Date.parse(run.at);
+  return {
+    steps: ["queue", "git checkout", "npm ci", "aula program", "aula build", "store", "narration", "aula mix"],
+    lines: linesOf(run).map(({ ms, step, text, error }) => ({
+      at: start + ms,
+      step,
+      // The recorded commit is that of another repository.
+      text: text === "commit" ? `commit ${hash}` : text,
+      error: error === true,
+    })),
+    next: 1,
+    until: isActive(run) ? window.Date.parse(NOW) : start + (run.recorded?.ms ?? 0),
+  };
+};
+const RUNS = [...DRAFTS.flatMap(({ commits }) => commits), accepted.commit, atStart.commit].flatMap(({ hash, runs }) =>
+  runs.map((run) => ({ hash, run })),
+);
+/** The fake `http` of the page of `build`: its log. */
+export const logHttp =
+  ({ createdAt }: BuildProps["build"]): typeof buildsHttp =>
+  async (input) => {
+    const found = RUNS.find(({ run }) => run.at === createdAt);
+    if (found == null) throw new Error(`no build started at ${createdAt}`);
+    const log = logOf(found.hash, found.run);
+    // The page asked for the lines after these ones.
+    const more = !new Request(input).url.endsWith("after=0");
+    return Response.json(more ? { ...log, lines: [] } : log);
+  };
+
+export const buildPassed = buildPage(passedLast);
+export const buildManyWarnings = buildPage(manyWarnings);
+export const buildFailedInCheck = buildPage(failedInCheck);
+export const buildFailedInPackages = buildPage(failedInPackages);
+export const buildFailedInNarration = buildPage(failedInNarration);
+export const buildTooLong = buildPage(tooLong);
+export const buildStopped = buildPage(stopped);
+export const buildRefused = buildPage(refused);
+export const buildAccepted = buildPage(accepted);
+export const buildQueued = buildPage(queued);
+export const buildAtStart = buildPage(atStart);
+export const buildInCheck = buildPage(inCheck);
+export const buildInNarration = buildPage(inNarration);
+export const buildRetried = buildPage(retried);
+export const buildOlder = attemptPage(retried, 1);
+export const buildWarningsPlain = plain(buildPage(someWarnings));
+export const buildManyWarningsPlain = plain(buildPage(manyWarnings));
+export const buildFailedPlain = plain(buildPage(failedInTypes));
+export const buildFailedWarningsPlain = plain(buildPage(failedInCheck));
+export const buildStoppedPlain = plain(buildPage(stopped));
+export const buildRefusedPlain = plain(buildPage(refused));
+export const buildRunningPlain = plain(buildPage(inCheck));
+
+export const commitPassed = commitPage(passedLast);
+export const commitManyWarnings = commitPage(manyWarnings);
+export const commitFailedInCheck = commitPage(failedInCheck);
+export const commitFailedInPackages = commitPage(failedInPackages);
+export const commitFailedInNarration = commitPage(failedInNarration);
+export const commitTooLong = commitPage(tooLong);
+export const commitStopped = commitPage(stopped);
+export const commitRefused = commitPage(refused);
+export const commitQueued = commitPage(queued);
+export const commitAtStart = commitPage(atStart);
+export const commitInCheck = commitPage(inCheck);
+export const commitInNarration = commitPage(inNarration);
+export const commitRetried = commitPage(retried);
+export const commitNotBuilt = commitPage(notBuilt);
+export const commitPlain = plain(commitPage(passedLast));
+
+export const draftManyWarnings = draftPage(manyWarnings);
+export const draftFailedInCheck = draftPage(failedInCheck);
+/** The failed draft with the videos of its last build that passed. */
+export const draftFailedInTypes = draftPage(failedInTypes);
+export const draftFailedInPackages = draftPage(failedInPackages);
+export const draftFailedInNarration = draftPage(failedInNarration);
+export const draftTooLong = draftPage(tooLong);
+export const draftStopped = draftPage(stopped);
+export const draftRefused = draftPage(refused);
+export const draftQueued = draftPage(queued);
+export const draftAtStart = draftPage(atStart);
+export const draftInCheck = draftPage(inCheck);
+export const draftInNarration = draftPage(inNarration);
+export const draftRetried = draftPage(retried);
+export const draftNotBuilt = draftPage(notBuilt);
+export const draftFailedPlain = plain(draftPage(failedInTypes));
+export const draftRunningPlain = plain(draftPage(inNarration));
+
+/** Version 3 of the happy path. */
+export const versionPassed: VersionProps = { ...version3, bar: { ...version3.bar, codeMode: true } };
+const versionWith = (check: Check): VersionProps => ({
+  ...versionPassed,
+  check,
+  current: null,
+  changes: null,
+  info: null,
+  retryable: check.state !== "building",
+});
+/** A person retried its build. */
+export const versionRunning = versionWith({ state: "building", step: "aula build" });
+/** The server lost the files of the build. */
+export const versionStopped = versionWith({ state: "stopped", errors: "the files of this build are gone" });
+export const versionNotBuilt = versionWith({ state: "none" });
+
+const homeBar: Bar = { ...homePage.bar, codeMode: true };
+export const allBuilds: BuildsProps = { bar: homeBar, builds: byTime([...ROWS, ...OTHER_ROWS]) };
+export const allBuildsEmpty: BuildsProps = { bar: homeBar, builds: [] };
+export const projectBuilds: ProjectBuildsProps = {
+  bar: { ...project.bar, codeMode: true },
+  project: { ...project.project, openDrafts: DRAFTS.filter(({ version }) => version == null).length },
+  builds: ROWS,
+};
+export const projectBuildsEmpty: ProjectBuildsProps = { ...projectBuilds, builds: [] };
+
+// Very long names: the project, the branch, the draft and the person.
+const LONG_DRAFT = "Add a very long draft name that describes the whole change and keeps going to the end of the line";
+const longBar = (of: Bar): Bar => ({
+  ...of,
+  user: LONG_AUTHOR,
+  up: of.up?.project == null ? of.up : { ...of.up, project: LONG_ADDRESS },
+});
+const longRow = <R extends BuildRow>(row: R): R => ({
+  ...row,
+  id: row.id.replace(ADDRESS, LONG_ADDRESS),
+  address: LONG_ADDRESS,
+  projectName: LONG_ADDRESS,
+  branch: row.branch === "main" ? row.branch : LONG_BRANCH,
+  draft: row.draft == null ? null : LONG_BRANCH,
+});
+export const buildLongNames: BuildProps = {
+  ...buildFailedInCheck,
+  bar: longBar(buildFailedInCheck.bar),
+  build: longRow(buildFailedInCheck.build),
+  name: LONG_DRAFT,
+};
+export const commitLongNames: CommitProps = {
+  ...commitRetried,
+  bar: longBar(commitRetried.bar),
+  name: LONG_DRAFT,
+  branch: LONG_BRANCH,
+  commit: {
+    ...commitRetried.commit,
+    message: LONG_DRAFT,
+    author: LONG_AUTHOR,
+    builds: commitRetried.commit.builds.map(longRow),
+  },
+};
+export const allBuildsLongNames: BuildsProps = { bar: longBar(homeBar), builds: ROWS.slice(0, 8).map(longRow) };
+export const projectBuildsLongNames: ProjectBuildsProps = {
+  bar: longBar(projectBuilds.bar),
+  project: { ...projectBuilds.project, address: LONG_ADDRESS, name: LONG_ADDRESS },
+  builds: allBuildsLongNames.builds,
+};
