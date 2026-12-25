@@ -30,7 +30,7 @@ export interface TypeCheckMore {
 }
 
 /** The check of the types of a run (ADR 51), which goes on next to the run, on another thread. */
-export interface TypeCheck {
+interface TypeCheck {
   /** Starts it. */
   readonly start: (input: TypeCheckInput) => void;
   /** Gives it the end of the bundle. From here on, the output of the run waits in memory, and each other effect
