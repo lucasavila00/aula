@@ -914,22 +914,17 @@ const commitPage = ({ draft, commit }: Place): CommitProps => {
   };
 };
 /** Why nobody can publish a draft whose head has this check (`not_publishable` of `aula-cloud-store`). */
-const notPublishable = (check: Check | null | undefined): string | null => {
-  switch (check?.state) {
-    case "passed":
-      return null;
-    case "queued":
-    case "running":
-      return "the build of the draft has not ended: publish the draft when its build passes";
-    case "failed":
-      return "the build of the draft failed: publish the draft when a new push fixes its errors";
-    case "stopped":
-      return "the build of the draft stopped: retry it, and publish the draft when its build passes";
-    case "refused":
-      return "the build of the draft was refused: Build limit reached: 10 builds in one hour (buildsPerPersonPerHour) for ana@example.com.";
-    case undefined:
-      return "the draft has no build: retry it, and publish the draft when its build passes";
+const notPublishable = (check: Check | null | undefined): string | null | undefined => {
+  if (check == null) return "the draft has no build: retry it, and publish the draft when its build passes";
+  if (isActive(check)) return "the build of the draft has not ended: publish the draft when its build passes";
+  if (check.state === "passed") return null;
+  if (check.state === "stopped") {
+    return "the build of the draft stopped: retry it, and publish the draft when its build passes";
   }
+  if (check.state === "refused") {
+    return "the build of the draft was refused: Build limit reached: 10 builds in one hour (buildsPerPersonPerHour) for ana@example.com.";
+  }
+  return "the build of the draft failed: publish the draft when a new push fixes its errors";
 };
 /** The page of a draft when `commit` was its newest commit. */
 const draftPage = ({ draft, commit }: Place): BranchProps => {
