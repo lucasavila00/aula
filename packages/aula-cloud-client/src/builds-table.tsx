@@ -55,22 +55,26 @@ export function PlaceOnPhone({ build: { state, place } }: { readonly build: Pick
   );
 }
 
+/** What a list has the builds of. A list of all the projects has the column Project, and a list of a branch has no column
+ * Branch. */
+type Scope = "all" | "project" | "branch";
+
 /** One build. On a phone, its project, branch, start and duration are under its subject. */
 function BuildItem({
   capabilities,
   build,
-  showProject,
+  scope,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly build: ListedBuild;
-  readonly showProject: boolean;
+  readonly scope: Scope;
 }) {
   const { address, commit, n, version, warningCount } = build;
   const link = { to: "/projects/{address}/builds/{commit}/{n}", params: { address, commit, n } } as const;
   const note = build.state === "running" ? build.step : build.error;
   const start = <BuildStart capabilities={capabilities} build={build} />;
   const time = <BuildTime build={build} />;
-  const project = showProject && (
+  const project = scope === "all" && (
     <Link
       variant="plain"
       render={
@@ -85,7 +89,9 @@ function BuildItem({
       {build.projectName}
     </Link>
   );
-  const branch = <BranchRef capabilities={capabilities} address={address} branch={build.branch} />;
+  const branch = scope !== "branch" && (
+    <BranchRef capabilities={capabilities} address={address} branch={build.branch} />
+  );
   return (
     <Table.Row className="cursor-pointer align-top hover:bg-kumo-tint" onClick={() => navigate(capabilities, link)}>
       <Table.Cell>
@@ -141,21 +147,25 @@ function BuildItem({
           />
           {note != null && note !== "" && <span>{note}</span>}
           <PlaceOnPhone build={build} />
-          <div className="hidden max-w-full flex-wrap items-center gap-x-2 gap-y-1 upto640:flex">
-            {project}
-            {branch}
-          </div>
+          {branch !== false && (
+            <div className="hidden max-w-full flex-wrap items-center gap-x-2 gap-y-1 upto640:flex">
+              {project}
+              {branch}
+            </div>
+          )}
           <div className="hidden flex-wrap items-center gap-x-2 gap-y-1 upto640:flex">
             <span>{start}</span>
             {time}
           </div>
         </div>
       </Table.Cell>
-      {showProject && <Table.Cell className="wrap-anywhere upto640:hidden">{project}</Table.Cell>}
-      <Table.Cell className="upto640:hidden">
-        {/* A long name is cut at the end of the column. */}
-        <div className="flex">{branch}</div>
-      </Table.Cell>
+      {project !== false && <Table.Cell className="wrap-anywhere upto640:hidden">{project}</Table.Cell>}
+      {branch !== false && (
+        <Table.Cell className="upto640:hidden">
+          {/* A long name is cut at the end of the column. */}
+          <div className="flex">{branch}</div>
+        </Table.Cell>
+      )}
       <Table.Cell className="upto640:hidden">
         <div className="flex flex-col gap-1 wrap-anywhere text-kumo-subtle">
           <span>{start}</span>
@@ -196,29 +206,51 @@ function HiddenItem({ build }: { readonly build: Extract<QueuedBuild, { readonly
 }
 
 /** The one table of builds. */
-function BuildsTable({ showProject, children }: { readonly showProject: boolean; readonly children: ReactNode }) {
+function BuildsTable({ scope, children }: { readonly scope: Scope; readonly children: ReactNode }) {
   return (
     <LayerCard>
       <Table layout="fixed">
         <colgroup>
           <col className="w-[136px] upto640:w-[44px]" />
           <col />
-          {showProject && <col className="w-[160px] upto640:hidden" />}
-          <col className="w-[264px] upto640:hidden" />
+          {scope === "all" && <col className="w-[160px] upto640:hidden" />}
+          {scope !== "branch" && <col className="w-[264px] upto640:hidden" />}
           <col className="w-[270px] upto640:hidden" />
         </colgroup>
         <Table.Header className="upto640:hidden">
           <Table.Row>
             <Table.Head>State</Table.Head>
             <Table.Head>Build</Table.Head>
-            {showProject && <Table.Head>Project</Table.Head>}
-            <Table.Head>Branch</Table.Head>
+            {scope === "all" && <Table.Head>Project</Table.Head>}
+            {scope !== "branch" && <Table.Head>Branch</Table.Head>}
             <Table.Head>Started</Table.Head>
           </Table.Row>
         </Table.Header>
         <Table.Body>{children}</Table.Body>
       </Table>
     </LayerCard>
+  );
+}
+
+const NO_BUILD = <Empty title="No build yet" description="A build starts when an agent pushes to a draft." />;
+
+/** The builds of a draft or of a version. */
+export function BranchBuilds({
+  capabilities,
+  builds,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
+  readonly builds: readonly ListedBuild[];
+}) {
+  if (builds.length === 0) return NO_BUILD;
+  return (
+    <section aria-label="Builds">
+      <BuildsTable scope="branch">
+        {builds.map((build) => (
+          <BuildItem key={build.id} capabilities={capabilities} build={build} scope="branch" />
+        ))}
+      </BuildsTable>
+    </section>
   );
 }
 
@@ -245,10 +277,10 @@ export function QueueAndBuilds({
             {queue.inUse} of {plural(queue.places, "place", "places")} in use
           </Text>
         </div>
-        <BuildsTable showProject={true}>
+        <BuildsTable scope="all">
           {queue.builds.map((queued, at) =>
             queued.kind === "shown" ? (
-              <BuildItem key={queued.build.id} capabilities={capabilities} build={queued.build} showProject={true} />
+              <BuildItem key={queued.build.id} capabilities={capabilities} build={queued.build} scope="all" />
             ) : (
               <HiddenItem key={at} build={queued} />
             ),
@@ -295,6 +327,7 @@ function BuildsPage({
   /** The project of the list. Null: all the projects, and each row has its project. */
   readonly address: string | null | undefined;
 }) {
+  const scope = address == null ? "all" : "project";
   if (builds.items.length === 0) {
     return address == null ? (
       <Empty
@@ -302,14 +335,14 @@ function BuildsPage({
         description="A build starts when an agent pushes to a draft. It shows here when it ends."
       />
     ) : (
-      <Empty title="No build yet" description="A build starts when an agent pushes to a draft." />
+      NO_BUILD
     );
   }
   return (
     <>
-      <BuildsTable showProject={address == null}>
+      <BuildsTable scope={scope}>
         {builds.items.map((build) => (
-          <BuildItem key={build.id} capabilities={capabilities} build={build} showProject={address == null} />
+          <BuildItem key={build.id} capabilities={capabilities} build={build} scope={scope} />
         ))}
       </BuildsTable>
       <PageControls

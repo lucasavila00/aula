@@ -10,6 +10,7 @@ import type {
   BranchProps,
   ChapterChange,
   Check,
+  CommitRow,
   Changes,
   HistoryProps,
   Info,
@@ -543,6 +544,16 @@ const build: BuildRow = {
 const PASSED: Check = { commit: HEAD, n: 1, state: "passed", place: null, warningCount: 0, step: null, errors: [] };
 
 const squashed = COMMITS.map(({ commit, subject }) => ({ commit, subject }));
+const LAST_SUBJECT = COMMITS.at(-1)?.subject ?? "";
+/** The commits of the draft, the newest first. Only the newest one of the push has a build. */
+const commitRows: readonly CommitRow[] = squashed.toReversed().map(({ commit, subject }) => ({
+  hash: commit,
+  subject,
+  body: "",
+  author: ANA,
+  time: TIME,
+  check: commit === HEAD ? PASSED : null,
+}));
 
 /** The base of the draft and of version 3. */
 const VERSION_2: BranchProps["base"] = { kind: "version", number: 2, commit: BASE };
@@ -565,9 +576,10 @@ export const draft: BranchProps = {
   closed: null,
   version: null,
   check: PASSED,
-  builds: [build],
+  builds: [{ ...build, subject: LAST_SUBJECT }],
   retryable: true,
-  commits: squashed,
+  commits: commitRows,
+  commitCount: commitRows.length,
   videos: [],
   current: videosOf(HEAD, TIME, draftLink),
   changes: changesWith(draftLink),
@@ -701,6 +713,19 @@ export const version: VersionProps = {
   version: version3,
   draftName: DRAFT,
   check: PASSED,
+  commits: commitRows,
+  builds: [
+    {
+      ...build,
+      id: `${ADDRESS}@${VERSION_3}/1`,
+      branch: "main",
+      commit: VERSION_3,
+      platform: "web",
+      createdAt: PUBLISHED,
+      version: 3,
+      subject: DRAFT,
+    },
+  ],
   retryable: true,
   current: videosOf(VERSION_3, PUBLISHED, videoLink),
   changes,

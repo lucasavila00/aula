@@ -6,13 +6,15 @@ import { CaretRightIcon, WarningIcon } from "@phosphor-icons/react";
 import { Link as InertiaLink } from "aula-inertia/react";
 import { type ReactNode, useState } from "react";
 
-import type { CloudInertiaCapability } from "./capabilities.ts";
+import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { BuildRow, Finding, ShownWarnings } from "./generated/contract.ts";
 import { StateIcon } from "./git-parts.tsx";
 import { pageLink } from "./links.ts";
 import { PageControls } from "./page-controls.tsx";
 import { codeUrl, findingFile, findingPlace, plural } from "./page-texts.ts";
 import { RowsPart } from "./part.tsx";
+import { AskAgent } from "./prompt-dialog.tsx";
+import { buildPrompt } from "./prompts.ts";
 
 const ROWS = "m-0 list-none p-0";
 const ROW = "border-t border-kumo-hairline first:border-t-0";
@@ -183,6 +185,80 @@ function Warnings({
   );
 }
 
+/** The rows of the errors of a build. */
+function ErrorRows({
+  capabilities,
+  build,
+  codeMode,
+  errors,
+  lines,
+  onLine,
+}: Pick<Parameters<typeof Annotations>[0], "capabilities" | "build" | "codeMode" | "errors" | "lines" | "onLine">) {
+  return (
+    <ul className={ROWS}>
+      {errors.map((finding, at) => (
+        <Annotation
+          // The errors of a build do not change.
+          key={at}
+          capabilities={capabilities}
+          icon={ERROR}
+          build={build}
+          codeMode={codeMode}
+          finding={finding}
+          place={findingPlace(finding) ?? (codeMode && finding.file != null ? null : build.step)}
+          line={lines?.[at]}
+          onLine={onLine}
+        />
+      ))}
+    </ul>
+  );
+}
+
+/** The most errors of a build on the page of its draft. */
+const MOST_ERRORS = 3;
+
+/** The part with the first errors of the newest build of a draft, in code mode. The page of the build has all of them. */
+export function DraftErrors({
+  capabilities,
+  build,
+  archived,
+  errors,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
+  /** Nobody changes an archived project: it has no **Ask agent**. */
+  readonly archived: boolean;
+  readonly build: Of & Pick<BuildRow, "id" | "branch">;
+  readonly errors: readonly Finding[];
+}) {
+  const { address, commit, n } = build;
+  return (
+    <RowsPart
+      title="Errors"
+      action={
+        archived ? null : <AskAgent capabilities={capabilities} prompt={buildPrompt(build, errors)} place="card" />
+      }
+    >
+      <ErrorRows capabilities={capabilities} build={build} codeMode={true} errors={errors.slice(0, MOST_ERRORS)} />
+      {errors.length > MOST_ERRORS && (
+        <p className="m-0 border-t border-kumo-hairline px-4 py-3">
+          <Link
+            variant="plain"
+            render={
+              <InertiaLink
+                capabilities={capabilities}
+                to="/projects/{address}/builds/{commit}/{n}"
+                params={{ address, commit, n }}
+              />
+            }
+          >
+            All {String(errors.length)} errors in the build
+          </Link>
+        </p>
+      )}
+    </RowsPart>
+  );
+}
+
 /** The part with the errors, then the warnings. With none of them, it is not on the page. */
 export function Annotations({
   capabilities,
@@ -213,22 +289,14 @@ export function Annotations({
   return (
     <RowsPart title={codeMode ? "Annotations" : "Errors and warnings"} count={counts.join(" and ")}>
       {errors.length > 0 && (
-        <ul className={ROWS}>
-          {errors.map((finding, at) => (
-            <Annotation
-              // The errors of a build do not change.
-              key={at}
-              capabilities={capabilities}
-              icon={ERROR}
-              build={build}
-              codeMode={codeMode}
-              finding={finding}
-              place={findingPlace(finding) ?? (codeMode && finding.file != null ? null : build.step)}
-              line={lines?.[at]}
-              onLine={onLine}
-            />
-          ))}
-        </ul>
+        <ErrorRows
+          capabilities={capabilities}
+          build={build}
+          codeMode={codeMode}
+          errors={errors}
+          lines={lines}
+          onLine={onLine}
+        />
       )}
       {count > 0 && (
         <div className={ROW}>

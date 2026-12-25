@@ -33,6 +33,18 @@ export const Passed: Story = {
   args: versionPassed,
   render: (args) => <PageStory component={Version} name="Version" props={args} http={http} />,
 };
+export const Commits: Story = {
+  args: versionPassed,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("tab", { name: /^Commits/ }));
+  },
+};
+export const Builds: Story = {
+  args: versionPassed,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("tab", { name: "Builds" }));
+  },
+};
 export const Running: Story = { args: versionRunning };
 /** The server lost the files of the build. */
 export const Stopped: Story = { args: versionStopped };

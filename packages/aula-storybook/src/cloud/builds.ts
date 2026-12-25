@@ -917,6 +917,7 @@ const draftPage = ({ draft, commit }: Place): BranchProps => {
   const check = checkOf(commit);
   const isPassed = check?.state === "passed";
   const commits = [...draft.commits.filter((one) => one.time < commit.time), commit];
+  const { author } = draft;
   const shown = commits.findLast((one) => checkOf(one)?.state === "passed");
   return {
     bar: DRAFT_BAR,
@@ -931,9 +932,17 @@ const draftPage = ({ draft, commit }: Place): BranchProps => {
     closed: null,
     version: null,
     check,
-    builds: rowsOf(draft, commit),
+    builds: commits.toReversed().flatMap((one) =>
+      rowsOf(draft, one)
+        .slice(0, 1)
+        .map((row) => ({ ...row, subject: one.subject })),
+    ),
     retryable: commit.runs.every((run) => !isActive(run)),
-    commits: commits.map(({ hash, subject }) => ({ commit: hash, subject })),
+    commits: commits.toReversed().map((one) => {
+      const { hash, subject, time } = one;
+      return { hash, subject, body: "", author, time, check: checkOf(one) };
+    }),
+    commitCount: commits.length,
     videos: [],
     current: shown == null ? null : { commit: shown.hash, n: 1, time: shown.time, videos: videosAt(shown.hash) },
     changes: isPassed ? changesOf(draft, commit.hash) : null,
@@ -1113,6 +1122,7 @@ const versionWith = (state: Check["state"] | null | undefined, error?: string | 
           step: null,
           errors: error == null ? [] : [{ message: error }],
         },
+  builds: state == null ? [] : version3.builds.map((build) => ({ ...build, state, error, milliseconds: null })),
   current: null,
   changes: null,
   info: null,

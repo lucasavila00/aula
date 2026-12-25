@@ -6,7 +6,7 @@ use std::io;
 use aula_cloud_contract::{
     BranchPath, BranchProps, BranchRow, BranchVideo, BranchVideoPath, BranchesProps, BuildState,
     Check, CommitBuild, CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom,
-    DiffFromKind, ProjectPath, Squashed, TopBarDraft, TopBarLevel, VideoDiffProps,
+    DiffFromKind, ListedBuild, ProjectPath, Squashed, TopBarDraft, TopBarLevel, VideoDiffProps,
 };
 use aula_git_server::{Commit, CommitId, DraftState, Version};
 use aula_inertia::{Reply, Request, redirect};
@@ -16,14 +16,17 @@ use super::changes::base_of;
 use super::history::history_href;
 use super::view::{
     Project, View, drafts_href, head as titled, info, iso_time, links_of, missing, project_href,
-    reading, relative_time, squashed_of, subject_and_body,
+    reading, relative_time, subject_and_body,
 };
+use crate::answer::Failure;
 use crate::builds::errors;
 use crate::comments::DraftSaid;
 use crate::projects::Address;
 use crate::records::{Build, current, name_of, newest};
+use crate::server::Server;
 
-/// The commits of the page of the commits of a branch, and those that **Show more** adds.
+/// The commits of the page of the commits of a branch, those that **Show more** adds, and the most commits of the page of
+/// a draft or of a version.
 const COMMITS: usize = 30;
 
 pub fn draft_href(address: &Address, branch: &str) -> String {
@@ -182,8 +185,15 @@ pub async fn draft_page(
     let of = DraftSaid { branch, commit: head, versions: &versions, said, before };
     let comments = server.draft_comments(&project, &of, None).await?;
     let (author, time) = by_of(reading(|| project.commit(head))?.as_ref(), &versions);
-    let squashed = reading(|| project.squashed(head, &versions))?;
     let version = versions.iter().find(|version| version.draft == branch);
+    // The commits of a published draft are in its version.
+    let squashed = match version {
+        Some(version) => version.squashed.clone(),
+        None => reading(|| project.squashed(head, &versions))?,
+    };
+    let (commits, mut newest_builds) =
+        view.squashed_commits(&project, &versions, &squashed).await?;
+    newest_builds.sort_by(|a, b| b.build.created_at.cmp(&a.build.created_at));
     let name = server.branch_name(id, branch).await?;
     Ok(BranchProps {
         head: titled(&[&name, &project.name]),
@@ -198,8 +208,9 @@ pub async fn draft_page(
         version: version.map(|version| version.number),
         check: server.check(&builds)?,
         retryable: retryable(&project, head, &builds),
-        builds: View::rows_of(&project, &builds, &versions),
-        commits: squashed.iter().map(squashed_of).collect(),
+        builds: newest_builds,
+        commits,
+        commit_count: squashed.len(),
         videos: videos.map(|video| BranchVideo { main: main(&video.video), video }).collect(),
         current: current_videos,
         changes,
@@ -271,11 +282,8 @@ pub async fn commits_page(
     let count = shown.saturating_add(COMMITS);
     let versions = project.versions()?;
     let log = reading(|| project.log(&path.branch, 0, usize::MAX))?;
-    let mut commits = Vec::new();
-    for commit in log.iter().take(count) {
-        let builds = server.builds_of(&project.id, commit.id.as_str()).await?;
-        commits.push(row_of(commit, &versions, server.check(&builds)?));
-    }
+    let first = log.get(..count).unwrap_or(&log);
+    let (commits, _) = with_builds(server, &project, &versions, first).await?;
     let name = server.branch_name(&project.id, &path.branch).await?;
     let title = match path.branch.as_str() {
         "main" => "Published versions".to_owned(),
@@ -291,6 +299,46 @@ pub async fn commits_page(
         commits,
         total: log.len(),
     })
+}
+
+/// The rows of `commits`, and the newest build of each one that has a build.
+async fn with_builds(
+    server: &Server,
+    project: &Project,
+    versions: &[Version],
+    commits: &[Commit],
+) -> Result<(Vec<CommitRow>, Vec<ListedBuild>), Failure> {
+    let (mut rows, mut newest_builds) = (Vec::new(), Vec::new());
+    for commit in commits {
+        let builds = server.builds_of(&project.id, commit.id.as_str()).await?;
+        let row = row_of(commit, versions, server.check(&builds)?);
+        newest_builds.extend(newest(&builds).map(|build| ListedBuild {
+            build: View::row_of(&project.address, &project.name, build, versions),
+            subject: row.subject.clone(),
+        }));
+        rows.push(row);
+    }
+    Ok((rows, newest_builds))
+}
+
+impl View {
+    /// The newest commits of `squashed`, newest first, and the newest build of each one. Nothing with code mode off:
+    /// the page does not show them.
+    pub async fn squashed_commits(
+        &self,
+        project: &Project,
+        versions: &[Version],
+        squashed: &[aula_git_server::Squashed],
+    ) -> Result<(Vec<CommitRow>, Vec<ListedBuild>), Failure> {
+        if !self.person.code_mode {
+            return Ok((Vec::new(), Vec::new()));
+        }
+        let first = squashed.iter().rev().take(COMMITS);
+        let commits = first.map(|squashed| project.commit(&squashed.commit));
+        let commits = reading(|| commits.collect::<io::Result<Vec<_>>>())?;
+        let commits: Vec<_> = commits.into_iter().flatten().collect();
+        with_builds(&self.server, project, versions, &commits).await
+    }
 }
 
 /// The checked person and the time of the head of a draft.

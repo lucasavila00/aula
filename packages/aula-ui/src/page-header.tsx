@@ -20,7 +20,7 @@ export function PageHeader({
 }) {
   const header = (
     <header className={`flex items-start justify-between gap-4 ${stacked === true ? "upto640:flex-col" : ""}`}>
-      <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex max-w-full min-w-0 flex-col gap-1">
         {/* The focus goes to the title of a new project (new-project-dialog.tsx). */}
         <h1
           tabIndex={-1}

@@ -450,7 +450,10 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(component, "Branch");
     let base = json!({ "kind": "version", "number": 1, "commit": main });
     assert_eq!((&props["base"], &props["author"]), (&base, &json!(ANA)));
-    assert_eq!(props["commits"], json!([{ "commit": second, "subject": "second" }]));
+    assert_eq!(
+        json!([props["commits"], props["commitCount"], props["builds"]]),
+        json!([[], 1, []])
+    );
     assert_eq!(props["videos"][0]["main"], "http://app.test/r/finance/bonds/");
     // The title card is in the times.
     assert_eq!(props["current"]["videos"][0]["seconds"], 11.5);
@@ -663,6 +666,20 @@ async fn a_project_with_a_version_and_a_draft() {
     let props = install.page(&build(&second)).await.1;
     let newest = json!({ "commit": third, "n": 1, "state": "passed", "subject": "third" });
     assert_eq!(props["newest"], newest);
+    // The commits and the builds of a draft and of a version.
+    let shown = |props: &Value| {
+        let of = |rows: &str, field: &str| -> Vec<_> {
+            props[rows].as_array().unwrap().iter().map(|row| row[field].clone()).collect()
+        };
+        json!([of("commits", "hash"), of("builds", "commit")])
+    };
+    let props = install.page("/projects/finance/drafts/ana/more-bonds").await.1;
+    assert_eq!(shown(&props), json!([[third, second], [third, second]]));
+    assert_eq!(props["commitCount"], 2);
+    let props = install.page("/projects/finance/drafts/ana/bonds").await.1;
+    assert_eq!(shown(&props), json!([[first], []]));
+    let props = install.page("/projects/finance/history/1").await.1;
+    assert_eq!(shown(&props), json!([[first], [main]]));
 
     // An archived project is gone.
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;
