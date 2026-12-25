@@ -2,8 +2,7 @@
 import type { VideoSentence } from "./generated/contract.ts";
 
 /** A second as m:ss. */
-export const clockOf = (seconds: number | null | undefined): string => {
-  if (seconds == null) return "";
+export const clockOf = (seconds: number): string => {
   const whole = Math.max(0, Math.floor(seconds));
   return `${String(Math.floor(whole / 60))}:${String(whole % 60).padStart(2, "0")}`;
 };

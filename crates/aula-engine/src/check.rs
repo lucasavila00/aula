@@ -1615,11 +1615,12 @@ fn item_kind(kind: ItemKind) -> contract::ItemKind {
     }
 }
 
-/// One item of a snapshot. It has no source line, no finding and no note.
+/// One item of a snapshot. It has no source line, no finding and no note. A snapshot is only of a check with no
+/// error, so each chapter is drawn: it has its length, and each of its items has its time.
 fn snapshot_item(item: &CheckedItem) -> contract::SnapshotItem {
     contract::SnapshotItem {
         kind: item_kind(item.kind),
-        seconds: item.seconds,
+        seconds: item.seconds.expect("the item of a drawn chapter has a time"),
         text: item.text.clone(),
         timing: item.timing.clone().filter(|timing| !timing.is_empty()),
     }
@@ -1637,7 +1638,7 @@ fn snapshot_chapter(
         heading: c.heading.clone(),
         fingerprint: chapter_fingerprint(extra),
         picture: chapter_picture(&extra.scene, &extra.files),
-        seconds: c.seconds,
+        seconds: c.seconds.expect("a drawn chapter has a length"),
         items: c.items.iter().map(snapshot_item).collect(),
     }
 }

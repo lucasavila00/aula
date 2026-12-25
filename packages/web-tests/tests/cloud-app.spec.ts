@@ -80,7 +80,7 @@ const videoComments: VideoProps = {
 };
 
 /** The time of that comment with the voice `voice`. */
-const timeWith = (voice: string): string => clockOf(COMMENTED?.starts[voice]);
+const timeWith = (voice: string): string => clockOf(COMMENTED?.starts[voice] ?? Number.NaN);
 
 test.beforeAll(async () => {
   test.setTimeout(120_000);
