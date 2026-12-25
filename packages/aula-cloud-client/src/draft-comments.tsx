@@ -3,10 +3,10 @@
 // of the draft has it below the video, with all the open comments on that published video. The server calls a comment on a draft, with its answers, a thread. The open comments
 // on a published video itself are in comments.tsx.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Button, Empty, LayerCard, Link } from "@cloudflare/kumo";
+import { Badge, Button, Empty, LayerCard } from "@cloudflare/kumo";
 import { ArrowBendUpLeftIcon, ArrowCounterClockwiseIcon, CheckIcon } from "@phosphor-icons/react";
 import { usePage } from "@inertiajs/react";
-import { Link as InertiaLink, useAction } from "aula-inertia/react";
+import { useAction } from "aula-inertia/react";
 import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
@@ -14,6 +14,7 @@ import { Watch } from "./changes.tsx";
 import { ClosedRow, CommentsHead, useClosedList } from "./closed-comments.tsx";
 import { useClosing } from "./comments.tsx";
 import type { BranchProps, DraftComment, Message, Thread, ThreadChange, VideoProps } from "./generated/contract.ts";
+import { CommitRef } from "./git-parts.tsx";
 import { BELOW, ITEM, MessageAction, MessageText } from "./message.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { plural } from "./page-texts.ts";
@@ -124,20 +125,7 @@ function Did({
   if (platform !== "mcp" || !codeMode) return "closed it";
   return (
     <>
-      closed it with the commit{" "}
-      <Link
-        variant="plain"
-        className="font-mono"
-        render={
-          <InertiaLink
-            capabilities={capabilities}
-            to="/projects/{address}/commit/{commit}"
-            params={{ address, commit }}
-          />
-        }
-      >
-        {commit.slice(0, 7)}
-      </Link>
+      closed it with the commit <CommitRef capabilities={capabilities} address={address} commit={commit} />
     </>
   );
 }

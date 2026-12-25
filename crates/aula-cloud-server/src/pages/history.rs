@@ -10,7 +10,7 @@ use aula_inertia::{Reply, Request};
 use super::WebApp;
 use super::changes::base_of;
 use super::drafts::retryable;
-use super::view::{View, info, missing, path_of, project_href, version_of};
+use super::view::{View, head, info, missing, path_of, project_href, version_of};
 use crate::projects::Address;
 use crate::records::{current, name_of};
 
@@ -60,8 +60,8 @@ pub async fn history(
             Some("The first version.".to_owned())
         } else {
             let base = base_of(&project, &versions, &version.commit)?;
-            let head = app.server.said(&project.id, version.source.as_str()).await?;
-            let changes = app.server.changes(&project, &base, head.as_ref(), commit, |_| None);
+            let said = app.server.said(&project.id, version.source.as_str()).await?;
+            let changes = app.server.changes(&project, &base, said.as_ref(), commit, |_| None);
             changes.await?.map(|changes| changes.line)
         };
         let draft_name = name_of(&names, &version.draft);
@@ -69,6 +69,7 @@ pub async fn history(
     }
     Ok(HistoryProps {
         bar: view.bar_of_project(&project),
+        head: head(&["History", &project.name]),
         project: view.head_of(&project).await?,
         versions: rows,
     })
@@ -92,10 +93,11 @@ pub async fn version(
     let videos = videos.map(|(passed, said)| app.server.tab_videos(&project.address, passed, said));
     let href = |video: &str| Some(video_href(&project.address, version, video));
     let base = base_of(&project, &versions, &version.commit)?;
-    let head = app.server.said(&project.id, version.source.as_str()).await?;
-    let changes = app.server.changes(&project, &base, head.as_ref(), commit, href).await?;
+    let said = app.server.said(&project.id, version.source.as_str()).await?;
+    let changes = app.server.changes(&project, &base, said.as_ref(), commit, href).await?;
     Ok(VersionProps {
         bar: view.bar_in_project(&project, history_href(&project.address)),
+        head: head(&[&format!("Version {}", version.number), &project.name]),
         check: app.server.check(&builds)?,
         retryable: retryable(&project, &version.commit, &builds),
         version: version_of(version),
@@ -122,14 +124,15 @@ pub async fn video(
     let commit = version.commit.as_str();
     let href = |video: &str| Some(video_href(&project.address, version, video));
     let base = base_of(&project, &versions, &version.commit)?;
-    let head = app.server.said(&project.id, version.source.as_str()).await?;
-    let changes = app.server.changes(&project, &base, head.as_ref(), commit, href).await?;
+    let said = app.server.said(&project.id, version.source.as_str()).await?;
+    let changes = app.server.changes(&project, &base, said.as_ref(), commit, href).await?;
     let changes = changes.ok_or_else(|| missing("the changes show when the build passes"))?;
     let video = changes.videos.iter().find(|video| video.id == path.video).cloned();
     let video =
         video.ok_or_else(|| missing(format!("this version has no video {}", path.video)))?;
     Ok(VideoDiffProps {
         bar: view.bar_in_project(&project, project_href(&project.address)),
+        head: head(&[&format!("Changes of {}", video.title), &project.name]),
         video,
         changes,
         from: DiffFrom {

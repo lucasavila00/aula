@@ -576,7 +576,9 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     // The log has the lines from before the stop, then why it ended.
     let lines = install.server.files.log(&id, 0).unwrap().0;
     let texts: Vec<_> = lines.iter().filter_map(|line| line.text.as_deref()).collect();
-    assert_eq!(texts[..2], ["the build has a place to run", &format!("commit {commit}")]);
+    // Before these two, it can say that it waits for the slot that the test had.
+    let start = ["the build has a place to run", &format!("commit {commit} One")];
+    assert!(texts.windows(2).any(|two| two == start), "{texts:?}");
     assert!(texts.iter().any(|text| text.contains("phonon/debora")), "{texts:?}");
     let last = lines.last().unwrap();
     assert_eq!(last.level, Some(aula_cloud_contract::LogLevel::Error));
@@ -661,7 +663,8 @@ async fn a_signed_in_person_reads_the_log_of_a_build_while_it_runs() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
     // It prints, and works for some seconds.
-    let code = r#"console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");
+    let code = r#"console.log("  12:3 warning[layout-tiny]: tiny text\n  14:1 error[layout-frame]: out of the frame");
+console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");
 const end = Date.now() + 4000;
 while (Date.now() < end);"#;
     install.fakes.files.insert("index.ts".to_owned(), support::video(code));
@@ -681,6 +684,12 @@ while (Date.now() < end);"#;
         let lines = log["lines"].as_array().unwrap();
         if let Some(line) = lines.iter().find(|line| line["text"] == script) {
             assert_eq!((&line["step"], &line["level"]), (&json!("aula build"), &json!(null)));
+            let level = |text: &str| {
+                let line = lines.iter().find(|line| line["text"] == text);
+                line.unwrap_or_else(|| panic!("no {text}: {lines:?}"))["level"].clone()
+            };
+            assert_eq!(level("  12:3 warning[layout-tiny]: tiny text"), "warning");
+            assert_eq!(level("  14:1 error[layout-frame]: out of the frame"), "error");
             break (log["next"].as_u64().unwrap(), lines.len());
         }
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
@@ -921,7 +930,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     };
     let not_built = |props: &Value| {
         let check = props.get("check").unwrap_or(&props["commit"]["check"]);
-        assert_eq!((check, &props["retryable"]), (&json!({ "state": "none" }), &json!(true)));
+        assert_eq!((check, &props["retryable"]), (&json!(null), &json!(true)));
     };
 
     // Git has the push of Bruno, and what follows it fails: no row is there.
@@ -950,8 +959,13 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert_eq!(statuses, [StatusCode::SEE_OTHER, StatusCode::CONFLICT]);
     let shown = if one.0 == StatusCode::SEE_OTHER { one.1 } else { two.1 };
     assert_eq!(shown, json!(DRAFT));
-    assert_eq!(install.props(DRAFT).await["check"]["state"], "building");
-    assert_eq!(install.props(&of_commit).await["commit"]["check"]["state"], "building");
+    let running = |check: &Value| {
+        let state = check["state"].as_str().unwrap();
+        assert!(matches!(state, "accepted" | "queued"), "{state}");
+        assert_eq!((&check["commit"], &check["n"]), (&json!(commit), &json!(1)));
+    };
+    running(&install.props(DRAFT).await["check"]);
+    running(&install.props(&of_commit).await["commit"]["check"]);
     drop(slot);
     assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Passed");
     install.pushed("bruno", &commit).await.unwrap();

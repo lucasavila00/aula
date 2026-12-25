@@ -6,12 +6,16 @@ use aula_cloud_contract::{
     BUILD_LOG, BuildDetail, BuildPath, BuildProps, BuildsProps, ProjectBuildsProps, ProjectPath,
     RAW_BUILD_LOG,
 };
+use aula_git_server::CommitId;
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
 use super::WebApp;
 use super::drafts::whole;
-use super::view::{Project, View, info, links_of, missing, project_href, relative_time};
+use super::view::{
+    Project, View, head, info, links_of, missing, project_href, reading, relative_time,
+    subject_and_body,
+};
 use crate::builds::warnings as warnings_page;
 use crate::records::{Build, BuildId, newest};
 
@@ -41,7 +45,7 @@ pub async fn builds(
         let versions = versions.get(&project.id).map_or(&[][..], Vec::as_slice);
         list.push(View::row_of(&project.address, &project.name, build, versions));
     }
-    Ok(BuildsProps { bar: view.bar_of_home(), builds: list })
+    Ok(BuildsProps { bar: view.bar_of_home(), head: head(&["Builds"]), builds: list })
 }
 
 /// The builds of one project.
@@ -56,6 +60,7 @@ pub async fn project_builds(
     let builds = view.server.builds(Some(&project.id)).await?;
     Ok(ProjectBuildsProps {
         bar: view.bar_of_project(&project),
+        head: head(&["Builds", &project.name]),
         project: view.head_of(&project).await?,
         builds: View::rows_of(&project, &builds, &project.versions()?),
     })
@@ -100,15 +105,27 @@ pub async fn build_page(
     let warnings = result.as_ref().map_or(&[][..], |result| &result.warnings);
     let warnings = warnings_page(warnings, None, None, cursor, WARNINGS_OF_PAGE)
         .map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
+    let not_found = || missing("not found");
+    let id = CommitId::parse(commit).ok_or_else(not_found)?;
+    let of = reading(|| project.commit(&id))?.ok_or_else(not_found)?;
+    let row = View::row_of(&project.address, &project.name, &build, &versions);
+    let name = server.branch_name(&project.id, &build.branch).await?;
+    let title = match row.version {
+        Some(version) => format!("Build of version {version}"),
+        None => format!("Build of {name}"),
+    };
     let videos = passed.iter().flat_map(|passed| &passed.site.videos);
     Ok(BuildProps {
         bar: view.bar_in_project(&project, project_href(&project.address)),
-        name: server.branch_name(&project.id, &build.branch).await?,
+        head: head(&[&title, &project.name]),
+        name,
+        subject: subject_and_body(&of.message).0,
+        attempts: View::rows_of(&project, &all, &versions),
         info: passed.as_ref().map(|passed| info(&passed.site)),
         warnings,
         retryable: !project.archived && newest(&all).is_none_or(|build| !build.is_active()),
         build: BuildDetail {
-            build: View::row_of(&project.address, &project.name, &build, &versions),
+            build: row,
             ended_time: build.ended_at.as_deref().map(relative_time),
             errors: errors.map(ToOwned::to_owned),
             log: BUILD_LOG.href(path),

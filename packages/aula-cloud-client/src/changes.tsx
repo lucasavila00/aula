@@ -11,6 +11,7 @@ import type { Base, ChapterChange, Changes, ParagraphChange, VideoChange } from 
 import { clockOf } from "./clock.ts";
 import { plural, videoRowLine } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
+import { CommitRef } from "./git-parts.tsx";
 import { pageLink } from "./links.ts";
 
 const STATE: { readonly [State in VideoChange["state"]]: string } = {
@@ -367,11 +368,13 @@ export function VideoChapterChanges({
  * line while there are no changes to show. */
 export function VideoChanges({
   capabilities,
+  address,
   changes,
   codeMode,
   base,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
+  address: string;
   changes: Changes | null | undefined;
   codeMode: boolean;
   base: Base;
@@ -390,7 +393,7 @@ export function VideoChanges({
         <Text variant="heading">
           {codeMode && base.kind === "version" ? (
             <>
-              Changes from <code>{short(base.commit)}</code>
+              Changes from <CommitRef capabilities={capabilities} address={address} commit={base.commit} />
             </>
           ) : (
             changesHeading(base)

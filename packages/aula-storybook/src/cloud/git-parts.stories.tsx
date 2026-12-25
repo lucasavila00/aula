@@ -1,0 +1,57 @@
+// The state of a build, a commit and a branch, as each page of aula-cloud shows them. The toolbar gives the dark mode.
+import type { Meta, StoryObj } from "@storybook/react-vite";
+
+import { BranchRef, BuildState, CommitRef } from "../../../aula-cloud-client/src/git-parts.tsx";
+
+import { storyCapabilities } from "./inertia.tsx";
+
+const COMMIT = "8831a6c31cf7ff78b813adb7561f248be40a067c";
+const PART = { capabilities: storyCapabilities, address: "demo-videos" };
+const STATES = ["accepted", "queued", "running", "passed", "failed", "stopped", "refused"] as const;
+
+const meta = {
+  title: "Cloud/Git parts",
+  parameters: { layout: "fullscreen" },
+  decorators: [
+    (Story) => (
+      <div className="min-h-dvh bg-page-canvas p-6 font-app text-[14px] leading-5 text-kumo-default">
+        <Story />
+      </div>
+    ),
+  ],
+} satisfies Meta;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/** Each state: with its word, and only its icon. The last ones are a build with warnings, and a commit with no build. */
+export const States: Story = {
+  render: () => (
+    <ul className="m-0 flex list-none flex-col gap-3 p-0">
+      {[
+        ...STATES.map((state) => ({ commit: COMMIT, n: 1, state, warningCount: 0 })),
+        { commit: COMMIT, n: 1, state: "passed" as const, warningCount: 378 },
+        null,
+      ].map((build, at) => (
+        <li key={at} className="flex items-center gap-6">
+          <BuildState {...PART} build={build} link word="label" />
+          <BuildState {...PART} build={build} link />
+        </li>
+      ))}
+    </ul>
+  ),
+};
+
+/** A commit, and the branches of a draft, of `main`, and of a long name. */
+export const CommitAndBranch: Story = {
+  render: () => (
+    <div className="flex flex-col items-start gap-3">
+      <CommitRef {...PART} commit={COMMIT} />
+      <CommitRef {...PART} commit={COMMIT} link={false} />
+      <BranchRef {...PART} branch="feature/add-docs" />
+      <BranchRef {...PART} branch="main" />
+      <BranchRef {...PART} branch="feature/add-a-very-long-branch-name-that-describes-the-whole-change" />
+    </div>
+  ),
+};
