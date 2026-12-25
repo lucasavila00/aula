@@ -501,7 +501,7 @@
     {
       "severity": "error",
       "code": "thumbnail-invalid",
-      "message": "video bad-lexicon, thumbnail: the thumbnail does not give a mobject: its module gives no AulaThumbnail, or its function no mobject",
+      "message": "the thumbnail does not give a mobject: its module gives no AulaThumbnail, or its function no mobject",
       "location": {
         "file": "bad-lexicon/thumbnail.ts",
         "line": 4,

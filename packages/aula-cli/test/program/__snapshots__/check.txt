@@ -87,7 +87,7 @@ bad-lexicon/index.ts
   4:16 error[lexicon-key]: lexicon: the key "two words" is not one word
        fix: write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`
 bad-lexicon/thumbnail.ts
-  4:16 error[thumbnail-invalid]: video bad-lexicon, thumbnail: the thumbnail does not give a mobject: its module gives no AulaThumbnail, or its function no mobject
+  4:16 error[thumbnail-invalid]: the thumbnail does not give a mobject: its module gives no AulaThumbnail, or its function no mobject
        fix: write `export default AulaThumbnail((theme) => ...)` and give one mobject: m.VGroup(a, b) for more
 bad-lexicon: 2 errors, 0 warnings, 0 open moves, 0 notes
 open: 0 errors, 0 warnings, 1 open moves, 0 notes

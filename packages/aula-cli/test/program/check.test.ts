@@ -148,6 +148,7 @@ test(
     expect({ result, error: errors[0] }).toMatchInlineSnapshot(`
       {
         "error": {
+          "chapterNumber": null,
           "file": "local-kit/side.ts",
           "line": 1,
           "message": "Type 'string' is not assignable to type 'number'.",
