@@ -1,22 +1,40 @@
-//! The times of the steps of a build.
+//! The steps of a build: their times and their log.
 
 use std::time::{Duration, Instant};
 
 use tokio::sync::watch;
 
+use crate::log::Log;
 use crate::stored::StepTime;
 
-/// Measures the steps of a build.
-#[derive(Default)]
+/// Each step of a build that passes, in order.
+pub const ORDER: [&str; 8] = [
+    QUEUE,
+    "git checkout",
+    "npm ci",
+    "aula program",
+    "aula build",
+    "store",
+    "narration",
+    "aula mix",
+];
+/// The step before the slot of the build.
+pub const QUEUE: &str = "queue";
+
+/// Measures the steps of a build, and writes its log.
 pub struct Steps {
+    pub log: Log,
+    /// Whether the log has the error of the build already: the aula program printed it.
+    pub printed: bool,
     now: Option<(&'static str, Instant)>,
-    times: Vec<StepTime>,
+    pub times: Vec<StepTime>,
     shown: Option<watch::Sender<&'static str>>,
 }
 
 impl Steps {
-    pub fn start(step: &'static str) -> Self {
-        Self { now: Some((step, Instant::now())), ..Self::default() }
+    /// The steps of a build that continues `log`.
+    pub fn new(log: Log) -> Self {
+        Self { log, printed: false, now: None, times: Vec::new(), shown: None }
     }
 
     /// Gives each next step to `shown`.
@@ -37,7 +55,8 @@ impl Steps {
     }
 
     /// Shows `step`. Its time comes with `add`.
-    pub fn say(&self, step: &'static str) {
+    pub fn say(&mut self, step: &'static str) {
+        self.log.step(step);
         if let Some(shown) = &self.shown {
             shown.send_replace(step);
         }
@@ -55,11 +74,6 @@ impl Steps {
         let steps = steps.iter();
         self.times
             .extend(steps.map(|time| step_time(time.step.name(), Duration::from_millis(time.ms))));
-    }
-
-    pub fn end(mut self) -> Vec<StepTime> {
-        self.close();
-        self.times
     }
 }
 

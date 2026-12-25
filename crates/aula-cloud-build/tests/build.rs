@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use aula_cloud_build::{Failure, State, Step, client, download, mix, narrate};
+use aula_cloud_build::{Event, Failure, State, Step, client, download, mix, narrate};
 use serde_json::json;
 use support::{Server, Shared, assets, by_hand, serve, tarball, version, video, write};
 use tempfile::TempDir;
@@ -43,12 +43,37 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     server.release(&version(), &fs::read(support::aula()).unwrap(), false);
     let commit = server.commit(|_| ());
     // Two builds at the same time get the program.
-    let (one, two) = tokio::join!(server.build(&commit, "one"), server.build(&commit, "two"));
+    let mut said = Vec::new();
+    let one = server.build_with(&commit, "one", |event| match event {
+        Event::Started(step) => said.push(format!("-- {}", step.name())),
+        Event::Line(line) => said.push(line.to_owned()),
+    });
+    let (one, two) = tokio::join!(one, server.build(&commit, "two"));
     assert!(two.result.is_ok(), "{two:?}");
     let steps: Vec<Step> = one.steps.iter().map(|time| time.step).collect();
     let expected =
         [Step::GitCheckout, Step::NpmCi, Step::AulaProgram, Step::AulaCheck, Step::AulaBuild];
     assert_eq!(steps, expected);
+    let version = version();
+    let expected = [
+        "-- git checkout",
+        &format!("commit {}", commit.1),
+        "-- npm ci",
+        "package-lock.json has 1 packages to install",
+        "installed 1/1 node_modules/@beff/aula-cli",
+        "-- aula program",
+        &format!("aula {version}: the program comes from its release"),
+        "the program has its SHA-256",
+        "-- aula build",
+        "$ aula build",
+        "loading the repository",
+        "checking 1/1 one",
+        "checked 1/1 one",
+        "one: 0 errors, 0 warnings, 0 open moves, 0 notes",
+        "making the site",
+    ];
+    assert_eq!(said[..said.len() - 1], expected);
+    assert!(said.last().unwrap().contains(": 1 videos, "), "{said:?}");
     let mut site = one.result.unwrap();
     assert_eq!(fs::read_dir(&server.install.programs).unwrap().count(), 1);
 
@@ -63,7 +88,11 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let speech = site.speech().unwrap();
     assert_eq!(speech.len(), 6);
     server.shared.requests.lock().unwrap().clear();
-    let report = narrate(&server.install, &site, &speech, &server.install.app).await;
+    let mut said = Vec::new();
+    let mut say = |line: &str| said.push(line.to_owned());
+    let report = narrate(&server.install, &site, &speech, &server.install.app, &mut say).await;
+    assert_eq!((said.len(), &*said[0]), (8, "$ aula narrate"));
+    assert_eq!(said[6..], ["narrated 6/6 sentences", "aula narrate: 6 sentences"]);
     let audio = report.result.unwrap();
     for one in &speech {
         assert!(fs::metadata(audio.join(&one.hash)).unwrap().len() > 1000);
@@ -77,7 +106,12 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     // The final sounds and the scenes of a title card and a chapter by each of the two voices, the times of each voice,
     // the texts of the slides of the chapter, and the thumbnail.
     server.shared.requests.lock().unwrap().clear();
-    let mixed = mix(&server.install, &site, move |name| fs::File::open(audio.join(name))).await;
+    let mut said = Vec::new();
+    let mut say = |line: &str| said.push(line.to_owned());
+    let stored = move |name: &str| fs::File::open(audio.join(name));
+    let mixed = mix(&server.install, &site, stored, &mut say).await;
+    assert_eq!((said.len(), &*said[0]), (6, "$ aula mix"));
+    assert_eq!(said[4..], ["mixed 4/4 chapters", "aula mix: 12 files"]);
     let step = mixed.steps[0].step;
     let mixed = mixed.result.unwrap();
     let video = &mixed.videos["one"];
@@ -274,7 +308,48 @@ async fn a_build_over_a_limit_ends() {
         let start = Instant::now();
         let errors = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();
         let expected = format!("aula build failed:\n{expected}");
-        assert_eq!(errors, Failure { state: State::Failed, errors: expected });
+        assert_eq!(errors, Failure { state: State::Failed, errors: expected, printed: false });
         assert!(start.elapsed() < Duration::from_secs(30));
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_line_comes_while_the_code_runs() {
+    let mut server = Server::start().await;
+    server.keep_program();
+    // It prints, and runs until the limit.
+    server.files.insert("index.ts".into(), video("console.log(\"before\"); for (;;);"));
+    server.install.limits.time = Duration::from_secs(6);
+    let mut before = None;
+    let commit = server.commit(|_| ());
+    let built = server.build_with(&commit, "work", |event| {
+        if event == Event::Line("before") {
+            before = Some(Instant::now());
+        }
+    });
+    built.await.result.unwrap_err();
+    assert!(before.unwrap().elapsed() > Duration::from_secs(1));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_that_prints_much_goes_on() {
+    let mut server = Server::start().await;
+    server.keep_program();
+    // 100 MB on one line, then many lines, on the two outputs.
+    let code = "const big = \"a\".repeat(1e6);
+for (const say of [console.log, console.error]) {
+  for (let i = 0; i < 50; i++) say(big);
+  for (let i = 0; i < 20000; i++) say(String(i));
+}";
+    server.files.insert("index.ts".into(), video(code));
+    let (mut lines, mut longest) = (0, 0);
+    let commit = server.commit(|_| ());
+    let built = server.build_with(&commit, "work", |event| {
+        if let Event::Line(line) = event {
+            (lines, longest) = (lines + 1, longest.max(line.len()));
+        }
+    });
+    let built = built.await.result;
+    assert!(built.is_ok(), "{built:?}");
+    assert!(lines > 40_000 && longest < 4100, "{lines} {longest}");
 }

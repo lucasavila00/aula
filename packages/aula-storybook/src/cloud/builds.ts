@@ -1,13 +1,13 @@
 // The builds of the project "Explainer videos" of the happy path (`happy-path/team.ts`), from 12 December to "now": each
 // story of the build pages shows them, so a build of a list has the same name, state, time and error on its own page.
 //
-// `recorded/` has the steps, the errors and the warnings of real runs of the build runner (`crates/aula-cloud-build`) with
-// aula 0.53.1 and a repository of these ten videos. The commits that fail have a real mistake. The texts of the
-// server itself (a stopped, a late and a refused build) are those of `crates/aula-cloud-server/src/builds.rs`. The runner does not
-// measure the step `wait`: its times come from the times of the other builds.
+// `recorded/` has the log, the errors and the warnings of real runs of the build runner (`crates/aula-cloud-build`) with
+// a repository of these ten videos. The commits that fail have a real mistake. The texts of the server itself (the queue,
+// the store, and a stopped, a late and a refused build) are those of `crates/aula-cloud-server/src/`.
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import type {
   BranchProps,
+  BuildLog,
   BuildProps,
   BuildRow,
   BuildsProps,
@@ -16,6 +16,7 @@ import type {
   Check,
   CommitProps,
   Info,
+  LogLine,
   ProjectBuildsProps,
   TabVideos,
   VersionProps,
@@ -45,10 +46,19 @@ import passed from "./recorded/passed.json" with { type: "json" };
 import passedFirst from "./recorded/passed-first.json" with { type: "json" };
 import passedFolders from "./recorded/passed-folders.json" with { type: "json" };
 import passedSentence from "./recorded/passed-sentence.json" with { type: "json" };
+import passedVoice from "./recorded/passed-voice.json" with { type: "json" };
 
+interface RecordedLine extends Pick<LogLine, "step"> {
+  readonly ms: number;
+  readonly text?: string | null | undefined;
+  readonly error?: boolean | null | undefined;
+}
 /** What a real run gave. */
 interface Recorded {
-  readonly steps: BuildProps["build"]["steps"];
+  /** Its time in milliseconds. */
+  readonly ms: number;
+  /** The log, with the time of each line from the start. A line with no text is the start of its step. */
+  readonly lines: readonly RecordedLine[];
   readonly errors: string | null | undefined;
   readonly warnings: readonly Warning[];
 }
@@ -56,9 +66,8 @@ interface Recorded {
 interface Run {
   readonly state: BuildRow["state"];
   readonly at: string;
+  /** A build that runs has the lines until now. */
   readonly recorded?: Recorded | null | undefined;
-  /** The step that runs, or the one that failed. */
-  readonly step?: string | null | undefined;
 }
 interface StoryCommit {
   readonly hash: string;
@@ -81,18 +90,33 @@ interface StoryDraft {
 }
 
 const pass = (at: string, recorded: Recorded): Run => ({ state: "passed", at, recorded });
-const fail = (at: string, recorded: Recorded, step: string): Run => ({ state: "failed", at, recorded, step });
-/** The server ends a build that it cannot finish with these texts. */
-const ended = (errors: string, steps: Recorded["steps"]): Recorded => ({ steps, errors, warnings: [] });
+const fail = (at: string, recorded: Recorded): Run => ({ state: "failed", at, recorded });
+/** A build that the server ended after `ms` with `errors`: it has the first lines of `from`. */
+const ended = (errors: string, from: readonly RecordedLine[], ms: number): Recorded => {
+  const lines = from.filter((line) => line.ms < ms);
+  const step = lines.at(-1)?.step ?? "queue";
+  return {
+    ms,
+    lines: [...lines, ...errors.split("\n").map((text) => ({ ms, step, text, error: true }))],
+    errors,
+    warnings: [],
+  };
+};
 const SERVER_STOPPED = ended(
   "the build stopped before it ended: the server stopped (for example in a deploy). Retry the build.",
-  [],
+  passedSentence.lines,
+  9000,
 );
 /** A scene that never ends: the server gives a run of the program 15 minutes. */
-const TOO_LONG = ended("aula build failed:\nthe run took more than its 900s", [
-  ...passed.steps.filter(({ step }) => ["git checkout", "npm ci", "aula program"].includes(step)),
-  { step: "aula build", ms: 900_000 },
-]);
+const TOO_LONG = ended(
+  "aula build failed:\nthe run took more than its 900s",
+  passed.lines.slice(
+    0,
+    passed.lines.findIndex(({ text }) => text?.startsWith("checked 8/") === true),
+  ),
+  912_000,
+);
+const QUEUE = { ms: 0, step: "queue" };
 
 /** A chapter that shows a picture and says a sentence. */
 const chapterFile = (id: string, heading: string, picture: string, sentence: string, move: string): string =>
@@ -170,7 +194,7 @@ import { paragraph } from "@beff/aula-method";
 `,
         [MORTGAGE]: mortgageFile("      s.play(m.FadeInn(mortgage().scale(0.7)));"),
       },
-      runs: [fail("2026-12-12T09:36:10Z", failedTypes, "aula build")],
+      runs: [fail("2026-12-12T09:36:10Z", failedTypes)],
     },
     {
       hash: "3fe1b87586ebeb1fa78950f2d0006b309c195f22",
@@ -243,8 +267,8 @@ const bondPrice: StoryDraft = {
         ),
       },
       runs: [
-        fail("2026-12-21T13:02:14Z", failedNarration, "narration"),
-        { state: "stopped", at: "2026-12-21T13:20:41Z", recorded: SERVER_STOPPED, step: "aula build" },
+        fail("2026-12-21T13:02:14Z", failedNarration),
+        { state: "stopped", at: "2026-12-21T13:20:41Z", recorded: SERVER_STOPPED },
         pass("2026-12-21T13:41:05Z", passedSentence),
       ],
     },
@@ -268,7 +292,7 @@ const rateLabel: StoryDraft = {
       subject: "Put the central bank below its rate",
       time: "2026-12-21T17:15:00Z",
       files: { [RATE]: rateFile("      s.play(m.FadeIn(centralBank().scale(0.7).nextTo(rate, m.DOWN)));") },
-      runs: [fail("2026-12-21T17:15:06Z", failedType, "aula build")],
+      runs: [fail("2026-12-21T17:15:06Z", failedType)],
     },
     {
       hash: "e7e4d7cda04ef5092e226a94d918796e7f2d65da",
@@ -280,7 +304,7 @@ const rateLabel: StoryDraft = {
       hash: "2a1d4718f8f6ba38512727a00e7d36cb363a17fb",
       subject: "Count up to the rate",
       time: "2026-12-21T17:28:00Z",
-      runs: [fail("2026-12-21T17:28:10Z", TOO_LONG, "aula build")],
+      runs: [fail("2026-12-21T17:28:10Z", TOO_LONG)],
     },
     {
       hash: "4ec6a5ef111b066b37ce925427cf9b34e1bd1b60",
@@ -301,7 +325,8 @@ const rateLabel: StoryDraft = {
           at: "2026-12-21T17:52:07Z",
           recorded: ended(
             `Build limit reached: 5 builds in one hour (buildsPerPersonPerHour) for ${DIEGO}.\nThe commit a0a38b7 was not built. After 18:04, push a new commit to build it:\ngit commit --allow-empty -m "Build again" && git push`,
-            [],
+            [QUEUE],
+            6,
           ),
         },
       ],
@@ -324,7 +349,7 @@ const newAula: StoryDraft = {
       subject: "Update aula",
       time: "2026-12-22T12:31:00Z",
       files: { [PACKAGE]: packageFile("0.53.1") },
-      runs: [fail("2026-12-22T12:31:05Z", failedPackages, "npm ci")],
+      runs: [fail("2026-12-22T12:31:05Z", failedPackages)],
     },
     {
       hash: "655d60f157fd842ef7ecf42bd7dd7eedd39a9ce6",
@@ -349,19 +374,33 @@ const pictures: StoryDraft = {
           `${FADE}\n      const interest = m.MathTex("\\\\frac{interest}{payment");\n      s.play(m.FadeIn(interest));`,
         ),
       },
-      runs: [fail("2026-12-22T14:20:16Z", failedScenes, "aula build")],
+      runs: [fail("2026-12-22T14:20:16Z", failedScenes)],
     },
     {
       hash: "195e04067cfd2e2a9c09a31c633249a1ad5d57ad",
       subject: "Close the formula of the interest",
-      time: "2026-12-22T16:59:30Z",
+      time: "2026-12-22T16:59:50Z",
       files: {
         [BANKS]: banksFile(`${FADE_BANKS}\n      s.wait(1);`),
         [MORTGAGE]: mortgageFile(
           `${FADE}\n      const interest = m.MathTex("\\\\frac{interest}{payment}");\n      s.play(m.FadeIn(interest));`,
         ),
       },
-      runs: [{ state: "queued", at: "2026-12-22T16:59:41Z" }],
+      runs: [
+        {
+          state: "queued",
+          at: "2026-12-22T16:59:52Z",
+          recorded: {
+            ms: 0,
+            lines: [
+              QUEUE,
+              { ...QUEUE, text: "the build waits: 2 other builds run now, which is the most (buildsAtOnce)" },
+            ],
+            errors: null,
+            warnings: [],
+          },
+        },
+      ],
     },
   ],
 };
@@ -378,9 +417,9 @@ const fullName: StoryDraft = {
     },
     {
       hash: "b6f52685ba241e2185d831f48f665e3643ce5322",
-      subject: "Say it in each chapter",
+      subject: "Read each video with a new voice",
       time: "2026-12-22T16:58:00Z",
-      runs: [{ state: "running", at: "2026-12-22T16:58:12Z", step: "narration" }],
+      runs: [{ state: "running", at: "2026-12-22T16:58:12Z", recorded: passedVoice }],
     },
   ],
 };
@@ -392,8 +431,8 @@ const darkPages: StoryDraft = {
     {
       hash: "ea7bfa5a0e83802e575432046a9032ede5286019",
       subject: "Make the three statements dark",
-      time: "2026-12-22T16:59:00Z",
-      runs: [{ state: "running", at: "2026-12-22T16:59:20Z", step: "aula build" }],
+      time: "2026-12-22T16:59:40Z",
+      runs: [{ state: "running", at: "2026-12-22T16:59:47Z", recorded: passedVoice }],
     },
   ],
 };
@@ -448,13 +487,16 @@ const ago = (time: string): string => {
 };
 const later = (time: string, ms: number): string => new window.Date(window.Date.parse(time) + ms).toISOString();
 
-/** The step of a build that waits, or of one that has a step. */
-const stepOf = ({ state, step }: Run): string | null | undefined =>
-  state === "accepted" ? "Not started" : state === "queued" ? "In the queue" : step;
 const isActive = ({ state }: Pick<Run, "state">): boolean => ["accepted", "queued", "running"].includes(state);
-/** The steps of a build that ended: the server adds the step `wait`. A free slot starts a build at once. */
-const stepsOf = ({ recorded }: Run): Recorded["steps"] =>
-  recorded == null || recorded.steps.length === 0 ? [] : [{ step: "wait", ms: 9 }, ...recorded.steps];
+/** The log of a build: all of it, or until now. */
+const linesOf = (run: Run): readonly RecordedLine[] => {
+  const lines = run.recorded?.lines ?? [];
+  const now = window.Date.parse(NOW) - window.Date.parse(run.at);
+  return isActive(run) ? lines.filter(({ ms }) => ms <= now) : lines;
+};
+/** The step of a build that waits, or the last step that started. */
+const stepOf = (run: Run): string | null | undefined =>
+  run.state === "accepted" ? "Not started" : run.state === "queued" ? "In the queue" : linesOf(run).at(-1)?.step;
 
 const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): BuildRow => ({
   id: `${ADDRESS}@${commit.hash}/${String(n)}`,
@@ -470,12 +512,7 @@ const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): Bui
   warningCount: run.recorded?.warnings.length ?? 0,
   createdAt: run.at,
   queuedAt: run.state === "accepted" || run.state === "refused" ? null : run.at,
-  endedAt: isActive(run)
-    ? null
-    : later(
-        run.at,
-        stepsOf(run).reduce((sum, { ms }) => sum + ms, 0),
-      ),
+  endedAt: isActive(run) ? null : later(run.at, run.recorded?.ms ?? 0),
   time: ago(run.at),
   version: null,
   draft: null,
@@ -631,7 +668,8 @@ const attemptPage = ({ draft, commit }: Place, n: number): BuildProps => {
       endedTime: row.endedAt == null ? null : ago(row.endedAt),
       errors: run.recorded?.errors,
       videos: isPassed ? linksAt(commit.hash) : [],
-      steps: stepsOf(run),
+      log: `/projects/${ADDRESS}/builds/${commit.hash}/${String(n)}/log`,
+      rawLog: `/projects/${ADDRESS}/builds/${commit.hash}/${String(n)}/log.txt`,
     },
     warnings: {
       items: warnings.slice(0, PAGE),
@@ -735,11 +773,42 @@ const accepted: Place = {
 /** The same build two seconds after its start. */
 const atStart: Place = {
   draft: darkPages,
-  commit: { ...inCheck.commit, runs: [{ state: "running", at: "2026-12-22T16:59:58Z", step: "npm ci" }] },
+  commit: { ...inCheck.commit, runs: [{ state: "running", at: "2026-12-22T16:59:58Z", recorded: passedVoice }] },
 };
 const inNarration = place(fullName, 1);
 /** A push whose build the server lost. */
 const notBuilt = early(inNarration, 0);
+
+/** The log of a build of the commit `hash`, as the server gives it. */
+const logOf = (hash: string, run: Run): BuildLog => {
+  const start = window.Date.parse(run.at);
+  return {
+    steps: ["queue", "git checkout", "npm ci", "aula program", "aula build", "store", "narration", "aula mix"],
+    lines: linesOf(run).map(({ ms, step, text, error }) => ({
+      at: start + ms,
+      step,
+      // The recorded commit is that of another repository.
+      text: text === "commit" ? `commit ${hash}` : text,
+      error: error === true,
+    })),
+    next: 1,
+    until: isActive(run) ? window.Date.parse(NOW) : start + (run.recorded?.ms ?? 0),
+  };
+};
+const RUNS = [...DRAFTS.flatMap(({ commits }) => commits), accepted.commit, atStart.commit].flatMap(({ hash, runs }) =>
+  runs.map((run) => ({ hash, run })),
+);
+/** The fake `http` of the page of `build`: its log. */
+export const logHttp =
+  ({ createdAt }: BuildProps["build"]): typeof buildsHttp =>
+  async (input) => {
+    const found = RUNS.find(({ run }) => run.at === createdAt);
+    if (found == null) throw new Error(`no build started at ${createdAt}`);
+    const log = logOf(found.hash, found.run);
+    // The page asked for the lines after these ones.
+    const more = !new Request(input).url.endsWith("after=0");
+    return Response.json(more ? { ...log, lines: [] } : log);
+  };
 
 export const buildPassed = buildPage(passedLast);
 export const buildManyWarnings = buildPage(manyWarnings);

@@ -22,8 +22,8 @@ use crate::levels::Allowed;
 use crate::media::UNLISTED;
 use crate::pages::view::{Project, View, missing};
 use crate::pages::{
-    Visitor, WebApp, actions, activity, builds, code, drafts, history, people, playlist, projects,
-    still, video, watch,
+    Visitor, WebApp, actions, activity, build_log, builds, code, drafts, history, people, playlist,
+    projects, still, video, watch,
 };
 use crate::server::{Server, health};
 use crate::strangers::Opened;
@@ -92,6 +92,8 @@ impl Origins {
             CDN_FILE: endpoint_handler(cdn::file),
             STILL: endpoint_handler(still),
             ARTIFACTS: endpoint_handler(artifacts::answer),
+            BUILD_LOG: endpoint_handler(build_log::lines),
+            RAW_BUILD_LOG: endpoint_handler(build_log::raw),
             LOGIN: endpoint_handler(session::login),
             CALLBACK: endpoint_handler(session::callback),
             AUTHORIZE: endpoint_handler(oauth::authorize),

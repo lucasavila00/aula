@@ -1,0 +1,1334 @@
+{
+  "ms": 135360,
+  "errors": null,
+  "warnings": [],
+  "lines": [
+    {
+      "ms": 0,
+      "step": "queue"
+    },
+    {
+      "ms": 0,
+      "step": "queue",
+      "text": "the build has a place to run"
+    },
+    {
+      "ms": 0,
+      "step": "git checkout"
+    },
+    {
+      "ms": 0,
+      "step": "git checkout",
+      "text": "commit"
+    },
+    {
+      "ms": 207,
+      "step": "npm ci"
+    },
+    {
+      "ms": 207,
+      "step": "npm ci",
+      "text": "package-lock.json has 4 packages to install"
+    },
+    {
+      "ms": 2980,
+      "step": "npm ci",
+      "text": "installed 1/4 node_modules/@beff/diy"
+    },
+    {
+      "ms": 2983,
+      "step": "npm ci",
+      "text": "installed 2/4 node_modules/@beff/aula-method"
+    },
+    {
+      "ms": 2987,
+      "step": "npm ci",
+      "text": "installed 3/4 node_modules/@beff/aula"
+    },
+    {
+      "ms": 3014,
+      "step": "npm ci",
+      "text": "installed 4/4 node_modules/@beff/aula-cli"
+    },
+    {
+      "ms": 3014,
+      "step": "aula program"
+    },
+    {
+      "ms": 3014,
+      "step": "aula program",
+      "text": "aula 0.53.1: the server has the program"
+    },
+    {
+      "ms": 3014,
+      "step": "aula build"
+    },
+    {
+      "ms": 3014,
+      "step": "aula build",
+      "text": "$ aula build"
+    },
+    {
+      "ms": 3410,
+      "step": "aula build",
+      "text": "loading the repository"
+    },
+    {
+      "ms": 6935,
+      "step": "aula build",
+      "text": "checking 1/10 bank-funding-and-solvency"
+    },
+    {
+      "ms": 6937,
+      "step": "aula build",
+      "text": "checking 2/10 bank-reserves"
+    },
+    {
+      "ms": 6937,
+      "step": "aula build",
+      "text": "checking 3/10 compound-interest"
+    },
+    {
+      "ms": 6937,
+      "step": "aula build",
+      "text": "checking 4/10 card-payment"
+    },
+    {
+      "ms": 6937,
+      "step": "aula build",
+      "text": "checking 5/10 mortgage"
+    },
+    {
+      "ms": 6937,
+      "step": "aula build",
+      "text": "checking 6/10 central-bank"
+    },
+    {
+      "ms": 6937,
+      "step": "aula build",
+      "text": "checking 7/10 equity-in-one-line"
+    },
+    {
+      "ms": 6937,
+      "step": "aula build",
+      "text": "checking 8/10 cash-is-not-profit"
+    },
+    {
+      "ms": 6938,
+      "step": "aula build",
+      "text": "checking 9/10 three-statements"
+    },
+    {
+      "ms": 6938,
+      "step": "aula build",
+      "text": "checking 10/10 bond-prices"
+    },
+    {
+      "ms": 12722,
+      "step": "aula build",
+      "text": "checked 1/10 equity-in-one-line"
+    },
+    {
+      "ms": 12778,
+      "step": "aula build",
+      "text": "checked 2/10 compound-interest"
+    },
+    {
+      "ms": 12778,
+      "step": "aula build",
+      "text": "checked 3/10 bond-prices"
+    },
+    {
+      "ms": 12938,
+      "step": "aula build",
+      "text": "checked 4/10 bank-reserves"
+    },
+    {
+      "ms": 12938,
+      "step": "aula build",
+      "text": "checked 5/10 mortgage"
+    },
+    {
+      "ms": 12938,
+      "step": "aula build",
+      "text": "checked 6/10 cash-is-not-profit"
+    },
+    {
+      "ms": 12938,
+      "step": "aula build",
+      "text": "checked 7/10 three-statements"
+    },
+    {
+      "ms": 13064,
+      "step": "aula build",
+      "text": "checked 8/10 card-payment"
+    },
+    {
+      "ms": 13064,
+      "step": "aula build",
+      "text": "checked 9/10 central-bank"
+    },
+    {
+      "ms": 14009,
+      "step": "aula build",
+      "text": "checked 10/10 bank-funding-and-solvency"
+    },
+    {
+      "ms": 14029,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/how-a-run-feeds-itself.ts"
+    },
+    {
+      "ms": 14029,
+      "step": "aula build",
+      "text": "  339 note[unknown]: \"Deutsche\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 14029,
+      "step": "aula build",
+      "text": "      fix: write it as it sounds, in words: { say: \"…\" }, with pronounce or in the video lexicon"
+    },
+    {
+      "ms": 14029,
+      "step": "aula build",
+      "text": "  339 note[unknown]: \"Société\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 14029,
+      "step": "aula build",
+      "text": "  339 note[unknown]: \"Générale\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 14029,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/insured-up-to-a-line.ts"
+    },
+    {
+      "ms": 14029,
+      "step": "aula build",
+      "text": "  24 note[unknown]: \"insured\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 14029,
+      "step": "aula build",
+      "text": "  69 note[unknown]: \"FDIC\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 14029,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/the-contract-and-the-court.ts"
+    },
+    {
+      "ms": 14029,
+      "step": "aula build",
+      "text": "  50 note[unsure]: \"bondholders\": aula is not sure how it sounds here"
+    },
+    {
+      "ms": 14029,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency: 0 errors, 0 warnings, 0 open moves, 6 notes"
+    },
+    {
+      "ms": 14029,
+      "step": "aula build",
+      "text": "repository: 10 videos, 0 errors, 0 warnings, 0 open moves, 6 notes"
+    },
+    {
+      "ms": 14029,
+      "step": "aula build",
+      "text": "next: aula timeline --video bank-funding-and-solvency"
+    },
+    {
+      "ms": 14079,
+      "step": "aula build",
+      "text": "making the site"
+    },
+    {
+      "ms": 14457,
+      "step": "aula build",
+      "text": "/builds/tmp/.tmpAjjAEl/repository/dist: 10 videos, 0 files, 5017 kB"
+    },
+    {
+      "ms": 14959,
+      "step": "store"
+    },
+    {
+      "ms": 14959,
+      "step": "store",
+      "text": "the server has the player of aula 0.53.1"
+    },
+    {
+      "ms": 15059,
+      "step": "store",
+      "text": "the server keeps the site: 10 videos"
+    },
+    {
+      "ms": 15059,
+      "step": "narration"
+    },
+    {
+      "ms": 15061,
+      "step": "narration",
+      "text": "167 sentences: 167 are new, and the server has the others"
+    },
+    {
+      "ms": 15318,
+      "step": "narration",
+      "text": "$ aula narrate"
+    },
+    {
+      "ms": 23441,
+      "step": "narration",
+      "text": "narrated 1/167 sentences"
+    },
+    {
+      "ms": 23441,
+      "step": "narration",
+      "text": "narrated 2/167 sentences"
+    },
+    {
+      "ms": 23441,
+      "step": "narration",
+      "text": "narrated 3/167 sentences"
+    },
+    {
+      "ms": 23441,
+      "step": "narration",
+      "text": "narrated 4/167 sentences"
+    },
+    {
+      "ms": 23441,
+      "step": "narration",
+      "text": "narrated 5/167 sentences"
+    },
+    {
+      "ms": 23441,
+      "step": "narration",
+      "text": "narrated 6/167 sentences"
+    },
+    {
+      "ms": 23441,
+      "step": "narration",
+      "text": "narrated 7/167 sentences"
+    },
+    {
+      "ms": 23441,
+      "step": "narration",
+      "text": "narrated 8/167 sentences"
+    },
+    {
+      "ms": 31349,
+      "step": "narration",
+      "text": "narrated 9/167 sentences"
+    },
+    {
+      "ms": 31349,
+      "step": "narration",
+      "text": "narrated 10/167 sentences"
+    },
+    {
+      "ms": 31349,
+      "step": "narration",
+      "text": "narrated 11/167 sentences"
+    },
+    {
+      "ms": 31349,
+      "step": "narration",
+      "text": "narrated 12/167 sentences"
+    },
+    {
+      "ms": 31349,
+      "step": "narration",
+      "text": "narrated 13/167 sentences"
+    },
+    {
+      "ms": 31349,
+      "step": "narration",
+      "text": "narrated 14/167 sentences"
+    },
+    {
+      "ms": 31349,
+      "step": "narration",
+      "text": "narrated 15/167 sentences"
+    },
+    {
+      "ms": 31349,
+      "step": "narration",
+      "text": "narrated 16/167 sentences"
+    },
+    {
+      "ms": 34013,
+      "step": "narration",
+      "text": "narrated 17/167 sentences"
+    },
+    {
+      "ms": 34013,
+      "step": "narration",
+      "text": "narrated 18/167 sentences"
+    },
+    {
+      "ms": 34013,
+      "step": "narration",
+      "text": "narrated 19/167 sentences"
+    },
+    {
+      "ms": 34013,
+      "step": "narration",
+      "text": "narrated 20/167 sentences"
+    },
+    {
+      "ms": 34013,
+      "step": "narration",
+      "text": "narrated 21/167 sentences"
+    },
+    {
+      "ms": 34013,
+      "step": "narration",
+      "text": "narrated 22/167 sentences"
+    },
+    {
+      "ms": 34013,
+      "step": "narration",
+      "text": "narrated 23/167 sentences"
+    },
+    {
+      "ms": 34013,
+      "step": "narration",
+      "text": "narrated 24/167 sentences"
+    },
+    {
+      "ms": 61058,
+      "step": "narration",
+      "text": "narrated 25/167 sentences"
+    },
+    {
+      "ms": 61058,
+      "step": "narration",
+      "text": "narrated 26/167 sentences"
+    },
+    {
+      "ms": 61058,
+      "step": "narration",
+      "text": "narrated 27/167 sentences"
+    },
+    {
+      "ms": 61060,
+      "step": "narration",
+      "text": "narrated 28/167 sentences"
+    },
+    {
+      "ms": 61060,
+      "step": "narration",
+      "text": "narrated 29/167 sentences"
+    },
+    {
+      "ms": 61060,
+      "step": "narration",
+      "text": "narrated 30/167 sentences"
+    },
+    {
+      "ms": 61060,
+      "step": "narration",
+      "text": "narrated 31/167 sentences"
+    },
+    {
+      "ms": 61060,
+      "step": "narration",
+      "text": "narrated 32/167 sentences"
+    },
+    {
+      "ms": 66327,
+      "step": "narration",
+      "text": "narrated 33/167 sentences"
+    },
+    {
+      "ms": 66327,
+      "step": "narration",
+      "text": "narrated 34/167 sentences"
+    },
+    {
+      "ms": 66327,
+      "step": "narration",
+      "text": "narrated 35/167 sentences"
+    },
+    {
+      "ms": 66327,
+      "step": "narration",
+      "text": "narrated 36/167 sentences"
+    },
+    {
+      "ms": 66327,
+      "step": "narration",
+      "text": "narrated 37/167 sentences"
+    },
+    {
+      "ms": 66327,
+      "step": "narration",
+      "text": "narrated 38/167 sentences"
+    },
+    {
+      "ms": 66327,
+      "step": "narration",
+      "text": "narrated 39/167 sentences"
+    },
+    {
+      "ms": 66327,
+      "step": "narration",
+      "text": "narrated 40/167 sentences"
+    },
+    {
+      "ms": 69710,
+      "step": "narration",
+      "text": "narrated 41/167 sentences"
+    },
+    {
+      "ms": 69710,
+      "step": "narration",
+      "text": "narrated 42/167 sentences"
+    },
+    {
+      "ms": 69710,
+      "step": "narration",
+      "text": "narrated 43/167 sentences"
+    },
+    {
+      "ms": 69710,
+      "step": "narration",
+      "text": "narrated 44/167 sentences"
+    },
+    {
+      "ms": 69710,
+      "step": "narration",
+      "text": "narrated 45/167 sentences"
+    },
+    {
+      "ms": 69710,
+      "step": "narration",
+      "text": "narrated 46/167 sentences"
+    },
+    {
+      "ms": 69710,
+      "step": "narration",
+      "text": "narrated 47/167 sentences"
+    },
+    {
+      "ms": 69710,
+      "step": "narration",
+      "text": "narrated 48/167 sentences"
+    },
+    {
+      "ms": 78218,
+      "step": "narration",
+      "text": "narrated 49/167 sentences"
+    },
+    {
+      "ms": 78218,
+      "step": "narration",
+      "text": "narrated 50/167 sentences"
+    },
+    {
+      "ms": 78218,
+      "step": "narration",
+      "text": "narrated 51/167 sentences"
+    },
+    {
+      "ms": 78221,
+      "step": "narration",
+      "text": "narrated 52/167 sentences"
+    },
+    {
+      "ms": 78221,
+      "step": "narration",
+      "text": "narrated 53/167 sentences"
+    },
+    {
+      "ms": 78221,
+      "step": "narration",
+      "text": "narrated 54/167 sentences"
+    },
+    {
+      "ms": 78221,
+      "step": "narration",
+      "text": "narrated 55/167 sentences"
+    },
+    {
+      "ms": 78221,
+      "step": "narration",
+      "text": "narrated 56/167 sentences"
+    },
+    {
+      "ms": 81446,
+      "step": "narration",
+      "text": "narrated 57/167 sentences"
+    },
+    {
+      "ms": 81446,
+      "step": "narration",
+      "text": "narrated 58/167 sentences"
+    },
+    {
+      "ms": 81446,
+      "step": "narration",
+      "text": "narrated 59/167 sentences"
+    },
+    {
+      "ms": 81446,
+      "step": "narration",
+      "text": "narrated 60/167 sentences"
+    },
+    {
+      "ms": 81446,
+      "step": "narration",
+      "text": "narrated 61/167 sentences"
+    },
+    {
+      "ms": 81446,
+      "step": "narration",
+      "text": "narrated 62/167 sentences"
+    },
+    {
+      "ms": 81446,
+      "step": "narration",
+      "text": "narrated 63/167 sentences"
+    },
+    {
+      "ms": 81446,
+      "step": "narration",
+      "text": "narrated 64/167 sentences"
+    },
+    {
+      "ms": 86344,
+      "step": "narration",
+      "text": "narrated 65/167 sentences"
+    },
+    {
+      "ms": 86344,
+      "step": "narration",
+      "text": "narrated 66/167 sentences"
+    },
+    {
+      "ms": 86344,
+      "step": "narration",
+      "text": "narrated 67/167 sentences"
+    },
+    {
+      "ms": 86344,
+      "step": "narration",
+      "text": "narrated 68/167 sentences"
+    },
+    {
+      "ms": 86344,
+      "step": "narration",
+      "text": "narrated 69/167 sentences"
+    },
+    {
+      "ms": 86345,
+      "step": "narration",
+      "text": "narrated 70/167 sentences"
+    },
+    {
+      "ms": 86345,
+      "step": "narration",
+      "text": "narrated 71/167 sentences"
+    },
+    {
+      "ms": 86345,
+      "step": "narration",
+      "text": "narrated 72/167 sentences"
+    },
+    {
+      "ms": 92275,
+      "step": "narration",
+      "text": "narrated 73/167 sentences"
+    },
+    {
+      "ms": 92275,
+      "step": "narration",
+      "text": "narrated 74/167 sentences"
+    },
+    {
+      "ms": 92275,
+      "step": "narration",
+      "text": "narrated 75/167 sentences"
+    },
+    {
+      "ms": 92275,
+      "step": "narration",
+      "text": "narrated 76/167 sentences"
+    },
+    {
+      "ms": 92275,
+      "step": "narration",
+      "text": "narrated 77/167 sentences"
+    },
+    {
+      "ms": 92275,
+      "step": "narration",
+      "text": "narrated 78/167 sentences"
+    },
+    {
+      "ms": 92275,
+      "step": "narration",
+      "text": "narrated 79/167 sentences"
+    },
+    {
+      "ms": 92275,
+      "step": "narration",
+      "text": "narrated 80/167 sentences"
+    },
+    {
+      "ms": 97159,
+      "step": "narration",
+      "text": "narrated 81/167 sentences"
+    },
+    {
+      "ms": 97159,
+      "step": "narration",
+      "text": "narrated 82/167 sentences"
+    },
+    {
+      "ms": 97159,
+      "step": "narration",
+      "text": "narrated 83/167 sentences"
+    },
+    {
+      "ms": 97159,
+      "step": "narration",
+      "text": "narrated 84/167 sentences"
+    },
+    {
+      "ms": 97159,
+      "step": "narration",
+      "text": "narrated 85/167 sentences"
+    },
+    {
+      "ms": 97159,
+      "step": "narration",
+      "text": "narrated 86/167 sentences"
+    },
+    {
+      "ms": 97159,
+      "step": "narration",
+      "text": "narrated 87/167 sentences"
+    },
+    {
+      "ms": 97159,
+      "step": "narration",
+      "text": "narrated 88/167 sentences"
+    },
+    {
+      "ms": 100659,
+      "step": "narration",
+      "text": "narrated 89/167 sentences"
+    },
+    {
+      "ms": 100659,
+      "step": "narration",
+      "text": "narrated 90/167 sentences"
+    },
+    {
+      "ms": 100659,
+      "step": "narration",
+      "text": "narrated 91/167 sentences"
+    },
+    {
+      "ms": 100659,
+      "step": "narration",
+      "text": "narrated 92/167 sentences"
+    },
+    {
+      "ms": 100659,
+      "step": "narration",
+      "text": "narrated 93/167 sentences"
+    },
+    {
+      "ms": 100659,
+      "step": "narration",
+      "text": "narrated 94/167 sentences"
+    },
+    {
+      "ms": 100659,
+      "step": "narration",
+      "text": "narrated 95/167 sentences"
+    },
+    {
+      "ms": 100659,
+      "step": "narration",
+      "text": "narrated 96/167 sentences"
+    },
+    {
+      "ms": 103080,
+      "step": "narration",
+      "text": "narrated 97/167 sentences"
+    },
+    {
+      "ms": 103080,
+      "step": "narration",
+      "text": "narrated 98/167 sentences"
+    },
+    {
+      "ms": 103080,
+      "step": "narration",
+      "text": "narrated 99/167 sentences"
+    },
+    {
+      "ms": 103080,
+      "step": "narration",
+      "text": "narrated 100/167 sentences"
+    },
+    {
+      "ms": 103080,
+      "step": "narration",
+      "text": "narrated 101/167 sentences"
+    },
+    {
+      "ms": 103080,
+      "step": "narration",
+      "text": "narrated 102/167 sentences"
+    },
+    {
+      "ms": 103080,
+      "step": "narration",
+      "text": "narrated 103/167 sentences"
+    },
+    {
+      "ms": 103080,
+      "step": "narration",
+      "text": "narrated 104/167 sentences"
+    },
+    {
+      "ms": 105660,
+      "step": "narration",
+      "text": "narrated 105/167 sentences"
+    },
+    {
+      "ms": 105660,
+      "step": "narration",
+      "text": "narrated 106/167 sentences"
+    },
+    {
+      "ms": 105660,
+      "step": "narration",
+      "text": "narrated 107/167 sentences"
+    },
+    {
+      "ms": 105660,
+      "step": "narration",
+      "text": "narrated 108/167 sentences"
+    },
+    {
+      "ms": 105660,
+      "step": "narration",
+      "text": "narrated 109/167 sentences"
+    },
+    {
+      "ms": 105660,
+      "step": "narration",
+      "text": "narrated 110/167 sentences"
+    },
+    {
+      "ms": 105660,
+      "step": "narration",
+      "text": "narrated 111/167 sentences"
+    },
+    {
+      "ms": 105660,
+      "step": "narration",
+      "text": "narrated 112/167 sentences"
+    },
+    {
+      "ms": 109397,
+      "step": "narration",
+      "text": "narrated 113/167 sentences"
+    },
+    {
+      "ms": 109397,
+      "step": "narration",
+      "text": "narrated 114/167 sentences"
+    },
+    {
+      "ms": 109397,
+      "step": "narration",
+      "text": "narrated 115/167 sentences"
+    },
+    {
+      "ms": 109397,
+      "step": "narration",
+      "text": "narrated 116/167 sentences"
+    },
+    {
+      "ms": 109397,
+      "step": "narration",
+      "text": "narrated 117/167 sentences"
+    },
+    {
+      "ms": 109397,
+      "step": "narration",
+      "text": "narrated 118/167 sentences"
+    },
+    {
+      "ms": 109397,
+      "step": "narration",
+      "text": "narrated 119/167 sentences"
+    },
+    {
+      "ms": 109397,
+      "step": "narration",
+      "text": "narrated 120/167 sentences"
+    },
+    {
+      "ms": 112300,
+      "step": "narration",
+      "text": "narrated 121/167 sentences"
+    },
+    {
+      "ms": 112300,
+      "step": "narration",
+      "text": "narrated 122/167 sentences"
+    },
+    {
+      "ms": 112309,
+      "step": "narration",
+      "text": "narrated 123/167 sentences"
+    },
+    {
+      "ms": 112309,
+      "step": "narration",
+      "text": "narrated 124/167 sentences"
+    },
+    {
+      "ms": 112309,
+      "step": "narration",
+      "text": "narrated 125/167 sentences"
+    },
+    {
+      "ms": 112309,
+      "step": "narration",
+      "text": "narrated 126/167 sentences"
+    },
+    {
+      "ms": 112309,
+      "step": "narration",
+      "text": "narrated 127/167 sentences"
+    },
+    {
+      "ms": 112309,
+      "step": "narration",
+      "text": "narrated 128/167 sentences"
+    },
+    {
+      "ms": 113897,
+      "step": "narration",
+      "text": "narrated 129/167 sentences"
+    },
+    {
+      "ms": 113897,
+      "step": "narration",
+      "text": "narrated 130/167 sentences"
+    },
+    {
+      "ms": 113897,
+      "step": "narration",
+      "text": "narrated 131/167 sentences"
+    },
+    {
+      "ms": 113897,
+      "step": "narration",
+      "text": "narrated 132/167 sentences"
+    },
+    {
+      "ms": 113897,
+      "step": "narration",
+      "text": "narrated 133/167 sentences"
+    },
+    {
+      "ms": 113897,
+      "step": "narration",
+      "text": "narrated 134/167 sentences"
+    },
+    {
+      "ms": 113897,
+      "step": "narration",
+      "text": "narrated 135/167 sentences"
+    },
+    {
+      "ms": 113897,
+      "step": "narration",
+      "text": "narrated 136/167 sentences"
+    },
+    {
+      "ms": 115660,
+      "step": "narration",
+      "text": "narrated 137/167 sentences"
+    },
+    {
+      "ms": 115660,
+      "step": "narration",
+      "text": "narrated 138/167 sentences"
+    },
+    {
+      "ms": 115660,
+      "step": "narration",
+      "text": "narrated 139/167 sentences"
+    },
+    {
+      "ms": 115660,
+      "step": "narration",
+      "text": "narrated 140/167 sentences"
+    },
+    {
+      "ms": 115660,
+      "step": "narration",
+      "text": "narrated 141/167 sentences"
+    },
+    {
+      "ms": 115660,
+      "step": "narration",
+      "text": "narrated 142/167 sentences"
+    },
+    {
+      "ms": 115660,
+      "step": "narration",
+      "text": "narrated 143/167 sentences"
+    },
+    {
+      "ms": 115660,
+      "step": "narration",
+      "text": "narrated 144/167 sentences"
+    },
+    {
+      "ms": 117641,
+      "step": "narration",
+      "text": "narrated 145/167 sentences"
+    },
+    {
+      "ms": 117641,
+      "step": "narration",
+      "text": "narrated 146/167 sentences"
+    },
+    {
+      "ms": 117641,
+      "step": "narration",
+      "text": "narrated 147/167 sentences"
+    },
+    {
+      "ms": 117641,
+      "step": "narration",
+      "text": "narrated 148/167 sentences"
+    },
+    {
+      "ms": 117641,
+      "step": "narration",
+      "text": "narrated 149/167 sentences"
+    },
+    {
+      "ms": 117641,
+      "step": "narration",
+      "text": "narrated 150/167 sentences"
+    },
+    {
+      "ms": 117641,
+      "step": "narration",
+      "text": "narrated 151/167 sentences"
+    },
+    {
+      "ms": 117641,
+      "step": "narration",
+      "text": "narrated 152/167 sentences"
+    },
+    {
+      "ms": 120240,
+      "step": "narration",
+      "text": "narrated 153/167 sentences"
+    },
+    {
+      "ms": 120241,
+      "step": "narration",
+      "text": "narrated 154/167 sentences"
+    },
+    {
+      "ms": 120241,
+      "step": "narration",
+      "text": "narrated 155/167 sentences"
+    },
+    {
+      "ms": 120241,
+      "step": "narration",
+      "text": "narrated 156/167 sentences"
+    },
+    {
+      "ms": 120241,
+      "step": "narration",
+      "text": "narrated 157/167 sentences"
+    },
+    {
+      "ms": 120241,
+      "step": "narration",
+      "text": "narrated 158/167 sentences"
+    },
+    {
+      "ms": 120241,
+      "step": "narration",
+      "text": "narrated 159/167 sentences"
+    },
+    {
+      "ms": 120241,
+      "step": "narration",
+      "text": "narrated 160/167 sentences"
+    },
+    {
+      "ms": 122916,
+      "step": "narration",
+      "text": "narrated 161/167 sentences"
+    },
+    {
+      "ms": 122916,
+      "step": "narration",
+      "text": "narrated 162/167 sentences"
+    },
+    {
+      "ms": 122916,
+      "step": "narration",
+      "text": "narrated 163/167 sentences"
+    },
+    {
+      "ms": 122916,
+      "step": "narration",
+      "text": "narrated 164/167 sentences"
+    },
+    {
+      "ms": 122917,
+      "step": "narration",
+      "text": "narrated 165/167 sentences"
+    },
+    {
+      "ms": 122917,
+      "step": "narration",
+      "text": "narrated 166/167 sentences"
+    },
+    {
+      "ms": 122917,
+      "step": "narration",
+      "text": "narrated 167/167 sentences"
+    },
+    {
+      "ms": 122917,
+      "step": "narration",
+      "text": "aula narrate: 167 sentences"
+    },
+    {
+      "ms": 123277,
+      "step": "aula mix"
+    },
+    {
+      "ms": 124409,
+      "step": "aula mix",
+      "text": "$ aula mix"
+    },
+    {
+      "ms": 130467,
+      "step": "aula mix",
+      "text": "mixed 1/40 chapters"
+    },
+    {
+      "ms": 131155,
+      "step": "aula mix",
+      "text": "mixed 2/40 chapters"
+    },
+    {
+      "ms": 131893,
+      "step": "aula mix",
+      "text": "mixed 3/40 chapters"
+    },
+    {
+      "ms": 132194,
+      "step": "aula mix",
+      "text": "mixed 4/40 chapters"
+    },
+    {
+      "ms": 132424,
+      "step": "aula mix",
+      "text": "mixed 5/40 chapters"
+    },
+    {
+      "ms": 132574,
+      "step": "aula mix",
+      "text": "mixed 6/40 chapters"
+    },
+    {
+      "ms": 132806,
+      "step": "aula mix",
+      "text": "mixed 7/40 chapters"
+    },
+    {
+      "ms": 132834,
+      "step": "aula mix",
+      "text": "mixed 8/40 chapters"
+    },
+    {
+      "ms": 132862,
+      "step": "aula mix",
+      "text": "mixed 9/40 chapters"
+    },
+    {
+      "ms": 132902,
+      "step": "aula mix",
+      "text": "mixed 10/40 chapters"
+    },
+    {
+      "ms": 132966,
+      "step": "aula mix",
+      "text": "mixed 11/40 chapters"
+    },
+    {
+      "ms": 132989,
+      "step": "aula mix",
+      "text": "mixed 12/40 chapters"
+    },
+    {
+      "ms": 133012,
+      "step": "aula mix",
+      "text": "mixed 13/40 chapters"
+    },
+    {
+      "ms": 133109,
+      "step": "aula mix",
+      "text": "mixed 14/40 chapters"
+    },
+    {
+      "ms": 133124,
+      "step": "aula mix",
+      "text": "mixed 15/40 chapters"
+    },
+    {
+      "ms": 133141,
+      "step": "aula mix",
+      "text": "mixed 16/40 chapters"
+    },
+    {
+      "ms": 133156,
+      "step": "aula mix",
+      "text": "mixed 17/40 chapters"
+    },
+    {
+      "ms": 133171,
+      "step": "aula mix",
+      "text": "mixed 18/40 chapters"
+    },
+    {
+      "ms": 133235,
+      "step": "aula mix",
+      "text": "mixed 19/40 chapters"
+    },
+    {
+      "ms": 133252,
+      "step": "aula mix",
+      "text": "mixed 20/40 chapters"
+    },
+    {
+      "ms": 133268,
+      "step": "aula mix",
+      "text": "mixed 21/40 chapters"
+    },
+    {
+      "ms": 133285,
+      "step": "aula mix",
+      "text": "mixed 22/40 chapters"
+    },
+    {
+      "ms": 133739,
+      "step": "aula mix",
+      "text": "mixed 23/40 chapters"
+    },
+    {
+      "ms": 133753,
+      "step": "aula mix",
+      "text": "mixed 24/40 chapters"
+    },
+    {
+      "ms": 133765,
+      "step": "aula mix",
+      "text": "mixed 25/40 chapters"
+    },
+    {
+      "ms": 133779,
+      "step": "aula mix",
+      "text": "mixed 26/40 chapters"
+    },
+    {
+      "ms": 133792,
+      "step": "aula mix",
+      "text": "mixed 27/40 chapters"
+    },
+    {
+      "ms": 134025,
+      "step": "aula mix",
+      "text": "mixed 28/40 chapters"
+    },
+    {
+      "ms": 134060,
+      "step": "aula mix",
+      "text": "mixed 29/40 chapters"
+    },
+    {
+      "ms": 134572,
+      "step": "aula mix",
+      "text": "mixed 30/40 chapters"
+    },
+    {
+      "ms": 134585,
+      "step": "aula mix",
+      "text": "mixed 31/40 chapters"
+    },
+    {
+      "ms": 134604,
+      "step": "aula mix",
+      "text": "mixed 32/40 chapters"
+    },
+    {
+      "ms": 134620,
+      "step": "aula mix",
+      "text": "mixed 33/40 chapters"
+    },
+    {
+      "ms": 134685,
+      "step": "aula mix",
+      "text": "mixed 34/40 chapters"
+    },
+    {
+      "ms": 134698,
+      "step": "aula mix",
+      "text": "mixed 35/40 chapters"
+    },
+    {
+      "ms": 134711,
+      "step": "aula mix",
+      "text": "mixed 36/40 chapters"
+    },
+    {
+      "ms": 134723,
+      "step": "aula mix",
+      "text": "mixed 37/40 chapters"
+    },
+    {
+      "ms": 134764,
+      "step": "aula mix",
+      "text": "mixed 38/40 chapters"
+    },
+    {
+      "ms": 134779,
+      "step": "aula mix",
+      "text": "mixed 39/40 chapters"
+    },
+    {
+      "ms": 134798,
+      "step": "aula mix",
+      "text": "mixed 40/40 chapters"
+    },
+    {
+      "ms": 134803,
+      "step": "aula mix",
+      "text": "aula mix: 130 files"
+    }
+  ]
+}

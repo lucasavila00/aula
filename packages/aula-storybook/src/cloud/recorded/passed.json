@@ -1,38 +1,489 @@
 {
-  "steps": [
+  "ms": 49280,
+  "errors": null,
+  "warnings": [],
+  "lines": [
     {
-      "ms": 9,
-      "step": "git checkout"
-    },
-    {
-      "ms": 489,
-      "step": "npm ci"
+      "ms": 0,
+      "step": "queue"
     },
     {
       "ms": 0,
-      "step": "aula program"
+      "step": "queue",
+      "text": "the build has a place to run"
     },
     {
-      "ms": 20090,
-      "step": "aula check"
+      "ms": 0,
+      "step": "git checkout"
     },
     {
-      "ms": 1939,
-      "step": "aula build"
+      "ms": 0,
+      "step": "git checkout",
+      "text": "commit"
+    },
+    {
+      "ms": 12,
+      "step": "npm ci"
     },
     {
       "ms": 13,
+      "step": "npm ci",
+      "text": "package-lock.json has 4 packages to install"
+    },
+    {
+      "ms": 357,
+      "step": "npm ci",
+      "text": "installed 1/4 node_modules/@beff/diy"
+    },
+    {
+      "ms": 477,
+      "step": "npm ci",
+      "text": "installed 2/4 node_modules/@beff/aula"
+    },
+    {
+      "ms": 483,
+      "step": "npm ci",
+      "text": "installed 3/4 node_modules/@beff/aula-method"
+    },
+    {
+      "ms": 506,
+      "step": "npm ci",
+      "text": "installed 4/4 node_modules/@beff/aula-cli"
+    },
+    {
+      "ms": 506,
+      "step": "aula program"
+    },
+    {
+      "ms": 506,
+      "step": "aula program",
+      "text": "aula 0.53.1: the server has the program"
+    },
+    {
+      "ms": 506,
+      "step": "aula build"
+    },
+    {
+      "ms": 506,
+      "step": "aula build",
+      "text": "$ aula build"
+    },
+    {
+      "ms": 1020,
+      "step": "aula build",
+      "text": "loading the repository"
+    },
+    {
+      "ms": 4809,
+      "step": "aula build",
+      "text": "checking 1/10 bank-funding-and-solvency"
+    },
+    {
+      "ms": 4811,
+      "step": "aula build",
+      "text": "checking 2/10 bank-reserves"
+    },
+    {
+      "ms": 4811,
+      "step": "aula build",
+      "text": "checking 3/10 compound-interest"
+    },
+    {
+      "ms": 4812,
+      "step": "aula build",
+      "text": "checking 4/10 card-payment"
+    },
+    {
+      "ms": 4812,
+      "step": "aula build",
+      "text": "checking 5/10 mortgage"
+    },
+    {
+      "ms": 4812,
+      "step": "aula build",
+      "text": "checking 6/10 central-bank"
+    },
+    {
+      "ms": 4813,
+      "step": "aula build",
+      "text": "checking 7/10 equity-in-one-line"
+    },
+    {
+      "ms": 4813,
+      "step": "aula build",
+      "text": "checking 8/10 cash-is-not-profit"
+    },
+    {
+      "ms": 4814,
+      "step": "aula build",
+      "text": "checking 9/10 three-statements"
+    },
+    {
+      "ms": 4814,
+      "step": "aula build",
+      "text": "checking 10/10 bond-prices"
+    },
+    {
+      "ms": 17449,
+      "step": "aula build",
+      "text": "checked 1/10 equity-in-one-line"
+    },
+    {
+      "ms": 17854,
+      "step": "aula build",
+      "text": "checked 2/10 compound-interest"
+    },
+    {
+      "ms": 17855,
+      "step": "aula build",
+      "text": "checked 3/10 bond-prices"
+    },
+    {
+      "ms": 18107,
+      "step": "aula build",
+      "text": "checked 4/10 bank-reserves"
+    },
+    {
+      "ms": 18107,
+      "step": "aula build",
+      "text": "checked 5/10 mortgage"
+    },
+    {
+      "ms": 18107,
+      "step": "aula build",
+      "text": "checked 6/10 cash-is-not-profit"
+    },
+    {
+      "ms": 18107,
+      "step": "aula build",
+      "text": "checked 7/10 three-statements"
+    },
+    {
+      "ms": 18262,
+      "step": "aula build",
+      "text": "checked 8/10 card-payment"
+    },
+    {
+      "ms": 18262,
+      "step": "aula build",
+      "text": "checked 9/10 central-bank"
+    },
+    {
+      "ms": 26577,
+      "step": "aula build",
+      "text": "checked 10/10 bank-funding-and-solvency"
+    },
+    {
+      "ms": 26624,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/how-a-run-feeds-itself.ts"
+    },
+    {
+      "ms": 26624,
+      "step": "aula build",
+      "text": "  339 note[unknown]: \"Deutsche\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 26624,
+      "step": "aula build",
+      "text": "      fix: write it as it sounds, in words: { say: \"…\" }, with pronounce or in the video lexicon"
+    },
+    {
+      "ms": 26624,
+      "step": "aula build",
+      "text": "  339 note[unknown]: \"Société\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 26625,
+      "step": "aula build",
+      "text": "  339 note[unknown]: \"Générale\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 26625,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/insured-up-to-a-line.ts"
+    },
+    {
+      "ms": 26625,
+      "step": "aula build",
+      "text": "  24 note[unknown]: \"insured\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 26625,
+      "step": "aula build",
+      "text": "  69 note[unknown]: \"FDIC\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 26625,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/the-contract-and-the-court.ts"
+    },
+    {
+      "ms": 26625,
+      "step": "aula build",
+      "text": "  50 note[unsure]: \"bondholders\": aula is not sure how it sounds here"
+    },
+    {
+      "ms": 26625,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency: 0 errors, 0 warnings, 0 open moves, 6 notes"
+    },
+    {
+      "ms": 26625,
+      "step": "aula build",
+      "text": "repository: 10 videos, 0 errors, 0 warnings, 0 open moves, 6 notes"
+    },
+    {
+      "ms": 26625,
+      "step": "aula build",
+      "text": "next: aula timeline --video bank-funding-and-solvency"
+    },
+    {
+      "ms": 26712,
+      "step": "aula build",
+      "text": "making the site"
+    },
+    {
+      "ms": 27468,
+      "step": "aula build",
+      "text": "/builds/tmp/.tmpTm8BeK/repository/dist: 10 videos, 0 files, 5017 kB"
+    },
+    {
+      "ms": 30833,
       "step": "store"
     },
     {
-      "ms": 1813,
+      "ms": 30833,
+      "step": "store",
+      "text": "the server has the player of aula 0.53.1"
+    },
+    {
+      "ms": 30863,
+      "step": "store",
+      "text": "the server keeps the site: 10 videos"
+    },
+    {
+      "ms": 30863,
       "step": "narration"
     },
     {
-      "ms": 8268,
+      "ms": 30863,
+      "step": "narration",
+      "text": "167 sentences: 0 are new, and the server has the others"
+    },
+    {
+      "ms": 30863,
       "step": "aula mix"
+    },
+    {
+      "ms": 31837,
+      "step": "aula mix",
+      "text": "$ aula mix"
+    },
+    {
+      "ms": 45431,
+      "step": "aula mix",
+      "text": "mixed 1/40 chapters"
+    },
+    {
+      "ms": 45779,
+      "step": "aula mix",
+      "text": "mixed 2/40 chapters"
+    },
+    {
+      "ms": 46587,
+      "step": "aula mix",
+      "text": "mixed 3/40 chapters"
+    },
+    {
+      "ms": 46917,
+      "step": "aula mix",
+      "text": "mixed 4/40 chapters"
+    },
+    {
+      "ms": 47285,
+      "step": "aula mix",
+      "text": "mixed 5/40 chapters"
+    },
+    {
+      "ms": 47483,
+      "step": "aula mix",
+      "text": "mixed 6/40 chapters"
+    },
+    {
+      "ms": 47708,
+      "step": "aula mix",
+      "text": "mixed 7/40 chapters"
+    },
+    {
+      "ms": 47734,
+      "step": "aula mix",
+      "text": "mixed 8/40 chapters"
+    },
+    {
+      "ms": 47760,
+      "step": "aula mix",
+      "text": "mixed 9/40 chapters"
+    },
+    {
+      "ms": 47791,
+      "step": "aula mix",
+      "text": "mixed 10/40 chapters"
+    },
+    {
+      "ms": 47868,
+      "step": "aula mix",
+      "text": "mixed 11/40 chapters"
+    },
+    {
+      "ms": 47894,
+      "step": "aula mix",
+      "text": "mixed 12/40 chapters"
+    },
+    {
+      "ms": 47931,
+      "step": "aula mix",
+      "text": "mixed 13/40 chapters"
+    },
+    {
+      "ms": 48044,
+      "step": "aula mix",
+      "text": "mixed 14/40 chapters"
+    },
+    {
+      "ms": 48061,
+      "step": "aula mix",
+      "text": "mixed 15/40 chapters"
+    },
+    {
+      "ms": 48089,
+      "step": "aula mix",
+      "text": "mixed 16/40 chapters"
+    },
+    {
+      "ms": 48109,
+      "step": "aula mix",
+      "text": "mixed 17/40 chapters"
+    },
+    {
+      "ms": 48131,
+      "step": "aula mix",
+      "text": "mixed 18/40 chapters"
+    },
+    {
+      "ms": 48209,
+      "step": "aula mix",
+      "text": "mixed 19/40 chapters"
+    },
+    {
+      "ms": 48228,
+      "step": "aula mix",
+      "text": "mixed 20/40 chapters"
+    },
+    {
+      "ms": 48250,
+      "step": "aula mix",
+      "text": "mixed 21/40 chapters"
+    },
+    {
+      "ms": 48271,
+      "step": "aula mix",
+      "text": "mixed 22/40 chapters"
+    },
+    {
+      "ms": 48364,
+      "step": "aula mix",
+      "text": "mixed 23/40 chapters"
+    },
+    {
+      "ms": 48382,
+      "step": "aula mix",
+      "text": "mixed 24/40 chapters"
+    },
+    {
+      "ms": 48396,
+      "step": "aula mix",
+      "text": "mixed 25/40 chapters"
+    },
+    {
+      "ms": 48411,
+      "step": "aula mix",
+      "text": "mixed 26/40 chapters"
+    },
+    {
+      "ms": 48428,
+      "step": "aula mix",
+      "text": "mixed 27/40 chapters"
+    },
+    {
+      "ms": 48453,
+      "step": "aula mix",
+      "text": "mixed 28/40 chapters"
+    },
+    {
+      "ms": 48503,
+      "step": "aula mix",
+      "text": "mixed 29/40 chapters"
+    },
+    {
+      "ms": 48569,
+      "step": "aula mix",
+      "text": "mixed 30/40 chapters"
+    },
+    {
+      "ms": 48587,
+      "step": "aula mix",
+      "text": "mixed 31/40 chapters"
+    },
+    {
+      "ms": 48605,
+      "step": "aula mix",
+      "text": "mixed 32/40 chapters"
+    },
+    {
+      "ms": 48618,
+      "step": "aula mix",
+      "text": "mixed 33/40 chapters"
+    },
+    {
+      "ms": 48674,
+      "step": "aula mix",
+      "text": "mixed 34/40 chapters"
+    },
+    {
+      "ms": 48688,
+      "step": "aula mix",
+      "text": "mixed 35/40 chapters"
+    },
+    {
+      "ms": 48702,
+      "step": "aula mix",
+      "text": "mixed 36/40 chapters"
+    },
+    {
+      "ms": 48716,
+      "step": "aula mix",
+      "text": "mixed 37/40 chapters"
+    },
+    {
+      "ms": 48757,
+      "step": "aula mix",
+      "text": "mixed 38/40 chapters"
+    },
+    {
+      "ms": 48771,
+      "step": "aula mix",
+      "text": "mixed 39/40 chapters"
+    },
+    {
+      "ms": 48789,
+      "step": "aula mix",
+      "text": "mixed 40/40 chapters"
+    },
+    {
+      "ms": 48795,
+      "step": "aula mix",
+      "text": "aula mix: 130 files"
     }
-  ],
-  "errors": null,
-  "warnings": []
+  ]
 }

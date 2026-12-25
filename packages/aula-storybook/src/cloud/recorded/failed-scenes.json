@@ -1,22 +1,5 @@
 {
-  "steps": [
-    {
-      "ms": 41,
-      "step": "git checkout"
-    },
-    {
-      "ms": 607,
-      "step": "npm ci"
-    },
-    {
-      "ms": 0,
-      "step": "aula program"
-    },
-    {
-      "ms": 34720,
-      "step": "aula check"
-    }
-  ],
+  "ms": 13903,
   "errors": "aula build failed:\ncard-payment, chapter 2: video card-payment, chapter 2: s.wait: duration must be a number above 0\n  fix: write the seconds of the wait in Manim, as s.wait(0.5), or s.wait() for 1 second\nmortgage, chapter 2: video mortgage, chapter 2: MathTex: \"\\frac{interest}{payment\", does not parse: Missing close brace\n  fix: each argument and each {{ }} group must be LaTeX that parses alone (MathJax); colour parts with setColorByTex\nthree-statements, chapter 3: video three-statements, chapter 3: s.play: runTime must be a number above 0\n  fix: write the seconds of the play in Manim, as { runTime: 2 }, or no runTime\nbond-prices, chapter 2: video bond-prices, chapter 2: Cannot read properties of undefined (reading 'animate')\n  fix: the value before the dot is undefined or null: check that it was made, or returned by the function that made it",
   "warnings": [
     {
@@ -46,6 +29,432 @@
       "message": "low contrast: \"lower\" has 2.0:1 on its background",
       "rule": "layout-contrast",
       "video": "central-bank"
+    }
+  ],
+  "lines": [
+    {
+      "ms": 0,
+      "step": "queue"
+    },
+    {
+      "ms": 0,
+      "step": "queue",
+      "text": "the build has a place to run"
+    },
+    {
+      "ms": 0,
+      "step": "git checkout"
+    },
+    {
+      "ms": 0,
+      "step": "git checkout",
+      "text": "commit"
+    },
+    {
+      "ms": 236,
+      "step": "npm ci"
+    },
+    {
+      "ms": 236,
+      "step": "npm ci",
+      "text": "package-lock.json has 4 packages to install"
+    },
+    {
+      "ms": 436,
+      "step": "npm ci",
+      "text": "installed 1/4 node_modules/@beff/aula"
+    },
+    {
+      "ms": 449,
+      "step": "npm ci",
+      "text": "installed 2/4 node_modules/@beff/diy"
+    },
+    {
+      "ms": 452,
+      "step": "npm ci",
+      "text": "installed 3/4 node_modules/@beff/aula-method"
+    },
+    {
+      "ms": 480,
+      "step": "npm ci",
+      "text": "installed 4/4 node_modules/@beff/aula-cli"
+    },
+    {
+      "ms": 480,
+      "step": "aula program"
+    },
+    {
+      "ms": 480,
+      "step": "aula program",
+      "text": "aula 0.53.1: the server has the program"
+    },
+    {
+      "ms": 480,
+      "step": "aula build"
+    },
+    {
+      "ms": 480,
+      "step": "aula build",
+      "text": "$ aula build"
+    },
+    {
+      "ms": 906,
+      "step": "aula build",
+      "text": "loading the repository"
+    },
+    {
+      "ms": 3753,
+      "step": "aula build",
+      "text": "checking 1/10 bank-funding-and-solvency"
+    },
+    {
+      "ms": 3755,
+      "step": "aula build",
+      "text": "checking 2/10 bank-reserves"
+    },
+    {
+      "ms": 3755,
+      "step": "aula build",
+      "text": "checking 3/10 compound-interest"
+    },
+    {
+      "ms": 3755,
+      "step": "aula build",
+      "text": "checking 4/10 card-payment"
+    },
+    {
+      "ms": 3755,
+      "step": "aula build",
+      "text": "checking 5/10 mortgage"
+    },
+    {
+      "ms": 3755,
+      "step": "aula build",
+      "text": "checking 6/10 central-bank"
+    },
+    {
+      "ms": 3755,
+      "step": "aula build",
+      "text": "checking 7/10 equity-in-one-line"
+    },
+    {
+      "ms": 3755,
+      "step": "aula build",
+      "text": "checking 8/10 cash-is-not-profit"
+    },
+    {
+      "ms": 3755,
+      "step": "aula build",
+      "text": "checking 9/10 three-statements"
+    },
+    {
+      "ms": 3756,
+      "step": "aula build",
+      "text": "checking 10/10 bond-prices"
+    },
+    {
+      "ms": 7308,
+      "step": "aula build",
+      "text": "checked 1/10 card-payment"
+    },
+    {
+      "ms": 7308,
+      "step": "aula build",
+      "text": "checked 2/10 mortgage"
+    },
+    {
+      "ms": 7308,
+      "step": "aula build",
+      "text": "checked 3/10 three-statements"
+    },
+    {
+      "ms": 7308,
+      "step": "aula build",
+      "text": "checked 4/10 bond-prices"
+    },
+    {
+      "ms": 11039,
+      "step": "aula build",
+      "text": "checked 5/10 equity-in-one-line"
+    },
+    {
+      "ms": 11082,
+      "step": "aula build",
+      "text": "checked 6/10 compound-interest"
+    },
+    {
+      "ms": 11171,
+      "step": "aula build",
+      "text": "checked 7/10 bank-reserves"
+    },
+    {
+      "ms": 11171,
+      "step": "aula build",
+      "text": "checked 8/10 cash-is-not-profit"
+    },
+    {
+      "ms": 11219,
+      "step": "aula build",
+      "text": "checked 9/10 central-bank"
+    },
+    {
+      "ms": 13779,
+      "step": "aula build",
+      "text": "checked 10/10 bank-funding-and-solvency"
+    },
+    {
+      "ms": 13808,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/how-a-run-feeds-itself.ts"
+    },
+    {
+      "ms": 13808,
+      "step": "aula build",
+      "text": "  339 note[unknown]: \"Deutsche\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "      fix: write it as it sounds, in words: { say: \"…\" }, with pronounce or in the video lexicon"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "  339 note[unknown]: \"Société\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "  339 note[unknown]: \"Générale\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/insured-up-to-a-line.ts"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "  24 note[unknown]: \"insured\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "  69 note[unknown]: \"FDIC\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/the-contract-and-the-court.ts"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "  50 note[unsure]: \"bondholders\": aula is not sure how it sounds here"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency: 0 errors, 0 warnings, 0 open moves, 6 notes"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "card-payment/two-banks-talk.ts"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "  15:9 error[wait-bad-duration]: video card-payment, chapter 2: s.wait: duration must be a number above 0"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "       fix: write the seconds of the wait in Manim, as s.wait(0.5), or s.wait() for 1 second"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "card-payment: 1 errors, 0 warnings, 0 open moves, 0 notes"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "mortgage/mostly-interest-at-first.ts"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "  15:26 error[api-error]: video mortgage, chapter 2: MathTex: \"\\frac{interest}{payment\", does not parse: Missing close brace"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "        fix: each argument and each {{ }} group must be LaTeX that parses alone (MathJax); colour parts with setColorByTex"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "mortgage/the-loan-shrinks-faster.ts"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "  15:9 warning[layout-tiny]: tiny text (18): \"30 years\""
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "       fix: make the font size larger"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "  15:9 warning[caption-overlap]: in the caption band: \"30 years\""
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "       fix: move it up: captions and the controls of a player cover the bottom quarter of the frame (y below −2), so a text stays above it"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "mortgage: 1 errors, 2 warnings, 0 open moves, 0 notes"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "central-bank/slow-down-or-speed-up.ts"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "  15:9 warning[layout-frame]: out of the safe area: \"lower\""
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "       fix: move it into the safe area: the frame less the margin of the camera modes on each side, and clear of the docked heading by the same margin (see Safe area in the Chapters page)"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "  15:9 warning[layout-contrast]: low contrast: \"lower\" has 2.0:1 on its background"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "       fix: use a colour with a contrast of 4.5:1 or more on its background; to dim a text, change its colour to a grey, not its opacity"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "central-bank: 0 errors, 2 warnings, 0 open moves, 0 notes"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "three-statements/what-came-in.ts"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "  14:9 error[play-bad-runtime]: video three-statements, chapter 3: s.play: runTime must be a number above 0"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "       fix: write the seconds of the play in Manim, as { runTime: 2 }, or no runTime"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "three-statements: 1 errors, 0 warnings, 0 open moves, 0 notes"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "bond-prices/a-better-promise-next-door.ts"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "  16:23 error[type-error]: video bond-prices, chapter 2: Cannot read properties of undefined (reading 'animate')"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "        fix: the value before the dot is undefined or null: check that it was made, or returned by the function that made it"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "bond-prices: 1 errors, 0 warnings, 0 open moves, 0 notes"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "repository: 10 videos, 4 errors, 4 warnings, 0 open moves, 6 notes"
+    },
+    {
+      "ms": 13809,
+      "step": "aula build",
+      "text": "next: fix the first error of each file, then run aula check --video bank-funding-and-solvency"
+    },
+    {
+      "ms": 13903,
+      "step": "aula build",
+      "text": "aula build failed:",
+      "error": true
+    },
+    {
+      "ms": 13903,
+      "step": "aula build",
+      "text": "card-payment, chapter 2: video card-payment, chapter 2: s.wait: duration must be a number above 0",
+      "error": true
+    },
+    {
+      "ms": 13903,
+      "step": "aula build",
+      "text": "  fix: write the seconds of the wait in Manim, as s.wait(0.5), or s.wait() for 1 second",
+      "error": true
+    },
+    {
+      "ms": 13903,
+      "step": "aula build",
+      "text": "mortgage, chapter 2: video mortgage, chapter 2: MathTex: \"\\frac{interest}{payment\", does not parse: Missing close brace",
+      "error": true
+    },
+    {
+      "ms": 13903,
+      "step": "aula build",
+      "text": "  fix: each argument and each {{ }} group must be LaTeX that parses alone (MathJax); colour parts with setColorByTex",
+      "error": true
+    },
+    {
+      "ms": 13903,
+      "step": "aula build",
+      "text": "three-statements, chapter 3: video three-statements, chapter 3: s.play: runTime must be a number above 0",
+      "error": true
+    },
+    {
+      "ms": 13903,
+      "step": "aula build",
+      "text": "  fix: write the seconds of the play in Manim, as { runTime: 2 }, or no runTime",
+      "error": true
+    },
+    {
+      "ms": 13903,
+      "step": "aula build",
+      "text": "bond-prices, chapter 2: video bond-prices, chapter 2: Cannot read properties of undefined (reading 'animate')",
+      "error": true
+    },
+    {
+      "ms": 13903,
+      "step": "aula build",
+      "text": "  fix: the value before the dot is undefined or null: check that it was made, or returned by the function that made it",
+      "error": true
     }
   ]
 }

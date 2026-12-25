@@ -9,19 +9,18 @@
 // column scrolls the page to its heading (side.tsx), and the URL stays the same (ADR 48). The
 // figure of a still keeps its 16:9 box while its picture is painted (stills.ts), so the text
 // below it does not move. The notice of the video (`BuildState.theme.notice`) is in the title block
-// of the side column and, as a bordered box, at the top of the article before its title, on the
+// of the side column and at the top of the article before its title, on the
 // screen and in a print (a print leaves the side column out). In the Markdown view (the last tab of
 // the view switch, `UiState.article`), the article shows the text of the video as Markdown in place
 // of its sections: the build makes it in the browser with the engine (`BuildState.markdown`), from the
 // same chapter texts. The player is hidden and paused here, and `main` has
 // `data-view="article"`.
 
+import { Banner, LayerCard } from "@cloudflare/kumo";
 import { useParams } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { Suspense, use, useRef } from "react";
-
-import { SURFACE } from "aula-ui/surface";
 
 import { PAGE_PART } from "../focus.ts";
 import { ARTICLE, ARTICLE_PLACE, ARTICLE_TEXT } from "../layout.ts";
@@ -82,7 +81,7 @@ export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
   const title = chapters[0]?.title ?? "";
   return (
     <div className={`${ARTICLE_PLACE} ${PAGE_PART}`}>
-      <article ref={shows} className={`article ${ARTICLE} ${SURFACE}`}>
+      <LayerCard render={<article />} ref={shows} className={`article ${ARTICLE}`}>
         {asMarkdown ? (
           <pre className="markdown m-0 mx-auto max-w-[70ch] font-code text-[14px] leading-6 wrap-break-word whitespace-pre-wrap">
             {markdown}
@@ -90,9 +89,10 @@ export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
         ) : (
           <div className={ARTICLE_TEXT}>
             {notice == null ? null : (
-              <p className="notice mt-0 mb-6 w-full rounded-lg border border-kumo-line px-3 py-2 text-[13px] leading-5 text-kumo-subtle">
+              // A print has no backgrounds: there, a line shows the box.
+              <Banner variant="secondary" size="sm" className="notice mb-6 print:border print:border-kumo-line">
                 {notice}
-              </p>
+              </Banner>
             )}
             <h1
               id="c0"
@@ -125,7 +125,7 @@ export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
             })}
           </div>
         )}
-      </article>
+      </LayerCard>
     </div>
   );
 }

@@ -3,7 +3,7 @@
 // texts as props, as `Playlist` does, and the host gives the column of the page. `ListHead` is the head
 // alone, for the page of all videos of the player.
 
-import { LinkButton } from "@cloudflare/kumo";
+import { LayerCard, LinkButton } from "@cloudflare/kumo";
 import type { ReactNode } from "react";
 
 import { PageHeader } from "./page-header.tsx";
@@ -16,7 +16,6 @@ import {
   sizeOf,
   VideoThumbnail,
 } from "./playlist.tsx";
-import { SURFACE } from "./surface.ts";
 
 /** One video of the page of a playlist. */
 export interface PlaylistPageVideo extends PlaylistVideo {
@@ -175,7 +174,7 @@ export function PlaylistPage({
         actions={actions}
         onPlay={onPlay}
       />
-      <ol className={`videos m-0 list-none overflow-hidden rounded-xl p-0 ${SURFACE}`}>
+      <LayerCard render={<ol />} className="videos m-0 list-none p-0">
         {videos.map((video, at) => (
           <Item
             key={video.id}
@@ -186,7 +185,7 @@ export function PlaylistPage({
             renderThumbnail={renderThumbnail}
           />
         ))}
-      </ol>
+      </LayerCard>
     </>
   );
 }

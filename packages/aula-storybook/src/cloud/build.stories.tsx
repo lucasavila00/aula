@@ -29,6 +29,7 @@ import {
   buildStoppedPlain,
   buildTooLong,
   buildWarningsPlain,
+  logHttp,
 } from "./builds.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
@@ -37,7 +38,7 @@ const meta = {
   component: Build,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Build} name="Build" props={args} />,
+  render: (args) => <PageStory component={Build} name="Build" props={args} http={logHttp(args.build)} />,
 } satisfies Meta<typeof Build>;
 
 export default meta;

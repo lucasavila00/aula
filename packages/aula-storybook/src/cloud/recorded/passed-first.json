@@ -1,38 +1,5 @@
 {
-  "steps": [
-    {
-      "ms": 9,
-      "step": "git checkout"
-    },
-    {
-      "ms": 640,
-      "step": "npm ci"
-    },
-    {
-      "ms": 0,
-      "step": "aula program"
-    },
-    {
-      "ms": 49169,
-      "step": "aula check"
-    },
-    {
-      "ms": 3443,
-      "step": "aula build"
-    },
-    {
-      "ms": 163,
-      "step": "store"
-    },
-    {
-      "ms": 72581,
-      "step": "narration"
-    },
-    {
-      "ms": 27372,
-      "step": "aula mix"
-    }
-  ],
+  "ms": 79554,
   "errors": null,
   "warnings": [
     {
@@ -524,6 +491,1625 @@
       "message": "video bank-funding-and-solvency: the module bank-funding-and-solvency/index.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/",
       "rule": "repository-import",
       "video": null
+    }
+  ],
+  "lines": [
+    {
+      "ms": 0,
+      "step": "queue"
+    },
+    {
+      "ms": 0,
+      "step": "queue",
+      "text": "the build has a place to run"
+    },
+    {
+      "ms": 0,
+      "step": "git checkout"
+    },
+    {
+      "ms": 0,
+      "step": "git checkout",
+      "text": "commit"
+    },
+    {
+      "ms": 94,
+      "step": "npm ci"
+    },
+    {
+      "ms": 94,
+      "step": "npm ci",
+      "text": "package-lock.json has 4 packages to install"
+    },
+    {
+      "ms": 694,
+      "step": "npm ci",
+      "text": "installed 1/4 node_modules/@beff/diy"
+    },
+    {
+      "ms": 717,
+      "step": "npm ci",
+      "text": "installed 2/4 node_modules/@beff/aula-cli"
+    },
+    {
+      "ms": 722,
+      "step": "npm ci",
+      "text": "installed 3/4 node_modules/@beff/aula"
+    },
+    {
+      "ms": 722,
+      "step": "npm ci",
+      "text": "installed 4/4 node_modules/@beff/aula-method"
+    },
+    {
+      "ms": 722,
+      "step": "aula program"
+    },
+    {
+      "ms": 722,
+      "step": "aula program",
+      "text": "aula 0.53.1: the server has the program"
+    },
+    {
+      "ms": 722,
+      "step": "aula build"
+    },
+    {
+      "ms": 722,
+      "step": "aula build",
+      "text": "$ aula build"
+    },
+    {
+      "ms": 1668,
+      "step": "aula build",
+      "text": "loading the repository"
+    },
+    {
+      "ms": 5595,
+      "step": "aula build",
+      "text": "checking 1/10 bank-funding-and-solvency"
+    },
+    {
+      "ms": 5597,
+      "step": "aula build",
+      "text": "checking 2/10 bank-reserves"
+    },
+    {
+      "ms": 5597,
+      "step": "aula build",
+      "text": "checking 3/10 compound-interest"
+    },
+    {
+      "ms": 5597,
+      "step": "aula build",
+      "text": "checking 4/10 card-payment"
+    },
+    {
+      "ms": 5597,
+      "step": "aula build",
+      "text": "checking 5/10 mortgage"
+    },
+    {
+      "ms": 5597,
+      "step": "aula build",
+      "text": "checking 6/10 central-bank"
+    },
+    {
+      "ms": 5597,
+      "step": "aula build",
+      "text": "checking 7/10 equity-in-one-line"
+    },
+    {
+      "ms": 5598,
+      "step": "aula build",
+      "text": "checking 8/10 cash-is-not-profit"
+    },
+    {
+      "ms": 5598,
+      "step": "aula build",
+      "text": "checking 9/10 three-statements"
+    },
+    {
+      "ms": 5598,
+      "step": "aula build",
+      "text": "checking 10/10 bond-prices"
+    },
+    {
+      "ms": 17599,
+      "step": "aula build",
+      "text": "checked 1/10 equity-in-one-line"
+    },
+    {
+      "ms": 17640,
+      "step": "aula build",
+      "text": "checked 2/10 compound-interest"
+    },
+    {
+      "ms": 17640,
+      "step": "aula build",
+      "text": "checked 3/10 bond-prices"
+    },
+    {
+      "ms": 17740,
+      "step": "aula build",
+      "text": "checked 4/10 bank-reserves"
+    },
+    {
+      "ms": 17740,
+      "step": "aula build",
+      "text": "checked 5/10 mortgage"
+    },
+    {
+      "ms": 17740,
+      "step": "aula build",
+      "text": "checked 6/10 cash-is-not-profit"
+    },
+    {
+      "ms": 17740,
+      "step": "aula build",
+      "text": "checked 7/10 three-statements"
+    },
+    {
+      "ms": 17800,
+      "step": "aula build",
+      "text": "checked 8/10 card-payment"
+    },
+    {
+      "ms": 17800,
+      "step": "aula build",
+      "text": "checked 9/10 central-bank"
+    },
+    {
+      "ms": 19244,
+      "step": "aula build",
+      "text": "checked 10/10 bank-funding-and-solvency"
+    },
+    {
+      "ms": 19260,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/a-bank-in-two-columns.ts"
+    },
+    {
+      "ms": 19260,
+      "step": "aula build",
+      "text": "  229:13 warning[layout-frame]: out of the safe area: a Dot"
+    },
+    {
+      "ms": 19260,
+      "step": "aula build",
+      "text": "         fix: move it into the safe area: the frame less the margin of the camera modes on each side, and clear of the docked heading by the same margin (see Safe area in the Chapters page)"
+    },
+    {
+      "ms": 19260,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/insured-up-to-a-line.ts"
+    },
+    {
+      "ms": 19260,
+      "step": "aula build",
+      "text": "  230:7 warning[long-paragraph]: this paragraph speaks 46 words (20 s) with no pause"
+    },
+    {
+      "ms": 19260,
+      "step": "aula build",
+      "text": "        fix: split it: 2 to 4 sentences, one idea, then a pause (a new paragraph); at most 45 words"
+    },
+    {
+      "ms": 19260,
+      "step": "aula build",
+      "text": "  24 note[unknown]: \"insured\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 19260,
+      "step": "aula build",
+      "text": "     fix: write it as it sounds, in words: { say: \"…\" }, with pronounce or in the video lexicon"
+    },
+    {
+      "ms": 19260,
+      "step": "aula build",
+      "text": "  69 note[unknown]: \"FDIC\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 19260,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/how-a-run-feeds-itself.ts"
+    },
+    {
+      "ms": 19260,
+      "step": "aula build",
+      "text": "  339 note[unknown]: \"Deutsche\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  339 note[unknown]: \"Société\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  339 note[unknown]: \"Générale\": aula does not know it, and guesses how it sounds"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/the-contract-and-the-court.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  50 note[unsure]: \"bondholders\": aula is not sure how it sounds here"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency: 0 errors, 2 warnings, 0 open moves, 6 notes"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "story-video.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  24:3 warning[layout-tiny]: tiny text (20): \"What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money\""
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "       fix: make the font size larger"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  24:3 warning[layout-frame]: off-frame: \"What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money\""
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "card-payment: 0 errors, 2 warnings, 0 open moves, 0 notes"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "story-video.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  24:3 warning[layout-contrast]: low contrast: \"Equity in One Line\" has 4.4:1 on its background"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "       fix: use a colour with a contrast of 4.5:1 or more on its background; to dim a text, change its colour to a grey, not its opacity"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "parts/part-one.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[layout-contrast]: low contrast: \"Part one\" has 4.4:1 on its background"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "equity-in-one-line: 0 errors, 2 warnings, 0 open moves, 0 notes"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "story-video.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  24:3 warning[layout-contrast]: low contrast: \"Cash Is Not Profit\" has 4.4:1 on its background"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "parts/part-one.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[layout-contrast]: low contrast: \"Part one\" has 4.4:1 on its background"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "parts/part-two.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[layout-contrast]: low contrast: \"Part two\" has 4.4:1 on its background"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "parts/part-three.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[layout-contrast]: low contrast: \"Part three\" has 4.4:1 on its background"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "cash-is-not-profit: 0 errors, 4 warnings, 0 open moves, 0 notes"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "story-video.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  24:3 warning[layout-contrast]: low contrast: \"The Three Statements\" has 4.4:1 on its background"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "parts/part-one.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[layout-contrast]: low contrast: \"Part one\" has 4.4:1 on its background"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "parts/part-two.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[layout-contrast]: low contrast: \"Part two\" has 4.4:1 on its background"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "parts/part-three.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[layout-contrast]: low contrast: \"Part three\" has 4.4:1 on its background"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "three-statements: 0 errors, 4 warnings, 0 open moves, 0 notes"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "kit/balance_sheet.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  1:1 warning[file-names]: the file name balance_sheet.ts is not kebab-case (the pattern **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs})"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "      fix: rename it to balance-sheet.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  16:26 warning[repository-layout]: the module kit/follow.ts is not in a video folder or shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "        fix: move it into shared/ or the folder of a video, or make it the entry or the theme"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  17:23 warning[repository-layout]: the module kit/glyphs.ts is not in a video folder or shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "story-video.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  24:3 warning[repository-layout]: video bank-reserves: the video module story-video.ts is not bank-reserves/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "       fix: move the video module to bank-reserves/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  24:3 warning[repository-layout]: video compound-interest: the video module story-video.ts is not compound-interest/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "       fix: move the video module to compound-interest/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  24:3 warning[repository-layout]: video card-payment: the video module story-video.ts is not card-payment/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "       fix: move the video module to card-payment/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  24:3 warning[repository-layout]: video mortgage: the video module story-video.ts is not mortgage/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "       fix: move the video module to mortgage/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  24:3 warning[repository-layout]: video central-bank: the video module story-video.ts is not central-bank/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "       fix: move the video module to central-bank/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  24:3 warning[repository-layout]: video equity-in-one-line: the video module story-video.ts is not equity-in-one-line/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "       fix: move the video module to equity-in-one-line/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  24:3 warning[repository-layout]: video cash-is-not-profit: the video module story-video.ts is not cash-is-not-profit/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "       fix: move the video module to cash-is-not-profit/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  24:3 warning[repository-layout]: video three-statements: the video module story-video.ts is not three-statements/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "       fix: move the video module to three-statements/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  24:3 warning[repository-layout]: video bond-prices: the video module story-video.ts is not bond-prices/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "       fix: move the video module to bond-prices/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "parts/part-one.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video bank-reserves: the chapter module parts/part-one.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "       fix: move the chapter module into the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video compound-interest: the chapter module parts/part-one.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video card-payment: the chapter module parts/part-one.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video mortgage: the chapter module parts/part-one.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video central-bank: the chapter module parts/part-one.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video equity-in-one-line: the chapter module parts/part-one.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video cash-is-not-profit: the chapter module parts/part-one.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video three-statements: the chapter module parts/part-one.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video bond-prices: the chapter module parts/part-one.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "parts/part-two.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video bank-reserves: the chapter module parts/part-two.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video compound-interest: the chapter module parts/part-two.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video card-payment: the chapter module parts/part-two.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video mortgage: the chapter module parts/part-two.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video central-bank: the chapter module parts/part-two.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video cash-is-not-profit: the chapter module parts/part-two.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video three-statements: the chapter module parts/part-two.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video bond-prices: the chapter module parts/part-two.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "parts/part-three.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video bank-reserves: the chapter module parts/part-three.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video card-payment: the chapter module parts/part-three.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video mortgage: the chapter module parts/part-three.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video central-bank: the chapter module parts/part-three.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video cash-is-not-profit: the chapter module parts/part-three.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video three-statements: the chapter module parts/part-three.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "parts/part-four.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video card-payment: the chapter module parts/part-four.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:16 warning[repository-layout]: video central-bank: the chapter module parts/part-four.ts is not directly in the video folder"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:33 warning[repository-layout]: the module explainer-videos.ts is not in a video folder or shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "kit/kit.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  2:23 warning[repository-layout]: the module kit/aula.ts is not in a video folder or shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:15 warning[repository-layout]: the module kit/balance_sheet.ts is not in a video folder or shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  4:15 warning[repository-layout]: the module kit/flows.ts is not in a video folder or shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  6:15 warning[repository-layout]: the module kit/layouts.ts is not in a video folder or shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  8:15 warning[repository-layout]: the module kit/recap.ts is not in a video folder or shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  9:26 warning[repository-layout]: the module kit/request.ts is not in a video folder or shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  10:15 warning[repository-layout]: the module kit/slots.ts is not in a video folder or shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/a-bank-in-two-columns.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:21 warning[repository-layout]: the module kit/index.ts is not in a video folder or shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:21 warning[repository-import]: video bank-funding-and-solvency: the module bank-funding-and-solvency/a-bank-in-two-columns.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "       fix: import only files of bank-funding-and-solvency/, shared/ and packages"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "kit/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:22 warning[repository-layout]: the module kit/kit.ts is not in a video folder or shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  6:23 warning[repository-layout]: the module kit/theme.ts is not in a video folder or shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "kit/theme.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:25 warning[repository-layout]: the module kit/lexicon.ts is not in a video folder or shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "kit/aula.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  6:26 warning[repository-layout]: the module kit/palette.ts is not in a video folder or shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/how-a-run-feeds-itself.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:21 warning[repository-import]: video bank-funding-and-solvency: the module bank-funding-and-solvency/how-a-run-feeds-itself.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/insured-up-to-a-line.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:21 warning[repository-import]: video bank-funding-and-solvency: the module bank-funding-and-solvency/insured-up-to-a-line.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/who-absorbs-the-loss.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:21 warning[repository-import]: video bank-funding-and-solvency: the module bank-funding-and-solvency/who-absorbs-the-loss.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/the-contract-and-the-court.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  3:21 warning[repository-import]: video bank-funding-and-solvency: the module bank-funding-and-solvency/the-contract-and-the-court.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "bank-funding-and-solvency/index.ts"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "  2:23 warning[repository-import]: video bank-funding-and-solvency: the module bank-funding-and-solvency/index.ts imports kit/index.ts, outside bank-funding-and-solvency/ and shared/"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "repository: 10 videos, 0 errors, 70 warnings, 0 open moves, 6 notes"
+    },
+    {
+      "ms": 19261,
+      "step": "aula build",
+      "text": "next: aula timeline --video bank-funding-and-solvency"
+    },
+    {
+      "ms": 19290,
+      "step": "aula build",
+      "text": "making the site"
+    },
+    {
+      "ms": 19452,
+      "step": "aula build",
+      "text": "/builds/tmp/.tmpZ4Br8D/repository/dist: 10 videos, 0 files, 5015 kB"
+    },
+    {
+      "ms": 19640,
+      "step": "store"
+    },
+    {
+      "ms": 19640,
+      "step": "store",
+      "text": "the server has the player of aula 0.53.1"
+    },
+    {
+      "ms": 19653,
+      "step": "store",
+      "text": "the server keeps the site: 10 videos"
+    },
+    {
+      "ms": 19653,
+      "step": "narration"
+    },
+    {
+      "ms": 19654,
+      "step": "narration",
+      "text": "105 sentences: 105 are new, and the server has the others"
+    },
+    {
+      "ms": 19888,
+      "step": "narration",
+      "text": "$ aula narrate"
+    },
+    {
+      "ms": 22961,
+      "step": "narration",
+      "text": "narrated 1/105 sentences"
+    },
+    {
+      "ms": 22961,
+      "step": "narration",
+      "text": "narrated 2/105 sentences"
+    },
+    {
+      "ms": 22961,
+      "step": "narration",
+      "text": "narrated 3/105 sentences"
+    },
+    {
+      "ms": 22961,
+      "step": "narration",
+      "text": "narrated 4/105 sentences"
+    },
+    {
+      "ms": 22961,
+      "step": "narration",
+      "text": "narrated 5/105 sentences"
+    },
+    {
+      "ms": 22961,
+      "step": "narration",
+      "text": "narrated 6/105 sentences"
+    },
+    {
+      "ms": 22961,
+      "step": "narration",
+      "text": "narrated 7/105 sentences"
+    },
+    {
+      "ms": 22961,
+      "step": "narration",
+      "text": "narrated 8/105 sentences"
+    },
+    {
+      "ms": 26371,
+      "step": "narration",
+      "text": "narrated 9/105 sentences"
+    },
+    {
+      "ms": 26371,
+      "step": "narration",
+      "text": "narrated 10/105 sentences"
+    },
+    {
+      "ms": 26371,
+      "step": "narration",
+      "text": "narrated 11/105 sentences"
+    },
+    {
+      "ms": 26371,
+      "step": "narration",
+      "text": "narrated 12/105 sentences"
+    },
+    {
+      "ms": 26371,
+      "step": "narration",
+      "text": "narrated 13/105 sentences"
+    },
+    {
+      "ms": 26371,
+      "step": "narration",
+      "text": "narrated 14/105 sentences"
+    },
+    {
+      "ms": 26371,
+      "step": "narration",
+      "text": "narrated 15/105 sentences"
+    },
+    {
+      "ms": 26371,
+      "step": "narration",
+      "text": "narrated 16/105 sentences"
+    },
+    {
+      "ms": 31224,
+      "step": "narration",
+      "text": "narrated 17/105 sentences"
+    },
+    {
+      "ms": 31224,
+      "step": "narration",
+      "text": "narrated 18/105 sentences"
+    },
+    {
+      "ms": 31224,
+      "step": "narration",
+      "text": "narrated 19/105 sentences"
+    },
+    {
+      "ms": 31224,
+      "step": "narration",
+      "text": "narrated 20/105 sentences"
+    },
+    {
+      "ms": 31224,
+      "step": "narration",
+      "text": "narrated 21/105 sentences"
+    },
+    {
+      "ms": 31224,
+      "step": "narration",
+      "text": "narrated 22/105 sentences"
+    },
+    {
+      "ms": 31224,
+      "step": "narration",
+      "text": "narrated 23/105 sentences"
+    },
+    {
+      "ms": 31224,
+      "step": "narration",
+      "text": "narrated 24/105 sentences"
+    },
+    {
+      "ms": 35856,
+      "step": "narration",
+      "text": "narrated 25/105 sentences"
+    },
+    {
+      "ms": 35856,
+      "step": "narration",
+      "text": "narrated 26/105 sentences"
+    },
+    {
+      "ms": 35856,
+      "step": "narration",
+      "text": "narrated 27/105 sentences"
+    },
+    {
+      "ms": 35856,
+      "step": "narration",
+      "text": "narrated 28/105 sentences"
+    },
+    {
+      "ms": 35856,
+      "step": "narration",
+      "text": "narrated 29/105 sentences"
+    },
+    {
+      "ms": 35856,
+      "step": "narration",
+      "text": "narrated 30/105 sentences"
+    },
+    {
+      "ms": 35856,
+      "step": "narration",
+      "text": "narrated 31/105 sentences"
+    },
+    {
+      "ms": 35856,
+      "step": "narration",
+      "text": "narrated 32/105 sentences"
+    },
+    {
+      "ms": 48096,
+      "step": "narration",
+      "text": "narrated 33/105 sentences"
+    },
+    {
+      "ms": 48096,
+      "step": "narration",
+      "text": "narrated 34/105 sentences"
+    },
+    {
+      "ms": 48096,
+      "step": "narration",
+      "text": "narrated 35/105 sentences"
+    },
+    {
+      "ms": 48096,
+      "step": "narration",
+      "text": "narrated 36/105 sentences"
+    },
+    {
+      "ms": 48096,
+      "step": "narration",
+      "text": "narrated 37/105 sentences"
+    },
+    {
+      "ms": 48096,
+      "step": "narration",
+      "text": "narrated 38/105 sentences"
+    },
+    {
+      "ms": 48096,
+      "step": "narration",
+      "text": "narrated 39/105 sentences"
+    },
+    {
+      "ms": 48096,
+      "step": "narration",
+      "text": "narrated 40/105 sentences"
+    },
+    {
+      "ms": 52151,
+      "step": "narration",
+      "text": "narrated 41/105 sentences"
+    },
+    {
+      "ms": 52151,
+      "step": "narration",
+      "text": "narrated 42/105 sentences"
+    },
+    {
+      "ms": 52151,
+      "step": "narration",
+      "text": "narrated 43/105 sentences"
+    },
+    {
+      "ms": 52151,
+      "step": "narration",
+      "text": "narrated 44/105 sentences"
+    },
+    {
+      "ms": 52151,
+      "step": "narration",
+      "text": "narrated 45/105 sentences"
+    },
+    {
+      "ms": 52151,
+      "step": "narration",
+      "text": "narrated 46/105 sentences"
+    },
+    {
+      "ms": 52151,
+      "step": "narration",
+      "text": "narrated 47/105 sentences"
+    },
+    {
+      "ms": 52151,
+      "step": "narration",
+      "text": "narrated 48/105 sentences"
+    },
+    {
+      "ms": 55839,
+      "step": "narration",
+      "text": "narrated 49/105 sentences"
+    },
+    {
+      "ms": 55839,
+      "step": "narration",
+      "text": "narrated 50/105 sentences"
+    },
+    {
+      "ms": 55839,
+      "step": "narration",
+      "text": "narrated 51/105 sentences"
+    },
+    {
+      "ms": 55839,
+      "step": "narration",
+      "text": "narrated 52/105 sentences"
+    },
+    {
+      "ms": 55839,
+      "step": "narration",
+      "text": "narrated 53/105 sentences"
+    },
+    {
+      "ms": 55839,
+      "step": "narration",
+      "text": "narrated 54/105 sentences"
+    },
+    {
+      "ms": 55839,
+      "step": "narration",
+      "text": "narrated 55/105 sentences"
+    },
+    {
+      "ms": 55839,
+      "step": "narration",
+      "text": "narrated 56/105 sentences"
+    },
+    {
+      "ms": 58616,
+      "step": "narration",
+      "text": "narrated 57/105 sentences"
+    },
+    {
+      "ms": 58616,
+      "step": "narration",
+      "text": "narrated 58/105 sentences"
+    },
+    {
+      "ms": 58616,
+      "step": "narration",
+      "text": "narrated 59/105 sentences"
+    },
+    {
+      "ms": 58616,
+      "step": "narration",
+      "text": "narrated 60/105 sentences"
+    },
+    {
+      "ms": 58616,
+      "step": "narration",
+      "text": "narrated 61/105 sentences"
+    },
+    {
+      "ms": 58616,
+      "step": "narration",
+      "text": "narrated 62/105 sentences"
+    },
+    {
+      "ms": 58616,
+      "step": "narration",
+      "text": "narrated 63/105 sentences"
+    },
+    {
+      "ms": 58616,
+      "step": "narration",
+      "text": "narrated 64/105 sentences"
+    },
+    {
+      "ms": 62226,
+      "step": "narration",
+      "text": "narrated 65/105 sentences"
+    },
+    {
+      "ms": 62226,
+      "step": "narration",
+      "text": "narrated 66/105 sentences"
+    },
+    {
+      "ms": 62226,
+      "step": "narration",
+      "text": "narrated 67/105 sentences"
+    },
+    {
+      "ms": 62226,
+      "step": "narration",
+      "text": "narrated 68/105 sentences"
+    },
+    {
+      "ms": 62226,
+      "step": "narration",
+      "text": "narrated 69/105 sentences"
+    },
+    {
+      "ms": 62226,
+      "step": "narration",
+      "text": "narrated 70/105 sentences"
+    },
+    {
+      "ms": 62226,
+      "step": "narration",
+      "text": "narrated 71/105 sentences"
+    },
+    {
+      "ms": 62226,
+      "step": "narration",
+      "text": "narrated 72/105 sentences"
+    },
+    {
+      "ms": 66528,
+      "step": "narration",
+      "text": "narrated 73/105 sentences"
+    },
+    {
+      "ms": 66528,
+      "step": "narration",
+      "text": "narrated 74/105 sentences"
+    },
+    {
+      "ms": 66528,
+      "step": "narration",
+      "text": "narrated 75/105 sentences"
+    },
+    {
+      "ms": 66528,
+      "step": "narration",
+      "text": "narrated 76/105 sentences"
+    },
+    {
+      "ms": 66528,
+      "step": "narration",
+      "text": "narrated 77/105 sentences"
+    },
+    {
+      "ms": 66528,
+      "step": "narration",
+      "text": "narrated 78/105 sentences"
+    },
+    {
+      "ms": 66528,
+      "step": "narration",
+      "text": "narrated 79/105 sentences"
+    },
+    {
+      "ms": 66528,
+      "step": "narration",
+      "text": "narrated 80/105 sentences"
+    },
+    {
+      "ms": 70146,
+      "step": "narration",
+      "text": "narrated 81/105 sentences"
+    },
+    {
+      "ms": 70146,
+      "step": "narration",
+      "text": "narrated 82/105 sentences"
+    },
+    {
+      "ms": 70154,
+      "step": "narration",
+      "text": "narrated 83/105 sentences"
+    },
+    {
+      "ms": 70154,
+      "step": "narration",
+      "text": "narrated 84/105 sentences"
+    },
+    {
+      "ms": 70154,
+      "step": "narration",
+      "text": "narrated 85/105 sentences"
+    },
+    {
+      "ms": 70154,
+      "step": "narration",
+      "text": "narrated 86/105 sentences"
+    },
+    {
+      "ms": 70154,
+      "step": "narration",
+      "text": "narrated 87/105 sentences"
+    },
+    {
+      "ms": 70154,
+      "step": "narration",
+      "text": "narrated 88/105 sentences"
+    },
+    {
+      "ms": 72696,
+      "step": "narration",
+      "text": "narrated 89/105 sentences"
+    },
+    {
+      "ms": 72696,
+      "step": "narration",
+      "text": "narrated 90/105 sentences"
+    },
+    {
+      "ms": 72696,
+      "step": "narration",
+      "text": "narrated 91/105 sentences"
+    },
+    {
+      "ms": 72696,
+      "step": "narration",
+      "text": "narrated 92/105 sentences"
+    },
+    {
+      "ms": 72696,
+      "step": "narration",
+      "text": "narrated 93/105 sentences"
+    },
+    {
+      "ms": 72696,
+      "step": "narration",
+      "text": "narrated 94/105 sentences"
+    },
+    {
+      "ms": 72696,
+      "step": "narration",
+      "text": "narrated 95/105 sentences"
+    },
+    {
+      "ms": 72696,
+      "step": "narration",
+      "text": "narrated 96/105 sentences"
+    },
+    {
+      "ms": 74286,
+      "step": "narration",
+      "text": "narrated 97/105 sentences"
+    },
+    {
+      "ms": 74286,
+      "step": "narration",
+      "text": "narrated 98/105 sentences"
+    },
+    {
+      "ms": 74286,
+      "step": "narration",
+      "text": "narrated 99/105 sentences"
+    },
+    {
+      "ms": 74286,
+      "step": "narration",
+      "text": "narrated 100/105 sentences"
+    },
+    {
+      "ms": 74286,
+      "step": "narration",
+      "text": "narrated 101/105 sentences"
+    },
+    {
+      "ms": 74286,
+      "step": "narration",
+      "text": "narrated 102/105 sentences"
+    },
+    {
+      "ms": 74286,
+      "step": "narration",
+      "text": "narrated 103/105 sentences"
+    },
+    {
+      "ms": 74286,
+      "step": "narration",
+      "text": "narrated 104/105 sentences"
+    },
+    {
+      "ms": 74530,
+      "step": "narration",
+      "text": "narrated 105/105 sentences"
+    },
+    {
+      "ms": 74530,
+      "step": "narration",
+      "text": "aula narrate: 105 sentences"
+    },
+    {
+      "ms": 74574,
+      "step": "aula mix"
+    },
+    {
+      "ms": 74968,
+      "step": "aula mix",
+      "text": "$ aula mix"
+    },
+    {
+      "ms": 77435,
+      "step": "aula mix",
+      "text": "mixed 1/40 chapters"
+    },
+    {
+      "ms": 77697,
+      "step": "aula mix",
+      "text": "mixed 2/40 chapters"
+    },
+    {
+      "ms": 78190,
+      "step": "aula mix",
+      "text": "mixed 3/40 chapters"
+    },
+    {
+      "ms": 78382,
+      "step": "aula mix",
+      "text": "mixed 4/40 chapters"
+    },
+    {
+      "ms": 78576,
+      "step": "aula mix",
+      "text": "mixed 5/40 chapters"
+    },
+    {
+      "ms": 78663,
+      "step": "aula mix",
+      "text": "mixed 6/40 chapters"
+    },
+    {
+      "ms": 78749,
+      "step": "aula mix",
+      "text": "mixed 7/40 chapters"
+    },
+    {
+      "ms": 78757,
+      "step": "aula mix",
+      "text": "mixed 8/40 chapters"
+    },
+    {
+      "ms": 78767,
+      "step": "aula mix",
+      "text": "mixed 9/40 chapters"
+    },
+    {
+      "ms": 78775,
+      "step": "aula mix",
+      "text": "mixed 10/40 chapters"
+    },
+    {
+      "ms": 78799,
+      "step": "aula mix",
+      "text": "mixed 11/40 chapters"
+    },
+    {
+      "ms": 78806,
+      "step": "aula mix",
+      "text": "mixed 12/40 chapters"
+    },
+    {
+      "ms": 78814,
+      "step": "aula mix",
+      "text": "mixed 13/40 chapters"
+    },
+    {
+      "ms": 78863,
+      "step": "aula mix",
+      "text": "mixed 14/40 chapters"
+    },
+    {
+      "ms": 78871,
+      "step": "aula mix",
+      "text": "mixed 15/40 chapters"
+    },
+    {
+      "ms": 78880,
+      "step": "aula mix",
+      "text": "mixed 16/40 chapters"
+    },
+    {
+      "ms": 78888,
+      "step": "aula mix",
+      "text": "mixed 17/40 chapters"
+    },
+    {
+      "ms": 78895,
+      "step": "aula mix",
+      "text": "mixed 18/40 chapters"
+    },
+    {
+      "ms": 78925,
+      "step": "aula mix",
+      "text": "mixed 19/40 chapters"
+    },
+    {
+      "ms": 78933,
+      "step": "aula mix",
+      "text": "mixed 20/40 chapters"
+    },
+    {
+      "ms": 78941,
+      "step": "aula mix",
+      "text": "mixed 21/40 chapters"
+    },
+    {
+      "ms": 78950,
+      "step": "aula mix",
+      "text": "mixed 22/40 chapters"
+    },
+    {
+      "ms": 78985,
+      "step": "aula mix",
+      "text": "mixed 23/40 chapters"
+    },
+    {
+      "ms": 78992,
+      "step": "aula mix",
+      "text": "mixed 24/40 chapters"
+    },
+    {
+      "ms": 78999,
+      "step": "aula mix",
+      "text": "mixed 25/40 chapters"
+    },
+    {
+      "ms": 79007,
+      "step": "aula mix",
+      "text": "mixed 26/40 chapters"
+    },
+    {
+      "ms": 79013,
+      "step": "aula mix",
+      "text": "mixed 27/40 chapters"
+    },
+    {
+      "ms": 79028,
+      "step": "aula mix",
+      "text": "mixed 28/40 chapters"
+    },
+    {
+      "ms": 79035,
+      "step": "aula mix",
+      "text": "mixed 29/40 chapters"
+    },
+    {
+      "ms": 79085,
+      "step": "aula mix",
+      "text": "mixed 30/40 chapters"
+    },
+    {
+      "ms": 79093,
+      "step": "aula mix",
+      "text": "mixed 31/40 chapters"
+    },
+    {
+      "ms": 79102,
+      "step": "aula mix",
+      "text": "mixed 32/40 chapters"
+    },
+    {
+      "ms": 79110,
+      "step": "aula mix",
+      "text": "mixed 33/40 chapters"
+    },
+    {
+      "ms": 79141,
+      "step": "aula mix",
+      "text": "mixed 34/40 chapters"
+    },
+    {
+      "ms": 79149,
+      "step": "aula mix",
+      "text": "mixed 35/40 chapters"
+    },
+    {
+      "ms": 79157,
+      "step": "aula mix",
+      "text": "mixed 36/40 chapters"
+    },
+    {
+      "ms": 79163,
+      "step": "aula mix",
+      "text": "mixed 37/40 chapters"
+    },
+    {
+      "ms": 79188,
+      "step": "aula mix",
+      "text": "mixed 38/40 chapters"
+    },
+    {
+      "ms": 79196,
+      "step": "aula mix",
+      "text": "mixed 39/40 chapters"
+    },
+    {
+      "ms": 79204,
+      "step": "aula mix",
+      "text": "mixed 40/40 chapters"
+    },
+    {
+      "ms": 79209,
+      "step": "aula mix",
+      "text": "aula mix: 76 files"
     }
   ]
 }

@@ -7,6 +7,7 @@
 
 pub mod actions;
 pub mod activity;
+pub mod build_log;
 pub mod builds;
 pub mod changes;
 pub mod code;
