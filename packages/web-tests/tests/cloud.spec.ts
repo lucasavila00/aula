@@ -3137,11 +3137,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${APP}/projects/finance/builds/${gitOk(work, "rev-parse", "HEAD")}/1`);
     const steps = page.getByRole("region", { name: "Steps" });
     await expect(steps.getByText("<b>a line of the code</b>", { exact: true })).toBeVisible({ timeout: 180_000 });
-    await expect(steps.getByRole("button", { name: /^aula build, running/ })).toBeVisible();
+    await expect(steps.getByRole("button", { name: /^aula build running/ })).toBeVisible();
     await expect(page.getByText("This build is running")).toBeVisible();
     // The build ends: the page has the last lines, and no step runs.
     await expect(page.getByText("This build is running")).toHaveCount(0, { timeout: 180_000 });
-    await steps.getByRole("button", { name: /^aula mix, passed/ }).click();
+    await steps.getByRole("button", { name: /^aula mix passed/ }).click();
     await expect(steps).toContainText(/aula mix: \d+ files/);
     await page.goto(`${APP}/projects/finance/drafts/frank/log`);
     await page.getByRole("button", { name: /^More about/ }).click();
