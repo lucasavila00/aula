@@ -1199,6 +1199,25 @@ async fn new_names_are_a_reset_and_the_old_names_need_only_retry() {
     let project = install.project().await;
     let main = project.refs.main().unwrap().as_str().to_owned();
 
+    // Only the sites are gone: the result files say that the builds passed, and each answer says why they stopped.
+    install.stop().await;
+    fs::remove_dir_all(install.server.settings.builds.join("files/sites")).unwrap();
+    install.start("052").await;
+    let id = install.build(&main, 1).await;
+    assert!(install.server.files.result(&id).unwrap().is_some());
+    let gone = "the files of this build are gone";
+    let name = format!("finance@{main}/1");
+    let (_, list) = install.tool("list", json!({})).await;
+    let list = list["content"][0]["text"].as_str().unwrap();
+    let stopped =
+        format!("main @{main}: the build stopped: retry the build {name} ({name})\n    {gone}");
+    assert!(list.contains(&stopped), "{list}");
+    let (_, errors) = install.tool("errors", json!({ "build": name })).await;
+    let expected = json!([{ "message": gone }]);
+    assert_eq!(errors["structuredContent"]["errors"]["items"], expected);
+    let page = install.props(&format!("/projects/finance/builds/{main}/1")).await;
+    assert_eq!(page["build"]["errors"], expected);
+
     install.reset("053").await;
     assert!(install.server.unarchived_projects().await.unwrap().is_empty());
 
