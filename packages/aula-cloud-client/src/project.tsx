@@ -160,17 +160,17 @@ export function ProjectBox({
     <div className={`overflow-hidden rounded-xl ${SURFACE}`}>
       <div className="flex items-start gap-2 p-6 pr-4 upto640:p-4 upto640:pr-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 className="m-0 text-[24px] leading-8 font-bold tracking-tight wrap-anywhere upto640:text-[22px]">
+          <h2 className="m-0 flex flex-wrap items-center gap-x-3 text-[24px] leading-8 font-bold tracking-tight wrap-anywhere upto640:text-[22px]">
             <Link
               capabilities={capabilities}
               to="/projects/{address}"
               params={{ address }}
-              className="text-kumo-default no-underline hover:underline"
+              className="min-w-0 text-kumo-default no-underline hover:underline"
             >
               {name}
             </Link>
             {archived === true && (
-              <span className="ml-3 inline-flex align-middle tracking-normal">
+              <span className="inline-flex tracking-normal">
                 <ArchivedBadge />
               </span>
             )}
