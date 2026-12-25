@@ -6,7 +6,7 @@
 //! | Step | In the page or the link | In the cookie |
 //! | --- | --- | --- |
 //! | Consent | The handle: what the client asks for, sealed for the cookie | A random value |
-//! | Sign-in at the issuer | The `state`: a random value | What the client asks for and the PKCE verifier, sealed for the `state` |
+//! | Sign-in at the issuer | The `state`: a random value | What the client asks for, the PKCE verifier and the nonce, sealed for the `state` |
 //!
 //! A step ends after `STEP_SECONDS`, and its answer deletes its cookie. A consent gives one complete sign-in:
 //! the table `oauth_consents` has those that did.
@@ -24,7 +24,7 @@ use url::{Url, form_urlencoded};
 
 use super::client::is_loopback;
 use crate::answer::{Failure, found};
-use crate::issuer::{Issuer, Refused};
+use crate::issuer::{Issuer, Pending, Refused, SignInUrl};
 use crate::pages::WebApp;
 use crate::sealed::{self, Use};
 use crate::server::Server;
@@ -77,8 +77,7 @@ struct SignIn {
     asked: Asked,
     /// The id of the consent in `oauth_consents`.
     consent: String,
-    /// The PKCE verifier of the sign-in at the issuer.
-    verifier: String,
+    pending: Pending,
     expires_at: i64,
 }
 
@@ -242,9 +241,8 @@ async fn decide(
         let denied = asked.back(server, &[("error", "access_denied")]);
         return Ok(goes(&denied, [step_cookie(&key, "", 0)?])?);
     }
-    let (state, verifier) = (random()?, random()?);
-    let url = Issuer::discover(server).await?.sign_in(&state, &verifier);
-    let sign_in = SignIn { asked, consent: key.clone(), verifier, expires_at: now + STEP_SECONDS };
+    let SignInUrl { url, state, pending } = Issuer::discover(server).await?.sign_in();
+    let sign_in = SignIn { asked, consent: key.clone(), pending, expires_at: now + STEP_SECONDS };
     let sign_in = sealed::seal_value(secret, Use::SignIn, &state, &sign_in)?;
     let next = step_cookie(&id_of(&state), &sign_in, STEP_SECONDS)?;
     Ok(goes(url.as_str(), [step_cookie(&key, "", 0)?, next])?)
@@ -273,7 +271,7 @@ async fn signed_in(
     let sign_in: Option<SignIn> = sealed::open_value(secret, Use::SignIn, &state, sign_in);
     let opened = now()?;
     let sign_in = sign_in.filter(|sign_in| sign_in.expires_at > opened).ok_or(Stopped::Late)?;
-    let SignIn { asked, consent, verifier, .. } = sign_in;
+    let SignIn { asked, consent, pending, .. } = sign_in;
     // The issuer can end the tokens of a code that comes again.
     let used = sqlx::query_scalar!("SELECT id FROM oauth_consents WHERE id = $1", consent)
         .fetch_optional(&server.database)
@@ -287,7 +285,7 @@ async fn signed_in(
         let failed = [("error", "access_denied"), ("error_description", &*reason)];
         return Ok(goes(&asked.back(server, &failed), [step_cookie(&key, "", 0)?])?);
     };
-    let started = match server.start(&code, &verifier).await? {
+    let started = match server.start(code, pending).await? {
         Ok(started) => started,
         Err(Refused(reason)) => return Ok(server.web_app.say(StatusCode::FORBIDDEN, &reason)),
     };
