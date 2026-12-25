@@ -9,7 +9,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use aula_cloud_build::{Event, Failure, State, Step, client, download, mix, narrate};
+use aula_cloud_build::{Event, Failure, Step, client, download, mix, narrate};
+use aula_contract::Finding;
 use serde_json::json;
 use support::{Server, Shared, assets, by_hand, serve, tarball, version, video, write};
 use tempfile::TempDir;
@@ -165,7 +166,7 @@ async fn a_package_that_is_not_as_npm_has_it_is_refused() {
             entry.as_object_mut().unwrap().extend(change.as_object().unwrap().clone());
         });
         let errors = server.errors().await;
-        assert!(errors.starts_with("npm ci failed:\n") && errors.contains(expected), "{errors}");
+        assert!(errors.contains(expected), "{errors}");
     }
     let mut server = Server::start().await;
     server.files.insert("package.json".into(), r#"{ "dependencies": { "b": "2" } }"#.into());
@@ -258,11 +259,8 @@ async fn the_code_of_a_video_reaches_only_its_build() {
                 tokio::task::yield_now().await;
             }
         });
-        let errors = built.result.expect_err(what).errors;
-        assert!(
-            errors.starts_with("aula build failed:\n") && errors.contains(expected),
-            "{errors}"
-        );
+        let errors = built.result.expect_err(what).to_string();
+        assert!(errors.contains(expected), "{errors}");
     }
 
     // The voice files come only from the server that builds.
@@ -284,9 +282,51 @@ async fn the_code_of_a_video_reaches_only_its_build() {
         symlink(&outside, folder.join("node_modules")).unwrap();
         symlink(outside.join("aula.json"), folder.join("aula.json")).unwrap();
     });
-    let errors = server.build(&commit, "work").await.result.unwrap_err().errors;
+    let errors = server.build(&commit, "work").await.result.unwrap_err().to_string();
     assert!(errors.starts_with("aula.json: "), "{errors}");
     assert_eq!(files(&outside).len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_error_of_the_check_has_its_fields() {
+    let mut server = Server::start().await;
+    server.keep_program();
+    let good = server.files["chapter.ts"].clone();
+    let silent = good.replace("Vello draws a square.", "");
+    let scene =
+        good.replace("\"square\"", "\"scene\"").replace("m.FadeIn(", "Object(undefined).FadeIn(");
+    server.files.extend([("chapter.ts".into(), silent), ("scene.ts".into(), scene)]);
+    let index = video("").replace(
+        "() => import(\"./chapter.ts\")",
+        "() => import(\"./chapter.ts\"), () => import(\"./scene.ts\")",
+    );
+    server.files.insert("index.ts".into(), index);
+    let failure = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();
+    let of = |chapter: u32, rule: &str, file: &str, line: u32| {
+        let text = |text: &str| Some(text.to_owned());
+        (text("one"), Some(chapter), text(rule), text(file), Some(line))
+    };
+    let errors = failure.errors.iter().map(|error| {
+        assert!(!error.message.is_empty() && error.fix.is_some(), "{error:?}");
+        let Finding { video, chapter_number, rule, file, line, .. } = error.clone();
+        (video, chapter_number, rule, file, line)
+    });
+    let expected = [of(1, "empty-say", "chapter.ts", 9), of(2, "type-error", "scene.ts", 10)];
+    assert_eq!(errors.collect::<Vec<_>>(), expected);
+
+    // The check of the types is before that of the videos: it knows the file, and not the video.
+    let mut server = Server::start().await;
+    server.keep_program();
+    server.files.insert("chapter.ts".into(), good.replace("m.Square()", "m.Sqare()"));
+    let failure = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();
+    let message = "Property 'Sqare' does not exist on type 'typeof import(\"@beff/aula\")'. Did you mean 'Square'?";
+    let expected = Finding {
+        rule: Some("TS2551".into()),
+        file: Some("chapter.ts".into()),
+        line: Some(10),
+        ..Finding::text(message)
+    };
+    assert_eq!(failure, Failure::check(vec![expected]));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -308,8 +348,7 @@ async fn a_build_over_a_limit_ends() {
         server.files.insert("index.ts".into(), video(code));
         let start = Instant::now();
         let errors = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();
-        let expected = format!("aula build failed:\n{expected}");
-        assert_eq!(errors, Failure { state: State::Failed, errors: expected, printed: false });
+        assert_eq!(errors, Failure::failed(expected));
         assert!(start.elapsed() < Duration::from_secs(30));
     }
 }

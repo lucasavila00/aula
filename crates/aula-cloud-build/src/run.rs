@@ -136,7 +136,7 @@ pub async fn mix(
     let voices = voices.map(|video| (video.id.clone(), video.prebuilt_voices.clone())).collect();
     blocking(move || {
         only_files(&temp)?;
-        mixed(out, voices).map_err(|error| Failure::of(Step::AulaMix.name(), error))
+        mixed(out, voices).map_err(Failure::failed)
     })
     .await
 }
@@ -263,7 +263,7 @@ impl Run<'_> {
         args: impl IntoIterator<Item = &'b OsStr>,
         say: Say<'_>,
     ) -> Result<(), Failure> {
-        let failed = |error: &dyn Display| Failure::of(self.name, error);
+        let failed = |error: &dyn Display| Failure::failed(error.to_string());
         let limits = install.limits;
         let server = json!({
             "origins": [self.origin.origin().ascii_serialization()],

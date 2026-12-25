@@ -1,88 +1,30 @@
 {
   "ms": 2993,
-  "errors": "aula build failed:\nthe repository: central-bank/one-rate-for-all.ts:14:55: Cannot find name 'rate'.",
+  "errors": [
+    { "message": "Cannot find name 'rate'.", "rule": "TS2304", "file": "central-bank/one-rate-for-all.ts", "line": 14 }
+  ],
   "warnings": [],
   "lines": [
-    {
-      "ms": 0,
-      "step": "queue"
-    },
-    {
-      "ms": 0,
-      "step": "queue",
-      "text": "the build has a place to run"
-    },
-    {
-      "ms": 0,
-      "step": "git checkout"
-    },
-    {
-      "ms": 0,
-      "step": "git checkout",
-      "text": "commit"
-    },
-    {
-      "ms": 45,
-      "step": "npm ci"
-    },
-    {
-      "ms": 45,
-      "step": "npm ci",
-      "text": "package-lock.json has 4 packages to install"
-    },
-    {
-      "ms": 254,
-      "step": "npm ci",
-      "text": "installed 1/4 node_modules/@beff/aula-cli"
-    },
-    {
-      "ms": 255,
-      "step": "npm ci",
-      "text": "installed 2/4 node_modules/@beff/diy"
-    },
-    {
-      "ms": 258,
-      "step": "npm ci",
-      "text": "installed 3/4 node_modules/@beff/aula-method"
-    },
-    {
-      "ms": 264,
-      "step": "npm ci",
-      "text": "installed 4/4 node_modules/@beff/aula"
-    },
-    {
-      "ms": 264,
-      "step": "aula program"
-    },
-    {
-      "ms": 264,
-      "step": "aula program",
-      "text": "aula 0.53.1: the server has the program"
-    },
-    {
-      "ms": 264,
-      "step": "aula build"
-    },
-    {
-      "ms": 264,
-      "step": "aula build",
-      "text": "$ aula build"
-    },
-    {
-      "ms": 685,
-      "step": "aula build",
-      "text": "loading the repository"
-    },
+    { "ms": 0, "step": "queue" },
+    { "ms": 0, "step": "queue", "text": "the build has a place to run" },
+    { "ms": 0, "step": "git checkout" },
+    { "ms": 0, "step": "git checkout", "text": "commit" },
+    { "ms": 45, "step": "npm ci" },
+    { "ms": 45, "step": "npm ci", "text": "package-lock.json has 4 packages to install" },
+    { "ms": 254, "step": "npm ci", "text": "installed 1/4 node_modules/@beff/aula-cli" },
+    { "ms": 255, "step": "npm ci", "text": "installed 2/4 node_modules/@beff/diy" },
+    { "ms": 258, "step": "npm ci", "text": "installed 3/4 node_modules/@beff/aula-method" },
+    { "ms": 264, "step": "npm ci", "text": "installed 4/4 node_modules/@beff/aula" },
+    { "ms": 264, "step": "aula program" },
+    { "ms": 264, "step": "aula program", "text": "aula 0.53.1: the server has the program" },
+    { "ms": 264, "step": "aula build" },
+    { "ms": 264, "step": "aula build", "text": "$ aula build" },
+    { "ms": 685, "step": "aula build", "text": "loading the repository" },
+    { "ms": 2993, "step": "aula build", "text": "aula build failed:", "error": true },
     {
       "ms": 2993,
       "step": "aula build",
-      "text": "aula build failed:",
-      "error": true
-    },
-    {
-      "ms": 2993,
-      "step": "aula build",
-      "text": "the repository: central-bank/one-rate-for-all.ts:14:55: Cannot find name 'rate'.",
+      "text": "central-bank/one-rate-for-all.ts:14 [TS2304]: Cannot find name 'rate'.",
       "error": true
     }
   ]

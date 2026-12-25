@@ -556,7 +556,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     assert!(active.contains("has a build that is not ended"), "{active}");
     assert_eq!(install.ended(&id).await.0, "Failed");
     let result = install.server.files.result(&id).unwrap().unwrap();
-    let error = result.end.errors().unwrap();
+    let error = aula_cloud_build::text(result.end.errors());
     let expected = "the video one has the prebuilt voice phonon/debora, but aula-cloud does not make this voice\n  fix: name only these voices";
     assert!(error.contains(expected), "{error}");
     let none = "finance@0 has no build, and only the newest commit of a draft or of main gets one";

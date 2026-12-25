@@ -20,7 +20,7 @@ use tokio::task::spawn_blocking;
 use url::Url;
 
 use crate::files::Files;
-use crate::making::{failed, size_text, stopped};
+use crate::making::size_text;
 use crate::server::Server;
 
 const PACKAGE: &str = "@beff/aula-cli";
@@ -68,22 +68,23 @@ pub async fn store(server: &Server, version: &str, say: Say<'_>) -> Result<(), F
         return Ok(());
     }
     say(&format!("the player of aula {version} comes from npm"));
-    let npm =
-        |path: &str| Url::parse(&format!("{}{path}", server.settings.sources.npm)).map_err(stopped);
+    let npm = |path: &str| {
+        Url::parse(&format!("{}{path}", server.settings.sources.npm)).map_err(Failure::stopped)
+    };
     let folder = server.files.work()?;
     let about = folder.path().join("package.json");
     download(&server.install.http, &npm(&format!("{PACKAGE}/{version}"))?, &about, |_| ()).await?;
     let package: Package = serde_json::from_slice(&std::fs::read(about)?).map_err(|error| {
-        failed(format!("{PACKAGE}@{version} does not list its player: {error}"))
+        Failure::failed(format!("{PACKAGE}@{version} does not list its player: {error}"))
     })?;
     let Some(tarball) = package.dist.tarball.strip_prefix(REGISTRY) else {
-        return Err(failed(format!("{PACKAGE}@{version} is not in {REGISTRY}")));
+        return Err(Failure::failed(format!("{PACKAGE}@{version} is not in {REGISTRY}")));
     };
     let archive = folder.path().join("package.tgz");
     download(&server.install.http, &npm(tarball)?, &archive, |_| ()).await?;
     let (files, version) = (server.files.clone(), version.to_owned());
     let kept = spawn_blocking(move || unpack(&files, &archive, &version, package.aula_player));
-    say(&kept.await.map_err(stopped)??);
+    say(&kept.await.map_err(Failure::stopped)??);
     Ok(())
 }
 
@@ -111,7 +112,7 @@ fn unpack(
         let hash = format!("{:x}", Sha256::digest(&bytes));
         for (place, AulaPlayerFile { file, sha256 }) in places {
             if hash != sha256 {
-                return Err(failed(format!(
+                return Err(Failure::failed(format!(
                     "{file} of {PACKAGE}@{version} does not have its SHA-256"
                 )));
             }
@@ -120,7 +121,7 @@ fn unpack(
         }
     }
     if let Some(AulaPlayerFile { file, .. }) = wanted.values().next() {
-        return Err(failed(format!("the archive of {PACKAGE}@{version} has no {file}")));
+        return Err(Failure::failed(format!("the archive of {PACKAGE}@{version} has no {file}")));
     }
     files.write(&record(version), json!({ "lite": player.lite }).to_string().as_bytes())?;
     println!("{}", json!({ "message": "aula-cloud store player", "aula": version }));

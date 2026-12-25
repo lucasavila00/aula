@@ -272,7 +272,7 @@ impl Server {
     /// The errors of the build of `files`.
     pub async fn errors(&self) -> String {
         let report = self.build(&self.commit(|_| ()), "work").await;
-        report.result.expect_err("the build fails").errors
+        report.result.expect_err("the build fails").to_string()
     }
 }
 

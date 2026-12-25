@@ -20,6 +20,7 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use super::drafts::state_of;
 use super::projects::head_of;
 use crate::answer::Failure;
+use crate::builds::errors;
 use crate::projects::{Address, Closed, ProjectId, ProjectRow, Unarchived};
 use crate::records::{Build, current};
 use crate::server::Server;
@@ -330,12 +331,11 @@ impl Server {
             return Ok(Check::Building { step: step_of(shown).filter(|step| !step.is_empty()) });
         }
         let result = self.result(shown)?;
-        let errors = result.as_ref().and_then(|result| result.end.errors());
-        let errors = errors.or(shown.error.as_deref()).unwrap_or_default().to_owned();
+        let (step, errors) = (shown.step.clone(), errors(shown, result.as_ref()));
         Ok(match shown.state {
-            BuildState::Failed => Check::Failed { errors },
-            BuildState::Refused => Check::Refused { errors },
-            _ => Check::Stopped { errors },
+            BuildState::Failed => Check::Failed { step, errors },
+            BuildState::Refused => Check::Refused { step, errors },
+            _ => Check::Stopped { step, errors },
         })
     }
 

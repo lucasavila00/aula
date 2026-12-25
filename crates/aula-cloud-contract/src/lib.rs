@@ -11,9 +11,9 @@
 //! | The parsers | One for the props of each component, the path and the query of each page, and the body of each action. Beff makes their code from the types. |
 //! | `declaration` | The components, the pages and the actions, with their parsers. `cloudApp` of `aula-cloud-client` is made from it. |
 //!
-//! The crate also has five answers of the MCP server: those to the cards of the videos in a chat, of the tools
-//! `show` (`Shown`) and `watch` (`Watched`), and those of the tools `warnings` (`BuildWarnings`), `comments`
-//! (`ProjectComments`) and `threads` (`DraftThreads`).
+//! The crate also has six answers of the MCP server: those to the cards of the videos in a chat, of the tools
+//! `show` (`Shown`) and `watch` (`Watched`), and those of the tools `errors` (`BuildErrors`), `warnings`
+//! (`BuildWarnings`), `comments` (`ProjectComments`) and `threads` (`DraftThreads`).
 //!
 //! # Change a page or an action
 //!
@@ -28,7 +28,7 @@
 
 use std::collections::BTreeMap;
 
-use aula_contract::{ChangeSpan, ChangeState, LiteStart};
+use aula_contract::{ChangeSpan, ChangeState, Finding, LiteStart};
 use aula_inertia::Props;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -500,9 +500,9 @@ data! {
             step: Option<String>,
         },
         Passed,
-        Failed { errors: String },
-        Refused { errors: String },
-        Stopped { errors: String },
+        Failed { step: Option<String>, errors: Vec<Finding> },
+        Refused { step: Option<String>, errors: Vec<Finding> },
+        Stopped { step: Option<String>, errors: Vec<Finding> },
     }
     /// A video of a build: its folder, the title, the description and the chapter count of its bundle, its
     /// link, and the URL of its thumbnail.
@@ -617,27 +617,14 @@ data! {
         #[serde(flatten)]
         pub build: BuildRow,
         pub ended_time: Option<String>,
-        pub errors: Option<String>,
+        /// Why it has no videos: the errors of its check, or one error with the text of the step `step`. Empty while it
+        /// is not ended, and when it passed.
+        pub errors: Vec<Finding>,
         pub videos: Vec<VideoLink>,
         /// The link of its [`BuildLog`]: `BUILD_LOG`.
         pub log: String,
         /// The link of the whole log as plain text: `RAW_BUILD_LOG`.
         pub raw_log: String,
-    }
-    /// A warning of the check of a build.
-    #[derive(JsonSchema)]
-    pub struct Warning {
-        /// The id of the video. `null`: the warning is of the repository.
-        pub video: Option<String>,
-        /// The number of the chapter; the title card is 0. `null`: the warning is of the video or of
-        /// the repository.
-        pub chapter_number: Option<u32>,
-        /// What is wrong.
-        pub message: String,
-        /// How to correct it.
-        pub fix: Option<String>,
-        /// The name of the rule.
-        pub rule: String,
     }
     /// The number of the warnings of a build that have this video and this rule.
     #[derive(JsonSchema)]
@@ -645,7 +632,7 @@ data! {
         /// The id of the video. `null`: the warnings are of the repository.
         pub video: Option<String>,
         /// The name of the rule.
-        pub rule: String,
+        pub rule: Option<String>,
         pub count: usize,
     }
     /// The `structuredContent` of the tool `warnings`.
@@ -657,7 +644,16 @@ data! {
         /// not change it.
         pub summary: Vec<WarningCount>,
         /// The warnings that the filters keep.
-        pub warnings: Page<Warning>,
+        pub warnings: Page<Finding>,
+    }
+    /// The `structuredContent` of the tool `errors`.
+    #[derive(JsonSchema)]
+    pub struct BuildErrors {
+        /// The build id.
+        pub build: String,
+        /// The step that ended the build: `npm ci`. The errors of the check are of `aula build`.
+        pub step: Option<String>,
+        pub errors: Page<Finding>,
     }
     /// The state of a draft: open, or ended by a Publish or a Close. A push of new commits opens
     /// a closed draft again. A published draft takes no more commits.
@@ -1282,7 +1278,7 @@ data! {
         pub bar: TopBarData,
         pub build: BuildDetail,
         /// A page of the warnings of the check: no items until the build has a result.
-        pub warnings: Page<Warning>,
+        pub warnings: Page<Finding>,
         /// The name of the draft of the build, or `main`.
         pub name: String,
         /// Null when the build has no videos.

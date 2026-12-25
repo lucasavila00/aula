@@ -5,10 +5,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::{fs, io};
 
-use aula_cloud_build::{Commit, Event, Failure, Say, Site, State, build, mix};
-use aula_contract::{
-    BuildBuilt, BuildVideo, BuildWarning, MIX_FOLDER, MissingSpeech, SPEECH_FOLDER,
-};
+use aula_cloud_build::{Commit, Event, Failure, Say, Site, build, mix};
+use aula_contract::{BuildBuilt, BuildVideo, Finding, MIX_FOLDER, MissingSpeech, SPEECH_FOLDER};
 use sha2::{Digest as _, Sha256};
 use tokio::task::spawn_blocking;
 
@@ -25,11 +23,12 @@ pub async fn make(
     server: &Arc<Server>,
     order: &Order,
     steps: &mut Steps,
-    warnings: &mut Vec<BuildWarning>,
+    warnings: &mut Vec<Finding>,
 ) -> Result<End, Failure> {
     let work = server.files.work()?;
     let git = server.repositories.command(order.project.repository());
-    let git = git.ok_or_else(|| stopped("the project has no git repository on the server"))?;
+    let git =
+        git.ok_or_else(|| Failure::stopped("the project has no git repository on the server"))?;
     let repository = server.repositories.read(order.project.repository())?;
     let commit = repository.map(|repository| repository.commit(&order.commit)).transpose()?;
     let message = commit.flatten().map(|commit| commit.message).unwrap_or_default();
@@ -44,20 +43,21 @@ pub async fn make(
     steps.add(&report.steps);
     *warnings = report.warnings;
     let site = report.result?;
-    speech::check(&site.metadata, &server.settings.language).map_err(failed)?;
+    speech::check(&site.metadata, &server.settings.language)
+        .map_err(|error| Failure::check(vec![error]))?;
     let speech = site.speech()?;
 
     steps.next("store");
     players::store(server, &site.metadata.aula, &mut |line| steps.log.line(line))
         .await
-        .map_err(|failure| within("the player", failure))?;
+        .map_err(|failure| failure.within("the player"))?;
     let id = sites::id(order.id().key());
     {
         let (files, id) = (server.files.clone(), id.clone());
         let (folder, metadata) = (site.folder.clone(), site.metadata.clone());
         let stills = format!("stills/{}", order.project.key());
         let kept = spawn_blocking(move || store(&files, &id, &folder, metadata, &stills));
-        for line in kept.await.map_err(stopped)?? {
+        for line in kept.await.map_err(Failure::stopped)?? {
             steps.log.line(&line);
         }
     }
@@ -94,7 +94,7 @@ pub async fn make(
         let videos = metadata.videos.into_iter().map(|video| video.id).collect();
         Ok((videos, Said { audio, snapshot: metadata.snapshot }))
     });
-    let (videos, said) = said.await.map_err(stopped)??;
+    let (videos, said) = said.await.map_err(Failure::stopped)??;
     Ok(End::Passed { site: id, videos, said })
 }
 
@@ -155,25 +155,6 @@ async fn narrate(
             files.write(&speech_file(hash), &fs::read(folder.join(hash))?)
         })
     });
-    let kept: io::Result<()> = kept.await.map_err(stopped)?;
+    let kept: io::Result<()> = kept.await.map_err(Failure::stopped)?;
     Ok(kept?)
-}
-
-/// A failure of the repository.
-pub fn failed(errors: impl Into<String>) -> Failure {
-    Failure { state: State::Failed, errors: errors.into(), printed: false }
-}
-
-/// A failure of the server or of its network.
-pub fn stopped(error: impl std::fmt::Display) -> Failure {
-    Failure {
-        state: State::Stopped,
-        errors: format!("the build stopped:\n{error}"),
-        printed: false,
-    }
-}
-
-/// `failure` with what failed in its first line.
-fn within(what: &str, failure: Failure) -> Failure {
-    Failure { errors: format!("{what} failed:\n{}", failure.errors), ..failure }
 }
