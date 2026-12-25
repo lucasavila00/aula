@@ -1,8 +1,10 @@
 //! The state of the server, and its two origins.
 
+use std::fs::{self, File, TryLockError};
+use std::io;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
-use std::{fs, io};
 
 use aula_cloud_build::{Install, Limits};
 use aula_git_server::Repositories;
@@ -48,6 +50,8 @@ pub struct Server {
     pub mirrors: [Mutex<()>; 64],
     /// The lock of the threads: a message and a publish take it, so a new thread cannot miss the publish.
     pub threads: Mutex<()>,
+    /// The lock of the folder `data`. Each task that uses the server keeps it.
+    pub _data_lock: File,
 }
 
 /// The most memory of a run of the aula program.
@@ -60,6 +64,7 @@ impl Server {
     /// whose files are gone, are stopped.
     pub async fn open(settings: Settings, web_app: web_app::WebApp) -> Result<Arc<Self>, Failure> {
         fs::create_dir_all(&settings.data)?;
+        let data_lock = lock(&settings.data)?;
         let database = database::open(&settings.database).await?;
         let files = Files::open(&settings.builds)?;
         fs::create_dir_all(&settings.repositories)?;
@@ -92,9 +97,25 @@ impl Server {
             refreshes: std::array::from_fn(|_| Mutex::default()),
             mirrors: std::array::from_fn(|_| Mutex::new(())),
             threads: Mutex::new(()),
+            _data_lock: data_lock,
         };
         builds::stop_unfinished(&server).await?;
         Ok(Arc::new(server))
+    }
+}
+
+/// Takes the lock of the folder `data`, for one server at a time. The system frees it when the process ends, also
+/// after a `SIGKILL`. A child process does not get the open file, so it cannot keep the lock.
+fn lock(data: &Path) -> Result<File, Failure> {
+    let file = File::create(data.join("aula-cloud.lock"))?;
+    match file.try_lock() {
+        Err(TryLockError::WouldBlock) => Err(format!(
+            "another server of aula-cloud uses the folder {}: stop it first, then start this one. In Kubernetes, \
+             set `strategy.type: Recreate` in the Deployment",
+            data.display()
+        )
+        .into()),
+        done => Ok(done.map(|()| file)?),
     }
 }
 
@@ -134,4 +155,30 @@ async fn checked_again(mut answer: Response) -> Response {
     let again = HeaderValue::from_static(aula_cdn::cache_control("", true));
     answer.headers_mut().entry(header::CACHE_CONTROL).or_insert(again);
     answer
+}
+
+#[cfg(test)]
+mod tests {
+    use std::process::Command;
+
+    use super::*;
+
+    #[test]
+    fn a_child_process_does_not_keep_the_lock_of_data() {
+        let data = tempfile::tempdir().unwrap();
+        let first = lock(data.path()).unwrap();
+        let mut child = Command::new("sleep").arg("60").spawn().unwrap();
+        let error = lock(data.path()).unwrap_err().to_string();
+        let says =
+            format!("another server of aula-cloud uses the folder {}", data.path().display());
+        assert!(error.starts_with(&says), "{error}");
+        // The end of a process closes its files, as this does.
+        drop(first);
+        let second = lock(data.path());
+        let runs = child.try_wait().unwrap().is_none();
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert!(runs);
+        second.unwrap();
+    }
 }

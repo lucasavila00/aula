@@ -27,6 +27,7 @@ An aula-cloud install stores its data in two volumes: `data` and `builds`. Befor
 | --- | --- | --- | --- |
 | `data` | `<databaseFileName>` | The database. | No. |
 | `data` | `<repositoriesFolderName>/<project>.git` | The git repository of each project, with the [refs and published commits](git.md). | No. |
+| `data` | `aula-cloud.lock` | Nothing: the server that runs has the lock of this file. | When the server is stopped. |
 | `builds` | `files/<key>` | [The files](#the-files): the results of the builds, the sites, the players, the copies of CDN files, and the speech. | A new build makes them again. Until then, no video plays. |
 | `builds` | `programs/aula-<aula version>` | The aula program of each version that a repository pins. | Yes. A build gets it again. |
 | `builds` | `tmp/` | The files that are being written, and the work folder of each build. | When the server is stopped. |

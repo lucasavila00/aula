@@ -160,6 +160,8 @@ impl Install {
         self.listens.abort();
         assert!((&mut self.listens).await.unwrap_err().is_cancelled());
         self.server.database.close().await;
+        // An open connection can keep the stopped server in the process of the test.
+        self.server._data_lock.unlock().unwrap();
     }
 
     async fn start(&mut self, names: &str) {
