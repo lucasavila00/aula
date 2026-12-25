@@ -35,7 +35,7 @@
 //!
 //! | Part | What it does |
 //! | --- | --- |
-//! | `env`, `stdout`, `stderr`, `readLine` | What the caller gives with the trait `Host` |
+//! | `env`, `stdout`, `stderr` | What the caller gives with the trait `Host` |
 //! | `fs` | The files that the caller gives |
 //! | `install(folder, version, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
 //! | `draw` | Draws the frames of a scene to PNG files and videos, in native code |
@@ -222,12 +222,6 @@ pub trait Host {
     ///
     /// The write fails.
     fn stderr(&mut self, text: &str) -> io::Result<()>;
-    /// The next line of the input, with no line end. `None` at the end.
-    ///
-    /// # Errors
-    ///
-    /// The read fails.
-    fn read_line(&mut self) -> io::Result<Option<String>>;
     /// Installs aula at `version` in `folder` (`aula install`): the lines to print, and an error for each
     /// step that failed. With `dry_run`, it changes nothing and gives what it would do.
     ///

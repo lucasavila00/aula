@@ -11,7 +11,7 @@ test("the engine gives the voice the tokens of the Python model", { timeout: 120
   const python = pythonTokens("pt-br");
   expect(python.length).toBe(397);
   expect(
-    await engineTokens(
+    engineTokens(
       "pt-br",
       python.map(({ text }) => text),
     ),
@@ -43,26 +43,21 @@ test("the Portuguese rules of the lexicon are said as words, then read by the G2
     ["em 12%", "em 12 por cento"],
   ];
   for (const [text, words] of pairs) {
-    expect(await phonemize(text)).toBe(await phonemize(words));
+    expect(phonemize(text)).toBe(phonemize(words));
   }
 });
 
 test("the spoken step writes the numbers as words before the G2P: 3,5 and 1.024 are not read digit by digit", async () => {
   await using _run = await videoRun(engineCapabilities);
   // crates/aula-voice-g2p/src/spoken/pt.rs no digit gets to the G2P.
-  expect(await phonemize("3,5")).toBe(await phonemize("três vírgula cinco"));
-  expect(await phonemize("1.024")).toBe(await phonemize("mil e vinte e quatro"));
-  expect(await phonemize("2024")).toBe(await phonemize("dois mil e vinte e quatro"));
+  expect(phonemize("3,5")).toBe(phonemize("três vírgula cinco"));
+  expect(phonemize("1.024")).toBe(phonemize("mil e vinte e quatro"));
+  expect(phonemize("2024")).toBe(phonemize("dois mil e vinte e quatro"));
 });
 
 test("a word of the project lexicon is read with its Portuguese say", async () => {
   await using _run = await videoRun(engineCapabilities);
   const withLexicon = reader({ nginx: { say: "engine xis" } }, "pt-br");
-  expect(await withLexicon("o nginx roda")).toBe("ʊ ˈẽʤĩ ʃˈis xˈɔdɐ".normalize("NFD"));
-  expect(await withLexicon("o nginx roda")).not.toBe(await phonemize("o nginx roda"));
-  // The phonemes of a nasal vowel are the same with the vowel and its tilde in one character or in two.
-  for (const form of ["NFC", "NFD"]) {
-    const given = reader({ nginx: { phonemes: { aula: "ˈẽʤĩ ʃˈis õ ã ũ".normalize(form) } } }, "pt-br");
-    expect(await given("o nginx roda")).toBe("ʊ ˈẽʤĩ ʃˈis õ ã ũ xˈɔdɐ".normalize("NFD"));
-  }
+  expect(withLexicon("o nginx roda")).toBe("ʊ ˈẽʤĩ ʃˈis xˈɔdɐ".normalize("NFD"));
+  expect(withLexicon("o nginx roda")).not.toBe(phonemize("o nginx roda"));
 });

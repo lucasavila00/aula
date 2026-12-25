@@ -332,9 +332,8 @@ fn a_pronounce_word_is_written_on_the_screen_and_spoken_in_the_inline_form() {
     let text = |t: &str| SayPart::Text(t.into());
     let word = |w: &str, p: &str| SayPart::Pronounce {
         written: w.into(),
-        unread: String::new(),
-        phonemes: Some(p.into()),
-        said: None,
+        phonemes: p.into(),
+        said: w.into(),
     };
     let s = &mut Chapter::text_pass(1, 2);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });

@@ -122,10 +122,9 @@ export interface Theme {
      * paragraph: 0 or more. */
     sentencePauseSeconds: number;
     /** The words that have one reading in all of the video:
-     * `{ GB: { say: "Great Britain" }, Felix: { say: "Feelix", phonemes: { aula: "fˈilɪks" } } }`.
+     * `{ GB: { say: "Great Britain" }, nginx: { say: "engine x" } }`.
      * Each key is a written word, and each value is the reading (as for `pronounce`) that the
-     * voices speak at each use of the word in a `say`, in the title and in a heading. A family
-     * says its phonemes, else the `say`, else the word as written. The match is the whole word,
+     * voices speak at each use of the word in a `say`, in the title and in a heading. The match is the whole word,
      * with marks around it and a possessive `'s`, in the same case; a key that starts with a
      * lowercase letter also matches the word with a capital first letter. `pronounce` comes
      * first, and aula's own lexicon and the G2P come after it. */

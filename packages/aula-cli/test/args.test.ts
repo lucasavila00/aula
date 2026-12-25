@@ -157,13 +157,6 @@ describe("aula", () => {
     expect(commandList()).not.toContain("--repository");
   });
 
-  // The tags of the engine's catalog: tokens.ts checks them (tokens.test.ts).
-  test("tokens --language takes the tag as written", () => {
-    expect(parseArgs("tokens", ["--language", "en"]).values.get("--language")).toBe("en");
-    expect(parseArgs("tokens", ["--language", "pt-BR"]).values.get("--language")).toBe("pt-BR");
-    expect(parseArgs("tokens", ["--language", "es"]).values.get("--language")).toBe("es");
-  });
-
   test("export --resolution and --fps take only their choices, as numbers", () => {
     expectFails(["export", "b.mp4", "--resolution", "999"], "--resolution 999 must be one of 720, 1080, 1440, 2160");
     expectFails(["export", "b.mp4", "--fps", "24"], "--fps 24 must be one of 30, 60");

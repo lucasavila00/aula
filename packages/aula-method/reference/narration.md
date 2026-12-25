@@ -23,7 +23,6 @@ A voice id is `<family>/<speaker>`: the family of its model and the speaker. A v
 - `check`, `timeline` and `preview` take no `--voice`. They make no audio. They use the predicted clock ([Arguments](./cli.md#arguments)).
 - A voice of another language than the repository is the error `voice-language`. `aula check` finds it in both fields; `aula export --voice` finds it for the voice of the run.
 - A Phonon 40M voice is non-commercial: its notice (`voice.notice` of the catalog) shows on every frame, in the pages and in the MP4 metadata. The notice comes before the notice of the video (`theme.picture.notice`); `false` removes only the notice of the video. There is no option that removes the voice notice.
-- Phonon reads text, not phonemes. It gets the `say` of each reading, else the written word.
 
 ## Languages
 
@@ -52,7 +51,7 @@ A pause is longer only when the narration waits for a move.
 
 The narration speaks the title, then the heading and the paragraphs of each chapter. A paragraph is its `say` texts joined with one space.
 
-A sentence has at most 22 spoken words and at most 250 phonemes, for every voice (`sentence-too-long`). A sentence of long words can have too many phonemes with fewer than 22 words. Write it as two sentences: aula never cuts a sentence.
+A sentence has at most 22 spoken words and at most 250 sounds and marks, for every voice (`sentence-too-long`). A sentence of long words can be too long with fewer than 22 words. Write it as two sentences: aula never cuts a sentence.
 
 Write math as words in `say`, and draw the formula with `m.MathTex`. A `say` with LaTeX is an error.
 
@@ -70,7 +69,7 @@ A word is a run with no space.
 
 aula writes a number, a sign or a file name as words, before every voice, when its form has one reading (`12x`, `$5M`, `10-20%`, `v1.4.2`, `C++`). For each other form, `aula check` gives a [note](#words-whose-reading-is-not-clear), and you pick the words. Until then, each voice says only the numbers and the letters of the form: `foo=bar` is "foo bar", and `__` is silent. A number takes the gender of the noun after it. In Spanish, `$` alone is "pesos" and `US$` is "dólares". Captions show the written text.
 
-aula's lexicon fixes words that the G2P reads badly. The phonemes of a reading use the symbols that `aula tokens` shows ([Test a reading](#test-a-reading)). Another symbol is an error.
+aula's lexicon fixes words that the G2P reads badly. Give each other word its reading in one of these places:
 
 - A name (a tool, a product, an organization) or a word of one subject: the lexicon of the kit.
 - A word with one reading in one video: the [video lexicon](#the-video-lexicon).
@@ -78,7 +77,7 @@ aula's lexicon fixes words that the G2P reads badly. The phonemes of a reading u
 
 The order for each word: `pronounce`, the video lexicon, aula's lexicon, the G2P.
 
-A reading has `say` (plain text for every family), `phonemes` (keyed by family; only `aula` reads phonemes) or both. With `phonemes`, also give a `say`, so a Phonon voice says the word well.
+A reading is `{ say: "…" }`: the word as it sounds, in words. Each voice says this text.
 
 ### A reading that depends on the context
 
@@ -86,13 +85,13 @@ Use `pronounce` in a `say`. The title and a heading are `say`s too.
 
 ```ts
 say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.`,
-say`The base class is ${pronounce("Mobject", { say: "M object", phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } })}.`,
+say`The base class is ${pronounce("Mobject", { say: "M object" })}.`,
 heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
 ```
 
 - The first argument is one written word: no space, no square bracket. Captions, cards and the word times show it. The narrator speaks the reading.
 - A `say` takes no other `${…}`.
-- Do not write the inline form (a word in square brackets, then its phonemes between slashes in parentheses) in a `say`. It is an error.
+- A word in square brackets with `(/…/)` after it is an error in a `say` (`say-inline-form`).
 
 ### The video lexicon
 
@@ -102,7 +101,7 @@ Put the words with one reading in the whole video in `theme.narration.lexicon`. 
 theme: m.mergeTheme(theme, {
   narration: {
     lexicon: {
-      aula: { say: "ow la", phonemes: { aula: "ˈaʊlə" } },
+      aula: { say: "owlah" },
       GB: { say: "Great Britain" },
     },
   },
@@ -115,37 +114,16 @@ theme: m.mergeTheme(theme, {
 - A plural is its own key.
 - Put in a kit lexicon only words that have one reading in each video of the kit.
 
-### Test a reading
-
-Give a chapter to see the reading of each of its `say`s, with the video lexicon and each `pronounce`:
-
-```sh
-npx aula tokens --video <id> <chapter>
-# {"file":"my-video/sizes.ts","line":22,"text":"The file is 4 GB.","phonemes":"ðə fˈaɪl ɪz fˈɔː ɡˈɪɡəbˌaɪts."}
-```
-
-Give a text on stdin to test a word that is not in a `say`. This form uses the video lexicon, and it has no `pronounce`:
-
-```sh
-echo '{"text": "I like aula."}' | npx aula tokens --video <id>
-# {"batches":[{"phonemes":"aɪ lˈaɪk ˈaʊlə.","ids":[...]}]}
-```
-
-Compare the `phonemes` with the reading that you want. Change the lexicon or `pronounce` until they agree.
-
-The phonemes are those of the `aula` voices, also when the narrator of the video is a Phonon voice. A Phonon voice reads the `say` of a reading, and `aula tokens` does not show it.
-
 ### Words whose reading is not clear
 
 `aula check` gives a note (not an error) for each such word, once per video:
 
 - **Ambiguous:** in English, aula's lexicon picks one reading (`sin`, `GB`, `*`, `3:00`).
-- **Unknown:** the G2P does not know the word and guesses its phonemes (`Manim`). About half of these guesses are wrong.
-- **Unsure:** the G2P knows the word, but it is not sure of its phonemes here.
+- **Unknown:** the G2P does not know the word and guesses how it sounds (`Manim`). About half of these guesses are wrong.
+- **Unsure:** the G2P knows the word, but it is not sure how it sounds here.
 - **Unread:** the word has a digit or a sign, and aula has no rule for it (`Ca2+`, `24/7`, `10 - 3`, `n!`). The note shows the words that the voice says.
-- **No `say`:** a reading has `phonemes` but no `say`.
 
-A note for an unknown or an unsure word has its phonemes. To remove a note, give the word its reading in the video lexicon or with `pronounce`. For an unread word, write the words in the `say`, or keep the form in the captions: `${pronounce("24/7", { say: "all day, every day" })}`. `pronounce` takes one word, so write `10 - 3` as "ten minus three".
+To remove a note, give the word its reading in the video lexicon or with `pronounce`. For an unknown or an unsure word, write it as it sounds, in words. For an unread word, write the words in the `say`, or keep the form in the captions: `${pronounce("24/7", { say: "all day, every day" })}`. `pronounce` takes one word, so write `10 - 3` as "ten minus three".
 
 ## The music bed
 

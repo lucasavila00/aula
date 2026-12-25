@@ -336,7 +336,6 @@ mod tests {
             heading: "A line".into(),
             heading_spoken: "A line".into(),
             heading_plain: aula_stage::words("A line").into_iter().map(str::to_string).collect(),
-            heading_readers: Vec::new(),
             metaphor: String::new(),
             paragraphs: vec![ParagraphText {
                 place: Some(at),
@@ -383,7 +382,6 @@ mod tests {
                     .into_iter()
                     .map(str::to_string)
                     .collect(),
-                heading_readers: Vec::new(),
                 metaphor: String::new(),
                 paragraphs: (0..n).map(|_| paragraph()).collect(),
             })
@@ -507,7 +505,6 @@ mod tests {
             heading: "Files".into(),
             heading_spoken: "[Files](/fˈIlz/)".into(),
             heading_plain: aula_stage::words("Files").into_iter().map(str::to_string).collect(),
-            heading_readers: Vec::new(),
             metaphor: String::new(),
             paragraphs: vec![ParagraphText {
                 place: Some(at),
@@ -553,7 +550,6 @@ mod tests {
                 text: "𝑥 is 4 GB.".into(),
                 spoken: "𝑥 is 4 [GB](/ɡˈɪɡə bˌIts/).".into(),
                 plain: Vec::new(),
-                readers: Vec::new(),
             },
             Say::plain(at, "Then 🙂 stop."),
         ]);
@@ -583,7 +579,6 @@ mod tests {
             heading: String::new(),
             heading_spoken: String::new(),
             heading_plain: vec![],
-            heading_readers: Vec::new(),
             metaphor: String::new(),
             paragraphs: vec![],
         };

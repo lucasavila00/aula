@@ -73,18 +73,20 @@ const ofProject = async (
 const ofTimeline = async (timeline: () => TimelineItem[], lexicon: Lexicon) =>
   (await ofProject(timeline, lexicon, say`Words`, say`Words`))[2];
 
-/** Each unclear word of a text as `kind word: reading`. */
+/** Each unclear word of a text as `kind word: reading`, or `kind word` when it has no reading. */
 const lines = (text: string, language: NarrationLanguage) =>
   getEngine(tested)
     .engine.unclearWords(language, getEngine(tested).engine.words(text))
-    .map((u) => `${u.kind} ${u.word}: ${u.reading}`);
+    .map((u) => `${u.kind} ${u.word}${u.reading == null ? "" : `: ${u.reading}`}`);
 
-test("an unknown word: the G2P does not know it, and the note has its phonemes", async () => {
+test("an unknown word: the G2P does not know it", async () => {
   await using _run = await videoRun(await pageEngine());
   // The word has no marks around it and no possessive, and each use is in the list.
-  const read = lines("(Vrelkin) and “Vrelkin's” file. Vrelkin, then.", "en");
-  expect(read.map((l) => l.split(":")[0])).toEqual(["unknown Vrelkin", "unknown Vrelkin", "unknown Vrelkin"]);
-  for (const line of read) expect(line).toMatch(/: [^\s.,()"]+$/);
+  expect(lines("(Vrelkin) and “Vrelkin's” file. Vrelkin, then.", "en")).toEqual([
+    "unknown Vrelkin",
+    "unknown Vrelkin",
+    "unknown Vrelkin",
+  ]);
   // Common words, numbers, symbols and the words of aula's lexicon are known.
   expect(lines("The river is 50 ms wide at 9:30am, with x² ≤ 1, on GitHub.", "en")).toEqual([]);
 });
@@ -111,7 +113,7 @@ test("an ambiguous word: the context decides its reading, and the lexicon gives 
 
 const withPronounce = () => [
   paragraph({}, {}),
-  say`${pronounce("Manim", { say: "man im" })} has ${pronounce("sin", { say: "sine" })} and 4 ${pronounce("GB", { phonemes: { aula: "ɡˈɪɡəbaɪts" } })}.`,
+  say`${pronounce("Manim", { say: "man im" })} has ${pronounce("sin", { say: "sine" })} and 4 ${pronounce("GB", { say: "gigabytes" })}.`,
   show`a hold``25%`,
   say`Then sin is here.`,
 ];
@@ -150,18 +152,15 @@ test("a Portuguese cue has the words that its G2P guesses, and no word of the En
   await using _run = await videoRun(await pageEngine());
   // `GB` and `3:00` are ambiguous in English only. "nginx" is a word of the training that the model is
   // not sure of.
-  expect(lines("O Vrelkin de GB roda o nginx às 3:00.", "pt-br")).toEqual([
-    "unknown Vrelkin: vɾˈɛwki",
-    "unsure nginx: nʤĩˈɛks".normalize("NFD"),
-  ]);
+  expect(lines("O Vrelkin de GB roda o nginx às 3:00.", "pt-br")).toEqual(["unknown Vrelkin", "unsure nginx"]);
   expect(lines("O café e o pão estão na mesa.", "pt-br")).toEqual([]);
 });
 
 test("a Spanish cue has the words that its G2P guesses, and no word of the English list", async () => {
   await using _run = await videoRun(await pageEngine());
   expect(lines("¿Vrelkin usa GB a las 3:00? El laser corta el metal.", "es")).toEqual([
-    "unknown Vrelkin: bɾˈelkin",
-    "unsure laser: laseɾ",
+    "unknown Vrelkin",
+    "unsure laser",
   ]);
   expect(lines("El café y el pan están en la mesa.", "es")).toEqual([]);
 });

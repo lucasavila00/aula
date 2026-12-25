@@ -14,7 +14,7 @@ use crate::bindings::exports::aula::engine::engine::LexiconEntry;
 use crate::bindings::exports::aula::engine::tts::{
     CueClock, CueSpeech, CueTime, CueTiming, Encoding, Guest, GuestTtsModel, MissingSpeech,
     NoSpeech, Sentence, SentenceSpeech, SentenceTime, SpeakOptions, SpeechClock, SpokenTime,
-    TokenBatch, TtsModel, TtsOutput, WordPhonemes,
+    TokenBatch, TtsModel, TtsOutput,
 };
 use crate::lexicon::FrontEnd;
 use crate::speech::{self, Readings};
@@ -124,20 +124,14 @@ impl Guest for Component {
         if times.is_empty() {
             return CueTime::NoSpeech(NoSpeech::NoPhonemes);
         }
-        let (mut clocks, mut spoken) = (vec![], 0);
-        let mut notes = WordPhonemes { phonemes: String::new(), alone: vec![], guesses: vec![] };
+        let (mut clocks, mut spoken, mut guesses) = (vec![], 0, vec![]);
         for time in times {
             match time {
                 SentenceTime::NoSpeech(no) => return CueTime::NoSpeech(no),
                 SentenceTime::Time(time) => {
                     clocks.push(clock(time.samples as usize, &time.words));
                     spoken += time.spoken;
-                    if !notes.phonemes.is_empty() {
-                        notes.phonemes.push(' ');
-                    }
-                    notes.phonemes.push_str(&time.phonemes.phonemes);
-                    notes.alone.extend(time.phonemes.alone);
-                    notes.guesses.extend(time.phonemes.guesses);
+                    guesses.extend(time.guesses);
                 }
             }
         }
@@ -148,7 +142,7 @@ impl Guest for Component {
             words: places(clock.words),
             sentences: places(clock.sentences),
             spoken,
-            phonemes: notes,
+            guesses,
         })
     }
     fn join_clocks(sentences: Vec<SpeechClock>, pause: f64) -> CueClock {
@@ -303,12 +297,11 @@ impl GuestTtsModel for TtsModelRes {
                 Ok(timed) => timed,
                 Err(no) => return Ok(SentenceTime::NoSpeech(no_speech(no))),
             };
-            let (phonemes, alone, guesses) = speech::word_notes(&mut reader, &text.words)?;
             Ok(SentenceTime::Time(SpokenTime {
                 samples: clock.samples as u32,
                 words: clock.words.into_iter().map(|word| word as u32).collect(),
                 spoken: spoken as u32,
-                phonemes: WordPhonemes { phonemes, alone, guesses },
+                guesses: front_end.guesses(&text.words.join(" "))?,
             }))
         })
     }

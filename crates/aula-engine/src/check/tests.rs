@@ -72,8 +72,8 @@ fn model() -> CheckedVideo {
         Some(vec![Note { key: "sources".into(), values: vec!["a".into(), "b".into()] }]);
     paragraph.unclear.push(WordNote {
         word: "GB".into(),
-        kind: NoteKind::Unknown,
-        reading: "ɡˈɪb".into(),
+        kind: UnclearKind::Unknown,
+        reading: None,
         uses: 2,
         place: Some("a.ts:4".into()),
     });
@@ -102,8 +102,8 @@ fn model() -> CheckedVideo {
         findings: vec![],
         notes: vec![WordNote {
             word: "sin".into(),
-            kind: NoteKind::Ambiguous,
-            reading: "sine".into(),
+            kind: UnclearKind::Ambiguous,
+            reading: Some("sine".into()),
             uses: 3,
             place: None,
         }],
@@ -142,7 +142,8 @@ Camera: off
 Double the side (75.3 s, starts at 4.9 s)  a.ts
     4    0.0s paragraph
         sources: a, b
-              note[unknown]: \"GB\": the G2P does not know it, and guesses /ɡˈɪb/
+              note[unknown]: \"GB\": aula does not know it, and guesses how it sounds
+              fix: write it as it sounds, in words: { say: \"…\" }, with pronounce or in the video lexicon
     5    0.3s   say  The side doubles.
               warning[narration-waits]: the narration waits
     6    2.0s   show the square grows (25%)
@@ -178,14 +179,6 @@ fn numbers_are_written_as_javascript_writes_them() {
     assert_eq!(duration_text(12.44), "12.4 s");
     assert_eq!(duration_text(252.0), "4 min 12 s");
     assert_eq!(duration_text(119.6), "2 min 0 s");
-}
-
-#[test]
-fn the_written_word_of_a_spoken_word() {
-    assert_eq!(written_word("[GB](/ʤˌiːbˈiː/)."), "GB");
-    assert_eq!(written_word("\"dog's!"), "dog");
-    assert_eq!(written_word("it’s"), "it");
-    assert_eq!(written_word("(word)"), "word");
 }
 
 #[test]
@@ -267,7 +260,6 @@ fn chapter_with_moves(moves: Vec<Move>) -> CheckedChapter {
             heading: "One".into(),
             heading_spoken: "One".into(),
             heading_plain: vec![],
-            heading_readers: vec![],
             metaphor: String::new(),
             paragraphs: vec![paragraph],
         }),
@@ -343,7 +335,6 @@ fn a_cue_with_no_spoken_words_is_an_error_at_its_line() {
         place: place.map(Into::into),
         pause: 0.0,
         plain: vec![],
-        readers: vec![],
         sentences: vec![],
         sentence_pause: 0.0,
     };
@@ -429,7 +420,6 @@ fn snapshot_video() -> SnapshotVideo {
             "of".into(),
             "money.".into(),
         ],
-        readers: vec![],
         sentences: vec![0],
         sentence_pause: 0.25,
     };

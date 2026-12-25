@@ -3,17 +3,24 @@
 // engine first says numbers, symbols and file names as words, so the texts with those are not here.
 import { readFileSync } from "node:fs";
 
+import type { Lexicon, NarrationLanguage } from "@beff/aula";
+import { getEngine, lexiconEntries } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
-import { textTokens } from "../src/program.ts";
 
 /** The engine of the tests, as a capability. */
 export const engineCapabilities = await pageEngine();
 
+/** The phonemes and the token ids of `text` that the narrator reads with the video lexicon `lexicon`. */
+export const tokensOf = (text: string, lexicon: Lexicon, language: NarrationLanguage) =>
+  getEngine(engineCapabilities).tts.tokenBatches(text, language, lexiconEntries(lexicon));
+
 /** The phonemes of a text that the narrator reads with the video lexicon `lexicon`. */
 export const reader =
-  (lexicon: Parameters<typeof textTokens>[1], language: Parameters<typeof textTokens>[2]) =>
-  async (text: string): Promise<string> =>
-    (await textTokens(engineCapabilities, lexicon, language)(text)).map((batch) => batch.phonemes).join(" ");
+  (lexicon: Lexicon, language: NarrationLanguage) =>
+  (text: string): string =>
+    tokensOf(text, lexicon, language)
+      .map((batch) => batch.phonemes)
+      .join(" ");
 
 const FILES = { "pt-br": "neural_pt.tsv", es: "neural_es.tsv" } as const;
 
@@ -45,10 +52,5 @@ export const pythonTokens = (language: keyof typeof FILES): Tokens[] =>
     });
 
 /** The token ids that the voice gets for each of `texts`. */
-export const engineTokens = (language: keyof typeof FILES, texts: readonly string[]): Promise<Tokens[]> =>
-  Promise.all(
-    texts.map(async (text) => {
-      const batches = await textTokens(engineCapabilities, {}, language)(text);
-      return { text, ids: batches.flatMap((batch) => [...batch.ids]) };
-    }),
-  );
+export const engineTokens = (language: keyof typeof FILES, texts: readonly string[]): Tokens[] =>
+  texts.map((text) => ({ text, ids: tokensOf(text, {}, language).flatMap((batch) => [...batch.ids]) }));

@@ -20,7 +20,6 @@ import {
   m,
   type Lexicon,
   paragraph,
-  pronounce,
   readChapter,
   type TimelineItem,
   say,
@@ -133,25 +132,20 @@ const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
   return cue;
 };
 
-// A reading has a say for every family and phonemes for aula (#1132): the voices of aula speak
-// the phonemes, and the voices of Phonon the say.
-test("each voice speaks the reading of the lexicon for its family", { timeout: 600_000 }, async () => {
+test("each voice speaks the say of the lexicon", { timeout: 600_000 }, async () => {
   await using _run = await videoRun(await pageEngine());
-  const lexicon: Lexicon = { Felix: { say: "Fee-lix", phonemes: { aula: "fˈilɪks" } } };
-  const both = await cueOf(say`Felix runs.`, lexicon);
+  const lexicon = await cueOf(say`Felix runs.`, { Felix: { say: "Fee-lix" } });
+  const said = await cueOf(say`Fee-lix runs.`, {});
   const written = await cueOf(say`Felix runs.`, {});
-  const aulaOnly = await cueOf(say`${pronounce("Felix", { phonemes: { aula: "fˈilɪks" } })} runs.`, {});
-  const phononOnly = await cueOf(say`Fee-lix runs.`, {});
-  const speak = async (voice: "aula/george" | typeof PHONON_TEST_VOICE, cue: typeof both) => {
-    const narrator = voiceNarrator(voiceBag(sharedStorage), voice, "en");
-    return hash((await cueSpeech(tested, cue, (sentence) => narrator.speak(sentence))).samples);
-  };
-  const aula = await Promise.all([both, aulaOnly, written].map((cue) => speak("aula/george", cue)));
-  expect(aula[0]).toBe(aula[1]);
-  expect(aula[0]).not.toBe(aula[2]);
-  const phonon = await Promise.all([both, phononOnly, written].map((cue) => speak(PHONON_TEST_VOICE, cue)));
-  expect(phonon[0]).toBe(phonon[1]);
-  expect(phonon[0]).not.toBe(phonon[2]);
+  for (const voice of ["aula/george", PHONON_TEST_VOICE] as const) {
+    const speak = async (cue: typeof said) => {
+      const narrator = voiceNarrator(voiceBag(sharedStorage), voice, "en");
+      return hash((await cueSpeech(tested, cue, (sentence) => narrator.speak(sentence))).samples);
+    };
+    const [reading, words, plain] = await Promise.all([lexicon, said, written].map(speak));
+    expect(reading).toBe(words);
+    expect(reading).not.toBe(plain);
+  }
 });
 
 // A worker of the page's pool runs each sentence of the Phonon voices with `voiceNarrator`: a

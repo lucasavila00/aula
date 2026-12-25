@@ -38,7 +38,6 @@ import {
   wrongArgument,
   diagnosticsOf,
   parseJson,
-  type TokenBatch,
   type VideoFormat,
   type Host,
   planned,
@@ -51,7 +50,6 @@ import { seriesChecks } from "aula-music";
 import { type NarratedChapter, projectNarrator, type NarratorCapability } from "aula-voice";
 import {
   checkTimed,
-  chapterReadings,
   checkedChapter,
   clockPredicted,
   checkModel,
@@ -74,7 +72,6 @@ import type { DrawCapability, EnvCapability, FfmpegCapability, RepositoryModules
 import { duration, ffmpeg, hasAudio, quiet, succeeded } from "./media.ts";
 import { exportHost } from "./export-host.ts";
 import { narrate } from "./narrate.ts";
-import { Parsers } from "./parsers.ts";
 
 import { musicBed } from "./mix.ts";
 import { tempFolder } from "./temp.ts";
@@ -912,41 +909,5 @@ export async function diffSnapshots(
   const engine = await getEngineMemoized(capabilities);
   const text = planned(capabilities, () => engine.engine.diffSnapshots(baseText, headText));
   capabilities.log.write(text);
-  return true;
-}
-
-/** `aula tokens <chapter>`: for each `say` of the chapters `given` (`<chapter>` or `<chapter>:<line>`),
- * one JSON line with its file, its line, its text and the phonemes of its speech. */
-export async function chapterTokens(
-  capabilities: Capabilities<AssetsCapability | LogCapability | RunStorageCapability>,
-  project: ResolvedVideo,
-  given: readonly string[],
-  files: Host,
-): Promise<boolean> {
-  for (const { place, text, phonemes } of await chapterReadings(capabilities, project, files, given))
-    capabilities.log.out(JSON.stringify({ file: place.file, line: place.line, text, phonemes }));
-  return true;
-}
-
-/** `aula tokens`: for each JSON line of `lines` (`{"id"?, "text"}`), one JSON line with the id and
- * the phonemes and token ids of the text in one batch (`{"id"?, "batches": [{"phonemes", "ids"}]}`), as
- * the narration makes them. Blank lines are skipped. A line that is not valid stops the command. */
-export async function tokens(
-  capabilities: Capabilities<LogCapability>,
-  tokensOf: (text: string) => Promise<TokenBatch[]>,
-  lines: AsyncIterable<string>,
-): Promise<boolean> {
-  let number = 0;
-  for await (const line of lines) {
-    number += 1;
-    if (!line.trim()) continue;
-    const json = parseJson(line);
-    if (json._tag === "Left") throw json.left;
-    const parsed = Parsers.TokensLine.safeParse(json.right);
-    if (!parsed.success) throw wrongArgument(`stdin line ${String(number)}: expected {"id"?: string, "text": string}`);
-    const { id, text } = parsed.data;
-    const batches = (await tokensOf(text)).map(({ phonemes, ids }) => ({ phonemes, ids: [...ids] }));
-    capabilities.log.out(JSON.stringify({ ...(id == null ? {} : { id }), batches }));
-  }
   return true;
 }

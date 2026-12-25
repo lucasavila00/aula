@@ -9,7 +9,7 @@ export default AulaVideo({
   music: false,
   title: say`Notes on Vello`,
   theme: m.mergeTheme(theme, {
-    narration: { lexicon: { Lottie: { phonemes: { aula: "lˈɒti" } } } },
+    narration: { lexicon: { Lottie: { say: "lotty" } } },
     rules: { "test-missing-glyph": missingGlyph },
   }),
   chapters: [() => import("./words.ts"), () => import("./decided.ts")],

@@ -59,7 +59,7 @@ mod release;
 mod server;
 
 use std::collections::BTreeMap;
-use std::io::{self, BufRead, ErrorKind, IsTerminal, Write};
+use std::io::{self, ErrorKind, IsTerminal, Write};
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
@@ -96,9 +96,6 @@ impl Host for Terminal {
     }
     fn stderr(&mut self, text: &str) -> io::Result<()> {
         write(io::stderr().lock(), text)
-    }
-    fn read_line(&mut self) -> io::Result<Option<String>> {
-        io::stdin().lock().lines().next().transpose()
     }
     fn install(&mut self, folder: &str, version: &str, dry_run: bool) -> io::Result<StepResult> {
         if self.server.is_some() {

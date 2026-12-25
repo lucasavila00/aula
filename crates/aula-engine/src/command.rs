@@ -1,10 +1,10 @@
-//! The command-line rules of the CLI: the plan of a command, the language option of
-//! `aula tokens`, the one version of the aula packages and the package paths. TypeScript
+//! The command-line rules of the CLI: the plan of a command, the one version of the aula packages
+//! and the package paths. TypeScript
 //! only does the I/O and passes the values here.
 
 use aula_diagnostic as d;
 
-use crate::bindings::aula::engine::types::{Diagnostic, NarrationLanguage};
+use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
     CommandName, CommandPlan, HostName, HostPackage, PackageParts,
 };
@@ -19,49 +19,6 @@ pub(crate) fn plan_command(command: CommandName) -> CommandPlan {
         checks_version: command != Install,
         checks_videos: command == Build,
     }
-}
-
-/// The tags of the languages of the catalog, joined with `, `.
-fn tags() -> String {
-    aula_site::catalog::languages().iter().map(|row| row.tag).collect::<Vec<_>>().join(", ")
-}
-
-/// The language of `aula tokens` from `--language <tag>` and `--video <id>`
-/// (`tokens-language`): the tag must be one of the catalog's, `--language` takes no `--video` and no
-/// chapter, and a language is needed without `--video` and with no chapter (`chapters` false).
-pub(crate) fn tokens_language(
-    language: Option<String>,
-    video: Option<String>,
-    chapters: bool,
-) -> Result<Option<NarrationLanguage>, Diagnostic> {
-    let hint = "run `aula tokens --help`";
-    if let Some(tag) = language {
-        let found = aula_site::catalog::languages().iter().find(|row| row.tag == tag);
-        let Some(language) = found.map(|row| row.language) else {
-            return Err(crate::convert::err_code(
-                format!("--language {tag} must be one of {}", tags()),
-                Some(hint),
-                "wrong-argument",
-            ));
-        };
-        if video.is_some() || chapters {
-            let other = if video.is_some() { "--video" } else { "<chapter>" };
-            return Err(crate::convert::err_code(
-                format!("aula tokens --language {tag} takes no {other}"),
-                Some(hint),
-                "wrong-argument",
-            ));
-        }
-        return Ok(Some(language.into()));
-    }
-    if video.is_none() && !chapters {
-        return Err(crate::convert::err_code(
-            format!("aula tokens needs --language <language> ({}) or --video <id>", tags()),
-            Some(hint),
-            "wrong-argument",
-        ));
-    }
-    Ok(None)
 }
 
 /// The `version-mismatch` diagnostic when the installed `@beff/aula` (`aula`) or
@@ -173,46 +130,21 @@ mod tests {
 
     #[test]
     fn command_plan_has_the_narrating_version_and_site_rules() {
-        use CommandName::{Build, Check, Export, Install, Mix, Preview, Timeline, Tokens};
+        use CommandName::{Build, Check, Export, Install, Mix, Preview, Timeline};
         for command in [Check, Build, Preview, Export, Timeline] {
             assert!(plan_command(command).narrates, "{command:?}");
         }
-        for command in [Install, Mix, Tokens] {
+        for command in [Install, Mix] {
             assert!(!plan_command(command).narrates, "{command:?}");
         }
         assert!(!plan_command(Install).checks_version);
-        for command in [Check, Build, Mix, Tokens, Preview, Export, Timeline] {
+        for command in [Check, Build, Mix, Preview, Export, Timeline] {
             assert!(plan_command(command).checks_version, "{command:?}");
         }
         assert!(plan_command(Build).checks_videos);
-        for command in [Check, Tokens, Install] {
+        for command in [Check, Install] {
             assert!(!plan_command(command).checks_videos, "{command:?}");
         }
-    }
-
-    #[test]
-    fn tokens_language_checks_the_tag_the_video_and_the_requirement() {
-        assert_eq!(
-            tokens_language(Some("pt-BR".into()), None, false).unwrap(),
-            Some(NarrationLanguage::PtBr)
-        );
-        assert_eq!(tokens_language(None, Some("talk".into()), false).unwrap(), None);
-        assert_eq!(tokens_language(None, None, true).unwrap(), None);
-        let chapter = tokens_language(Some("en".into()), None, true).unwrap_err();
-        assert_eq!(chapter.message, "aula tokens --language en takes no <chapter>");
-        let wrong = tokens_language(Some("fr".into()), None, false).unwrap_err();
-        assert_eq!(wrong.code.as_deref(), Some("wrong-argument"));
-        assert_eq!(wrong.message, "--language fr must be one of en, pt-BR, es");
-        assert_eq!(wrong.hint.as_deref(), Some("run `aula tokens --help`"));
-        let both = tokens_language(Some("en".into()), Some("talk".into()), false).unwrap_err();
-        assert_eq!(both.message, "aula tokens --language en takes no --video");
-        assert_eq!(both.hint.as_deref(), Some("run `aula tokens --help`"));
-        let absent = tokens_language(None, None, false).unwrap_err();
-        assert_eq!(
-            absent.message,
-            "aula tokens needs --language <language> (en, pt-BR, es) or --video <id>"
-        );
-        assert_eq!(absent.hint.as_deref(), Some("run `aula tokens --help`"));
     }
 
     #[test]
