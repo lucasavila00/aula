@@ -366,9 +366,10 @@ test(
     await using inFunction = await moving(
       "const f = (n: number): number => 1 + f(n + 1); s.add(m.Dot().addUpdater(() => { f(0); }));",
     );
-    expect(said(await inFunction.run(["check"]))).toMatchInlineSnapshot(`
+    // The stack ends at the start of the function or at the call in it: the column can be of each one.
+    expect(said(await inFunction.run(["check"])).replace(/11:\d+ /, "11:<column> ")).toMatchInlineSnapshot(`
       "chapter.ts
-        11:17 error[range-error]: Maximum call stack size exceeded
+        11:<column> error[range-error]: Maximum call stack size exceeded
               fix: too much recursion or a loop that never ends
       stops: 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video stops
