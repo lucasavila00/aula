@@ -1,18 +1,17 @@
 // The parts of a project that its panel on the home page and its own page share: the line with its
 // counts, and its playlists (`Playlist` of aula-ui).
 import type { Capabilities } from "@beff/diy";
-import { LayerCard, LinkButton } from "@cloudflare/kumo";
-import { Link } from "aula-inertia/react";
+import { LayerCard, Link } from "@cloudflare/kumo";
+import { Link as InertiaLink } from "aula-inertia/react";
 import { Playlist, type PlaylistStrings } from "aula-ui/playlist";
 import type { ReactNode } from "react";
 
 import type { ProjectCounts as Counts, ProjectRow } from "./generated/contract.ts";
-import { cloudApp } from "./app.ts";
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { countLine, plural } from "./page-texts.ts";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { LostComments } from "./comments.tsx";
-import { follow, visitHref } from "./links.ts";
+import { visitHref } from "./links.ts";
 import { PromptMenu } from "./prompt-menu.tsx";
 import { PLAYLIST_PROMPTS, quoted, VIDEO_PROMPTS } from "./prompts.ts";
 import { CodeId } from "./videos.tsx";
@@ -54,11 +53,14 @@ function DraftsLink({
   readonly address: string;
   readonly openDrafts: number;
 }) {
-  const href = cloudApp.href({ to: "/projects/{address}/drafts", params: { address } });
   return (
-    <LinkButton variant="ghost" href={href} onClick={(event) => follow(capabilities, event, href)}>
+    <Link
+      variant="plain"
+      className="h-9 flex-none items-center px-2"
+      render={<InertiaLink capabilities={capabilities} to="/projects/{address}/drafts" params={{ address }} />}
+    >
       {plural(openDrafts, "open draft", "open drafts")}
-    </LinkButton>
+    </Link>
   );
 }
 
@@ -158,14 +160,14 @@ export function ProjectBox({
       <div className="flex items-start gap-2 p-6 pr-4 upto640:p-4 upto640:pr-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h2 className="m-0 flex flex-wrap items-center gap-x-3 text-[24px] leading-8 font-bold tracking-tight wrap-anywhere upto640:text-[22px]">
-            <Link
+            <InertiaLink
               capabilities={capabilities}
               to="/projects/{address}"
               params={{ address }}
               className="min-w-0 text-kumo-default no-underline hover:underline"
             >
               {name}
-            </Link>
+            </InertiaLink>
             {archived === true && (
               <span className="inline-flex tracking-normal">
                 <ArchivedBadge />
