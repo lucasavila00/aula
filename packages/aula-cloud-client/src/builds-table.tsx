@@ -145,7 +145,7 @@ function BuildsTable({
           <col className="w-[120px] upto640:w-[44px]" />
           <col />
           {showProject && <col className="w-[160px] upto640:hidden" />}
-          <col className="w-[240px] upto640:hidden" />
+          <col className="w-[264px] upto640:hidden" />
           <col className="w-[270px] upto640:hidden" />
         </colgroup>
         <Table.Header className="upto640:hidden">
