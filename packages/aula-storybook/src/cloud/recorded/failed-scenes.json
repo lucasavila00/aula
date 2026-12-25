@@ -4,7 +4,7 @@
     {
       "video": "card-payment",
       "chapterNumber": 2,
-      "message": "video card-payment, chapter 2: s.wait: duration must be a number above 0",
+      "message": "s.wait: duration must be a number above 0",
       "fix": "write the seconds of the wait in Manim, as s.wait(0.5), or s.wait() for 1 second",
       "rule": "wait-bad-duration",
       "file": "card-payment/two-banks-talk.ts",
@@ -13,7 +13,7 @@
     {
       "video": "mortgage",
       "chapterNumber": 2,
-      "message": "video mortgage, chapter 2: MathTex: \"\\frac{interest}{payment\", does not parse: Missing close brace",
+      "message": "MathTex: \"\\frac{interest}{payment\", does not parse: Missing close brace",
       "fix": "each argument and each {{ }} group must be LaTeX that parses alone (MathJax); colour parts with setColorByTex",
       "rule": "api-error",
       "file": "mortgage/mostly-interest-at-first.ts",
@@ -22,7 +22,7 @@
     {
       "video": "three-statements",
       "chapterNumber": 3,
-      "message": "video three-statements, chapter 3: s.play: runTime must be a number above 0",
+      "message": "s.play: runTime must be a number above 0",
       "fix": "write the seconds of the play in Manim, as { runTime: 2 }, or no runTime",
       "rule": "play-bad-runtime",
       "file": "three-statements/what-came-in.ts",
@@ -31,7 +31,7 @@
     {
       "video": "bond-prices",
       "chapterNumber": 2,
-      "message": "video bond-prices, chapter 2: Cannot read properties of undefined (reading 'animate')",
+      "message": "Cannot read properties of undefined (reading 'animate')",
       "fix": "the value before the dot is undefined or null: check that it was made, or returned by the function that made it",
       "rule": "type-error",
       "file": "bond-prices/a-better-promise-next-door.ts",

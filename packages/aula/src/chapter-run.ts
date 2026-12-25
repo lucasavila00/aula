@@ -84,7 +84,7 @@ function attempt<T extends { diagnostics: Diagnostic[] }>(
 
 /** The prefix of an error that chapter `index` of `project` throws: the number that the commands take and the
  * chapter list shows (0 is the title card). */
-const chapterPart = ({ id }: Pick<ResolvedVideo, "id">, index: number): string =>
+export const chapterPart = ({ id }: Pick<ResolvedVideo, "id">, index: number): string =>
   `video ${id}, chapter ${String(index)}`;
 
 /** Chapter `index` (from 1) of `project`. */

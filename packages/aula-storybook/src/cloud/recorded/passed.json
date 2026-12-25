@@ -259,11 +259,6 @@
     },
     {
       "ms": 30863,
-      "step": "store",
-      "text": "the server keeps the site: 10 videos"
-    },
-    {
-      "ms": 30863,
       "step": "narration"
     },
     {
