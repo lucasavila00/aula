@@ -275,7 +275,7 @@ async fn signed_in(
     let sign_in = sign_in.filter(|sign_in| sign_in.expires_at > opened).ok_or(Stopped::Late)?;
     let SignIn { asked, consent, verifier, .. } = sign_in;
     // The issuer can end the tokens of a code that comes again.
-    let used = sqlx::query_scalar!("SELECT id FROM oauth_consents WHERE id = ?", consent)
+    let used = sqlx::query_scalar!("SELECT id FROM oauth_consents WHERE id = $1", consent)
         .fetch_optional(&server.database)
         .await?;
     if used.is_some() {
@@ -291,19 +291,19 @@ async fn signed_in(
         Ok(started) => started,
         Err(Refused(reason)) => return Ok(server.web_app.say(StatusCode::FORBIDDEN, &reason)),
     };
-    let (code, now) = (random()?, now()?);
-    let (kept_code, code_ends) = (id_of(&code), now + STEP_SECONDS);
-    // The consent page and the sign-in can have been open for one step each.
-    let consent_ends = now + 2 * STEP_SECONDS;
+    let code = random()?;
+    let kept_code = id_of(&code);
     let redirect_uri = asked.redirect_uri.as_str();
     let mut change = server.database.begin().await?;
-    sqlx::query!("DELETE FROM oauth_consents WHERE expires_at <= ?", now)
+    sqlx::query!("DELETE FROM oauth_consents WHERE expires_at <= now()")
         .execute(&mut *change)
         .await?;
+    // The consent page and the sign-in can have been open for one step each.
     let first = sqlx::query!(
-        "INSERT INTO oauth_consents (id, expires_at) VALUES (?, ?) ON CONFLICT DO NOTHING",
+        "INSERT INTO oauth_consents (id, expires_at) VALUES ($1, now() + make_interval(secs => 2 * $2::BIGINT))
+           ON CONFLICT DO NOTHING",
         consent,
-        consent_ends,
+        STEP_SECONDS,
     )
     .execute(&mut *change)
     .await?;
@@ -313,7 +313,7 @@ async fn signed_in(
     // A new sign-in of a client ends the one before it.
     sqlx::query!(
         "DELETE FROM sign_ins
-           WHERE person IN (SELECT id FROM people WHERE subject = ?) AND id IN (SELECT id FROM oauth_grants WHERE client = ?)",
+           WHERE person IN (SELECT id FROM people WHERE subject = $1) AND id IN (SELECT id FROM oauth_grants WHERE client = $2)",
         started.subject,
         asked.client,
     )
@@ -322,14 +322,14 @@ async fn signed_in(
     let id = started.write(&mut change, None).await?;
     sqlx::query!(
         "INSERT INTO oauth_grants (id, client, redirect_uri, scope, code_challenge, code, code_ends)
-           VALUES (?, ?, ?, ?, ?, ?, ?)",
+           VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(secs => $7::BIGINT))",
         id,
         asked.client,
         redirect_uri,
         asked.scope,
         asked.code_challenge,
         kept_code,
-        code_ends,
+        STEP_SECONDS,
     )
     .execute(&mut *change)
     .await?;

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE comments SET closed_by = $1, closed_text = $2, closed_at = now()\n             WHERE id = $3 AND project = $4 AND closed_at IS NULL AND archived_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "363fef46e6e9875a10233f669fd5d9c1902d8d2f5da697f9093bb7cf6a6dce28"
+}

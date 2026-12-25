@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM sign_ins WHERE confirmed_at <= now() - interval '90 days'\n               OR id IN (SELECT id FROM oauth_grants WHERE NOT code_used AND code_ends <= now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "d5ace563e218705a0f61d0cd20226363598d8e27ca6483d311f6f5b186a6a5cf"
+}

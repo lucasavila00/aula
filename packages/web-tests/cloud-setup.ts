@@ -5,7 +5,8 @@
 // the sign-in of an MCP client at the OAuth server of the app, and the calls of the MCP server and of git.
 //
 // The image is the one of crates/aula-cloud-server (`pnpm build:cloud-image`), with a settings file and two
-// volumes. The speech server of the voices is the image of
+// volumes. Its database is in the Postgres of compose.yaml, which runs before the tests:
+// `docker compose up --detach --wait postgres`. The speech server of the voices is the image of
 // https://github.com/lucasavila00/phonon-native-en.
 //
 // The ports are fixed: the realm puts the app's URL in the audience of its tokens, and
@@ -22,7 +23,6 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { text as textOf } from "node:stream/consumers";
-import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
 import { type BrowserContext, expect, test as base } from "@playwright/test";
@@ -130,15 +130,17 @@ const logged = (server: Running, log: string): Running => ({
   },
 });
 
-/** The files and the database of an install, in its volumes. The keys and the tables are those of
+/** The files and the database of an install. The keys and the tables are those of
  * docs/contracts/stored-data.md. */
 interface LocalState {
   /** Whether the file `key` is stored. */
   hasFile(key: string): Promise<boolean>;
   /** The rows of `sql` (one statement). */
   rows(sql: string): Promise<Record<string, unknown>[]>;
-  /** Runs `sql` (one statement). */
+  /** Runs `sql`. */
   run(sql: string): Promise<void>;
+  /** The whole database as SQL. */
+  dump(): string;
 }
 
 /** An install of the server. */
@@ -155,20 +157,37 @@ interface Install {
 const objectsOf = (rows: readonly unknown[]): Record<string, unknown>[] =>
   rows.flatMap((row) => (row != null && typeof row === "object" ? [Object.fromEntries(Object.entries(row))] : []));
 
-/** The state of an install of the image, in its volumes. */
-function volumesState(data: string, builds: string): LocalState {
-  const open = () => new DatabaseSync(join(data, "aula-cloud.sqlite"), { timeout: 5000 });
+/** The database of the install. One test runs at a time, and each install starts with a new one. */
+const DATABASE = "aula-cloud-web-tests";
+/** The password of the Postgres of compose.yaml. */
+const DATABASE_PASSWORD = "the-password-of-the-tests";
+
+/** The output of a program in the container of the Postgres of compose.yaml. */
+const postgres = (program: string, ...args: string[]): string =>
+  execFileSync(
+    "docker",
+    ["compose", "--file", join(ROOT, "compose.yaml"), "exec", "-T", "postgres", program, "--username", "aula", ...args],
+    { encoding: "utf8", maxBuffer: 1 << 28 },
+  );
+
+const psql = (database: string, sql: string): string =>
+  postgres("psql", "--no-psqlrc", "-v", "ON_ERROR_STOP=1", "-qAt", "--dbname", database, "--command", sql);
+
+/** The state of an install of the image: its volume `builds`, and its database. */
+function installState(builds: string): LocalState {
   return {
     hasFile: (key) => Promise.resolve(existsSync(join(builds, "files", key))),
     rows: (sql) => {
-      using database = open();
-      return Promise.resolve(objectsOf(database.prepare(sql).all()));
+      const rows: unknown[] = JSON.parse(
+        psql(DATABASE, `SELECT COALESCE(json_agg(found), '[]') FROM (${sql}) AS found`),
+      );
+      return Promise.resolve(objectsOf(rows));
     },
     run: (sql) => {
-      using database = open();
-      database.exec(sql);
+      psql(DATABASE, sql);
       return Promise.resolve();
     },
+    dump: () => postgres("pg_dump", DATABASE),
   };
 }
 
@@ -185,6 +204,8 @@ export async function installImage(
   const data = join(app, "data");
   const builds = join(app, "builds");
   for (const volume of [data, builds]) await mkdir(volume, { recursive: true });
+  // The server makes the database again.
+  psql("postgres", `DROP DATABASE IF EXISTS "${DATABASE}" WITH (FORCE)`);
   const settings = join(app, "aula-cloud.jsonc");
   const sources =
     fakes == null
@@ -203,8 +224,8 @@ export async function installImage(
         issuer,
         clientId: CLIENT_ID,
         language: "en",
+        database: `postgres://aula@127.0.0.1:5432/${DATABASE}`,
         data: "/data",
-        databaseFileName: "aula-cloud.sqlite",
         repositoriesFolderName: "repositories",
         builds: "/builds",
         speech: fakes?.speech ?? "http://127.0.0.1:9",
@@ -216,7 +237,10 @@ export async function installImage(
     ),
   );
   const user = `${String(process.getuid?.())}:${String(process.getgid?.())}`;
-  const options = ["--rm", "--network", "host", "--user", user, "-e", "OIDC_CLIENT_SECRET", "-e", "FORCED_ADMIN_EMAIL"];
+  // Keycloak gives alice's email in lower case: the server ignores the case.
+  const variables = { OIDC_CLIENT_SECRET: CLIENT_SECRET, DATABASE_PASSWORD, FORCED_ADMIN_EMAIL: "Alice@Example.com" };
+  const options = ["--rm", "--network", "host", "--user", user];
+  options.push(...Object.keys(variables).flatMap((name) => ["-e", name]));
   const mounts = [
     "-v",
     `${settings}:/etc/aula-cloud/aula-cloud.jsonc:ro`,
@@ -225,15 +249,14 @@ export async function installImage(
     "-v",
     `${builds}:/builds`,
   ];
-  // Keycloak gives alice's email in lower case: the server ignores the case.
-  const env = { ...process.env, OIDC_CLIENT_SECRET: CLIENT_SECRET, FORCED_ADMIN_EMAIL: "Alice@Example.com" };
+  const env = { ...process.env, ...variables };
   // `docker run` gives the container the signal that stops it.
   const container = () =>
     started("docker", ["run", ...options, ...mounts, "aula-cloud"], { env }, "aula-cloud is ready", () => undefined);
   let running: Running | null | undefined;
   let before = "";
   return {
-    state: volumesState(data, builds),
+    state: installState(builds),
     start: async (secret) => {
       env.OIDC_CLIENT_SECRET = secret ?? CLIENT_SECRET;
       running = await container();

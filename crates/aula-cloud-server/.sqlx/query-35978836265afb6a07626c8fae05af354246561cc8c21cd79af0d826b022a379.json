@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE project_addresses SET main = TRUE WHERE address = $1 AND project = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "35978836265afb6a07626c8fae05af354246561cc8c21cd79af0d826b022a379"
+}

@@ -16,7 +16,7 @@ use super::changes::base_of;
 use super::history::history_href;
 use super::view::{
     Project, View, drafts_href, head as titled, info, iso_time, links_of, missing, project_href,
-    reading, relative_time, squashed_of, subject_and_body,
+    reading, relative_time, squashed_of, subject_and_body, time_of,
 };
 use crate::builds::errors;
 use crate::comments::DraftSaid;
@@ -108,13 +108,14 @@ pub async fn drafts(
         let builds = app.server.builds_of(&project.id, head.as_str()).await?;
         let commit = reading(|| project.commit(head))?;
         let (author, time) = by_of(commit.as_ref(), &versions);
+        let updated = commit.map(|commit| relative_time(time_of(commit.author.time)));
         branches.push(BranchRow {
             name: name_of(&names, branch),
             branch: branch.to_owned(),
             state: state_of(&project, branch, head),
             check: app.server.check(&builds)?,
             author,
-            updated: relative_time(&time),
+            updated: updated.unwrap_or_default(),
             time,
         });
     }

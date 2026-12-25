@@ -117,11 +117,12 @@ impl Install {
     /// The number of the rows of each table.
     pub async fn rows(&self) -> Vec<(String, i64)> {
         let database = &self.server.database;
-        let tables: Vec<String> =
-            sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
-                .fetch_all(database)
-                .await
-                .unwrap();
+        let tables: Vec<String> = sqlx::query_scalar(
+            "SELECT tablename::TEXT FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
+        )
+        .fetch_all(database)
+        .await
+        .unwrap();
         let mut rows = Vec::new();
         for table in tables {
             let count = format!(r#"SELECT count(*) FROM "{table}""#);
@@ -780,10 +781,10 @@ impl Finance {
         let build = BuildId::of(&id, &self.main, 1);
         sqlx::query(
             r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at)
-               SELECT ?, ?, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at FROM builds WHERE id = ?"#,
+               SELECT $1, $2, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at FROM builds WHERE id = $3"#,
         )
         .bind(&build)
-        .bind(&id)
+        .bind(id.key())
         .bind(&from)
         .execute(&install.server.database)
         .await

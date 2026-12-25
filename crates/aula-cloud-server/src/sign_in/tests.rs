@@ -106,11 +106,13 @@ async fn newest(server: &Server) -> i64 {
 
 /// Makes the last yes of each sign-in `seconds` older.
 async fn pass(server: &Server, seconds: i64) {
-    sqlx::query("UPDATE sign_ins SET confirmed_at = confirmed_at - ?")
-        .bind(seconds)
-        .execute(&server.database)
-        .await
-        .unwrap();
+    sqlx::query(
+        "UPDATE sign_ins SET confirmed_at = confirmed_at - make_interval(secs => $1::BIGINT)",
+    )
+    .bind(seconds)
+    .execute(&server.database)
+    .await
+    .unwrap();
 }
 
 /// The server asks again after an answer that is no yes and no no.
@@ -231,7 +233,10 @@ impl Keys {
 }
 
 async fn row(server: &Server, id: i64) -> Option<i64> {
-    let row = sqlx::query_scalar("SELECT confirmed_at FROM sign_ins WHERE id = ?").bind(id);
+    let row = sqlx::query_scalar(
+        "SELECT EXTRACT(EPOCH FROM confirmed_at)::BIGINT FROM sign_ins WHERE id = $1",
+    )
+    .bind(id);
     row.fetch_optional(&server.database).await.unwrap()
 }
 
@@ -471,7 +476,10 @@ async fn a_sign_in_ends_when_the_person_ends_it_or_does_not_use_it() {
     let allowed = answer(server, &handle, &cookies, "allow").await;
     open(server, &callback_url(&allowed, &random_code()), &allowed.cookies).await;
     let unused = newest(server).await;
-    sqlx::query("UPDATE oauth_grants SET code_ends = 0").execute(&server.database).await.unwrap();
+    sqlx::query("UPDATE oauth_grants SET code_ends = 'epoch'")
+        .execute(&server.database)
+        .await
+        .unwrap();
     browser(server, "").await;
     assert!(row(server, unused).await.is_none());
     keys.works(server, "mcp").await;
@@ -484,7 +492,7 @@ async fn a_sign_in_ends_when_the_person_ends_it_or_does_not_use_it() {
     .execute(&server.database)
     .await
     .unwrap();
-    sqlx::query("UPDATE sign_ins SET person = 'bob' WHERE id = ?")
+    sqlx::query("UPDATE sign_ins SET person = 'bob' WHERE id = $1")
         .bind(keys.ids[1])
         .execute(&server.database)
         .await
@@ -504,7 +512,7 @@ async fn only_a_sign_in_that_the_server_started_asks_the_issuer() {
     let (name, sealed) = login.cookies.split_once('=').unwrap();
     let value: Value = sealed::open_value(secret, Use::Login, &state, sealed).unwrap();
     let mut late = value.clone();
-    late["expires_at"] = json!(now().unwrap());
+    late["expires_at"] = json!(crate::session::now().unwrap());
     for cookie in [
         format!("{state}.verifier./"),
         open(server, "/login", "").await.cookies.split_once('=').unwrap().1.to_owned(),

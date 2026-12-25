@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO draft_threads (id, project, branch, open) VALUES ($1, $2, $3, $4)\n                 ON CONFLICT (id) DO UPDATE SET open = excluded.open",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1a1339b39dee18b93fdcd991ce1d9f5d8870e00e79597a0f17b45d8ebe9a426e"
+}

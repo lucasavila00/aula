@@ -7,12 +7,13 @@
 //! # Run it
 //!
 //! `aula-cloud-server <settings file>`, with the secret of the client at the issuer in
-//! `OIDC_CLIENT_SECRET`, and the email of the person who is always an admin in `FORCED_ADMIN_EMAIL`.
+//! `OIDC_CLIENT_SECRET`, the password of the database in `DATABASE_PASSWORD`, and the email of the person who is
+//! always an admin in `FORCED_ADMIN_EMAIL`. Its database is Postgres 18.
 //! It listens on the port 8787. It ships only as a Docker image:
 //!
 //! ```sh
 //! pnpm build:cloud-image
-//! docker run -p 8787:8787 -e OIDC_CLIENT_SECRET -e FORCED_ADMIN_EMAIL \
+//! docker run -p 8787:8787 -e OIDC_CLIENT_SECRET -e DATABASE_PASSWORD -e FORCED_ADMIN_EMAIL \
 //!   -v ./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro \
 //!   -v aula-cloud-data:/data -v aula-cloud-builds:/builds aula-cloud
 //! ```
@@ -28,12 +29,12 @@
 //! # The two volumes
 //!
 //! `data` has what nobody can make again: back it up. `builds` has what a build can make again: it
-//! needs no backup. `<databaseFileName>` and `<repositoriesFolderName>` are settings: with new names and an
-//! empty `builds`, the server starts with no data, and the old data stays in `data`.
+//! needs no backup. The database is in Postgres: back it up with `data`. `database` and
+//! `repositoriesFolderName` are settings: with new names and an empty `builds`, the server starts with no data, and the
+//! old data stays.
 //!
 //! | Volume | Path | What it is |
 //! | --- | --- | --- |
-//! | `data` | `<databaseFileName>` | The database. |
 //! | `data` | `<repositoriesFolderName>/<id>.git` | The git repository of each project. |
 //! | `data` | `aula-cloud.lock` | An empty file. The server that runs has its lock: a second one does not start. |
 //! | `builds` | `files/<key>` | The files that never change, and the log of each build. The keys are those of `docs/contracts/stored-data.md`. |
@@ -81,12 +82,16 @@
 //! tables, write the data again, with `sqlx-cli` 0.9:
 //!
 //! ```sh
-//! export DATABASE_URL=sqlite:/tmp/aula-cloud.sqlite
+//! docker compose up --detach --wait postgres
+//! export DATABASE_URL=postgres://aula:the-password-of-the-tests@127.0.0.1:5432/aula-cloud-queries
 //! cargo sqlx database reset -y
 //! cargo sqlx prepare
 //! ```
 //!
 //! # Tests
+//!
+//! The tests use the Postgres of `compose.yaml`: run `docker compose up --detach --wait postgres` first. Each test has
+//! a database of its own (`src/database/tests.rs`).
 //!
 //! `src/pages/tests.rs` sends the requests of the web app to a project with a version and a draft.
 //!

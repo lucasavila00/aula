@@ -32,7 +32,7 @@ import {
 const PAGE = "/projects/finance?a=1&file=a%3Bb";
 
 /** Makes the last yes of the issuer one hour older for each sign-in: the server asks it again. */
-const OLD_YES = "UPDATE sign_ins SET confirmed_at = confirmed_at - 3600";
+const OLD_YES = "UPDATE sign_ins SET confirmed_at = confirmed_at - interval '1 hour'";
 
 const get = (path: string, headers: Record<string, string>) => fetch(`${APP}${path}`, { redirect: "manual", headers });
 
@@ -684,7 +684,7 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
     const early = await newTokens();
     const late = await refresh(early.refresh);
     expect(late.status).toBe(200);
-    await state.run("UPDATE oauth_refresh_tokens SET accepted_until = accepted_until - 60");
+    await state.run("UPDATE oauth_refresh_tokens SET accepted_until = accepted_until - interval '60 seconds'");
     expect(await refresh(early.refresh)).toMatchObject(ended);
     expect(await listStatus(late.tokens?.access)).toBe(401);
     expect(await refresh(late.tokens?.refresh ?? "")).toMatchObject(ended);
@@ -739,10 +739,11 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
     expect(back.status).toBe(200);
     expect(count).toBe(asks);
 
-    // The database and its log have no token of the issuer as text.
-    for (const file of readdirSync(join(temp.path, "data")).filter((name) => name.startsWith("aula-cloud.sqlite"))) {
-      expect((await readFile(join(temp.path, "data", file))).includes("issuer-refresh-"), file).toBe(false);
-    }
+    // The database has no token of the issuer as text. A dump has the bytes of a column in hexadecimal.
+    const dump = state.dump();
+    expect(dump).toContain("COPY public.sign_ins ");
+    for (const token of ["issuer-refresh-", Buffer.from("issuer-refresh-").toString("hex")])
+      expect(dump.includes(token), token).toBe(false);
     // The encrypted token of one person does not work in the row of another one.
     const stranger = await mcpClient("s");
     const moved = await stranger.newTokens();

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT sign_in FROM git_tokens WHERE id = $1 AND project = $2 AND expires_at > now()",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sign_in",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "git_tokens",
+            "name": "sign_in"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4093e43700a85b784a5efa89acdc3b463ca44921d8f762ec7f3fb7d5d5f1f8b1"
+}
