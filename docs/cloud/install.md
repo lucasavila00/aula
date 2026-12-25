@@ -34,7 +34,7 @@ The server must reach these addresses:
 5. Start the server. Use the version of [a release](https://github.com/lucasavila00/aula/releases), without its `v`:
 
    ```bash
-   docker run --detach --name aula-cloud --restart unless-stopped \
+   docker run --detach --name aula-cloud --restart unless-stopped --stop-timeout 30 \
      --network aula-cloud --publish 127.0.0.1:8787:8787 --env OIDC_CLIENT_SECRET --env FORCED_ADMIN_EMAIL \
      --volume ./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro \
      --volume aula-cloud-data:/data --volume aula-cloud-builds:/builds \
@@ -209,7 +209,7 @@ In Kubernetes, use:
 | The strategy of the Deployment | `strategy.type: Recreate` | It stops the old pod before it starts the new one. The default, `RollingUpdate`, starts the new pod first, and that pod cannot start its server. |
 | The access mode of the two volumes | `ReadWriteOnce` | The server sees a second one only on the same computer. |
 
-A deploy can come at any time. The server ends the builds that run, and the next server starts them again before the builds that wait. A build that makes speech first ends the sentences that it started, in 20 seconds at most, so the next build does not make them again. The default grace period of Kubernetes, 30 seconds, is enough.
+A deploy can come at any time. The server ends the builds that run, and the next server starts them again before the builds that wait. A build that makes speech first ends the sentences that it started, in 20 seconds at most, so the next build does not make them again. The server needs 30 seconds for this. That is the default grace period of Kubernetes, and `--stop-timeout 30` gives it to each `docker stop` of this page.
 
 To make a backup, stop the server, copy the volume, and start the server:
 
