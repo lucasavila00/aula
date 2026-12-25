@@ -160,7 +160,7 @@ Each command prints each problem in one format. The findings of a file are below
 
 ```text
 double-the-side.ts
-  8:23 error[before-first-paragraph]: video errors, chapter 1: say: called before the first paragraph()
+  8:23 error[before-first-paragraph]: say: called before the first paragraph()
        fix: start the paragraph first: paragraph()
 ```
 

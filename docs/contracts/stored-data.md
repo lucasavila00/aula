@@ -320,8 +320,7 @@ aula-cloud adds a line to the file when a step starts, and for each line that th
 ```text
 {"at":"2026-12-18T14:05:00.120Z","step":"npm ci"}
 {"at":"2026-12-18T14:05:00.310Z","step":"npm ci","text":"package-lock.json has 4 packages to install"}
-{"at":"2026-12-18T14:05:02.900Z","step":"aula build"}
-{"at":"2026-12-18T14:05:09.004Z","step":"aula build","text":"aula build failed:","error":true}
+{"at":"2026-12-18T14:05:00.350Z","step":"npm ci","text":"npm ci failed:","error":true}
 ```
 
 | Field | Meaning |
@@ -329,7 +328,7 @@ aula-cloud adds a line to the file when a step starts, and for each line that th
 | `at` | The time of the line, ISO 8601. |
 | `step` | The step that ran. It has the names of the column `step` of `builds`, and `queue` before the first one. |
 | `text` | What the step said. It is absent when the step started. |
-| `error` | `true`: the line is of the error that ended the build. It is absent on each other line. |
+| `error` | `true`: the server wrote the line, because the step did not print the error that ended the build. It is absent on each other line. |
 
 - A line is only added, never changed or removed.
 - The code of a video can print any text. A line has no terminal colour and no control character, but it is still text from other people: show it only as text.

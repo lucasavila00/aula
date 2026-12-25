@@ -69,7 +69,6 @@ export {
   renderScene,
   renderThumbnail,
   walkChapter,
-  chapterPart,
   withProjectFonts,
 } from "./chapter-run.ts";
 export { videoRun } from "./run-engine.ts";

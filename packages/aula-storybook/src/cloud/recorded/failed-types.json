@@ -89,20 +89,22 @@
     {
       "ms": 2921,
       "step": "aula build",
-      "text": "aula build failed:",
-      "error": true
+      "text": "bank-funding-and-solvency/insured-up-to-a-line.ts"
     },
     {
       "ms": 2921,
       "step": "aula build",
-      "text": "bank-funding-and-solvency/insured-up-to-a-line.ts:4 [TS2307]: Cannot find module '../shared/names.ts' or its corresponding type declarations.",
-      "error": true
+      "text": "  4:29 error[TS2307]: Cannot find module '../shared/names.ts' or its corresponding type declarations."
     },
     {
       "ms": 2921,
       "step": "aula build",
-      "text": "mortgage/mostly-interest-at-first.ts:14 [TS2551]: Property 'FadeInn' does not exist on type 'typeof import(\"@beff/aula\")'. Did you mean 'FadeIn'?",
-      "error": true
+      "text": "mortgage/mostly-interest-at-first.ts"
+    },
+    {
+      "ms": 2921,
+      "step": "aula build",
+      "text": "  14:16 error[TS2551]: Property 'FadeInn' does not exist on type 'typeof import(\"@beff/aula\")'. Did you mean 'FadeIn'?"
     }
   ]
 }

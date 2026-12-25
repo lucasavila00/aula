@@ -45,6 +45,7 @@ import {
   isAssetFile,
   parseJson,
   Problems,
+  getEngineMemoized,
   type SiteHost,
   videoScript,
   wrongArgument,
@@ -494,7 +495,12 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
     prebuilt: options.prebuilt,
   });
   const check = elapsed(start);
-  if (found._tag === "Left" && jsonMetadata == null) throw new Problems(found.left);
+  if (found._tag === "Left") {
+    if (jsonMetadata == null) throw new Problems(found.left);
+    // The output has the errors of a check with a metadata file too: it is the log of a build of aula-cloud.
+    const { report } = await getEngineMemoized(capabilities);
+    capabilities.log.err(report.renderDiagnostics(found.left).trimEnd());
+  }
   const checked = found._tag === "Left" ? { ok: false as const, findings: loadFindings(found.left) } : found.right;
   const fail = async (errors: readonly Finding[]): Promise<boolean> => {
     if (jsonMetadata == null) return false;

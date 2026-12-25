@@ -25,6 +25,8 @@ interface types {
     code: option<string>,
     message: string,
     location: option<location>,
+    /// The number of the chapter that threw it; the title card is 0.
+    chapter: option<u32>,
     source: option<string>,
     stack: list<frame>,
     hint: option<string>,

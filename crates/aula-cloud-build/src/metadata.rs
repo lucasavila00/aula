@@ -83,7 +83,7 @@ impl Read {
                 return Err(Self::none("a failed check has no error"));
             }
             BuildMetadata::Failed(BuildFailed { errors, .. }) => {
-                return Err(Failure::check(errors));
+                return Err(Failure { printed: true, ..Failure::check(errors) });
             }
         };
         if metadata.aula != version {

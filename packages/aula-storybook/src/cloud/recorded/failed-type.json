@@ -83,14 +83,12 @@
     {
       "ms": 2993,
       "step": "aula build",
-      "text": "aula build failed:",
-      "error": true
+      "text": "central-bank/one-rate-for-all.ts"
     },
     {
       "ms": 2993,
       "step": "aula build",
-      "text": "central-bank/one-rate-for-all.ts:14 [TS2304]: Cannot find name 'rate'.",
-      "error": true
+      "text": "  14:55 error[TS2304]: Cannot find name 'rate'."
     }
   ]
 }

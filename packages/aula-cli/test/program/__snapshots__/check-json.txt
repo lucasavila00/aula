@@ -7,7 +7,7 @@
     {
       "severity": "error",
       "code": "before-first-paragraph",
-      "message": "video errors, chapter 1: say: called before the first paragraph()",
+      "message": "say: called before the first paragraph()",
       "location": {
         "file": "errors/say-first.ts",
         "line": 8,
@@ -20,7 +20,7 @@
     {
       "severity": "error",
       "code": "paragraph-no-say",
-      "message": "video errors, chapter 2: the paragraph before has no say",
+      "message": "the paragraph before has no say",
       "location": {
         "file": "errors/empty-paragraph.ts",
         "line": 8,
@@ -42,7 +42,7 @@
     {
       "severity": "error",
       "code": "show-before-say",
-      "message": "video errors, chapter 3: show: called before the first say of its paragraph",
+      "message": "show: called before the first say of its paragraph",
       "location": {
         "file": "errors/show-first.ts",
         "line": 8,
@@ -94,7 +94,7 @@
     {
       "severity": "error",
       "code": "api-error",
-      "message": "video errors, chapter 6: embed: give an imported file, not the string \"clips/demo.mp4\"",
+      "message": "embed: give an imported file, not the string \"clips/demo.mp4\"",
       "location": {
         "file": "errors/path-as-clip.ts",
         "line": 12,
@@ -129,7 +129,7 @@
     {
       "severity": "error",
       "code": "bad-argument",
-      "message": "video move-errors, chapter 1: Circle: radius must be a finite number; got the number NaN",
+      "message": "Circle: radius must be a finite number; got the number NaN",
       "location": {
         "file": "move-errors/not-finite.ts",
         "line": 12,
@@ -141,7 +141,7 @@
     {
       "severity": "error",
       "code": "thrown",
-      "message": "video move-errors, chapter 2: the updater broke",
+      "message": "the updater broke",
       "location": {
         "file": "move-errors/updater-throws.ts",
         "line": 15,
@@ -153,7 +153,7 @@
     {
       "severity": "error",
       "code": "thrown",
-      "message": "video move-errors, chapter 3: thing: no \"colr\"; use color or size",
+      "message": "thing: no \"colr\"; use color or size",
       "location": {
         "file": "move-errors/kit-error.ts",
         "line": 14,
@@ -174,7 +174,7 @@
     {
       "severity": "error",
       "code": "api-error",
-      "message": "video move-errors, chapter 4: MathTex: part 2, \"\\frac{b}\", does not parse: Missing argument for \\frac",
+      "message": "MathTex: part 2, \"\\frac{b}\", does not parse: Missing argument for \\frac",
       "location": {
         "file": "move-errors/bad-latex.ts",
         "line": 12,
@@ -187,7 +187,7 @@
     {
       "severity": "error",
       "code": "api-error",
-      "message": "video move-errors, chapter 5: say: called while a move runs",
+      "message": "say: called while a move runs",
       "location": {
         "file": "move-errors/item-in-move.ts",
         "line": 13,
@@ -200,7 +200,7 @@
     {
       "severity": "error",
       "code": "asset-path",
-      "message": "video move-errors, chapter 6: m.Image: give an imported file, not the string \"pictures/photo.png\"",
+      "message": "m.Image: give an imported file, not the string \"pictures/photo.png\"",
       "location": {
         "file": "move-errors/not-a-file.ts",
         "line": 13,
@@ -213,7 +213,7 @@
     {
       "severity": "error",
       "code": "asset-kind",
-      "message": "video move-errors, chapter 7: m.Image: \"move-errors/clip.mp4\" is not a picture: PNG, JPEG, WebP, GIF or SVG",
+      "message": "m.Image: \"move-errors/clip.mp4\" is not a picture: PNG, JPEG, WebP, GIF or SVG",
       "location": {
         "file": "move-errors/not-a-picture.ts",
         "line": 14,
@@ -226,7 +226,7 @@
     {
       "severity": "error",
       "code": "asset-file",
-      "message": "video move-errors, chapter 8: m.Image: \"move-errors/broken.png\" has an unknown format: aula draws PNG, JPEG, WebP, GIF (its first frame) or SVG",
+      "message": "m.Image: \"move-errors/broken.png\" has an unknown format: aula draws PNG, JPEG, WebP, GIF (its first frame) or SVG",
       "location": {
         "file": "move-errors/broken-picture.ts",
         "line": 14,
@@ -238,7 +238,7 @@
     {
       "severity": "error",
       "code": "asset-missing",
-      "message": "video move-errors, chapter 9: m.Image: no file \"move-errors/gone.png\"",
+      "message": "m.Image: no file \"move-errors/gone.png\"",
       "location": {
         "file": "move-errors/gone-picture.ts",
         "line": 16,
@@ -272,7 +272,7 @@
     {
       "severity": "error",
       "code": "type-error",
-      "message": "video unloaded, chapter 2: m.Nothing is not a function",
+      "message": "m.Nothing is not a function",
       "location": {
         "file": "unloaded/broken.ts",
         "line": 10,

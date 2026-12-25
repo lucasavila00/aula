@@ -32,8 +32,7 @@ export async function thumbnailModule(
   const at = placeOf(video, host);
   const loaded = await importUserModule(() => video.thumbnail());
   if (loaded._tag === "Left") {
-    const thrown = diagnosticOf(capabilities, loaded.left, at.file, host);
-    return { _tag: "Left", left: [{ ...thrown, message: `video ${video.id}, thumbnail: ${thrown.message}` }] };
+    return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, at.file, host)] };
   }
   return { _tag: "Right", right: loaded.right };
 }

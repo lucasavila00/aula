@@ -331,7 +331,8 @@ export default AulaSeries({ id: "all", title: "All", videos: [silent, drawn] });
         line: Some(10),
         ..Finding::text(message)
     };
-    assert_eq!(failure, Failure::check(vec![expected]));
+    // The log has the lines of the program, so the server does not add the error to it.
+    assert_eq!(failure, Failure { printed: true, ..Failure::check(vec![expected]) });
 }
 
 #[tokio::test(flavor = "multi_thread")]

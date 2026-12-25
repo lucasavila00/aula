@@ -112,7 +112,7 @@ test("a language with no grammar is an error at the Code call", async () => {
     [
       [
         "error",
-        "video code, chapter 1: Code: aula has no grammar for the language "klingon"",
+        "Code: aula has no grammar for the language "klingon"",
         "code.test.ts",
       ],
     ]

@@ -76,7 +76,7 @@ test("preview writes the pictures of each chapter", { tags: ["program"], timeout
   expect(await undrawable.run(["preview", undrawable.out, "1"], "")).toEqual({
     code: 1,
     stdout: `a-bank-in-two-columns.ts
-  26:24 error[asset-file]: video two-columns, chapter 1: m.Image: "photo.png" is cut short: it is not a complete PNG file
+  26:24 error[asset-file]: m.Image: "photo.png" is cut short: it is not a complete PNG file
 two-columns: 1 errors, 0 warnings, 0 open moves, 0 notes
 `,
     stderr: "",

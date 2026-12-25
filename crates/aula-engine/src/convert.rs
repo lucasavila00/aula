@@ -43,8 +43,17 @@ pub(crate) fn place(l: &Location) -> d::Location {
 /// The WIT form of a diagnostic. It takes each field by name: a new field of one side is an error of the
 /// compiler here or in `from_wit`.
 pub(crate) fn diagnostic(x: &d::Diagnostic) -> Diagnostic {
-    let d::Diagnostic { severity, code, message, location: at, source, stack, hint, related } =
-        x.clone();
+    let d::Diagnostic {
+        severity,
+        code,
+        message,
+        location: at,
+        chapter,
+        source,
+        stack,
+        hint,
+        related,
+    } = x.clone();
     let frame = |d::Frame { function, location: at }| Frame { function, location: location(&at) };
     Diagnostic {
         severity: match severity {
@@ -54,6 +63,7 @@ pub(crate) fn diagnostic(x: &d::Diagnostic) -> Diagnostic {
         code,
         message,
         location: at.as_ref().map(location),
+        chapter,
         source,
         stack: stack.into_iter().map(frame).collect(),
         hint,
@@ -66,7 +76,7 @@ pub(crate) fn diagnostic(x: &d::Diagnostic) -> Diagnostic {
 
 /// The Rust form of a WIT diagnostic.
 pub(crate) fn from_wit(x: Diagnostic) -> d::Diagnostic {
-    let Diagnostic { severity, code, message, location, source, stack, hint, related } = x;
+    let Diagnostic { severity, code, message, location, chapter, source, stack, hint, related } = x;
     let frame = |Frame { function, location }| d::Frame { function, location: place(&location) };
     d::Diagnostic {
         severity: match severity {
@@ -76,6 +86,7 @@ pub(crate) fn from_wit(x: Diagnostic) -> d::Diagnostic {
         code,
         message,
         location: location.as_ref().map(place),
+        chapter,
         source,
         stack: stack.into_iter().map(frame).collect(),
         hint,

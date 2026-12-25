@@ -331,7 +331,7 @@ test(
       exit 1
 
       one/thumbnail.ts
-        2:38 error[bad-argument]: video one, thumbnail: Circle: radius must be a finite number; got the number NaN
+        2:38 error[bad-argument]: Circle: radius must be a finite number; got the number NaN
       one: 1 errors, 0 warnings, 0 open moves, 0 notes
       exit 1"
     `);

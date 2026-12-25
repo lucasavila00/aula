@@ -21,6 +21,7 @@ fn finding(
         code: Some(code.into()),
         message: message.into(),
         location,
+        chapter: None,
         source: Some("ignored: the item is the source".into()),
         stack: vec![],
         hint: None,

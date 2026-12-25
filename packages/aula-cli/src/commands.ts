@@ -19,14 +19,7 @@ import path from "node:path";
 import { printErrors } from "@beff/client";
 import { Capabilities } from "@beff/diy";
 
-import {
-  chapterPart,
-  type LazyVideo,
-  resolveChapters,
-  noticeText,
-  renderChapter,
-  type ResolvedVideo,
-} from "@beff/aula";
+import { type LazyVideo, resolveChapters, noticeText, renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
   chapterNames,
   type CheckLines,
@@ -95,31 +88,18 @@ export interface CheckFinding {
   readonly finding: Finding;
 }
 
-/** The chapter of a diagnostic of `video`, and its message without the place that `chapterPart` wrote before it. A
- * diagnostic with no such place is of the chapter, when `chapters` has only one. */
-const inChapter = (
-  video: string,
-  chapters: readonly number[],
-  message: string,
-): Pick<Finding, "chapterNumber" | "message"> => {
-  for (const chapterNumber of chapters) {
-    const place = `${chapterPart({ id: video }, chapterNumber)}: `;
-    if (message.startsWith(place)) return { chapterNumber, message: message.slice(place.length) };
-  }
-  return { chapterNumber: chapters.length === 1 ? chapters[0] : null, message };
-};
-
-/** The findings `diagnostics` of `video`, each of one of `chapters` or of the whole video. */
+/** The findings `diagnostics` of `video`: each of the chapter that threw it, else of `chapterNumber`. */
 const findingsOf = (
   video: string | null | undefined,
-  chapters: readonly number[],
+  chapterNumber: number | null | undefined,
   diagnostics: readonly Diagnostic[],
 ): CheckFinding[] =>
-  diagnostics.map(({ severity, message, hint, code, location }) => ({
+  diagnostics.map(({ severity, message, hint, code, location, chapter }) => ({
     severity,
     finding: {
       video,
-      ...(video == null ? { message } : inChapter(video, chapters, message)),
+      chapterNumber: chapter ?? chapterNumber,
+      message,
       fix: hint === "" ? null : hint,
       rule: code,
       file: location?.file,
@@ -130,14 +110,14 @@ const findingsOf = (
 /** The findings of the checked model `model` of `video`: those of the video, then those of each chapter and
  * its items. Chapter numbers count the title card as 0. */
 const findingsOfModel = (video: string, model: VideoTimeline): CheckFinding[] => [
-  ...findingsOf(video, [], model.findings),
+  ...findingsOf(video, null, model.findings),
   ...model.chapters.flatMap((chapter, index) =>
-    findingsOf(video, [index + 1], [...chapter.findings, ...chapter.items.flatMap((item) => item.findings)]),
+    findingsOf(video, index + 1, [...chapter.findings, ...chapter.items.flatMap((item) => item.findings)]),
   ),
 ];
 
 /** The findings `left` of a repository that does not load. They have no video: the file says where each one is. */
-export const loadFindings = (left: readonly Diagnostic[]): CheckFinding[] => findingsOf(null, [], left);
+export const loadFindings = (left: readonly Diagnostic[]): CheckFinding[] => findingsOf(null, null, left);
 
 /** What the check drew of a video, for the steps after it: they draw nothing on the clock of the check again. */
 export interface VideoDraws {
@@ -405,12 +385,12 @@ export async function checkRepository(
       // that throws. A video whose chapters do not resolve fails in its own check.
       const parts = only.length > 0 ? null : await repositoryPartsOf(capabilities, built, built.ids);
       const errors = new Set<Error>();
-      const failedVideo = async (index: number, { id, chapters: all }: LazyVideo, error: Error): Promise<void> => {
+      const failedVideo = async (index: number, { id }: LazyVideo, error: Error): Promise<void> => {
         // A stopped engine gives its one error to each video after it: the first one reports it.
         if (errors.has(error)) return;
         errors.add(error);
         const diagnostics = diagnosticsOf(capabilities, error, built.host);
-        collected.push(...findingsOf(id, [0, ...all.map((_, at) => at + 1)], diagnostics));
+        collected.push(...findingsOf(id, null, diagnostics));
         showProgress(capabilities, checks.failed(index, diagnostics));
       };
       const checkOne = async (video: LazyVideo, index: number): Promise<void> => {
@@ -463,7 +443,7 @@ export async function checkRepository(
       // The repository hooks of the rules: one call with the files of the repository.
       const files = stopped || only.length > 0 ? [] : await repositoryRuleFindings(capabilities, built, built.ids);
       const seriesFindings = [...series, ...files];
-      collected.push(...findingsOf(null, [], seriesFindings));
+      collected.push(...findingsOf(null, null, seriesFindings));
       const placeOf = ({ finding: { video } }: CheckFinding): number =>
         video == null ? built.ids.length : built.ids.indexOf(video);
       const inOrder = collected.toSorted((a, b) => placeOf(a) - placeOf(b));

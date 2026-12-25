@@ -77,8 +77,7 @@ const host: Host = {
 /** What `aula check` says of a one-chapter project whose move makes the picture `given`, as
  * `severity line: message`. The `m.Image` call is at `IMAGE_LINE`. */
 /** The error of the Image of `check` with `message` (a pattern). */
-const imageError = (message: string) =>
-  new RegExp(`^error ${String(IMAGE_LINE)}: video pictures, chapter 1: Image: ${message}`);
+const imageError = (message: string) => new RegExp(`^error ${String(IMAGE_LINE)}: Image: ${message}`);
 const IMAGE_LINE = here() + 6;
 async function check(given: string): Promise<string[]> {
   const timeline = (): TimelineItem[] => [
@@ -171,13 +170,13 @@ describe("aula check", () => {
   test("a missing file, a file that is not a picture and a file that is too large are errors at the call", async () => {
     await using _run = await videoRun(await pageEngine());
     expect(await check("pictures/missing.png")).toEqual([
-      `error ${String(IMAGE_LINE)}: video pictures, chapter 1: m.Image: no file "pictures/missing.png"`,
+      `error ${String(IMAGE_LINE)}: m.Image: no file "pictures/missing.png"`,
     ]);
     expect(await check("notes.txt")).toEqual([
-      `error ${String(IMAGE_LINE)}: video pictures, chapter 1: m.Image: "notes.txt" is not a picture: PNG, JPEG, WebP, GIF or SVG`,
+      `error ${String(IMAGE_LINE)}: m.Image: "notes.txt" is not a picture: PNG, JPEG, WebP, GIF or SVG`,
     ]);
     expect(await check("huge.png")).toEqual([
-      `error ${String(IMAGE_LINE)}: video pictures, chapter 1: m.Image: "huge.png" is 10.0 MB, and the limit is 10.0 MB`,
+      `error ${String(IMAGE_LINE)}: m.Image: "huge.png" is 10.0 MB, and the limit is 10.0 MB`,
     ]);
   });
 

@@ -302,7 +302,7 @@
     {
       "ms": 13809,
       "step": "aula build",
-      "text": "  15:9 error[wait-bad-duration]: video card-payment, chapter 2: s.wait: duration must be a number above 0"
+      "text": "  15:9 error[wait-bad-duration]: s.wait: duration must be a number above 0"
     },
     {
       "ms": 13809,
@@ -322,7 +322,7 @@
     {
       "ms": 13809,
       "step": "aula build",
-      "text": "  15:26 error[api-error]: video mortgage, chapter 2: MathTex: \"\\frac{interest}{payment\", does not parse: Missing close brace"
+      "text": "  15:26 error[api-error]: MathTex: \"\\frac{interest}{payment\", does not parse: Missing close brace"
     },
     {
       "ms": 13809,
@@ -397,7 +397,7 @@
     {
       "ms": 13809,
       "step": "aula build",
-      "text": "  14:9 error[play-bad-runtime]: video three-statements, chapter 3: s.play: runTime must be a number above 0"
+      "text": "  14:9 error[play-bad-runtime]: s.play: runTime must be a number above 0"
     },
     {
       "ms": 13809,
@@ -417,7 +417,7 @@
     {
       "ms": 13809,
       "step": "aula build",
-      "text": "  16:23 error[type-error]: video bond-prices, chapter 2: Cannot read properties of undefined (reading 'animate')"
+      "text": "  16:23 error[type-error]: Cannot read properties of undefined (reading 'animate')"
     },
     {
       "ms": 13809,
@@ -438,60 +438,6 @@
       "ms": 13809,
       "step": "aula build",
       "text": "next: fix the first error of each file, then run aula check --video bank-funding-and-solvency"
-    },
-    {
-      "ms": 13903,
-      "step": "aula build",
-      "text": "aula build failed:",
-      "error": true
-    },
-    {
-      "ms": 13903,
-      "step": "aula build",
-      "text": "card-payment, chapter 2 (card-payment/two-banks-talk.ts:15) [wait-bad-duration]: s.wait: duration must be a number above 0",
-      "error": true
-    },
-    {
-      "ms": 13903,
-      "step": "aula build",
-      "text": "  fix: write the seconds of the wait in Manim, as s.wait(0.5), or s.wait() for 1 second",
-      "error": true
-    },
-    {
-      "ms": 13903,
-      "step": "aula build",
-      "text": "mortgage, chapter 2 (mortgage/mostly-interest-at-first.ts:15) [api-error]: MathTex: \"\\frac{interest}{payment\", does not parse: Missing close brace",
-      "error": true
-    },
-    {
-      "ms": 13903,
-      "step": "aula build",
-      "text": "  fix: each argument and each {{ }} group must be LaTeX that parses alone (MathJax); colour parts with setColorByTex",
-      "error": true
-    },
-    {
-      "ms": 13903,
-      "step": "aula build",
-      "text": "three-statements, chapter 3 (three-statements/what-came-in.ts:14) [play-bad-runtime]: s.play: runTime must be a number above 0",
-      "error": true
-    },
-    {
-      "ms": 13903,
-      "step": "aula build",
-      "text": "  fix: write the seconds of the play in Manim, as { runTime: 2 }, or no runTime",
-      "error": true
-    },
-    {
-      "ms": 13903,
-      "step": "aula build",
-      "text": "bond-prices, chapter 2 (bond-prices/a-better-promise-next-door.ts:16) [type-error]: Cannot read properties of undefined (reading 'animate')",
-      "error": true
-    },
-    {
-      "ms": 13903,
-      "step": "aula build",
-      "text": "  fix: the value before the dot is undefined or null: check that it was made, or returned by the function that made it",
-      "error": true
     }
   ]
 }
