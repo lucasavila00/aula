@@ -271,7 +271,13 @@ test("a reload in the background that fails changes nothing on the page, and the
   page,
 }) => {
   const path = "/projects/demo-videos/drafts/building";
-  let check: BranchProps["check"] = { state: "building" };
+  let check: BranchProps["check"] = {
+    commit: branchChanges.commit,
+    n: 1,
+    state: "running",
+    warningCount: 0,
+    errors: null,
+  };
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     { [path]: { component: "Branch", props: () => ({ ...branchChanges, check }) } },
@@ -292,7 +298,8 @@ test("a reload in the background that fails changes nothing on the page, and the
         await route.abort();
         return;
       }
-      const props = { errors: {}, bar: branchChanges.bar, status: 500, message: "failed", back: path };
+      const { bar, head } = branchChanges;
+      const props = { errors: {}, bar, head, status: 500, message: "failed", back: path };
       await route.fulfill({
         status: 500,
         headers: { "Content-Type": "application/json", "X-Inertia": "true" },
@@ -440,6 +447,7 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
     const times = ["22T16:52", "22T15:00", "22T14:59", "21T15:00", "21T14:59", "20T09:06"];
     const props = (): ActivityProps => ({
       bar: versionTypicalWriter.bar,
+      head: { title: "Activity · aula-cloud", description: null },
       activity: {
         items: times.map((time) => ({
           person: "ana@acme.test",

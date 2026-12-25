@@ -921,7 +921,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     };
     let not_built = |props: &Value| {
         let check = props.get("check").unwrap_or(&props["commit"]["check"]);
-        assert_eq!((check, &props["retryable"]), (&json!({ "state": "none" }), &json!(true)));
+        assert_eq!((check, &props["retryable"]), (&json!(null), &json!(true)));
     };
 
     // Git has the push of Bruno, and what follows it fails: no row is there.
@@ -950,8 +950,13 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert_eq!(statuses, [StatusCode::SEE_OTHER, StatusCode::CONFLICT]);
     let shown = if one.0 == StatusCode::SEE_OTHER { one.1 } else { two.1 };
     assert_eq!(shown, json!(DRAFT));
-    assert_eq!(install.props(DRAFT).await["check"]["state"], "building");
-    assert_eq!(install.props(&of_commit).await["commit"]["check"]["state"], "building");
+    let running = |check: &Value| {
+        let state = check["state"].as_str().unwrap();
+        assert!(matches!(state, "accepted" | "queued"), "{state}");
+        assert_eq!((&check["commit"], &check["n"]), (&json!(commit), &json!(1)));
+    };
+    running(&install.props(DRAFT).await["check"]);
+    running(&install.props(&of_commit).await["commit"]["check"]);
     drop(slot);
     assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Passed");
     install.pushed("bruno", &commit).await.unwrap();

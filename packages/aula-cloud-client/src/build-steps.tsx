@@ -3,21 +3,14 @@
 // step that failed is open at its error.
 import type { Capabilities } from "@beff/diy";
 import { Button, Collapsible, LayerCard, LinkButton, Loader } from "@cloudflare/kumo";
-import {
-  ArrowDownIcon,
-  CaretRightIcon,
-  CheckCircleIcon,
-  CircleDashedIcon,
-  MinusCircleIcon,
-  StopCircleIcon,
-  XCircleIcon,
-} from "@phosphor-icons/react";
+import { ArrowDownIcon, CaretRightIcon, CircleDashedIcon, MinusCircleIcon } from "@phosphor-icons/react";
 import { useState, useSyncExternalStore } from "react";
 
 import { type LogStep, logStore, type NumberedLine, stepsOf } from "./build-log.ts";
 import type { HttpCapability } from "./capabilities.ts";
 import { type EndFollower, endFollower } from "./follow-end.ts";
 import type { BuildDetail } from "./generated/contract.ts";
+import { StateIcon } from "./git-parts.tsx";
 import { duration } from "./page-texts.ts";
 import { ReloadWhileBuilding } from "./reload-while-building.tsx";
 
@@ -37,11 +30,12 @@ const LAST: Readonly<Record<BuildDetail["state"], StepState>> = {
   refused: "stopped",
 };
 
+/** The icon of a step. The states of a build have the icon of the build. */
 const MARK: Readonly<Record<StepState, React.ReactNode>> = {
-  passed: <CheckCircleIcon size={16} weight="fill" className="flex-none text-kumo-success" />,
-  running: <Loader size={16} className="flex-none text-kumo-warning" />,
-  failed: <XCircleIcon size={16} weight="fill" className="flex-none text-kumo-danger" />,
-  stopped: <StopCircleIcon size={16} weight="fill" className="flex-none text-kumo-subtle" />,
+  passed: <StateIcon state="passed" size={16} />,
+  running: <StateIcon state="running" size={16} />,
+  failed: <StateIcon state="failed" size={16} />,
+  stopped: <StateIcon state="stopped" size={16} />,
   waiting: <CircleDashedIcon size={16} className="flex-none text-kumo-subtle" />,
   skipped: <MinusCircleIcon size={16} className="flex-none text-kumo-subtle" />,
 };

@@ -5,7 +5,7 @@ use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
 use super::WebApp;
-use super::view::View;
+use super::view::{View, head};
 
 pub async fn people(
     _: WebApp,
@@ -21,5 +21,5 @@ pub async fn people(
 pub async fn people_page(view: &View, cursor: Option<&str>) -> Result<PeopleProps, Reply> {
     let people = view.server.people(cursor).await?;
     let people = people.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
-    Ok(PeopleProps { bar: view.bar_of_home(), people })
+    Ok(PeopleProps { bar: view.bar_of_home(), head: head(&["People"]), people })
 }
