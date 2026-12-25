@@ -70,7 +70,7 @@ function Lines({ lines, running }: { readonly lines: readonly NumberedLine[]; re
           <li key={line.number} className={`flex ${toneOf(line)}`}>
             <span
               title={`${duration(line.after)} after the start of the build`}
-              className="w-13 flex-none pr-3 text-right text-kumo-subtle select-none upto640:w-10 upto640:pr-2"
+              className="w-[52px] flex-none pr-3 text-right text-kumo-subtle select-none upto640:w-[40px] upto640:pr-2"
             >
               {line.number}
             </span>
@@ -79,7 +79,7 @@ function Lines({ lines, running }: { readonly lines: readonly NumberedLine[]; re
         ))}
       </ol>
       {running && (
-        <div className="py-1 pl-13 upto640:pl-10">
+        <div className="py-1 pl-[52px] upto640:pl-[40px]">
           <Loader size={12} className="text-kumo-subtle" />
         </div>
       )}
