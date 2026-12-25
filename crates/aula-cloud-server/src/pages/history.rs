@@ -20,7 +20,8 @@ const fn number_of(version: &Version) -> f64 {
     version.number as f64
 }
 
-fn history_href(address: &Address) -> String {
+/// The link of the tab History of a project.
+pub fn history_href(address: &Address) -> String {
     aula_cloud_contract::HISTORY.href(&path_of(address), &())
 }
 

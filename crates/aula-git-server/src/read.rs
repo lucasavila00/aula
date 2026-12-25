@@ -269,6 +269,14 @@ impl Repository {
         self.commit(&new.lines().next().and_then(CommitId::parse).unwrap_or(head))
     }
 
+    /// The first branch, in the order of the names, whose history has `commit`. It runs git.
+    pub fn branch_with(&self, commit: &CommitId) -> io::Result<Option<String>> {
+        let contains = format!("--contains={}", commit.as_str());
+        let args = ["for-each-ref", &contains, "--format=%(refname)", BRANCH];
+        let found = Git::In(&self.folder).run(&args, "")?;
+        Ok(found.lines().find_map(|name| name.strip_prefix(BRANCH)).map(str::to_owned))
+    }
+
     /// The versions of `main`, newest first.
     pub fn versions(&self, refs: &Refs) -> io::Result<Vec<Version>> {
         let Some(main) = refs.main() else { return Ok(Vec::new()) };

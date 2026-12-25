@@ -218,8 +218,8 @@ impl Install {
         self.pushed("ana", commit).await.unwrap();
     }
 
-    /// What the server does after a push of `person` moved the draft to `commit`.
-    async fn pushed(&self, person: &str, commit: &str) -> Result<(), Failure> {
+    /// What the server does after a push of `person` moved the draft to `commit`: the lines that git shows.
+    async fn pushed(&self, person: &str, commit: &str) -> Result<Vec<String>, Failure> {
         let push = Push {
             repository: self.finance().await.repository().clone(),
             reference: "refs/heads/draft".to_owned(),
@@ -678,8 +678,8 @@ while (Date.now() < end);"#;
     let slot = install.server.slots.clone().acquire_owned().await.unwrap();
     install
         .sql(
-            r#"INSERT INTO builds (id, project, branch, "commit", n, state, created_at, queued_at)
-               VALUES ('older', 'other', 'draft', '0', 1, 'queued', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')"#,
+            r#"INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at, queued_at)
+               SELECT 'older', 'other', 'draft', '0', 1, 'queued', id, 'mcp', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z' FROM people LIMIT 1"#,
         )
         .await;
     let commit = install.push().await;
@@ -994,7 +994,10 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     running(&install.props(&of_commit).await["commit"]["check"]);
     drop(slot);
     assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Passed");
-    install.pushed("bruno", &commit).await.unwrap();
+    // This push started no build.
+    let told = install.pushed("bruno", &commit).await.unwrap();
+    let page = format!("  {}{DRAFT}", server.settings.app.url);
+    assert_eq!(told, ["Draft page, for the person to review when the build passed:", &page]);
     server.follow_lost().await.unwrap();
     assert_eq!(builds(&commit).await, 1);
     let mut activity = vec![row("ana", "web", "buildRetried")];
@@ -1201,8 +1204,12 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     install.fakes.files.insert("theme.ts".to_owned(), theme.to_owned());
     let chapter = install.fakes.files["chapter.ts"].replace("a square.`", "a square. It is new.`");
     install.fakes.files.insert("chapter.ts".to_owned(), chapter);
-    let commit = install.push().await;
-    let (key, id) = (install.build(&commit, 1).await, format!("finance@{commit}/1"));
+    let commit = install.commit().await;
+    // The output of git push gives the id that the tools take.
+    let told = install.pushed("ana", &commit).await.unwrap();
+    let id = told[0].strip_prefix("Build ").unwrap().split_once(" started. Call list").unwrap().0;
+    assert_eq!(id, format!("finance@{commit}/1"));
+    let key = install.build(&commit, 1).await;
     assert_eq!(install.ended(&key).await.0, "Passed");
     // The result of a check with 61 warnings: one is of the repository.
     let warning = |video: &str, chapter: u32, rule: &str| json!({ "video": video, "chapterNumber": chapter, "message": "it is small", "fix": "make it larger", "rule": rule });
@@ -1226,7 +1233,7 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     };
     let text_of = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
     let list = text_of(&call("list", json!({})).await);
-    let count = "\n    passed with 61 warnings: call warnings with this build id, correct them, and push again\n    draft page: ";
+    let count = "\n    passed with 61 warnings: call warnings with this build id, correct those that are right, and push again\n    draft page: ";
     assert!(list.contains(count) && !list.contains("it is small"), "{list}");
 
     let (_, tools) = install.mcp("tools/list", json!({})).await;
@@ -1297,4 +1304,6 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     let unknown = call("warnings", json!({ "build": "finance@0/1" })).await;
     assert_eq!(unknown["isError"], true);
     assert_eq!(text_of(&unknown), "warnings refused:\nthere is no build finance@0/1");
+    let retried = text_of(&call("retry", json!({ "build": id })).await);
+    assert!(retried.contains(&format!("(finance@{commit}/2)")), "{retried}");
 }

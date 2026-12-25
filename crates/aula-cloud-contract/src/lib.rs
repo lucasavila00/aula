@@ -466,7 +466,7 @@ data! {
     pub struct TopBarData {
         /// The link of the mark of aula: the list of the projects.
         pub home: String,
-        /// The level above the page, or null on the pages of the list of the projects.
+        /// The way up of the page, or null on the pages of the list of the projects.
         pub up: Option<TopBarUp>,
         /// The draft of the page of a video, or null.
         pub draft: Option<TopBarDraft>,
@@ -484,10 +484,18 @@ data! {
         /// The link to sign in. The bar shows it when there is no user.
         pub sign_in: String,
     }
-    /// The level above a page: a project, or the list of the projects.
+    /// The way up of a page: its place in the app, which is the same from wherever a person came.
     pub struct TopBarUp {
         /// The name of the project; null for the list of the projects.
         pub project: Option<String>,
+        /// The project, its tab that has the page, or the list of the projects.
+        pub href: String,
+        /// The nearest level, when the page is not directly below the project.
+        pub level: Option<TopBarLevel>,
+    }
+    /// The level between a project and a page: a draft, or a tab of the project.
+    pub struct TopBarLevel {
+        pub title: String,
         pub href: String,
     }
     /// The draft of a video: its state, and the link of its page.
@@ -1206,10 +1214,10 @@ data! {
         pub bar: TopBarData,
         pub head: PageHead,
         pub address: String,
-        /// The name of the draft of the newest build of the commit, or `main`; null when it has no build.
-        pub name: Option<String>,
-        /// The branch of the newest build of the commit; null when it has no build.
-        pub branch: Option<String>,
+        /// The name of the draft of the commit, or `main`.
+        pub name: String,
+        /// The branch of the commit: that of its newest build, when it has one.
+        pub branch: String,
         pub commit: CommitDetail,
         /// Null until the build passes.
         pub changes: Option<Changes>,

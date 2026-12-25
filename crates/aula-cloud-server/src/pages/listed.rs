@@ -63,7 +63,11 @@ pub async fn playlist_page(
     playlist: &str,
 ) -> Result<Option<ListedPlaylistProps>, Failure> {
     let link = playlist_href(&project.address, None, playlist);
-    let up = TopBarUp { project: Some(project.name.clone()), href: project_href(&project.address) };
+    let up = TopBarUp {
+        project: Some(project.name.clone()),
+        href: project_href(&project.address),
+        level: None,
+    };
     let published = server.published(project).await?;
     let series = listed_project(server, project, published.as_ref()).await?.series;
     let series = series.into_iter().find(|series| series.link.as_ref() == Some(&link));

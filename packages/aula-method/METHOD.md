@@ -210,7 +210,7 @@ The only cost is what an agent reads into its context: each picture that it open
 
 `aula timeline` prints each finding of the rules of the method under its item, and `aula check` prints the same findings. A clock or storyboard rule is for the script, and a picture rule is for the animation. The agent that makes the asset fixes each warning at each effort level. [Editorial rules](reference/kits.md#editorial-rules) gives each rule of the method and its defaults.
 
-aula-cloud runs the same check on each pushed commit, and its tool `warnings` gives the warnings of the build. A build that passes can have warnings. Fix each one and push again before you say to the person that the video is ready.
+aula-cloud runs the same check on each pushed commit, and its tool `warnings` gives the warnings of the build. A build that passes can have warnings. Read them, and correct those that are right. A warning that stays does not stop the review or the publish.
 
 ## Rewrites
 
