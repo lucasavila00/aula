@@ -1,19 +1,14 @@
 // The page of one version in the aula-cloud web app. RealFirst is the page of the first version of the
-// live install (real.ts); DerivedLater is a version 2 derived from it. The other stories (fixtures.ts, with
-// code mode on) are the states that the live install does not have: a version that builds, and
-// each case of the changes section. Design is the frame of the design of #2410.
+// live install (real.ts); DerivedLater is a version 2 derived from it. Passed, Running, Stopped and NotBuilt
+// (builds.ts, with code mode on) are the states of its build. The other stories (fixtures.ts, with code mode on)
+// are the cases of the changes section. Design is the frame of the design of #2410.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Version } from "../../../aula-cloud-client/src/pages.tsx";
 
-import {
-  designVersion,
-  versionBuilding,
-  versionNoChange,
-  versionNotBuilt,
-  versionTypicalWriter,
-  versionWholeAndRemoved,
-} from "./fixtures.ts";
+import { versionNotBuilt, versionPassed, versionRunning, versionStopped } from "./builds.ts";
+import { designVersion, versionNoChange, versionTypicalWriter, versionWholeAndRemoved } from "./fixtures.ts";
+import { http } from "../happy-path/data.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { realVersionFirst, realVersionLater } from "./real.ts";
 
@@ -34,6 +29,12 @@ export const DerivedLater: Story = { args: realVersionLater };
 export const Changes: Story = { args: versionTypicalWriter };
 export const WholeAndRemoved: Story = { args: versionWholeAndRemoved };
 export const NoChange: Story = { args: versionNoChange };
-export const Building: Story = { args: versionBuilding };
+export const Passed: Story = {
+  args: versionPassed,
+  render: (args) => <PageStory component={Version} name="Version" props={args} http={http} />,
+};
+export const Running: Story = { args: versionRunning };
+/** The server lost the files of the build. */
+export const Stopped: Story = { args: versionStopped };
 export const NotBuilt: Story = { args: versionNotBuilt };
 export const Design: Story = { args: designVersion };

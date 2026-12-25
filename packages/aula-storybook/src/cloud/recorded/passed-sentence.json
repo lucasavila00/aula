@@ -1,0 +1,38 @@
+{
+  "steps": [
+    {
+      "ms": 10,
+      "step": "git checkout"
+    },
+    {
+      "ms": 537,
+      "step": "npm ci"
+    },
+    {
+      "ms": 0,
+      "step": "aula program"
+    },
+    {
+      "ms": 24693,
+      "step": "aula check"
+    },
+    {
+      "ms": 1256,
+      "step": "aula build"
+    },
+    {
+      "ms": 11,
+      "step": "store"
+    },
+    {
+      "ms": 1476,
+      "step": "narration"
+    },
+    {
+      "ms": 30918,
+      "step": "aula mix"
+    }
+  ],
+  "errors": null,
+  "warnings": []
+}

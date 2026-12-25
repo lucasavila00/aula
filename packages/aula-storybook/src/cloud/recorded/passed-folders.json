@@ -1,0 +1,67 @@
+{
+  "steps": [
+    {
+      "ms": 12,
+      "step": "git checkout"
+    },
+    {
+      "ms": 4290,
+      "step": "npm ci"
+    },
+    {
+      "ms": 0,
+      "step": "aula program"
+    },
+    {
+      "ms": 16155,
+      "step": "aula check"
+    },
+    {
+      "ms": 1526,
+      "step": "aula build"
+    },
+    {
+      "ms": 15,
+      "step": "store"
+    },
+    {
+      "ms": 17423,
+      "step": "narration"
+    },
+    {
+      "ms": 10300,
+      "step": "aula mix"
+    }
+  ],
+  "errors": null,
+  "warnings": [
+    {
+      "chapterNumber": 1,
+      "fix": "move it into the safe area: the frame less the margin of the camera modes on each side, and clear of the docked heading by the same margin (see Safe area in the Chapters page)",
+      "message": "out of the safe area: a Dot",
+      "rule": "layout-frame",
+      "video": "bank-funding-and-solvency"
+    },
+    {
+      "chapterNumber": 3,
+      "fix": "split it: 2 to 4 sentences, one idea, then a pause (a new paragraph); at most 45 words",
+      "message": "this paragraph speaks 46 words (20 s) with no pause",
+      "rule": "long-paragraph",
+      "video": "bank-funding-and-solvency"
+    },
+    {
+      "chapterNumber": null,
+      "fix": "make the font size larger",
+      "message": "tiny text (20): \"What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money\"",
+      "rule": "layout-tiny",
+      "video": "card-payment"
+    },
+    {
+      "chapterNumber": null,
+      "fix": "move it into the safe area: the frame less the margin of the camera modes on each side, and clear of the docked heading by the same margin (see Safe area in the Chapters page)",
+      "message": "off-frame: \"What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money\"",
+      "rule": "layout-frame",
+      "video": "card-payment"
+    }
+  ]
+}

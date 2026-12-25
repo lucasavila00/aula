@@ -1,0 +1,22 @@
+{
+  "steps": [
+    {
+      "ms": 8,
+      "step": "git checkout"
+    },
+    {
+      "ms": 967,
+      "step": "npm ci"
+    },
+    {
+      "ms": 0,
+      "step": "aula program"
+    },
+    {
+      "ms": 2411,
+      "step": "aula check"
+    }
+  ],
+  "errors": "aula build failed:\nthe repository: bank-funding-and-solvency/insured-up-to-a-line.ts:4:29: Cannot find module '../shared/names.ts' or its corresponding type declarations.\nthe repository: mortgage/mostly-interest-at-first.ts:14:16: Property 'FadeInn' does not exist on type 'typeof import(\"@beff/aula\")'. Did you mean 'FadeIn'?",
+  "warnings": []
+}

@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "ms": 7,
+      "step": "git checkout"
+    },
+    {
+      "ms": 0,
+      "step": "npm ci"
+    }
+  ],
+  "errors": "npm ci failed:\npackage-lock.json does not have @beff/aula 0.53.1 of package.json: run `npm install` and commit package-lock.json",
+  "warnings": []
+}

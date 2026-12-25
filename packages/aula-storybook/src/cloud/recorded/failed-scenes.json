@@ -1,0 +1,51 @@
+{
+  "steps": [
+    {
+      "ms": 41,
+      "step": "git checkout"
+    },
+    {
+      "ms": 607,
+      "step": "npm ci"
+    },
+    {
+      "ms": 0,
+      "step": "aula program"
+    },
+    {
+      "ms": 34720,
+      "step": "aula check"
+    }
+  ],
+  "errors": "aula build failed:\ncard-payment, chapter 2: video card-payment, chapter 2: s.wait: duration must be a number above 0\n  fix: write the seconds of the wait in Manim, as s.wait(0.5), or s.wait() for 1 second\nmortgage, chapter 2: video mortgage, chapter 2: MathTex: \"\\frac{interest}{payment\", does not parse: Missing close brace\n  fix: each argument and each {{ }} group must be LaTeX that parses alone (MathJax); colour parts with setColorByTex\nthree-statements, chapter 3: video three-statements, chapter 3: s.play: runTime must be a number above 0\n  fix: write the seconds of the play in Manim, as { runTime: 2 }, or no runTime\nbond-prices, chapter 2: video bond-prices, chapter 2: Cannot read properties of undefined (reading 'animate')\n  fix: the value before the dot is undefined or null: check that it was made, or returned by the function that made it",
+  "warnings": [
+    {
+      "chapterNumber": 3,
+      "fix": "make the font size larger",
+      "message": "tiny text (18): \"30 years\"",
+      "rule": "layout-tiny",
+      "video": "mortgage"
+    },
+    {
+      "chapterNumber": 3,
+      "fix": "move it up: captions and the controls of a player cover the bottom quarter of the frame (y below −2), so a text stays above it",
+      "message": "in the caption band: \"30 years\"",
+      "rule": "caption-overlap",
+      "video": "mortgage"
+    },
+    {
+      "chapterNumber": 3,
+      "fix": "move it into the safe area: the frame less the margin of the camera modes on each side, and clear of the docked heading by the same margin (see Safe area in the Chapters page)",
+      "message": "out of the safe area: \"lower\"",
+      "rule": "layout-frame",
+      "video": "central-bank"
+    },
+    {
+      "chapterNumber": 3,
+      "fix": "use a colour with a contrast of 4.5:1 or more on its background; to dim a text, change its colour to a grey, not its opacity",
+      "message": "low contrast: \"lower\" has 2.0:1 on its background",
+      "rule": "layout-contrast",
+      "video": "central-bank"
+    }
+  ]
+}

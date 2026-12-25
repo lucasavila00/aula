@@ -1,0 +1,22 @@
+{
+  "steps": [
+    {
+      "ms": 8,
+      "step": "git checkout"
+    },
+    {
+      "ms": 211,
+      "step": "npm ci"
+    },
+    {
+      "ms": 0,
+      "step": "aula program"
+    },
+    {
+      "ms": 2197,
+      "step": "aula check"
+    }
+  ],
+  "errors": "aula build failed:\nthe repository: central-bank/one-rate-for-all.ts:14:55: Cannot find name 'rate'.",
+  "warnings": []
+}

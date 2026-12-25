@@ -1,9 +1,7 @@
 // The page of a draft in the aula-cloud web app. RealPublished is the page of a draft of the live
-// install (real.ts); the Derived stories are the same draft before Publish (8 commits), building and
-// failed. The other stories (fixtures.ts, with code mode on) are the states that the
-// live install does not have: no video, long names, a stopped build (with the videos of an older
-// passed build), a commit with no build, a refused Publish, and each case of the
-// changes section. The page opens on the Changes tab; most stories click the Videos tab. The Design
+// install (real.ts); DerivedPassed is the same draft before Publish (8 commits). The other stories (fixtures.ts, with code mode on) are the states that the
+// live install does not have: no video, long names, a refused Publish, and each case of the
+// changes section. The stories of builds.ts have the states of the build. The page opens on the Changes tab; most stories click the Videos tab. The Design
 // stories are the frames of the design of #2410. The stories of the comments have the draft of the happy
 // path: five comments on the draft, and two on the published video.
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -11,6 +9,25 @@ import { screen } from "storybook/test";
 
 import { Branch } from "../../../aula-cloud-client/src/pages.tsx";
 
+import {
+  buildsHttp,
+  draftAtStart,
+  draftFailedInCheck,
+  draftFailedInNarration,
+  draftFailedInPackages,
+  draftFailedInTypes,
+  draftFailedPlain,
+  draftInCheck,
+  draftInNarration,
+  draftManyWarnings,
+  draftNotBuilt,
+  draftQueued,
+  draftRefused,
+  draftRetried,
+  draftRunningPlain,
+  draftStopped,
+  draftTooLong,
+} from "./builds.ts";
 import {
   branchClosed,
   branchEmptyWriter,
@@ -20,20 +37,14 @@ import {
   branchChangesCodeMode,
   branchChangesWholeAndRemoved,
   branchNoChange,
-  branchNotBuilt,
   branchPublishRefused,
-  branchStopped,
-  branchWarnings,
-  designBuilding,
   designCodeMode,
-  designCodeModeFailed,
-  designFailed,
   designMain,
   designSeveral,
 } from "./fixtures.ts";
 import { draft, draftInReview, draftNoComment, draftTenComments, published } from "../happy-path/data.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
-import { realDraftBuilding, realDraftFailed, realDraftPassed, realDraftPublished } from "./real.ts";
+import { realDraftPassed, realDraftPublished } from "./real.ts";
 
 const meta = {
   title: "Cloud/Branch",
@@ -46,6 +57,11 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
+
+/** A page of the drafts of builds.ts, with their code. */
+const withBuilds: NonNullable<Story["render"]> = (args) => (
+  <PageStory component={Branch} name="Branch" props={args} http={buildsHttp} />
+);
 
 /** Shows the Videos tab. */
 const showVideos: NonNullable<Story["play"]> = async ({ canvas, userEvent }) => {
@@ -89,18 +105,13 @@ export const InfoOpen: Story = {
 };
 /** A closed draft: its menu has no Close. */
 export const Closed: Story = { args: branchClosed };
-export const DerivedBuilding: Story = { args: realDraftBuilding, play: showVideos };
-export const DerivedFailed: Story = { args: realDraftFailed, play: showVideos };
 export const Empty: Story = { args: branchEmptyWriter, play: showVideos };
 export const LongNames: Story = { args: branchLongNames, play: showVideos };
-export const Stopped: Story = { args: branchStopped, play: showVideos };
-export const NotBuilt: Story = { args: branchNotBuilt, play: showVideos };
 export const PublishRefused: Story = { args: branchPublishRefused, play: showVideos };
 export const Changes: Story = { args: branchChanges };
 export const FirstVersion: Story = { args: branchFirstVersion };
 export const ChangesCodeMode: Story = { args: branchChangesCodeMode };
 export const ChangesWholeAndRemoved: Story = { args: branchChangesWholeAndRemoved };
-export const Warnings: Story = { args: branchWarnings };
 /** Shows the tab Comments. */
 const showComments: NonNullable<Story["play"]> = async ({ canvas, userEvent }) => {
   await userEvent.click(canvas.getByRole("tab", { name: /^Comments/ }));
@@ -144,7 +155,22 @@ export const NoChange: Story = { args: branchNoChange };
 export const DesignMain: Story = { args: designMain, play: showVideos };
 export const DesignSeveral: Story = { args: designSeveral, play: showVideos };
 export const DesignExpanded: Story = { args: designSeveral, play: openVideo(1) };
-export const DesignFailed: Story = { args: designFailed, play: showVideos };
-export const DesignBuilding: Story = { args: designBuilding, play: showVideos };
 export const DesignCodeMode: Story = { args: designCodeMode, play: openVideo(0) };
-export const DesignCodeModeFailed: Story = { args: designCodeModeFailed, play: showVideos };
+// The states of the build of the head commit (builds.ts): in code mode, then the two that a person meets without it.
+export const ManyWarnings: Story = { args: draftManyWarnings, render: withBuilds };
+export const FailedInCheck: Story = { args: draftFailedInCheck, render: withBuilds };
+/** The build before the one that failed has videos. */
+export const FailedWithVideos: Story = { args: draftFailedInTypes, render: withBuilds };
+export const FailedInPackages: Story = { args: draftFailedInPackages, render: withBuilds };
+export const FailedInNarration: Story = { args: draftFailedInNarration, render: withBuilds };
+export const TooLong: Story = { args: draftTooLong, render: withBuilds };
+export const Stopped: Story = { args: draftStopped, render: withBuilds };
+export const Refused: Story = { args: draftRefused, render: withBuilds };
+export const Queued: Story = { args: draftQueued, render: withBuilds };
+export const RunningAtStart: Story = { args: draftAtStart, render: withBuilds };
+export const RunningInCheck: Story = { args: draftInCheck, render: withBuilds };
+export const RunningInNarration: Story = { args: draftInNarration, render: withBuilds };
+export const Retried: Story = { args: draftRetried, render: withBuilds };
+export const NotBuilt: Story = { args: draftNotBuilt, render: withBuilds };
+export const PlainFailed: Story = { args: draftFailedPlain, render: withBuilds };
+export const PlainRunning: Story = { args: draftRunningPlain, render: withBuilds };
