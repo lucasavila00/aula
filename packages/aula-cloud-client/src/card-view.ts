@@ -5,19 +5,19 @@
 // player. The video is the purpose of the card: the row is thin at each width, and nothing else takes
 // space. When the person presses the comment button of the player, a text box of the same height is in the place of
 // the row, until they send the text to the chat or cancel. The view has the actions that a host gives it; it does no JSON-RPC itself.
-import type { PlayerMessage, Sentence } from "aula-engine/contract";
+import type { PlayerMessage, Paragraph } from "aula-engine/contract";
 import { iconHtml } from "aula-ui/icon-html";
 
 import { placeOf, startOf } from "./clock.ts";
-import type { Card, VideoSentence } from "./generated/contract.ts";
+import type { Card, VideoParagraph } from "./generated/contract.ts";
 
 /** The state of a cloud video in the player box of a card: the build still runs, or it failed. */
 type CardVideoState = "loading" | "error";
 
-/** The player page of a video, and the sentences of the video. */
+/** The player page of a video, and the paragraphs of the video. */
 interface CardPlayer {
   readonly frame: string;
-  readonly sentences: readonly VideoSentence[];
+  readonly paragraphs: readonly VideoParagraph[];
 }
 
 /** What `watch` gives for a card: its player, its build state, or why it does not play. */
@@ -63,24 +63,24 @@ function whatOf(card: Card): string {
 export const buttonOf = (card: Card): string =>
   card.kind === "commit" && card.draft?.state === "open" ? "Review and publish" : "Full player";
 
-/** A sentence of the video, and the voice that the player has. Null: the card does not know its times. */
+/** A paragraph of the video, and the voice that the player has. Null: the card does not know its times. */
 interface Heard {
-  readonly sentence: VideoSentence;
+  readonly paragraph: VideoParagraph;
   readonly narrator: string | null | undefined;
 }
 
-/** The time of a sentence and its voice, for the agent (ADR 57). With no time, the title of the chapter. */
-function timeOf({ sentence, narrator }: Heard): string {
-  const time = startOf(sentence, narrator);
-  return time == null ? `in the chapter "${sentence.title}"` : `at ${time} with the voice ${String(narrator)}`;
+/** The time of a paragraph and its voice, for the agent (ADR 57). With no time, the title of the chapter. */
+function timeOf({ paragraph, narrator }: Heard): string {
+  const time = startOf(paragraph, narrator);
+  return time == null ? `in the chapter "${paragraph.title}"` : `at ${time} with the voice ${String(narrator)}`;
 }
 
 /** The message of the person that asks the agent to write the comment `text`. A thread stores its line, so its
  * place has no time. */
 function commentMessage(card: Card, heard: Heard, text: string): string {
-  const { sentence } = heard;
+  const { paragraph } = heard;
   const thread = card.kind === "commit" && card.draft != null ? card.draft.name : null;
-  const place = `"${card.title}", ${thread == null ? timeOf(heard) : `chapter "${sentence.title}"`} ("${sentence.text}"):`;
+  const place = `"${card.title}", ${thread == null ? timeOf(heard) : `chapter "${paragraph.title}"`} ("${paragraph.text}"):`;
   const start =
     thread == null
       ? `Write this comment on ${place}`
@@ -91,7 +91,7 @@ function commentMessage(card: Card, heard: Heard, text: string): string {
 /** The line that tells the agent where the video of `card` paused. */
 function pauseLine(card: Card, heard: Heard): string {
   const draft = card.kind === "commit" && card.draft != null ? ` (draft "${card.draft.name}")` : "";
-  return `paused "${card.title}"${draft} ${timeOf(heard)}: "${heard.sentence.text}" ${card.link}`;
+  return `paused "${card.title}"${draft} ${timeOf(heard)}: "${heard.paragraph.text}" ${card.link}`;
 }
 
 /** The classes of the root of the card view: the host's style variables, with a fallback for
@@ -114,7 +114,7 @@ const stateText = (state: CardVideoState): string => (state === "loading" ? "Loa
  * `allow-same-origin`: the video's code runs in an opaque origin), Loading… or Error while the
  * build of the link runs or failed, or the refusal of the video. When the player has a missing file,
  * the box makes the player again, one time for each click on Play (ADR 43). `comment` gets each press of the
- * comment button. The frame runs the code of the video: its messages have the numbers of a sentence, and the
+ * comment button. The frame runs the code of the video: its messages have the numbers of a paragraph, and the
  * words come from the server. */
 function playerBox(card: Card, actions: CardActions, comment: (heard: Heard) => void): HTMLElement {
   const box = element(
@@ -164,8 +164,8 @@ function playerBox(card: Card, actions: CardActions, comment: (heard: Heard) => 
         frame.className = "block h-full w-full border-0";
         frame.title = "The video";
         frame.src = answer.frame;
-        const sentenceAt = ({ chapterNumber, number }: Sentence): VideoSentence | null | undefined =>
-          answer.sentences.find((one) => one.chapterNumber === chapterNumber && one.number === number);
+        const paragraphAt = ({ chapterNumber, number }: Paragraph): VideoParagraph | null | undefined =>
+          answer.paragraphs.find((one) => one.chapterNumber === chapterNumber && one.number === number);
         let missing = false;
         let narrator: string | null | undefined = null;
         actions.listen(frame, (message) => {
@@ -181,10 +181,10 @@ function playerBox(card: Card, actions: CardActions, comment: (heard: Heard) => 
             narrator = message.narrator;
             return;
           }
-          const sentence = sentenceAt(message.at);
-          if (sentence == null) return;
-          if (message.type === "aula-paused") actions.tell(pauseLine(card, { sentence, narrator }));
-          else comment({ sentence, narrator });
+          const paragraph = paragraphAt(message.at);
+          if (paragraph == null) return;
+          if (message.type === "aula-paused") actions.tell(pauseLine(card, { paragraph, narrator }));
+          else comment({ paragraph, narrator });
         });
         box.replaceChildren(frame);
       });
@@ -261,7 +261,7 @@ const FORM_BUTTON =
   "flex h-6.5 flex-none cursor-pointer items-center justify-center rounded-[var(--border-radius-md,8px)] border-solid bg-transparent [border-width:var(--border-width-regular,1px)] [font:inherit] whitespace-nowrap text-inherit focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-current disabled:cursor-default disabled:opacity-50";
 
 /** The text box of a comment, in the place of the row and as high as it: the time in the video or the chapter, the text, Cancel and
- * Send. The text box grows with the text, to five lines. A press on the time shows the sentence above.
+ * Send. The text box grows with the text, to five lines. A press on the time shows the paragraph above.
  * `close` puts the row back. `move` gives the text box another place, and keeps its text. */
 function commentBox(
   card: Card,
@@ -347,13 +347,13 @@ function commentBox(
     root,
     move: (at) => {
       place = at;
-      const { sentence, narrator } = at;
-      const clock = placeOf(sentence, narrator);
+      const { paragraph, narrator } = at;
+      const clock = placeOf(paragraph, narrator);
       time.textContent = clock;
       time.insertAdjacentHTML("beforeend", iconHtml("caret-down", "size-3 group-aria-expanded:rotate-180"));
       time.ariaLabel = `${clock}, show the sentence`;
-      time.title = sentence.text;
-      words.textContent = `“${sentence.text}”`;
+      time.title = paragraph.text;
+      words.textContent = `“${paragraph.text}”`;
       text.focus();
     },
   };

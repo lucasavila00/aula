@@ -10,7 +10,7 @@
 // router. The code that reads or changes the URL runs in `start`.
 //
 // The page opens with the first video of the list (or the video of its URL) chosen and
-// paused at 0:00, or at the sentence of the URL (`startOf` of src/route.ts): its build runs, so the
+// paused at 0:00, or at the paragraph of the URL (`startOf` of src/route.ts): its build runs, so the
 // first-use work (the engine, the narrator) is done
 // before the first click. A click on a video goes to the player at once. The page lists the videos one time.
 //
@@ -33,7 +33,7 @@ import { listedVideos } from "./library.ts";
 import { uiStrings, type UiStrings } from "./ui-catalog/index.ts";
 import { markup } from "./markup.ts";
 import type { LoadReact } from "./shell.ts";
-import type { Sentence } from "aula-engine/contract";
+import type { Paragraph } from "aula-engine/contract";
 import { bugReport } from "./report.ts";
 import type { Place, Router } from "./route.ts";
 import { getPoolMemoized, getVoiceLoadsMemoized } from "./pool/page-pool.ts";
@@ -81,7 +81,7 @@ export interface App {
 }
 
 /** The list of a page with no files. */
-const NO_VIDEOS: Listing = { root: "series", title: "", description: null, series: [] };
+const NO_VIDEOS: Listing = { root: "playlist", title: "", description: null, playlists: [] };
 
 /** Makes the app in `capabilities.document`, for `site`, with the React part of `loadReact`. At its start, the page opens
  * the video and the view of its URL, a click on a video puts the URL of its player in the history,
@@ -318,8 +318,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
     });
   }
   /** The comment button: the player pauses and leaves full screen, then the web app or the card gets the place. */
-  const comment = async (commented: (at: Sentence) => void): Promise<void> => {
-    const at = player.sentence();
+  const comment = async (commented: (at: Paragraph) => void): Promise<void> => {
+    const at = player.paragraph();
     player.pause();
     if (capabilities.document.fullscreenElement != null) await capabilities.document.exitFullscreen();
     if (at != null) commented(at);

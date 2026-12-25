@@ -1,7 +1,7 @@
 import { readyEnd, readyParts } from "aula-project";
 import { describe, expect, test } from "vitest";
 
-import { barStep, clock, chapterAt, makingAt, sentenceAt, sentenceStart } from "../src/timeline.ts";
+import { barStep, clock, chapterAt, makingAt, paragraphAt, paragraphStart } from "../src/timeline.ts";
 
 describe("timeline", () => {
   test("clock", () => {
@@ -19,7 +19,7 @@ describe("timeline", () => {
   });
 
   test("the sentence at a second, and the start of a sentence", () => {
-    // The title card, then chapters with a heading and sentences.
+    // The title card, then chapters with a heading and paragraphs.
     const chapters = [[0], [3, 4, 6], [9, 10]].map((starts) => ({
       cues: starts.map((seconds) => ({ start: { seconds } })),
     }));
@@ -28,7 +28,7 @@ describe("timeline", () => {
       { chapterNumber: 1, number: 2 },
       { chapterNumber: 2, number: 1 },
     ];
-    expect([0, 4, 5.9, 6, 9.5, 10, 99].map((t) => sentenceAt(chapters, t))).toEqual([
+    expect([0, 4, 5.9, 6, 9.5, 10, 99].map((t) => paragraphAt(chapters, t))).toEqual([
       first,
       first,
       first,
@@ -37,14 +37,14 @@ describe("timeline", () => {
       last,
       last,
     ]);
-    expect(sentenceAt(chapters.slice(0, 1), 1)).toBeNull();
-    expect(sentenceStart(chapters, last)).toBe(10);
+    expect(paragraphAt(chapters.slice(0, 1), 1)).toBeNull();
+    expect(paragraphStart(chapters, last)).toBe(10);
     for (const none of [
       { chapterNumber: 1, number: 0 },
       { chapterNumber: 1, number: 3 },
       { chapterNumber: 9, number: 1 },
     ])
-      expect(sentenceStart(chapters, none) == null).toBe(true);
+      expect(paragraphStart(chapters, none) == null).toBe(true);
   });
 
   test("the seek bar shows the played part in whole pixels", () => {

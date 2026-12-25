@@ -19,7 +19,7 @@ The list of a draft is the work of the agent. On the page of a draft, a person d
 
 | What happens                                                         | The comment                                                  |
 | -------------------------------------------------------------------- | ------------------------------------------------------------ |
-| A draft changes or removes the sentence of the comment               | Stays open. The draft shows a warning, and can be published. |
+| A draft changes or removes the paragraph of the comment               | Stays open. The draft shows a warning, and can be published. |
 | A draft deletes the video, and is published                          | Stays open                                                   |
 | A draft that has the comment in its list is closed and not published | Stays open                                                   |
 | A long time goes by                                                  | Stays open                                                   |
@@ -28,11 +28,11 @@ The list of a draft is the work of the agent. On the page of a draft, a person d
 
 A person also writes comments on a draft, before the publish. The MCP tools and the database call such a comment, with its answers, a thread. It closes in the same way: a person closes it with a text, or an agent closes it with the commit that does what the thread asks. The agent names the thread and the commit. Nothing else closes a thread, and it closes at once.
 
-The tab **Comments** of a draft has one list with both kinds: the comments on the draft, and the comments on the published video that the draft closes or whose sentence it changes or removes. Below a video of the draft, the list also has the other open comments on the published video. Only an open comment on the draft stops the publish.
+The tab **Comments** of a draft has one list with both kinds: the comments on the draft, and the comments on the published video that the draft closes or whose paragraph it changes or removes. Below a video of the draft, the list also has the other open comments on the published video. Only an open comment on the draft stops the publish.
 
 ## Example
 
-Bruno writes a comment: "Too fast. Show year three too." An agent rewrites that part of the video in a draft, and the sentence of Bruno is not there any more. The agent does not put the comment in its list.
+Bruno writes a comment: "Too fast. Show year three too." An agent rewrites that part of the video in a draft, and the paragraph of Bruno is not there any more. The agent does not put the comment in its list.
 
 The draft is published. The comment stays open, because nobody said that it is done: maybe the video is still too fast. A person reads it, presses **Close** and writes "The new part is slow enough", or the next draft fixes it.
 
@@ -46,5 +46,5 @@ The draft is published. The comment stays open, because nobody said that it is d
 
 - aula-cloud keeps the version that closed a comment, or the person who closed it and their text. The page of the video shows it: a button shows the closed comments, each with this answer. The page of the project has those of the deleted videos.
 - A warning can say that a comment needs attention. It never stops a publish, and it never closes the comment.
-- Each open comment must be in a place where a person can find it, also when its sentence or its video is gone.
+- Each open comment must be in a place where a person can find it, also when its paragraph or its video is gone.
 - A new way to close a comment must name the comment and leave an answer.

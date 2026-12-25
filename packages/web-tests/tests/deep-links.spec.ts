@@ -8,7 +8,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
 
 // The site is one app (#1281): each URL form of a site opens cold on a static host, and a move
-// between the videos and the views does not load the page again. It runs on the series under a
+// between the videos and the views does not load the page again. It runs on the playlist under a
 // base path (the "base" group): the site has start-here and next-steps. A fake narrator speaks silence at once (fast-narrator.ts).
 
 const SPEAK_MS = 50;

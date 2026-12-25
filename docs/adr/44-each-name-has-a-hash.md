@@ -28,7 +28,7 @@ A file has a fixed name only if something outside aula must know the name.
 
 | Path | Reason |
 | --- | --- |
-| The pages: `index.html` of a site, a series, a video, an article, slides and the public website | People open and share these addresses. |
+| The pages: `index.html` of a site, a playlist, a video, an article, slides and the public website | People open and share these addresses. |
 | `llms.txt` | Agents look for this name. |
 | `aula-host.json`, the pages and actions of the web app, `/api/`, `/mcp`, `/git/`, sign-in and OAuth | The server makes the answer for each request. They are not files. |
 

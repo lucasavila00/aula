@@ -8,7 +8,7 @@
 // - Each name that a declaration of the package shows (a type, a class, a key) can be imported:
 //   it is an export, or it has the name and the type of an export (#1585).
 // - No comment of a declaration of @beff/aula has an issue number or names a private package.
-// - `tsc --noEmit` passes on fixtures/kit-logo (a `AulaSeries` index, a kit that imports
+// - `tsc --noEmit` passes on fixtures/kit-logo (a `AulaPlaylist` index, a kit that imports
 //   `type FontFile`) and on example-kit, with `@beff/aula` and `@beff/aula-method` from the
 //   tarballs, not the sources (the theme of the fixtures is from `@beff/aula-method`).
 // - `tsc --noEmit` passes on a chapter with the `lib` of es2022, no `@types/node` and no

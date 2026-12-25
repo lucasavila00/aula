@@ -152,7 +152,7 @@ function setup(options: {
     id: name,
     file: `${name}/index.ts`,
     place: { file: `${name}/index.ts`, line: 1, col: 1 },
-    series: "course",
+    playlist: "course",
     title: name,
     music: name === "demo" && options.music ? { seed: options.music.seed, track: "major-125" } : false,
     narrator: options.initial ?? "aula/george",

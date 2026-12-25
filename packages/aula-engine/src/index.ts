@@ -24,7 +24,7 @@ export { diagnosticsOf, planned, wrongArgument } from "./diagnostics.ts";
 export { AulaError, Problems, aulaError, fault, inStep, parseJson, settled } from "./errors.ts";
 export type { Either } from "./errors.ts";
 export { PAGE_DATA_ID } from "./site.ts";
-export type { Listing, Series, Video } from "./site.ts";
+export type { Listing, Playlist, Video } from "./site.ts";
 export type {
   Animation,
   Chapter,
@@ -162,7 +162,7 @@ export type {
   NarrationLanguage,
   PinnedFile,
   SiteList,
-  SiteListSeries,
+  SiteListPlaylist,
   SiteListVideo,
   SiteRoot,
   Voice,

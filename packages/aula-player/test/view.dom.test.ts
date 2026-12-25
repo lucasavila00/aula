@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
 import { type CaptionBlock, captionAt, type Either } from "aula-engine";
-import { library, series as seriesOf, seriesListing, video } from "./fixtures/listing.ts";
+import { library, playlist as playlistOf, playlistListing, video } from "./fixtures/listing.ts";
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import type { WaitReason } from "../src/playback.ts";
 import type { Clip, Moment, Transcribed } from "../src/player.ts";
@@ -785,14 +785,14 @@ const tabs = (): { shown: string[]; selected: string | undefined | null } => {
 const panels = (): boolean[] =>
   ["chapters", "transcript"].map((id) => document.getElementById(`panel-${id}`)?.hidden ?? true);
 
-/** A library of two series: Basics (intro, rates) and Money (banks, intro-2). */
+/** A library of two playlists: Basics (intro, rates) and Money (banks, intro-2). */
 const LIBRARY = library("Fixtures", [
-  seriesOf("basics", "Basics", [video("intro", "Intro"), video("rates", "Rates", { chapters: 1 })]),
-  seriesOf("money", "Money", [video("banks", "Banks", { chapters: 5 }), video("intro-2", "Intro")]),
+  playlistOf("basics", "Basics", [video("intro", "Intro"), video("rates", "Rates", { chapters: 1 })]),
+  playlistOf("money", "Money", [video("banks", "Banks", { chapters: 5 }), video("intro-2", "Intro")]),
 ]);
 
-/** A root series of one video. */
-const ONLY = seriesListing("Only", [video("only", "Only")]);
+/** A root playlist of one video. */
+const ONLY = playlistListing("Only", [video("only", "Only")]);
 
 test("the title block names the chosen video, with no number, and no list of the other videos; the tabs have no counts", () => {
   shown(() => {
@@ -823,7 +823,7 @@ const views = (): { name: string; href: string | null | undefined; current: stri
 
 test("the view switch: under the title, above the tabs, a link for each view of the chosen video, and a button for the Markdown", () => {
   shown(() => {
-    const listing = seriesListing("Course", [video("intro", "Intro"), video("rates", "Rates")]);
+    const listing = playlistListing("Course", [video("intro", "Intro"), video("rates", "Rates")]);
     page.videos(listing);
   });
   shown(() => {

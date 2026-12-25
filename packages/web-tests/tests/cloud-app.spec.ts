@@ -19,7 +19,7 @@ import type {
   CommitsProps,
   VersionProps,
   VideoProps,
-  VideoSentence,
+  VideoParagraph,
   Watched,
 } from "../../aula-cloud-client/src/generated/contract.ts";
 import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
@@ -71,8 +71,8 @@ const { card: publishedCard }: { card: Card } = await import(
   new URL("../../aula-storybook/src/happy-path/cards.ts", import.meta.url).href
 );
 
-/** The page with a comment on the last sentence of the second chapter. */
-const COMMENTED = videoTypical.sentences.findLast((one) => one.chapterNumber === 2);
+/** The page with a comment on the last paragraph of the second chapter. */
+const COMMENTED = videoTypical.paragraphs.findLast((one) => one.chapterNumber === 2);
 const videoComments: VideoProps = {
   ...videoTypical,
   comments: [
@@ -80,7 +80,7 @@ const videoComments: VideoProps = {
       id: "a4c81f37-6b1d-4e8a-a3f7-2c90d5e41b86",
       video: videoTypical.video,
       chapter: COMMENTED?.chapter ?? "",
-      sentence: COMMENTED?.text ?? "",
+      paragraph: COMMENTED?.text ?? "",
       text: "Say it slowly.",
       person: "ben@example.com",
       platform: "web",
@@ -660,12 +660,12 @@ test("the player in its frame has the mode of the web app: from the first paint,
 function videoProps(media: string, props: VideoProps): (query: URLSearchParams) => VideoProps {
   return (query) => {
     const number = query.get("at")?.split(".")[1];
-    const place = number == null ? "" : `?chapterNumber=1&sentence=${number}`;
+    const place = number == null ? "" : `?chapterNumber=1&paragraph=${number}`;
     return { ...props, frame: `${media}${VIDEO}/${place}` };
   };
 }
 
-test("a link to a sentence of a video: each visit loads the player one time, and the address bar has no place", async ({
+test("a link to a paragraph of a video: each visit loads the player one time, and the address bar has no place", async ({
   page,
 }) => {
   const app: App = { version: "1.0.0", visits: [] };
@@ -676,11 +676,11 @@ test("a link to a sentence of a video: each visit loads the player one time, and
     ALL_SOUNDS,
   );
   const changes = "/projects/demo-videos/drafts/a";
-  let sentences = 0;
+  let paragraphs = 0;
   const branch: BranchProps = JSON.parse(
     JSON.stringify(branchChanges).replaceAll(
       '"/v/3q2-7wAAECk0NTY3ODkxMg"',
-      () => `"${VIDEO_PAGE}?at=a-quiet-arrival.${String(++sentences)}"`,
+      () => `"${VIDEO_PAGE}?at=a-quiet-arrival.${String(++paragraphs)}"`,
     ),
   );
   await using server = await appServer(
@@ -705,7 +705,7 @@ test("a link to a sentence of a video: each visit loads the player one time, and
   const click = async (index: number): Promise<string> => {
     const number = (await links.nth(index).getAttribute("href"))?.split(".").at(-1) ?? "";
     await links.nth(index).click();
-    await shows(`?chapterNumber=1&sentence=${number}`);
+    await shows(`?chapterNumber=1&paragraph=${number}`);
     return `${VIDEO_PAGE}?at=a-quiet-arrival.${number}`;
   };
   await page.goto(new URL(changes, server.url).href);
@@ -726,7 +726,7 @@ test("a link to a sentence of a video: each visit loads the player one time, and
   expect([documents(), players()]).toEqual([2, 4]);
   // A link in a new tab is a load of the page, and so is the way back to it from another site.
   await page.goto(new URL(`${VIDEO_PAGE}?at=a-quiet-arrival.1`, server.url).href);
-  await shows("?chapterNumber=1&sentence=1");
+  await shows("?chapterNumber=1&paragraph=1");
   expect([documents(), players()]).toEqual([3, 5]);
   await page.goto("about:blank");
   await page.goBack();
@@ -768,7 +768,7 @@ test("with a prebuilt voice, each setting of the player uses the sounds that the
   expect(asked).toBe(before);
 });
 
-test("a jump to a comment before the narration is there stays at its sentence when the narration comes", async ({
+test("a jump to a comment before the narration is there stays at its paragraph when the narration comes", async ({
   page,
 }) => {
   const app: App = { version: "1.0.0", visits: [] };
@@ -780,12 +780,12 @@ test("a jump to a comment before the narration is there stays at its sentence wh
     () => true,
     { head: 0, rest: () => narration.promise },
   );
-  // The sentences of the second chapter of the video. The comment is on the last one.
+  // The paragraphs of the second chapter of the video. The comment is on the last one.
   const chapter = "a-steady-pace";
   const last = { chapter, number: 4 };
   const props: VideoProps = {
     ...videoTypical,
-    sentences: Array.from({ length: last.number }, (_, index) => ({
+    paragraphs: Array.from({ length: last.number }, (_, index) => ({
       chapter,
       chapterNumber: 2,
       title: "A steady pace",
@@ -798,7 +798,7 @@ test("a jump to a comment before the narration is there stays at its sentence wh
         id: "a4c81f37-6b1d-4e8a-a3f7-2c90d5e41b86",
         video: VIDEO,
         chapter,
-        sentence: "Sentence 4 of the chapter.",
+        paragraph: "Sentence 4 of the chapter.",
         text: "Say it slowly.",
         person: "ben@example.com",
         platform: "web",
@@ -888,7 +888,7 @@ test("no action on the page of a video loads the player again", async ({ page })
     root.evaluate((_, sent) => {
       parent.postMessage(sent, "*");
     }, message);
-  const at = { chapterNumber: videoTypical.sentences[0]?.chapterNumber, number: videoTypical.sentences[0]?.number };
+  const at = { chapterNumber: videoTypical.paragraphs[0]?.chapterNumber, number: videoTypical.paragraphs[0]?.number };
   /** Presses the comment button of the player, and writes in the dialog `name` with the button `action`: first no
    * text. */
   const write = async (name: string, field: string, action: string): Promise<void> => {
@@ -1038,7 +1038,7 @@ const watched = (media: string): Watched => ({
   state: "ready",
   player: `${media}${playerPagePath("lite")}`,
   start: { site: media, video: VIDEO, page: pageDataPath(), comment: false, fills: false },
-  sentences: [],
+  paragraphs: [],
 });
 
 for (const again of [false, true]) {
@@ -1165,8 +1165,8 @@ test("the card: another window cannot ask for the player, and a player cannot sp
   await expect(card.locator("article iframe")).toHaveCount(1);
 });
 
-/** The sentence of the video in the card. */
-const LATE: VideoSentence = {
+/** The paragraph of the video in the card. */
+const LATE: VideoParagraph = {
   chapter: "one",
   chapterNumber: 1,
   title: "One",
@@ -1183,7 +1183,7 @@ test("the card: Cancel works while the chat does not answer, and a late answer d
     () => true,
     ALL_SOUNDS,
   );
-  const late = () => ({ ...watched(media.url), sentences: [LATE] });
+  const late = () => ({ ...watched(media.url), paragraphs: [LATE] });
   const { card, takeMessage, setTheme } = await openChat(page, media.url, late, true);
   const text = card.getByRole("textbox", { name: "Comment" });
   const comment = async () => {
@@ -1222,7 +1222,7 @@ test("the card: the text box is as high as the row, shows the sentence on a pres
     () => true,
     ALL_SOUNDS,
   );
-  const late = () => ({ ...watched(media.url), sentences: [LATE] });
+  const late = () => ({ ...watched(media.url), paragraphs: [LATE] });
   const { card, takeMessage } = await openChat(page, media.url, late, true);
   await expect(card.locator("article iframe")).toHaveCount(1);
   const height = () => card.getByRole("article").evaluate((article) => article.getBoundingClientRect().height);

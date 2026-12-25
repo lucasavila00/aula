@@ -41,7 +41,7 @@ import {
   commentsOfPage,
   tenOfDraft,
 } from "./comments.ts";
-import { SENTENCES } from "./sentences.ts";
+import { PARAGRAPHS } from "./paragraphs.ts";
 import {
   ADDRESS,
   ANA,
@@ -75,10 +75,10 @@ type StoryVideo = {
   /** The heading and the seconds of each chapter. */
   readonly chapters: readonly (readonly [heading: string, seconds: number])[];
 };
-type StorySeries = { readonly id: string; readonly title: string; readonly videos: readonly StoryVideo[] };
+type StoryPlaylist = { readonly id: string; readonly title: string; readonly videos: readonly StoryVideo[] };
 
 /** The playlists of the project that the happy path follows. */
-const EXPLAINERS: readonly [StorySeries, ...StorySeries[]] = [
+const EXPLAINERS: readonly [StoryPlaylist, ...StoryPlaylist[]] = [
   {
     id: "how-banks-work",
     title: "How banks work",
@@ -184,7 +184,7 @@ const EXPLAINERS: readonly [StorySeries, ...StorySeries[]] = [
 ];
 const VIDEOS = EXPLAINERS.flatMap(({ videos }) => videos);
 
-const ONBOARDING: readonly StorySeries[] = [
+const ONBOARDING: readonly StoryPlaylist[] = [
   {
     id: "your-first-week",
     title: "Your first week",
@@ -295,8 +295,8 @@ const projectTab = tabOf(
 
 type Row = VideosProps["projects"][number];
 
-const seriesOf = (address: string, series: readonly StorySeries[]): Row["series"] =>
-  series.map(({ id: playlist, title, videos }) => ({
+const playlistsOf = (address: string, playlists: readonly StoryPlaylist[]): Row["playlists"] =>
+  playlists.map(({ id: playlist, title, videos }) => ({
     title,
     link: playlistHref(address, playlist),
     videos: videos.map(({ id, title: videoTitle, chapters }) => ({
@@ -316,7 +316,7 @@ const row: Row = {
   archived: null,
   openDrafts: OPEN_DRAFTS,
   kind: "library",
-  series: seriesOf(ADDRESS, EXPLAINERS),
+  playlists: playlistsOf(ADDRESS, EXPLAINERS),
 };
 const projects: readonly Row[] = [
   row,
@@ -326,7 +326,7 @@ const projects: readonly Row[] = [
     archived: null,
     openDrafts: 0,
     kind: "library",
-    series: seriesOf("team-onboarding", ONBOARDING),
+    playlists: playlistsOf("team-onboarding", ONBOARDING),
   },
   // Nothing is published: the server knows no playlist.
   {
@@ -334,8 +334,8 @@ const projects: readonly Row[] = [
     name: "Product launch",
     archived: null,
     openDrafts: 2,
-    kind: "series",
-    series: [],
+    kind: "playlist",
+    playlists: [],
   },
 ];
 
@@ -348,8 +348,8 @@ export const noProject: VideosProps = { ...home, projects: [] };
 export const newProject: ProjectProps = {
   ...tabOf({ playlists: 0, videos: 0 }, 0),
   connector,
-  kind: "series",
-  series: [],
+  kind: "playlist",
+  playlists: [],
   comments: [],
   closed: NO_CLOSED,
 };
@@ -358,7 +358,7 @@ export const project: ProjectProps = {
   ...projectTab,
   connector,
   kind: row.kind,
-  series: row.series,
+  playlists: row.playlists,
   comments: [],
   closed: NO_CLOSED,
 };
@@ -588,7 +588,7 @@ export const draft: BranchProps = {
   threads: finishedReview,
   refused: null,
 };
-/** A published draft keeps its list, and no sentence of `main` is lost. */
+/** A published draft keeps its list, and no paragraph of `main` is lost. */
 export const published: BranchProps = {
   ...draft,
   state: "published",
@@ -626,7 +626,7 @@ export const drafts: BranchesProps = {
   ],
 };
 
-const [playlistOf] = EXPLAINERS;
+const [firstPlaylist] = EXPLAINERS;
 
 /** The page of the video with its comments, with `frame` as the page of its player. */
 export const video = (frame: string): VideoProps => ({
@@ -637,13 +637,13 @@ export const video = (frame: string): VideoProps => ({
   title: VIDEO_TITLE,
   frame,
   playlist: {
-    title: playlistOf.title,
-    href: playlistHref(ADDRESS, playlistOf.id),
+    title: firstPlaylist.title,
+    href: playlistHref(ADDRESS, firstPlaylist.id),
     position: 1,
-    count: playlistOf.videos.length,
+    count: firstPlaylist.videos.length,
   },
   share: { link: `${APP}${videoLink(VIDEO)}`, embed: null, visibility: "private" },
-  sentences: SENTENCES,
+  paragraphs: PARAGRAPHS,
   comments,
   draftComments: [],
   closed: closedOfVideo,
@@ -652,7 +652,7 @@ export const video = (frame: string): VideoProps => ({
 });
 export const videoNoComment = (frame: string): VideoProps => ({ ...video(frame), comments: [], closed: NO_CLOSED });
 export const videoManyComments = (frame: string): VideoProps => ({ ...video(frame), comments: manyComments });
-export const videoLostSentence = (frame: string): VideoProps => ({ ...video(frame), comments: [lostComment] });
+export const videoLostParagraph = (frame: string): VideoProps => ({ ...video(frame), comments: [lostComment] });
 export const videoLongEmail = (frame: string): VideoProps => ({ ...video(frame), comments: longEmail });
 /** 120 closed comments: the first page of the list. */
 export const videoManyClosed = (frame: string): VideoProps => ({ ...video(frame), closed: manyClosed });
@@ -670,13 +670,13 @@ export const videoOfDraft = (frame: string): VideoProps => {
     draft: BRANCH,
     share: null,
     playlist: {
-      title: playlistOf.title,
+      title: firstPlaylist.title,
       href: cloudApp.href({
         to: "/projects/{address}/commit/{commit}/playlists/{playlist}",
-        params: { address: ADDRESS, commit: HEAD, playlist: playlistOf.id },
+        params: { address: ADDRESS, commit: HEAD, playlist: firstPlaylist.id },
       }),
       position: 1,
-      count: playlistOf.videos.length,
+      count: firstPlaylist.videos.length,
     },
     comments: [],
     link: `${ADDRESS}/@${HEAD}/${VIDEO}/`,
@@ -688,10 +688,10 @@ export const videoOfDraft = (frame: string): VideoProps => {
 /** The page of the playlist of the video. */
 export const playlist: PlaylistProps = {
   ...inProject(projectHref),
-  title: playlistOf.title,
+  title: firstPlaylist.title,
   description: "What a bank does with your money, in six short videos.",
   share: null,
-  videos: row.series[0]?.videos ?? [],
+  videos: row.playlists[0]?.videos ?? [],
 };
 
 const version3: Version = {
@@ -760,12 +760,12 @@ export const history: HistoryProps = {
   ],
 };
 
-/** The project after a comment lost its sentence, with a comment on a video that Ana deleted. */
+/** The project after a comment lost its paragraph, with a comment on a video that Ana deleted. */
 export const projectLostComments: ProjectProps = {
   ...project,
-  series: project.series.map((series, at) => ({
-    ...series,
-    videos: series.videos.map((one) => ({ ...one, lostComments: at === 0 && one.video === VIDEO ? 1 : 0 })),
+  playlists: project.playlists.map((shown, at) => ({
+    ...shown,
+    videos: shown.videos.map((one) => ({ ...one, lostComments: at === 0 && one.video === VIDEO ? 1 : 0 })),
   })),
   comments: [
     {
@@ -773,7 +773,7 @@ export const projectLostComments: ProjectProps = {
       id: "1b6ed924-6b1d-4e8a-a3f7-2c90d5e41b86",
       video: "what-is-inflation",
       chapter: "the-price-of-bread",
-      sentence: "In nineteen ninety, the same bread cost less than half of that.",
+      paragraph: "In nineteen ninety, the same bread cost less than half of that.",
       text: "Say in which country. The price of bread is not the same everywhere.",
       time: "2026-12-16T13:12:00.000Z",
     },

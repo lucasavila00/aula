@@ -120,7 +120,7 @@ use std::io;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use aula_contract::{BuildBuilt, MissingSpeech, VideoMix};
+use aula_contract::{BuildBuilt, MissingSpeech, NarrationLanguage, VideoMix};
 use reqwest::Client;
 use url::Url;
 
@@ -144,8 +144,8 @@ pub struct Install {
     pub programs: PathBuf,
     /// The origin of the web app. It serves the CDN files at `/aula-cdn/<key>`.
     pub app: Url,
-    /// The language of the repositories that the server builds: `en`, `es` or `pt-BR`.
-    pub language: String,
+    /// The language of the repositories that the server builds.
+    pub language: NarrationLanguage,
     /// The limits of a run of the program.
     pub limits: Limits,
 }
@@ -227,9 +227,9 @@ async fn site(
     let repository = work.path().join(run::REPOSITORY);
     steps.start(Step::GitCheckout);
     source::checkout(commit, work, &repository, &mut |line| steps.say(line)).await?;
-    let (app, language) = (install.app.clone(), install.language.clone());
+    let (app, language) = (install.app.clone(), install.language);
     let from = repository.clone();
-    work.blocking(move || source::check(&app, &language, &from)).await?;
+    work.blocking(move || source::check(&app, language, &from)).await?;
     steps.start(Step::NpmCi);
     packages::install(install, work, &repository, &mut |line| steps.say(line)).await?;
     let from = repository.clone();

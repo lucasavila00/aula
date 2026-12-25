@@ -121,7 +121,7 @@ interface Site {
 
 /** The videos of a folder and what its repository gives the site, as `resolveRepositoryProjects` gives
  * them. */
-type Resolved = Pick<LoadedRepository, "root" | "title" | "description" | "series"> & {
+type Resolved = Pick<LoadedRepository, "root" | "title" | "description" | "playlists"> & {
   projects: LocalVideo[];
   bundle: RepositoryBundle;
   inputs: readonly string[];
@@ -213,10 +213,10 @@ async function siteFiles(
     title: resolved.title,
     description: resolved.description,
     language,
-    series: resolved.series.map((series) => ({
-      id: series.id,
-      title: series.title,
-      description: series.description,
+    playlists: resolved.playlists.map((playlist) => ({
+      id: playlist.id,
+      title: playlist.title,
+      description: playlist.description,
     })),
   };
   const read = new Map<string, Pick<SiteSourceVideo, "clips" | "formulas" | "script">>();
@@ -233,7 +233,7 @@ async function siteFiles(
     return {
       id: project.id,
       title: project.title,
-      series: project.series,
+      playlist: project.playlist,
       description: firstParagraph(project),
       chapters: project.chapterPlaces.map((place) => place.file),
       notice: project.notice,
@@ -555,7 +555,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
       },
       site: {
         root: built.root,
-        series: built.series.map(({ id, title, description, videos }) => ({
+        playlists: built.playlists.map(({ id, title, description, videos }) => ({
           id,
           title,
           description: description == null ? null : description,

@@ -107,7 +107,7 @@ fn not_on_cloud(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     type Input = (String, Vec<String>, catalog::NarrationLanguage);
     let input = arguments::<Input>(scope, &args, 3, "site.notOnCloud");
     let Some((video, voices, language)) = input else { return };
-    answer(scope, given, &catalog::not_on_cloud(&video, &voices, language.tag()));
+    answer(scope, given, &catalog::not_on_cloud(&video, &voices, language));
 }
 
 /// `unspoken(prebuiltVoices, language)`: the error of the first prebuilt voice that the engine does not speak,

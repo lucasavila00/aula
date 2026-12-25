@@ -2,7 +2,7 @@
 //! where its bytes come from, the HTML of each page (its title, its head, its language and its
 //! data), the site list (`site-<hash>.json`) and `llms.txt` as text, the bundle of each video
 //! (`<video>/`: its manifest `aula-bundle-<hash>.json`, its code and its media files), the paths
-//! of the site (the page of each view of each video and of each series, the folder of each video
+//! of the site (the page of each view of each video and of each playlist, the folder of each video
 //! bundle, the name of its manifest), the hosted files that a site has and the place of each, and the headers of cross-origin isolation. It also has the one registry of the narration languages and
 //! of the voices (`catalog`), the text models (`text_models`) and the music stem library (`stems`):
 //! a site lists them, and each hosted file is pinned there. It reads and checks `aula.json`
@@ -19,7 +19,7 @@
 //! same version of aula reads its manifest, checks its format and its version, and imports its
 //! entry file. It also plans the bundle of a repository (`repository`), reads the folder of an earlier
 //! site (`out::earlier_files_in`), checks that the repository folder and the output folder do not hold each other,
-//! and writes the summary line of `aula build`. The id of a video or of a series is percent-encoded
+//! and writes the summary line of `aula build`. The id of a video or of a playlist is percent-encoded
 //! in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
 //! file (a weight file of a voice, a stem of the music) is at
 //! `<origin>/aula-cdn/<key>` on its origin (`key` is `<prefix><name>-<hash>.<ext>`), so its URL never
@@ -44,9 +44,9 @@ pub use code::{BundledContent, BundledFile, NamedFile, named_files};
 pub use files::{
     BundleManifest, BundleRead, CodeOutput, CopyFile, FileRepository, Formulas, LiveVoices,
     PROVIDE, PageData, PageWeights, PlayerPage, PlayerPageData, SiteCode, SiteContent, SiteFile,
-    SiteFiles, SiteFilesOptions, SiteHost, SiteRoot, SiteSource, SiteSourceSeries, SiteSourceVideo,
-    VIDEO_PAGE_MARK, View, content_type, earlier_files, escape_html, link_bundle, player_page,
-    read_bundle, site_files,
+    SiteFiles, SiteFilesOptions, SiteHost, SiteRoot, SiteSource, SiteSourcePlaylist,
+    SiteSourceVideo, VIDEO_PAGE_MARK, View, content_type, earlier_files, escape_html, link_bundle,
+    player_page, read_bundle, site_files,
 };
 pub use out::SiteRemoval;
 use serde::Serialize;
@@ -148,12 +148,12 @@ pub fn download_failure(url: &str, reason: &str) -> DownloadFailure {
 }
 
 /// What a site is made with besides its videos: the ids of the
-/// series that have a page, the hosted files that the page can load, and whether the page loads
+/// playlists that have a page, the hosted files that the page can load, and whether the page loads
 /// them from the site (`aula-cdn/`) or from their hosts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct SiteOptions {
-    /// The ids of the series with a page of their own (in a library).
-    pub series: Vec<String>,
+    /// The ids of the playlists with a page of their own (in a library).
+    pub playlists: Vec<String>,
     /// The hosted files that the page can load.
     pub hosted: Vec<PinnedFile>,
     /// True when the page loads the hosted files from the site (`SITE_CDN`).
@@ -179,8 +179,8 @@ pub(crate) struct PagePath {
 /// The paths of a site.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct SitePaths {
-    /// The page of each series.
-    pub series: Vec<PagePath>,
+    /// The page of each playlist.
+    pub playlists: Vec<PagePath>,
     /// The page of each view of each video, in the order of `View::ALL`.
     pub videos: Vec<Vec<PagePath>>,
     /// Each hosted file that the page can load, where it loads it from.
@@ -220,7 +220,7 @@ fn page(id: &str, folder: &str) -> PagePath {
 /// The paths of the site of the videos with the ids `videos`.
 pub(crate) fn site_paths(videos: &[String], options: &SiteOptions) -> SitePaths {
     SitePaths {
-        series: options.series.iter().map(|id| page(id, "")).collect(),
+        playlists: options.playlists.iter().map(|id| page(id, "")).collect(),
         videos: videos
             .iter()
             .map(|id| View::ALL.iter().map(|view| page(id, view.folder())).collect())
@@ -266,7 +266,7 @@ mod tests {
     #[test]
     fn an_id_with_a_space_and_a_hash_is_encoded_in_a_url_only() {
         let options = SiteOptions {
-            series: vec!["a b#c".into()],
+            playlists: vec!["a b#c".into()],
             hosted: vec![],
             local_assets: false,
             cloud: None,
@@ -276,8 +276,8 @@ mod tests {
         assert_eq!(views[0].href, "next%20steps%232/");
         assert_eq!(views[0].file, "next steps#2/index.html");
         assert_eq!(views[1].href, "next%20steps%232/article/");
-        assert_eq!(paths.series[0].href, "a%20b%23c/");
-        assert_eq!(paths.series[0].file, "a b#c/index.html");
+        assert_eq!(paths.playlists[0].href, "a%20b%23c/");
+        assert_eq!(paths.playlists[0].file, "a b#c/index.html");
     }
 
     #[test]
@@ -292,7 +292,7 @@ mod tests {
             pinned("https://music.example/aula-cdn/", "major-125-bass-ab12.wav"),
         ];
         let public = SiteOptions {
-            series: vec![],
+            playlists: vec![],
             hosted: hosted.clone(),
             local_assets: false,
             cloud: None,

@@ -11,10 +11,10 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::PinnedFile;
-pub use crate::voices::NarrationLanguage;
 use crate::voices::{LANGUAGES, VOICES};
 use aula_cdn::HOSTED_ORIGIN;
 pub use aula_cdn::Pin;
+pub use aula_contract::NarrationLanguage;
 
 /// The notice of a video that a non-commercial voice (Phonon 40M, `CC-BY-NC-4.0`) speaks.
 pub const VOICE_NOTICE: &str =
@@ -78,16 +78,13 @@ pub fn pinned_file(pin: &Pin) -> PinnedFile {
     }
 }
 
-/// A narration language: its enum value, its tag (BCP 47, as
-/// `aula.json` gives it), the ISO 639-2 code of its subtitle track in an MP4, the locales of the
+/// A narration language: its enum value, the ISO 639-2 code of its subtitle track in an MP4, the locales of the
 /// voices that speak it (in the order of the dialog of the voices), and the id of its default
 /// voice.
 #[derive(Clone, Copy, Debug)]
 pub struct Language {
     /// The language.
     pub language: NarrationLanguage,
-    /// The tag of `aula.json`.
-    pub tag: &'static str,
     /// The ISO 639-2 code of the subtitle track: `eng`, `por` or `spa`.
     pub subtitle: &'static str,
     /// The locales of the voices that speak it.
@@ -128,16 +125,9 @@ pub struct Voice {
     pub cache: u32,
 }
 
-impl NarrationLanguage {
-    /// The row of the language.
-    pub fn info(self) -> &'static Language {
-        &LANGUAGES[self as usize]
-    }
-
-    /// The tag of the language, as `aula.json` gives it: `en`, `pt-BR` or `es`.
-    pub fn tag(self) -> &'static str {
-        self.info().tag
-    }
+/// The row of `language`.
+pub fn info(language: NarrationLanguage) -> &'static Language {
+    &LANGUAGES[language as usize]
 }
 
 /// The narration languages, in the order of [`NarrationLanguage`].
@@ -150,24 +140,26 @@ pub fn voices() -> &'static [Voice] {
     &VOICES
 }
 
-/// The voices that an install whose language has the tag `tag` makes. None for an unknown tag.
-pub fn cloud_voices(tag: &str) -> impl Iterator<Item = &'static Voice> {
-    let language = languages().iter().find(|row| row.tag == tag);
-    voices().iter().filter(move |voice| {
-        voice.cloud.is_some() && language.is_some_and(|row| voice.speaks(row.language))
-    })
+/// The voices that an install of `language` makes.
+pub fn cloud_voices(language: NarrationLanguage) -> impl Iterator<Item = &'static Voice> {
+    voices().iter().filter(move |voice| voice.cloud.is_some() && voice.speaks(language))
 }
 
 /// `voice-not-on-cloud`: the first voice of `prebuilt_voices` of the video `video` that an install of
-/// `tag` does not make.
-pub fn not_on_cloud(video: &str, prebuilt_voices: &[String], tag: &str) -> Option<Diagnostic> {
-    let id = prebuilt_voices.iter().find(|id| cloud_voices(tag).all(|voice| voice.id != **id))?;
+/// `language` does not make.
+pub fn not_on_cloud(
+    video: &str,
+    prebuilt_voices: &[String],
+    language: NarrationLanguage,
+) -> Option<Diagnostic> {
+    let id =
+        prebuilt_voices.iter().find(|id| cloud_voices(language).all(|voice| voice.id != **id))?;
     let message = format!(
         "the video {video} has the prebuilt voice {id}, but aula-cloud does not make this voice"
     );
     Some(Diagnostic::error(message).code("voice-not-on-cloud").hint(format!(
         "name only these voices in theme.narration.narrator and prebuiltVoices: {}",
-        ids(cloud_voices(tag))
+        ids(cloud_voices(language))
     )))
 }
 
@@ -178,7 +170,7 @@ pub fn known_voice(id: &str) -> Result<&'static Voice, Diagnostic> {
 
 /// The default voice of `language`, from its row in the registry.
 pub fn default_voice(language: NarrationLanguage) -> &'static str {
-    language.info().default_voice
+    info(language).default_voice
 }
 
 /// The voice `id`, if aula has it.
@@ -194,7 +186,7 @@ impl Voice {
 
     /// True when the voice speaks `language`: the language whose locales have its locale.
     pub fn speaks(&self, language: NarrationLanguage) -> bool {
-        language.info().locales.contains(&self.locale)
+        info(language).locales.contains(&self.locale)
     }
 
     /// The files of the voice speaking `language`: the files of the voice when it speaks
@@ -376,7 +368,7 @@ mod tests {
         for (index, language) in LANGUAGES.iter().enumerate() {
             assert_eq!(language.language as usize, index);
         }
-        let tags: Vec<_> = languages().iter().map(|language| language.tag).collect();
+        let tags: Vec<_> = languages().iter().map(|row| row.language.tag()).collect();
         assert_eq!(tags, ["en", "pt-BR", "es"]);
     }
 
@@ -399,7 +391,11 @@ mod tests {
         for language in languages() {
             let default = default_voice(language.language);
             let spoken = voice(default).expect("the default voice is in the registry");
-            assert!(spoken.speaks(language.language), "{default} must speak {}", language.tag);
+            assert!(
+                spoken.speaks(language.language),
+                "{default} must speak {}",
+                language.language.tag()
+            );
             assert_eq!(spoken.family, Family::Aula);
             let ids: Vec<&str> = run_voices(language.language).map(|voice| voice.id).collect();
             assert_eq!(ids.first(), Some(&default));
@@ -483,14 +479,17 @@ mod tests {
 
     #[test]
     fn a_prebuilt_voice_that_an_install_does_not_make_is_an_error() {
-        let of = |tag: &str| ids(cloud_voices(tag));
-        assert!(of("en").starts_with("aula/george, phonon/zoey, "));
-        assert_eq!((of("pt-BR"), of("es")), ("aula/dora-pt".into(), "aula/dora-es".into()));
-        let default = |tag| if tag == "en" { "aula/george" } else { "aula/dora-pt" };
-        let second = |id: &str, tag| not_on_cloud("one", &[default(tag).into(), id.into()], tag);
-        assert_eq!(second("phonon/zoey", "en"), None);
-        for (id, tag) in [("phonon/debora", "pt-BR"), ("nope", "en")] {
-            let error = second(id, tag).unwrap();
+        use NarrationLanguage::{En, Es, PtBr};
+        let of = |language| ids(cloud_voices(language));
+        assert!(of(En).starts_with("aula/george, phonon/zoey, "));
+        assert_eq!((of(PtBr), of(Es)), ("aula/dora-pt".into(), "aula/dora-es".into()));
+        let default = |language| if language == En { "aula/george" } else { "aula/dora-pt" };
+        let second = |id: &str, language| {
+            not_on_cloud("one", &[default(language).into(), id.into()], language)
+        };
+        assert_eq!(second("phonon/zoey", En), None);
+        for (id, language) in [("phonon/debora", PtBr), ("nope", En)] {
+            let error = second(id, language).unwrap();
             assert_eq!(error.code.as_deref(), Some("voice-not-on-cloud"));
             assert_eq!(
                 error.message,
@@ -498,7 +497,7 @@ mod tests {
                     "the video one has the prebuilt voice {id}, but aula-cloud does not make this voice"
                 )
             );
-            assert!(error.hint.unwrap().ends_with(&format!(" prebuiltVoices: {}", of(tag))));
+            assert!(error.hint.unwrap().ends_with(&format!(" prebuiltVoices: {}", of(language))));
         }
     }
 

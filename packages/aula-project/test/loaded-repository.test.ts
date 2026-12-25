@@ -11,7 +11,7 @@ import {
   AulaChapter,
   AulaVideo,
   AulaLibrary,
-  AulaSeries,
+  AulaPlaylist,
   m,
   paragraph,
   resolveVideo,
@@ -70,8 +70,8 @@ describe("loadBuiltVideos", () => {
               id: "course",
               title: "Course",
               description: "All of it.",
-              series: [
-                AulaSeries({
+              playlists: [
+                AulaPlaylist({
                   id: "basics",
                   title: "Basics",
                   videos: [
@@ -94,9 +94,11 @@ describe("loadBuiltVideos", () => {
     expect(loaded._tag).toBe("Right");
     if (loaded._tag !== "Right") return;
     expect(loaded.right).toMatchObject({ root: "library", title: "Course", description: "All of it." });
-    expect(loaded.right.series).toEqual([{ id: "basics", title: "Basics", description: undefined, videos: ["intro"] }]);
-    expect(loaded.right.videos.map((v) => ({ id: v.id, series: v.series, title: v.title }))).toEqual([
-      { id: "intro", series: "basics", title: "Intro" },
+    expect(loaded.right.playlists).toEqual([
+      { id: "basics", title: "Basics", description: undefined, videos: ["intro"] },
+    ]);
+    expect(loaded.right.videos.map((v) => ({ id: v.id, playlist: v.playlist, title: v.title }))).toEqual([
+      { id: "intro", playlist: "basics", title: "Intro" },
     ]);
   });
 });
@@ -114,13 +116,13 @@ describe("declaredModulesOf", () => {
       language: "en",
       warningsAreErrors: false,
     });
-    expect(declaredModulesOf({ __aulaJson: { ...record, language: "pt-br" } })).toEqual({
+    expect(declaredModulesOf({ __aulaJson: { ...record, language: "pt-BR" } })).toEqual({
       file: "aula.json",
       entryWritten: "./main.ts",
       themeWritten: "./theme.ts",
       entryPath: "main.ts",
       themePath: "theme.ts",
-      language: "pt-br",
+      language: "pt-BR",
       warningsAreErrors: false,
     });
   });
@@ -137,10 +139,10 @@ describe("declaredModulesOf", () => {
       "(file) expected string, received: undefined",
     );
     expect(() => declaredModulesOf({ __aulaJson: { entry: "./main.ts" } })).toThrow(
-      '(language) expected one of "en", "es", "pt-br"..., received: undefined',
+      '(language) expected one of "en", "es", "pt-BR"..., received: undefined',
     );
     expect(() => declaredModulesOf({ __aulaJson: { ...record, language: "en-GB" } })).toThrow(
-      '(language) expected one of "en", "es", "pt-br"..., received: "en-GB"',
+      '(language) expected one of "en", "es", "pt-BR"..., received: "en-GB"',
     );
     expect(() => declaredModulesOf({ __aulaJson: "aula.json" })).toThrow(
       'the bundle\'s __aulaJson does not have its format: expected object, received: "aula.json"',

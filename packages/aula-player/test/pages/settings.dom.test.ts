@@ -496,9 +496,9 @@ test("the dialog lists 'Use initial', then British English with George first, th
 
 test("a pt-BR video lists Dora and the Phonon 40M voices, each marked non-commercial (#1438)", async () => {
   // The voices of a pt-BR site, with the strings of the English page.
-  const { page } = await settingsPage(memory(), pageVoices("pt-br"));
+  const { page } = await settingsPage(memory(), pageVoices("pt-BR"));
   shown(() => {
-    page.send({ type: "video", name: "pt", theme: { ...maeveTheme, narrator: "aula/dora-pt", language: "pt-br" } });
+    page.send({ type: "video", name: "pt", theme: { ...maeveTheme, narrator: "aula/dora-pt", language: "pt-BR" } });
   });
   const dialog = await openDialog("narrator");
   expect(dialog.closest(".player")).toBe(document.querySelector(".player"));

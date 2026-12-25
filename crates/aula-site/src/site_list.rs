@@ -28,11 +28,11 @@ pub struct SiteListVideo {
     pub manifest: String,
 }
 
-/// A series in the site list.
+/// A playlist in the site list.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct SiteListSeries {
-    /// The id of the series.
+pub struct SiteListPlaylist {
+    /// The id of the playlist.
     pub id: String,
     /// Its title.
     pub title: String,
@@ -53,8 +53,8 @@ pub struct SiteList {
     pub title: String,
     /// The description of the repository, when it has one.
     pub description: Option<String>,
-    /// Its series, in order.
-    pub series: Vec<SiteListSeries>,
+    /// Its playlists, in order.
+    pub playlists: Vec<SiteListPlaylist>,
     /// Each hosted file that the page can load, where it loads it from.
     pub hosted: Vec<HostedFile>,
     /// The narration languages, the voices and the music.
@@ -69,8 +69,6 @@ pub struct SiteList {
 pub struct LanguageInfo {
     /// The language.
     pub language: NarrationLanguage,
-    /// Its tag (BCP 47), as the `language` of `aula.json` gives it.
-    pub tag: &'static str,
     /// The locales of the voices that speak it, in the order of the dialog of the voices.
     pub locales: &'static [&'static str],
     /// The id of its default voice.
@@ -253,7 +251,6 @@ pub fn narration_catalog() -> NarrationCatalog {
             .iter()
             .map(|row| LanguageInfo {
                 language: row.language,
-                tag: row.tag,
                 locales: row.locales,
                 default_voice: row.default_voice,
             })

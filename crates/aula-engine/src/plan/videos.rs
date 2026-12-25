@@ -17,17 +17,17 @@ pub(crate) fn run_videos(run: VideoRun, videos: Vec<String>) -> Result<Vec<Strin
         }
         return Ok(vec![only]);
     }
-    if run.one && run.series {
-        // `check` of some chapters takes a series of one video.
+    if run.one && run.playlist {
+        // `check` of some chapters takes a playlist of one video.
         if command != "check" {
             return wrong(format!(
-                "aula {command} needs one video: {} is a series; give --video <id>",
+                "aula {command} needs one video: {} is a playlist; give --video <id>",
                 run.entry
             ));
         }
         if videos.len() > 1 {
             return wrong(format!(
-                "aula check needs one video for its chapters: {} is a series; give --video <id>",
+                "aula check needs one video for its chapters: {} is a playlist; give --video <id>",
                 run.entry
             ));
         }
