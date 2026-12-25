@@ -737,7 +737,7 @@ while (Date.now() < end);"#;
     for start in [
         format!("commit {commit} "),
         "the player".to_owned(),
-        "the thumbnails: 1 files, ".to_owned(),
+        "the thumbnails: 1 file, ".to_owned(),
         "the site: ".to_owned(),
     ] {
         assert!(texts.iter().any(|text| text.starts_with(&start)), "{start}: {texts:?}");

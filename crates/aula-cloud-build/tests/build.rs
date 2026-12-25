@@ -60,7 +60,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
         &format!("commit {} a commit", commit.1),
         "7 files",
         "-- npm ci",
-        "package-lock.json has 1 packages to install",
+        "package-lock.json has 1 package to install",
         "installed 1/1 node_modules/@beff/aula-cli",
         "-- aula program",
         &format!("aula {version}: the program comes from its release"),
@@ -83,7 +83,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
         !(line.contains('/') && parts.iter().any(|end| line.ends_with(end)))
     });
     assert_eq!(said[..said.len() - 1], expected);
-    assert!(said.last().unwrap().contains(": 1 videos, "), "{said:?}");
+    assert!(said.last().unwrap().starts_with("dist: 1 video, "), "{said:?}");
     let mut site = one.result.unwrap();
     assert_eq!(fs::read_dir(&server.install.programs).unwrap().count(), 1);
 
@@ -101,8 +101,9 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let mut said = Vec::new();
     let mut say = |line: &str| said.push(line.to_owned());
     let report = narrate(&server.install, &site, &speech, &server.install.app, &mut say).await;
-    assert_eq!((said.len(), &*said[0]), (8, "$ aula narrate"));
-    assert_eq!(said[6..], ["narrated 6/6 sentences", "aula narrate: 6 sentences"]);
+    // A slow computer adds a line each 5 seconds.
+    said.retain(|line| !line.starts_with("narrated "));
+    assert_eq!(said, ["$ aula narrate", "aula narrate: 6 sentences"]);
     let audio = report.result.unwrap();
     for one in &speech {
         assert!(fs::metadata(audio.join(&one.hash)).unwrap().len() > 1000);

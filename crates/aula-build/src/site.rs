@@ -206,9 +206,9 @@ fn earlier_files(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     answer(scope, given, &Either::from(out::earlier_files_in(&files, &folder)));
 }
 
-/// `siteLine(out, videos, copied, bytes)`: the line.
+/// `siteLine(repository, out, videos, files, bytes)`: the line.
 fn site_line(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
-    let input = arguments::<(String, u32, u32, u64)>(scope, &args, 4, "site.siteLine");
-    let Some((folder, videos, copied, bytes)) = input else { return };
-    given.set(string(scope, &out::site_line(&folder, videos, copied, bytes)).into());
+    let input = arguments::<(String, String, usize, usize, u64)>(scope, &args, 5, "site.siteLine");
+    let Some((root, folder, videos, files, bytes)) = input else { return };
+    given.set(string(scope, &out::site_line(&root, &folder, videos, files, bytes)).into());
 }

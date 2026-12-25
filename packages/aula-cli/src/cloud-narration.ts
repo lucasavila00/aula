@@ -102,11 +102,13 @@ async function speakEach(
 ): Promise<void> {
   let next = 0;
   let done = 0;
+  // A server gets a line only after some seconds with no other one: a site has hundreds of sentences.
+  const say = capabilities.log.working ?? capabilities.log.progress;
   const work = async (): Promise<void> => {
     for (let at = next++; at < missing.length; at = next++) {
       await make(missing[at] ?? fault("no sentence"));
       done += 1;
-      capabilities.log.progress?.(`narrated ${String(done)}/${String(missing.length)} sentences`);
+      say?.(`narrated ${String(done)}/${String(missing.length)} sentences`);
     }
   };
   await Promise.all(Array.from({ length: Math.min(atOnce, missing.length) }, work));
@@ -187,5 +189,5 @@ export async function narrate(
   await speakEach(capabilities, missing, byEngine ? 1 : AT_ONCE, async ({ hash, key }) =>
     capabilities.fs.writeFile(path.join(folder, hash), tts.speechBytes(await speak(key))),
   );
-  capabilities.log.out(`aula narrate: ${String(missing.length)} sentences`);
+  capabilities.log.out(`aula narrate: ${String(missing.length)} ${missing.length === 1 ? "sentence" : "sentences"}`);
 }

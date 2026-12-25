@@ -13,6 +13,7 @@ use aula_cloud_contract::{
     WarningCount,
 };
 use aula_contract::{BuildWarning, ChangeState};
+use aula_diagnostic::plural;
 use aula_git_server::{CommitId, DraftState, Version, remote};
 use aula_site::catalog;
 use axum::http::request::Parts;
@@ -35,7 +36,7 @@ use serde_json::{Map, Value, json};
 use crate::activity::Actor;
 use crate::answer::Failure;
 use crate::comments::{Named, NewComment, fixed_list, sentence, voice_of};
-use crate::pages::changes::{base_of, commit_of, plural};
+use crate::pages::changes::{base_of, commit_of};
 use crate::pages::drafts::draft_href;
 use crate::pages::view::Project;
 use crate::paging::page;

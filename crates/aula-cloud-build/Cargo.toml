@@ -9,6 +9,7 @@ license.workspace = true
 
 [dependencies]
 aula-contract.workspace = true
+aula-diagnostic.workspace = true
 cap-std = "4"
 flate2.workspace = true
 futures-util = { version = "0.3", default-features = false }

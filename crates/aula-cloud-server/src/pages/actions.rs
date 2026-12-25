@@ -10,13 +10,14 @@ use aula_cloud_contract::{
     ShowClosedComments, ShowCommits, ShowPeople, ShowProjects, ShowWarnings, StartThread,
     TextErrors, ThreadChange, VideoPath, VideoQuery, WriteComment, WriteMessage, is_page,
 };
+use aula_diagnostic::plural;
 use aula_git_server::{CommitId, Error, Publish as Publishing};
 use aula_inertia::{Reply, Request, failure, page_again, page_at, page_here, redirect};
 use axum::http::{HeaderMap, StatusCode};
 
 use super::activity::activity_page;
 use super::builds::build_page;
-use super::changes::{plural, version_at};
+use super::changes::version_at;
 use super::drafts::{commits_page, draft_href, draft_page, whole};
 use super::listed::home_page;
 use super::people::people_page;

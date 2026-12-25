@@ -89,7 +89,7 @@ export async function mixSite(
   const files = new Set<string>();
   const count = projects.reduce((sum, { chapters, prebuiltVoices }) => sum + chapters * prebuiltVoices.length, 0);
   let done = 0;
-  capabilities.log.progress?.(`mixing ${String(count)} chapters`);
+  capabilities.log.progress?.("mixing the chapters");
   await capabilities.fs.mkdir(folder, { recursive: true });
   const videos: SiteMix["videos"] = {};
   for (const project of projects) {
