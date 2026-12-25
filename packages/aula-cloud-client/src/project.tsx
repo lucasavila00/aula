@@ -1,7 +1,7 @@
 // The parts of a project that its panel on the home page and its own page share: the ⋯ menu, the
 // line with its counts, and its playlists (`Playlist` of aula-ui).
 import type { Capabilities } from "@beff/diy";
-import { DropdownMenu } from "@cloudflare/kumo";
+import { Badge, DropdownMenu } from "@cloudflare/kumo";
 import { Link } from "aula-inertia/react";
 import { Playlist, type PlaylistStrings } from "aula-ui/playlist";
 import { type ReactNode, useState } from "react";
@@ -136,7 +136,7 @@ function DraftsLink({
 
 /** The playlists of a project, one row for each, with a line between two rows. The title of a playlist is
  * the link of its page. Each playlist and each
- * video has the menu of its prompts. A project of one video has no playlist: its row has only the
+ * video has the menu of its prompts: they ask an agent for work, so an archived project has none. A project of one video has no playlist: its row has only the
  * video. */
 export function PlaylistRows({
   capabilities,
@@ -145,6 +145,7 @@ export function PlaylistRows({
   name,
   kind,
   series,
+  archived,
   headingLevel,
 }: Omit<ProjectRow, "openDrafts" | "visibility"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
@@ -177,6 +178,7 @@ export function PlaylistRows({
       }}
       renderNote={(video) => <LostComments count={lost.get(video.id) ?? 0} />}
       renderMenu={(one, video) => {
+        if (archived) return null;
         const playlist = `the playlist ${quoted(one.title)}`;
         const last = quoted(one.videos.at(-1)?.title ?? "");
         const ofPlaylist = kind === "video" ? "" : ` of ${playlist}`;
@@ -205,13 +207,14 @@ export function PlaylistRows({
 export function ProjectBox({
   capabilities,
   codeMode,
-  project: { address, name, kind, series },
+  project: { address, name, kind, series, archived },
   actions,
   children,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
   readonly project: Pick<ProjectRow, "address" | "name" | "kind"> & {
+    readonly archived?: boolean | null | undefined;
     readonly series: readonly { readonly videos: readonly unknown[] }[];
   };
   readonly actions?: ReactNode | null | undefined;
@@ -235,6 +238,11 @@ export function ProjectBox({
             >
               {name}
             </Link>
+            {archived === true && (
+              <Badge variant="secondary" className="ml-3 align-middle">
+                Archived
+              </Badge>
+            )}
           </h2>
           <ProjectCounts codeMode={codeMode} address={address} counts={counts} />
         </div>
@@ -245,7 +253,8 @@ export function ProjectBox({
   );
 }
 
-/** The panel of a project on the home page of a signed-in person: the link of its drafts, its menu and its playlists. */
+/** The panel of a project on the home page of a signed-in person: the link of its drafts, its menu and its playlists.
+ * An archived project has no menu. */
 export function ProjectPanel({
   capabilities,
   app,
@@ -262,7 +271,7 @@ export function ProjectPanel({
   readonly level: TopBarData["level"];
   readonly codeMode: boolean;
 }) {
-  const { address, name } = project;
+  const { address, name, archived } = project;
   return (
     <ProjectBox
       capabilities={capabilities}
@@ -271,14 +280,16 @@ export function ProjectPanel({
       actions={
         <>
           <DraftsLink capabilities={capabilities} address={address} openDrafts={openDrafts} />
-          <ProjectMenu
-            capabilities={capabilities}
-            app={app}
-            level={level}
-            address={address}
-            name={name}
-            visibility={visibility}
-          />
+          {!archived && (
+            <ProjectMenu
+              capabilities={capabilities}
+              app={app}
+              level={level}
+              address={address}
+              name={name}
+              visibility={visibility}
+            />
+          )}
         </>
       }
     >

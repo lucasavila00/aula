@@ -11,7 +11,7 @@ The [media access checks](../../crates/aula-cloud-server/src/grants.rs) for a si
 - The app issues a short-lived grant for one site. The media origin exchanges it once for a cookie scoped to that site and redirects to a URL without the grant. The cookie has no fixed end, so a page that stays open plays.
 - A chat card cannot use that cookie. The `watch` tool supplies a signed path for one site. That path can be used repeatedly for one hour.
 
-Each one is a key of a sign-in, and stops with it: [ADR 28](28-cloud-own-oauth-for-mcp.md#a-sign-in-and-its-keys) has the rule.
+Each one is a key of a sign-in, and stops with it: [ADR 28](28-cloud-own-oauth-for-mcp.md#a-sign-in-and-its-keys) has the rule. With each request, the media origin also asks if the project of the site is archived. If it is, the key opens the site only while the person can [read the project](#who-reads-an-archived-project).
 
 The [media origin](../../crates/aula-cloud-server/src/media.rs) serves player packages and CDN assets publicly. They contain no project content. The files of a site require authorization even when the caller knows the site id.
 
@@ -85,4 +85,21 @@ In an unlisted project, a person with one key does not learn that another video 
 
 ## Archive
 
-Only an [admin](65-two-access-levels.md) in the web app can archive a project. The confirmation names the project so an agent cannot close it through MCP by mistake. Archiving hides it and blocks pushes and publication. Its Git history and [stored sites](46-cloud-server.md#a-file-never-changes) remain available for [restoration by the operator](../cloud/install.md#restore-an-archived-project).
+Only an [admin](65-two-access-levels.md) in the web app can archive a project. The confirmation names the project so an agent cannot close it through MCP by mistake. Archiving hides it and closes it: nobody changes it, and an admin does not either. Its Git history and [stored sites](46-cloud-server.md#a-file-never-changes) remain available for [restoration by the operator](../cloud/install.md#restore-an-archived-project).
+
+### Who reads an archived project
+
+| Who | In the web app | In a chat, through MCP |
+| --- | --- | --- |
+| An admin, with **Show archived projects** on in the profile menu | Its pages and its videos | It is in `list`, after the other projects, and `show`, `comments`, `threads` and `warnings` read it |
+| An admin, with it off | Nothing | The same: the setting is only for the web app |
+| A person with the level `write` | Nothing | Nothing |
+| A person with no sign-in | Nothing, as for a project that does not exist | – |
+
+The setting is off at first, and the app keeps it for each person. In a chat, a person asks for a project by its name, so no list becomes longer for them.
+
+- Each page has the mark **Archived**, and no control that changes the project.
+- Each write is refused: a push, a publish, a retry, a comment, a thread and a change of a name or a setting. A clone is refused too, because it is the start of a push.
+- The level is read with each request. A person who is not an admin any more reads nothing at the next one, also in a page and in a card that are open.
+
+A read for a person takes a `Reader`, and only the person makes it. A write takes an `Unarchived` project, so a write to an archived project does not compile. [`projects.rs`](../../crates/aula-cloud-server/src/projects.rs) has the two.

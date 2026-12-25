@@ -193,11 +193,14 @@ function useWriting(
 export function Threads({
   capabilities,
   draft: { address, branch, state, threads },
+  archived,
   below,
   wayBack,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly draft: Pick<BranchProps, "address" | "branch" | "state" | "threads">;
+  /** The project is archived: nobody writes in a thread. */
+  readonly archived: boolean;
   /** The threads are below a video: its speech balloon starts a thread. */
   readonly below?: "video" | null | undefined;
   /** The button that goes back from the video to a comment (`useWayBack`). */
@@ -205,7 +208,7 @@ export function Threads({
 }) {
   const { ask, heading, dialog } = useWriting(capabilities, { address, branch });
   const [starting, setStarting] = useState(false);
-  const writable = state === "open";
+  const writable = state === "open" && !archived;
   const newest = threads.toReversed();
   const open = newest.filter((thread) => thread.open);
   const closed = newest.filter((thread) => !thread.open);

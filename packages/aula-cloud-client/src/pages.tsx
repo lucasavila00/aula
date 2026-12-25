@@ -251,6 +251,15 @@ const changeCodeMode = (capabilities: Capabilities<CloudInertiaCapability>, code
   );
 };
 
+/** Shows the archived projects to an admin, or hides them, as `changeCodeMode` does. */
+const showArchived = (capabilities: Capabilities<CloudInertiaCapability>, shown: boolean, back: string): void => {
+  void capabilities.inertia.post(
+    "/actions/archived-projects",
+    { showArchived: shown, back },
+    { preserveState: true, preserveScroll: true },
+  );
+};
+
 /** One tab. With a link it is a page; without one it is a state of the page (ADR 48). */
 type TabItem<Id extends string> = {
   readonly id: Id;
@@ -372,6 +381,7 @@ function Shell({
         onNavigate={(href) => visitHref(capabilities, href)}
         onSignOut={() => signOut(capabilities)}
         onCodeModeChange={(on) => changeCodeMode(capabilities, on, url)}
+        onShowArchivedChange={(on) => showArchived(capabilities, on, url)}
         onCopy={(text) => capabilities.clipboard.writeText(text)}
       />
       <main className={`app-page ${PAGE} ${SHELL} ${FOCUS}`}>{children}</main>
@@ -417,21 +427,28 @@ function ProjectShell({
         type={
           <>
             Project
-            {visibility !== "private" && <Badge variant="outline">{VISIBILITY[visibility]}</Badge>}
+            {bar.archived ? (
+              // Nobody watches it with no sign-in, whatever its visibility was.
+              <Badge variant="secondary">Archived</Badge>
+            ) : (
+              visibility !== "private" && <Badge variant="outline">{VISIBILITY[visibility]}</Badge>
+            )}
           </>
         }
         title={name}
         below={<ProjectCounts codeMode={bar.codeMode} address={address} counts={counts} />}
       >
         {share != null && <Share capabilities={capabilities} title={name} share={share} large />}
-        <ProjectMenu
-          capabilities={capabilities}
-          app={app}
-          level={bar.level}
-          address={address}
-          name={name}
-          visibility={visibility}
-        />
+        {!bar.archived && (
+          <ProjectMenu
+            capabilities={capabilities}
+            app={app}
+            level={bar.level}
+            address={address}
+            name={name}
+            visibility={visibility}
+          />
+        )}
       </PageHeader>
       <PageTabs capabilities={capabilities} label="Project tabs" current={tab} tabs={tabs} />
       {children}
@@ -731,7 +748,9 @@ export function Project({
   const { address, name } = project;
   return (
     <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="videos">
-      {series.length === 0 ? (
+      {series.length === 0 && bar.archived ? (
+        <Empty title="No video" />
+      ) : series.length === 0 ? (
         <div className={STEPS}>
           <FirstVideo capabilities={capabilities} name={name} connector={connector} />
         </div>
@@ -744,11 +763,12 @@ export function Project({
             name={name}
             kind={kind}
             series={series}
+            archived={bar.archived}
             headingLevel={2}
           />
         </div>
       )}
-      <DeletedVideoComments capabilities={capabilities} address={address} comments={comments} />
+      <DeletedVideoComments capabilities={capabilities} address={address} archived={bar.archived} comments={comments} />
     </ProjectShell>
   );
 }
@@ -765,7 +785,10 @@ export function Branches({
   return (
     <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="branches">
       {branches.length === 0 ? (
-        <Empty title="No draft yet" description="An agent pushes its work to a draft." />
+        <Empty
+          title="No draft yet"
+          {...(bar.archived ? {} : { description: "An agent pushes its work to a draft." })}
+        />
       ) : (
         <div className={`overflow-hidden rounded-lg ${SURFACE}`}>
           <Table>
@@ -984,6 +1007,7 @@ function HeadBanner({
   current,
   videos,
   codeMode,
+  archived,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
   check: Check;
@@ -991,6 +1015,7 @@ function HeadBanner({
   current: TabVideos | null | undefined;
   videos: boolean;
   codeMode: boolean;
+  archived: boolean;
 }) {
   const passed = check.state === "passed";
   const newest = newestBuild(passed ? builds.filter(({ state }) => state === "passed") : builds);
@@ -1051,7 +1076,7 @@ function HeadBanner({
               {title}
             </Link>
           )}
-          .{failed && " Publish is possible when a build passes."}
+          .{failed && !archived && " Publish is possible when a build passes."}
           {below}
         </span>
       }
@@ -1059,7 +1084,8 @@ function HeadBanner({
   );
 }
 
-/** The actions of a draft. **Publish** is the main one. The other ones are in a menu, with Info. */
+/** The actions of a draft. **Publish** is the main one. The other ones are in a menu, with Info. A draft of an
+ * archived project has only Info. */
 function DraftActions({
   capabilities,
   draft: { bar, address, branch, commit, name, state, check, base, info },
@@ -1080,6 +1106,7 @@ function DraftActions({
   const close = useAction(capabilities, "/actions/draft/close");
   const rename = useAction(capabilities, "/actions/draft/rename");
   const [renaming, setRenaming] = useState(false);
+  if (bar.archived) return info == null ? null : <InfoMenu name={name} info={info} app={bar.about.version} />;
   return (
     <div className="flex flex-wrap items-center gap-2">
       {state !== "published" && openThreads > 0 && (
@@ -1224,7 +1251,11 @@ export function Branch({
             <pre className="m-0 overflow-x-auto text-xs whitespace-pre-wrap">{check.errors}</pre>
           </Part>
         )}
-        <DraftComments capabilities={capabilities} draft={{ address, branch, state, fixes, removed }} />
+        <DraftComments
+          capabilities={capabilities}
+          draft={{ address, branch, state, fixes, removed }}
+          archived={bar.archived}
+        />
         <div ref={views} tabIndex={-1} className="flex flex-col gap-4">
           <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={tabs} onTab={setView} />
           <HeadBanner
@@ -1234,9 +1265,10 @@ export function Branch({
             current={current}
             videos={view === "videos"}
             codeMode={bar.codeMode}
+            archived={bar.archived}
           />
           {view === "threads" ? (
-            <Threads capabilities={capabilities} draft={{ address, branch, state, threads }} />
+            <Threads capabilities={capabilities} draft={{ address, branch, state, threads }} archived={bar.archived} />
           ) : view === "videos" ? (
             <VideoList
               capabilities={capabilities}
@@ -1269,7 +1301,11 @@ export function Branch({
             capabilities={capabilities}
             address={address}
             branch={branch}
-            title={commits.length === 0 ? "Commits" : `${plural(commits.length, "commit", "commits")} to publish`}
+            title={
+              commits.length === 0
+                ? "Commits"
+                : `${plural(commits.length, "commit", "commits")}${bar.archived ? "" : " to publish"}`
+            }
             commits={commits}
             startOpen={check.state === "passed"}
           />
@@ -1603,7 +1639,7 @@ export function Commit({
         <section aria-label="Builds" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <Text variant="heading">Builds</Text>
-            {latest != null && (
+            {latest != null && !bar.archived && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -2014,15 +2050,17 @@ export function Build({
         <BuildStateBadge build={build} />
         {bar.codeMode && <CodeId>{`${build.commit.slice(0, 7)} #${String(build.n)}`}</CodeId>}
         <span className="ml-auto flex items-center gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => void retry.submit(retryOf(build, "build"))}
-            loading={retry.pending}
-            disabled={!retryable}
-            title={retryable ? undefined : RETRY_LATER}
-          >
-            Retry
-          </Button>
+          {!bar.archived && (
+            <Button
+              variant="secondary"
+              onClick={() => void retry.submit(retryOf(build, "build"))}
+              loading={retry.pending}
+              disabled={!retryable}
+              title={retryable ? undefined : RETRY_LATER}
+            >
+              Retry
+            </Button>
+          )}
           {info != null && <InfoMenu name={`the build of ${name}`} info={info} app={bar.about.version} />}
         </span>
       </div>
@@ -2258,6 +2296,7 @@ export function Video({
           onNavigate={(href) => visitHref(capabilities, href)}
           onSignOut={() => signOut(capabilities)}
           onCodeModeChange={(on) => changeCodeMode(capabilities, on, url)}
+          onShowArchivedChange={(on) => showArchived(capabilities, on, url)}
           onCopy={(text) => capabilities.clipboard.writeText(text)}
         >
           {share != null && <Share capabilities={capabilities} title={title} share={share} />}
@@ -2293,6 +2332,7 @@ export function Video({
             <Threads
               capabilities={capabilities}
               draft={{ address, branch: draft, state, threads }}
+              archived={bar.archived}
               below="video"
               wayBack={way.button}
             />
@@ -2301,6 +2341,7 @@ export function Video({
         <VideoComments
           capabilities={capabilities}
           address={address}
+          archived={bar.archived}
           sentences={sentences}
           comments={comments}
           narrator={narrator}
@@ -2308,7 +2349,7 @@ export function Video({
           wayBack={draft == null ? way.button : null}
         />
       </div>
-      {draft == null ? (
+      {bar.archived ? null : draft == null ? (
         <NewCommentDialog
           capabilities={capabilities}
           video={video}

@@ -65,9 +65,11 @@ export function LostComments({ count }: { readonly count: number }) {
 export function DraftComments({
   capabilities,
   draft: { address, branch, state, fixes, removed },
+  archived,
 }: {
   readonly capabilities: Capabilities<ClipboardCapability>;
   readonly draft: Pick<BranchProps, "address" | "branch" | "state" | "fixes" | "removed">;
+  readonly archived: boolean;
 }) {
   return (
     <>
@@ -90,7 +92,7 @@ export function DraftComments({
               <ul className="flex flex-col gap-3">
                 {removed.map((comment) => (
                   <CommentRow key={comment.id} comment={comment} below={`The sentence was: “${comment.sentence}”`}>
-                    {state === "open" && (
+                    {state === "open" && !archived && (
                       <AskAgent
                         capabilities={capabilities}
                         variant="secondary"
@@ -101,9 +103,12 @@ export function DraftComments({
                   </CommentRow>
                 ))}
               </ul>
-              <p className="m-0">
-                You can publish the draft. A comment that it does not fix then stays open, and its video gets a warning.
-              </p>
+              {!archived && (
+                <p className="m-0">
+                  You can publish the draft. A comment that it does not fix then stays open, and its video gets a
+                  warning.
+                </p>
+              )}
             </div>
           }
         />
@@ -127,7 +132,8 @@ function ListedComment({
   readonly mark?: ReactNode | null | undefined;
   /** The sentence, when the list does not show it above the comment. */
   readonly sentence?: string | null | undefined;
-  readonly onClose: () => void;
+  /** Null: nobody can close it. */
+  readonly onClose: (() => void) | null | undefined;
 }) {
   const facts = [
     { id: "first", fact: first },
@@ -149,9 +155,11 @@ function ListedComment({
           <FactsLine facts={facts.filter(({ fact }) => fact != null)} />
           {mark}
         </div>
-        <Button variant="ghost" size="sm" className="-my-0.5 -mr-2 flex-none" onClick={onClose}>
-          Close
-        </Button>
+        {onClose != null && (
+          <Button variant="ghost" size="sm" className="-my-0.5 -mr-2 flex-none" onClick={onClose}>
+            Close
+          </Button>
+        )}
       </div>
       {sentence != null && <p className="m-0 text-kumo-subtle">{sentence}</p>}
       <p className="m-0 whitespace-pre-wrap">{comment.text}</p>
@@ -267,6 +275,7 @@ export function useWayBack() {
 export function VideoComments({
   capabilities,
   address,
+  archived,
   sentences,
   comments,
   narrator,
@@ -274,6 +283,8 @@ export function VideoComments({
   wayBack,
 }: Pick<VideoProps, "address" | "sentences" | "comments"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  /** The project is archived: nobody writes or closes a comment. */
+  readonly archived: boolean;
   /** The voice of the times. Null: the page does not know them, and shows the chapter. */
   readonly narrator: string | null | undefined;
   readonly way: Pick<ReturnType<typeof useWayBack>, "go" | "forget">;
@@ -295,7 +306,9 @@ export function VideoComments({
         {comments.length === 0 ? (
           <Empty
             title="No open comment"
-            description="To write one, press the speech balloon in the controls of the video."
+            {...(archived
+              ? {}
+              : { description: "To write one, press the speech balloon in the controls of the video." })}
           />
         ) : (
           <ul className={LIST}>
@@ -325,10 +338,14 @@ export function VideoComments({
                         <ListedComment
                           comment={comment}
                           mark={<Mark comment={comment} />}
-                          onClose={() => {
-                            forget();
-                            close(comment);
-                          }}
+                          onClose={
+                            archived
+                              ? null
+                              : () => {
+                                  forget();
+                                  close(comment);
+                                }
+                          }
                         />
                       </li>
                     ))}
@@ -348,10 +365,13 @@ export function VideoComments({
 export function DeletedVideoComments({
   capabilities,
   address,
+  archived,
   comments,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly address: string;
+  /** The project is archived: nobody closes a comment. */
+  readonly archived: boolean;
   readonly comments: readonly Comment[];
 }) {
   const { close, dialog } = useClosing(capabilities, address);
@@ -369,7 +389,7 @@ export function DeletedVideoComments({
                   comment={comment}
                   first={<CodeId>{comment.video}</CodeId>}
                   sentence={oldSentence(comment)}
-                  onClose={() => close(comment)}
+                  onClose={archived ? null : () => close(comment)}
                 />
               </li>
             ))}

@@ -4,9 +4,10 @@
 //
 // The link has the type of the level and its name. Below 640 px the type is above the name, and
 // the state and the button of an open draft have their own line. The avatar opens the profile menu:
-// who is signed in, the Appearance (automatic, light or dark), the Code mode switch, About (about-dialog.tsx) and sign out.
+// who is signed in, the Appearance (automatic, light or dark), the Code mode switch,
+// for an admin the Show archived projects switch, About (about-dialog.tsx) and sign out.
 
-import { DropdownMenu, LinkButton, Switch } from "@cloudflare/kumo";
+import { Badge, DropdownMenu, LinkButton, Switch } from "@cloudflare/kumo";
 import type { Capabilities } from "@beff/diy";
 import { type MouseEvent, type ReactNode, useState, useSyncExternalStore } from "react";
 
@@ -17,13 +18,14 @@ import { AboutDialog } from "./about-dialog.tsx";
 import { DRAFT_STATE, DraftBadge } from "./draft-badge.tsx";
 import { Icon } from "aula-ui/icon";
 
-/** What the bar shows, and what it does on a link, a sign-out, a code mode change or a copy. */
+/** What the bar shows, and what it does on a link, a sign-out, a change of a switch or a copy. */
 export interface TopBarProps {
   readonly data: TopBarData;
   /** Follows a link of the bar in the app (an Inertia visit). With no handler, a link loads the page. */
   readonly onNavigate?: ((href: string) => void) | null | undefined;
   readonly onSignOut?: (() => void) | null | undefined;
   readonly onCodeModeChange?: ((codeMode: boolean) => void) | null | undefined;
+  readonly onShowArchivedChange?: ((showArchived: boolean) => void) | null | undefined;
   /** Puts the text of the About dialog on the clipboard. */
   readonly onCopy: (text: string) => Promise<void>;
   /** When true, the bar fills the window. The side padding is the margin of the player. */
@@ -104,14 +106,46 @@ function AppearanceItems({ capabilities }: { readonly capabilities: Capabilities
   );
 }
 
+/** A menu item that holds Kumo's Switch. The switch has no handler and no tab stop: a click on it goes up to the
+ * item, and the item (click, Space or Enter) changes the mode once. On, the switch has aula's accent under its white
+ * thumb, not Kumo's blue. */
+function SwitchItem({
+  label,
+  on,
+  onChange,
+}: {
+  readonly label: string;
+  readonly on: boolean;
+  readonly onChange: ((on: boolean) => void) | null | undefined;
+}) {
+  return (
+    <DropdownMenu.Item
+      aria-label={label}
+      closeOnClick={false}
+      className="justify-between gap-4"
+      onClick={() => onChange?.(!on)}
+    >
+      {label}
+      <Switch
+        size="sm"
+        checked={on}
+        tabIndex={-1}
+        aria-label={label}
+        className="aria-checked:bg-accent-fill aria-checked:ring-accent-fill"
+      />
+    </DropdownMenu.Item>
+  );
+}
+
 /** The avatar and its profile menu, or the link to sign in. */
 function Profile({
   capabilities,
   data,
   onSignOut,
   onCodeModeChange,
+  onShowArchivedChange,
   onAbout,
-}: Pick<TopBarProps, "data" | "onSignOut" | "onCodeModeChange"> & {
+}: Pick<TopBarProps, "data" | "onSignOut" | "onCodeModeChange" | "onShowArchivedChange"> & {
   readonly capabilities: Capabilities<AppearanceCapability>;
   readonly onAbout: () => void;
 }) {
@@ -143,25 +177,10 @@ function Profile({
             <DropdownMenu.Separator />
             <AppearanceItems capabilities={capabilities} />
             <DropdownMenu.Separator />
-            {/* A menu item that holds Kumo's Switch. The switch has no handler and no tab stop: a
-                click on it goes up to the item, and the item (click, Space or Enter) changes the
-                mode once. On, the switch has aula's accent under its white
-                thumb, not Kumo's blue. */}
-            <DropdownMenu.Item
-              aria-label="Code mode"
-              closeOnClick={false}
-              className="justify-between gap-4"
-              onClick={() => onCodeModeChange?.(!data.codeMode)}
-            >
-              Code mode
-              <Switch
-                size="sm"
-                checked={data.codeMode}
-                tabIndex={-1}
-                aria-label="Code mode"
-                className="aria-checked:bg-accent-fill aria-checked:ring-accent-fill"
-              />
-            </DropdownMenu.Item>
+            <SwitchItem label="Code mode" on={data.codeMode} onChange={onCodeModeChange} />
+            {data.level === "admin" && (
+              <SwitchItem label="Show archived projects" on={data.showArchived} onChange={onShowArchivedChange} />
+            )}
             <DropdownMenu.Separator />
             <DropdownMenu.Item onClick={onAbout}>About</DropdownMenu.Item>
             <DropdownMenu.Item onClick={() => onSignOut?.()}>Sign out</DropdownMenu.Item>
@@ -178,11 +197,14 @@ export function TopBar({
   onNavigate,
   onSignOut,
   onCodeModeChange,
+  onShowArchivedChange,
   onCopy,
   full,
   children,
 }: TopBarProps & { readonly capabilities: Capabilities<AppearanceCapability> }): ReactNode {
-  const { up, draft } = data;
+  const { up, draft, archived } = data;
+  // Nobody publishes a draft of an archived project: the bar has only its state.
+  const review = draft?.state === "open" && !archived;
   const [aboutOpen, setAboutOpen] = useState(false);
   // From 1100 px the player starts 12 px from the left, and the bar has the same space at the two sides.
   const [inner, mark] =
@@ -204,10 +226,16 @@ export function TopBar({
             {/* The ink of the mark is below the centre of its box: move it up to the centre of the row. */}
             <Icon name="aula" className="size-5 -translate-y-0.5" />
           </a>
-          <nav aria-label="Up" className="flex min-w-0 flex-1">
+          <nav aria-label="Up" className="flex min-w-0 flex-1 items-center">
             {up != null && <Up up={up} onNavigate={onNavigate} />}
+            {/* The page of the project has the mark beside its own name. */}
+            {archived && up?.project != null && (
+              <Badge variant="secondary" className="flex-none">
+                Archived
+              </Badge>
+            )}
           </nav>
-          {draft != null && draft.state !== "open" && (
+          {draft != null && !review && (
             <a
               className="flex-none pr-2 text-kumo-link hover:underline"
               href={draft.href}
@@ -216,7 +244,7 @@ export function TopBar({
               {DRAFT_STATE[draft.state].ofDraft}
             </a>
           )}
-          {draft?.state === "open" && (
+          {review && (
             <div className="flex flex-none items-center gap-3 pr-1 upto640:hidden">
               <OpenDraft draft={draft} onNavigate={onNavigate} />
             </div>
@@ -227,11 +255,12 @@ export function TopBar({
             data={data}
             onSignOut={onSignOut}
             onCodeModeChange={onCodeModeChange}
+            onShowArchivedChange={onShowArchivedChange}
             onAbout={() => setAboutOpen(true)}
           />
         </div>
         {/* A phone has no space for the state and the button beside the name: they have their own line. */}
-        {draft?.state === "open" && (
+        {review && (
           <div className="hidden h-12 items-center justify-between gap-3 border-t border-kumo-hairline px-4 upto640:flex">
             <OpenDraft draft={draft} onNavigate={onNavigate} />
           </div>

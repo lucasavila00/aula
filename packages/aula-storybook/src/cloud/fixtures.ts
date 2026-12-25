@@ -307,6 +307,8 @@ const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): P
     user: options?.user ?? AUTHOR,
     level: options?.level ?? "admin",
     codeMode: options?.codeMode ?? true,
+    showArchived: false,
+    archived: false,
     about: {
       name: "aula-cloud",
       version: "0.43.2",
@@ -363,6 +365,7 @@ const typicalProjects: VideosProps["projects"] = [
     address: "demo-videos",
     name: projectName("demo-videos"),
     visibility: "private",
+    archived: false,
     openDrafts: 2,
     kind: "library",
     series: [
@@ -374,11 +377,20 @@ const typicalProjects: VideosProps["projects"] = [
     address: "product-launch",
     name: projectName("product-launch"),
     visibility: "private",
+    archived: false,
     openDrafts: 2,
     kind: "series",
     series: [{ title: "Launch", link: playlistHref("product-launch", "launch"), videos: typicalVideos.slice(2) }],
   },
-  { address: "safety", name: projectName("safety"), visibility: "private", openDrafts: 0, kind: "series", series: [] },
+  {
+    address: "safety",
+    name: projectName("safety"),
+    visibility: "private",
+    archived: false,
+    openDrafts: 0,
+    kind: "series",
+    series: [],
+  },
 ];
 
 export const videosEmptyWriter: VideosProps = {
