@@ -161,7 +161,7 @@ impl Install {
     pub async fn occupy(&self) {
         self.sql(
             r#"INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at, lock_token, lock_until)
-               VALUES ('occupied', 'other', 'draft', '0', 1, 'running', 'ana', 'web', '2026-01-01T00:00:00.000Z', 'other', '9999')"#,
+               VALUES ('occupied', '00000000-0000-0000-0000-000000000000', 'draft', '0', 1, 'running', 'ana', 'web', '2026-01-01T00:00:00.000Z', 'other', '9999')"#,
         )
         .await;
     }
@@ -757,6 +757,63 @@ impl Install {
     async fn tool(&self, name: &str, arguments: Value) -> (StatusCode, Value) {
         self.mcp("tools/call", json!({ "name": name, "arguments": arguments })).await
     }
+}
+
+/// With one place, the first build runs and the others wait in the order of their pushes.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_queue_has_the_builds_that_are_not_ended() {
+    let mut install = Install::new(10).await;
+    install.sign_in().await;
+    let work = "const end = Date.now() + 3000;\nwhile (Date.now() < end);";
+    install.fakes.files.insert("index.ts".to_owned(), support::video(work));
+    let mut commits = Vec::new();
+    for at in 0..3 {
+        install.fakes.files.insert("push.txt".to_owned(), at.to_string());
+        let commit = install.push().await;
+        let id = install.build(&commit, 1).await;
+        // It is in the queue before the next push.
+        while !install.server.build(&id).await.unwrap().unwrap().is_active() {
+            tokio::task::yield_now().await;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        commits.push(commit);
+    }
+    // The page until its queue is `wanted`: the commit, the state and the place of each build.
+    let queue = async |wanted: Value| {
+        loop {
+            let props = install.props("/builds").await;
+            let builds = props["queue"]["builds"].as_array().unwrap();
+            let rows = builds.iter().map(|one| &one["build"]);
+            let rows: Vec<_> =
+                rows.map(|row| json!([row["commit"], row["state"], row["place"]])).collect();
+            if json!(rows) == wanted {
+                return props;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+    };
+    let [one, two, three] = &commits[..] else { unreachable!() };
+    let props =
+        queue(json!([[one, "running", null], [two, "queued", 1], [three, "queued", 2]])).await;
+    assert_eq!(json!([props["queue"]["inUse"], props["queue"]["places"]]), json!([1, 1]));
+    assert!(props["queue"]["builds"][2]["build"]["milliseconds"].is_i64());
+    assert_eq!(props["builds"]["total"], 0);
+    let place = install.props(&format!("/projects/finance/builds/{three}/1")).await;
+    assert_eq!(place["build"]["place"], 2);
+    let project = install.props("/projects/finance/builds").await;
+    assert_eq!(
+        json!([project["builds"]["total"], project["builds"]["items"][0]["place"]]),
+        json!([3, 2])
+    );
+    let draft = install.props("/projects/finance/drafts/draft").await;
+    assert_eq!(draft["check"]["place"], 2);
+
+    // The first one ends: it is in the list below, and the places move up.
+    let props = queue(json!([[two, "running", null], [three, "queued", 1]])).await;
+    assert_eq!(props["builds"]["total"], 1);
+    assert_eq!(props["builds"]["items"][0]["commit"], json!(one));
+    let props = queue(json!([])).await;
+    assert_eq!(json!([props["queue"]["inUse"], props["builds"]["total"]]), json!([0, 3]));
 }
 
 #[tokio::test(flavor = "multi_thread")]

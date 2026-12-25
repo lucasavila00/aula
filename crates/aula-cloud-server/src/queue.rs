@@ -96,7 +96,7 @@ async fn pass(server: &Arc<Server>, tasks: &mut HashMap<String, Task>) -> Result
     Ok(())
 }
 
-/// Takes the lock of the first build of the queue, when fewer than `buildsAtOnce` run: the build, and how long it
+/// Takes the lock of the first build of the queue (the column `place` in `records.rs` has the same order), when fewer than `buildsAtOnce` run: the build, and how long it
 /// waited, in milliseconds.
 async fn take(server: &Server) -> Result<Option<(Lock, Order, f64)>, Failure> {
     let token = random()?;

@@ -160,6 +160,48 @@ async fn a_killed_server_loses_no_build() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_builds_start_in_the_order_of_their_places() {
+    let mut install = Install::new(10).await;
+    install.occupy().await;
+    // Each build fails at once.
+    install.narrator("phonon/debora");
+    let mut commits = Vec::new();
+    for at in 0..3 {
+        install.fakes.files.insert("push.txt".to_owned(), at.to_string());
+        commits.push(install.push().await);
+    }
+    let [one, two, three] = &commits[..] else { unreachable!() };
+    // The builds that wait, as the pages give them.
+    let waiting = async || -> Vec<_> {
+        let builds = install.server.queue().await.unwrap().into_iter();
+        builds.filter_map(|build| Some((build.place?, build.commit, build.n))).collect()
+    };
+    let expected = |builds: [(&String, i64); 3]| -> Vec<_> {
+        (1..).zip(builds).map(|(place, (commit, n))| (place, commit.clone(), n)).collect()
+    };
+    assert_eq!(waiting().await, expected([(one, 1), (two, 1), (three, 1)]));
+
+    // The second one ran and lost its lock: its next build is at the top.
+    let lost = r#"UPDATE builds SET state = 'running', lock_token = 'lost', lock_until = '2026' WHERE "commit" = ?"#;
+    sqlx::query(lost).bind(two).execute(&install.server.database).await.unwrap();
+    install.server.queue.notify_one();
+    install.ended(&install.build(two, 1).await).await;
+    let places = expected([(two, 2), (one, 1), (three, 1)]);
+    assert_eq!(waiting().await, places);
+
+    install.free().await;
+    for (_, commit, n) in &places {
+        assert_eq!(install.ended(&install.build(commit, *n).await).await.0, "Failed");
+    }
+    let started =
+        r#"SELECT "commit", n FROM builds WHERE started_at IS NOT NULL ORDER BY started_at"#;
+    let started: Vec<(String, i64)> =
+        sqlx::query_as(started).fetch_all(&install.server.database).await.unwrap();
+    let places: Vec<_> = places.into_iter().map(|(_, commit, n)| (commit, n)).collect();
+    assert_eq!(started, places);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_build_whose_lock_another_queue_took_ends_with_no_write() {
     let mut install = Install::new(10).await;
     install.fakes.files.insert("index.ts".to_owned(), video(SLOW));

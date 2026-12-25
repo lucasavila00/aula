@@ -173,6 +173,28 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     }
 }
 
+/// A build of an archived project has its place in the queue. Only who reads the project sees whose it is.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_queue_has_no_name_of_an_archived_project() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    install.sign_in("bruno").await;
+    install.archive().await;
+    install
+        .sql("UPDATE builds SET state = 'queued', queued_at = created_at, ended_at = NULL WHERE branch = 'main'")
+        .await;
+    let (_, mut props) = install.page_of("bruno", "/builds").await;
+    let row = props["queue"]["builds"][0].take();
+    assert!(row["milliseconds"].is_i64(), "{row}");
+    let hidden = json!({
+        "kind": "hidden", "state": "queued", "place": 1, "milliseconds": row["milliseconds"],
+    });
+    assert_eq!(row, hidden);
+    install.show_archived(true).await;
+    let (_, props) = install.page("/builds").await;
+    assert_eq!(props["queue"]["builds"][0]["build"]["address"], "finance");
+}
+
 /// The keys of the files of a video stop with the right to read the project, not at their end.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_key_of_a_video_stops_when_the_person_cannot_read_the_project() {

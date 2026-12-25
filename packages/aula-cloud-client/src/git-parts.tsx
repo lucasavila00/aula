@@ -16,7 +16,7 @@ import { Link as InertiaLink } from "aula-inertia/react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { BuildRow, BuildState as State } from "./generated/contract.ts";
-import { plural } from "./page-texts.ts";
+import { ordinal, plural } from "./page-texts.ts";
 
 type Look = {
   readonly word: string;
@@ -37,6 +37,10 @@ const LOOKS: { readonly [Name in State | "none"]: Look } = {
   stopped: { word: "Stopped", icon: StopCircleIcon, weight: "fill", color: "text-kumo-subtle" },
   refused: { word: "Refused", icon: ProhibitIcon, weight: "bold", color: "text-kumo-subtle" },
 };
+
+/** The word of a state of a build, and the place in the queue of a build that waits. */
+export const stateText = (state: State | "none", place: number | null | undefined): string =>
+  place == null ? LOOKS[state].word : `${LOOKS[state].word}, ${ordinal(place)}`;
 
 /** The icon of a state of a build. */
 export function StateIcon({
@@ -72,6 +76,7 @@ export function BuildState({
   link,
   word,
   size,
+  place,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly address: string;
@@ -82,9 +87,11 @@ export function BuildState({
   readonly word?: Word | null | undefined;
   /** The size of the icon in pixels. Null: 16. */
   readonly size?: number | null | undefined;
+  /** The place of a build that waits, as `Queued, 2nd`. Only in code mode. */
+  readonly place?: number | null | undefined;
 }) {
   const state = build?.state ?? "none";
-  const text = LOOKS[state].word;
+  const text = stateText(state, place);
   const warnings = build?.warningCount ?? 0;
   const box = "group inline-flex flex-none align-middle items-center gap-1.5 whitespace-nowrap text-kumo-default";
   const look = (

@@ -53,6 +53,8 @@
       "site": "v34oigwwyl65wurr7h224rrbkiabxfmlw35h4d3j2nr5ojkzkqcq",
       "error": null,
       "warningCount": 0,
+      "person": "lucas@example.com",
+      "platform": "mcp",
       "createdAt": "2026-12-20T02:24:56.298Z",
       "queuedAt": "2026-12-20T02:24:56.298Z",
       "endedAt": "2026-12-20T02:27:58.013Z",

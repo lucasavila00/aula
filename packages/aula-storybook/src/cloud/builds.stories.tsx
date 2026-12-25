@@ -3,7 +3,14 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Builds } from "../../../aula-cloud-client/src/pages.tsx";
 
-import { allBuilds, allBuildsEmpty, allBuildsLongNames } from "./builds.ts";
+import {
+  allBuilds,
+  allBuildsEmpty,
+  allBuildsLongNames,
+  allBuildsLongQueue,
+  allBuildsNoQueue,
+  allBuildsOneRuns,
+} from "./builds.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
@@ -20,4 +27,8 @@ type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = { args: allBuildsEmpty };
 export const AllStates: Story = { args: allBuilds };
+/** One build runs, and one place is free. */
+export const OneRuns: Story = { args: allBuildsOneRuns };
+export const LongQueue: Story = { args: allBuildsLongQueue };
+export const NoQueue: Story = { args: allBuildsNoQueue };
 export const LongNames: Story = { args: allBuildsLongNames };

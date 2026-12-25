@@ -1,16 +1,42 @@
-// The lists of the builds. A commit is one row, with its newest build.
+// The lists of the builds, and the queue. In a list, a commit is one row, with its newest build.
 import type { Capabilities } from "@beff/diy";
-import { Empty, LayerCard, Link, Table } from "@cloudflare/kumo";
+import { Empty, LayerCard, Link, Table, Text } from "@cloudflare/kumo";
 import { ClockIcon } from "@phosphor-icons/react";
 import { Link as InertiaLink, navigate } from "aula-inertia/react";
+import type { ReactNode } from "react";
 
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { FactsLine } from "./facts-line.tsx";
-import type { BuildsProps, ListedBuild } from "./generated/contract.ts";
-import { BranchRef, BuildState, CommitRef, WarningCount } from "./git-parts.tsx";
+import type { BuildsProps, ListedBuild, QueuedBuild } from "./generated/contract.ts";
+import { BranchRef, BuildState, CommitRef, StateIcon, stateText, WarningCount } from "./git-parts.tsx";
 import { PageControls } from "./page-controls.tsx";
-import { actorOf, dayName, duration, hour, isActive, shortTime } from "./page-texts.ts";
+import { actorOf, dayName, duration, hour, isActive, plural, shortTime } from "./page-texts.ts";
 import { ReloadWhileBuilding } from "./reload-while-building.tsx";
+
+/** How long a build ran, or runs or waits until now. */
+function BuildTime({
+  build: { place, milliseconds },
+}: {
+  readonly build: Pick<ListedBuild, "place" | "milliseconds">;
+}) {
+  if (milliseconds == null) return null;
+  return (
+    <span className="flex items-center gap-1 tabular-nums">
+      <ClockIcon size={14} aria-hidden="true" className="flex-none" />
+      <span className={place == null ? "sr-only" : ""}>{place == null ? "Duration" : "waits"}</span>
+      {duration(milliseconds)}
+    </span>
+  );
+}
+
+/** The state in full, on a phone: the column has only its icon, and a build that waits has a place. */
+function PlaceOnPhone({ build: { state, place } }: { readonly build: Pick<ListedBuild, "state" | "place"> }) {
+  return place == null ? null : (
+    <span aria-hidden="true" className="hidden upto640:inline">
+      {stateText(state, place)}
+    </span>
+  );
+}
 
 /** One build. On a phone, its project, branch, start and duration are under its subject. */
 function BuildItem({
@@ -22,7 +48,7 @@ function BuildItem({
   readonly build: ListedBuild;
   readonly showProject: boolean;
 }) {
-  const { address, commit, n, version, warningCount, milliseconds } = build;
+  const { address, commit, n, version, warningCount } = build;
   const link = { to: "/projects/{address}/builds/{commit}/{n}", params: { address, commit, n } } as const;
   const note = build.state === "running" ? build.step : build.error;
   const local = capabilities.calendar.local(build.createdAt);
@@ -34,12 +60,7 @@ function BuildItem({
       · <span className="inline-block max-w-full">{actorOf(build)}</span>
     </>
   );
-  const time = milliseconds != null && (
-    <span className="flex items-center gap-1 tabular-nums">
-      <ClockIcon size={14} aria-label="Duration" className="flex-none" />
-      {duration(milliseconds)}
-    </span>
-  );
+  const time = <BuildTime build={build} />;
   const project = showProject && (
     <Link
       variant="plain"
@@ -60,7 +81,14 @@ function BuildItem({
     <Table.Row className="cursor-pointer align-top hover:bg-kumo-tint" onClick={() => navigate(capabilities, link)}>
       <Table.Cell>
         <div className="flex">
-          <BuildState capabilities={capabilities} address={address} build={build} link word="wide" />
+          <BuildState
+            capabilities={capabilities}
+            address={address}
+            build={build}
+            place={build.place}
+            link
+            word="wide"
+          />
         </div>
       </Table.Cell>
       <Table.Cell>
@@ -103,6 +131,7 @@ function BuildItem({
             ]}
           />
           {note != null && note !== "" && <span>{note}</span>}
+          <PlaceOnPhone build={build} />
           <div className="hidden max-w-full flex-wrap items-center gap-x-2 gap-y-1 upto640:flex">
             {project}
             {branch}
@@ -128,21 +157,42 @@ function BuildItem({
   );
 }
 
+/** A build of the queue whose project the person cannot see. */
+function HiddenItem({ build }: { readonly build: Extract<QueuedBuild, { readonly kind: "hidden" }> }) {
+  const text = stateText(build.state, build.place);
+  return (
+    <Table.Row className="align-top text-kumo-subtle">
+      <Table.Cell>
+        <div className="flex items-center gap-1.5 whitespace-nowrap text-kumo-default" title={text}>
+          <StateIcon state={build.state} size={16} />
+          <span className="upto640:sr-only">{text}</span>
+        </div>
+      </Table.Cell>
+      <Table.Cell>
+        <div className="flex flex-col items-start gap-1">
+          <span>A build of a project that you cannot see</span>
+          <PlaceOnPhone build={build} />
+          <div className="hidden upto640:block">
+            <BuildTime build={build} />
+          </div>
+        </div>
+      </Table.Cell>
+      <Table.Cell className="upto640:hidden" />
+      <Table.Cell className="upto640:hidden" />
+      <Table.Cell className="upto640:hidden">
+        <BuildTime build={build} />
+      </Table.Cell>
+    </Table.Row>
+  );
+}
+
 /** The one table of builds. */
-function BuildsTable({
-  capabilities,
-  builds,
-  showProject,
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
-  readonly builds: readonly ListedBuild[];
-  readonly showProject: boolean;
-}) {
+function BuildsTable({ showProject, children }: { readonly showProject: boolean; readonly children: ReactNode }) {
   return (
     <LayerCard>
       <Table layout="fixed">
         <colgroup>
-          <col className="w-[120px] upto640:w-[44px]" />
+          <col className="w-[136px] upto640:w-[44px]" />
           <col />
           {showProject && <col className="w-[160px] upto640:hidden" />}
           <col className="w-[264px] upto640:hidden" />
@@ -157,18 +207,76 @@ function BuildsTable({
             <Table.Head>Started</Table.Head>
           </Table.Row>
         </Table.Header>
-        <Table.Body>
-          {builds.map((build) => (
-            <BuildItem key={build.id} capabilities={capabilities} build={build} showProject={showProject} />
-          ))}
-        </Table.Body>
+        <Table.Body>{children}</Table.Body>
       </Table>
     </LayerCard>
   );
 }
 
-/** A page of the list of the builds of a project, or of all the projects. */
+/** The queue, then the builds that ended, of all the projects. With no build that runs or waits, there is no queue. */
+export function QueueAndBuilds({
+  capabilities,
+  queue,
+  builds,
+}: Pick<BuildsProps, "queue" | "builds"> & {
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
+}) {
+  if (queue.builds.length === 0) return <BuildsPage capabilities={capabilities} builds={builds} address={null} />;
+  // A reload gives the first page of the builds, so the other pages load only the queue again.
+  const only = builds.previousCursor == null ? null : ["queue"];
+  return (
+    <>
+      <ReloadWhileBuilding key={String(only)} only={only} />
+      <section aria-label="Queue" className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <Text variant="heading" as="h2">
+            Queue
+          </Text>
+          <Text variant="secondary" as="span">
+            {queue.inUse} of {plural(queue.places, "place", "places")} in use
+          </Text>
+        </div>
+        <BuildsTable showProject={true}>
+          {queue.builds.map((queued, at) =>
+            queued.kind === "shown" ? (
+              <BuildItem key={queued.build.id} capabilities={capabilities} build={queued.build} showProject={true} />
+            ) : (
+              <HiddenItem key={at} build={queued} />
+            ),
+          )}
+        </BuildsTable>
+      </section>
+      <section aria-label="Builds" className="flex flex-col gap-2">
+        <Text variant="heading" as="h2">
+          Builds
+        </Text>
+        <BuildsPage capabilities={capabilities} builds={builds} address={null} />
+      </section>
+    </>
+  );
+}
+
+/** The list of the builds of a project. */
 export function BuildsList({
+  capabilities,
+  builds,
+  address,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
+  readonly builds: BuildsProps["builds"];
+  readonly address: string;
+}) {
+  return (
+    <>
+      {/* A reload gives the first page. */}
+      {builds.previousCursor == null && builds.items.some(isActive) && <ReloadWhileBuilding />}
+      <BuildsPage capabilities={capabilities} builds={builds} address={address} />
+    </>
+  );
+}
+
+/** A page of the builds of a project, or of all the projects. */
+function BuildsPage({
   capabilities,
   builds,
   address,
@@ -179,13 +287,22 @@ export function BuildsList({
   readonly address: string | null | undefined;
 }) {
   if (builds.items.length === 0) {
-    return <Empty title="No build yet" description="A build starts when an agent pushes to a draft." />;
+    return address == null ? (
+      <Empty
+        title="No build ended yet"
+        description="A build starts when an agent pushes to a draft. It shows here when it ends."
+      />
+    ) : (
+      <Empty title="No build yet" description="A build starts when an agent pushes to a draft." />
+    );
   }
   return (
     <>
-      {/* A reload gives the first page. */}
-      {builds.previousCursor == null && builds.items.some(isActive) && <ReloadWhileBuilding />}
-      <BuildsTable capabilities={capabilities} builds={builds.items} showProject={address == null} />
+      <BuildsTable showProject={address == null}>
+        {builds.items.map((build) => (
+          <BuildItem key={build.id} capabilities={capabilities} build={build} showProject={address == null} />
+        ))}
+      </BuildsTable>
       <PageControls
         page={builds}
         onCursor={(cursor) =>
