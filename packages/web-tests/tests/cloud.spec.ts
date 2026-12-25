@@ -2477,7 +2477,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         expect(refused.refused, refused.text).toBe(true);
         expect(refused.text).toContain(`a build that is not ended (build 3 is ${buildState})`);
       }
-      const retry = { address: "finance", commit: carol, n: 2, redirect: "build" };
+      const retry = { address: "finance", commit: carol };
       const webRefused = await actionAs(session, "/actions/build/retry", "POST", retry);
       expect(webRefused.status).toBe(409);
       expect(await webRefused.text()).toContain("this build cannot run again now: load its page again");

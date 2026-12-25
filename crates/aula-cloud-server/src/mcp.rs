@@ -488,7 +488,10 @@ impl Tools {
         let (server, commit) = (&self.server, at.as_str());
         let builds = server.builds_of(&project.id, commit).await?;
         let Some(shown) = current(&builds).or_else(|| builds.first()) else {
-            return Ok(("not built".to_owned(), None));
+            let first = format!("{}@{commit}/1", project.address);
+            let retry =
+                if project.archived { String::new() } else { format!(": retry the build {first}") };
+            return Ok((format!("not built{retry}"), None));
         };
         let id = shown.name(&project.address);
         let result = server.result(shown)?;
@@ -542,22 +545,22 @@ impl Tools {
         Ok((text, result.and_then(|result| result.end.said())))
     }
 
-    /// Runs a new build of the commit of a build to its end.
+    /// Runs a new build of the commit that the id of a build has to its end.
     async fn retry(&self, person: &Person, input: RetryInput) -> Answer {
         let server = &self.server;
         let refused = |reason: String| Ok(Err(format!("retry refused: {reason}")));
-        let (address, build) = match builds::known(server, input.build.trim()).await? {
-            Ok(known) => known,
-            Err(reason) => return refused(reason),
+        let name = input.build.trim();
+        let Some((address, commit, _)) = builds::parts(name) else {
+            return refused(format!("there is no build {name}"));
         };
         let project = match server.unarchived(address).await? {
             Ok(project) => project,
             Err(closed) => return refused(closed.why(address)),
         };
         let by = Actor::agent(&person.id);
-        let id = match builds::retry(server, &project, &build.commit, by).await? {
+        let id = match builds::retry(server, &project, commit, by).await? {
             Ok(id) => id,
-            Err(reason) => return refused(reason),
+            Err(reason) => return refused(reason.why()),
         };
         let build = builds::ended(server, &id).await?;
         let result = server.result(&build)?;

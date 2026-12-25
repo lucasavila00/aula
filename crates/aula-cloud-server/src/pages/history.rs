@@ -9,6 +9,7 @@ use aula_inertia::{Reply, Request};
 
 use super::WebApp;
 use super::changes::base_of;
+use super::drafts::retryable;
 use super::view::{View, info, missing, path_of, project_href, version_of};
 use crate::projects::Address;
 use crate::records::{current, name_of};
@@ -95,6 +96,8 @@ pub async fn version(
     let changes = app.server.changes(&project, &base, head.as_ref(), commit, href).await?;
     Ok(VersionProps {
         bar: view.bar_in_project(&project, history_href(&project.address)),
+        check: app.server.check(&builds)?,
+        retryable: retryable(&project, &version.commit, &builds),
         version: version_of(version),
         draft_name: app.server.branch_name(&project.id, &version.draft).await?,
         current: videos.transpose()?,

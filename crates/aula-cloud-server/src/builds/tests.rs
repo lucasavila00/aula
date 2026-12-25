@@ -11,7 +11,7 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 
-use aula_git_server::CommitId;
+use aula_git_server::{CommitId, Push};
 use axum::http::{HeaderMap, StatusCode, header};
 use reqwest::redirect::Policy;
 use serde_json::{Value, json};
@@ -20,8 +20,9 @@ use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 use url::Url;
 
-use super::{Pushed, accept, retry};
+use super::{Refused, retry};
 use crate::activity::Actor;
+use crate::answer::Failure;
 use crate::grants::{card_url, frame_url};
 use crate::pages::tests::ana;
 use crate::pages::view::Project;
@@ -178,6 +179,13 @@ impl Install {
 
     /// Commits the files of the repository, pushes them and starts their build: the commit.
     async fn push(&self) -> String {
+        let commit = self.commit().await;
+        self.accept(&commit).await;
+        commit
+    }
+
+    /// Commits the files of the repository, and moves the draft of the project to it: the commit.
+    async fn commit(&self) -> String {
         let (repository, commit) = self.fakes.commit(|_| ());
         let bare = format!("{}.git", self.finance().await.key());
         let bare = self.server.settings.repositories.join(bare);
@@ -187,7 +195,6 @@ impl Install {
             .args([bare.to_str().unwrap(), &refs])
             .status();
         assert!(pushed.unwrap().success());
-        self.accept(&commit).await;
         commit
     }
 
@@ -208,14 +215,30 @@ impl Install {
     }
 
     async fn accept(&self, commit: &str) {
-        let pushed = Pushed {
-            project: self.finance().await,
-            branch: "draft".to_owned(),
-            commit: CommitId::parse(commit).unwrap(),
-            person: ana(),
-            first: true,
+        self.pushed("ana", commit).await.unwrap();
+    }
+
+    /// What the server does after a push of `person` moved the draft to `commit`.
+    async fn pushed(&self, person: &str, commit: &str) -> Result<(), Failure> {
+        let push = Push {
+            repository: self.finance().await.repository().clone(),
+            reference: "refs/heads/draft".to_owned(),
+            old: None,
+            new: CommitId::parse(commit).unwrap(),
+            by: person.to_owned(),
         };
-        accept(&self.server, pushed).await.unwrap();
+        self.server.pushed(&push).await
+    }
+
+    async fn sql(&self, text: &'static str) {
+        sqlx::raw_sql(text).execute(&self.server.database).await.unwrap();
+    }
+
+    /// Each row of the activity of a draft or a build: the person, the platform and the kind.
+    async fn activity(&self) -> Vec<(String, String, String)> {
+        let rows = "SELECT person, platform, action ->> 'kind' FROM activity
+                    WHERE action ->> 'kind' <> 'projectCreated' ORDER BY id";
+        sqlx::query_as(rows).fetch_all(&self.server.database).await.unwrap()
     }
 
     /// The project, also after a change of its main address.
@@ -239,7 +262,8 @@ impl Install {
 
     /// Retries the newest build of a commit of the project.
     async fn retry(&self, commit: &str) -> Result<BuildId, String> {
-        retry(&self.server, &self.row().await, commit, Actor::web(&ana())).await.unwrap()
+        let next = retry(&self.server, &self.row().await, commit, Actor::web(&ana())).await;
+        next.unwrap().map_err(Refused::why)
     }
 
     /// The build `id` when it ended: its state and its error.
@@ -533,7 +557,8 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let error = result.end.errors().unwrap();
     let expected = "the video one has the prebuilt voice phonon/debora, but aula-cloud does not make this voice\n  fix: name only these voices";
     assert!(error.contains(expected), "{error}");
-    assert_eq!(install.retry("0").await.unwrap_err(), "finance@0 has no build");
+    let none = "finance@0 has no build, and only the newest commit of a draft or of main gets one";
+    assert_eq!(install.retry("0").await.unwrap_err(), none);
 
     // The server stops while a build runs. The next start ends it.
     sqlx::query("UPDATE builds SET state = 'running', ended_at = NULL")
@@ -622,7 +647,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let open = crate::card::show(server, &chat, std::slice::from_ref(&link)).await.unwrap();
     let open = open.ok().unwrap();
     let open = &open.data["cards"][0];
-    assert_eq!(open["draft"], json!({ "name": "draft", "state": "open" }));
+    assert_eq!(open["draft"], json!({ "name": "One", "state": "open" }));
     assert_eq!(open["page"], format!("{app}{DRAFT}"));
 
     // The player of an open draft and of a published video has the comment button, not that of a published draft.
@@ -653,11 +678,11 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     // A crash after git moved main: the next start gives main its build.
     let lost = sqlx::query("DELETE FROM builds WHERE branch = 'main'");
     lost.execute(&server.database).await.unwrap();
-    server.take_lost_pushes().await.unwrap();
+    server.follow_lost().await.unwrap();
     assert_eq!(of(&main).await.site, built.site);
 
     // Retry of the web app. Two at the same time start one build, and that one answers when it is ended.
-    let mut again = json!({ "address": "finance", "commit": commit, "n": 1, "redirect": "build" });
+    let mut again = json!({ "address": "finance", "commit": commit });
     let retry = || install.act("build/retry", again.clone());
     let (one, two) = tokio::join!(retry(), retry());
     let (made, refused) = if one.0 == SEE { (one, two) } else { (two, one) };
@@ -666,8 +691,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!((refused.0, &refused.1["props"]["message"]), (StatusCode::CONFLICT, &message));
     // The newest build has a site: it passed.
     assert!(of(&commit).await.site.is_some());
-    again["n"] = json!(7);
-    assert_eq!(install.act("build/retry", again).await.0, StatusCode::NOT_FOUND);
+    again["commit"] = json!("7");
+    assert_eq!(install.act("build/retry", again).await.0, StatusCode::CONFLICT);
 
     // The view of the cards.
     let (_, tools) = install.mcp("tools/list", json!({})).await;
@@ -733,6 +758,120 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     }
 }
 
+/// The database refuses each new build, or takes them again.
+const BROKEN: &str =
+    "CREATE TRIGGER broken BEFORE INSERT ON builds BEGIN SELECT RAISE(ABORT, 'broken'); END";
+const REPAIRED: &str = "DROP TRIGGER broken";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
+    const DRAFT: &str = "/projects/finance/drafts/draft";
+    let install = Install::new(10).await;
+    install.sign_in().await;
+    install
+        .sql("INSERT INTO people (id, subject, email) VALUES ('bruno', 'bruno', 'bruno@acme.com')")
+        .await;
+    let (server, app) = (&install.server, install.server.settings.app.url.clone());
+    let row = |person: &str, platform: &str, kind: &str| {
+        (person.to_owned(), platform.to_owned(), kind.to_owned())
+    };
+    let page = async |path: &str| {
+        let version = support::version();
+        let headers = [
+            ("cookie", "aula-session=ana"),
+            ("x-inertia", "true"),
+            ("x-inertia-version", version.as_str()),
+        ];
+        let (_, _, page) = install.get(&format!("{app}{path}"), &headers).await;
+        serde_json::from_slice::<Value>(&page).unwrap()["props"].take()
+    };
+    let builds = async |commit: &str| {
+        let project = install.finance().await;
+        server.builds_of(&project, commit).await.unwrap().len()
+    };
+    let not_built = |props: &Value| {
+        let check = props.get("check").unwrap_or(&props["commit"]["check"]);
+        assert_eq!((check, &props["retryable"]), (&json!({ "state": "none" }), &json!(true)));
+    };
+
+    // Git has the push of Bruno, and what follows it fails: no row is there.
+    let commit = install.commit().await;
+    install.sql(BROKEN).await;
+    assert!(install.pushed("bruno", &commit).await.is_err());
+    install.sql(REPAIRED).await;
+    let project = install.finance().await;
+    assert!(server.draft_names(&project).await.unwrap().is_empty());
+    assert_eq!((builds(&commit).await, install.activity().await), (0, vec![]));
+    let of_commit = format!("/projects/finance/commit/{commit}");
+    not_built(&page(DRAFT).await);
+    not_built(&page(&of_commit).await);
+    let (_, listed) = install.tool("list", json!({})).await;
+    let first = format!("not built: retry the build finance@{commit}/1");
+    assert!(listed.to_string().contains(&first), "{listed}");
+
+    // The push, the start and two clicks of Ana at the same time make one build. It is of who made it.
+    let again = json!({ "address": "finance", "commit": commit, "back": DRAFT });
+    let click = || install.act("build/retry", again.clone());
+    let (one, two) = tokio::join!(click(), click());
+    let mut statuses = [one.0, two.0];
+    statuses.sort();
+    assert_eq!(statuses, [StatusCode::SEE_OTHER, StatusCode::CONFLICT]);
+    let shown = if one.0 == StatusCode::SEE_OTHER { one.1 } else { two.1 };
+    assert_eq!(shown, json!(DRAFT));
+    install.pushed("bruno", &commit).await.unwrap();
+    server.follow_lost().await.unwrap();
+    assert_eq!(builds(&commit).await, 1);
+    let mut activity = vec![row("ana", "web", "buildRetried")];
+    assert_eq!(install.activity().await, activity);
+    let by = "SELECT pushed_by FROM builds";
+    let by: String = sqlx::query_scalar(by).fetch_one(&server.database).await.unwrap();
+    assert_eq!(by, "ana");
+    let draft = page(DRAFT).await;
+    assert_eq!((&draft["name"], &draft["check"]["state"]), (&json!("One"), &json!("passed")));
+
+    // The same for a publish. The tool retry makes the build of main.
+    let publish =
+        json!({ "address": "finance", "branch": "draft", "commit": commit, "base": "none" });
+    install.sql(BROKEN).await;
+    let failed = install.act("draft/publish", publish).await;
+    assert_eq!(failed.0, StatusCode::INTERNAL_SERVER_ERROR);
+    install.sql(REPAIRED).await;
+    let main = install.project().await.refs.main().unwrap().to_string();
+    assert_eq!((builds(&main).await, install.activity().await), (0, activity.clone()));
+    assert!(server.links_of(&project).await.unwrap().is_empty());
+    not_built(&page("/projects/finance/history/1").await);
+    let retry = json!({ "build": format!("finance@{main}/1") });
+    // The build of the draft is not there: its Retry comes first.
+    install.sql("UPDATE builds SET state = 'stopped'").await;
+    let (_, refused) = install.tool("retry", retry.clone()).await;
+    let first = "retry the build of the draft first";
+    assert!(refused["isError"] == true && refused.to_string().contains(first), "{refused}");
+    let web = install.act("build/retry", json!({ "address": "finance", "commit": main })).await;
+    let why = web.1["props"]["message"].as_str().unwrap();
+    assert!(web.0 == StatusCode::CONFLICT && why.ends_with(first), "{why}");
+    server.follow_lost().await.unwrap();
+    assert_eq!(builds(&main).await, 0);
+    install.sql("UPDATE builds SET state = 'passed'").await;
+    let (_, retried) = install.tool("retry", retry).await;
+    assert_ne!(retried["isError"], true, "{retried}");
+    server.follow_lost().await.unwrap();
+    assert_eq!(builds(&main).await, 1);
+    activity.push(row("ana", "mcp", "buildRetried"));
+    assert_eq!(install.activity().await, activity);
+    assert!(server.links_of(&project).await.unwrap()["one"].starts_with("/v/"));
+    assert_eq!(page("/projects/finance/history/1").await["check"]["state"], "passed");
+
+    // With no click, the start makes the two builds. The persons are those of git.
+    install.sql("DELETE FROM builds; DELETE FROM drafts; DELETE FROM activity").await;
+    server.follow_lost().await.unwrap();
+    let id = install.build(&commit, 1).await;
+    assert_eq!(install.ended(&id).await.0, "Passed");
+    server.follow_lost().await.unwrap();
+    assert_eq!((builds(&commit).await, builds(&main).await), (1, 1));
+    let made = [row("ana", "mcp", "draftCreated"), row("ana", "web", "draftPublished")];
+    assert_eq!(install.activity().await, made);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn new_names_are_a_reset_and_the_old_names_need_only_retry() {
     let mut install = Install::new(10).await;
@@ -768,7 +907,7 @@ async fn new_names_are_a_reset_and_the_old_names_need_only_retry() {
     assert_eq!(page("/r/finance/one/").await.0, StatusCode::NOT_FOUND);
 
     // Retry of the published version: the video plays again.
-    let again = json!({ "address": "finance", "commit": main, "n": 1, "redirect": "build" });
+    let again = json!({ "address": "finance", "commit": main });
     assert_eq!(install.act("build/retry", again).await.0, StatusCode::SEE_OTHER);
     assert_eq!(install.ended(&install.build(&main, 2).await).await.0, "Passed");
     assert_eq!(page("/r/finance/one/").await.0, StatusCode::OK);
