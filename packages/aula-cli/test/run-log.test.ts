@@ -73,12 +73,12 @@ test("a long part of a command prints a line only after 5 seconds with no other 
   using server = runLog(write, write, "server", () => now);
   server.log.progress?.("checking 1/1 a");
   now = 4000;
-  server.log.working?.("a: drew chapter 1/9");
+  server.log.working?.("a: drew 1/9 chapters");
   now = 5000;
-  server.log.working?.("a: drew chapter 2/9");
+  server.log.working?.("a: drew 2/9 chapters");
   now = 6000;
-  server.log.working?.("a: drew chapter 3/9");
-  expect(lines).toEqual(["checking 1/1 a\n", "a: drew chapter 2/9\n"]);
+  server.log.working?.("a: drew 3/9 chapters");
+  expect(lines).toEqual(["checking 1/1 a\n", "a: drew 2/9 chapters\n"]);
   using terminal = runLog(write, write, "terminal", () => now);
   expect(terminal.log.working).toBeNull();
 });

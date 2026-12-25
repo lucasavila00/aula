@@ -194,7 +194,7 @@ function clockRuns(
           }
         : {}),
     });
-    working?.(`drew chapter ${String(at + 1)}/${String(drawn.length)}`);
+    working?.(`drew ${String(at + 1)}/${String(drawn.length)} chapters`);
   }
   return { runs, unclear, unspoken };
 }

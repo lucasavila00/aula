@@ -255,12 +255,12 @@ export async function checkTimed<T>(
   if (!loaded.some((f) => [...f.read, ...f.rules].some(isError))) {
     // The narrator never gets a text with an error of the read (a paragraph that is too long).
     timing = settled(time(cues));
-    for (const index of targets) {
+    for (const [at, index] of targets.entries()) {
       // The check runs the timeline again, on the text of the read: its diagnostics take the
       // place of the read's.
       const run = checkChapter(project, index, { host, text: reads.get(index)?.value });
       passes.set(index, { ...(passes.get(index) ?? NO_FINDINGS), order: run.diagnostics });
-      working?.(`ran chapter ${String(index)}/${String(project.chapters.length)}`);
+      working?.(`ran ${String(at + 1)}/${String(targets.length)} chapters`);
     }
   }
   // The lexicon, the title and the fonts are the project's: their problems are in each check, once.
