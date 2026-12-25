@@ -242,7 +242,7 @@ export async function mix(
   out: string,
 ): Promise<void> {
   const { tts } = await getEngineMemoized(capabilities);
-  const resolved = await resolveRepositoryProjects(capabilities, folder);
+  const resolved = await resolveRepositoryProjects(capabilities, "mix", folder);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const stored: SpeechOf = (voice, language) => async (sentence) => {
     const file = path.join(speech, tts.speechHash(voice, language, sentence));

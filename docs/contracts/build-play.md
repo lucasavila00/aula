@@ -143,7 +143,7 @@ aula mix <speech> <out>
 | `<speech>` | A folder with [the speech](#the-narration-step) of each sentence of the site by each prebuilt voice of its video: `<speech>/<hash>` |
 | `<out>` | The folder where the command writes the files below |
 
-The command runs the code of the videos, so it needs the same sandbox as `aula build`. It makes no speech: a speech that is not there stops it.
+The command runs the code of the videos, so it needs the same sandbox as `aula build`. It makes no speech: a speech that is not there stops it. It does not check the types again: run it only on a repository that `aula build` accepted.
 
 | File | What it is |
 | --- | --- |

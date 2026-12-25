@@ -13,53 +13,98 @@ use crate::answer::Failure;
 use crate::projects::ProjectId;
 use crate::records::{BuildId, current};
 use crate::server::Server;
-use crate::stored::{End, Said};
+use crate::stored::Said;
+
+/// What a draft changes: the published version, and the base of the draft. They are often the same version, and the
+/// server then reads it one time.
+pub struct Before {
+    published: Option<Said>,
+    /// What the base says, when it is not the published version.
+    older: Option<Option<Said>>,
+}
+
+impl Before {
+    pub fn published(&self) -> Option<&Said> {
+        self.published.as_ref()
+    }
+
+    pub fn base(&self) -> Option<&Said> {
+        self.older.as_ref().unwrap_or(&self.published).as_ref()
+    }
+}
 
 impl Server {
-    /// What the build of `commit` changes from `base`. `None` when the build of one of the two did
-    /// not pass. `version` is the version that `commit` is, on a page of a version: its changes are
-    /// those of the commit of the draft that it published. `href` gives the page of the diff of a video.
+    /// What the videos of `head` change from `base`. `None` when the build of one of the two did not pass. The
+    /// links are of `commit`. On a page of a version, `commit` is the version, and `head` is of the commit of the
+    /// draft that it published. `href` gives the page of the diff of a video.
     pub async fn changes(
         &self,
         project: &Project,
         base: &Base,
+        head: Option<&Said>,
         commit: &str,
-        version: Option<&Version>,
         href: impl Fn(&str) -> Option<String>,
     ) -> Result<Option<Changes>, Failure> {
-        let shown = version.map_or(commit, |version| version.source.as_str());
-        let Some(head) = self.said(&project.id, shown).await? else { return Ok(None) };
-        let base = commit_of(base);
-        let before = match base {
+        if head.is_none() {
+            return Ok(None);
+        }
+        let before = match commit_of(base) {
+            Some(base) => self.said(&project.id, base).await?,
             None => None,
-            Some(base) => match self.said(&project.id, base).await? {
-                None => return Ok(None),
-                before => before,
-            },
         };
+        Ok(self.changes_from(project, (base, before.as_ref()), head, commit, href))
+    }
+
+    /// `changes`, for a page that read already what the base says.
+    pub fn changes_from(
+        &self,
+        project: &Project,
+        (base, before): (&Base, Option<&Said>),
+        head: Option<&Said>,
+        commit: &str,
+        href: impl Fn(&str) -> Option<String>,
+    ) -> Option<Changes> {
+        let head = head?;
+        let base = commit_of(base);
+        if base.is_some() && before.is_none() {
+            return None;
+        }
         let SnapshotDiff { aula, videos } =
-            diff_snapshots(before.as_ref().map(|before| &before.snapshot), &head.snapshot);
+            diff_snapshots(before.map(|before| &before.snapshot), &head.snapshot);
         let videos = videos.into_iter().map(|video| {
             let commit = if video.state == ChangeState::Removed { base } else { Some(commit) };
             let link = self.video_link(&project.address, commit, &video.id);
             let href = href(&video.id);
-            video_change(video, before.as_ref(), &head, link, href)
+            video_change(video, before, head, link, href)
         });
         let videos: Vec<_> = videos.collect();
         let changed = videos.iter().flat_map(|video| &video.chapters);
         let changed = changed.filter(|chapter| chapter.state != ChangeState::Same).count();
         let many = aula.is_some() || changed > 10;
-        Ok(Some(Changes { many, line: changes_line(many, &videos), videos }))
+        Some(Changes { many, line: changes_line(many, &videos), videos })
+    }
+
+    /// What the published version of a project and the base `base` of a draft say. `published` is that of the
+    /// published version.
+    pub async fn before(
+        &self,
+        project: &Project,
+        base: &Base,
+        published: Option<Said>,
+    ) -> Result<Before, Failure> {
+        let main = project.refs.main().map(CommitId::as_str);
+        let older = match commit_of(base) {
+            Some(base) if Some(base) == main => None,
+            Some(base) => Some(self.said(&project.id, base).await?),
+            None => Some(None),
+        };
+        Ok(Before { published, older })
     }
 
     /// What the videos of the current build of a commit say.
     pub async fn said(&self, project: &ProjectId, commit: &str) -> Result<Option<Said>, Failure> {
         let builds = self.builds_of(project, commit).await?;
-        let Some(build) = current(&builds) else { return Ok(None) };
-        Ok(match self.result(build)?.map(|result| result.end) {
-            Some(End::Passed { said, .. }) => Some(said),
-            _ => None,
-        })
+        Ok(self.said_of(current(&builds))?)
     }
 
     /// What the videos of the site `site` say.
@@ -72,10 +117,7 @@ impl Server {
         .fetch_optional(&self.database)
         .await?;
         let result = build.map(|build| self.files.result(&build)).transpose()?.flatten();
-        Ok(match result.map(|result| result.end) {
-            Some(End::Passed { said, .. }) => Some(said),
-            _ => None,
-        })
+        Ok(result.and_then(|result| result.end.said()))
     }
 }
 

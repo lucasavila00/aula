@@ -42,7 +42,7 @@ use crate::projects::{Address, Closed, Unarchived};
 use crate::records::{Build, clean_name, current, name_of};
 use crate::server::Server;
 use crate::sign_in::Person;
-use crate::stored::{BuildResult, End, StepTime};
+use crate::stored::{BuildResult, End, Said, StepTime};
 use crate::threads::Write;
 use crate::{builds, card};
 
@@ -446,7 +446,7 @@ impl Tools {
             let mut ended = 0;
             for (branch, commit) in project.refs.branches() {
                 if branch == "main" {
-                    let state = self.commit(&project, &versions, commit, false).await?;
+                    let (state, _) = self.commit(&project, &versions, commit, false).await?;
                     lines.push(format!("  main @{commit}: {state}"));
                     continue;
                 }
@@ -454,9 +454,10 @@ impl Tools {
                     ended += 1;
                     continue;
                 }
-                let state = self.commit(&project, &versions, commit, true).await?;
+                let (state, said) = self.commit(&project, &versions, commit, true).await?;
                 lines.push(format!("  {} ({branch}) @{commit}: {state}", name_of(&drafts, branch)));
-                lines.extend(self.comments_of_draft(&project, branch, commit).await?);
+                lines
+                    .extend(self.comments_of_draft(&project, branch, commit, said.as_ref()).await?);
                 let open = server.open_threads(&project.id, branch).await?;
                 if open > 0 {
                     let stop = if open == 1 { "stops" } else { "stop" };
@@ -476,32 +477,32 @@ impl Tools {
     }
 
     /// What `list` says of a commit: the links of its current build, or else the state of its newest
-    /// build, then a line for each other build.
+    /// build, then a line for each other build. With it, what the videos of its current build say.
     async fn commit(
         &self,
         project: &Project,
         versions: &[Version],
         at: &CommitId,
         draft: bool,
-    ) -> Result<String, Failure> {
+    ) -> Result<(String, Option<Said>), Failure> {
         let (server, commit) = (&self.server, at.as_str());
         let builds = server.builds_of(&project.id, commit).await?;
         let Some(shown) = current(&builds).or_else(|| builds.first()) else {
-            return Ok("not built".to_owned());
+            return Ok(("not built".to_owned(), None));
         };
         let id = shown.name(&project.address);
         let result = server.result(shown)?;
         let steps = result.as_ref().map(|result| step_line(&result.steps)).unwrap_or_default();
         let mut text = if shown.is_active() {
             building(shown)
-        } else if let Some(BuildResult { end: End::Passed { videos, .. }, .. }) = &result {
+        } else if let Some(BuildResult { end: End::Passed { videos, said, .. }, .. }) = &result {
             let of = draft.then_some(commit);
             let links = videos.iter().map(|video| server.video_link(&project.address, of, video));
             let mut text = format!("{} ({id})", links.collect::<Vec<_>>().join(" "));
             let base = base_of(project, versions, at)?;
             if draft
                 && let Some(changes) =
-                    server.changes(project, &base, commit, None, |_| None).await?
+                    server.changes(project, &base, Some(said), commit, |_| None).await?
             {
                 let changed = |state| state != ChangeState::Same;
                 let videos = changes.videos.iter().filter(|video| changed(video.state)).count();
@@ -538,7 +539,7 @@ impl Tools {
                 other.name(&project.address)
             )?;
         }
-        Ok(text)
+        Ok((text, result.and_then(|result| result.end.said())))
     }
 
     /// Runs a new build of the commit of a build to its end.
@@ -659,7 +660,8 @@ impl Tools {
         let head = project.refs.branch(branch).ok_or("the draft has no commit")?;
         let count = plural(comments.len(), "comment", "comments");
         let mut lines = vec![format!("The draft {branch} fixes {count}.")];
-        lines.extend(self.comments_of_draft(&project, branch, head).await?);
+        let said = self.server.said(&project.id, head.as_str()).await?;
+        lines.extend(self.comments_of_draft(&project, branch, head, said.as_ref()).await?);
         Ok(Ok(lines.join("\n")))
     }
 
@@ -752,7 +754,7 @@ impl Tools {
         };
         let (chapter, number, by) = (said.chapter, said.number, Actor::agent(&person.id));
         let comment = NewComment { commit, video, chapter, number, text, by };
-        let id = self.server.write_comment(&project, comment).await?;
+        let id = self.server.write_comment(&project, published.as_ref(), comment).await?;
         let id = id.ok_or("the published version changed")?;
         Ok(Ok(format!("Wrote the comment {id}. With the voice {voice}, the sentence is at {said}")))
     }
@@ -802,12 +804,13 @@ impl Tools {
         project: &Project,
         branch: &str,
         head: &CommitId,
+        said: Option<&Said>,
     ) -> Result<Vec<String>, Failure> {
         let line = |Comment { id, person, text, .. }: &Comment| format!("{id} {person}: {text:?}");
         let fixes = self.server.fixes(&project.id, branch).await?;
         let mut lines: Vec<_> =
             fixes.iter().map(|comment| format!("    fixes {}", line(comment))).collect();
-        for comment in self.server.removed_comments(project, branch, head).await? {
+        for comment in self.server.removed_comments(project, branch, head, said).await? {
             lines.push(format!(
                 "    warning: this draft removes a sentence that has an open comment\n      {}\n      the sentence was: {:?}",
                 line(&comment),

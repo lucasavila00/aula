@@ -18,7 +18,7 @@ use uuid::Uuid;
 
 use crate::activity::{Action, Actor, OnVideo, platform, record};
 use crate::answer::Failure;
-use crate::pages::changes::{base_of, commit_of};
+use crate::pages::changes::Before;
 use crate::pages::view::{Project, video_at};
 use crate::people::PersonId;
 use crate::projects::{ProjectId, Unarchived};
@@ -45,6 +45,11 @@ impl Row {
         let video = snapshot.videos.iter().find(|video| video.id == self.video)?;
         let number = usize::try_from(self.number).unwrap_or_default();
         Some((video, find_paragraph(video, &self.chapter, number, &self.sentence)?))
+    }
+
+    /// Its sentence is in `published` and not in `draft`.
+    fn lost(&self, published: &Said, draft: &Said) -> bool {
+        self.find(&published.snapshot).is_some() && self.find(&draft.snapshot).is_none()
     }
 }
 
@@ -78,6 +83,16 @@ pub struct NewComment<'a> {
     pub number: usize,
     pub text: &'a str,
     pub by: Actor<'a>,
+}
+
+/// A commit of a draft, and what a page read already about it.
+pub struct DraftSaid<'a> {
+    pub branch: &'a str,
+    pub commit: &'a CommitId,
+    pub versions: &'a [Version],
+    /// What the commit says. None without a build that passed.
+    pub said: Option<&'a Said>,
+    pub before: &'a Before,
 }
 
 /// How an agent names a sentence of a video.
@@ -266,18 +281,14 @@ impl Server {
         Ok(comments)
     }
 
-    /// The open comments whose video is not in the published version, the oldest first.
+    /// The open comments whose video is not in `published`, the oldest first.
     pub async fn comments_of_deleted_videos(
         &self,
-        project: &Project,
-    ) -> Result<Vec<Comment>, Failure> {
-        let mut rows = self.open_rows(&project.id).await?;
-        let Some(main) = project.refs.main().filter(|_| !rows.is_empty()) else {
-            return Ok(Vec::new());
-        };
-        let Some(said) = self.said(&project.id, main.as_str()).await? else {
-            return Ok(Vec::new());
-        };
+        project: &ProjectId,
+        published: Option<&Said>,
+    ) -> Result<Vec<Comment>> {
+        let Some(said) = published else { return Ok(Vec::new()) };
+        let mut rows = self.open_rows(project).await?;
         rows.retain(|row| said.snapshot.videos.iter().all(|video| video.id != row.video));
         Ok(rows.into_iter().map(Comment::from).collect())
     }
@@ -311,53 +322,52 @@ impl Server {
     }
 
     /// The open comments that the draft `branch` does not fix, and whose sentence is in the published
-    /// version and not in `head`, its newest commit. None when one of the two has no build that passed.
+    /// version and not in `said`, of `head`, its newest commit. None when one of the two has no build that passed.
     pub async fn removed_comments(
         &self,
         project: &Project,
         branch: &str,
         head: &CommitId,
+        said: Option<&Said>,
     ) -> Result<Vec<Comment>, Failure> {
-        let rows = self.removed_rows(project, branch, head).await?;
+        let Some(draft) = said else { return Ok(Vec::new()) };
+        let mut rows = self.other_rows(project, branch, head).await?;
+        let Some(main) = project.refs.main().filter(|_| !rows.is_empty()) else {
+            return Ok(Vec::new());
+        };
+        let published = self.said(&project.id, main.as_str()).await?;
+        let Some(published) = published else { return Ok(Vec::new()) };
+        rows.retain(|row| row.lost(&published, draft));
         Ok(rows.into_iter().map(Comment::from).collect())
     }
 
-    async fn removed_rows(
+    /// The open comments that the draft `branch` does not fix. None when the draft is published.
+    async fn other_rows(
         &self,
         project: &Project,
         branch: &str,
         head: &CommitId,
     ) -> Result<Vec<Row>, Failure> {
-        let mut rows = self.open_rows(&project.id).await?;
-        let fixes = self.fixes(&project.id, branch).await?;
-        rows.retain(|row| fixes.iter().all(|fixed| fixed.id != row.id));
-        let Some(main) = project.refs.main().filter(|_| !rows.is_empty()) else {
-            return Ok(Vec::new());
-        };
         if project.refs.state(branch, head) == DraftState::Published {
             return Ok(Vec::new());
         }
-        let published = self.said(&project.id, main.as_str()).await?;
-        let draft = self.said(&project.id, head.as_str()).await?;
-        let Some((published, draft)) = published.zip(draft) else { return Ok(Vec::new()) };
-        let has = |said: &Said, row: &Row| row.find(&said.snapshot).is_some();
-        rows.retain(|row| has(&published, row) && !has(&draft, row));
+        let mut rows = self.open_rows(&project.id).await?;
+        let fixes = self.fixes(&project.id, branch).await?;
+        rows.retain(|row| fixes.iter().all(|fixed| fixed.id != row.id));
         Ok(rows)
     }
 
-    /// The comments on the published videos, for the pages of the draft `branch`: those that its publish closes or
+    /// The comments on the published videos, for the pages of the draft `of`: those that its publish closes or
     /// closed, then other open ones. The page of the draft has the ones whose sentence the draft does not have. The
     /// page of its video `video` has all of that video. Each part is in the order of the videos and of their
-    /// sentences. `commit` is the
-    /// commit of the draft that the page shows.
+    /// sentences.
     pub async fn draft_comments(
         &self,
         project: &Project,
-        branch: &str,
-        commit: &CommitId,
-        versions: &[Version],
+        of: &DraftSaid<'_>,
         video: Option<&str>,
     ) -> Result<Vec<DraftComment>, Failure> {
+        let &DraftSaid { branch, commit, versions, said, before } = of;
         let version = versions.iter().find(|version| version.draft == branch);
         let version = version.map(|version| version.commit.as_str());
         // A comment that a person or another draft closed is not about this draft any more.
@@ -371,7 +381,14 @@ impl Server {
         );
         let mut fixed = fixed.fetch_all(&self.database).await?;
         let others = match video {
-            None => self.removed_rows(project, branch, commit).await?,
+            None => {
+                let mut rows = self.other_rows(project, branch, commit).await?;
+                let both = before.published().zip(said);
+                rows.retain(|row| {
+                    both.is_some_and(|(published, draft)| row.lost(published, draft))
+                });
+                rows
+            }
             Some(video) => {
                 fixed.retain(|row| row.video == video);
                 let mut open = self.open_rows(&project.id).await?;
@@ -379,20 +396,12 @@ impl Server {
                 open
             }
         };
-        let snapshot = async |commit: Option<&str>| match commit {
-            Some(commit) => Ok(self.said(&project.id, commit).await?.map(|said| said.snapshot)),
-            None => Ok::<_, Failure>(None),
-        };
-        let draft = snapshot(Some(commit.as_str())).await?;
-        let base = base_of(project, versions, commit)?;
-        let base = snapshot(commit_of(&base)).await?;
+        let draft = said.map(|said| &said.snapshot);
+        let base = before.base().map(|said| &said.snapshot);
         // What the publish replaces. After it, `main` is a version of the draft or a later one.
-        let replaced = match version {
-            Some(_) => None,
-            None => snapshot(project.refs.main().map(CommitId::as_str)).await?,
-        };
+        let replaced = before.published().filter(|_| version.is_none()).map(|said| &said.snapshot);
         let says = |row: &Row| {
-            let said = draft.as_ref()?;
+            let said = draft?;
             let at = |video: &SnapshotVideo, place: Place| {
                 let page = self.video_link(&project.address, Some(commit.as_str()), &video.id);
                 let chapter = video.chapters[place.chapter].id.clone();
@@ -402,20 +411,19 @@ impl Server {
                 let (link, chapter, number) = at(video, place);
                 return Some(DraftSays::Same { chapter, number, link });
             }
-            let before = base.as_ref().and_then(|base| row.find(base));
+            let before = base.and_then(|base| row.find(base));
             let video = said.videos.iter().find(|video| video.id == row.video);
             let instead = before.zip(video).and_then(|((before, place), video)| {
                 let (place, text) = paragraph_instead(before, place, video)?;
                 let (link, chapter, number) = at(video, place);
                 Some(DraftSays::Changed { text, chapter, number, link })
             });
-            let had =
-                before.is_some() || replaced.as_ref().is_some_and(|main| row.find(main).is_some());
+            let had = before.is_some() || replaced.is_some_and(|main| row.find(main).is_some());
             instead.or_else(|| had.then_some(DraftSays::Gone))
         };
         // A video that the draft removes is only in the base.
         let videos: Vec<_> =
-            [&draft, &base].into_iter().flatten().flat_map(|one| &one.videos).collect();
+            [draft, base].into_iter().flatten().flat_map(|one| &one.videos).collect();
         let part = |rows: Vec<Row>, closes: bool| {
             let mut part: Vec<_> = rows
                 .into_iter()
@@ -423,7 +431,7 @@ impl Server {
                     let at = videos.iter().position(|video| video.id == row.video);
                     let title = at.map_or(&row.video, |at| &videos[at].title).clone();
                     let says = says(&row);
-                    let place = draft.as_ref().and_then(|draft| row.find(draft));
+                    let place = draft.and_then(|draft| row.find(draft));
                     let place = place.map(|(_, Place { chapter, number, .. })| (chapter, number));
                     let order = (at.unwrap_or(usize::MAX), place);
                     (order, DraftComment { title, closes, says, comment: row.into() })
@@ -435,19 +443,19 @@ impl Server {
         Ok(part(fixed, true).chain(part(others, false)).collect())
     }
 
-    /// Writes a comment on a sentence of the build of a commit, and gives its id. `None` when the commit has
-    /// no such sentence.
+    /// Writes a comment on a sentence of `said`, of the build of a commit, and gives its id. `None` when the
+    /// commit has no such sentence.
     pub async fn write_comment(
         &self,
         project: &Unarchived<Project>,
+        said: Option<&Said>,
         comment: NewComment<'_>,
     ) -> Result<Option<String>, Failure> {
         let NewComment { commit, video, chapter, number, text, by } = comment;
         let commit = commit.as_str();
-        let said = self.said(&project.id, commit).await?;
         let found = said.and_then(|said| {
-            let video = said.snapshot.videos.into_iter().find(|one| one.id == video)?;
-            Some((paragraph_at(&video, chapter, number)?, video.title))
+            let video = said.snapshot.videos.iter().find(|one| one.id == video)?;
+            Some((paragraph_at(video, chapter, number)?, video.title.clone()))
         });
         let Some((sentence, video_title)) = found else { return Ok(None) };
         let platform = by.column();

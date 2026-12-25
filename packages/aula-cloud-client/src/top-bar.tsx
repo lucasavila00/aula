@@ -1,17 +1,20 @@
-// The top bar of the aula-cloud web app: at the left aula's mark (the list of the projects) and one
-// link to the level above the page, at the right the avatar. On the page of a video of a draft it
-// also has the state of the draft and the way to it. It draws only the data that it gets.
+// The top bar of the aula-cloud web app, one line on each page. At the left it has aula's mark (the list of the projects)
+// and the way up; at the right, the avatar. It draws only the data that it gets.
 //
-// The link has the type of the level and its name. Below 640 px the type is above the name, and
-// the state and the button of an open draft have their own line. The avatar opens the profile menu:
-// who is signed in, the Appearance (automatic, light or dark), the Code mode switch,
-// for an admin the Show archived projects switch, About (about-dialog.tsx) and sign out.
+// The way up of most pages is one link: the type of the level above and its name. The page of a video in a playlist has
+// two levels, the project and the playlist, with the place of the video. It also has the next video, and the state of the
+// draft with the way to it.
+//
+// When the line is short of space, the project goes away first, then the text of the state (its dot stays), and then the
+// name of the playlist is cut. The buttons always stay. The avatar opens the profile menu: who is signed in, the Appearance
+// (automatic, light or dark), the Code mode switch, for an admin the Show archived projects switch, About
+// (about-dialog.tsx) and sign out.
 
 import { DropdownMenu, LinkButton, Switch } from "@cloudflare/kumo";
 import type { Capabilities } from "@beff/diy";
 import { type MouseEvent, type ReactNode, useState, useSyncExternalStore } from "react";
 
-import type { TopBarData, TopBarDraft, TopBarUp } from "./generated/contract.ts";
+import type { NextVideo, TopBarData, TopBarDraft, TopBarUp, VideoPlaylist } from "./generated/contract.ts";
 import type { AppearanceChoice } from "./appearance.ts";
 import type { AppearanceCapability } from "./capabilities.ts";
 import { AboutDialog } from "./about-dialog.tsx";
@@ -31,12 +34,19 @@ export interface TopBarProps {
   readonly onCopy: (text: string) => Promise<void>;
   /** When true, the bar fills the window. The side padding is the margin of the player. */
   readonly full?: boolean | null | undefined;
+  /** The playlist of the video of the page. */
+  readonly playlist?: VideoPlaylist | null | undefined;
+  /** The video after the one of the page. */
+  readonly next?: NextVideo | null | undefined;
   /** What the page adds before the avatar. */
   readonly children?: ReactNode | null | undefined;
 }
 
 const FOCUS =
   "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-kumo-brand";
+
+/** The size of a button of the bar. */
+const BUTTON = "h-8 flex-none px-3 text-[14px]";
 
 /** Follows a link in the app, unless a modifier key asks the browser for a new tab or window. */
 function follow(event: MouseEvent, href: string, onNavigate: TopBarProps["onNavigate"]): void {
@@ -82,21 +92,99 @@ function Up({
   );
 }
 
-/** What the bar of a video of an open draft has: its state, and the button that opens the draft. */
-function OpenDraft({ draft, onNavigate }: { readonly draft: TopBarDraft } & Pick<TopBarProps, "onNavigate">) {
+/** A link in the way up of a video: `kind` is for a screen reader. A long name is cut. */
+const LEVEL =
+  "min-w-0 truncate rounded-md px-1.5 leading-9 text-kumo-default no-underline hover:bg-kumo-tint focus-visible:-outline-offset-2";
+
+/** The way up of a video in a playlist: the arrow, which goes to the playlist, then the project, and the playlist with the
+ * place of the video. A page for anyone has no project. */
+function VideoUp({
+  up,
+  draft,
+  archived,
+  playlist: { title, href, position, count },
+  onNavigate,
+}: Pick<TopBarData, "up" | "draft" | "archived"> & { readonly playlist: VideoPlaylist } & Pick<
+    TopBarProps,
+    "onNavigate"
+  >) {
+  // The state of a draft needs space: the project goes away before it.
+  const wide = draft == null ? "hidden md:block" : "hidden lg:block";
   return (
     <>
-      <DraftBadge state={draft.state}>{DRAFT_STATE[draft.state].ofDraft}</DraftBadge>
-      <LinkButton
-        variant="primary"
-        size="sm"
-        className="h-8 px-3 text-[14px]"
-        href={draft.href}
-        onClick={(event) => follow(event, draft.href, onNavigate)}
+      <a
+        href={href}
+        aria-label={`Up to the playlist ${title}`}
+        onClick={(event) => follow(event, href, onNavigate)}
+        className="flex h-9 w-7 flex-none items-center justify-center rounded-md text-kumo-default hover:bg-kumo-tint focus-visible:-outline-offset-2"
       >
-        Review and publish
-      </LinkButton>
+        <Icon name="caret-left" className="size-4" />
+      </a>
+      {up != null && (
+        <a
+          href={up.href}
+          onClick={(event) => follow(event, up.href, onNavigate)}
+          className={`${wide} shrink-[4] ${LEVEL}`}
+        >
+          <span className="sr-only">Project </span>
+          {up.project}
+        </a>
+      )}
+      {/* The mark of the project stays when its name has no space. */}
+      {archived && (
+        <span className="mx-1 inline-flex flex-none">
+          <ArchivedBadge />
+        </span>
+      )}
+      {up != null && (
+        <span aria-hidden className={`${wide} flex-none text-kumo-subtle`}>
+          /
+        </span>
+      )}
+      <a href={href} onClick={(event) => follow(event, href, onNavigate)} className={`${LEVEL} font-semibold`}>
+        <span className="sr-only">Playlist </span>
+        {title}
+      </a>
+      {count > 1 && <span className="flex-none text-kumo-subtle">{`· ${String(position)} of ${String(count)}`}</span>}
     </>
+  );
+}
+
+/** What the bar has for a draft: its state, which is only a dot when the line is short, and the way to its page. That of an
+ * open draft is a button, but nobody publishes a draft of an archived project. */
+function Draft({
+  draft,
+  archived,
+  onNavigate,
+}: { readonly draft: TopBarDraft; readonly archived: boolean } & Pick<TopBarProps, "onNavigate">) {
+  const text = DRAFT_STATE[draft.state].ofDraft;
+  const toDraft = {
+    href: draft.href,
+    onClick: (event: MouseEvent) => follow(event, draft.href, onNavigate),
+  };
+  const state = (
+    <span title={text} className="flex max-md:*:border-0 max-md:*:bg-transparent max-md:*:px-1 max-md:*:ring-0">
+      <DraftBadge state={draft.state}>
+        <span className="max-md:sr-only">{text}</span>
+      </DraftBadge>
+    </span>
+  );
+  if (draft.state !== "open" || archived) {
+    return (
+      <a {...toDraft} className="flex h-9 flex-none items-center rounded-md px-1.5 hover:bg-kumo-tint">
+        {state}
+      </a>
+    );
+  }
+  return (
+    <div className="flex flex-none items-center gap-2">
+      {state}
+      <LinkButton {...toDraft} variant="primary" size="sm" className={BUTTON}>
+        <span>
+          Review<span className="upto640:sr-only"> and publish</span>
+        </span>
+      </LinkButton>
+    </div>
   );
 }
 
@@ -214,11 +302,11 @@ export function TopBar({
   onShowArchivedChange,
   onCopy,
   full,
+  playlist,
+  next,
   children,
 }: TopBarProps & { readonly capabilities: Capabilities<AppearanceCapability> }): ReactNode {
   const { up, draft, archived } = data;
-  // Nobody publishes a draft of an archived project: the bar has only its state.
-  const review = draft?.state === "open" && !archived;
   const [aboutOpen, setAboutOpen] = useState(false);
   // From 1100 px the player starts 12 px from the left, and the bar has the same space at the two sides.
   const [inner, mark] =
@@ -240,28 +328,33 @@ export function TopBar({
             {/* The ink of the mark is below the centre of its box: move it up to the centre of the row. */}
             <Icon name="aula" className="size-5 -translate-y-0.5" />
           </a>
-          <nav aria-label="Up" className="flex min-w-0 flex-1 items-center">
-            {up != null && <Up up={up} archived={archived} onNavigate={onNavigate} />}
+          <nav aria-label="Up" className="flex min-w-0 flex-1 items-center overflow-hidden">
+            {playlist != null ? (
+              <VideoUp up={up} draft={draft} archived={archived} playlist={playlist} onNavigate={onNavigate} />
+            ) : (
+              up != null && <Up up={up} archived={archived} onNavigate={onNavigate} />
+            )}
             {/* The page of the project has the mark beside its own name. A phone has it above the name of the project (`Up`). */}
-            {archived && up?.project != null && (
+            {archived && playlist == null && up?.project != null && (
               <span className="inline-flex upto640:hidden">
                 <ArchivedBadge />
               </span>
             )}
           </nav>
-          {draft != null && !review && (
-            <a
-              className="flex-none pr-2 text-kumo-link hover:underline"
-              href={draft.href}
-              onClick={(event) => follow(event, draft.href, onNavigate)}
+          {draft != null && <Draft draft={draft} archived={archived} onNavigate={onNavigate} />}
+          {next != null && (
+            <LinkButton
+              variant="secondary"
+              size="sm"
+              className={BUTTON}
+              href={next.link}
+              title={next.title}
+              aria-label={`Next: ${next.title}`}
+              onClick={(event) => follow(event, next.link, onNavigate)}
             >
-              {DRAFT_STATE[draft.state].ofDraft}
-            </a>
-          )}
-          {review && (
-            <div className="flex flex-none items-center gap-3 pr-1 upto640:hidden">
-              <OpenDraft draft={draft} onNavigate={onNavigate} />
-            </div>
+              Next
+              <Icon name="caret-right" className="-mr-1 size-4" />
+            </LinkButton>
           )}
           {children}
           <Profile
@@ -273,12 +366,6 @@ export function TopBar({
             onAbout={() => setAboutOpen(true)}
           />
         </div>
-        {/* A phone has no space for the state and the button beside the name: they have their own line. */}
-        {review && (
-          <div className="hidden h-12 items-center justify-between gap-3 border-t border-kumo-hairline px-4 upto640:flex">
-            <OpenDraft draft={draft} onNavigate={onNavigate} />
-          </div>
-        )}
       </header>
       <AboutDialog about={data.about} open={aboutOpen} onOpenChange={setAboutOpen} onCopy={onCopy} />
     </>

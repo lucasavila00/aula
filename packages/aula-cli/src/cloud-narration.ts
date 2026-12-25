@@ -6,16 +6,12 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 import type { BuildCue, MissingSpeech, PrebuiltVideo, SpeechKey } from "aula-engine/contract";
 import { Parsers } from "aula-engine/parsers";
-import { resolveChapters } from "@beff/aula";
 import {
   type AssetsCapability,
-  type Diagnostic,
-  type Either,
   catalogVoice,
   fault,
   getCatalogMemoized,
   getEngineMemoized,
-  narrationScript,
   parseJson,
   Problems,
   wrongArgument,
@@ -26,13 +22,8 @@ import {
 } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
 import { cueSentences, type NarratorCapability, warpedSpeech } from "aula-voice";
-import type { EsbuildCapability } from "aula-project";
-import type { SiteCapability } from "aula-project/program";
+import type { LocalVideo } from "aula-project";
 import type { FsCapability } from "aula-voice/program";
-import { texts } from "aula-video";
-
-import type { RepositoryModulesCapability } from "./capabilities.ts";
-import { withRepository } from "./repository-load.ts";
 
 /** The sentences that a build makes at the same time. */
 const AT_ONCE = 8;
@@ -68,53 +59,27 @@ async function answer(
   );
 }
 
+/** The sentences of the videos `projects` of a repository in `language`, and the voices of each video. */
 export async function listCues(
-  capabilities: Capabilities<
-    | AssetsCapability
-    | EsbuildCapability
-    | FsCapability
-    | RepositoryModulesCapability
-    | RunStorageCapability
-    | SiteCapability
-  >,
-  cwd: string,
-  folder: string,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  language: NarrationLanguage,
+  projects: readonly LocalVideo[],
 ): Promise<Listed> {
-  const found = await withRepository(
-    capabilities,
-    cwd,
-    folder,
-    { rules: false, folderLabel: path.relative(cwd, folder) || ".", command: "build" },
-    async (built): Promise<Either<Diagnostic[], Listed>> => {
-      const catalog = await getCatalogMemoized(capabilities);
-      const cacheNumbers: Listed["cacheNumbers"] = {};
-      let language: NarrationLanguage | null | undefined = null;
-      const cues: Listed["cues"] = [];
-      const picks: Listed["picks"] = new Map();
-      for (const video of built.loaded.videos) {
-        const project = await resolveChapters(video, null);
-        const { narrator, prebuiltVoices } = project.theme.narration;
-        const voices = prebuiltVoices ?? [narrator];
-        picks.set(project.id, { narrator, prebuiltVoices: voices });
-        for (const voice of voices) cacheNumbers[voice] = catalogVoice(catalog, voice).cache;
-        language = project.language;
-        const script = narrationScript(capabilities, project, texts(project, built.host));
-        for (const [chapter, spoken] of script.entries()) {
-          for (const cue of spoken) {
-            cues.push({
-              video: project.id,
-              chapterNumber: chapter,
-              sentences: cueSentences(capabilities, cue),
-            });
-          }
-        }
-      }
-      if (language == null) return fault("the repository has no video", "add a video");
-      return { _tag: "Right", right: { language, cacheNumbers, picks, cues } };
-    },
-  );
-  if (found._tag === "Left") throw new Problems(found.left);
-  return found.right;
+  const catalog = await getCatalogMemoized(capabilities);
+  const cacheNumbers: Listed["cacheNumbers"] = {};
+  const cues: Listed["cues"] = [];
+  const picks: Listed["picks"] = new Map();
+  for (const project of projects) {
+    const { id, narrator, prebuiltVoices } = project;
+    picks.set(id, { narrator, prebuiltVoices: [...prebuiltVoices] });
+    for (const voice of prebuiltVoices) cacheNumbers[voice] = catalogVoice(catalog, voice).cache;
+    const read = project.script();
+    if (read._tag === "Left") throw new Problems(read.left);
+    for (const [chapterNumber, spoken] of read.right.script.entries()) {
+      for (const cue of spoken) cues.push({ video: id, chapterNumber, sentences: cueSentences(capabilities, cue) });
+    }
+  }
+  return { language, cacheNumbers, picks, cues };
 }
 
 /** `sentence` with the lists of the engine's type. */

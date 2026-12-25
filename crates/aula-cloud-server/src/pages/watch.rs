@@ -17,18 +17,23 @@ pub async fn watch(
     WatchPath { key }: WatchPath,
     (): (),
 ) -> Result<WatchProps, Reply> {
-    let Some(Opened { project, site, files, video }) = app.server.opens(&key).await? else {
+    let Some(Opened { project, published, video }) = app.server.opens(&key).await? else {
         return Err(missing("no video at this link"));
     };
     // The site is in the URL, so the player loads each file from one version.
-    let frame = format!("{}{LINKS}{key}/{site}/{}", app.server.settings.media.url, video.page);
+    let frame =
+        format!("{}{LINKS}{key}/{}/{}", app.server.settings.media.url, published.id, video.page);
     let (mut playlist, mut next) = (None, None);
     if project.visibility == Visibility::PublicListed
-        && let Some((shown, series)) = playlist_of(&files.site, &project.address, None, &video.id)
+        && let Some((shown, series)) =
+            playlist_of(&published.site.site, &project.address, None, &video.id)
     {
         let mut links = app.server.links_of(&project.id).await?;
         next = series.videos.get(shown.position).and_then(|id| {
-            Some(NextVideo { title: files.video(id)?.title.clone(), link: links.remove(id)? })
+            Some(NextVideo {
+                title: published.site.video(id)?.title.clone(),
+                link: links.remove(id)?,
+            })
         });
         playlist = Some(shown);
     }

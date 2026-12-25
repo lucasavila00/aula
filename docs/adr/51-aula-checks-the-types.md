@@ -2,10 +2,11 @@
 
 ## Decision
 
-Each command that loads the videos checks their types first. A type error is an error of aula: it stops the command before any code of a video runs.
+The commands of an author check the types of the videos first. A type error is an error of aula: it stops the command before any code of a video runs.
 
 | Question | Answer |
 | --- | --- |
+| Which commands? | `check`, `timeline`, `preview`, `export`, `tokens` and `build`. `aula mix` does not: a host runs it after `aula build` accepted the same files ([the mix step](../contracts/build-play.md#the-mix-step)). `CHECKS_TYPES` in [`repository-load.ts`](../../packages/aula-cli/src/repository-load.ts) is the list. |
 | Which files? | The entry and the theme of `aula.json`, and each file that they import, with `import()` too. |
 | Which errors? | Those of the TypeScript files of the author. A package in `node_modules` is not the author's. A link to a package in the project is. |
 | Which options? | [One file](../../crates/aula-install/src/video-tsconfig.json), in the program. `aula install` writes the same file for the editor. aula does not read the `tsconfig.json` of a project. |

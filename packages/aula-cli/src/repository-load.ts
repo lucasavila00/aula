@@ -23,7 +23,9 @@ import {
   noAulaJson,
   REPOSITORY_ENTRY,
   SOURCE_PREFIX,
+  type BundledRepository,
   type RepositoryBundle,
+  type RepositoryTree,
   type DeclaredModules,
   type DrawnThumbnail,
   type EsbuildCapability,
@@ -60,6 +62,20 @@ import { tempFolder } from "./temp.ts";
 import { typeErrors } from "./type-check.ts";
 import { repositoryHost } from "./video.ts";
 
+/** The commands that load the videos of a repository, and whether each one checks their types before their code runs
+ * (ADR 51). A command of an author does. `aula mix` is a step of a host on a repository that `aula build` accepted, in
+ * another process: it does not check the same files again. */
+const CHECKS_TYPES = {
+  check: true,
+  timeline: true,
+  preview: true,
+  export: true,
+  tokens: true,
+  build: true,
+  mix: false,
+};
+export type RepositoryCommand = keyof typeof CHECKS_TYPES;
+
 /** What the videos of a repository load as: the options of a run that change the resolved videos. */
 export interface RepositoryLoadOptions {
   /** Keep the `rules` of each theme (`aula check`, `preview`, `export`, `timeline`); false for
@@ -67,9 +83,9 @@ export interface RepositoryLoadOptions {
   rules: boolean;
   /** How a missing `aula.json` names the folder; the repository folder itself when not given. */
   folderLabel?: string | null | undefined;
-  /** The command of the run on the repository, whose videos the engine's `run-videos` picks
-   * (`build` by default). */
-  command?: string | null | undefined;
+  /** The command of the run on the repository: the engine's `run-videos` picks its videos, and `CHECKS_TYPES` says
+   * if it checks their types. */
+  command: RepositoryCommand;
   /** The `--video <id>` of the run: one video of a series. */
   only?: string | null | undefined;
   /** True when the command needs one video. */
@@ -101,8 +117,9 @@ export interface BuiltRepository {
 /** A bundle of one repository, written to its scratch folder: the files stay until the run ends, so the lazy thunks of its videos still import them. */
 interface PreparedRepository {
   key: string;
-  bundle: RepositoryBundle;
-  inputs: string[];
+  bundled: BundledRepository;
+  /** The tree of the repository with its entry module. */
+  tree: RepositoryTree;
   load: LoadFile;
   close(): Promise<void>;
 }
@@ -134,21 +151,12 @@ async function prepareRepository(
   >,
   folder: string,
   tree: DiskTree,
-  treeRoot: string,
   modules: DeclaredModules,
   key: string,
 ): Promise<Either<Diagnostic[], PreparedRepository>> {
   const withEntry = declaredEntryTree(tree, modules);
   const bundled = await bundleRepository(capabilities, withEntry, path.basename(folder), REPOSITORY_ENTRY);
   if (bundled._tag === "Left") return bundled;
-  const { bundle, inputs } = bundled.right;
-  const entry = (await withEntry.read(REPOSITORY_ENTRY)) ?? fault("the repository has no entry", "report it");
-  const { typed } = getRepositoryCacheMemoized(capabilities);
-  if (!typed.has(folder)) {
-    const wrong = await typeErrors(capabilities, treeRoot, withEntry.folder, REPOSITORY_ENTRY, entry, bundled.right);
-    if (wrong.length > 0) return { _tag: "Left", left: wrong };
-    typed.add(folder);
-  }
   const scratch = await tempFolder(capabilities, path.join(capabilities.repositoryModules.folder, "aula-repository-"));
   const scratchPath = scratch.path;
   let closed = false;
@@ -161,7 +169,7 @@ async function prepareRepository(
     writtenBundle(
       capabilities,
       path.join(scratchPath, "bundle"),
-      bundle.files,
+      bundled.right.bundle.files,
       (code) => capabilities.site.linkBundle(code, Object.entries(capabilities.repositoryModules.provided)),
       capabilities.repositoryModules.load,
       (at, map) => {
@@ -176,8 +184,26 @@ async function prepareRepository(
   }
   return {
     _tag: "Right",
-    right: { key, bundle, inputs, load: written.right, close },
+    right: { key, bundled: bundled.right, tree: withEntry, load: written.right, close },
   };
+}
+
+/** The type errors of the videos of `folder`, before their code runs: none when `command` does not check the types
+ * (`CHECKS_TYPES`). One check in the run finds them. */
+async function repositoryTypeErrors(
+  capabilities: Capabilities<FsCapability | RepositoryModulesCapability | RunStorageCapability>,
+  command: RepositoryCommand,
+  folder: string,
+  treeRoot: string,
+  { bundled, tree }: PreparedRepository,
+): Promise<Diagnostic[]> {
+  if (!CHECKS_TYPES[command]) return [];
+  const { typed } = getRepositoryCacheMemoized(capabilities);
+  if (typed.has(folder)) return [];
+  const entry = (await tree.read(REPOSITORY_ENTRY)) ?? fault("the repository has no entry", "report it");
+  const wrong = await typeErrors(capabilities, treeRoot, tree.folder, REPOSITORY_ENTRY, entry, bundled);
+  if (wrong.length === 0) typed.add(folder);
+  return wrong;
 }
 
 /** The bundle of the repository of `folder`: one time in the run for its declared modules, with its
@@ -195,7 +221,7 @@ async function getPreparedRepository(
   const cache = getRepositoryCacheMemoized(capabilities);
   const existing = cache.entries.get(key);
   if (existing != null) return { key, result: await existing };
-  const promise = prepareRepository(capabilities, folder, tree, treeRoot, modules, key);
+  const promise = prepareRepository(capabilities, folder, tree, modules, key);
   cache.entries.set(key, promise);
   return { key, result: await promise };
 }
@@ -266,7 +292,9 @@ export async function withRepository<T>(
     return { _tag: "Left", left: shown(preparedRepository.result.left) };
   }
   const prepared = preparedRepository.result.right;
-  const bundle = prepared.bundle;
+  const wrong = await repositoryTypeErrors(capabilities, options.command, folder, treeRoot, prepared);
+  if (wrong.length > 0) return { _tag: "Left", left: shown(wrong) };
+  const { bundle, inputs } = prepared.bundled;
   const loaded = await loadBuiltVideos(capabilities, bundle, host, prepared.load, options.rules);
   if (loaded._tag === "Left") {
     getRepositoryCacheMemoized(capabilities).entries.delete(preparedRepository.key);
@@ -278,7 +306,7 @@ export async function withRepository<T>(
   const ids = planned(capabilities, () =>
     engine.engine.runVideos(
       {
-        command: options.command ?? "build",
+        command: options.command,
         entry: plan.entryName,
         series: loaded.right.root !== "video",
         ...(options.only == null ? {} : { only: options.only }),
@@ -320,7 +348,7 @@ export async function withRepository<T>(
     treeRoot,
     declared,
     bundle,
-    inputs: prepared.inputs,
+    inputs,
     loaded: loaded.right,
     ids,
     project,
@@ -460,7 +488,7 @@ interface ResolvedRepository {
 }
 
 /** The videos of the entry module of `repository`, with their chapters: for
- * `aula build`. Left with the diagnostics of a repository that does not load, and the
+ * `aula build` and `aula mix`. Left with the diagnostics of a repository that does not load, and the
  * `chapter-static-import` errors (ADR 16). */
 export async function resolveRepositoryProjects(
   capabilities: Capabilities<
@@ -471,6 +499,7 @@ export async function resolveRepositoryProjects(
     | RunStorageCapability
     | SiteCapability
   >,
+  command: RepositoryCommand,
   repository: string,
 ): Promise<Either<Diagnostic[], ResolvedRepository>> {
   // The site lists each video with the first paragraph of its first chapter, so it loads the
@@ -480,7 +509,7 @@ export async function resolveRepositoryProjects(
     capabilities,
     repository,
     repository,
-    { rules: false, folderLabel: repository },
+    { rules: false, folderLabel: repository, command },
     async (built): Promise<Either<Diagnostic[], BuiltRepository & { projects: LocalVideo[] }>> => {
       const loaded = await Promise.all(built.ids.map((id) => built.project(id)));
       const failed = loaded.flatMap((project) => (project._tag === "Left" ? project.left : []));

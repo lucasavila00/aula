@@ -1,7 +1,6 @@
 //! The home page, and the page of a project: the published videos.
 
 use std::collections::HashMap;
-use std::io;
 
 use aula_cloud_contract::{
     ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow, ProjectSettingsProps,
@@ -13,12 +12,12 @@ use axum::http::HeaderMap;
 
 use super::WebApp;
 use super::listed::{home_page, project_page};
-use super::playlist::{playlist_href, playlists, share_of_page, videos_of};
-use super::view::{Project, SIGN_IN, View, project_href};
+use super::playlist::{playlist_href, playlists, share_of_page};
+use super::view::{Passed, Project, SIGN_IN, View, project_href};
 use crate::answer::Failure;
 use crate::media::UNLISTED;
-use crate::records::{Build, current};
 use crate::server::Server;
+use crate::stored::Said;
 
 pub async fn videos(app: WebApp, request: Request, (): (), (): ()) -> Result<VideosProps, Reply> {
     let Some(person) = app.visitor(&request).await? else {
@@ -34,8 +33,10 @@ pub async fn videos(app: WebApp, request: Request, (): (), (): ()) -> Result<Vid
     let mut projects = Vec::new();
     for row in app.server.readable_projects(view.person.in_web_app()).await? {
         let Some(project) = app.server.open_project(row)? else { continue };
+        let published = app.server.published(&project).await?;
+        let said = app.server.said_of(published.as_ref().map(|published| &published.build))?;
         projects.push(ProjectRow {
-            published: published(&app.server, &project).await?,
+            published: series_of(&app.server, &project, published.as_ref(), said.as_ref()).await?,
             open_drafts: project.open_drafts(),
             address: project.address.to_string(),
             name: project.name,
@@ -63,14 +64,17 @@ pub async fn project(
     }
     let view = View::of(&app, &request).await?;
     let project = view.project(&path.address).await?;
-    let published = published(&app.server, &project).await?;
+    let published = app.server.published(&project).await?;
+    let said = app.server.said_of(published.as_ref().map(|published| &published.build))?;
+    let Published { kind, series } =
+        series_of(&app.server, &project, published.as_ref(), said.as_ref()).await?;
     Ok(ProjectProps {
         bar: view.bar_of_project(&project),
-        project: head_of(&app.server, &project, &published),
+        project: head_of(&app.server, &project, published.as_ref()),
         connector: view.connector(),
-        kind: published.kind,
-        series: published.series,
-        comments: app.server.comments_of_deleted_videos(&project).await?,
+        kind,
+        series,
+        comments: app.server.comments_of_deleted_videos(&project.id, said.as_ref()).await?,
     })
 }
 
@@ -91,10 +95,13 @@ pub async fn settings(
     })
 }
 
-/// The head of a tab of a project, from what `published` gives.
-pub fn head_of(server: &Server, project: &Project, published: &Published) -> ProjectHead {
-    let videos = published.series.iter().map(|series| series.videos.len()).sum();
-    let playlists = (published.kind != SiteRoot::Video).then_some(published.series.len());
+/// The head of a tab of a project. `published` is its published version.
+pub fn head_of(server: &Server, project: &Project, published: Option<&Passed>) -> ProjectHead {
+    let series: Vec<_> =
+        published.into_iter().flat_map(|published| published.site.series()).collect();
+    let kind = published.map_or(SiteRoot::Series, |published| kind_of(&published.site.site));
+    let playlists = (kind != SiteRoot::Video).then_some(series.len());
+    let videos = series.iter().map(|(_, videos)| videos.len()).sum();
     ProjectHead {
         address: project.address.to_string(),
         name: project.name.clone(),
@@ -103,18 +110,6 @@ pub fn head_of(server: &Server, project: &Project, published: &Published) -> Pro
         counts: ProjectCounts { playlists, videos },
         open_drafts: project.open_drafts(),
     }
-}
-
-/// The videos of the current build of `main`, by series.
-pub async fn published(server: &Server, project: &Project) -> Result<Published, Reply> {
-    let builds = match project.refs.main() {
-        Some(main) => server.builds_of(&project.id, main.as_str()).await?,
-        None => Vec::new(),
-    };
-    Ok(match current(&builds) {
-        Some(build) => series_of(server, project, build).await?,
-        None => Published { kind: SiteRoot::Series, series: Vec::new() },
-    })
 }
 
 /// What the root of `site` is.
@@ -126,24 +121,26 @@ pub const fn kind_of(site: &BuildSite) -> SiteRoot {
     }
 }
 
+/// The videos of the published version `published`, by series. `said` is what they say.
 async fn series_of(
     server: &Server,
     project: &Project,
-    build: &Build,
+    published: Option<&Passed>,
+    said: Option<&Said>,
 ) -> Result<Published, Failure> {
-    let lost = match server.said(&project.id, &build.commit).await? {
+    let Some(Passed { site, .. }) = published else {
+        return Ok(Published { kind: SiteRoot::Series, series: Vec::new() });
+    };
+    let lost = match said {
         Some(said) => server.lost_comments(&project.id, &said.snapshot).await?,
         None => HashMap::new(),
     };
-    let videos = server.videos(&project.address, Some(build), None)?;
-    let site = server.site(build)?;
-    let site =
-        site.ok_or_else(|| io::Error::other(format!("{} has no site", build.id.key())))?.site;
-    let has_pages = !playlists(&site).is_empty();
-    let series = site.series.iter().map(|series| Series {
+    let has_pages = !playlists(&site.site).is_empty();
+    let series = site.series().map(|(series, videos)| Series {
         title: series.title.clone(),
         link: has_pages.then(|| playlist_href(&project.address, None, &series.id)),
-        videos: videos_of(series, &videos)
+        videos: server
+            .videos(&project.address, videos, None)
             .into_iter()
             .map(|video| PublishedVideo {
                 lost_comments: lost.get(&video.video).copied().unwrap_or_default(),
@@ -151,8 +148,5 @@ async fn series_of(
             })
             .collect(),
     });
-    Ok(Published {
-        kind: kind_of(&site),
-        series: series.filter(|series| !series.videos.is_empty()).collect(),
-    })
+    Ok(Published { kind: kind_of(&site.site), series: series.collect() })
 }

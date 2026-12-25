@@ -9,7 +9,7 @@ import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
-import { aulaJson, NO_THEME, ONE_CHAPTER, videoModule, writtenRepository } from "./written.ts";
+import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, videoModule, writtenRepository } from "./written.ts";
 
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
 /** The hash in the name of a file. */
@@ -364,5 +364,30 @@ test(
     expect(unknown).not.toContain("voice-not-on-cloud");
     expect(unknown).toMatch(/exit 1$/);
     expect(await check({})).toMatch(/^one: 0 errors, .*\nexit 0$/);
+  },
+);
+
+// The output is the same when a step reads the text of a chapter again, so this test counts the calls of `timeline`.
+test(
+  "the steps of a build after its check read the text of a chapter one time",
+  { tags: ["program"], timeout: 120_000 },
+  async () => {
+    await using written = await writtenRepository({
+      "aula.json": aulaJson({}),
+      "theme.ts": NO_THEME,
+      "index.ts": videoModule("one", ONE_CHAPTER),
+      "chapter.ts": CHAPTER.replace("timeline: () => [", 'timeline: () => (console.log("#timeline"), 0) || ['),
+    });
+    const reads = async (...args: string[]): Promise<number> => {
+      const { code, stdout } = await written.run(["build", ...args]);
+      expect(code).toBe(0);
+      return stdout.split("\n").filter((line) => line === "#timeline").length;
+    };
+    const plain = await reads(written.at("site"));
+    expect(plain).toBeGreaterThan(0);
+    // The metadata has the sentences.
+    expect(await reads(written.at("host"), "--json-metadata", written.at("aula-build.json"))).toBe(plain);
+    // The narration has them too, and the mix step draws the chapter by its one voice.
+    expect(await reads(written.at("prebuilt"), "--prebuilt")).toBe(plain + 1);
   },
 );

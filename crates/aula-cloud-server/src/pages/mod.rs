@@ -2,6 +2,8 @@
 //! pages and the actions, and the browser renders them.
 //!
 //! Each page reads git, the database and the stored files again: nothing is kept between two requests.
+//! In one request, a page finds a build one time ([`view::Passed`], and [`Said`](crate::stored::Said) when it needs
+//! what the videos say) and passes these values on.
 
 mod actions;
 mod activity;
