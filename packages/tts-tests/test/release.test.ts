@@ -22,10 +22,9 @@
 //   float64 ops, so SHA-256 of the PCM differs).
 // Requiring `sameBytes` would force the engine to clone ORT's float64 path for no audible gain.
 // But a 50 dB floor against ORT would be too loose: that number already budgets for the
-// CPU-vs-CUDA gap, and the parity build is ~70 dB above it, so a real engine bug could still
-// clear 50 dB. The floors of both builds are therefore equal durations, median frame SNR ≥ 100 dB
-// (catches engine bugs), whole-call SNR ≥ 40 dB, and the levels below.
-// An engine bug makes many frames bad, and the median finds it; the 40 dB floor finds a very
+// CPU-vs-CUDA gap. The floors of both builds are therefore equal durations, a median frame SNR and a
+// whole-call SNR for each voice (`floors`), and the levels below.
+// An engine bug makes many frames bad, and the median finds it; the whole-call floor finds a very
 // large error in a few frames.
 //
 // In a few frames of the English weights, the phase that the head gives is very sensitive: one
@@ -34,14 +33,13 @@
 // almost the same. The phase of these frames has no right value, so a distance of the audio there
 // does not find a fault of the engine. Thus the worst frames of the float32 file have the distance
 // of the levels (`levelDifference`: the power of each bin that the head gives, before the phase),
-// for each voice. The phase has the median frame SNR: a fault in it is in many frames. It is 100 dB
-// or more for a voice with no such frames.
+// for each voice. The phase has the median frame SNR: a fault in it is in many frames.
 //
-// The English voice samples its pitch, so its limits are lower (`floors`, `levelP99` and `gates` of its case). Its
-// network runs 8 times, one after the other, and each run adds its float32 rounding to the pitch: about 1e-7 of log F0.
-// The phase is the sum of the pitch, so each frame has a small drift (about 50 dB), and it moves the levels by up to
-// 0.07 dB in the longest call. The hosted file adds the rounding of int8. A few frames then turn, and the limit of the
-// whole call allows them. It has the limits of the other voices for the log-mel distance.
+// Each voice samples its pitch. The network of the pitch runs 8 times, one after the other, and each run adds its
+// float32 rounding to the pitch: about 1e-7 of log F0. The phase is the sum of the pitch, so each frame has a small drift
+// (50 to 80 dB), and it moves the levels by up to 0.07 dB in the longest call. The hosted file adds the rounding of int8.
+// A few frames then turn, and the limit of the whole call allows them. The limits of a voice (`floors`, `levelP99` and
+// `gates` of its case) are for its cues: the short cues of Portuguese and Spanish have stricter ones.
 //
 // The reference is ONNX Runtime's plain graph for both builds. Its optimized graph drifts from its
 // own plain graph, so a comparison with it measures ONNX Runtime and not the engine.
@@ -175,7 +173,7 @@ test(
         onnxFile: AULA_VOICE_ONNX,
         release: AULA_VOICE_RELEASE,
         full: true,
-        floors: { medianFrameSnr: 48 },
+        floors: { medianFrameSnr: 48, wholeSnr: 25 },
         levelP99: 0.08,
         gates: { ...GATES, wholeSnr: 20 },
       },
@@ -188,8 +186,8 @@ test(
         onnxFile: AULA_VOICE_ONNX_PT,
         release: AULA_VOICE_RELEASE_PT,
         full: false,
-        floors: { medianFrameSnr: 100, wholeSnr: 40 },
-        levelP99: 0.01,
+        floors: { medianFrameSnr: 70, wholeSnr: 60 },
+        levelP99: 0.03,
         gates: GATES,
       },
       {
@@ -201,8 +199,8 @@ test(
         onnxFile: AULA_VOICE_ONNX_ES,
         release: AULA_VOICE_RELEASE_ES,
         full: false,
-        floors: { medianFrameSnr: 100, wholeSnr: 40 },
-        levelP99: 0.01,
+        floors: { medianFrameSnr: 70, wholeSnr: 60 },
+        levelP99: 0.03,
         gates: GATES,
       },
     ];
@@ -293,7 +291,7 @@ test(
           const level = levelDifference(ours.spectrum, spectrum);
           const gates = {
             medianFrameSnr: frameSnr >= kase.floors.medianFrameSnr,
-            wholeSnr: snr >= (kase.floors.wholeSnr ?? -Infinity),
+            wholeSnr: snr >= kase.floors.wholeSnr,
             levelP99: level.p99 <= kase.levelP99,
           };
           results.push({ build: parity ? "parity" : "optimized", tokens: ids.length, equalDurations: equal, ...gates });

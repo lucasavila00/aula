@@ -42,7 +42,7 @@ function stack(prefix: string, layers: number): string[] {
 /** The tensor names of a layer. */
 const layer = (name: string) => [`${name}.weight`, `${name}.bias`];
 
-/** The tensor names of a network that samples (`prosody` or `durations` "flow"). */
+/** The tensor names of a network that samples (the pitch or the lengths). */
 function flow(p: string): string[] {
   const blocks = [0, 1, 2, 3].flatMap((b) => [
     ...["attention.qkv", "attention.out", "depthwise", "expand", "project"].flatMap((name) =>
@@ -60,30 +60,14 @@ function flow(p: string): string[] {
   ];
 }
 
-/** The names of the tensors of a weight file, in order (as aula_voice.engine_weights.order). `config` is the
- * `student_config`. */
-export function tensorNames(headBlocks: number, config: Readonly<Record<string, unknown>>): string[] {
-  const d = "model.duration";
-  const predictor = [
-    `${d}.conv1.weight`,
-    `${d}.conv1.bias`,
-    `${d}.norm1.weight`,
-    `${d}.norm1.bias`,
-    `${d}.conv2.weight`,
-    `${d}.conv2.bias`,
-    `${d}.norm2.weight`,
-    `${d}.norm2.bias`,
-    `${d}.out.weight`,
-    `${d}.out.bias`,
-  ];
+/** The names of the tensors of a weight file, in order (as aula_voice.engine_weights.order). */
+export function tensorNames(headBlocks: number): string[] {
   const frames = [
     "model.frame_voices.weight",
     "model.frame_position.weight",
     "model.frame_position.bias",
     ...stack("model.prosody_stack", 2),
-    ...(config["prosody"] === "flow"
-      ? flow("model.prosody_flow")
-      : ["model.prosody_head.weight", "model.prosody_head.bias"]),
+    ...flow("model.prosody_flow"),
     "model.prosody_projection.weight",
     "model.prosody_projection.bias",
     ...stack("model.acoustic_stack", 5),
@@ -120,7 +104,7 @@ export function tensorNames(headBlocks: number, config: Readonly<Record<string, 
     "model.tokens.weight",
     "model.voices.weight",
     ...stack("model.encoder", 4),
-    ...(config["durations"] === "flow" ? flow("model.duration_flow") : predictor),
+    ...flow("model.duration_flow"),
     ...frames,
     ...head,
     "vowel_tokens",

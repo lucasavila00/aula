@@ -1,6 +1,6 @@
 //! The network that samples the pitch, the voicing and the energy of a call (the setting `prosody` "flow"), or the
-//! lengths of its tokens (the setting `durations` "flow"): aula-voice's `flow.py`. It goes from noise to one contour (flow matching) in [`STEPS`] steps of
-//! DPM-Solver++ (2M), where `prosody_head` gives the average of the ways to say a text.
+//! lengths of its tokens (the setting `durations` "flow"): aula-voice's `flow.py`. It goes from noise to one contour
+//! (flow matching) in [`STEPS`] steps of DPM-Solver++ (2M): one of the ways to say a text, not their average.
 //!
 //! The noise is a function of the tokens only ([`text_key`]), so the same tokens give the same audio on every
 //! run and on every target.
