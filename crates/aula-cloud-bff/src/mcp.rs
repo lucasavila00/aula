@@ -14,7 +14,9 @@ use aula_cloud_contract::{
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::{Address, Owner, Project, Unarchived};
-use aula_cloud_store::records::{Build, DraftRow, VersionRow, build_name, current, open_threads};
+use aula_cloud_store::records::{
+    Build, DraftRow, ShownBuild, VersionRow, build_name, open_threads,
+};
 use aula_cloud_store::stored::{BuildResult, End, Said, StepTime};
 use aula_contract::ChangeState;
 use aula_diagnostic::plural;
@@ -37,7 +39,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::answer::Failure;
-use crate::comments::{Named, NewComment, fixed_list, sentence, voice_of};
+use crate::comments::{CommentText, Named, NewComment, fixed_list, sentence, voice_of};
 use crate::git::remote;
 use crate::pages::changes::{base_of, commit_of};
 use crate::pages::video::VideoAt;
@@ -46,7 +48,7 @@ use crate::projects::Closed;
 use crate::records::clean_name;
 use crate::server::Server;
 use crate::sign_in::Person;
-use crate::threads::Write;
+use crate::threads::{NO_MESSAGE, Write};
 use crate::{builds, card, limits};
 
 pub type Service = StreamableHttpService<Tools, NeverSessionManager>;
@@ -506,14 +508,19 @@ impl Tools {
     ) -> Result<(String, Option<Said>), Failure> {
         let (server, commit) = (&self.server, at.as_str());
         let builds = server.store.builds_of(&project.id, commit).await?;
-        let Some(shown) = current(&builds).or_else(|| builds.first()) else {
-            let first = build_name(&project.address, commit, 1);
-            let retry = if project.archived.is_some() {
-                String::new()
-            } else {
-                format!(": retry the build {first}")
-            };
-            return Ok((format!("not built{retry}"), None));
+        let shown = match ShownBuild::of(&builds) {
+            ShownBuild::Passed(build) | ShownBuild::Active(build) | ShownBuild::Ended(build) => {
+                build
+            }
+            ShownBuild::None => {
+                let first = build_name(&project.address, commit, 1);
+                let retry = if project.archived.is_some() {
+                    String::new()
+                } else {
+                    format!(": retry the build {first}")
+                };
+                return Ok((format!("not built{retry}"), None));
+            }
         };
         let id = shown.name(&project.address);
         let result = server.store.result(shown).await?;
@@ -777,10 +784,14 @@ impl Tools {
             Ok(project) => project,
             Err(reason) => return Ok(Err(format!("answer refused: {reason}"))),
         };
+        let text = match CommentText::parse(text, NO_MESSAGE) {
+            Ok(text) => text,
+            Err(why) => return Ok(Err(format!("answer refused: {why}"))),
+        };
         let by = Actor::agent(&person.id);
-        let written = self.server.write_message(&project, branch, write, text, by).await?;
-        if let Err(refused) = written {
-            return Ok(Err(format!("answer refused: {}", refused.why())));
+        let written = self.server.write_message(&project, branch, write, &text, by).await?;
+        if let Err(why) = written {
+            return Ok(Err(format!("answer refused: {why}")));
         }
         let done = match commit {
             None => format!("Answered the thread {thread}. It is open."),
@@ -796,13 +807,17 @@ impl Tools {
             Ok(project) => project,
             Err(reason) => return Ok(Err(format!("start_thread refused: {reason}"))),
         };
+        let text = match CommentText::parse(text, NO_MESSAGE) {
+            Ok(text) => text,
+            Err(why) => return Ok(Err(format!("start_thread refused: {why}"))),
+        };
         let by = Actor::agent(&person.id);
-        Ok(match self.server.write_message(&project, branch, Write::Start, text, by).await? {
+        Ok(match self.server.write_message(&project, branch, Write::Start, &text, by).await? {
             Ok(id) => {
                 let open = self.open_threads(&project, branch).await?;
                 Ok(format!("Started the thread {id}. {open}"))
             }
-            Err(refused) => Err(format!("start_thread refused: {}", refused.why())),
+            Err(why) => Err(format!("start_thread refused: {why}")),
         })
     }
 
@@ -829,10 +844,10 @@ impl Tools {
             (None, Some(at)) => Named::At(at),
             _ => return refused("give sentence or seconds, one of the two"),
         };
-        let text = text.trim();
-        if text.is_empty() {
-            return refused("a comment needs a text");
-        }
+        let text = match CommentText::parse(text, "a comment needs a text") {
+            Ok(text) => text,
+            Err(why) => return refused(why),
+        };
         let version = self.server.latest(&project.id).await?;
         let VersionRow { commit, .. } = version.ok_or("a video with a key has no version")?;
         let published = self.server.said_video(&project.id, commit.as_str(), &video).await?;
@@ -848,7 +863,8 @@ impl Tools {
             Err(why) => return refused(&why),
         };
         let (chapter, number, by) = (said.chapter, said.number, Actor::agent(&person.id));
-        let comment = NewComment { commit: &commit, video: &video, chapter, number, text, by };
+        let comment =
+            NewComment { commit: &commit, video: &video, chapter, number, text: &text, by };
         let id = self.server.write_comment(&project, published.as_ref(), comment).await?;
         let id = id.ok_or("the published version changed")?;
         Ok(Ok(format!("Wrote the comment {id}. With the voice {voice}, the sentence is at {said}")))

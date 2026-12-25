@@ -6,7 +6,7 @@ use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::new_build::{Cause, Order};
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{self, ProjectId};
-use aula_cloud_store::records::{Build, current, newest, open_threads};
+use aula_cloud_store::records::{Build, ShownBuild, current, open_threads};
 use aula_cloud_store::stored::{BuildResult, End};
 use aula_cloud_store::{Failure, secret, time_of};
 use aula_diagnostic::plural;
@@ -20,7 +20,11 @@ impl GitBuild {
         let Publish { repository, draft, commit, base, person, email } = asked;
         let (project, person) = (ProjectId::of(repository), PersonId::of(person));
         let builds = self.store.builds_of(&project, commit.as_str()).await?;
-        let Some(result) = self.passed(&builds).await? else { return Ok(Err(no_build(&builds))) };
+        if let Some(why) = not_passed(ShownBuild::of(&builds)) {
+            return Ok(Err(why));
+        }
+        let result = self.passed(&builds).await?;
+        let result = result.ok_or_else(|| format!("the build of {commit} has no result"))?;
         let End::Passed { site } = &result.end else {
             return Err(format!("the result of the build of {commit} did not pass").into());
         };
@@ -90,22 +94,28 @@ impl GitBuild {
     }
 }
 
-/// Why a draft with these builds cannot be published.
-fn no_build(builds: &[Build]) -> String {
-    match newest(builds) {
-        Some(Build { state: BuildState::Refused, error, .. }) => {
-            let error = error.as_deref().unwrap_or_default();
-            return format!("the build of the draft was refused: {error}");
+/// Why the draft whose head shows the build `shown` cannot be published. `None`: the build passed.
+fn not_passed(shown: ShownBuild<'_>) -> Option<String> {
+    let why = match shown {
+        ShownBuild::Passed(_) => return None,
+        ShownBuild::None => {
+            "the draft has no build: retry it, and publish the draft when its build passes"
         }
-        Some(Build { state: BuildState::Stopped, .. }) => {
+        ShownBuild::Active(_) => {
+            "the build of the draft has not ended: publish the draft when its build passes"
+        }
+        ShownBuild::Ended(Build { state: BuildState::Refused, error, .. }) => {
+            let error = error.as_deref().unwrap_or_default();
+            return Some(format!("the build of the draft was refused: {error}"));
+        }
+        ShownBuild::Ended(Build { state: BuildState::Stopped, .. }) => {
             "the build of the draft stopped: retry it, and publish the draft when its build passes"
         }
-        Some(build) if !build.is_active() => {
+        ShownBuild::Ended(_) => {
             "the build of the draft failed: publish the draft when a new push fixes its errors"
         }
-        _ => "the build of the draft has not ended: publish the draft when its build passes",
-    }
-    .to_owned()
+    };
+    Some(why.to_owned())
 }
 
 /// Writes the row of `version`, and gives its commit of `main` the build of the draft that it published, with the result

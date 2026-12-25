@@ -118,6 +118,31 @@ pub fn current(builds: &[Build]) -> Option<&Build> {
     builds.iter().filter(|build| build.state == BuildState::Passed).max_by_key(|build| build.n)
 }
 
+/// What a commit shows of its builds.
+#[derive(Clone, Copy)]
+pub enum ShownBuild<'a> {
+    /// Its newest build that passed.
+    Passed(&'a Build),
+    /// No build passed, and the newest one is not ended.
+    Active(&'a Build),
+    /// No build passed, and the newest one is ended.
+    Ended(&'a Build),
+    /// It has no build. Only the newest commit of a push gets one.
+    None,
+}
+
+impl<'a> ShownBuild<'a> {
+    /// What a commit with the builds `builds` shows.
+    pub fn of(builds: &'a [Build]) -> Self {
+        match (current(builds), newest(builds)) {
+            (Some(passed), _) => Self::Passed(passed),
+            (None, Some(newest)) if newest.is_active() => Self::Active(newest),
+            (None, Some(newest)) => Self::Ended(newest),
+            (None, None) => Self::None,
+        }
+    }
+}
+
 /// The column `state` of `builds`: the text of a `BuildState`.
 pub struct StateColumn(BuildState);
 

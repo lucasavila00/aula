@@ -12,7 +12,7 @@ use aula_cloud_contract::{
 use aula_cloud_s2s_contract::Version;
 use aula_cloud_store::activity::platform;
 use aula_cloud_store::projects::{Address, Project, Unarchived};
-use aula_cloud_store::records::{Build, current};
+use aula_cloud_store::records::{Build, ShownBuild, current};
 use aula_cloud_store::stored::Said;
 use aula_cloud_store::{iso, time_of};
 use aula_inertia::{Reply, failure};
@@ -274,13 +274,15 @@ impl Server {
         }
     }
 
-    /// The check of a commit: its newest build that passed, or else its newest build. `None`: it has no build.
+    /// The check of a commit with the builds `builds`. `None`: it has no build.
     pub async fn check(&self, builds: &[Build]) -> sqlx::Result<Option<Check>> {
-        let Some(shown) = current(builds).or_else(|| builds.first()) else { return Ok(None) };
-        let (step, errors) = if shown.state == BuildState::Passed || shown.is_active() {
-            (None, Vec::new())
-        } else {
-            (shown.step.clone(), errors(self.store.result(shown).await?.as_ref()).to_vec())
+        let (shown, step, errors) = match ShownBuild::of(builds) {
+            ShownBuild::None => return Ok(None),
+            ShownBuild::Passed(build) | ShownBuild::Active(build) => (build, None, Vec::new()),
+            ShownBuild::Ended(build) => {
+                let errors = errors(self.store.result(build).await?.as_ref()).to_vec();
+                (build, build.step.clone(), errors)
+            }
         };
         Ok(Some(Check {
             commit: shown.commit.clone(),
@@ -359,6 +361,11 @@ pub fn info(site: &Site) -> Info {
         }
     }
     Info { aula: site.videos[0].aula.clone(), voices }
+}
+
+/// The error of a build that passed and lost its site.
+pub fn no_site(build: &Build) -> Failure {
+    format!("the build {} passed, and has no site", build.id.key()).into()
 }
 
 fn no_video(build: &Build, video: &str) -> io::Error {

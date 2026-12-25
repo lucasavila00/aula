@@ -30,11 +30,11 @@ use super::view::{View, drafts_href, home, missing, project_href};
 use super::{Visitor, WebApp};
 use crate::answer::Failure;
 use crate::builds;
-use crate::comments::{ClosedPage, NewComment};
+use crate::comments::{ClosedPage, CommentText, NewComment};
 use crate::levels::Allowed;
 use crate::records::clean_name;
 use crate::server::Server;
-use crate::threads::Write;
+use crate::threads::{NO_MESSAGE, Write};
 
 fn bad(message: &str) -> Reply {
     failure(StatusCode::BAD_REQUEST, message)
@@ -192,7 +192,7 @@ pub async fn publish(
     }
 }
 
-/// Writes a comment on a sentence of a version. The page `back` shows that the text is missing.
+/// Writes a comment on a sentence of a version. The page `back` shows why the text is refused.
 pub async fn write_comment(
     app: WebApp,
     view: View,
@@ -202,17 +202,17 @@ pub async fn write_comment(
     let WriteComment { address, commit, video, chapter, number, text, back } = body;
     let project = view.unarchived(&address).await?;
     let back = page_of(&app, &back)?;
-    let text = text.trim();
-    if text.is_empty() {
-        return Ok(text_refused(back, "Write the comment.".to_owned()));
-    }
+    let text = match CommentText::parse(&text, "Write the comment.") {
+        Ok(text) => text,
+        Err(why) => return Ok(text_refused(back, why.to_owned())),
+    };
     let versions = app.server.store.versions(&project.id).await?;
     let commit = CommitId::parse(&commit).filter(|commit| version_at(&versions, commit).is_some());
     let commit = commit.ok_or_else(|| bad("a comment is on a published version"))?;
     let number = whole(number).ok_or_else(|| bad("number is the number of a sentence"))?;
     let by = Actor::web(&view.person.id);
     let comment =
-        NewComment { commit: &commit, video: &video, chapter: &chapter, number, text, by };
+        NewComment { commit: &commit, video: &video, chapter: &chapter, number, text: &text, by };
     let said = app.server.said_video(&project.id, commit.as_str(), &video).await?;
     if app.server.write_comment(&project, said.as_ref(), comment).await?.is_none() {
         return Err(missing("the version has no such sentence"));
@@ -220,7 +220,7 @@ pub async fn write_comment(
     Ok(redirect(back))
 }
 
-/// Closes a comment, with why. The page `back` shows that the text is missing.
+/// Closes a comment, with why. The page `back` shows why the text is refused.
 pub async fn close_comment(
     app: WebApp,
     view: View,
@@ -229,11 +229,11 @@ pub async fn close_comment(
 ) -> Result<Reply, Reply> {
     let project = view.unarchived(&body.address).await?;
     let back = page_of(&app, &body.back)?;
-    let text = body.text.trim();
-    if text.is_empty() {
-        return Ok(text_refused(back, "Write why you close the comment.".to_owned()));
-    }
-    app.server.close_comment(&project, &body.comment, text, &view.person.id).await?;
+    let text = match CommentText::parse(&body.text, "Write why you close the comment.") {
+        Ok(text) => text,
+        Err(why) => return Ok(text_refused(back, why.to_owned())),
+    };
+    app.server.close_comment(&project, &body.comment, &text, &view.person.id).await?;
     Ok(redirect(back))
 }
 
@@ -277,13 +277,14 @@ async fn write_in_thread(
     let project = view.unarchived(address).await?;
     is_draft(branch)?;
     let back = page_of(app, back)?;
-    match app
-        .server
-        .write_message(&project, branch, write, text, Actor::web(&view.person.id))
-        .await?
-    {
+    let text = match CommentText::parse(text, NO_MESSAGE) {
+        Ok(text) => text,
+        Err(why) => return Ok(text_refused(back, why.to_owned())),
+    };
+    let by = Actor::web(&view.person.id);
+    match app.server.write_message(&project, branch, write, &text, by).await? {
         Ok(_) => Ok(redirect(back)),
-        Err(refused) => Ok(text_refused(back, refused.why())),
+        Err(why) => Ok(text_refused(back, why)),
     }
 }
 

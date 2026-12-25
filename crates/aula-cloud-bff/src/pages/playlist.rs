@@ -13,14 +13,16 @@ use aula_cloud_contract::{
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::projects::{Address, Project};
-use aula_cloud_store::records::{Build, current};
+use aula_cloud_store::records::{Build, ShownBuild};
 use aula_contract::{BuildRoot, BuildSeries, BuildSite};
 use aula_inertia::{Reply, Request, page_here};
 use axum::http::HeaderMap;
 
 use super::drafts::draft_of;
 use super::listed::playlist_page;
-use super::view::{Passed, View, drafts_href, head, missing, project_href, published_videos};
+use super::view::{
+    Passed, View, drafts_href, head, missing, no_site, project_href, published_videos,
+};
 use super::{Visitor, WebApp};
 use crate::server::Server;
 
@@ -153,8 +155,14 @@ pub async fn shown_build(
     };
     let at = at.ok_or_else(|| missing(format!("{} has no published video", project.address)))?;
     let builds = view.server.store.builds_of(&project.id, at.as_str()).await?;
-    let passed = view.server.passed(current(&builds)).await?;
-    passed.ok_or_else(|| missing("this version has no build yet"))
+    let build = match ShownBuild::of(&builds) {
+        ShownBuild::Passed(build) => build,
+        ShownBuild::Active(_) => return Err(missing("the build of this commit has not ended")),
+        ShownBuild::Ended(_) => return Err(missing("the build of this commit did not pass")),
+        ShownBuild::None => return Err(missing("this commit has no build")),
+    };
+    let passed = view.server.passed(Some(build)).await?;
+    Ok(passed.ok_or_else(|| no_site(build))?)
 }
 
 /// The top bar of a page of the videos of `build`: the project, and the draft for a commit of a draft.
