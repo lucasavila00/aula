@@ -319,3 +319,54 @@ test(
     expect((await strict.run(["timeline"])).code).toBe(0);
   },
 );
+
+/** A repository of one video whose move runs `move`. */
+const moving = (move: string) =>
+  writtenRepository({
+    "aula.json": aulaJson({}),
+    "theme.ts": NO_THEME,
+    "index.ts": videoModule("stops", ONE_CHAPTER),
+    "chapter.ts": CHAPTER.replace('s.warn("test-warning", "a warning of a move");', move),
+  });
+
+/** `text` with no place in the source of Rust. */
+const noRust = (text: string): string => text.replaceAll(/panicked at \S+/g, "panicked at <rust>");
+
+// The engine has no more memory, or an engine bug: the engine traps, and no call can enter it again (#2971).
+test(
+  "an error that stops the engine in a callback is at its line, with the video and the chapter",
+  { tags: ["program"], timeout: 120_000 },
+  async () => {
+    // Rust cannot make a list of 2 GB.
+    await using trap = await moving("s.add(m.Dot().addUpdater(() => m.VMobject().insertNCurves(2 ** 25)));");
+    expect(noRust(said(await trap.run(["check"])))).toMatchInlineSnapshot(`
+      "chapter.ts
+        11:51 error[engine-stopped]: video stops, chapter 1: the engine stopped: panicked at <rust> capacity overflow
+              fix: an engine bug, not a chapter error: report it with the chapter line
+      exit 1
+      "
+    `);
+    expect(noRust(said(await trap.run(["build", trap.out])))).toMatchInlineSnapshot(`
+      "chapter.ts
+        11:51 error[engine-stopped]: video stops, chapter 1: the engine stopped: panicked at <rust> capacity overflow
+              fix: an engine bug, not a chapter error: report it with the chapter line
+      exit 1
+      "
+    `);
+    expect(JSON.parse((await trap.run(["check", "--json"])).stdout)).toMatchObject({
+      errors: 1,
+      findings: [{ code: "engine-stopped", location: { file: "chapter.ts", line: 11 } }],
+    });
+    // The updater calls itself through the engine.
+    await using recursion = await moving("s.add(m.Dot().addUpdater((dot) => dot.update()));");
+    expect(said(await recursion.run(["check"]))).toMatchInlineSnapshot(`
+      "chapter.ts
+        11:45 error[range-error]: video stops, chapter 1: Maximum call stack size exceeded
+              fix: too much recursion or a loop that never ends
+      stops: 1 errors, 0 warnings, 0 open moves, 0 notes
+      next: fix the first error of each file, then run aula check --video stops
+      exit 1
+      "
+    `);
+  },
+);

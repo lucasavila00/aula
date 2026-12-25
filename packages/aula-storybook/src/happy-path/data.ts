@@ -243,6 +243,8 @@ const page = (up: TopBarData["up"]): { readonly bar: TopBarData } => ({
     user: ANA,
     level: "admin",
     codeMode: false,
+    showArchived: false,
+    archived: false,
     about: {
       name: "aula-cloud",
       version: "0.43.2",
@@ -295,6 +297,7 @@ const seriesOf = (address: string, series: readonly StorySeries[]): Row["series"
 const row: Row = {
   address: ADDRESS,
   name: PROJECT_NAME,
+  archived: false,
   openDrafts: OPEN_DRAFTS,
   kind: "library",
   series: seriesOf(ADDRESS, EXPLAINERS),
@@ -304,6 +307,7 @@ const projects: readonly Row[] = [
   {
     address: "team-onboarding",
     name: "Team onboarding",
+    archived: false,
     openDrafts: 0,
     kind: "library",
     series: seriesOf("team-onboarding", ONBOARDING),
@@ -312,6 +316,7 @@ const projects: readonly Row[] = [
   {
     address: "product-launch",
     name: "Product launch",
+    archived: false,
     openDrafts: 2,
     kind: "series",
     series: [],

@@ -6,8 +6,8 @@
 use aula_cloud_contract::{
     AfterRetry, ArchiveProject, BranchPath, BuildPath, BuildState, CloseComment, CloseDraft,
     CommitPath, CreateProject, ProjectErrors, PublishDraft, RenameDraft, RenameProject, RetryBuild,
-    SetCodeMode, SetLevel, SetVisibility, ShowActivity, ShowCommits, ShowPeople, ShowProjects,
-    ShowWarnings, StartThread, TextErrors, ThreadChange, WriteComment, WriteMessage,
+    SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity, ShowCommits, ShowPeople,
+    ShowProjects, ShowWarnings, StartThread, TextErrors, ThreadChange, WriteComment, WriteMessage,
 };
 use aula_git_server::{CommitId, Error, Publish as Publishing};
 use aula_inertia::{Reply, Request, failure, page_again, page_at, page_here, redirect};
@@ -26,7 +26,7 @@ use crate::answer::Failure;
 use crate::builds;
 use crate::comments::NewComment;
 use crate::levels::Right;
-use crate::projects::{Address, ProjectId};
+use crate::projects::{Address, Closed, ProjectId, Unarchived};
 use crate::records::{Build, BuildId, clean_name, current, newest};
 use crate::server::Server;
 use crate::stored::{BuildResult, End};
@@ -45,16 +45,12 @@ async fn project_errors(
 ) -> Result<ProjectErrors, Failure> {
     let address = match address {
         None => Some("Type an address with 1 to 63 letters, digits and hyphens."),
-        Some(address) => {
-            let owner = server.project_at(address.as_str()).await?;
-            owner.filter(|owner| Some(&owner.id) != of).map(|owner| {
-                if owner.archived {
-                    "An archived project has this address. Change it."
-                } else {
-                    "Another project has this address. Change it."
-                }
-            })
-        }
+        Some(address) => match server.unarchived(address.as_str()).await? {
+            Err(Closed::Missing) => None,
+            Err(Closed::Archived) => Some("An archived project has this address. Change it."),
+            Ok(owner) if Some(&owner.id) == of => None,
+            Ok(_) => Some("Another project has this address. Change it."),
+        },
     };
     Ok(ProjectErrors { name: name.is_empty().then_some("Type a name."), address })
 }
@@ -74,12 +70,15 @@ fn page_of(app: &WebApp, back: &str) -> Result<String, Reply> {
 }
 
 /// The project of an action on a draft, or why the action is refused.
-async fn project_of_draft(view: &View, address: &str, branch: &str) -> Result<Project, Reply> {
-    if view.server.project_at(address).await?.is_some_and(|project| project.archived) {
-        let message = format!("the project {address} is archived");
-        return Err(failure(StatusCode::FORBIDDEN, message));
+async fn project_of_draft(
+    view: &View,
+    address: &str,
+    branch: &str,
+) -> Result<Unarchived<Project>, Reply> {
+    if matches!(view.server.unarchived(address).await?, Err(Closed::Archived)) {
+        return Err(failure(StatusCode::FORBIDDEN, Closed::Archived.why(address)));
     }
-    let project = view.project(address).await?;
+    let project = view.unarchived(address).await?;
     if branch == "main" {
         return Err(bad("main is not a draft: publish a draft"));
     }
@@ -102,11 +101,11 @@ pub async fn create(app: WebApp, request: Request, body: CreateProject) -> Resul
 /// Gives a project its name and its main address. The page `back` shows why it cannot.
 pub async fn rename(app: WebApp, request: Request, body: RenameProject) -> Result<Reply, Reply> {
     let view = View::of(&app, &request).await?;
-    let project = view.project(&body.address).await?;
+    let project = view.unarchived(&body.address).await?;
     let back = page_of(&app, &body.back)?;
     let (name, address) = (clean_name(&body.name), Address::parse(&body.new_address));
     if let (false, Some(address)) = (name.is_empty(), &address)
-        && app.server.rename_project(&project.id, &name, address, &view.person.id).await?
+        && app.server.rename_project(&project, &name, address, &view.person.id).await?
     {
         // A page of the project moves to its main address.
         return Ok(redirect(back));
@@ -120,8 +119,8 @@ pub async fn rename(app: WebApp, request: Request, body: RenameProject) -> Resul
 pub async fn archive(app: WebApp, request: Request, body: ArchiveProject) -> Result<Reply, Reply> {
     let view = View::of(&app, &request).await?;
     let allowed = view.person.allow(Right::ArchiveProject)?;
-    let project = view.project(&body.address).await?;
-    app.server.archive(&project.id, &allowed).await?;
+    let project = view.unarchived(&body.address).await?;
+    app.server.archive(&project, &allowed).await?;
     Ok(redirect("/"))
 }
 
@@ -133,9 +132,9 @@ pub async fn set_visibility(
 ) -> Result<Reply, Reply> {
     let view = View::of(&app, &request).await?;
     let allowed = view.person.allow(Right::ChangeVisibility)?;
-    let project = view.project(&body.address).await?;
+    let project = view.unarchived(&body.address).await?;
     let back = page_of(&app, &body.back)?;
-    app.server.set_visibility(&project.id, body.visibility, &allowed).await?;
+    app.server.set_visibility(&project, body.visibility, &allowed).await?;
     Ok(redirect(back))
 }
 
@@ -154,7 +153,7 @@ pub async fn rename_draft(
     if project.refs.branch(branch).is_none() {
         return Err(missing("the project has no such draft"));
     }
-    app.server.rename_draft(&project.id, branch, &name, &view.person.id).await?;
+    app.server.rename_draft(&project, branch, &name, &view.person.id).await?;
     Ok(redirect(draft_href(&project.address, branch)))
 }
 
@@ -199,8 +198,8 @@ pub async fn publish(app: WebApp, request: Request, body: PublishDraft) -> Resul
     };
     match published {
         Ok(published) => {
-            let (id, main) = (&project.id, &published.commit);
-            builds::copy_to_main(server, id, &commit, main, &branch, &view.person.id).await?;
+            let (main, person) = (&published.commit, &view.person.id);
+            builds::copy_to_main(server, &project, &commit, main, &branch, person).await?;
             Ok(redirect(draft_href(&project.address, &branch)))
         }
         Err(Error::Refused(why)) => refused_publish(&view, &project, branch, &why).await,
@@ -256,7 +255,7 @@ pub async fn write_comment(
 ) -> Result<Reply, Reply> {
     let WriteComment { address, commit, video, chapter, number, text, back } = body;
     let view = View::of(&app, &request).await?;
-    let project = view.project(&address).await?;
+    let project = view.unarchived(&address).await?;
     let back = page_of(&app, &back)?;
     let text = text.trim();
     if text.is_empty() {
@@ -282,7 +281,7 @@ pub async fn close_comment(
     body: CloseComment,
 ) -> Result<Reply, Reply> {
     let view = View::of(&app, &request).await?;
-    let project = view.project(&body.address).await?;
+    let project = view.unarchived(&body.address).await?;
     let back = page_of(&app, &body.back)?;
     let text = body.text.trim();
     if text.is_empty() {
@@ -416,8 +415,7 @@ pub async fn retry(app: WebApp, request: Request, body: RetryBuild) -> Result<Re
     let RetryBuild { address, commit, n, redirect: after } = body;
     let view = View::of(&app, &request).await?;
     let server = &app.server;
-    let project = server.project_at(&address).await?.filter(|project| !project.archived);
-    let project = project.ok_or_else(|| missing("not found"))?;
+    let project = server.unarchived(&address).await?.map_err(|_| missing("not found"))?;
     let asked = whole(n).and_then(|n| i64::try_from(n).ok());
     let asked = asked.ok_or_else(|| missing("not found"))?;
     if server.build(&BuildId::of(&project.id, &commit, asked)).await?.is_none() {
@@ -474,6 +472,17 @@ async fn refused(
     let path = BranchPath { address: project.address.to_string(), branch };
     let page = draft_page(view, &path, Some(why)).await?;
     Ok(page_at(&aula_cloud_contract::DRAFT, &path, &(), &page))
+}
+
+/// Shows the archived projects to an admin, or hides them.
+pub async fn show_archived(
+    app: WebApp,
+    request: Request,
+    body: SetShowArchived,
+) -> Result<Reply, Reply> {
+    let allowed = app.person(&request).await?.allow(Right::ShowArchived)?;
+    app.server.set_show_archived(&allowed, body.show_archived).await?;
+    Ok(redirect(page_of(&app, &body.back)?))
 }
 
 pub async fn code_mode(app: WebApp, request: Request, body: SetCodeMode) -> Result<Reply, Reply> {

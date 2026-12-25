@@ -48,6 +48,7 @@ One row for each person who signed in one time or more. A row is never deleted. 
 | `email` | `TEXT` | No | The email of the person, in lower case. Each sign-in writes the one that the provider gives. |
 | `level` | `TEXT` | No | `write` or `admin` ([ADR 65](../adr/65-two-access-levels.md)). A new row has `write`. It does not count for the person of `FORCED_ADMIN_EMAIL`, who is always an admin. |
 | `code_mode` | `INTEGER` | No | `1`: the person turned on code mode in the web app. `0`: off. |
+| `show_archived` | `INTEGER` | No | `1`: the person turned on **Show archived projects** in the web app. `0`: off. It counts only for an admin. |
 
 ### `projects`
 

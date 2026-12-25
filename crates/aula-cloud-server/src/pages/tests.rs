@@ -16,8 +16,9 @@ use tower::ServiceExt as _;
 use url::Url;
 
 use crate::activity::Actor;
+use crate::pages::view::Project;
 use crate::people::PersonId;
-use crate::projects::{Address, ProjectId};
+use crate::projects::{Address, ProjectId, Unarchived};
 use crate::records::BuildId;
 use crate::server::{Server, router};
 use crate::settings::{Limits, Origin, Settings, Sources};
@@ -25,6 +26,7 @@ use crate::stored::BuildResult;
 use crate::strangers::make_keys;
 use crate::web_app::WebApp;
 
+mod archived;
 mod strangers;
 
 use strangers::files_of;
@@ -103,7 +105,8 @@ impl Install {
     async fn sign_in(&self, name: &str) {
         let id = format!("{:x}", Sha256::digest(name));
         let rows = format!(
-            "INSERT INTO people (id, subject, email) VALUES ('{name}', '{name}', '{name}@example.com');
+            "INSERT INTO people (id, subject, email)
+               VALUES ('{name}', '{name}', '{name}@example.com') ON CONFLICT DO NOTHING;
              INSERT INTO sign_ins (person, upstream, confirmed_at, cookie)
                VALUES ('{name}', '', 9000000000, '{id}');"
         );
@@ -140,7 +143,12 @@ impl Install {
 
     /// The id of the project that `address` opens.
     async fn id(&self, address: &str) -> ProjectId {
-        self.server.project_at(address).await.unwrap().unwrap().id
+        self.project(address).await.id.clone()
+    }
+
+    async fn project(&self, address: &str) -> Unarchived<Project> {
+        let row = self.server.unarchived(address).await.unwrap().ok().unwrap();
+        row.open(&self.server).unwrap().unwrap()
     }
 
     /// Makes the project `finance`, with a clone: its repository.
@@ -1351,9 +1359,7 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
     assert!(call("ana", "fixes", fixes).await.contains("the project has no comment"));
 
     // Ana writes one on the page: her agent cannot archive it.
-    let main =
-        install.server.open_project(install.server.project_at("finance").await.unwrap().unwrap());
-    let main = main.unwrap().unwrap().refs.main().unwrap().to_string();
+    let main = install.project("finance").await.refs.main().unwrap().to_string();
     let body = json!({ "address": "finance", "video": "bonds", "commit": main, "back": VIDEO,
         "chapter": "two", "number": 1, "text": "Wrong." });
     assert_eq!(install.act("comment/write", body).await.0, StatusCode::SEE_OTHER);
@@ -1658,7 +1664,7 @@ async fn an_address_has_one_project() {
     assert_eq!(folders().count(), 1);
 
     assert!(install.create("one").await && install.create("two").await);
-    let (one, two) = (install.id("one").await, install.id("two").await);
+    let (one, two) = (install.project("one").await, install.project("two").await);
     let new = Address::parse("new").unwrap();
     let person = ana();
     let renamed = tokio::join!(
@@ -1667,7 +1673,7 @@ async fn an_address_has_one_project() {
     );
     let (one, two) = (renamed.0.unwrap(), renamed.1.unwrap());
     assert!(one != two);
-    let lost = install.server.project_at(if one { "two" } else { "one" }).await.unwrap().unwrap();
+    let lost = install.project(if one { "two" } else { "one" }).await;
     assert_eq!(lost.address.as_str(), lost.name);
 }
 

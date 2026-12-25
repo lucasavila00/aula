@@ -26,8 +26,8 @@ import { commentPrompt } from "./prompts.ts";
 import { ONLY_COMMENTS, ReasonDialog } from "./reason-dialog.tsx";
 import { LINK } from "./videos.tsx";
 
-/** What a draft does to a comment that it fixes. */
-const CLOSES = "Closes when you publish";
+/** What a draft does to a comment that it fixes. Nobody publishes a draft of an archived project. */
+const closesText = (archived: boolean): string => (archived ? "Fixed by this draft" : "Closes when you publish");
 
 /** The warning of a published video whose open comments lost their sentences. */
 export function LostComments({ count }: { readonly count: number }) {
@@ -101,14 +101,16 @@ export function DraftComments({
   capabilities,
   codeMode,
   draft: { address, branch, state, comments },
+  archived,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
   readonly draft: Pick<BranchProps, "address" | "branch" | "state" | "comments">;
+  readonly archived: boolean;
 }) {
   const parts = Map.groupBy(comments, ({ closes }) => {
     if (!closes) return "Stays open, but its sentence is gone";
-    return state === "published" ? "Closed by this version" : CLOSES;
+    return state === "published" ? "Closed by this version" : closesText(archived);
   });
   return (
     <section aria-label="Comments" className="flex max-w-[880px] flex-col gap-6">
@@ -131,6 +133,7 @@ export function DraftComments({
                       below={<DraftSaid capabilities={capabilities} comment={comment} />}
                       actions={
                         state === "open" &&
+                        !archived &&
                         !comment.closes && (
                           <AskAgent
                             capabilities={capabilities}
@@ -236,6 +239,7 @@ export function VideoComments({
   capabilities,
   codeMode,
   address,
+  archived,
   draft,
   sentences,
   comments,
@@ -245,6 +249,8 @@ export function VideoComments({
 }: Pick<VideoProps, "address" | "sentences" | "comments"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
+  /** The project is archived: nobody writes or closes a comment. */
+  readonly archived: boolean;
   /** The draft of the page. */
   readonly draft: { readonly branch: string; readonly open: boolean } | null | undefined;
   /** The voice of the times. Null: the page does not know them, and shows a play button. */
@@ -260,29 +266,31 @@ export function VideoComments({
       text={comment.text}
       said={comment}
       id={idIn(codeMode, comment)}
-      mark={comment.fixed ? <Badge variant="success">{CLOSES}</Badge> : null}
+      mark={comment.fixed ? <Badge variant="success">{closesText(archived)}</Badge> : null}
       below={comment.place == null ? oldSentence(comment) : null}
       actions={
-        <>
-          {draft?.open !== false && (
-            <AskAgent
-              capabilities={capabilities}
-              prompt={commentPrompt(
-                { address, branch: draft?.branch },
-                comment,
-                comment.place == null ? "gone" : "in the video",
-              )}
+        archived ? null : (
+          <>
+            {draft?.open !== false && (
+              <AskAgent
+                capabilities={capabilities}
+                prompt={commentPrompt(
+                  { address, branch: draft?.branch },
+                  comment,
+                  comment.place == null ? "gone" : "in the video",
+                )}
+              />
+            )}
+            <MessageAction
+              icon="check"
+              name="Close"
+              onClick={() => {
+                forget();
+                close(comment);
+              }}
             />
-          )}
-          <MessageAction
-            icon="check"
-            name="Close"
-            onClick={() => {
-              forget();
-              close(comment);
-            }}
-          />
-        </>
+          </>
+        )
       }
     />
   );
@@ -298,7 +306,9 @@ export function VideoComments({
         {comments.length === 0 && (
           <Empty
             title="No open comment"
-            description="To write one, press the speech balloon in the controls of the video."
+            {...(archived
+              ? {}
+              : { description: "To write one, press the speech balloon in the controls of the video." })}
           />
         )}
         {lost.length > 0 && (
@@ -356,11 +366,14 @@ export function DeletedVideoComments({
   capabilities,
   codeMode,
   address,
+  archived,
   comments,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
   readonly address: string;
+  /** The project is archived: nobody closes a comment. */
+  readonly archived: boolean;
   readonly comments: readonly Comment[];
 }) {
   const { close, dialog } = useClosing(capabilities, address);
@@ -382,7 +395,9 @@ export function DeletedVideoComments({
                       said={comment}
                       id={idIn(codeMode, comment)}
                       below={oldSentence(comment)}
-                      actions={<MessageAction icon="check" name="Close" onClick={() => close(comment)} />}
+                      actions={
+                        archived ? null : <MessageAction icon="check" name="Close" onClick={() => close(comment)} />
+                      }
                     />
                   </li>
                 ))}
