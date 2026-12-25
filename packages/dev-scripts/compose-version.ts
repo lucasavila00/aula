@@ -6,8 +6,6 @@ import { join } from "node:path";
 const ROOT = join(import.meta.dirname, "../..");
 const COMPOSE = join(ROOT, "compose.yaml");
 const { version }: { version: string } = JSON.parse(readFileSync(join(ROOT, "packages/aula/package.json"), "utf8"));
-const parts = readFileSync(COMPOSE, "utf8").split(
-  /(?<=ghcr\.io\/lucasavila00\/aula-cloud-(?:bff|git-build):)[\d.]+/,
-);
+const parts = readFileSync(COMPOSE, "utf8").split(/(?<=ghcr\.io\/lucasavila00\/aula-cloud-(?:bff|git-build):)[\d.]+/);
 if (parts.length !== 3) throw new Error("compose.yaml must have one version of each image of aula-cloud");
 writeFileSync(COMPOSE, parts.join(version));

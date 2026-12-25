@@ -266,10 +266,10 @@ export async function installImages(
   /** The two servers. When one does not start, the other one stops. */
   const servers = async (): Promise<Running> => {
     await using stack = new AsyncDisposableStack();
-    const git = stack.use(await startGitBuild());
+    const other = stack.use(await startGitBuild());
     const front = stack.use(await startBff());
     const all = stack.move();
-    return { log: () => front.log() + git.log(), [Symbol.asyncDispose]: () => all.disposeAsync() };
+    return { log: () => front.log() + other.log(), [Symbol.asyncDispose]: () => all.disposeAsync() };
   };
   let running: Running | null | undefined;
   let before = "";
