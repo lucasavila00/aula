@@ -114,15 +114,15 @@ impl ProjectGit {
         self.read(project, |git| git.versions(&git.refs()?))
     }
 
-    /// The newest version in the history of `commit`.
+    /// The commit of `main` of the newest version in the history of `commit`.
     pub(crate) async fn base(
         &self,
         project: &ProjectId,
         commit: &CommitId,
-    ) -> Result<Option<Version>, Failure> {
+    ) -> Result<Option<CommitId>, Failure> {
         self.read(project, |git| {
             let versions = git.versions(&git.refs()?)?;
-            Ok(git.base(commit, &versions)?.cloned())
+            Ok(git.base(commit, &versions)?.map(|version| version.commit.clone()))
         })
     }
 
@@ -135,13 +135,36 @@ impl ProjectGit {
         self.read(project, |git| git.squashed(commit, &git.versions(&git.refs()?)?))
     }
 
-    /// The first branch whose history has `commit`.
-    pub(crate) async fn branch_with(
+    /// The commits that the version with the commit `commit` of `main` squashed, oldest first. Empty when the commit is
+    /// no version.
+    pub(crate) async fn version_commits(
+        &self,
+        project: &ProjectId,
+        commit: &CommitId,
+    ) -> Result<Vec<Squashed>, Failure> {
+        let versions = self.versions(project).await?;
+        let version = versions.into_iter().find(|version| version.commit == *commit);
+        Ok(version.map(|version| version.squashed).unwrap_or_default())
+    }
+
+    /// The branch of a commit: `main` for a version, the draft of the version that squashed the commit, or else the
+    /// first branch whose history has it. `None`: no branch has it.
+    pub(crate) async fn branch_of(
         &self,
         project: &ProjectId,
         commit: &CommitId,
     ) -> Result<Option<String>, Failure> {
-        self.read(project, |git| git.branch_with(commit))
+        self.read(project, |git| {
+            let versions = git.versions(&git.refs()?)?;
+            if versions.iter().any(|version| version.commit == *commit) {
+                return Ok(Some("main".to_owned()));
+            }
+            let has = |version: &&Version| version.squashed.iter().any(|one| one.commit == *commit);
+            match versions.iter().find(has) {
+                Some(version) => Ok(Some(version.draft.clone())),
+                None => git.branch_with(commit),
+            }
+        })
     }
 
     /// The entries of the folder `id`. The id of a commit gives its root folder.

@@ -543,10 +543,9 @@ const build: BuildRow = {
 
 const PASSED: Check = { commit: HEAD, n: 1, state: "passed", place: null, warningCount: 0, step: null, errors: [] };
 
-const squashed = COMMITS.map(({ commit, subject }) => ({ commit, subject }));
 const LAST_SUBJECT = COMMITS.at(-1)?.subject ?? "";
 /** The commits of the draft, the newest first. Only the newest one of the push has a build. */
-const commitRows: readonly CommitRow[] = squashed.toReversed().map(({ commit, subject }) => ({
+const commitRows: readonly CommitRow[] = COMMITS.toReversed().map(({ commit, subject }) => ({
   hash: commit,
   subject,
   body: "",
@@ -709,9 +708,7 @@ const version3: Version = {
   title: DRAFT,
   draft: BRANCH,
   source: HEAD,
-  base: BASE,
   publishedBy: ANA,
-  squashed,
   date: PUBLISHED,
   commit: VERSION_3,
 };
@@ -724,6 +721,7 @@ export const version: VersionProps = {
   draftName: DRAFT,
   check: PASSED,
   commits: commitRows,
+  commitCount: commitRows.length,
   builds: [
     {
       ...build,

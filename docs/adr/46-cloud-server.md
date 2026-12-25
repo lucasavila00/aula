@@ -53,9 +53,9 @@ The two servers can start in any order. When the git + build server does not ans
 
 | Part | What happens |
 | --- | --- |
-| The videos, the lists, the comments, the sign-in, most tools of MCP | They work. |
+| The videos, the lists (**History** too), the comments, the sign-in, most tools of MCP | They work. |
 | Retry, Stop, Restart and Move to top of a build | The row is written. The queue reads it when its server is there. |
-| A page or an action that needs git, for example the changes of a draft and Publish | "Try again after 30 seconds." |
+| A page or an action that needs git, for example the page of a draft, the page of a version and Publish | "Try again after 30 seconds." |
 | A push and a clone | Git shows "Try again after 30 seconds." |
 
 ## The files of the viewers

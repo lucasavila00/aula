@@ -6,13 +6,12 @@ use std::sync::Arc;
 
 use aula_cloud_contract::{
     BuildRow, BuildState, Check, Info, InfoVoices, LOGIN, MCP, PageHead, ProjectHead, ProjectPath,
-    STILL, Squashed, StillPath, TabChapter, TabVideo, TabVideos, TopBarAbout, TopBarCommit,
-    TopBarData, TopBarLevel, TopBarUp, Video, VideoLink,
+    STILL, StillPath, TabChapter, TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData,
+    TopBarLevel, TopBarUp, Video, VideoLink,
 };
-use aula_cloud_s2s_contract::Version;
 use aula_cloud_store::activity::platform;
 use aula_cloud_store::projects::{Address, Project, Unarchived};
-use aula_cloud_store::records::{Build, ShownBuild, current};
+use aula_cloud_store::records::{Build, ShownBuild, VersionRow, current};
 use aula_cloud_store::stored::Said;
 use aula_cloud_store::{iso, time_of};
 use aula_inertia::{Reply, failure};
@@ -82,22 +81,16 @@ pub fn relative_time(at: DateTime<Utc>) -> String {
 }
 
 /// The version of the pages.
-pub fn version_of(version: &Version) -> aula_cloud_contract::Version {
+pub fn version_of(version: &VersionRow) -> aula_cloud_contract::Version {
     aula_cloud_contract::Version {
         number: version.number,
         title: version.title.clone(),
         draft: version.draft.clone(),
         source: version.source.to_string(),
-        base: version.base.as_ref().map(ToString::to_string),
         published_by: version.published_by.clone(),
-        squashed: version.squashed.iter().map(squashed_of).collect(),
-        date: iso_time(version.time),
+        date: iso(version.published_at),
         commit: version.commit.to_string(),
     }
-}
-
-pub fn squashed_of(squashed: &aula_cloud_s2s_contract::Squashed) -> Squashed {
-    Squashed { commit: squashed.commit.to_string(), subject: squashed.subject.clone() }
 }
 
 /// The top bar of a page below `up`, of a project that is not archived. `person` is `None` with no sign-in.

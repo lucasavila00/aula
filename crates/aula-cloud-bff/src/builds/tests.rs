@@ -373,8 +373,8 @@ impl Install {
 
     /// The commit of `main` in git.
     async fn main(&self) -> String {
-        let versions = self.server.git.versions(&self.finance().await).await.unwrap();
-        versions[0].commit.to_string()
+        let log = self.server.git.log(&self.finance().await, "main", 0, Some(1)).await.unwrap();
+        log[0].id.to_string()
     }
 
     /// The build `n` of a commit of the project.
@@ -1251,7 +1251,9 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     let main = install.main().await;
     assert_eq!((builds(&main).await, install.activity().await), (0, activity.clone()));
     assert!(server.published(&*install.project().await).await.unwrap().is_none());
-    not_built(&install.props("/projects/finance/history/1").await);
+    // The version is on no page until it has its row.
+    let version = install.props("/projects/finance/history/1").await;
+    assert_eq!(version["message"], "finance has no version 1");
     // Git refuses a second click, and the version gets its rows.
     let (_, page) = install.act("draft/publish", publish).await;
     let why = "Publish refused: the draft is published as version 1";
