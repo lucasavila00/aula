@@ -56,7 +56,7 @@ test("preview writes the pictures of each chapter", { tags: ["program"], timeout
   const chapter = "a-bank-in-two-columns";
   expect([...drawn.files.keys()].toSorted()).toEqual(
     [
-      ...["sheet-00.png", "sheet-01.png", ...times(24)].map((name) => `${chapter}/motion/${name}`),
+      ...["sheet-00.png", "sheet-01.png", ...times(25)].map((name) => `${chapter}/motion/${name}`),
       ...["L0024.png", "L0029.png", "L0036.png", "sheet-00.png"].map((name) => `${chapter}/stills/${name}`),
       "thumbnail.png",
       ...["sheet-00.png", ...times(6)].map((name) => `title/motion/${name}`),

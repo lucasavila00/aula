@@ -40,8 +40,8 @@
 // The English voice samples its pitch, so its limits are lower (`floors`, `levelP99` and `gates` of its case). Its
 // network runs 8 times, one after the other, and each run adds its float32 rounding to the pitch: about 1e-7 of log F0.
 // The phase is the sum of the pitch, so each frame has a small drift (about 50 dB), and it moves the levels by up to
-// 0.05 dB. The hosted file adds the rounding of int8. In the short heading, a few frames then turn: the mean of the
-// log-mel distance stays under 0.1 dB, and the limits of the whole call and of the worst frames allow those frames.
+// 0.07 dB in the longest call. The hosted file adds the rounding of int8. A few frames then turn, and the limit of the
+// whole call allows them. It has the limits of the other voices for the log-mel distance.
 //
 // The reference is ONNX Runtime's plain graph for both builds. Its optimized graph drifts from its
 // own plain graph, so a comparison with it measures ONNX Runtime and not the engine.
@@ -169,15 +169,15 @@ test(
       {
         name: "en",
         files: AULA_VOICE_FILES,
-        f32: "d7a8222e59ca0c0565cf21465da2bfd7c3cf96c7676136c93854ad9d4851bd2a",
+        f32: "f81272e43d66df5093219c428ba81a4981306dbf4762df33164b3de3a2e04e59",
         language: "en" as const,
         cues: CUES,
         onnxFile: AULA_VOICE_ONNX,
         release: AULA_VOICE_RELEASE,
         full: true,
-        floors: { medianFrameSnr: 45 },
-        levelP99: 0.05,
-        gates: { ...GATES, wholeSnr: 10, logMelP99: 1.3 },
+        floors: { medianFrameSnr: 48 },
+        levelP99: 0.08,
+        gates: { ...GATES, wholeSnr: 20 },
       },
       {
         name: "pt-BR",

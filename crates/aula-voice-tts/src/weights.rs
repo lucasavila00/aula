@@ -23,7 +23,7 @@
 //! tensors `"f32"`; the quantized files of aula-voice come from its own writer.
 
 use crate::Error;
-use crate::config::{self, Prosody, Settings};
+use crate::config::{self, Predictor, Predictors, Settings};
 use crate::flow;
 use aula_kernels::json::{self, Value};
 use aula_kernels::safetensors;
@@ -68,7 +68,7 @@ pub fn tensor_list(
     vocab: usize,
     voices: usize,
     head_blocks: usize,
-    prosody: Prosody,
+    predictors: Predictors,
 ) -> Vec<(String, Vec<usize>)> {
     let c = CHANNELS;
     let mut list: Vec<(String, Vec<usize>)> = Vec::new();
@@ -77,31 +77,36 @@ pub fn tensor_list(
     add(s("model.tokens.weight"), &[vocab, c]);
     add(s("model.voices.weight"), &[voices, c]);
     STACK.tensors("model.encoder", ENCODER_LAYERS, &mut add);
-    let p = PREDICTOR;
-    for (name, shape) in [
-        ("conv1.weight", vec![3, c, p]),
-        ("conv1.bias", vec![p]),
-        ("norm1.weight", vec![p]),
-        ("norm1.bias", vec![p]),
-        ("conv2.weight", vec![3, p, p]),
-        ("conv2.bias", vec![p]),
-        ("norm2.weight", vec![p]),
-        ("norm2.bias", vec![p]),
-        ("out.weight", vec![p, 1]),
-        ("out.bias", vec![1]),
-    ] {
-        add(format!("model.duration.{name}"), &shape);
+    match predictors.durations {
+        Predictor::Average => {
+            let p = PREDICTOR;
+            for (name, shape) in [
+                ("conv1.weight", vec![3, c, p]),
+                ("conv1.bias", vec![p]),
+                ("norm1.weight", vec![p]),
+                ("norm1.bias", vec![p]),
+                ("conv2.weight", vec![3, p, p]),
+                ("conv2.bias", vec![p]),
+                ("norm2.weight", vec![p]),
+                ("norm2.bias", vec![p]),
+                ("out.weight", vec![p, 1]),
+                ("out.bias", vec![1]),
+            ] {
+                add(format!("model.duration.{name}"), &shape);
+            }
+        }
+        Predictor::Flow => flow::tensors("model.duration_flow", 1, &mut add),
     }
     add(s("model.frame_voices.weight"), &[voices, c]);
     add(s("model.frame_position.weight"), &[3, c]);
     add(s("model.frame_position.bias"), &[c]);
     STACK.tensors("model.prosody_stack", PROSODY_LAYERS, &mut add);
-    match prosody {
-        Prosody::Average => {
+    match predictors.prosody {
+        Predictor::Average => {
             add(s("model.prosody_head.weight"), &[c, 3]);
             add(s("model.prosody_head.bias"), &[3]);
         }
-        Prosody::Flow => flow::tensors("model.prosody_flow", &mut add),
+        Predictor::Flow => flow::tensors("model.prosody_flow", 3, &mut add),
     }
     add(s("model.prosody_projection.weight"), &[3, c]);
     add(s("model.prosody_projection.bias"), &[c]);
@@ -184,7 +189,7 @@ impl Weights {
             .get("tensors")
             .and_then(Value::as_array)
             .ok_or_else(|| bad("the header has no tensor list"))?;
-        let expected = tensor_list(vocab, voices, head_blocks, settings.prosody);
+        let expected = tensor_list(vocab, voices, head_blocks, settings.predictors);
         if listed.len() != expected.len() {
             return Err(bad(format!("{} tensors; the model has {}", listed.len(), expected.len())));
         }
@@ -332,8 +337,7 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
     if vowel_ids.iter().any(|&id| id >= vocab) {
         return Err(raw(format!("config.json's tokens.vowel_ids must be token ids below {vocab}")));
     }
-    let prosody = config::prosody(settings)?;
-    let list = tensor_list(vocab, voices, head_blocks, prosody);
+    let list = tensor_list(vocab, voices, head_blocks, config::predictors(settings)?);
     let names: Vec<&str> =
         list.iter().map(|(name, _)| name.strip_prefix("model.").unwrap_or(name)).collect();
     let unused: Vec<&str> =
@@ -491,11 +495,11 @@ pub fn synthetic_weight_file_with(
         s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         s as f64 / 4_294_967_296.0 - 0.5
     };
-    let prosody = json::parse(settings.as_bytes())
+    let predictors = json::parse(settings.as_bytes())
         .ok()
-        .and_then(|s| config::prosody(&s).ok())
+        .and_then(|s| config::predictors(&s).ok())
         .unwrap_or_default();
-    let tensors = tensor_list(vocab, voices, 8, prosody);
+    let tensors = tensor_list(vocab, voices, 8, predictors);
     let mut declared = tensors.clone();
     for (name, shape) in &mut declared {
         edit(name, shape);
@@ -524,7 +528,13 @@ pub fn synthetic_weight_file_with(
             } else {
                 (0.2 * next()) as f32
             };
-            let v = if name == "model.duration.out.bias" { 5f64.ln() as f32 } else { v };
+            let v = if name == "model.duration.out.bias" || name == "model.duration_flow.mean" {
+                5f64.ln() as f32
+            } else if name == "model.duration_flow.scale" {
+                8.0
+            } else {
+                v
+            };
             file.extend(v.to_le_bytes());
         }
         file.resize(file.len().div_ceil(16) * 16, 0);

@@ -59,9 +59,11 @@ test("golden hashes of the output", async () => {
   await using _run = await videoRun(await pageEngine());
   const out = speak(narrator(4), IDS, {});
   expect({ durations: sha256(out.durations), audio: sha256(out.audio) }).toEqual(GOLDEN);
-  const studentConfig = { ...STUDENT_CONFIG, prosody: "flow" };
-  const samples = load(tested, bytes({ durationBias: Math.log1p(4), studentConfig }));
-  expect(sha256(speak(samples, IDS, {}).audio)).toBe(GOLDEN_FLOW);
+  for (const [settings, golden] of GOLDEN_FLOW) {
+    const studentConfig = { ...STUDENT_CONFIG, ...settings };
+    const samples = load(tested, bytes({ durationBias: Math.log1p(4), studentConfig }));
+    expect(sha256(speak(samples, IDS, {}).audio)).toBe(golden);
+  }
 });
 
 // --- Bad inputs: a clear error ------------------------------------------------------------------------
