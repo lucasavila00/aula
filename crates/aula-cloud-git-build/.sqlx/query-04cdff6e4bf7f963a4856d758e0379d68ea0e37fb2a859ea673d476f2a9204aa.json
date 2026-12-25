@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT branch, head, closed_at, EXISTS (SELECT 1 FROM builds\n                 WHERE builds.project = drafts.project AND builds.\"commit\" = drafts.head) AS \"built!\"\n               FROM drafts WHERE project = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "branch",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "drafts",
+            "name": "branch"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "head",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "drafts",
+            "name": "head"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "closed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "drafts",
+            "name": "closed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "built!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "04cdff6e4bf7f963a4856d758e0379d68ea0e37fb2a859ea673d476f2a9204aa"
+}

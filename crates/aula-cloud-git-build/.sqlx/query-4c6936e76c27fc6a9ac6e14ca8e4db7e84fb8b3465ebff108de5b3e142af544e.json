@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO drafts (project, branch, name, head, subject, pushed_by, pushed_at, closed_at, closed_by)\n                 VALUES ($1, $2, $3, $4, $5,\n                   (SELECT id FROM people WHERE email = $6 ORDER BY created_at DESC LIMIT 1), $7, $8, $9)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4c6936e76c27fc6a9ac6e14ca8e4db7e84fb8b3465ebff108de5b3e142af544e"
+}

@@ -27,13 +27,32 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-import ts from "typescript";
+import {
+  canHaveModifiers,
+  createScanner,
+  type Declaration,
+  isExportDeclaration,
+  isExportSpecifier,
+  isIdentifier,
+  isSourceFile,
+  isVariableDeclaration,
+  type Node,
+  SyntaxKind,
+} from "typescript/ast";
+import {
+  API,
+  ModuleKind,
+  ModuleResolutionKind,
+  type RawCompilerOptions,
+  ScriptTarget,
+  type Symbol,
+  SymbolFlags,
+} from "typescript/sync";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const AULA = join(ROOT, "packages/aula");
@@ -73,17 +92,27 @@ cpSync(join(ROOT, "examples/example-kit"), join(app, "examples/example-kit"), { 
 symlinkSync(join(app, "examples"), join(modules, "example-kit"));
 
 const problems: string[] = [];
+using compiler = new API();
+
+/** The nodes that declare `symbol`. */
+function declarationsOf(symbol: Symbol): Declaration[] {
+  return symbol.declarations.flatMap((d) => d.resolve() ?? []);
+}
 
 /** True for a declaration at the top of its file. A module (the target of `typeof x` after
  * `import * as x`) is its file, with no parent: an import names it. */
-function topLevel(d: ts.Declaration): boolean {
-  if (ts.isSourceFile(d)) return false;
-  return ts.isSourceFile(d.parent) || (ts.isVariableDeclaration(d) && ts.isSourceFile(d.parent.parent.parent));
+function topLevel(d: Declaration): boolean {
+  if (isSourceFile(d)) return false;
+  return isSourceFile(d.parent) || (isVariableDeclaration(d) && isSourceFile(d.parent.parent.parent));
 }
 
 /** True for `export type { name }`: the name is only a type, even when it names a value. */
-function typeOnly(name: ts.Symbol): boolean {
-  return (name.declarations ?? []).some((d) => ts.isExportSpecifier(d) && (d.isTypeOnly || d.parent.parent.isTypeOnly));
+function typeOnly(name: Symbol): boolean {
+  return declarationsOf(name).some((d) => {
+    if (!isExportSpecifier(d)) return false;
+    const statement = d.parent.parent;
+    return d.isTypeOnly || (isExportDeclaration(statement) && statement.isTypeOnly);
+  });
 }
 
 /** The exported names of `file` and whether each is a value, as the compiler sees them; the
@@ -91,63 +120,60 @@ function typeOnly(name: ts.Symbol): boolean {
  * `folder`, the names that the declarations of the folder show and that no import can name. */
 function exportsOf(
   file: string,
-  options: ts.CompilerOptions,
+  options: RawCompilerOptions,
   folder?: string | null | undefined,
 ): { names: Map<string, boolean>; documented: number; hidden: string[] } {
-  const program = ts.createProgram([file], { ...options, noEmit: true });
-  const checker = program.getTypeChecker();
-  const source = program.getSourceFile(file);
-  const symbol = source == null ? undefined : checker.getSymbolAtLocation(source);
+  using program = compiler.createProgram([file], { ...options, noEmit: true });
+  const { checker } = program.getProject();
+  const symbol = checker.getSymbolOfSourceFile(file);
   if (symbol == null) throw new Error(`${file} is not a module`);
-  const resolve = (s: ts.Symbol): ts.Symbol => (s.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(s) : s);
+  const resolve = (s: Symbol): Symbol => (s.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(s) : s);
   const names = new Map<string, boolean>();
   // Each public declaration, by the name it is exported as (`m.` for the names of `m`).
-  const exported = new Map<ts.Symbol, string>();
+  const exported = new Map<Symbol, string>();
   let documented = 0;
-  const walk = (module: ts.Symbol, prefix: string): void => {
+  const walk = (module: Symbol, prefix: string): void => {
     for (const name of checker.getExportsOfModule(module)) {
       const target = resolve(name);
-      if (prefix === "") names.set(name.name, !typeOnly(name) && (target.flags & ts.SymbolFlags.Value) !== 0);
+      if (prefix === "") names.set(name.name, !typeOnly(name) && (target.flags & SymbolFlags.Value) !== 0);
       if (prefix === "" && name.name === "m") {
         walk(target, "m.");
         continue;
       }
       exported.set(target, prefix + name.name);
-      if (ts.displayPartsToString(target.getDocumentationComment(checker)).trim() !== "") documented++;
+      if (target.getDocumentationComment(checker).trim() !== "") documented++;
     }
   };
   walk(symbol, "");
   if (folder == null) return { names, documented, hidden: [] };
   // A declaration that has the name and the type of an export is that export to the user
   // (`type Mobject` of `m` is the class `Mobject`).
-  const byName = new Map<string, ts.Symbol[]>();
+  const byName = new Map<string, Symbol[]>();
   for (const [target, name] of exported) {
     const key = name.replace(/^m\./, "");
     byName.set(key, [...(byName.get(key) ?? []), target]);
   }
-  const sameAsExport = (s: ts.Symbol): boolean =>
-    (s.flags & ts.SymbolFlags.Type) !== 0 &&
+  const sameAsExport = (s: Symbol): boolean =>
+    (s.flags & SymbolFlags.Type) !== 0 &&
     (byName.get(s.name) ?? []).some(
       (e) =>
-        (e.flags & ts.SymbolFlags.Type) !== 0 &&
-        checker.getDeclaredTypeOfSymbol(e) === checker.getDeclaredTypeOfSymbol(s),
+        (e.flags & SymbolFlags.Type) !== 0 && checker.getDeclaredTypeOfSymbol(e) === checker.getDeclaredTypeOfSymbol(s),
     );
-  const inPackage = (d: ts.Node): boolean => d.getSourceFile().fileName.startsWith(folder);
+  const inPackage = (d: Node): boolean => d.getSourceFile().fileName.startsWith(folder);
   // Follow each name in the declarations of the exports, and of each declaration they name. A
   // private member is not shown.
-  const seen = new Set<ts.Symbol>(exported.keys());
+  const seen = new Set<Symbol>(exported.keys());
   const queue = [...exported.keys()];
-  const hidden = new Map<ts.Symbol, string>();
-  const visit = (node: ts.Node, from: string): void => {
-    if (ts.canHaveModifiers(node) && ts.getModifiers(node)?.some((m) => m.kind === ts.SyntaxKind.PrivateKeyword))
-      return;
-    if (ts.isIdentifier(node)) {
+  const hidden = new Map<Symbol, string>();
+  const visit = (node: Node, from: string): void => {
+    if (canHaveModifiers(node) && node.modifiers?.some((m) => m.kind === SyntaxKind.PrivateKeyword)) return;
+    if (isIdentifier(node)) {
       const found = checker.getSymbolAtLocation(node);
       const s = found == null ? undefined : resolve(found);
       if (
         s != null &&
-        (s.flags & ts.SymbolFlags.TypeParameter) === 0 &&
-        (s.declarations ?? []).some((d) => inPackage(d) && topLevel(d))
+        (s.flags & SymbolFlags.TypeParameter) === 0 &&
+        declarationsOf(s).some((d) => inPackage(d) && topLevel(d))
       ) {
         if (!exported.has(s) && !hidden.has(s) && !sameAsExport(s)) hidden.set(s, from);
         if (!seen.has(s)) {
@@ -156,33 +182,24 @@ function exportsOf(
         }
       }
     }
-    ts.forEachChild(node, (child) => visit(child, from));
+    node.forEachChild((child) => visit(child, from));
   };
   for (let s = queue.pop(); s != null; s = queue.pop()) {
-    for (const d of s.declarations ?? []) if (inPackage(d)) visit(d, exported.get(s) ?? s.name);
+    for (const d of declarationsOf(s)) if (inPackage(d)) visit(d, exported.get(s) ?? s.name);
   }
   return { names, documented, hidden: [...hidden].map(([s, from]) => `${s.name} (shown by ${from})`) };
 }
 
-const config = ts.getParsedCommandLineOfConfigFile(
-  join(AULA, "tsconfig.json"),
-  {},
-  {
-    ...ts.sys,
-    onUnRecoverableConfigFileDiagnostic: (d) => {
-      throw new Error(ts.flattenDiagnosticMessageText(d.messageText, "\n"));
-    },
-  },
-);
-if (config == null) throw new Error("packages/aula/tsconfig.json does not parse");
+const config = compiler.parseConfigFile(join(AULA, "tsconfig.json"));
+if (config.errors.length > 0) throw new Error(`packages/aula/tsconfig.json: ${JSON.stringify(config.errors)}`);
 const sourceTypes = exportsOf(join(AULA, "src/index.ts"), config.options);
 const source = sourceTypes.names;
 const dtsTypes = exportsOf(
   join(modules, "@beff/aula/dist/index.d.ts"),
   {
-    module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    target: ts.ScriptTarget.ES2022,
+    module: ModuleKind.NodeNext,
+    moduleResolution: ModuleResolutionKind.NodeNext,
+    target: ScriptTarget.ES2022,
     lib: ["lib.es2022.d.ts"],
     types: [],
   },
@@ -214,10 +231,10 @@ const privateName = new RegExp(`(?<![\\w-])(${privateNames.join("|")})(?![\\w-])
 const dist = join(modules, "@beff/aula/dist");
 for (const file of readdirSync(dist, { recursive: true, encoding: "utf8" })) {
   if (!file.endsWith(".d.ts")) continue;
-  const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard);
+  const scanner = createScanner(false);
   scanner.setText(readFileSync(join(dist, file), "utf8"));
-  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
-    if (token !== ts.SyntaxKind.SingleLineCommentTrivia && token !== ts.SyntaxKind.MultiLineCommentTrivia) continue;
+  for (let token = scanner.scan(); token !== SyntaxKind.EndOfFile; token = scanner.scan()) {
+    if (token !== SyntaxKind.SingleLineCommentTrivia && token !== SyntaxKind.MultiLineCommentTrivia) continue;
     const comment = scanner.getTokenText();
     const issue = /#\d+\b/.exec(comment)?.[0];
     if (issue != null) problems.push(`dist/${file} has an issue number in a comment: ${issue}`);
@@ -249,11 +266,7 @@ writeFileSync(
   ) + "\n",
 );
 writeFileSync(join(app, "package.json"), JSON.stringify({ private: true, type: "module" }) + "\n");
-const tscBin = createRequire(import.meta.url).resolve("typescript/bin/tsc");
-const tsc = spawnSync(process.execPath, [tscBin, "-p", app], {
-  cwd: app,
-  encoding: "utf8",
-});
+const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", app], { cwd: ROOT, encoding: "utf8" });
 if (tsc.status !== 0)
   problems.push(`tsc --noEmit on fixtures/kit-logo and example-kit failed:\n${tsc.stdout}${tsc.stderr}`);
 
@@ -299,7 +312,7 @@ writeFileSync(
     include: ["chapter.ts"],
   }) + "\n",
 );
-const old = spawnSync(process.execPath, [tscBin, "-p", oldest], { cwd: oldest, encoding: "utf8" });
+const old = spawnSync("pnpm", ["exec", "tsc", "-p", oldest], { cwd: ROOT, encoding: "utf8" });
 if (old.status !== 0) problems.push(`tsc --noEmit with the lib of es2022 failed:\n${old.stdout}${old.stderr}`);
 
 if (problems.length > 0) {

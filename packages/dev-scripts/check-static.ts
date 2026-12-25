@@ -2,11 +2,19 @@
 // the docs and the dead code of the Rust and the TypeScript code. The git pre-push hook
 // (.githooks/pre-push) runs this command. CI runs it in two jobs, so they cannot drift: `pnpm check:static rust`
 // has only the Rust checks (the job `rust-lint`), and `pnpm check:static js` all the others (`lint`). It runs no
-// tests, and it builds only the files of the aula program (`pnpm build:bare`), which its crate needs.
+// tests.
+// Clippy and `cargo doc` need the files of the aula program (crates/aula-cli/dist): its build.rs stops
+// without them. No lint reads their bytes, so old files give the same result as new ones. Thus the Rust
+// checks build them (`pnpm build:bare`) only when they are missing.
 // Every check runs, also after a failure. The summary names each failed check and its fix.
-// The checks run in 3 lanes at the same time: the Rust checks; the types; the formatting, the
-// lint, DIY and knip. Each lane runs its checks one after the other, keeps their output, and
-// prints it when the lane ends, so the output of two lanes does not mix.
+// The checks run in five groups at the same time; the checks of one group run one after the other:
+// - the Rust checks that share the `target/` folder;
+// - the READMEs of the crates;
+// - the types;
+// - the formatting, the method rule table and the lint;
+// - DIY and knip.
+// Each group keeps the output of its checks and prints it when the group ends, so the output of two
+// groups does not mix.
 // The root is the current folder (`pnpm` runs scripts in the folder of the package.json). The
 // Rust checks run only when the root has a Cargo.toml.
 // The types, the lint, knip and the aula program read the engine component (`pnpm install`
@@ -36,15 +44,22 @@ const pnpm = (script: string): Command => ({ command: "pnpm", args: ["--silent",
 const rustEnv = hasCargo ? { RUSTY_V8_SKIP_DOWNLOAD: "1" } : {};
 const cargo = (...args: string[]): Command => ({ command: "cargo", args, cwd: root, env: rustEnv });
 
-const rust: Check[] = hasCargo
-  ? [
-      { name: "cargo fmt", fix: "cargo fmt --all", commands: [cargo("fmt", "--all", "--check")] },
+/** `build:bare` writes this package.json last, so the files are complete when it exists. */
+const programFiles: Check[] = existsSync(path.join(root, "crates/aula-cli/dist/package.json"))
+  ? []
+  : [
       {
         name: "files of the aula program",
         fix: "the errors above (pnpm build:bare)",
         commands: [pnpm("build:bare")],
         components: true,
       },
+    ];
+
+const rust: Check[] = hasCargo
+  ? [
+      { name: "cargo fmt", fix: "cargo fmt --all", commands: [cargo("fmt", "--all", "--check")] },
+      ...programFiles,
       {
         name: "cargo clippy",
         fix: "the errors above (cargo clippy --workspace --all-targets)",
@@ -63,6 +78,11 @@ const rust: Check[] = hasCargo
         components: true,
       },
       { name: "cargo shear", fix: "cargo shear --fix", commands: [cargo("shear")] },
+    ]
+  : [];
+
+const readmes: Check[] = hasCargo
+  ? [
       // Each crate's README.md is made from its crate doc.
       {
         name: "crate READMEs",
@@ -104,11 +124,12 @@ const knip: Check = {
   components: true,
 };
 /** The order of the summary. */
-const checks: Check[] = [format, ...rust, ...methodRuleTable, typecheck, lint, diy, knip];
-const jsLanes: Check[][] = [[typecheck], [format, ...methodRuleTable, lint, diy, knip]];
+const checks: Check[] = [format, ...rust, ...readmes, ...methodRuleTable, typecheck, lint, diy, knip];
+const rustGroups: Check[][] = [rust, readmes];
+const jsGroups: Check[][] = [[typecheck], [format, ...methodRuleTable, lint], [diy, knip]];
 const part = process.argv[2] ?? "all";
-const lanes = { all: [rust, ...jsLanes], rust: [rust], js: jsLanes }[part];
-if (lanes == null) throw new Error("usage: pnpm check:static [rust | js]");
+const groups = { all: [...rustGroups, ...jsGroups], rust: rustGroups, js: jsGroups }[part];
+if (groups == null) throw new Error("usage: pnpm check:static [rust | js]");
 
 /** The result of `command`: null when it passed, else why it failed. Its output goes to `out`. */
 function run({ command, args, cwd, env }: Command, out: Buffer[]): Promise<string | null | undefined> {
@@ -127,9 +148,9 @@ const results = new Map<Check, string>();
 const failures = new Map<Check, string>();
 const skipped: string[] = [];
 await Promise.all(
-  lanes.map(async (lane) => {
+  groups.map(async (group) => {
     const out: Buffer[] = [];
-    for (const check of lane) {
+    for (const check of group) {
       if (skipComponents && check.components === true) {
         results.set(check, `SKIP  ${check.name}`);
         skipped.push(check.name);

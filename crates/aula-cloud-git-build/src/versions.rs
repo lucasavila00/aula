@@ -2,25 +2,25 @@
 
 use aula_cloud_s2s_contract::{Publish, Version};
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
-use aula_cloud_store::new_build::{Cause, Order};
-use aula_cloud_store::people::PersonId;
+use aula_cloud_store::new_build::Order;
 use aula_cloud_store::projects::{self, ProjectId};
-use aula_cloud_store::records::{self, Build, ShownBuild, current, not_publishable, open_threads};
-use aula_cloud_store::stored::{BuildResult, End};
+use aula_cloud_store::records::{self, ShownBuild, current, not_publishable, open_threads};
+use aula_cloud_store::stored::BuildResult;
 use aula_cloud_store::{Failure, random_bytes, time_of};
 use aula_site::link_id::link_id;
-use sqlx::{PgConnection, Result};
+use sqlx::types::Json;
+use sqlx::{Connection as _, PgConnection, Result};
 
+use crate::drafts::{By, person_with};
 use crate::{ARCHIVED, GitBuild};
 
 impl GitBuild {
     /// Publishes a draft at its head, with the name of the draft: a new version with its rows. It gives why it cannot
     /// ([`not_publishable`], [`take_link_ids`], or a refusal of git).
     pub(crate) async fn publish(&self, asked: Publish) -> Result<Result<(), String>, Failure> {
-        let Publish { repository, draft, commit, base, person, email } = asked;
-        let (project, person) = (ProjectId::of(repository), PersonId::of(person));
+        let Publish { repository, draft, commit, base, email } = asked;
+        let project = ProjectId::of(repository);
         let builds = self.store.builds_of(&project, commit.as_str()).await?;
-        let result = self.passed(&builds).await?;
         let mut change = self.store.database.begin().await?;
         // A new message of a thread takes the same lock: it is counted here, or it finds a published draft. The next
         // publish waits until this version has its rows.
@@ -34,17 +34,16 @@ impl GitBuild {
         if let Some(why) = not_publishable(&row, ShownBuild::of(&builds), open) {
             return Ok(Err(why));
         }
-        let result = result.ok_or_else(|| format!("the build of {commit} has no result"))?;
-        let End::Passed { site } = &result.end else {
-            return Err(format!("the result of the build of {commit} did not pass").into());
-        };
-        // A refusal of git drops the transaction, and these rows with it.
-        if let Err(why) = take_link_ids(&mut change, &project, site).await? {
+        let site = current(&builds).and_then(|build| build.site.as_deref());
+        let site = site.ok_or_else(|| format!("the build of {commit} has no site"))?;
+        // Git does not move when another project has a link id.
+        let mut links = change.begin().await?;
+        if let Err(why) = take_link_ids(&mut links, &project, site).await? {
             return Ok(Err(why));
         }
         let aula =
             sqlx::query_scalar!("SELECT aula FROM site_videos WHERE site = $1 LIMIT 1", site);
-        let aula = aula.fetch_one(&mut *change).await?;
+        let aula = aula.fetch_one(&mut *links).await?;
         let publish = aula_git_server::Publish {
             draft: &draft,
             commit: &commit,
@@ -53,73 +52,88 @@ impl GitBuild {
             published_by: &email,
             aula: &aula,
         };
-        let version = match self.git.publish(&project, &publish).await? {
-            Ok(version) => version,
-            Err(why) => return Ok(Err(why)),
-        };
-        let by = Actor::web(&person);
-        write_version(&mut change, &project, &version, result, by, Cause::Moved).await?;
-        change.commit().await?;
-        Ok(Ok(()))
-    }
-
-    /// The result of the build that a commit has now, when it passed. `builds` are those of the commit.
-    async fn passed(&self, builds: &[Build]) -> Result<Option<BuildResult>, Failure> {
-        let Some(build) = current(builds) else { return Ok(None) };
-        let result = self.store.result(build).await?;
-        Ok(Some(result.ok_or_else(|| format!("the build {} has no result", build.id.key()))?))
-    }
-
-    /// Does what follows a publish that lost its rows: `write_version`. It gives whether it did it, or why it cannot. A
-    /// second call, also at the same time, does nothing.
-    pub(crate) async fn copy_to_main(
-        &self,
-        project: &ProjectId,
-        version: &Version,
-        by: Actor<'_>,
-        cause: Cause,
-    ) -> Result<Result<bool, String>, Failure> {
-        let builds = self.store.builds_of(project, version.source.as_str()).await?;
-        let Some(result) = self.passed(&builds).await? else {
-            let name = self.store.branch_name(project, &version.draft).await?;
-            return Ok(Err(format!(
-                "version {} needs the build of its draft \"{name}\", and no build of the draft is there: retry the build of the draft first",
-                version.number,
-            )));
-        };
-        let End::Passed { site } = &result.end else {
-            return Err(
-                format!("the result of the build of {} did not pass", version.source).into()
-            );
-        };
-        let mut change = self.store.database.begin().await?;
-        if let Err(why) = take_link_ids(&mut change, project, site).await? {
-            return Ok(Err(why));
+        let published = self.git.publish(&project, &publish).await?;
+        // A draft that git refuses takes no link id.
+        match &published {
+            Ok(_) => links.commit().await?,
+            Err(_) => links.rollback().await?,
         }
-        let written = write_version(&mut change, project, version, result, by, cause).await?;
+        // Also after a refusal: an earlier publish can have lost its rows.
+        self.copy_from_git(&mut change, &project, "main", By::Git).await?;
         change.commit().await?;
-        Ok(Ok(written))
+        Ok(published.map(|_| ()))
+    }
+
+    /// Writes the rows of each version of git that has none, oldest first, and stops at the first one that it cannot
+    /// write: the rows are always the first versions. It gives whether it wrote one, or why that one waits.
+    pub(crate) async fn copy_versions(
+        &self,
+        change: &mut PgConnection,
+        project: &ProjectId,
+    ) -> Result<Result<bool, String>, Failure> {
+        let newest = records::latest(&mut *change, project).await?;
+        let known = usize::try_from(newest.map_or(0, |version| version.number))?;
+        let mut wrote = false;
+        for version in self.git.versions(project).await?.iter().rev().skip(known) {
+            let mut rows = change.begin().await?;
+            match write_version(&mut rows, project, version).await? {
+                Ok(written) => {
+                    rows.commit().await?;
+                    wrote |= written;
+                }
+                Err(why) => {
+                    // It can have taken some link ids.
+                    rows.rollback().await?;
+                    eprintln!(
+                        "aula-cloud error: the commit {} of the project {} has no rows: {why}",
+                        version.commit,
+                        project.key(),
+                    );
+                    return Ok(Err(why));
+                }
+            }
+        }
+        Ok(Ok(wrote))
     }
 }
 
-/// Writes the row of `version`, and gives its commit of `main` the build of the draft that it published, with the result
-/// `result`, because the two commits have the same tree. It also closes the comments that the draft fixes. `false`: the version has its rows already.
+/// Writes the row of `version`, and gives its commit of `main` the newest build of the draft that passed, because the two
+/// commits have the same tree. It also takes the link ids and closes the comments that the draft fixes. `false`: the commit
+/// has its build already. It gives why it cannot: the draft has no build that passed, nobody has the email of the publisher,
+/// or [`take_link_ids`]. The caller then drops what it wrote.
 async fn write_version(
     change: &mut PgConnection,
     project: &ProjectId,
     version: &Version,
-    result: BuildResult,
-    by: Actor<'_>,
-    cause: Cause,
-) -> Result<bool, Failure> {
-    let Version { source, commit: main, draft, .. } = version;
+) -> Result<Result<bool, String>, Failure> {
+    let Version { number, source, commit: main, draft, published_by, .. } = version;
+    let of_draft = Draft::of(&mut *change, project, draft).await?;
+    let passed = sqlx::query!(
+        r#"SELECT site AS "site!", result AS "result!: Json<BuildResult>" FROM builds
+           WHERE project = $1 AND "commit" = $2 AND state = 'passed' ORDER BY n DESC LIMIT 1"#,
+        project.key(),
+        source.as_str(),
+    );
+    let Some(passed) = passed.fetch_optional(&mut *change).await? else {
+        return Ok(Err(format!(
+            "version {number} needs the build of its draft \"{}\", and no build of the draft is there: retry the build of the draft first",
+            of_draft.draft_name,
+        )));
+    };
+    let Some(person) = person_with(&mut *change, published_by).await? else {
+        return Ok(Err(format!(
+            "version {number} needs its publisher, and nobody has the email {published_by}: that person must sign in first",
+        )));
+    };
+    let site = &passed.site;
+    if let Err(why) = take_link_ids(change, project, site).await? {
+        return Ok(Err(why));
+    }
+    let by = Actor::web(&person);
     let id =
         Order { project: project.clone(), branch: "main".to_owned(), commit: main.clone(), n: 1 }
             .id();
-    let result = BuildResult { steps: Vec::new(), ..result };
-    let End::Passed { site } = &result.end else {
-        return Err(format!("the result of the build of {source} did not pass").into());
-    };
+    let result = BuildResult { steps: Vec::new(), ..passed.result.0 };
     let warnings = i64::try_from(result.warnings.len())?;
     let (main, platform) = (main.as_str(), by.column());
     let inserted = sqlx::query!(
@@ -138,33 +152,26 @@ async fn write_version(
     .execute(&mut *change)
     .await?;
     if inserted.rows_affected() == 0 {
-        return Ok(false);
+        return Ok(Ok(false));
     }
     sqlx::query!(
         r#"INSERT INTO versions (project, number, "commit", draft, source, site, title, published_by, published_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7,
-             (SELECT id FROM people WHERE email = $8 ORDER BY created_at DESC LIMIT 1), $9)"#,
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)"#,
         project.key(),
-        i64::try_from(version.number)?,
+        i64::try_from(*number)?,
         main,
         draft,
         source.as_str(),
         site,
         version.title,
-        version.published_by,
+        by.person.key(),
         time_of(version.time),
     )
     .execute(&mut *change)
     .await?;
-    let action = match cause {
-        Cause::Created | Cause::Moved => {
-            Action::DraftPublished(Draft::of(&mut *change, project, draft).await?)
-        }
-        Cause::Retried => Action::BuildRetried(Draft::of(&mut *change, project, "main").await?),
-    };
-    record(change, by, &action).await?;
+    record(change, by, &Action::DraftPublished(of_draft)).await?;
     close_fixed(change, project, draft, main).await?;
-    Ok(true)
+    Ok(Ok(true))
 }
 
 /// Closes the open comments in the list of the draft that the commit `version` of `main` published.

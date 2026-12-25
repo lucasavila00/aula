@@ -7,7 +7,19 @@
 // property of the instance type.
 import { readFileSync } from "node:fs";
 
-import ts from "typescript";
+import { getCombinedModifierFlags } from "typescript/ast";
+import {
+  API,
+  IndexKind,
+  ModifierFlags,
+  ModuleKind,
+  ModuleResolutionKind,
+  ScriptTarget,
+  type Signature,
+  type Symbol,
+  SymbolFlags,
+  type Type,
+} from "typescript/sync";
 import { expect, test } from "vitest";
 
 import * as m from "../src/manim.ts";
@@ -42,28 +54,30 @@ function outOfScope(): Set<string> {
   return keys;
 }
 
-const program = ts.createProgram([new URL("../src/manim.ts", here).pathname], {
+const manim = new URL("../src/manim.ts", here).pathname;
+/** The compiler is a process: it ends when this file is loaded, and the tests read what it gave. */
+using compiler = new API();
+using program = compiler.createProgram([manim], {
   allowImportingTsExtensions: true,
   noEmit: true,
   strict: true,
-  target: ts.ScriptTarget.ESNext,
-  module: ts.ModuleKind.NodeNext,
-  moduleResolution: ts.ModuleResolutionKind.NodeNext,
+  target: ScriptTarget.ESNext,
+  module: ModuleKind.NodeNext,
+  moduleResolution: ModuleResolutionKind.NodeNext,
 });
-const checker = program.getTypeChecker();
-const file = program.getSourceFile(new URL("../src/manim.ts", here).pathname);
-const moduleSymbol = file == null ? undefined : checker.getSymbolAtLocation(file);
+const { checker } = program.getProject();
+const moduleSymbol = checker.getSymbolOfSourceFile(manim);
 const exported = new Map(
   (moduleSymbol == null ? [] : checker.getExportsOfModule(moduleSymbol)).map((s) => [s.name, s]),
 );
 
-function typeOf(symbol: ts.Symbol): ts.Type {
-  const s = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+function typeOf(symbol: Symbol): Type {
+  const s = symbol.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
   return checker.getTypeOfSymbol(s);
 }
 
 /** The call and construct signatures of a value. */
-function signatures(t: ts.Type): readonly ts.Signature[] {
+function signatures(t: Type): readonly Signature[] {
   return [...t.getCallSignatures(), ...t.getConstructSignatures()];
 }
 
@@ -72,32 +86,34 @@ const reserved = new Set(["function", "class", "default", "in", "new", "delete",
 
 /** The object types of a parameter: its type without undefined, the members of a union, and
  * the items of a rest parameter. Arrays and tuples (points) are not option objects. */
-function optionTypes(p: ts.Symbol): ts.Type[] {
+function optionTypes(p: Symbol): Type[] {
   let pt = checker.getNonNullableType(checker.getTypeOfSymbol(p));
-  if (checker.isArrayType(pt)) pt = checker.getIndexTypeOfType(pt, ts.IndexKind.Number) ?? pt;
-  const parts = pt.isUnion() ? pt.types : [pt];
+  if (checker.isArrayType(pt)) pt = checker.getIndexTypeOfType(pt, IndexKind.Number) ?? pt;
+  const parts = pt.isUnionType() ? pt.getTypes() : [pt];
   return parts.filter((x) => !checker.isArrayType(x) && !checker.isTupleType(x));
 }
 
 /** True when some signature has a parameter `name`, or a parameter type with property `name`.
  * A leading underscore marks an unused positional parameter.
  * A reserved word at place `index` of the CE options is covered by a parameter at that place. */
-function hasOption(t: ts.Type, name: string, index: number): boolean {
+function hasOption(t: Type, name: string, index: number): boolean {
   return signatures(t).some((sig) =>
     reserved.has(name)
-      ? sig.parameters.length > index
-      : sig.parameters.some(
-          (p) => p.name === name || p.name === `_${name}` || optionTypes(p).some((x) => x.getProperty(name) != null),
-        ),
+      ? sig.getParameters().length > index
+      : sig
+          .getParameters()
+          .some(
+            (p) => p.name === name || p.name === `_${name}` || optionTypes(p).some((x) => x.getProperty(name) != null),
+          ),
   );
 }
 
 /** The instance types of a value: what its signatures return. */
-function instances(t: ts.Type): ts.Type[] {
+function instances(t: Type): Type[] {
   return signatures(t).map((sig) => sig.getReturnType());
 }
 
-function propertyType(owner: ts.Type, name: string): ts.Type | undefined | null {
+function propertyType(owner: Type, name: string): Type | undefined | null {
   const p = owner.getProperty(name);
   return p == null ? undefined : checker.getTypeOfSymbol(p);
 }
@@ -134,13 +150,15 @@ function missing(): string[] {
   return out;
 }
 
+const missingNames = missing();
+
 /** The CE names that `m` does not have yet (#181). Each change that adds names removes them here. */
 const knownMissing: string[] = JSON.parse(readFileSync(new URL("../manim-ce-missing.json", here), "utf8"));
 
 test("every Manim CE name is in m or in the out-of-scope table of manim-ce-scope.md", async () => {
   await using _run = await videoRun(await pageEngine());
   expect(exported.size).toBeGreaterThan(100);
-  expect(missing()).toEqual(knownMissing);
+  expect(missingNames).toEqual(knownMissing);
 });
 
 test("every out-of-scope key names a CE name", async () => {
@@ -190,20 +208,20 @@ function ceMembers(name: string, seen: Set<string>): Set<string> {
 
 /** The public property names of an instance type: no `#` field, no private or protected member,
  * no symbol. */
-function publicProperties(t: ts.Type): string[] {
+function publicProperties(t: Type): string[] {
   return t
     .getProperties()
     .filter((p) => !p.name.startsWith("__") && !p.name.startsWith("#"))
     .filter((p) => {
-      const d = p.valueDeclaration ?? p.declarations?.[0];
-      const flags = d == null ? 0 : ts.getCombinedModifierFlags(d);
-      return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) === 0;
+      const d = (p.valueDeclaration ?? p.declarations[0])?.resolve();
+      const flags = d == null ? 0 : getCombinedModifierFlags(d);
+      return (flags & (ModifierFlags.Private | ModifierFlags.Protected)) === 0;
     })
     .map((p) => p.name);
 }
 
 /** The instance type of the value export `name` of `m`. */
-function instanceOf(name: string): ts.Type | undefined | null {
+function instanceOf(name: string): Type | undefined | null {
   const symbol = exported.get(name);
   return symbol == null ? undefined : instances(typeOf(symbol))[0];
 }
@@ -223,9 +241,9 @@ function notManim(): string[][] {
       }),
   );
   for (const [name, symbol] of exported) {
-    const s = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-    if (!(s.flags & ts.SymbolFlags.Value) || byName.has(name)) continue;
-    const own = s.flags & ts.SymbolFlags.Class ? instanceOf(name)?.getSymbol() : undefined;
+    const s = symbol.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+    if (!(s.flags & SymbolFlags.Value) || byName.has(name)) continue;
+    const own = s.flags & SymbolFlags.Class ? instanceOf(name)?.getSymbol() : undefined;
     if (own == null || !made.has(own)) out.push([name]);
   }
   const mobject = instanceOf("Mobject");
@@ -254,19 +272,17 @@ function notManim(): string[][] {
   return out;
 }
 
+const notManimNames = notManim();
+
 test("every name of m, of a mobject and of the scene is a Manim CE name or in the aula-only table of manim-ce-scope.md", async () => {
   await using _run = await videoRun(await pageEngine());
   const allowed = aulaOnly();
-  expect(
-    notManim()
-      .filter((keys) => !keys.some((k) => allowed.has(k)))
-      .map((keys) => keys[0]),
-  ).toEqual([]);
+  expect(notManimNames.filter((keys) => !keys.some((k) => allowed.has(k))).map((keys) => keys[0])).toEqual([]);
 });
 
 test("every key of the aula-only table names a name that is not in Manim CE", async () => {
   await using _run = await videoRun(await pageEngine());
-  const names = new Set(notManim().flat());
+  const names = new Set(notManimNames.flat());
   expect([...aulaOnly()].filter((k) => !names.has(k))).toEqual([]);
 });
 

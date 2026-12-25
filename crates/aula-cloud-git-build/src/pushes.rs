@@ -1,20 +1,33 @@
-//! What a push asks and what comes after it, and the first build of a commit.
+//! What a push asks, and what follows a branch that moved in git: its rows and its first build.
+
+use std::collections::HashMap;
 
 use aula_cloud_contract::{BranchPath, DRAFT};
 use aula_cloud_s2s_contract::{CommitId, NoBuild};
-use aula_cloud_store::Failure;
 use aula_cloud_store::activity::Actor;
-use aula_cloud_store::new_build::Cause;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Project, ProjectId};
-use aula_cloud_store::records::build_name;
+use aula_cloud_store::records::{self, DraftRow, build_name};
+use aula_cloud_store::{Failure, time_of};
 use aula_diagnostic::causes;
 use aula_git_server::{Head, Push};
 
+use crate::drafts::{By, Copied};
 use crate::{ARCHIVED, GitBuild};
 
 /// The start of the ref of a draft.
 const BRANCH: &str = "refs/heads/";
+
+/// What [`GitBuild::follow`] did.
+#[derive(Default)]
+pub struct Followed {
+    /// The row of the draft. `None` for `main`, and for a branch that git does not have.
+    pub draft: Option<DraftRow>,
+    /// Whether this call gave a commit of the branch its first build.
+    pub started: bool,
+    /// Why a version of `main` waits for its rows.
+    pub waits: Option<String>,
+}
 
 impl GitBuild {
     /// The commits of a project that were the newest one of a push, each with its draft. Git keeps only the
@@ -36,14 +49,34 @@ impl GitBuild {
         Ok(heads.collect())
     }
 
-    /// The person who signed in with `email`: the newest one, when the issuer gave it to more than one.
-    async fn person_with(&self, email: &str) -> sqlx::Result<Option<PersonId>> {
-        sqlx::query_scalar!(
-            r#"SELECT id AS "id: PersonId" FROM people WHERE email = $1 ORDER BY created_at DESC LIMIT 1"#,
-            email,
-        )
-        .fetch_optional(&self.store.database)
-        .await
+    /// Does what follows a branch that moved in git: writes its rows (`copy_from_git`), and then starts the
+    /// first build of a draft. An archived project gets the rows and no build.
+    pub async fn follow(
+        &self,
+        project: &ProjectId,
+        branch: &str,
+        by: By<'_>,
+    ) -> Result<Followed, Failure> {
+        let mut change = self.store.database.begin().await?;
+        // Two calls at the same time write one after the other, and the last one reads the newest head.
+        sqlx::query!("SELECT id FROM projects WHERE id = $1 FOR NO KEY UPDATE", project.key())
+            .fetch_optional(&mut *change)
+            .await?;
+        let copied = self.copy_from_git(&mut change, project, branch, by).await?;
+        change.commit().await?;
+        let (draft, new) = match copied {
+            Copied::Nothing => return Ok(Followed::default()),
+            Copied::Main(Ok(started)) => return Ok(Followed { started, ..Followed::default() }),
+            Copied::Main(Err(why)) => {
+                return Ok(Followed { waits: Some(why), ..Followed::default() });
+            }
+            Copied::Draft(draft, new) => (draft, new),
+        };
+        let started = match self.store.unarchived_now(project).await? {
+            Some(project) => self.first_build(&project, &draft, new, by).await?,
+            None => false,
+        };
+        Ok(Followed { draft: Some(draft), started, waits: None })
     }
 
     /// Does what follows a push. It gives what git shows to the agent that pushed: the build that started, and the
@@ -51,17 +84,17 @@ impl GitBuild {
     pub async fn pushed(&self, push: &Push) -> Result<Vec<String>, Failure> {
         let Some(draft) = push.reference.strip_prefix(BRANCH) else { return Ok(Vec::new()) };
         let project = ProjectId::of(push.repository.clone());
-        let Some((draft, new)) = self.set_draft(&project, draft).await? else {
+        // The tool `remote` gave the token of the push.
+        let person = PersonId::of(push.by.clone());
+        let Followed { draft: Some(draft), started, .. } =
+            self.follow(&project, draft, By::Push(&person)).await?
+        else {
             return Ok(Vec::new());
         };
         // It was archived after the push.
         let Some(project) = self.store.unarchived_now(&project).await? else {
             return Ok(Vec::new());
         };
-        // The tool `remote` gave the token of the push.
-        let person = PersonId::of(push.by.clone());
-        let cause = if new { Cause::Created } else { Cause::Moved };
-        let started = self.first_build(&project, &draft, Actor::agent(&person), cause).await?;
         let mut lines = Vec::new();
         if started {
             let build = build_name(&project.address, draft.head.as_str(), 1);
@@ -88,47 +121,33 @@ impl GitBuild {
         Ok(())
     }
 
-    /// Gives each draft its row from its head, and a build when the head has none. Gives each version that has no row its
-    /// row.
-    async fn follow_project(&self, Project { id, address, .. }: &Project) -> Result<(), Failure> {
+    /// Follows each branch whose rows are not those of git, and each draft whose head has no build.
+    async fn follow_project(&self, Project { id, .. }: &Project) -> Result<(), Failure> {
         // An archived project gets no build.
-        let open = self.store.unarchived_now(id).await?;
-        let lost = |commit: &CommitId, why: &str| {
-            eprintln!("aula-cloud error: the commit {commit} of {address} has no build: {why}");
-        };
-        let nobody = "nobody has the email of its person. A person can retry it";
+        let archived = self.store.unarchived_now(id).await?.is_none();
         let refs = self.git.refs(id).await?;
-        for (branch, _) in refs.branches() {
-            let Some((draft, new)) = self.set_draft(id, branch).await? else { continue };
-            let Some(project) = &open else { continue };
-            if !self.store.builds_of(id, draft.head.as_str()).await?.is_empty() {
-                continue;
+        let rows = sqlx::query!(
+            r#"SELECT branch, head, closed_at, EXISTS (SELECT 1 FROM builds
+                 WHERE builds.project = drafts.project AND builds."commit" = drafts.head) AS "built!"
+               FROM drafts WHERE project = $1"#,
+            id.key(),
+        )
+        .fetch_all(&self.store.database)
+        .await?;
+        let rows: HashMap<_, _> = rows.iter().map(|row| (row.branch.as_str(), row)).collect();
+        for (branch, head) in refs.branches().filter(|(branch, _)| *branch != "main") {
+            let closed = refs.closed(branch, head).map(time_of);
+            let followed = rows.get(branch).is_some_and(|row| {
+                row.head == head.as_str() && row.closed_at == closed && (row.built || archived)
+            });
+            if !followed {
+                self.follow(id, branch, By::Git).await?;
             }
-            // Git has only the email of the person.
-            let person = match &draft.pushed_by {
-                Some(email) => self.person_with(email).await?,
-                None => None,
-            };
-            let Some(person) = person else {
-                lost(&draft.head, nobody);
-                continue;
-            };
-            let cause = if new { Cause::Created } else { Cause::Moved };
-            self.first_build(project, &draft, Actor::agent(&person), cause).await?;
         }
-        let known = self.store.versions(id).await?;
-        for version in self.git.versions(id).await?.iter().rev() {
-            if known.iter().any(|one| one.commit == version.commit) {
-                continue;
-            }
-            let Some(person) = self.person_with(&version.published_by).await? else {
-                lost(&version.commit, nobody);
-                continue;
-            };
-            let by = Actor::web(&person);
-            if let Err(why) = self.copy_to_main(id, version, by, Cause::Moved).await? {
-                lost(&version.commit, &why);
-            }
+        // After the drafts: the activity of a version has the name of its draft.
+        let newest = records::latest(&self.store.database, id).await?.map(|version| version.commit);
+        if refs.main() != newest.as_ref() {
+            self.follow(id, "main", By::Git).await?;
         }
         Ok(())
     }
@@ -154,14 +173,8 @@ impl GitBuild {
                 project.address,
             ))));
         };
-        if branch == "main" {
-            let versions = self.git.versions(&project.id).await?;
-            let version = versions.first().ok_or("main has a commit and no version")?;
-            let copied = self.copy_to_main(&project.id, version, by, Cause::Retried).await?;
-            return Ok(copied.map_err(NoBuild::Draft));
-        }
-        let draft = self.set_draft(&project.id, branch).await?;
-        let (draft, _) = draft.ok_or_else(|| format!("there is no draft {branch}"))?;
-        Ok(Ok(self.first_build(&project, &draft, by, Cause::Retried).await?))
+        let Followed { started, waits, .. } =
+            self.follow(&project.id, branch, By::Retry(by)).await?;
+        Ok(waits.map_or(Ok(started), |why| Err(NoBuild::Draft(why))))
     }
 }
