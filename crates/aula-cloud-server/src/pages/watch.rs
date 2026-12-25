@@ -22,8 +22,8 @@ pub async fn watch(
 ) -> Result<WatchProps, Reply> {
     let Opened { project, published, video } = opened;
     // The site is in the URL, so the player loads each file from one version.
-    let file = KeyFilePath { key, site: published.id, path: video.page };
-    let frame = format!("{}{}", app.server.settings.media.url, WATCH_FILE.href(&file));
+    let file = KeyFilePath { key, site: published.id, path: format!("{}/", video.id) };
+    let frame = format!("{}{}", app.server.settings.app.url, WATCH_FILE.href(&file));
     let (mut playlist, mut next) = (None, None);
     if project.visibility == Visibility::PublicListed
         && let Some((shown, series)) =

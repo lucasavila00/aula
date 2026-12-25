@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT aula, page FROM site_videos WHERE site = $1 AND video = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "aula",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "aula"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "page",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "page"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "6023f38e93de2d294b8bb0f00c756239385c2ea06587bba815dd165b5446e872"
+}

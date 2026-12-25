@@ -3,8 +3,8 @@
 //! packages/aula-engine.
 
 use aula_contract::{
-    AulaPlayer, AulaProgram, BuildMetadata, CONTRACT, HOST_FILE, HostData, LiteStart, MIX_FILE,
-    MIX_FOLDER, MODE_FRAME, MissingSpeech, PLAYER_FOLDER, PageMessage, PlayerMessage,
+    AulaPlayer, AulaProgram, BuildMetadata, CONTRACT, FullStart, HOST_FILE, HostData, LiteStart,
+    MIX_FILE, MIX_FOLDER, MODE_FRAME, MissingSpeech, PLAYER_FOLDER, PageMessage, PlayerMessage,
     SPEECH_FOLDER, SiteMix, VideoScript, VideoTimes,
 };
 use aula_typescript::File;
@@ -17,6 +17,7 @@ fn main() {
     file.add::<SiteMix>();
     file.add::<VideoTimes>();
     file.add::<HostData>();
+    file.add::<FullStart>();
     file.add::<LiteStart>();
     file.add::<PlayerMessage>();
     file.add::<PageMessage>();

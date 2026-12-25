@@ -46,7 +46,6 @@ import {
   parseJson,
   Problems,
   getEngineMemoized,
-  type SiteHost,
   videoScript,
   wrongArgument,
   type AssetsCapability,
@@ -60,7 +59,7 @@ import {
   type RepositoryBundle,
   type LocalVideo,
 } from "aula-project";
-import type { SiteBuilt, SiteContent, SiteFiles, SiteSource, SiteSourceVideo } from "aula-engine/site";
+import type { SiteBuilt, SiteContent, SiteFiles, SiteHost, SiteSource, SiteSourceVideo } from "aula-engine/site";
 import type { SiteCapability } from "aula-project/program";
 import type { NarratorCapability } from "aula-voice";
 
@@ -567,7 +566,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
         title,
         description: description == null ? null : description,
         chapters,
-        page,
+        page: page ?? fault(`no data of the page of ${id}`),
         ...(picks.get(id) ?? fault(`no narrator of ${id}`)),
         thumbnail: thumbnailPaths.get(id) == null ? null : thumbnailPaths.get(id),
       })),

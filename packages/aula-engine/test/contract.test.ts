@@ -16,9 +16,9 @@ const host = {
 test("the host data and the lite start data parse", () => {
   expect(readHostData(host)).toEqual({ value: host });
   const start = {
-    site: "https://media.example/card/t/s/abcd/",
+    site: "https://videos.example/card/t/s/abcd/",
     video: "first-week",
-    page: "first-week/",
+    page: "first-week/page-01234567.json",
     comment: true,
     fills: false,
   };
@@ -36,7 +36,7 @@ test("a record that is not of its type is refused in one line, with the first er
   expect(readHostData({ ...host, prebuilt: { videos: "x" } })).toEqual({
     refused: expect.stringMatching(/^the host data \(aula-host\.json\) is not of the contract: \S[^\n]*$/),
   });
-  expect(readLiteStart({ site: "https://media.example/" })).toEqual({
+  expect(readLiteStart({ site: "https://videos.example/" })).toEqual({
     refused: expect.stringMatching(/^the lite start data \(aula-lite\) is not of the contract: \S[^\n]*$/),
   });
 });

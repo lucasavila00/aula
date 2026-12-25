@@ -68,7 +68,7 @@ impl Examples<'_> {
         let branch = "ana/more-bonds".to_owned();
         let (video, playlist) = ("bonds".to_owned(), "money".to_owned());
         let (key, site) = (self.key.to_owned(), self.finance.main[..8].to_owned());
-        let (path, token) = ("bonds/index.html".to_owned(), "none".to_owned());
+        let (path, token) = ("bonds/site-01234567.json".to_owned(), "none".to_owned());
         let file = |path: &str| FilePath { path: path.to_owned() };
         match name {
             Name::VIDEOS => page!(VIDEOS, ()),
@@ -164,27 +164,18 @@ impl Examples<'_> {
                 let path = "index-01234567.js".to_owned();
                 endpoint!(PLAYER_FILE, PlayerPath { version, path })
             }
-            Name::SITE => endpoint!(SITE, SitePath { site }),
             Name::SITE_FILE => endpoint!(SITE_FILE, SiteFilePath { site, path }),
-            Name::CARD => endpoint!(CARD, CardPath { token, site }),
             Name::CARD_FILE => endpoint!(CARD_FILE, CardFilePath { token, site, path }),
         }
     }
 }
 
-const fn host_of(route: &Route) -> &'static str {
-    match route.host {
-        Host::App | Host::Both => "app.test",
-        Host::Media => "media.test",
-    }
-}
-
 impl Install {
-    async fn request_of(&self, method: &Method, host: &str, path: &str, person: &str) -> Answer {
+    async fn request_of(&self, method: &Method, path: &str, person: &str) -> Answer {
         let request = Request::builder()
             .method(method)
             .uri(path)
-            .header(header::HOST, host)
+            .header(header::HOST, "app.test")
             .header(header::ORIGIN, "http://app.test")
             .header(header::REFERER, FROM)
             .header(header::COOKIE, format!("aula-session={person}"))
@@ -219,8 +210,9 @@ fn expected(route: &Route, public: bool) -> [StatusCode; 3] {
         Who::Person => [SIGN_IN, passed, passed],
         Who::Admin(_) => [SIGN_IN, NO, passed],
         Who::Key | Who::Own(Credential::Key) => [open(public); 3],
+        Who::Own(Credential::Session) if route.name == Name::SITE_FILE => [NO, passed, passed],
         Who::Own(Credential::Session) => [StatusCode::UNAUTHORIZED, passed, passed],
-        Who::Own(Credential::Grant | Credential::CardToken) => [NO; 3],
+        Who::Own(Credential::CardToken) => [NO; 3],
         Who::Own(Credential::Bearer) => [StatusCode::UNAUTHORIZED; 3],
         // Git reads the refusal in the body.
         Who::Own(Credential::GitToken) => [StatusCode::OK; 3],
@@ -247,7 +239,7 @@ async fn each_row_says_who_can_ask() {
             let get = get || matches!(route.name, Name::ARTIFACTS | Name::GIT);
             let method = if get { Method::GET } else { Method::POST };
             for (person, status) in PEOPLE_WHO_ASK.into_iter().zip(expected(route, public)) {
-                let answer = install.request_of(&method, host_of(route), &path, person).await;
+                let answer = install.request_of(&method, &path, person).await;
                 let row = format!("{:?} for {person}, {visibility}: {answer:?}", route.name);
                 assert_eq!(answer.status, status, "{row}");
                 if route.name == Name::GIT {
@@ -261,8 +253,7 @@ async fn each_row_says_who_can_ask() {
                 continue;
             }
             for person in PEOPLE_WHO_ASK {
-                let answer =
-                    install.request_of(&Method::DELETE, host_of(route), &path, person).await;
+                let answer = install.request_of(&Method::DELETE, &path, person).await;
                 let methods: Vec<_> = route.methods.iter().map(Method::as_str).collect();
                 let allowed = (answer.status, answer.header("allow"));
                 let expected = (StatusCode::METHOD_NOT_ALLOWED, Some(&*methods.join(",")));
@@ -294,10 +285,10 @@ async fn an_old_address_goes_to_the_main_one_after_the_guard() {
             pages += 1;
             let path = format!("{}?a=b%20c", old.of(route.name).0);
             let to = format!("{}?a=b%20c", main.of(route.name).0);
-            let person = install.request_of(&Method::GET, "app.test", &path, "ana").await;
+            let person = install.request_of(&Method::GET, &path, "ana").await;
             let moved = (StatusCode::SEE_OTHER, Some(&*to));
             assert_eq!((person.status, person.header("location")), moved, "{path}");
-            let stranger = install.request_of(&Method::GET, "app.test", &path, "none").await;
+            let stranger = install.request_of(&Method::GET, &path, "none").await;
             if public && matches!(route.who, Who::Listed) {
                 assert_eq!((stranger.status, stranger.header("location")), moved, "{path}");
                 continue;
@@ -319,10 +310,7 @@ async fn a_link_is_of_one_row() {
     let examples = Examples { finance: &finance, address: "finance", key: "none" };
     for route in ROUTES {
         let (link, _) = examples.of(route.name);
-        let same_host = |other: &&Route| {
-            route.host == other.host || route.host == Host::Both || other.host == Host::Both
-        };
-        let rows = ROUTES.iter().filter(same_host).filter(|other| examples.of(other.name).1(&link));
+        let rows = ROUTES.iter().filter(|other| examples.of(other.name).1(&link));
         assert_eq!(rows.map(|row| row.name).collect::<Vec<_>>(), [route.name], "{link}");
     }
     let (version, path) = ("1.9.0".to_owned(), "a.js".to_owned());
@@ -335,15 +323,13 @@ async fn a_path_of_no_row_is_not_found_for_each_person() {
     let install = Install::new().await;
     install.create("finance").await;
     let app = ["/none", "/projects", "/projects/finance/none", "/r/finance/", "/r/finance/bonds"];
-    let app = app.into_iter().chain(["/stills/finance", "/actions/none", "/v/", "/s/none/"]);
-    let media = ["/none", "/projects/finance", "/login", "/v/none", "/s/none", "//s/none/"];
-    let paths = app.map(|path| ("app.test", path)).chain(media.map(|path| ("media.test", path)));
-    for (host, path) in paths {
+    let more = ["/stills/finance", "/actions/none", "/v/", "/v/none/none", "/s/none", "//s/none/"];
+    for path in app.into_iter().chain(more) {
         for person in ["none", "ana"] {
             for method in [Method::GET, Method::POST] {
-                let answer = install.request_of(&method, host, path, person).await;
+                let answer = install.request_of(&method, path, person).await;
                 let said = (answer.status, answer.body.trim_end());
-                assert_eq!(said, (StatusCode::NOT_FOUND, "not found"), "{host}{path}: {answer:?}");
+                assert_eq!(said, (StatusCode::NOT_FOUND, "not found"), "{path}: {answer:?}");
             }
         }
     }

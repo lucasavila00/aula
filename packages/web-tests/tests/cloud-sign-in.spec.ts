@@ -18,7 +18,6 @@ import {
   listening,
   LOW_LIMITS,
   mcp,
-  MEDIA,
   ROOT,
   test,
   webSession,
@@ -56,25 +55,23 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
   {
     await using _stopped = await installed.start();
 
-    // The files of the web app: for anyone, on both origins.
+    // The files of the web app: for anyone.
     const [script = ""] = readdirSync(join(ROOT, "packages/aula-cloud-client/dist/app")).filter((name) =>
       name.endsWith(".js"),
     );
-    for (const origin of [APP, MEDIA]) {
-      const file = await fetch(`${origin}/app/${script}`);
-      expect(file.status).toBe(200);
-      expect(Object.fromEntries(file.headers)).toMatchObject({
-        "content-type": "text/javascript",
-        "cache-control": "public, max-age=31536000, immutable",
-        "cross-origin-resource-policy": "same-origin",
-      });
-      const modified = file.headers.get("last-modified") ?? "";
-      const again = await fetch(`${origin}/app/${script}`, { headers: { "If-Modified-Since": modified } });
-      expect(again.status).toBe(304);
-      const missing = await fetch(`${origin}/app/app-00000000.js`);
-      expect(missing.status).toBe(404);
-      expect(missing.headers.get("cache-control")).toBe("no-cache");
-    }
+    const file = await fetch(`${APP}/app/${script}`);
+    expect(file.status).toBe(200);
+    expect(Object.fromEntries(file.headers)).toMatchObject({
+      "content-type": "text/javascript",
+      "cache-control": "public, max-age=31536000, immutable",
+      "cross-origin-resource-policy": "same-origin",
+    });
+    const modified = file.headers.get("last-modified") ?? "";
+    const again = await fetch(`${APP}/app/${script}`, { headers: { "If-Modified-Since": modified } });
+    expect(again.status).toBe(304);
+    const missing = await fetch(`${APP}/app/app-00000000.js`);
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("cache-control")).toBe("no-cache");
     expect((await get("/app/%2e%2e%2faula-cloud-server", {})).status).toBe(404);
 
     // With no session: a load goes to the sign-in, and a visit of the web app loads the sign-in in full.
@@ -116,7 +113,7 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
   expect((await get(PAGE, { Cookie: "aula-session=another" })).status).toBe(302);
 
   expect((await get("/actions/sign-out", cookie)).status).toBe(405);
-  expect((await signOut(MEDIA, cookie)).status).toBe(403);
+  expect((await signOut("https://elsewhere.example", cookie)).status).toBe(403);
   const out = await signOut(APP, { ...cookie, "X-Inertia": "true" });
   expect(out.status).toBe(409);
   expect(out.headers.get("set-cookie")).toMatch(/^aula-session=; Path=\/; Max-Age=0;/);
@@ -569,10 +566,9 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   expect(await exchange(code, wrongVerifier)).toMatchObject({ status: 400, error: "invalid_grant" });
   const { tokens } = await exchange(code, verifier);
   expect(await listStatus(tokens?.access)).toBe(200);
-  // Only a page of the app can call the tools, not a page of another site or of the media origin.
+  // Only a page of the app can call the tools, not a page of another site.
   for (const [origin, called] of [
     [APP, 200],
-    [MEDIA, 403],
     ["https://elsewhere.example", 403],
   ] as const) {
     const headers = {

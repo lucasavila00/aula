@@ -146,11 +146,9 @@ test("build writes the site, its metadata and the thumbnails", { tags: ["program
       "aula-build.json",
       "site/llms.txt",
       "site/site-<hash>.json",
-      "site/two-columns/article/index.html",
       "site/two-columns/aula-bundle-<hash>.json",
-      "site/two-columns/index.html",
+      "site/two-columns/page-<hash>.json",
       "site/two-columns/site-<hash>.json",
-      "site/two-columns/slides/index.html",
       "thumbnails/two-columns.png",
     ]
   `);
@@ -172,7 +170,7 @@ test("build writes the site, its metadata and the thumbnails", { tags: ["program
         id: "two-columns",
         title: "Two Columns",
         chapters: 1,
-        page: "two-columns/",
+        page: expect.stringMatching(/^two-columns\/page-[0-9a-f]{8}\.json$/),
         narrator: "aula/george",
         thumbnail: path.join(good.out, "thumbnails/two-columns.png"),
       },

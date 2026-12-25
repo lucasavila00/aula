@@ -1446,7 +1446,7 @@ data! {
         /// The path of the page that the person came from. Null when it is the home page, or not known.
         pub back: Option<String>,
     }
-    /// The page of a video link: the app's top bar and the video in a frame of the media origin.
+    /// The page of a video link: the app's top bar and the video in a frame.
     pub struct VideoProps {
         pub bar: TopBarData,
         pub head: PageHead,
@@ -1458,7 +1458,7 @@ data! {
         /// The id of the video.
         pub video: String,
         pub title: String,
-        /// The URL of the frame, with a single-use grant.
+        /// The URL of the frame.
         pub frame: String,
         /// The playlist of the video in the build of the page. Null for a project of one video.
         pub playlist: Option<VideoPlaylist>,

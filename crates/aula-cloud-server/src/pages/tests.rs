@@ -78,7 +78,6 @@ impl Install {
         let one = NonZeroU32::MIN;
         let mut settings = Settings {
             app,
-            media: origin("http://media.test"),
             issuer: "http://issuer.test".to_owned(),
             client_id: "aula".to_owned(),
             client_secret: "secret".to_owned(),
@@ -255,7 +254,7 @@ impl Install {
         sqlx::query(
             r#"INSERT INTO site_videos (site, project, video, place, title, chapters, seconds, page, picture, narrator,
                  voices, aula, player, files)
-               VALUES ($1, $2, 'bonds', 0, 'Bonds', $3, $4, 'bonds/', $5, 'nova', '{nova,dora}', '1.9.0',
+               VALUES ($1, $2, 'bonds', 0, 'Bonds', $3, $4, 'bonds/page-01234567.json', $5, 'nova', '{nova,dora}', '1.9.0',
                  '{ "of the player": "bonds" }', '{}')"#,
         )
         .bind(site)
@@ -547,15 +546,12 @@ async fn a_project_with_a_version_and_a_draft() {
     let (_, props) = install.page("/r/finance/bonds/").await;
     assert_eq!(props["title"], "Bonds");
     let frame = props["frame"].as_str().unwrap();
-    let start = format!("http://media.test/s/{}/bonds/?grant=", &main[..8]);
-    assert!(frame.starts_with(&start) && !frame.contains('&'), "{frame}");
+    assert_eq!(frame, format!("http://app.test/s/{}/bonds/", &main[..8]));
     let one = install.page(&format!("/r/finance/@{second}/bonds/")).await.1["frame"].take();
-    let start_of_draft =
-        one.as_str().unwrap().split_once("grant=").unwrap().0.to_owned() + "grant=";
     let texts = [
-        ("one", "&chapterNumber=1"),
-        ("two", "&chapterNumber=2"),
-        ("two.1", "&chapterNumber=2&sentence=1"),
+        ("one", "?chapterNumber=1"),
+        ("two", "?chapterNumber=2"),
+        ("two.1", "?chapterNumber=2&sentence=1"),
         ("two.2", ""),
         ("two.0", ""),
         ("two.x", ""),
@@ -566,8 +562,8 @@ async fn a_project_with_a_version_and_a_draft() {
     ];
     for (text, at) in texts {
         let (_, props) = install.page(&format!("/r/finance/@{second}/bonds/?at={text}")).await;
-        let frame = props["frame"].as_str().unwrap().strip_prefix(&start_of_draft).unwrap();
-        assert_eq!(frame.find('&').map_or("", |found| &frame[found..]), at, "{text}");
+        let started = props["frame"].as_str().unwrap().strip_prefix(one.as_str().unwrap());
+        assert_eq!(started, Some(at), "{text}");
     }
     assert_eq!((&props["bar"]["up"], &props["bar"]["draft"]), (&project, &json!(null)));
     let drafts = json!("/projects/finance/drafts");
@@ -1966,7 +1962,7 @@ async fn the_health_of_the_server() {
         assert_eq!(answer.headers()[header::CACHE_CONTROL], "no-cache");
         answer.status()
     };
-    for host in ["10.1.2.3:8787", "app.test", "media.test"] {
+    for host in ["10.1.2.3:8787", "app.test"] {
         assert_eq!(health(host).await, StatusCode::OK);
     }
     install.server.database.close().await;

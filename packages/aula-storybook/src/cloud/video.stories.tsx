@@ -1,5 +1,5 @@
 // The Video page of the aula-cloud web app: a video link stays on the app, with the top bar and the
-// video in a frame of the media origin. The bar has the playlist of the video, and for a draft its state and the way to
+// video in a frame. The bar has the playlist of the video, and for a draft its state and the way to
 // it. Look at the page at 1920 px, 1280 px, 768 px and 390 px: the ends of the bar line up with the player, and no button
 // goes away. The stories of a comment have the video of the happy path, which has the page with the typical comments and
 // the dialog **New comment**.

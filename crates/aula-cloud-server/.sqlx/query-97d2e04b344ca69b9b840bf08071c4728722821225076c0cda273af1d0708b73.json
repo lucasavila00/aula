@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT aula, page, files -> $4 AS \"file: Json<StoredFile>\" FROM site_videos\n               WHERE site = $1 AND project = $2 AND video = $3 AND EXISTS (\n                 SELECT 1 FROM builds WHERE builds.site = $1 AND branch = 'main' AND state = 'passed'\n               )",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "aula",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "aula"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "page",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "page"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "file: Json<StoredFile>",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "97d2e04b344ca69b9b840bf08071c4728722821225076c0cda273af1d0708b73"
+}

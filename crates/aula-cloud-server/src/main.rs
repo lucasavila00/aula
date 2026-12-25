@@ -25,9 +25,8 @@
 //! runs it.
 //!
 //! `example/aula-cloud.jsonc` has each setting. aula-cloud supports only English for now: the server does
-//! not start with another `language`. The two origins, `app` and `media`, go to the same
-//! port: the server tells them apart by the `Host` header, so a proxy in front of it must keep that
-//! header.
+//! not start with another `language`. `app` is the one origin of the install: the web app, the videos,
+//! MCP and git. A proxy in front of the server must keep the `Host` header.
 //!
 //! # The two volumes
 //!
@@ -48,7 +47,7 @@
 //! # The builds
 //!
 //! `src/builds.rs` makes the row of a build, `src/queue.rs` runs the rows, `src/making.rs` makes one build,
-//! `src/sites.rs` puts its files in the bucket and writes its rows, and `src/media.rs` serves it. The
+//! `src/sites.rs` checks the kinds of its files, puts them in the bucket and writes its rows, and `src/media.rs` serves it. The
 //! server that speaks the voices of Phonon is another program: `speech` of the settings has its URL.
 //!
 //! # A new page

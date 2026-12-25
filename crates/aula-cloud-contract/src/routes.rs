@@ -1,4 +1,4 @@
-//! The table of the routes: one row for each path that the server answers, on its two origins. A row says the
+//! The table of the routes: one row for each path that the server answers. A row says the
 //! path with the types of its parameters, the methods and who can ask.
 //!
 //! From the table come the match of a request, the guard, the links of the server ([`Page::href`](aula_inertia::Page)),
@@ -25,14 +25,6 @@ const HEAD: Method = Method::HEAD;
 const POST: Method = Method::POST;
 const OPTIONS: Method = Method::OPTIONS;
 
-/// The origin that answers a path. The media origin runs the code of the videos.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Host {
-    App,
-    Media,
-    Both,
-}
-
 /// What not each person can do: `docs/adr/65-two-access-levels.md`.
 #[derive(Clone, Copy, Debug)]
 pub enum Right {
@@ -49,8 +41,6 @@ pub enum Credential {
     Session,
     /// The key of a published video, in the path.
     Key,
-    /// The grant or the cookie of one site.
-    Grant,
     /// The token of a card, in the path.
     CardToken,
     /// The access token of an MCP client.
@@ -106,7 +96,6 @@ pub enum Kind {
 /// A row with no types.
 pub struct Route {
     pub name: Name,
-    pub host: Host,
     pub kind: Kind,
     /// [`ANY`]: each method.
     pub methods: &'static [Method],
@@ -136,7 +125,7 @@ macro_rules! routes {
             $action:ident: $action_path:literal ($body:ident), $action_who:ident $(($action_of:expr))?;
         )* }
         endpoints { $(
-            $endpoint:ident: $host:ident, $methods:expr, $path:literal ($path_params:ty),
+            $endpoint:ident: $methods:expr, $path:literal ($path_params:ty),
                 $who:ident $(($of:expr))?, $most:expr;
         )* }
     ) => {
@@ -155,15 +144,15 @@ macro_rules! routes {
         /// Each row, in the order of the match.
         pub static ROUTES: &[Route] = &[
             $(Route {
-                name: Name::$page, host: Host::App, kind: Kind::Page, methods: &[GET, HEAD],
+                name: Name::$page, kind: Kind::Page, methods: &[GET, HEAD],
                 path: $page_path, who: Who::$page_who $(($page_of))?,
             },)*
             $(Route {
-                name: Name::$action, host: Host::App, kind: Kind::Action, methods: &[POST],
+                name: Name::$action, kind: Kind::Action, methods: &[POST],
                 path: $action_path, who: Who::$action_who $(($action_of))?,
             },)*
             $(Route {
-                name: Name::$endpoint, host: Host::$host, kind: Kind::Endpoint, methods: $methods,
+                name: Name::$endpoint, kind: Kind::Endpoint, methods: $methods,
                 path: $path, who: Who::$who $(($of))?,
             },)*
         ];
@@ -177,20 +166,11 @@ macro_rules! routes {
         }
 
         impl<A: Guards> Handlers<A> {
-            /// The table of the app origin and that of the media origin.
+            /// The table of the routes.
             #[must_use]
-            pub fn origins(self) -> (Inertia<A>, Inertia<A>) {
-                let app = Inertia::new()$(.page($page, self.$page))*$(.action($action, self.$action))*;
-                let (mut app, mut media) = (app, Inertia::new());
-                $(
-                    if Host::$host != Host::Media {
-                        app = app.endpoint($endpoint, self.$endpoint.clone());
-                    }
-                    if Host::$host != Host::App {
-                        media = media.endpoint($endpoint, self.$endpoint);
-                    }
-                )*
-                (app, media)
+            pub fn table(self) -> Inertia<A> {
+                Inertia::new()$(.page($page, self.$page))*$(.action($action, self.$action))*
+                    $(.endpoint($endpoint, self.$endpoint))*
             }
         }
 
@@ -281,33 +261,31 @@ routes! {
 
     // The last value of an endpoint is the most bytes of the body that its handler reads.
     endpoints {
-        HEALTH: Both, &[GET, HEAD], "/health" (()), Anyone, NO_BODY;
-        APP_FILE: Both, &[GET, HEAD], "/app/{...path}" (FilePath), Anyone, NO_BODY;
-        CDN_FILE: Both, &[GET, HEAD], "/aula-cdn/{...path}" (FilePath), Anyone, NO_BODY;
-        STILL: App, &[GET, HEAD], "/stills/{address}/{hash}" (StillPath), Listed, NO_BODY;
-        ARTIFACTS: App, ANY, "/api/artifacts/{...path}" (FilePath), Own(Credential::Session), NO_BODY;
+        HEALTH: &[GET, HEAD], "/health" (()), Anyone, NO_BODY;
+        APP_FILE: &[GET, HEAD], "/app/{...path}" (FilePath), Anyone, NO_BODY;
+        CDN_FILE: &[GET, HEAD], "/aula-cdn/{...path}" (FilePath), Anyone, NO_BODY;
+        STILL: &[GET, HEAD], "/stills/{address}/{hash}" (StillPath), Listed, NO_BODY;
+        ARTIFACTS: ANY, "/api/artifacts/{...path}" (FilePath), Own(Credential::Session), NO_BODY;
         // The lines that the page of the build asks for: after those that it has.
-        BUILD_LOG: App, &[GET, HEAD], "/projects/{address}/builds/{commit}/{n}/log" (BuildPath), Person, NO_BODY;
-        RAW_BUILD_LOG: App, &[GET, HEAD], "/projects/{address}/builds/{commit}/{n}/log.txt" (BuildPath), Person, NO_BODY;
-        LOGIN: App, &[GET, HEAD], "/login" (()), Anyone, NO_BODY;
-        CALLBACK: App, &[GET, HEAD], "/callback" (()), Anyone, NO_BODY;
-        AUTHORIZE: App, &[GET, HEAD, POST], "/authorize" (()), Anyone, 1 << 20;
-        OAUTH_SERVER: App, &[GET, HEAD, OPTIONS], "/.well-known/oauth-authorization-server" (()), Anyone, NO_BODY;
-        OAUTH_RESOURCE: App, &[GET, HEAD, OPTIONS], "/.well-known/oauth-protected-resource/mcp" (()), Anyone, NO_BODY;
+        BUILD_LOG: &[GET, HEAD], "/projects/{address}/builds/{commit}/{n}/log" (BuildPath), Person, NO_BODY;
+        RAW_BUILD_LOG: &[GET, HEAD], "/projects/{address}/builds/{commit}/{n}/log.txt" (BuildPath), Person, NO_BODY;
+        LOGIN: &[GET, HEAD], "/login" (()), Anyone, NO_BODY;
+        CALLBACK: &[GET, HEAD], "/callback" (()), Anyone, NO_BODY;
+        AUTHORIZE: &[GET, HEAD, POST], "/authorize" (()), Anyone, 1 << 20;
+        OAUTH_SERVER: &[GET, HEAD, OPTIONS], "/.well-known/oauth-authorization-server" (()), Anyone, NO_BODY;
+        OAUTH_RESOURCE: &[GET, HEAD, OPTIONS], "/.well-known/oauth-protected-resource/mcp" (()), Anyone, NO_BODY;
         // The refusal of a wrong method is an error of OAuth.
-        REGISTER: App, ANY, "/register" (()), Anyone, 16 << 10;
-        TOKEN: App, ANY, "/token" (()), Own(Credential::Client), 1 << 20;
-        MCP: App, ANY, "/mcp" (()), Own(Credential::Bearer), 1 << 20;
+        REGISTER: ANY, "/register" (()), Anyone, 16 << 10;
+        TOKEN: ANY, "/token" (()), Own(Credential::Client), 1 << 20;
+        MCP: ANY, "/mcp" (()), Own(Credential::Bearer), 1 << 20;
         // The rest of the path is of git: `aula-git-server` reads it, and makes the link of a project.
-        GIT: App, ANY, "/git/{...path}" (FilePath), Own(Credential::GitToken), STREAM;
-        EMBED: Media, &[GET, HEAD], "/embed/{key}" (WatchPath), Own(Credential::Key), NO_BODY;
+        GIT: ANY, "/git/{...path}" (FilePath), Own(Credential::GitToken), STREAM;
+        EMBED: &[GET, HEAD], "/embed/{key}" (WatchPath), Own(Credential::Key), NO_BODY;
         // The answer to OPTIONS is the same for each key.
-        WATCH_FILE: Media, &[GET, HEAD, OPTIONS], "/v/{key}/{site}/{...path}" (KeyFilePath), Own(Credential::Key), NO_BODY;
-        PLAYER_FILE: Media, &[GET, HEAD], "/aula-npm/{version}/{...path}" (PlayerPath), Anyone, NO_BODY;
-        SITE: Media, &[GET, HEAD], "/s/{site}/" (SitePath), Own(Credential::Grant), NO_BODY;
-        SITE_FILE: Media, &[GET, HEAD], "/s/{site}/{...path}" (SiteFilePath), Own(Credential::Grant), NO_BODY;
-        CARD: Media, &[GET, HEAD, OPTIONS], "/card/{token}/s/{site}/" (CardPath), Own(Credential::CardToken), NO_BODY;
-        CARD_FILE: Media, &[GET, HEAD, OPTIONS], "/card/{token}/s/{site}/{...path}" (CardFilePath), Own(Credential::CardToken), NO_BODY;
+        WATCH_FILE: &[GET, HEAD, OPTIONS], "/v/{key}/{site}/{...path}" (KeyFilePath), Own(Credential::Key), NO_BODY;
+        PLAYER_FILE: &[GET, HEAD], "/aula-npm/{version}/{...path}" (PlayerPath), Anyone, NO_BODY;
+        SITE_FILE: &[GET, HEAD], "/s/{site}/{...path}" (SiteFilePath), Own(Credential::Session), NO_BODY;
+        CARD_FILE: &[GET, HEAD, OPTIONS], "/card/{token}/s/{site}/{...path}" (CardFilePath), Own(Credential::CardToken), NO_BODY;
     }
 }
 
@@ -341,24 +319,11 @@ pub struct PlayerPath {
     pub path: String,
 }
 
-/// The path of the first page of a site.
-#[derive(Deserialize, Serialize)]
-pub struct SitePath {
-    pub site: String,
-}
-
 /// The path of a file of a site.
 #[derive(Deserialize, Serialize)]
 pub struct SiteFilePath {
     pub site: String,
     pub path: String,
-}
-
-/// The path of the first page of a site, in the card of a chat.
-#[derive(Deserialize, Serialize)]
-pub struct CardPath {
-    pub token: String,
-    pub site: String,
 }
 
 /// The path of a file of a site, in the card of a chat.

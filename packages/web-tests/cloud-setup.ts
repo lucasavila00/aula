@@ -33,9 +33,8 @@ export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const REALMS = fileURLToPath(new URL("keycloak", import.meta.url));
 const KEYCLOAK = "http://127.0.0.1:8080";
 export const ISSUER = `${KEYCLOAK}/realms/aula`;
-/** The app and the media origin of the install: one server, two host names. */
+/** The app of the install. */
 export const APP = "http://localhost:8787";
-export const MEDIA = "http://127.0.0.1:8787";
 
 /** The image of a service of compose.yaml, with its digest. */
 function imageOf(service: "keycloak" | "phonon-native-en"): string {
@@ -229,7 +228,6 @@ export async function installImage(
     JSON.stringify(
       {
         app: APP,
-        media: MEDIA,
         issuer,
         clientId: CLIENT_ID,
         language: "en",

@@ -167,7 +167,7 @@ One row for each video of a site: what a viewer loads. A row never changes.
 | `description` | `TEXT` | Yes | The description. It is null when the video has none. |
 | `chapters` | `BIGINT` | No | The number of the chapters. |
 | `seconds` | `DOUBLE PRECISION` | No | The length with the first narrator. |
-| `page` | `TEXT` | No | The path of the page of the video in the site. |
+| `page` | `TEXT` | No | The path of the data of the page of the video in the site: `<video>/page-<hash>.json`. |
 | `picture` | `TEXT` | No | The `<hash>` of the picture, a PNG. |
 | `narrator` | `TEXT` | No | The first narrator. |
 | `voices` | `TEXT[]` | No | Each voice that has its audio. |
@@ -309,7 +309,6 @@ These tables have only the SHA-256 of each secret, code and token of aula-cloud.
 | `oauth_refresh_tokens` | Refresh token of an MCP client, also the old ones | With its sign-in |
 | `oauth_tokens` | Access token of an MCP client | 1 hour |
 | `git_tokens` | Write token of the MCP tool `remote` | 1 hour |
-| `media_grants` | Grant of the media origin, which works one time | 60 seconds |
 
 Each row, but not a consent, belongs to a row of `sign_ins`, and is deleted with it.
 
@@ -325,7 +324,7 @@ An object has only bytes. The database decides who gets it. A key never gets oth
 | --- | --- | --- |
 | `files/<hash>` | A file of a video, or its picture. Builds that make the same file share the object. | Before the rows of the site |
 | `npm/<aula version>/<path>` | One file of the player of an aula version, from npm. | The first build of that version |
-| `npm/<aula version>.json` | The record of that player: a JSON object with one field, `lite`, the `<path>` of the page of the lite player. If it exists, the complete player is there. | After all the files of the player |
+| `npm/<aula version>.json` | The record of that player: a JSON object with two fields, `full` and `lite`, the `<path>` of the page of each player. If it exists, the complete player is there. | After all the files of the player |
 | `cdn/<key>` | A copy of a CDN file. | When the build needs it, or at the first request |
 
 The files of a site are 500 MB or less. The package of a player is 200 MB or less with no compression. A build over a limit fails.

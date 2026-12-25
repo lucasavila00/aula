@@ -8,7 +8,6 @@ use axum::http::{HeaderMap, Method};
 use super::*;
 
 const APP: &str = "app.test";
-const MEDIA: &str = "media.test";
 /// The picture of each video: the hash of its bytes, `png`.
 pub const PICTURE: &str = "8f8cbb7dcf46e0bc7d53265749a6c17d116093a6ba95e442764060c76fd4a86c";
 /// What an answer for a stranger who has the key of `bonds` never has: the id and the title of the other video.
@@ -42,11 +41,11 @@ impl Answer {
 
 impl Install {
     /// The answer to a request with no sign-in. It never names a person.
-    async fn stranger(&self, method: Method, host: &str, path: &str) -> Answer {
+    async fn stranger(&self, method: Method, path: &str) -> Answer {
         let request = Request::builder()
             .method(method)
             .uri(path)
-            .header(header::HOST, host)
+            .header(header::HOST, APP)
             .header(header::ORIGIN, "http://app.test")
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from("{}"))
@@ -65,18 +64,14 @@ impl Install {
     }
 
     async fn read(&self, path: &str) -> Answer {
-        self.stranger(Method::GET, APP, path).await
-    }
-
-    async fn media(&self, path: &str) -> Answer {
-        self.stranger(Method::GET, MEDIA, path).await
+        self.stranger(Method::GET, path).await
     }
 
     /// The answer to a request for the bytes `range` of a file, as the player asks for a sound.
     async fn part(&self, path: &str, range: &str) -> Answer {
         let request = Request::builder()
             .uri(path)
-            .header(header::HOST, MEDIA)
+            .header(header::HOST, APP)
             .header(header::RANGE, format!("bytes={range}"));
         self.answered(request.body(Body::empty()).unwrap()).await
     }
@@ -103,7 +98,7 @@ impl Install {
 
     /// Requires that the action signs in.
     async fn closed_action(&self, action: &str) {
-        let answer = self.stranger(Method::POST, APP, &format!("/actions/{action}")).await;
+        let answer = self.stranger(Method::POST, &format!("/actions/{action}")).await;
         assert_eq!(answer.header("location"), Some("/login?next=%2F"), "{action}: {answer:?}");
     }
 
@@ -111,7 +106,7 @@ impl Install {
     async fn others(&self) -> [Answer; 3] {
         let git = "/git/finance.git/info/refs?service=git-upload-pack";
         let raw = "/api/artifacts/namespaces/default/repos/finance/raw/main/videos/index.ts";
-        [self.read(git).await, self.read(raw).await, self.stranger(Method::POST, APP, "/mcp").await]
+        [self.read(git).await, self.read(raw).await, self.stranger(Method::POST, "/mcp").await]
     }
 
     /// The number of the rows of each table.
@@ -267,13 +262,17 @@ fn publish(
     main.as_str().to_owned()
 }
 
+/// A picture with a script.
+const PICTURE_WITH_SCRIPT: &str =
+    r#"<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>"#;
+
 /// The files of a site: the path of each, and its text.
 const FILES: [(&str, &str); 8] = [
-    ("bonds/index.html", "the page of Bonds"),
-    ("bonds/article/index.html", "the article of Bonds"),
+    ("bonds/page-01234567.json", "the data of the page of Bonds"),
+    ("bonds/media/art-01234567.svg", PICTURE_WITH_SCRIPT),
     ("bonds/site-01234567.json", "the list of Bonds"),
     ("bonds/media/bell-01234567.wav", "the clip of Bonds"),
-    ("loans/index.html", "the page of How loans work"),
+    ("loans/page-01234567.json", "the data of the page of How loans work"),
     ("loans/media/bell-01234567.wav", "the clip of How loans work"),
     ("site-01234567.json", "Bonds, How loans work"),
     ("llms.txt", "Bonds, How loans work"),
@@ -284,8 +283,18 @@ fn paths() -> Vec<String> {
     let times = ["a1", "b2", "c3"];
     let parts = times.iter().flat_map(|times| PARTS.map(|part| format!("aula-mix/{times}-{part}")));
     let mixed = times.iter().chain(&["none"]).map(|name| format!("aula-mix/{name}"));
-    let more =
-        ["", "aula-host.json", "bonds/", "loans/", "bonds/none.js", "bonds/../loans/index.html"];
+    let more = [
+        "aula-host.json",
+        "bonds/",
+        "bonds/article/",
+        "bonds/slides/",
+        "bonds/index.html",
+        "bonds/none/",
+        "bonds/../loans/page-01234567.json",
+        "loans/",
+        "loans/article/",
+        "none/",
+    ];
     let files = FILES.iter().map(|(path, _)| (*path).to_owned());
     files.chain(more.map(str::to_owned)).chain(mixed).chain(parts).collect()
 }
@@ -297,14 +306,26 @@ fn opens(path: &str) -> bool {
 }
 
 /// The paths that the key of `bonds` opens, with its files in `aula-mix/` (`opens`).
-const OPEN: [&str; 6] = [
-    "bonds/index.html",
-    "bonds/article/index.html",
+const OPEN: [&str; 8] = [
+    "bonds/page-01234567.json",
+    "bonds/media/art-01234567.svg",
     "bonds/site-01234567.json",
     "bonds/media/bell-01234567.wav",
     "aula-host.json",
     "bonds/",
+    "bonds/article/",
+    "bonds/slides/",
 ];
+
+/// The kind of the file `path` of `FILES`.
+fn kind_of(path: &str) -> &'static str {
+    match path.rsplit_once('.').unwrap().1 {
+        "json" => "application/json",
+        "svg" => "image/svg+xml",
+        "wav" => "audio/wav",
+        other => panic!("{other}"),
+    }
+}
 
 impl Install {
     /// Puts `text` in the bucket as a file of a site, and gives its hash.
@@ -321,7 +342,7 @@ impl Install {
         let loans = r#"
             INSERT INTO site_videos (site, project, video, place, title, chapters, seconds, page, picture, narrator,
                 voices, aula, player, files)
-              SELECT site, project, 'loans', 1, 'How loans work', chapters, seconds, 'loans/', picture, narrator,
+              SELECT site, project, 'loans', 1, 'How loans work', chapters, seconds, 'loans/page-01234567.json', picture, narrator,
                 voices, aula, '{ "of the player": "loans" }', '{}'
               FROM site_videos WHERE site = $1"#;
         sqlx::query(loans).bind(site).execute(database).await.unwrap();
@@ -335,9 +356,8 @@ impl Install {
         for (video, times) in [("bonds", &["a1", "b2"][..]), ("loans", &["c3"])] {
             let mut files = serde_json::Map::new();
             for (path, text) in FILES.iter().filter(|(path, _)| path.starts_with(video)) {
-                let kind = "text/plain; charset=utf-8";
                 let hash = self.stores(text).await;
-                let file = json!({ "hash": hash, "size": text.len(), "type": kind });
+                let file = json!({ "hash": hash, "size": text.len(), "type": kind_of(path) });
                 files.insert((*path).to_owned(), file);
             }
             for name in files_of(times) {
@@ -376,8 +396,9 @@ impl Install {
         make_keys(&mut database, &ProjectId::of(project.clone()), &end).await.unwrap();
         for (key, text) in [
             ("npm/1.9.0/index-01234567.js", "player"),
-            ("npm/1.9.0.json", r#"{"lite":"lite-01234567.html"}"#),
+            ("npm/1.9.0.json", r#"{"full":"full-01234567.html","lite":"lite-01234567.html"}"#),
             ("npm/1.9.0/lite-01234567.html", "<html><head><title>aula</title></head></html>"),
+            ("npm/1.9.0/full-01234567.html", "<html><head><title>full</title></head></html>"),
         ] {
             self.server.bucket.put(key, text.as_bytes().to_vec().into()).await.unwrap();
         }
@@ -395,16 +416,17 @@ impl Install {
             (answer.status, answer.headers.clone(), answer.body.replace(key, &none))
         };
         assert_eq!(same(&answer), same(&page));
-        let missing = self.media(&format!("/v/{none}/{site}/bonds/")).await;
+        let missing = self.read(&format!("/v/{none}/{site}/bonds/")).await;
         assert_eq!((missing.status, &*missing.body), (StatusCode::NOT_FOUND, "not found\n"));
         assert_eq!(missing.header("x-robots-tag"), Some("noindex"));
         for path in paths() {
-            assert_eq!(self.media(&format!("/v/{key}/{site}/{path}")).await, missing, "{path}");
+            assert_eq!(self.read(&format!("/v/{key}/{site}/{path}")).await, missing, "{path}");
         }
         assert_eq!(missing.header("access-control-allow-origin"), None);
-        for path in [none.as_str(), key, &format!("{key}/"), ""] {
-            assert_eq!(self.media(&format!("/embed/{path}")).await, missing, "{path}");
-        }
+        let missing = self.read(&format!("/embed/{none}")).await;
+        assert_eq!((missing.status, &*missing.body), (StatusCode::NOT_FOUND, "not found\n"));
+        assert_eq!(missing.header("x-robots-tag"), Some("noindex"));
+        assert_eq!(self.read(&format!("/embed/{key}")).await, missing);
     }
 }
 
@@ -429,7 +451,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     let page = String::from_utf8(page.into()).unwrap();
     let props = serde_json::from_str::<Value>(&page).unwrap()["props"].take();
     let main = &finance.main[..8];
-    let frame = format!("http://media.test/v/{key}/{main}/bonds/");
+    let frame = format!("http://app.test/v/{key}/{main}/bonds/");
     assert_eq!((&props["head"]["title"], &props["frame"]), (&json!("Bonds"), &json!(frame)));
     assert_eq!((&props["bar"]["user"], &props["bar"]["signIn"]), (&json!(null), &json!("/login")));
     assert_eq!((&props["playlist"], &props["next"]), (&json!(null), &json!(null)));
@@ -456,21 +478,19 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
         }
     };
     says_no_more(&page);
-    assert_eq!(install.stranger(Method::HEAD, APP, &link).await.status, StatusCode::OK);
-    assert_eq!(
-        install.stranger(Method::POST, APP, &link).await.status,
-        StatusCode::METHOD_NOT_ALLOWED
-    );
+    assert_eq!(install.stranger(Method::HEAD, &link).await.status, StatusCode::OK);
+    assert_eq!(install.stranger(Method::POST, &link).await.status, StatusCode::METHOD_NOT_ALLOWED);
 
     // Each file of the site.
     for path in paths() {
-        let answer = install.media(&format!("/v/{key}/{main}/{path}")).await;
+        let answer = install.read(&format!("/v/{key}/{main}/{path}")).await;
         let status = if opens(&path) { StatusCode::OK } else { StatusCode::NOT_FOUND };
         assert_eq!(answer.status, status, "{path}: {answer:?}");
         assert_eq!(answer.header("x-robots-tag"), Some("noindex"), "{path}");
         assert_eq!(answer.header("set-cookie"), None, "{path}");
         // The player of `/embed/<key>` reads them, with no cookie.
-        let open = (status == StatusCode::OK).then_some("*");
+        let file = status == StatusCode::OK && !path.ends_with('/');
+        let open = file.then_some("*");
         assert_eq!(answer.header("access-control-allow-origin"), open, "{path}");
         assert_eq!(answer.header("access-control-allow-credentials"), None, "{path}");
         if status == StatusCode::OK {
@@ -479,18 +499,37 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     }
     let hashed = "public, max-age=31536000, immutable";
     for (path, kept) in [
-        ("bonds/", "no-cache"),
+        ("bonds/", "no-store"),
         ("bonds/site-01234567.json", hashed),
         ("aula-host.json", "no-store"),
-        ("aula-npm/index-01234567.js", hashed),
     ] {
-        let answer = install.media(&format!("/v/{key}/{main}/{path}")).await;
+        let answer = install.read(&format!("/v/{key}/{main}/{path}")).await;
         assert_eq!(
             (answer.status, answer.header("cache-control")),
             (StatusCode::OK, Some(kept)),
             "{path}"
         );
     }
+    let script = install.read("/aula-npm/1.9.0/index-01234567.js").await;
+    assert_eq!((&*script.body, script.header("cache-control")), ("player", Some(hashed)));
+
+    // The page of the video: the server writes it, with the player of npm. Only the app shows it in a frame.
+    for view in ["", "article/", "slides/"] {
+        let page = install.read(&format!("/v/{key}/{main}/bonds/{view}")).await;
+        assert_eq!(
+            page.body,
+            format!(
+                "<html><head><base href=\"http://app.test/aula-npm/1.9.0/\">\
+                 <script id=\"aula-full\" type=\"application/json\">\
+                 {{\"site\":\"http://app.test/v/{key}/{main}/\",\"page\":\"bonds/page-01234567.json\"}}\
+                 </script><title>full</title></head></html>"
+            )
+        );
+        assert_eq!(page.header("content-type"), Some("text/html; charset=utf-8"));
+        assert_eq!(page.header("content-security-policy"), Some("frame-ancestors 'self'"));
+        assert_eq!(page.header("x-content-type-options"), Some("nosniff"));
+    }
+
     // The player asks for a sound in parts.
     let sound = format!("/v/{key}/{main}/aula-mix/a1-sound");
     let part = install.part(&sound, "1-3").await;
@@ -503,22 +542,22 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     }
     for name in ["c3-sound", "none"] {
         let path = format!("/v/{key}/{main}/aula-mix/{name}");
-        assert_eq!(install.part(&path, "1-3").await, install.media(&path).await, "{name}");
+        assert_eq!(install.part(&path, "1-3").await, install.read(&path).await, "{name}");
     }
-    let host = install.media(&format!("/v/{key}/{main}/aula-host.json")).await;
+    let host = install.read(&format!("/v/{key}/{main}/aula-host.json")).await;
     let host: Value = serde_json::from_str(&host.body).unwrap();
     assert_eq!(host["comment"], json!(false));
     // What the CLI wrote for the player, with no change.
     assert_eq!(host["prebuilt"]["videos"], json!({ "bonds": { "of the player": "bonds" } }));
 
     // The player for a page of another site: the lite player, in an opaque origin.
-    let embed = install.media(&format!("/embed/{key}")).await;
+    let embed = install.read(&format!("/embed/{key}")).await;
     assert_eq!(
         embed.body,
         format!(
-            "<html><head><base href=\"http://media.test/aula-npm/1.9.0/\">\
+            "<html><head><base href=\"http://app.test/aula-npm/1.9.0/\">\
              <script id=\"aula-lite\" type=\"application/json\">\
-             {{\"site\":\"http://media.test/v/{key}/{main}/\",\"video\":\"bonds\",\"page\":\"bonds/\",\"comment\":false,\"fills\":true}}\
+             {{\"site\":\"http://app.test/v/{key}/{main}/\",\"video\":\"bonds\",\"page\":\"bonds/page-01234567.json\",\"comment\":false,\"fills\":true}}\
              </script><title>aula</title></head></html>"
         )
     );
@@ -542,23 +581,21 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
             ("x-robots-tag", "noindex"),
         ])
     );
-    // The app origin has no such page.
-    assert_eq!(install.read(&format!("/embed/{key}")).await.status, StatusCode::NOT_FOUND);
     // Some browsers ask before a range. The answer is the same for each key.
     let none = format!("/v/{}/{main}/aula-mix/a1-sound", "A".repeat(22));
-    let asked = install.stranger(Method::OPTIONS, MEDIA, &sound).await;
+    let asked = install.stranger(Method::OPTIONS, &sound).await;
     assert_eq!(asked.header("access-control-allow-headers"), Some("range"));
-    assert_eq!(asked, install.stranger(Method::OPTIONS, MEDIA, &none).await);
+    assert_eq!(asked, install.stranger(Method::OPTIONS, &none).await);
 
-    // The site of a draft or of no build, with no key, and with a grant that does not exist.
+    // The site of a draft or of no build, and a site with no sign-in.
     for site in [&finance.draft[..8], "none"] {
         assert_eq!(
-            install.media(&format!("/v/{key}/{site}/bonds/")).await.status,
+            install.read(&format!("/v/{key}/{site}/bonds/")).await.status,
             StatusCode::NOT_FOUND
         );
     }
-    for path in ["bonds/", "aula-host.json", "bonds/?grant=none"] {
-        let answer = install.media(&format!("/s/{main}/{path}")).await;
+    for path in ["bonds/", "aula-host.json"] {
+        let answer = install.read(&format!("/s/{main}/{path}")).await;
         assert_eq!(answer.status, StatusCode::FORBIDDEN, "{path}");
     }
 
@@ -581,6 +618,67 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
 
     // The stranger wrote nothing, and started no work.
     assert_eq!(install.rows().await, before);
+}
+
+/// The files of a build are on the origin of the app: a browser runs none of them.
+#[tokio::test(flavor = "multi_thread")]
+async fn each_answer_at_a_path_of_a_build_runs_nothing() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    install.agent().await;
+    finance.set("public-unlisted").await;
+    let (key, main) = (finance.key("bonds").await, &finance.main[..8]);
+    let card = install.card("ana").await;
+    let card = card.strip_prefix("http://app.test").unwrap();
+    let safe = async |method: Method, path: &str, asked: (&str, &str), status: StatusCode| {
+        let request = Request::builder().method(method).uri(path).header(header::HOST, APP);
+        let answer =
+            install.answered(request.header(asked.0, asked.1).body(Body::empty()).unwrap());
+        let answer = answer.await;
+        assert_eq!(answer.status, status, "{path}: {answer:?}");
+        let policy = answer.header("content-security-policy");
+        assert_eq!(policy, Some("sandbox; default-src 'none'"), "{path}: {answer:?}");
+        assert_eq!(answer.header("x-content-type-options"), Some("nosniff"), "{path}");
+        answer
+    };
+    let cookie = ("cookie", "aula-session=ana");
+    let roots = [format!("/v/{key}/{main}/"), format!("/s/{main}/"), card.to_owned()];
+    for root in &roots {
+        let svg = format!("{root}bonds/media/art-01234567.svg");
+        let answer = safe(Method::GET, &svg, cookie, StatusCode::OK).await;
+        assert_eq!(answer.header("content-type"), Some("image/svg+xml"));
+        assert_eq!(answer.body, PICTURE_WITH_SCRIPT);
+        let mix = format!("{root}aula-mix/a1-sound");
+        let mix = safe(Method::GET, &mix, cookie, StatusCode::OK).await;
+        assert_eq!(mix.header("content-type"), Some("application/octet-stream"));
+        safe(Method::GET, &format!("{root}aula-host.json"), cookie, StatusCode::OK).await;
+        safe(Method::HEAD, &svg, cookie, StatusCode::OK).await;
+        safe(Method::GET, &format!("{root}none"), cookie, StatusCode::NOT_FOUND).await;
+        safe(Method::POST, &svg, cookie, StatusCode::METHOD_NOT_ALLOWED).await;
+    }
+    // Each root but `/s/` opens with no cookie.
+    let [with_key, signed, with_token] = &roots;
+    for root in [with_key, with_token] {
+        let svg = format!("{root}bonds/media/art-01234567.svg");
+        safe(Method::GET, &svg, ("range", "bytes=1-3"), StatusCode::PARTIAL_CONTENT).await;
+        safe(Method::GET, &svg, ("range", "bytes=999-"), StatusCode::RANGE_NOT_SATISFIABLE).await;
+        safe(Method::GET, &svg, ("if-none-match", "*"), StatusCode::NOT_MODIFIED).await;
+        safe(Method::OPTIONS, &svg, ("origin", "null"), StatusCode::NO_CONTENT).await;
+    }
+    let none = ("cookie", "none=none");
+    safe(Method::GET, &format!("{signed}bonds/"), none, StatusCode::FORBIDDEN).await;
+    let wrong = format!("/card/wrong/s/{main}/bonds/");
+    safe(Method::GET, &wrong, none, StatusCode::FORBIDDEN).await;
+    let still = format!("/stills/finance/{PICTURE}");
+    safe(Method::GET, &still, cookie, StatusCode::OK).await;
+    safe(Method::GET, "/stills/finance/none", cookie, StatusCode::NOT_FOUND).await;
+
+    // The server fails.
+    install.sql("DROP TABLE site_videos CASCADE").await;
+    for root in &roots {
+        let svg = format!("{root}bonds/media/art-01234567.svg");
+        safe(Method::GET, &svg, cookie, StatusCode::INTERNAL_SERVER_ERROR).await;
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -622,7 +720,7 @@ async fn a_key_stays_and_opens_only_a_published_video_of_a_public_project() {
     let link = format!("/v/{key}");
     let page = format!("/v/{key}/{first}/bonds/");
     let code = format!(
-        "<iframe src=\"http://media.test/embed/{key}\" style=\"width:100%;aspect-ratio:16/9;border:0\" \
+        "<iframe src=\"http://app.test/embed/{key}\" style=\"width:100%;aspect-ratio:16/9;border:0\" \
          allow=\"autoplay *; fullscreen *\" allowfullscreen title=\"Bonds\"></iframe>"
     );
     assert_eq!(install.page("/r/finance/bonds/").await.1["share"]["embed"], json!(code));
@@ -650,9 +748,9 @@ async fn a_key_stays_and_opens_only_a_published_video_of_a_public_project() {
     let answer = install.read(&link).await;
     let site = format!("/v/{key}/{}/", &second[..8]);
     assert!(answer.body.contains(&format!("{site}bonds/")), "{answer:?}");
-    assert!(install.media(&format!("/embed/{key}")).await.body.contains(&site));
+    assert!(install.read(&format!("/embed/{key}")).await.body.contains(&site));
     for path in ["bonds/", "aula-mix/a1-sound"] {
-        assert_eq!(install.media(&format!("/v/{key}/{first}/{path}")).await.status, StatusCode::OK);
+        assert_eq!(install.read(&format!("/v/{key}/{first}/{path}")).await.status, StatusCode::OK);
     }
 
     // A version with no such video closes its link and its files. The other video stays open.
@@ -662,7 +760,7 @@ async fn a_key_stays_and_opens_only_a_published_video_of_a_public_project() {
     install.passed("main", &third, "2026-12-05T10:00:00.000Z", chapters).await;
     install.gives_site(&finance.project, &third, false).await;
     install.requires_no_video(&key, first).await;
-    assert_eq!(install.media(&page).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(install.read(&page).await.status, StatusCode::NOT_FOUND);
     assert_eq!(install.read(&format!("/v/{loans}")).await.status, StatusCode::OK);
 
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;
@@ -720,7 +818,7 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     assert!(html.contains("<title data-inertia=\"\">Money</title>"), "{html}");
     assert!(html.contains("<meta name=\"description\" content=\"On money.\""), "{html}");
     let frame = format!("/v/{key}/{}/bonds/", &finance.main[..8]);
-    assert_eq!(install.media(&frame).await.header("x-robots-tag"), Some("noindex"));
+    assert_eq!(install.read(&frame).await.header("x-robots-tag"), Some("noindex"));
 
     // The picture of the published version opens, and that of the draft does not. All else is closed.
     assert_eq!(install.read(&still).await.body, "png");

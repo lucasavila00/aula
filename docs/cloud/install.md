@@ -9,8 +9,8 @@ To try it on your own computer first, with one command, refer to [Test aula-clou
 | Part | What it must be |
 | --- | --- |
 | A computer | Linux x64 with Docker. Each build can use 4 GiB of memory. |
-| Two host names | One for the app and one for the media, for example `videos.example.com` and `media.example.com`. |
-| A proxy | It has the TLS certificates of the two host names, and sends their requests to the server. |
+| A host name | For the app, for example `videos.example.com`. |
+| A proxy | It has the TLS certificate of the host name, and sends its requests to the server. |
 | A Postgres | Version 18, for [the database](#postgres). |
 | An S3 bucket | It is for [the files that the viewers load](#the-s3-bucket). |
 | An OIDC issuer | The sign-in of your company, for example Keycloak. |
@@ -47,7 +47,7 @@ The server must reach these addresses:
      ghcr.io/lucasavila00/aula-cloud:<version>
    ```
 
-6. Set up [the proxy](#the-two-origins-and-the-proxy).
+6. Set up [the proxy](#the-proxy).
 7. Read the log with `docker logs aula-cloud`. The server is ready when it says `aula-cloud is ready at <app>`. A setting that is not correct stops the server, and the log says which one.
 
 For the probes of Kubernetes or a monitor, use `GET /health`, on the port 8787 and with any `Host` header. It answers 200 when the server can read its database, and 503 when it cannot, or when the database does not answer in 2 seconds: the log then has the cause.
@@ -122,7 +122,6 @@ The server reads the file one time, when it starts. Each setting is necessary.
 | Setting | What it is |
 | --- | --- |
 | `app` | The URL of the app. The MCP server is at `<app>/mcp`. |
-| `media` | The URL of the media: a second host name. The code of a video runs there, so that it cannot act as the app. |
 | `issuer` | The URL of the OIDC issuer, as its discovery document gives it. |
 | `clientId` | The client of the app at the issuer. |
 | `language` | The language of the videos. It must be `en`: aula-cloud supports only English for now. |
@@ -145,13 +144,11 @@ Each limit is a whole number of 1 or more.
 
 The secrets are not in the file. The server reads them from the environment variables `OIDC_CLIENT_SECRET`, `DATABASE_PASSWORD`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and does not start without them. The server also does not start without `FORCED_ADMIN_EMAIL`. After a change of the secret of the client, each person signs in again, in the web app and in their MCP clients.
 
-## The two origins and the proxy
+## The proxy
 
-The server listens on one port, 8787, with HTTP. It gives the media when the `Host` header of a request is the host of `media`, and the app when it is another host.
+The server listens on one port, 8787, with HTTP. The proxy must:
 
-So the proxy must:
-
-- send the two host names to the same port;
+- send the requests of the host name of `app` to this port;
 - keep the `Host` header of the request;
 - accept large requests: a git push can have the pictures and the recordings of a video.
 
@@ -160,7 +157,7 @@ An example for nginx, without the lines of the certificates:
 ```nginx
 server {
   listen 443 ssl;
-  server_name videos.example.com media.example.com;
+  server_name videos.example.com;
   client_max_body_size 0;
   location / {
     proxy_pass http://127.0.0.1:8787;
@@ -173,7 +170,7 @@ server {
 
 ### An install with a public project
 
-Anyone with the link of a published video of a public project can watch it, with no sign-in. The server has no limit for these requests. Put a proxy or a CDN with a rate limit by IP address in front of the two host names. The CDN must obey `Cache-Control` and keep the `Host` header.
+Anyone with the link of a published video of a public project can watch it, with no sign-in. The server has no limit for these requests. Put a proxy or a CDN with a rate limit by IP address in front of the host name. The CDN must obey `Cache-Control` and keep the `Host` header.
 
 ## Postgres
 

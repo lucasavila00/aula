@@ -6,7 +6,7 @@ use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
     BundleRead, BundledContent, BundledFile, DownloadFailure, Formulas, Guest, HostedFile,
-    LiveVoices, NamedFile, PinnedFile, PlayerPageData, PlayerPageOptions, SiteHost,
+    LiveVoices, NamedFile, PinnedFile, PlayerPageData, PlayerPageOptions,
 };
 use aula_site::catalog;
 
@@ -41,16 +41,9 @@ fn hosted(file: aula_site::HostedFile) -> HostedFile {
     }
 }
 
-fn site_host(host: SiteHost) -> aula_site::SiteHost {
-    match host {
-        SiteHost::StaticHost => aula_site::SiteHost::Static,
-        SiteHost::Cloud(data) => aula_site::SiteHost::Cloud(data),
-    }
-}
-
 impl Guest for Component {
     fn player_page(template: String, options: PlayerPageOptions) -> Result<String, Diagnostic> {
-        let PlayerPageData { list, language, live: voices, host } = options.data;
+        let PlayerPageData { list, language, live: voices } = options.data;
         let page = aula_site::PlayerPage {
             title: options.title,
             video: options.video.map(|video| (video, aula_site::View::Video)),
@@ -60,7 +53,6 @@ impl Guest for Component {
                 list,
                 language: language.into(),
                 live: voices.map(live),
-                host: site_host(host),
                 prebuilt: None,
             },
         };

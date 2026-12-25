@@ -9,25 +9,25 @@
 // and logs each `tools/call` (the card calls watch on Play), `ui/message` and `ui/update-model-context`.
 import { expect, type FrameLocator, type Page, type Request } from "@playwright/test";
 
-import { MEDIA, mcp } from "./cloud-setup.ts";
+import { APP, mcp } from "./cloud-setup.ts";
 
 const HOST = "https://claude.test";
 const SANDBOX = "https://sandbox.test";
 
-/** The CSP that claude.ai gives a view that declares `resourceDomains: [media]` and
- * `connectDomains: [media]`, word for word as the probe of #2142 read it there, with the origins of
- * the test: `media` for the media origin, SANDBOX for the origin of the view, and HOST for
+/** The CSP that claude.ai gives a view that declares `resourceDomains: [app]` and
+ * `connectDomains: [app]`, word for word as the probe of #2142 read it there, with the origins of
+ * the test: `app` for the app, SANDBOX for the origin of the view, and HOST for
  * claude.ai in `frame-ancestors`. The view and each `blob:` frame and worker of it keep it. */
-const cspOf = (media: string): string =>
+const cspOf = (app: string): string =>
   [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data: ${media} https://assets.claude.ai`,
-    `style-src 'self' 'unsafe-inline' ${media} https://assets.claude.ai`,
-    `img-src 'self' data: blob: ${media} https://assets.claude.ai`,
-    `connect-src 'self' ${SANDBOX} blob: data: ${media}`,
-    `font-src 'self' data: ${media} https://assets.claude.ai`,
-    `media-src 'self' blob: data: ${media} https://assets.claude.ai`,
-    `worker-src 'self' blob: ${media} https://assets.claude.ai`,
+    `script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data: ${app} https://assets.claude.ai`,
+    `style-src 'self' 'unsafe-inline' ${app} https://assets.claude.ai`,
+    `img-src 'self' data: blob: ${app} https://assets.claude.ai`,
+    `connect-src 'self' ${SANDBOX} blob: data: ${app}`,
+    `font-src 'self' data: ${app} https://assets.claude.ai`,
+    `media-src 'self' blob: data: ${app} https://assets.claude.ai`,
+    `worker-src 'self' blob: ${app} https://assets.claude.ai`,
     "frame-src blob: data:",
     "base-uri 'self'",
     "object-src 'none'",
@@ -166,8 +166,8 @@ export async function showInHost(
   const contents: unknown = Reflect.get(read, "contents");
   const resource: unknown = Array.isArray(contents) ? contents[0] : null;
   expect(Reflect.get(Object(resource), "mimeType")).toBe("text/html;profile=mcp-app");
-  // The view may load and fetch the files of the media origin, and nothing more.
-  const declared = { resourceDomains: [MEDIA], connectDomains: [MEDIA] };
+  // The view may load and fetch the files of the app, and nothing more.
+  const declared = { resourceDomains: [APP], connectDomains: [APP] };
   expect(Reflect.get(Object(Reflect.get(Object(Reflect.get(Object(resource), "_meta")), "ui")), "csp")).toEqual(
     declared,
   );
@@ -199,8 +199,8 @@ export async function showInHost(
     if (message.text().includes("violates the following Content Security Policy")) log.blocked.push(message.text());
   });
   // The host and the proxy are documents that Playwright fulfills: Chromium gives them the public
-  // address space, so its Local Network Access check blocks their fetches of the media origin on
-  // loopback (claude.ai and a real media origin are both public). Allow those fetches, from the
+  // address space, so its Local Network Access check blocks their fetches of the app on
+  // loopback (claude.ai and a real app are both public). Allow those fetches, from the
   // proxy, the card's `blob:` frame and its workers.
   await page.context().grantPermissions(["local-network-access"]);
   await page.route(`${HOST}/**`, (route) =>
@@ -211,7 +211,7 @@ export async function showInHost(
   );
   await page.route(`${SANDBOX}/**`, (route) =>
     route.fulfill({
-      headers: { "Content-Type": "text/html", "Content-Security-Policy": cspOf(MEDIA) },
+      headers: { "Content-Type": "text/html", "Content-Security-Policy": cspOf(APP) },
       body: proxyPage,
     }),
   );

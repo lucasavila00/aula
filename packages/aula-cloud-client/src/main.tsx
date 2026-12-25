@@ -67,8 +67,8 @@ capabilities.appearance.subscribe(() => {
   if (frame != null) sendMode(frame, capabilities.appearance.mode());
 });
 
-/** Whether the history has the data of a Video page at its step now. Its frame URL holds a single-use grant,
- * and the place of a link: a player that loads from it is the wrong one, and it loads again. */
+/** Whether the history has the data of a Video page at its step now. Its frame URL can have the
+ * place of a link: a player that loads from it starts at that place again. */
 const oldVideo = (): boolean => {
   const state: unknown = window.history.state;
   return Reflect.get(Object(Reflect.get(Object(state), "page")), "component") === "Video";

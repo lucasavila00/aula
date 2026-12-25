@@ -294,8 +294,7 @@ pub struct SiteFiles {
 }
 
 /// A video of a site, as the metadata file of `aula build --json-metadata` gives it: its id, title, first
-/// paragraph, chapter count, and the path of the page of its player from the site root (it ends
-/// with `/`).
+/// paragraph, chapter count, and the path of the data of its page.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct BuiltVideo {
     /// Its id.
@@ -306,8 +305,9 @@ pub struct BuiltVideo {
     pub description: Option<String>,
     /// How many chapters it has.
     pub chapters: u32,
-    /// The path of the page of its player, from the site root.
-    pub page: String,
+    /// The path of the data of its page (`PageData`), from the site root. None: the site is of a static host, whose
+    /// pages have their data.
+    pub page: Option<String>,
 }
 
 /// A series of a site, as the metadata file of `aula build --json-metadata` gives it.
@@ -341,6 +341,9 @@ const CODE_FOLDER: &str = "code/";
 const MEDIA: &str = "media/";
 /// The manifest of a video bundle, in its folder, before its hash (`hashed_name`).
 const MANIFEST: &str = "aula-bundle.json";
+/// The data of the page of a video for a host that writes the page, in the folder of the video, before its hash
+/// (`hashed_name`).
+const PAGE_FILE: &str = "page.json";
 /// The narration script in a video bundle, before its hash (`hashed_name`).
 const SCRIPT: &str = "script.json";
 /// The attribute of the root element of a page that plays a video: the player, the article and
@@ -355,8 +358,6 @@ const TITLE_SLOT: &str = "<title>{{aula:title}}</title>";
 const DATA_SLOT: &str = "{{aula:data}}";
 /// The start of the head, where the base goes.
 const HEAD: &str = "<head>";
-/// The start of the script of the template that only the pages of a static host have.
-const STATIC_SCRIPT: &str = "<script data-aula-host=\"static\">";
 /// The start of the script of the template that only the pages whose browser speaks have: it isolates the
 /// page and downloads the weight file.
 const VOICE_SCRIPT: &str = "<script data-aula-voice>";
@@ -624,9 +625,7 @@ pub struct PlayerPageData {
     pub language: NarrationLanguage,
     /// The voices that the browser speaks. None: the page is prebuilt.
     pub live: Option<LiveVoices>,
-    /// The program that serves the site.
-    pub host: SiteHost,
-    /// The voices of each video, when a site of a static host is prebuilt.
+    /// The voices of each video, when the site is prebuilt.
     pub prebuilt: Option<PrebuiltSite>,
 }
 
@@ -662,33 +661,18 @@ fn loading_screen(page: &PlayerPage) -> &'static str {
     }
 }
 
-/// The JSON of the `PageData` of `page`, for a page of the template `template`. An error for a page of
-/// the list on a host that follows the contract of aula-cloud: its pages each play one video.
-fn page_data(page: &PlayerPage, template: &str) -> Result<String, Diagnostic> {
+/// The JSON of the `PageData` of `page`, for a page of the template `template`.
+fn page_data(page: &PlayerPage, template: &str) -> String {
     let data = &page.data;
-    let host_data = match (&data.host, &page.video) {
-        (SiteHost::Static, _) => PageHost::Static {
-            version: site_version(template, &data.list),
-            prebuilt: data.prebuilt.clone(),
-        },
-        (SiteHost::Cloud(url), Some((video, _))) => {
-            PageHost::Cloud { data: url.clone(), video: video.clone() }
-        }
-        (SiteHost::Cloud(_), None) => {
-            return Err(Diagnostic::error(format!(
-                "the page {} plays no video: each page of aula-cloud plays one",
-                page.title
-            ))
-            .code("site-page"));
-        }
-    };
-    let page = PageData {
+    json(&PageData {
         list: data.list.clone(),
         language: data.language,
         live: data.live.clone(),
-        host: host_data,
-    };
-    Ok(json(&page))
+        host: PageHost::Static {
+            version: site_version(template, &data.list),
+            prebuilt: data.prebuilt.clone(),
+        },
+    })
 }
 
 /// A page of a player: its title, the video that it plays, its base (none: no `<base href>`),
@@ -709,16 +693,13 @@ pub struct PlayerPage {
 }
 
 /// The HTML of `page`: the template `template` (the `index.html` of a player, with its slots
-/// `{{aula:<name>}}`) with every slot filled. `aula build` and a host of players write each page
-/// with it. A page of a cloud host has no `STATIC_SCRIPT`, and a prebuilt page has no `VOICE_SCRIPT`. Each
+/// `{{aula:<name>}}`) with every slot filled. `aula build` writes each page of a static host
+/// with it. A prebuilt page has no `VOICE_SCRIPT`. Each
 /// page has one loading screen (`loading_screen`), and the style of only that one. An error
 /// when the template is not one of this version.
 pub fn player_page(template: &str, page: &PlayerPage) -> Result<String, Diagnostic> {
-    let data = page_data(page, template)?;
+    let data = page_data(page, template);
     let mut html = template.to_owned();
-    if page.data.host != SiteHost::Static {
-        html = without(&html, STATIC_SCRIPT)?;
-    }
     if page.data.live.is_none() {
         html = without(&html, VOICE_SCRIPT)?;
         html = without(&html, CARD_STYLE)?;
@@ -864,8 +845,8 @@ fn prebuilt_site(mix: &SiteMix) -> PrebuiltSite {
 }
 
 /// The files of the site of `projects`, with the built page `page` (its `index.html`) whose files
-/// are `page_files` (paths from its folder): each file of the page, the site list, the page of each view
-/// of each video, on a static host the root page and the page of each series, the bundle of each video (its
+/// are `page_files` (paths from its folder): each file of the page, the site list, on a static host the root page,
+/// the page of each series and of each view of each video, on another host the data of the page of each video, the bundle of each video (its
 /// manifest, its code and its media files), `llms.txt`, with
 /// `local_assets` the copies of the hosted files, and with `mixed` the final sounds of the videos. A prebuilt site
 /// has no hosted file, none of `dynamic_files` and no code of a video. `source` is what the repository gives the site. An error when the page is not a template of this version, when
@@ -972,9 +953,8 @@ pub fn site_files(
     for name in options.mixed.iter().flat_map(|mixed| &mixed.files) {
         files.push(file(format!("{MIX_FOLDER}{name}"), SiteContent::Mixed(name.clone())));
     }
-    // The pages: the root, each series and each view of each video. A host that follows the contract of
-    // aula-cloud has its own lists: its site has only the pages of the videos. They name the site list,
-    // so they come after it.
+    // The pages of a static host: the root, each series and each view of each video. They name the site list, so they
+    // come after it. A host that follows the contract of aula-cloud writes its pages.
     let base = options.base.as_deref();
     let mut pages = Vec::new();
     if options.host == SiteHost::Static {
@@ -995,16 +975,16 @@ pub fn site_files(
                 head: String::new(),
             });
         }
-    }
-    for (video, views) in videos.iter().zip(&paths.videos) {
-        for (view_page, view) in views.iter().zip(View::ALL) {
-            pages.push(HtmlPage {
-                path: &view_page.file,
-                title: &video.title,
-                video: Some((&video.id, view)),
-                base: Some(base.unwrap_or(&view_page.root)),
-                head: video_head(&video.title, video.description.as_deref()),
-            });
+        for (video, views) in videos.iter().zip(&paths.videos) {
+            for (view_page, view) in views.iter().zip(View::ALL) {
+                pages.push(HtmlPage {
+                    path: &view_page.file,
+                    title: &video.title,
+                    video: Some((&video.id, view)),
+                    base: Some(base.unwrap_or(&view_page.root)),
+                    head: video_head(&video.title, video.description.as_deref()),
+                });
+            }
         }
     }
     let mut every: Vec<String> = files
@@ -1013,9 +993,9 @@ pub fn site_files(
         .chain(pages.iter().map(|page| page.path.to_owned()))
         .collect();
     // Each page of a host that follows the contract of aula-cloud plays one video, and a stranger can have the link
-    // of only that one: its site list is in the folder of the video, and names no other video.
-    let mut own_lists = BTreeMap::new();
-    if options.host != SiteHost::Static {
+    // of only that one: its data and its site list are in the folder of the video, and name no other video.
+    let mut own_pages = BTreeMap::new();
+    if let SiteHost::Cloud(host_data) = &options.host {
         for video in series.iter().flat_map(|series| &series.videos) {
             let folder = format!("{}/", video.id);
             let list = json(&SiteList {
@@ -1037,9 +1017,18 @@ pub fn site_files(
                     .collect(),
             });
             let name = list_name(&list);
-            own_lists.insert(video.id.as_str(), format!("{}{name}", video.bundle));
-            files.push(file(format!("{folder}{name}"), SiteContent::Text(list)));
-            every.push(format!("{folder}{name}"));
+            let data = json(&PageData {
+                list: format!("{}{name}", video.bundle),
+                language,
+                live: None,
+                host: PageHost::Cloud { data: host_data.clone(), video: video.id.clone() },
+            });
+            let page = format!("{folder}{}", hashed_name(PAGE_FILE, data.as_bytes()));
+            for (path, text) in [(format!("{folder}{name}"), list), (page.clone(), data)] {
+                every.push(path.clone());
+                files.push(file(path, SiteContent::Text(text)));
+            }
+            own_pages.insert(video.id.clone(), page);
         }
     }
     let list = json(&SiteList {
@@ -1055,13 +1044,10 @@ pub fn site_files(
         list: list_name(&list),
         language,
         live,
-        host: options.host.clone(),
         prebuilt: options.mixed.as_ref().map(|mixed| prebuilt_site(&mixed.mix)),
     };
     files.push(file(data.list.as_str(), SiteContent::Text(list)));
     for one in pages {
-        let own = one.video.and_then(|(video, _)| own_lists.get(video));
-        let list = own.unwrap_or(&data.list).clone();
         let html = player_page(
             page,
             &PlayerPage {
@@ -1069,7 +1055,7 @@ pub fn site_files(
                 video: one.video.map(|(video, view)| (video.to_owned(), view)),
                 base: one.base.map(str::to_owned),
                 head: one.head,
-                data: PlayerPageData { list, ..data.clone() },
+                data: data.clone(),
             },
         )?;
         files.push(file(one.path, SiteContent::Text(html)));
@@ -1087,14 +1073,12 @@ pub fn site_files(
             .collect(),
         videos: videos
             .iter()
-            .zip(&paths.videos)
-            .map(|(video, views)| BuiltVideo {
+            .map(|video| BuiltVideo {
                 id: video.id.clone(),
                 title: video.title.clone(),
                 description: video.description.clone(),
                 chapters: video.chapters.len() as u32,
-                // The first view is the player: `<id>/index.html`.
-                page: views[0].file.trim_end_matches("index.html").to_owned(),
+                page: own_pages.get(&video.id).cloned(),
             })
             .collect(),
     };
@@ -1678,49 +1662,32 @@ mod tests {
     }
 
     #[test]
-    fn the_built_site_gives_each_video_with_its_page_and_the_series() {
+    fn the_site_of_a_host_has_the_data_of_the_page_of_each_video() {
         let videos = [video("start-here", true), video("next", false)];
         let options =
             SiteFilesOptions { host: SiteHost::Cloud("aula-host.json".into()), ..options() };
         let library = SiteSource { root: SiteRoot::Library, ..source() };
         let site = site_files(&videos, &library, PAGE, &page_files(), &options).unwrap();
-        // Each page is of one video, and its data names it: no root page and no page of a series.
-        let pages: Vec<&str> = site
-            .files
-            .iter()
-            .map(|file| file.path.as_str())
-            .filter(|path| path.ends_with(".html"))
-            .collect();
-        assert_eq!(
-            pages,
-            [
-                "start-here/index.html",
-                "start-here/article/index.html",
-                "start-here/slides/index.html",
-                "next/index.html",
-                "next/article/index.html",
-                "next/slides/index.html",
-            ]
-        );
-        for page in pages {
-            let id = page.split('/').next().unwrap();
-            let other = if id == "next" { "start-here" } else { "next" };
+        // The host writes the pages.
+        assert!(!site.files.iter().any(|file| file.path.ends_with(".html")));
+        let built = site.built;
+        for (id, other) in [("start-here", "next"), ("next", "start-here")] {
+            let video = built.videos.iter().find(|video| video.id == id).unwrap();
+            let page = video.page.as_deref().unwrap();
+            assert_eq!(masked(page), format!("{id}/page-<hash>.json"));
+            let data = text(&site.files, page);
             let host = format!(
                 "\"host\":{{\"kind\":\"cloud\",\"data\":\"aula-host.json\",\"video\":\"{id}\"}}}}"
             );
-            let html = text(&site.files, page);
-            assert!(html.contains(&host), "{page}");
+            assert!(data.contains(&host) && !data.contains("\"live\""), "{data}");
             // Its site list is in the folder of the video. The two name no other video.
-            let list = html.split("{\"list\":\"").nth(1).unwrap().split('"').next().unwrap();
+            let list = data.split("{\"list\":\"").nth(1).unwrap().split('"').next().unwrap();
             assert!(list.starts_with(&format!("{id}/site-")), "{list}");
-            let list = text(&site.files, list);
-            assert!(list.contains(&format!("\"{id}/index.html\"")), "{list}");
-            for text in [html, list] {
+            for text in [data, text(&site.files, list)] {
                 assert!(!text.contains(&format!("\"{other}")), "{text}");
                 assert!(!text.contains("Course"), "{text}");
             }
         }
-        let built = site.built;
         assert_eq!(built.root, SiteRoot::Library);
         assert_eq!(
             built.series,
@@ -1731,12 +1698,9 @@ mod tests {
                 videos: vec!["start-here".into(), "next".into()],
             }]
         );
-        let pages: Vec<(&str, &str, u32)> = built
-            .videos
-            .iter()
-            .map(|one| (one.id.as_str(), one.page.as_str(), one.chapters))
-            .collect();
-        assert_eq!(pages, vec![("start-here", "start-here/", 1), ("next", "next/", 1)]);
+        let videos: Vec<(&str, u32)> =
+            built.videos.iter().map(|one| (one.id.as_str(), one.chapters)).collect();
+        assert_eq!(videos, vec![("start-here", 1), ("next", 1)]);
     }
 
     #[test]
@@ -1778,12 +1742,18 @@ mod tests {
             let own: Vec<String> = files
                 .iter()
                 .filter_map(|file| file.path.strip_prefix("start-here/"))
-                .filter(|path| !path.ends_with(".html") && !path.starts_with("site-"))
+                .filter(|path| {
+                    !path.ends_with(".html")
+                        && !path.starts_with("site-")
+                        && !path.starts_with("page-")
+                })
                 .map(masked)
                 .collect();
             assert_eq!(own, ["aula-bundle-<hash>.json", "media/intro/logo-<hash>.svg"]);
-            let html = text(&files, "start-here/index.html");
-            assert!(!html.contains("speak()") && !html.contains("\"live\""), "{html}");
+            if options.mixed.is_some() {
+                let html = text(&files, "start-here/index.html");
+                assert!(!html.contains("speak()") && !html.contains("\"live\""), "{html}");
+            }
         }
     }
 
@@ -1983,7 +1953,6 @@ mod tests {
                 list: "/v/k3j9/site.json".into(),
                 language: NarrationLanguage::En,
                 live: Some(live()),
-                host: SiteHost::Static,
                 prebuilt: None,
             },
         };
@@ -1991,33 +1960,6 @@ mod tests {
         assert!(!html.contains("{{aula:"), "{html}");
         assert!(html.contains("<base href=\"/players/0.34.0/\" />"), "{html}");
         assert!(html.contains("{\"list\":\"/v/k3j9/site.json\","), "{html}");
-    }
-
-    #[test]
-    fn only_a_page_of_a_static_host_has_the_version_and_its_script() {
-        let script = "<script data-aula-host=\"static\">check()</script>";
-        let page = |host: SiteHost| PlayerPage {
-            title: "A".into(),
-            video: Some(("a".into(), View::Video)),
-            base: None,
-            head: String::new(),
-            data: PlayerPageData {
-                list: "site-1.json".into(),
-                language: NarrationLanguage::En,
-                live: Some(live()),
-                host,
-                prebuilt: None,
-            },
-        };
-        assert!(player_page(PAGE, &page(SiteHost::Static)).unwrap().contains(script));
-        let host = SiteHost::Cloud("aula-host.json".into());
-        let html = player_page(PAGE, &page(host.clone())).unwrap();
-        assert!(!html.contains("check()") && !html.contains("version"), "{html}");
-        let list = PlayerPage { video: None, ..page(host.clone()) };
-        let error = player_page(PAGE, &list).unwrap_err();
-        assert_eq!(error.code.as_deref(), Some("site-page"));
-        let old = PAGE.replace(script, "");
-        assert_eq!(player_page(&old, &page(host)).unwrap_err().code.as_deref(), Some("site-page"));
     }
 
     #[test]
@@ -2032,7 +1974,6 @@ mod tests {
                     list: "site-1.json".into(),
                     language: NarrationLanguage::En,
                     live,
-                    host: SiteHost::Static,
                     prebuilt: None,
                 },
             };
@@ -2062,7 +2003,6 @@ mod tests {
                 list: list.into(),
                 language: NarrationLanguage::En,
                 live: Some(live()),
-                host: SiteHost::Static,
                 prebuilt: None,
             },
         };

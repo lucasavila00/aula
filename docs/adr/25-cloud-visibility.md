@@ -1,19 +1,28 @@
-# ADR 25: Private and public projects, and a separate media origin
+# ADR 25: Private and public projects
 
 Signing in to an install gives a person access to all its projects. A new project is private: each link of it requires sign-in. An admin can make it [public](#a-public-project). Code mode changes which controls the app shows. It grants no permissions: the [level of the person](65-two-access-levels.md) does.
 
-## Two origins
+## One origin
 
-The app origin serves the web app, Git, MCP and video links. A video link opens an app page with a frame on the media origin. Repository JavaScript runs in that frame. Separating the origins keeps it outside the app's cookie and DOM while the address bar keeps the shareable app URL.
+An install has one host name, `<app>`. It serves the web app, Git, MCP, the video links and the files of the videos. A video link opens a page of the web app, with the player in a frame.
 
-The [media access checks](../../crates/aula-cloud-server/src/grants.rs) for a signed-in person have two paths.
+The code of a video never runs in the browser: [a player of a host is prebuilt](64-a-player-is-dynamic-or-prebuilt.md). Two rules keep it so for each file of a build:
 
-- The app issues a short-lived grant for one site. The media origin exchanges it once for a cookie scoped to that site and redirects to a URL without the grant. The cookie has no fixed end, so a page that stays open plays.
-- A chat card cannot use that cookie. The `watch` tool supplies a signed path for one site. That path has no fixed end, so a card that stays open plays.
+| Rule | How |
+| --- | --- |
+| A build gives only the known kinds of file | PNG, JPEG and SVG pictures, MP4, WebM, WAV and MP3 clips, JSON, and the files of `aula mix`. The server checks the name of each file when it [stores the site](../../crates/aula-cloud-server/src/sites.rs). A build with another file fails, and its error names the file. |
+| No file of a build can run | Each answer at a path of a build has the fixed `Content-Type` of its kind, `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox; default-src 'none'`. So an SVG that a person opens alone runs nothing. |
 
-Each one is a key of a sign-in, and stops with it: [ADR 28](28-cloud-own-oauth-for-mcp.md#a-sign-in-and-its-keys) has the rule. With each request, the media origin also asks if the project of the site is archived. If it is, the key opens the site only while the person can [read the project](#who-reads-an-archived-project).
+The server writes the page of a video, with [the player of npm](../contracts/build-play.md#the-player-on-npm). A build gives no HTML.
 
-The [media origin](../../crates/aula-cloud-server/src/media.rs) serves player packages and CDN assets publicly. They contain no project content. The files of a site require authorization even when the caller knows the site id.
+The [access checks](../../crates/aula-cloud-server/src/grants.rs) for a signed-in person have two paths:
+
+- The frame of the web app sends the cookie of the sign-in, `aula-session`.
+- A chat card cannot use a cookie. The `watch` tool supplies a signed path for one site. That path has no fixed end, so a card that stays open plays.
+
+Each one is a key of a sign-in, and stops with it: [ADR 28](28-cloud-own-oauth-for-mcp.md#a-sign-in-and-its-keys) has the rule. With each request, the server also asks if the project of the site is archived. If it is, the key opens the site only while the person can [read the project](#who-reads-an-archived-project).
+
+The [player packages](../../crates/aula-cloud-server/src/players.rs) and the CDN assets are public. They contain no project content. The files of a site require authorization even when the caller knows the site id.
 
 ## With no sign-in
 
@@ -49,13 +58,13 @@ In an unlisted project, a person with one key does not learn that another video 
 | What | Limit |
 | --- | --- |
 | The page `<app>/v/<key>` | The title, the description and the player of the video in the published version |
-| The page `<media>/embed/<key>` | The player of the same video, for a page of another site |
-| The files `<media>/v/<key>/<site id>/…` | The folder of the video, its sounds, its host data and the files of the player |
+| The page `<app>/embed/<key>` | The player of the same video, for a page of another site |
+| The files `<app>/v/<key>/<site id>/…` | The folder of the video, its page, its sounds and its host data |
 
 - [`strangers.rs`](../../crates/aula-cloud-server/src/strangers.rs) decides it: `Server::opens` for the two pages and `Server::opens_file` for a file. [The table of the routes](../../crates/aula-cloud-contract/src/routes.rs) says who can ask for each path: a new path is closed when its row says `Person`.
 - A file opens only when the row of this video in `site_videos` has its path. The server opens no file of the video to decide.
 - `aula build` writes a site list for each video, because the site list of the repository names all videos.
-- Each site can show the embed page, so [its header has a sandbox](../contracts/public-urls.md#the-player-in-a-page-of-another-site) with an opaque origin. A page of another site then gets no access to the cookies and the storage of the media origin.
+- Each site can show the embed page, so [its header has a sandbox](../contracts/public-urls.md#the-player-in-a-page-of-another-site) with an opaque origin. A page of another site then gets no access to the cookies and the storage of the app.
 - A page of any site can read the files of a key, with `Access-Control-Allow-Origin: *`. A person with the key can read them too, so this opens no more.
 - The id of the site is in the URL of a file, so a person who watches during a publish continues in the same version. The id opens nothing with no key.
 - An unknown key, a private project, an archived project and a video that is not in the published version get the same `404`.
