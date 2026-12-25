@@ -134,9 +134,12 @@ export async function narrateSite(
   const { tts } = await getEngineMemoized(capabilities);
   const voices = [...picks].map(([video, { prebuiltVoices }]): [string, string[]] => [video, [...prebuiltVoices]]);
   const said = cues.map(({ video, sentences }): [string, Sentence[]] => [video, sentences.map(mutable)]);
-  const never = (): boolean => false;
-  await speakEach(capabilities, tts.siteSpeech(language, voices, said), 1, never, ({ key }) =>
-    engineSpeech(capabilities, key),
+  await speakEach(
+    capabilities,
+    tts.siteSpeech(language, voices, said),
+    1,
+    () => false,
+    ({ key }) => engineSpeech(capabilities, key),
   );
 }
 
@@ -198,9 +201,12 @@ export async function narrate(
   };
   const byEngine = missing.every(({ key }) => catalogVoice(catalog, key.voice).cloud === "engine");
   // The host keeps the speech while this command runs: a file with the name of a hash is complete.
-  const { stopping } = capabilities;
-  const made = await speakEach(capabilities, missing, byEngine ? 1 : AT_ONCE, stopping, async ({ hash, key }) =>
-    writeAtomic(capabilities, path.join(folder, hash), tts.speechBytes(await speak(key))),
+  const made = await speakEach(
+    capabilities,
+    missing,
+    byEngine ? 1 : AT_ONCE,
+    () => capabilities.stopping(),
+    async ({ hash, key }) => writeAtomic(capabilities, path.join(folder, hash), tts.speechBytes(await speak(key))),
   );
   const of = made < missing.length ? ` of ${String(missing.length)}: the host stopped the command` : "";
   capabilities.log.out(`aula narrate: ${String(made)} ${made === 1 ? "sentence" : "sentences"}${of}`);
