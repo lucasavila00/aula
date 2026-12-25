@@ -47,7 +47,7 @@ pub fn card_url(server: &Server, sign_in: i64, site: &str, path: &str) -> Result
     let site = site.to_owned();
     let token = sign(server, &Claims { site: site.clone(), sign_in })?;
     let file = CARD_FILE.href(&CardFilePath { token, site, path: path.to_owned() });
-    Ok(format!("{}{file}", server.settings.app.url))
+    Ok(format!("{}{file}", server.settings.app_url.url))
 }
 
 /// The access of a card with `token` to `site`.

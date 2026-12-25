@@ -21,7 +21,7 @@ An aula-cloud install stores its data in a Postgres database, in an S3 bucket an
 
 ## The places
 
-The name of the database is the end of the setting `database`, for example `aula-cloud-054`. `<repositoriesFolderName>` is a setting too: a name in `data`, for example `repositories-054`. A reset is new names. The data of the old names then stays in Postgres and in `data`. The bucket and `builds` stay: no name in them depends on the database.
+The name of the database is the end of the setting `databaseUrl`, for example `aula-cloud-054`. `<repositoriesFolderName>` is a setting too: a name in `data`, for example `repositories-054`. A reset is new names. The data of the old names then stays in Postgres and in `data`. The bucket and `builds` stay: no name in them depends on the database.
 
 The bucket has [the files that the viewers load](#the-bucket). The volumes have the rest:
 

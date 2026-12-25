@@ -127,7 +127,7 @@ fn refusal(server: &GitBuild, headers: &HeaderMap) -> Option<(StatusCode, String
     if token != Some(&server.token) {
         eprintln!(
             "aula-cloud error: a request has another token than that of the database: the two servers must have the \
-             same `database`"
+             same `databaseUrl`"
         );
         return Some((StatusCode::UNAUTHORIZED, "another token".to_owned()));
     }

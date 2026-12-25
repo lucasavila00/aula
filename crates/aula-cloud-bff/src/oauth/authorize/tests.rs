@@ -226,7 +226,7 @@ pub async fn send(server: &Arc<Server>, request: Request<Body>) -> Got {
     Got {
         status: parts.status,
         location: parts.headers.get(header::LOCATION).map(|to| {
-            let app = &server.settings.app.root;
+            let app = &server.settings.app_url.root;
             app.join(to.to_str().unwrap()).unwrap()
         }),
         cookies: cookies.join("; "),
@@ -295,7 +295,7 @@ pub fn callback_url(allowed: &Got, code: &str) -> String {
 }
 
 pub async fn install(issuer: &Provider) -> Install {
-    Install::with(|settings| settings.issuer.clone_from(&issuer.url)).await
+    Install::with(|settings| settings.oidc_issuer_url.clone_from(&issuer.url)).await
 }
 
 /// Each row of each table.

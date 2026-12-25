@@ -146,7 +146,7 @@ pub async fn video_page(
         commit: build.commit.clone(),
         video: video.clone(),
         title: known.title.clone(),
-        frame: format!("{}{}{start}", server.settings.app.url, SITE_FILE.href(&page)),
+        frame: format!("{}{}{start}", server.settings.app_url.url, SITE_FILE.href(&page)),
         playlist: playlist.map(|(playlist, _)| playlist),
         share,
         sentences: sentences_of(spoken),
@@ -173,7 +173,7 @@ async fn share_of(
         Visibility::PublicUnlisted | Visibility::PublicListed => {
             let link = server.links_of(&project.id).await?.remove(video);
             let link = link.ok_or_else(|| format!("the published video {video} has no key"))?;
-            let url = format!("{}{}", server.settings.app.url, WATCH.href(&link, &()));
+            let url = format!("{}{}", server.settings.app_url.url, WATCH.href(&link, &()));
             (url, Some(code(server, &link, title)))
         }
     };

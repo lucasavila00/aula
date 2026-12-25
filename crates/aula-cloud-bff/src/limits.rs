@@ -1,5 +1,5 @@
-//! The hourly limits of the MCP calls of a person: `toolCallsPerPersonPerHour`, and
-//! `tokensPerPersonPerHour` for the tool `remote`. The table `starts` has a row for each call of the last
+//! The hourly limits of the MCP calls of a person: `mcpToolCallsPerPersonPerHour`, and
+//! `gitTokensPerPersonPerHour` for the tool `remote`. The table `starts` has a row for each call of the last
 //! hour. `builds.rs` has the limit of the builds.
 
 use aula_cloud_store::people::PersonId;
@@ -17,11 +17,11 @@ pub async fn count(
 ) -> Result<Result<(), String>, Failure> {
     let limits = &server.settings.limits;
     let (tools, tokens) =
-        (limits.tool_calls_per_person_per_hour, limits.tokens_per_person_per_hour);
+        (limits.mcp_tool_calls_per_person_per_hour, limits.git_tokens_per_person_per_hour);
     if let Some(after) = over(server, "tool", &person.id, tools.get()).await? {
         let calls = if tools.get() == 1 { "MCP tool call" } else { "MCP tool calls" };
         return Ok(Err(format!(
-            "Tool call limit reached: {tools} {calls} in one hour (toolCallsPerPersonPerHour) for {}.\nTry again after {after}.",
+            "Tool call limit reached: {tools} {calls} in one hour (mcpToolCallsPerPersonPerHour) for {}.\nTry again after {after}.",
             person.email
         )));
     }
@@ -30,7 +30,7 @@ pub async fn count(
     {
         let write = if tokens.get() == 1 { "write token" } else { "write tokens" };
         return Ok(Err(format!(
-            "Token limit reached: {tokens} {write} in one hour (tokensPerPersonPerHour) for {}.\nTry again after {after}.",
+            "Token limit reached: {tokens} {write} in one hour (gitTokensPerPersonPerHour) for {}.\nTry again after {after}.",
             person.email
         )));
     }
