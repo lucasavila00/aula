@@ -80,10 +80,9 @@ export function videoChangesLine(video: VideoChange): string {
 export function videoRowLine(video: VideoChange, many: boolean): string {
   if (many || video.state === "new" || video.state === "removed") {
     const chapters = plural(video.chapters.length, "chapter", "chapters");
-    const time = clockOf(video.seconds);
     const narration = video.chapters.filter((chapter) => chapter.narration).length;
     if (many && narration > 0) return `${chapters} · narration changed in ${String(narration)}`;
-    return time === "" ? chapters : `${chapters} · ${time}`;
+    return `${chapters} · ${clockOf(video.seconds)}`;
   }
   const count = (state: ChapterChange["state"]): number =>
     video.chapters.filter((chapter) => chapter.state === state).length;

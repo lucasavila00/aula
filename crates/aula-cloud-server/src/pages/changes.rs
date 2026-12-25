@@ -135,9 +135,11 @@ fn video_change(
             let was = (paragraph.state != ChangeState::New).then(|| in_old.next()).flatten();
             // The video of the link does not have a removed paragraph: its time is of the base.
             let removed = paragraph.state == ChangeState::Removed;
+            // `starts::starts` refuses a build with no time for a sentence.
+            let start = if removed { was } else { in_new.next() };
             ParagraphChange {
                 state: paragraph.state,
-                seconds: if removed { was } else { in_new.next() }.copied(),
+                seconds: *start.expect("each sentence of a build has its time"),
                 text: paragraph.text,
                 link: (!removed).then(|| {
                     number += 1;
@@ -160,14 +162,13 @@ fn video_change(
             id: chapter.id,
         }
     });
-    let shown = after.or(before);
-    let title = shown.map(|shown| &shown.video.title);
+    let shown = after.or(before).expect("a video of the diff is in one of its two builds");
     VideoChange {
         chapters: chapters.collect(),
-        title: title.unwrap_or(&video.id).clone(),
+        title: shown.video.title.clone(),
         state: video.state,
         whole: video.whole,
-        seconds: shown.map(|shown| shown.starts().end),
+        seconds: shown.starts().end,
         head: HeadChange {
             changed: video.head,
             sides: BeforeAfter {

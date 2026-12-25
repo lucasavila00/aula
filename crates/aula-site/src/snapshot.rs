@@ -49,8 +49,8 @@ pub struct ChapterDiff {
     pub id: String,
     /// What the change does to it.
     pub state: ChangeState,
-    /// Its length in seconds. `null`: the length is not known.
-    pub seconds: Option<f64>,
+    /// Its length in seconds.
+    pub seconds: f64,
     /// Its narration changed. A new or a removed chapter has `false`.
     pub narration: bool,
     /// Its picture changed. A new or a removed chapter has `false`.
@@ -64,15 +64,15 @@ pub struct ChapterDiff {
 pub struct ParagraphDiff {
     /// What the change does to it.
     pub state: ChangeState,
-    /// Its time in the chapter, in seconds. `null`: the time is not known.
-    pub seconds: Option<f64>,
+    /// Its time in the chapter, in seconds.
+    pub seconds: f64,
     /// Its words.
     pub text: Vec<ChangeSpan>,
 }
 
 /// One paragraph of narration: the `say` items between two `paragraph` items, joined.
 struct Paragraph {
-    seconds: Option<f64>,
+    seconds: f64,
     text: String,
 }
 
@@ -110,9 +110,6 @@ fn paragraphs_of(items: &[SnapshotItem]) -> Vec<Paragraph> {
             ItemKind::Say => {
                 let paragraph =
                     current.get_or_insert(Paragraph { seconds: item.seconds, text: String::new() });
-                if paragraph.seconds.is_none() {
-                    paragraph.seconds = item.seconds;
-                }
                 if !paragraph.text.is_empty() {
                     paragraph.text.push(' ');
                 }
@@ -132,8 +129,8 @@ pub struct Place {
     pub chapter: usize,
     /// Its number in the chapter. The first is 1.
     pub number: usize,
-    /// Its time in the chapter. `None`: the time is not known.
-    pub seconds: Option<f64>,
+    /// Its time in the chapter.
+    pub seconds: f64,
 }
 
 /// The text of the paragraph `number` of the chapter `chapter`.
@@ -286,7 +283,7 @@ fn changed_paragraphs(before: &[Paragraph], after: &[Paragraph]) -> Vec<Paragrap
             let new = &after[rows[at + 1].2];
             paragraphs.push(ParagraphDiff {
                 state: ChangeState::Changed,
-                seconds: new.seconds.or(old.seconds),
+                seconds: new.seconds,
                 text: word_spans(&old.text, &new.text),
             });
             at += 2;
@@ -436,12 +433,7 @@ mod tests {
     use super::*;
 
     /// One item of a snapshot for the diff tests.
-    fn snap_item(
-        kind: &str,
-        text: &str,
-        seconds: Option<f64>,
-        timing: Option<&str>,
-    ) -> serde_json::Value {
+    fn snap_item(kind: &str, text: &str, seconds: f64, timing: Option<&str>) -> serde_json::Value {
         let mut item = serde_json::json!({"kind": kind, "text": text, "seconds": seconds});
         if let Some(timing) = timing {
             item["timing"] = serde_json::Value::String(timing.into());
@@ -485,11 +477,11 @@ mod tests {
 
     /// One item line of the snapshot, with a `say`.
     fn say(text: &str) -> serde_json::Value {
-        snap_item("say", text, Some(1.0), None)
+        snap_item("say", text, 1.0, None)
     }
 
     fn paragraph(text: &str, seconds: f64) -> serde_json::Value {
-        snap_item("paragraph", text, Some(seconds), None)
+        snap_item("paragraph", text, seconds, None)
     }
 
     #[test]
@@ -524,7 +516,7 @@ mod tests {
                         "picture",
                         "fp-4",
                         "pic-4",
-                        vec![snap_item("say", "A square.", Some(2.0), None)],
+                        vec![snap_item("say", "A square.", 2.0, None)],
                     ),
                     snap_chapter("new", "fp-5", "pic-5", vec![say("New.")]),
                 ],
@@ -611,7 +603,7 @@ mod tests {
                         paragraph("Plan one", 0.0),
                         say("Hello."),
                         say("World."),
-                        snap_item("show", "the formula", Some(1.0), Some("25%")),
+                        snap_item("show", "the formula", 1.0, Some("25%")),
                         paragraph("Plan two", 4.0),
                         say("Next."),
                     ],
@@ -631,7 +623,7 @@ mod tests {
                         paragraph("Plan one", 0.0),
                         say("Hello."),
                         say("Earth."),
-                        snap_item("show", "the formula", Some(1.0), Some("50%")),
+                        snap_item("show", "the formula", 1.0, Some("50%")),
                         paragraph("Plan two", 4.0),
                         say("Next."),
                     ],

@@ -688,9 +688,8 @@ pub struct SnapshotChapter {
     pub fingerprint: String,
     /// The hash of what it shows.
     pub picture: String,
-    /// Its length in seconds. `null`: the length is not known.
-    #[ts(optional = nullable)]
-    pub seconds: Option<f64>,
+    /// Its length in seconds.
+    pub seconds: f64,
     /// What it says and shows, in order.
     pub items: Vec<SnapshotItem>,
 }
@@ -700,9 +699,8 @@ pub struct SnapshotChapter {
 pub struct SnapshotItem {
     /// What it is.
     pub kind: ItemKind,
-    /// Its time in the chapter, in seconds. `null`: the time is not known.
-    #[ts(optional = nullable)]
-    pub seconds: Option<f64>,
+    /// Its time in the chapter, in seconds.
+    pub seconds: f64,
     /// Its text.
     pub text: String,
     /// The timing of a move: a share of its `say` (`25%`), or seconds (`3s`).

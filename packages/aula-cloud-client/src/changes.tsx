@@ -95,7 +95,7 @@ function Paragraph({
   const time = clockOf(paragraph.seconds);
   return (
     <p className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3 text-[14px] leading-5">
-      {paragraph.link != null && time !== "" ? (
+      {paragraph.link != null ? (
         <Link capabilities={capabilities} {...pageLink(paragraph.link)} className="text-kumo-subtle hover:underline">
           {time}
         </Link>

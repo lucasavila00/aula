@@ -733,7 +733,7 @@ data! {
     pub struct ParagraphChange {
         pub state: ChangeState,
         /// Its start in the video, with the first narrator of the video, as each time of a change.
-        pub seconds: Option<f64>,
+        pub seconds: f64,
         pub text: Vec<ChangeSpan>,
         /// The link that plays the video of this version from this paragraph. A removed paragraph has none.
         pub link: Option<String>,
@@ -763,7 +763,7 @@ data! {
         pub title: String,
         pub state: ChangeState,
         pub whole: bool,
-        pub seconds: Option<f64>,
+        pub seconds: f64,
         pub head: HeadChange,
         pub link: Option<String>,
         pub href: Option<String>,
