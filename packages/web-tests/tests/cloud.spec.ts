@@ -2346,19 +2346,19 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("in code mode, a build, its commit and its draft lead to each other, each with one way up", async () => {
     const up = page.getByRole("navigation", { name: "Up" });
-    const main = page.getByRole("main");
+    const content = page.getByRole("main");
     const draft = "/projects/finance/drafts/maria/two-columns";
     await page.goto(`${APP}/projects/finance/builds`);
     await expect(up).toHaveText("Projects");
-    await main.locator(`a[href="/projects/finance/builds/${base}/1"]`).first().click();
+    await content.locator(`a[href="/projects/finance/builds/${base}/1"]`).first().click();
     await page.waitForURL(`${APP}/projects/finance/builds/${base}/1`);
     await expect(up).toHaveText("Project finance/Builds");
     await expect(up.getByRole("link", { name: "Up to Builds" })).toHaveAttribute("href", "/projects/finance/builds");
-    await main.getByRole("link", { name: base.slice(0, 7), exact: true }).click();
+    await content.getByRole("link", { name: base.slice(0, 7), exact: true }).click();
     await page.waitForURL(`${APP}/projects/finance/commit/${base}`);
     await expect(up).toHaveText(/^Project finance\/(?!Builds|History)/);
     await expect(up.getByRole("link").last()).toHaveAttribute("href", draft);
-    await main.getByRole("link", { name: "maria/two-columns", exact: true }).last().click();
+    await content.getByRole("link", { name: "maria/two-columns", exact: true }).last().click();
     await page.waitForURL(`${APP}${draft}`);
     await expect(up).toHaveText("Project finance");
     await expect(up.getByRole("link")).toHaveAttribute("href", "/projects/finance/drafts");
