@@ -91,6 +91,9 @@ CREATE TABLE builds (
   lock_until TIMESTAMPTZ,
   -- How many builds before this one, for the same request, lost their lock.
   stalled BIGINT NOT NULL DEFAULT 0,
+  -- Whether the queue made the build, after one that a stop of the server ended. It does not count for the limit of
+  -- an hour.
+  by_queue BOOLEAN NOT NULL DEFAULT FALSE,
   -- The time when the build went to the top of the queue. NULL: its place is by queued_at.
   moved_at TIMESTAMPTZ,
   -- The person who stopped the build. NULL: no person did.

@@ -5,6 +5,7 @@ import { ClockIcon } from "@phosphor-icons/react";
 import { Link as InertiaLink, navigate } from "aula-inertia/react";
 import type { ReactNode } from "react";
 
+import { BuildMenu } from "./active-build.tsx";
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { FactsLine } from "./facts-line.tsx";
 import type { BuildsProps, ListedBuild, QueuedBuild } from "./generated/contract.ts";
@@ -13,7 +14,6 @@ import { LocalTime } from "./local-time.tsx";
 import { PageControls } from "./page-controls.tsx";
 import { actorOf, duration, isActive, plural } from "./page-texts.ts";
 import { ReloadWhileBuilding } from "./reload-while-building.tsx";
-import { StopAndRestart } from "./stop-and-restart.tsx";
 
 /** How long a build ran, or runs or waits until now. */
 export function BuildTime({
@@ -66,15 +66,15 @@ function BuildItem({
   build,
   scope,
   attempts,
-  actions,
+  menu,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly build: ListedBuild;
   readonly scope: Scope;
   /** The number of the builds of the commit. */
   readonly attempts: number;
-  /** The buttons of a build of the queue. */
-  readonly actions?: ReactNode | null | undefined;
+  /** The menu of a build of the queue. */
+  readonly menu?: ReactNode | null | undefined;
 }) {
   const { address, commit, n, version, warningCount } = build;
   const link = { to: "/projects/{address}/builds/{commit}/{n}", params: { address, commit, n } } as const;
@@ -164,7 +164,6 @@ function BuildItem({
             <span>{start}</span>
             {time}
           </div>
-          {actions != null && <div className="mt-1 flex flex-wrap gap-2">{actions}</div>}
         </div>
       </Table.Cell>
       {project !== false && <Table.Cell className="wrap-anywhere upto640:hidden">{project}</Table.Cell>}
@@ -180,6 +179,12 @@ function BuildItem({
           {time}
         </div>
       </Table.Cell>
+      {menu != null && (
+        // The menu does not open the page of the build.
+        <Table.Cell className="cursor-default" onClick={(event) => event.stopPropagation()}>
+          <div className="-my-1.5 flex justify-end">{menu}</div>
+        </Table.Cell>
+      )}
     </Table.Row>
   );
 }
@@ -209,12 +214,21 @@ function HiddenItem({ build }: { readonly build: Extract<QueuedBuild, { readonly
       <Table.Cell className="upto640:hidden">
         <BuildTime build={build} />
       </Table.Cell>
+      <Table.Cell />
     </Table.Row>
   );
 }
 
-/** The one table of builds. */
-function BuildsTable({ scope, children }: { readonly scope: Scope; readonly children: ReactNode }) {
+/** The one table of builds. `menus`: each row ends with a menu. */
+function BuildsTable({
+  scope,
+  menus,
+  children,
+}: {
+  readonly scope: Scope;
+  readonly menus?: boolean | null | undefined;
+  readonly children: ReactNode;
+}) {
   return (
     <LayerCard>
       <Table layout="fixed">
@@ -224,6 +238,7 @@ function BuildsTable({ scope, children }: { readonly scope: Scope; readonly chil
           {scope === "all" && <col className="w-[160px] upto640:hidden" />}
           {scope !== "branch" && <col className="w-[264px] upto640:hidden" />}
           <col className="w-[270px] upto640:hidden" />
+          {menus === true && <col className="w-[60px]" />}
         </colgroup>
         <Table.Header className="upto640:hidden">
           <Table.Row>
@@ -232,6 +247,11 @@ function BuildsTable({ scope, children }: { readonly scope: Scope; readonly chil
             {scope === "all" && <Table.Head>Project</Table.Head>}
             {scope !== "branch" && <Table.Head>Branch</Table.Head>}
             <Table.Head>Started</Table.Head>
+            {menus === true && (
+              <Table.Head>
+                <span className="sr-only">Actions</span>
+              </Table.Head>
+            )}
           </Table.Row>
         </Table.Header>
         <Table.Body>{children}</Table.Body>
@@ -294,7 +314,7 @@ export function QueueAndBuilds({
             {queue.inUse} of {plural(queue.places, "place", "places")} in use
           </Text>
         </div>
-        <BuildsTable scope="all">
+        <BuildsTable scope="all" menus>
           {queue.builds.map((queued, at) =>
             queued.kind === "shown" ? (
               <BuildItem
@@ -303,13 +323,14 @@ export function QueueAndBuilds({
                 build={queued.build}
                 scope="all"
                 attempts={queued.build.n}
-                actions={
-                  <StopAndRestart
+                menu={
+                  <BuildMenu
                     capabilities={capabilities}
+                    name={queued.build.subject}
                     build={queued.build}
                     archived={queued.archived}
                     back={BUILDS}
-                    after={BUILDS}
+                    afterRestart={BUILDS}
                   />
                 }
               />

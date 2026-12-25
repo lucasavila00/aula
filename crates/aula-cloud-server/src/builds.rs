@@ -437,7 +437,7 @@ async fn insert(
 }
 
 /// Why the person `person` can start no build now, if they started `buildsPerPersonPerHour` in this hour. A build that
-/// the queue made does not count: it is at the top from its start.
+/// the queue made does not count.
 async fn over_limit(
     server: &Server,
     change: &mut PgConnection,
@@ -453,7 +453,7 @@ async fn over_limit(
     .await?;
     let hour = sqlx::query!(
         r#"SELECT COUNT(*) AS "started!", MIN(queued_at) AS oldest
-           FROM builds WHERE pushed_by = $1 AND moved_at IS DISTINCT FROM created_at
+           FROM builds WHERE pushed_by = $1 AND NOT by_queue
              AND queued_at >= now() - interval '1 hour'"#,
         person.key(),
     )

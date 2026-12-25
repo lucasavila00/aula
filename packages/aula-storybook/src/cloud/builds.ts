@@ -1066,6 +1066,8 @@ export const buildStoppedByPerson: BuildProps = {
 };
 export const buildRefused = buildPage(refused);
 export const buildQueued = buildPage(queued);
+/** The third build of the queue. */
+export const buildQueuedThird: BuildProps = { ...buildQueued, build: { ...buildQueued.build, place: 3 } };
 export const buildAtStart = buildPage(atStart);
 export const buildInCheck = buildPage(inCheck);
 export const buildInNarration = buildPage(inNarration);

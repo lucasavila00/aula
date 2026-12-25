@@ -382,8 +382,9 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         "comments/closed",
         "commits/show",
         "build/warnings",
-        // It works on a build of an archived project, which has a place in the queue.
+        // The two work on a build of an archived project, which has a place in the queue.
         "build/stop",
+        "build/move-to-top",
         "builds/show",
         "activity/show",
         "people/show",
@@ -418,11 +419,13 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         let why = why.as_str().unwrap().replace("missing", "finance");
         assert_eq!((status, json!(why)), no_project, "{action}");
     }
-    // The build ended, so Stop changes nothing.
-    let stop = json!({ "address": "finance", "commit": draft, "n": 1, "back": "/" });
-    let stopped = install.act("build/stop", stop.clone()).await;
-    assert_eq!(stopped, (StatusCode::SEE_OTHER, json!("/")));
-    assert_eq!(answer("bruno", "build/stop", &stop).await.0, StatusCode::NOT_FOUND);
+    // The build ended, so the two change nothing.
+    let build = json!({ "address": "finance", "commit": draft, "n": 1, "back": "/" });
+    for action in ["build/stop", "build/move-to-top"] {
+        let done = install.act(action, build.clone()).await;
+        assert_eq!(done, (StatusCode::SEE_OTHER, json!("/")), "{action}");
+        assert_eq!(answer("bruno", action, &build).await.0, StatusCode::NOT_FOUND, "{action}");
+    }
     install.show_archived(false).await;
     for (action, body) in &writes {
         assert_eq!(answer("ana", action, body).await, no_project, "{action}");

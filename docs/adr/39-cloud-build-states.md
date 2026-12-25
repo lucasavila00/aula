@@ -10,7 +10,7 @@ Retry creates a new build for the same commit when its newest build has ended, a
 
 **Retry** in the web app answers when the build has its row. The page then shows the running build, and loads its data again until the build ends. The tool `retry` answers when the build ends, because an agent waits for the result.
 
-**Stop** and **Restart** are for a build that waits or runs: [the stop by a person](#the-stop-by-a-person).
+**Stop** and **Restart** are for a build that waits or runs: [the stop by a person](#the-stop-by-a-person). **Move to top** is for a build that waits: it writes `moved_at` and the activity `buildMovedToTop`. **Stop** and **Move to top** also work on a build of an archived project.
 
 Publish copies the result of the passed build to the squash commit, which has the same tree. It runs no build.
 
@@ -63,7 +63,7 @@ A build that runs holds a lock in its row: a random token and a time. The rules 
 
 This rule covers a crash, a `SIGKILL` and a task that ended in an unexpected way. A lock that is still valid is not taken: a new server waits 30 seconds at most for the builds of the old one.
 
-The new build is for the same person. It does not count for their hourly limit, and has no row in the activity. There is no new build in these cases:
+The new build is for the same person. It does not count for their hourly limit (`by_queue`), and has no row in the activity. There is no new build in these cases:
 
 - The lost build is already the new one of a lost build. A build that makes the server crash runs two times at most, and then a person retries.
 - The project is archived.

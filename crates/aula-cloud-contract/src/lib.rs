@@ -297,6 +297,16 @@ pub struct RestartBuild {
     pub back: Option<String>,
 }
 
+/// Puts a build that waits at the top of the queue. A build that does not wait stays as it is.
+#[derive(Deserialize, TS)]
+pub struct MoveBuildToTop {
+    pub address: String,
+    pub commit: String,
+    pub n: f64,
+    /// The page to show again.
+    pub back: String,
+}
+
 /// Turns code mode on or off.
 #[derive(Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

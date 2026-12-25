@@ -94,6 +94,7 @@ pub enum Action {
     DraftClosed(Draft),
     BuildRetried(Draft),
     BuildStopped(Draft),
+    BuildMovedToTop(Draft),
     CommentCreated(OnVideo),
     CommentClosed {
         #[serde(flatten)]
@@ -114,7 +115,7 @@ pub enum Action {
 pub struct Draft {
     pub project: String,
     pub project_name: String,
-    /// `main` for a retry or a stop of a build of `main`.
+    /// `main` for an action on a build of `main`.
     pub branch: String,
     pub draft_name: String,
 }
@@ -159,6 +160,7 @@ impl Action {
             | Self::ProjectVisibilityChanged { project, .. } => (project, Target::Project),
             Self::BuildRetried(Draft { project, branch, .. })
             | Self::BuildStopped(Draft { project, branch, .. })
+            | Self::BuildMovedToTop(Draft { project, branch, .. })
                 if branch == "main" =>
             {
                 (project, Target::Project)
@@ -169,7 +171,10 @@ impl Action {
             | Self::DraftPublished(Draft { project, branch, .. })
             | Self::DraftClosed(Draft { project, branch, .. })
             | Self::BuildRetried(Draft { project, branch, .. })
-            | Self::BuildStopped(Draft { project, branch, .. }) => (project, Target::Draft(branch)),
+            | Self::BuildStopped(Draft { project, branch, .. })
+            | Self::BuildMovedToTop(Draft { project, branch, .. }) => {
+                (project, Target::Draft(branch))
+            }
             Self::ThreadStarted(on)
             | Self::ThreadClosed(on)
             | Self::ThreadReopened(on)
@@ -214,6 +219,12 @@ impl Action {
                 format!("stopped a build of {project_name}")
             }
             Self::BuildStopped(draft) => format!("stopped a build of {}", draft.text()),
+            Self::BuildMovedToTop(Draft { branch, project_name, .. }) if branch == "main" => {
+                format!("moved a build of {project_name} to the top of the queue")
+            }
+            Self::BuildMovedToTop(draft) => {
+                format!("moved a build of {} to the top of the queue", draft.text())
+            }
             Self::ThreadStarted(on) => format!("commented on {}", on.draft.text()),
             Self::ThreadClosed(on) => format!("closed a comment on {}", on.draft.text()),
             Self::ThreadReopened(on) => format!("opened a comment again on {}", on.draft.text()),

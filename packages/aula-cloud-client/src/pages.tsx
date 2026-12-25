@@ -38,6 +38,7 @@ import { Link as InertiaLink, navigate, useAction } from "aula-inertia/react";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
+import { BuildButtons } from "./active-build.tsx";
 import { appArtifactsUrl } from "./artifacts.ts";
 import { ARTIFACTS_API } from "./generated/contract.ts";
 import type {
@@ -146,7 +147,6 @@ import { RenameDialog } from "./rename-dialog.tsx";
 import { ListedRows, listedVideo } from "./listed.tsx";
 import { PageHead } from "./page-head.tsx";
 import { Share } from "./share.tsx";
-import { StopAndRestart } from "./stop-and-restart.tsx";
 import { VISIBILITY } from "./visibility.ts";
 import { CodeId, VideoList } from "./videos.tsx";
 
@@ -2109,7 +2109,7 @@ function BuiltVideos({
 }
 
 /** The page of one build. For the person, the build is one item: its draft or its version, its state, its errors, its
- * warnings, its videos, **Ask agent**, and one Retry that builds the commit again, or Stop and Restart while it is not ended. Code mode adds the commit, the branch,
+ * warnings, its videos, **Ask agent**, and one Retry that builds the commit again, or Move to top, Restart and Stop while it is not ended. Code mode adds the commit, the branch,
  * the attempts, and the steps with their log. A build that is not ended has no result: the page loads again until it
  * ends. */
 export function Build({
@@ -2157,7 +2157,7 @@ export function Build({
               <AskAgent capabilities={capabilities} prompt={buildPrompt(build, errors)} place="page" />
             )}
             {active ? (
-              <StopAndRestart
+              <BuildButtons
                 capabilities={capabilities}
                 build={build}
                 archived={bar.archived}

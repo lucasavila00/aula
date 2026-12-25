@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT COUNT(*) AS \"started!\", MIN(queued_at) AS oldest\n           FROM builds WHERE pushed_by = $1 AND moved_at IS DISTINCT FROM created_at\n             AND queued_at >= now() - interval '1 hour'",
+  "query": "SELECT COUNT(*) AS \"started!\", MIN(queued_at) AS oldest\n           FROM builds WHERE pushed_by = $1 AND NOT by_queue\n             AND queued_at >= now() - interval '1 hour'",
   "describe": {
     "columns": [
       {
@@ -26,5 +26,5 @@
       null
     ]
   },
-  "hash": "9c0a5aacf8494af414c8d2cbcd46eb2683e24de9486b6d470983e1fadcaf3e20"
+  "hash": "8325ec7159f22b25f0c4fed93f3d9295b57465d9eb5f1f8885a410a65251dfb8"
 }
