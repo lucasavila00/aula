@@ -52,6 +52,8 @@ export type LoadFile = (path: string) => Promise<{ url: string; exports: unknown
 export interface LocalVideo {
   /** The id of the video (`AulaVideo({ id })`): its URL. */
   id: string;
+  /** `AulaVideo({ linkId })`. */
+  linkId: string | null | undefined;
   /** The file of its `AulaVideo` call, as the host names it (in a repository: its path from the
    * root, such as `01-intro/video.ts`). */
   file: string;
@@ -408,6 +410,7 @@ export function localProject(
   const place = definedAt(definition, host);
   return {
     id: definition.id,
+    linkId: definition.linkId,
     file: place.file,
     place: { file: place.file, line: place.line, col: place.col },
     playlist: definition.playlist,

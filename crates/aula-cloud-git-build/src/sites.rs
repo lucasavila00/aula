@@ -243,13 +243,14 @@ impl NewSite {
         .execute(&mut *change)
         .await?;
         for (place, video) in (0..).zip(&self.videos) {
-            let BuildVideo { id, title, description, chapters, page, narrator, .. } = &video.about;
+            let BuildVideo { id, title, description, chapters, page, narrator, link_id, .. } =
+                &video.about;
             // `$16` and `$17` are text: sqlx sends JSON as JSONB, which refuses the character NUL.
             sqlx::query!(
                 "INSERT INTO site_videos (site, project, video, place, title, description, chapters, seconds, page,
-                   picture, narrator, voices, aula, player, files, snapshot, starts)
+                   picture, narrator, voices, aula, player, files, snapshot, starts, link_id)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::TEXT::JSON,
-                   $17::TEXT::JSON)",
+                   $17::TEXT::JSON, $18)",
                 self.id,
                 project.key(),
                 id,
@@ -267,6 +268,8 @@ impl NewSite {
                 Json(&video.files) as _,
                 serde_json::to_string(&video.snapshot)?,
                 serde_json::to_string(&video.starts)?,
+                // `making::check_links` refuses a video with none.
+                link_id.as_deref(),
             )
             .execute(&mut *change)
             .await?;

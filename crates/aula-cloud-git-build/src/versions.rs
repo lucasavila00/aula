@@ -7,14 +7,15 @@ use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{self, ProjectId};
 use aula_cloud_store::records::{self, Build, ShownBuild, current, not_publishable, open_threads};
 use aula_cloud_store::stored::{BuildResult, End};
-use aula_cloud_store::{Failure, secret, time_of};
+use aula_cloud_store::{Failure, random_bytes, time_of};
+use aula_site::link_id::link_id;
 use sqlx::{PgConnection, Result};
 
 use crate::{ARCHIVED, GitBuild};
 
 impl GitBuild {
     /// Publishes a draft at its head, with the name of the draft: a new version with its rows. It gives why it cannot
-    /// ([`not_publishable`], or a refusal of git).
+    /// ([`not_publishable`], [`take_link_ids`], or a refusal of git).
     pub(crate) async fn publish(&self, asked: Publish) -> Result<Result<(), String>, Failure> {
         let Publish { repository, draft, commit, base, person, email } = asked;
         let (project, person) = (ProjectId::of(repository), PersonId::of(person));
@@ -37,6 +38,10 @@ impl GitBuild {
         let End::Passed { site } = &result.end else {
             return Err(format!("the result of the build of {commit} did not pass").into());
         };
+        // A refusal of git drops the transaction, and these rows with it.
+        if let Err(why) = take_link_ids(&mut change, &project, site).await? {
+            return Ok(Err(why));
+        }
         let aula =
             sqlx::query_scalar!("SELECT aula FROM site_videos WHERE site = $1 LIMIT 1", site);
         let aula = aula.fetch_one(&mut *change).await?;
@@ -82,7 +87,15 @@ impl GitBuild {
                 version.number,
             )));
         };
+        let End::Passed { site } = &result.end else {
+            return Err(
+                format!("the result of the build of {} did not pass", version.source).into()
+            );
+        };
         let mut change = self.store.database.begin().await?;
+        if let Err(why) = take_link_ids(&mut change, project, site).await? {
+            return Ok(Err(why));
+        }
         let written = write_version(&mut change, project, version, result, by, cause).await?;
         change.commit().await?;
         Ok(Ok(written))
@@ -90,8 +103,7 @@ impl GitBuild {
 }
 
 /// Writes the row of `version`, and gives its commit of `main` the build of the draft that it published, with the result
-/// `result`, because the two commits have the same tree. It also closes the comments that the draft fixes, and makes the
-/// keys of the videos. `false`: the version has its rows already.
+/// `result`, because the two commits have the same tree. It also closes the comments that the draft fixes. `false`: the version has its rows already.
 async fn write_version(
     change: &mut PgConnection,
     project: &ProjectId,
@@ -152,7 +164,6 @@ async fn write_version(
     };
     record(change, by, &action).await?;
     close_fixed(change, project, draft, main).await?;
-    make_keys(change, project, site).await?;
     Ok(true)
 }
 
@@ -176,26 +187,32 @@ async fn close_fixed(
     Ok(())
 }
 
-/// Makes the key of each video of a version that has none yet. `site` is the site of the version. The
-/// transaction that publishes the version calls it, so each published video has a key, and it never changes. While
-/// the project is private, a key opens its video only for a person who is signed in.
-pub async fn make_keys(
+/// Gives the project the link ids of the videos of the site `site`: a link id is of the first project that publishes it,
+/// forever. It gives why it cannot: another project has one of them.
+pub async fn take_link_ids(
     database: &mut PgConnection,
     project: &ProjectId,
     site: &str,
-) -> Result<(), Failure> {
-    let videos = sqlx::query_scalar!("SELECT video FROM site_videos WHERE site = $1", site);
-    for video in videos.fetch_all(&mut *database).await? {
-        let key = secret::<16>()?;
-        sqlx::query!(
-            "INSERT INTO video_keys (project, video, key) VALUES ($1, $2, $3)
-             ON CONFLICT (project, video) DO NOTHING",
-            project.key(),
-            video,
-            key,
-        )
-        .execute(&mut *database)
-        .await?;
-    }
-    Ok(())
+) -> Result<Result<(), String>, Failure> {
+    // In one order, so two publishes do not wait for each other.
+    sqlx::query!(
+        "INSERT INTO link_ids (link_id, project)
+         SELECT link_id, $1 FROM site_videos WHERE site = $2 ORDER BY link_id
+         ON CONFLICT DO NOTHING",
+        project.key(),
+        site,
+    )
+    .execute(&mut *database)
+    .await?;
+    let taken = sqlx::query_scalar!(
+        "SELECT v.video FROM site_videos v JOIN link_ids USING (link_id)
+         WHERE v.site = $1 AND link_ids.project <> $2 ORDER BY v.place LIMIT 1",
+        site,
+        project.key(),
+    );
+    let Some(video) = taken.fetch_optional(&mut *database).await? else { return Ok(Ok(())) };
+    let new = link_id(random_bytes()?);
+    Ok(Err(format!(
+        "another project has the linkId of the video {video}. Write a new one in its AulaVideo: linkId: \"{new}\","
+    )))
 }

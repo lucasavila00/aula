@@ -43,11 +43,13 @@ use crate::comments::{CommentText, Named, NewComment, fixed_list, paragraph, voi
 use crate::git::remote;
 use crate::pages::changes::{base_of, commit_of};
 use crate::pages::video::VideoAt;
+use crate::pages::view::no_site;
 use crate::paging::page;
 use crate::projects::Closed;
 use crate::records::clean_name;
 use crate::server::Server;
 use crate::sign_in::Person;
+use crate::sites::SiteVideo;
 use crate::threads::{NO_MESSAGE, Write};
 use crate::{builds, card, limits};
 
@@ -529,13 +531,13 @@ impl Tools {
         let mut text = if shown.is_active() {
             building(shown)
         } else if let Some(said) = &said {
-            let videos = said.snapshot.videos.iter().map(|video| &*video.id);
-            let links = if draft {
+            let links: Vec<_> = if draft {
+                let videos = said.snapshot.videos.iter().map(|video| &*video.id);
                 self.commit_links(project, commit, videos)
             } else {
-                let links = server.links_of(&project.id).await?;
-                let named = |video| Ok(named(video, &links.link(video)?));
-                videos.map(named).collect::<Result<_, Failure>>()?
+                let site = server.passed(Some(shown)).await?.ok_or_else(|| no_site(shown))?.site;
+                let link = |video: &SiteVideo| named(&video.id, &server.watch_link(&video.link_id));
+                site.videos.iter().map(link).collect()
             };
             let mut text = format!("{} ({id})", links.join(" · "));
             if draft
@@ -825,7 +827,7 @@ impl Tools {
     async fn write_comment(&self, person: &Person, input: WriteCommentInput) -> Answer {
         let WriteCommentInput { link, text, sentence: words, seconds, narrator } = &input;
         let refused = |why: &str| Ok(Err(format!("write_comment refused: {why}")));
-        let VideoAt { project, commit, video } =
+        let VideoAt { project, commit, video, .. } =
             match card::linked(&self.server, person, link).await? {
                 Ok(at) => at,
                 Err(reason) => return refused(&reason),
@@ -849,7 +851,7 @@ impl Tools {
             Err(why) => return refused(why),
         };
         let version = self.server.latest(&project.id).await?;
-        let VersionRow { commit, .. } = version.ok_or("a video with a key has no version")?;
+        let VersionRow { commit, .. } = version.ok_or("a published video has no version")?;
         let published = self.server.said_video(&project.id, commit.as_str(), &video).await?;
         let Some(found) = published.as_ref().and_then(|published| published.video(&video)) else {
             return refused(&format!("the published version has no video {video}"));

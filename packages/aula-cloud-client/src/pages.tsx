@@ -1151,6 +1151,7 @@ export function Branch({
   changes,
   base,
   notPublishable,
+  newLinks,
   refused,
   comments,
   threads,
@@ -1268,6 +1269,13 @@ export function Branch({
             videos={view === "videos"}
             codeMode={bar.codeMode}
           />
+          {newLinks.length > 0 && (
+            <StateBanner tone="alert">
+              {newLinks.length === 1
+                ? `Publish changes the link of the video ${newLinks.join()}. The old link then opens nothing.`
+                : `Publish changes the links of these videos: ${newLinks.join(", ")}. The old links then open nothing.`}
+            </StateBanner>
+          )}
           {view === "comments" ? (
             <DraftComments
               capabilities={capabilities}

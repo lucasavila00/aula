@@ -20,9 +20,7 @@ use axum::http::HeaderMap;
 
 use super::drafts::draft_of;
 use super::listed::playlist_page;
-use super::view::{
-    Passed, View, drafts_href, head, missing, no_site, project_href, published_videos,
-};
+use super::view::{Passed, View, drafts_href, head, missing, no_site, project_href};
 use super::{Visitor, WebApp};
 use crate::server::Server;
 
@@ -73,10 +71,7 @@ async fn page(
     }
     let videos = match commit {
         Some(commit) => view.server.commit_videos(&project.address, videos, commit.as_str()),
-        None => {
-            let links = view.server.links_of(&project.id).await?;
-            published_videos(&project.address, videos, &links)?
-        }
+        None => view.server.published_videos(&project.address, videos),
     };
     Ok(PlaylistProps {
         head: head(&[&playlist.title, &project.name]),

@@ -85,6 +85,7 @@ test("a hand-made object with the tag and the fields is accepted", async () => {
   const handVideo: AulaVideo = {
     _tag: "AulaVideo",
     id: "hand",
+    linkId: null,
     title: "Hand",
     titleParts: [{ text: "Hand" }],
     titleCall: call,

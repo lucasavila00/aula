@@ -149,6 +149,7 @@ function setup(options: {
   const script: ScriptCue[][] = (options.video?.script ?? SCRIPT).map((c) => [...c]);
   const project = (name: string, cues: () => ScriptCue[][]): LocalVideo => ({
     id: name,
+    linkId: null,
     file: `${name}/index.ts`,
     place: { file: `${name}/index.ts`, line: 1, col: 1 },
     playlist: "course",

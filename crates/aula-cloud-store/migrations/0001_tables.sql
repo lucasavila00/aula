@@ -37,12 +37,11 @@ CREATE TABLE projects (
   visibility_at TIMESTAMPTZ
 );
 
--- The key in the link /v/<key> of a published video. A new version makes the keys of its new videos. It never changes. It is not hashed: the page shows it again.
-CREATE TABLE video_keys (
-  project TEXT NOT NULL REFERENCES projects (id),
-  video TEXT NOT NULL,
-  key TEXT NOT NULL UNIQUE,
-  PRIMARY KEY (project, video)
+-- The link id of each video that was published: the end of its link /v/<link id>. The publish writes it, and a row never
+-- changes: a link id is of one project forever, as an address.
+CREATE TABLE link_ids (
+  link_id TEXT PRIMARY KEY,
+  project TEXT NOT NULL REFERENCES projects (id)
 );
 
 CREATE TABLE project_addresses (
@@ -134,6 +133,8 @@ CREATE TABLE site_videos (
   site TEXT NOT NULL REFERENCES sites (site),
   project TEXT NOT NULL REFERENCES projects (id),
   video TEXT NOT NULL,
+  -- `linkId` of its `AulaVideo`.
+  link_id TEXT NOT NULL,
   -- The order of the videos in the site.
   place BIGINT NOT NULL,
   title TEXT NOT NULL,
@@ -160,7 +161,8 @@ CREATE TABLE site_videos (
   snapshot JSON NOT NULL,
   -- When its parts start: the JSON of a `Starts` of crates/aula-contract for each of its `voices`.
   starts JSON NOT NULL,
-  PRIMARY KEY (site, video)
+  PRIMARY KEY (site, video),
+  UNIQUE (site, link_id)
 );
 CREATE INDEX site_videos_project_picture ON site_videos (project, picture);
 

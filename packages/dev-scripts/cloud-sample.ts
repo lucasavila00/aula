@@ -23,8 +23,18 @@ const REPOSITORY = "aula-sample";
 const BRANCH = "sample";
 /** The videos of the sample. The id is also the folder. */
 const VIDEOS = [
-  { id: "first-video-hugh", title: "First video: Hugh of the speech server", voice: "phonon/hugh" },
-  { id: "first-video-george", title: "First video: George of aula", voice: "aula/george" },
+  {
+    id: "first-video-hugh",
+    linkId: "Zmlyc3QtdmlkZW8taHVnaA",
+    title: "First video: Hugh of the speech server",
+    voice: "phonon/hugh",
+  },
+  {
+    id: "first-video-george",
+    linkId: "Zmlyc3QtdmlkLWdlb3JnZQ",
+    title: "First video: George of aula",
+    voice: "aula/george",
+  },
 ];
 const ALICE = { username: "alice", password: "alice", email: "alice@example.com" };
 /** The page that would get the code of the sign-in. Nothing listens there: the script reads the redirect. */
@@ -181,12 +191,12 @@ function writeSample(folder: string): void {
     'import { theme } from "example-kit";\n',
     "",
   );
-  for (const { id, title, voice } of VIDEOS) {
+  for (const { id, linkId, title, voice } of VIDEOS) {
     cpSync(fixture, path.join(folder, id), { recursive: true });
     write(
       `${id}/index.ts`,
       video
-        .replace('id: "first-video"', `id: "${id}"`)
+        .replace('id: "first-video"', `id: "${id}",\n  linkId: "${linkId}"`)
         .replace("say`First Video`", `say\`${title}\``)
         .replace("  theme,\n", `  theme: { narration: { narrator: "${voice}", prebuiltVoices: ["${voice}"] } },\n`),
     );

@@ -242,5 +242,6 @@
     "kind": "first"
   },
   "threads": [],
+  "newLinks": [],
   "takesComment": true
 }

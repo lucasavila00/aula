@@ -441,10 +441,11 @@ pub struct CommitVideoPath {
     pub video: String,
 }
 
-/// The key of a published video.
+/// The link id of a published video.
 #[derive(Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct WatchPath {
-    pub key: String,
+    pub link_id: String,
 }
 
 /// The query of a video link.
@@ -1263,6 +1264,8 @@ data! {
         /// The number of all the commits that Publish squashes or squashed.
         pub commit_count: usize,
         pub videos: Vec<BranchVideo>,
+        /// The titles of the videos that get another link when the draft is published: the old link then opens nothing.
+        pub new_links: Vec<String>,
         /// The videos of the newest passed build of the draft, or null when no build of the draft passed.
         pub current: Option<TabVideos>,
         /// Null until the build passes.
@@ -1514,7 +1517,7 @@ data! {
     /// A link for the dialog **Share**: that of a published video, or that of the page of a listed project or of its
     /// playlist.
     pub struct Share {
-        /// For a video, `/v/<key>`: the same for each visibility. It always plays the published version of now.
+        /// For a video, `/v/<link id>`: the same for each visibility. It always plays the published version of now.
         pub link: String,
         /// The code of an `<iframe>` with the player of the video, for a page of another site. Null when the project is
         /// private, and for a page of a project or of a playlist.
@@ -1588,7 +1591,7 @@ data! {
         pub chapters: i64,
         /// Its length, with its title card and its first narrator.
         pub seconds: f64,
-        /// `/v/<key>`.
+        /// `/v/<link id>`.
         pub link: String,
         /// The URL of its thumbnail.
         pub still: String,
