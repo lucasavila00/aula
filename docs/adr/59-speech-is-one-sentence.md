@@ -13,11 +13,22 @@ A voice makes the sound of one sentence. The key of that sound has only what the
 
 aula-cloud, the asset cache of the CLI and the memory of a dynamic player have the same speech with the same names. A prebuilt player has [the final sound of each chapter](64-a-player-is-dynamic-or-prebuilt.md), and no speech of a sentence.
 
+## The cut
+
+The speech of a sentence is its sound, with 0.15 s before it and 0.2 s after it. The voice decides where the sound is:
+
+| Voice | The sound of the sentence |
+| --- | --- |
+| A voice of aula | From the start of the first sound token to the end of the last one |
+| A voice of the speech server | From the first to the last 10 ms of its audio above -40 dBFS |
+
+A voice of aula decides the length of each token before it makes the audio. So the length of a sentence and the time of each word are known with no audio, and they are those of the audio, to the sample. `aula check` uses them.
+
 ## The cache number
 
-Each voice starts at 1. A person adds 1 when all the speech of the voice must be made again, for example because the voice became better. Nothing changes the number automatically. The speech of the other voices stays.
+Each voice starts at 1. A person adds 1 when all the speech of the voice must be made again, for example because the voice became better or its cut changed. Nothing changes the number automatically. The speech of the other voices stays.
 
-The predicted times of `aula check` are those of the default voice of the language. They have the name of the speech of that voice, so its cache number makes them again too.
+The times of `aula check` are those of the default voice of the language. They have the name of the speech of that voice, so its cache number makes them again too.
 
 ## Why
 
