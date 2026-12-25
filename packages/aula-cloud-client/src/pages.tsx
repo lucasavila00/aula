@@ -95,6 +95,7 @@ import type {
   CloudShellCapability,
   HttpCapability,
 } from "./capabilities.ts";
+import { ArchivedBadge } from "./archived-badge.tsx";
 import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
 import { changesHeading, versionName, VideoChapterChanges, VideoChanges } from "./changes.tsx";
 import { DeletedVideoComments, DraftComments, useWayBack, VideoComments } from "./comments.tsx";
@@ -429,7 +430,7 @@ function ProjectShell({
             Project
             {bar.archived ? (
               // Nobody watches it with no sign-in, whatever its visibility was.
-              <Badge variant="secondary">Archived</Badge>
+              <ArchivedBadge />
             ) : (
               visibility !== "private" && <Badge variant="outline">{VISIBILITY[visibility]}</Badge>
             )}

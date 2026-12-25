@@ -51,8 +51,11 @@ export const DraftPage: Story = {
     await userEvent.click(within(canvasElement).getByRole("tab", { name: /^Threads/ }));
   },
 };
+/** The server sends no `share`. The frame is the player of another story, so it has the comment button. */
 export const VideoOfProject: Story = {
-  render: (_, { globals }) => <VideoPage of={(frame) => archived(video(frame))} mode={modeOf(globals)} />,
+  render: (_, { globals }) => (
+    <VideoPage of={(frame) => ({ ...archived(video(frame)), share: null })} mode={modeOf(globals)} />
+  ),
 };
 /** A video of a draft that was open: the bar has the state of the draft, and no Review and publish. */
 export const VideoOfDraft: Story = {

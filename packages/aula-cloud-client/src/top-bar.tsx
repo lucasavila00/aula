@@ -7,7 +7,7 @@
 // who is signed in, the Appearance (automatic, light or dark), the Code mode switch,
 // for an admin the Show archived projects switch, About (about-dialog.tsx) and sign out.
 
-import { Badge, DropdownMenu, LinkButton, Switch } from "@cloudflare/kumo";
+import { DropdownMenu, LinkButton, Switch } from "@cloudflare/kumo";
 import type { Capabilities } from "@beff/diy";
 import { type MouseEvent, type ReactNode, useState, useSyncExternalStore } from "react";
 
@@ -15,6 +15,7 @@ import type { TopBarData, TopBarDraft, TopBarUp } from "./generated/contract.ts"
 import type { AppearanceChoice } from "./appearance.ts";
 import type { AppearanceCapability } from "./capabilities.ts";
 import { AboutDialog } from "./about-dialog.tsx";
+import { ArchivedBadge } from "./archived-badge.tsx";
 import { DRAFT_STATE, DraftBadge } from "./draft-badge.tsx";
 import { Icon } from "aula-ui/icon";
 
@@ -48,7 +49,11 @@ function follow(event: MouseEvent, href: string, onNavigate: TopBarProps["onNavi
 
 /** The link to the level above the page: "‹ Projects", or "‹ Project" and the name of the project. A
  * long name is cut. */
-function Up({ up, onNavigate }: { readonly up: TopBarUp } & Pick<TopBarProps, "onNavigate">) {
+function Up({
+  up,
+  archived,
+  onNavigate,
+}: { readonly up: TopBarUp; readonly archived: boolean } & Pick<TopBarProps, "onNavigate">) {
   return (
     <a
       href={up.href}
@@ -60,7 +65,16 @@ function Up({ up, onNavigate }: { readonly up: TopBarUp } & Pick<TopBarProps, "o
         <span className="font-semibold">Projects</span>
       ) : (
         <span className="flex min-w-0 items-center gap-x-1.5 upto640:flex-col upto640:items-start">
-          <span className="flex-none text-kumo-subtle upto640:text-[12px] upto640:leading-4">Project</span>{" "}
+          <span className="flex-none text-kumo-subtle upto640:text-[12px] upto640:leading-4">
+            {archived ? (
+              <>
+                <span className="upto640:hidden">Project</span>
+                <span className="hidden upto640:inline">Archived project</span>
+              </>
+            ) : (
+              "Project"
+            )}
+          </span>{" "}
           <span className="min-w-0 truncate font-semibold upto640:max-w-full upto640:leading-[18px]">{up.project}</span>
         </span>
       )}
@@ -227,12 +241,12 @@ export function TopBar({
             <Icon name="aula" className="size-5 -translate-y-0.5" />
           </a>
           <nav aria-label="Up" className="flex min-w-0 flex-1 items-center">
-            {up != null && <Up up={up} onNavigate={onNavigate} />}
-            {/* The page of the project has the mark beside its own name. */}
+            {up != null && <Up up={up} archived={archived} onNavigate={onNavigate} />}
+            {/* The page of the project has the mark beside its own name. A phone has it above the name of the project (`Up`). */}
             {archived && up?.project != null && (
-              <Badge variant="secondary" className="flex-none">
-                Archived
-              </Badge>
+              <span className="inline-flex upto640:hidden">
+                <ArchivedBadge />
+              </span>
             )}
           </nav>
           {draft != null && !review && (

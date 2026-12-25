@@ -1,12 +1,13 @@
 // The parts of a project that its panel on the home page and its own page share: the ⋯ menu, the
 // line with its counts, and its playlists (`Playlist` of aula-ui).
 import type { Capabilities } from "@beff/diy";
-import { Badge, DropdownMenu } from "@cloudflare/kumo";
+import { DropdownMenu } from "@cloudflare/kumo";
 import { Link } from "aula-inertia/react";
 import { Playlist, type PlaylistStrings } from "aula-ui/playlist";
 import { type ReactNode, useState } from "react";
 
 import type { ProjectCounts as Counts, ProjectRow, TopBarData, Visibility } from "./generated/contract.ts";
+import { ArchivedBadge } from "./archived-badge.tsx";
 import { countLine, plural } from "./page-texts.ts";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { LostComments } from "./comments.tsx";
@@ -239,9 +240,9 @@ export function ProjectBox({
               {name}
             </Link>
             {archived === true && (
-              <Badge variant="secondary" className="ml-3 align-middle">
-                Archived
-              </Badge>
+              <span className="ml-3 inline-flex align-middle tracking-normal">
+                <ArchivedBadge />
+              </span>
             )}
           </h2>
           <ProjectCounts codeMode={codeMode} address={address} counts={counts} />
