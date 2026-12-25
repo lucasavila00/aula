@@ -26,17 +26,7 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 import type { VideoScript } from "aula-engine/contract";
-import {
-  bundleRepository,
-  declaredEntryTree,
-  type EsbuildCapability,
-  loadBuiltVideos,
-  REPOSITORY_ENTRY,
-  type Tree,
-  type RepositoryBundle,
-  type RepositoryFiles,
-  bundledRepositoryHost,
-} from "aula-project";
+import { declaredEntry, loadBuiltVideos, type RepositoryFiles, bundledRepositoryHost } from "aula-project";
 import { narrateScript } from "aula-voice";
 import { plainFrames, texts } from "aula-video";
 import type { FsCapability } from "aula-voice/program";
@@ -45,6 +35,7 @@ import { writtenBundle } from "aula-project/program";
 import type { NarratorAnswer, NarratorRequest } from "../../src/narrator/protocol.ts";
 import { type BuildWorkerIo, buildHost } from "../../src/build/host.ts";
 import { portNarrator } from "../../src/narrator/port.ts";
+import { nodeBundle } from "../../../aula-project/test/node-bundle.ts";
 import { manifestText } from "../fixtures/manifest.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -71,34 +62,24 @@ const SCRIPT = "script-0a1b2c3d.json";
 
 const isFile = (full: string): boolean => existsSync(full) && statSync(full).isFile();
 
+/** The folder of the examples: the root of the paths of their files. */
+const FIXTURES = path.join(ROOT, "fixtures");
+const diskPath = (file: string): string => path.join(FIXTURES, file);
+
+/** The bytes of the file of an example at `file`. */
+const mediaOf = (file: string) => {
+  const full = diskPath(file);
+  return isFile(full) ? { size: statSync(full).size, read: () => new Uint8Array(readFileSync(full)) } : undefined;
+};
+
 /** The example `fixtures/<name>`: its files on the disk, and the files that the page has of it. */
 function exampleOf(name: string) {
-  /** The path on disk of `file`, a path from the example folder. The packages are those of `fixtures/`. */
-  const diskPath = (file: string): string =>
-    path.join(file.startsWith("node_modules/") ? path.join(ROOT, "fixtures") : path.join(ROOT, "fixtures", name), file);
-
-  /** The bytes of the file of the example at `file`. */
-  const mediaOf = (file: string) => {
-    const full = diskPath(file);
-    return isFile(full) ? { size: statSync(full).size, read: () => new Uint8Array(readFileSync(full)) } : undefined;
-  };
-
-  /** The files of the example on the disk, by paths from the repository root, with the theme of
-   * its repository (`fixtures/theme.ts`) as `theme.ts`, as the repository's `aula.json` declares it. */
-  const files: Tree = {
-    read: async (file) => {
-      const full = file === "theme.ts" ? path.join(ROOT, "fixtures/theme.ts") : diskPath(file);
-      return isFile(full) ? fs.readFile(full, "utf8") : null;
-    },
-  };
-
-  /** The tree of the example with the entry module of its repository: the video, and the repository's
-   * theme. */
-  const tree = declaredEntryTree(files, {
+  /** The entry module of the repository of the example: the video, and the theme of the fixtures. */
+  const entry = declaredEntry({
     file: "aula.json",
-    entryWritten: "./index.ts",
+    entryWritten: `./${name}/index.ts`,
     themeWritten: "./theme.ts",
-    entryPath: "index.ts",
+    entryPath: `${name}/index.ts`,
     themePath: "theme.ts",
     language: "en",
     warningsAreErrors: false,
@@ -109,7 +90,7 @@ function exampleOf(name: string) {
    * as `aula build` writes it), and the bytes of a media file from the disk. `asked` gets the path of
    * each media file read. */
   const pageFiles = (
-    bundle: RepositoryBundle,
+    entryFile: string,
     script: VideoScript,
     inputs: readonly string[],
     asked: string[],
@@ -120,7 +101,7 @@ function exampleOf(name: string) {
         const media = Object.fromEntries(inputs.filter(isAssetFile).map((input) => [input, `media/${input}`]));
         return new TextEncoder().encode(
           manifestText({
-            code: { formulas: { chapters: false, thumbnail: false }, script: SCRIPT, entry: bundle.entry },
+            code: { formulas: { chapters: false, thumbnail: false }, script: SCRIPT, entry: entryFile },
             media,
           }),
         );
@@ -132,7 +113,7 @@ function exampleOf(name: string) {
     },
   });
 
-  return { mediaOf, tree, pageFiles };
+  return { entry, pageFiles };
 }
 
 /** A silent speech of `sentence`: 0.25 seconds for each word. */
@@ -170,7 +151,7 @@ test.each([
     timeout: 240_000,
   },
   async ({ name, read }) => {
-    const { mediaOf, tree, pageFiles } = exampleOf(name);
+    const { entry, pageFiles } = exampleOf(name);
     await using _run = await videoRun(await pageEngine());
     const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "aula-fonts-web-"));
     const asked: string[] = [];
@@ -181,15 +162,12 @@ test.each([
     const channel = new MessageChannel();
     fakeNarrator(channel.port2);
     const programCapabilities = Capabilities.create<
-      AssetsCapability | EsbuildCapability | FsCapability | RunStorageCapability | TexCapability
+      AssetsCapability | FsCapability | RunStorageCapability | TexCapability
     >({
       ...tested,
-      esbuild: () => import("esbuild-wasm"),
       fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
     });
-    const bundled = await bundleRepository(programCapabilities, tree, name, REPOSITORY_ENTRY);
-    if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
-    const bundle = bundled.right.bundle;
+    const bundle = await nodeBundle(FIXTURES, entry);
 
     // The commands read the project from the disk: its script is a file of the bundle.
     const capabilities = programCapabilities;
@@ -211,7 +189,7 @@ test.each([
       Capabilities.create<BuildWorkerIo>({
         ...tested,
         clock: stillClock,
-        repository: pageFiles(bundle, videoScript(script), bundled.right.inputs, asked),
+        repository: pageFiles(bundle.entry, videoScript(script), bundle.inputs, asked),
         stage: () => undefined,
         // The files of the bundle, written as the commands write them.
         modules: await writtenBundle(
@@ -246,7 +224,7 @@ test.each([
     expect(count).toBe(script.length);
 
     // The build asked for these files, and for no other file.
-    expect([...new Set(asked)].toSorted()).toEqual(read);
+    expect([...new Set(asked)].toSorted()).toEqual(read.map((file) => `${name}/${file}`));
 
     // aula export: the same project from the disk, on the same speech of each cue.
     const spoken = await narrateScript(

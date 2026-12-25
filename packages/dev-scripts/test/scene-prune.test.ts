@@ -31,7 +31,6 @@ import { expect, test } from "vitest";
 import { KIND, LAYER, SLOT } from "./scene.ts";
 import type { FsCapability } from "aula-voice/program";
 import { texts } from "../../aula-video/src/chapters.ts";
-import type { EsbuildCapability } from "aula-project";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -39,11 +38,8 @@ import { pageEngine } from "aula-engine/test";
 const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<
-  AssetsCapability | EsbuildCapability | FsCapability | RunStorageCapability | TexCapability
->({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
-  esbuild: () => import("esbuild-wasm"),
   fs: { ...fs, existsSync, readFileSync, realpathSync, statSync },
 });
 

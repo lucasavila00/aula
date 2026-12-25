@@ -134,7 +134,7 @@ test(
   },
 );
 
-test("a video plays the clips of its embed rows and the file of its kit, and the page fetches no esbuild and no .ts source", async ({
+test("a video plays the clips of its embed rows and the file of its kit, and the page fetches no .ts source", async ({
   page,
 }) => {
   await fakeNarrator(page, clickBrowser, 0);
@@ -169,6 +169,5 @@ test("a video plays the clips of its embed rows and the file of its kit, and the
   const paths = read.map((r) => r.path);
   expect(paths.some((p) => /^\/site-[0-9a-f]+\.json$/.test(p))).toBe(true);
   expect(paths).not.toContain("/site.json");
-  expect(paths.filter((p) => /esbuild/i.test(p))).toEqual([]);
   expect(paths.filter((p) => p.endsWith(".ts"))).toEqual([]);
 });

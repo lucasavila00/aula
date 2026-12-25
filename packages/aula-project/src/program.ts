@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import { type Host, getEngine, once, type RunStorageCapability, stackFrames } from "aula-engine";
-import type { BundleOutput } from "./bundle.ts";
+import type { CodeOutput } from "aula-engine/site";
 import type { LoadFile } from "./loaded-repository.ts";
 import type { FsCapability } from "aula-voice/program";
 
@@ -35,7 +35,7 @@ export type LoadModule = (url: string) => Promise<unknown>;
 export async function writtenBundle(
   capabilities: Capabilities<FsCapability>,
   folder: string,
-  files: readonly BundleOutput[],
+  files: readonly Pick<CodeOutput, "path" | "code" | "map">[],
   link: (code: string) => string,
   load: LoadModule,
   written?: ((at: string, map: string) => void) | null | undefined,

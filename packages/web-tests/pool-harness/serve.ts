@@ -1,5 +1,5 @@
 // Serves the harness of tests/pool.spec.ts on the origin of a page, under `/pool-harness/`: its
-// page and its worker, bundled with esbuild, and the engine's files, which the harness's page
+// page and its worker, bundled, and the engine's files, which the harness's page
 // reads beside its bundle (`wasmName`), and the WebAssembly file of each
 // build of Phonon (under `phonon/`), which the page compiles. The page is cross-origin isolated.
 
@@ -7,7 +7,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import type { Page } from "@playwright/test";
-import * as esbuild from "esbuild-wasm";
+import { build } from "rolldown";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
@@ -21,18 +21,16 @@ const PHONON = here("../../aula-player/node_modules/phonon-tts/");
 async function bundles(): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   for (const name of ["page", "worker"]) {
-    const result = await esbuild.build({
-      entryPoints: [here(`${name}.ts`)],
-      bundle: true,
-      format: "esm",
-      target: "es2024",
-      write: false,
+    const { output } = await build({
+      input: here(`${name}.ts`),
+      platform: "browser",
+      transform: { target: "es2024" },
       // The engine's code reads a file in Node with node:fs: never in a page.
-      external: ["node:*"],
+      external: /^node:/,
+      write: false,
+      output: { format: "esm", codeSplitting: false },
     });
-    const [file] = result.outputFiles;
-    if (file == null) throw new Error(`esbuild gave no file for ${name}.ts`);
-    out.set(`${name}.js`, file.text);
+    out.set(`${name}.js`, output[0].code);
   }
   return out;
 }

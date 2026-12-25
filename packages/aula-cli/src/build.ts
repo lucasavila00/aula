@@ -52,15 +52,23 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 import {
-  type EsbuildCapability,
+  type BundleCapability,
   firstParagraph,
+  PROVIDED_IMPORTS,
   type LoadedRepository,
-  siteCode,
-  type RepositoryBundle,
   type LocalVideo,
 } from "aula-project";
-import type { SiteBuilt, SiteContent, SiteFiles, SiteHost, SiteSource, SiteSourceVideo } from "aula-engine/site";
-import type { SiteCapability } from "aula-project/program";
+import type {
+  RepositoryBundle,
+  SiteBuilt,
+  SiteCode,
+  SiteContent,
+  SiteFiles,
+  SiteHost,
+  SiteSource,
+  SiteSourceVideo,
+} from "aula-engine/site";
+import { diskPath, type SiteCapability } from "aula-project/program";
 import type { NarratorCapability } from "aula-voice";
 
 import type {
@@ -71,7 +79,6 @@ import type {
 } from "./capabilities.ts";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/program";
-import { diskTree } from "./disk-tree.ts";
 import { type CheckFinding, checkRepository, loadFindings, type VideoDraws, writeScene } from "./commands.ts";
 import { listCues, type Listed, narrateSite } from "./cloud-narration.ts";
 import { type MixedFiles, mixSite, type SpeechOf, type ThumbnailOf } from "./mix.ts";
@@ -124,7 +131,6 @@ interface Site {
 type Resolved = Pick<LoadedRepository, "root" | "title" | "description" | "playlists"> & {
   projects: LocalVideo[];
   bundle: RepositoryBundle;
-  inputs: readonly string[];
   bundled: "all" | readonly string[];
   /** The `cloud` of the repository's `aula.json`: the aula-cloud install of the hosted files. */
   cloud: string | null | undefined;
@@ -207,7 +213,6 @@ async function siteFiles(
   const page = await pageFiles(capabilities);
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
   const { projects, bundle, language } = resolved;
-  const tree = diskTree(capabilities, folder);
   const source: SiteSource = {
     root: resolved.root,
     title: resolved.title,
@@ -251,16 +256,25 @@ async function siteFiles(
   // (`node_modules/<name>/…`) is read where the tree finds the package.
   const media = new Map(
     await Promise.all(
-      resolved.inputs
+      bundle.inputs
         .filter((file) => isAssetFile(file))
         .map(async (file): Promise<[string, Uint8Array]> => [
           file,
-          await capabilities.fs.readFile(tree.diskPath(file)),
+          await capabilities.fs.readFile(diskPath(capabilities, folder, file)),
         ]),
     ),
   );
   const player = await playerNames(capabilities);
-  const code = siteCode(bundle, await providedModules(capabilities, page, player));
+  const provided = await providedModules(capabilities, page, player);
+  const code: SiteCode = {
+    entry: bundle.entry,
+    files: bundle.files,
+    lazy: bundle.lazy,
+    provided: Object.keys(PROVIDED_IMPORTS).map((name) => [
+      name,
+      (provided[name] ?? fault(`the player provides no ${name}`)).exports,
+    ]),
+  };
   const aula = await cliVersion(capabilities);
   const listed = capabilities.site.siteFiles(
     videos,
@@ -433,7 +447,7 @@ type BuildCapabilities = Capabilities<
   | HostedFilesCapability
   | LogCapability
   | NarratorCapability
-  | EsbuildCapability
+  | BundleCapability
   | RepositoryModulesCapability
   | RunStorageCapability
   | SiteCapability

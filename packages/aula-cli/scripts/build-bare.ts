@@ -6,7 +6,7 @@
 // - `dist/src/typescript.js`: the TypeScript compiler, which only the check of the types loads;
 // - `dist/src/types/`: what that check reads: the options (`tsconfig.json`), the declarations of the language
 //   (`lib/`) and those of the packages that aula gives to the videos (`node_modules/`);
-// - `dist/src/*.wasm`: esbuild and the Phonon runtime; `dist/src/generated/`: the engine and the G2P data;
+// - `dist/src/*.wasm`: the Phonon runtime; `dist/src/generated/`: the engine and the G2P data;
 // - `dist/web/site/`: the player, for the site;
 // - `package.json`: the version.
 //
@@ -23,7 +23,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from
 import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import * as esbuild from "esbuild-wasm";
+import { build, type InputOptions, type Plugin } from "rolldown";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 /** The module in place of each module of Node that the bundle needs. */
@@ -42,73 +42,68 @@ export const provided = { "@beff/aula": aula, "@beff/aula-method": method };
 export const run = (args, host) => entry.run(args, host, provided);
 `;
 
-/** Writes the module of the commands to `outfile`. Gives the files that it inlines, from the folder of
- * this package. */
-export async function bundleBare(outfile: string): Promise<string[]> {
-  const { metafile } = await esbuild.build({
-    absWorkingDir: PACKAGE,
-    stdin: { contents: ENTRY, resolveDir: PACKAGE, loader: "ts" },
-    outfile,
-    bundle: true,
-    format: "esm",
+/** Writes the module with the source `entry` to `outfile`, with all that it imports in one file. Gives the
+ * absolute paths of the files that it inlines. */
+async function writeModule(
+  outfile: string,
+  entry: string,
+  plugin: Plugin,
+  minify: boolean,
+  options: InputOptions,
+): Promise<string[]> {
+  const input = join(PACKAGE, "entry.ts");
+  const { output } = await build({
+    ...options,
+    input,
     platform: "neutral",
-    mainFields: ["module", "main"],
-    target: "es2024",
-    inject: [join(PACKAGE, "src/bare/globals.ts")],
-    metafile: true,
-    logLevel: "warning",
+    transform: { target: "es2024" },
     plugins: [
-      {
-        name: "no-node",
-        setup(build) {
-          build.onResolve({ filter: /^node:/ }, ({ path }) => {
-            const instead = NODE[path];
-            if (instead != null) return { path: instead };
-            return { path, external: true, sideEffects: false };
-          });
-          // The Phonon runtime writes a line about its model with `console.log`: it goes to stderr.
-          build.onLoad({ filter: /phonon_tts\.js$/ }, ({ path }) => ({
-            contents: `const console = Object.create(globalThis.console, { log: { value: globalThis.console.error } });\n${readFileSync(path, "utf8")}`,
-          }));
-        },
-      },
+      { name: "entry", resolveId: (id) => (id === input ? id : null), load: (id) => (id === input ? entry : null) },
+      plugin,
     ],
+    output: { file: outfile, format: "esm", minify, codeSplitting: false },
   });
-  const kept = Object.values(metafile.outputs).flatMap((output) => output.imports.map((one) => one.path));
+  const [{ imports, dynamicImports, moduleIds }] = output;
+  const kept = [...imports, ...dynamicImports];
   if (kept.length > 0) throw new Error(`the commands with no Node import ${kept.join(", ")}`);
-  return Object.keys(metafile.inputs);
+  return moduleIds;
 }
 
-/** Writes the module of the TypeScript compiler to `outfile`: its default export is the compiler. Gives the
- * files that it inlines, from the folder of this package. */
-export async function bundleTypeScript(outfile: string): Promise<string[]> {
-  const { metafile } = await esbuild.build({
-    absWorkingDir: PACKAGE,
-    stdin: { contents: `export { default } from "typescript";`, resolveDir: PACKAGE },
+/** Writes the module of the commands to `outfile`. Gives the files that it inlines. */
+export const bundleBare = (outfile: string): Promise<string[]> =>
+  writeModule(
     outfile,
-    bundle: true,
-    format: "esm",
-    platform: "neutral",
-    mainFields: ["main"],
-    target: "es2024",
-    minify: true,
-    metafile: true,
-    logLevel: "warning",
-    plugins: [
-      {
-        name: "no-node",
-        setup(build) {
-          // The compiler loads these only when it finds Node, for the parts that aula does not use.
-          build.onResolve({ filter: /^[^./]/ }, ({ path, kind }) =>
-            kind === "require-call" ? { path, namespace: "none" } : undefined,
-          );
-          build.onLoad({ filter: /.*/, namespace: "none" }, () => ({ contents: "" }));
-        },
-      },
-    ],
-  });
-  return Object.keys(metafile.inputs);
-}
+    ENTRY,
+    {
+      name: "no-node",
+      resolveId: (source) =>
+        source.startsWith("node:") ? (NODE[source] ?? { id: source, external: true, moduleSideEffects: false }) : null,
+      // The Phonon runtime writes a line about its model with `console.log`: it goes to stderr.
+      transform: (code, id) =>
+        id.endsWith("/phonon_tts.js")
+          ? `const console = Object.create(globalThis.console, { log: { value: globalThis.console.error } });\n${code}`
+          : null,
+    },
+    false,
+    { resolve: { mainFields: ["module", "main"] } },
+  );
+
+/** Writes the module of the TypeScript compiler to `outfile`: its default export is the compiler. Gives the
+ * files that it inlines. */
+export const bundleTypeScript = (outfile: string): Promise<string[]> =>
+  writeModule(
+    outfile,
+    `export { default } from "typescript";`,
+    {
+      name: "no-node",
+      // The compiler loads these only when it finds Node, for the parts that aula does not use.
+      resolveId: (source, _importer, { kind }) =>
+        kind === "require-call" && /^[^./]/.test(source) ? `\0none:${source}` : null,
+      load: (id) => (id.startsWith("\0none:") ? "module.exports = {};" : null),
+    },
+    true,
+    { resolve: { mainFields: ["main"] } },
+  );
 
 /** Writes the folder that the check of the types reads into `out`. */
 function writeTypes(out: string): void {
@@ -146,7 +141,6 @@ async function writeBare(out: string): Promise<void> {
   writeTypes(join(src, "types"));
   const copy = (from: string, to: string): void => cpSync(from, join(out, to), { recursive: true });
   mkdirSync(join(src, "generated"), { recursive: true });
-  copy(fileURLToPath(import.meta.resolve("esbuild-wasm/esbuild.wasm")), "dist/src/esbuild.wasm");
   const phonon = "phonon_tts_simd_bg.wasm";
   copy(fileURLToPath(import.meta.resolve(`phonon-tts/wasm/${phonon}`)), `dist/src/${phonon}`);
   for (const name of readdirSync(ENGINE)) {
@@ -164,5 +158,4 @@ if (import.meta.main) {
   const out = join(PACKAGE, "../../crates/aula-cli/dist");
   rmSync(out, { recursive: true, force: true });
   await writeBare(out);
-  await esbuild.stop();
 }

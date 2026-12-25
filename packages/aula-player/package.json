@@ -51,6 +51,6 @@
     "aula-ui": "workspace:*",
     "aula-video": "workspace:*",
     "aula-voice": "workspace:*",
-    "esbuild-wasm": "^0.28.2"
+    "rolldown": "~1.3.2"
   }
 }

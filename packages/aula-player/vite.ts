@@ -111,7 +111,7 @@ const screenStyle = (name: "card" | "skeleton", children: string): HtmlTagDescri
 function splash(): Plugin {
   return {
     name: "aula-splash",
-    transformIndexHtml: (_, context) => {
+    transformIndexHtml: async (_, context) => {
       const lite = context.filename.endsWith("/lite.html");
       return [
         {
@@ -128,13 +128,13 @@ function splash(): Plugin {
               {
                 tag: "script",
                 attrs: { "data-aula-host": "static" },
-                children: versionScript(),
+                children: await versionScript(),
                 injectTo: "head-prepend" as const,
               },
               {
                 tag: "script",
                 attrs: { "data-aula-voice": true },
-                children: voiceScript(
+                children: await voiceScript(
                   ISOLATION,
                   byLanguage((strings) => strings.app.isolationError),
                 ),

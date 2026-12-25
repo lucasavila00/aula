@@ -7,7 +7,7 @@
 // again, it calls `failed` instead of `download`: there is no voice fallback (#1315), so the app
 // shows its error screen and plays nothing.
 //
-// esbuild bundles this module into that inline script: it imports only a leaf module, so the script
+// The build bundles this module into that inline script: it imports only a leaf module, so the script
 // stays small.
 
 import { settled } from "aula-engine/errors";

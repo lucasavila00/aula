@@ -35,7 +35,7 @@ import {
   type VideoTimes,
 } from "aula-engine/contract";
 import { chapterMixer, type LoadedBed, loadMusicBed, musicStems, pickBed } from "aula-music";
-import { type EsbuildCapability, type LocalVideo, paragraphsOf, slideTextFrame } from "aula-project";
+import { type BundleCapability, type LocalVideo, paragraphsOf, slideTextFrame } from "aula-project";
 import type { SiteCapability } from "aula-project/program";
 import { cueSentences, narratedChapter, type Narrator } from "aula-voice";
 import type { FsCapability } from "aula-voice/program";
@@ -231,7 +231,7 @@ const drawThumbnail: ThumbnailOf = async (project) => {
 export async function mix(
   capabilities: Capabilities<
     | AssetsCapability
-    | EsbuildCapability
+    | BundleCapability
     | FsCapability
     | LogCapability
     | RepositoryModulesCapability

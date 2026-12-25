@@ -34,7 +34,6 @@ import { expect, test } from "vitest";
 
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/program";
-import type { EsbuildCapability } from "../src/bundler.ts";
 import { loadFixture } from "./bundled-repository.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -43,11 +42,8 @@ const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
-const capabilities = Capabilities.create<
-  AssetsCapability | EsbuildCapability | FsCapability | RunStorageCapability | TexCapability
->({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
-  esbuild: () => import("esbuild-wasm"),
   fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });
 

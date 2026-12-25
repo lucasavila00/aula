@@ -7,7 +7,7 @@
 import { fileURLToPath } from "node:url";
 
 import type { FrameLocator, Page, Request } from "@playwright/test";
-import * as esbuild from "esbuild-wasm";
+import { build } from "rolldown";
 
 const HOST = "https://claude.test";
 const SANDBOX = "https://sandbox.test";
@@ -122,14 +122,14 @@ let script: Promise<string> | null | undefined = null;
 
 /** The script of the page of the host, with the package in it. */
 async function hostScript(): Promise<string> {
-  const { outputFiles } = await esbuild.build({
-    entryPoints: [fileURLToPath(new URL("chat-host/page.ts", import.meta.url))],
-    bundle: true,
-    format: "esm",
-    target: "es2024",
+  const { output } = await build({
+    input: fileURLToPath(new URL("chat-host/page.ts", import.meta.url)),
+    platform: "browser",
+    transform: { target: "es2024" },
     write: false,
+    output: { format: "esm", codeSplitting: false },
   });
-  return outputFiles[0]?.text ?? "";
+  return output[0].code;
 }
 
 /** Shows a view in the chat on `page`. Gives the view, the log of the host, and what the chat does later. */

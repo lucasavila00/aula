@@ -198,7 +198,7 @@ pub struct SiteSource {
 }
 
 /// A file of the code of the repository's bundle.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, TS)]
 pub struct CodeOutput {
     /// Its path in the bundle.
     pub path: String,

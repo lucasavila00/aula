@@ -1,6 +1,6 @@
 # aula-project
 
-The projects of aula: repositories, playlists, the bundler (esbuild, on a tree of files), the load of a video, the worker pool, and the build loop with its schedule.
+The projects of aula: repositories, playlists, the bundle of a repository, the load of a video, the worker pool, and the build loop with its schedule.
 
 The `aula` command and the web app must agree on what a video is, so both load it from the same bundle with this package. `./program` has the parts that only the command uses: the files of the disk and the load of a video from them.
 

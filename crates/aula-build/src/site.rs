@@ -5,13 +5,12 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use aula_diagnostic::Diagnostic;
-use aula_site::{aula_json, catalog, out, repository};
+use aula_site::{aula_json, bundle, catalog, out, repository};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::Files;
-use crate::host::{Args, Failure, Return, Scope, from_json, look, read};
+use crate::host::{Args, Either, Failure, Return, Scope, from_json, look, read};
 use crate::run::{State, string};
 use crate::web::{IN_HEAP, method, throw_type};
 
@@ -23,29 +22,13 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, site, "runVoice", run_voice);
     method(scope, site, "notOnCloud", not_on_cloud);
     method(scope, site, "unspoken", unspoken);
+    method(scope, site, "outsideImports", outside_imports);
     method(scope, site, "linkBundle", link_bundle);
     method(scope, site, "siteFiles", site_files);
     method(scope, site, "siteOut", site_out);
     method(scope, site, "earlierFiles", earlier_files);
     method(scope, site, "siteLine", site_line);
     site
-}
-
-/// The `Either` of `aula-engine`.
-#[derive(Serialize)]
-#[serde(tag = "_tag")]
-enum Either<T> {
-    Left { left: Diagnostic },
-    Right { right: T },
-}
-
-impl<T> From<Result<T, Diagnostic>> for Either<T> {
-    fn from(result: Result<T, Diagnostic>) -> Self {
-        match result {
-            Ok(right) => Self::Right { right },
-            Err(left) => Self::Left { left },
-        }
-    }
 }
 
 /// The first `count` arguments of the function `name`, as a tuple. `None`: V8 has the exception.
@@ -117,6 +100,17 @@ fn unspoken(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let input = arguments::<Input>(scope, &args, 2, "site.unspoken");
     let Some((voices, language)) = input else { return };
     answer(scope, given, &catalog::unspoken(&voices, language));
+}
+
+/// `outsideImports(folder, module, specifiers)`: for each import of the module, the error of a path that leaves
+/// the folder of `aula.json`, or null.
+fn outside_imports(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+    type Input = (String, String, Vec<String>);
+    let input = arguments::<Input>(scope, &args, 3, "site.outsideImports");
+    let Some((folder, module, specifiers)) = input else { return };
+    let problems: Vec<_> =
+        specifiers.iter().map(|one| bundle::outside_import(&folder, &module, one)).collect();
+    answer(scope, given, &problems);
 }
 
 /// `linkBundle(code, player)`: the linked code.

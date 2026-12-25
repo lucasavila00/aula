@@ -18,7 +18,7 @@ import {
   type TexCapability,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
-import type { EsbuildCapability } from "aula-project";
+import type { BundleCapability } from "aula-project";
 import {
   type FetchLatest,
   getDeclaredRepositoryMemoized,
@@ -61,7 +61,7 @@ type CommandCapability =
   | HttpCapability
   | LogCapability
   | NarratorCapability
-  | EsbuildCapability
+  | BundleCapability
   | RepositoryModulesCapability
   | RunStorageCapability
   | SiteCapability;
