@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\", step, site, error, warnings, created_at, queued_at,\n                 ended_at FROM builds WHERE project = ?1\n               OR (?1 IS NULL AND project IN (SELECT id FROM projects WHERE archived_at IS NULL))\n             ORDER BY created_at DESC, id DESC LIMIT 50",
+  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\", step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!: String\",\n                 platform, created_at, queued_at, started_at, ended_at FROM builds WHERE id = ?",
   "describe": {
     "columns": [
       {
@@ -114,8 +114,30 @@
         }
       },
       {
-        "name": "created_at",
+        "name": "person!: String",
         "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "name": "platform",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "platform"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 12,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -126,7 +148,7 @@
       },
       {
         "name": "queued_at",
-        "ordinal": 11,
+        "ordinal": 13,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -136,8 +158,19 @@
         }
       },
       {
+        "name": "started_at",
+        "ordinal": 14,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "started_at"
+          }
+        }
+      },
+      {
         "name": "ended_at",
-        "ordinal": 12,
+        "ordinal": 15,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -161,10 +194,13 @@
       true,
       true,
       false,
+      true,
       false,
+      false,
+      true,
       true,
       true
     ]
   },
-  "hash": "0a80188ea86414ae88b1870afa51bd45bb0774c70d9730dea051f85fdff43b50"
+  "hash": "ecc8b04a1cfcd48441245eface5a1dd8c4dbcdcd2d5200bf0288c27aea94363d"
 }

@@ -78,8 +78,19 @@ import type {
   ListedProjectProps,
   VideosProps,
 } from "./generated/contract.ts";
-import { actorOf, codeUrl, dayName, dayTime, hour, plural, shortTime, videoChangesLine } from "./page-texts.ts";
+import {
+  actorOf,
+  codeUrl,
+  dayName,
+  dayTime,
+  hour,
+  isActive,
+  plural,
+  shortTime,
+  videoChangesLine,
+} from "./page-texts.ts";
 import { BuildSteps } from "./build-steps.tsx";
+import { BuildsList } from "./builds-table.tsx";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar } from "./top-bar.tsx";
 import {
@@ -163,10 +174,6 @@ function OpenVideo({
     </LinkButton>
   );
 }
-
-/** Whether a build is not ended. */
-const isActive = ({ state }: Pick<BuildRow, "state">): boolean =>
-  state === "accepted" || state === "queued" || state === "running";
 
 /** Whether a build ended and did not pass. */
 const isBroken = (build: Pick<BuildRow, "state">): boolean => !isActive(build) && build.state !== "passed";
@@ -1683,89 +1690,6 @@ export function Commit({
   );
 }
 
-/** The plain table of builds, newest first: state, project (not on a page of one project), branch (with
- * its version), commit and time. On a phone, the project and the commit are under the branch. A row opens the page
- * of its build. */
-function BuildsTable({
-  capabilities,
-  builds,
-  showProject,
-  empty,
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly builds: readonly BuildRow[];
-  readonly showProject: boolean;
-  readonly empty: { readonly title: string; readonly description: string };
-}) {
-  if (builds.length === 0) return <Empty title={empty.title} description={empty.description} />;
-  return (
-    <LayerCard>
-      <Table>
-        <Table.Header>
-          <Table.Row>
-            <Table.Head>State</Table.Head>
-            {showProject && <Table.Head className="upto640:hidden">Project</Table.Head>}
-            <Table.Head className="upto640:w-full">Branch</Table.Head>
-            <Table.Head className="upto640:hidden">Commit</Table.Head>
-            <Table.Head>Time</Table.Head>
-          </Table.Row>
-        </Table.Header>
-        <Table.Body>
-          {builds.map((build) => {
-            const link = {
-              to: "/projects/{address}/builds/{commit}/{n}",
-              params: { address: build.address, commit: build.commit, n: build.n },
-            } as const;
-            const commit = <CommitRef capabilities={capabilities} address={build.address} commit={build.commit} />;
-            return (
-              <Table.Row
-                key={build.id}
-                className="cursor-pointer hover:bg-kumo-tint"
-                onClick={() => navigate(capabilities, link)}
-              >
-                <Table.Cell>
-                  <BuildState capabilities={capabilities} address={build.address} build={build} link word="wide" />
-                </Table.Cell>
-                {showProject && <Table.Cell className="upto640:hidden">{build.projectName}</Table.Cell>}
-                <Table.Cell>
-                  {/* On a phone, a long name does not make the table wider than the screen. */}
-                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 upto640:w-0 upto640:min-w-full">
-                    <BranchRef capabilities={capabilities} address={build.address} branch={build.branch} />
-                    {build.version != null && (
-                      <Link
-                        variant="plain"
-                        className="whitespace-nowrap"
-                        render={
-                          <InertiaLink
-                            capabilities={capabilities}
-                            to="/projects/{address}/history/{version}"
-                            params={{ address: build.address, version: build.version }}
-                            onClick={(event) => event.stopPropagation()}
-                          />
-                        }
-                      >
-                        version {String(build.version)}
-                      </Link>
-                    )}
-                  </span>
-                  <span className="hidden text-kumo-subtle upto640:block upto640:w-0 upto640:min-w-full">
-                    {showProject && <span className="block wrap-anywhere">{build.projectName}</span>}
-                    {commit}
-                  </span>
-                </Table.Cell>
-                <Table.Cell className="upto640:hidden">{commit}</Table.Cell>
-                <Table.Cell>
-                  <span className="whitespace-nowrap">{build.time}</span>
-                </Table.Cell>
-              </Table.Row>
-            );
-          })}
-        </Table.Body>
-      </Table>
-    </LayerCard>
-  );
-}
-
 /** One action of the activity: the hour, who did what, and how many times in a row. The row opens what the
  * action names. */
 function ActivityItem({
@@ -1961,23 +1885,18 @@ export function People({
   );
 }
 
-/** The global page of the builds: every build, newest first. */
+/** The global page of the builds: each commit with its newest build, newest first. */
 export function Builds({
   capabilities,
   bar,
   head,
   builds,
-}: BuildsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: BuildsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="Builds" />
       <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="builds" />
-      <BuildsTable
-        capabilities={capabilities}
-        builds={builds}
-        showProject={true}
-        empty={{ title: "No build yet", description: "A push to a draft starts a build." }}
-      />
+      <BuildsList capabilities={capabilities} builds={builds} address={null} />
     </Shell>
   );
 }
@@ -1989,15 +1908,10 @@ export function ProjectBuilds({
   head,
   project,
   builds,
-}: ProjectBuildsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: ProjectBuildsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="builds">
-      <BuildsTable
-        capabilities={capabilities}
-        builds={builds}
-        showProject={false}
-        empty={{ title: "No build yet", description: "A push to a draft starts a build." }}
-      />
+      <BuildsList capabilities={capabilities} builds={builds} address={project.address} />
     </ProjectShell>
   );
 }

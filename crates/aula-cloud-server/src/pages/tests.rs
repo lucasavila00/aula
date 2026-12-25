@@ -191,8 +191,8 @@ impl Install {
         let project = self.id("finance").await;
         let id = BuildId::of(&project, commit, 1);
         sqlx::query(
-            r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, created_at, ended_at)
-               VALUES (?, ?, ?, ?, 1, 'passed', ?, ?, ?)"#,
+            r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at)
+               VALUES (?, ?, ?, ?, 1, 'passed', ?, 'ana', 'mcp', ?, ?)"#,
         )
         .bind(&id)
         .bind(&project)
@@ -500,12 +500,12 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!((&props["name"], &props["retryable"]), (&json!("More bonds"), &json!(true)));
     assert_eq!(props["info"], info);
     let (_, props) = install.page("/builds").await;
-    assert_eq!(props["builds"].as_array().unwrap().len(), 3);
+    assert_eq!((&props["builds"]["total"], &props["builds"]["size"]), (&json!(3), &json!(50)));
     let published = json!(["main", 1]);
-    let row = &props["builds"][1];
+    let row = &props["builds"]["items"][1];
     assert_eq!(json!([row["branch"], row["version"]]), published);
     let (_, props) = install.page("/projects/finance/builds").await;
-    let row = &props["builds"][1];
+    let row = &props["builds"]["items"][1];
     assert_eq!(json!([row["branch"], row["version"]]), published);
     let (_, props) = install.page(&format!("/projects/finance/builds/{second}/1")).await;
     assert_eq!(props["info"], info);
@@ -1976,13 +1976,15 @@ async fn each_page_has_a_title() {
             "Build of Two bonds · Finance course · aula-cloud",
         ),
         (&format!("/r/finance/@{commit}/bonds/"), "Bonds · Finance course · aula-cloud"),
-        ("/projects/finance/history/7", "Error 404 · aula-cloud"),
     ];
     for (path, title) in titles {
         let html = String::from_utf8(install.get(path).await.1).unwrap();
         let title = format!("<title data-inertia=\"\">{title}</title>");
         assert!(html.contains(&title), "{path}: {html}");
     }
+    // Only a visit gets the error page: another request gets text.
+    let (_, props) = install.page("/projects/finance/history/7").await;
+    assert_eq!(props["head"]["title"], "Error 404 · aula-cloud");
 
     // A build knows the subject of its commit, and all the builds of the commit.
     let (_, props) = install.page(&format!("/projects/finance/builds/{commit}/1")).await;

@@ -248,11 +248,11 @@ async fn copy_to_main(
         return Err(format!("the result of {} did not pass", id.key()).into());
     };
     let warnings = i64::try_from(result.warnings.len())?;
-    let main = main.as_str();
+    let (main, platform) = (main.as_str(), by.column());
     let mut change = server.database.begin().await?;
     let inserted = sqlx::query!(
-        r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, warnings, created_at, queued_at, ended_at)
-           SELECT ?1, ?2, 'main', ?3, 1, 'passed', ?4, ?5, now.at, now.at, now.at
+        r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, warnings, pushed_by, platform, created_at, ended_at)
+           SELECT ?1, ?2, 'main', ?3, 1, 'passed', ?4, ?5, ?6, ?7, now.at, now.at
            FROM (SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now') AS at) AS now
            WHERE TRUE ON CONFLICT DO NOTHING"#,
         id,
@@ -260,6 +260,8 @@ async fn copy_to_main(
         main,
         site,
         warnings,
+        by.person,
+        platform,
     )
     .execute(&mut *change)
     .await?;
@@ -301,11 +303,11 @@ async fn start(
     name: Option<&str>,
 ) -> Result<bool, Failure> {
     let id = order.id();
-    let commit = order.commit.as_str();
+    let (commit, platform) = (order.commit.as_str(), by.column());
     let mut change = server.database.begin().await?;
     let inserted = sqlx::query!(
-        r#"INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, created_at)
-           SELECT ?1, ?2, ?3, ?4, ?5, 'accepted', ?6, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        r#"INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at)
+           SELECT ?1, ?2, ?3, ?4, ?5, 'accepted', ?6, ?7, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
            WHERE ?5 = 1 + (SELECT COALESCE(MAX(n), 0) FROM builds
                WHERE project = ?2 AND "commit" = ?4)
              AND NOT EXISTS (SELECT 1 FROM builds WHERE project = ?2 AND "commit" = ?4
@@ -317,6 +319,7 @@ async fn start(
         commit,
         order.n,
         by.person,
+        platform,
     )
     .execute(&mut *change)
     .await?;
@@ -468,9 +471,13 @@ async fn slot(
     };
     let slot = slot?;
     log.line("the build has a place to run");
-    sqlx::query!("UPDATE builds SET state = 'running' WHERE id = ? AND state = 'queued'", id)
-        .execute(&server.database)
-        .await?;
+    sqlx::query!(
+        "UPDATE builds SET state = 'running', started_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = ? AND state = 'queued'",
+        id,
+    )
+    .execute(&server.database)
+    .await?;
     Ok(Ok(slot))
 }
 
