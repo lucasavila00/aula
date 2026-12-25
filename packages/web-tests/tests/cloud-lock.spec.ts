@@ -14,12 +14,13 @@ test("a second server on the same data does not start, and a new one starts afte
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-lock-"));
   // Nobody signs in: no issuer.
   const installed = await installImage(temp.path, "http://127.0.0.1:9", LOW_LIMITS, null);
-  await using _first = await installed.start();
-  await expect(installed.start()).rejects.toThrow("another server of aula-cloud uses the folder /data: stop it first");
-  expect(await health()).toBe(200);
-
-  installed.kill();
-  await expect(health()).rejects.toThrow("fetch failed");
-  await using _next = await installed.start();
+  {
+    await using _stopped = await installed.start();
+    await expect(installed.start()).rejects.toThrow("another server of aula-cloud uses the folder /data: stop it first");
+    expect(await health()).toBe(200);
+    installed.kill();
+    await expect(health()).rejects.toThrow("fetch failed");
+  }
+  await using _stopped = await installed.start();
   expect(await health()).toBe(200);
 });
