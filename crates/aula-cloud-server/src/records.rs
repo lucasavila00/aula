@@ -52,6 +52,8 @@ pub struct Build {
     /// 1 for the first build of the commit, then one more for each retry.
     pub n: i64,
     pub state: BuildState,
+    /// The place of a build that waits: 1 for the next one that starts. It counts the builds of all the projects.
+    pub place: Option<i64>,
     pub step: Option<String>,
     pub site: Option<String>,
     pub error: Option<String>,
@@ -112,16 +114,22 @@ impl From<StateColumn> for BuildState {
     }
 }
 
-/// The rows of `builds` of the end of a query.
+/// The rows of `builds` of the end of a query. The column `place` is the order of the queue: first in, first out. A
+/// build that is not in the queue yet has no `queued_at`, and comes after the others.
 macro_rules! builds {
-    ($end:literal, $($value:expr),+ $(,)?) => {
+    ($end:literal $(, $value:expr)* $(,)?) => {
         sqlx::query_as!(
             Build,
             r#"SELECT id AS "id: BuildId", project AS "project: ProjectId", branch, "commit", n,
-                 state AS "state: StateColumn", step, site, error, warnings,
+                 state AS "state: StateColumn",
+                 CASE WHEN state IN ('accepted', 'queued') THEN (
+                   SELECT COUNT(*) FROM builds AS other WHERE other.state IN ('accepted', 'queued')
+                     AND (other.queued_at IS NULL, COALESCE(other.queued_at, other.created_at), other.id)
+                       <= (builds.queued_at IS NULL, COALESCE(builds.queued_at, builds.created_at), builds.id)
+                 ) END AS "place: i64", step, site, error, warnings,
                  (SELECT email FROM people WHERE people.id = pushed_by) AS "person!: String",
                  platform, created_at, queued_at, started_at, ended_at FROM builds "# + $end,
-            $($value),+
+            $($value),*
         )
     };
 }
@@ -187,17 +195,30 @@ impl Server {
         .await
     }
 
+    /// The builds that are not ended, of all the projects: those that run, then those that wait, in their order.
+    pub async fn queue(&self) -> Result<Vec<Build>> {
+        builds!(
+            r#"WHERE state IN ('accepted', 'queued', 'running')
+               ORDER BY "place: i64", started_at, id"#
+        )
+        .fetch_all(&self.database)
+        .await
+    }
+
     /// The page at `cursor` of the commits that have a build, each with its newest build, or why there is none. The
-    /// newest build is first. It is of one project, or of all the projects that are not archived.
+    /// newest build is first. It is of one project, or of all the projects that are not archived. The list of all the
+    /// projects has only builds that ended: the others are in the queue.
     pub async fn builds(
         &self,
         project: Option<&ProjectId>,
         cursor: Option<&str>,
     ) -> Result<std::result::Result<Page<Build>, String>, Failure> {
-        // Each commit with a build has one build with the number 1.
         let total = sqlx::query_scalar!(
-            "SELECT COUNT(*) FROM builds WHERE n = 1 AND (project = ?1
-               OR (?1 IS NULL AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))",
+            r#"SELECT COUNT(*) FROM builds WHERE (project = ?1
+                 OR (?1 IS NULL AND state NOT IN ('accepted', 'queued', 'running')
+                   AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))
+                 AND n = (SELECT MAX(n) FROM builds AS other
+                   WHERE other.project = builds.project AND other."commit" = builds."commit")"#,
             project,
         )
         .fetch_one(&self.database)
@@ -214,7 +235,8 @@ impl Server {
         let (count, start) = (i64::try_from(asked.len())?, i64::try_from(asked.start)?);
         let items = builds!(
             r#"WHERE (project = ?1
-                 OR (?1 IS NULL AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))
+                 OR (?1 IS NULL AND state NOT IN ('accepted', 'queued', 'running')
+                   AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))
                  AND n = (SELECT MAX(n) FROM builds AS other
                    WHERE other.project = builds.project AND other."commit" = builds."commit")
                ORDER BY created_at DESC, id DESC LIMIT ?2 OFFSET ?3"#,

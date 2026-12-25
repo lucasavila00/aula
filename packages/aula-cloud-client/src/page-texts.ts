@@ -50,6 +50,12 @@ export const isActive = ({ state }: Pick<BuildRow, "state">): boolean =>
 export const plural = (count: number, one: string, many: string): string =>
   `${String(count)} ${count === 1 ? one : many}`;
 
+const ORDINALS = new Intl.PluralRules("en", { type: "ordinal" });
+const ENDINGS: Readonly<Partial<Record<Intl.LDMLPluralRule, string>>> = { one: "st", two: "nd", few: "rd" };
+
+/** A place as `1st`, `2nd`, `3rd`, `4th`. */
+export const ordinal = (place: number): string => `${String(place)}${ENDINGS[ORDINALS.select(place)] ?? "th"}`;
+
 /** What a project says under its name: "2 playlists · 4 videos", or "1 video" for a project of one
  * video, which has no playlist. */
 export const countLine = (playlists: number | null | undefined, videos: number): string =>

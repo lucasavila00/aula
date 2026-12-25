@@ -272,6 +272,7 @@ test("a reload in the background that fails changes nothing on the page, and the
     commit: branchChanges.commit,
     n: 1,
     state: "running",
+    place: null,
     warningCount: 0,
     errors: null,
   };
@@ -369,6 +370,7 @@ test("a request for the log of a build fails: the page stays, and the next one g
       commit,
       n: 1,
       state: "running",
+      place: null,
       step: "aula build",
       error: null,
       createdAt: "2026-12-22T16:59:00.000Z",

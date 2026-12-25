@@ -445,8 +445,8 @@ async fn slot(
         tokio::select! {
             biased;
             slot = &mut turn => break slot,
-            before = before(server, &id) => {
-                let before = before?;
+            build = server.build(&id) => {
+                let before = build?.and_then(|build| build.place).map_or(0, |place| place - 1);
                 if said != Some(before) {
                     let running = server.settings.limits.builds_at_once;
                     log.line(&format!(
@@ -477,16 +477,6 @@ async fn slot(
     .execute(&server.database)
     .await?;
     Ok(Ok(slot))
-}
-
-/// How many builds in the queue are before the build `id`.
-async fn before(server: &Server, id: &BuildId) -> Result<i64, Failure> {
-    let before = sqlx::query_scalar!(
-        r#"SELECT COUNT(*) AS "before: i64" FROM builds, (SELECT queued_at AS mine FROM builds WHERE id = ?)
-           WHERE state = 'queued' AND queued_at < mine"#,
-        id,
-    );
-    Ok(before.fetch_one(&server.database).await?)
 }
 
 /// Makes the site and the audio of a running build. The row shows each step.

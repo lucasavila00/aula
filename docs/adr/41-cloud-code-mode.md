@@ -25,7 +25,7 @@ Code mode is off by default, and it usually stays off. A person turns it on in t
 | Changes of a draft or a version | The videos and chapters that changed, with their words | The code diff and the base commit |
 | Comments | The text, who wrote it and the day. **Ask agent** copies a text for the agent, with the id in it | The start of the id, for example `#3f2a91c4`, and the commit that an agent closed a comment on a draft with |
 | Commits | Nothing: no list, no count, no hash, and no link to a commit page | The commits of a draft or a version, and the page of each commit |
-| State of a build | Whether it runs, passed or failed | The build number and the commit that it built |
+| State of a build | Whether it runs, passed or failed | The build number, the commit that it built and its place in the queue |
 | Page of a build | The state, the failed step, the error text, the warnings, the videos and **Retry** | The commit, the branch, the other attempts, the build id and each step with its time |
 
 ## Rules

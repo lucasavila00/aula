@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COUNT(*) FROM builds WHERE (project = ?1\n                 OR (?1 IS NULL AND state NOT IN ('accepted', 'queued', 'running')\n                   AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))\n                 AND n = (SELECT MAX(n) FROM builds AS other\n                   WHERE other.project = builds.project AND other.\"commit\" = builds.\"commit\")",
+  "describe": {
+    "columns": [
+      {
+        "name": "COUNT(*)",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c1559dc5a9170df80f24aebbba69d4a30ac9f9792da57860b85fdb287ddd0530"
+}

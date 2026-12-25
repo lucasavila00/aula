@@ -82,6 +82,7 @@ const checkOf = (state: Check["state"], errors: string | null | undefined): Chec
   commit: DEMO_FEATURE,
   n: 1,
   state,
+  place: state === "accepted" || state === "queued" ? 1 : null,
   warningCount: 0,
   errors,
 });
@@ -592,6 +593,7 @@ const buildRow = (
   commit,
   n,
   state,
+  place: state === "accepted" || state === "queued" ? 1 : null,
   step,
   site: null,
   error,

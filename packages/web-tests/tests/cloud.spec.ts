@@ -1062,10 +1062,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     commits[name] = amended;
   });
 
-  await step("the builds list shows a build while it is building, and then its state", async () => {
+  await step("the queue shows a build while it is building", async () => {
     await expect
       .poll(() => writerHtml(session, "/builds"), { timeout: 180_000, intervals: [1000] })
-      .toMatch(/"state":"(?:accepted|queued|running)"/);
+      .toMatch(/"queue":\{"places":16,"inUse":\d+,"builds":\[\{"kind":"shown"/);
   });
   await step("each push is built: list gives its step while it runs, then its links or its errors", async () => {
     const names = [
@@ -2377,6 +2377,26 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     await expect(linkOf(publishedRow, "main")).toHaveAttribute("href", "/projects/finance");
     await expect(linkOf(publishedRow, "version 1")).toHaveAttribute("href", "/projects/finance/history/1");
+
+    // A build that waits is in the queue. When it ends, it goes to the list below, with no click.
+    await expect(page.getByRole("region", { name: "Queue" })).toHaveCount(0);
+    const failedBuild = `WHERE id = '${financeId}@${broken}/1'`;
+    await local.run(`UPDATE builds SET state = 'queued' ${failedBuild}`);
+    await page.reload();
+    const queue = page.getByRole("region", { name: "Queue" });
+    await expect(queue).toContainText("0 of 16 places in use");
+    const waits = queue.getByRole("row").filter({ hasText: broken.slice(0, 7) });
+    await expect(waits).toContainText("Queued, 1st");
+    await expect(page.getByRole("region", { name: "Builds" }).getByText(broken.slice(0, 7))).toHaveCount(0);
+    await linkOf(waits, "Queued, 1st").click();
+    await page.waitForURL(`${APP}/projects/finance/builds/${broken}/1`);
+    await expect(page.getByRole("status")).toContainText("It is the next one that starts.");
+    await page.getByRole("link", { name: "See the queue", exact: true }).click();
+    await page.waitForURL(`${APP}/builds`);
+    await expect(waits).toHaveCount(1);
+    await local.run(`UPDATE builds SET state = 'failed' ${failedBuild}`);
+    await expect(queue).toHaveCount(0);
+    await expect(failedRow).toContainText("Failed");
 
     // The parts go from the list of builds to the commit, to its build and to its draft.
     await linkOf(failedRow, broken.slice(0, 7)).click();

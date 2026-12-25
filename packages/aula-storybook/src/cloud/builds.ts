@@ -20,6 +20,7 @@ import type {
   LogLine,
   PageHead,
   ProjectBuildsProps,
+  QueuedBuild,
   TabVideos,
   VersionProps,
   VideoChange,
@@ -533,8 +534,8 @@ const stepOf = (run: Run): string | null | undefined => {
 
 /** How long a build ran, or runs until now. */
 const millisecondsOf = (run: Run): number | null | undefined => {
-  if (run.state === "accepted" || run.state === "queued" || run.state === "refused") return null;
-  return run.state === "running" ? window.Date.parse(NOW) - window.Date.parse(run.at) : run.recorded?.ms;
+  if (run.state === "refused") return null;
+  return isActive(run) ? window.Date.parse(NOW) - window.Date.parse(run.at) : run.recorded?.ms;
 };
 
 const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): BuildRow => ({
@@ -545,6 +546,8 @@ const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): Bui
   commit: commit.hash,
   n,
   state: run.state,
+  // The other builds that are not ended run.
+  place: run.state === "accepted" || run.state === "queued" ? 1 : null,
   step: stepOf(run),
   site: null,
   error: run.recorded?.errors?.split("\n")[0],
@@ -613,6 +616,20 @@ const OTHER_ROWS = [
     "Show how to make an account safe",
   ),
 ];
+/** The queue with `builds`, on `places` places. */
+const queueOf = (places: number, builds: readonly QueuedBuild[]): BuildsProps["queue"] => ({
+  places,
+  inUse: builds.filter((one) => (one.kind === "shown" ? one.build : one).state === "running").length,
+  builds: [...builds],
+});
+/** The rows of the queue: those that run, then those that wait. */
+const activeOf = (rows: readonly ListedBuild[]): readonly QueuedBuild[] =>
+  rows
+    .filter(isActive)
+    .toSorted((a, b) => (a.place ?? 0) - (b.place ?? 0) || (a.createdAt < b.createdAt ? -1 : 1))
+    .map((build) => ({ kind: "shown", build }));
+const endedOf = (rows: readonly ListedBuild[]): readonly ListedBuild[] => rows.filter((row) => !isActive(row));
+
 /** The first page of a list, with `size` builds on a page. */
 const pageOf = (rows: readonly ListedBuild[], size: number): BuildsProps["builds"] => ({
   items: rows.slice(0, size),
@@ -716,7 +733,15 @@ const checkOf = ({ hash, runs }: StoryCommit): Check | null | undefined => {
   const run = runs[at];
   if (run == null) return null;
   const { state, recorded } = run;
-  return { commit: hash, n: at + 1, state, warningCount: recorded?.warnings.length ?? 0, errors: recorded?.errors };
+  const place = state === "accepted" || state === "queued" ? 1 : null;
+  return {
+    commit: hash,
+    n: at + 1,
+    state,
+    place,
+    warningCount: recorded?.warnings.length ?? 0,
+    errors: recorded?.errors,
+  };
 };
 const baseOf = (draft: StoryDraft): BranchProps["base"] =>
   draft === firstVideos ? { kind: "first" } : { kind: "version", number: 3, commit: VERSION_3 };
@@ -967,7 +992,7 @@ export const draftRunningPlain = plain(draftPage(inNarration));
 export const versionPassed: VersionProps = { ...version3, bar: { ...version3.bar, codeMode: true } };
 const versionWith = (state: Check["state"] | null | undefined, errors?: string | null | undefined): VersionProps => ({
   ...versionPassed,
-  check: state == null ? null : { commit: version3.version.commit, n: 1, state, warningCount: 0, errors },
+  check: state == null ? null : { commit: version3.version.commit, n: 1, state, place: null, warningCount: 0, errors },
   current: null,
   changes: null,
   info: null,
@@ -983,9 +1008,33 @@ const homeBar: Bar = { ...homePage.bar, codeMode: true };
 export const allBuilds: BuildsProps = {
   bar: homeBar,
   head: headOf("Builds"),
-  builds: pageOf(byTime([...ROWS, ...OTHER_ROWS]), 50),
+  queue: queueOf(2, activeOf(ROWS)),
+  builds: pageOf(endedOf(byTime([...ROWS, ...OTHER_ROWS])), 50),
 };
-export const allBuildsEmpty: BuildsProps = { ...allBuilds, builds: pageOf([], 50) };
+export const allBuildsNoQueue: BuildsProps = { ...allBuilds, queue: queueOf(2, []) };
+export const allBuildsEmpty: BuildsProps = { ...allBuildsNoQueue, builds: pageOf([], 50) };
+/** One build runs on one of the two places. */
+export const allBuildsOneRuns: BuildsProps = {
+  ...allBuilds,
+  queue: queueOf(2, activeOf(ROWS.filter(({ state }) => state === "running").slice(0, 1))),
+};
+/** Two builds run and eleven wait. The person cannot see the project of the second one that waits. */
+export const allBuildsLongQueue: BuildsProps = {
+  ...allBuilds,
+  queue: queueOf(2, [
+    ...activeOf(ROWS.filter(({ state }) => state === "running")),
+    ...endedOf(ROWS)
+      .slice(0, 11)
+      .map((row, at): QueuedBuild => {
+        const turn = at + 1;
+        const milliseconds = 20_000 - turn * 1500;
+        if (turn === 2) return { kind: "hidden", state: "queued", place: turn, milliseconds };
+        const waits = { state: "queued", place: turn, milliseconds, n: 1, version: null, warningCount: 0 } as const;
+        const createdAt = later("2026-12-22T16:59:40.000Z", turn * 1500);
+        return { kind: "shown", build: { ...row, ...waits, step: "In the queue", error: null, createdAt } };
+      }),
+  ]),
+};
 export const projectBuilds: ProjectBuildsProps = {
   bar: { ...project.bar, codeMode: true },
   head: headOf("Builds", PROJECT_NAME),
@@ -1027,18 +1076,17 @@ export const commitLongNames: CommitProps = {
     builds: commitRetried.commit.builds.map(longRow),
   },
 };
+const LONG_ROWS = ROWS.map((row) => ({ ...longRow(row), subject: LONG_DRAFT, person: LONG_AUTHOR }));
 export const allBuildsLongNames: BuildsProps = {
   ...allBuilds,
   bar: longBar(homeBar),
+  queue: queueOf(2, activeOf(LONG_ROWS)),
   // Its pages have 8 builds, for the controls of the pages.
-  builds: pageOf(
-    ROWS.map((row) => ({ ...longRow(row), subject: LONG_DRAFT, person: LONG_AUTHOR })),
-    8,
-  ),
+  builds: pageOf(endedOf(LONG_ROWS), 8),
 };
 export const projectBuildsLongNames: ProjectBuildsProps = {
   ...projectBuilds,
   bar: longBar(projectBuilds.bar),
   project: { ...projectBuilds.project, address: LONG_ADDRESS, name: LONG_ADDRESS },
-  builds: allBuildsLongNames.builds,
+  builds: pageOf(LONG_ROWS, 8),
 };

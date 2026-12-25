@@ -514,6 +514,8 @@ data! {
         pub commit: String,
         pub n: i64,
         pub state: BuildState,
+        /// As in `BuildRow`.
+        pub place: Option<i64>,
         /// The number of the warnings of the build.
         pub warning_count: i64,
         /// Null when the build runs or passed.
@@ -613,6 +615,8 @@ data! {
         pub commit: String,
         pub n: i64,
         pub state: BuildState,
+        /// The place in the queue of a build that waits: 1 for the next one that starts. Null: it does not wait.
+        pub place: Option<i64>,
         pub step: Option<String>,
         pub site: Option<String>,
         pub error: Option<String>,
@@ -621,7 +625,7 @@ data! {
         /// The email of the person who pushed, retried or published.
         pub person: String,
         pub platform: Platform,
-        /// How long it ran, or runs until now, in milliseconds. Null: it did not run.
+        /// How long it ran, or runs or waits until now, in milliseconds. Null: it ended and did not run.
         pub milliseconds: Option<i64>,
         pub created_at: String,
         pub queued_at: Option<String>,
@@ -636,6 +640,22 @@ data! {
         pub build: BuildRow,
         /// The first line of the message of the commit.
         pub subject: String,
+    }
+    /// The builds of all the projects that are not ended.
+    pub struct BuildQueue {
+        /// How many builds can run at the same time.
+        pub places: u32,
+        /// How many builds run.
+        pub in_use: usize,
+        /// Those that run, then those that wait, in the order in which they start.
+        pub builds: Vec<QueuedBuild>,
+    }
+    /// A build of the queue.
+    #[serde(tag = "kind")]
+    pub enum QueuedBuild {
+        Shown { build: ListedBuild },
+        /// The person cannot see the project of the build.
+        Hidden { state: BuildState, place: Option<i64>, milliseconds: Option<i64> },
     }
     /// One build: its row and its result.
     pub struct BuildDetail {
@@ -1289,6 +1309,8 @@ data! {
     pub struct BuildsProps {
         pub bar: TopBarData,
         pub head: PageHead,
+        pub queue: BuildQueue,
+        /// The builds that ended.
         pub builds: Page<ListedBuild>,
     }
     /// The page of the builds of one project.
