@@ -8,12 +8,12 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // The paths of the player that need the real build worker and audio, as a viewer sees them (#773):
 // the first play, a reload, an error and a slow network. The other paths (a click on a chapter, a
 // pause, a seek, the end) are rules of the player: player.test.ts and playback.test.ts check them,
-// and view.dom.test.ts checks the render of the indicator and the ring. The page is
+// and view.dom.test.ts checks the render of the indicator and the spinner. The page is
 // the site of the fixtures (`aula build` in fixtures), with the real build worker and a fake narrator
 // that the test controls (controlled-narrator.ts): it can hold each speech, as a slow narrator.
 //
 // At each step, the test checks what the viewer sees: the loading indicator on the player (a
-// status line that names what the player waits for, with "…"), the ring on the chapter that loads (`aria-busy` on its
+// status line that names what the player waits for, with "…"), the spinner on the chapter that loads (`aria-busy` on its
 // button), and the icon of the play button (#764, #771).
 //
 // The test knows that the sound started from the page (each sound that the page starts), and that
@@ -107,9 +107,9 @@ const noLoading = async (): Promise<void> => {
   await expect(rings()).toHaveCount(0, { timeout: 2_000 });
 };
 
-/** Does `act` with the narrator held: the indicator and the ring on chapter `chapter` show, and the
+/** Does `act` with the narrator held: the indicator and the spinner on chapter `chapter` show, and the
  * play button shows "pause". Then the narrator answers: when the sound starts, the indicator and
- * the ring are gone. */
+ * the spinner are gone. */
 const waitsThenPlays = async (chapter: number, act: () => Promise<void>): Promise<void> => {
   if (!gate) hold();
   const before = await sounds();
@@ -126,7 +126,7 @@ const waitsThenPlays = async (chapter: number, act: () => Promise<void>): Promis
 };
 
 /** A click on `VIDEO` with the narrator held after its title: the title card plays at once, and
- * 2 s before its end the player holds for chapter 1 (#1022), with the ring on chapter 1. Then the
+ * 2 s before its end the player holds for chapter 1 (#1022), with the spinner on chapter 1. Then the
  * narrator answers. */
 const firstPlay = async (): Promise<void> => {
   const before = await sounds();

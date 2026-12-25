@@ -13,6 +13,7 @@
 // videos than fit: then an arrow on its edge moves it. A phone has no arrow: the row moves
 // with the finger.
 
+import { LayerCard } from "@cloudflare/kumo";
 import { useMatches, useNavigate, useRouter } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { useRef, useState } from "react";
@@ -20,7 +21,6 @@ import { useRef, useState } from "react";
 import type { Listing, Series, Video } from "aula-engine";
 import { Playlist, Thumbnail, type PlaylistSeries, type PlaylistStrings } from "aula-ui/playlist";
 import { ListHead, PlaylistPage, type PlaylistPageVideo } from "aula-ui/playlist-page";
-import { SURFACE } from "aula-ui/surface";
 
 import { listedVideos, type Shown, shownAt } from "../library.ts";
 import { fill, plural, type UiStrings } from "../ui-catalog/index.ts";
@@ -191,7 +191,7 @@ function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listin
           shell.playback.choose(video.id);
         }}
       />
-      <div className={`overflow-hidden rounded-xl ${SURFACE}`}>
+      <LayerCard>
         <Playlist
           series={playlistSeries(listing.series, href)}
           strings={playlistStrings(shell.strings)}
@@ -205,7 +205,7 @@ function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listin
             <PaintedThumbnail shell={shell} video={video.id} className={className} />
           )}
         />
-      </div>
+      </LayerCard>
     </div>
   );
 }
