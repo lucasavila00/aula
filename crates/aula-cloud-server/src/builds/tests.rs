@@ -586,7 +586,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
 
 impl Install {
     /// The answer to the action at `path` of the web app, for the person `ana`: its status, and the link
-    /// to go to or the page.
+    /// to go to, the page, or the text of an unexpected error.
     async fn act(&self, path: &str, body: Value) -> (StatusCode, Value) {
         let app = &self.server.settings.app.url;
         let request = self.http.post(format!("{app}/actions/{path}"));
@@ -595,7 +595,10 @@ impl Install {
         let status = answer.status();
         match answer.headers().get(header::LOCATION) {
             Some(link) => (status, json!(link.to_str().unwrap())),
-            None => (status, answer.json().await.unwrap()),
+            None => {
+                let text = answer.text().await.unwrap();
+                (status, serde_json::from_str(&text).unwrap_or(json!(text)))
+            }
         }
     }
 
