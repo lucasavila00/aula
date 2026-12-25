@@ -231,7 +231,7 @@ test("a person signs in at an issuer with no sign-out page", async () => {
   };
 
   for (const [next, back] of [
-    ["/r/finance/demo/?a=1", "/r/finance/demo/?a=1"],
+    ["/v/3q2-7wAAECk0NTY3ODkxMg?a=1", "/v/3q2-7wAAECk0NTY3ODkxMg?a=1"],
     ["/tree?file=a;b", "/tree?file=a%3Bb"],
     ["//elsewhere.example/?a=1", "/"],
     ["/\\elsewhere.example/", "/"],

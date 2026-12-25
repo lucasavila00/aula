@@ -1,11 +1,11 @@
 // The cards of the video of the happy path in a chat, and of its draft in each state.
 import type { Card } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { ADDRESS, APP, BRANCH, DRAFT, HEAD, PROJECT_NAME, VIDEO, VIDEO_TITLE } from "./team.ts";
+import { ADDRESS, APP, BRANCH, DRAFT, HEAD, PROJECT_NAME, VIDEO, VIDEO_TITLE, videoLinkOf } from "./team.ts";
 
 const published = (video: string, title: string): Card => ({
   kind: "main",
-  link: `${APP}/r/${ADDRESS}/${video}/`,
-  page: `${APP}/r/${ADDRESS}/${video}/`,
+  link: `${APP}${videoLinkOf(ADDRESS, video)}`,
+  page: `${APP}${videoLinkOf(ADDRESS, video)}`,
   title,
   address: ADDRESS,
   projectName: PROJECT_NAME,
@@ -13,7 +13,7 @@ const published = (video: string, title: string): Card => ({
 export const card: Card = published(VIDEO, VIDEO_TITLE);
 export const otherCard: Card = published("compound-interest", "How Interest Compounds");
 
-const link = `${APP}/r/${ADDRESS}/@${HEAD}/${VIDEO}/`;
+const link = `${APP}/projects/${ADDRESS}/commit/${HEAD}/videos/${VIDEO}`;
 export const cardDraft: Card = {
   kind: "commit",
   link,

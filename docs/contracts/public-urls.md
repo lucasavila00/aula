@@ -14,6 +14,7 @@ People share the links of aula-cloud, and pages embed them. Each URL in this doc
 | `<site id>`      | The id of the site of a build (`docs/contracts/stored-data.md`).                                           | `k3j…`                                        |
 | `<path>`         | A path in a site, from its root.                                                                           | `first-week/`                                 |
 | `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters.                               | `0a7f…`                                       |
+| `<key>` of a video link | The key of a published video ([Video links](#video-links)).                                                 | `3q2-7wAAECk0NTY3ODkxMg`                      |
 | `<aula version>` | The version of the aula of a video.                                                                        | `0.46.0`                                      |
 | `<key>`          | The key of a CDN file (`docs/contracts/cdn.md`).                                                           | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<token>`        | A signed token that the MCP tool `watch` makes for one site. It works while the MCP client is signed in.   |                                               |
@@ -26,10 +27,10 @@ A project has one or more addresses. One is the main address: aula-cloud writes 
 | --- | --- |
 | Characters | 1 to 63 letters, digits, `-` and `_`. The first character is a letter or a digit. |
 | One project | An address opens one project forever, also when the project is archived. No other project can take it. |
-| A page or a video link with another address of the project | It redirects to the same page at the main address, with the rest of the path and the query. |
+| A page with another address of the project | It redirects to the same page at the main address, with the rest of the path and the query. |
 | Git and the MCP tools | They take each address, with no redirect. Their answers have the main address. |
 
-For example, the main address of a project changes from `finance` to `money`. Then `/r/finance/first-week/` redirects to `/r/money/first-week/`.
+For example, the main address of a project changes from `finance` to `money`. Then `/projects/finance/history` redirects to `/projects/money/history`. The link of a published video has no address, so it does not change.
 
 ## App pages
 
@@ -44,6 +45,7 @@ A person signs in to open these links. [Three of the pages](#with-no-sign-in) al
 | `P/drafts`, `P/drafts/<branch>`                                           | Drafts and one draft                                                      |
 | `P/changes/<video>/<branch>`                                              | Video changes in a draft                                                  |
 | `P/commits/<branch>`, `P/commit/<commit>`                                 | Branch history and one commit                                             |
+| `P/commit/<commit>/videos/<video>`                                        | A video of the latest passed build of a commit                            |
 | `P/history`, `P/history/<version>`, `P/history/<version>/changes/<video>` | Published versions, one version and its changes to a video                |
 | `P/settings`                                                              | The name, the address and the visibility of a project, and its archive. An archived project has no such page |
 | `P/tree`, `P/tree/<ref>/<path>`, `P/blob/<ref>/<path>`                    | Source tree, folder and file. Omit the folder path for the root of a ref. |
@@ -60,16 +62,31 @@ For example, `/projects/finance/drafts/maria/two-columns` opens a draft.
 
 ## Video links
 
-A shared video link opens the app. A link to an archived project returns `404` to a signed-in person who [cannot read it](../adr/25-cloud-visibility.md#who-reads-an-archived-project).
+A published video has one link, `<app>/v/<key>`. It is the same for each visibility of the project, and it opens the current published `main`.
 
-| URL                                       | What it opens                                                                              | Who can open it            |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------- |
-| `<app>/r/<address>/<video>/`              | The video on the current published `main`.                                                 | A person who is signed in. |
-| `<app>/r/<address>/@<commit>/<video>/`    | The video from the latest passed build of this commit.                                     | A person who is signed in. |
-| `<app>/v/<key>`                           | The video on the current published `main` of a public project.                             | Anyone.                    |
-| `<app>/embed/<key>`                     | The player of the same video, for a page of another site.                                  | Anyone.                    |
+| URL                 | What it opens                                                        |
+| ------------------- | -------------------------------------------------------------------- |
+| `<app>/v/<key>`     | The page of a published video                                        |
+| `<app>/embed/<key>` | The player of the same video, for a page of another site             |
 
-`<key>` is 22 characters of base64url: 128 random bits. Each video of a project has one key, and it never changes. A key opens nothing when the project is private or archived, or when the published version does not have the video. Then the answer is the `404` of an unknown key. [ADR 25](../adr/25-cloud-visibility.md#a-public-project) has the reasons.
+`<key>` is 22 characters of base64url: 128 random bits. Each video of a project has one key, and it never changes. [ADR 25](../adr/25-cloud-visibility.md#the-key) has the reasons.
+
+The video of a commit is a [page of the app](#app-pages): `P/commit/<commit>/videos/<video>`.
+
+### Who can open what
+
+A project is private, unlisted or listed ([ADR 25](../adr/25-cloud-visibility.md#a-public-project)). In this table, `P` stands for `/projects/<address>`.
+
+| Link | A person who is signed in | No sign-in, private | No sign-in, unlisted | No sign-in, listed |
+| --- | --- | --- | --- | --- |
+| `/v/<key>` | The page of the app: the player, the comments, and the project in the top bar | The sign-in | The title, the description and the player. Nothing of the project or of another video. | The same, with the playlist and the next video. A search engine can find it. |
+| `/embed/<key>` | The same as with no sign-in | `404` | The player | The player |
+| `P`, `P/playlists/<playlist>` | The page of the app | The sign-in | The sign-in | The published videos |
+| Each other page of a project | The page of the app | The sign-in | The sign-in | The sign-in |
+
+- With no sign-in, a link that does not exist gives the same sign-in as a private one. The answer does not say which it is.
+- For a signed-in person, a link that does not exist gives the `404` page. A link of an archived project gives it too, when the person [cannot read the project](../adr/25-cloud-visibility.md#who-reads-an-archived-project).
+- With no sign-in, a key opens nothing when the project is archived, or when the published version does not have the video. The answer is then the same as for a private project.
 
 ### The player in a page of another site
 
@@ -86,18 +103,18 @@ A shared video link opens the app. A link to an archived project returns `404` t
 | `Cache-Control` | `no-store` | A new version has another page. |
 | `X-Robots-Tag` | `noindex` | |
 
-The `*` of each `allow` is necessary: with no `*`, a permission is only for the origin of the URL, and the page has another one. A closed key gives the `404` of `/v/`.
+The `*` of each `allow` is necessary: with no `*`, a permission is only for the origin of the URL, and the page has another one. A key that opens nothing gives `404`: a sign-in does not work in a frame of another site.
 
 ### The place in a link: `?at=`
 
-A link from one page of the app to a video can have the place where the video starts. It is only for the navigation in the app, not for a person to share ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)).
+A link from one page of the app to a video, published or of a commit, can have the place where the video starts. It is only for the navigation in the app, not for a person to share ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)).
 
 | Query | Where the video starts, paused |
 | --- | --- |
 | `?at=<chapter>.<number>` | At this sentence |
 | `?at=<chapter>` | At the start of this chapter |
 
-`<chapter>` is the id of a chapter, and `<number>` is the number of a sentence in it. The first sentence is 1. For example, `/r/finance/first-week/?at=loans.2` starts at the second sentence of the chapter `loans`.
+`<chapter>` is the id of a chapter, and `<number>` is the number of a sentence in it. The first sentence is 1. For example, `/v/3q2-7wAAECk0NTY3ODkxMg?at=loans.2` starts at the second sentence of the chapter `loans`.
 
 - The page gives the place to the frame of the player and removes `at` from the address bar at once. A reload starts the video at its start.
 - A video that does not have the place starts at its start.

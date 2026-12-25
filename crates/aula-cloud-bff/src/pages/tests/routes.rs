@@ -324,7 +324,7 @@ async fn a_link_is_of_one_row() {
 async fn a_path_of_no_row_is_not_found_for_each_person() {
     let install = Install::new().await;
     install.create("finance").await;
-    let app = ["/none", "/projects", "/projects/finance/none", "/r/finance/bonds/"];
+    let app = ["/none", "/projects", "/projects/finance/none"];
     let more = ["/stills/finance", "/actions/none", "/v/", "/v/none/none", "/s/none", "//s/none/"];
     for path in app.into_iter().chain(more) {
         for person in ["none", "ana"] {
