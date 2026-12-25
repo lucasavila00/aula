@@ -964,29 +964,25 @@ data! {
         /// `null`: the build has no times for this voice.
         pub seconds: Option<f64>,
     }
-    /// An open comment on the page of a video.
-    pub struct VideoComment {
-        #[serde(flatten)]
-        pub comment: OpenComment,
-        /// The draft of the page fixes it.
-        pub fixed: bool,
-    }
-    /// A comment on the page of a draft.
+    /// A comment on the published video, on the page of a draft and on the page of a video of the draft.
     pub struct DraftComment {
         #[serde(flatten)]
         pub comment: Comment,
-        /// The draft fixes it: the publish closes it. If not, it stays open, and the draft removes its sentence.
+        /// The title of its video.
+        pub title: String,
+        /// The draft fixes it: the publish closes it. If not, it stays open.
         pub closes: bool,
-        /// Null until the build of the draft passes.
+        /// Null: the draft has no build that passed, or the sentence is of another version of the video.
         pub says: Option<DraftSays>,
     }
-    /// What a draft says in the place of the sentence of a comment. `link` plays the draft from there.
+    /// What a draft says in the place of the sentence of a comment. `chapter` and `number` are the place of the
+    /// sentence in the draft, and `link` plays the draft from there.
     #[serde(tag = "kind")]
     pub enum DraftSays {
         /// The same sentence.
-        Same { link: String },
+        Same { chapter: String, number: usize, link: String },
         /// This sentence.
-        Changed { text: String, link: String },
+        Changed { text: String, chapter: String, number: usize, link: String },
         /// Nothing.
         Gone,
     }
@@ -1181,8 +1177,8 @@ data! {
         /// Null until the build passes.
         pub changes: Option<Changes>,
         pub base: Base,
-        /// The comments that the publish of the draft closes, then the open ones whose sentence it removes. Each part
-        /// is in the order of the videos of the project.
+        /// The comments that the publish of the draft closes, then the open ones whose sentence it does not
+        /// have. Each part is in the order of the videos of the project.
         pub comments: Vec<DraftComment>,
         /// All the threads of the draft, the oldest first. An open one stops Publish.
         pub threads: Vec<Thread>,
@@ -1367,8 +1363,11 @@ data! {
         /// The sentences of the video, in order.
         pub sentences: Vec<VideoSentence>,
         /// The open comments of the video, in the order of the video. Those whose sentence is not in this
-        /// version are first.
-        pub comments: Vec<VideoComment>,
+        /// version are first. None on the page of a draft.
+        pub comments: Vec<OpenComment>,
+        /// On the page of a draft: the comments on the published video that the publish closes, then the other open
+        /// ones.
+        pub draft_comments: Vec<DraftComment>,
         /// The threads of the draft of the page, the oldest first. None without a draft.
         pub threads: Vec<Thread>,
     }

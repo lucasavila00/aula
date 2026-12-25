@@ -12,7 +12,7 @@ use aula_git_server::{CommitId, DraftState};
 use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
-use super::changes::{base_of, commit_of};
+use super::changes::base_of;
 use super::view::{
     Project, View, drafts_href, iso_time, links_of, missing, project_href, reading, relative_time,
     squashed_of,
@@ -138,7 +138,7 @@ pub async fn draft_page(
     let href = |video: &str| Some(video_href(address, branch, video));
     let base = base_of(&project, &versions, head)?;
     let changes = server.changes(&project, &base, commit, None, href).await?;
-    let comments = server.draft_comments(&project, branch, head, commit_of(&base)).await?;
+    let comments = server.draft_comments(&project, branch, head, &versions, None).await?;
     let author = reading(|| project.commit(head))?.map(|commit| commit.author);
     let squashed = reading(|| project.squashed(head, &versions))?;
     let version = versions.iter().find(|version| version.draft == branch);

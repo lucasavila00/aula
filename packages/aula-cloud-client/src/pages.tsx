@@ -2247,6 +2247,7 @@ export function Video({
   frame,
   playlist,
   comments,
+  draftComments,
   threads,
   share,
   ...video
@@ -2303,32 +2304,27 @@ export function Video({
           />
         </main>
       </div>
-      <div className={FOCUS}>
-        {draft != null && state != null && (
-          <div className="px-4 pt-3 medium:px-aula-6 wide:px-aula-3">
-            <DraftComments
-              capabilities={capabilities}
-              codeMode={bar.codeMode}
-              // Those on the published video are in the next list, at their sentences.
-              draft={{ address, branch: draft, state, threads, comments: [] }}
-              archived={bar.archived}
-              below="video"
-              wayBack={way.button}
-            />
-          </div>
+      <div className={`px-4 pt-3 pb-16 medium:px-aula-6 wide:px-aula-3 ${FOCUS}`}>
+        {draft == null || state == null ? (
+          <VideoComments
+            capabilities={capabilities}
+            codeMode={bar.codeMode}
+            address={address}
+            archived={bar.archived}
+            sentences={sentences}
+            comments={comments}
+            narrator={narrator}
+            way={way}
+          />
+        ) : (
+          <DraftComments
+            capabilities={capabilities}
+            codeMode={bar.codeMode}
+            draft={{ address, branch: draft, state, threads, comments: draftComments }}
+            archived={bar.archived}
+            video={{ sentences, narrator, way }}
+          />
         )}
-        <VideoComments
-          capabilities={capabilities}
-          codeMode={bar.codeMode}
-          address={address}
-          archived={bar.archived}
-          draft={draft == null ? null : { branch: draft, open: state === "open" }}
-          sentences={sentences}
-          comments={comments}
-          narrator={narrator}
-          way={way}
-          wayBack={draft == null ? way.button : null}
-        />
       </div>
       {bar.archived ? null : draft == null ? (
         <NewCommentDialog

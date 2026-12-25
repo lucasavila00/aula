@@ -97,6 +97,3 @@ export function videoRowLine(video: VideoChange, many: boolean): string {
 /** Who did something: the person on a page, or the agent of the person with a tool. */
 export const actorOf = ({ person, platform }: { readonly person: string; readonly platform: Platform }): string =>
   platform === "mcp" ? `${person}'s agent` : person;
-
-/** What a draft does to a comment that it fixes. Nobody publishes a draft of an archived project. */
-export const closesText = (archived: boolean): string => (archived ? "fixed by this draft" : "closes when you publish");

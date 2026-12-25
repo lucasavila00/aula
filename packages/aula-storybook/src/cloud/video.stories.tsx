@@ -71,7 +71,8 @@ export const WentToSentence = withComments(videoManyComments, {
     if (button != null) await userEvent.click(button);
   },
 });
-/** The comments on the video of a draft: the draft changes the sentence of the first one, and fixes the second one. */
+/** The comments below the video of a draft: those on the draft, then those on the published video. The draft closes
+ * the first one, changes the sentence of the second one, and keeps that of the third one. */
 export const CommentsOfDraft = withComments(videoOfDraft);
 /** The dialog that closes a comment with an answer. */
 export const CloseCommentOpen = withComments(video, {

@@ -1,6 +1,6 @@
 // The comments of a draft, in one list: what people wrote on the draft, and the comments on the published video that
-// the draft closes or whose sentence it removes. The page of the draft has it in a tab, and the page of a video of the
-// draft has it below the video. The server calls a comment on a draft, with its answers, a thread. The open comments
+// the draft closes or whose sentence it changes or removes. The page of the draft has it in a tab. The page of a video
+// of the draft has it below the video, with all the open comments on that published video. The server calls a comment on a draft, with its answers, a thread. The open comments
 // on a published video itself are in comments.tsx.
 import type { Capabilities } from "@beff/diy";
 import { Badge, Button, Empty, Text } from "@cloudflare/kumo";
@@ -10,10 +10,12 @@ import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { Watch } from "./changes.tsx";
-import type { BranchProps, DraftComment, Message, Thread, ThreadChange } from "./generated/contract.ts";
+import { placeOf } from "./clock.ts";
+import { useClosing, type useWayBack } from "./comments.tsx";
+import type { BranchProps, DraftComment, Message, Thread, ThreadChange, VideoProps } from "./generated/contract.ts";
 import { ITEM, LIST, MessageAction, MessageText } from "./message.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
-import { closesText, plural } from "./page-texts.ts";
+import { plural } from "./page-texts.ts";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { commentPrompt, threadPrompt } from "./prompts.ts";
 import { ONLY_THREADS, ReasonDialog } from "./reason-dialog.tsx";
@@ -30,10 +32,13 @@ export function DraftCommentsLine({
   readonly onComments: () => void;
 }) {
   const closes = comments.filter((one) => one.closes).length;
-  const lost = comments.length - closes;
+  const others = comments.length - closes;
+  const other = closes === 0 ? "" : "other ";
   const parts = [
-    ...(closes === 0 ? [] : [plural(closes, "comment closes when you publish.", "comments close when you publish.")]),
-    ...(lost === 0 ? [] : [`The draft removes the part of ${plural(lost, "comment", "comments")}.`]),
+    ...(closes === 0 ? [] : [`Publishing closes ${plural(closes, "comment", "comments")}.`]),
+    ...(others === 0
+      ? []
+      : [plural(others, `${other}comment is on a part that changes.`, `${other}comments are on parts that change.`)]),
   ];
   if (parts.length === 0) return null;
   return (
@@ -133,21 +138,36 @@ function Did({
 /** The box with a line at its left, below a comment: its answers, or the sentence that it is about. */
 const BELOW = "border-l-2 border-kumo-hairline pl-3";
 
+/** What the draft does to a comment on the published video, or to its sentence. */
+function doesTo({ closes, says }: DraftComment, { closed, archived }: { closed: boolean; archived: boolean }): string {
+  if (closed) return "closed by this version";
+  // Nobody publishes a draft of an archived project.
+  if (closes) return archived ? "fixed by this draft" : "closes when you publish";
+  if (says == null) return "an older version said this part";
+  if (says.kind === "same") return "the draft keeps this part";
+  return says.kind === "changed" ? "the draft changes this part" : "the draft removes this part";
+}
+
 /** What a comment on the published video is about: what the draft does to it, its sentence, and what the draft says
  * in the place of the sentence. */
 function OnPublished({
-  capabilities,
   does,
-  comment: { sentence, says },
+  comment: { title, sentence, says },
+  video,
+  play,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
   /** What the draft does to the comment. */
   readonly does: string;
   readonly comment: DraftComment;
+  readonly video: BelowVideo | null | undefined;
+  /** What plays the draft from the sentence. */
+  readonly play: ReactNode | null | undefined;
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <p className="m-0">On the published video · {does}</p>
+      <p className="m-0">
+        On the published video{video == null ? ` “${title}”` : ""} · {does}
+      </p>
       <div className={`flex flex-col items-start gap-1 ${BELOW}`}>
         {says?.kind === "changed" ? (
           <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1">
@@ -160,10 +180,17 @@ function OnPublished({
           <p className="m-0">“{sentence}”</p>
         )}
         {says?.kind === "gone" && <p className="m-0 text-kumo-default">The draft does not say this any more.</p>}
-        {says != null && says.kind !== "gone" && <Watch capabilities={capabilities} link={says.link} />}
+        {play}
       </div>
     </div>
   );
+}
+
+/** The video above the list. */
+interface BelowVideo extends Pick<VideoProps, "sentences"> {
+  /** The voice of the times. Null: the page does not know them. */
+  readonly narrator: string | null | undefined;
+  readonly way: ReturnType<typeof useWayBack>;
 }
 
 /** A comment of the list: its text and who wrote it, what is below it, and its actions. */
@@ -184,24 +211,22 @@ export function DraftComments({
   codeMode,
   draft: { address, branch, state, threads, comments },
   archived,
-  below,
-  wayBack,
+  video,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
   readonly draft: Pick<BranchProps, "address" | "branch" | "state" | "threads" | "comments">;
   /** The project is archived: nobody writes a comment. */
   readonly archived: boolean;
-  /** The list is below a video: its speech balloon writes a comment. */
-  readonly below?: "video" | null | undefined;
-  /** The button that goes back from the video to a comment (`useWayBack`). */
-  readonly wayBack?: ReactNode | null | undefined;
+  /** On the page of a video of the draft: the speech balloon of the video writes a comment. */
+  readonly video?: BelowVideo | null | undefined;
 }) {
   const [showClosed, setShowClosed] = useState(false);
   const [starting, setStarting] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const start = useRef<HTMLButtonElement>(null);
   const { ask, dialog } = useWriting(capabilities, { address, branch }, () => toggle.current ?? start.current);
+  const closing = useClosing(capabilities, address);
   const writable = state === "open" && !archived;
   const onDraft = threads.toReversed().map((thread): Row | null | undefined => {
     const [first, ...answers] = thread.messages;
@@ -247,32 +272,61 @@ export function DraftComments({
   });
   const onPublished = comments.map((comment): Row => {
     const closed = comment.closes && state === "published";
-    const does = !comment.closes
-      ? "the draft removes this part"
-      : closed
-        ? "closed by this version"
-        : closesText(archived);
+    const { says } = comment;
+    const at = says == null || says.kind === "gone" ? null : says;
+    const sentence = video?.sentences.find((one) => one.chapter === at?.chapter && one.number === at.number);
+    const play =
+      at == null ? null : video == null ? (
+        <Watch capabilities={capabilities} link={at.link} />
+      ) : sentence == null ? null : (
+        <button
+          type="button"
+          className={`cursor-pointer border-0 bg-transparent p-0 text-sm pointer-coarse:min-h-10 ${LINK}`}
+          onClick={(event) => video.way.go(event, sentence)}
+        >
+          Go to {placeOf(sentence, video.narrator)}
+        </button>
+      );
     return {
       id: comment.id,
       open: !closed,
       said: comment,
       mark: closed ? "Closed" : null,
-      below: <OnPublished capabilities={capabilities} does={does} comment={comment} />,
-      actions: writable && !comment.closes && (
-        <AskAgent capabilities={capabilities} prompt={commentPrompt({ address, branch }, comment, "gone")} />
-      ),
+      below: <OnPublished does={doesTo(comment, { closed, archived })} comment={comment} video={video} play={play} />,
+      actions:
+        archived || closed ? null : (
+          <>
+            {writable && (video != null || !comment.closes) && (
+              <AskAgent
+                capabilities={capabilities}
+                prompt={commentPrompt({ address, branch }, comment, says?.kind === "same" ? "in the video" : "gone")}
+              />
+            )}
+            {video != null && (
+              <MessageAction
+                icon="check"
+                name="Close"
+                onClick={() => {
+                  video.way.forget();
+                  closing.close(comment);
+                }}
+              />
+            )}
+          </>
+        ),
     };
   });
   const all = [...onDraft.filter((row) => row != null), ...onPublished];
   const closed = all.filter((row) => !row.open);
-  const rows = [...all.filter((row) => row.open), ...(showClosed ? closed : [])];
-  const how = below === "video" ? "press the speech balloon in the controls of the video" : "press New comment";
+  const open = all.filter((row) => row.open);
+  const rows = [...open, ...(showClosed ? closed : [])];
+  const how = video != null ? "press the speech balloon in the controls of the video" : "press New comment";
   return (
     <section aria-label="Comments" className="flex max-w-[880px] flex-col gap-4">
       <div className="flex min-h-9 flex-wrap items-center gap-3">
-        {below === "video" && (
+        {video != null && (
           <Text variant="heading" as="h2">
-            Comments ({String(threads.filter((thread) => thread.open).length)})
+            Comments ({String(open.length)})
           </Text>
         )}
         {closed.length > 0 && (
@@ -281,12 +335,12 @@ export function DraftComments({
           </Button>
         )}
         <span className="ml-auto flex items-center gap-3">
-          {writable && below !== "video" && (
+          {writable && video == null && (
             <Button ref={start} variant="secondary" onClick={() => setStarting(true)}>
               New comment
             </Button>
           )}
-          {wayBack}
+          {video?.way.button}
         </span>
       </div>
       {rows.length === 0 ? (
@@ -308,6 +362,7 @@ export function DraftComments({
         </ul>
       )}
       {dialog}
+      {closing.dialog}
       <NewThreadDialog
         capabilities={capabilities}
         address={address}

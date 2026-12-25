@@ -1,17 +1,17 @@
-// The open comments on the published videos: the list below a video, and the comments of the deleted videos. The
-// comments on a draft are in draft-comments.tsx.
+// The open comments on the published videos: the list below a published video, and the comments of the deleted videos. The
+// comments of a draft are in draft-comments.tsx.
 import type { Capabilities } from "@beff/diy";
 import { Badge, Button, Empty, Text } from "@cloudflare/kumo";
 import { Icon } from "aula-ui/icon";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
-import { type MouseEvent, type ReactNode, useState } from "react";
+import { type MouseEvent, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
-import type { Comment, VideoComment, VideoProps, VideoSentence } from "./generated/contract.ts";
+import type { Comment, OpenComment, VideoProps, VideoSentence } from "./generated/contract.ts";
 import { placeOf, startOf } from "./clock.ts";
 import { ITEM, LIST, ListHeading, MessageAction, MessageText } from "./message.tsx";
-import { closesText, plural } from "./page-texts.ts";
+import { plural } from "./page-texts.ts";
 import { goTo, playerFrame } from "./player-messages.ts";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { commentPrompt } from "./prompts.ts";
@@ -32,8 +32,8 @@ const idIn = (codeMode: boolean, { id }: Comment): string | null | undefined => 
 /** Puts the focus on an element that the page just made. */
 const focusNow = (element: HTMLElement | null | undefined): void => element?.focus({ preventScroll: true });
 
-/** The dialog that closes a comment of a list, and the function that opens it. */
-function useClosing(capabilities: Capabilities<CloudInertiaCapability>, address: string) {
+/** The dialog that closes a comment on a published video, and the function that opens it. */
+export function useClosing(capabilities: Capabilities<CloudInertiaCapability>, address: string) {
   const { url } = usePage();
   const action = useAction(capabilities, "/actions/comment/close");
   const [open, setOpen] = useState(false);
@@ -69,7 +69,7 @@ function useClosing(capabilities: Capabilities<CloudInertiaCapability>, address:
 
 /** The comments of a video that have their sentence in it, by chapter and then by sentence, in the order of the
  * video. */
-function byChapter(sentences: readonly VideoSentence[], comments: readonly VideoComment[]) {
+function byChapter(sentences: readonly VideoSentence[], comments: readonly OpenComment[]) {
   const said = sentences.flatMap((at) => {
     const own = comments.filter(({ place }) => place?.chapter === at.chapter && place.number === at.number);
     return own.length === 0 ? [] : [{ at, comments: own }];
@@ -109,56 +109,41 @@ export function useWayBack() {
   };
 }
 
-/** The open comments of a video, below it: a list for each chapter. Those that lost their sentence are first. A
+/** The open comments of a published video, below it: a list for each chapter. Those that lost their sentence are first. A
  * click on the time of a sentence moves the video to it. */
 export function VideoComments({
   capabilities,
   codeMode,
   address,
   archived,
-  draft,
   sentences,
   comments,
   narrator,
-  way: { go, forget },
-  wayBack,
+  way: { go, forget, button: wayBack },
 }: Pick<VideoProps, "address" | "sentences" | "comments"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
   /** The project is archived: nobody writes or closes a comment. */
   readonly archived: boolean;
-  /** The draft of the page. */
-  readonly draft: { readonly branch: string; readonly open: boolean } | null | undefined;
   /** The voice of the times. Null: the page does not know them, and shows a play button. */
   readonly narrator: string | null | undefined;
-  readonly way: Pick<ReturnType<typeof useWayBack>, "go" | "forget">;
-  /** The button of `useWayBack`, when the comments are the first thing below the video. */
-  readonly wayBack: ReactNode | null | undefined;
+  readonly way: ReturnType<typeof useWayBack>;
 }) {
   const { close, dialog } = useClosing(capabilities, address);
   const lost = comments.filter(({ place }) => place == null);
-  // Below the video of a draft, the list "Comments" has those on the draft.
-  const name = draft == null ? "Comments" : "Comments on the published video";
-  const row = (comment: VideoComment) => (
+  const row = (comment: OpenComment) => (
     <MessageText
       text={comment.text}
       said={comment}
       id={idIn(codeMode, comment)}
-      did={comment.fixed ? closesText(archived) : null}
       below={comment.place == null ? oldSentence(comment) : null}
       actions={
         archived ? null : (
           <>
-            {draft?.open !== false && (
-              <AskAgent
-                capabilities={capabilities}
-                prompt={commentPrompt(
-                  { address, branch: draft?.branch },
-                  comment,
-                  comment.place == null ? "gone" : "in the video",
-                )}
-              />
-            )}
+            <AskAgent
+              capabilities={capabilities}
+              prompt={commentPrompt({ address }, comment, comment.place == null ? "gone" : "in the video")}
+            />
             <MessageAction
               icon="check"
               name="Close"
@@ -173,11 +158,11 @@ export function VideoComments({
     />
   );
   return (
-    <section aria-label={name} className="px-4 pt-3 pb-16 medium:px-aula-6 wide:px-aula-3">
+    <section aria-label="Comments">
       <div className="flex max-w-[880px] flex-col gap-4">
         <div className="flex h-8 items-center justify-between gap-3">
           <Text variant="heading" as="h2">
-            {name} ({String(comments.length)})
+            Comments ({String(comments.length)})
           </Text>
           {wayBack}
         </div>

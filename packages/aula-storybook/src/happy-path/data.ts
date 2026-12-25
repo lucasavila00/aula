@@ -27,11 +27,11 @@ import type {
 import { storyHttpOf } from "../cloud/fixtures.ts";
 import {
   comments,
-  commentsOfDraft,
   longEmail,
   manyComments,
   lostComment,
   moneyAbove,
+  commentsBelowDraft,
   commentsOfPage,
   tenOfDraft,
 } from "./comments.ts";
@@ -608,6 +608,7 @@ export const video = (frame: string): VideoProps => ({
   share: { link: `${APP}${videoLink(VIDEO)}`, embed: null, visibility: "private" },
   sentences: SENTENCES,
   comments,
+  draftComments: [],
   threads: [],
 });
 export const videoNoComment = (frame: string): VideoProps => ({ ...video(frame), comments: [] });
@@ -636,7 +637,8 @@ export const videoOfDraft = (frame: string): VideoProps => {
       position: 1,
       count: playlistOf.videos.length,
     },
-    comments: commentsOfDraft,
+    comments: [],
+    draftComments: commentsBelowDraft(draftLink(VIDEO)),
     threads: review,
   };
 };

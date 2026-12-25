@@ -59,6 +59,15 @@ pub async fn video(
         Some(branch) => app.server.threads(&project.id, branch).await?,
         None => Vec::new(),
     };
+    let (comments, draft_comments) = match (&draft, &commit) {
+        (Some(branch), Some(commit)) => {
+            let versions = project.versions()?;
+            let on_published =
+                app.server.draft_comments(&project, branch, commit, &versions, Some(video));
+            (Vec::new(), on_published.await?)
+        }
+        _ => (app.server.comments_of_video(&project.id, video, &said).await?, Vec::new()),
+    };
     let share = match commit {
         Some(_) => None,
         None if project.archived => None,
@@ -73,7 +82,8 @@ pub async fn video(
         playlist: playlist.map(|(playlist, _)| playlist),
         share,
         sentences: sentences_of(spoken),
-        comments: app.server.comments_of_video(&project.id, video, &said, draft.as_deref()).await?,
+        comments,
+        draft_comments,
         threads,
         draft,
         bar,

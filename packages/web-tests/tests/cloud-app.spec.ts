@@ -74,7 +74,6 @@ const videoComments: VideoProps = {
       platform: "web",
       time: "2026-12-18T09:20:00.000Z",
       place: { chapter: COMMENTED?.chapter ?? "", number: COMMENTED?.number ?? 0, seconds: null },
-      fixed: false,
     },
   ],
 };
@@ -573,7 +572,6 @@ test("a jump to a comment before the narration is there stays at its sentence wh
         platform: "web",
         time: "2026-12-18T09:20:00.000Z",
         place: { ...last, seconds: null },
-        fixed: false,
       },
     ],
   };

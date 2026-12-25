@@ -1502,7 +1502,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
        VALUES ('voices', '${financeId}', '${video}', '${last.chapter}', ${String(last.number)}, '${last.text.replaceAll("'", "''")}', '${base}', 'Voices', (SELECT id FROM people WHERE email = 'alice@example.com'), 'web', '2026-01-01T00:00:00Z')`);
     await page.reload();
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    const comments = page.getByRole("region", { name: "Comments on the published video", exact: true });
+    const comments = page.getByRole("region", { name: "Comments", exact: true });
+    await expect(comments).toContainText("On the published video · the draft keeps this part");
     const go = comments.getByRole("button", { name: /^Go to / });
     for (const voice of [VOICE, GEORGE]) {
       await openVoices(full);
@@ -1513,7 +1514,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(player.locator(".time")).toContainText("0:00 /");
       await expect(go).toHaveAccessibleName(/^Go to \d+:\d\d$/);
       await go.click();
-      const shown = secondsOf(await go.innerText());
+      const shown = secondsOf((await go.innerText()).replace("Go to ", ""));
       // Each clock shows whole seconds: the two can differ by one.
       await expect
         .poll(async () => Math.abs(secondsOf(await player.locator(".time").innerText()) - shown))

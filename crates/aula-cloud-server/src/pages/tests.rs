@@ -654,7 +654,8 @@ async fn the_page_of_a_draft_compares_the_sentence_of_each_comment() {
     let comments = async || {
         let (_, page) = install.page("/projects/finance/drafts/ana/fix").await;
         let comments = page["comments"].as_array().unwrap().iter();
-        let facts = comments.map(|one| json!([one["text"], one["closes"], one["says"]]));
+        let facts =
+            comments.map(|one| json!([one["text"], one["title"], one["closes"], one["says"]]));
         facts.collect::<Vec<_>>()
     };
     let open = install.tool("comments", json!({ "address": "finance" })).await;
@@ -662,18 +663,32 @@ async fn the_page_of_a_draft_compares_the_sentence_of_each_comment() {
     let list = json!({ "address": "finance", "branch": "ana/fix", "comments": [same] });
     install.tool("fixes", list).await;
     // No build of the draft passed: nobody knows what it says.
-    assert_eq!(comments().await, [json!(["Same", true, null])]);
+    assert_eq!(comments().await, [json!(["Same", "Bonds", true, null])]);
     let chapters = json!([chapter("one", "Hello."), chapter("two", "It is 110.")]);
     install.passed("ana/fix", &fix, day, chapters).await;
     let link = |at: &str| format!("http://app.test/r/finance/@{fix}/bonds/?at={at}");
     assert_eq!(
         comments().await,
         [
-            json!(["Same", true, { "kind": "same", "link": link("one.1") }]),
-            json!(["Changed", false, { "kind": "changed", "text": "It is 110.", "link": link("two.1") }]),
-            json!(["Gone", false, { "kind": "gone" }]),
+            json!(["Same", "Bonds", true, { "kind": "same", "chapter": "one", "number": 1, "link": link("one.1") }]),
+            json!(["Changed", "Bonds", false, { "kind": "changed", "text": "It is 110.",
+                "chapter": "two", "number": 1, "link": link("two.1") }]),
+            json!(["Gone", "Bonds", false, { "kind": "gone" }]),
         ]
     );
+
+    // The draft closes none now. The page of its video has them all: the first one is not on the page of the draft.
+    let none = json!({ "address": "finance", "branch": "ana/fix", "comments": [] });
+    install.tool("fixes", none).await;
+    let (_, page) = install.page(&format!("/r/finance/@{fix}/bonds/")).await;
+    let of_video = page["draftComments"].as_array().unwrap().iter();
+    let of_video: Vec<_> =
+        of_video.map(|one| json!([one["text"], one["closes"], one["says"]["kind"]])).collect();
+    let gone = json!(["Gone", false, "gone"]);
+    let kept = [json!(["Same", false, "same"]), json!(["Changed", false, "changed"])];
+    assert_eq!(of_video.len(), 3);
+    assert!(kept.iter().chain([&gone]).all(|one| of_video.contains(one)), "{of_video:?}");
+    assert_eq!(comments().await.len(), 2);
 }
 
 /// A person comments on two sentences. A draft fixes the first comment and removes the sentence of the
@@ -765,9 +780,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     assert_eq!(write(&fix, "two", 1, "Draft").await.0, StatusCode::BAD_REQUEST);
     let open = install.tool("comments", json!({ "address": "finance" })).await;
     let open = &open["structuredContent"]["comments"];
-    let mut first = shown[0].clone();
-    first.as_object_mut().unwrap().remove("fixed");
-    assert_eq!((&open["total"], &open["items"][0]), (&json!(2), &first));
+    assert_eq!((&open["total"], &open["items"][0]), (&json!(2), &shown[0]));
     let answer = text(&list(&[&ana]).await);
     let warning = format!(
         "\n    warning: this draft removes a sentence that has an open comment\n      {} {ANA}: \"Too fast.\"\n      the sentence was: \"{FAST}\"",
@@ -802,9 +815,15 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     let gone = &gone["paragraphs"][0];
     assert_eq!((&gone["seconds"], &gone["link"]), (&json!(3), &Value::Null));
     // The video of the draft looks for the sentences in its own text.
-    let of_draft = comments(&format!("/r/finance/@{fix}/bonds/")).await;
-    assert_eq!((&of_draft[0]["place"], &of_draft[1]["place"]), (&Value::Null, &Value::Null));
-    assert_eq!((&of_draft[0]["fixed"], &of_draft[1]["fixed"]), (&json!(true), &json!(false)));
+    let of_video = async || {
+        let (_, page) = install.page(&format!("/r/finance/@{fix}/bonds/")).await;
+        assert_eq!(page["comments"], json!([]));
+        let comments = page["draftComments"].as_array().unwrap().iter();
+        let facts = comments.map(|one| json!([one["id"], one["closes"], one["says"]["kind"]]));
+        facts.collect::<Vec<_>>()
+    };
+    let both = [json!([ana, true, "changed"]), json!([bruno, false, "changed"])];
+    assert_eq!(of_video().await, both);
     let lost = async || {
         let (_, page) = install.page("/projects/finance").await;
         page["series"][0]["videos"][0]["lostComments"].clone()
@@ -819,6 +838,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     assert_eq!(shown[0]["sentence"], FAST);
     assert_eq!(lost().await, 1);
     assert_eq!(lists().await, (vec![ana.clone()], vec![]));
+    assert_eq!(of_video().await, both);
     assert!(text(&list(&[]).await).contains("the draft is published"));
 
     // A server that stops after git moved main: the next start gives main its build and closes the comment.
