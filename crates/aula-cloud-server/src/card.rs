@@ -165,7 +165,7 @@ async fn read(
     };
     let builds = server.builds_of(&project.id, at.as_str()).await?;
     let state = if let Some(build) = current(&builds) {
-        let found = server.passed(Some(build)).await?.zip(server.said_of(Some(build))?);
+        let found = server.passed(Some(build)).await?.zip(server.said_of(Some(build)).await?);
         let Some((passed, said)) = found else {
             return Err(format!("the build {} passed, and has no site", build.id.key()).into());
         };

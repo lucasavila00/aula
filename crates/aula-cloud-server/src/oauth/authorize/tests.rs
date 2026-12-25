@@ -31,7 +31,8 @@ pub const VERIFIER: &str = "0123456789012345678901234567890123456789abc";
 pub const LATE: &str =
     "The sign-in took more than 10 minutes, or it started in another browser. Start it again.\n";
 
-/// An issuer. Its code is `<any text>.<the code challenge of the sign-in>`, and works one time.
+/// An issuer. Its code is `<any text>.<the code challenge of the sign-in>.<its nonce>`, and works one time. Its
+/// access tokens are no JWT.
 pub struct Provider {
     url: String,
     pub key: Mutex<(String, EcdsaKeyPair)>,
@@ -46,7 +47,7 @@ pub struct Provider {
     /// The requests with a refresh token.
     pub refreshes: Mutex<usize>,
     pub says: Mutex<Says>,
-    /// The claim `email` of its access tokens.
+    /// The claim `email` of its ID tokens.
     pub email: Mutex<Option<&'static str>>,
 }
 
@@ -59,7 +60,9 @@ pub fn new_key(id: &str) -> (String, EcdsaKeyPair) {
 pub enum Says {
     #[default]
     Yes,
-    /// An access token of another client.
+    /// New tokens with no ID token.
+    NoIdToken,
+    /// An ID token of another client.
     Other,
     /// This status and this body.
     This(u16, &'static str),
@@ -131,13 +134,14 @@ impl Provider {
 
     async fn token(State(issuer): State<Arc<Self>>, form: String) -> Response {
         let field = |name| parameter(Some(&form), name).unwrap();
-        let mut client = "aula";
+        let (mut client, mut nonce, mut has_id) = ("aula", None, true);
         if field("grant_type") == "refresh_token" {
             *issuer.refreshes.lock().unwrap() += 1;
             sleep(Duration::from_millis(100)).await;
             let says = *issuer.says.lock().unwrap();
             match says {
                 Says::Yes => {}
+                Says::NoIdToken => has_id = false,
                 Says::Other => client = "another",
                 Says::This(status, body) => {
                     return (StatusCode::from_u16(status).unwrap(), body).into_response();
@@ -158,7 +162,9 @@ impl Provider {
                 return (StatusCode::from_u16(status).unwrap(), body).into_response();
             }
             let code = field("code");
-            let bound = code.split_once('.').unwrap().1 == challenge(&field("code_verifier"));
+            let mut parts = code.split('.').skip(1).map(str::to_owned);
+            let bound = parts.next().unwrap() == challenge(&field("code_verifier"));
+            nonce = parts.next();
             if !bound || !issuer.codes.lock().unwrap().insert(code) {
                 return StatusCode::BAD_REQUEST.into_response();
             }
@@ -168,14 +174,17 @@ impl Provider {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
         let claims = json!({
             "iss": issuer.url, "sub": "ana", "aud": [client], "iat": now, "exp": now + 900,
-            "email": *issuer.email.lock().unwrap(),
+            "nonce": nonce, "email": *issuer.email.lock().unwrap(),
         });
         let key = issuer.key.lock().unwrap();
         let header = json!({ "alg": "ES256", "kid": key.0 });
         let text = format!("{}.{}", encoded(header.to_string()), encoded(claims.to_string()));
         let signature = key.1.sign(&SystemRandom::new(), text.as_bytes()).unwrap();
-        let access = format!("{text}.{}", encoded(signature));
-        Json(json!({ "access_token": access, "refresh_token": refresh })).into_response()
+        let id = has_id.then(|| format!("{text}.{}", encoded(signature)));
+        let tokens = json!({
+            "access_token": "opaque", "token_type": "Bearer", "refresh_token": refresh, "id_token": id,
+        });
+        Json(tokens).into_response()
     }
 
     fn reads(&self) -> usize {
@@ -280,9 +289,9 @@ pub async fn answer(server: &Arc<Server>, handle: &str, cookies: &str, decision:
 
 /// `/callback` of the sign-in that `allowed` started, after the person signed in at the issuer.
 pub fn callback_url(allowed: &Got, code: &str) -> String {
-    let (state, challenge) =
-        (allowed.parameter("state").unwrap(), allowed.parameter("code_challenge").unwrap());
-    format!("/callback?{}", form(&[("state", &state), ("code", &format!("{code}.{challenge}"))]))
+    let of = |name| allowed.parameter(name).unwrap();
+    let code = format!("{code}.{}.{}", of("code_challenge"), of("nonce"));
+    format!("/callback?{}", form(&[("state", &of("state")), ("code", &code)]))
 }
 
 pub async fn install(issuer: &Provider) -> Install {

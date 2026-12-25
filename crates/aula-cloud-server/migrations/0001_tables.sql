@@ -85,6 +85,9 @@ CREATE TABLE builds (
   started_at TIMESTAMPTZ,
   ended_at TIMESTAMPTZ,
   warnings BIGINT NOT NULL DEFAULT 0,
+  -- The JSON of a `BuildResult` of src/stored.rs, written with the end of the build. JSON and not JSONB: the server
+  -- only reads it as a whole.
+  result JSON,
   -- The lock of a running build: a random token of the task that took it, and the time when it expires.
   lock_token TEXT,
   lock_until TIMESTAMPTZ,
@@ -97,6 +100,21 @@ CREATE UNIQUE INDEX builds_commit_n ON builds (project, "commit", n);
 CREATE INDEX builds_project_created_at ON builds (project, created_at);
 CREATE INDEX builds_pushed_by_queued_at ON builds (pushed_by, queued_at);
 CREATE INDEX builds_site ON builds (site);
+
+-- The logs of the builds: a row for each line. A row never changes.
+CREATE TABLE build_log (
+  build TEXT NOT NULL REFERENCES builds (id) ON DELETE CASCADE,
+  -- The place of the line in the log of the build. The first is 1.
+  n BIGINT NOT NULL,
+  at TIMESTAMPTZ NOT NULL,
+  -- The step that ran, for example `npm ci`.
+  step TEXT NOT NULL,
+  -- NULL: the step started.
+  text TEXT,
+  -- Whether the line is of the error that ended the build.
+  error BOOLEAN NOT NULL,
+  PRIMARY KEY (build, n)
+);
 
 -- The site of each build that passed. A row never changes. A publish shares the site of its draft.
 CREATE TABLE sites (

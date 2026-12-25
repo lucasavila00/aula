@@ -99,7 +99,7 @@ pub async fn drafts(
         let builds = app.server.builds_of(&project.id, draft.head.as_str()).await?;
         branches.push(BranchRow {
             state: draft.state(),
-            check: app.server.check(&builds)?,
+            check: app.server.check(&builds).await?,
             author: draft.pushed_by.unwrap_or_default(),
             updated: relative_time(draft.pushed_at),
             time: iso(draft.pushed_at),
@@ -150,7 +150,7 @@ pub async fn draft_page(
         None => server.newest_passed(id, branch).await?,
     };
     let shown = server.passed(passed.or(older.as_ref())).await?;
-    let said = server.said_of(shown.as_ref().map(|shown| &shown.build))?;
+    let said = server.said_of(shown.as_ref().map(|shown| &shown.build)).await?;
     let current_videos = shown.as_ref().zip(said.as_ref());
     let current_videos =
         current_videos.map(|(shown, said)| server.tab_videos(address, shown, said)).transpose()?;
@@ -165,7 +165,7 @@ pub async fn draft_page(
     let videos = server.videos(address, videos, Some(commit)).into_iter();
     let href = |video: &str| Some(video_href(address, branch, video));
     let base = base_of(server, &project, &versions, head).await?;
-    let published = server.said_of(published.as_ref().map(|published| &published.build))?;
+    let published = server.said_of(published.as_ref().map(|published| &published.build)).await?;
     let before = &server.before(&project, &base, published).await?;
     let changes = server.changes_from(&project, (&base, before.base()), said, commit, href);
     let version = draft.version.as_ref();
@@ -198,7 +198,7 @@ pub async fn draft_page(
         closed: draft.closed.filter(|_| matches!(state, DraftState::Closed)),
         state,
         version: draft.version.as_ref().map(|(number, _)| *number),
-        check: server.check(&builds)?,
+        check: server.check(&builds).await?,
         retryable: retryable(&project, &builds, true),
         builds: listed_builds,
         commits,
@@ -305,7 +305,7 @@ async fn with_builds(
     let (mut rows, mut listed_builds) = (Vec::new(), Vec::new());
     for commit in commits {
         let builds = server.builds_of(&project.id, commit.id.as_str()).await?;
-        let row = row_of(commit, versions, server.check(&builds)?);
+        let row = row_of(commit, versions, server.check(&builds).await?);
         listed_builds.extend(builds.iter().map(|build| listed(project, build)));
         rows.push(row);
     }
@@ -370,7 +370,7 @@ pub async fn commit(
     let commit = commit.ok_or_else(|| missing("no commit at this link"))?;
     let builds = server.builds_of(&project.id, id.as_str()).await?;
     let passed = server.passed(current(&builds)).await?;
-    let said = server.said_of(current(&builds))?;
+    let said = server.said_of(current(&builds)).await?;
     let branch = match newest(&builds) {
         Some(build) => build.branch.clone(),
         None => branch_with(server, &project, &id)
@@ -392,11 +392,12 @@ pub async fn commit(
     let changes = server.changes(&project, &base, said.as_ref(), id.as_str(), |_| None).await?;
     let videos = passed.iter().flat_map(|passed| &passed.site.videos);
     let of_git = server.git.versions(&project.id).await?;
-    let row = row_of(&commit, &of_git, server.check(&builds)?);
+    let row = row_of(&commit, &of_git, server.check(&builds).await?);
     let mut attempts = Vec::new();
     for (row, build) in View::rows_of(&project, &builds).into_iter().zip(&builds) {
         let ended = build.state != BuildState::Passed && !build.is_active();
-        let errors = if ended { errors(build, server.result(build)?.as_ref()) } else { Vec::new() };
+        let errors =
+            if ended { errors(server.result(build).await?.as_ref()).to_vec() } else { Vec::new() };
         attempts.push(CommitBuild { build: row, errors });
     }
     Ok(CommitProps {

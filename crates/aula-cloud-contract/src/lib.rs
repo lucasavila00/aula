@@ -610,8 +610,8 @@ data! {
         /// The name of each step of a build that passes, in order.
         pub steps: Vec<String>,
         pub lines: Vec<LogLine>,
-        /// Where the lines after these ones start. The page sends it back as it got it.
-        pub next: u64,
+        /// The number of the last line. The page sends it back as it got it.
+        pub next: i64,
         /// The time of the end of the build, or of this answer while it runs. In milliseconds, as `at`.
         pub until: f64,
     }

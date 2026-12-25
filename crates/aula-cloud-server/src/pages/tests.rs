@@ -240,27 +240,15 @@ impl Install {
     }
 
     /// A build of a commit that passed, with one video that has the chapters `chapters`.
-    async fn passed(&self, branch: &str, commit: &str, at: &str, chapters: Value) {
+    pub async fn passed(&self, branch: &str, commit: &str, at: &str, chapters: Value) {
         let site = &commit[..8];
         let project = self.id("finance").await;
         let id = BuildId::of(&project, commit, 1);
         let of_git = CommitId::parse(commit).unwrap();
-        let of_git = self.server.git.commit(&project, &of_git).await.unwrap().unwrap();
-        let subject = of_git.message.lines().next().unwrap().to_owned();
-        sqlx::query(
-            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, site, pushed_by, platform, created_at, ended_at)
-               VALUES ($1, $2, $3, $4, $7, 1, 'passed', $5, 'ana', 'mcp', $6::TIMESTAMPTZ, $6::TIMESTAMPTZ)"#,
-        )
-        .bind(&id)
-        .bind(project.key())
-        .bind(branch)
-        .bind(commit)
-        .bind(site)
-        .bind(at)
-        .bind(subject)
-        .execute(&self.server.database)
-        .await
-        .unwrap();
+        // The commit of the sign-in tests is not in git.
+        let of_git = self.server.git.commit(&project, &of_git).await.unwrap();
+        let subject = of_git
+            .map_or(String::new(), |of_git| of_git.message.lines().next().unwrap().to_owned());
         let count = chapters.as_array().unwrap().len();
         // The voice dora says each thing in half of the time of nova. The title card of nova is 2.5 s.
         let starts = |speed: f64| {
@@ -289,6 +277,21 @@ impl Install {
             "warnings": [],
             "steps": [{ "step": "aula check", "ms": 12.5 }],
         });
+        sqlx::query(
+            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, site, pushed_by, platform, created_at, ended_at, result)
+               VALUES ($1, $2, $3, $4, $8, 1, 'passed', $5, 'ana', 'mcp', $6::TIMESTAMPTZ, $6::TIMESTAMPTZ, $7)"#,
+        )
+        .bind(&id)
+        .bind(project.key())
+        .bind(branch)
+        .bind(commit)
+        .bind(site)
+        .bind(at)
+        .bind(&result)
+        .bind(subject)
+        .execute(&self.server.database)
+        .await
+        .unwrap();
         let playlists = json!({ "root": "series", "series": [
             { "id": "money", "title": "Money", "description": "On money.", "videos": ["bonds"] },
             { "id": "empty", "title": "Empty", "description": null, "videos": [] },
@@ -322,8 +325,6 @@ impl Install {
             let mut database = self.server.database.acquire().await.unwrap();
             make_keys(&mut database, &project, &end).await.unwrap();
         }
-        let key = format!("builds/{}.json", id.key());
-        self.server.files.write(&key, result.to_string().as_bytes()).unwrap();
     }
 
     async fn send(&self, path: &str, headers: &[(&str, &str)]) -> Response<Body> {

@@ -106,7 +106,7 @@ impl Server {
     /// What the videos of the current build of a commit say.
     pub async fn said(&self, project: &ProjectId, commit: &str) -> Result<Option<Said>, Failure> {
         let builds = self.builds_of(project, commit).await?;
-        Ok(self.said_of(current(&builds))?)
+        Ok(self.said_of(current(&builds)).await?)
     }
 }
 

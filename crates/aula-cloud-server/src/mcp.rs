@@ -520,7 +520,7 @@ impl Tools {
             return Ok((format!("not built{retry}"), None));
         };
         let id = shown.name(&project.address);
-        let result = server.result(shown)?;
+        let result = server.result(shown).await?;
         let steps = result.as_ref().map(|result| step_line(&result.steps)).unwrap_or_default();
         let mut text = if shown.is_active() {
             building(shown)
@@ -553,7 +553,7 @@ impl Tools {
                 _ => "the build failed".to_owned(),
             };
             let at = shown.step.as_ref().map(|step| format!(" at {step}")).unwrap_or_default();
-            let errors = errors_text(shown, result.as_ref()).replace('\n', "\n    ");
+            let errors = errors_text(result.as_ref()).replace('\n', "\n    ");
             let warnings = warnings_line(result.as_ref(), draft);
             format!("{state} ({id}){at}{steps}\n    {errors}{warnings}")
         };
@@ -589,7 +589,7 @@ impl Tools {
             Err(reason) => return refused(reason.why()),
         };
         let build = builds::ended(server, &id).await?;
-        let result = server.result(&build)?;
+        let result = server.result(&build).await?;
         let (address, id) = (&project.address, build.name(&project.address));
         if build.is_active() {
             return Ok(Ok(format!(
@@ -611,7 +611,7 @@ impl Tools {
             _ => "failed",
         };
         let at = build.step.as_ref().map(|step| format!(" at {step}")).unwrap_or_default();
-        let errors = errors_text(&build, result.as_ref());
+        let errors = errors_text(result.as_ref());
         let warnings = warnings_line(result.as_ref(), build.branch != "main");
         Ok(Err(format!("retry failed: {of} {why} ({id}){at}\n{errors}{warnings}")
             .trim_end()
@@ -640,7 +640,8 @@ impl Tools {
             Ok(ended) => ended,
             Err(reason) => return Ok(Err(reason)),
         };
-        let all = builds::errors(&build, self.server.result(&build)?.as_ref());
+        let result = self.server.result(&build).await?;
+        let all = builds::errors(result.as_ref());
         let cursor = input.cursor.as_deref();
         let errors = match page(cursor, FINDINGS_OF_PAGE, all.len(), |range| all[range].to_vec()) {
             Ok(errors) => errors,
@@ -656,11 +657,8 @@ impl Tools {
             Ok(ended) => ended,
             Err(reason) => return Ok(Err(reason)),
         };
-        let Some(BuildResult { warnings: all, .. }) = self.server.result(&build)? else {
-            return Ok(Err(format!(
-                "the build {id} has no result, so its warnings are not known: call retry with this build id"
-            )));
-        };
+        let result = self.server.result(&build).await?;
+        let all = result.ok_or_else(|| format!("the build {id} has no result"))?.warnings;
         let WarningsInput { video, rule, cursor, .. } = &input;
         let (video, rule, cursor) = (video.as_deref(), rule.as_deref(), cursor.as_deref());
         let warnings = match builds::warnings(&all, video, rule, cursor, FINDINGS_OF_PAGE) {
@@ -973,8 +971,8 @@ fn state_name(build: &Build) -> String {
 const ERRORS_OF_TEXT: usize = 10;
 
 /// The first errors of a build, and the number of the others.
-fn errors_text(build: &Build, result: Option<&BuildResult>) -> String {
-    let errors = builds::errors(build, result);
+fn errors_text(result: Option<&BuildResult>) -> String {
+    let errors = builds::errors(result);
     let shown = text(&errors[..errors.len().min(ERRORS_OF_TEXT)]);
     match errors.len().saturating_sub(ERRORS_OF_TEXT) {
         0 => shown,

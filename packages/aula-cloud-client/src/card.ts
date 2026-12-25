@@ -1,20 +1,27 @@
 // The view of the tool show in the chat of Claude (MCP Apps): a card of each video. It speaks
-// JSON-RPC with the host over postMessage. The button of a card asks the host to open its
-// link (`ui/open-link`). The card does not publish.
+// with the host through `App` of the official package: the handshake, the messages and the size of the view are
+// there. The button of a card asks the host to open its link. The card does not publish.
 //
 // A click on Play calls the tool watch through the host, gets the lite page of the player (the
 // player lite) from the media origin with `fetch`, makes each URL of it absolute (no `<base>`:
 // Claude's CSP has `base-uri 'self'`), adds the `aula-lite` element (the lite start data of
 // the contract: the site, the video and its page) as the first element of its head, and plays it in a
 // nested frame of a `blob:` document with `sandbox="allow-scripts"`. The code of the video runs
-// there, in an opaque origin. A message of that frame never goes to the code that reads the messages
-// of the host (`window.parent`), so the frame cannot call a tool or answer for the host. It can send
+// there, in an opaque origin. `App` reads only the messages of the host (`window.parent`), so the frame cannot call a
+// tool or answer for the host. It can send
 // only a `PlayerMessage`. When a file did not load, the card makes the player again, one time for each
 // click on Play. When the person pressed the comment button, the card opens its text box, and sends the text to
-// the chat as a message of the person (`ui/message`). When the video paused, the card tells the agent the place
-// (`ui/update-model-context`). The card itself loads no script of the media origin and puts none of its HTML in its own
+// the chat as a message of the person. When the video paused, the card tells the agent the place.
+// The card itself loads no script of the media origin and puts none of its HTML in its own
 // document.
 
+import {
+  App,
+  applyDocumentTheme,
+  applyHostStyleVariables,
+  type AppEventMap,
+  type McpUiHostContext,
+} from "@modelcontextprotocol/ext-apps";
 import { type PlayerMessage, readPlayerMessage } from "aula-engine/contract";
 import { settled } from "aula-engine/errors";
 
@@ -29,56 +36,31 @@ import {
   type CardPlay,
 } from "./card-view.ts";
 
-/** What a tool call answers: its text, and whether it refused. */
-interface ToolResult<T = Shown> {
-  readonly content?: readonly { readonly type: string; readonly text?: string | null | undefined }[] | null | undefined;
-  readonly structuredContent?: T | null | undefined;
-  readonly isError?: boolean | null | undefined;
-}
+/** What a tool answers. */
+type ToolResult = AppEventMap["toolresult"];
 
-/** A JSON-RPC answer of the host. */
-interface Answer {
-  readonly result: unknown;
-  readonly error?: { readonly message?: string | null | undefined } | null | undefined;
-}
+const app = new App({ name: "aula-cloud", version: "1.0.0" });
 
-const host = window.parent;
-const waiting = new Map<number, (message: Answer) => void>();
-let next = 1;
+/** A chat can ask the person before it answers, so a request has no end: this is the longest time of a timer. */
+const NO_END = { timeout: 2 ** 31 - 1 };
 
-function request(method: string, params: object): Promise<Answer> {
-  const id = next++;
-  const { promise, resolve } = Promise.withResolvers<Answer>();
-  waiting.set(id, resolve);
-  host.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
-  return promise;
-}
-
-const notify = (method: string, params: object): void => {
-  host.postMessage({ jsonrpc: "2.0", method, params }, "*");
-};
-
-const text = (result: ToolResult<unknown>): string =>
-  (result.content ?? [])
-    .flatMap((block) => (block.type === "text" && block.text != null ? [block.text] : []))
-    .join("\n");
+const text = (result: ToolResult): string =>
+  result.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n");
 
 /** The host's style variables (light or dark) on the page. */
-function applyContext(context: unknown): void {
-  const theme: unknown = Reflect.get(Object(context), "theme");
-  if (theme === "light" || theme === "dark") document.documentElement.style.colorScheme = theme;
-  const variables: unknown = Reflect.get(Object(Reflect.get(Object(context), "styles")), "variables");
-  for (const [name, value] of Object.entries(Object(variables))) {
-    if (typeof value === "string") document.documentElement.style.setProperty(name, value);
-  }
+function applyContext({ theme, styles }: McpUiHostContext): void {
+  if (theme != null) applyDocumentTheme(theme);
+  if (styles?.variables != null) applyHostStyleVariables(styles.variables);
 }
 
 /** The `blob:` document of the player of the video of `card`, the state of a build that is not
  * ready, or why it does not play. */
 async function playerFrame(card: Card): Promise<CardPlay> {
-  const answer = await request("tools/call", { name: "watch", arguments: { link: card.link } });
-  if (answer.error != null) return { refused: answer.error.message ?? "the host refused the call of watch" };
-  const result: ToolResult<unknown> = Object(answer.result);
+  const answer = await settled(app.callServerTool({ name: "watch", arguments: { link: card.link } }, NO_END));
+  if (answer._tag === "Left") {
+    return { refused: answer.left instanceof Error ? answer.left.message : String(answer.left) };
+  }
+  const result = answer.right;
   if (result.isError === true) return { refused: text(result) };
   const watched = watchedParser.safeParse(result.structuredContent);
   if (!watched.success) return { refused: `This card cannot read the answer of aula-cloud. Press ${buttonOf(card)}.` };
@@ -111,7 +93,7 @@ async function playerFrame(card: Card): Promise<CardPlay> {
 const players = new Map<HTMLIFrameElement, (message: PlayerMessage) => void>();
 
 /** The content of a request to the chat: one text. */
-const contentOf = (words: string) => [{ type: "text", text: words }];
+const contentOf = (words: string) => [{ type: "text" as const, text: words }];
 
 const actions: CardActions = {
   listen: (frame, heard) => {
@@ -120,16 +102,16 @@ const actions: CardActions = {
     players.set(frame, heard);
   },
   say: async (words) => {
-    const answer = await request("ui/message", { role: "user", content: contentOf(words) });
-    return answer.error == null && Reflect.get(Object(answer.result), "isError") !== true;
+    const answer = await settled(app.sendMessage({ role: "user", content: contentOf(words) }, NO_END));
+    return answer._tag === "Right" && answer.right.isError !== true;
   },
   tell: (place) => {
     // The agent takes the newest line: a chat can have the cards of more than one call of `show`.
     const time = new Date().toTimeString().slice(0, 8);
-    void request("ui/update-model-context", { content: contentOf(`${time} ${place}`) });
+    void app.updateModelContext({ content: contentOf(`${time} ${place}`) }, NO_END);
   },
   open: (link: string): void => {
-    void request("ui/open-link", { url: link });
+    void app.openLink({ url: link }, NO_END);
   },
   play: playerFrame,
 };
@@ -142,22 +124,8 @@ function render(result: ToolResult): void {
     list.append(element("p", `${CARD_RESULT} ${CARD_REFUSED} mt-2`, text(result)));
     return;
   }
-  for (const card of result.structuredContent?.cards ?? []) list.append(cardView(card, actions));
-}
-
-/** A message of the host. */
-function fromHost(message: unknown): void {
-  const id: unknown = Reflect.get(Object(message), "id");
-  const method: unknown = Reflect.get(Object(message), "method");
-  const params: unknown = Reflect.get(Object(message), "params");
-  if (typeof id === "number" && method == null) {
-    waiting.get(id)?.(Object(message));
-    waiting.delete(id);
-  } else if (method === "ui/notifications/tool-result") {
-    render(Object(params));
-  } else if (method === "ui/notifications/host-context-changed") {
-    applyContext(params);
-  }
+  const { cards }: Shown = Object(result.structuredContent);
+  for (const card of cards) list.append(cardView(card, actions));
 }
 
 /** A message of a window that is not the host: only one of the frame of a player does something. That frame runs the
@@ -169,21 +137,10 @@ function fromPlayer(source: MessageEventSource | null | undefined, data: unknown
 }
 
 window.addEventListener("message", (event) => {
-  if (event.source === host) fromHost(event.data);
-  else fromPlayer(event.source, event.data);
+  fromPlayer(event.source, event.data);
 });
 
-// The height of the view fits its content.
-new ResizeObserver(() => {
-  const { width, height } = document.documentElement.getBoundingClientRect();
-  notify("ui/notifications/size-changed", { width: Math.ceil(width), height: Math.ceil(height) });
-}).observe(document.documentElement);
-
-void request("ui/initialize", {
-  appInfo: { name: "aula-cloud", version: "1.0.0" },
-  appCapabilities: {},
-  protocolVersion: "2026-01-26",
-}).then((answer) => {
-  applyContext(Reflect.get(Object(answer.result), "hostContext"));
-  notify("ui/notifications/initialized", {});
-});
+app.ontoolresult = render;
+app.onhostcontextchanged = applyContext;
+await app.connect();
+applyContext(app.getHostContext() ?? {});

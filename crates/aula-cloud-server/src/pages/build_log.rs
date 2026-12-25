@@ -14,7 +14,7 @@ use chrono::{DateTime, SecondsFormat, Utc};
 
 use super::WebApp;
 use super::builds;
-use super::view::{View, reading};
+use super::view::View;
 use crate::answer::{Failure, text};
 use crate::session::parameter;
 use crate::steps::ORDER;
@@ -35,9 +35,9 @@ async fn lines_of(view: &View, path: &BuildPath, query: Option<&str>) -> Result<
     let after = parameter(query, "after").unwrap_or_else(|| "0".to_owned());
     let wrong = |_| failure(StatusCode::BAD_REQUEST, "after is not the next of an answer");
     let after = after.parse().map_err(wrong)?;
-    // The state is read before the file: with an end, the file has each line.
+    // The build is read before its log: with an end, the log has each line.
     let (_, build) = builds::at(view, path).await?;
-    let (lines, next) = reading(|| view.server.files.log(&build.id, after))?;
+    let (lines, next) = view.server.log(&build.id, after).await?;
     let until = build.ended_at.unwrap_or_else(Utc::now).timestamp_millis();
     let steps = ORDER.map(ToOwned::to_owned).to_vec();
     #[expect(clippy::cast_precision_loss, reason = "a time has fewer than 53 bits")]
@@ -58,7 +58,7 @@ pub async fn raw(
 
 async fn raw_of(view: &View, path: &BuildPath) -> Result<Response, Reply> {
     let (_, build) = builds::at(view, path).await?;
-    let (lines, _) = reading(|| view.server.files.log(&build.id, 0))?;
+    let (lines, _) = view.server.log(&build.id, 0).await?;
     let lines: Vec<_> = lines.iter().map(plain).collect();
     Ok(text(StatusCode::OK, lines.join("\n")))
 }

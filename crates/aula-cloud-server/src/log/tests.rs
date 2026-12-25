@@ -1,23 +1,12 @@
-use std::fs;
-
-use aula_git_server::RepositoryId;
-
 use super::*;
-use crate::projects::ProjectId;
 
-fn build() -> BuildId {
-    let project = RepositoryId::parse("00000000-0000-4000-8000-000000000000").unwrap();
-    BuildId::of(&ProjectId::of(project), "c", 1)
-}
-
-/// The text of each line, with `-- <step>` for the start of a step and `!` before an error.
-fn texts(files: &Files, id: &BuildId) -> Vec<String> {
-    let lines = files.log(id, 0).unwrap().0.into_iter();
-    let text = |LogLine { step, text, level, .. }| match text {
-        Some(text) => format!("{}{text}", if level == Some(LogLevel::Error) { "! " } else { "" }),
+/// The text of each line that is not written, with `-- <step>` for the start of a step and `!` before an error.
+fn texts(log: &Log) -> Vec<String> {
+    let text = |Line { step, text, error, .. }| match text {
+        Some(text) => format!("{}{text}", if error { "! " } else { "" }),
         None => format!("-- {step}"),
     };
-    lines.map(text).collect()
+    log.news().lines().into_iter().map(text).collect()
 }
 
 #[test]
@@ -34,12 +23,6 @@ fn a_line_is_only_text() {
     ] {
         assert_eq!(plain(line), expected);
     }
-    // A line cannot end its record and start another one.
-    let folder = tempfile::tempdir().unwrap();
-    let (files, id) = (Files::open(folder.path()).unwrap(), build());
-    let mut log = Log::open(&files, &id);
-    log.line("a\n{\"at\":\"2026-01-01T00:00:00Z\",\"step\":\"wait\",\"text\":\"b\"}");
-    assert_eq!(files.log(&id, 0).unwrap().0.len(), 1);
 }
 
 #[test]
@@ -57,36 +40,8 @@ fn a_line_of_the_check_says_its_problem() {
 }
 
 #[test]
-fn a_log_continues_after_a_stop_and_gives_only_the_next_lines() {
-    let folder = tempfile::tempdir().unwrap();
-    let (files, id) = (Files::open(folder.path()).unwrap(), build());
-    assert!(texts(&files, &id).is_empty());
-    let mut log = Log::open(&files, &id);
-    log.step("npm ci");
-    log.line("one");
-    let (_, next) = files.log(&id, 0).unwrap();
-    log.line("two");
-    let (lines, end) = files.log(&id, next).unwrap();
-    assert_eq!(lines.iter().map(|line| line.text.as_deref()).collect::<Vec<_>>(), [Some("two")]);
-    assert_eq!(files.log(&id, end).unwrap().1, end);
-    drop(log);
-
-    // The computer stops in the middle of a line.
-    let path = folder.path().join("files").join(key(&id));
-    let text = fs::read(&path).unwrap();
-    fs::write(&path, [&*text, b"{\"at\":\"2026"].concat()).unwrap();
-    assert_eq!(files.log(&id, end).unwrap().1, end);
-    let mut log = Log::open(&files, &id);
-    log.errors("the server stopped\nretry");
-    assert_eq!(texts(&files, &id), ["-- npm ci", "one", "two", "! the server stopped", "! retry"]);
-    assert_eq!(files.log(&id, end).unwrap().0[0].step, "npm ci");
-}
-
-#[test]
 fn a_log_does_not_grow_over_its_limit() {
-    let folder = tempfile::tempdir().unwrap();
-    let (files, id) = (Files::open(folder.path()).unwrap(), build());
-    let mut log = Log::open(&files, &id);
+    let mut log = Log::new();
     log.step("aula build");
     for _ in 0..20_000 {
         log.line(&"\"".repeat(100));
@@ -94,11 +49,14 @@ fn a_log_does_not_grow_over_its_limit() {
     log.step("aula mix");
     log.line("short");
     log.errors("aula mix failed:\nwhy");
-    let texts = texts(&files, &id);
+    let texts = texts(&log);
     let end = &texts[texts.len() - 4..];
     let full = "the log has more than 1 MB: the next lines are not kept";
     assert_eq!(end, [full, "-- aula mix", "! aula mix failed:", "! why"]);
     log.errors(&"a\n".repeat(100_000));
-    let size = fs::metadata(folder.path().join("files").join(key(&id))).unwrap().len();
+    let lines = log.news().lines();
+    let size =
+        lines.iter().map(|line| ROW + line.step.len() + line.text.as_ref().map_or(0, String::len));
+    let size: usize = size.sum();
     assert!((900_000..=MOST).contains(&size), "{size}");
 }

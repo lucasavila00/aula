@@ -8,7 +8,7 @@ import { expect, test } from "vitest";
 
 import { readHeader } from "../src/format.ts";
 import { integers, randomWeights, sha256, STUDENT_CONFIG, type WeightOptions } from "../src/fixtures.ts";
-import { GOLDEN, load, options, type Call, type Model } from "../src/narrator.ts";
+import { GOLDEN, GOLDEN_FLOW, load, options, type Call, type Model } from "../src/narrator.ts";
 import { refusal } from "./refuses.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -59,6 +59,9 @@ test("golden hashes of the output", async () => {
   await using _run = await videoRun(await pageEngine());
   const out = speak(narrator(4), IDS, {});
   expect({ durations: sha256(out.durations), audio: sha256(out.audio) }).toEqual(GOLDEN);
+  const studentConfig = { ...STUDENT_CONFIG, prosody: "flow" };
+  const samples = load(tested, bytes({ durationBias: Math.log1p(4), studentConfig }));
+  expect(sha256(speak(samples, IDS, {}).audio)).toBe(GOLDEN_FLOW);
 });
 
 // --- Bad inputs: a clear error ------------------------------------------------------------------------

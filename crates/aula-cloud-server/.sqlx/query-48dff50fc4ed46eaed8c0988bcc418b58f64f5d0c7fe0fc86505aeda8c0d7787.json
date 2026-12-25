@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE builds SET step = $1, lock_until = now() + interval '30 seconds'\n         WHERE id = $2 AND lock_token = $3 AND state = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "48dff50fc4ed46eaed8c0988bcc418b58f64f5d0c7fe0fc86505aeda8c0d7787"
+}

@@ -152,15 +152,17 @@ pub fn layer_norm_to(x: &[f32], rows: usize, c: usize, w: &[f32], b: &[f32], y: 
 
 // --- Rotary attention ------------------------------------------------------------------------------
 
-/// The rotary table of `rows` positions: cos [rows, PAIRS], then sin [rows, PAIRS]. The angle is
+/// The rotary table of `rows` positions for heads of 2 × `frequencies` channels: cos
+/// [rows, pairs], then sin [rows, pairs]. `frequencies` has the bits of the inverse frequencies. The angle is
 /// position * inverse frequency in float32; cos and sin are musl's.
-fn rotary_table(rows: usize, table: &mut [f32]) {
-    let (cos, sin) = table[..2 * rows * PAIRS].split_at_mut(rows * PAIRS);
+pub fn rotary_table(rows: usize, frequencies: &[u32], table: &mut [f32]) {
+    let pairs = frequencies.len();
+    let (cos, sin) = table[..2 * rows * pairs].split_at_mut(rows * pairs);
     for t in 0..rows {
-        for i in 0..PAIRS {
-            let angle = t as f32 * f32::from_bits(INVERSE_FREQUENCIES[i]);
-            cos[t * PAIRS + i] = libm::cosf(angle);
-            sin[t * PAIRS + i] = libm::sinf(angle);
+        for (i, &bits) in frequencies.iter().enumerate() {
+            let angle = t as f32 * f32::from_bits(bits);
+            cos[t * pairs + i] = libm::cosf(angle);
+            sin[t * pairs + i] = libm::sinf(angle);
         }
     }
 }
@@ -308,11 +310,20 @@ pub fn fill(arena: &Arena, n: usize) -> Vec<f32, Arena> {
 
 const QUERIES: usize = 64;
 
-/// Self-attention of all heads: qkv [rows, 3 * CHANNELS] to y [rows, CHANNELS]. q and k are rotated,
-/// then each scaled by sqrt(1 / sqrt(48)).
-fn attend(qkv: &[f32], rows: usize, rotary: &[f32], y: &mut [f32], s: &mut StackWork) {
+/// Self-attention of all [`HEADS`] heads: qkv [rows, 3 * CHANNELS] to y [rows, CHANNELS]. A head has WIDTH
+/// channels, and `rotary` is its [`rotary_table`]. q and k are rotated, then each scaled by
+/// sqrt(1 / sqrt(WIDTH)).
+pub fn attend<const CHANNELS: usize, const WIDTH: usize>(
+    qkv: &[f32],
+    rows: usize,
+    rotary: &[f32],
+    y: &mut [f32],
+    s: &mut StackWork,
+) {
+    const { assert!(CHANNELS == HEADS * WIDTH && WIDTH.is_multiple_of(L)) };
+    let pairs = WIDTH / 2;
     let root = (1.0 / (WIDTH as f32).sqrt()).sqrt();
-    let (cos, sin) = rotary[..2 * rows * PAIRS].split_at(rows * PAIRS);
+    let (cos, sin) = rotary[..2 * rows * pairs].split_at(rows * pairs);
     let q = take(&mut s.q, rows * WIDTH);
     // k and v packed as the B of the two products (`pack`): k as [WIDTH, rows], v as [rows, WIDTH].
     let kt = take(&mut s.kt, packed_len(WIDTH, rows));
@@ -332,8 +343,8 @@ fn attend(qkv: &[f32], rows: usize, rotary: &[f32], y: &mut [f32], s: &mut Stack
             let row = &qkv[r * 3 * CHANNELS..(r + 1) * 3 * CHANNELS];
             let qr = &row[head * WIDTH..(head + 1) * WIDTH];
             let kr = &row[CHANNELS + head * WIDTH..CHANNELS + (head + 1) * WIDTH];
-            for i in 0..PAIRS {
-                let (c0, s0) = (cos[r * PAIRS + i], sin[r * PAIRS + i]);
+            for i in 0..pairs {
+                let (c0, s0) = (cos[r * pairs + i], sin[r * pairs + i]);
                 let (a, b) = (qr[2 * i], qr[2 * i + 1]);
                 q[r * WIDTH + 2 * i] = (a * c0 - b * s0) * root;
                 q[r * WIDTH + 2 * i + 1] = (a * s0 + b * c0) * root;
@@ -398,7 +409,7 @@ pub fn stack(
 ) {
     let feedforward = shape.feedforward;
     let mut rotary = std::mem::replace(&mut s.rotary, empty());
-    rotary_table(rows, take(&mut rotary, 2 * rows * PAIRS));
+    rotary_table(rows, &INVERSE_FREQUENCIES, take(&mut rotary, 2 * rows * PAIRS));
     let mut h = std::mem::replace(&mut s.h, empty());
     let mut qkv = std::mem::replace(&mut s.qkv, empty());
     let mut inner = std::mem::replace(&mut s.inner, empty());
@@ -409,7 +420,7 @@ pub fn stack(
         layer_norm_to(x, rows, CHANNELS, &t[0], &t[1], hb);
         let qb = take(&mut qkv, rows * 3 * CHANNELS);
         linear(hb, rows, CHANNELS, &t[2], &t[3], 3 * CHANNELS, qb, false, &mut s.gemm);
-        attend(qb, rows, &rotary, hb, s);
+        attend::<CHANNELS, WIDTH>(qb, rows, &rotary, hb, s);
         linear(hb, rows, CHANNELS, &t[4], &t[5], CHANNELS, x, true, &mut s.gemm);
         let n2 = &mut qb[..rows * CHANNELS];
         layer_norm_to(x, rows, CHANNELS, &t[6], &t[7], n2);

@@ -2,7 +2,7 @@
 // chunks, `app-<hash>.css`, the manifest with the two names, and the licenses of the packages that
 // it inlines in dist/licenses/), then bundles the view of the tool show (src/card.html with
 // src/card.ts inside) into dist/card.html, which the server gives
-// the chat. Both carry the one Tailwind build of the repository (#2156):
+// the chat, and adds the licenses of its packages. Both carry the one Tailwind build of the repository (#2156):
 // dist/app/app-<hash>.css is a copy of it, and card.html inlines its exact text.
 // `pnpm build:cloud-image` puts this output in the image of the server.
 import { readFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -12,6 +12,8 @@ import { fileURLToPath } from "node:url";
 import { faviconLink } from "aula-engine/mark";
 import * as esbuild from "esbuild-wasm";
 import { build } from "vite";
+
+import { writeLicenses } from "./licenses.ts";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const DIST = join(PACKAGE, "dist");
@@ -34,6 +36,7 @@ const card = await esbuild.build({
   metafile: true,
 });
 await esbuild.stop();
+writeLicenses(PACKAGE, Object.keys(card.metafile.inputs));
 const script = card.outputFiles[0]?.text.replaceAll("</script", "<\\/script") ?? "";
 const style = readFileSync(join(PACKAGE, "../aula-ui/generated/app.css"), "utf8");
 const page = readFileSync(join(PACKAGE, "src/card.html"), "utf8");

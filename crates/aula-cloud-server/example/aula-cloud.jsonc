@@ -34,7 +34,7 @@
   // `builds` has the speech and the programs that a build can make again: it needs no backup.
   "data": "/data",
   // The folder of the git repositories, in `data`. To start with no data, write a new name here and a new name of a
-  // database, and empty `builds`. The old data stays.
+  // database. The old data stays.
   "repositoriesFolderName": "repositories-054",
   "builds": "/builds",
 }

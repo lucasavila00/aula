@@ -12,7 +12,7 @@ use sqlx::PgConnection;
 use tokio::time::Instant;
 
 use crate::answer::Failure;
-use crate::issuer::{Answer, Issuer, Refreshed, Refused};
+use crate::issuer::{Answer, Issuer, Pending, Refreshed, Refused};
 use crate::levels::{Level, level_of};
 use crate::people::PersonId;
 use crate::sealed::{self, Use};
@@ -109,7 +109,7 @@ impl Server {
             self.end(id).await?;
             return Ok(Renewed::Ended);
         };
-        let Refreshed { refresh, answer } = Issuer::refresh(self, &upstream).await;
+        let Refreshed { refresh, answer } = Issuer::refresh(self, &row.subject, &upstream).await;
         if let Some(refresh) = refresh {
             let upstream = sealed::seal(secret, Use::Refresh, &row.subject, refresh.as_bytes())?;
             sqlx::query!("UPDATE sign_ins SET upstream = $1 WHERE id = $2", upstream, id)
@@ -117,14 +117,19 @@ impl Server {
                 .await?;
         }
         let (down, cause) = match answer {
-            Answer::Yes => {
-                let kept =
-                    sqlx::query!("UPDATE sign_ins SET confirmed_at = now() WHERE id = $1", id)
+            Answer::Yes(email) => {
+                if let Some(email) = email {
+                    let person = row.person.id.key();
+                    sqlx::query!("UPDATE people SET email = $1 WHERE id = $2", email, person)
                         .execute(&self.database)
                         .await?;
+                }
+                sqlx::query!("UPDATE sign_ins SET confirmed_at = now() WHERE id = $1", id)
+                    .execute(&self.database)
+                    .await?;
                 // The person can have signed out since the read above.
-                let ended = kept.rows_affected() == 0;
-                return Ok(if ended { Renewed::Ended } else { Renewed::Signed(row.person) });
+                let row = self.sign_in(id).await?;
+                return Ok(row.map_or(Renewed::Ended, |row| Renewed::Signed(row.person)));
             }
             Answer::No(cause) => {
                 eprintln!("aula-cloud: {issuer} ended a sign-in: {cause}");
@@ -178,26 +183,24 @@ impl Server {
     /// be asked again, so it makes no sign-in.
     pub async fn start(
         &self,
-        code: &str,
-        verifier: &str,
+        code: String,
+        pending: Pending,
     ) -> Result<Result<Started, Refused>, Failure> {
         let settings = &self.settings;
-        let tokens = match Issuer::discover(self).await?.tokens(code, verifier).await? {
+        let tokens = match Issuer::discover(self).await?.tokens(code, pending).await? {
             Ok(tokens) => tokens,
             Err(refused) => return Ok(Err(refused)),
         };
         let Some(upstream) = tokens.refresh else {
             return Ok(Err(Refused(format!(
-                "{} gave no refresh token (its answer had {}): turn on the refresh tokens of the client {}",
-                settings.issuer,
-                tokens.fields.join(", "),
-                settings.client_id
+                "{} gave no refresh token: turn on the refresh tokens of the client {}",
+                settings.issuer, settings.client_id
             ))));
         };
         let person = tokens.person;
         let Some(email) = person.email else {
             return Ok(Err(Refused(format!(
-                "{} gave no email for this person: aula-cloud needs the claim email in the access token of the client {}",
+                "{} gave no email for this person: give the person an email, and put the claim email in the ID token of the client {}",
                 settings.issuer, settings.client_id
             ))));
         };
@@ -205,7 +208,7 @@ impl Server {
         Ok(Ok(Started {
             upstream: sealed::seal(secret, Use::Refresh, &person.subject, upstream.as_bytes())?,
             subject: person.subject,
-            email: email.to_lowercase(),
+            email,
         }))
     }
 

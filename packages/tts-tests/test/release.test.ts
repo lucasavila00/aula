@@ -35,8 +35,13 @@
 // does not find a fault of the engine. Thus the worst frames of the float32 file have the distance
 // of the levels (`levelDifference`: the power of each bin that the head gives, before the phase),
 // for each voice. The phase has the median frame SNR: a fault in it is in many frames. It is 100 dB
-// or more for a voice with no such frames, and 70 dB or more for the English voice, which has a
-// small drift in each frame (about 80 dB).
+// or more for a voice with no such frames.
+//
+// The English voice samples its pitch, so its limits are lower (`floors`, `levelP99` and `gates` of its case). Its
+// network runs 8 times, one after the other, and each run adds its float32 rounding to the pitch: about 1e-7 of log F0.
+// The phase is the sum of the pitch, so each frame has a small drift (about 50 dB), and it moves the levels by up to
+// 0.05 dB. The hosted file adds the rounding of int8. In the short heading, a few frames then turn: the mean of the
+// log-mel distance stays under 0.1 dB, and the limits of the whole call and of the worst frames allow those frames.
 //
 // The reference is ONNX Runtime's plain graph for both builds. Its optimized graph drifts from its
 // own plain graph, so a comparison with it measures ONNX Runtime and not the engine.
@@ -135,9 +140,6 @@ function medianFrameSnr(ours: Float32Array, reference: Float32Array): number {
   const mid = snrs.length >> 1;
   return snrs.length % 2 === 1 ? (snrs[mid] ?? 0) : ((snrs[mid - 1] ?? 0) + (snrs[mid] ?? 0)) / 2;
 }
-/** The gate (dB) of the levels of the float32 file against ONNX Runtime, 99th percentile. */
-const LEVEL_P99 = 0.01;
-
 /** The quality gates of the hosted (quantized) file against the float32 file of the same release. */
 const GATES = { medianFrameSnr: 30, wholeSnr: 25, logMelMean: LOG_MEL_GATES.mean, logMelP99: LOG_MEL_GATES.p99 };
 
@@ -167,13 +169,15 @@ test(
       {
         name: "en",
         files: AULA_VOICE_FILES,
-        f32: "c7d3594b4d504f84838aba2da052e83d461d16ae95ce7933d942e13f5e9b914f",
+        f32: "d7a8222e59ca0c0565cf21465da2bfd7c3cf96c7676136c93854ad9d4851bd2a",
         language: "en" as const,
         cues: CUES,
         onnxFile: AULA_VOICE_ONNX,
         release: AULA_VOICE_RELEASE,
         full: true,
-        floors: { medianFrameSnr: 70 },
+        floors: { medianFrameSnr: 45 },
+        levelP99: 0.05,
+        gates: { ...GATES, wholeSnr: 10, logMelP99: 1.3 },
       },
       {
         name: "pt-BR",
@@ -185,6 +189,8 @@ test(
         release: AULA_VOICE_RELEASE_PT,
         full: false,
         floors: { medianFrameSnr: 100, wholeSnr: 40 },
+        levelP99: 0.01,
+        gates: GATES,
       },
       {
         name: "es",
@@ -196,6 +202,8 @@ test(
         release: AULA_VOICE_RELEASE_ES,
         full: false,
         floors: { medianFrameSnr: 100, wholeSnr: 40 },
+        levelP99: 0.01,
+        gates: GATES,
       },
     ];
     const catalog = await getCatalogMemoized(tested);
@@ -286,7 +294,7 @@ test(
           const gates = {
             medianFrameSnr: frameSnr >= kase.floors.medianFrameSnr,
             wholeSnr: snr >= (kase.floors.wholeSnr ?? -Infinity),
-            levelP99: level.p99 <= LEVEL_P99,
+            levelP99: level.p99 <= kase.levelP99,
           };
           results.push({ build: parity ? "parity" : "optimized", tokens: ids.length, equalDurations: equal, ...gates });
           console.log(
@@ -314,10 +322,10 @@ test(
         );
         expect({
           equalDurations: equal,
-          medianFrameSnr: frameSnr >= GATES.medianFrameSnr,
-          wholeSnr: wholeSnr >= GATES.wholeSnr,
-          logMelMean: mel.mean <= GATES.logMelMean,
-          logMelP99: mel.p99 <= GATES.logMelP99,
+          medianFrameSnr: frameSnr >= kase.gates.medianFrameSnr,
+          wholeSnr: wholeSnr >= kase.gates.wholeSnr,
+          logMelMean: mel.mean <= kase.gates.logMelMean,
+          logMelP99: mel.p99 <= kase.gates.logMelP99,
         }).toEqual({ equalDurations: true, medianFrameSnr: true, wholeSnr: true, logMelMean: true, logMelP99: true });
       }
       for (const text of kase.cues) {

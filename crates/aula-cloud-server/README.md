@@ -38,14 +38,13 @@ header.
 `data` has what nobody can make again: back it up. `builds` has what a build can make again: it
 needs no backup. The database is in Postgres: back it up with `data`. The files that the viewers load are in the
 S3 bucket (`src/bucket.rs`): a build can make them again too. `database` and
-`repositoriesFolderName` are settings: with new names and an empty `builds`, the server starts with no data, and the
-old data stays.
+`repositoriesFolderName` are settings: with new names, the server starts with no data, and the old data stays.
 
 | Volume | Path | What it is |
 | --- | --- | --- |
 | `data` | `<repositoriesFolderName>/<id>.git` | The git repository of each project. |
 | `data` | `aula-cloud.lock` | An empty file. The server that runs has its lock: a second one does not start. |
-| `builds` | `files/<key>` | The result and the log of each build, and the speech. The keys are those of `docs/contracts/stored-data.md`. |
+| `builds` | `files/<key>` | The speech of each sentence: `docs/contracts/stored-data.md`. |
 | `builds` | `programs/aula-<version>` | The aula program of each version that a repository pins. |
 | `builds` | `tmp/` | The files that are being written, and the work folder of each build. |
 

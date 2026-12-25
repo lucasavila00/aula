@@ -10,8 +10,8 @@
 //! is an error too: a new setting of aula-voice can change the sound (as `source_fade` did,
 //! aula-voice PR #139), so the engine must learn it before it loads such a model.
 //!
-//! Two keys are not constants: the engine reads `g2p` ([`G2p`]) and `eq`, the equalizer of the voice, which a
-//! model can have ([`crate::eq`]).
+//! Three keys are not constants: the engine reads `g2p` ([`G2p`]), and two keys that a model can have:
+//! `prosody` ([`Prosody`]) and `eq`, the equalizer of the voice ([`crate::eq`]).
 
 use aula_kernels::json::Value;
 use aula_kernels::transformer::HEADS;
@@ -109,6 +109,31 @@ pub enum G2p {
 const G2PS: &[(&str, G2p)] =
     &[("aula-en", G2p::AulaEn), ("aula-pt", G2p::AulaPt), ("aula-es", G2p::AulaEs)];
 
+/// The key of what gives the pitch, the voicing and the energy of a frame ([`Prosody`]).
+const PROSODY: &str = "prosody";
+
+/// What gives the pitch, the voicing and the energy of a frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Prosody {
+    /// One linear layer (`prosody_head`): the average of the ways to say a text. A model with no key
+    /// [`PROSODY`] has it.
+    #[default]
+    Average,
+    /// A network that makes one of the ways from noise ([`crate::flow`]): the value `"flow"`.
+    Flow,
+}
+
+/// What gives the pitch of a model with these settings.
+pub(crate) fn prosody(settings: &Value) -> Result<Prosody, Error> {
+    match settings.get(PROSODY) {
+        None => Ok(Prosody::Average),
+        Some(got) if got.as_str() == Some("flow") => Ok(Prosody::Flow),
+        Some(got) => Err(Error::new(format!(
+            "the model's config.json has {PROSODY} {got}; the engine has \"flow\", or no {PROSODY}"
+        ))),
+    }
+}
+
 /// The keys of `student_config` that do not change the engine's output: training settings, and settings that the weight file has in another form
 /// (`voiced_vowels` is the vowel table, `n_fft` is the window of the labels, not of the head).
 pub(crate) const NOT_USED: &[&str] = &[
@@ -133,6 +158,8 @@ pub(crate) const NOT_USED: &[&str] = &[
 pub(crate) struct Settings {
     /// The G2P whose phonemes the model reads.
     pub g2p: G2p,
+    /// What gives the pitch, the voicing and the energy.
+    pub prosody: Prosody,
     /// The equalizer of the voice: none = no filter.
     pub eq: Option<Equalizer>,
 }
@@ -149,6 +176,7 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
         SETTINGS.iter().any(|&(k, _)| k == key)
             || header.iter().any(|&(k, _)| k == key)
             || key == G2P
+            || key == PROSODY
             || key == EQ
             || NOT_USED.contains(&key)
     };
@@ -182,7 +210,7 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
         ))
     })?;
     let eq = settings.get(EQ).filter(|eq| **eq != Value::Null);
-    Ok(Settings { g2p, eq: eq.map(Equalizer::read).transpose()? })
+    Ok(Settings { g2p, prosody: prosody(settings)?, eq: eq.map(Equalizer::read).transpose()? })
 }
 
 #[cfg(test)]
@@ -255,6 +283,17 @@ mod tests {
         assert_eq!(
             g2p(Some("\"other\"")).unwrap_err().to_string(),
             "the model's config.json has g2p \"other\"; the engine has \"aula-en\" or \"aula-pt\" or \"aula-es\""
+        );
+    }
+
+    #[test]
+    fn a_model_can_have_the_network_that_samples_the_pitch() {
+        let prosody = |value| check(&with(PROSODY, value), 178, 8).map(|settings| settings.prosody);
+        assert_eq!(prosody(None).unwrap(), Prosody::Average);
+        assert_eq!(prosody(Some("\"flow\"")).unwrap(), Prosody::Flow);
+        assert_eq!(
+            prosody(Some("\"other\"")).unwrap_err().to_string(),
+            "the model's config.json has prosody \"other\"; the engine has \"flow\", or no prosody"
         );
     }
 

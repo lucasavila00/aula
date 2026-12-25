@@ -19,7 +19,9 @@ use crate::projects::Owner;
 use crate::server::router;
 use crate::session::parameter;
 
-const SITE: &str = "asite";
+/// The site of the build that `start` makes, and its page.
+const SITE: &str = "01234567";
+const VIDEO: &str = "bonds/";
 const DAY: i64 = 24 * 3600;
 
 /// The keys of the browser and of the MCP client of a person.
@@ -126,9 +128,9 @@ impl Keys {
     async fn new(server: &Arc<Server>) -> Self {
         let session = browser(server, "").await;
         let web = newest(server).await;
-        let used = path_of(&frame_url(server, web, SITE, "").await.unwrap());
+        let used = path_of(&frame_url(server, web, SITE, VIDEO).await.unwrap());
         let media = on_media(server, &used, "").await.cookies;
-        let grant = path_of(&frame_url(server, web, SITE, "").await.unwrap());
+        let grant = path_of(&frame_url(server, web, SITE, VIDEO).await.unwrap());
         let client = register(server).await;
         let (access, refresh) = chat(server, &client).await;
         let mcp = newest(server).await;
@@ -138,7 +140,7 @@ impl Keys {
             session,
             media,
             grant,
-            card: path_of(&card_url(server, mcp, SITE, "").unwrap()),
+            card: path_of(&card_url(server, mcp, SITE, VIDEO).unwrap()),
             client,
             access,
             refresh,
@@ -160,7 +162,7 @@ impl Keys {
                 .header(header::COOKIE, &self.session)
                 .body(Body::empty()),
             "media" => {
-                return on_media(server, &format!("/s/{SITE}/"), &self.media).await;
+                return on_media(server, &format!("/s/{SITE}/{VIDEO}"), &self.media).await;
             }
             "grant" => return on_media(server, &self.grant, "").await,
             "card" => return on_media(server, &self.card, "").await,
@@ -214,8 +216,7 @@ impl Keys {
     async fn works(&self, server: &Arc<Server>, key: &str) {
         let got = self.send(server, key).await;
         let (status, body) = match key {
-            // The access is right: the test has no site.
-            "media" | "card" => (404, "no video at this link"),
+            "media" | "card" => (200, "the page of bonds"),
             "grant" => (302, ""),
             "mcp" => (200, "tools"),
             "token" => (200, "access_token"),
@@ -239,11 +240,21 @@ async fn row(server: &Server, id: i64) -> Option<i64> {
     row.fetch_optional(&server.database).await.unwrap()
 }
 
-/// An install with the project `finance`.
+/// An install with the project `finance`, and a build of it that has the site `SITE`.
 async fn start(issuer: &Provider) -> crate::pages::tests::Install {
     let install = install(issuer).await;
     let finance = crate::projects::Address::parse("finance").unwrap();
     assert!(install.server.create_project(&finance, "finance", Actor::web(&ana())).await.unwrap());
+    install.passed("ana/bonds", &SITE.repeat(5), "2026-12-01T10:00:00.000Z", json!([])).await;
+    let text = "the page of bonds";
+    let hash = install.stores(text).await;
+    let page = json!({ "hash": hash, "size": text.len(), "type": "text/html; charset=utf-8" });
+    sqlx::query("UPDATE site_videos SET files = $1 WHERE site = $2")
+        .bind(json!({ "bonds/index.html": page }))
+        .bind(SITE)
+        .execute(&install.server.database)
+        .await
+        .unwrap();
     install
 }
 
@@ -310,6 +321,7 @@ async fn each_key_gets_each_answer_of_the_issuer() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn only_a_refusal_of_the_person_ends_a_sign_in() {
+    const YES: u16 = 200;
     const DOWN: u16 = 503;
     const FAILED: u16 = 500;
     let issuer = Provider::start().await;
@@ -317,7 +329,8 @@ async fn only_a_refusal_of_the_person_ends_a_sign_in() {
     let server = &install.server;
     let mut session = browser(server, "").await;
     for (says, status) in [
-        (Says::Other, 302),
+        // A yes needs no new ID token.
+        (Says::NoIdToken, YES),
         (Says::This(400, r#"{"error":"invalid_grant"}"#), 302),
         (Says::This(400, r#"{"error":"interaction_required"}"#), 302),
         (Says::This(400, r#"{"error":"login_required"}"#), 302),
@@ -331,6 +344,8 @@ async fn only_a_refusal_of_the_person_ends_a_sign_in() {
         (Says::This(403, "<h1>Forbidden</h1>"), DOWN),
         (Says::This(404, "{}"), DOWN),
         (Says::This(200, "<h1>Sign in to the network</h1>"), DOWN),
+        // An ID token of another client.
+        (Says::Other, FAILED),
         (Says::This(403, r#"{"error":"invalid_grant"}"#), FAILED),
         (Says::This(401, r#"{"error":"invalid_client"}"#), FAILED),
         (Says::This(400, r#"{"error":"unauthorized_client"}"#), FAILED),
@@ -357,7 +372,7 @@ async fn only_a_refusal_of_the_person_ends_a_sign_in() {
         }
     }
 
-    // The issuer gave a new refresh token, and then not the key that signed the access token.
+    // The issuer gave a new refresh token, and then not the key that signed the ID token.
     pass(server, 3600).await;
     *issuer.key.lock().unwrap() = new_key("next");
     *issuer.down.lock().unwrap() = true;
@@ -389,7 +404,7 @@ async fn the_requests_of_a_sign_in_ask_the_issuer_one_time() {
 
     // A refresh token that works one time.
     pass(server, 3600).await;
-    assert_eq!(five().await, [200, 200, 200, 404, 200]);
+    assert_eq!(five().await, [200; 5]);
     assert_eq!(issuer.refreshes(), 1);
 
     // An issuer that is down. The visit has the page of an error.
@@ -404,7 +419,7 @@ async fn the_requests_of_a_sign_in_ask_the_issuer_one_time() {
     assert_eq!(keys.send(server, "page").await.status, StatusCode::SERVICE_UNAVAILABLE);
     let turn = &server.refreshes[usize::try_from(keys.ids[0]).unwrap() % 64];
     turn.lock().await.as_mut().unwrap().at -= AGAIN;
-    assert_eq!(five().await, [200, 200, 200, 404, 200]);
+    assert_eq!(five().await, [200; 5]);
 
     // The browser goes away while the issuer answers. The new refresh token is not lost, and another person
     // signs in at that time: nothing holds the database.
@@ -419,7 +434,7 @@ async fn the_requests_of_a_sign_in_ask_the_issuer_one_time() {
     }
     gone.abort();
     browser(server, "").await;
-    assert_eq!(five().await, [200, 200, 200, 404, 200]);
+    assert_eq!(five().await, [200; 5]);
     assert_eq!(issuer.refreshes(), asked + 1);
 }
 
@@ -657,6 +672,15 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
     assert_eq!((&person, &two["user"]), (&new, &new));
     assert_eq!((&two["level"], &two["codeMode"]), (&json!("write"), &json!(true)));
     assert_eq!(count(server, "people").await, 1);
+
+    // The question of each hour brings the new email too. With none, the old one stays.
+    for (email, now) in
+        [(Some("Ana.Souza@example.com"), "ana.souza@example.com"), (None, "ana.souza@example.com")]
+    {
+        *issuer.email.lock().unwrap() = email;
+        pass(server, 3600).await;
+        assert_eq!(bar(&session).await.1["user"], json!(now));
+    }
 
     // With no email, there is no sign-in: not of a browser, and not of a client.
     *issuer.email.lock().unwrap() = None;

@@ -24,7 +24,7 @@ pub async fn open(url: &Url, password: &str) -> Result<PgPool, Failure> {
     match sqlx::migrate!().run(&database).await {
         Err(error @ MigrateError::VersionMismatch(_)) => Err(format!(
             "the database {url} is of another version of aula-cloud: write a new name of a database in the setting \
-             `database` and a new name in `repositoriesFolderName`, and empty the folder `builds`. The server then \
+             `database` and a new name in `repositoriesFolderName`. The server then \
              starts with no data, and the old data stays ({error})"
         )
         .into()),

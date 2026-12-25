@@ -25,8 +25,7 @@ import {
 } from "../cloud-setup.ts";
 
 // The sign-in of the Docker image of aula-cloud (crates/aula-cloud-server): with a real Keycloak in a
-// browser, and with an issuer that has no sign-out page and names the client in `client_id`, which Keycloak
-// cannot do.
+// browser, and with an issuer that has no sign-out page.
 
 /** A page that needs a session. Its project does not exist: a person with a session gets 404. */
 const PAGE = "/projects/finance?a=1&file=a%3Bb";
@@ -132,7 +131,7 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
 /** A part of a JWT. */
 const encode = (part: object): string => Buffer.from(JSON.stringify(part)).toString("base64url");
 
-/** The answer of the token endpoint of `plainIssuer`: the client of the access token, the refresh token and
+/** The answer of the token endpoint of `plainIssuer`: the client of the ID token, the refresh token and
  * the status. */
 interface Answer {
   client: string;
@@ -140,26 +139,26 @@ interface Answer {
   status?: number | null | undefined;
 }
 
-/** An issuer that is not like Keycloak: it has no page of its own for the sign-out, and the
- * audience of its access token is the redirect URI. `next` gives the answer of its token endpoint to a form.
+/** An issuer that is not like Keycloak: it has no page of its own for the sign-out, its
+ * access token is no JWT, and a refresh brings no ID token. The code of a sign-in is its nonce. `next` gives the answer of its token endpoint to a form.
  * `down` says how each other request fails: with a status, or with no answer. */
 async function plainIssuer(
   next: (form: URLSearchParams) => Answer | Promise<Answer>,
   down?: (() => number | "no answer" | null | undefined) | null | undefined,
 ) {
   const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-  const accessToken = (issuer: string, client: string): string => {
+  const idToken = (issuer: string, client: string, nonce: string): string => {
     const now = Math.floor(Date.now() / 1000);
     const claims = {
       iss: issuer,
       sub: "alice",
       email: "alice@example.com",
-      aud: [`${APP}/callback`],
-      client_id: client,
+      aud: client,
+      nonce,
       iat: now,
       exp: now + 900,
     };
-    const signed = `${encode({ alg: "ES256", kid: "key", typ: "at+jwt" })}.${encode(claims)}`;
+    const signed = `${encode({ alg: "ES256", kid: "key", typ: "JWT" })}.${encode(claims)}`;
     const signature = sign("sha256", Buffer.from(signed), { key: privateKey, dsaEncoding: "ieee-p1363" });
     return `${signed}.${signature.toString("base64url")}`;
   };
@@ -172,7 +171,7 @@ async function plainIssuer(
       scopes_supported: ["openid", "email", "profile"],
       grant_types_supported: ["authorization_code_with_pkce", "refresh_tokens"],
       response_types_supported: ["code"],
-      id_token_signing_alg_values_supported: ["RS256"],
+      id_token_signing_alg_values_supported: ["ES256"],
       subject_types_supported: ["public"],
     }),
     "/jwks": () => ({ keys: [{ ...publicKey.export({ format: "jwk" }), alg: "ES256", kid: "key", use: "sig" }] }),
@@ -197,13 +196,20 @@ async function plainIssuer(
       send(answer == null ? 404 : 200, answer?.(issuer) ?? {});
       return;
     }
-    const { client, refresh, status } = await next(new URLSearchParams(await textOf(request)));
+    const form = new URLSearchParams(await textOf(request));
+    const { client, refresh, status } = await next(form);
     if (status != null && status !== 200) {
       send(status, { error: "invalid_grant" });
       return;
     }
-    const access = { access_token: accessToken(issuer, client), token_type: "Bearer", expires_in: 900 };
-    send(200, refresh == null ? access : { ...access, refresh_token: refresh });
+    const nonce = form.get("code");
+    send(200, {
+      access_token: "opaque",
+      token_type: "Bearer",
+      expires_in: 900,
+      ...(nonce == null ? {} : { id_token: idToken(issuer, client, nonce) }),
+      ...(refresh == null ? {} : { refresh_token: refresh }),
+    });
   };
   const server = createServer((request, response) => void answered(request, response));
   return await listening(server);
@@ -217,13 +223,14 @@ test("a person signs in at an issuer with no sign-out page", async () => {
   await using _stopped = await installed.start();
 
   /** The answer of /callback to a sign-in that goes back to `next`. */
-  const signedIn = async (next: string): Promise<Response> => {
+  const signedIn = async (next: string, code?: string | null | undefined): Promise<Response> => {
     const login = await get(`/login?next=${encodeURIComponent(next)}`, {});
     const target = new URL(login.headers.get("location") ?? "");
     expect(target.href.startsWith(`${issuer.url}/authorization?`)).toBe(true);
     const state = target.searchParams.get("state") ?? "";
     const pending = login.headers.get("set-cookie")?.split(";")[0] ?? "";
-    return await get(`/callback?code=${randomBytes(8).toString("hex")}&state=${state}`, { Cookie: pending });
+    const nonce = target.searchParams.get("nonce") ?? "";
+    return await get(`/callback?code=${code ?? nonce}&state=${state}`, { Cookie: pending });
   };
 
   for (const [next, back] of [
@@ -238,12 +245,14 @@ test("a person signs in at an issuer with no sign-out page", async () => {
     expect((await get("/projects", { Cookie: session })).status).toBe(404);
   }
 
+  // The ID token of another sign-in, and that of another client.
+  const replayed = await signedIn("/", "another-nonce");
+  expect(replayed.status).toBe(403);
+  expect(await replayed.text()).toContain(`the ID token of ${issuer.url} is not valid: Invalid nonce`);
   client = "another-app";
   const refused = await signedIn("/");
   expect(refused.status).toBe(403);
-  expect(await refused.text()).toContain(
-    `the token of ${issuer.url} is not for ${APP}: give the client ${CLIENT_ID} this audience`,
-  );
+  expect(await refused.text()).toContain(`the ID token of ${issuer.url} is not valid: Invalid audiences`);
 
   client = CLIENT_ID;
   const cookie = (await signedIn("/")).headers.getSetCookie()[0]?.split(";")[0] ?? "";
@@ -333,8 +342,9 @@ const mcpClient = async (clientState: string) => {
   const signedIn = async (query: Record<string, string>) => {
     const page = await consent(query);
     const allowed = await page.answer("allow", page.cookie);
-    const state = goesTo(allowed).searchParams.get("state") ?? "";
-    return await get(`/callback?code=c&state=${state}`, { Cookie: cookies(allowed) });
+    const { searchParams } = goesTo(allowed);
+    const [state, nonce] = [searchParams.get("state") ?? "", searchParams.get("nonce") ?? ""];
+    return await get(`/callback?code=${nonce}&state=${state}`, { Cookie: cookies(allowed) });
   };
   /** A code of the app for a person who signed in. */
   const newCode = async () => goesTo(await signedIn({})).searchParams.get("code") ?? "";
@@ -641,7 +651,7 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   refresh = null;
   const none = await signedIn({});
   expect(none.status).toBe(403);
-  expect(await none.text()).toContain(`${issuer.url} gave no refresh token (its answer had access_token, `);
+  expect(await none.text()).toContain(`${issuer.url} gave no refresh token: `);
 });
 
 test("an old refresh token ends the sign-in, and the database keeps no token that works", async () => {

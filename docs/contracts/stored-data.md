@@ -21,7 +21,7 @@ An aula-cloud install stores its data in a Postgres database, in an S3 bucket an
 
 ## The places
 
-The name of the database is the end of the setting `database`, for example `aula-cloud-054`. `<repositoriesFolderName>` is a setting too: a name in `data`, for example `repositories-054`. A reset is new names and an empty `builds`. The data of the old names then stays in Postgres and in `data`. The bucket stays: no name in it depends on the database.
+The name of the database is the end of the setting `database`, for example `aula-cloud-054`. `<repositoriesFolderName>` is a setting too: a name in `data`, for example `repositories-054`. A reset is new names. The data of the old names then stays in Postgres and in `data`. The bucket and `builds` stay: no name in them depends on the database.
 
 The bucket has [the files that the viewers load](#the-bucket). The volumes have the rest:
 
@@ -29,7 +29,7 @@ The bucket has [the files that the viewers load](#the-bucket). The volumes have 
 | --- | --- | --- | --- |
 | `data` | `<repositoriesFolderName>/<project>.git` | The git repository of each project, with the [refs and published commits](git.md). | No. |
 | `data` | `aula-cloud.lock` | Nothing: the server that runs has the lock of this file. | When the server is stopped. |
-| `builds` | `files/<key>` | [The files](#the-files): the results and the logs of the builds, and the speech. | A new build makes them again. Until then, no video plays. |
+| `builds` | `files/<key>` | The speech of one sentence by one voice, `aula-speech/<speech>` ([its form](build-play.md#the-narration-step)). A file is written one time and never changes. | Yes. A build makes it again. |
 | `builds` | `programs/aula-<aula version>` | The aula program of each version that a repository pins. | Yes. A build gets it again. |
 | `builds` | `tmp/` | The files that are being written, and the work folder of each build. | When the server is stopped. |
 
@@ -50,7 +50,7 @@ One row for each person who signed in one time or more. A row is never deleted. 
 | `id` | `TEXT`, primary key | No | A UUID. It never changes. |
 | `subject` | `TEXT`, unique | No | The subject from the identity provider: its id of the person. |
 | `created_at` | `TIMESTAMPTZ` | No | The time of the first sign-in. |
-| `email` | `TEXT` | No | The email of the person, in lower case. Each sign-in writes the one that the provider gives. |
+| `email` | `TEXT` | No | The email of the person, in lower case. Each sign-in, and each refresh that brings an ID token, writes the one that the provider gives. |
 | `level` | `TEXT` | No | `write` or `admin` ([ADR 65](../adr/65-two-access-levels.md)). A new row has `write`. It does not count for the person of `FORCED_ADMIN_EMAIL`, who is always an admin. |
 | `level_by` | `TEXT`, foreign key of `people` | Yes | The admin who set the level. It is null when nobody changed the level. |
 | `level_at` | `TIMESTAMPTZ` | Yes | The time of that change. It is null when nobody changed the level. |
@@ -123,7 +123,8 @@ One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39
 | `step` | `TEXT` | Yes | What a running build does, for example `npm ci`, or did when it failed or stopped. |
 | `site` | `TEXT` | Yes | `<site id>` of a passed build. It is the link of the commit. |
 | `error` | `TEXT` | Yes | The first line of the first error of a build that did not pass. |
-| `warnings` | `BIGINT` | No | The number of the warnings of the check. The result file has their texts. |
+| `warnings` | `BIGINT` | No | The number of the warnings of the check. `result` has their texts. |
+| `result` | `JSON` | Yes | [The result](#the-result-of-a-build) of an ended build. It is null while the build did not end. |
 | `pushed_by` | `TEXT`, foreign key of `people` | No | The person who pushed, retried or published. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool, or pushed. |
 | `created_at` | `TIMESTAMPTZ` | No | The time of the row. For a push, it is the time of the push. |
@@ -143,6 +144,25 @@ The number `n` is unique for each project and commit.
 | `builds_project_created_at` | `project`, `created_at` | No |
 | `builds_pushed_by_queued_at` | `pushed_by`, `queued_at` | No |
 | `builds_site` | `site` | No |
+
+### `build_log`
+
+One row for each line of the log of a build: what each step said. A published version has none: it has the build of its draft. A row never changes.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `build` | `TEXT`, foreign key of `builds` | No | `<build id>` |
+| `n` | `BIGINT` | No | The place of the line in the log. The first is 1. |
+| `at` | `TIMESTAMPTZ` | No | The time of the line. |
+| `step` | `TEXT` | No | The step that ran. It has the names of the column `step` of `builds`, and `queue` before the first one. |
+| `text` | `TEXT` | Yes | What the step said. It is null when the step started. |
+| `error` | `BOOLEAN` | No | `true`: the server wrote the line, because the step did not print the error that ended the build. |
+
+The primary key is (`build`, `n`).
+
+- The server writes the new lines each second while the build runs, and the last ones with the end of the build. After a stop of the server, the log has the lines from before the stop. Those of the last second can be missing.
+- The code of a video can print any text. A line has no terminal colour and no control character, but it is still text from other people: show it only as text.
+- The log has 1 MB or less. When the lines of the steps reach 900 kB, one line says that the log is full. After it come only the starts of the steps and the errors.
 
 ### `sites`
 
@@ -366,19 +386,21 @@ The files of a site are 500 MB or less. The package of a player is 200 MB or les
 
 A stop of the server before the rows leaves only objects that no row names.
 
-## The files
+## The result of a build
 
-[Serde JSON](README.md#the-rules) is the format of most records. aula-cloud writes each key one time. It never changes or deletes a key. Only [the log of a build](#the-log-of-a-build) grows while the build runs.
+`result` of `builds` is a [`BuildResult`](../../crates/aula-cloud-server/src/stored.rs), [serde JSON](README.md#the-rules). The statement that ends the build writes it, and it never changes.
 
-From aula v1, the type of a JSON file gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-a-stored-json-file)). The rule is for `builds/<build id>.json`, each line of `builds/<build id>.log` and `npm/<aula version>.json`, and for each type in them. Some of these types are also in the metadata of `aula build`: `Snapshot`, `BuildSite`, `BuildVideo` and `Finding`. `Starts` is also in `mix.json`. The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in these files.
-
-| Key | What it is | Format |
-| --- | --- | --- |
-| `builds/<build id>.json` | The end of a build. For a build that passed: the snapshot, and for each video its first narrator and its starts. For another build: [its errors](#the-errors-of-a-build). | [`BuildResult`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |
-| `builds/<build id>.log` | [The log of a build](#the-log-of-a-build): what each step said. A published version has none: it has the build of its draft. | One `Record` of [`log.rs`](../../crates/aula-cloud-server/src/log.rs) on each line, serde JSON |
-| `aula-speech/<speech>` | The speech of one sentence by one voice. | [The stored speech](build-play.md#the-narration-step) |
+| The build | What its result has |
+| --- | --- |
+| It passed | The id of its site, the snapshot, and for each video its first narrator and its starts |
+| It did not pass | [Its errors](#the-errors-of-a-build) |
+| Each build | The warnings of the check, and the time of each step |
 
 Each build that makes a site gives it a new id. A publish of the same tree has the site of its draft.
+
+### The stored JSON
+
+From aula v1, the type of a stored JSON gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-the-stored-json)). The rule is for `result` of `builds` and for `npm/<aula version>.json` of the bucket, and for each type in them. Some of these types are also in the metadata of `aula build`: `Snapshot` and `Finding`. `Starts` is also in `mix.json`. The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in this JSON.
 
 ### The errors of a build
 
@@ -408,28 +430,6 @@ Each build that makes a site gives it a new id. A publish of the same tree has t
 | A stop or a refusal | One error with only `message`: why |
 
 The column `step` of `builds` has the step that ended the build. The errors of the check are of the step `aula build`. The server never reads an error from the text of the output.
-
-### The log of a build
-
-aula-cloud adds a line to the file when a step starts, and for each line that the step says, at that moment. So after a stop of the server, the file has the lines from before the stop.
-
-```text
-{"at":"2026-12-18T14:05:00.120Z","step":"npm ci"}
-{"at":"2026-12-18T14:05:00.310Z","step":"npm ci","text":"package-lock.json has 4 packages to install"}
-{"at":"2026-12-18T14:05:00.350Z","step":"npm ci","text":"npm ci failed:","error":true}
-```
-
-| Field | Meaning |
-| --- | --- |
-| `at` | The time of the line, ISO 8601. |
-| `step` | The step that ran. It has the names of the column `step` of `builds`, and `queue` before the first one. |
-| `text` | What the step said. It is absent when the step started. |
-| `error` | `true`: the server wrote the line, because the step did not print the error that ended the build. It is absent on each other line. |
-
-- A line is only added, never changed or removed.
-- The code of a video can print any text. A line has no terminal colour and no control character, but it is still text from other people: show it only as text.
-- The file has 1 MB or less. When the lines of the steps reach 900 kB, one line says that the log is full. After it come only the starts of the steps and the errors.
-- A reader skips a line that is not a record: a stop of the computer can cut the last line.
 
 ## The build states
 
