@@ -25,6 +25,13 @@ export interface Site {
   /** `voice-not-live`: the error of the first of `voices` that the engine does not speak, for `aula export`
    * and `aula build --prebuilt`. Null when it speaks each one. */
   readonly notLive: (voices: readonly string[], language: NarrationLanguage) => Diagnostic | null | undefined;
+  /** For each of the imports `specifiers` of `module`, the error of a path that leaves the folder `folder` of
+   * `aula.json` (ADR 58), or null. The paths are from the root of the tree. */
+  readonly outsideImports: (
+    folder: string,
+    module: string,
+    specifiers: readonly string[],
+  ) => readonly (Diagnostic | null | undefined)[];
   /** `code`, a file of a bundle, with each package that the player provides linked to its module: `player`
    * gives the name and the URL of each one. Each line stays at its place, for the source map. */
   readonly linkBundle: (code: string, player: readonly (readonly [name: string, url: string])[]) => string;

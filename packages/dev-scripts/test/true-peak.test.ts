@@ -30,7 +30,6 @@ import { type FsCapability } from "aula-voice/program";
 import { sharedStorage, voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { exportAudio } from "../../aula-video/src/export.ts";
-import type { EsbuildCapability } from "aula-project";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { loudness, truePeak } from "./loudness.ts";
 import { pageEngine } from "aula-engine/test";
@@ -50,11 +49,8 @@ const VOICES = [
   { language: "pt-BR", folder: "fixtures/language-pt-br", video: "language-pt-br" },
 ] as const;
 
-const capabilities = Capabilities.create<
-  AssetsCapability | EsbuildCapability | FsCapability | RunStorageCapability | TexCapability
->({
+const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
-  esbuild: () => import("esbuild-wasm"),
   fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });
 

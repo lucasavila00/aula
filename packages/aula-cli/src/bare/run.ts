@@ -3,12 +3,11 @@
 // import of Node.
 //
 // It is an entry: it makes the bag of the run from what the host gives, and runs the
-// same code (program.ts). The bundler is the browser build of esbuild-wasm.
+// same code (program.ts).
 
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import * as esbuild from "esbuild-wasm/esm/browser.js";
 
 import {
   type Assets,
@@ -25,7 +24,7 @@ import {
   type TexCapability,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
-import type { EsbuildCapability } from "aula-project";
+import type { BundleCapability } from "aula-project";
 import type { SiteCapability } from "aula-project/program";
 import type { NarratorCapability, Narrators } from "aula-voice";
 import { assetCache, type FsCapability, hostedBytes, hostedFiles } from "aula-voice/program";
@@ -74,7 +73,7 @@ type HostCapability =
   | HttpCapability
   | LogCapability
   | NarratorCapability
-  | EsbuildCapability
+  | BundleCapability
   | RepositoryModulesCapability
   | RunStorageCapability
   | SiteCapability
@@ -143,11 +142,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     site: host.site,
     stopping: host.stopping,
     tex: importTex,
-    esbuild: async () => {
-      const wasmModule = await own.wasm(new URL("esbuild.wasm", import.meta.url));
-      await esbuild.initialize({ wasmModule, worker: false });
-      return esbuild;
-    },
+    bundle: host.bundle,
     repositoryModules: {
       folder: temp,
       provided: Object.fromEntries(Object.keys(provided).map((name) => [name, `${PROVIDED}${name}`])),

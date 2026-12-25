@@ -1,5 +1,5 @@
 // The files that a video or a kit gives aula (#922, #1127): a picture of `m.Image`, a clip of
-// `embed`, a font of `theme.picture.fonts`. A file is an ES import, as in Vite or esbuild:
+// `embed`, a font of `theme.picture.fonts`. A file is an ES import, as in Vite:
 //
 //   import logo from "./brand/logo.svg";
 //
@@ -7,9 +7,8 @@
 // file, in a video and in a kit. Each module loader of aula has one rule for an import of a file
 // with an extension of `ASSET_EXTENSIONS`: its module is `assetModule`, whose default export is an
 // `Asset`, the file as the loader names it (the name of a stack frame of that file). The loaders
-// are the plugin of the bundler and the plugin of the tests. The same functions give their errors: a
-// file that is not there (`missingFile`), a file that is not in the repository (`outsideFile`) and a file
-// that is neither a module nor an asset (`unknownFile`), at the line of the import.
+// are the bundler of the aula program (crates/aula-build/src/bundle.rs, which has the errors of an import)
+// and the plugin of the tests.
 //
 // The host names the file from the repository of the run (`Host.name`) and reads it (`Host.media`).
 // `resolveAsset` has the engine check the kind and the size of the file for its use (`check-file`)
@@ -85,54 +84,6 @@ export function isAssetFile(path: string): boolean {
 
 /** True when `use` takes the file `path`, by its extension (in any case). */
 export const takesFile = (use: AssetUse, path: string): boolean => extensionsOf(use).includes(extension(path));
-
-/** The extensions of the modules that aula imports. */
-const MODULE_EXTENSIONS = ["ts", "mts", "cts", "js", "mjs", "cjs", "json"];
-
-/** True when `path` names a module (`MODULE_EXTENSIONS`). */
-export function isModuleFile(path: string): boolean {
-  return MODULE_EXTENSIONS.includes(extension(path));
-}
-
-/** An error of an import, for a loader: its code, its message and its fix. */
-export interface ImportProblem {
-  code: "import-missing" | "import-kind" | "import-outside";
-  message: string;
-  hint: string;
-}
-
-/** The error of the import of `specifier` when there is no file at `looked` (the path that the
- * loader looked for). */
-export function missingFile(specifier: string, looked: string): ImportProblem {
-  return {
-    code: "import-missing",
-    message: `no file ${JSON.stringify(specifier)} (looked for ${looked})`,
-    hint: 'add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"',
-  };
-}
-
-/** The error of the import of `specifier`, a path that is absolute or that goes out of the folder of
- * `aula.json` (ADR 58). */
-export function outsideFile(specifier: string): ImportProblem {
-  const absolute = specifier.startsWith("/");
-  return {
-    code: "import-outside",
-    message: `${JSON.stringify(specifier)} ${absolute ? "is an absolute path" : "goes out of the folder of aula.json"}`,
-    hint: absolute
-      ? 'write the path from the folder of this file, like "./names.ts"'
-      : "move the file into the folder of aula.json",
-  };
-}
-
-/** The error of the import of `specifier`, a file that is neither a module nor a file that a scene
- * can load. */
-export function unknownFile(specifier: string): ImportProblem {
-  return {
-    code: "import-kind",
-    message: `${JSON.stringify(specifier)} is not a module or a file that aula loads`,
-    hint: `import a module (${MODULE_EXTENSIONS.map((e) => `.${e}`).join(", ")}) or a file with one of these extensions: ${ASSET_EXTENSIONS.join(", ")}`,
-  };
-}
 
 /** What `resolveAsset` needs of the host (`Host` in run.ts). */
 interface AssetHost {

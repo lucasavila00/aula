@@ -6,14 +6,15 @@ import { aula, NO_PROGRAMS, type Ran, temporary, writeFiles } from "./run.ts";
 
 const THUMBNAIL_FIELD = 'thumbnail: () => import("./thumbnail.ts")';
 
+/** A thumbnail module, with `head` before it. */
+export const thumbnailWith = (head: string): string =>
+  `${head}\nimport { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.Circle());\n`;
+
 /** `files` (by their paths), with a thumbnail module next to each module of a video. */
 function withThumbnails(files: Readonly<Record<string, string>>): Record<string, string> {
   const modules = Object.entries(files)
     .filter(([, text]) => text.includes(THUMBNAIL_FIELD))
-    .map(([file]) => [
-      path.posix.join(path.posix.dirname(file), "thumbnail.ts"),
-      'import { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.Circle());\n',
-    ]);
+    .map(([file]) => [path.posix.join(path.posix.dirname(file), "thumbnail.ts"), thumbnailWith("")]);
   return { ...Object.fromEntries(modules), ...files };
 }
 

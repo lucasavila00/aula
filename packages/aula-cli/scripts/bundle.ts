@@ -11,7 +11,7 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } f
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import * as esbuild from "esbuild-wasm";
+import { transform } from "rolldown/utils";
 
 import { type AulaPlayer, PLAYER_FOLDER } from "aula-engine/contract";
 
@@ -22,11 +22,9 @@ const DIST = join(PACKAGE, "dist");
 
 rmSync(DIST, { recursive: true, force: true });
 mkdirSync(DIST);
-const proxy = await esbuild.transform(readFileSync(join(PACKAGE, "src/proxy.ts"), "utf8"), {
-  loader: "ts",
-  target: "node22",
-});
-await esbuild.stop();
+const source = join(PACKAGE, "src/proxy.ts");
+const proxy = await transform(source, readFileSync(source, "utf8"), { target: "node22" });
+if (proxy.errors.length > 0) throw new Error(proxy.errors.map((one) => one.message).join("\n"));
 writeFileSync(join(DIST, "proxy.js"), proxy.code, { mode: 0o755 });
 
 // The page of `aula build` (packages/aula-player's build, made by `pnpm build`),

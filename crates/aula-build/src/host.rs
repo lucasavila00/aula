@@ -6,8 +6,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use aula_install::StepResult;
+use aula_site::bundle::BundleInput;
 use aula_site::render::{Clip, Pictures, Ran};
 use nix::errno::Errno;
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 use sha2::{Digest, Sha256};
 
@@ -17,16 +19,34 @@ use crate::jobs::{self, Done};
 use crate::modules::import_module;
 use crate::run::{State, string};
 use crate::web::{IN_HEAP, bytes, method, number, throw_type};
-use crate::{Env, draw, guard, outside, site};
+use crate::{Env, bundle, draw, guard, outside, site};
 
 pub type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
 pub type Args<'s> = v8::FunctionCallbackArguments<'s>;
 pub type Return<'s> = v8::ReturnValue<'s>;
 
+/// The `Either` of `aula-engine`.
+#[derive(Serialize)]
+#[serde(tag = "_tag")]
+pub enum Either<L, R> {
+    Left { left: L },
+    Right { right: R },
+}
+
+impl<L, R> From<Result<R, L>> for Either<L, R> {
+    fn from(result: Result<R, L>) -> Self {
+        match result {
+            Ok(right) => Self::Right { right },
+            Err(left) => Self::Left { left },
+        }
+    }
+}
+
 /// Makes `host` of a guard.
 pub fn of_guard<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
     let host = v8::Object::new(scope);
     method(scope, host, "answer", guard::wait_for_answer);
+    method(scope, host, "outsideImports", site::outside_imports);
     let fs = files(scope);
     set(scope, host, "fs", fs.into());
     host
@@ -57,6 +77,7 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, draw, "clip", clip);
     method(scope, draw, "renderer", renderer);
     set(scope, host, "draw", draw.into());
+    method(scope, host, "bundle", bundle_repository);
     method(scope, host, "ffmpeg", ffmpeg);
     let site = site::object(scope);
     set(scope, host, "site", site.into());
@@ -427,6 +448,17 @@ fn first_frame(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(scene) = text(scope, &args, 0) else { return };
     let files = Arc::clone(&State::of(scope).files);
     jobs::start(scope, given, move |_| draw::first_frame(&*files, &scene).map(Done::Bytes));
+}
+
+/// `bundle(repository)`: a promise of the bundle, or of the errors of the repository.
+fn bundle_repository(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+    let Some(input) = json::<BundleInput>(scope, &args, "bundle") else { return };
+    let State { host, files, .. } = State::of(scope);
+    let (cores, files) = (host.env().cores, Arc::clone(files));
+    jobs::start(scope, given, move |_| {
+        let bundle = Either::from(bundle::bundle(files, &input, cores)?);
+        serde_json::to_string(&bundle).map(Done::Json).map_err(|error| error.to_string().into())
+    });
 }
 
 /// The value of the promise of a job that ran ffmpeg.

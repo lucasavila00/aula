@@ -11,7 +11,7 @@ import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping";
 type Original = (url: string, line: number, column: number) => { file: string; line: number; column: number };
 
 /** The source maps of the loaded bundles. `add` maps the frames of the bundle at `url` through
- * `map` (a source map's JSON); esbuild names each source `<prefix><path>`. `original` gives the
+ * `map` (a source map's JSON); the bundler names each source `<prefix><path>`. `original` gives the
  * original place of `line:column` (both from 1) in the script at `url`. */
 export interface SourceMaps {
   add(url: string, map: string, prefix: string): void;

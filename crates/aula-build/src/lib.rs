@@ -40,6 +40,7 @@
 //! | `install(folder, version, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
 //! | `draw` | Draws the frames of a scene to PNG files and videos, in native code |
 //! | `site` | The functions of `aula-site` that only a command uses: `aula.json`, the plan of a repository and the files of a site |
+//! | `bundle(repository)` | Bundles a repository, in native code |
 //! | `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
 //! | `fetch(url, { method, headers, body })` | Sends a request to a URL that the caller permits |
 //! | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
@@ -97,6 +98,13 @@
 //! The number of threads follows `Env::cores` and `Host::free_memory`. When the run ends, a job stops
 //! at its next picture, and the jobs that wait do not start.
 //!
+//! ### `bundle`
+//!
+//! [Rolldown](https://rolldown.rs) makes the bundle of a repository, on threads: the function gives a promise. It gets
+//! each module from the files of `fs`, and an import cannot leave the folder of `aula.json`
+//! ([ADR 58](../../docs/adr/58-every-file-is-in-the-folder-of-aula-json.md)). Rolldown itself has an empty file system,
+//! and it looks for no configuration file.
+//!
 //! ### `ffmpeg`
 //!
 //! ffmpeg is the one program that a run starts, for `ffmpeg(args)` and for the videos of `draw`. The
@@ -143,7 +151,7 @@
 //!   of a built-in function on a very large value can go over them before it ends.
 //! - V8 stops the process, and not only the isolate, when code asks for an array over its largest size
 //!   (`split("")` on a text of 268 million characters). Node does the same.
-//! - A `SharedArrayBuffer` is not counted, and the memory of the threads that draw and of ffmpeg is not.
+//! - A `SharedArrayBuffer` is not counted, and the memory of the threads that draw, of the bundler and of ffmpeg is not.
 //! - The body of an answer is counted only when the code has it.
 //! - A picture that a thread draws at the end of the time is drawn first.
 //!
@@ -162,6 +170,7 @@
 //! in the isolate with that in Node. The tests of the commands are in `packages/aula-cli/test/program/`. Cargo downloads the
 //! prebuilt library of V8 (40 MB) on the first build.
 
+mod bundle;
 mod draw;
 mod ffmpeg;
 mod files;

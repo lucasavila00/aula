@@ -7,7 +7,7 @@
 //   isolate of its own;
 // - `dist/src/types/`: what that check reads: the options (`tsconfig.json`), the declarations of the language
 //   (`lib/`) and those of the packages that aula gives to the videos (`node_modules/`);
-// - `dist/src/*.wasm`: esbuild; `dist/src/generated/`: the engine and the G2P data;
+// - `dist/src/generated/`: the engine and the G2P data;
 // - `dist/web/site/`: the player, for the site;
 // - `package.json`: the version.
 //
@@ -24,7 +24,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from
 import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import * as esbuild from "esbuild-wasm";
+import { build, type Plugin } from "rolldown";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 /** The module in place of each module of Node that the bundle needs. */
@@ -43,75 +43,52 @@ export const provided = { "@beff/aula": aula, "@beff/aula-method": method };
 export const run = (args, host) => entry.run(args, host, provided);
 `;
 
-/** Writes the module of the commands to `outfile`. Gives the files that it inlines, from the folder of
- * this package. */
-export async function bundleBare(outfile: string): Promise<string[]> {
-  const { metafile } = await esbuild.build({
-    absWorkingDir: PACKAGE,
-    stdin: { contents: ENTRY, resolveDir: PACKAGE, loader: "ts" },
-    outfile,
-    bundle: true,
-    format: "esm",
+/** No module of Node: the ones of `NODE` in place of those that the code uses. */
+const NO_NODE: Plugin = {
+  name: "no-node",
+  resolveId: (source) =>
+    source.startsWith("node:") ? (NODE[source] ?? { id: source, external: true, moduleSideEffects: false }) : null,
+};
+
+/** Writes the module `input` to `outfile`, with all that it imports in one file. Gives the absolute paths of the
+ * files that it inlines. */
+async function writeModule(outfile: string, input: string, plugins: Plugin[], minify: boolean): Promise<string[]> {
+  const { output } = await build({
+    input,
     platform: "neutral",
-    mainFields: ["module", "main"],
-    target: "es2024",
-    inject: [join(PACKAGE, "src/bare/globals.ts")],
-    metafile: true,
-    logLevel: "warning",
-    plugins: [
-      {
-        name: "no-node",
-        setup(build) {
-          build.onResolve({ filter: /^node:/ }, ({ path }) => {
-            const instead = NODE[path];
-            if (instead != null) return { path: instead };
-            return { path, external: true, sideEffects: false };
-          });
-        },
-      },
-    ],
+    resolve: { mainFields: ["module", "main"] },
+    transform: { target: "es2024" },
+    plugins: [NO_NODE, ...plugins],
+    output: { file: outfile, format: "esm", minify, codeSplitting: false },
   });
-  const kept = Object.values(metafile.outputs).flatMap((output) => output.imports.map((one) => one.path));
-  if (kept.length > 0) throw new Error(`the commands with no Node import ${kept.join(", ")}`);
-  return Object.keys(metafile.inputs);
+  const [{ imports, dynamicImports, moduleIds }] = output;
+  const kept = [...imports, ...dynamicImports];
+  if (kept.length > 0) throw new Error(`${input} imports ${kept.join(", ")}`);
+  return moduleIds;
+}
+
+/** Writes the module of the commands to `outfile`. Gives the files that it inlines. */
+export function bundleBare(outfile: string): Promise<string[]> {
+  const input = join(PACKAGE, "entry.ts");
+  const entry: Plugin = {
+    name: "entry",
+    resolveId: (id) => (id === input ? id : null),
+    load: (id) => (id === input ? ENTRY : null),
+  };
+  return writeModule(outfile, input, [entry], false);
 }
 
 /** Writes the module of the check of the types to `outfile`, with the TypeScript compiler. Gives the
- * files that it inlines, from the folder of this package. */
-export async function bundleTypeCheck(outfile: string): Promise<string[]> {
-  const { metafile } = await esbuild.build({
-    absWorkingDir: PACKAGE,
-    entryPoints: ["src/type-check.ts"],
-    outfile,
-    bundle: true,
-    format: "esm",
-    platform: "neutral",
-    mainFields: ["module", "main"],
-    target: "es2024",
-    minify: true,
-    metafile: true,
-    logLevel: "warning",
-    plugins: [
-      {
-        name: "no-node",
-        setup(build) {
-          build.onResolve({ filter: /^node:/ }, ({ path }) => {
-            const instead = NODE[path];
-            if (instead != null) return { path: instead };
-            return { path, external: true, sideEffects: false };
-          });
-          // The compiler loads these only when it finds Node, for the parts that aula does not use.
-          build.onResolve({ filter: /^[^./]/ }, ({ path, kind }) =>
-            kind === "require-call" ? { path, namespace: "none" } : undefined,
-          );
-          build.onLoad({ filter: /.*/, namespace: "none" }, () => ({ contents: "" }));
-        },
-      },
-    ],
-  });
-  const kept = Object.values(metafile.outputs).flatMap((output) => output.imports.map((one) => one.path));
-  if (kept.length > 0) throw new Error(`the check of the types imports ${kept.join(", ")}`);
-  return Object.keys(metafile.inputs);
+ * files that it inlines. */
+export function bundleTypeCheck(outfile: string): Promise<string[]> {
+  // The compiler loads these only when it finds Node, for the parts that aula does not use.
+  const unused: Plugin = {
+    name: "unused",
+    resolveId: (source, _importer, { kind }) =>
+      kind === "require-call" && /^[^./]/.test(source) ? `\0none:${source}` : null,
+    load: (id) => (id.startsWith("\0none:") ? "module.exports = {};" : null),
+  };
+  return writeModule(outfile, join(PACKAGE, "src/type-check.ts"), [unused], true);
 }
 
 /** Writes the folder that the check of the types reads into `out`. */
@@ -150,7 +127,6 @@ async function writeBare(out: string): Promise<void> {
   writeTypes(join(src, "types"));
   const copy = (from: string, to: string): void => cpSync(from, join(out, to), { recursive: true });
   mkdirSync(join(src, "generated"), { recursive: true });
-  copy(fileURLToPath(import.meta.resolve("esbuild-wasm/esbuild.wasm")), "dist/src/esbuild.wasm");
   for (const name of readdirSync(ENGINE)) {
     if (/\.(wasm|bin)$/.test(name)) copy(join(ENGINE, name), join("dist/src/generated", name));
   }
@@ -166,5 +142,4 @@ if (import.meta.main) {
   const out = join(PACKAGE, "../../crates/aula-cli/dist");
   rmSync(out, { recursive: true, force: true });
   await writeBare(out);
-  await esbuild.stop();
 }

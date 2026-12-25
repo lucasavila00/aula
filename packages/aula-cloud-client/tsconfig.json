@@ -1,7 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    // The web app runs in the browser; esbuild bundles it (scripts/build.ts).
+    // The web app runs in the browser; Vite and Rolldown bundle it (scripts/build.ts).
     "lib": ["es2024", "dom", "dom.iterable", "esnext.disposable"],
     "types": ["vite/client"],
     "jsx": "react-jsx",
