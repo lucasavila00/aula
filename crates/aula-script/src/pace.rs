@@ -1,8 +1,9 @@
 //! The pace of the narration (#1009, #1075), the same for each voice. A voice gives the audio of one
-//! sentence. [`cut_sentence`] makes the speech of the sentence from it: it finds the sound (from the first
-//! to the last 10 ms frame above -40 dBFS), keeps [`LEAD_MARGIN`] before the first sound and
-//! [`TRAIL_MARGIN`] after the last, and fades the outer 10 ms of each margin. The speech of a sentence has
-//! no pause: a store keeps it as it is ([ADR 59](../../docs/adr/59-speech-is-one-sentence.md)).
+//! sentence and where its sound is: a voice of aula has the lengths of its tokens, and [`sound_by_level`]
+//! finds the sound of any other voice. [`cut_sentence`] makes the speech of the sentence from the two: it
+//! keeps [`LEAD_MARGIN`] before the first sound and [`TRAIL_MARGIN`] after the last, and fades the outer
+//! 10 ms of each margin. The speech of a sentence has no pause: a store keeps it as it is
+//! ([ADR 59](../../docs/adr/59-speech-is-one-sentence.md)).
 //!
 //! [`join_sentences`] puts the sentences of a cue one after the other, with the pause of the cue from the
 //! last sound of a sentence to the first sound of the next. [`pace_cue`] gives the same places with no
@@ -63,10 +64,15 @@ fn scan(clock: &Clock) -> usize {
 /// A frame is sound when its RMS level is above -40 dBFS.
 const SOUND: f64 = 0.01;
 
-/// The span of sound of `audio`: from the start of its first 10 ms frame above -40 dBFS RMS to the
-/// end of its last one (a last frame that is shorter counts too). None when no frame is sound.
-fn sound_span(audio: &[f32], clock: &Clock) -> Option<SentenceSound> {
-    let frame = scan(clock);
+/// The sound of `audio`, the sentence `text` of a voice that gives no lengths of its sounds: from the start of
+/// its first 10 ms frame above -40 dBFS RMS to the end of its last one (a last frame that is shorter counts
+/// too). A sentence with no sound is an error that names it.
+pub fn sound_by_level(
+    audio: &[f32],
+    text: &str,
+    sample_rate: f64,
+) -> Result<SentenceSound, String> {
+    let frame = scan(&Clock { rate: sample_rate, fps: FPS });
     let mut span: Option<(i64, i64)> = None;
     for (k, chunk) in audio.chunks(frame).enumerate() {
         let power: f64 = chunk.iter().map(|&s| f64::from(s) * f64::from(s)).sum();
@@ -76,20 +82,14 @@ fn sound_span(audio: &[f32], clock: &Clock) -> Option<SentenceSound> {
         }
     }
     span.map(|(start, end)| SentenceSound { start, end })
+        .ok_or_else(|| format!("the voice gave no sound for the sentence {text:?}"))
 }
 
-/// The speech of the sentence `text` from its audio at `sample_rate`: its samples, and where its sound was
-/// in the audio. The sound keeps its margins, with silence where the audio is shorter; the outer 10 ms of
-/// each margin fade in or out, so the cut does not click, and no sample of the sound changes. A sentence
-/// with no sound is an error that names it.
-pub fn cut_sentence(
-    audio: &[f32],
-    text: &str,
-    sample_rate: f64,
-) -> Result<(Vec<f32>, SentenceSound), String> {
+/// The speech of a sentence: `sound` of its `audio` at `sample_rate`, with its margins, and silence where the
+/// audio is shorter. The outer 10 ms of each margin fade in or out, so the cut does not click, and no sample of
+/// the sound changes.
+pub fn cut_sentence(audio: &[f32], sound: SentenceSound, sample_rate: f64) -> Vec<f32> {
     let clock = Clock { rate: sample_rate, fps: FPS };
-    let sound = sound_span(audio, &clock)
-        .ok_or_else(|| format!("the voice gave no sound for the sentence {text:?}"))?;
     let (lead, trail) = (clock.samples(LEAD_MARGIN), clock.samples(TRAIL_MARGIN));
     let mut samples = vec![0.0f32; (lead + sound.end - sound.start + trail) as usize];
     let from = (sound.start - lead).max(0);
@@ -104,7 +104,7 @@ pub fn cut_sentence(
         samples[i] = (f64::from(samples[i]) * gain) as f32;
         samples[end - 1 - i] = (f64::from(samples[end - 1 - i]) * gain) as f32;
     }
-    Ok((samples, sound))
+    samples
 }
 
 /// The samples of silence between the speeches of two sentences, for `pause` seconds from the last sound of
@@ -142,7 +142,6 @@ mod tests {
     use super::*;
 
     const RATE: f64 = 1000.0;
-    const CLOCK: Clock = Clock { rate: RATE, fps: FPS };
 
     /// `silence` samples of silence, `sound` of a tone, then `after` of silence.
     fn tone(silence: usize, sound: usize, after: usize) -> Vec<f32> {
@@ -154,11 +153,10 @@ mod tests {
 
     #[test]
     fn the_sound_is_from_the_first_to_the_last_loud_frame() {
-        let sound = |start, end| Some(SentenceSound { start, end });
-        assert_eq!(sound_span(&tone(25, 30, 25), &CLOCK), sound(20, 60));
-        assert_eq!(sound_span(&[0.0; 50], &CLOCK), None);
+        let sound = |start, end| Ok(SentenceSound { start, end });
+        assert_eq!(sound_by_level(&tone(25, 30, 25), "One.", RATE), sound(20, 60));
         // A last frame that is shorter counts.
-        assert_eq!(sound_span(&tone(0, 25, 0), &CLOCK), sound(0, 25));
+        assert_eq!(sound_by_level(&tone(0, 25, 0), "One.", RATE), sound(0, 25));
     }
 
     #[test]
@@ -192,8 +190,8 @@ mod tests {
         let (speeches, clocks): (Vec<_>, Vec<_>) = audio
             .iter()
             .map(|audio| {
-                let (samples, sound) = cut_sentence(audio, "One.", RATE).unwrap();
-                (samples, sound.clock(&[sound.start], RATE))
+                let sound = sound_by_level(audio, "One.", RATE).unwrap();
+                (cut_sentence(audio, sound, RATE), sound.clock(&[sound.start], RATE))
             })
             .unzip();
         let samples = join_sentences(&speeches, 1.0, RATE);
@@ -209,7 +207,7 @@ mod tests {
 
     #[test]
     fn a_sentence_with_no_sound_is_an_error_that_names_it() {
-        let error = cut_sentence(&[0.0; 100], "Two.", RATE).unwrap_err();
+        let error = sound_by_level(&[0.0; 100], "Two.", RATE).unwrap_err();
         assert!(error.contains("\"Two.\""), "{error}");
     }
 }
