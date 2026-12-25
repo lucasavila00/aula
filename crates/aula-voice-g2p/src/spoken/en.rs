@@ -696,6 +696,7 @@ mod tests {
             ("__", ""),
             ("foo=bar", "foo bar"),
             ("#foo", "foo"),
+            ("`foo`,", "'foo',"),
             ("24/7", "twenty four seven"),
             ("a<b", "a b"),
             ("x*y", "x y"),
