@@ -55,18 +55,12 @@ impl Server {
         }
         let mut change = self.database.begin().await?;
         // An id is a UUID: only one of the two tables has it.
-        sqlx::query!(
-            "UPDATE comments SET archived_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
-            id,
-        )
-        .execute(&mut *change)
-        .await?;
-        sqlx::query!(
-            "UPDATE draft_threads SET archived_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
-            id,
-        )
-        .execute(&mut *change)
-        .await?;
+        sqlx::query!("UPDATE comments SET archived_at = now() WHERE id = $1", id,)
+            .execute(&mut *change)
+            .await?;
+        sqlx::query!("UPDATE draft_threads SET archived_at = now() WHERE id = $1", id,)
+            .execute(&mut *change)
+            .await?;
         record(&mut change, Actor::agent(person), &action).await?;
         change.commit().await?;
         Ok(Ok(what))
@@ -76,9 +70,9 @@ impl Server {
     async fn written(&self, project: &Project, id: &str) -> Result<Option<Written>, Failure> {
         let comment = sqlx::query!(
             r#"SELECT video, "commit", created_by AS "created_by: PersonId", platform, archived_at FROM comments
-               WHERE id = ? AND project = ?"#,
+               WHERE id = $1 AND project = $2"#,
             id,
-            project.id,
+            project.id.key(),
         );
         if let Some(comment) = comment.fetch_optional(&self.database).await? {
             let on = self.on_comment(project, id, &comment.video, &comment.commit).await?;
@@ -90,14 +84,14 @@ impl Server {
             }));
         }
         let thread = sqlx::query!(
-            "SELECT branch, archived_at FROM draft_threads WHERE id = ? AND project = ?",
+            "SELECT branch, archived_at FROM draft_threads WHERE id = $1 AND project = $2",
             id,
-            project.id,
+            project.id.key(),
         );
         let Some(thread) = thread.fetch_optional(&self.database).await? else { return Ok(None) };
         let texts = sqlx::query_as!(
             Author,
-            r#"SELECT person AS "person: PersonId", platform FROM draft_messages WHERE thread = ?"#,
+            r#"SELECT person AS "person: PersonId", platform FROM draft_messages WHERE thread = $1"#,
             id
         )
         .fetch_all(&self.database)

@@ -20,12 +20,14 @@
     // The MCP tool calls of one person in one hour.
     "toolCallsPerPersonPerHour": 600,
   },
-  // The two volumes. `data` has the database and the git repositories: back it up.
+  // The database: Postgres 18. Its password is the environment variable DATABASE_PASSWORD. The server makes a
+  // database that is not there, when the user can make one.
+  "database": "postgres://aula@postgres/aula-cloud-054",
+  // The two volumes. `data` has the git repositories: back it up together with the database.
   // `builds` has the files and the programs that a build can make again: it needs no backup.
   "data": "/data",
-  // The file of the database and the folder of the git repositories, in `data`. To start with no data,
-  // write two new names and empty `builds`. The old data stays in `data`.
-  "databaseFileName": "aula-cloud-053.sqlite",
-  "repositoriesFolderName": "repositories-053",
+  // The folder of the git repositories, in `data`. To start with no data, write a new name here and a new name of a
+  // database, and empty `builds`. The old data stays.
+  "repositoriesFolderName": "repositories-054",
   "builds": "/builds",
 }

@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use crate::activity::{Action, Actor, Draft, OnDraft, platform, record};
 use crate::answer::Failure;
-use crate::pages::view::Project;
+use crate::pages::view::{Project, iso};
 use crate::projects::{ProjectId, Unarchived};
 use crate::server::Server;
 
@@ -53,12 +53,12 @@ impl Server {
     /// The threads of a draft with their messages, the oldest first.
     pub async fn threads(&self, project: &ProjectId, branch: &str) -> Result<Vec<Thread>> {
         let rows = sqlx::query!(
-            r#"SELECT thread, open AND archived_at IS NULL AS "open!: bool",
-                 archived_at IS NOT NULL AS "archived!: bool", people.email, platform, at, text, "commit", did
+            r#"SELECT thread, open AND archived_at IS NULL AS "open!",
+                 archived_at IS NOT NULL AS "archived!", people.email, platform, at, text, "commit", did
                FROM draft_messages JOIN draft_threads ON draft_threads.id = thread
                  JOIN people ON people.id = person
-               WHERE project = ? AND branch = ? ORDER BY draft_messages.id"#,
-            project,
+               WHERE project = $1 AND branch = $2 ORDER BY draft_messages.id"#,
+            project.key(),
             branch,
         )
         .fetch_all(&self.database)
@@ -68,7 +68,7 @@ impl Server {
             let message = Message {
                 person: row.email,
                 platform: platform(&row.platform),
-                time: row.at,
+                time: iso(row.at),
                 text: row.text,
                 commit: row.commit,
                 did: row.did.map(|did| match did.as_str() {
@@ -92,9 +92,9 @@ impl Server {
     /// The number of the open threads of a draft.
     pub async fn open_threads(&self, project: &ProjectId, branch: &str) -> Result<usize> {
         let count = sqlx::query_scalar!(
-            "SELECT COUNT(*) FROM draft_threads WHERE project = ? AND branch = ?
-               AND open = 1 AND archived_at IS NULL",
-            project,
+            r#"SELECT COUNT(*) AS "count!" FROM draft_threads WHERE project = $1 AND branch = $2
+               AND open AND archived_at IS NULL"#,
+            project.key(),
             branch,
         )
         .fetch_one(&self.database)
@@ -147,10 +147,10 @@ impl Server {
             | Write::CloseWith { thread, .. }
             | Write::Reopen(thread) => {
                 let found = sqlx::query!(
-                    r#"SELECT open AS "open: bool", archived_at FROM draft_threads
-                       WHERE id = ? AND project = ? AND branch = ?"#,
+                    r#"SELECT open, archived_at FROM draft_threads
+                       WHERE id = $1 AND project = $2 AND branch = $3"#,
                     thread,
-                    project.id,
+                    project.id.key(),
                     branch,
                 );
                 let found = found.fetch_optional(&self.database).await?;
@@ -195,10 +195,10 @@ impl Server {
         if let Some(did) = did {
             let open = did == "open";
             sqlx::query!(
-                "INSERT INTO draft_threads (id, project, branch, open) VALUES (?, ?, ?, ?)
+                "INSERT INTO draft_threads (id, project, branch, open) VALUES ($1, $2, $3, $4)
                  ON CONFLICT (id) DO UPDATE SET open = excluded.open",
                 thread,
-                project.id,
+                project.id.key(),
                 branch,
                 open,
             )
@@ -209,9 +209,9 @@ impl Server {
         let platform = by.column();
         sqlx::query!(
             r#"INSERT INTO draft_messages (thread, person, platform, at, text, "commit", did)
-               VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?, ?, ?)"#,
+               VALUES ($1, $2, $3, now(), $4, $5, $6)"#,
             thread,
-            by.person,
+            by.person.key(),
             platform,
             text,
             commit,
@@ -243,7 +243,7 @@ impl Server {
             )));
         }
         let opened = sqlx::query_scalar!(
-            r#"SELECT "commit" FROM draft_messages WHERE thread = ? AND did = 'open'
+            r#"SELECT "commit" FROM draft_messages WHERE thread = $1 AND did = 'open'
                ORDER BY id DESC LIMIT 1"#,
             thread,
         )

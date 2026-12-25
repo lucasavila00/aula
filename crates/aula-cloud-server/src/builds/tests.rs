@@ -25,6 +25,7 @@ use url::Url;
 use super::{Refused, retry};
 use crate::activity::Actor;
 use crate::answer::Failure;
+use crate::database::tests::{Databases, password};
 use crate::grants::{card_url, frame_url};
 use crate::pages::tests::ana;
 use crate::pages::view::Project;
@@ -68,6 +69,7 @@ fn lock_aula(fakes: &mut support::Server, version: &str) {
 pub struct Install {
     pub server: Arc<Server>,
     pub fakes: support::Server,
+    pub databases: Databases,
     http: reqwest::Client,
     listens: JoinHandle<std::io::Result<()>>,
     /// The queue of the builds, with one place.
@@ -75,8 +77,15 @@ pub struct Install {
 }
 
 /// The settings of an install in `folder`, at `port`, with the names of the release `names` in `data`. npm, the
-/// releases, the CDN and the speech are at `fakes`.
-pub fn settings(folder: &Path, fakes: &Url, hourly: u32, names: &str, port: u16) -> Settings {
+/// releases, the CDN and the speech are at `fakes`. `database` is of the same release.
+pub fn settings(
+    folder: &Path,
+    fakes: &Url,
+    hourly: u32,
+    names: &str,
+    port: u16,
+    database: Url,
+) -> Settings {
     let origin = |host: &str| {
         let host = format!("{host}:{port}");
         let url = format!("http://{host}");
@@ -90,7 +99,8 @@ pub fn settings(folder: &Path, fakes: &Url, hourly: u32, names: &str, port: u16)
         client_secret: "secret".to_owned(),
         forced_admin: ANA.to_owned(),
         data: folder.join("data"),
-        database: folder.join(format!("data/aula-cloud-{names}.sqlite")),
+        database,
+        database_password: password(),
         repositories: folder.join(format!("data/repositories-{names}")),
         builds: folder.join("builds"),
         language: "en".to_owned(),
@@ -115,7 +125,8 @@ impl Install {
         let mut fakes = support::Server::start().await;
         fakes.keep_program();
         lock_aula(&mut fakes, &support::version());
-        let (server, listens) = Self::serve(&fakes, hourly, "052", 0).await;
+        let databases = Databases::new().await;
+        let (server, listens) = Self::serve(&fakes, &databases, hourly, "052", 0).await;
         assert!(
             server
                 .create_project(&address("finance"), "finance", Actor::web(&ana()))
@@ -130,7 +141,7 @@ impl Install {
             files
         };
         let queue = queue::start(&server);
-        let mut install = Self { server, fakes, http: client(), listens, queue };
+        let mut install = Self { server, fakes, databases, http: client(), listens, queue };
         install.narrator(VOICE);
         install
     }
@@ -138,15 +149,17 @@ impl Install {
     /// Starts a server on the volumes of the install, with the names of the release `names` in `data`, at `port` (0: a free one).
     async fn serve(
         fakes: &support::Server,
+        databases: &Databases,
         hourly: u32,
         names: &str,
         port: u16,
     ) -> (Arc<Server>, JoinHandle<std::io::Result<()>>) {
         let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
         let port = listener.local_addr().unwrap().port();
-        let settings = settings(&fakes.at(""), &fakes.install.app, hourly, names, port);
+        let database = databases.url(names);
+        let settings = settings(&fakes.at(""), &fakes.install.app, hourly, names, port, database);
         let server = Server::open(settings, web_app()).await.unwrap();
-        let person = "INSERT INTO people (id, subject, email) VALUES ('ana', 'ana', ?) ON CONFLICT DO NOTHING";
+        let person = "INSERT INTO people (id, subject, email) VALUES ('ana', 'ana', $1) ON CONFLICT DO NOTHING";
         sqlx::query(person).bind(ANA).execute(&server.database).await.unwrap();
         // The program of this checkout is in no release.
         let kept = server.install.programs.join(format!("aula-{}", support::version()));
@@ -159,15 +172,18 @@ impl Install {
 
     /// Takes the one place of the queue, until `free`.
     pub async fn occupy(&self) {
+        // No page shows a project with no address.
+        self.sql("INSERT INTO projects (id, name) VALUES ('00000000-0000-0000-0000-000000000000', 'occupied')").await;
         self.sql(
             r#"INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at, lock_token, lock_until)
-               VALUES ('occupied', '00000000-0000-0000-0000-000000000000', 'draft', '0', 1, 'running', 'ana', 'web', '2026-01-01T00:00:00.000Z', 'other', '9999')"#,
+               VALUES ('occupied', '00000000-0000-0000-0000-000000000000', 'draft', '0', 1, 'running', 'ana', 'web', '2026-01-01T00:00:00.000Z', 'other', 'infinity')"#,
         )
         .await;
     }
 
     pub async fn free(&self) {
         self.sql("DELETE FROM builds WHERE id = 'occupied'").await;
+        self.sql("DELETE FROM projects WHERE name = 'occupied'").await;
         self.server.queue.notify_one();
     }
 
@@ -204,7 +220,8 @@ impl Install {
 
     async fn start(&mut self, names: &str) {
         let port = self.server.settings.app.root.port().unwrap();
-        (self.server, self.listens) = Self::serve(&self.fakes, 10, names, port).await;
+        (self.server, self.listens) =
+            Self::serve(&self.fakes, &self.databases, 10, names, port).await;
         self.queue = queue::start(&self.server);
         self.http = client();
     }
@@ -213,11 +230,12 @@ impl Install {
     pub async fn sign_in(&self) {
         let ana = format!("{:x}", Sha256::digest("ana"));
         let rows = format!(
-            r#"INSERT INTO sign_ins (id, person, upstream, confirmed_at, cookie)
-                 VALUES ({BROWSER}, 'ana', '', 9000000000, '{ana}'), ({CHAT}, 'ana', '', 9000000000, NULL);
+            r#"INSERT INTO sign_ins (id, person, upstream, confirmed_at, cookie) OVERRIDING SYSTEM VALUE
+                 VALUES ({BROWSER}, 'ana', '', '2255-01-01', '{ana}'), ({CHAT}, 'ana', '', '2255-01-01', NULL);
                INSERT INTO oauth_grants (id, client, redirect_uri, scope, code_challenge, code, code_used, code_ends)
-                 VALUES ({CHAT}, 'chat', '', '', '', '', 1, 0);
-               INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES ('{ana}', {CHAT}, 9000000000);"#
+                 VALUES ({CHAT}, 'chat', '', '', '', '', TRUE, 'epoch');
+               ALTER TABLE sign_ins ALTER id RESTART WITH 3;
+               INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES ('{ana}', {CHAT}, '2255-01-01');"#
         );
         let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
         rows.execute(&self.server.database).await.unwrap();
@@ -289,8 +307,8 @@ impl Install {
 
     /// Each row of the activity of a draft or a build: the person, the platform and the kind.
     pub async fn activity(&self) -> Vec<(String, String, String)> {
-        let rows = "SELECT person, platform, action ->> 'kind' FROM activity
-                    WHERE action ->> 'kind' <> 'projectCreated' ORDER BY id";
+        let rows = "SELECT person, platform, action::JSON ->> 'kind' FROM activity
+                    WHERE action::JSON ->> 'kind' <> 'projectCreated' ORDER BY id";
         sqlx::query_as(rows).fetch_all(&self.server.database).await.unwrap()
     }
 
@@ -423,7 +441,7 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     // The browser loads the frame again: the cookie opens the page.
     assert_eq!(install.get(&grant, &cookie).await.0, StatusCode::OK);
     let old = frame_url(&install.server, BROWSER, site, "one/").await.unwrap();
-    sqlx::query("UPDATE media_grants SET expires_at = expires_at - 60")
+    sqlx::query("UPDATE media_grants SET expires_at = expires_at - interval '60 seconds'")
         .execute(&install.server.database)
         .await
         .unwrap();
@@ -583,7 +601,7 @@ async fn a_build_that_does_not_end_keeps_the_speech_that_it_made() {
     asked();
     shared.unspoken.send_replace(Some((LAST, Some(StatusCode::SERVICE_UNAVAILABLE))));
     install.start("052").await;
-    install.sql("UPDATE builds SET lock_until = '2026'").await;
+    install.sql("UPDATE builds SET lock_until = '2026-01-01'").await;
     install.server.queue.notify_one();
     assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Stopped");
     let failed = install.build(&commit, 2).await;
@@ -673,12 +691,12 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     assert_eq!(install.retry("0").await.unwrap_err(), none);
 
     // The lock of the build expires, and the server stopped after it wrote the result: that is the end.
-    let expire = "UPDATE builds SET state = 'running', ended_at = NULL, lock_until = '2026'";
+    let expire = "UPDATE builds SET state = 'running', ended_at = NULL, lock_until = '2026-01-01'";
     install.sql(expire).await;
     install.server.queue.notify_one();
     assert_eq!(install.ended(&id).await.0, "Failed");
     // The same with no result. A lost build of an archived project gets no next build.
-    install.sql("UPDATE projects SET archived_at = '2026'").await;
+    install.sql("UPDATE projects SET archived_at = '2026-01-01'").await;
     let result = install.server.settings.builds.join(format!("files/builds/{}.json", id.key()));
     fs::remove_file(result).unwrap();
     install.sql(expire).await;
@@ -1090,8 +1108,9 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
 
 /// The database refuses each new build, or takes them again.
 const BROKEN: &str =
-    "CREATE TRIGGER broken BEFORE INSERT ON builds BEGIN SELECT RAISE(ABORT, 'broken'); END";
-const REPAIRED: &str = "DROP TRIGGER broken";
+    "CREATE FUNCTION broken() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'broken'; END $$;
+     CREATE TRIGGER broken BEFORE INSERT ON builds FOR EACH ROW EXECUTE FUNCTION broken()";
+const REPAIRED: &str = "DROP FUNCTION broken CASCADE";
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {

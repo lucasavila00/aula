@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT client FROM oauth_grants WHERE id IN\n             (SELECT \"grant\" FROM oauth_refresh_tokens WHERE id = $1\n              UNION SELECT \"grant\" FROM oauth_tokens WHERE id = $1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "client",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "oauth_grants",
+            "name": "client"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "18e5a3cd0ce6ff597e23dca4e3cce3f0ffc2d20bf9ea85361d5bc7fa914867b4"
+}

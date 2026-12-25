@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH actions AS (\n                 SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same FROM activity\n               ), pairs AS (SELECT same, LAG(same) OVER (ORDER BY id) AS before FROM actions)\n               SELECT COUNT(*) AS \"count!\" FROM pairs WHERE same IS DISTINCT FROM before",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "5f50db277c87de282ae3c447c1a84c6571bbed0f21d6423c7ae4fea64cc0c528"
+}

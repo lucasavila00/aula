@@ -7,16 +7,17 @@ use std::collections::HashMap;
 
 use aula_cloud_contract::{BuildState, DoneBy, Page};
 use aula_git_server::{CommitId, DraftState, Error, Head};
+use chrono::{DateTime, Utc};
 use serde::Deserialize as _;
 use serde::de::IntoDeserializer as _;
 use serde::de::value::{Error as WrongState, StrDeserializer};
 use sqlx::error::BoxDynError;
-use sqlx::sqlite::{SqliteTypeInfo, SqliteValueRef};
-use sqlx::{Decode, Result, Sqlite, Type};
+use sqlx::postgres::{PgTypeInfo, PgValueRef};
+use sqlx::{Decode, Postgres, Result, Type};
 
 use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
-use crate::pages::view::{Project, iso_time, reading};
+use crate::pages::view::{Project, reading, time_of};
 use crate::paging::page;
 use crate::people::PersonId;
 use crate::projects::{Address, ProjectId, Unarchived, done_by};
@@ -68,11 +69,11 @@ pub struct Build {
     pub person: String,
     /// The column `platform`.
     pub platform: String,
-    pub created_at: String,
-    pub queued_at: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub queued_at: Option<DateTime<Utc>>,
     /// When it got a place to run.
-    pub started_at: Option<String>,
-    pub ended_at: Option<String>,
+    pub started_at: Option<DateTime<Utc>>,
+    pub ended_at: Option<DateTime<Utc>>,
 }
 
 impl Build {
@@ -100,15 +101,15 @@ pub fn current(builds: &[Build]) -> Option<&Build> {
 /// The column `state` of `builds`: the text of a `BuildState`.
 struct StateColumn(BuildState);
 
-impl Type<Sqlite> for StateColumn {
-    fn type_info() -> SqliteTypeInfo {
-        <str as Type<Sqlite>>::type_info()
+impl Type<Postgres> for StateColumn {
+    fn type_info() -> PgTypeInfo {
+        <str as Type<Postgres>>::type_info()
     }
 }
 
-impl<'r> Decode<'r, Sqlite> for StateColumn {
-    fn decode(value: SqliteValueRef<'r>) -> Result<Self, BoxDynError> {
-        let text = <&str as Decode<Sqlite>>::decode(value)?.into_deserializer();
+impl<'r> Decode<'r, Postgres> for StateColumn {
+    fn decode(value: PgValueRef<'r>) -> Result<Self, BoxDynError> {
+        let text = <&str as Decode<Postgres>>::decode(value)?.into_deserializer();
         Ok(Self(BuildState::deserialize::<StrDeserializer<WrongState>>(text)?))
     }
 }
@@ -127,10 +128,10 @@ macro_rules! builds {
             r#"SELECT id AS "id: BuildId", project AS "project: ProjectId", branch, "commit", n,
                  state AS "state: StateColumn",
                  (SELECT place FROM (
-                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, rowid) AS place
+                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place
                    FROM builds WHERE state = 'queued'
-                 ) AS waiting WHERE waiting.id = builds.id) AS "place: i64", step, site, error, warnings,
-                 (SELECT email FROM people WHERE people.id = pushed_by) AS "person!: String",
+                 ) AS waiting WHERE waiting.id = builds.id) AS place, step, site, error, warnings,
+                 (SELECT email FROM people WHERE people.id = pushed_by) AS "person!",
                  platform, created_at, queued_at, started_at, ended_at FROM builds "# + $end,
             $($value),*
         )
@@ -141,8 +142,8 @@ impl Server {
     /// The builds of a commit, newest first.
     pub async fn builds_of(&self, project: &ProjectId, commit: &str) -> Result<Vec<Build>> {
         builds!(
-            r#"WHERE project = ? AND "commit" = ? ORDER BY created_at DESC, id DESC"#,
-            project,
+            r#"WHERE project = $1 AND "commit" = $2 ORDER BY created_at DESC, id DESC"#,
+            project.key(),
             commit,
         )
         .fetch_all(&self.database)
@@ -156,8 +157,8 @@ impl Server {
             r#"SELECT DISTINCT builds."commit", builds.branch, drafts.name AS "name?"
                FROM builds LEFT JOIN drafts
                  ON drafts.project = builds.project AND drafts.branch = builds.branch
-               WHERE builds.project = ? AND builds.branch <> 'main'"#,
-            project,
+               WHERE builds.project = $1 AND builds.branch <> 'main'"#,
+            project.key(),
         )
         .fetch_all(&self.database)
         .await?;
@@ -171,9 +172,9 @@ impl Server {
     /// The newest build of a draft that passed, of any of its commits.
     pub async fn newest_passed(&self, project: &ProjectId, branch: &str) -> Result<Option<Build>> {
         builds!(
-            "WHERE project = ? AND branch = ? AND state = 'passed'
+            "WHERE project = $1 AND branch = $2 AND state = 'passed'
              ORDER BY created_at DESC, n DESC LIMIT 1",
-            project,
+            project.key(),
             branch,
         )
         .fetch_optional(&self.database)
@@ -182,14 +183,14 @@ impl Server {
 
     /// The build with this id.
     pub async fn build(&self, id: &BuildId) -> Result<Option<Build>> {
-        builds!("WHERE id = ?", id).fetch_optional(&self.database).await
+        builds!("WHERE id = $1", id.key()).fetch_optional(&self.database).await
     }
 
     /// The build `n` of the commit `commit` of the project that `address` opens. The project can be archived.
     pub async fn build_at(&self, address: &str, commit: &str, n: i64) -> Result<Option<Build>> {
         builds!(
-            r#"WHERE project = (SELECT project FROM project_addresses WHERE address = ?)
-                 AND "commit" = ? AND n = ?"#,
+            r#"WHERE project = (SELECT project FROM project_addresses WHERE address = $1)
+                 AND "commit" = $2 AND n = $3"#,
             address,
             commit,
             n,
@@ -202,7 +203,7 @@ impl Server {
     pub async fn queue(&self) -> Result<Vec<Build>> {
         builds!(
             r#"WHERE state IN ('queued', 'running')
-               ORDER BY "place: i64", started_at, id"#
+               ORDER BY place NULLS FIRST, started_at, id"#
         )
         .fetch_all(&self.database)
         .await
@@ -216,9 +217,10 @@ impl Server {
         project: Option<&ProjectId>,
         cursor: Option<&str>,
     ) -> Result<std::result::Result<Page<Build>, String>, Failure> {
+        let project = project.map(ProjectId::key);
         let total = sqlx::query_scalar!(
-            r#"SELECT COUNT(*) FROM builds WHERE (project = ?1
-                 OR (?1 IS NULL AND state NOT IN ('queued', 'running')
+            r#"SELECT COUNT(*) AS "count!" FROM builds WHERE (project = $1
+                 OR ($1 IS NULL AND state NOT IN ('queued', 'running')
                    AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))
                  AND n = (SELECT MAX(n) FROM builds AS other
                    WHERE other.project = builds.project AND other."commit" = builds."commit")"#,
@@ -237,12 +239,12 @@ impl Server {
         };
         let (count, start) = (i64::try_from(asked.len())?, i64::try_from(asked.start)?);
         let items = builds!(
-            r#"WHERE (project = ?1
-                 OR (?1 IS NULL AND state NOT IN ('queued', 'running')
+            r#"WHERE (project = $1
+                 OR ($1 IS NULL AND state NOT IN ('queued', 'running')
                    AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))
                  AND n = (SELECT MAX(n) FROM builds AS other
                    WHERE other.project = builds.project AND other."commit" = builds."commit")
-               ORDER BY created_at DESC, id DESC LIMIT ?2 OFFSET ?3"#,
+               ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3"#,
             project,
             count,
             start,
@@ -254,17 +256,18 @@ impl Server {
 
     /// The names of the drafts of a project, by branch.
     pub async fn draft_names(&self, project: &ProjectId) -> Result<HashMap<String, String>> {
-        let rows = sqlx::query!("SELECT branch, name FROM drafts WHERE project = ?", project)
-            .fetch_all(&self.database)
-            .await?;
+        let rows =
+            sqlx::query!("SELECT branch, name FROM drafts WHERE project = $1", project.key())
+                .fetch_all(&self.database)
+                .await?;
         Ok(rows.into_iter().map(|row| (row.branch, row.name)).collect())
     }
 
     /// The name of a branch: that of its draft, or the branch when it has no draft.
     pub async fn branch_name(&self, project: &ProjectId, branch: &str) -> Result<String> {
         let name = sqlx::query_scalar!(
-            "SELECT name FROM drafts WHERE project = ? AND branch = ?",
-            project,
+            "SELECT name FROM drafts WHERE project = $1 AND branch = $2",
+            project.key(),
             branch,
         )
         .fetch_optional(&self.database)
@@ -282,16 +285,15 @@ impl Server {
         person: &PersonId,
     ) -> Result<Result<(), Error>, Failure> {
         let project = &project.id;
-        // It reads before it writes: no other write can come between the two.
-        let mut change = self.database.begin_with("BEGIN IMMEDIATE").await?;
+        let mut change = self.database.begin().await?;
         let draft = Draft::of(&mut *change, project, branch).await?;
         sqlx::query!(
-            "INSERT INTO drafts (project, branch, name, closed_by) VALUES (?, ?, ?, ?)
+            "INSERT INTO drafts (project, branch, name, closed_by) VALUES ($1, $2, $3, $4)
                    ON CONFLICT (project, branch) DO UPDATE SET closed_by = excluded.closed_by",
-            project,
+            project.key(),
             branch,
             draft.draft_name,
-            person,
+            person.key(),
         )
         .execute(&mut *change)
         .await?;
@@ -316,13 +318,13 @@ impl Server {
         }
         let person = sqlx::query_scalar!(
             "SELECT people.email FROM drafts JOIN people ON people.id = drafts.closed_by
-             WHERE drafts.project = ? AND drafts.branch = ?",
-            project.id,
+             WHERE drafts.project = $1 AND drafts.branch = $2",
+            project.id.key(),
             branch,
         )
         .fetch_optional(&self.database)
         .await?;
-        Ok(done_by(person, project.refs.closed(branch, head).map(iso_time)))
+        Ok(done_by(person, project.refs.closed(branch, head).map(time_of)))
     }
 
     /// Changes the name of a draft. `name` is one line (`clean_name`).
@@ -334,26 +336,23 @@ impl Server {
         person: &PersonId,
     ) -> Result<(), Failure> {
         let project = &project.id;
-        // It reads before it writes: no other write can come between the two.
-        let mut change = self.database.begin_with("BEGIN IMMEDIATE").await?;
-        let was = Draft::of(&mut *change, project, branch).await?;
-        sqlx::query!(
-            "INSERT INTO drafts (project, branch, name) VALUES (?, ?, ?)
-                   ON CONFLICT (project, branch) DO UPDATE SET name = excluded.name",
-            project,
+        let mut change = self.database.begin().await?;
+        // The write waits for another rename of the draft, and gives the name that it wrote.
+        let was = sqlx::query_scalar!(
+            r#"INSERT INTO drafts (project, branch, name) VALUES ($1, $2, $3)
+               ON CONFLICT (project, branch) DO UPDATE SET name = excluded.name
+               RETURNING old.name AS "was?""#,
+            project.key(),
             branch,
             name,
         )
-        .execute(&mut *change)
+        .fetch_one(&mut *change)
         .await?;
-        if was.draft_name != name {
-            let action = Action::DraftRenamed {
-                project: was.project,
-                project_name: was.project_name,
-                branch: was.branch,
-                was: was.draft_name,
-                became: name.to_owned(),
-            };
+        let was = was.unwrap_or_else(|| branch.to_owned());
+        if was != name {
+            let Draft { project, project_name, branch, draft_name: became } =
+                Draft::of(&mut *change, project, branch).await?;
+            let action = Action::DraftRenamed { project, project_name, branch, was, became };
             record(&mut change, Actor::web(person), &action).await?;
         }
         change.commit().await?;

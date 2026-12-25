@@ -77,15 +77,23 @@ pub fn drafts_href(address: &Address) -> String {
     aula_cloud_contract::DRAFTS.href(&path_of(address), &())
 }
 
-/// A time of git as the web app reads it: `2026-12-18T14:05:00.000Z`.
-pub fn iso_time(seconds: i64) -> String {
-    let time = DateTime::<Utc>::from_timestamp(seconds, 0).unwrap_or_default();
+/// A time of git, in seconds since 1970-01-01 UTC.
+pub fn time_of(seconds: i64) -> DateTime<Utc> {
+    DateTime::from_timestamp(seconds, 0).unwrap_or_default()
+}
+
+/// A time as the web app reads it: `2026-12-18T14:05:00.000Z`.
+pub fn iso(time: DateTime<Utc>) -> String {
     time.to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
-/// A time of the database as "just now", "3 min ago", "2 h ago" or "4 d ago".
-pub fn relative_time(time: &str) -> String {
-    let Ok(at) = DateTime::parse_from_rfc3339(time) else { return time.to_owned() };
+/// A time of git as the web app reads it.
+pub fn iso_time(seconds: i64) -> String {
+    iso(time_of(seconds))
+}
+
+/// A time as "just now", "3 min ago", "2 h ago" or "4 d ago".
+pub fn relative_time(at: DateTime<Utc>) -> String {
     let minutes = Utc::now().signed_duration_since(at).num_minutes();
     match minutes {
         ..1 => "just now".to_owned(),
@@ -279,10 +287,10 @@ impl View {
             person: build.person.clone(),
             platform: platform(&build.platform),
             milliseconds: milliseconds_of(build),
-            created_at: build.created_at.clone(),
-            queued_at: build.queued_at.clone(),
-            ended_at: build.ended_at.clone(),
-            time: relative_time(&build.created_at),
+            created_at: iso(build.created_at),
+            queued_at: build.queued_at.map(iso),
+            ended_at: build.ended_at.map(iso),
+            time: relative_time(build.created_at),
             version: version.map(|version| version.number),
         }
     }
@@ -290,10 +298,9 @@ impl View {
 
 /// How long a build ran, or runs or waits until now.
 pub fn milliseconds_of(build: &Build) -> Option<i64> {
-    let time = |time: &String| DateTime::parse_from_rfc3339(time).ok().map(|at| at.to_utc());
-    let waits = build.place.is_some().then_some(&build.created_at);
-    let start = build.started_at.as_ref().or(waits).and_then(time)?;
-    let end = build.ended_at.as_ref().map_or_else(|| Some(Utc::now()), time)?;
+    let waits = build.place.is_some().then_some(build.created_at);
+    let start = build.started_at.or(waits)?;
+    let end = build.ended_at.unwrap_or_else(Utc::now);
     Some((end - start).num_milliseconds())
 }
 
@@ -433,7 +440,7 @@ impl Server {
         Ok(TabVideos {
             commit: build.commit.clone(),
             n: build.n,
-            time: build.ended_at.as_ref().unwrap_or(&build.created_at).clone(),
+            time: iso(build.ended_at.unwrap_or(build.created_at)),
             videos: videos.collect::<io::Result<_>>()?,
         })
     }

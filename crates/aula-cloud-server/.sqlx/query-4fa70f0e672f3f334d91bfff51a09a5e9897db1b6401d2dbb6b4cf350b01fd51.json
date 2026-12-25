@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO people (id, subject, email) VALUES ($1, $2, $3)\n               ON CONFLICT (subject) DO UPDATE SET email = excluded.email\n               RETURNING id AS \"id: PersonId\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: PersonId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4fa70f0e672f3f334d91bfff51a09a5e9897db1b6401d2dbb6b4cf350b01fd51"
+}

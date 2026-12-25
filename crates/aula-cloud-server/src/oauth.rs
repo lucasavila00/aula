@@ -36,7 +36,7 @@ use crate::answer::{Failure, text};
 use crate::limits::limited;
 use crate::pages::WebApp;
 use crate::server::Server;
-use crate::session::{id_of, now};
+use crate::session::id_of;
 use crate::sign_in::{Person, Renewed};
 
 /// The most bytes that the server reads of the body of a request that it refuses.
@@ -134,11 +134,10 @@ async fn signed_in(
         let challenge = [(header::WWW_AUTHENTICATE, HeaderValue::from_str(&challenge)?)];
         return Ok(Err((StatusCode::UNAUTHORIZED, NOT_KEPT, challenge).into_response()));
     };
-    let (id, now) = (id_of(token), now()?);
+    let id = id_of(token);
     let sign_in = sqlx::query_scalar!(
-        r#"SELECT "grant" FROM oauth_tokens WHERE id = ? AND expires_at > ?"#,
+        r#"SELECT "grant" FROM oauth_tokens WHERE id = $1 AND expires_at > now()"#,
         id,
-        now,
     )
     .fetch_optional(&server.database)
     .await?;
