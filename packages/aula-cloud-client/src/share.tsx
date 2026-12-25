@@ -26,12 +26,7 @@ export function Share({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button
-        variant="secondary"
-        size={large === true ? "lg" : "sm"}
-        className={`flex-none ${large === true ? "" : "h-8 px-3 text-[14px]"}`}
-        onClick={() => setOpen(true)}
-      >
+      <Button variant="secondary" size={large === true ? "lg" : "base"} onClick={() => setOpen(true)}>
         Share
       </Button>
       <LayerDialog open={open} onOpenChange={setOpen}>
