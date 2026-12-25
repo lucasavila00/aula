@@ -84,13 +84,13 @@ The weights and the labels of the taggers of spaCy's `pt_core_news_sm` 3.8.0 (CC
 
 #### aula-voice (`aula-voice/models/<family>/`)
 
-The weight file `aula-voice-<hash>.avw` (AVW2, 20 to 26 MB) of each aula voice, with its `LICENSE` and `NOTICE`. Each is an asset of the model release of [aula-voice](https://github.com/lucasavila00/aula-voice) with the same bytes:
+The weight file `aula-voice-<hash>.avw` (AVW2, 26 MB) of each aula voice, with its `LICENSE` and `NOTICE`. Each is an asset of the model release of [aula-voice](https://github.com/lucasavila00/aula-voice) with the same bytes:
 
 | Voice | Language | Family | Release |
 | --- | --- | --- | --- |
 | `aula/george` | en | `aula-voice-george` | `v0.0.9-george` |
-| `aula/dora-pt` | pt-BR | `aula-voice-pt-br` | `v0.0.3-pt-br` |
-| `aula/dora-es` | es | `aula-voice-es-419` | `v0.0.4-es-419` |
+| `aula/dora-pt` | pt-BR | `aula-voice-pt-br` | `v0.0.4-pt-br` |
+| `aula/dora-es` | es | `aula-voice-es-419` | `v0.0.5-es-419` |
 
 To make it again: give `model.safetensors` and `config.json` of the release to `weight-file` of the engine (the float32 AVW2 file), then in aula-voice run `uv run --frozen python -m aula_voice.avw2 IN OUT` (`src/aula_voice/avw2.py`).
 

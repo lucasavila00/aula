@@ -182,7 +182,7 @@ test(
       {
         name: "pt-BR",
         files: AULA_VOICE_FILES_PT,
-        f32: "c44e65cb8def6cfae474a4004919983b1b1aa9e55f78fa639386d8dc7b6365b0",
+        f32: "7f42c47c23aeb57275d03cb218ac222458e5eaa26f7e63cdce203c77ab541866",
         language: "pt-br" as const,
         cues: CUES_PT,
         onnxFile: AULA_VOICE_ONNX_PT,
@@ -195,7 +195,7 @@ test(
       {
         name: "es",
         files: AULA_VOICE_FILES_ES,
-        f32: "cf9df34449a310f20ff28366ff49e85ddbe105aff92ba1a0a639441629af640e",
+        f32: "fb3a8c92d16dac1d4fb34b03a816f57a6bb340b7398c98901b35d2b041a63ff1",
         language: "es" as const,
         cues: CUES_ES,
         onnxFile: AULA_VOICE_ONNX_ES,
