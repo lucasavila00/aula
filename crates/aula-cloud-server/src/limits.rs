@@ -2,67 +2,62 @@
 //! `tokensPerPersonPerHour` for the tool `remote`. The table `starts` has a row for each call of the last
 //! hour. `builds.rs` has the limit of the builds.
 
-use std::sync::Arc;
-
+use aula_cloud_contract::MCP;
 use axum::body::{Body, to_bytes};
-use axum::extract::{Request, State};
+use axum::extract::Request;
 use axum::http::{Method, StatusCode};
-use axum::middleware::Next;
 use axum::response::{IntoResponse as _, Response};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 
 use crate::answer::{Failure, text};
-use crate::oauth::MOST_BYTES;
 use crate::people::PersonId;
 use crate::server::Server;
 use crate::sign_in::Person;
 
 const HOUR: i64 = 3_600_000;
 
-/// Refuses a call of a tool over a limit with 429. It goes after `signed_in`, which gives the person.
+/// The request `request` of `person`, or 429 when it is a call of a tool over a limit.
 pub async fn limited(
-    State(server): State<Arc<Server>>,
+    server: &Server,
+    person: &Person,
     request: Request,
-    next: Next,
-) -> Result<Response, Failure> {
+) -> Result<Result<Request, Response>, Failure> {
     if request.method() != Method::POST {
-        return Ok(next.run(request).await);
+        return Ok(Ok(request));
     }
-    let person: Option<&Person> = request.extensions().get();
-    let person = person.ok_or("the call has no person")?.clone();
     let (parts, body) = request.into_parts();
-    let Ok(body) = to_bytes(body, MOST_BYTES).await else {
-        return Ok(StatusCode::PAYLOAD_TOO_LARGE.into_response());
+    let Ok(body) = to_bytes(body, MCP.most()).await else {
+        return Ok(Err(StatusCode::PAYLOAD_TOO_LARGE.into_response()));
     };
     let limits = &server.settings.limits;
     let (tools, tokens) =
         (limits.tool_calls_per_person_per_hour, limits.tokens_per_person_per_hour);
     for name in tools_of(&body) {
-        if let Some(after) = over(&server, "tool", &person.id, tools.get()).await? {
+        if let Some(after) = over(server, "tool", &person.id, tools.get()).await? {
             let calls = if tools.get() == 1 { "MCP tool call" } else { "MCP tool calls" };
-            return Ok(text(
+            return Ok(Err(text(
                 StatusCode::TOO_MANY_REQUESTS,
                 format!(
                     "Tool call limit reached: {tools} {calls} in one hour (toolCallsPerPersonPerHour) for {}.\nTry again after {after}.",
                     person.email
                 ),
-            ));
+            )));
         }
         if name == "remote"
-            && let Some(after) = over(&server, "token", &person.id, tokens.get()).await?
+            && let Some(after) = over(server, "token", &person.id, tokens.get()).await?
         {
             let write = if tokens.get() == 1 { "write token" } else { "write tokens" };
-            return Ok(text(
+            return Ok(Err(text(
                 StatusCode::TOO_MANY_REQUESTS,
                 format!(
                     "Token limit reached: {tokens} {write} in one hour (tokensPerPersonPerHour) for {}.\nTry again after {after}.",
                     person.email
                 ),
-            ));
+            )));
         }
     }
-    Ok(next.run(Request::from_parts(parts, Body::from(body))).await)
+    Ok(Ok(Request::from_parts(parts, Body::from(body))))
 }
 
 /// The names of the tools that a request calls. The MCP server answers a request that is not right.

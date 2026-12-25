@@ -72,6 +72,8 @@ The setting `speech` has the URL of [`phonon-native-en`](https://github.com/luca
 
 The pages and the actions of the server are Rust types in [`crates/aula-cloud-contract`](../../crates/aula-cloud-contract), the one source of both sides. `pnpm install` writes them as TypeScript, with a parser of each and the table of the paths, and the web app is made from that file.
 
+Each other path of the server is in the same table ([`routes.rs`](../../crates/aula-cloud-contract/src/routes.rs)): its host, its methods and who can ask. The match, the guard and each link come from it.
+
 - A change of a field in Rust gives a type error in the web app.
 - A page or an action with no handler does not compile.
 - The browser checks the props of each page with these parsers.

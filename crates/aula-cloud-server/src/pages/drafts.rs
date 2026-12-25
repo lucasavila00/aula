@@ -61,11 +61,11 @@ fn retryable(project: &Project, builds: &[Build]) -> bool {
 /// Each draft, the one with the newest commit first.
 pub async fn drafts(
     app: WebApp,
-    request: Request,
+    view: View,
+    _: Request,
     path: ProjectPath,
     (): (),
 ) -> Result<BranchesProps, Reply> {
-    let view = View::of(&app, &request).await?;
     let project = view.project(&path.address).await?;
     let names = app.server.draft_names(&project.id).await?;
     let mut branches = Vec::new();
@@ -89,12 +89,12 @@ pub async fn drafts(
 }
 
 pub async fn draft(
-    app: WebApp,
-    request: Request,
+    _: WebApp,
+    view: View,
+    _: Request,
     path: BranchPath,
     (): (),
 ) -> Result<BranchProps, Reply> {
-    let view = View::of(&app, &request).await?;
     draft_page(&view, &path, None).await
 }
 
@@ -171,11 +171,11 @@ pub async fn draft_page(
 /// The diff of one video of a draft.
 pub async fn video(
     app: WebApp,
-    request: Request,
+    view: View,
+    _: Request,
     path: BranchVideoPath,
     (): (),
 ) -> Result<VideoDiffProps, Reply> {
-    let view = View::of(&app, &request).await?;
     let project = view.project(&path.address).await?;
     let (address, branch) = (&project.address, &path.branch);
     if branch == "main" {
@@ -203,12 +203,13 @@ pub async fn video(
 
 /// The history of a branch, newest first.
 pub async fn commits(
-    app: WebApp,
-    request: Request,
+    _: WebApp,
+    view: View,
+    _: Request,
     path: BranchPath,
     (): (),
 ) -> Result<CommitsProps, Reply> {
-    commits_page(&View::of(&app, &request).await?, &path, 0).await
+    commits_page(&view, &path, 0).await
 }
 
 /// The first commits of the history of a branch: `shown`, and the next ones.
@@ -265,11 +266,11 @@ pub fn whole(number: f64) -> Option<usize> {
 
 pub async fn commit(
     app: WebApp,
-    request: Request,
+    view: View,
+    _: Request,
     path: CommitPath,
     (): (),
 ) -> Result<CommitProps, Reply> {
-    let view = View::of(&app, &request).await?;
     let server = &app.server;
     let project = view.project(&path.address).await?;
     let id = CommitId::parse(&path.commit).ok_or_else(|| missing("not found"))?;

@@ -1,4 +1,4 @@
-//! The routes of the two origins.
+//! The state of the server, and its two origins.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -7,23 +7,22 @@ use std::{fs, io};
 use aula_cloud_build::{Install, Limits};
 use aula_git_server::Repositories;
 use axum::Router;
-use axum::extract::{Request, State};
+use axum::extract::Request;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware;
 use axum::response::Response;
-use axum::routing::{any, get};
 use reqwest::redirect::Policy;
 use sqlx::SqlitePool;
 use tokio::sync::{Mutex, Notify, Semaphore};
-use tower::ServiceExt as _;
 
-use crate::answer::{Failure, SAME_ORIGIN, text};
+use crate::answer::{Failure, text};
 use crate::files::Files;
 use crate::issuer::Discovery;
+use crate::pages::WebApp;
+use crate::routes::Origins;
 use crate::settings::Settings;
 use crate::sign_in::Unknown;
-use crate::web_app::{self, WebApp};
-use crate::{artifacts, builds, cdn, database, git, media, oauth, pages, session};
+use crate::{builds, database, web_app};
 
 /// What a route needs of the install.
 pub struct Server {
@@ -36,7 +35,7 @@ pub struct Server {
     pub http: reqwest::Client,
     /// What the issuer says of itself.
     pub discovery: Discovery,
-    pub web_app: WebApp,
+    pub web_app: web_app::WebApp,
     /// What is the same for each build.
     pub install: Install,
     /// The slots of `buildsAtOnce`.
@@ -59,7 +58,7 @@ const TIME: Duration = Duration::from_secs(15 * 60);
 impl Server {
     /// The server of `settings`, and its folders. The builds that ran when it stopped, and those
     /// whose files are gone, are stopped.
-    pub async fn open(settings: Settings, web_app: WebApp) -> Result<Arc<Self>, Failure> {
+    pub async fn open(settings: Settings, web_app: web_app::WebApp) -> Result<Arc<Self>, Failure> {
         fs::create_dir_all(&settings.data)?;
         let database = database::open(&settings.database).await?;
         let files = Files::open(&settings.builds)?;
@@ -99,37 +98,26 @@ impl Server {
     }
 }
 
-/// All the routes.
+/// The answer of each request.
 pub fn router(server: &Arc<Server>) -> io::Result<Router> {
-    let pages = Router::new()
-        .route("/login", any(session::login))
-        .route("/callback", any(session::callback))
-        .route("/authorize", any(oauth::authorize))
-        .route("/api/artifacts/{*path}", any(artifacts::answer))
-        .fallback(pages::page)
-        .layer(middleware::map_response(same_origin))
-        .with_state(server.clone());
-    let app = pages.merge(oauth::router(server)).merge(git::router(server)?);
-    let media = Router::new().fallback(media::answer).with_state(server.clone());
+    let origins = Arc::new(Origins::new(server)?);
     // The two origins are one server: the `Host` header tells them apart.
     let host = server.settings.media.host.clone();
     Ok(Router::new()
-        .route("/health", get(health))
-        .route("/app/{*path}", any(web_app::file))
-        .route("/aula-cdn/{*key}", any(cdn::file))
-        .with_state(server.clone())
         .fallback(async move |request: Request| {
             let asked = request.headers().get(header::HOST);
-            let origin =
-                if asked.is_some_and(|asked| asked == host.as_str()) { media } else { app };
-            origin.oneshot(request).await
+            if asked.is_some_and(|asked| asked == host.as_str()) {
+                origins.media(request).await
+            } else {
+                origins.app(request).await
+            }
         })
         .layer(middleware::map_response(checked_again)))
 }
 
 /// Says if the server can read its database: for a probe, with any `Host`.
-async fn health(State(server): State<Arc<Server>>) -> Response {
-    match database::check(&server.database).await {
+pub async fn health(app: WebApp, (): (), _: Request, (): ()) -> Response {
+    match database::check(&app.server.database).await {
         Ok(()) => text(StatusCode::OK, "ok"),
         Err(failure) => {
             eprintln!("aula-cloud error: the database cannot be read: {failure}");
@@ -139,12 +127,6 @@ async fn health(State(server): State<Arc<Server>>) -> Response {
             )
         }
     }
-}
-
-/// Each page of the app has `SAME_ORIGIN`.
-async fn same_origin(mut answer: Response) -> Response {
-    answer.headers_mut().extend([SAME_ORIGIN]);
-    answer
 }
 
 /// The browser asks again for each answer that a route does not say how to keep.

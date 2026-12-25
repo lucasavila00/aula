@@ -12,22 +12,20 @@
 //! the table `oauth_consents` has those that did.
 
 use std::collections::HashSet;
-use std::sync::Arc;
 
-use aula_cloud_contract::AuthorizeProps;
-use aula_inertia::page_here;
+use aula_cloud_contract::{AUTHORIZE, AuthorizeProps};
+use aula_inertia::{answer, page_here};
 use axum::body::to_bytes;
-use axum::extract::{Request, State};
+use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use serde::{Deserialize, Serialize};
 use url::{Url, form_urlencoded};
 
-use super::MOST_BYTES;
 use super::client::is_loopback;
 use crate::answer::{Failure, found};
 use crate::issuer::{Issuer, Refused};
-use crate::pages::{PAGES, WebApp};
+use crate::pages::WebApp;
 use crate::sealed::{self, Use};
 use crate::server::Server;
 use crate::session::{cookie, id_of, now, parameter, random};
@@ -111,31 +109,26 @@ impl Asked {
 }
 
 /// `/authorize`: GET shows the consent page, and POST takes its answer.
-pub async fn authorize(
-    State(server): State<Arc<Server>>,
-    request: Request,
-) -> Result<Response, Failure> {
+pub async fn authorize(app: WebApp, (): (), request: Request, (): ()) -> Result<Response, Failure> {
+    let server = &app.server;
     let (parts, body) = request.into_parts();
     if parts.method != Method::POST {
-        let app = WebApp { server: server.clone() };
         let request = aula_inertia::Request::new(&app, &parts);
-        return match consent(&server, parts.uri.query()) {
+        return match consent(server, parts.uri.query()) {
             Ok((props, headers)) => {
                 let page = page_here(&request, &props, headers);
-                Ok(PAGES.reply(&app, &request, page).await?)
+                Ok(answer(&app, &request, page).await?)
             }
-            Err(stopped) => stop(&server, stopped),
+            Err(stopped) => stop(server, stopped),
         };
     }
-    let Ok(body) = to_bytes(body, MOST_BYTES).await else {
+    let Ok(body) = to_bytes(body, AUTHORIZE.most()).await else {
         return Ok(StatusCode::PAYLOAD_TOO_LARGE.into_response());
     };
     let form = str::from_utf8(&body).ok();
     let handle = parameter(form, "handle").unwrap_or_default();
     let allowed = parameter(form, "decision").as_deref() == Some("allow");
-    decide(&server, &parts.headers, &handle, allowed)
-        .await
-        .or_else(|stopped| stop(&server, stopped))
+    decide(server, &parts.headers, &handle, allowed).await.or_else(|stopped| stop(server, stopped))
 }
 
 /// Starts the sign-in that a client asks for: the consent page, and the cookie of the browser.

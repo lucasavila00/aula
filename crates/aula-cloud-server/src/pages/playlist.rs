@@ -16,37 +16,39 @@ use aula_git_server::CommitId;
 use aula_inertia::{Reply, Request, page_here};
 use axum::http::HeaderMap;
 
-use super::WebApp;
 use super::drafts::draft_of;
 use super::listed::playlist_page;
 use super::view::{Passed, Project, View, drafts_href, missing, project_href};
+use super::{Visitor, WebApp};
 use crate::projects::Address;
 use crate::records::{Build, current};
 use crate::server::Server;
 
 pub async fn playlist(
     app: WebApp,
+    visitor: Visitor<Project>,
     request: Request,
     path: PlaylistPath,
     (): (),
 ) -> Result<PlaylistProps, Reply> {
-    if app.visitor(&request).await?.is_none() {
-        let project = app.server.listed(&path.address).await?;
-        let project = project.ok_or_else(|| app.sign_in(&request))?;
-        let page = playlist_page(&app.server, &project, &path.playlist).await?;
-        return Err(page_here(&request, &page.ok_or_else(no_playlist)?, HeaderMap::new()));
+    match visitor {
+        Visitor::Stranger(project) => {
+            let page = playlist_page(&app.server, &project, &path.playlist).await?;
+            Err(page_here(&request, &page.ok_or_else(no_playlist)?, HeaderMap::new()))
+        }
+        Visitor::Person(view) => page(&view, &path.address, None, &path.playlist).await,
     }
-    page(&app, &request, &path.address, None, &path.playlist).await
 }
 
 pub async fn commit_playlist(
-    app: WebApp,
-    request: Request,
+    _: WebApp,
+    view: View,
+    _: Request,
     path: CommitPlaylistPath,
     (): (),
 ) -> Result<PlaylistProps, Reply> {
     let commit = CommitId::parse(&path.commit).ok_or_else(no_playlist)?;
-    page(&app, &request, &path.address, Some(&commit), &path.playlist).await
+    page(&view, &path.address, Some(&commit), &path.playlist).await
 }
 
 fn no_playlist() -> Reply {
@@ -54,15 +56,13 @@ fn no_playlist() -> Reply {
 }
 
 async fn page(
-    app: &WebApp,
-    request: &Request,
+    view: &View,
     address: &str,
     commit: Option<&CommitId>,
     playlist: &str,
 ) -> Result<PlaylistProps, Reply> {
-    let view = View::of(app, request).await?;
     let project = view.project(address).await?;
-    let Passed { build, site, .. } = shown_build(&view, &project, commit).await?;
+    let Passed { build, site, .. } = shown_build(view, &project, commit).await?;
     let series = playlists(&site.site).iter().find(|series| series.id == playlist);
     let series = series.ok_or_else(no_playlist)?;
     let videos = site.videos_of(series);
@@ -70,19 +70,19 @@ async fn page(
         return Err(no_playlist());
     }
     Ok(PlaylistProps {
-        bar: bar_of(&view, &project, &build, commit),
+        bar: bar_of(view, &project, &build, commit),
         address: project.address.to_string(),
         title: series.title.clone(),
         description: series.description.clone(),
         share: match commit {
             Some(_) => None,
             None => share_of_page(
-                &app.server,
+                &view.server,
                 &project,
                 &playlist_href(&project.address, None, playlist),
             ),
         },
-        videos: app.server.videos(&project.address, videos, commit.map(CommitId::as_str)),
+        videos: view.server.videos(&project.address, videos, commit.map(CommitId::as_str)),
     })
 }
 

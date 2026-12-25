@@ -6,7 +6,7 @@ import type { Capabilities } from "@beff/diy";
 import { createMockArtifactsTransport, type MockRepoFixture } from "@cloudflare/artifacts/mock";
 
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
-import { ARTIFACTS_API } from "../../../aula-cloud-client/src/artifacts.ts";
+import { ARTIFACTS_API } from "../../../aula-cloud-client/src/generated/contract.ts";
 import type {
   BranchProps,
   BranchesProps,

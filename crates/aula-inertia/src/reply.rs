@@ -15,47 +15,66 @@ pub type Fault = Box<dyn Error + Send + Sync>;
 
 /// The answer of a handler that is not the props of its page. An error of Rust is one too: `?` ends the
 /// handler, and [`Inertia::fetch`](crate::Inertia::fetch) gives the error to its caller.
-pub struct Reply(pub(crate) Kind);
+pub struct Reply {
+    pub(crate) kind: Kind,
+    /// More headers of the answer.
+    pub(crate) headers: HeaderMap,
+}
+
+impl Kind {
+    pub(crate) fn reply(self) -> Reply {
+        Reply { kind: self, headers: HeaderMap::new() }
+    }
+}
+
+impl Reply {
+    /// The reply with more headers.
+    #[must_use]
+    pub fn with(mut self, headers: HeaderMap) -> Self {
+        self.headers.extend(headers);
+        self
+    }
+}
 
 pub(crate) enum Kind {
     Redirect(String),
-    Away { url: String, headers: HeaderMap },
+    Away(String),
     Failure { status: StatusCode, message: String },
     Refused(String),
     Again { href: String, errors: Box<RawValue> },
-    Page { component: &'static str, props: Fields, url: String, headers: HeaderMap },
+    Page { component: &'static str, props: Fields, url: String },
     Fault(Fault),
 }
 
 impl<E: Error + Send + Sync + 'static> From<E> for Reply {
     fn from(error: E) -> Self {
-        Self(Kind::Fault(error.into()))
+        Kind::Fault(error.into()).reply()
     }
 }
 
 /// 303 to a page of the app.
 #[must_use]
 pub fn redirect(href: impl Into<String>) -> Reply {
-    Reply(Kind::Redirect(href.into()))
+    Kind::Redirect(href.into()).reply()
 }
 
 /// A URL outside the pages, with more headers (a cookie, for example). A visit gets 409 and
 /// `X-Inertia-Location`. Any other request gets 302.
 #[must_use]
 pub fn away(url: impl Into<String>, headers: HeaderMap) -> Reply {
-    Reply(Kind::Away { url: url.into(), headers })
+    Kind::Away(url.into()).reply().with(headers)
 }
 
 /// The error page for a visit, plain text for any other request.
 #[must_use]
 pub fn failure(status: StatusCode, message: impl Into<String>) -> Reply {
-    Reply(Kind::Failure { status, message: message.into() })
+    Kind::Failure { status, message: message.into() }.reply()
 }
 
 /// Only for an action: it shows `page` with `props`, at the link of `params` and `search`.
 #[must_use]
-pub fn page_at<P: Serialize, S: Serialize, T: Props>(
-    page: &Page<P, S, T>,
+pub fn page_at<P: Serialize, S: Serialize, T: Props, W>(
+    page: &Page<P, S, T, W>,
     params: &P,
     search: &S,
     props: &T,
@@ -68,7 +87,7 @@ pub fn page_at<P: Serialize, S: Serialize, T: Props>(
 #[must_use]
 pub fn page_again(href: impl Into<String>, errors: &impl Serialize) -> Reply {
     match to_raw_value(errors) {
-        Ok(errors) => Reply(Kind::Again { href: href.into(), errors }),
+        Ok(errors) => Kind::Again { href: href.into(), errors }.reply(),
         Err(error) => error.into(),
     }
 }
@@ -77,17 +96,13 @@ pub fn page_again(href: impl Into<String>, errors: &impl Serialize) -> Reply {
 /// declaration.
 #[must_use]
 pub fn page_here<T: Props>(request: &Request, props: &T, headers: HeaderMap) -> Reply {
-    page_with(props, request.path(), headers)
+    shown(props, request.path()).with(headers)
 }
 
 /// The page of `props` at `url`.
 pub(crate) fn shown<T: Props>(props: &T, url: String) -> Reply {
-    page_with(props, url, HeaderMap::new())
-}
-
-fn page_with<T: Props>(props: &T, url: String, headers: HeaderMap) -> Reply {
     match fields(props) {
-        Ok(props) => Reply(Kind::Page { component: T::COMPONENT, props, url, headers }),
+        Ok(props) => Kind::Page { component: T::COMPONENT, props, url }.reply(),
         Err(error) => error.into(),
     }
 }

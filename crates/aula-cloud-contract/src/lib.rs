@@ -1,5 +1,5 @@
-//! The contract between the server and the web app of aula-cloud: the path of each page and of each
-//! action, and the types of their data. It is the one source of both sides: `aula-cloud-server` uses the
+//! The contract between the server and the web app of aula-cloud: the table of the routes (`routes.rs`), and the types
+//! of the data of each page and action. It is the one source of both sides: `aula-cloud-server` uses the
 //! types, and the program of this crate writes them as TypeScript with `aula-typescript`.
 //!
 //! `pnpm install` and `pnpm build:engine` run the program and write
@@ -17,10 +17,10 @@
 //!
 //! # Change a page or an action
 //!
-//! 1. Change the type here. A new page is a line of `pages!`, a new component a line of `components!`, and a
-//!    new action a line of `actions!`.
-//! 2. Give a new page or action its handler in `Pages` or `Actions`, in `aula-cloud-server`. One that has no
-//!    handler does not compile.
+//! 1. Change the type here. A new page or action is a row of `routes!` (`routes.rs`), and a new component a line of
+//!    `components!`.
+//! 2. Give a new row its handler in `Handlers`, in `aula-cloud-server` (`routes.rs`). A row that has no handler does
+//!    not compile.
 //! 3. Run `pnpm install`. `pnpm check:static` then gives an error for each place in the web app that does not
 //!    agree with the change.
 
@@ -29,13 +29,15 @@
 use std::collections::BTreeMap;
 
 use aula_contract::{ChangeSpan, ChangeState, LiteStart};
-use aula_inertia::{Action, ActionHandler, App, Inertia, PageHandler, Props};
+use aula_inertia::Props;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+mod routes;
 mod typescript;
 
+pub use routes::*;
 pub use typescript::typescript;
 
 /// The types of the data, as the web app reads it.
@@ -58,109 +60,6 @@ macro_rules! components {
             $(file.line::<$props>($component);)*
         }
     };
-}
-
-/// The pages: the path of each, the types of its path parameters and of its query, and its props.
-macro_rules! pages {
-    ($($name:ident: $path:literal ($params:ty, $query:ty) -> $props:ident,)*) => {
-        $(pub const $name: aula_inertia::Page<$params, $query, $props> = aula_inertia::Page::new($path);)*
-
-        /// The handler of each page.
-        #[expect(non_snake_case, reason = "a field has the name of its page")]
-        pub struct Pages<A> {
-            $(pub $name: PageHandler<A, $params, $query, $props>,)*
-        }
-
-        impl<A: App> Pages<A> {
-            fn add_to(self, inertia: Inertia<A>) -> Inertia<A> {
-                inertia$(.page($name, self.$name))*
-            }
-        }
-
-        fn write_pages(file: &mut typescript::File) {
-            $(file.page::<$params, $query>($path, $props::COMPONENT);)*
-        }
-    };
-}
-
-/// The actions: the path of each, and the type of its body.
-macro_rules! actions {
-    ($($name:ident: $path:literal ($body:ident),)*) => {
-        $(pub const $name: Action<$body> = Action::new($path);)*
-
-        /// The handler of each action.
-        #[expect(non_snake_case, reason = "a field has the name of its action")]
-        pub struct Actions<A> {
-            $(pub $name: ActionHandler<A, $body>,)*
-        }
-
-        impl<A: App> Actions<A> {
-            fn add_to(self, inertia: Inertia<A>) -> Inertia<A> {
-                inertia$(.action($name, self.$name))*
-            }
-        }
-
-        fn write_actions(file: &mut typescript::File) {
-            $(file.line::<$body>($path);)*
-        }
-    };
-}
-
-/// The web app. A page or an action with no handler is an error of the compiler.
-#[must_use]
-pub fn web_app<A: App>(pages: Pages<A>, actions: Actions<A>) -> Inertia<A> {
-    actions.add_to(pages.add_to(Inertia::new()))
-}
-
-pages! {
-    VIDEOS: "/" ((), ()) -> VideosProps,
-    PROJECT: "/projects/{address}" (ProjectPath, ()) -> ProjectProps,
-    DRAFTS: "/projects/{address}/drafts" (ProjectPath, ()) -> BranchesProps,
-    DRAFT: "/projects/{address}/drafts/{...branch}" (BranchPath, ()) -> BranchProps,
-    DRAFT_VIDEO: "/projects/{address}/changes/{video}/{...branch}" (BranchVideoPath, ()) -> VideoDiffProps,
-    COMMITS: "/projects/{address}/commits/{...branch}" (BranchPath, ()) -> CommitsProps,
-    COMMIT: "/projects/{address}/commit/{commit}" (CommitPath, ()) -> CommitProps,
-    PLAYLIST: "/projects/{address}/playlists/{playlist}" (PlaylistPath, ()) -> PlaylistProps,
-    COMMIT_PLAYLIST: "/projects/{address}/commit/{commit}/playlists/{playlist}" (CommitPlaylistPath, ()) -> PlaylistProps,
-    HISTORY: "/projects/{address}/history" (ProjectPath, ()) -> HistoryProps,
-    VERSION: "/projects/{address}/history/{version}" (VersionPath, ()) -> VersionProps,
-    VERSION_VIDEO: "/projects/{address}/history/{version}/changes/{video}" (VersionVideoPath, ()) -> VideoDiffProps,
-    PROJECT_SETTINGS: "/projects/{address}/settings" (ProjectPath, ()) -> ProjectSettingsProps,
-    TREE_ROOT: "/projects/{address}/tree" (ProjectPath, ()) -> CodeProps,
-    TREE: "/projects/{address}/tree/{...path}" (CodePath, ()) -> CodeProps,
-    BLOB: "/projects/{address}/blob/{...path}" (CodePath, ()) -> CodeProps,
-    PROJECT_BUILDS: "/projects/{address}/builds" (ProjectPath, ()) -> ProjectBuildsProps,
-    BUILDS: "/builds" ((), ()) -> BuildsProps,
-    ACTIVITY: "/activity" ((), ()) -> ActivityProps,
-    PEOPLE: "/people" ((), ()) -> PeopleProps,
-    BUILD: "/projects/{address}/builds/{commit}/{n}" (BuildPath, ()) -> BuildProps,
-    VIDEO: "/r/{...link}" (VideoPath, VideoQuery) -> VideoProps,
-    WATCH: "/v/{key}" (WatchPath, ()) -> WatchProps,
-}
-
-actions! {
-    CREATE_PROJECT: "/actions/project/create" (CreateProject),
-    RENAME_PROJECT: "/actions/project/rename" (RenameProject),
-    ARCHIVE_PROJECT: "/actions/project/archive" (ArchiveProject),
-    SET_VISIBILITY: "/actions/project/visibility" (SetVisibility),
-    RENAME_DRAFT: "/actions/draft/rename" (RenameDraft),
-    PUBLISH_DRAFT: "/actions/draft/publish" (PublishDraft),
-    CLOSE_DRAFT: "/actions/draft/close" (CloseDraft),
-    WRITE_COMMENT: "/actions/comment/write" (WriteComment),
-    CLOSE_COMMENT: "/actions/comment/close" (CloseComment),
-    START_THREAD: "/actions/thread/start" (StartThread),
-    WRITE_MESSAGE: "/actions/thread/write" (WriteMessage),
-    SHOW_CLOSED_COMMENTS: "/actions/comments/closed" (ShowClosedComments),
-    SHOW_COMMITS: "/actions/commits/show" (ShowCommits),
-    SHOW_WARNINGS: "/actions/build/warnings" (ShowWarnings),
-    SHOW_ACTIVITY: "/actions/activity/show" (ShowActivity),
-    SHOW_PEOPLE: "/actions/people/show" (ShowPeople),
-    SHOW_PROJECTS: "/actions/projects/show" (ShowProjects),
-    SET_LEVEL: "/actions/people/level" (SetLevel),
-    RETRY_BUILD: "/actions/build/retry" (RetryBuild),
-    SET_CODE_MODE: "/actions/code-mode" (SetCodeMode),
-    SET_SHOW_ARCHIVED: "/actions/archived-projects" (SetShowArchived),
-    SIGN_OUT: "/actions/sign-out" (SignOut),
 }
 
 /// Makes a project with the address `address` and the name `name`.
@@ -501,10 +400,19 @@ pub struct BuildPath {
     pub n: f64,
 }
 
-/// `<address>/[@<commit>/]<video>/`.
+/// A video of the published version.
 #[derive(Deserialize, Serialize, TS)]
 pub struct VideoPath {
-    pub link: String,
+    pub address: String,
+    pub video: String,
+}
+
+/// A video of the build of a commit.
+#[derive(Deserialize, Serialize, TS)]
+pub struct CommitVideoPath {
+    pub address: String,
+    pub commit: String,
+    pub video: String,
 }
 
 /// The key of a published video of a public project.
@@ -546,7 +454,7 @@ data! {
     /// What the top bar of a page shows.
     pub struct TopBarData {
         /// The link of the mark of aula: the list of the projects.
-        pub home: &'static str,
+        pub home: String,
         /// The level above the page, or null on the pages of the list of the projects.
         pub up: Option<TopBarUp>,
         /// The draft of the page of a video, or null.
@@ -563,7 +471,7 @@ data! {
         pub archived: bool,
         pub about: TopBarAbout,
         /// The link to sign in. The bar shows it when there is no user.
-        pub sign_in: &'static str,
+        pub sign_in: String,
     }
     /// The level above a page: a project, or the list of the projects.
     pub struct TopBarUp {
@@ -1143,7 +1051,7 @@ data! {
     /// what the install has.
     pub struct WelcomeProps {
         /// The link of the button **Sign in**.
-        pub sign_in: &'static str,
+        pub sign_in: String,
     }
     /// The head of each tab of a project.
     pub struct ProjectHead {
@@ -1406,7 +1314,7 @@ data! {
         pub draft_comments: Vec<DraftComment>,
         /// The closed comments on the published video.
         pub closed: ClosedComments,
-        /// The `link` of the page, for `ShowClosedComments`.
+        /// The path of the page, for `ShowClosedComments`.
         pub link: String,
         /// The threads of the draft of the page, the oldest first. None without a draft.
         pub threads: Vec<Thread>,

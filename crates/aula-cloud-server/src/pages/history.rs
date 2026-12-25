@@ -44,11 +44,11 @@ fn find<'a>(versions: &'a [Version], address: &Address, number: f64) -> Result<&
 /// Each version, newest first, with what it changed in one line.
 pub async fn history(
     app: WebApp,
-    request: Request,
+    view: View,
+    _: Request,
     path: ProjectPath,
     (): (),
 ) -> Result<HistoryProps, Reply> {
-    let view = View::of(&app, &request).await?;
     let project = view.project(&path.address).await?;
     let versions = project.versions()?;
     let names = app.server.draft_names(&project.id).await?;
@@ -75,11 +75,11 @@ pub async fn history(
 
 pub async fn version(
     app: WebApp,
-    request: Request,
+    view: View,
+    _: Request,
     path: VersionPath,
     (): (),
 ) -> Result<VersionProps, Reply> {
-    let view = View::of(&app, &request).await?;
     let project = view.project(&path.address).await?;
     let versions = project.versions()?;
     let version = find(&versions, &project.address, path.version)?;
@@ -108,11 +108,11 @@ pub async fn version(
 /// The diff of one video of a version.
 pub async fn video(
     app: WebApp,
-    request: Request,
+    view: View,
+    _: Request,
     path: VersionVideoPath,
     (): (),
 ) -> Result<VideoDiffProps, Reply> {
-    let view = View::of(&app, &request).await?;
     let project = view.project(&path.address).await?;
     let versions = project.versions()?;
     let version = find(&versions, &project.address, path.version)?;

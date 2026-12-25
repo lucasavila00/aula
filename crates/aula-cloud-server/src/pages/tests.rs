@@ -27,6 +27,7 @@ use crate::strangers::make_keys;
 use crate::web_app::WebApp;
 
 mod archived;
+mod routes;
 mod strangers;
 
 use strangers::files_of;
@@ -549,7 +550,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["playlist"], playlist(&of_commit));
     let draft = json!({ "state": "open", "href": "/projects/finance/drafts/ana/more-bonds" });
     assert_eq!((&props["bar"]["up"]["href"], &props["bar"]["draft"]), (&drafts, &draft));
-    assert_eq!(install.get("/r/finance/").await.0, StatusCode::SEE_OTHER);
+    assert_eq!(install.get("/r/finance/").await.0, StatusCode::NOT_FOUND);
     for path in ["none/".to_owned(), format!("@{second}/"), format!("@{second}/bonds")] {
         let (status, _) = install.get(&format!("/r/finance/{path}")).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
@@ -902,9 +903,9 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     };
     let of_person = json!({ "kind": "person", "person": ANA, "text": why });
     let of_version = json!({ "kind": "version", "number": 2 });
-    let draft_link = format!("finance/@{fix}/bonds/");
-    for link in ["finance/bonds/", &draft_link] {
-        let (_, page) = install.page(&format!("/r/{link}")).await;
+    let draft_link = format!("/r/finance/@{fix}/bonds/");
+    for link in ["/r/finance/bonds/", &draft_link] {
+        let (_, page) = install.page(link).await;
         assert_eq!(page["closed"], json!({ "count": 2, "page": null }));
         assert_eq!(page["link"], link);
         let (_, closed) = show(Some(link), None).await;
@@ -914,7 +915,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
         assert_eq!(facts(&closed), both);
         assert!(closed["page"]["items"][0]["closed"].as_str().unwrap().ends_with('Z'));
     }
-    assert_eq!(show(Some("finance/bonds/"), Some("7")).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(show(Some("/r/finance/bonds/"), Some("7")).await.0, StatusCode::BAD_REQUEST);
 
     // The closed comment of a deleted video is on the page of the project.
     let of_project = async || install.page("/projects/finance").await.1["closed"].take();
@@ -926,12 +927,12 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     assert_eq!(of_project().await, json!({ "count": 1, "page": null }));
     assert_eq!(facts(&show(None, None).await.1), [json!([bruno, true, of_person])]);
     // The video says the sentence of the other one: it has its place.
-    let (_, closed) = show(Some("finance/bonds/"), None).await;
+    let (_, closed) = show(Some("/r/finance/bonds/"), None).await;
     assert_eq!(facts(&closed), [json!([ana, false, of_version])]);
     // No list has a comment that its agent took back.
     install.sql("UPDATE comments SET archived_at = '2026-12-05T10:00:00.000Z'").await;
     assert_eq!(of_project().await["count"], 0);
-    assert_eq!(show(Some("finance/bonds/"), None).await.1["count"], 0);
+    assert_eq!(show(Some("/r/finance/bonds/"), None).await.1["count"], 0);
 
     // 51 closed comments are two pages.
     install
@@ -942,10 +943,10 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
              FROM comments, n WHERE closed_by IS NOT NULL",
         )
         .await;
-    let (_, closed) = show(Some("finance/bonds/"), None).await;
+    let (_, closed) = show(Some("/r/finance/bonds/"), None).await;
     let next = closed["page"]["nextCursor"].as_str().unwrap().to_owned();
     assert_eq!((facts(&closed).len(), &closed["count"]), (50, &json!(51)));
-    assert_eq!(facts(&show(Some("finance/bonds/"), Some(&next)).await.1).len(), 1);
+    assert_eq!(facts(&show(Some("/r/finance/bonds/"), Some(&next)).await.1).len(), 1);
 }
 
 /// Persons and an agent work in two threads of a draft, and an open thread stops the publish. Then a thread and
@@ -1683,10 +1684,6 @@ async fn the_addresses_of_a_project() {
         assert!(!body.contains(finance.as_str()), "{new}: {body}");
         assert!(!body.contains("finance"), "{new}: {body}");
     }
-    assert_eq!(
-        link("/r/finance%2Fbonds/?at=one").await,
-        (SEE, Some("/r/money-course/bonds/?at=one".to_owned()))
-    );
     for path in ["/", "/builds"] {
         let body = String::from_utf8(install.get(path).await.1).unwrap();
         assert!(body.contains("money-course") && !body.contains(finance.as_str()), "{path}");

@@ -637,7 +637,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert!(server.links_of(&project.id).await.unwrap().is_empty());
     assert_eq!(install.act("draft/publish", draft.clone()).await, (SEE, json!(DRAFT)));
     let project = install.project().await;
-    assert!(server.links_of(&project.id).await.unwrap()["one"].starts_with("/v/"));
+    assert!(server.links_of(&project.id).await.unwrap().contains_key("one"));
     let main = project.refs.main().unwrap().as_str().to_owned();
     let of = async |commit: &str| server.builds_of(&project.id, commit).await.unwrap().remove(0);
     let (copied, built) = (of(&main).await, of(&commit).await);

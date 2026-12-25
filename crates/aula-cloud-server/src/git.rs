@@ -4,11 +4,16 @@
 use std::io;
 use std::sync::Arc;
 
+use aula_cloud_contract::FilePath;
 use aula_git_server::{Access, CommitId, Head, Host, Permission, Push, RepositoryId};
 use axum::Router;
+use axum::extract::Request;
+use axum::response::Response;
+use tower::ServiceExt as _;
 
 use crate::answer::Failure;
 use crate::builds::{self, Pushed};
+use crate::pages::WebApp;
 use crate::pages::view::reading;
 use crate::people::PersonId;
 use crate::projects::{Closed, ProjectId, ProjectRow, Unarchived};
@@ -21,7 +26,13 @@ const BRANCH: &str = "refs/heads/";
 /// How long a token of `remote` works: one hour.
 const TOKEN_SECONDS: i64 = 3600;
 
-/// The routes of git.
+/// The answer of a path of git.
+pub async fn answer(app: WebApp, (): (), request: Request, _: FilePath) -> Response {
+    let Ok(answer) = app.git.oneshot(request).await;
+    answer
+}
+
+/// The git server.
 pub fn router(server: &Arc<Server>) -> io::Result<Router> {
     aula_git_server::router(server.repositories.clone(), Git(server.clone()))
 }

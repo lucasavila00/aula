@@ -59,7 +59,7 @@ mod read;
 mod repositories;
 
 pub use hook::{Head, pre_receive};
-pub use http::{Access, Host, Permission, Push, router};
+pub use http::{Access, Host, Permission, Push, remote, router};
 pub use ids::{CommitId, RepositoryId, is_name};
 pub use publish::{Publish, Published};
 pub use read::{

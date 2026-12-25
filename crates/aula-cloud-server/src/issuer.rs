@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_cloud_build::causes;
+use aula_cloud_contract::CALLBACK;
 use axum::http::StatusCode;
 use openidconnect::core::{
     CoreGenderClaim, CoreJweContentEncryptionAlgorithm, CoreJwsSigningAlgorithm,
@@ -399,7 +400,7 @@ impl<'a> Issuer<'a> {
     }
 
     fn redirect(&self) -> String {
-        format!("{}/callback", self.settings.app.url)
+        format!("{}{}", self.settings.app.url, CALLBACK.href(&()))
     }
 }
 

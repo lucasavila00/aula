@@ -3898,10 +3898,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         expect(answer.status, link).toBe(302);
         expect(answer.headers.get("location"), link).toBe(`/login?next=${encodeURIComponent(path)}`);
       }
-      // A link with no video asks for sign-in first, and keeps the link for next.
-      const series = await fetch(`${APP}/r/finance/`, { redirect: "manual" });
-      expect(series.status).toBe(302);
-      expect(series.headers.get("location")).toBe(`/login?next=${encodeURIComponent("/r/finance/")}`);
+      // A path that cannot exist needs no sign-in.
+      expect((await fetch(`${APP}/r/finance/`, { redirect: "manual" })).status).toBe(404);
       // The media origin checks the sign-in before it reads the site: no grant or cookie gets 403,
       // also for a site that does not exist.
       for (const path of [
