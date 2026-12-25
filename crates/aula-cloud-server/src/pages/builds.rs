@@ -3,10 +3,10 @@
 use std::collections::HashMap;
 
 use aula_cloud_contract::{
-    BUILD_LOG, BuildDetail, BuildPath, BuildProps, BuildsProps, ProjectBuildsProps, ProjectPath,
-    RAW_BUILD_LOG,
+    BUILD_LOG, BuildDetail, BuildPath, BuildProps, BuildsProps, ListedBuild, Page,
+    ProjectBuildsProps, ProjectPath, RAW_BUILD_LOG,
 };
-use aula_git_server::CommitId;
+use aula_git_server::{CommitId, Version};
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
@@ -16,6 +16,7 @@ use super::view::{
     Project, View, head, info, links_of, missing, project_href, reading, relative_time,
     subject_and_body,
 };
+use crate::answer::Failure;
 use crate::builds::warnings as warnings_page;
 use crate::records::{Build, BuildId, newest};
 
@@ -27,25 +28,32 @@ pub async fn builds(
     (): (),
     (): (),
 ) -> Result<BuildsProps, Reply> {
+    builds_page(&view, None).await
+}
+
+/// The page at `cursor` of the builds of all the projects.
+pub async fn builds_page(view: &View, cursor: Option<&str>) -> Result<BuildsProps, Reply> {
     let server = &view.server;
-    let builds = server.builds(None).await?;
-    let rows = server.unarchived_projects().await?.into_iter();
-    let projects: HashMap<_, _> = rows.map(|project| (project.id.clone(), project)).collect();
-    // The versions of each project that has a build of `main` in the list.
-    let mut versions = HashMap::new();
-    let mut list = Vec::new();
-    for build in &builds {
-        // It was archived after the read of the builds.
-        let Some(project) = projects.get(&build.project) else { continue };
-        if build.branch == "main" && !versions.contains_key(&project.id) {
-            let opened = project.clone().open(server)?;
-            let read = opened.map(|project| project.versions()).transpose()?;
-            versions.insert(project.id.clone(), read.unwrap_or_default());
+    let page = server.builds(None, cursor).await?;
+    let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
+    let mut projects = HashMap::new();
+    for project in server.unarchived_projects().await? {
+        if !page.items.iter().any(|build| build.project == project.id) {
+            continue;
         }
-        let versions = versions.get(&project.id).map_or(&[][..], Vec::as_slice);
-        list.push(View::row_of(&project.address, &project.name, build, versions));
+        if let Some(project) = project.open(server)? {
+            let versions = project.versions()?;
+            projects.insert(project.id.clone(), (project, versions));
+        }
     }
-    Ok(BuildsProps { bar: view.bar_of_home(), head: head(&["Builds"]), builds: list })
+    let mut items = Vec::new();
+    for build in &page.items {
+        // It was archived after the read of the builds.
+        let Some((project, versions)) = projects.get(&build.project) else { continue };
+        items.push(listed(project, versions, build)?);
+    }
+    let builds = page_of(items, page);
+    Ok(BuildsProps { bar: view.bar_of_home(), head: head(&["Builds"]), builds })
 }
 
 /// The builds of one project.
@@ -56,13 +64,43 @@ pub async fn project_builds(
     path: ProjectPath,
     (): (),
 ) -> Result<ProjectBuildsProps, Reply> {
+    project_builds_page(&view, &path, None).await
+}
+
+/// The page at `cursor` of the builds of one project.
+pub async fn project_builds_page(
+    view: &View,
+    path: &ProjectPath,
+    cursor: Option<&str>,
+) -> Result<ProjectBuildsProps, Reply> {
     let project = view.project(&path.address).await?;
-    let builds = view.server.builds(Some(&project.id)).await?;
+    let page = view.server.builds(Some(&project.id), cursor).await?;
+    let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
+    let versions = project.versions()?;
+    let rows = page.items.iter().map(|build| listed(&project, &versions, build));
+    let items = rows.collect::<Result<_, _>>()?;
     Ok(ProjectBuildsProps {
         bar: view.bar_of_project(&project),
         head: head(&["Builds", &project.name]),
         project: view.head_of(&project).await?,
-        builds: View::rows_of(&project, &builds, &project.versions()?),
+        builds: page_of(items, page),
+    })
+}
+
+/// The page with the rows `items` of the builds of `page`.
+fn page_of(items: Vec<ListedBuild>, page: Page<Build>) -> Page<ListedBuild> {
+    let Page { total, start, size, previous_cursor, next_cursor, .. } = page;
+    Page { items, total, start, size, previous_cursor, next_cursor }
+}
+
+/// The row of a build of a project, with the subject of its commit.
+fn listed(project: &Project, versions: &[Version], build: &Build) -> Result<ListedBuild, Failure> {
+    let none = || format!("git has no commit {} of a build", build.commit);
+    let id = CommitId::parse(&build.commit).ok_or_else(none)?;
+    let commit = reading(|| project.commit(&id))?.ok_or_else(none)?;
+    Ok(ListedBuild {
+        build: View::row_of(&project.address, &project.name, build, versions),
+        subject: subject_and_body(&commit.message).0,
     })
 }
 
