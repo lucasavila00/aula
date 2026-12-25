@@ -4,8 +4,8 @@
 //! the frames of each token. A sentence that is too long for one call is an error. The frames give each
 //! phoneme its samples, and the sounds of each word read alone are aligned to them
 //! (`aula_voice_tts::align_words`). A word starts at a sample: the frames of its first sound times the hop
-//! of the model. The sound of the sentence is from the start of its first sound token to the end of its last
-//! one, and `aula_script::pace` cuts the audio to that sound and its margins. The equalizer of the voice
+//! of the model. The sound of the sentence is from the start of its first sound token to 0.1 s after the end of
+//! its last one, and `aula_script::pace` cuts the audio to that sound and its margins. The equalizer of the voice
 //! (`aula_voice_tts::Engine::equalize`) is the last step.
 //!
 //! The predicted clock (`time`) is the same path up to the lengths of the tokens, with no audio: it gives the
@@ -28,6 +28,11 @@ use crate::lexicon::{FrontEnd, Project};
 
 /// Samples a second of the speech.
 const RATE: f64 = aula_voice_tts::SAMPLE_RATE as f64;
+
+/// The samples that the sound of a sentence has after its last sound token: 0.1 s. The audio of a token can go
+/// on after the end of the token: the longest one that we measured, a nasal end of Portuguese, goes on for 0.28 s,
+/// and the margin of the cut (`aula_script::pace::TRAIL_MARGIN`) keeps only 0.2 s.
+const AFTER_LAST_TOKEN: i64 = aula_voice_tts::SAMPLE_RATE as i64 / 10;
 
 /// The speech of a sentence: its samples, with its margins, and the start of each of its words.
 #[derive(Debug, PartialEq)]
@@ -186,8 +191,8 @@ fn phones(known: &[char], durations: &[u32], hop: i64) -> Vec<Phone> {
 }
 
 /// The sound of the speech whose phonemes are `phones`, and the sample where each of `words` starts in it. The
-/// sound is from the start of the first spoken sound to the end of the last one, and the words are the sounds
-/// of each word read alone, aligned to the spoken sounds.
+/// sound is from the start of the first spoken sound to [`AFTER_LAST_TOKEN`] after the end of the last one, and
+/// the words are the sounds of each word read alone, aligned to the spoken sounds.
 fn sound_and_words(
     reader: &mut dyn Reader,
     words: &[String],
@@ -209,7 +214,7 @@ fn sound_and_words(
         };
         return Err(err_code(message, None, "speech-no-sound"));
     };
-    let sound = SentenceSound { start: first.start, end: last.end };
+    let sound = SentenceSound { start: first.start, end: last.end + AFTER_LAST_TOKEN };
     Ok((sound, align_words(&spoken, &read).into_iter().map(|s| s.start).collect()))
 }
 

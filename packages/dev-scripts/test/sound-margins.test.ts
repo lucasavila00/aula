@@ -1,4 +1,4 @@
-// The cut of each sentence of a voice of aula is at its first and its last sound token (ADR 59). In each language,
+// The cut of each sentence of a voice of aula is at its sound tokens (ADR 59). In each language,
 // the predicted time of a sentence is the time of its audio: the same length and the same word times, to the
 // sample. The cut keeps the quiet sound around the sentence (#1075): soft onsets (/h/, /f/, /s/, /ʃ/, a vowel)
 // and the decay of the last sound. The test speaks sentences with soft onsets and soft ends, and makes the raw
@@ -29,7 +29,8 @@ const tested = await pageEngine();
 /** Sentences with soft onsets and soft ends. */
 const SENTENCES = {
   en: ["He has a plan.", "Five steps follow.", "Shapes move.", "All of it.", "So the model learns."],
-  "pt-BR": ["Isso faz sentido.", "Fomos felizes.", "A chave é essa."],
+  // The sound of a nasal end goes on for up to 0.28 s after its last token.
+  "pt-BR": ["Isso faz sentido.", "Fomos felizes.", "A chave é essa.", "Capim.", "Bom?", "Um."],
   es: ["Hay seis pasos.", "Fuimos felices.", "La clave es esa."],
 } as const satisfies Record<NarrationLanguage, readonly string[]>;
 
@@ -80,7 +81,8 @@ function plainVoice(runStorage: RunStorage): VoiceBag {
 }
 
 /** The raw audio of one sentence of the live voice of `language`: the model calls for
- * the token batches of the sentence (with the pad token at both ends, one after the other). */
+ * the token batches of the sentence (with the pad token at both ends, one after the other), then a second of
+ * silence: the speech has silence where the audio is shorter. */
 async function rawSound(
   capabilities: Capabilities<AssetsCapability>,
   language: NarrationLanguage,
@@ -95,7 +97,7 @@ async function rawSound(
     const calls = tts
       .tokenBatches(text, language, [])
       .map(({ ids }) => model.speak(Uint32Array.from([0, ...ids, 0]), {}).audio);
-    const out = new Float32Array(calls.reduce((sum, call) => sum + call.length, 0));
+    const out = new Float32Array(calls.reduce((sum, call) => sum + call.length, RATE));
     let at = 0;
     for (const call of calls) {
       out.set(call, at);
