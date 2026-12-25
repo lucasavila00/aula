@@ -137,8 +137,7 @@
   --text-meta: 0.85rem;
   --leading-title: 1.3;
   --radius-mark: 3px;
-  /* The ring of a chapter that loads, and the stripes of the part that the build makes. */
-  --spacing-ring: 0.8rem;
+  /* The ring of a part that loads, and the stripes of the part that the build makes. */
   --animate-ring: spin 0.9s linear infinite;
   --animate-making: making 0.8s linear infinite;
 

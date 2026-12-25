@@ -80,7 +80,7 @@ export const FIRST_LOAD: Readonly<Record<string, number>> = {
   "aula-npm/assets/constants.js": 983,
   "aula-npm/assets/contract.js": 430,
   "aula-npm/assets/errors.js": 461,
-  "aula-npm/assets/icon-html.js": 9352,
+  "aula-npm/assets/icon-html.js": 2671,
   "aula-npm/assets/index.js": 1546,
   "aula-npm/assets/lazy.js": 590,
   "aula-npm/assets/parsers.js": 8196,
@@ -98,6 +98,7 @@ export const FIRST_LOAD: Readonly<Record<string, number>> = {
   "aula-npm/assets/scene.js": 123,
   "aula-npm/assets/services.js": 18_022,
   "aula-npm/assets/state-post.js": 456,
+  "aula-npm/assets/state.js": 6571,
   "aula-npm/assets/tasks.js": 1524,
   "aula-npm/assets/transfer.js": 2569,
   "aula-npm/assets/ui-catalog.js": 5662,
@@ -123,11 +124,10 @@ export const FULL_PLAYER: readonly string[] = [
  * the menu and of the error screen. No engine, no `m`, no MathJax and no code of a video, of the build and of a voice. */
 export const PREBUILT_PLAYER: readonly string[] = [
   ...Object.keys(FIRST_LOAD).filter((name) => name.startsWith("aula-npm/") && !FULL_PLAYER.includes(name)),
-  "aula-npm/assets/CaretDown.es.js",
   "aula-npm/assets/client.js",
   "aula-npm/assets/crash.js",
-  "aula-npm/assets/icon.js",
   "aula-npm/assets/settings.js",
   "aula-npm/assets/useButton-ibndjdpj698yerp2.js",
+  "aula-npm/assets/useSelector.js",
   "aula-npm/assets/with-selector.js",
 ];

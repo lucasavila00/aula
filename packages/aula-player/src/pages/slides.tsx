@@ -26,9 +26,8 @@ import { useParams } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { Button } from "@cloudflare/kumo";
+import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useRef } from "react";
-
-import { Icon } from "aula-ui/icon";
 
 import { PAGE_PART } from "../focus.ts";
 import { SLIDES, SLIDES_BUTTONS, SLIDES_FRAME, SLIDES_PLACE } from "../layout.ts";
@@ -141,7 +140,7 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
           <Button
             variant="secondary"
             shape="square"
-            icon={<Icon name="caret-left" className="size-4" />}
+            icon={<CaretLeftIcon aria-hidden="true" className="size-4" />}
             className="previous-slide max-wide:size-11"
             disabled={index === 0}
             aria-label={shell.strings.slides.previous}
@@ -211,7 +210,7 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
           <Button
             variant="secondary"
             shape="square"
-            icon={<Icon name="caret-right" className="size-4" />}
+            icon={<CaretRightIcon aria-hidden="true" className="size-4" />}
             className="next-slide max-wide:size-11"
             disabled={index === slides.length - 1}
             aria-label={shell.strings.slides.next}
