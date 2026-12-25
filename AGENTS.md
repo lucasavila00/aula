@@ -143,7 +143,7 @@ A new worktree needs a long `pnpm install` and a cold Rust build. Reuse one inst
 3. The agent works only in its worktree, and pushes all of its work.
 4. Make a new worktree only when every worktree has an agent. Name it by a slot number, not by its task: `../aula-pool/1`, `../aula-pool/2`. The branch changes; the slot stays.
 
-At most 3 agents compile Rust at the same time on a computer with 64 GB of memory. One `pnpm check:static` uses up to 4.5 GB, and one `pnpm test rust` up to 3 GB.
+At most 3 agents compile Rust at the same time on a computer with 64 GB of memory. One `pnpm check:static` uses up to 5.2 GB, and one `pnpm test rust` up to 3 GB.
 
 Cargo keeps the files of old builds in `target/`. To get the disk space back, delete `target/debug` and `target/<target of the program>/debug` (for example `target/x86_64-unknown-linux-musl/debug`) when no agent uses the worktree. The next build takes the dependencies from the cache.
 

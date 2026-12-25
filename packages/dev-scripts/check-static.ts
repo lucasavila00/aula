@@ -7,9 +7,10 @@
 // without them. No lint reads their bytes, so old files give the same result as new ones. Thus the Rust
 // checks build them (`pnpm build:bare`) only when they are missing.
 // Every check runs, also after a failure. The summary names each failed check and its fix.
-// The checks run in 3 lanes at the same time: the Rust checks; the types; the formatting, the
-// lint, DIY and knip. Each lane runs its checks one after the other, keeps their output, and
-// prints it when the lane ends, so the output of two lanes does not mix.
+// The checks run in 5 lanes at the same time: the Rust checks that share the `target/` folder; the
+// READMEs of the crates; the types; the formatting, the method rule table and the lint; DIY and knip.
+// Each lane runs its checks one after the other, keeps their output, and prints it when the lane
+// ends, so the output of two lanes does not mix.
 // The root is the current folder (`pnpm` runs scripts in the folder of the package.json). The
 // Rust checks run only when the root has a Cargo.toml.
 // The types, the lint, knip and the aula program read the engine component (`pnpm install`
@@ -73,6 +74,11 @@ const rust: Check[] = hasCargo
         components: true,
       },
       { name: "cargo shear", fix: "cargo shear --fix", commands: [cargo("shear")] },
+    ]
+  : [];
+
+const readmes: Check[] = hasCargo
+  ? [
       // Each crate's README.md is made from its crate doc.
       {
         name: "crate READMEs",
@@ -114,10 +120,11 @@ const knip: Check = {
   components: true,
 };
 /** The order of the summary. */
-const checks: Check[] = [format, ...rust, ...methodRuleTable, typecheck, lint, diy, knip];
-const jsLanes: Check[][] = [[typecheck], [format, ...methodRuleTable, lint, diy, knip]];
+const checks: Check[] = [format, ...rust, ...readmes, ...methodRuleTable, typecheck, lint, diy, knip];
+const rustLanes: Check[][] = [rust, readmes];
+const jsLanes: Check[][] = [[typecheck], [format, ...methodRuleTable, lint], [diy, knip]];
 const part = process.argv[2] ?? "all";
-const lanes = { all: [rust, ...jsLanes], rust: [rust], js: jsLanes }[part];
+const lanes = { all: [...rustLanes, ...jsLanes], rust: rustLanes, js: jsLanes }[part];
 if (lanes == null) throw new Error("usage: pnpm check:static [rust | js]");
 
 /** The result of `command`: null when it passed, else why it failed. Its output goes to `out`. */
