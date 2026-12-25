@@ -257,16 +257,17 @@ async function frameUrlOf(link: string, session: string): Promise<string> {
   return frame;
 }
 
-/** The URL of the data of the page of the frame of the video at `link`, with the signed-in `session`, and what reads a
- * file of its site. */
+/** The URL of the frame of the video at `link`, with the signed-in `session`, that of the data of its page, and what
+ * reads a file of its site. */
 async function sitePage(
   link: string,
   session: string,
-): Promise<{ page: string; get: (url: string) => Promise<string> }> {
+): Promise<{ frame: string; page: string; get: (url: string) => Promise<string> }> {
+  const frame = await frameUrlOf(link, session);
   const get = async (url: string): Promise<string> =>
     await (await fetch(url, { headers: { Cookie: `aula-session=${session}` } })).text();
-  const { site, page } = startOf(await get(await frameUrlOf(link, session)));
-  return { page: `${site}${page}`, get };
+  const { site, page } = startOf(await get(frame));
+  return { frame, page: `${site}${page}`, get };
 }
 
 /** The title of a published video, from its bundle, with the signed-in `session`. */
@@ -1424,7 +1425,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("a video in the voice of aula plays its sounds in the full player and in a card", async () => {
     const link = preview("george", "two-columns");
-    const { page: videoPage, get } = await sitePage(link, session);
+    const { frame: videoPage, get } = await sitePage(link, session);
     const host: unknown = JSON.parse(await get(new URL("../aula-host.json", videoPage).href));
     expect(host).toMatchObject({
       prebuilt: {

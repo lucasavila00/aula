@@ -88,7 +88,9 @@ impl Install {
         let back = link.query_pairs().next().unwrap();
         assert_eq!((&*back.0, &*back.1), ("next", path), "{next}");
         // The answer has no other trace of the project.
-        let ghost = self.read("/projects/ghost").await;
+        // A path of a build has the headers of one, also when it is of no project.
+        let ghost = if path.starts_with("/stills/") { "/stills/ghost/none" } else { "/projects/ghost" };
+        let ghost = self.read(ghost).await;
         assert_eq!(
             (&answer.body, answer.headers.len()),
             (&ghost.body, ghost.headers.len()),

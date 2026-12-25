@@ -77,7 +77,7 @@ test("the full player reads its site and the data of its page from the aula-full
   expect(fullStart(pageWith("aula-full", JSON.stringify(start)))).toEqual(start);
   expect(fullStart(pageWith("aula-full", null))).toBeNull();
   expect(() => fullStart(pageWith("aula-full", "{}"))).toThrow(
-    /^the full start data \(aula-full\) is not of the contract: /,
+    /^the start data of the full player \(aula-full\) is not of the contract: /,
   );
 });
 

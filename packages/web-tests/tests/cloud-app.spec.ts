@@ -1048,10 +1048,10 @@ test("the card: a video plays its saved scenes and sounds, and its player asks f
   await expect(main.locator(".caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
   expect(sounds).toBeGreaterThan(0);
   const files = ["aula-npm/assets/controls.js", "aula-npm/assets/lite.js", "aula-npm/lite.html"];
-  // React comes after the first picture.
+  // React comes after the first picture. The card reads the data of the page of the video, and not the page.
   await expect
     .poll(() => withNoHash(asked))
-    .toEqual([...PREBUILT_PLAYER, ...files, `${VIDEO}/`, `${VIDEO}/site.json`].toSorted());
+    .toEqual([...PREBUILT_PLAYER, ...files, `${VIDEO}/page.json`, `${VIDEO}/site.json`].toSorted());
 });
 
 test("the full player plays the saved scenes and sounds with no isolation headers, and asks for no other file", async ({
