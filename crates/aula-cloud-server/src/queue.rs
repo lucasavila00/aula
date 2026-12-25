@@ -275,11 +275,11 @@ pub async fn stop(
         steps: Vec::new(),
     };
     let stopped = sqlx::query!(
-        "UPDATE builds SET state = 'stopped', stopped_by = $1, error = $2, result = $3, ended_at = now()
+        "UPDATE builds SET state = 'stopped', stopped_by = $1, error = $2, result = $3::TEXT::JSON, ended_at = now()
          WHERE id = $4 AND state IN ('queued', 'running')",
         by.person.key(),
         error,
-        Json(&result) as _,
+        serde_json::to_string(&result)?,
         id.key(),
     );
     if stopped.execute(&mut *change).await?.rows_affected() == 0 {
