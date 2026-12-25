@@ -3,7 +3,7 @@
 //! test/adversarial.test.ts), so the golden hashes here are the hashes of the WebAssembly build
 //! there: the native build and the WebAssembly build give the same bytes.
 
-use crate::config::Prosody;
+use crate::config::Predictors;
 use crate::weights::synthetic_weight_file;
 use crate::{Engine, Options};
 
@@ -107,21 +107,29 @@ fn golden_hashes() {
     assert_eq!(sha256(out.audio.iter().map(|x| x.to_bits())), GOLDEN.1, "audio");
 }
 
-/// The hash of the audio of the inputs of [`GOLDEN`] with the network that samples the pitch, and its random weights.
-const GOLDEN_FLOW: &str = "c18b0cb46081c2bee8c4ca8d5e05e78d227ac5df8506f01fc434508a42b5c033";
+/// The hash of the audio of the inputs of [`GOLDEN`] with the network that samples the pitch, and with the one that
+/// samples the lengths too. The weights are random.
+const GOLDEN_FLOW: [&str; 2] = [
+    "c18b0cb46081c2bee8c4ca8d5e05e78d227ac5df8506f01fc434508a42b5c033",
+    "ecb3a58b15879d09a2ae060dd4e2e7e753d8882e2abbb0b3970ef5a31dbf2bd4",
+];
 
 #[test]
-fn a_model_can_sample_its_pitch_from_the_tokens() {
+fn a_model_can_sample_its_pitch_and_its_lengths_from_the_tokens() {
     use crate::weights::{STUDENT_CONFIG, synthetic_weight_file_with};
-    let settings = STUDENT_CONFIG.replacen('{', "{\"prosody\": \"flow\", ", 1);
-    let mut engine = Engine::new(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
     let hash = |audio: &[f32]| sha256(audio.iter().map(|x| x.to_bits()));
     let long: Vec<u32> = (0..160).map(|i| 1 + (i * 7) % 60).collect();
-    let first = engine.speak(&IDS, &Options::default()).unwrap();
-    engine.speak(&long, &Options::default()).unwrap();
-    let again = engine.speak(&IDS, &Options::default()).unwrap();
-    assert_eq!(hash(&first.audio), hash(&again.audio));
-    assert_eq!(hash(&first.audio), GOLDEN_FLOW);
+    let keys = ["{\"prosody\": \"flow\", ", "{\"durations\": \"flow\", \"prosody\": \"flow\", "];
+    for (keys, golden) in keys.into_iter().zip(GOLDEN_FLOW) {
+        let settings = STUDENT_CONFIG.replacen('{', keys, 1);
+        let mut engine = Engine::new(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
+        let first = engine.speak(&IDS, &Options::default()).unwrap();
+        engine.speak(&long, &Options::default()).unwrap();
+        let again = engine.speak(&IDS, &Options::default()).unwrap();
+        assert_eq!(first.durations, again.durations);
+        assert_eq!(hash(&first.audio), hash(&again.audio));
+        assert_eq!(hash(&first.audio), golden, "{:?}", first.durations);
+    }
 }
 
 /// The bytes that WebAssembly gives too. Without an equalizer (no key, or `null`) no sample changes.
@@ -275,7 +283,7 @@ fn a_model_with_other_settings_does_not_load() {
 fn raw_release(file: &[u8]) -> (Vec<u8>, Vec<u8>) {
     use crate::weights::{STUDENT_CONFIG, Weights, tensor_list};
     let w = Weights::read(file).unwrap();
-    let list = tensor_list(w.vocab, w.voices, w.head_blocks, w.settings.prosody);
+    let list = tensor_list(w.vocab, w.voices, w.head_blocks, w.settings.predictors);
     let mut header = Vec::new();
     let mut data: Vec<u8> = Vec::new();
     let mut vowels = Vec::new();
@@ -374,7 +382,7 @@ fn with_tensor(name: &str, dtype: &str, bytes: &[u8]) -> Vec<u8> {
     file.extend(header.as_bytes());
     pad(&mut file);
     let mut at = (8 + length).div_ceil(16) * 16;
-    for (tensor, shape) in tensor_list(178, 2, 8, Prosody::Average) {
+    for (tensor, shape) in tensor_list(178, 2, 8, Predictors::default()) {
         let size = shape.iter().product::<usize>() * 4;
         file.extend(if tensor == name { bytes } else { &good[at..at + size] });
         pad(&mut file);
@@ -385,7 +393,7 @@ fn with_tensor(name: &str, dtype: &str, bytes: &[u8]) -> Vec<u8> {
 
 /// The index of the tensor `name` in the weight file.
 fn index_of(name: &str) -> usize {
-    crate::weights::tensor_list(178, 2, 8, Prosody::Average)
+    crate::weights::tensor_list(178, 2, 8, Predictors::default())
         .iter()
         .position(|(n, _)| n == name)
         .unwrap()

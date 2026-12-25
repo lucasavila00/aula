@@ -26,7 +26,7 @@ pub fn remote(origin: &str, address: impl fmt::Display) -> String {
 
 /// Who asks for a repository.
 enum Access {
-    Granted(Unarchived<Project>, Person),
+    Granted(Unarchived<Project>, Box<Person>),
     /// The token is wrong or expired.
     Expired,
     Archived,
@@ -143,7 +143,7 @@ impl Server {
         .await?;
         let Some(sign_in) = sign_in else { return Ok(Access::Expired) };
         Ok(match self.renew(sign_in).await? {
-            Renewed::Signed(person) => Access::Granted(project, person),
+            Renewed::Signed(person) => Access::Granted(project, Box::new(person)),
             Renewed::Ended => Access::Expired,
             Renewed::Unavailable => Access::Unknown,
         })

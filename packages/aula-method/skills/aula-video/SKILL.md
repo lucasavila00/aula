@@ -7,7 +7,7 @@ description: Make or change a narrated explainer video with aula - a new video f
 
 **Goal**: the video says and shows what the sources support and what the person asks, and each part that the person did not reject stays as it is. When there is a project skill, read it first. [METHOD.md](../../METHOD.md) (`node_modules/@beff/aula-method/METHOD.md` in a project) has how to make each asset and its check, the commands and the effort levels. [RULES.md](../../RULES.md) has the rules of each asset. [REVIEW.md](../../REVIEW.md) has the text review and the picture review.
 
-When an `aula` command says that aula is out of date, update first (refer to [Update aula](../../METHOD.md#update-aula)). `aula check` tells where the video is: the count line gives the errors, the warnings, the open moves and the notes, and the last `next:` line gives the command to run.
+When an `aula` command says that aula is out of date, update first (refer to [Update aula](../../METHOD.md#update-aula)). `aula check` tells where the video is: the count line gives the errors, the warnings, the open moves and the notes, and the last `next:` line gives the command to run. If a git command fails and the answer gives no fix, run it again after 30 seconds.
 
 ## The assets
 

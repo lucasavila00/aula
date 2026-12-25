@@ -76,7 +76,7 @@ async fn branch_with(
     if let Some(version) = versions.iter().find(has) {
         return Ok(Some(version.draft.clone()));
     }
-    server.git.branch_with(&project.id, commit).await.map_err(Failure::from)
+    server.git.branch_with(&project.id, commit).await
 }
 
 /// Whether the page of a commit offers Retry: its newest build is ended, or it has none and is the head of a branch.

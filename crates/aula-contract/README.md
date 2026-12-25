@@ -12,7 +12,7 @@ uses the types of this crate, and its program writes them as TypeScript for the 
 
 | Record | Who writes it | Who reads it |
 | --- | --- | --- |
-| `BuildMetadata`, with its `Snapshot` | `aula build --json-metadata` | The host |
+| `BuildMetadata`, with its `Snapshot` | `aula build --for-server` | The host |
 | `VideoScript`, in the bundle of a video | `aula build` | The player |
 | `MissingSpeech` | The host | `aula narrate` |
 | `SiteMix` | `aula mix` | The host. Its `player` is for the player of the same release |
@@ -23,7 +23,6 @@ uses the types of this crate, and its program writes them as TypeScript for the 
 | `PlayerMessage` | The player in a frame | The page of the host |
 | `PageMessage` | The page of the host | The player in a frame |
 | `AulaPlayer` | The npm package `@beff/aula-cli` | The host |
-| `AulaProgram` | The npm package `@beff/aula-cli` | The `aula` command of the same package |
 
 ## Change a record
 

@@ -38,7 +38,7 @@ ${stdout}${stderr}`);
 }
 
 mkdirSync(SPEECH, { recursive: true });
-aula("build", SITE, "--json-metadata", METADATA, "--thumbnails", path.join(OUT, "thumbnails"));
+aula("build", SITE, "--for-server", METADATA, "--thumbnails", path.join(OUT, "thumbnails"));
 aula("build", path.join(OUT, "lists"));
 const built: BuildMetadata = JSON.parse(readFileSync(METADATA, "utf8"));
 if (built.result === "failed") throw new Error(built.errors.map(({ message }) => message).join("\n"));

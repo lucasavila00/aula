@@ -4,7 +4,7 @@
 use aula_kernels::transformer::{BLOCK_TENSORS, StackWork, depthwise, fill, linear, stack, take};
 use aula_kernels::{Arena, exp, fill_blocks, gelu, gemm, layer_norm_welford as layer_norm, pack};
 
-use crate::config::Prosody;
+use crate::config::{Predictor, Predictors};
 use crate::fft::Plan;
 use crate::flow::{self, Flow, FlowWork};
 use crate::kernels::{PredictorWork, conv, im2col_weight, predictor};
@@ -107,6 +107,7 @@ const fn stack_tensors(layers: usize) -> usize {
 struct Layout {
     voices: usize,
     encoder: usize,
+    /// The duration predictor, or the network of [`crate::flow`].
     duration: usize,
     frame_voices: usize,
     prosody: usize,
@@ -117,16 +118,20 @@ struct Layout {
     after: usize,
 }
 
-fn layout(prosody_kind: Prosody) -> Layout {
+fn layout(predictors: Predictors) -> Layout {
     let encoder = 2;
     let duration = encoder + stack_tensors(ENCODER_LAYERS);
-    let frame_voices = duration + 10;
+    let frame_voices = duration
+        + match predictors.durations {
+            Predictor::Average => 10,
+            Predictor::Flow => flow::TENSORS,
+        };
     let prosody = frame_voices + 3;
     let curves = prosody + stack_tensors(PROSODY_LAYERS);
     let projection = curves
-        + match prosody_kind {
-            Prosody::Average => 2,
-            Prosody::Flow => flow::TENSORS,
+        + match predictors.prosody {
+            Predictor::Average => 2,
+            Predictor::Flow => flow::TENSORS,
         };
     let acoustic = projection + 2;
     Layout {
@@ -285,6 +290,26 @@ impl Scratch {
     }
 }
 
+/// What gives the lengths of the tokens.
+enum Timing {
+    /// The duration predictor, with the weights of its two convolutions.
+    Average {
+        conv1: Vec<f32>,
+        conv2: Vec<f32>,
+    },
+    Flow(Flow),
+}
+
+impl Timing {
+    /// The floats it holds.
+    fn floats(&self) -> usize {
+        match self {
+            Timing::Average { conv1, conv2 } => conv1.len() + conv2.len(),
+            Timing::Flow(flow) => flow.floats(),
+        }
+    }
+}
+
 /// A model and its tensors.
 pub struct Model {
     pub vocab: usize,
@@ -292,8 +317,7 @@ pub struct Model {
     head_blocks: usize,
     t: Vec<Vec<f32>>,
     l: Layout,
-    conv1: Vec<f32>,
-    conv2: Vec<f32>,
+    timing: Timing,
     embed: Vec<f32>,
     plan: Plan,
     /// The inverse DFT as a matrix [602, 600] (only in the parity build).
@@ -303,7 +327,7 @@ pub struct Model {
     forward: Vec<f32>,
     /// Start phase of harmonic k (index 0 unused), from hash32(SEED + k).
     seeded_phases: Vec<f32>,
-    /// The time steps of the network that gives the pitch, for a model that has it.
+    /// The network that gives the pitch, for a model that has it.
     flow: Option<Flow>,
 }
 
@@ -385,7 +409,7 @@ fn time_noise(n: i64) -> f32 {
 impl Model {
     /// A model from checked weights, with the FFT (see [`Model::set_parity`]).
     pub fn new(w: Weights) -> Model {
-        let l = layout(w.settings.prosody);
+        let l = layout(w.settings.predictors);
         let mut t = w.tensors;
         // The weights of the linear layers, packed for `gemm`.
         let linear = [
@@ -397,33 +421,40 @@ impl Model {
             "frame_position.weight",
             "prosody_head.weight",
             "prosody_projection.weight",
-            "prosody_flow.states.weight",
-            "prosody_flow.curves.weight",
-            "prosody_flow.time1.weight",
-            "prosody_flow.time2.weight",
-            "prosody_flow.out.weight",
+            "_flow.states.weight",
+            "_flow.curves.weight",
+            "_flow.time1.weight",
+            "_flow.time2.weight",
+            "_flow.out.weight",
             "head.out.weight",
             "source_in.weight",
         ];
-        let list = tensor_list(w.vocab, w.voices, w.head_blocks, w.settings.prosody);
+        let list = tensor_list(w.vocab, w.voices, w.head_blocks, w.settings.predictors);
         for (tensor, (name, shape)) in t.iter_mut().zip(list) {
             if linear.iter().any(|suffix| name.ends_with(suffix)) {
                 *tensor = pack(tensor, shape[0], shape[1]);
             }
         }
-        let conv1 = im2col_weight(&t[l.duration], 3, CHANNELS, 128);
-        let conv2 = im2col_weight(&t[l.duration + 4], 3, 128, 128);
+        let timing = match w.settings.predictors.durations {
+            Predictor::Average => Timing::Average {
+                conv1: im2col_weight(&t[l.duration], 3, CHANNELS, 128),
+                conv2: im2col_weight(&t[l.duration + 4], 3, 128, 128),
+            },
+            Predictor::Flow => Timing::Flow(Flow::new(
+                &t[l.duration..l.duration + flow::TENSORS],
+                flow::DURATION_SEED,
+            )),
+        };
         let embed = im2col_weight(&t[l.after], HEAD_KERNEL, CHANNELS + 3, HEAD);
-        let flow = (w.settings.prosody == Prosody::Flow)
-            .then(|| Flow::new(&t[l.curves..l.curves + flow::TENSORS]));
+        let flow = (w.settings.predictors.prosody == Predictor::Flow)
+            .then(|| Flow::new(&t[l.curves..l.curves + flow::TENSORS], flow::FLOW_SEED));
         Model {
             vocab: w.vocab,
             voices: w.voices,
             head_blocks: w.head_blocks,
             t,
             l,
-            conv1,
-            conv2,
+            timing,
             embed,
             plan: Plan::new(FFT),
             basis: None,
@@ -441,8 +472,7 @@ impl Model {
     /// The weight file's tensors and the work space, in bytes.
     pub fn weight_bytes(&self) -> usize {
         4 * (self.t.iter().map(|v| v.len()).sum::<usize>()
-            + self.conv1.len()
-            + self.conv2.len()
+            + self.timing.floats()
             + self.embed.len()
             + self.basis.as_ref().map_or(0, |b| b.len())
             + self.forward.len()
@@ -475,17 +505,28 @@ impl Model {
             &mut s.stack,
         );
         let logits = take(&mut s.logits, count);
-        predictor(
-            &t[l.duration..l.duration + 10],
-            &self.conv1,
-            &self.conv2,
-            hidden,
-            count,
-            1,
-            logits,
-            &mut s.predictor,
-            &mut s.stack.gemm,
-        );
+        match &self.timing {
+            Timing::Average { conv1, conv2 } => predictor(
+                &t[l.duration..l.duration + 10],
+                conv1,
+                conv2,
+                hidden,
+                count,
+                1,
+                logits,
+                &mut s.predictor,
+                &mut s.stack.gemm,
+            ),
+            Timing::Flow(flow) => flow.sample(
+                &t[l.duration..l.duration + flow::TENSORS],
+                ids,
+                hidden,
+                count,
+                logits,
+                &mut s.flow,
+                &mut s.stack,
+            ),
+        }
     }
 
     /// The frames of each token from the logits of `encode`, written into `out`:
@@ -556,15 +597,21 @@ impl Model {
         );
         let prosody = take(&mut s.prosody, total * 3);
         match &self.flow {
-            Some(flow) => flow.sample(
-                &t[l.curves..l.curves + flow::TENSORS],
-                ids,
-                prosody_hidden,
-                total,
-                prosody,
-                &mut s.flow,
-                &mut s.stack,
-            ),
+            Some(flow) => {
+                flow.sample(
+                    &t[l.curves..l.curves + flow::TENSORS],
+                    ids,
+                    prosody_hidden,
+                    total,
+                    prosody,
+                    &mut s.flow,
+                    &mut s.stack,
+                );
+                // The network has 0 and 1 for the voicing; `prosody_head` has a number that is above 0 for voiced.
+                for row in prosody.as_chunks_mut::<3>().0 {
+                    row[1] = 2.0 * row[1] - 1.0;
+                }
+            }
             None => linear(
                 prosody_hidden,
                 total,
@@ -952,10 +999,10 @@ mod tests {
             head_blocks: 0,
             settings: crate::config::Settings {
                 g2p: crate::G2p::AulaEn,
-                prosody: Prosody::Average,
+                predictors: Predictors::default(),
                 eq: None,
             },
-            tensors: tensor_list(1, 1, 0, Prosody::Average)
+            tensors: tensor_list(1, 1, 0, Predictors::default())
                 .iter()
                 .map(|(_, s)| vec![0.0; s.iter().product()])
                 .collect(),

@@ -1,5 +1,6 @@
 // Packs @beff/aula, @beff/aula-cli and @beff/aula-method (or reuses AULA_TGZ / CLI_TGZ /
-// METHOD_TGZ), installs them in a temp project, and checks:
+// METHOD_TGZ), installs them in a temp project with the package of the program for this system
+// (PROGRAM_TGZ, from pack-program.sh), and checks:
 // - the packed @beff/aula (package.json and .d.ts) has no import of `aula-engine`, nor of
 //   `mathjax-full`
 // - each file of a `generated/` folder in the two tarballs is loaded by a shipped file, no source
@@ -40,6 +41,8 @@ function run(cmd: string, args: string[], cwd: string): string {
 const aulaTgz = process.env.AULA_TGZ ?? join(temp, "aula.tgz");
 const cliTgz = process.env.CLI_TGZ ?? join(temp, "aula-cli.tgz");
 const methodTgz = process.env.METHOD_TGZ ?? join(temp, "aula-method.tgz");
+const programTgz = process.env.PROGRAM_TGZ;
+if (programTgz == null) throw new Error("set PROGRAM_TGZ to the package of the program for this system");
 if (process.env.AULA_TGZ == null || process.env.CLI_TGZ == null) {
   run("pnpm", ["--filter", "@beff/aula", "build"], ROOT);
   run("pnpm", ["--filter", "@beff/aula-cli", "build"], ROOT);
@@ -269,7 +272,7 @@ writeFileSync(
   ].join("\n"),
 );
 
-run("npm", ["install", aulaTgz, cliTgz, methodTgz, "typescript@5.9.3"], install);
+run("npm", ["install", aulaTgz, cliTgz, methodTgz, programTgz, "typescript@5.9.3"], install);
 run("npx", ["tsc", "-p", "."], install);
 
 // The cache file of the install says that a newer aula is on npm, checked now: `check` asks

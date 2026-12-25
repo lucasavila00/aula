@@ -82,9 +82,9 @@ Only an answer that is about the person ends a sign-in. The log has the cause of
 
 ### Many requests at the same time
 
-The requests of one sign-in ask the issuer one time: an issuer can give a refresh token that works one time only. The first request asks, and the others wait and have its answer. The server has 64 locks, and the id of the sign-in selects one. After an answer that is no yes and no refusal, the server does not ask again for this sign-in for 5 seconds.
+The requests of one sign-in ask the issuer one time: an issuer can give a refresh token that works one time only. The first request locks the row of the sign-in (`FOR UPDATE`) and asks, and the others wait and have its answer. So this is also right when two copies of the frontend server get the requests. After an answer that is no yes and no refusal, the server writes the time in the row, and no copy asks again for this sign-in for 5 seconds.
 
-A request that goes away does not stop the question: the server keeps the new refresh token. No transaction of the database is open while the server waits for the issuer.
+A request that goes away does not stop the question: the server keeps the new refresh token. The transaction that has the lock is open while the server waits for the issuer, 20 seconds at most.
 
 ### A refresh token that comes again
 

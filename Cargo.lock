@@ -282,7 +282,6 @@ dependencies = [
  "flate2",
  "futures-util",
  "hmac 0.12.1",
- "jsonc-parser",
  "openidconnect",
  "percent-encoding",
  "reqwest",
@@ -355,7 +354,6 @@ dependencies = [
  "chrono",
  "flate2",
  "futures-util",
- "jsonc-parser",
  "reqwest",
  "serde",
  "serde_json",
@@ -364,7 +362,6 @@ dependencies = [
  "tar",
  "tempfile",
  "tokio",
- "tokio-util",
  "url",
 ]
 

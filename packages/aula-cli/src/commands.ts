@@ -82,7 +82,7 @@ import { repositoryPartsOf, repositoryRuleFindings, withRepository } from "./rep
 /** The capabilities of the commands that draw frames. */
 type Draw = AssetsCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RunStorageCapability;
 
-/** One finding of the check of a repository: `finding` is in the metadata file of `aula build --json-metadata`. */
+/** One finding of the check of a repository: `finding` is in the metadata file of `aula build --for-server`. */
 export interface CheckFinding {
   readonly severity: Diagnostic["severity"];
   readonly finding: Finding;

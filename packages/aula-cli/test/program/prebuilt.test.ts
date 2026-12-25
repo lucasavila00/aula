@@ -88,7 +88,7 @@ test(
     const hosted = await newCache(at("hosted-cache"));
     const host = (...args: string[]) =>
       aula(args, { cwd, out: at("out"), input: "", env: { AULA_CACHE: hosted, ...NO_PROGRAMS } });
-    expect((await host("build", at("hosted"), "--json-metadata", at("aula-build.json"))).code).toBe(0);
+    expect((await host("build", at("hosted"), "--for-server", at("aula-build.json"))).code).toBe(0);
     const built: BuildBuilt = JSON.parse(await fs.readFile(at("aula-build.json"), "utf8"));
     const missing = await siteSpeech(built);
     await fs.writeFile(at("missing.json"), JSON.stringify(missing));
@@ -224,8 +224,8 @@ test(
     const page = String(copied.files.get("site/index.html"));
     expect(page).not.toContain("data-aula-voice");
     expect(page).not.toContain('"live":');
-    const both = await made.run("build", site, "--prebuilt", "--json-metadata", made.at("aula-build.json"));
+    const both = await made.run("build", site, "--prebuilt", "--for-server", made.at("aula-build.json"));
     expect([both.code, both.files.size]).toEqual([1, 0]);
-    expect(both.stderr).toContain("error[wrong-argument]: --prebuilt and --json-metadata cannot be together");
+    expect(both.stderr).toContain("error[wrong-argument]: --prebuilt and --for-server cannot be together");
   },
 );

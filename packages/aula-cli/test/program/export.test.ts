@@ -111,19 +111,19 @@ test(
     expect(loudest(video)).toBeGreaterThan(-12);
     expect(outputOf("ffmpeg", ["-v", "error", "-i", video, "-map", "0:s", "-f", "srt", "-"])).toMatchInlineSnapshot(`
       "1
-      00:00:00,150 --> 00:00:01,420
+      00:00:00,150 --> 00:00:01,480
       One Frame Streak.
 
       2
-      00:00:03,250 --> 00:00:04,350
+      00:00:03,283 --> 00:00:04,383
       A cup shrinks.
 
       3
-      00:00:05,650 --> 00:00:08,220
+      00:00:05,683 --> 00:00:08,173
       A cup appears and waits.
 
       4
-      00:00:08,220 --> 00:00:10,090
+      00:00:08,173 --> 00:00:10,083
       Then it shrinks to the upper right.
 
       "
@@ -204,7 +204,7 @@ test("--host-url reads the speech and keeps the chapters", { tags: ["program"], 
     return sorted;
   };
 
-  expect((await made.run(["build", at("site"), "--json-metadata", at("aula-build.json")])).code).toBe(0);
+  expect((await made.run(["build", at("site"), "--for-server", at("aula-build.json")])).code).toBe(0);
   const built: BuildBuilt = JSON.parse(await fs.readFile(at("aula-build.json"), "utf8"));
   await fs.writeFile(at("missing.json"), JSON.stringify(await siteSpeech(built)));
   const narrated = await made.run(["narrate", at("missing.json"), at("aula-speech"), "--narrator-url", server.url]);

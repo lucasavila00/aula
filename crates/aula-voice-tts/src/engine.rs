@@ -165,7 +165,8 @@ impl Engine {
     }
 
     /// The frames of each token, without the audio. The slice is the engine's buffer, or the
-    /// durations the caller passed in. The compute does not allocate.
+    /// durations the caller passed in. The compute does not allocate, but a model that samples the
+    /// lengths does so for each text that is longer than those before.
     pub fn durations<'a>(&'a mut self, ids: &[u32], o: &Options<'a>) -> Result<&'a [u32], Error> {
         let call = self.check(ids, o)?;
         self.model.encode(ids, call.voice, &mut self.scratch);

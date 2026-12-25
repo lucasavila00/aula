@@ -22,7 +22,6 @@ chrono = { version = "0.4", default-features = false, features = ["alloc"] }
 base64 = "0.23"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 hmac = "0.12"
-jsonc-parser = { version = "0.34", features = ["serde"] }
 openidconnect = { version = "4", default-features = false }
 percent-encoding = "2"
 rmcp = { version = "3", default-features = false, features = ["server", "transport-streamable-http-server"] }
@@ -50,7 +49,7 @@ tar = { version = "0.4", default-features = false }
 
 # The tests use them in a file of crates/aula-cloud-build, which cargo-shear does not read.
 [package.metadata.cargo-shear]
-ignored = ["flate2", "ssri", "tar"]
+ignored = ["flate2", "tar"]
 
 [lints]
 workspace = true

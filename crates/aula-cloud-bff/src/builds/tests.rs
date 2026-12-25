@@ -25,6 +25,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use reqwest::redirect::Policy;
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
+use ssri::Integrity;
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 use tokio::time::{sleep, timeout};
@@ -56,7 +57,7 @@ const FULL: &[u8] = b"<head><p>the full player</p>";
 
 /// Makes the package `version` of aula the one package of the repository, and gives it to the registry.
 fn lock_aula(fakes: &mut support::Server, version: &str) {
-    let program = json!({ "version": version, "aulaProgram": { "commit": "" } }).to_string();
+    let program = json!({ "version": version }).to_string();
     let archive = support::tarball(&[
         ("package/package.json", program.as_bytes()),
         ("package/dist/lite.html", LITE),
@@ -65,7 +66,10 @@ fn lock_aula(fakes: &mut support::Server, version: &str) {
     fakes.lock("@beff/aula-cli", &archive, |_| ());
     let sha256 = |page: &[u8]| format!("{:x}", Sha256::digest(page));
     let about = json!({
-        "dist": { "tarball": "https://registry.npmjs.org/@beff/aula-cli/-/package-1.0.0.tgz" },
+        "dist": {
+            "tarball": "https://registry.npmjs.org/@beff/aula-cli/-/package-1.0.0.tgz",
+            "integrity": Integrity::from(&archive).to_string(),
+        },
         "aulaPlayer": {
             "full": "full.html",
             "lite": "lite.html",
@@ -103,7 +107,7 @@ pub fn access(database: Url, bucket: &str) -> Access {
 }
 
 /// The settings of the git + build server of an install in `folder`, for the app at `port`, with the names of the release
-/// `names` in `data`. npm, the releases and the speech are at `fakes`. `database` is of the same release.
+/// `names` in `data`. npm and the speech are at `fakes`. `database` is of the same release.
 /// `bucket` is the name of the bucket.
 pub fn git_settings(
     folder: &Path,
@@ -126,10 +130,7 @@ pub fn git_settings(
             builds_per_person_per_hour: hourly.try_into().unwrap(),
             builds_at_once: 1.try_into().unwrap(),
         },
-        sources: aula_cloud_git_build::settings::Sources {
-            npm: fakes.join("registry/").unwrap(),
-            releases: fakes.join("releases/").unwrap(),
-        },
+        sources: aula_cloud_git_build::settings::Sources { npm: fakes.join("registry/").unwrap() },
     }
 }
 

@@ -1,9 +1,9 @@
-// `pnpm build:cloud-image`: makes the Docker image `aula-cloud` of this checkout
-// (crates/aula-cloud-server/Dockerfile). `pnpm build:cloud-server` builds the static server first (in CI, the
-// job `program` does). Then this file builds the web app, puts the two in target/cloud-image/, and builds the
-// image from that folder. app.json has what the server says of the web app: its version, its commit, the HTML
-// document of its pages and of its messages, and the HTML of the cards
-// (crates/aula-cloud-server/src/web_app.rs).
+// `pnpm build:cloud-images`: makes the two Docker images of aula-cloud of this checkout, `aula-cloud-bff` and
+// `aula-cloud-git-build` (the `Dockerfile` in the folder of each crate). `pnpm build:cloud-servers` builds the static
+// servers first (in CI, the job `program` does). Then this file builds the web app, puts what each image has in
+// target/cloud-images/<image>/, and builds each image from its folder. app.json has what the frontend server says of the
+// web app: its version, its commit, the HTML document of its pages and of its messages, and the HTML of the cards
+// (crates/aula-cloud-bff/src/web_app.rs). The file `version` has the same version for the git + build server.
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -17,7 +17,10 @@ import { KUMO_BODY } from "aula-ui/kumo";
 import { SERVER_TARGET } from "./program-target.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
-const context = path.join(root, "target/cloud-image");
+const BFF = "aula-cloud-bff";
+const GIT_BUILD = "aula-cloud-git-build";
+const contexts = path.join(root, "target/cloud-images");
+const context = path.join(contexts, BFF);
 
 function run(command: string, args: readonly string[]): void {
   const { status, error } = spawnSync(command, args, { cwd: root, stdio: "inherit" });
@@ -74,12 +77,11 @@ const messageDocument = (): string =>
   );
 
 run("pnpm", ["--filter", "aula-cloud-client", "build"]);
-rmSync(context, { recursive: true, force: true });
-mkdirSync(context, { recursive: true });
-copyFileSync(
-  path.join(root, "target", SERVER_TARGET, "release/aula-cloud-server"),
-  path.join(context, "aula-cloud-server"),
-);
+rmSync(contexts, { recursive: true, force: true });
+for (const image of [BFF, GIT_BUILD]) {
+  mkdirSync(path.join(contexts, image), { recursive: true });
+  copyFileSync(path.join(root, "target", SERVER_TARGET, "release", image), path.join(contexts, image, image));
+}
 cpSync(path.join(root, "packages/aula-cloud-client/dist/app"), path.join(context, "app"), {
   recursive: true,
   // The manifest of Vite is not a file of the web app.
@@ -97,4 +99,6 @@ const about = {
   card: readFileSync(path.join(root, "packages/aula-cloud-client/dist/card.html"), "utf8"),
 };
 writeFileSync(path.join(context, "app.json"), JSON.stringify(about));
-run("docker", ["build", "--tag", "aula-cloud", "--file", "crates/aula-cloud-server/Dockerfile", context]);
+writeFileSync(path.join(contexts, GIT_BUILD, "version"), about.version);
+for (const image of [BFF, GIT_BUILD])
+  run("docker", ["build", "--tag", image, "--file", `crates/${image}/Dockerfile`, path.join(contexts, image)]);

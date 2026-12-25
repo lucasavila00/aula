@@ -48,7 +48,7 @@
 //! | --- | --- |
 //! | `git checkout` | Writes the files of the commit in the work folder. |
 //! | `npm ci` | Gets each package of `package-lock.json` from npm, checks its `integrity` and unpacks it. There is no npm and no Node, and no install script runs. |
-//! | `aula program` | Gets the program of the version from its GitHub release and checks its SHA-256. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
+//! | `aula program` | Gets the program of the version from its npm package and checks the `integrity` of the registry. It never takes the program from the packages of the repository. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
 //! | `aula check`, `aula build` | Runs `aula build`. The program gives the time of the two parts. |
 //! | `narration` | Runs `aula narrate`. |
 //! | `aula mix` | Runs `aula mix` in the repository, with a copy of the speech of the server. |
@@ -108,6 +108,7 @@ mod group;
 mod metadata;
 mod packages;
 mod program;
+mod registry;
 mod run;
 mod source;
 mod steps;
@@ -123,16 +124,14 @@ use aula_contract::{BuildBuilt, MissingSpeech, VideoMix};
 use reqwest::Client;
 use url::Url;
 
-pub use program::{client, download};
+pub use registry::{client, download, package};
 pub use steps::{Event, Failure, Report, Say, State, Step, StepTime, text};
 pub use work::Work;
 
 use steps::Steps;
 
-/// npm's registry.
+/// npm's registry. It has the packages of a repository, and the program and the player of each version of aula.
 pub const REGISTRY: &str = "https://registry.npmjs.org/";
-/// The files of the releases of aula.
-pub const RELEASES: &str = "https://github.com/lucasavila00/aula/releases/download/";
 
 /// What is the same for each build of a server.
 #[derive(Clone, Debug)]
@@ -141,8 +140,6 @@ pub struct Install {
     pub http: Client,
     /// `REGISTRY`, or the registry of a test. It ends with `/`.
     pub registry: Url,
-    /// `RELEASES`, or the releases of a test. It ends with `/`.
-    pub releases: Url,
     /// The folder where the server keeps the program of each version: `aula-<version>`.
     pub programs: PathBuf,
     /// The origin of the web app. It serves the CDN files at `/aula-cdn/<key>`.

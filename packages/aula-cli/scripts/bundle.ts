@@ -1,11 +1,11 @@
 // Writes the npm package into packages/aula-cli/dist/ (`pnpm build`, run before packing):
-// - `dist/proxy.js`: the `aula` command (src/proxy.ts), which runs the native program;
+// - `dist/proxy.js`: the `aula` command (src/proxy.ts), which starts the native program;
 // - `dist/web/site/`: the player, which aula-cloud reads from npm, with its licenses. A page of aula-cloud is
 //   prebuilt, so the package has no file that makes speech in the browser.
-// The published manifest (package.publish.json, which `prepack` puts in place of package.json) has no
-// dependency. `aulaProgram` says that the package needs the program, and of which commit. `aulaPlayer`
-// lists the files of the player.
-import { execFileSync } from "node:child_process";
+// The published manifest (package.publish.json, which `prepack` puts in place of package.json) has one
+// optional dependency for each system: the package with its program, at the same version
+// (packages/dev-scripts/pack-program.sh). npm installs only that of the computer. `aulaPlayer` lists the
+// files of the player.
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 import * as esbuild from "esbuild-wasm";
 
-import { type AulaPlayer, type AulaProgram, PLAYER_FOLDER } from "aula-engine/contract";
+import { type AulaPlayer, PLAYER_FOLDER } from "aula-engine/contract";
 
 import type { PlayerFiles } from "../src/parsers.ts";
 
@@ -24,7 +24,7 @@ rmSync(DIST, { recursive: true, force: true });
 mkdirSync(DIST);
 const proxy = await esbuild.transform(readFileSync(join(PACKAGE, "src/proxy.ts"), "utf8"), {
   loader: "ts",
-  target: "node26",
+  target: "node22",
 });
 await esbuild.stop();
 writeFileSync(join(DIST, "proxy.js"), proxy.code, { mode: 0o755 });
@@ -61,9 +61,6 @@ function playerFiles(): AulaPlayer["files"] {
   );
 }
 const aulaPlayer: AulaPlayer = { full: page.full, lite: page.lite, files: playerFiles() };
-const aulaProgram: AulaProgram = {
-  commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: PACKAGE, encoding: "utf8" }).trim(),
-};
 
 const manifest: unknown = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"));
 if (typeof manifest !== "object" || manifest == null) throw new Error("package.json is not an object");
@@ -78,9 +75,12 @@ const published = {
   repository: field("repository"),
   bin: { aula: "dist/proxy.js" },
   files: field("files"),
-  engines: field("engines"),
+  // The releases of Node that have `process.execve`.
+  engines: { node: "^22.15.0 || >=24" },
   publishConfig: { access: "public" },
-  aulaProgram,
+  optionalDependencies: Object.fromEntries(
+    ["linux-x64", "linux-arm64", "darwin-arm64"].map((system) => [`@beff/aula-cli-${system}`, field("version")]),
+  ),
   aulaPlayer,
 };
 writeFileSync(join(PACKAGE, "package.publish.json"), JSON.stringify(published, null, 2) + "\n");

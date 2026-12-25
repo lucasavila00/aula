@@ -15,7 +15,7 @@ use tower_http::services::ServeDir;
 use crate::answer::{Failure, SAME_ORIGIN};
 use crate::pages;
 
-/// The built web app. `pnpm build:cloud-image` writes it next to the program: the folder `app` has the
+/// The built web app. `pnpm build:cloud-images` writes it next to the program: the folder `app` has the
 /// files, and `app.json` the other fields.
 #[derive(Deserialize)]
 pub struct WebApp {

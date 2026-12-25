@@ -11,7 +11,9 @@ Nobody publishes a part of a release by hand: not to npm, and not on the GitHub 
 | The tag is `v` and the version of the npm packages in its commit | The workflow checks it first. If it is wrong, nothing is published. |
 | The commit is in `main` | The same check. |
 | A version is released one time | The same check: the version must be newer than all that npm and GitHub have, and ghcr.io must not have it. |
-| The GitHub release is public only at the end | It is a draft until the npm packages are published. |
+| `@beff/aula-cli` is on npm only when its program is there | The packages of the program are published first ([ADR 15](15-one-version-of-aula.md)). |
+| The GitHub release says that the rest is there | It is made last. It has only the notes. |
+| A job that failed can run again | It skips a version that npm has. |
 | All places have the same version | The last job checks npm, GitHub and ghcr.io. |
 | A bad release is fixed with a new version | A pushed tag never moves, and is never used again. |
 
@@ -20,7 +22,8 @@ The owner decides when to release. An agent pushes a tag only when the owner ask
 ## Why
 
 - The files of a release come from one commit, and CI builds them. Files from a computer can be different.
-- The order matters. The proxy on npm starts the program of GitHub Releases, so the program must be there first.
+- npm is the one place of the program. A person and aula-cloud get the same file, with the integrity and the provenance of npm.
+- The order matters. A person who installs `@beff/aula-cli` before its program is on npm gets no program.
 - A tag is one command, and git keeps it. The release has no steps on a website that a person can forget.
 
 ## Consequences

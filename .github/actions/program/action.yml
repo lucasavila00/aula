@@ -1,8 +1,8 @@
 name: Get the aula program
 description: >
   `target/aula` of this commit for this system, from the workflow program.yml that the run called. It is
-  the program of a release, unpacked. PATH gets it as `aula-<version>`, for the `aula` command of the npm
-  package.
+  the program of a release, from its npm package. The package stays at `program/aula-cli-<system>.tgz` in the
+  temporary folder of the runner.
 
 runs:
   using: composite
@@ -10,16 +10,13 @@ runs:
     - id: system
       shell: bash
       run: |
-        echo "name=$(node -p '(process.platform === "darwin" ? "macos" : "linux") + "-" + process.arch')" >> "$GITHUB_OUTPUT"
+        echo "name=$(node -p 'process.platform + "-" + process.arch')" >> "$GITHUB_OUTPUT"
     - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
       with:
         name: program-${{ steps.system.outputs.name }}
         path: ${{ runner.temp }}/program
     - shell: bash
       run: |
-        mkdir -p target "$RUNNER_TEMP/bin"
-        version=$(node -p 'require("./packages/aula-cli/package.json").version')
-        tar -xzOf "$RUNNER_TEMP"/program/*.tar.gz "aula-$version" > target/aula
+        mkdir -p target
+        tar -xzOf "$RUNNER_TEMP"/program/*.tgz package/aula > target/aula
         chmod +x target/aula
-        ln -s "$PWD/target/aula" "$RUNNER_TEMP/bin/aula-$version"
-        echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"

@@ -1,16 +1,16 @@
 // What the tests of aula-cloud (tests/cloud.spec.ts, tests/cloud-sign-in.spec.ts,
 // tests/cloud-conformance.spec.ts, tests/cloud-lock.spec.ts) use: a real Keycloak in
-// Docker (the realm of keycloak/), an install of the Docker image of the server, a fake of aula's
-// CDN, a fake npm registry that has the packed aula, a fake GitHub that has the release of its program,
+// Docker (the realm of keycloak/), an install of the two Docker images of aula-cloud, a fake of aula's
+// CDN, a fake npm registry that has the packed aula and its program,
 // the sign-in of an MCP client at the OAuth server of the app, and the calls of the MCP server and of git.
 //
-// The image is the one of crates/aula-cloud-server (`pnpm build:cloud-image`), with a settings file and two
-// volumes. Its database is in the Postgres of compose.yaml, and its bucket in the S3 server, which run before the
+// The images are those of crates/aula-cloud-bff and crates/aula-cloud-git-build (`pnpm build:cloud-images`), each with
+// its settings file, and two volumes. The database is in the Postgres of compose.yaml, and the bucket in the S3 server, which run before the
 // tests: `docker compose up --detach --wait postgres s3`. The speech server of the voices is the image of
 // https://github.com/lucasavila00/phonon-native-en.
 //
 // The ports are fixed: the realm has the redirect URI of the app, and
-// the server serves the app at http://localhost:8787. So the cloud project of
+// the frontend server serves the app at http://localhost:8787, and reaches the git + build server at the port 8080. So the cloud project of
 // playwright.config.ts runs one test at a time, in one worker: the fixture `cloud`
 // starts Keycloak one time.
 import { execFileSync, spawn, spawnSync, type SpawnOptions } from "node:child_process";
@@ -31,10 +31,12 @@ import { AULA } from "../aula-cli/test/program.ts";
 
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const REALMS = fileURLToPath(new URL("keycloak", import.meta.url));
-const KEYCLOAK = "http://127.0.0.1:8080";
+const KEYCLOAK = "http://127.0.0.1:8082";
 export const ISSUER = `${KEYCLOAK}/realms/aula`;
 /** The app of the install. */
 export const APP = "http://localhost:8787";
+/** The git + build server of the install. */
+export const GIT_BUILD = "http://127.0.0.1:8080";
 
 /** The image of a service of compose.yaml, with its digest. */
 function imageOf(service: "keycloak" | "phonon-native-en"): string {
@@ -88,7 +90,7 @@ function keycloak() {
     "--name",
     name,
     "-p",
-    "127.0.0.1:8080:8080",
+    "127.0.0.1:8082:8080",
     "-v",
     `${REALMS}:/opt/keycloak/data/import:ro`,
   ];
@@ -104,7 +106,7 @@ function keycloak() {
   );
 }
 
-/** The server of the tests while it runs. */
+/** The two servers of the tests while they run. */
 interface Running extends AsyncDisposable {
   /** All its output so far. */
   readonly log: () => string;
@@ -145,11 +147,11 @@ interface LocalState {
 /** An install of the server. */
 interface Install {
   readonly state: LocalState;
-  /** Starts the server on the data of the install, with another client secret when `secret` is one. */
+  /** Starts the two servers on the data of the install, with another client secret when `secret` is one. */
   start(secret?: string | null | undefined): Promise<Running>;
-  /** Ends the running server with `SIGKILL`. */
+  /** Ends the running git + build server with `SIGKILL`. */
   kill(): void;
-  /** Deploys the server again, as version `to` of aula-cloud in place of `from`. It runs. */
+  /** Deploys the two servers again, as version `to` of aula-cloud in place of `from`. They run. */
   deploy(from: string, to: string): Promise<void>;
 }
 
@@ -195,11 +197,11 @@ function installState(): LocalState {
   };
 }
 
-/** An install of the image `aula-cloud` in the folder `app`: its settings file and its volumes. The
- * container has the network of this machine: the issuer and the fakes are at 127.0.0.1, and Docker makes no
- * network interface (Chromium fails its requests with `ERR_NETWORK_CHANGED` when the interfaces change). It runs as the
+/** An install of the two images in the folder `app`: their settings files and the volumes. The
+ * containers have the network of this machine: the issuer and the fakes are at 127.0.0.1, and Docker makes no
+ * network interface (Chromium fails its requests with `ERR_NETWORK_CHANGED` when the interfaces change). They run as the
  * user of the tests, who then reads the volumes. */
-export async function installImage(
+export async function installImages(
   app: string,
   issuer: string,
   limits: InstallLimits,
@@ -211,66 +213,71 @@ export async function installImage(
   // The server makes the database again.
   psql("postgres", `DROP DATABASE IF EXISTS "${DATABASE}" WITH (FORCE)`);
   inService("s3", "sh", "-c", 'rm -rf "$0" && mkdir "$0"', `/data/${BUCKET}`);
-  const settings = join(app, "aula-cloud.jsonc");
-  const sources =
-    fakes == null
-      ? undefined
-      : {
-          npm: `${fakes.npm.url}/`,
-          releases: `${fakes.releases.url}/lucasavila00/aula/releases/download/`,
-          cdn: fakes.host.url,
-        };
-  await writeFile(
-    settings,
-    JSON.stringify(
-      {
-        app: APP,
-        issuer,
-        clientId: CLIENT_ID,
-        language: "en",
-        database: `postgres://aula@127.0.0.1:5432/${DATABASE}`,
-        data: "/data",
-        repositoriesFolderName: "repositories",
-        builds: "/builds",
-        s3: { endpoint: "http://127.0.0.1:7070", region: "us-east-1", bucket: BUCKET },
-        speech: fakes?.speech ?? "http://127.0.0.1:9",
-        limits,
-        sources,
-      },
-      null,
-      2,
-    ),
-  );
+  const { buildsPerPersonPerHour, buildsAtOnce, tokensPerPersonPerHour, toolCallsPerPersonPerHour } = limits;
+  const both = {
+    app: APP,
+    language: "en",
+    database: `postgres://aula@127.0.0.1:5432/${DATABASE}`,
+    s3: { endpoint: "http://127.0.0.1:7070", region: "us-east-1", bucket: BUCKET },
+  };
+  const bff = {
+    ...both,
+    issuer,
+    clientId: CLIENT_ID,
+    gitBuild: GIT_BUILD,
+    limits: { tokensPerPersonPerHour, toolCallsPerPersonPerHour },
+    sources: fakes == null ? undefined : { cdn: fakes.host.url },
+  };
+  const gitBuild = {
+    ...both,
+    data: "/data",
+    repositoriesFolderName: "repositories",
+    builds: "/builds",
+    speech: fakes?.speech ?? "http://127.0.0.1:9",
+    limits: { buildsPerPersonPerHour, buildsAtOnce },
+    sources: fakes == null ? undefined : { npm: `${fakes.npm.url}/` },
+  };
   const user = `${String(process.getuid?.())}:${String(process.getgid?.())}`;
-  // Keycloak gives alice's email in lower case: the server ignores the case.
-  const variables = {
-    OIDC_CLIENT_SECRET: CLIENT_SECRET,
+  const secrets = {
     DATABASE_PASSWORD,
     AWS_ACCESS_KEY_ID: "aula",
     AWS_SECRET_ACCESS_KEY: DATABASE_PASSWORD,
-    FORCED_ADMIN_EMAIL: "Alice@Example.com",
   };
-  const options = ["--rm", "--network", "host", "--user", user];
-  options.push(...Object.keys(variables).flatMap((name) => ["-e", name]));
-  const mounts = [
-    "-v",
-    `${settings}:/etc/aula-cloud/aula-cloud.jsonc:ro`,
-    "-v",
-    `${data}:/data`,
-    "-v",
-    `${builds}:/builds`,
-  ];
-  const env = { ...process.env, ...variables };
-  // `docker run` gives the container the signal that stops it.
-  const container = () =>
-    started("docker", ["run", ...options, ...mounts, "aula-cloud"], { env }, "aula-cloud is ready", () => undefined);
+  /** The image `name` with its settings, the environment and the volumes: the function that starts it. */
+  const server = async (name: string, settings: object, variables: Record<string, string>, volumes: string[]) => {
+    const file = join(app, `${name}.jsonc`);
+    await writeFile(file, JSON.stringify(settings, null, 2));
+    volumes.push(`${file}:/etc/aula-cloud/${name}.jsonc:ro`);
+    // `docker run` gives the container the signal that stops it.
+    return () => {
+      const options = ["--rm", "--network", "host", "--user", user];
+      options.push(...Object.keys(variables).flatMap((variable) => ["-e", variable]));
+      options.push(...volumes.flatMap((volume) => ["-v", volume]));
+      const env = { ...process.env, ...variables };
+      return started("docker", ["run", ...options, name], { env }, " is ready ", () => undefined);
+    };
+  };
+  // Keycloak gives alice's email in lower case: the server ignores the case.
+  const ofBff = { ...secrets, OIDC_CLIENT_SECRET: CLIENT_SECRET, FORCED_ADMIN_EMAIL: "Alice@Example.com" };
+  const bffVolumes: string[] = [];
+  const gitBuildVolumes = [`${data}:/data`, `${builds}:/builds`];
+  const startBff = await server("aula-cloud-bff", bff, ofBff, bffVolumes);
+  const startGitBuild = await server("aula-cloud-git-build", gitBuild, secrets, gitBuildVolumes);
+  /** The two servers. When one does not start, the other one stops. */
+  const servers = async (): Promise<Running> => {
+    await using stack = new AsyncDisposableStack();
+    const git = stack.use(await startGitBuild());
+    const front = stack.use(await startBff());
+    const all = stack.move();
+    return { log: () => front.log() + git.log(), [Symbol.asyncDispose]: () => all.disposeAsync() };
+  };
   let running: Running | null | undefined;
   let before = "";
   return {
     state: installState(),
     start: async (secret) => {
-      env.OIDC_CLIENT_SECRET = secret ?? CLIENT_SECRET;
-      running = await container();
+      ofBff.OIDC_CLIENT_SECRET = secret ?? CLIENT_SECRET;
+      running = await servers();
       return logged(
         {
           log: () => before + (running?.log() ?? ""),
@@ -283,23 +290,20 @@ export async function installImage(
       const containers = execFileSync("docker", ["ps", "--quiet", "--filter", `volume=${data}`], { encoding: "utf8" });
       execFileSync("docker", ["kill", containers.trim()], { stdio: "ignore" });
     },
-    // The image of the new version: this one, with another version of the web app.
+    // The images of the new version: these ones, with another version in the file that has it.
     deploy: async (from, to) => {
       const about = "/opt/aula-cloud/app.json";
-      const text = execFileSync(
-        "docker",
-        ["run", "--rm", "--network", "none", "--entrypoint", "cat", "aula-cloud", about],
-        {
-          encoding: "utf8",
-        },
-      );
+      const cat = ["run", "--rm", "--network", "none", "--entrypoint", "cat", "aula-cloud-bff", about];
+      const text = execFileSync("docker", cat, { encoding: "utf8" });
       const next = text.replace(`"version":"${from}"`, `"version":"${to}"`);
       if (next === text) throw new Error(`the image is not of aula-cloud ${from}`);
       await writeFile(join(app, "app.json"), next);
-      mounts.push("-v", `${join(app, "app.json")}:${about}:ro`);
+      bffVolumes.push(`${join(app, "app.json")}:${about}:ro`);
+      await writeFile(join(app, "version"), to);
+      gitBuildVolumes.push(`${join(app, "version")}:/opt/aula-cloud/version:ro`);
       await running?.[Symbol.asyncDispose]();
       before += running?.log() ?? "";
-      running = await container();
+      running = await servers();
     },
   };
 }
@@ -312,7 +316,7 @@ async function speechServer(): Promise<{
   [Symbol.asyncDispose]: () => Promise<void>;
 }> {
   await mkdir(ASSETS, { recursive: true });
-  // The network and the user of this machine, as `installImage`.
+  // The network and the user of this machine, as `installImages`.
   const user = `${String(process.getuid?.())}:${String(process.getgid?.())}`;
   const options = ["--rm", "--network", "host", "--user", user, "-v", `${ASSETS}:/voices`];
   const phonon = await started(
@@ -393,15 +397,15 @@ export async function listening(server: Server): Promise<{ url: string; [Symbol.
   };
 }
 
-/** npm's registry of the cloud tests: it has only the published versions of the packed aula and CLI of this
- * checkout and of the kit of the videos. A request for another package goes on to npm. */
+/** npm's registry of the cloud tests: it has only the published versions of the packed aula, CLI and program of
+ * this checkout and of the kit of the videos. A request for another package goes on to npm. */
 export interface FakeNpm {
   readonly url: string;
   /** The paths requested, in order. */
   readonly requests: string[];
   /** Publishes the package of the archive `tgz`, as `version` when it has another one in its package.json.
-   * Gives its package.json. */
-  publish(tgz: string, version?: string | null | undefined): Promise<object>;
+   * With `other`, the registry gives these bytes in place of the archive. Gives its package.json. */
+  publish(tgz: string, version?: string | null | undefined, other?: string | null | undefined): Promise<object>;
 }
 
 const NPM = "https://registry.npmjs.org";
@@ -436,7 +440,11 @@ async function fakeNpm(): Promise<{ npm: FakeNpm; [Symbol.asyncDispose]: () => P
     );
   });
   const { url, [Symbol.asyncDispose]: close } = await listening(server);
-  const publish = async (tgz: string, as?: string | null | undefined): Promise<object> => {
+  const publish = async (
+    tgz: string,
+    as?: string | null | undefined,
+    other?: string | null | undefined,
+  ): Promise<object> => {
     const manifest: unknown = JSON.parse(
       execFileSync("tar", ["-xOzf", tgz, "package/package.json"], { encoding: "utf8" }),
     );
@@ -446,7 +454,7 @@ async function fakeNpm(): Promise<{ npm: FakeNpm; [Symbol.asyncDispose]: () => P
     const archive = `/${name}/-/${name.split("/").at(-1) ?? ""}-${version}.tgz`;
     const integrity = `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
     const answer = { ...Object(manifest), version, dist: { tarball: `${NPM}${archive}`, integrity } };
-    published.set(archive, bytes);
+    published.set(archive, other ?? bytes);
     published.set(`/${name}/${version}`, JSON.stringify(answer));
     packages.set(name, { ...packages.get(name), [version]: answer });
     return Object(manifest);
@@ -454,50 +462,8 @@ async function fakeNpm(): Promise<{ npm: FakeNpm; [Symbol.asyncDispose]: () => P
   return { npm: { url, requests, publish }, [Symbol.asyncDispose]: close };
 }
 
-/** The releases of aula on GitHub, for the cloud tests: the program of this checkout at its version, and
- * a release `BAD_PROGRAM` whose program does not have its SHA-256. */
-export interface FakeReleases {
-  readonly url: string;
-  /** The paths requested, in order. */
-  readonly requests: string[];
-}
-
-/** A version of aula that npm does not have, and whose program has other bytes than its release says. */
+/** A version of aula whose program npm gives with other bytes than its integrity says. */
 export const BAD_PROGRAM = "99.0.1";
-
-/** The archive of the program of aula `version`. */
-const archiveOf = (version: string): string => `aula-${version}-linux-x64.tar.gz`;
-
-/** Starts the fake GitHub at a free local port, with the program of the checkout in `folder`. */
-async function fakeReleases(
-  folder: string,
-): Promise<{ releases: FakeReleases; [Symbol.asyncDispose]: () => Promise<void> }> {
-  const { version }: { version: string } = JSON.parse(
-    await readFile(join(ROOT, "packages/aula-cli/package.json"), "utf8"),
-  );
-  const program = `aula-${version}`;
-  await copyFile(AULA, join(folder, program));
-  await runAsync("tar", ["-czf", `${program}.tar.gz`, program], folder);
-  const archive = await readFile(join(folder, `${program}.tar.gz`));
-  const sha256 = createHash("sha256").update(archive).digest("hex");
-  const releases = "/lucasavila00/aula/releases/download";
-  const files = new Map<string, string | Uint8Array>([
-    [`${releases}/v${version}/SHA256SUMS`, `${sha256}  ${archiveOf(version)}\n`],
-    [`${releases}/v${version}/${archiveOf(version)}`, archive],
-    [`${releases}/v${BAD_PROGRAM}/SHA256SUMS`, `${sha256}  ${archiveOf(BAD_PROGRAM)}\n`],
-    [`${releases}/v${BAD_PROGRAM}/${archiveOf(BAD_PROGRAM)}`, "other bytes"],
-  ]);
-  const requests: string[] = [];
-  const server = createServer((request, response) => {
-    const path = request.url ?? "";
-    requests.push(path);
-    const found = files.get(path);
-    response.writeHead(found == null ? 404 : 200);
-    response.end(found);
-  });
-  const { url, [Symbol.asyncDispose]: close } = await listening(server);
-  return { releases: { url, requests }, [Symbol.asyncDispose]: close };
-}
 
 /** Runs `command` in `cwd` to its end, with its output in the test's. */
 function runAsync(command: string, args: string[], cwd: string): Promise<void> {
@@ -551,24 +517,55 @@ async function packPublished(name: string, folder: string, out: string): Promise
   await packCopy(from, files.map(String), manifest, folder, out);
 }
 
-/** Builds and packs @beff/aula and @beff/aula-cli into `folder`. No step changes a package.json of
+/** The systems of the aula program, as npm names them. aula-cloud uses the first one. */
+const SYSTEMS = ["linux-x64", "linux-arm64", "darwin-arm64"] as const;
+
+/** Packs the package of the aula program for `system` into `folder`. Only that of Linux x64 has the program of this
+ * checkout: the tests need the others only for the lock files. */
+async function packProgram(system: (typeof SYSTEMS)[number], folder: string): Promise<string> {
+  const { version }: { version: string } = JSON.parse(
+    await readFile(join(ROOT, "packages/aula-cli/package.json"), "utf8"),
+  );
+  await using stage = await mkdtempDisposable(join(folder, "program-"));
+  await mkdir(join(stage.path, "package"));
+  const [os, cpu] = system.split("-");
+  const manifest = { name: `@beff/aula-cli-${system}`, version, os: [os], cpu: [cpu] };
+  await writeFile(join(stage.path, "package/package.json"), JSON.stringify(manifest));
+  if (system === "linux-x64") await copyFile(AULA, join(stage.path, "package/aula"));
+  const out = join(folder, `aula-cli-${system}.tgz`);
+  await runAsync("tar", ["-czf", out, "package"], stage.path);
+  return out;
+}
+
+/** Builds and packs @beff/aula and @beff/aula-cli into `folder`, and the packages of the program. No step changes a package.json of
  * the workspace: the other groups run next to the cloud tests. */
-async function packPackages(folder: string): Promise<{ aula: string; cli: string }> {
+async function packPackages(folder: string): Promise<Packages> {
   const aula = join(folder, "aula.tgz");
   const cli = join(folder, "aula-cli.tgz");
   await Promise.all([
     runAsync("pnpm", ["--filter", "@beff/aula", "build"], ROOT),
     runAsync("node", ["packages/aula-cli/scripts/bundle.ts"], ROOT),
   ]);
-  await Promise.all([packPublished("aula", folder, aula), packPublished("aula-cli", folder, cli)]);
-  return { aula, cli };
+  const [programs] = await Promise.all([
+    Promise.all(SYSTEMS.map((system) => packProgram(system, folder))),
+    packPublished("aula", folder, aula),
+    packPublished("aula-cli", folder, cli),
+  ]);
+  return { aula, cli, programs };
 }
 
-/** The servers of the tests in place of aula's host, npm's registry and GitHub. */
+/** The servers of the tests in place of aula's host and npm's registry. */
 interface Fakes {
   readonly host: FakeHost;
   readonly npm: FakeNpm;
-  readonly releases: FakeReleases;
+}
+
+/** The archives of the packages of aula. */
+interface Packages {
+  readonly aula: string;
+  readonly cli: string;
+  /** The package of the program for each system. The first one is that of the server. */
+  readonly programs: readonly string[];
 }
 
 /** What the tests of aula-cloud use. */
@@ -578,8 +575,8 @@ export interface Cloud extends Fakes {
   install(app: string, limits: InstallLimits): Promise<Install>;
   /** The sentences that the voices spoke so far. */
   readonly speechCalls: readonly SpeechCall[];
-  /** Builds and packs what a repository in git installs: @beff/aula and @beff/aula-cli. */
-  packages(): Promise<{ aula: string; cli: string }>;
+  /** Builds and packs what a repository in git installs: @beff/aula, @beff/aula-cli and its program. */
+  packages(): Promise<Packages>;
   /** Packs @beff/aula-cli with only its package.json, with `version`. */
   otherCli(manifest: object, version: string): Promise<string>;
 }
@@ -596,13 +593,12 @@ export const test = base.extend<object, { cloud: Cloud }>({
       await using _stopIssuer = { [Symbol.asyncDispose]: async () => (await issuer)[Symbol.asyncDispose]() };
       await using host = await fakeHost();
       await using npm = await fakeNpm();
-      await using github = await fakeReleases(folder.path);
       await using speech = await speechServer();
-      const fakes: Fakes = { host: host.host, npm: npm.npm, releases: github.releases };
+      const fakes: Fakes = { host: host.host, npm: npm.npm };
       await use({
         ...fakes,
         issuer,
-        install: (app, limits) => installImage(app, ISSUER, limits, { ...fakes, speech: speech.url }),
+        install: (app, limits) => installImages(app, ISSUER, limits, { ...fakes, speech: speech.url }),
         speechCalls: speech.calls,
         packages: () => packPackages(folder.path),
         otherCli: async (manifest, version) => {
@@ -610,7 +606,14 @@ export const test = base.extend<object, { cloud: Cloud }>({
           const out = join(folder.path, `aula-cli-${createHash("sha256").update(version).digest("hex")}.tgz`);
           // Not npm: it does not pack a version that is not x.y.z.
           await mkdir(join(empty.path, "package"));
-          const bare = { ...manifest, version, bin: {}, dependencies: {}, peerDependencies: {} };
+          const bare = {
+            ...manifest,
+            version,
+            bin: {},
+            dependencies: {},
+            optionalDependencies: {},
+            peerDependencies: {},
+          };
           await writeFile(join(empty.path, "package/package.json"), JSON.stringify(bare));
           await runAsync("tar", ["-czf", out, "package"], empty.path);
           return out;
@@ -628,7 +631,7 @@ export const CLIENT_ID = "aula-cloud";
  * the app. */
 export const CLIENT_SECRET = "the client secret of the tests";
 
-/** The limits of an install (`limits` of aula-cloud.jsonc). */
+/** The limits of an install (`limits` of the two settings files). */
 interface InstallLimits {
   readonly buildsPerPersonPerHour: number;
   readonly buildsAtOnce: number;

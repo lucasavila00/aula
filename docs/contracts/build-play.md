@@ -30,14 +30,14 @@ After installing the locked dependencies, the host reads `version` from `node_mo
 The host runs this command in the repository.
 
 ```sh
-aula build dist --json-metadata aula-build.json --thumbnails <folder>
+aula build dist --for-server aula-build.json --thumbnails <folder>
 ```
 
 | Argument                 | Meaning                                                                          |
 | ------------------------ | -------------------------------------------------------------------------------- |
 | The current folder       | The repository. It has `aula.json`, `package.json` and `package-lock.json`.      |
 | `dist`                   | The folder where the command writes the site.                                    |
-| `--json-metadata <file>` | The file where the command writes the metadata (`BuildMetadata`).                |
+| `--for-server <file>`    | The file where the command writes the metadata (`BuildMetadata`).                |
 | `--thumbnails <folder>`  | The folder where the command writes one PNG for each video: `<folder>/<id>.png`. |
 
 | Result                                                  | Exit code | Metadata file                        | `dist/`                                          |
@@ -54,20 +54,27 @@ A sentence of a chapter is one paragraph of its snapshot: the `say` items after 
 
 ### The program
 
-The package.json of `@beff/aula-cli` says how the version runs. The host reads it from `node_modules/@beff/aula-cli/package.json` after it installs the dependencies.
+aula is a native program. The version of aula that the repository installed fixes the program, and npm has it in one package for each system:
 
-The `aula` command of the package runs the native program `aula-<version>`, which must be on `PATH`.
-
-The field `aulaProgram` is an [`AulaProgram`](../../crates/aula-contract/src/lib.rs), serde JSON.
-
-The program is in the release `v<version>` of aula on GitHub: `https://github.com/lucasavila00/aula/releases/download/v<version>/<file>`. `<version>` must be exactly `x.y.z`, with an optional prerelease.
-
-| File | What it is |
+| Package | System |
 | --- | --- |
-| `aula-<version>-<system>.tar.gz`, where the system is `linux-x64`, `linux-arm64` or `macos-arm64` | An archive with the program `aula-<version>`, and the folder `aula-<version>-licenses` with the licenses of all that is in the program. |
-| `SHA256SUMS` | One line for each archive: its SHA-256 in lowercase hexadecimal, two spaces and its name. |
+| `@beff/aula-cli-linux-x64` | Linux, x64 |
+| `@beff/aula-cli-linux-arm64` | Linux, arm64 |
+| `@beff/aula-cli-darwin-arm64` | macOS, Apple silicon |
 
-The host checks the SHA-256 of the archive before it uses the program. A build fails when a file is not there or has another SHA-256.
+Each package has the version of `@beff/aula-cli`, which has the three packages as optional dependencies. The program is the file `aula` of the package. The folder `licenses` has the licenses of all that is in the program.
+
+The host gets the package of its own system [from npm](#a-package-from-npm), one time for each version. It never takes the program from `node_modules` of the repository: other people wrote that lock file.
+
+#### A package from npm
+
+The host gets the program and [the player](#the-player-on-npm) in the same way:
+
+1. `version` of `node_modules/@beff/aula-cli/package.json` is the version. The host refuses a version that is not exactly `x.y.z`, with an optional prerelease (`x.y.z-<prerelease>`).
+2. `https://registry.npmjs.org/<package>/<version>` gives the `package.json` of the package, the URL of the archive in `dist.tarball` and its hash in `dist.integrity`.
+3. The host downloads the archive and checks its [integrity](https://www.w3.org/TR/SRI/).
+
+A build fails when npm does not have the version, or when the archive has another hash.
 
 #### The variable `AULA_SERVER`
 
@@ -224,7 +231,7 @@ The encoder is a part of the WebAssembly engine, so the same samples give the sa
 | The saved scenes, the final sounds and the times of each video | `aula-mix/<name>`, as [`aula mix`](#the-mix-step) makes them. The site has no speech of a sentence. |
 | The voices of each video | `prebuilt` of the data of each page: a `PrebuiltSite`, as in [the host data](#the-host-data-aula-hostjson). Its `mixFolder` is relative to the root of the site. |
 
-The site is still a site of a static host: it has no `aula-host.json`. Its web host must answer [range requests](#range-requests). `--prebuilt` with `--json-metadata` is an error, because a host makes the sound of that site.
+The site is still a site of a static host: it has no `aula-host.json`. Its web host must answer [range requests](#range-requests). `--prebuilt` with `--for-server` is an error, because a host makes the sound of that site.
 
 ### The MP4
 
@@ -265,7 +272,7 @@ The first folder of a path in `dist/` tells what the file is.
 
 aula-cloud refuses a site that is larger than 500 MB, without `aula-npm/`.
 
-With `--json-metadata`, the site has no HTML page. The host writes [the page of a video](#the-full-start-data-the-aula-full-element). `page` of the metadata of a video is the path of the data of this page: `<id>/page-<hash>.json`. The player shows one video, and has no link to another page: the host shows the lists.
+With `--for-server`, the site has no HTML page. The host writes [the page of a video](#the-full-start-data-the-aula-full-element). `page` of the metadata of a video is the path of the data of this page: `<id>/page-<hash>.json`. The player shows one video, and has no link to another page: the host shows the lists.
 
 Each video also has its own site list, `<id>/site-<hash>.json`, which the data of its page names. It has only this video, and `files` has only the folder of the video and the files of the player. So a host can give a person one video from the folder `<id>/`, `aula-host.json` and the saved files of the video, and no data of a page and no list names another video.
 
@@ -275,11 +282,9 @@ The site has no code of a video, no source map and no narration script, because 
 
 ### The player on npm
 
-The version of aula fixes its player. The host gets the player from the npm package `@beff/aula-cli` of the version that the repository installed, one time for each version. The host refuses a version that is not exactly `x.y.z`, with an optional prerelease (`x.y.z-<prerelease>`).
+The version of aula fixes its player. The host gets the player [from npm](#a-package-from-npm), in the package `@beff/aula-cli`, one time for each version.
 
-The `package.json` of the package has the field `aulaPlayer`. `https://registry.npmjs.org/@beff/aula-cli/<version>` gives this `package.json`, and the URL of the archive in `dist.tarball`.
-
-The field is an [`AulaPlayer`](../../crates/aula-contract/src/lib.rs), serde JSON.
+The `package.json` of the package has the field `aulaPlayer`. It is an [`AulaPlayer`](../../crates/aula-contract/src/lib.rs), serde JSON.
 
 The package has no engine and no file that makes speech in the browser: each page of a host is [prebuilt](#play).
 
@@ -488,8 +493,8 @@ An install has programs of different versions of aula. The host is the newest: a
 
 | What | Who writes it | Who reads it | Rule |
 | --- | --- | --- | --- |
-| Each file of `dist/` and of `aula-mix/`. `player` of `mix.json`, which is also the value of a video in `prebuilt.videos` of the host data. `aulaProgram`. The files that the CLI keeps in `AULA_CACHE` | The CLI | The player and the CLI of the same release | Private |
-| `BuildMetadata`. `files` and `starts` of `mix.json`. `version` and `aulaPlayer` of the package. The files of the release of the program. `language` and `cloud` of `aula.json`. In `dist/`: the folder `aula-npm/`, and the kinds of the files of `<id>/` | The CLI | The host | Stable |
+| Each file of `dist/` and of `aula-mix/`. `player` of `mix.json`, which is also the value of a video in `prebuilt.videos` of the host data. The files that the CLI keeps in `AULA_CACHE` | The CLI | The player and the CLI of the same release | Private |
+| `BuildMetadata`. `files` and `starts` of `mix.json`. `version` and `aulaPlayer` of the package. The name and the file `aula` of the package of the program. `language` and `cloud` of `aula.json`. In `dist/`: the folder `aula-npm/`, and the kinds of the files of `<id>/` | The CLI | The host | Stable |
 | `AULA_SERVER`, `AULA_CACHE` and `TMPDIR`. `missing.json`. The answer to `POST /speech` | The host | The CLI | Stable |
 | The rest of `HostData`, and the name `aula-host.json`. `FullStart` and `LiteStart`, and the names `aula-full` and `aula-lite`. `PageMessage`. The start of a video (`?chapterNumber=&sentence=`). The mode of the page (`aula-mode-…`). What the host serves, with the range requests. What the player needs of its page | The host | The player | Stable |
 | `PlayerMessage` | The player | The page of the host | Stable |

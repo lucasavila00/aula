@@ -8,7 +8,7 @@
 //!
 //! | Record | Who writes it | Who reads it |
 //! | --- | --- | --- |
-//! | `BuildMetadata`, with its `Snapshot` | `aula build --json-metadata` | The host |
+//! | `BuildMetadata`, with its `Snapshot` | `aula build --for-server` | The host |
 //! | `VideoScript`, in the bundle of a video | `aula build` | The player |
 //! | `MissingSpeech` | The host | `aula narrate` |
 //! | `SiteMix` | `aula mix` | The host. Its `player` is for the player of the same release |
@@ -19,7 +19,6 @@
 //! | `PlayerMessage` | The player in a frame | The page of the host |
 //! | `PageMessage` | The page of the host | The player in a frame |
 //! | `AulaPlayer` | The npm package `@beff/aula-cli` | The host |
-//! | `AulaProgram` | The npm package `@beff/aula-cli` | The `aula` command of the same package |
 //!
 //! # Change a record
 //!
@@ -371,7 +370,7 @@ pub enum ClipKind {
     Sound,
 }
 
-/// The metadata file of `aula build --json-metadata`.
+/// The metadata file of `aula build --for-server`.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "result", rename_all = "lowercase")]
 pub enum BuildMetadata {
@@ -911,15 +910,6 @@ pub enum PageMessage {
         /// The sentence.
         at: Sentence,
     },
-}
-
-/// The field `aulaProgram` of the package.json of `@beff/aula-cli`: the package runs the program
-/// `aula-<version>` of the release.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
-pub struct AulaProgram {
-    /// The commit of the build of the program: `aula-<version> --commit` prints it. The package refuses a program of
-    /// another commit.
-    pub commit: String,
 }
 
 /// The field `aulaPlayer` of the package.json of `@beff/aula-cli`: the player that the package has.

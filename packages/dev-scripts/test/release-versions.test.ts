@@ -5,8 +5,18 @@ import { type Answer, type Get, releaseDifferences, releaseProblems } from "../r
 
 const NPM = "https://registry.npmjs.org";
 const RELEASES = "https://api.github.com/repos/lucasavila00/aula/releases";
-const IMAGE = "https://ghcr.io/v2/lucasavila00/aula-cloud/manifests";
+const IMAGE = "https://ghcr.io/v2/lucasavila00/aula-cloud-bff/manifests";
+const GIT_BUILD_IMAGE = "https://ghcr.io/v2/lucasavila00/aula-cloud-git-build/manifests";
 const COMMIT = "d04c28ee7488de9084a556cb2710c0e9c4f8d1e5";
+
+const PACKAGES = [
+  "aula",
+  "aula-cli",
+  "aula-cli-linux-x64",
+  "aula-cli-linux-arm64",
+  "aula-cli-darwin-arm64",
+  "aula-method",
+];
 
 type Answers = Record<string, Answer>;
 
@@ -41,37 +51,22 @@ const provenance = (name: string, commit: string): Answers => {
   };
 };
 
-/** The places before the release 0.49.0. There is no package of the image yet. */
+/** The places before the release 0.49.0. There is no package of the images yet. */
 const before: Answers = {
-  ...npm("aula", "0.9.0", "0.48.0"),
-  ...npm("aula-cli", "0.9.0", "0.48.0"),
-  ...npm("aula-method", "0.9.0", "0.48.0"),
+  ...Object.assign({}, ...PACKAGES.map((name) => npm(name, "0.9.0", "0.48.0"))),
   [`${RELEASES}?per_page=100&page=1`]: json([{ tag_name: "v0.48.0" }, { tag_name: "kokoro-v1.0-durations" }]),
   [`${IMAGE}/0.49.0`]: noImage("NAME_UNKNOWN"),
   [`${IMAGE}/0.100.0`]: noImage("MANIFEST_UNKNOWN"),
-};
-
-const release = {
-  tag_name: "v0.49.0",
-  assets: [
-    { name: "aula-0.49.0-linux-x64.tar.gz" },
-    { name: "aula-0.49.0-linux-arm64.tar.gz" },
-    { name: "aula-0.49.0-macos-arm64.tar.gz" },
-    { name: "SHA256SUMS" },
-  ],
+  [`${GIT_BUILD_IMAGE}/0.49.0`]: noImage("NAME_UNKNOWN"),
+  [`${GIT_BUILD_IMAGE}/0.100.0`]: noImage("MANIFEST_UNKNOWN"),
 };
 
 /** The places after the release 0.49.0. */
 const after: Answers = {
-  ...npm("aula", "0.48.0", "0.49.0"),
-  ...npm("aula-cli", "0.48.0", "0.49.0"),
-  ...npm("aula-method", "0.48.0", "0.49.0"),
-  ...provenance("aula", COMMIT),
-  ...provenance("aula-cli", COMMIT),
-  ...provenance("aula-method", COMMIT),
-  [`${RELEASES}/latest`]: json(release),
-  [`${RELEASES}/tags/v0.49.0`]: json(release),
+  ...Object.assign({}, ...PACKAGES.map((name) => ({ ...npm(name, "0.48.0", "0.49.0"), ...provenance(name, COMMIT) }))),
+  [`${RELEASES}/latest`]: json({ tag_name: "v0.49.0" }),
   [`${IMAGE}/0.49.0`]: json({}),
+  [`${GIT_BUILD_IMAGE}/0.49.0`]: json({}),
 };
 
 test("a version that is newer than each published one can be released, also after a half release", async () => {
@@ -84,7 +79,7 @@ test("a version that a place has, or that is older, cannot be released", async (
   const half = { ...before, ...npm("aula", "0.48.0", "0.49.0"), [`${IMAGE}/0.49.0`]: json({}) };
   expect(await releaseProblems(servers(half), "0.49.0")).toEqual([
     "npm: @beff/aula has 0.49.0 already",
-    "ghcr.io: lucasavila00/aula-cloud has 0.49.0 already",
+    "ghcr.io: lucasavila00/aula-cloud-bff has 0.49.0 already",
   ]);
   const newer = {
     ...before,
@@ -121,10 +116,10 @@ test("each difference after a release is named", async () => {
     ...after,
     ...npm("aula", "0.48.0"),
     ...npm("aula-cli", "0.49.0", "0.48.0"),
+    ...npm("aula-cli-linux-arm64", "0.48.0"),
     ...provenance("aula-cli", "0000000"),
     [`${NPM}/-/npm/v1/attestations/@beff%2faula-method@0.49.0`]: { status: 404, body: "{}" },
-    [`${RELEASES}/latest`]: json({ tag_name: "v0.48.0", assets: [] }),
-    [`${RELEASES}/tags/v0.49.0`]: json({ ...release, assets: release.assets.slice(1, 3) }),
+    [`${RELEASES}/latest`]: json({ tag_name: "v0.48.0" }),
     [`${IMAGE}/0.49.0`]: noImage("MANIFEST_UNKNOWN"),
   });
   expect(await releaseDifferences(get, "0.49.0", COMMIT)).toEqual([
@@ -132,12 +127,10 @@ test("each difference after a release is named", async () => {
     "npm: @beff/aula does not have 0.49.0",
     "npm: @beff/aula-cli: latest is 0.48.0, not 0.49.0",
     `npm: @beff/aula-cli@0.49.0 is from 0000000, not from ${COMMIT}`,
+    "npm: @beff/aula-cli-linux-arm64: latest is 0.48.0, not 0.49.0",
+    "npm: @beff/aula-cli-linux-arm64 does not have 0.49.0",
     `npm: @beff/aula-method@0.49.0 is from an unknown commit, not from ${COMMIT}`,
     "GitHub: the latest release is v0.48.0, not v0.49.0",
-    "GitHub: the release v0.49.0 does not have aula-0.49.0-linux-x64.tar.gz",
-    "GitHub: the release v0.49.0 does not have SHA256SUMS",
-    "ghcr.io: lucasavila00/aula-cloud does not have 0.49.0",
+    "ghcr.io: lucasavila00/aula-cloud-bff does not have 0.49.0",
   ]);
-  const draft = servers({ ...after, [`${RELEASES}/tags/v0.49.0`]: { status: 404, body: "{}" } });
-  expect(await releaseDifferences(draft, "0.49.0", COMMIT)).toEqual(["GitHub has no public release v0.49.0"]);
 });

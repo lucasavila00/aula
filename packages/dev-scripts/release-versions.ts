@@ -12,13 +12,19 @@ type Attestations = { attestations: { predicateType: string; bundle: { dsseEnvel
 type Provenance = {
   predicate: { buildDefinition: { resolvedDependencies: { digest: { gitCommit: string } }[] } };
 };
-type Release = { tag_name: string; assets: { name: string }[] };
+type Release = { tag_name: string };
 
-const PACKAGES = ["aula", "aula-cli", "aula-method"];
-const SYSTEMS = ["linux-x64", "linux-arm64", "macos-arm64"];
+const PACKAGES = [
+  "aula",
+  "aula-cli",
+  "aula-cli-linux-x64",
+  "aula-cli-linux-arm64",
+  "aula-cli-darwin-arm64",
+  "aula-method",
+];
 const NPM = "https://registry.npmjs.org";
 const RELEASES = "https://api.github.com/repos/lucasavila00/aula/releases";
-const IMAGE = "lucasavila00/aula-cloud";
+const IMAGES = ["lucasavila00/aula-cloud-bff", "lucasavila00/aula-cloud-git-build"];
 
 /** The error of an answer that these rules do not know. */
 function unexpected(url: string, answer: Answer): Error {
@@ -34,7 +40,7 @@ async function find<T>(get: Get, url: string): Promise<T | null | undefined> {
   return found;
 }
 
-/** The npm package `@beff/<name>`. The three packages are on npm, so "not found" is an error too. */
+/** The npm package `@beff/<name>`. Each package is on npm, so "not found" is an error too. */
 async function npmPackage(get: Get, name: string): Promise<NpmPackage> {
   const url = `${NPM}/@beff%2f${name}`;
   const answer = await get(url);
@@ -55,9 +61,9 @@ async function releaseTags(get: Get): Promise<string[]> {
   }
 }
 
-/** Whether ghcr.io has the image of `version`. Before the first image there is no package. */
-async function hasImage(get: Get, version: string): Promise<boolean> {
-  const url = `https://ghcr.io/v2/${IMAGE}/manifests/${version}`;
+/** Whether ghcr.io has `version` of `image`. Before the first image there is no package. */
+async function hasImage(get: Get, image: string, version: string): Promise<boolean> {
+  const url = `https://ghcr.io/v2/${image}/manifests/${version}`;
   const answer = await get(url);
   if (answer.status === 200) return true;
   if (answer.status === 404 && /"(?:NAME|MANIFEST)_UNKNOWN"/.test(answer.body)) return false;
@@ -90,7 +96,8 @@ export async function releaseProblems(get: Get, version: string): Promise<string
     const newer = versions.find((published) => !isNewer(version, published));
     return newer == null ? [] : [`${place} has ${newer}, and ${version} is not newer`];
   });
-  if (await hasImage(get, version)) problems.push(`ghcr.io: ${IMAGE} has ${version} already`);
+  for (const image of IMAGES)
+    if (await hasImage(get, image, version)) problems.push(`ghcr.io: ${image} has ${version} already`);
   return problems;
 }
 
@@ -127,16 +134,8 @@ export async function releaseDifferences(get: Get, version: string, commit: stri
   if (latest?.tag_name !== tag) {
     differences.push(`GitHub: the latest release is ${latest?.tag_name ?? "missing"}, not ${tag}`);
   }
-  const release = await find<Release>(get, `${RELEASES}/tags/${tag}`);
-  if (release == null) {
-    differences.push(`GitHub has no public release ${tag}`);
-  } else {
-    const files = release.assets.map((asset) => asset.name);
-    for (const file of [...SYSTEMS.map((system) => `aula-${version}-${system}.tar.gz`), "SHA256SUMS"]) {
-      if (!files.includes(file)) differences.push(`GitHub: the release ${tag} does not have ${file}`);
-    }
-  }
 
-  if (!(await hasImage(get, version))) differences.push(`ghcr.io: ${IMAGE} does not have ${version}`);
+  for (const image of IMAGES)
+    if (!(await hasImage(get, image, version))) differences.push(`ghcr.io: ${image} does not have ${version}`);
   return differences;
 }

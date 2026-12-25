@@ -242,7 +242,7 @@ pub enum SiteHost {
     /// compares it with the server.
     #[serde(rename = "static-host")]
     Static,
-    /// A host that follows the contract of aula-cloud (`aula build --json-metadata`), with the URL
+    /// A host that follows the contract of aula-cloud (`aula build --for-server`), with the URL
     /// of its host data from the site root (`aula-host.json`).
     Cloud(String),
 }
@@ -289,11 +289,11 @@ pub struct SiteFiles {
     pub files: Vec<SiteFile>,
     /// The path and the text of each file of the code of the repository (`SiteContent::Code`).
     pub code: Vec<(String, String)>,
-    /// What the site is: `aula build --json-metadata` writes it in its metadata file.
+    /// What the site is: `aula build --for-server` writes it in its metadata file.
     pub built: SiteBuilt,
 }
 
-/// A video of a site, as the metadata file of `aula build --json-metadata` gives it: its id, title, first
+/// A video of a site, as the metadata file of `aula build --for-server` gives it: its id, title, first
 /// paragraph, chapter count, and the path of the data of its page.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct BuiltVideo {
@@ -310,7 +310,7 @@ pub struct BuiltVideo {
     pub page: Option<String>,
 }
 
-/// A series of a site, as the metadata file of `aula build --json-metadata` gives it.
+/// A series of a site, as the metadata file of `aula build --for-server` gives it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct BuiltSeries {
     /// Its id.
@@ -566,7 +566,7 @@ pub enum PageHost {
         #[ts(optional = nullable)]
         prebuilt: Option<PrebuiltSite>,
     },
-    /// A host that follows the contract of aula-cloud (`aula build --json-metadata`).
+    /// A host that follows the contract of aula-cloud (`aula build --for-server`).
     Cloud {
         /// The URL of its host data from the site root (`aula-host.json`), which the player reads when
         /// the page opens.
@@ -1790,7 +1790,6 @@ mod tests {
                 "aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav\n",
                 "aula-cdn/aula-models/spacy/pt_core_news_sm-3.8.0/LICENSE-<hash> | application/octet-stream | hosted <origin>/aula-cdn/aula-models/spacy/pt_core_news_sm-3.8.0/LICENSE-<hash>\n",
                 "aula-cdn/aula-models/phonon/6PWnV0Nq4wu7RVBT-<hash>.safetensors | application/octet-stream | hosted <origin>/aula-cdn/aula-models/phonon/6PWnV0Nq4wu7RVBT-<hash>.safetensors\n",
-                "aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw | application/octet-stream | hosted <origin>/aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\n",
                 "aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav\n",
                 "aula-cdn/aula-models/phonon/tokenizer-<hash>.json | application/json | hosted <origin>/aula-cdn/aula-models/phonon/tokenizer-<hash>.json\n",
                 "aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav\n",
@@ -1799,6 +1798,7 @@ mod tests {
                 "aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav\n",
                 "aula-cdn/aula-models/g2p/g2p_en-<hash>.safetensors | application/octet-stream | hosted <origin>/aula-cdn/aula-models/g2p/g2p_en-<hash>.safetensors\n",
                 "aula-cdn/aula-models/g2p/NOTICE-<hash> | application/octet-stream | hosted <origin>/aula-cdn/aula-models/g2p/NOTICE-<hash>\n",
+                "aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw | application/octet-stream | hosted <origin>/aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\n",
                 "site-<hash>.json | application/json | text\n",
                 "index.html | text/html; charset=utf-8 | text\n",
                 "start-here/index.html | text/html; charset=utf-8 | text\n",
@@ -1814,7 +1814,7 @@ mod tests {
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-<hash>.json\",",
-                "\"language\":\"en\",\"live\":{\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice-george/\",\"name\":\"aula-voice-<hash>.avw\",\"bytes\":23382592,\"sha256\":\"<sha256>\"},\"voices\":[\"aula/george\",\"phonon/maeve\"]},\"host\":{\"kind\":\"static\",\"version\":\"<sha256>\"}}</script>\n",
+                "\"language\":\"en\",\"live\":{\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice-george/\",\"name\":\"aula-voice-<hash>.avw\",\"bytes\":25951920,\"sha256\":\"<sha256>\"},\"voices\":[\"aula/george\",\"phonon/maeve\"]},\"host\":{\"kind\":\"static\",\"version\":\"<sha256>\"}}</script>\n",
                 "    <script data-aula-host=\"static\">check()</script>\n",
                 "    <script data-aula-voice>speak()</script>\n",
                 "    <style data-aula-screen=\"card\">.card{}</style>\n    \n",

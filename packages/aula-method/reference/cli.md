@@ -35,7 +35,6 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 ## install
 
 - Run it as `npx -y @beff/aula-cli@latest install`. It installs and updates. It saves the exact version of the three aula packages.
-- It needs the aula program of the version on `PATH`. Refer to [Set up a repository](../METHOD.md#set-up-a-repository).
 - The skills are links to `node_modules/@beff/aula-method/skills/`, never copies. It replaces a link that is there. It does not touch a file or a folder at that path: that step fails.
 - A failed step does not stop the other steps. Each failed step is an `install-failed` error with the path, the reason and what to do next. The exit code is then 1.
 - `--dry-run` prints each step that it would do, and changes nothing. It gives the same errors and the same exit code.
@@ -127,11 +126,11 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 - The output folder must be outside the repository.
 - To show the site to a person on this computer, serve the folder with a static file server ([Watch](../METHOD.md#watch)).
 - With `--copy-cdn`, the site holds the aula voice, the music stems that the videos use, and the voices in `bundle.voices` of `aula.json` (a list of ids, or `"all"`), each at `aula-cdn/<key>`. A voice that a theme names must be in `bundle.voices`. With `--prebuilt`, the site holds none of these files.
-- With `--prebuilt`, the site has the scene of each chapter and its final sound, the voice and the music. The page only plays them: it loads no engine and does not run the code of the video. The command speaks each sentence in each voice of [`theme.narration.prebuiltVoices`](./narration.md#voices), draws and mixes the chapters, and writes them in `aula-mix/`. It keeps the speech in the asset cache, as `export` does: the next build speaks only the new sentences. The page has no settings of the pauses and of the music. The web host must answer range requests (`206`): most do. The site is larger by about 2.9 MB for each minute of speech and each voice. This computer must be able to speak each voice: another voice is the error `voice-not-live`. The option cannot be together with `--json-metadata`, where the host makes the speech.
+- With `--prebuilt`, the site has the scene of each chapter and its final sound, the voice and the music. The page only plays them: it loads no engine and does not run the code of the video. The command speaks each sentence in each voice of [`theme.narration.prebuiltVoices`](./narration.md#voices), draws and mixes the chapters, and writes them in `aula-mix/`. It keeps the speech in the asset cache, as `export` does: the next build speaks only the new sentences. The page has no settings of the pauses and of the music. The web host must answer range requests (`206`): most do. The site is larger by about 2.9 MB for each minute of speech and each voice. This computer must be able to speak each voice: another voice is the error `voice-not-live`. The option cannot be together with `--for-server`, where the host makes the speech.
 - It writes one bundle folder for each video: its manifest, its code and its media files. A site of `--prebuilt` has no code of a video, and only the media files of the `embed` items.
 - Refer to [A site](./site.md#a-site) for the pages and the files.
 
-With `--json-metadata <file>`, the command also writes a metadata file. The file lists the text of each sentence and each video's initial narrator and prebuilt voices. With `--thumbnails <folder>`, it writes a PNG for each video. The host makes the speech and the final sound.
+With `--for-server <file>`, the command makes the site for a server: the site has no HTML pages, and the command writes a metadata file. The file lists the text of each sentence and each video's initial narrator and prebuilt voices. If the check finds an error, the file has the error and the exit code is 0. With `--thumbnails <folder>`, it writes a PNG for each video. The host makes the speech and the final sound.
 
 ## narrate
 

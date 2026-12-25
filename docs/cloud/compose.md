@@ -1,13 +1,13 @@
 # Test aula-cloud on one computer
 
-This page is for the person who wants to try aula-cloud with Claude Code before a real install. [`compose.yaml`](../../compose.yaml) starts the server, a Postgres, an S3 server, a sign-in and a speech server. A script then adds two sample videos.
+This page is for the person who wants to try aula-cloud with Claude Code before a real install. [`compose.yaml`](../../compose.yaml) starts the two servers of aula-cloud, a Postgres, an S3 server, a sign-in and a speech server. A script then adds two sample videos.
 
 It is only for tests: the passwords and the secret are public, and only your computer can open the app. For a real install, refer to [Install aula-cloud with Docker](install.md).
 
 ## What you need
 
 - Linux x64 with Docker Compose. The CPU must have AVX2.
-- The ports 8787, 8080, 5432 and 7070, free.
+- The ports 8787, 8082, 5432 and 7070, free.
 - Git and Node 26.
 - A clone of this repository.
 - [Claude Code](https://code.claude.com/docs), to make your own video.
@@ -81,8 +81,8 @@ The agent pushes a new draft. Its page shows what changed.
 
 | What you see | What to do |
 | --- | --- |
-| `port is already allocated` | Stop the program that uses the port 8787, 8080, 5432 or 7070. |
-| The app does not start | Read `docker compose logs phonon-native-en`: the app waits for the speech server. |
+| `port is already allocated` | Stop the program that uses the port 8787, 8082, 5432 or 7070. |
+| The app does not start | Read `docker compose logs phonon-native-en`: the two servers wait for the speech server. |
 | A build fails | Give the error to the agent. |
 
 ## Remove it

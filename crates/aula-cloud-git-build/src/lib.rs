@@ -129,10 +129,8 @@ impl GitBuild {
         let programs = settings.builds.join("programs");
         fs::create_dir_all(&programs)?;
         let install = Install {
-            // The release of a program redirects.
             http: aula_cloud_build::client().build()?,
             registry: settings.sources.npm.clone(),
-            releases: settings.sources.releases.clone(),
             programs,
             app: settings.app.root.clone(),
             language: settings.language.clone(),

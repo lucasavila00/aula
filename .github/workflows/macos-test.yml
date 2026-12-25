@@ -1,7 +1,7 @@
 name: Test on macOS
 
-# Each day on main, and by hand (`gh workflow run macos-test.yml`): a Mac unpacks the aula program for macOS and
-# exports a video with it. ci.yml and publish.yml do not wait for this test: GitHub has few Macs, and sometimes
+# Each day on main, and by hand (`gh workflow run macos-test.yml`): a Mac installs the npm package of the aula program for
+# macOS and exports a video with it. ci.yml and publish.yml do not wait for this test: GitHub has few Macs, and sometimes
 # a job gets none. This workflow then fails: run it again by hand.
 on:
   schedule:
@@ -30,7 +30,7 @@ jobs:
       - uses: ./.github/actions/program
       - run: |
           codesign --verify --strict --verbose target/aula
-          [ "$(target/aula --commit)" = "$(git rev-parse HEAD)" ]
+          bash packages/dev-scripts/program-install-check.sh "$RUNNER_TEMP/program/aula-cli-darwin-arm64.tgz"
       - uses: ./.github/actions/asset-cache
         with:
           files: program

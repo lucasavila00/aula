@@ -20,22 +20,25 @@ function shapeOf(name: string, vocab: number, voices: number): number[] {
   const C = 192;
   const F = 128;
   const rules: [RegExp, number[]][] = [
-    [/prosody_flow\.states\.weight$/, [C, F]],
-    [/prosody_flow\.curves\.weight$/, [3, F]],
-    [/prosody_flow\.time1\.weight$/, [64, F]],
-    [/prosody_flow\.time2\.weight$/, [F, 4 * F]],
-    [/prosody_flow\.time2\.bias$/, [4 * F]],
-    [/prosody_flow\..*qkv\.weight$/, [F, 3 * F]],
-    [/prosody_flow\..*qkv\.bias$/, [3 * F]],
-    [/prosody_flow\..*attention\.out\.weight$/, [F, F]],
-    [/prosody_flow\..*depthwise\.weight$/, [7, F]],
-    [/prosody_flow\..*expand\.weight$/, [F, 384]],
-    [/prosody_flow\..*expand\.bias$/, [384]],
-    [/prosody_flow\..*project\.weight$/, [384, F]],
-    [/prosody_flow\..*\.time$/, [F, 4]],
-    [/prosody_flow\.out\.weight$/, [F, 3]],
-    [/prosody_flow\.(out\.bias|mean|scale)$/, [3]],
-    [/prosody_flow\./, [F]],
+    [/duration_flow\.curves\.weight$/, [1, F]],
+    [/duration_flow\.out\.weight$/, [F, 1]],
+    [/duration_flow\.(out\.bias|mean|scale)$/, [1]],
+    [/_flow\.states\.weight$/, [C, F]],
+    [/_flow\.curves\.weight$/, [3, F]],
+    [/_flow\.time1\.weight$/, [64, F]],
+    [/_flow\.time2\.weight$/, [F, 4 * F]],
+    [/_flow\.time2\.bias$/, [4 * F]],
+    [/_flow\..*qkv\.weight$/, [F, 3 * F]],
+    [/_flow\..*qkv\.bias$/, [3 * F]],
+    [/_flow\..*attention\.out\.weight$/, [F, F]],
+    [/_flow\..*depthwise\.weight$/, [7, F]],
+    [/_flow\..*expand\.weight$/, [F, 384]],
+    [/_flow\..*expand\.bias$/, [384]],
+    [/_flow\..*project\.weight$/, [384, F]],
+    [/_flow\..*\.time$/, [F, 4]],
+    [/_flow\.out\.weight$/, [F, 3]],
+    [/_flow\.(out\.bias|mean|scale)$/, [3]],
+    [/_flow\./, [F]],
     [/^model\.tokens\.weight$/, [vocab, C]],
     [/voices\.weight$/, [voices, C]],
     [/qkv\.weight$/, [C, 3 * C]],
@@ -137,7 +140,7 @@ export function randomWeights(options: WeightOptions): ArrayBuffer {
   const voices = options.voices ?? 2;
   const next = random(options.seed ?? 2);
   const student_config = options.studentConfig ?? STUDENT_CONFIG;
-  const tensors = tensorNames(8, student_config["prosody"]).map(
+  const tensors = tensorNames(8, student_config).map(
     (name) => [name, shapeOf(name, vocab, voices)] as [string, number[]],
   );
   const config = options.config ?? { vocab, voices, channels: 192, head_blocks: 8 };
@@ -161,7 +164,9 @@ export function randomWeights(options: WeightOptions): ArrayBuffer {
     const data = new Float32Array(file, at, sizes[i]);
     const isNorm = /norm[12]?\.weight$|norm(_in|_out)\.weight$/.test(name);
     for (let j = 0; j < sizes[i]; j++) data[j] = name.endsWith("_tokens") ? j % 2 : isNorm ? 1 : 0.2 * next();
-    if (name === "model.duration.out.bias" && options.durationBias != null) data.fill(options.durationBias);
+    if (/duration\.out\.bias$|duration_flow\.mean$/.test(name) && options.durationBias != null)
+      data.fill(options.durationBias);
+    if (name === "model.duration_flow.scale") data.fill(8);
     if (options.poke && name === options.poke.name) data[options.poke.index] = options.poke.value;
     at += Math.ceil(sizes[i] / 4) * 16;
   });

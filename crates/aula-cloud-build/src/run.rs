@@ -59,7 +59,7 @@ pub async fn build(
     });
     ready.await?;
     let thumbnails = temp.join("thumbnails");
-    let args = ["build", SITE, "--json-metadata", METADATA, "--thumbnails"].map(OsStr::new);
+    let args = ["build", SITE, "--for-server", METADATA, "--thumbnails"].map(OsStr::new);
     let args = args.into_iter().chain([thumbnails.as_os_str()]);
     let name = Step::AulaBuild.name();
     let origin = &install.app;

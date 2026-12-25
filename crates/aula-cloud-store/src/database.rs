@@ -45,7 +45,9 @@ async fn make(options: &PgConnectOptions) -> Result<(), Error> {
         match sqlx::raw_sql(made).execute(&mut postgres).await {
             Err(Error::Database(error))
                 if matches!(error.code().as_deref(), Some("42P04" | "23505")) => {}
-            done => drop(done?),
+            done => {
+                done?;
+            }
         }
         return postgres.close().await;
     }

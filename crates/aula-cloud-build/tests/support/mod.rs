@@ -1,5 +1,4 @@
-//! A server with a small repository, npm's registry, the releases of aula, the CDN files and a speech
-//! service.
+//! A server with a small repository, npm's registry, the CDN files and a speech service.
 
 use std::collections::BTreeMap;
 use std::env;
@@ -176,14 +175,13 @@ impl Server {
         let install = Install {
             http: aula_cloud_build::client().build().unwrap(),
             registry: url("/registry/"),
-            releases: url("/releases/"),
             programs,
             app: url("/"),
             language: "en".to_owned(),
             limits: Limits { memory: 2 << 30, time: Duration::from_secs(60) },
         };
         let mut server = Self { temp, install, shared, files: repository(Some(&app)) };
-        let program = json!({ "version": version(), "aulaProgram": { "commit": "" } });
+        let program = json!({ "version": version() });
         server.package("@beff/aula-cli", &program);
         server
     }
@@ -194,16 +192,23 @@ impl Server {
         std::os::unix::fs::symlink(aula(), kept).unwrap();
     }
 
-    /// Puts the program of `version` in a release. `wrong` changes it after its SHA-256.
-    pub fn release(&self, version: &str, program: &[u8], wrong: bool) {
-        use sha2::{Digest as _, Sha256};
-        let name = format!("aula-{version}-linux-x64.tar.gz");
-        let archive = tarball(&[(&format!("aula-{version}"), program)]);
-        let sums =
-            format!("{:x}  {name}\n", Sha256::digest(if wrong { b"other" } else { &*archive }));
+    /// Gives the program of `version` to the registry, in its package. `wrong` changes the archive after its
+    /// integrity.
+    pub fn publish_program(&self, version: &str, program: &[u8], wrong: bool) {
+        let name = "@beff/aula-cli-linux-x64";
+        let path = format!("{name}/-/aula-cli-linux-x64-{version}.tgz");
+        let mut archive = tarball(&[("package/aula", program)]);
+        let dist = json!({
+            "tarball": format!("https://registry.npmjs.org/{path}"),
+            "integrity": Integrity::from(&archive).to_string(),
+        });
+        if wrong {
+            archive.push(0);
+        }
+        let about = json!({ "name": name, "version": version, "dist": dist }).to_string();
         let mut files = self.shared.files.lock().unwrap();
-        files.insert(format!("/releases/v{version}/{name}"), archive);
-        files.insert(format!("/releases/v{version}/SHA256SUMS"), sums.into_bytes());
+        files.insert(format!("/registry/{name}/{version}"), about.into_bytes());
+        files.insert(format!("/registry/{path}"), archive);
     }
 
     /// Makes `name` the one package of the repository, with `package` as its package.json.

@@ -2,7 +2,7 @@
 
 ## Decision
 
-A long list of aula-cloud has one type, `Page<T>` of `aula-cloud-contract`. One Rust function makes it: `page` of `crates/aula-cloud-server/src/paging.rs`. The MCP server and the web app give the same `Page`.
+A long list of aula-cloud has one type, `Page<T>` of `aula-cloud-contract`. One Rust function makes it: `page` of `crates/aula-cloud-bff/src/paging.rs`. The MCP server and the web app give the same `Page`.
 
 | Question | Answer |
 | --- | --- |

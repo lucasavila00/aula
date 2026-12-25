@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# `bash packages/dev-scripts/pack-check.sh <folder>`: builds and packs the three npm packages
+# `bash packages/dev-scripts/pack-check.sh <folder> <aula-cli-<system>.tgz>`: builds and packs the three npm packages
 # into <folder> (aula.tgz, aula-cli.tgz, aula-method.tgz), then checks the tarballs as a user gets them. CI runs it on each pull request (the job `pack` of ci.yml), and publish.yml runs it
 # before `npm publish`, so a defect in a package shows on its pull request.
 # The checks:
 # - no manifest has development dependencies or scripts, or names a private package;
 # - no tarball has tests or TypeScript sources (only declarations), each tarball has its
 #   CHANGELOG.md, and no file breaks the rule of pack-sizes-check.ts;
-# - the `aula` command of @beff/aula-cli runs the program of this commit;
+# - @beff/aula-cli has the package of the program for each system as an optional dependency, at its own version, and
+#   its `aula` command runs the program of this commit;
 # - @beff/aula has only its types and its texts, and @beff/aula-method has no JavaScript: the code is in
 #   the program;
 # - the license files and fields: the player of @beff/aula-cli has the texts of
@@ -18,26 +19,21 @@
 #   and `aula check` works, also under version skew;
 # - types-pack-check.ts: the types of the tarball are those of the source, and their comments have no issue
 #   number and name no private package.
-# PATH must have the program of this commit as `aula-<version>`: the `aula` command of the package runs it.
+# <aula-cli-<system>.tgz> is the package of the program of this commit for this system (pack-program.sh).
 # `aula timeline` narrates with aula-voice: the CLI downloads the model on first use.
 # `grep -q` stops reading early and fails a pipe under pipefail, so the checks send grep to
 # /dev/null.
 set -euo pipefail
 
-if [ $# -ne 1 ]; then
-  echo "usage: pack-check.sh <folder>" >&2
+if [ $# -ne 2 ]; then
+  echo "usage: pack-check.sh <folder> <aula-cli-<system>.tgz>" >&2
   exit 2
 fi
 mkdir -p "$1"
 out=$(cd "$1" && pwd)
+program=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
-
-program="aula-$(node -p 'require("./packages/aula-cli/package.json").version')"
-if [ "$("$program" --commit)" != "$(git rev-parse HEAD)" ]; then
-  echo "pack-check.sh: PATH has no $program of this commit: run \`pnpm build:aula\` and link target/aula to it" >&2
-  exit 1
-fi
 
 pnpm --filter @beff/aula build
 pnpm --filter @beff/aula-cli build
@@ -64,6 +60,12 @@ for package in $packages; do
   tar -tzf "$out/$package.tgz" | grep -x 'package/CHANGELOG.md' > /dev/null
   if tar -tzf "$out/$package.tgz" | grep -P '\.test\.|(?<!\.d)\.ts$'; then exit 1; fi
 done
+tar -xOzf "$out/aula-cli.tgz" package/package.json | node -e '
+  const { version, optionalDependencies } = JSON.parse(require("fs").readFileSync(0, "utf8"));
+  const systems = ["linux-x64", "linux-arm64", "darwin-arm64"];
+  const wanted = Object.fromEntries(systems.map((system) => [`@beff/aula-cli-${system}`, version]));
+  require("assert").deepStrictEqual(optionalDependencies, wanted);
+'
 # No model, voice or music file: the CLI and the page load the hosted files from their hosts,
 # or from the asset cache (pack-sizes.ts).
 node packages/dev-scripts/pack-sizes-check.ts "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz"
@@ -98,9 +100,10 @@ cp -r examples/package.json examples/example-kit "$install/kit/"
   echo '{ "private": true, "type": "module" }' > package.json
   echo '{ "entry": "./index.ts", "theme": "./theme.ts", "language": "en" }' > fixtures/first-video/aula.json
   printf 'import { method } from "@beff/aula-method";\nexport default method;\n' > fixtures/first-video/theme.ts
-  npm install "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz"
+  npm install "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz" "$program"
   ln -s ../kit node_modules/example-kit
   cd fixtures/first-video
+  [ "$(npx aula --commit)" = "$(git -C "$root" rev-parse HEAD)" ]
   npx aula check
   npx aula timeline
   # aula-cloud serves the player of @beff/aula-cli to the pages that the program builds. A site of a plain `aula build`
@@ -132,12 +135,12 @@ clean=$(mktemp -d)
 (
   cd "$clean"
   npm init --yes > /dev/null
-  npm install "$out/aula.tgz" "$out/aula-cli.tgz"
+  npm install "$out/aula.tgz" "$out/aula-cli.tgz" "$program"
   npx aula --help
 )
 rm -rf "$clean"
 
-AULA_TGZ="$out/aula.tgz" CLI_TGZ="$out/aula-cli.tgz" METHOD_TGZ="$out/aula-method.tgz" \
+AULA_TGZ="$out/aula.tgz" CLI_TGZ="$out/aula-cli.tgz" METHOD_TGZ="$out/aula-method.tgz" PROGRAM_TGZ="$program" \
   node packages/dev-scripts/consumer-pack-check.ts
 AULA_TGZ="$out/aula.tgz" METHOD_TGZ="$out/aula-method.tgz" node packages/dev-scripts/types-pack-check.ts
 echo "pack check ok"

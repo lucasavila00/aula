@@ -140,7 +140,7 @@ test(
     `);
     expect(said(await typed.run(["build", typed.out]))).toBe(checked);
     const metadata = path.join(typed.out, "aula-build.json");
-    const { files, stderr } = await typed.run(["build", path.join(typed.out, "site"), "--json-metadata", metadata]);
+    const { files, stderr } = await typed.run(["build", path.join(typed.out, "site"), "--for-server", metadata]);
     // The output has the errors also when the metadata file has them.
     expect(checked).toContain(stderr);
     expect(stderr).toContain("error[TS2322]: Type 'string' is not assignable to type 'number'.");

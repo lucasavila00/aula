@@ -10,11 +10,11 @@ use aula_diagnostic::plural;
 use flate2::read::MultiGzDecoder;
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use serde::Deserialize;
-use ssri::{Integrity, IntegrityChecker};
+use ssri::Integrity;
 use tar::{Archive, EntryType};
 use url::Url;
 
-use crate::program::download;
+use crate::registry;
 use crate::source::json;
 use crate::steps::within;
 use crate::{Failure, Install, REGISTRY, Say, Step, Work};
@@ -144,7 +144,8 @@ fn tarball(registry: &Url, folder: String, package: Package) -> Result<Option<Ta
             "{folder} is a folder of the repository: aula-cloud installs only packages of {REGISTRY}"
         ));
     }
-    // An optional package for one system has native code, which the program cannot run.
+    // An optional package for one system has native code, which the program cannot run. The program of aula is
+    // such a package too: the server gets its own (program.rs).
     let native = package.optional && (package.os.is_some() || package.cpu.is_some());
     if package.in_bundle || native {
         return Ok(None);
@@ -155,9 +156,9 @@ fn tarball(registry: &Url, folder: String, package: Package) -> Result<Option<Ta
             "{folder} is from {resolved:?}: aula-cloud installs only packages of {REGISTRY}"
         ));
     };
-    let integrity = package.integrity.filter(|integrity| !integrity.hashes.is_empty());
-    let integrity =
-        integrity.ok_or_else(|| format!("{folder} has no integrity in package-lock.json"))?;
+    let integrity = package
+        .integrity
+        .ok_or_else(|| format!("{folder} has no integrity in package-lock.json"))?;
     // Not `Url::join`: the path can be a whole URL.
     let url = Url::parse(&format!("{registry}{path}"))
         .map_err(|error| format!("{folder} is from {resolved:?}: {error}"))?;
@@ -179,11 +180,7 @@ async fn one(
     repository: &Path,
 ) -> Result<String, Failure> {
     let Tarball { folder, url, integrity } = tarball;
-    let mut checker = IntegrityChecker::new(integrity);
-    download(&install.http, &url, &archive, |bytes| checker.input(bytes)).await?;
-    if checker.result().is_err() {
-        return Err(Failure::failed(format!("{url} does not have the integrity of {folder}")));
-    }
+    registry::tarball(install, &url, integrity, &folder, &archive).await?;
     let to = repository.join(&folder);
     let unpacked = work.blocking(move || {
         let unpacked = unpack(&archive, &to).and_then(|()| fs::remove_file(&archive));

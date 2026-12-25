@@ -1,0 +1,5 @@
+---
+"@beff/aula-cli": patch
+---
+
+The voice `aula/george` has a new model (aula-voice v0.0.9-george). Two small networks now make his pitch and his rhythm: each starts from noise and gives one way to say the text, where the old model gave the average of the ways. The noise is a function of the text, so the same text always gives the same audio. The word times change, and he speaks about 3% slower. His settings have an equalizer that is flat, so it does not change the sound. aula needs 1.8 times as long to make his speech. aula downloads the new weight file (26.0 MB) one time, and makes the stored speech of this voice again.

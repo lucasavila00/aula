@@ -13,7 +13,7 @@ import { expect } from "@playwright/test";
 import {
   allowClient,
   APP,
-  installImage,
+  installImages,
   ISSUER,
   listening,
   LOW_LIMITS,
@@ -22,7 +22,7 @@ import {
   test,
 } from "../cloud-setup.ts";
 
-// The official MCP tests (`@modelcontextprotocol/conformance`) against the Docker image of aula-cloud: its
+// The official MCP tests (`@modelcontextprotocol/conformance`) against the Docker images of aula-cloud: its
 // OAuth server (the command `authorization`) and its MCP server (the command `server`).
 
 const PROGRAM = fileURLToPath(import.meta.resolve("@modelcontextprotocol/conformance/dist/index.js"));
@@ -174,7 +174,7 @@ function withToken(token: string) {
 test("the official MCP tests pass against the OAuth server and the MCP server", async ({ context, cloud }) => {
   test.setTimeout(180_000);
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-conformance-"));
-  const installed = await installImage(temp.path, ISSUER, LIMITS, null);
+  const installed = await installImages(temp.path, ISSUER, LIMITS, null);
   await cloud.issuer;
   await using _stopped = await installed.start();
 

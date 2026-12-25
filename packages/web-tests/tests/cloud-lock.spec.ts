@@ -4,16 +4,17 @@ import { join } from "node:path";
 
 import { expect } from "@playwright/test";
 
-import { APP, installImage, LOW_LIMITS, test } from "../cloud-setup.ts";
+import { GIT_BUILD, installImages, LOW_LIMITS, test } from "../cloud-setup.ts";
 
-// The lock of the folder `data`, with the Docker image of aula-cloud (crates/aula-cloud-server).
+// The lock of the folder `data`, with the Docker images of aula-cloud. Only the git + build server
+// (crates/aula-cloud-git-build) uses the folder.
 
-const health = async () => (await fetch(`${APP}/health`)).status;
+const health = async () => (await fetch(`${GIT_BUILD}/health`)).status;
 
-test("a second server on the same data does not start, and a new one starts after a SIGKILL", async () => {
+test("a second git + build server on the same data does not start, and a new one starts after a SIGKILL", async () => {
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-lock-"));
   // Nobody signs in: no issuer.
-  const installed = await installImage(temp.path, "http://127.0.0.1:9", LOW_LIMITS, null);
+  const installed = await installImages(temp.path, "http://127.0.0.1:9", LOW_LIMITS, null);
   {
     await using _stopped = await installed.start();
     await expect(installed.start()).rejects.toThrow(

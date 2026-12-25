@@ -37,20 +37,18 @@ pub struct Limits {
     pub builds_at_once: NonZeroU32,
 }
 
-/// The servers of other people that a build downloads from. The tests have their own.
+/// The server of other people that a build downloads from. The tests have their own.
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Sources {
     /// npm's registry. It ends with `/`.
     pub npm: Url,
-    /// The releases of aula. It ends with `/`.
-    pub releases: Url,
 }
 
 impl Default for Sources {
     fn default() -> Self {
-        let url = |text| Url::parse(text).unwrap_or_else(|error| panic!("{text}: {error}"));
-        Self { npm: url(aula_cloud_build::REGISTRY), releases: url(aula_cloud_build::RELEASES) }
+        let npm = aula_cloud_build::REGISTRY;
+        Self { npm: Url::parse(npm).unwrap_or_else(|error| panic!("{npm}: {error}")) }
     }
 }
 
@@ -72,7 +70,7 @@ pub struct Settings {
     pub speech: Url,
     /// The limits of the builds.
     pub limits: Limits,
-    /// The servers of other people.
+    /// The server of other people.
     pub sources: Sources,
 }
 

@@ -1,12 +1,13 @@
-//! The store of aula-cloud: the tables, the rows and the queries that more than one part of the server needs, and the
-//! S3 bucket.
+//! The store of aula-cloud: the tables, the rows and the queries that the two servers of aula-cloud need, and the S3
+//! bucket.
 //!
-//! It is a separate crate because the pages and the builds of aula-cloud do not call each other: they share only these
-//! rows and objects. A query that only one of the two uses is in the code of that one, which can make a row of this
+//! It is a separate crate because the two servers do not depend on each other: they share these rows and objects. A
+//! query that only one of the two uses is in the code of that one, which can make a row of this
 //! crate with the macros `builds`, `drafts` and `versions`.
 //!
 //! | Module | What it has |
 //! | --- | --- |
+//! | `settings` | The settings that the two servers have, and how each one reads its file |
 //! | `database` | Opens Postgres, and makes the tables |
 //! | `bucket` | The files that the viewers load |
 //! | `projects`, `people`, `records` | The rows of the projects, the builds, the drafts and the versions |
@@ -29,14 +30,16 @@
 //! cd crates/aula-cloud-store
 //! cargo sqlx database reset -y
 //! cargo sqlx prepare
-//! cd ../aula-cloud-server
+//! cd ../aula-cloud-bff
+//! cargo sqlx prepare
+//! cd ../aula-cloud-git-build
 //! cargo sqlx prepare
 //! ```
 //!
 //! # Tests
 //!
 //! The tests use the Postgres and the S3 server of `compose.yaml`. Each test has a database and a bucket of its own:
-//! `tests/support/mod.rs` makes them, also for the tests of the server.
+//! `tests/support/mod.rs` makes them, also for the tests of the servers.
 
 // The macros of `records` name the types of this crate by its name: sqlx takes no `$crate` in a query.
 extern crate self as aula_cloud_store;
