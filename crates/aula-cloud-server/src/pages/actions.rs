@@ -8,7 +8,7 @@ use aula_cloud_contract::{
     CreateProject, ProjectErrors, ProjectPath, PublishDraft, RenameDraft, RenameProject,
     RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity,
     ShowClosedComments, ShowCommits, ShowPeople, ShowProjects, ShowWarnings, StartThread,
-    TextErrors, ThreadChange, VideoPath, VideoQuery, WriteComment, WriteMessage,
+    TextErrors, ThreadChange, VideoPath, VideoQuery, WriteComment, WriteMessage, is_page,
 };
 use aula_git_server::{CommitId, Error, Publish as Publishing};
 use aula_inertia::{Reply, Request, failure, page_again, page_at, page_here, redirect};
@@ -66,6 +66,8 @@ fn text_refused(back: String, text: String) -> Reply {
 fn page_of(app: &WebApp, back: &str) -> Result<String, Reply> {
     let root = &app.server.settings.app.root;
     let page = root.join(back).ok().filter(|page| page.origin() == root.origin());
+    // A path of no page can be `//other.test/`, which a browser reads as another site.
+    let page = page.filter(|page| is_page(page.path()));
     let page = page.ok_or_else(|| bad("back is a path of the web app"))?;
     let query = page.query().map(|query| format!("?{query}")).unwrap_or_default();
     Ok(format!("{}{query}", page.path()))
