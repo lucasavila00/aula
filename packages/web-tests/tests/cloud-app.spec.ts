@@ -676,6 +676,9 @@ test("no action on the page of a video loads the player again", async ({ page })
   await write("New comment", "Comment", "Save");
   await same(1);
   const comments = page.getByRole("region", { name: "Comments", exact: true });
+  await expect(comments.getByRole("heading", { name: `Chapter 2 · ${COMMENTED?.title ?? ""}` })).toBeVisible();
+  // Only code mode shows the id of a comment.
+  await expect(comments).not.toContainText("#");
   await comments
     .getByRole("button", { name: /^Go to / })
     .first()

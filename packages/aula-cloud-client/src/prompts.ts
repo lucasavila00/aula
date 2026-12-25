@@ -1,5 +1,5 @@
 // What a person can ask the agent about a playlist and about a video: the items of their "…" menus, and
-// the prompt of each. Then what they ask about a comment in a draft, and about a thread of a draft. The app does none of this itself: the agent works in a clone of the project.
+// the prompt of each. Then what they ask about a comment, and about a thread of a draft. The app does none of this itself: the agent works in a clone of the project.
 
 import type { BranchProps, Comment, Thread } from "./generated/contract.ts";
 
@@ -106,20 +106,28 @@ export const VIDEO_PROMPTS: readonly Prompt[] = [
   },
 ];
 
-/** The prompt about a comment whose sentence the draft `branch` removes. */
+/** The prompt about an open comment: in the draft `branch`, or in a new draft when the page is not of a draft. */
 export const commentPrompt = (
-  { address, branch }: Pick<BranchProps, "address" | "branch">,
-  { id, text, sentence }: Comment,
-): PromptText => ({
-  title: "Ask your agent about this comment",
-  description: "Your agent looks if the draft does what the comment asks. Copy this and give it to your agent.",
-  text: [
-    `In the aula-cloud project with the address ${address}, look at the comment ${id} and the draft ${branch}.`,
-    `The comment is ${quoted(text)}, on the sentence ${quoted(sentence)}, which the draft removes.`,
-    "Look if the draft does what the comment asks. If it does not, correct the draft and push it.",
-    "Then add the comment to the list of the draft with the tool fixes. Keep the comments that the list already has.",
-  ].join(" "),
-});
+  { address, branch }: { readonly address: string; readonly branch?: string | null | undefined },
+  { id, video, text, sentence }: Comment,
+  /** Whether the video still has the sentence of the comment. */
+  said: "in the video" | "gone",
+): PromptText => {
+  const where = `on the sentence ${quoted(sentence)}${said === "gone" ? ", which the video does not have any more" : ""}`;
+  const about = `The comment is ${quoted(text)}, ${where}.`;
+  const project = `In the aula-cloud project with the address ${address}`;
+  const list = "with the tool fixes. Keep the comments that the list already has.";
+  return branch == null
+    ? {
+        title: "Ask your agent about this comment",
+        text: `${project}, do what the comment ${id} on the video ${video} asks. ${about} Make the change in a draft. Then add the comment to the list of the draft ${list} Show me the draft.`,
+      }
+    : {
+        title: "Ask your agent about this comment",
+        description: "Your agent looks if the draft does what the comment asks. Copy this and give it to your agent.",
+        text: `${project}, look at the comment ${id} and the draft ${branch}. ${about} Look if the draft does what the comment asks. If it does not, correct the draft and push it. Then add the comment to the list of the draft ${list}`,
+      };
+};
 
 /** The prompt about an open thread of a draft. */
 export const threadPrompt = (
