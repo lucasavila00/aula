@@ -68,7 +68,7 @@ impl Install {
         fs::create_dir(folder.path().join("work")).unwrap();
         let app = origin("http://app.test");
         let web_app = WebApp {
-            folder: folder.path().join("app"),
+            folder: folder.path().to_owned(),
             version: "1.10.0".to_owned(),
             commit: "f".repeat(40),
             document: "<html><!--head--><!--page--></html>".to_owned(),
@@ -466,7 +466,10 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(component, "Branch");
     let base = json!({ "kind": "version", "number": 1, "commit": main });
     assert_eq!((&props["base"], &props["author"]), (&base, &json!(ANA)));
-    assert_eq!(props["commits"], json!([{ "commit": second, "subject": "second" }]));
+    assert_eq!(
+        json!([props["commits"], props["commitCount"], props["builds"]]),
+        json!([[], 1, []])
+    );
     assert_eq!(props["videos"][0]["main"], "http://app.test/r/finance/bonds/");
     // The title card is in the times.
     assert_eq!(props["current"]["videos"][0]["seconds"], 11.5);
@@ -675,6 +678,29 @@ async fn a_project_with_a_version_and_a_draft() {
     let props = install.page(&build(&second)).await.1;
     let newest = json!({ "commit": third, "n": 1, "state": "passed", "subject": "third" });
     assert_eq!(props["newest"], newest);
+    // The commits and the builds of a draft and of a version.
+    let shown = |props: &Value| {
+        let of = |rows: &str, field: &str| -> Vec<_> {
+            props[rows].as_array().unwrap().iter().map(|row| row[field].clone()).collect()
+        };
+        json!([of("commits", "hash"), of("builds", "commit"), of("builds", "n")])
+    };
+    // A retry of `second` that failed: it is newer than the build of `third`.
+    install
+        .sql(
+            r#"INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at, ended_at)
+               SELECT replace(id, '/1', '/2'), project, branch, "commit", 2, 'failed', 'ana', 'web',
+                      '2026-12-04T11:00:00.000Z', '2026-12-04T11:00:00.000Z'
+               FROM builds WHERE branch = 'ana/more-bonds' AND created_at < '2026-12-04T10:00:00.000Z'"#,
+        )
+        .await;
+    let props = install.page("/projects/finance/drafts/ana/more-bonds").await.1;
+    assert_eq!(shown(&props), json!([[third, second], [second, third, second], [2, 1, 1]]));
+    assert_eq!(props["commitCount"], 2);
+    let props = install.page("/projects/finance/drafts/ana/bonds").await.1;
+    assert_eq!(shown(&props), json!([[first], [], []]));
+    let props = install.page("/projects/finance/history/1").await.1;
+    assert_eq!(shown(&props), json!([[first], [main], [1]]));
 
     // An archived project is gone.
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;

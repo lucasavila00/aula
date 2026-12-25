@@ -118,7 +118,11 @@ fn page_of(items: Vec<ListedBuild>, page: Page<Build>) -> Page<ListedBuild> {
 }
 
 /// The row of a build of a project, with the subject of its commit.
-fn listed(project: &Project, versions: &[Version], build: &Build) -> Result<ListedBuild, Failure> {
+pub fn listed(
+    project: &Project,
+    versions: &[Version],
+    build: &Build,
+) -> Result<ListedBuild, Failure> {
     Ok(ListedBuild {
         build: View::row_of(&project.address, &project.name, build, versions),
         subject: subject_of(project, &build.commit)?,

@@ -662,6 +662,21 @@ const typicalCurrent = draftCurrent(DEMO_FEATURE, [
     ],
   },
 ]);
+const commitRow = (
+  hash: string,
+  message: string,
+  author: string,
+  time: string,
+  check: Check | null | undefined,
+): CommitRow => ({
+  hash,
+  subject: message,
+  body: "",
+  author,
+  time,
+  check,
+});
+
 /** Who pushed the head of a draft and when, its build that passed, and the commits that Publish
  * squashes. */
 const draftHead = (address: string, branch: string, commit: string) => ({
@@ -669,12 +684,24 @@ const draftHead = (address: string, branch: string, commit: string) => ({
   time: "2026-12-18T14:05:00Z",
   closed: null,
   version: null,
-  builds: [buildRow(address, branch, commit, 1, "passed", "2 min ago")],
+  builds: [
+    {
+      ...buildRow(address, branch, commit, 1, "passed", "2 min ago"),
+      subject: "Add the docs page and its screenshots",
+    },
+  ],
   retryable: true,
   commits: [
-    { commit: "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2", subject: "Retitle the first video" },
-    { commit, subject: "Add the docs page and its screenshots" },
+    commitRow(commit, "Add the docs page and its screenshots", OTHER_AUTHOR, "2026-12-18T14:05:00Z", passed),
+    commitRow(
+      "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2",
+      "Retitle the first video",
+      OTHER_AUTHOR,
+      "2026-12-17T09:30:00Z",
+      null,
+    ),
   ],
+  commitCount: 2,
 });
 /** The base of the drafts of demo-videos. */
 const VERSION_3: BranchProps["base"] = { kind: "version", number: 3, commit: DEMO_MAIN };
@@ -1014,21 +1041,6 @@ export const branchChangesWholeAndRemoved: BranchProps = {
 export const branchNoChange: BranchProps = { ...branchTypicalWriter, changes: noChanges };
 
 // The Commits page.
-const commitRow = (
-  hash: string,
-  message: string,
-  author: string,
-  time: string,
-  check: Check | null | undefined,
-): CommitRow => ({
-  hash,
-  subject: message,
-  body: "",
-  author,
-  time,
-  check,
-});
-
 const typicalCommits: CommitRow[] = [
   commitRow(DEMO_FEATURE, "Add the docs page and its screenshots", OTHER_AUTHOR, "2026-12-18T14:05:00Z", passed),
   commitRow(
@@ -1184,6 +1196,14 @@ export const versionTypicalWriter: VersionProps = {
   version: version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2),
   draftName: "Add the doubling example",
   check: passed,
+  commits: typicalCommits.slice(0, 2),
+  builds: [
+    {
+      ...buildRow("demo-videos", "main", DEMO_MAIN, 1, "passed", "2 min ago"),
+      version: 4,
+      subject: "Add the doubling example",
+    },
+  ],
   retryable: true,
   current: draftCurrent(DEMO_MAIN, [
     { id: "compound-interest", title: "Compound interest", chapters: ["The doubling example", "The formula"] },
@@ -1562,6 +1582,13 @@ const liquidityCommits = [
   ["5d0e6a4", "Solvency: fix the capital ratio label"],
   ["3f9c2ab", "aula 0.46.0"],
 ].map(([hash, subject]) => ({ commit: `${hash ?? ""}${"0".repeat(33)}`, subject: subject ?? "" }));
+const liquidityRows = liquidityCommits.map(({ commit, subject }) =>
+  commitRow(commit, subject, "ana@acme.com", "2026-12-21T14:02:00Z", commit === LIQUIDITY_HEAD ? passed : null),
+);
+const liquidityBuild = {
+  ...buildRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, 1, "passed", "2 min ago"),
+  subject: LIQUIDITY,
+};
 const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   info: INFO,
   ...page(inDrafts("finance"), { codeMode, user: "ana@acme.com" }),
@@ -1575,9 +1602,10 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   closed: null,
   version: null,
   check: passed,
-  builds: [buildRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, 1, "passed", "2 min ago")],
+  builds: [liquidityBuild],
   retryable: true,
-  commits: liquidityCommits,
+  commits: liquidityRows,
+  commitCount: liquidityRows.length,
   videos: [],
   current: liquidityVideos(LIQUIDITY_HEAD, count, "2026-12-21T14:04:00Z"),
   changes: scriptChanges,
@@ -1606,6 +1634,8 @@ export const designVersion: VersionProps = {
   },
   draftName: LIQUIDITY,
   check: passed,
+  commits: liquidityRows,
+  builds: [{ ...liquidityBuild, branch: "main", commit: DEMO_MAIN, version: 3 }],
   retryable: true,
   current: liquidityVideos(DEMO_MAIN, 3, "2026-12-21T15:02:00Z"),
   changes: scriptChanges,

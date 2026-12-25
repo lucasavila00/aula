@@ -34,6 +34,8 @@
     "warningCount": 0,
     "errors": []
   },
+  "commits": [],
+  "builds": [],
   "retryable": true,
   "version": {
     "number": 2,
@@ -54,7 +56,9 @@
     "aula": "0.43.0",
     "voices": [
       {
-        "videos": ["What is aula-cloud?"],
+        "videos": [
+          "What is aula-cloud?"
+        ],
         "narrator": "aula/george",
         "others": []
       }

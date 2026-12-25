@@ -112,6 +112,12 @@ export const Changes: Story = { args: branchChanges };
 export const FirstVersion: Story = { args: branchFirstVersion };
 export const ChangesCodeMode: Story = { args: branchChangesCodeMode };
 export const ChangesWholeAndRemoved: Story = { args: branchChangesWholeAndRemoved };
+/** Shows the tab Commits or Builds of code mode. */
+const showTab =
+  (name: RegExp): NonNullable<Story["play"]> =>
+  async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("tab", { name }));
+  };
 /** Shows the tab Comments. */
 const showComments: NonNullable<Story["play"]> = async ({ canvas, userEvent }) => {
   await userEvent.click(canvas.getByRole("tab", { name: /^Comments/ }));
@@ -172,5 +178,10 @@ export const RunningInCheck: Story = { args: draftInCheck, render: withBuilds };
 export const RunningInNarration: Story = { args: draftInNarration, render: withBuilds };
 export const Retried: Story = { args: draftRetried, render: withBuilds };
 export const NotBuilt: Story = { args: draftNotBuilt, render: withBuilds };
+export const RunningCommits: Story = { args: draftInNarration, render: withBuilds, play: showTab(/^Commits/) };
+export const RunningBuilds: Story = { args: draftInNarration, render: withBuilds, play: showTab(/^Builds$/) };
+export const RetriedBuilds: Story = { args: draftRetried, render: withBuilds, play: showTab(/^Builds$/) };
+export const NoBuilds: Story = { args: draftNotBuilt, render: withBuilds, play: showTab(/^Builds$/) };
+export const LongNamesBuilds: Story = { args: branchLongNames, play: showTab(/^Builds$/) };
 export const PlainFailed: Story = { args: draftFailedPlain, render: withBuilds };
 export const PlainRunning: Story = { args: draftRunningPlain, render: withBuilds };
