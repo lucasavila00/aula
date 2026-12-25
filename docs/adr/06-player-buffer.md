@@ -20,16 +20,25 @@ The player loads each scene and each picture as one file, and the final sound in
 
 | What | Rule |
 | --- | --- |
-| A request | One scene, one picture, or at most 10 seconds of the sound of one chapter: 480,000 bytes. At most 2 requests are in work. |
+| A request | One scene, one picture, or at most 10 seconds of the sound of one chapter: 120,000 bytes. At most 2 requests are in work. |
 | The order | The scene of a chapter and its pictures come before its sound. A chapter can play when the three are there. |
 | The start | The player reads the answer as a stream. It plays when the first 2 s are there, and does not wait for the end of the answer. |
 | While it plays | It loads the next 60 seconds of the video, also over the end of a chapter. |
-| A seek | The scene, the pictures and the sound at the new place are first. A request that has none of the first missing parts stops. |
+| A seek | The scene, the pictures and the sound at the new place are first. The sound starts 0.2 to 0.4 seconds before the place, for [the decoder](../contracts/build-play.md#the-file-of-a-final-sound). A request that has none of the first missing parts stops. |
 | Memory | It keeps the last 60 seconds, and drops the rest. |
 | The end of a chapter | The music that goes on after a chapter is at the end of its file. The player adds it to the start of the next chapter. |
 | Another speed or sample rate | The player makes its sound again from the loaded parts, with no request. |
 
 The rules of the window are in [`loader.rs`](../../crates/aula-stage/src/loader.rs). It takes a list of files or parts of files, each with its place in the video, and knows nothing of sound. [`saved.rs`](../../crates/aula-stage/src/saved.rs) makes the sound of the player from the loaded parts. An edge of a part, of a request or of a chapter changes no sample.
+
+The final sound is Opus, and one Rust library encodes and decodes it: [`opus-pure`](https://github.com/stephenberry/opus-pure). The encoder is in the engine, and the decoder is in the module of the sampler, which each prebuilt page loads. So each browser has the same decoder.
+
+| Not chosen | Why |
+| --- | --- |
+| `AudioDecoder` of WebCodecs | Safari has it from version 26, and Firefox for Android does not have it. |
+| `decodeAudioData` | A worker does not have it. |
+| An Ogg file | It has a header on each page, and a time does not give a byte. |
+| A variable bitrate | The player then needs an index of the packets. |
 
 ### A dynamic player
 

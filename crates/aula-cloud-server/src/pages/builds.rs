@@ -3,23 +3,25 @@
 use std::collections::HashMap;
 
 use aula_cloud_contract::{
-    BUILD_LOG, BuildDetail, BuildPath, BuildProps, BuildQueue, BuildState, BuildsProps,
-    ListedBuild, PROJECT_BUILDS, Page, ProjectBuildsProps, ProjectPath, QueuedBuild, RAW_BUILD_LOG,
-    TopBarLevel,
+    BUILD_LOG, BuildDetail, BuildPath, BuildProps, BuildQueue, BuildState, BuildsProps, BuiltVideo,
+    DraftState, ListedBuild, NewestBuild, PROJECT_BUILDS, Page, ProjectBuildsProps, ProjectPath,
+    QueuedBuild, RAW_BUILD_LOG, ShownWarnings, TabVideo, TabVideos, TopBarData, TopBarLevel,
 };
+use aula_contract::Finding;
 use aula_git_server::{CommitId, Version};
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
 use super::WebApp;
-use super::drafts::{level_of, whole};
+use super::drafts::{draft_of, level_of, whole};
 use super::view::{
-    Project, View, head, info, links_of, milliseconds_of, missing, path_of, reading, relative_time,
-    subject_and_body,
+    Project, View, head, info, milliseconds_of, missing, path_of, reading, subject_and_body,
 };
 use crate::answer::Failure;
-use crate::builds::{errors, warnings as warnings_page};
+use crate::builds::{errors, summary_of};
+use crate::paging::page;
 use crate::records::{Build, BuildId, newest};
+use crate::server::Server;
 
 /// The builds of all the projects.
 pub async fn builds(
@@ -117,13 +119,23 @@ fn page_of(items: Vec<ListedBuild>, page: Page<Build>) -> Page<ListedBuild> {
 
 /// The row of a build of a project, with the subject of its commit.
 fn listed(project: &Project, versions: &[Version], build: &Build) -> Result<ListedBuild, Failure> {
-    let none = || format!("git has no commit {} of a build", build.commit);
-    let id = CommitId::parse(&build.commit).ok_or_else(none)?;
-    let commit = reading(|| project.commit(&id))?.ok_or_else(none)?;
     Ok(ListedBuild {
         build: View::row_of(&project.address, &project.name, build, versions),
-        subject: subject_and_body(&commit.message).0,
+        subject: subject_of(project, &build.commit)?,
     })
+}
+
+/// The first line of the message of the commit of a build.
+fn subject_of(project: &Project, commit: &str) -> Result<String, Failure> {
+    let none = || format!("git has no commit {commit} of a build");
+    let id = CommitId::parse(commit).ok_or_else(none)?;
+    let commit = reading(|| project.commit(&id))?.ok_or_else(none)?;
+    Ok(subject_and_body(&commit.message).0)
+}
+
+/// A video of the page of its build.
+fn built_video(TabVideo { id, title, link, chapters, seconds, .. }: TabVideo) -> BuiltVideo {
+    BuiltVideo { video: id, title, link, chapters: chapters.len(), seconds }
 }
 
 pub async fn build(
@@ -133,7 +145,7 @@ pub async fn build(
     path: BuildPath,
     (): (),
 ) -> Result<BuildProps, Reply> {
-    build_page(&view, &path, None).await
+    build_page(&view, &path, 0, None).await
 }
 
 /// The project and the build at `path`, for a person who can open its page.
@@ -147,12 +159,56 @@ pub async fn at(view: &View, path: &BuildPath) -> Result<(Project, Build), Reply
 
 /// The most warnings that the page of a build shows at a time.
 const WARNINGS_OF_PAGE: usize = 10;
+/// The most warnings that the page of a build shows with no groups.
+const FEW_WARNINGS: usize = 5;
 
-/// One build: its state, its errors, the page at `cursor` of its warnings and its videos. The page asks for its log
-/// (`build_log.rs`).
+/// The page at `cursor` of the group `group` of the warnings `all`.
+fn shown_warnings(
+    all: &[Finding],
+    group: usize,
+    cursor: Option<&str>,
+) -> Result<ShownWarnings, String> {
+    let groups = if all.len() > FEW_WARNINGS { summary_of(all) } else { Vec::new() };
+    let of = groups.get(group);
+    if of.is_none() && group > 0 {
+        return Err(format!("the build has no group {group} of warnings"));
+    }
+    let of_group =
+        |one: &&Finding| of.is_none_or(|of| one.video == of.video && one.rule == of.rule);
+    let kept: Vec<_> = all.iter().filter(of_group).cloned().collect();
+    let page = page(cursor, WARNINGS_OF_PAGE, kept.len(), |range| kept[range].to_vec())?;
+    Ok(ShownWarnings { groups, group, page })
+}
+
+/// The newest build of the newest commit of the draft of `build`, or else of its own commit, when it is not `build`.
+/// `all` are the builds of its commit.
+async fn newer(
+    server: &Server,
+    project: &Project,
+    build: &Build,
+    all: &[Build],
+) -> Result<Option<NewestBuild>, Failure> {
+    let head = project.refs.branch(&build.branch).filter(|_| build.branch != "main");
+    let of_head = match head {
+        Some(head) if head.as_str() != build.commit => {
+            server.builds_of(&project.id, head.as_str()).await?
+        }
+        _ => Vec::new(),
+    };
+    let found = newest(&of_head).or_else(|| newest(all)).filter(|found| found.id != build.id);
+    let newest = found.map(|Build { commit, n, state, .. }| -> Result<_, Failure> {
+        let subject = subject_of(project, commit)?;
+        Ok(NewestBuild { commit: commit.clone(), n: *n, state: *state, subject })
+    });
+    newest.transpose()
+}
+
+/// One build: its state, its errors, the page at `cursor` of the group `group` of its warnings, and its videos. The page
+/// asks for its log (`build_log.rs`).
 pub async fn build_page(
     view: &View,
     path: &BuildPath,
+    group: usize,
     cursor: Option<&str>,
 ) -> Result<BuildProps, Reply> {
     let (server, commit) = (&view.server, &path.commit);
@@ -162,11 +218,8 @@ pub async fn build_page(
     let result = server.result(&build)?;
     let passed = server.passed(Some(&build))?;
     let warnings = result.as_ref().map_or(&[][..], |result| &result.warnings);
-    let warnings = warnings_page(warnings, None, None, cursor, WARNINGS_OF_PAGE)
+    let warnings = shown_warnings(warnings, group, cursor)
         .map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
-    let not_found = || missing("not found");
-    let id = CommitId::parse(commit).ok_or_else(not_found)?;
-    let of = reading(|| project.commit(&id))?.ok_or_else(not_found)?;
     let row = View::row_of(&project.address, &project.name, &build, &versions);
     let name = server.branch_name(&project.id, &build.branch).await?;
     let title = match row.version {
@@ -180,24 +233,35 @@ pub async fn build_page(
     } else {
         level_of(&project, &build.branch, &name)
     };
-    let videos = passed.iter().flat_map(|passed| &passed.site.videos);
+    let errors = errors(&build, result.as_ref());
+    let videos = match (&passed, result.and_then(|result| result.end.said())) {
+        (Some(passed), Some(said)) => {
+            let TabVideos { videos, .. } = server.tab_videos(&project.address, passed, &said)?;
+            videos.into_iter().map(built_video).collect()
+        }
+        _ => Vec::new(),
+    };
+    // With code mode off, the way up is the draft.
+    let reviewed = passed.is_some() && view.person.code_mode;
+    let draft = draft_of(&project, &build.branch)
+        .filter(|draft| reviewed && matches!(draft.state, DraftState::Open));
     Ok(BuildProps {
-        bar: view.bar_in_level(&project, level),
+        bar: TopBarData { draft, ..view.bar_in_level(&project, level) },
         head: head(&[&title, &project.name]),
         name,
-        subject: subject_and_body(&of.message).0,
+        subject: subject_of(&project, commit)?,
         attempts: View::rows_of(&project, &all, &versions),
+        newest: newer(server, &project, &build, &all).await?,
         info: passed.as_ref().map(|passed| info(&passed.site)),
         warnings,
         retryable: project.archived.is_none()
             && newest(&all).is_none_or(|build| !build.is_active()),
         build: BuildDetail {
             build: row,
-            ended_time: build.ended_at.as_deref().map(relative_time),
-            errors: errors(&build, result.as_ref()),
+            errors,
             log: BUILD_LOG.href(path),
             raw_log: RAW_BUILD_LOG.href(path),
-            videos: links_of(server.videos(&project.address, videos, Some(commit))),
+            videos,
         },
     })
 }

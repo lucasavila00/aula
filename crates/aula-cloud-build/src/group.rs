@@ -1,8 +1,9 @@
 //! A program of a build, in a process group of its own. No process of the group stays after the run.
 
 use std::future::pending;
-use std::io;
+use std::io::{self, ErrorKind};
 use std::process::{ExitStatus, Stdio};
+use std::time::Duration;
 
 use rustix::io::retry_on_intr;
 use rustix::process::{
@@ -11,9 +12,15 @@ use rustix::process::{
 use tokio::process::{Child, Command};
 use tokio::runtime::Handle;
 use tokio::task::spawn_blocking;
+use tokio::time::{Instant, sleep};
 
 use crate::run::read;
 use crate::{Say, Work};
+
+/// The most time that a start waits for a program that is open for writing.
+const BUSY: Duration = Duration::from_secs(5);
+/// The time between two starts of such a program.
+const AGAIN: Duration = Duration::from_millis(10);
 
 /// A program that runs, as the leader of its group. A drop kills the group.
 pub struct Group {
@@ -24,13 +31,23 @@ pub struct Group {
 
 impl Group {
     /// Starts `command`, which works in `works`.
-    pub fn start(command: &mut Command, works: &[&Work]) -> io::Result<Self> {
-        let child = command
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .process_group(0)
-            .spawn()?;
+    ///
+    /// The server writes a program and then starts it. When another thread starts any process during the write, that
+    /// process has the file open for writing until its own `exec`, and the system refuses to start the program
+    /// (`ETXTBSY`). So this starts it again until the file is closed.
+    pub async fn start(command: &mut Command, works: &[&Work]) -> io::Result<Self> {
+        command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0);
+        let last = Instant::now() + BUSY;
+        let child = loop {
+            match command.spawn() {
+                Err(error)
+                    if error.kind() == ErrorKind::ExecutableFileBusy && Instant::now() < last =>
+                {
+                    sleep(AGAIN).await;
+                }
+                started => break started?,
+            }
+        };
         Ok(Self { child: Some(child), works: works.iter().copied().cloned().collect() })
     }
 

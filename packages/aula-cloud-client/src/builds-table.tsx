@@ -14,7 +14,7 @@ import { actorOf, dayName, duration, hour, isActive, plural, shortTime } from ".
 import { ReloadWhileBuilding } from "./reload-while-building.tsx";
 
 /** How long a build ran, or runs or waits until now. */
-function BuildTime({
+export function BuildTime({
   build: { place, milliseconds },
 }: {
   readonly build: Pick<ListedBuild, "place" | "milliseconds">;

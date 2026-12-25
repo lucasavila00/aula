@@ -6,6 +6,9 @@ import { press, twiceSpeed } from "../controls.ts";
 import { type Heard, mediaServer, PREBUILT, VIDEO, videoTimes } from "../hosted-media.ts";
 import { test } from "../test.ts";
 
+/** The bytes of a second of a final sound. */
+const SECOND = 12_000;
+
 // The stream of the final sound in a prebuilt page (ADR 06), in each browser: the read of an answer that is not complete,
 // and the stop of a request.
 
@@ -20,7 +23,7 @@ test(`the player of ${PREBUILT} starts with the first seconds of an answer, and 
     () => "http://localhost",
     () => true,
     {
-      head: 4 * 48_000,
+      head: 4 * SECOND,
       rest: (part) => {
         asked.push(part);
         return end.promise;
@@ -46,8 +49,8 @@ test(`the player of ${PREBUILT} starts with the first seconds of an answer, and 
   await expect.poll(() => asked.length).toBeGreaterThan(before);
   const next = asked[before];
   expect(next?.file).toBe(chapters[chapter]?.sound);
-  expect(next?.first).toBeLessThanOrEqual(inside * 48_000);
-  expect(next?.last).toBeGreaterThan(inside * 48_000);
+  expect(next?.first).toBeLessThanOrEqual(inside * SECOND);
+  expect(next?.last).toBeGreaterThan(inside * SECOND);
   // The end of no answer is there.
   await expect.poll(at).toBeGreaterThan(place + 0.5);
 
@@ -55,13 +58,13 @@ test(`the player of ${PREBUILT} starts with the first seconds of an answer, and 
   await twiceSpeed(page);
   await expect.poll(at).toBeGreaterThan(place + 5);
   await expect(page.getByRole("alert")).toBeHidden();
-  for (const { first, last } of asked) expect(last - first + 1).toBeLessThanOrEqual(480_000);
+  for (const { first, last } of asked) expect(last - first + 1).toBeLessThanOrEqual(10 * SECOND);
 });
 
 test("a video plays when the HTTP cache has the second part of a sound and not the first", async ({ page }) => {
   /** The bytes of a request: 10 seconds. */
-  const part = 480_000;
-  const sound = videoTimes().chapters.find(({ samples }) => samples > part)?.sound ?? "";
+  const part = 10 * SECOND;
+  const sound = videoTimes().chapters.find(({ samples }) => samples > 20 * 24_000)?.sound ?? "";
   expect(sound).not.toBe("");
   await using media = await mediaServer(
     () => "http://localhost",

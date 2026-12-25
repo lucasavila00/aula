@@ -356,4 +356,4 @@ The column `state` of `builds` is a [`BuildState`](../../crates/aula-cloud-contr
 | `passed` | Yes | The build made a site. | |
 | `failed` | Yes | The video or the repository is wrong. | A new commit fixes it. |
 | `stopped` | Yes | The install stopped the build: its server stopped, for example in a deploy or a crash, or the build came to a deadline. | They retry it. After a stop of the server, the first line of the error says if the next build starts by itself. |
-| `refused` | Yes | The person has no build left in this hour (`buildsPerPersonPerHour`). | They push again at the time that the text gives. |
+| `refused` | Yes | The person has no build left in this hour (`buildsPerPersonPerHour`). | They retry the build at the time that the text gives. |

@@ -9,7 +9,6 @@
     "./playlist-page": "./src/playlist-page.tsx",
     "./up-link": "./src/up-link.tsx",
     "./page-header": "./src/page-header.tsx",
-    "./surface": "./src/surface.ts",
     "./kumo": "./src/kumo.ts",
     "./crash": "./src/crash.ts",
     "./crash-screen": "./src/crash-screen.tsx",

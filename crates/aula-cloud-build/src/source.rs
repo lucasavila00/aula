@@ -40,7 +40,8 @@ pub async fn checkout(
         .arg(repository)
         .args(["checkout", "--quiet", "--force", commit.id, "--", "."])
         .current_dir(repository);
-    let ran = async { Ok(Group::start(&mut git, &[work])?.end(pending(), &mut |_| ()).await?) };
+    let ran =
+        async { Ok(Group::start(&mut git, &[work]).await?.end(pending(), &mut |_| ()).await?) };
     let (status, error) = within(Step::GitCheckout, TIME, ran).await?;
     if status.success() {
         let folder = repository.to_owned();
