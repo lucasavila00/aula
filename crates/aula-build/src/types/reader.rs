@@ -1,0 +1,147 @@
+//! The files that `tsc` gets: those of the project, of its packages and of aula. `tsc` opens none of them by itself.
+
+use std::collections::HashMap;
+use std::ffi::OsStr;
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
+
+use serde_json::{Value, json};
+
+use crate::{Files, Kind};
+
+const PACKAGES: &str = "node_modules";
+
+/// The files of a check.
+pub struct Reader {
+    files: Arc<dyn Files>,
+    /// The folder of the program `tsc`, with the types of the language: it is no folder of the run.
+    language: PathBuf,
+    /// The entry module, which is no file, and its text.
+    entry: (PathBuf, String),
+    /// The folder of `aula.json`.
+    folder: PathBuf,
+    /// The folders of the packages that are links.
+    linked: Vec<PathBuf>,
+    /// What is at each path that `tsc` asked for.
+    kinds: HashMap<PathBuf, Option<Kind>>,
+}
+
+impl Reader {
+    pub fn new(
+        files: Arc<dyn Files>,
+        language: PathBuf,
+        entry: (PathBuf, String),
+        folder: PathBuf,
+    ) -> Self {
+        Self { files, language, entry, folder, linked: Vec::new(), kinds: HashMap::new() }
+    }
+
+    /// Whether the check reads `path`, by the rule of an import (ADR 58): a file in the folder of `aula.json`, or of a
+    /// package. The `package.json` above the folder says which modules the files are.
+    fn may(&self, path: &Path) -> bool {
+        path.starts_with(&self.folder)
+            || path.components().any(|part| part.as_os_str() == PACKAGES)
+            || path.file_name() == Some(OsStr::new("package.json"))
+            || self.linked.iter().any(|package| path.starts_with(package))
+    }
+
+    fn kind(&mut self, path: &Path) -> Option<Kind> {
+        if path == self.entry.0 {
+            return Some(Kind::File);
+        }
+        if path.starts_with(&self.language) {
+            let found = fs::metadata(path).ok()?;
+            return Some(if found.is_dir() { Kind::Folder } else { Kind::File });
+        }
+        if !self.may(path) {
+            // The folders above the project are there, and what is in them is not.
+            return self.folder.starts_with(path).then_some(Kind::Folder);
+        }
+        if let Some(kind) = self.kinds.get(path) {
+            return *kind;
+        }
+        let kind = self.files.stat(path, true).ok().map(|(kind, _)| kind);
+        self.kinds.insert(path.to_owned(), kind);
+        kind
+    }
+
+    /// The text of the file `path`.
+    pub fn text(&mut self, path: &Path) -> Option<String> {
+        if self.kind(path) != Some(Kind::File) {
+            return None;
+        }
+        if path == self.entry.0 {
+            return Some(self.entry.1.clone());
+        }
+        let bytes = if path.starts_with(&self.language) {
+            fs::read(path).ok()?
+        } else {
+            self.files.read(path).ok()?
+        };
+        Some(String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    /// The path of `path` with no link in it.
+    fn real(&mut self, path: &Path) -> PathBuf {
+        if self.kind(path).is_none() || !self.may(path) {
+            return path.to_owned();
+        }
+        let Ok(real) = self.files.real(path) else { return path.to_owned() };
+        if real != path
+            && let Some(package) = package_of(path)
+            && let Ok(package) = self.files.real(&package)
+            && !self.linked.contains(&package)
+        {
+            self.linked.push(package);
+        }
+        real
+    }
+
+    /// The names in the folder `path`.
+    fn entries(&mut self, path: &Path) -> Value {
+        let (mut files, mut directories) = (Vec::new(), Vec::new());
+        if self.may(path) {
+            for (name, kind) in self.files.list(path).unwrap_or_default() {
+                let kind = match kind {
+                    Kind::Link => self.kind(&path.join(&name)),
+                    kind => Some(kind),
+                };
+                match kind {
+                    Some(Kind::Folder) => directories.push(name),
+                    Some(_) => files.push(name),
+                    None => {}
+                }
+            }
+        }
+        json!({ "files": files, "directories": directories })
+    }
+
+    /// The answer to the request `method` of `tsc`, for a path.
+    pub fn answer(&mut self, method: &str, params: &Value) -> Value {
+        let path = params.as_str().or_else(|| params.get(0)?.as_str()).unwrap_or_default();
+        let path = Path::new(path);
+        let value = match method {
+            "readFile" => self.text(path).map(Value::from),
+            "fileExists" => Some((self.kind(path) == Some(Kind::File)).into()),
+            "directoryExists" => Some((self.kind(path) == Some(Kind::Folder)).into()),
+            "getAccessibleEntries" => Some(self.entries(path)),
+            "realpath" => Some(self.real(path).to_string_lossy().into()),
+            // The time and the size of a file, which only a check that stays open needs.
+            _ => None,
+        };
+        value.map_or_else(
+            || json!({ "kind": "missing" }),
+            |value| json!({ "kind": "value", "value": value }),
+        )
+    }
+}
+
+/// The folder of the package that has `path`: `…/node_modules/<name>`.
+fn package_of(path: &Path) -> Option<PathBuf> {
+    let parts: Vec<Component<'_>> = path.components().collect();
+    let at = parts.iter().rposition(|part| part.as_os_str() == PACKAGES)?;
+    let name = parts.get(at + 1)?.as_os_str().to_string_lossy();
+    let end = at + if name.starts_with('@') { 3 } else { 2 };
+    Some(parts.get(..end)?.iter().collect())
+}

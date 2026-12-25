@@ -3,6 +3,7 @@
 
 import type { Diagnostic } from "aula-engine";
 import type { Bundle } from "aula-project";
+import type { TypesBundle, TypesInput } from "aula-engine/site";
 import type { Site } from "aula-project/program";
 
 import type { Drawing, Ffmpeg } from "../capabilities.ts";
@@ -38,15 +39,6 @@ export interface HostFs {
   readonly keep: (path: string, bytes: Uint8Array) => void;
 }
 
-/** What a host gives to the `guard` of a run. */
-export interface GuardHost {
-  readonly fs: HostFs;
-  /** Waits for the text of `answerGuard`. */
-  readonly answer: () => string;
-  /** The function of `Site`. */
-  readonly outsideImports: Site["outsideImports"];
-}
-
 /** The answer of a server. */
 export interface HostResponse {
   readonly status: number;
@@ -70,15 +62,18 @@ export interface Host {
   readonly stdout: (text: string) => void;
   readonly stderr: (text: string) => void;
   readonly fs: HostFs;
-  /** Starts the function `guard(input, host)` of the module `module` of the program in an isolate and on a thread of its own. It gives
-   * null when it finds nothing, or a text. A run has one guard. */
-  readonly guard: (module: string, input: string) => void;
-  /** Gives `text` to the guard, which waits for it. From here on, no effect of the run is outside before the guard finds
-   * nothing: `stdout`, `stderr` and `fs.keep` wait in memory, and each other call that changes something waits (not
-   * one in a folder of `fs.mkdtemp`). When the guard gives a text, the host ends the code of the run at any place, drops
-   * its output, and calls `run` again with the text in `found`. A run that ends before this call needs no guard. */
-  readonly answerGuard: (text: string) => void;
-  readonly found: string | null | undefined;
+  /** The check of the types of the videos (ADR 51): a run has one. */
+  readonly types: {
+    /** Starts it for a repository, before its bundle. */
+    readonly start: (input: TypesInput) => void;
+    /** Asks for the errors of the entry, when the bundle is made. Then `importModule` asks for those of each lazy part
+     * that it loads. While a question has no answer, no effect of the run is outside: `stdout`, `stderr` and `fs.keep`
+     * wait in memory, and each other call that changes something waits (not one in a folder of `fs.mkdtemp`). With a
+     * type error, the host ends the code of the run at any place, drops its output, and calls `run` again with the errors
+     * in `found`. A run that ends before this call needs no check. */
+    readonly bundled: (bundle: TypesBundle) => void;
+  };
+  readonly found: readonly Diagnostic[] | null | undefined;
   /** Installs aula at `version` in `folder` (`aula install`): the lines to print, and an error for each
    * step that failed. With `dryRun`, it changes nothing and gives what it would do. A host that does not
    * install throws. */

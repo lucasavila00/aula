@@ -1,4 +1,5 @@
-// `pnpm build:aula`: makes the aula program of this checkout, `target/aula`. `pnpm aula`, the tests, the
+// `pnpm build:aula`: makes the aula program of this checkout, `target/aula`, and the TypeScript that it starts,
+// `target/typescript` (packages/aula-cli/scripts/typescript.ts). `pnpm aula`, the tests, the
 // benchmarks and the scripts run this file, and a release has it. Run the command again after a change of
 // a crate, of the player or of the JavaScript of aula.
 //
@@ -19,6 +20,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { PROGRAM } from "../aula-cli/scripts/program-file.ts";
+import { writeTypescript } from "../aula-cli/scripts/typescript.ts";
 import { PROGRAM_TARGET } from "./program-target.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -26,10 +28,10 @@ const target = process.argv[2] ?? PROGRAM_TARGET;
 const cross = target === "aarch64-apple-darwin" && process.platform !== "darwin";
 const env = cross ? { ...process.env, SDKROOT: path.join(root, "crates/aula-cli/macos-sdk") } : process.env;
 const crate = ["--release", "--locked", "-p", "aula-cli", "--target", target];
-const modules = ["run.js", "type-check.js"].map((name) => path.join(root, "crates/aula-cli/dist/dist/src", name));
+const module = path.join(root, "crates/aula-cli/dist/dist/src/run.js");
 const commands: readonly (readonly [string, readonly string[]])[] = [
   ["pnpm", ["--silent", "build:bare"]],
-  ...(cross ? [] : [["cargo", ["run", ...crate, "--example", "aula-compile", "--", ...modules]] as const]),
+  ...(cross ? [] : [["cargo", ["run", ...crate, "--example", "aula-compile", "--", module]] as const]),
   ["cargo", [cross ? "zigbuild" : "build", ...crate]],
 ];
 for (const [command, args] of commands) {
@@ -41,4 +43,5 @@ if (target === PROGRAM_TARGET) {
   // A new file: the old one can be running.
   rmSync(PROGRAM, { force: true });
   copyFileSync(path.join(root, "target", target, "release/aula"), PROGRAM);
+  writeTypescript(`${process.platform}-${process.arch}`, path.dirname(PROGRAM));
 }

@@ -198,21 +198,26 @@ test(
       "node_modules/a-kit/size.ts": 'export const size: number = "a package";\n',
       "local-kit/side.ts": 'export const side: number = "a kit";\n',
     });
-    const checked = said(await typed.run(["check"]));
-    expect(checked).toMatchInlineSnapshot(`
+    // The modules that load with the entry come first.
+    expect(said(await typed.run(["check"]))).toMatchInlineSnapshot(`
       "local-kit/side.ts
         1:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
-      name.ts
+      exit 1
+      "
+    `);
+    await typed.write({ "local-kit/side.ts": "export const side: number = 1;\n" });
+    const checked = said(await typed.run(["check"]));
+    expect(checked).toMatchInlineSnapshot(`
+      "name.ts
         12:25 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
       no-file.ts
         1:22 error[import-missing]: no file "./gone.ts" (looked for gone.ts)
              fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
         2:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
       no-metaphor.ts
-        2:28 error[TS2345]: Argument of type '{ id: string; heading: SayTimelineItem; camera: "off"; timeline: () => TimelineItem[]; }' is not assignable to parameter of type 'AulaChapterFields'.
-               Property 'metaphor' is missing in type '{ id: string; heading: SayTimelineItem; camera: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
+        2:28 error[TS2741]: Property 'metaphor' is missing in type '{ id: string; heading: SayTimelineItem; camera: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
       option.ts
-        12:34 error[TS2561]: Object literal may only specify known properties, but 'sideLenght' does not exist in type 'Omit<RectangleOptions, "width" | "height"> & { sideLength?: number | null | undefined; }'. Did you mean to write 'sideLength'?
+        12:34 error[TS2561]: Object literal may only specify known properties, but 'sideLenght' does not exist in type 'Omit<RectangleOptions, "height" | "width"> & { sideLength?: number | null | undefined; }'. Did you mean to write 'sideLength'?
       exit 1
       "
     `);
@@ -221,20 +226,75 @@ test(
     const { files, stderr } = await typed.run(["build", path.join(typed.out, "site"), "--for-server", metadata]);
     // The output has the errors also when the metadata file has them.
     expect(checked).toContain(stderr);
-    expect(stderr).toContain("error[TS2322]: Type 'string' is not assignable to type 'number'.");
+    expect(stderr).toContain("error[TS2551]: Property 'Sqare' does not exist");
     const { result, errors } = JSON.parse(String(files.get("aula-build.json")));
     expect({ result, error: errors[0] }).toMatchInlineSnapshot(`
       {
         "error": {
           "chapterNumber": null,
-          "file": "local-kit/side.ts",
-          "line": 1,
-          "message": "Type 'string' is not assignable to type 'number'.",
-          "rule": "TS2322",
+          "file": "name.ts",
+          "line": 12,
+          "message": "Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?",
+          "rule": "TS2551",
           "video": null,
         },
         "result": "failed",
       }
+    `);
+  },
+);
+
+test(
+  "a type error of a chapter stops only a command that loads the chapter",
+  { tags: ["program"], timeout: 120_000 },
+  async () => {
+    await using typed = await writtenRepository({
+      "aula.json": aulaJson({}),
+      "theme.ts": NO_THEME,
+      "index.ts": videoModule("one", {
+        ...ONE_CHAPTER,
+        chapters: ["chapter", "wrong", "half"].map((file) => `() => import("./${file}.ts")`).join(", "),
+      }),
+      "chapter.ts": CHAPTER,
+      "wrong.ts": `${CHAPTER.replace('id: "one"', 'id: "two"')}export const text: string = 1;\n`,
+      // It has no chapter yet: TypeScript has the error at its import.
+      "half.ts": "export const words = 3;\n",
+    });
+    const first = await typed.run(["check", "1"]);
+    expect({ code: first.code, stderr: first.stderr }).toEqual({ code: 0, stderr: "" });
+    expect(said(await typed.run(["check", "2"]))).toMatchInlineSnapshot(`
+      "wrong.ts
+        16:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
+      exit 1
+      "
+    `);
+    expect(said(await typed.run(["check"]))).toMatchInlineSnapshot(`
+      "index.ts
+        9:78 error[TS2322]: Type 'Promise<typeof import("half")>' is not assignable to type 'Promise<{ readonly default: AulaChapter; }>'.
+               Property 'default' is missing in type 'typeof import("half")' but required in type '{ readonly default: AulaChapter; }'.
+      wrong.ts
+        16:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
+      exit 1
+      "
+    `);
+
+    // The error of a list that the author makes first names no chapter: it always counts.
+    await typed.write({
+      "index.ts": videoModule("one", {
+        head: 'const list = [() => import("./chapter.ts"), () => import("./half.ts")];',
+        fields: "",
+        chapters: "...list",
+      }),
+    });
+    expect(said(await typed.run(["check", "1"]))).toMatchInlineSnapshot(`
+      "index.ts
+        9:3 error[TS2322]: Type '((() => Promise<typeof import("chapter")>) | (() => Promise<typeof import("half")>))[]' is not assignable to type 'readonly Lazy<AulaChapter>[]'.
+              Type '(() => Promise<typeof import("chapter")>) | (() => Promise<typeof import("half")>)' is not assignable to type 'Lazy<AulaChapter>'.
+                Type '() => Promise<typeof import("./half.ts")>' is not assignable to type 'Lazy<AulaChapter>'.
+                  Type 'Promise<typeof import("half")>' is not assignable to type 'Promise<{ readonly default: AulaChapter; }>'.
+                    Property 'default' is missing in type 'typeof import("half")' but required in type '{ readonly default: AulaChapter; }'.
+      exit 1
+      "
     `);
   },
 );

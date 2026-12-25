@@ -1,7 +1,7 @@
 //! The aula program of a version, from its npm package ("The program" of
 //! `docs/contracts/build-play.md`).
 
-use std::fs::{File, Permissions};
+use std::fs::{self, File, Permissions};
 use std::io::{self, BufReader, ErrorKind};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
@@ -10,7 +10,7 @@ use std::time::Duration;
 use flate2::read::MultiGzDecoder;
 use serde::de::IgnoredAny;
 use tar::Archive;
-use tempfile::NamedTempFile;
+use tempfile::TempDir;
 
 use crate::registry::package;
 use crate::steps::within;
@@ -18,8 +18,11 @@ use crate::{Failure, Install, Say, State, Step, Work};
 
 /// The package with the program for the system of the server: its image is for Linux x64.
 const PACKAGE: &str = "@beff/aula-cli-linux-x64";
-/// The path of the program in the package.
-const PROGRAM: &str = "package/aula";
+/// The folder of the files in the package.
+const FILES: &str = "package";
+/// The path of the program in the package, and of the TypeScript that it starts.
+const PROGRAM: &str = "aula";
+const TYPESCRIPT: &str = "typescript";
 /// The most time of the download.
 const TIME: Duration = Duration::from_secs(90);
 
@@ -31,46 +34,57 @@ pub async fn program(
     work: &Work,
     say: Say<'_>,
 ) -> Result<PathBuf, Failure> {
-    let program = install.programs.join(format!("aula-{version}"));
-    if program.try_exists()? {
+    let folder = install.programs.join(format!("aula-{version}"));
+    if folder.try_exists()? {
         say(&format!("aula {version}: the server has the program"));
     } else {
         say(&format!("aula {version}: the program comes from npm"));
-        within(Step::AulaProgram, TIME, get(install, version, work, &program)).await?;
+        within(Step::AulaProgram, TIME, get(install, version, work, &folder)).await?;
         say("the program has its integrity");
     }
-    Ok(program)
+    Ok(folder.join(PROGRAM))
 }
 
-async fn get(install: &Install, version: &str, work: &Work, program: &Path) -> Result<(), Failure> {
+async fn get(install: &Install, version: &str, work: &Work, folder: &Path) -> Result<(), Failure> {
     let got = package::<IgnoredAny>(install, PACKAGE, version, work.path()).await;
     let (_, archive) = got.map_err(|failure| match failure.state {
         State::Failed => failure.within(format!("aula {version} has no program")),
         State::Stopped => failure,
     })?;
-    let program = program.to_owned();
-    work.blocking(move || Ok(unpack(&archive, &program)?)).await
+    let folder = folder.to_owned();
+    work.blocking(move || Ok(unpack(&archive, &folder)?)).await
 }
 
-/// Writes the program of `archive` to `program`. Two builds can do it at the same time: each writes its own
-/// file, and the first one stays.
-fn unpack(archive: &Path, program: &Path) -> io::Result<()> {
-    let folder = program.parent().unwrap_or(program);
+/// Writes the program of `archive`, and its TypeScript, into the new folder `folder`. Two builds can do it at the same
+/// time: each writes its own folder, and the first one stays.
+fn unpack(archive: &Path, folder: &Path) -> io::Result<()> {
+    let made = TempDir::new_in(folder.parent().unwrap_or(folder))?;
+    fs::create_dir(made.path().join(TYPESCRIPT))?;
+    let mut found = false;
     for entry in
         Archive::new(MultiGzDecoder::new(BufReader::new(File::open(archive)?))).entries()?
     {
         let mut entry = entry?;
-        if entry.path()?.as_os_str() != PROGRAM {
+        let path = entry.path()?.into_owned();
+        let Ok(path) = path.strip_prefix(FILES) else { continue };
+        let typescript = path.parent() == Some(Path::new(TYPESCRIPT));
+        if !entry.header().entry_type().is_file() || !typescript && path != Path::new(PROGRAM) {
             continue;
         }
-        let mut file = NamedTempFile::new_in(folder)?;
+        found |= path == Path::new(PROGRAM);
+        let mut file = File::create_new(made.path().join(path))?;
         io::copy(&mut entry, &mut file)?;
-        file.as_file().set_permissions(Permissions::from_mode(0o755))?;
-        file.as_file().sync_all()?;
-        return match file.persist_noclobber(program) {
-            Err(error) if error.error.kind() == ErrorKind::AlreadyExists => Ok(()),
-            written => Ok(written.map(drop)?),
-        };
+        let mode = if entry.header().mode()? & 0o100 == 0 { 0o644 } else { 0o755 };
+        file.set_permissions(Permissions::from_mode(mode))?;
+        file.sync_all()?;
     }
-    Err(io::Error::other(format!("the package {PACKAGE} has no {PROGRAM}")))
+    if !found {
+        return Err(io::Error::other(format!("the package {PACKAGE} has no {PROGRAM}")));
+    }
+    fs::set_permissions(made.path(), Permissions::from_mode(0o755))?;
+    match fs::rename(made.path(), folder) {
+        // The folder of the other build has files, so nothing takes its place.
+        Err(error) if error.kind() == ErrorKind::DirectoryNotEmpty => Ok(()),
+        written => written,
+    }
 }

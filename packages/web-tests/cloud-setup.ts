@@ -535,7 +535,10 @@ async function packProgram(system: (typeof SYSTEMS)[number], folder: string): Pr
   const [os, cpu] = system.split("-");
   const manifest = { name: `@beff/aula-cli-${system}`, version, os: [os], cpu: [cpu] };
   await writeFile(join(stage.path, "package/package.json"), JSON.stringify(manifest));
-  if (system === "linux-x64") await copyFile(AULA, join(stage.path, "package/aula"));
+  if (system === "linux-x64") {
+    await copyFile(AULA, join(stage.path, "package/aula"));
+    await cp(join(AULA, "../typescript"), join(stage.path, "package/typescript"), { recursive: true });
+  }
   const out = join(folder, `aula-cli-${system}.tgz`);
   await runAsync("tar", ["-czf", out, "package"], stage.path);
   return out;

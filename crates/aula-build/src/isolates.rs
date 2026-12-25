@@ -10,6 +10,7 @@ use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::io::{self, ErrorKind};
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -223,7 +224,6 @@ fn serve(
         modules: Modules::new(&source.modules),
         gate: Gate::of_other(),
         found: None,
-        answers: None,
         isolates: None,
         compiled: source.compiled.clone(),
     };
@@ -350,6 +350,9 @@ impl Host for Worker {
         Arc::new(|_| false)
     }
     fn ffmpeg(&self) -> io::Result<Command> {
+        refused()
+    }
+    fn tsc(&self) -> io::Result<PathBuf> {
         refused()
     }
 }

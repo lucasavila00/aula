@@ -27,7 +27,7 @@ and the old data stays.
 | `data` | `<repositoriesFolderName>/<id>.git` | The git repository of each project. |
 | `data` | `aula-cloud.lock` | An empty file. The server that runs has its lock: a second one does not start. |
 | `builds` | `files/<key>` | The speech of each sentence: `docs/contracts/stored-data.md`. |
-| `builds` | `programs/aula-<version>` | The aula program of each version that a repository pins. |
+| `builds` | `programs/aula-<version>/` | The aula program of each version that a repository pins, with its TypeScript. |
 | `builds` | `tmp/` | The files that are being written, and the work folder of each build. |
 
 ## The code

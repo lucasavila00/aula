@@ -1,4 +1,4 @@
-//! ffmpeg, the one program that a run starts. Each process is a job (`jobs.rs`), and it ends with the
+//! ffmpeg, which a run starts. Each process is a job (`jobs.rs`), and it ends with the
 //! run.
 
 use std::io::{self, ErrorKind, Read};

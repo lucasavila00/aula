@@ -31,7 +31,7 @@ The bucket has [the files that the viewers load](#the-bucket). The volumes have 
 | `data` | `<repositoriesFolderName>/<project>.git` | The git repository of each project, with the [refs and published commits](git.md). | No. |
 | `data` | `aula-cloud.lock` | Nothing: the server that runs has the lock of this file. | When the server is stopped. |
 | `builds` | `files/<key>` | The speech of one sentence by one voice, `aula-speech/<speech>` ([its form](build-play.md#the-narration-step)). A file is written one time and never changes. | Yes. A build makes it again. |
-| `builds` | `programs/aula-<aula version>` | The aula program of each version that a repository pins. | Yes. A build gets it again. |
+| `builds` | `programs/aula-<aula version>/` | The aula program of each version that a repository pins, `aula`, and its TypeScript, `typescript/`. | Yes. A build gets it again. |
 | `builds` | `tmp/` | The files that are being written, and the work folder of each build. | When the server is stopped. |
 
 ## The database

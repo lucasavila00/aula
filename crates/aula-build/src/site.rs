@@ -5,7 +5,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use aula_site::{aula_json, bundle, catalog, link_id, out, repository};
+use aula_site::{aula_json, catalog, link_id, out, repository};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -93,17 +93,6 @@ fn link_ids(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
         Ok(problems) => answer(scope, given, &problems),
         Err(error) => throw_type(scope, &format!("site.linkIds: {error}")),
     }
-}
-
-/// `outsideImports(folder, module, specifiers)`: for each import of the module, the error of a path that leaves
-/// the folder of `aula.json`, or null.
-pub fn outside_imports(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    type Input = (String, String, Vec<String>);
-    let input = arguments::<Input>(scope, &args, 3, "site.outsideImports");
-    let Some((folder, module, specifiers)) = input else { return };
-    let problems: Vec<_> =
-        specifiers.iter().map(|one| bundle::outside_import(&folder, &module, one)).collect();
-    answer(scope, given, &problems);
 }
 
 /// `linkBundle(code, player)`: the linked code.

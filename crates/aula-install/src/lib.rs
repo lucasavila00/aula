@@ -31,9 +31,8 @@ const PACKAGE_JSON: &str = "{\n  \"type\": \"module\"\n}\n";
 /// The `.gitignore` of a new folder.
 const GITIGNORE: &str = "node_modules/\n";
 
-/// The `tsconfig.json` of a new folder, for the editor. It has the options with which aula checks the types of
-/// the videos: `packages/aula-cli/scripts/build-bare.ts` puts the same file in the program.
-const TSCONFIG: &str = include_str!("video-tsconfig.json");
+/// The `tsconfig.json` of a new folder, for the editor: the options with which aula checks the types of the videos.
+pub const TSCONFIG: &str = include_str!("video-tsconfig.json");
 
 /// The code of an error of an install step.
 const CODE: &str = "install-failed";
