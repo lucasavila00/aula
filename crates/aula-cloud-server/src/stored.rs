@@ -2,7 +2,7 @@
 //! and its site `sites/<site id>.json`. `docs/contracts/stored-data.md` has all the files.
 
 use std::collections::BTreeMap;
-use std::io::{self, BufReader};
+use std::io::{self, Read as _};
 
 use aula_cloud_contract::BuildStep;
 use aula_contract::{
@@ -163,8 +163,11 @@ impl Site {
 
 impl Files {
     fn json<T: DeserializeOwned>(&self, key: &str) -> io::Result<Option<T>> {
-        let Some(file) = self.read(key)? else { return Ok(None) };
-        Ok(Some(serde_json::from_reader(BufReader::new(file))?))
+        let Some(mut file) = self.read(key)? else { return Ok(None) };
+        // From bytes, the parse takes about half of the time that it takes from a reader.
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes)?;
+        Ok(Some(serde_json::from_slice(&bytes)?))
     }
 
     /// The result of the build `id`, or `None` while it is not ended.
