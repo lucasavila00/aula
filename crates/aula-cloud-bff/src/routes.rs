@@ -20,10 +20,10 @@ use axum::response::{IntoResponse as _, Response};
 use crate::answer::{Failure, SAME_ORIGIN};
 use crate::levels::Allowed;
 use crate::media::UNLISTED;
-use crate::pages::view::{View, missing};
+use crate::pages::view::View;
 use crate::pages::{
     Visitor, WebApp, actions, activity, build_log, builds, code, drafts, history, people, playlist,
-    projects, still, video, watch,
+    projects, still, video,
 };
 use crate::server::{Server, health};
 use crate::strangers::Opened;
@@ -59,9 +59,8 @@ impl Routes {
             BUILDS: page_handler(builds::builds),
             ACTIVITY: page_handler(activity::activity),
             PEOPLE: page_handler(people::people),
-            VIDEO: page_handler(video::video),
             COMMIT_VIDEO: page_handler(video::commit_video),
-            WATCH: page_handler(watch::watch),
+            WATCH: page_handler(video::watch),
 
             CREATE_PROJECT: action_handler(actions::create),
             RENAME_PROJECT: action_handler(actions::rename),
@@ -213,24 +212,26 @@ impl Lets<who::Admin> for WebApp {
 }
 
 impl Lets<who::Key> for WebApp {
-    type Asker = Opened;
+    type Asker = Visitor<Opened>;
 
-    /// It never reads who asks, so a signed-in person gets the same answer. A search engine can list only a video of a
-    /// listed project.
+    /// A closed key gets the sign-in for each reason, with nothing more. A search engine can list only a video of a listed
+    /// project.
     async fn let_in(
         &self,
         _: &who::Key,
-        _: &Request,
+        request: &Request,
         params: &Params,
-    ) -> Result<Let<Opened>, Reply> {
-        let unlisted = || HeaderMap::from_iter([UNLISTED]);
+    ) -> Result<Let<Visitor<Opened>>, Reply> {
+        if let Some(view) = self.visitor(request).await? {
+            return Ok(Let::new(Visitor::Person(view)));
+        }
         let opened = self.server.opens(params.get("key").unwrap_or_default()).await?;
-        let opened = opened.ok_or_else(|| missing("no video at this link").with(unlisted()))?;
+        let opened = opened.ok_or_else(|| self.sign_in(request))?;
         let headers = match opened.visibility {
             Visibility::PublicListed => HeaderMap::new(),
-            Visibility::PublicUnlisted | Visibility::Private => unlisted(),
+            Visibility::PublicUnlisted | Visibility::Private => HeaderMap::from_iter([UNLISTED]),
         };
-        Ok(Let { headers, ..Let::new(opened) })
+        Ok(Let { headers, ..Let::new(Visitor::Stranger(opened)) })
     }
 }
 

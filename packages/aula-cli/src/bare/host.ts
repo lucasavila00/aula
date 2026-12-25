@@ -66,7 +66,7 @@ export interface Host {
   readonly stdout: (text: string) => void;
   readonly stderr: (text: string) => void;
   readonly fs: HostFs;
-  /** Starts the function `guard(input, host)` of the file `module` in an isolate and on a thread of its own. It gives
+  /** Starts the function `guard(input, host)` of the module `module` of the program in an isolate and on a thread of its own. It gives
    * null when it finds nothing, or a text. A run has one guard. */
   readonly guard: (module: string, input: string) => void;
   /** Gives `text` to the guard, which waits for it. From here on, no effect of the run is outside before the guard finds

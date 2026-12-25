@@ -137,11 +137,11 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     assert_eq!((step, video.files.len()), (Step::AulaMix, 12));
     assert!(video.files.iter().all(|name| mixed.folder.join(name).is_file()));
     assert_eq!(video.starts.keys().collect::<Vec<_>>(), ["aula/george", "phonon/zoey"]);
-    // The one chapter has one sentence, after its heading.
+    // The one chapter has one paragraph, after its heading.
     for starts in video.starts.values() {
         let [chapter] = *starts.chapters else { panic!("{starts:?}") };
-        let [sentence] = *starts.sentences[0] else { panic!("{starts:?}") };
-        assert!(0.0 < chapter && chapter < sentence && sentence < starts.end, "{starts:?}");
+        let [paragraph] = *starts.paragraphs[0] else { panic!("{starts:?}") };
+        assert!(0.0 < chapter && chapter < paragraph && paragraph < starts.end, "{starts:?}");
     }
     let requests = server.shared.requests.lock().unwrap().clone();
     assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
@@ -336,11 +336,11 @@ async fn each_error_of_the_check_has_its_fields() {
         good.replace("\"square\"", "\"scene\"").replace("m.FadeIn(", "Object(undefined).FadeIn(");
     server.files.extend([("chapter.ts".into(), silent), ("scene.ts".into(), scene)]);
     // An error in the order of the narration stops the drawing of its video, so the scene is of another video.
-    let index = r#"import { AulaSeries, AulaVideo, say } from "@beff/aula";
+    let index = r#"import { AulaPlaylist, AulaVideo, say } from "@beff/aula";
 const thumbnail = () => import("./thumbnail.ts");
 const silent = AulaVideo({ id: "silent", title: say`One`, music: false, thumbnail, chapters: [() => import("./chapter.ts")] });
 const drawn = AulaVideo({ id: "drawn", title: say`Two`, music: false, thumbnail, chapters: [() => import("./scene.ts")] });
-export default AulaSeries({ id: "all", title: "All", videos: [silent, drawn] });
+export default AulaPlaylist({ id: "all", title: "All", videos: [silent, drawn] });
 "#;
     server.files.insert("index.ts".into(), index.into());
     let failure = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();

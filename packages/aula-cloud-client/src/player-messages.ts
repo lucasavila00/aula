@@ -1,7 +1,7 @@
 // The messages between the web app and the player in the frame of a video page
-// (docs/contracts/build-play.md). The web app sends its mode, light or dark, and the sentence to go to. The code
+// (docs/contracts/build-play.md). The web app sends its mode, light or dark, and the paragraph to go to. The code
 // of the video runs in that frame too, so a message of the frame can be false. It can do three things: ask the
-// server if it has a new version of the web app, open the dialog of a comment on a sentence that the page
+// server if it has a new version of the web app, open the dialog of a comment on a paragraph that the page
 // knows, and choose the voice whose times the page shows.
 
 import {
@@ -9,7 +9,7 @@ import {
   type PageMode,
   type PlayerMessage,
   readPlayerMessage,
-  type Sentence,
+  type Paragraph,
 } from "aula-engine/contract";
 
 import type { AskVersion } from "./new-version.ts";
@@ -28,8 +28,8 @@ const send = (frame: HTMLIFrameElement, message: PageMessage): void =>
 /** Tells the player in `frame` the mode of the page. */
 export const sendMode = (frame: HTMLIFrameElement, mode: PageMode): void => send(frame, { type: "aula-mode", mode });
 
-/** Moves the player of `document` to the sentence `at`. */
-export function goTo(document: Document, at: Sentence): void {
+/** Moves the player of `document` to the paragraph `at`. */
+export function goTo(document: Document, at: Paragraph): void {
   const frame = playerFrame(document);
   if (frame != null) send(frame, { type: "aula-go", at });
 }
@@ -57,8 +57,8 @@ export function playerMessage(
 
 /** What the page does with the messages of its player. */
 export interface PlayerHeard {
-  /** A person pressed the comment button in the sentence `at`. */
-  readonly onComment: (at: Sentence) => void;
+  /** A person pressed the comment button in the paragraph `at`. */
+  readonly onComment: (at: Paragraph) => void;
   /** The player has this voice now. */
   readonly onNarrator: (narrator: string) => void;
 }

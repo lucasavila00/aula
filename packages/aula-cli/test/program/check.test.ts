@@ -25,13 +25,13 @@ test(
   "a file that does not load is an error at its import, and the other videos are checked",
   { tags: ["program"], timeout: 120_000 },
   async () => {
-    const series = ["no-file", "not-a-module", "not-parsed", "static", "kit", "good"];
+    const ids = ["no-file", "not-a-module", "not-parsed", "static", "kit", "good"];
     await using loaded = await writtenRepository({
       "aula.json": aulaJson({}),
       "theme.ts": NO_THEME,
-      "index.ts": `import { AulaSeries } from "@beff/aula";
-${series.map((id, i) => `import v${String(i)} from "./${id}/index.ts";`).join("\n")}
-export default AulaSeries({ id: "all", title: "All", videos: [${series.map((_, i) => `v${String(i)}`).join(", ")}] });
+      "index.ts": `import { AulaPlaylist } from "@beff/aula";
+${ids.map((id, i) => `import v${String(i)} from "./${id}/index.ts";`).join("\n")}
+export default AulaPlaylist({ id: "all", title: "All", videos: [${ids.map((_, i) => `v${String(i)}`).join(", ")}] });
 `,
       "no-file/index.ts": videoModule("no-file", ONE_CHAPTER),
       "no-file/chapter.ts": `import photo from "./gone.png";\n${CHAPTER.replace("m.Square()", "m.Image(photo)")}`,
@@ -261,10 +261,10 @@ test.for(GUESSED)(
     await using repository = await writtenRepository({
       "aula.json": aulaJson({ language }),
       "theme.ts": NO_THEME,
-      "index.ts": `import { AulaSeries } from "@beff/aula";
+      "index.ts": `import { AulaPlaylist } from "@beff/aula";
 import guessed from "./guessed/index.ts";
 import read from "./read/index.ts";
-export default AulaSeries({ id: "all", title: "All", videos: [guessed, read] });
+export default AulaPlaylist({ id: "all", title: "All", videos: [guessed, read] });
 `,
       "guessed/index.ts": video("guessed", ""),
       "guessed/chapter.ts": chapter,

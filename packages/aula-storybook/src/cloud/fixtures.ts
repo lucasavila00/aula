@@ -41,7 +41,7 @@ import type {
   ListedPlaylistProps,
   ListedProjectProps,
   ListedVideo,
-  VideoSentence,
+  VideoParagraph,
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import type { HttpCapability } from "../../../aula-cloud-client/src/capabilities.ts";
@@ -67,7 +67,7 @@ const makeVideo = (name: string, title: string, chapters: number, description?: 
   title,
   description,
   chapters,
-  link: "/r/demo-videos/first-video/",
+  link: "/v/3q2-7wAAECk0NTY3ODkxMg",
   still: still(title),
 });
 
@@ -403,7 +403,7 @@ const tabOf = (
   },
 });
 /** The title of a long playlist. */
-const LONG_PLAYLIST = "A very long series title for the company's video catalog and its many chapters";
+const LONG_PLAYLIST = "A very long playlist title for the company's video catalog and its many chapters";
 /** The page of the playlist `playlist` of the published build. */
 const playlistHref = (address: string, playlist: string): string =>
   cloudApp.href({ to: "/projects/{address}/playlists/{playlist}", params: { address, playlist } });
@@ -423,7 +423,7 @@ const typicalProjects: VideosProps["projects"] = [
     archived: null,
     openDrafts: 2,
     kind: "library",
-    series: [
+    playlists: [
       { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
       { title: "Publishing", link: playlistHref("demo-videos", "publishing"), videos: typicalVideos.slice(2) },
     ],
@@ -433,16 +433,16 @@ const typicalProjects: VideosProps["projects"] = [
     name: projectName("product-launch"),
     archived: null,
     openDrafts: 2,
-    kind: "series",
-    series: [{ title: "Launch", link: playlistHref("product-launch", "launch"), videos: typicalVideos.slice(2) }],
+    kind: "playlist",
+    playlists: [{ title: "Launch", link: playlistHref("product-launch", "launch"), videos: typicalVideos.slice(2) }],
   },
   {
     address: "safety",
     name: projectName("safety"),
     archived: null,
     openDrafts: 0,
-    kind: "series",
-    series: [],
+    kind: "playlist",
+    playlists: [],
   },
 ];
 
@@ -477,7 +477,7 @@ export const projectEmptyWriter: ProjectProps = {
   comments: [],
   closed: NO_CLOSED,
   kind: "video",
-  series: [],
+  playlists: [],
 };
 export const projectTypicalWriter: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS),
@@ -485,7 +485,7 @@ export const projectTypicalWriter: ProjectProps = {
   comments: [],
   closed: NO_CLOSED,
   kind: "library",
-  series: [
+  playlists: [
     { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
     { title: "Publishing", link: playlistHref("demo-videos", "publishing"), videos: typicalVideos.slice(2) },
   ],
@@ -508,8 +508,8 @@ export const projectLongNames: ProjectProps = {
   ...INSTALL,
   comments: [],
   closed: NO_CLOSED,
-  kind: "series",
-  series: [
+  kind: "playlist",
+  playlists: [
     {
       title: LONG_PLAYLIST,
       link: playlistHref(LONG_ADDRESS, "catalog"),
@@ -541,7 +541,7 @@ export const projectFailedBuild: ProjectProps = {
   comments: [],
   closed: NO_CLOSED,
   kind: "library",
-  series: [],
+  playlists: [],
 };
 export const projectBuilding: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
@@ -549,7 +549,7 @@ export const projectBuilding: ProjectProps = {
   comments: [],
   closed: NO_CLOSED,
   kind: "video",
-  series: [],
+  playlists: [],
 };
 
 // The Branches page.
@@ -635,14 +635,14 @@ const draftCurrent = (
   videos: videos.map(({ id, title, chapters }) => ({
     id,
     title,
-    link: "/r/demo-videos/first-video/",
+    link: "/v/3q2-7wAAECk0NTY3ODkxMg",
     still: still(title),
     seconds: chapters.length * 30,
     chapters: chapters.map((heading, at) => ({
       id: `chapter-${String(at + 1)}`,
       heading,
       start: at * 30,
-      link: `/r/demo-videos/first-video/`,
+      link: "/v/3q2-7wAAECk0NTY3ODkxMg",
     })),
   })),
 });
@@ -653,7 +653,7 @@ const typicalCurrent = draftCurrent(DEMO_FEATURE, [
     chapters: [
       "What the catalog is",
       "Find a video",
-      "Watch a series",
+      "Watch a playlist",
       "Share a link",
       "The docs page",
       "Screenshots",
@@ -801,7 +801,7 @@ const scriptChanges: Changes = {
       whole: false,
       seconds: 21,
       head: { changed: false, before: null, after: "h0" },
-      link: "/r/demo-videos/first-video/",
+      link: "/v/3q2-7wAAECk0NTY3ODkxMg",
       href: "/projects/demo-videos/changes/first-video/feature/add-docs",
       chapters: [
         {
@@ -811,12 +811,12 @@ const scriptChanges: Changes = {
           narration: true,
           picture: true,
           fingerprint: { before: null, after: "0000000aaa" },
-          link: "/r/demo-videos/first-video/",
+          link: "/v/3q2-7wAAECk0NTY3ODkxMg",
           paragraphs: [
             {
               state: "new",
               seconds: 0,
-              link: "/r/demo-videos/first-video/",
+              link: "/v/3q2-7wAAECk0NTY3ODkxMg",
               text: [{ text: "This is the first video." }],
             },
           ],
@@ -830,7 +830,7 @@ const scriptChanges: Changes = {
       whole: false,
       seconds: 42,
       head: { changed: false, before: "h1", after: "h1" },
-      link: "/r/demo-videos/first-video/",
+      link: "/v/3q2-7wAAECk0NTY3ODkxMg",
       href: "/projects/demo-videos/changes/compound-interest/feature/add-docs",
       chapters: [
         {
@@ -840,18 +840,18 @@ const scriptChanges: Changes = {
           narration: true,
           picture: false,
           fingerprint: { before: "a1b2c3d4e5", after: "f6e5d4c3b2" },
-          link: "/r/demo-videos/first-video/",
+          link: "/v/3q2-7wAAECk0NTY3ODkxMg",
           paragraphs: [
             {
               state: "same",
               seconds: 0,
-              link: "/r/demo-videos/first-video/",
+              link: "/v/3q2-7wAAECk0NTY3ODkxMg",
               text: [{ text: "A lender gives money now and asks for more later." }],
             },
             {
               state: "changed",
               seconds: 4,
-              link: "/r/demo-videos/first-video/",
+              link: "/v/3q2-7wAAECk0NTY3ODkxMg",
               text: [
                 { text: "Interest is the price of " },
                 { text: "money.", change: "removed" },
@@ -861,13 +861,13 @@ const scriptChanges: Changes = {
             {
               state: "new",
               seconds: 8,
-              link: "/r/demo-videos/first-video/",
+              link: "/v/3q2-7wAAECk0NTY3ODkxMg",
               text: [{ text: "You pay it each year." }],
             },
             {
               state: "same",
               seconds: 12,
-              link: "/r/demo-videos/first-video/",
+              link: "/v/3q2-7wAAECk0NTY3ODkxMg",
               text: [{ text: "The rest of the chapter stays the same." }],
             },
           ],
@@ -879,12 +879,12 @@ const scriptChanges: Changes = {
           narration: false,
           picture: true,
           fingerprint: { before: "1111111aaa", after: "2222222bbb" },
-          link: "/r/demo-videos/first-video/",
+          link: "/v/3q2-7wAAECk0NTY3ODkxMg",
           paragraphs: [
             {
               state: "same",
               seconds: 12,
-              link: "/r/demo-videos/first-video/",
+              link: "/v/3q2-7wAAECk0NTY3ODkxMg",
               text: [{ text: "The formula stays the same." }],
             },
           ],
@@ -896,12 +896,12 @@ const scriptChanges: Changes = {
           narration: true,
           picture: true,
           fingerprint: { before: null, after: "3333333ccc" },
-          link: "/r/demo-videos/first-video/",
+          link: "/v/3q2-7wAAECk0NTY3ODkxMg",
           paragraphs: [
             {
               state: "new",
               seconds: 24,
-              link: "/r/demo-videos/first-video/",
+              link: "/v/3q2-7wAAECk0NTY3ODkxMg",
               text: [{ text: "Put 100 in the bank." }],
             },
           ],
@@ -925,7 +925,7 @@ const scriptChanges: Changes = {
       whole: false,
       seconds: 20,
       head: { changed: false, before: "h2", after: "h2" },
-      link: "/r/demo-videos/first-video/",
+      link: "/v/3q2-7wAAECk0NTY3ODkxMg",
       href: "/projects/demo-videos/changes/simple-interest/feature/add-docs",
       chapters: [],
     },
@@ -963,7 +963,7 @@ const otherChanges: Changes = {
       whole: true,
       seconds: 30,
       head: { changed: true, before: "aaaaaaa111", after: "bbbbbbb222" },
-      link: "/r/demo-videos/first-video/",
+      link: "/v/3q2-7wAAECk0NTY3ODkxMg",
       href: "/projects/demo-videos/changes/intro/feature/add-docs",
       chapters: [
         {
@@ -973,10 +973,8 @@ const otherChanges: Changes = {
           narration: false,
           picture: true,
           fingerprint: { before: "5a", after: "5b" },
-          link: "/r/demo-videos/first-video/",
-          paragraphs: [
-            { state: "same", seconds: 0, link: "/r/demo-videos/first-video/", text: [{ text: "Welcome." }] },
-          ],
+          link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+          paragraphs: [{ state: "same", seconds: 0, link: "/v/3q2-7wAAECk0NTY3ODkxMg", text: [{ text: "Welcome." }] }],
         },
       ],
     },
@@ -987,7 +985,7 @@ const otherChanges: Changes = {
       whole: false,
       seconds: 16,
       head: { changed: false, before: "cccccc", after: null },
-      link: "/r/demo-videos/first-video/",
+      link: "/v/3q2-7wAAECk0NTY3ODkxMg",
       href: "/projects/demo-videos/changes/old-tour/feature/add-docs",
       chapters: [
         {
@@ -997,12 +995,12 @@ const otherChanges: Changes = {
           narration: true,
           picture: true,
           fingerprint: { before: "6a", after: null },
-          link: "/r/demo-videos/first-video/",
+          link: "/v/3q2-7wAAECk0NTY3ODkxMg",
           paragraphs: [
             {
               state: "removed",
               seconds: 0,
-              link: "/r/demo-videos/first-video/",
+              link: "/v/3q2-7wAAECk0NTY3ODkxMg",
               text: [{ text: "Here is the old tour.", change: "removed" }],
             },
           ],
@@ -1226,16 +1224,16 @@ export const projectCodeModeOff: ProjectProps = {
   comments: [],
   closed: NO_CLOSED,
   kind: "library",
-  series: [
+  playlists: [
     { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
     { title: "Publishing", link: playlistHref("demo-videos", "publishing"), videos: typicalVideos.slice(2) },
   ],
 };
 
-/** The sentences of a video, with their seconds with aula/george. The voice phonon/zoey needs 0.8 of them. */
+/** The paragraphs of a video, with their seconds with aula/george. The voice phonon/zoey needs 0.8 of them. */
 const spoken = (chapters: readonly (readonly [string, string, readonly (readonly [number, string])[]])[]) =>
-  chapters.flatMap(([chapter, title, sentences], at) =>
-    sentences.map(([seconds, text], index): VideoSentence => ({
+  chapters.flatMap(([chapter, title, paragraphs], at) =>
+    paragraphs.map(([seconds, text], index): VideoParagraph => ({
       chapter,
       chapterNumber: at + 1,
       title,
@@ -1244,13 +1242,13 @@ const spoken = (chapters: readonly (readonly [string, string, readonly (readonly
       text,
     })),
   );
-/** What every video page has here: the commit, the id of the video and its sentences. */
+/** What every video page has here: the commit, the id of the video and its paragraphs. */
 const VIDEO_DATA = {
   commit: DEMO_MAIN,
   draft: null,
   share: null,
   video: "intro",
-  sentences: spoken([
+  paragraphs: spoken([
     ["what-interest-is", "What interest is", [[4.5, "The bank pays you for your money."]]],
     [
       "interest-on-interest",
@@ -1268,7 +1266,7 @@ const VIDEO_DATA = {
 export const videoTypical: VideoProps = {
   ...page(inVideos("demo-videos"), { codeMode: false }),
   ...VIDEO_DATA,
-  share: { link: `${APP}/r/demo-videos/intro/`, embed: null, visibility: "private" },
+  share: { link: `${APP}/v/3q2-7wAAECk0NTY3ODkxMg`, embed: null, visibility: "private" },
   address: "demo-videos",
   title: "Introducing the video catalog",
   frame: "about:blank",
@@ -1276,7 +1274,7 @@ export const videoTypical: VideoProps = {
   comments: [],
   draftComments: [],
   closed: NO_CLOSED,
-  link: "demo-videos/first/",
+  link: "/v/3q2-7wAAECk0NTY3ODkxMg",
   threads: [],
 };
 /** The same video in a public project. */
@@ -1313,7 +1311,7 @@ export const watchLongNames: WatchProps = {
   next: { title: longTitle, link: "/v/3q2-7wAAECk0NTY3ODkxMw" },
 };
 /** The page of a listed project, for a person with no sign-in. */
-const listed = (videos: ProjectProps["series"][number]["videos"]): ListedVideo[] =>
+const listed = (videos: ProjectProps["playlists"][number]["videos"]): ListedVideo[] =>
   videos.map((one) => ({
     video: one.video,
     title: one.title,
@@ -1330,7 +1328,7 @@ export const listedProject: ListedProjectProps = {
     address: "demo-videos",
     name: projectTypicalWriter.project.name,
     kind: "library",
-    series: projectTypicalWriter.series.map(({ title, link, videos }) => ({
+    playlists: projectTypicalWriter.playlists.map(({ title, link, videos }) => ({
       title,
       description: null,
       link,
@@ -1341,19 +1339,19 @@ export const listedProject: ListedProjectProps = {
 /** A listed project with no published video. */
 export const listedProjectEmpty: ListedProjectProps = {
   ...listedProject,
-  project: { ...listedProject.project, series: [] },
+  project: { ...listedProject.project, playlists: [] },
 };
 /** A listed project of one video. */
 const listedOfOneVideo: ListedProjectProps["project"] = {
   address: "first-week",
   name: "Your first week",
   kind: "video",
-  series: [
+  playlists: [
     {
       title: "Your first week",
       description: null,
       link: null,
-      videos: listedProject.project.series[0]?.videos.slice(0, 1) ?? [],
+      videos: listedProject.project.playlists[0]?.videos.slice(0, 1) ?? [],
     },
   ],
 };
@@ -1418,7 +1416,7 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
   comments: [],
   draftComments: [],
   closed: NO_CLOSED,
-  link: "demo-videos/first/",
+  link: "/v/3q2-7wAAECk0NTY3ODkxMg",
   threads: [],
 });
 /** With a playlist of six videos. */
@@ -1445,7 +1443,7 @@ export const videoLongNames: VideoProps = {
   comments: [],
   draftComments: [],
   closed: NO_CLOSED,
-  link: "demo-videos/first/",
+  link: "/v/3q2-7wAAECk0NTY3ODkxMg",
   threads: [],
 };
 
@@ -1565,14 +1563,14 @@ const liquidityVideos = (commit: string, count: number, time: string): TabVideos
   videos: LIQUIDITY_VIDEOS.slice(0, count).map(({ id, title, seconds, art, chapters }) => ({
     id,
     title,
-    link: `/r/finance/@${commit}/${id}/`,
+    link: `/projects/finance/commit/${commit}/videos/${id}`,
     still: chartStill(art),
     seconds,
     chapters: chapters.map(([chapter, heading, start]) => ({
       id: chapter,
       heading,
       start,
-      link: `/r/finance/@${commit}/${id}/`,
+      link: `/projects/finance/commit/${commit}/videos/${id}`,
     })),
   })),
 });

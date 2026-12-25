@@ -47,7 +47,7 @@ import {
   getEngineMemoized,
   type SceneFile,
 } from "aula-engine";
-import { seriesChecks } from "aula-music";
+import { playlistChecks } from "aula-music";
 import { type NarratedChapter, projectNarrator, type NarratorCapability } from "aula-voice";
 import {
   checkTimed,
@@ -314,15 +314,15 @@ async function checkProjectLines(
   return { ok: end.ok, lines: end.lines };
 }
 
-/** `aula check`: checks the videos of the entry module of the repository `folder` (a video, or a series in
+/** `aula check`: checks the videos of the entry module of the repository `folder` (a video, or a playlist in
  * the order of its `videos`), prints each result, and is
  * false when any fail. Chapters need one video: the repository gives one, or `videoId` (`--video <id>`)
- * picks one of its series, as the engine's `runVideos` picks it for `timeline`, `preview` and `export`; the
- * picked video is the one `resolveVideos` derived from the series module, so the theme parts of the series
+ * picks one of its videos, as the engine's `runVideos` picks it for `timeline`, `preview` and `export`; the
+ * picked video is the one `resolveVideos` derived from the playlist module, so the theme parts of the playlist
  * apply to it. With no `videoId`, it checks every video of a
- * series, and takes no chapters. A series of more than one video prints progress
+ * playlist, and takes no chapters. A playlist of more than one video prints progress
  * and a short summary on stderr. All the videos run at the same time.
- * In a series a cue that fails fails only its video, and the other videos give their results. The
+ * In a playlist a cue that fails fails only its video, and the other videos give their results. The
  * results print at the end in the order of the repository, and a progress line on stderr
  * (`checking N/M <id>`, when stderr is a terminal) follows the start of each video, and one its end. A Left has the errors of a
  * repository that does not load. */
@@ -435,7 +435,7 @@ export async function checkRepository(
         }
       };
 
-      // Every video starts now, in the order of the series.
+      // Every video starts now, in the order of the playlist.
       let done = 0;
       await Promise.all(
         videos.map(async (video, index) => {
@@ -446,20 +446,20 @@ export async function checkRepository(
         }),
       );
 
-      // The series hooks of the rules: one call with every video of the check (two videos with
+      // The playlist hooks of the rules: one call with every video of the check (two videos with
       // the same music bed). An error of a rule fails the check.
       const stopped = engine.stop.error != null;
-      const series = stopped ? [] : seriesChecks(capabilities, videos, built.host);
+      const found = stopped ? [] : playlistChecks(capabilities, videos, built.host);
       // The repository hooks of the rules: one call with the files of the repository.
       const files = stopped || only.length > 0 ? [] : await repositoryRuleFindings(capabilities, built, built.ids);
-      const seriesFindings = [...series, ...files];
-      collected.push(...findingsOf(null, null, seriesFindings));
+      const playlistFindings = [...found, ...files];
+      collected.push(...findingsOf(null, null, playlistFindings));
       const placeOf = ({ finding: { video } }: CheckFinding): number =>
         video == null ? built.ids.length : built.ids.indexOf(video);
       const inOrder = collected.toSorted((a, b) => placeOf(a) - placeOf(b));
       const { warningsAreErrors } = built.declared;
       const findings = inOrder.map((one) => (warningsAreErrors ? { ...one, severity: "error" as const } : one));
-      showProgress(capabilities, checks.series(path.basename(folder), seriesFindings));
+      showProgress(capabilities, checks.playlist(path.basename(folder), playlistFindings));
       const end = checks.end();
       printCheckLines(capabilities, end.lines);
       if (!end.ok) return { _tag: "Right", right: { ok: false, findings } };

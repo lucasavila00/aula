@@ -45,9 +45,9 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
   // The server does not start in another language.
   const settings = join(temp.path, "aula-cloud-bff.jsonc");
   const english = await readFile(settings, "utf8");
-  await writeFile(settings, english.replace('"language": "en"', '"language": "pt-BR"'));
+  await writeFile(settings, english.replace('"videoLanguage": "en"', '"videoLanguage": "pt-BR"'));
   await expect(installed.start()).rejects.toThrow(
-    'language is "pt-BR", but aula-cloud supports only English for now: set "language": "en"',
+    'videoLanguage is "pt-BR", but aula-cloud supports only English for now: set "videoLanguage": "en"',
   );
   await writeFile(settings, english);
   let session = "";
@@ -231,7 +231,7 @@ test("a person signs in at an issuer with no sign-out page", async () => {
   };
 
   for (const [next, back] of [
-    ["/r/finance/demo/?a=1", "/r/finance/demo/?a=1"],
+    ["/v/3q2-7wAAECk0NTY3ODkxMg?a=1", "/v/3q2-7wAAECk0NTY3ODkxMg?a=1"],
     ["/tree?file=a;b", "/tree?file=a%3Bb"],
     ["//elsewhere.example/?a=1", "/"],
     ["/\\elsewhere.example/", "/"],

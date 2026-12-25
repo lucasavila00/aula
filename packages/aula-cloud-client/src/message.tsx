@@ -12,7 +12,7 @@ import { CodeId } from "./videos.tsx";
 /** One item of a list of messages. */
 export const ITEM = "border-b border-kumo-hairline last:border-b-0";
 
-/** The box with a line at its left, below a comment: its answers, or the sentence that it is about. */
+/** The box with a line at its left, below a comment: its answers, or the paragraph that it is about. */
 export const BELOW = "border-l-2 border-kumo-hairline pl-3";
 
 /** The quiet line: the person and the day, then what the message did. A long email is cut, so the day stays beside

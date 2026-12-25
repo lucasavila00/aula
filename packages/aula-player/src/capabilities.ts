@@ -40,7 +40,7 @@ export interface FilesLike {
   media(video: string, path: string): Promise<Either<unknown, Uint8Array>>;
   /** The URL of the manifest of the bundle of the video `video`. */
   manifestUrl(video: string): Promise<string>;
-  /** What the site lists (its title, its series and their videos), from the site list, so the
+  /** What the site lists (its title, its playlists and their videos), from the site list, so the
    * list shows before the engine loads. */
   listing(): Promise<Listing>;
   /** The speech that the page has (`prebuiltSite` of src/host-data.ts): of its host data, or of its own site

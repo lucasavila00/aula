@@ -136,7 +136,7 @@ pub struct CloseDraft {
     pub commit: String,
 }
 
-/// Writes a comment on a sentence of a published video.
+/// Writes a comment on a paragraph of a published video.
 #[derive(Deserialize, TS)]
 pub struct WriteComment {
     pub address: String,
@@ -145,7 +145,7 @@ pub struct WriteComment {
     pub video: String,
     /// The id of the chapter.
     pub chapter: String,
-    /// The number of the sentence in the chapter. The first is 1.
+    /// The number of the paragraph in the chapter. The first is 1.
     pub number: f64,
     pub text: String,
     /// The page to show again.
@@ -390,7 +390,7 @@ pub struct CommitPath {
 #[derive(Deserialize, Serialize, TS)]
 pub struct PlaylistPath {
     pub address: String,
-    /// The id of the series.
+    /// The id of the playlist.
     pub playlist: String,
 }
 
@@ -399,7 +399,7 @@ pub struct PlaylistPath {
 pub struct CommitPlaylistPath {
     pub address: String,
     pub commit: String,
-    /// The id of the series.
+    /// The id of the playlist.
     pub playlist: String,
 }
 
@@ -433,13 +433,6 @@ pub struct BuildPath {
     pub n: f64,
 }
 
-/// A video of the published version.
-#[derive(Deserialize, Serialize, TS)]
-pub struct VideoPath {
-    pub address: String,
-    pub video: String,
-}
-
 /// A video of the build of a commit.
 #[derive(Deserialize, Serialize, TS)]
 pub struct CommitVideoPath {
@@ -448,7 +441,7 @@ pub struct CommitVideoPath {
     pub video: String,
 }
 
-/// The key of a published video of a public project.
+/// The key of a published video.
 #[derive(Deserialize, Serialize, TS)]
 pub struct WatchPath {
     pub key: String,
@@ -458,7 +451,7 @@ pub struct WatchPath {
 #[derive(Deserialize, Serialize, TS)]
 #[ts(optional_fields = nullable)]
 pub struct VideoQuery {
-    /// Where the video starts (ADR 57): `<chapter id>.<number>` is a sentence, and `<chapter id>` is the start
+    /// Where the video starts (ADR 57): `<chapter id>.<number>` is a paragraph, and `<chapter id>` is the start
     /// of the chapter.
     pub at: Option<String>,
 }
@@ -577,17 +570,17 @@ data! {
     pub struct PublishedVideo {
         #[serde(flatten)]
         pub video: Video,
-        /// The number of its open comments whose sentence is not in the video.
+        /// The number of its open comments whose paragraph is not in the video.
         pub lost_comments: usize,
     }
-    /// A series of a project, and its published videos.
-    pub struct Series {
+    /// A playlist of a project, and its published videos.
+    pub struct Playlist {
         pub title: String,
         /// The page of the playlist. Null for a project of one video.
         pub link: Option<String>,
         pub videos: Vec<PublishedVideo>,
     }
-    /// A project on the front page: its main address, its name, its kind, and its published series with their
+    /// A project on the front page: its main address, its name, its kind, and its published playlists with their
     /// videos.
     pub struct ProjectRow {
         pub address: String,
@@ -600,14 +593,14 @@ data! {
         #[serde(flatten)]
         pub published: Published,
     }
-    /// What the site root of a build is, and its series with their videos, in the order of its site.
+    /// What the site root of a build is, and its playlists with their videos, in the order of its site.
     pub struct Published {
         pub kind: SiteRoot,
-        pub series: Vec<Series>,
+        pub playlists: Vec<Playlist>,
     }
-    /// What the site root of a build is: one video, one series or a library.
+    /// What the site root of a build is: one video, one playlist or a library.
     #[derive(Copy, Deserialize, PartialEq)]
-    pub enum SiteRoot { Video, Series, Library }
+    pub enum SiteRoot { Video, Playlist, Library }
     /// A video link in a list or a detail page of a build or a version.
     pub struct VideoLink {
         pub video: String,
@@ -994,10 +987,10 @@ data! {
         pub id: String,
         /// The id of the video.
         pub video: String,
-        /// The id of the chapter that had the sentence when the person wrote the comment.
+        /// The id of the chapter that had the paragraph when the person wrote the comment.
         pub chapter: String,
-        /// The sentence that the narrator said when the person wrote the comment.
-        pub sentence: String,
+        /// The paragraph that the narrator said when the person wrote the comment.
+        pub paragraph: String,
         /// What the person wrote.
         pub text: String,
         /// The person who wrote it, or the person whose agent wrote it.
@@ -1011,15 +1004,15 @@ data! {
     pub struct OpenComment {
         #[serde(flatten)]
         pub comment: Comment,
-        /// Where the version says the sentence. `null`: the sentence is not in the version.
+        /// Where the version says the paragraph. `null`: the paragraph is not in the version.
         pub place: Option<CommentPlace>,
     }
-    /// The place of a sentence in a video.
+    /// The place of a paragraph in a video.
     #[derive(JsonSchema)]
     pub struct CommentPlace {
         /// The id of the chapter.
         pub chapter: String,
-        /// The number of the sentence in the chapter. The first is 1.
+        /// The number of the paragraph in the chapter. The first is 1.
         pub number: usize,
         /// Its time in the video with the voice `narrator` of the call, or with the first narrator of the video.
         /// `null`: the build has no times for this voice.
@@ -1055,22 +1048,22 @@ data! {
         pub title: String,
         /// The draft fixes it: the publish closes it. If not, it stays open.
         pub closes: bool,
-        /// Null: the draft has no build that passed, or the sentence is of another version of the video.
+        /// Null: the draft has no build that passed, or the paragraph is of another version of the video.
         pub says: Option<DraftSays>,
     }
-    /// What a draft says in the place of the sentence of a comment. `chapter` and `number` are the place of the
-    /// sentence in the draft, and `link` plays the draft from there.
+    /// What a draft says in the place of the paragraph of a comment. `chapter` and `number` are the place of the
+    /// paragraph in the draft, and `link` plays the draft from there.
     #[serde(tag = "kind")]
     pub enum DraftSays {
-        /// The same sentence.
+        /// The same paragraph.
         Same { chapter: String, number: usize, link: String },
-        /// This sentence.
+        /// This paragraph.
         Changed { text: String, chapter: String, number: usize, link: String },
         /// Nothing.
         Gone,
     }
-    /// A sentence of a video: a paragraph of narration.
-    pub struct VideoSentence {
+    /// A paragraph of the narration of a video.
+    pub struct VideoParagraph {
         /// The id of its chapter.
         pub chapter: String,
         /// The number of its chapter. The first is 1.
@@ -1139,7 +1132,7 @@ data! {
     /// the page of the lite player, and `start` its start data.
     #[serde(tag = "state")]
     pub enum Watched {
-        Ready { player: String, start: LiteStart, sentences: Vec<VideoSentence> },
+        Ready { player: String, start: LiteStart, paragraphs: Vec<VideoParagraph> },
         Loading,
         Error,
     }
@@ -1227,7 +1220,7 @@ data! {
         /// The URL of the MCP server of the app, which a person gives to the agent.
         pub connector: String,
         pub kind: SiteRoot,
-        pub series: Vec<Series>,
+        pub playlists: Vec<Playlist>,
         /// The open comments whose video is not in the published version, the oldest first.
         pub comments: Vec<Comment>,
         /// The closed ones of these videos.
@@ -1275,7 +1268,7 @@ data! {
         /// Null until the build passes.
         pub changes: Option<Changes>,
         pub base: Base,
-        /// The comments that the publish of the draft closes, then the open ones whose sentence it does not
+        /// The comments that the publish of the draft closes, then the open ones whose paragraph it does not
         /// have. Each part is in the order of the videos of the project.
         pub comments: Vec<DraftComment>,
         /// All the threads of the draft, the oldest first. An open one stops Publish.
@@ -1497,9 +1490,9 @@ data! {
         pub playlist: Option<VideoPlaylist>,
         /// The link to share. Null on the page of a commit.
         pub share: Option<Share>,
-        /// The sentences of the video, in order.
-        pub sentences: Vec<VideoSentence>,
-        /// The open comments of the video, in the order of the video. Those whose sentence is not in this
+        /// The paragraphs of the video, in order.
+        pub paragraphs: Vec<VideoParagraph>,
+        /// The open comments of the video, in the order of the video. Those whose paragraph is not in this
         /// version are first. None on the page of a draft.
         pub comments: Vec<OpenComment>,
         /// On the page of a draft: the comments on the published video that the publish closes, then the other open
@@ -1515,8 +1508,7 @@ data! {
     /// A link for the dialog **Share**: that of a published video, or that of the page of a listed project or of its
     /// playlist.
     pub struct Share {
-        /// For a video, `/v/<key>` when its project is public, or else the link of the app. It always plays the
-        /// published version of now.
+        /// For a video, `/v/<key>`: the same for each visibility. It always plays the published version of now.
         pub link: String,
         /// The code of an `<iframe>` with the player of the video, for a page of another site. Null when the project is
         /// private, and for a page of a project or of a playlist.
@@ -1530,8 +1522,8 @@ data! {
         pub title: String,
         pub description: Option<String>,
     }
-    /// The page of a published video of a public project, for anyone with its link. It is the same for a person who
-    /// is signed in. Only for a listed project, it names its playlist and the next video.
+    /// The page of a published video of a public project, for a person with no sign-in who has its link. Only for a
+    /// listed project, it names its playlist and the next video.
     pub struct WatchProps {
         /// The bar of a person with no sign-in.
         pub bar: TopBarData,
@@ -1572,10 +1564,10 @@ data! {
         pub address: String,
         pub name: String,
         pub kind: SiteRoot,
-        pub series: Vec<ListedSeries>,
+        pub playlists: Vec<ListedPlaylist>,
     }
-    /// A series of a listed project, with its published videos.
-    pub struct ListedSeries {
+    /// A playlist of a listed project, with its published videos.
+    pub struct ListedPlaylist {
         pub title: String,
         pub description: Option<String>,
         /// The page of the playlist. Null for a project of one video.

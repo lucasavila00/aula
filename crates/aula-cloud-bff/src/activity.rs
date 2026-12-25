@@ -200,7 +200,10 @@ impl Server {
         // A later version can remove the video.
         let site = self.published_site(&project.id).await?;
         let there = site.is_some_and(|site| site.video(video).is_some());
-        Ok(there.then(|| self.video_link(&project.address, None, video)))
+        if !there {
+            return Ok(None);
+        }
+        Ok(Some(self.links_of(&project.id).await?.link(video)?))
     }
 }
 

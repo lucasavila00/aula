@@ -214,7 +214,7 @@ pub async fn build_page(
         level_of(&project, &build.branch, &name)
     };
     let errors = errors(result.as_ref()).to_vec();
-    let videos = match (&passed, result.and_then(|result| result.end.said())) {
+    let videos = match (&passed, server.said_of(Some(&build)).await?) {
         (Some(passed), Some(said)) => {
             let TabVideos { videos, .. } = server.tab_videos(&project.address, passed, &said)?;
             videos.into_iter().map(built_video).collect()

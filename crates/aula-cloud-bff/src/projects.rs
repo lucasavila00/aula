@@ -104,8 +104,8 @@ impl Server {
     /// Makes a project with no commit. `false` when `address` has a project. `name` is one line
     /// (`clean_name`). `person` makes it.
     ///
-    /// The repository comes first: a stop between the two leaves an empty folder that nothing uses, and the address stays
-    /// free.
+    /// The address comes first: another create of the same address waits for its row, and makes no repository. When the
+    /// repository cannot be made, the address stays free.
     pub async fn create_project(
         &self,
         address: &Address,
@@ -113,7 +113,6 @@ impl Server {
         by: Actor<'_>,
     ) -> Result<bool, Failure> {
         let id = ProjectId::new()?;
-        self.git.create(&id).await?;
         let mut change = self.store.database.begin().await?;
         sqlx::query!("INSERT INTO projects (id, name) VALUES ($1, $2)", id.key(), name)
             .execute(&mut *change)
@@ -129,6 +128,7 @@ impl Server {
         if added.rows_affected() == 0 {
             return Ok(false);
         }
+        self.git.create(&id).await?;
         let action = Action::ProjectCreated { project: id.key().to_owned(), name: name.to_owned() };
         record(&mut change, by, &action).await?;
         change.commit().await?;

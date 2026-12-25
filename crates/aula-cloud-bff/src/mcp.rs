@@ -37,9 +37,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::answer::Failure;
-use crate::comments::{Named, NewComment, fixed_list, sentence, voice_of};
+use crate::comments::{Named, NewComment, fixed_list, paragraph, voice_of};
 use crate::git::remote;
 use crate::pages::changes::{base_of, commit_of};
+use crate::pages::video::VideoAt;
 use crate::paging::page;
 use crate::projects::Closed;
 use crate::records::clean_name;
@@ -194,10 +195,8 @@ struct StartInput {
 
 #[derive(Deserialize, JsonSchema)]
 struct WriteCommentInput {
-    /// The address of the project, as list gives it.
-    address: String,
-    /// The id of the video.
-    video: String,
+    /// The link of the published video, as list gives it on the line main.
+    link: String,
     /// What the person wants to say about the sentence.
     text: String,
     /// Words of the sentence, as the narrator says them. Give sentence or seconds.
@@ -222,7 +221,7 @@ impl ServerHandler for Tools {
         let instructions = include_str!("mcp/instructions.txt")
             .trim_end()
             .replace("{app}", &settings.app_url.url)
-            .replace("{language}", &settings.video_language);
+            .replace("{language}", settings.video_language.tag());
         ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_resources().build())
             .with_server_info(Implementation::new("aula-cloud", "1.0.0"))
             .with_instructions(instructions)
@@ -304,9 +303,7 @@ impl ServerHandler for Tools {
             ErrorData::internal_error(failure.says().1, None)
         };
         let text = |text: String| vec![ContentBlock::text(text)];
-        if let Err(reason) =
-            limits::count(&self.server, person, &call.name).await.map_err(failed)?
-        {
+        if let Err(reason) = limits::count_call(&self.server, person).await.map_err(failed)? {
             return Ok(CallToolResult::error(text(reason)).into());
         }
         let input = call.arguments.unwrap_or_default();
@@ -422,12 +419,12 @@ impl Tools {
             description: &'a str,
             languages: [&'a str; 1],
         }
-        let language = &*self.server.settings.video_language;
+        let language = self.server.settings.video_language;
         let voices = catalog::cloud_voices(language).map(|voice| Offered {
             id: voice.id,
             name: voice.name,
             description: voice.description,
-            languages: [language],
+            languages: [language.tag()],
         });
         Ok(Ok(serde_json::to_string(&voices.collect::<Vec<_>>())?))
     }
@@ -520,13 +517,20 @@ impl Tools {
         };
         let id = shown.name(&project.address);
         let result = server.store.result(shown).await?;
+        let said = server.said_of(Some(shown)).await?;
         let steps = result.as_ref().map(|result| step_line(&result.steps)).unwrap_or_default();
         let mut text = if shown.is_active() {
             building(shown)
-        } else if let Some(BuildResult { end: End::Passed { videos, said, .. }, .. }) = &result {
-            let of = draft.then_some(commit);
-            let links = videos.iter().map(|video| server.video_link(&project.address, of, video));
-            let mut text = format!("{} ({id})", links.collect::<Vec<_>>().join(" "));
+        } else if let Some(said) = &said {
+            let videos = said.snapshot.videos.iter().map(|video| &*video.id);
+            let links = if draft {
+                self.commit_links(project, commit, videos)
+            } else {
+                let links = server.links_of(&project.id).await?;
+                let named = |video| Ok(named(video, &links.link(video)?));
+                videos.map(named).collect::<Result<_, Failure>>()?
+            };
+            let mut text = format!("{} ({id})", links.join(" · "));
             if draft
                 && let base = base_of(server, project, versions, at).await?
                 && let Some(changes) =
@@ -572,7 +576,18 @@ impl Tools {
                 other.name(&project.address)
             )?;
         }
-        Ok((text, result.and_then(|result| result.end.said())))
+        Ok((text, said))
+    }
+
+    /// The links of the videos `videos` of a commit, each with the id of its video.
+    fn commit_links<'a>(
+        &self,
+        project: &Project,
+        commit: &str,
+        videos: impl Iterator<Item = &'a str>,
+    ) -> Vec<String> {
+        let link = |video: &str| self.server.commit_link(&project.address, commit, video);
+        videos.map(|video| named(video, &link(video))).collect()
     }
 
     /// Runs a new build of the commit that the id of a build has to its end.
@@ -601,10 +616,10 @@ impl Tools {
             )));
         }
         let of = format!("build {} of {address}@{}", build.n, build.commit);
-        if let Some(BuildResult { end: End::Passed { videos, .. }, .. }) = &result {
+        if let Some(passed) = server.passed(Some(&build)).await? {
             let mut lines = vec![format!("{of} passed ({id})")];
-            let commit = Some(&*build.commit);
-            lines.extend(videos.iter().map(|id| server.video_link(address, commit, id)));
+            let videos = passed.site.videos.iter().map(|video| &*video.id);
+            lines.extend(self.commit_links(&project, &build.commit, videos));
             return Ok(Ok(
                 lines.join("\n") + &warnings_line(result.as_ref(), build.branch != "main")
             ));
@@ -791,13 +806,23 @@ impl Tools {
         })
     }
 
-    /// Writes a comment on a sentence of the published video for the person.
+    /// Writes a comment on a paragraph of the published video for the person.
     async fn write_comment(&self, person: &Person, input: WriteCommentInput) -> Answer {
-        let WriteCommentInput { address, video, text, sentence: words, seconds, narrator } = &input;
+        let WriteCommentInput { link, text, sentence: words, seconds, narrator } = &input;
         let refused = |why: &str| Ok(Err(format!("write_comment refused: {why}")));
-        let project = match self.unarchived(person, address).await? {
-            Ok(project) => project,
-            Err(reason) => return refused(&reason),
+        let VideoAt { project, commit, video } =
+            match card::linked(&self.server, person, link).await? {
+                Ok(at) => at,
+                Err(reason) => return refused(&reason),
+            };
+        if commit.is_some() {
+            return refused(&format!(
+                "{link} is the link of a video of a commit. Give the link of the published video, from the line main of list. For a draft, call start_thread"
+            ));
+        }
+        let address = project.address.clone();
+        let Some(project) = Owner::of(project).open() else {
+            return refused(&Closed::Archived.why(address.as_str()));
         };
         let named = match (words.as_deref(), *seconds) {
             (Some(words), None) => Named::Words(words),
@@ -808,23 +833,22 @@ impl Tools {
         if text.is_empty() {
             return refused("a comment needs a text");
         }
-        let Some(VersionRow { commit, .. }) = self.server.latest(&project.id).await? else {
-            return refused("the project has no published version");
-        };
-        let published = self.server.said(&project.id, commit.as_str()).await?;
-        let Some(found) = published.as_ref().and_then(|published| published.video(video)) else {
+        let version = self.server.latest(&project.id).await?;
+        let VersionRow { commit, .. } = version.ok_or("a video with a key has no version")?;
+        let published = self.server.said_video(&project.id, commit.as_str(), &video).await?;
+        let Some(found) = published.as_ref().and_then(|published| published.video(&video)) else {
             return refused(&format!("the published version has no video {video}"));
         };
         let (voice, starts) = match voice_of(found, narrator.as_deref()) {
             Ok(voice) => voice,
             Err(why) => return refused(&why),
         };
-        let said = match sentence(found.video, starts, &named) {
+        let said = match paragraph(found.video, starts, &named) {
             Ok(said) => said,
             Err(why) => return refused(&why),
         };
         let (chapter, number, by) = (said.chapter, said.number, Actor::agent(&person.id));
-        let comment = NewComment { commit: &commit, video, chapter, number, text, by };
+        let comment = NewComment { commit: &commit, video: &video, chapter, number, text, by };
         let id = self.server.write_comment(&project, published.as_ref(), comment).await?;
         let id = id.ok_or("the published version changed")?;
         Ok(Ok(format!("Wrote the comment {id}. With the voice {voice}, the sentence is at {said}")))
@@ -861,7 +885,7 @@ impl Tools {
         Ok(project.map_err(|closed| closed.why(address)))
     }
 
-    /// The comments that an open draft fixes, and the warning of those whose sentence it removes.
+    /// The comments that an open draft fixes, and the warning of those whose paragraph it removes.
     async fn comments_of_draft(
         &self,
         project: &Project,
@@ -877,7 +901,7 @@ impl Tools {
             lines.push(format!(
                 "    warning: this draft removes a sentence that has an open comment\n      {}\n      the sentence was: {:?}",
                 line(&comment),
-                comment.sentence,
+                comment.paragraph,
             ));
         }
         Ok(lines)
@@ -896,25 +920,41 @@ impl Tools {
             let reason = "a project needs a name: give one, or leave out name";
             return Ok(Err(reason.to_owned()));
         }
-        // Two calls can ask for the same address at the same time: one makes the project.
-        let new_name = name.as_deref().unwrap_or(address.as_str());
         let owner = server.store.owner(address.as_str()).await?;
         if matches!(owner, Some(Owner::Archived(_))) && !person.in_chat().reads_archived() {
             return Ok(Err(format!(
                 "the address {address} is taken: call remote with another address"
             )));
         }
-        let made = owner.is_none()
-            && server.create_project(&address, new_name, Actor::agent(&person.id)).await?;
+        let exists = || {
+            format!(
+                "the project {address} exists already: call remote with no name. A person changes the name in the web app, in the tab Settings of the project"
+            )
+        };
+        if owner.is_some() {
+            if let Err(reason) = self.unarchived(person, address.as_str()).await? {
+                return Ok(Err(reason));
+            }
+            if name.is_some() {
+                return Ok(Err(exists()));
+            }
+        }
+        // A refused address uses no token, and a call over the limit makes no project.
+        if let Err(reason) = limits::count_token(server, person).await? {
+            return Ok(Err(reason));
+        }
+        if owner.is_none() {
+            // Two calls can ask for the same address at the same time: one makes the project.
+            let new_name = name.as_deref().unwrap_or(address.as_str());
+            let made = server.create_project(&address, new_name, Actor::agent(&person.id)).await?;
+            if name.is_some() && !made {
+                return Ok(Err(exists()));
+            }
+        }
         let project = match self.unarchived(person, address.as_str()).await? {
             Ok(project) => project,
             Err(reason) => return Ok(Err(reason)),
         };
-        if name.is_some() && !made {
-            return Ok(Err(format!(
-                "the project {address} exists already: call remote with no name. A person changes the name in the web app, in the tab Settings of the project"
-            )));
-        }
         let token = server.git_token(&project, person.sign_in).await?;
         let app = &server.settings.app_url.url;
         let url = remote(app, &project.address);
@@ -953,6 +993,11 @@ impl Tools {
         )?;
         Ok(Ok(text))
     }
+}
+
+/// The link of a video for the agent: a link of a published video does not say which video it is.
+fn named(video: &str, link: &str) -> String {
+    format!("{video}: {link}")
 }
 
 /// What a build that is not ended does, and the seconds since its push.

@@ -1,7 +1,7 @@
-// What a site lists (`Listing` of aula-engine), for the tests: a video, a series, and a site whose
-// root is one series (the shape of a repository that exports an `AulaSeries`) or a library of series.
+// What a site lists (`Listing` of aula-engine), for the tests: a video, a playlist, and a site whose
+// root is one playlist (the shape of a repository that exports an `AulaPlaylist`) or a library of playlists.
 
-import type { Listing, Series, Video } from "aula-engine";
+import type { Listing, Playlist, Video } from "aula-engine";
 
 /** The video `id` titled `title`, with 2 chapters and no description unless given. */
 export const video = (
@@ -18,31 +18,31 @@ export const video = (
   ...more,
 });
 
-/** The series `id` titled `title`, with `videos`. */
-export const series = (
+/** The playlist `id` titled `title`, with `videos`. */
+export const playlist = (
   id: string,
   title: string,
   videos: Video[],
   description?: string | null | undefined,
-): Series => ({
+): Playlist => ({
   id,
   title,
   description,
   videos,
 });
 
-/** A site whose root is one series titled `title` (its id `course`), with `videos`. */
-export const seriesListing = (title: string, videos: Video[]): Listing => ({
-  root: "series",
+/** A site whose root is one playlist titled `title` (its id `course`), with `videos`. */
+export const playlistListing = (title: string, videos: Video[]): Listing => ({
+  root: "playlist",
   title,
   description: null,
-  series: [series("course", title, videos)],
+  playlists: [playlist("course", title, videos)],
 });
 
-/** A site whose root is a library titled `title`, with `all` its series. */
-export const library = (title: string, all: Series[], description?: string | null | undefined): Listing => ({
+/** A site whose root is a library titled `title`, with `all` its playlists. */
+export const library = (title: string, all: Playlist[], description?: string | null | undefined): Listing => ({
   root: "library",
   title,
   description,
-  series: all,
+  playlists: all,
 });

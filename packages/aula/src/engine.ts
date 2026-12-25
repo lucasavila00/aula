@@ -4079,7 +4079,7 @@ export function noticeText(notice: Notice): string | undefined | null {
 
 /** The chapter card: it plays while the heading is spoken and leaves the docked heading. aula
  * calls it at the start of each chapter, and on the title card, when the chapter is drawn (not
- * when it is only read). The default is `m.card`; a kit, a series or a video gives its own in
+ * when it is only read). The default is `m.card`; a kit, a playlist or a video gives its own in
  * `theme.picture.card`. */
 export type Card = (s: Scene, heading: Heading) => void;
 

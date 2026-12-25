@@ -7,7 +7,7 @@ use std::net::Ipv4Addr;
 use std::sync::Arc;
 
 use aula_cloud_build::{Failure, Say, Site, Work};
-use aula_contract::{BuildBuilt, Finding, MissingSpeech};
+use aula_contract::{BuildBuilt, Finding, MissingSpeech, NarrationLanguage};
 use aula_diagnostic::causes;
 use aula_site::catalog;
 use axum::Router;
@@ -24,7 +24,7 @@ use crate::settings::Settings;
 
 /// Why the install does not make the audio of a build: a voice of a video is not one that it makes. `language`
 /// is that of the install.
-pub fn check(metadata: &BuildBuilt, language: &str) -> Result<(), Finding> {
+pub fn check(metadata: &BuildBuilt, language: NarrationLanguage) -> Result<(), Finding> {
     for video in &metadata.videos {
         let (id, narrator) = (&video.id, &video.narrator);
         if !video.prebuilt_voices.contains(narrator) {

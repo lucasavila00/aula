@@ -7,9 +7,9 @@
 // where the video paused.
 //
 // On a page of the web app of aula-cloud, the full player also has `webApp` (ADR 53): it has the mode of the web
-// app, it says where a person pressed the comment button, and it moves to a sentence when the web app asks for it.
+// app, it says where a person pressed the comment button, and it moves to a paragraph when the web app asks for it.
 
-import { type PageMode, type PlayerMessage, readPageMessage, type Sentence } from "aula-engine/contract";
+import { type PageMode, type PlayerMessage, readPageMessage, type Paragraph } from "aula-engine/contract";
 
 import type { PageHost } from "./host-data.ts";
 import type { PageModeSource } from "./page-mode.ts";
@@ -33,10 +33,10 @@ export const frameHost =
 
 /** The card of aula-cloud around the lite player. */
 export interface Card {
-  /** Tells the card that a person pressed the comment button in the sentence `at`. */
-  readonly commented: (at: Sentence) => void;
+  /** Tells the card that a person pressed the comment button in the paragraph `at`. */
+  readonly commented: (at: Paragraph) => void;
   /** Tells the card that the video paused there. */
-  paused(at: Sentence): void;
+  paused(at: Paragraph): void;
   /** Tells the card the voice of the viewer (`prebuiltVoice` of ui/state.ts). */
   narrated(narrator: string): void;
 }
@@ -56,12 +56,12 @@ export function cardOf(parent: Pick<Window, "postMessage">): Card {
 export interface WebApp {
   /** The mode of the web app: light or dark. */
   readonly mode: PageModeSource;
-  /** Tells the web app that a person pressed the comment button in the sentence `at`. Null when it takes no comment. */
-  readonly commented: ((at: Sentence) => void) | null | undefined;
+  /** Tells the web app that a person pressed the comment button in the paragraph `at`. Null when it takes no comment. */
+  readonly commented: ((at: Paragraph) => void) | null | undefined;
   /** Tells the web app the voice of the viewer (`prebuiltVoice` of ui/state.ts). */
   narrated(narrator: string): void;
-  /** Calls `go` with each sentence that the web app moves to. */
-  onGo(go: (at: Sentence) => void): void;
+  /** Calls `go` with each paragraph that the web app moves to. */
+  onGo(go: (at: Paragraph) => void): void;
 }
 
 /** The web app that shows the window `page` in its frame, from its origin. The page listens at once, because
@@ -81,7 +81,7 @@ export function webAppOf(
   });
   return ({ app: origin, comment }) => {
     let show: ((mode: PageMode) => void) | null | undefined = null;
-    let go: ((at: Sentence) => void) | null | undefined = null;
+    let go: ((at: Paragraph) => void) | null | undefined = null;
     hear = (event) => {
       const message = event.origin === origin ? readPageMessage(event.data) : null;
       if (message?.type === "aula-mode") {

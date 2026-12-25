@@ -32,13 +32,6 @@ export function options(c: Call): Parameters<Model["speak"]>[1] {
  * output, check it against ONNX Runtime first (scripts/compare.ts), then write the new hashes here.
  * crates/aula-voice-tts has the same hashes (its native build gives the same bytes). */
 export const GOLDEN: Readonly<{ durations: string; audio: string }> = {
-  durations: "36adfec4f5d3dc52f8356928c2d2aa60d5043f79a92c86199853dfd0ba8684ed",
-  audio: "dab07fdeea6d51e4e29db2f75c616d657a168869aa49b65649fe084431ac4229",
+  durations: "53f8cd5b50011bedb4a756b2d01cd886a16d8a0abf55dc57b0ba8dfd5c3b872c",
+  audio: "ecb3a58b15879d09a2ae060dd4e2e7e753d8882e2abbb0b3970ef5a31dbf2bd4",
 };
-
-/** `GOLDEN.audio` of a model with the network that samples the pitch (`prosody` "flow"), and of one with the network
- * that samples the lengths too (`durations` "flow"). */
-export const GOLDEN_FLOW = [
-  [{ prosody: "flow" }, "c18b0cb46081c2bee8c4ca8d5e05e78d227ac5df8506f01fc434508a42b5c033"],
-  [{ prosody: "flow", durations: "flow" }, "ecb3a58b15879d09a2ae060dd4e2e7e753d8882e2abbb0b3970ef5a31dbf2bd4"],
-] as const;

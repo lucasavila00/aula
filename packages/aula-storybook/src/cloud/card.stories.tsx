@@ -38,8 +38,8 @@ const send: Play = async (context) => {
   await context.userEvent.click(context.canvas.getByRole("button", { name: "Send to the chat" }));
 };
 
-/** A comment on a sentence of many lines, after a press on its time. */
-export const CommentLongSentence: Story = {
+/** A comment on a paragraph of many lines, after a press on its time. */
+export const CommentLongParagraph: Story = {
   args: { cards: [cardDraft], second: 340 },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Play" }));

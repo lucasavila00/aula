@@ -12,7 +12,7 @@
 //! # fn example(my_host: impl aula_build::Host + 'static) -> Result<(), aula_build::RunError> {
 //! let modules = BTreeMap::from([(
 //!     "main.js".to_owned(),
-//!     "export const run = async (args, host) => { host.stdout(args[0]); return 0; }".to_owned(),
+//!     "export const run = async (args, host) => { host.stdout(args[0]); return 0; }".to_owned().into(),
 //! )]);
 //! let program = aula_build::Program {
 //!     modules: &modules,
@@ -56,7 +56,7 @@
 //! ### `guard`
 //!
 //! `aula` checks the types of a video while the code of the video runs ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)).
-//! The check is the guard of the run: the file `module` exports `guard(input, host)`, which gives a text when
+//! The check is the guard of the run: the module `module` of the program exports `guard(input, host)`, which gives a text when
 //! the run must not go on, and else `null`. It has its own isolate, on its own thread. Its `host` has the
 //! `fs` of the run, and `answer()`, which waits for the text of `answerGuard`.
 //!
@@ -178,6 +178,7 @@ mod run;
 mod site;
 mod web;
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io;
@@ -193,13 +194,40 @@ use aula_install::StepResult;
 /// A program: its code, and the limits of a run.
 #[derive(Clone, Copy, Debug)]
 pub struct Program<'a> {
-    /// The source of each JavaScript module by its name, a path such as `chunks/a.js`: the URL of
+    /// Each JavaScript module by its name, a path such as `chunks/a.js`: the URL of
     /// the module is that of the file `/chunks/a.js`. An import is a path from the importing module (`./a.js`) or a URL.
-    pub modules: &'a BTreeMap<String, String>,
+    pub modules: &'a BTreeMap<String, Module>,
     /// The name of the module that exports `run`.
     pub entry: &'a str,
     /// The limits of a run.
     pub limits: Limits,
+}
+
+/// A JavaScript module of a program.
+#[derive(Clone, Debug)]
+pub struct Module {
+    /// Its source.
+    pub text: Cow<'static, str>,
+    /// What `compile` made of the source. When V8 refuses it, the import of the module throws an error. `None`: V8
+    /// compiles the source.
+    pub code: Option<Cow<'static, [u8]>>,
+}
+
+impl From<String> for Module {
+    fn from(text: String) -> Self {
+        Self { text: text.into(), code: None }
+    }
+}
+
+/// Compiles a module with the source `text`, for `Module::code`. The code is the bytecode of V8. V8 takes it only for the
+/// same source, and only in a program with the same V8 library, thus for the same system. The features of the CPU
+/// do not change it.
+///
+/// # Errors
+///
+/// The source has a syntax error.
+pub fn compile(text: &str) -> Result<Vec<u8>, RunError> {
+    run::compile(text)
 }
 
 /// The limits of a run.

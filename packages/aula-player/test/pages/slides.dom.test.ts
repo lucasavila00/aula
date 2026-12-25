@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import { seriesListing, video } from "../fixtures/listing.ts";
+import { playlistListing, video } from "../fixtures/listing.ts";
 import { type LoadedText, openPage, shown, type TestPage } from "../fixtures/page.ts";
 
 // The slides page (#1262) in the dom tests: the canvas gives no picture here (no
@@ -19,7 +19,7 @@ const LOADED: LoadedText = {
   paragraphs: [[], ["A dot appears.", "It moves."], ["Two dots."]],
 };
 
-const COURSE = seriesListing("Course", [video("intro", "Intro"), video("rates", "Rates")]);
+const COURSE = playlistListing("Course", [video("intro", "Intro"), video("rates", "Rates")]);
 
 /** The slides of intro, chosen and loaded as the build gives it, at the slide `id` (a click on its
  * dot). `held` chapters' slides answer only at `releaseSlides` (the slow chapter of #1324, held deterministically:

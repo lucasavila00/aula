@@ -1,16 +1,16 @@
 //! The calls to the git + build server (`crates/aula-cloud-git-build`): the reads of git, a new repository, Publish, the
 //! close of a draft and the first build of a commit. `crates/aula-cloud-s2s-contract` has their types.
 //!
-//! Each other action on a build is only its row (`builds.rs`). When the other server does not answer, or has another
-//! version or another database, a call gives [`Down`]: the pages and the tools say when to try again, and the log has
+//! Each other action on a build is only its row (`builds.rs`). When the other server does not answer, or has other
+//! calls or another database, a call gives [`Down`]: the pages and the tools say when to try again, and the log has
 //! the cause. No call runs again by itself.
 
 use std::time::Duration;
 
 use aula_cloud_s2s_contract::{
-    AnotherVersion, Base, BranchWith, BuildHead, Call, CloseDraft, Commit, CommitId, EMAIL, Entry,
-    FileOf, Log, MakeRepository, NoBuild, OneCommit, PERSON, Paths, Publish, READ_FILE, ReadFile,
-    Squashed, SquashedBy, Tree, VERSION, Version, Versions,
+    AnotherContract, Base, BranchWith, BuildHead, CONTRACT, Call, CloseDraft, Commit, CommitId,
+    EMAIL, Entry, FileOf, Log, MakeRepository, NoBuild, OneCommit, PERSON, Paths, Publish,
+    READ_FILE, ReadFile, Squashed, SquashedBy, Tree, Version, Versions,
 };
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::ProjectId;
@@ -36,8 +36,8 @@ pub struct GitBuild {
     pub url: Url,
     /// The token of the table `s2s`.
     pub token: String,
-    /// The version of aula-cloud of this server.
-    pub version: String,
+    /// The contract of the calls of this server.
+    pub contract: String,
 }
 
 impl GitBuild {
@@ -48,7 +48,7 @@ impl GitBuild {
 
     /// Sends a request: the answer, or `Down`.
     async fn send(&self, request: RequestBuilder) -> Result<Response, Failure> {
-        let request = request.bearer_auth(&self.token).header(VERSION, &self.version);
+        let request = request.bearer_auth(&self.token).header(CONTRACT, &self.contract);
         let answer = request.send().await.map_err(|error| down(causes(&error)))?;
         match answer.status() {
             StatusCode::UNAUTHORIZED => Err(down(
@@ -56,7 +56,7 @@ impl GitBuild {
             )),
             StatusCode::CONFLICT => {
                 let git_build = &answer.text().await.map_err(|error| down(causes(&error)))?;
-                Err(down(AnotherVersion { bff: &self.version, git_build }))
+                Err(down(AnotherContract { bff: &self.contract, git_build }))
             }
             status if status.is_server_error() => {
                 Err(format!("aula-cloud-git-build failed: its log has the error ({status})").into())

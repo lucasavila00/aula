@@ -1,4 +1,4 @@
-//! Git through the app, and the app with no git + build server, or with one of another version.
+//! Git through the app, and the app with no git + build server, or with one that has other calls.
 
 use super::*;
 
@@ -73,32 +73,39 @@ async fn git_needs_a_token_of_the_repository() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn only_a_frontend_server_of_the_same_version_and_database_gets_an_answer() {
+async fn only_a_frontend_server_with_the_same_calls_and_database_gets_an_answer() {
     let install = Install::new().await;
     install.agent().await;
     install.finance().await;
     install.commit("ana/bonds", "first").await;
     let (http, git) = (reqwest::Client::new(), &install.server.git);
-    let asks = async |token: &str, version: &str| {
+    let asks = async |token: &str, contract: &str| {
         let request = http.post(git.url.join("/versions").unwrap()).bearer_auth(token);
-        let request = request.header("aula-version", version).json(&json!({ "repository": "0" }));
+        let request =
+            request.header("aula-s2s-contract", contract).json(&json!({ "repository": "0" }));
         let answer = request.send().await.unwrap();
         (answer.status().as_u16(), answer.text().await.unwrap())
     };
-    assert_eq!(asks("wrong", OF_AULA).await.0, 401);
-    assert_eq!(asks(&git.token, "1.9.0").await, (409, OF_AULA.to_owned()));
-    assert_ne!(asks(&git.token, OF_AULA).await.0, 409);
+    assert_eq!(asks("wrong", &git.contract).await.0, 401);
+    assert_eq!(asks(&git.token, "other").await, (409, git.contract.clone()));
+    assert_ne!(asks(&git.token, &git.contract).await.0, 409);
     assert_eq!(http.get(git.url.join("/health").unwrap()).send().await.unwrap().status(), 200);
 
     let access = access(install.server.settings.access.database_url.clone(), &install._bucket.0);
     let next = web_app(install.folder.path(), "1.11.0");
-    let next = Server::open(settings(access, git.url.clone()), next).await.unwrap();
+    let mut next = Server::open(settings(access, git.url.clone()), next).await.unwrap();
+    // The server of another version, with the same calls.
+    let id = install.id("finance").await;
+    assert!(next.git.versions(&id).await.is_ok());
+    Arc::get_mut(&mut next).unwrap().git.contract = "other".to_owned();
     refused(&self::asks(&next, REFS, &[&install.token().await]).await, AGAIN);
     // The log of the two servers has this error.
-    let error = next.git.versions(&install.id("finance").await).await.unwrap_err().to_string();
-    let says =
-        "aula-cloud-bff has the version 1.11.0 and aula-cloud-git-build has the version 1.10.0";
-    assert!(error.contains(says), "{error}");
+    let error = next.git.versions(&id).await.unwrap_err().to_string();
+    let says = format!(
+        "aula-cloud-bff has the s2s contract other and aula-cloud-git-build has the s2s contract {}",
+        git.contract
+    );
+    assert!(error.contains(&says), "{error}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -126,7 +133,7 @@ async fn with_no_git_build_server_what_needs_git_says_to_try_again() {
 
     // What needs only Postgres goes on.
     assert_eq!(install.get("/health").await.0, StatusCode::OK);
-    assert_eq!(install.page("/projects/finance/drafts").await.0, "Drafts");
+    assert_eq!(install.page("/projects/finance/drafts").await.0, "Branches");
     let comments = install.tool("comments", json!({ "address": "finance" })).await;
     assert_ne!(comments["isError"], true, "{comments}");
 }

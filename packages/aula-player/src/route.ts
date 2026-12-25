@@ -27,13 +27,13 @@ export function placeAt(pathname: string, root: string): Place {
   return { video: video == null || video === "" ? null : decodeURIComponent(video), view: view.name };
 }
 
-/** The place where the first video starts: `chapterNumber` and `sentence` of the query `search` of the URL of the
+/** The place where the first video starts: `chapterNumber` and `paragraph` of the query `search` of the URL of the
  * page. The host writes them (docs/contracts/build-play.md). The page reads them one time, when it opens, and
  * nothing in the page writes them. Null: at 0:00. */
 export function startOf(search: string): Start | null | undefined {
   const query = new URLSearchParams(search);
   const chapterNumber = Number(query.get("chapterNumber"));
-  return chapterNumber > 0 ? { chapterNumber, number: Number(query.get("sentence")) } : null;
+  return chapterNumber > 0 ? { chapterNumber, number: Number(query.get("paragraph")) } : null;
 }
 
 /** The URL of the page, in the history of the browser. */

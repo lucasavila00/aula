@@ -39,7 +39,7 @@ import {
 import { modeOf, Overview as Steps } from "./overview.tsx";
 import { people } from "./people.ts";
 import { PROJECT_NAME } from "./team.ts";
-import { nextSentence, openComment, VideoPage } from "./video-page.tsx";
+import { nextParagraph, openComment, VideoPage } from "./video-page.tsx";
 
 const TITLE = "aula-cloud happy path";
 
@@ -137,7 +137,7 @@ export const Playlist = {
   name: "Playlist",
   render: () => <PageStory component={PlaylistPage} name="Playlist" props={{ ...playlist, ...bag }} />,
 } satisfies Story;
-/** The video with its eight open comments. The first one lost its sentence. */
+/** The video with its eight open comments. The first one lost its paragraph. */
 export const Video = {
   name: "Video",
   render: (_, { globals }) => <VideoPage of={video} mode={modeOf(globals)} />,
@@ -148,7 +148,7 @@ export const NewComment = {
   render: (_, { globals }) => <VideoPage of={video} mode={modeOf(globals)} />,
   play: async ({ canvasElement }) => {
     await openComment(canvasElement);
-    await nextSentence(1);
+    await nextParagraph(1);
   },
 } satisfies Story;
 export const History = {

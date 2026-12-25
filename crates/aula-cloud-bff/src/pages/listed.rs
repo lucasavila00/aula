@@ -2,8 +2,8 @@
 //! sign-in. [`Server::listed_projects`] and [`Server::listed`] (`strangers.rs`) give the projects. The props have their own types, with only what anyone can see.
 
 use aula_cloud_contract::{
-    ListedHomeProps, ListedPlaylistProps, ListedProject, ListedProjectProps, ListedSeries,
-    ListedVideo, Page, PageHead, SiteRoot, TopBarData, TopBarUp, WATCH,
+    ListedHomeProps, ListedPlaylist, ListedPlaylistProps, ListedProject, ListedProjectProps,
+    ListedVideo, Page, PageHead, SiteRoot, TopBarData, TopBarUp,
 };
 use aula_cloud_store::projects::Project;
 use aula_inertia::{Reply, failure};
@@ -50,7 +50,7 @@ pub async fn project_page(
     let published = server.published_site(&project.id).await?;
     let project = listed_project(server, project, published.as_ref()).await?;
     // The description of a project of one playlist is that of the playlist.
-    let description = match &project.series[..] {
+    let description = match &project.playlists[..] {
         [only] => only.description.clone(),
         _ => None,
     };
@@ -71,12 +71,12 @@ pub async fn playlist_page(
         level: None,
     };
     let published = server.published_site(&project.id).await?;
-    let series = listed_project(server, project, published.as_ref()).await?.series;
-    let series = series.into_iter().find(|series| series.link.as_ref() == Some(&link));
-    Ok(series.map(|series| ListedPlaylistProps {
+    let playlists = listed_project(server, project, published.as_ref()).await?.playlists;
+    let playlist = playlists.into_iter().find(|playlist| playlist.link.as_ref() == Some(&link));
+    Ok(playlist.map(|playlist| ListedPlaylistProps {
         bar: TopBarData { up: Some(up), ..bar_of_stranger(server) },
-        head: PageHead { title: series.title, description: series.description },
-        videos: series.videos,
+        head: PageHead { title: playlist.title, description: playlist.description },
+        videos: playlist.videos,
     }))
 }
 
@@ -89,35 +89,31 @@ async fn listed_project(
 ) -> Result<ListedProject, Failure> {
     let (address, name) = (project.address.to_string(), project.name.clone());
     let Some(site) = published else {
-        let kind = SiteRoot::Series;
-        return Ok(ListedProject { address, name, kind, series: Vec::new() });
+        let kind = SiteRoot::Playlist;
+        return Ok(ListedProject { address, name, kind, playlists: Vec::new() });
     };
     let links = server.links_of(&project.id).await?;
     let has_pages = !playlists(&site.site).is_empty();
-    let mut series = Vec::new();
-    for (one, of_series) in site.series() {
+    let mut listed = Vec::new();
+    for (one, of_playlist) in site.playlists() {
         let mut videos = Vec::new();
-        for video in of_series {
-            let id = &video.id;
-            let Some(link) = links.get(id) else {
-                return Err(format!("the published video {id} has no key").into());
-            };
+        for video in of_playlist {
             videos.push(ListedVideo {
-                video: id.clone(),
+                video: video.id.clone(),
                 title: video.title.clone(),
                 description: video.description.clone(),
                 chapters: video.chapters,
                 seconds: video.seconds,
-                link: WATCH.href(link, &()),
+                link: links.href(&video.id)?,
                 still: still_url(&project.address, video),
             });
         }
-        series.push(ListedSeries {
+        listed.push(ListedPlaylist {
             title: one.title.clone(),
             description: one.description.clone(),
             link: has_pages.then(|| playlist_href(&project.address, None, &one.id)),
             videos,
         });
     }
-    Ok(ListedProject { address, name, kind: kind_of(&site.site), series })
+    Ok(ListedProject { address, name, kind: kind_of(&site.site), playlists: listed })
 }

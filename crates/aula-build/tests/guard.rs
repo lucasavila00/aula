@@ -17,13 +17,12 @@ fn run(name: &str, guard: &str, body: &str) -> Ran {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("guard").join(name);
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).expect("the folder is made");
-    let (module, file) = (folder.join("guard.js"), folder.join("kept.txt"));
+    let file = folder.join("kept.txt");
     let source = format!("export function guard(input, host) {{ {guard} }}");
-    fs::write(&module, source).expect("the guard is written");
     let main = format!(
         "export async function run(args, host) {{
             if (host.found != null) {{ host.stdout(`found ${{host.found}}`); return 1; }}
-            host.guard({module:?}, 'input');
+            host.guard('guard.js', 'input');
             const effects = () => {{
                 host.answerGuard('go');
                 host.stdout('made');
@@ -32,7 +31,8 @@ fn run(name: &str, guard: &str, body: &str) -> Ran {
             {body}
         }}"
     );
-    let modules = BTreeMap::from([("main.js".to_owned(), main)]);
+    let modules = [("main.js", main), ("guard.js", source)];
+    let modules: BTreeMap<_, _> = modules.map(|(name, text)| (name.to_owned(), text.into())).into();
     let limits = Limits::Run { memory: 256 << 20, time: Duration::from_secs(20) };
     let (host, output) = support::host(Disk);
     let made = Program { modules: &modules, entry: "main.js", limits }.run(&[], host);

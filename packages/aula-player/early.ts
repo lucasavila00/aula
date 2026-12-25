@@ -4,7 +4,7 @@
 // page that plays a video (`VIDEO_PAGE_MARK`, which `aula build` writes), it starts at the first
 // byte of the HTML: in parallel with the 3 MB entry script and the engine, not after them.
 // Another page
-// (the landing page, the page of a series) does not download it. The app calls
+// (the landing page, the page of a playlist) does not download it. The app calls
 // `window.aulaVoice()` when it opens a video (src/services.ts): that starts the same request on
 // any page, and gives the request that is already in progress on a video page. The app gives the
 // bytes to the narrator worker, so the file is downloaded once. The page's data (`PageData.live`,

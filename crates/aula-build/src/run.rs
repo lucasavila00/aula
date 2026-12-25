@@ -4,13 +4,15 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
+use v8::script_compiler::CompileOptions;
+
 use crate::guard::{Answers, Gate};
 use crate::jobs::Jobs;
 use crate::limits::{Own, Watch};
 use crate::modules::{self, Modules};
 use crate::outside::Outside;
 use crate::platform::Arrival;
-use crate::{Files, Host, Limits, Program, RunError, host, platform, web};
+use crate::{Files, Host, Limits, Module, Program, RunError, host, platform, web};
 
 /// A `setTimeout` that waits: its function and the arguments of the call.
 pub struct Timer {
@@ -142,7 +144,7 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
     let mut host = host;
     let mut found = None;
     loop {
-        let modules = Modules::new(program.modules.iter().map(|(k, v)| (k.clone(), v.clone())));
+        let modules = Modules::new(program.modules.clone().into_iter());
         let first = Start { start, host, modules, found, answers: None };
         let mut ended = in_isolate(&own, first, |scope, limits, address| {
             v8::tc_scope!(let tc, scope);
@@ -163,25 +165,43 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
     }
 }
 
-/// Calls the function `guard(input, host)` of the module `module`, with the text `source`: what it found.
+/// Calls the function `guard(input, host)` of `module`, whose name is `name`: what it found.
 pub fn guard(
     own: &Own,
-    module: &str,
-    source: String,
+    name: &str,
+    module: Module,
     input: &str,
     host: Box<dyn Host>,
     answers: Answers,
 ) -> Result<Option<String>, RunError> {
-    let modules = Modules::new([(module.to_owned(), source)].into_iter());
+    let modules = Modules::new([(name.to_owned(), module)].into_iter());
     let start = Start { start: Instant::now(), host, modules, found: None, answers: Some(answers) };
     in_isolate(own, start, |scope, limits, address| {
         v8::tc_scope!(let tc, scope);
         let input = string(tc, input).into();
         let host = host::of_guard(tc).into();
-        let found = call(tc, module, "guard", [input, host], limits, address)?;
+        let found = call(tc, name, "guard", [input, host], limits, address)?;
         Ok(found.is_string().then(|| found.to_rust_string_lossy(tc)))
     })
     .made
+}
+
+/// Compiles a module with the text `text`, and each function in it.
+pub fn compile(text: &str) -> Result<Vec<u8>, RunError> {
+    platform::start();
+    let isolate = &mut v8::Isolate::new(v8::CreateParams::default());
+    v8::scope!(let scope, isolate);
+    let context = v8::Context::new(scope, v8::ContextOptions::default());
+    let scope = &mut v8::ContextScope::new(scope, context);
+    v8::tc_scope!(let tc, scope);
+    let text = string(tc, text);
+    // No name: V8 gives the script its URL when it loads the code.
+    let Some(module) = modules::compile_text(tc, "", text, CompileOptions::EagerCompile) else {
+        return Err(RunError::Code(thrown!(tc)));
+    };
+    let code = module.get_unbound_module_script(tc).create_code_cache();
+    let code = code.ok_or_else(|| RunError::Code("V8 gives no code".to_owned()))?;
+    Ok(code.to_vec())
 }
 
 /// The address of `isolate`: V8 names an isolate with it when it posts a task.

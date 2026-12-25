@@ -5,12 +5,14 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use url::Url;
+use v8::script_compiler::{CachedData, CompileOptions, NoCacheReason, Source, compile_module2};
 
+use crate::Module;
 use crate::run::{State, string};
 
 /// The modules of a run.
 pub struct Modules {
-    sources: HashMap<String, String>,
+    given: HashMap<String, Module>,
     loaded: HashMap<String, Loaded>,
     /// The URL of each loaded module, by the id of its script.
     urls: HashMap<i32, String>,
@@ -25,12 +27,19 @@ struct Loaded {
 }
 
 impl Modules {
-    pub fn new(sources: impl Iterator<Item = (String, String)>) -> Self {
+    pub fn new(given: impl Iterator<Item = (String, Module)>) -> Self {
         Self {
-            sources: sources.map(|(name, source)| (url_of(&name), source)).collect(),
+            given: given.map(|(name, module)| (url_of(&name), module)).collect(),
             loaded: HashMap::new(),
             urls: HashMap::new(),
         }
+    }
+}
+
+impl Modules {
+    /// The module `name` of the caller, which this run did not load.
+    pub fn given(&self, name: &str) -> Option<&Module> {
+        self.given.get(&url_of(name))
     }
 }
 
@@ -58,6 +67,42 @@ fn throw_missing(scope: &v8::PinScope<'_, '_>, url: &str, referrer: Option<&str>
     scope.throw_exception(v8::Exception::error(scope, message));
 }
 
+fn origin<'s>(scope: &v8::PinScope<'s, '_>, url: &str) -> v8::ScriptOrigin<'s> {
+    let name = string(scope, url).into();
+    v8::ScriptOrigin::new(scope, name, 0, 0, false, -1, None, false, false, true, None)
+}
+
+/// Compiles the module `url`. `None`: V8 has the exception.
+pub fn compile_text<'s>(
+    scope: &v8::PinScope<'s, '_>,
+    url: &str,
+    text: v8::Local<'s, v8::String>,
+    options: CompileOptions,
+) -> Option<v8::Local<'s, v8::Module>> {
+    let mut source = Source::new(text, Some(&origin(scope, url)));
+    compile_module2(scope, &mut source, options, NoCacheReason::NoReason)
+}
+
+/// The module `url` from its code (`crate::compile`). `None`: V8 has the exception. Code that V8 refuses is an error of
+/// the build of the program: with no error, V8 compiles the text, and the program is only slower.
+fn load_code<'s>(
+    scope: &v8::PinScope<'s, '_>,
+    url: &str,
+    text: v8::Local<'s, v8::String>,
+    code: &[u8],
+) -> Option<v8::Local<'s, v8::Module>> {
+    let code = CachedData::new(code);
+    let mut source = Source::new_with_cached_data(text, Some(&origin(scope, url)), code);
+    let options = CompileOptions::ConsumeCodeCache;
+    let module = compile_module2(scope, &mut source, options, NoCacheReason::NoReason)?;
+    if source.get_cached_data().is_none_or(CachedData::rejected) {
+        let message = string(scope, &format!("V8 refuses the compiled code of {url}"));
+        scope.throw_exception(v8::Exception::error(scope, message));
+        return None;
+    }
+    Some(module)
+}
+
 /// The module `url`, compiled one time. Its text is that of the caller, or else that of `source`.
 /// `None`: V8 has the exception.
 fn compile(
@@ -70,8 +115,8 @@ fn compile(
     if let Some(loaded) = modules.loaded.get(url) {
         return Some(loaded.clone());
     }
-    let (text, source) = if let Some(text) = modules.sources.remove(url) {
-        (string(scope, &text), None)
+    let (text, code, source) = if let Some(Module { text, code }) = modules.given.remove(url) {
+        (string(scope, &text), code, None)
     } else {
         let text = match source {
             Some(source) => {
@@ -89,13 +134,12 @@ fn compile(
         if let Some(loaded) = State::of(scope).modules.loaded.get(url) {
             return Some(loaded.clone());
         }
-        (text, source.cloned())
+        (text, None, source.cloned())
     };
-    let name = string(scope, url).into();
-    let origin =
-        v8::ScriptOrigin::new(scope, name, 0, 0, false, -1, None, false, false, true, None);
-    let mut text = v8::script_compiler::Source::new(text, Some(&origin));
-    let module = v8::script_compiler::compile_module(scope, &mut text)?;
+    let module = match code {
+        Some(code) => load_code(scope, url, text, &code)?,
+        None => compile_text(scope, url, text, CompileOptions::NoCompileOptions)?,
+    };
     let loaded = Loaded { module: v8::Global::new(scope, module), source };
     let modules = &mut State::of(scope).modules;
     modules.loaded.insert(url.to_owned(), loaded.clone());

@@ -201,7 +201,7 @@ export async function mixSite(
       const parts = video.chapters.slice(1);
       starts[voice] = {
         chapters: parts.map(({ start }) => start.seconds),
-        sentences: parts.map(({ cues }) => cues.slice(1).map(({ start }) => start.seconds)),
+        paragraphs: parts.map(({ cues }) => cues.slice(1).map(({ start }) => start.seconds)),
         end: video.end.seconds,
       };
     }

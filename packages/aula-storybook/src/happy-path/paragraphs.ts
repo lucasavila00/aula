@@ -1,15 +1,15 @@
-// The sentences of the video of the happy path (`fixtures/bank-funding-and-solvency`), as the page of the video
+// The paragraphs of the video of the happy path (`fixtures/bank-funding-and-solvency`), as the page of the video
 // gets them from the server: the text and the time of each paragraph in the snapshot of its build
 // (`player-site/metadata.json` of build-player-site.ts).
-import type { VideoSentence } from "../../../aula-cloud-client/src/generated/contract.ts";
+import type { VideoParagraph } from "../../../aula-cloud-client/src/generated/contract.ts";
 
 /** The voice of the player of the stories. */
 export const NARRATOR = "aula/george";
-/** The second of each sentence with that voice, and its text, in the chapters of the video. */
+/** The second of each paragraph with that voice, and its text, in the chapters of the video. */
 const SPOKEN: readonly (readonly [
   chapter: string,
   title: string,
-  sentences: readonly (readonly [seconds: number, text: string])[],
+  paragraphs: readonly (readonly [seconds: number, text: string])[],
 ])[] = [
   [
     "a-bank-in-two-columns",
@@ -160,8 +160,8 @@ const SPOKEN: readonly (readonly [
   ],
 ];
 
-export const SENTENCES: readonly VideoSentence[] = SPOKEN.flatMap(([chapter, title, sentences], at) =>
-  sentences.map(([seconds, text], index) => ({
+export const PARAGRAPHS: readonly VideoParagraph[] = SPOKEN.flatMap(([chapter, title, paragraphs], at) =>
+  paragraphs.map(([seconds, text], index) => ({
     chapter,
     chapterNumber: at + 1,
     title,

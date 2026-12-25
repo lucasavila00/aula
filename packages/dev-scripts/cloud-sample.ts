@@ -193,11 +193,11 @@ function writeSample(folder: string): void {
   }
   write(
     "index.ts",
-    `import { AulaSeries } from "@beff/aula";
+    `import { AulaPlaylist } from "@beff/aula";
 import george from "./first-video-george/index.ts";
 import hugh from "./first-video-hugh/index.ts";
 
-export default AulaSeries({ id: "sample", title: "Sample", videos: [hugh, george] });
+export default AulaPlaylist({ id: "sample", title: "Sample", videos: [hugh, george] });
 `,
   );
   write("theme.ts", 'export { method as default } from "@beff/aula-method";\n');

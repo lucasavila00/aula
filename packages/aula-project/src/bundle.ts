@@ -5,7 +5,7 @@
 // (`imports`) gives each of them the URL of its module, so every bundle shares one engine.
 //
 // The bundle of a repository has the entry module that its `aula.json` names, and the modules that
-// it imports: a video (`AulaVideo`) or a series (`AulaSeries`). No folder is scanned.
+// it imports: a video (`AulaVideo`) or a playlist (`AulaPlaylist`). No folder is scanned.
 
 import type { Capabilities } from "@beff/diy";
 import type { BuildOptions, BuildResult, Metafile, Plugin } from "esbuild-wasm";
@@ -643,12 +643,12 @@ function manifest(text: string | null | undefined): PackageJson | null | undefin
 export const noAulaJson = (folder: string): Diagnostic =>
   error(`no aula.json in ${folder}`, {
     code: "no-aula-json",
-    hint: `create ${folder}/aula.json: {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}. "entry" names the module whose default export is AulaVideo(...) or AulaSeries(...).`,
+    hint: `create ${folder}/aula.json: {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}. "entry" names the module whose default export is AulaVideo(...) or AulaPlaylist(...).`,
   });
 
-/** The hint of an entry module whose default export is not a video or a series. */
+/** The hint of an entry module whose default export is not a video or a playlist. */
 export const ENTRY_HINT =
-  "write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaSeries({ id, title, videos })` or `export default AulaLibrary({ id, title, series })`";
+  "write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaPlaylist({ id, title, videos })` or `export default AulaLibrary({ id, title, playlists })`";
 
 /** Bundles the module `entry` (a path from the root of `tree`) of `tree`, with the modules that
  * it imports, into one canonical `RepositoryBundle` with the bundler of the run. Used by

@@ -129,7 +129,7 @@ CREATE TABLE sites (
   playlists JSONB NOT NULL
 );
 
--- The videos of the sites: what a viewer loads. A row never changes.
+-- The videos of the sites: what a viewer loads, and what each video says. A row never changes.
 CREATE TABLE site_videos (
   site TEXT NOT NULL REFERENCES sites (site),
   project TEXT NOT NULL REFERENCES projects (id),
@@ -155,6 +155,11 @@ CREATE TABLE site_videos (
   player JSONB NOT NULL,
   -- The JSON of its files: a `StoredFile` of ../src/sites.rs for each path in the site.
   files JSONB NOT NULL,
+  -- What it says and shows: the JSON of a `SnapshotVideo` of crates/aula-contract. JSON and not JSONB: the servers only
+  -- read it as a whole, and JSONB refuses the character NUL.
+  snapshot JSON NOT NULL,
+  -- When its parts start: the JSON of a `Starts` of crates/aula-contract for each of its `voices`.
+  starts JSON NOT NULL,
   PRIMARY KEY (site, video)
 );
 CREATE INDEX site_videos_project_picture ON site_videos (project, picture);
@@ -207,10 +212,10 @@ CREATE TABLE comments (
   id TEXT PRIMARY KEY,
   project TEXT NOT NULL REFERENCES projects (id),
   video TEXT NOT NULL,
-  -- The sentence that the narrator said, and its place: the chapter, and the number in the chapter, from 1.
+  -- The paragraph that the narrator said, and its place: the chapter, and the number in the chapter, from 1.
   chapter TEXT NOT NULL,
   number BIGINT NOT NULL,
-  sentence TEXT NOT NULL,
+  paragraph TEXT NOT NULL,
   -- The commit that the person watched.
   "commit" TEXT NOT NULL,
   text TEXT NOT NULL,

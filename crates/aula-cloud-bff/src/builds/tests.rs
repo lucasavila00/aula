@@ -20,6 +20,7 @@ use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived}
 use aula_cloud_store::records::BuildId;
 use aula_cloud_store::settings::{Access, Origin};
 use aula_cloud_store::stored::BuildResult;
+use aula_contract::NarrationLanguage;
 use aula_git_server::Push;
 use axum::http::{HeaderMap, StatusCode, header};
 use reqwest::redirect::Policy;
@@ -124,7 +125,7 @@ pub fn git_settings(
         access: access(database, bucket),
         repositories: folder.join(format!("data/repositories-{names}")),
         builds_folder: folder.join("builds"),
-        video_language: "en".to_owned(),
+        video_language: NarrationLanguage::En,
         speech_server_url: fakes.clone(),
         limits: aula_cloud_git_build::settings::Limits {
             builds_per_person_per_hour: hourly.try_into().unwrap(),
@@ -186,7 +187,7 @@ impl Install {
         let folder = fakes.at("");
         let app = &fakes.install.app;
         let git = git_settings(&folder, app, hourly, names, port, database.clone(), &bucket.0);
-        let git_build = GitBuild::open(git, support::version()).await.unwrap();
+        let git_build = GitBuild::open(git).await.unwrap();
         let (url, git) = listens(&git_build).await;
         let settings = Settings {
             app_url: origin(&format!("http://127.0.0.1:{port}")),
@@ -194,7 +195,7 @@ impl Install {
             oidc_client_id: "aula".to_owned(),
             client_secret: "secret".to_owned(),
             forced_admin: ANA.to_owned(),
-            video_language: "en".to_owned(),
+            video_language: NarrationLanguage::En,
             access: access(database, &bucket.0),
             git_build_url: url,
             limits: Limits {
@@ -462,9 +463,9 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     let (status, _, body) = install.get(&page, &[]).await;
     assert_eq!((status, &*body), (StatusCode::FORBIDDEN, &b"sign in to watch this video\n"[..]));
     let cookie = [SESSION];
-    // The page of the player of npm, with the data of the page of the video. The frame gets the sentence where it starts.
+    // The page of the player of npm, with the data of the page of the video. The frame gets the paragraph where it starts.
     let (status, _, body) =
-        install.get(&format!("{page}?chapterNumber=1&sentence=1"), &cookie).await;
+        install.get(&format!("{page}?chapterNumber=1&paragraph=1"), &cookie).await;
     let body = String::from_utf8(body).unwrap();
     assert_eq!(status, StatusCode::OK, "{body}");
     assert!(body.ends_with("<p>the full player</p>"), "{body}");
@@ -669,14 +670,22 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     let requests = install.fakes.shared.requests.lock().unwrap().clone();
     assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
     let result = install.result(&id).await.unwrap();
+    // The row of the build has only its end, and the row of the video has what the video says.
     let result = serde_json::to_value(result).unwrap();
-    let audio = &result["audio"]["one"];
-    let (player, files): (Value, Value) =
-        sqlx::query_as("SELECT player, files FROM site_videos WHERE video = 'one'")
+    let mut keys: Vec<_> = result.as_object().unwrap().keys().collect();
+    keys.sort();
+    assert_eq!(keys, ["site", "state", "steps", "warnings"]);
+    let row = "SELECT player, files, snapshot, starts, narrator FROM site_videos WHERE site = $1 AND video = 'one'";
+    let (player, files, video, starts, narrator): (Value, Value, Value, Value, String) =
+        sqlx::query_as(row)
+            .bind(result["site"].as_str().unwrap())
             .fetch_one(&install.server.store.database)
             .await
             .unwrap();
-    assert_eq!((&audio["narrator"], &player["prebuiltVoices"]), (&json!(GEORGE), &json!([GEORGE])));
+    assert_eq!((&*narrator, &player["prebuiltVoices"]), (GEORGE, &json!([GEORGE])));
+    let items = video["chapters"][0]["items"].as_array().unwrap();
+    let says = |item: &Value| item["text"].as_str().unwrap().contains("a square. It is new.");
+    assert!(video["id"] == "one" && items.iter().any(says), "{video}");
     // Each file is an object with the hash of its bytes as its name.
     let files = files.as_object().unwrap();
     assert!(files.keys().any(|path| path.starts_with("one/page-")), "{files:?}");
@@ -693,15 +702,14 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     let times = install.server.store.bucket.text(&format!("files/{times}")).await.unwrap();
     let times: Value = serde_json::from_str(&times).unwrap();
     // The times are those of the drawn chapters: near the prediction, and not the same.
-    let video = &result["snapshot"]["videos"][0];
     let seconds = |of: &Value| of.as_f64().unwrap();
     let predicted = seconds(&video["titleSeconds"]) + seconds(&video["chapters"][0]["seconds"]);
-    let starts = &audio["starts"][GEORGE];
+    let starts = &starts[GEORGE];
     let length = |chapter: &Value| seconds(&chapter["samples"]) / 24_000.0;
     let real: f64 = times["chapters"].as_array().unwrap().iter().map(length).sum();
     assert!((seconds(&starts["end"]) - real).abs() < 1e-9, "{starts}, not {real}");
     let [chapter, said, end] =
-        [&starts["chapters"][0], &starts["sentences"][0][0], &starts["end"]].map(seconds);
+        [&starts["chapters"][0], &starts["paragraphs"][0][0], &starts["end"]].map(seconds);
     assert!(0.0 < chapter && chapter < said && said < end, "{starts}");
     assert!((0.001..1.0).contains(&(end - predicted).abs()), "{starts}, not {predicted}");
 }
@@ -991,7 +999,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
         page["props"]["refused"],
         "Publish refused: the build of the draft has not ended: publish the draft when its build passes"
     );
-    let link = format!("{app}/r/finance/@{commit}/one/");
+    let link = format!("{app}/projects/finance/commit/{commit}/videos/one");
     let Renewed::Signed(chat) = server.renew(CHAT).await.unwrap() else { panic!("no sign-in") };
     let loading = crate::card::watch(server, &chat, &link).await.unwrap().ok().unwrap();
     assert_eq!(loading.data, json!({ "state": "loading" }));
@@ -1013,7 +1021,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
 
     // Publish starts no build: the commit of main has the site of the draft. It makes the keys of the videos.
     let project = install.project().await;
-    assert!(server.links_of(&project.id).await.unwrap().is_empty());
+    assert!(server.links_of(&project.id).await.unwrap().link("one").is_err());
     assert_eq!(install.act("draft/publish", draft.clone()).await, (SEE, json!(DRAFT)));
     // The person published, and their agent pushed. The build of a publish did not run.
     let builds = install.props("/builds").await["builds"].take();
@@ -1024,7 +1032,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(row(0), json!(["main", ANA, "web", true]));
     assert_eq!(row(1), json!(["draft", ANA, "mcp", false]));
     let project = install.project().await;
-    assert!(server.links_of(&project.id).await.unwrap().contains_key("one"));
+    let published = server.links_of(&project.id).await.unwrap().link("one").unwrap();
     let main = install.main().await;
     let of =
         async |commit: &str| server.store.builds_of(&project.id, commit).await.unwrap().remove(0);
@@ -1036,7 +1044,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let why = "Publish refused: the draft is published as version 1";
     assert_eq!(page["props"]["refused"], why);
     assert_eq!(comment(&link).await, json!(false));
-    assert_eq!(comment(&format!("{app}/r/finance/one/")).await, json!(true));
+    assert_eq!(comment(&published).await, json!(true));
 
     // A crash after git moved main: the next start gives main its version and its build.
     install.sql("DELETE FROM versions; DELETE FROM builds WHERE branch = 'main'").await;
@@ -1081,7 +1089,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(view["_meta"]["ui"]["csp"], csp);
 
     // The cards of the draft and of the published video.
-    let links = json!({ "links": [link, format!("{app}/r/finance/one/")] });
+    let links = json!({ "links": [link, published] });
     let (_, shown) = install.tool("show", links).await;
     let cards = &shown["structuredContent"]["cards"];
     assert_eq!((&cards[0]["kind"], &cards[1]["kind"]), (&json!("commit"), &json!("main")));
@@ -1111,8 +1119,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(install.get(&wrong, &[("range", "bytes=0-9")]).await.0, StatusCode::FORBIDDEN);
     let player = install.get(&part("/player"), &[]).await;
     assert_eq!((player.0, &*player.2), (StatusCode::OK, LITE));
-    let none = json!({ "links": [format!("{app}/r/finance/two/")] });
-    let (_, refused) = install.tool("show", none).await;
+    let two = format!("{app}/projects/finance/commit/{main}/videos/two");
+    let (_, refused) = install.tool("show", json!({ "links": [two] })).await;
     assert_eq!(refused["isError"], true);
     let text = refused["content"][0]["text"].as_str().unwrap();
     assert!(text.ends_with(&format!("the build of {main} has no video two")), "{text}");
@@ -1214,7 +1222,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     install.sql(REPAIRED).await;
     let main = install.main().await;
     assert_eq!((builds(&main).await, install.activity().await), (0, activity.clone()));
-    assert!(server.links_of(&project).await.unwrap().is_empty());
+    assert!(server.links_of(&project).await.unwrap().link("one").is_err());
     not_built(&install.props("/projects/finance/history/1").await);
     let retry = json!({ "build": format!("finance@{main}/1") });
     // The build of the draft is not there: its Retry comes first.
@@ -1234,7 +1242,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert_eq!(builds(&main).await, 1);
     activity.push(row("ana", "mcp", "buildRetried"));
     assert_eq!(install.activity().await, activity);
-    assert!(server.links_of(&project).await.unwrap().contains_key("one"));
+    assert!(server.links_of(&project).await.unwrap().link("one").is_ok());
     assert_eq!(install.props("/projects/finance/history/1").await["check"]["state"], "passed");
 
     // With no click, the start makes the two builds. The persons are those of git.
@@ -1278,7 +1286,9 @@ async fn new_names_are_a_reset_and_the_old_names_have_the_old_videos() {
     let app = install.server.settings.app_url.url.clone();
     let person = [("cookie", "aula-session=ana")];
     let page = async |path: &str| install.get(&format!("{app}{path}"), &person).await;
-    for path in ["/", "/projects/finance", "/projects/finance/drafts/draft", "/r/finance/one/"] {
+    let links = install.server.links_of(&install.finance().await).await.unwrap();
+    let video = links.href("one").unwrap();
+    for path in ["/", "/projects/finance", "/projects/finance/drafts/draft", &video] {
         assert_eq!(page(path).await.0, StatusCode::OK, "{path}");
     }
     let build = install.server.store.build(&id).await.unwrap().unwrap();
@@ -1307,13 +1317,6 @@ async fn git_and_the_tools_take_an_old_address() {
     assert!(given.starts_with(&format!("Git URL: {app}/git/money.git\n")), "{given}");
     assert_eq!(install.server.unarchived_projects().await.unwrap().len(), 1);
 
-    // An address with capitals makes no project. The answer gives the correct address.
-    let (_, refused) = install.tool("remote", json!({ "address": "Finance" })).await;
-    assert_eq!(refused["isError"], true);
-    let text = refused["content"][0]["text"].as_str().unwrap();
-    assert!(text.starts_with("Use the address finance: "), "{text}");
-    assert_eq!(install.server.unarchived_projects().await.unwrap().len(), 1);
-
     // Git reads at the old address. (A push needs the program of the server as the hook of git, and this is
     // the program of the tests: `packages/web-tests/tests/cloud.spec.ts` pushes.)
     let commit = install.push().await;
@@ -1328,14 +1331,14 @@ async fn git_and_the_tools_take_an_old_address() {
 
     // Each text of a tool has the main address, also for a link and a build with the old one.
     let (_, listed) = install.tool("list", json!({})).await;
-    let link = format!("{app}/r/finance/@{commit}/one/");
+    let link = format!("{app}/projects/finance/commit/{commit}/videos/one");
     let (_, shown) = install.tool("show", json!({ "links": [link] })).await;
     let retry = json!({ "build": format!("finance@{commit}/1") });
     let (_, warned) = install.tool("warnings", retry.clone()).await;
     let (_, retried) = install.tool("retry", retry).await;
     for (answer, part) in [
         (listed, format!("(money@{commit}/1)")),
-        (shown, format!("{app}/r/money/@{commit}/one/")),
+        (shown, format!("{app}/projects/money/commit/{commit}/videos/one")),
         (warned, format!("money@{commit}/1")),
         (retried, format!("(money@{commit}/2)")),
     ] {
@@ -1344,6 +1347,20 @@ async fn git_and_the_tools_take_an_old_address() {
         assert!(text.contains(&part), "{part}: {text}");
         assert!(!text.contains("finance") && !text.contains(project.id.key()), "{text}");
     }
+}
+
+/// The answer gives the correct address. It uses no token: the only one of the hour is for the call that follows.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_tool_remote_refuses_an_address_with_capitals() {
+    let install = Install::new(10).await;
+    install.sign_in().await;
+    let (_, refused) = install.tool("remote", json!({ "address": "Finance" })).await;
+    assert_eq!(refused["isError"], true);
+    let text = refused["content"][0]["text"].as_str().unwrap();
+    assert!(text.starts_with("Use the address finance: "), "{text}");
+    assert_eq!(install.server.unarchived_projects().await.unwrap().len(), 1);
+    let (_, given) = install.tool("remote", json!({ "address": "finance" })).await;
+    assert_ne!(given["isError"], true, "{given}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

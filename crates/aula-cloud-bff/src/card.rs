@@ -6,23 +6,20 @@
 //! are in `aula-cloud-contract`.
 
 use aula_cloud_contract::{
-    Card, CardDraft, DraftState, PLAYER_FILE, PlayerPath, Shown, VideoSentence, Watched,
+    Card, CardDraft, DraftState, PLAYER_FILE, PlayerPath, Shown, VideoParagraph, Watched,
 };
-use aula_cloud_s2s_contract::CommitId;
-use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{current, newest};
 use aula_contract::LiteStart;
 use serde_json::Value;
 use url::Url;
 
 use crate::answer::Failure;
-use crate::comments::sentences_of;
+use crate::comments::paragraphs_of;
 use crate::grants::card_url;
 use crate::pages::changes::{base_of, commit_of, version_at};
 use crate::pages::video::VideoAt;
 use crate::pages::view::Passed;
 use crate::players;
-use crate::projects::Closed;
 use crate::server::Server;
 use crate::sign_in::Person;
 
@@ -37,13 +34,10 @@ pub struct Told {
 
 /// A link of a video of this app.
 struct Linked {
-    /// The link at the main address of the project.
+    /// The link, at the main address of the project.
     link: String,
-    project: Project,
-    /// `None` for a link of `main`.
-    commit: Option<CommitId>,
-    /// The video in its site.
-    video: String,
+    /// What the link names.
+    at: VideoAt,
     /// The branch of the build: a draft, or `main`.
     branch: Option<String>,
     state: State,
@@ -51,7 +45,7 @@ struct Linked {
 
 /// The state of the build of a link.
 enum State {
-    Ready { passed: Box<Passed>, sentences: Vec<VideoSentence> },
+    Ready { passed: Box<Passed>, paragraphs: Vec<VideoParagraph> },
     Loading,
     Error,
 }
@@ -93,8 +87,8 @@ pub async fn watch(
         Err(why) => return Ok(Err(why)),
     };
     let comment = takes_comment(server, &linked).await?;
-    let (Passed { id, site, .. }, sentences) = match linked.state {
-        State::Ready { passed, sentences } => (*passed, sentences),
+    let (Passed { id, site, .. }, paragraphs) = match linked.state {
+        State::Ready { passed, paragraphs } => (*passed, paragraphs),
         State::Loading => {
             let data = serde_json::to_value(Watched::Loading)?;
             return Ok(Ok(Told { text: "loading".to_owned(), data }));
@@ -104,8 +98,8 @@ pub async fn watch(
             return Ok(Ok(Told { text: "error".to_owned(), data }));
         }
     };
-    let Some(video) = site.video(&linked.video) else {
-        return Err(format!("the site {id} has no video {}", linked.video).into());
+    let Some(video) = site.video(&linked.at.video) else {
+        return Err(format!("the site {id} has no video {}", linked.at.video).into());
     };
     let player = players::pages(&server.store.bucket, &video.aula).await?.lite;
     let origin = &server.settings.app_url.url;
@@ -114,13 +108,13 @@ pub async fn watch(
     let (site, page) = (card_url(server, person.sign_in, &id, "")?, video.page.clone());
     let text = format!("{site}{page}\n{player}");
     let start = LiteStart { site, video: video.id.clone(), page, comment, fills: false };
-    Ok(Ok(Told { text, data: serde_json::to_value(Watched::Ready { player, start, sentences })? }))
+    Ok(Ok(Told { text, data: serde_json::to_value(Watched::Ready { player, start, paragraphs })? }))
 }
 
 /// Whether an agent can write a comment on the video of a card: it is the published video, or a video of an open
 /// draft. An archived project takes none.
 async fn takes_comment(server: &Server, linked: &Linked) -> sqlx::Result<bool> {
-    let Linked { project, commit, branch, .. } = linked;
+    let Linked { at: VideoAt { project, commit, .. }, branch, .. } = linked;
     if project.archived.is_some() {
         return Ok(false);
     }
@@ -139,56 +133,66 @@ async fn read(
     person: &Person,
     link: &str,
 ) -> Result<Result<Linked, String>, Failure> {
-    let app = &server.settings.app_url;
     let no = |why: String| Ok(Err(format!("{link} {why}")));
-    let url = Url::parse(link).ok().filter(|url| {
-        let more = [url.query(), url.fragment()];
-        url.origin() == app.root.origin() && more.into_iter().flatten().all(str::is_empty)
-    });
-    let Some(url) = url else {
-        return no(format!(
-            "is not a link of this app: give a link of a video that list gave ({}/…)",
-            app.url
-        ));
+    let at = match linked(server, person, link).await? {
+        Ok(at) => at,
+        Err(why) => return Ok(Err(why)),
     };
-    let Some(VideoAt { address, commit, video }) = VideoAt::read(url.path()) else {
-        return no("is not a link of a video of this app".to_owned());
+    let VideoAt { project, commit, video } = &at;
+    let (address, id) = (&project.address, &project.id);
+    let of = match commit {
+        Some(commit) => commit.clone(),
+        None => server.latest(id).await?.ok_or("a video with a key has no version")?.commit,
     };
-    let Some(project) = server.readable(&address, person.in_chat()).await? else {
-        return no(format!("is no video: {}", Closed::Missing.why(&address)));
-    };
-    let at = match &commit {
-        Some(commit) => Some(commit.clone()),
-        None => server.latest(&project.id).await?.map(|version| version.commit),
-    };
-    let Some(at) = at else {
-        return no(format!("is no video: {address} has no published video"));
-    };
-    let builds = server.store.builds_of(&project.id, at.as_str()).await?;
+    let builds = server.store.builds_of(id, of.as_str()).await?;
     let state = if let Some(build) = current(&builds) {
-        let found = server.passed(Some(build)).await?.zip(server.said_of(Some(build)).await?);
-        let Some((passed, said)) = found else {
+        let Some(passed) = server.passed(Some(build)).await? else {
             return Err(format!("the build {} passed, and has no site", build.id.key()).into());
         };
-        if passed.site.video(&video).is_none() {
-            return no(format!("is no video: the build of {at} has no video {video}"));
+        if passed.site.video(video).is_none() {
+            return no(format!("is no video: the build of {of} has no video {video}"));
         }
-        let sentences = said.video(&video).map(sentences_of).unwrap_or_default();
-        State::Ready { passed: Box::new(passed), sentences }
+        let said = server.store.said_video(&passed.id, video).await?;
+        let said = said.as_ref().and_then(|said| said.video(video));
+        let paragraphs = said.map(paragraphs_of).unwrap_or_default();
+        State::Ready { passed: Box::new(passed), paragraphs }
     } else if newest(&builds).is_none_or(|build| build.is_active()) {
         State::Loading
     } else {
         State::Error
     };
     let branch = newest(&builds).map(|build| build.branch.clone());
-    let of = commit.as_ref().map(CommitId::as_str);
-    let link = server.video_link(&project.address, of, &video);
-    Ok(Ok(Linked { link, project, commit, video, branch, state }))
+    let link = match commit {
+        Some(commit) => server.commit_link(address, commit.as_str(), video),
+        None => server.links_of(id).await?.link(video)?,
+    };
+    Ok(Ok(Linked { link, at, branch, state }))
+}
+
+/// The video that a link names for a person in a chat, or why it names none.
+pub async fn linked(
+    server: &Server,
+    person: &Person,
+    link: &str,
+) -> sqlx::Result<Result<VideoAt, String>> {
+    let app = &server.settings.app_url;
+    let url = Url::parse(link).ok().filter(|url| {
+        let more = [url.query(), url.fragment()];
+        url.origin() == app.root.origin() && more.into_iter().flatten().all(str::is_empty)
+    });
+    let Some(url) = url else {
+        return Ok(Err(format!(
+            "{link} is not a link of this app: give a link of a video that list gave ({}/…)",
+            app.url
+        )));
+    };
+    let at = VideoAt::read(server, url.path(), person.in_chat()).await?;
+    Ok(at.ok_or_else(|| format!("{link} is not a link of a video of this app")))
 }
 
 /// The card of a link. Its line has the ids of git, which the card does not show.
 async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure> {
-    let Linked { link, project, commit, video, branch, state } = linked;
+    let Linked { link, at: VideoAt { project, commit, video }, branch, state } = linked;
     let (name, address) = (project.name.clone(), project.address.to_string());
     let mark = if project.archived.is_some() { ", archived" } else { "" };
     let site = match &state {

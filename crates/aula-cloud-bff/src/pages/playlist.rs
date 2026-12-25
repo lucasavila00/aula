@@ -1,4 +1,4 @@
-//! The page of a playlist: a series of the site of a build, and its videos.
+//! The page of a playlist of the site of a build, with its videos.
 //!
 //! | Page | The build |
 //! | --- | --- |
@@ -14,13 +14,13 @@ use aula_cloud_contract::{
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::projects::{Address, Project};
 use aula_cloud_store::records::{Build, current};
-use aula_contract::{BuildRoot, BuildSeries, BuildSite};
+use aula_contract::{BuildPlaylist, BuildRoot, BuildSite};
 use aula_inertia::{Reply, Request, page_here};
 use axum::http::HeaderMap;
 
 use super::drafts::draft_of;
 use super::listed::playlist_page;
-use super::view::{Passed, View, drafts_href, head, missing, project_href};
+use super::view::{Passed, View, drafts_href, head, missing, project_href, published_videos};
 use super::{Visitor, WebApp};
 use crate::server::Server;
 
@@ -59,37 +59,42 @@ async fn page(
     view: &View,
     address: &str,
     commit: Option<&CommitId>,
-    playlist: &str,
+    id: &str,
 ) -> Result<PlaylistProps, Reply> {
     let project = view.project(address).await?;
     let Passed { build, site, .. } = shown_build(view, &project, commit).await?;
-    let series = playlists(&site.site).iter().find(|series| series.id == playlist);
-    let series = series.ok_or_else(no_playlist)?;
-    let videos = site.videos_of(series);
+    let playlist = playlists(&site.site).iter().find(|playlist| playlist.id == id);
+    let playlist = playlist.ok_or_else(no_playlist)?;
+    let videos = site.videos_of(playlist);
     if videos.is_empty() {
         return Err(no_playlist());
     }
+    let videos = match commit {
+        Some(commit) => view.server.commit_videos(&project.address, videos, commit.as_str()),
+        None => {
+            let links = view.server.links_of(&project.id).await?;
+            published_videos(&project.address, videos, &links)?
+        }
+    };
     Ok(PlaylistProps {
-        head: head(&[&series.title, &project.name]),
+        head: head(&[&playlist.title, &project.name]),
         bar: bar_of(view, &project, &build, commit).await?,
         address: project.address.to_string(),
-        title: series.title.clone(),
-        description: series.description.clone(),
+        title: playlist.title.clone(),
+        description: playlist.description.clone(),
         share: match commit {
             Some(_) => None,
-            None => share_of_page(
-                &view.server,
-                &project,
-                &playlist_href(&project.address, None, playlist),
-            ),
+            None => {
+                share_of_page(&view.server, &project, &playlist_href(&project.address, None, id))
+            }
         },
-        videos: view.server.videos(&project.address, videos, commit.map(CommitId::as_str)),
+        videos,
     })
 }
 
 /// The playlists of a site. A site of one video has none.
-pub fn playlists(site: &BuildSite) -> &[BuildSeries] {
-    if site.root == BuildRoot::Video { &[] } else { &site.series }
+pub fn playlists(site: &BuildSite) -> &[BuildPlaylist] {
+    if site.root == BuildRoot::Video { &[] } else { &site.playlists }
 }
 
 /// The link of a playlist of the build of `commit`, or of the published one when it is `None`.
@@ -104,23 +109,23 @@ pub fn playlist_href(address: &Address, commit: Option<&CommitId>, playlist: &st
     }
 }
 
-/// The first playlist of `site` that has the video `video`, and its series. Its link is of the build of `commit`,
+/// The first playlist of `site` that has the video `video`: what the page of the video shows, and the playlist. Its link is of the build of `commit`,
 /// or of the published one when it is `None`.
 pub fn playlist_of<'a>(
     site: &'a BuildSite,
     address: &Address,
     commit: Option<&CommitId>,
     video: &str,
-) -> Option<(VideoPlaylist, &'a BuildSeries)> {
-    playlists(site).iter().find_map(|series| {
-        let at = series.videos.iter().position(|id| id == video)?;
-        let playlist = VideoPlaylist {
-            title: series.title.clone(),
-            href: playlist_href(address, commit, &series.id),
+) -> Option<(VideoPlaylist, &'a BuildPlaylist)> {
+    playlists(site).iter().find_map(|playlist| {
+        let at = playlist.videos.iter().position(|id| id == video)?;
+        let shown = VideoPlaylist {
+            title: playlist.title.clone(),
+            href: playlist_href(address, commit, &playlist.id),
             position: at + 1,
-            count: series.videos.len(),
+            count: playlist.videos.len(),
         };
-        Some((playlist, series))
+        Some((shown, playlist))
     })
 }
 

@@ -49,11 +49,17 @@ No MCP tool changes it: an agent cannot open data to anyone. The server asks its
 
 ### The key
 
-The link of a public video is `<app>/v/<key>`. The key has 128 random bits, and each video of a project has its own. The key stays the same after a new version, a new address, and private and public again. A video with a new id has a new key. The transaction that publishes a version makes the keys of its new videos, also in a private project, where a key opens nothing. A request of a stranger makes no key.
+The link of a published video is `<app>/v/<key>`, for each visibility and for each person. So a person shares the link before or after a change of the visibility, and it always works for those who can watch. [Who can open what](../contracts/public-urls.md#who-can-open-what) has the table.
+
+The key has 128 random bits, and each video of a project has its own. The key stays the same after a new version, a new address, and private and public again. A video with a new id has a new key. The transaction that publishes a version makes the keys of its new videos, also in a private project. A request of a stranger makes no key.
 
 In an unlisted project, a person with one key does not learn that another video exists. So the link has no address of the project, and the page has no link to the project or to a playlist. The links with an address need a sign-in.
 
+A signed-in person gets the page of the app at the same link, with the comments and the project. A person with no sign-in at a key that opens nothing gets the sign-in, and then the page or the `404` page. The sign-in is the same for a private video and for a key that does not exist, so it does not say that a video exists.
+
 ### What a key opens
+
+This is what a key opens with no sign-in:
 
 | What | Limit |
 | --- | --- |
@@ -67,9 +73,9 @@ In an unlisted project, a person with one key does not learn that another video 
 - Each site can show the embed page, so [its header has a sandbox](../contracts/public-urls.md#the-player-in-a-page-of-another-site) with an opaque origin. A page of another site then gets no access to the cookies and the storage of the app.
 - A page of any site can read the files of a key, with `Access-Control-Allow-Origin: *`. A person with the key can read them too, so this opens no more.
 - The id of the site is in the URL of a file, so a person who watches during a publish continues in the same version. The id opens nothing with no key.
-- An unknown key, a private project, an archived project and a video that is not in the published version get the same `404`.
-- The page has no comment, thread, draft, commit or person. A request with a key writes nothing and starts no build.
-- Each answer has `X-Robots-Tag: noindex`. Only the page `<app>/v/<key>` of a listed project does not.
+- An unknown key, a private project, an archived project and a video that is not in the published version get the same answer: the sign-in at `<app>/v/<key>`, and `404` for the embed page and for a file.
+- The page with no sign-in has no comment, thread, draft, commit or person. A request with a key writes nothing and starts no build.
+- Each page and file that a key opens has `X-Robots-Tag: noindex`. Only the page `<app>/v/<key>` of a listed project does not.
 
 ### What a listed project opens
 
@@ -81,7 +87,6 @@ In an unlisted project, a person with one key does not learn that another video 
 | The pictures `<app>/stills/<address>/…` | Those of the published version |
 
 - `Server::listed` decides it. A person with no sign-in gets pages with their own data types, which have no draft, comment, commit, build, activity or person. A signed-in person gets the pages of the app.
-- A listed video opens with its `/v/` link. The links `<app>/r/<address>/…` need a sign-in.
 - An old address of a listed project goes to its main address.
 - For a project that is private, unlisted or archived, or does not exist, these pages give the same sign-in.
 - The title and the description of a page are in its HTML, for a search engine.

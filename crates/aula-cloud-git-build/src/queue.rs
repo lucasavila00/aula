@@ -368,7 +368,7 @@ async fn end_row(
     let (result, log) = steps.end(end, warnings);
     let news = log.news();
     let site = match &result.end {
-        End::Passed { site, .. } => Some(site),
+        End::Passed { site } => Some(site),
         End::Failed { .. } | End::Refused { .. } | End::Stopped { .. } => None,
     };
     let error = result.end.errors().first().map(ToString::to_string);

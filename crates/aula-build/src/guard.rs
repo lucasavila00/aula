@@ -239,7 +239,7 @@ pub fn keep(state: &mut State, path: PathBuf, bytes: Vec<u8>) -> Result<(), Fail
     write_whole(&*state.files, &path, &bytes)
 }
 
-/// `guard(module, input)`: starts the function `guard(input, host)` of the file `module`.
+/// `guard(module, input)`: starts the function `guard(input, host)` of `module`, a module of the program.
 pub fn start(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     let (Some(module), Some(input)) = (text(scope, &args, 0), text(scope, &args, 1)) else {
         return;
@@ -255,9 +255,9 @@ pub fn start(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     }
 }
 
-fn new_guard(state: &State, module: String, input: String) -> Result<Guard, Failure> {
-    let source = crate::host::read(&*state.files, &module)?;
-    let source = String::from_utf8(source).map_err(|error| error.to_string())?;
+fn new_guard(state: &State, name: String, input: String) -> Result<Guard, Failure> {
+    let module = state.modules.given(&name).cloned();
+    let module = module.ok_or_else(|| format!("the program has no module {name}"))?;
     let own = state.own.of_guard();
     let stop = Arc::clone(&own.stop);
     let (stop_run, address) = (Arc::clone(&state.own.stop), state.address);
@@ -267,7 +267,7 @@ fn new_guard(state: &State, module: String, input: String) -> Result<Guard, Fail
     let (gives, outcome) = channel();
     let work = move || {
         let own_answers = Arc::clone(&answers);
-        let look = || run::guard(&own, &module, source, &input, Box::new(host), own_answers);
+        let look = || run::guard(&own, &name, module, &input, Box::new(host), own_answers);
         let result = catch_unwind(AssertUnwindSafe(look)).unwrap_or_else(|panic| {
             Err(RunError::Code(format!("a defect of aula: {}", text_of_panic(&*panic))))
         });

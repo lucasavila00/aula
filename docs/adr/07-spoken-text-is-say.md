@@ -8,7 +8,7 @@ The narrator speaks the rows of a chapter, the heading of each chapter and the t
 
 1. **Each text that the narrator speaks is a `say`.** A row, the `heading` of `AulaChapter` and the `title` of `AulaVideo` take only ``say`…` ``. A word that needs a reading gets `pronounce` in its `say`, in the same way in each place: ``heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed` ``.
 
-2. **A plain string is only for text that is never spoken.** Ids, the `title` of `AulaSeries` (text of the page), the `metaphor`, the notes of a `show`, the text of an `m.Text`, file paths and other metadata are plain strings.
+2. **A plain string is only for text that is never spoken.** Ids, the `title` of `AulaPlaylist` (text of the page), the `metaphor`, the notes of a `show`, the text of an `m.Text`, file paths and other metadata are plain strings.
 
 3. **A string where a `say` goes is an error with the fix.** The types do not accept it, so the check of the types finds it ([ADR 51](51-aula-checks-the-types.md)). At run time (plain JavaScript, or a type that was cast away), it is an error at the line of the call that names the fix: ``AulaChapter: write heading: say`…`, not a string``.
 

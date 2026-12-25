@@ -1,7 +1,7 @@
 //! The sites: what a build that passed gives to its viewers.
 //!
 //! Each file is an object of the bucket with the SHA-256 of its bytes as its name: `files/<hash>`. The table
-//! `site_videos` says which files each video has, and `sites` has the playlists. The build sends the objects first. The
+//! `site_videos` says which files each video has and what it says, and `sites` has the playlists. The build sends the objects first. The
 //! rows come in the transaction that ends the build as passed, and they never change.
 //!
 //! The player and the CDN files are not in a site: the bucket has one copy of each.
@@ -15,7 +15,7 @@ use aula_cloud_build::{Failure as Unbuilt, Mixed, Work};
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::sites::{StoredFile, key};
-use aula_contract::{BuildBuilt, BuildSite, BuildVideo, MIX_FOLDER};
+use aula_contract::{BuildBuilt, BuildSite, BuildVideo, MIX_FOLDER, SnapshotVideo, Starts};
 use aula_diagnostic::{causes, plural};
 use futures_util::{TryStreamExt as _, stream};
 use serde_json::Value;
@@ -76,6 +76,10 @@ struct NewVideo {
     seconds: f64,
     /// What `aula mix` wrote for its player.
     player: Value,
+    /// Its part of `snapshot` of the metadata file.
+    snapshot: SnapshotVideo,
+    /// When its parts start, by the id of each prebuilt voice.
+    starts: BTreeMap<String, Starts>,
 }
 
 /// The id of the site of the build `build`: its SHA-256 in lowercase base32.
@@ -183,12 +187,17 @@ fn read_mix(
     metadata: BuildBuilt,
     mut mixed: Mixed,
 ) -> Result<(NewSite, Sent), Unbuilt> {
-    let BuildBuilt { aula, site, videos, .. } = metadata;
+    let BuildBuilt { aula, site, videos, snapshot, .. } = metadata;
+    let mut snapshots: BTreeMap<_, _> =
+        snapshot.videos.into_iter().map(|video| (video.id.clone(), video)).collect();
     let (mut rows, mut sent) = (Vec::new(), Sent::new());
     for about in videos {
         let found = folders.videos.remove(&about.id).zip(mixed.videos.remove(&about.id));
         let ((picture, mut files), mix) =
             found.ok_or_else(|| Unbuilt::failed(format!("aula mix has no video {}", about.id)))?;
+        let snapshot = snapshots
+            .remove(&about.id)
+            .ok_or_else(|| Unbuilt::failed(format!("the snapshot has no video {}", about.id)))?;
         for hash in mix.files {
             // The build runner checked that the name of the file is the SHA-256 of its bytes.
             let path = mixed.folder.join(&hash);
@@ -199,8 +208,8 @@ fn read_mix(
         }
         // `speech::check` refuses a video whose first narrator is not a prebuilt voice.
         let seconds = mix.starts[&about.narrator].end;
-        let (aula, player) = (aula.clone(), mix.player);
-        rows.push(NewVideo { aula, about, picture, files, seconds, player });
+        let (aula, player, starts) = (aula.clone(), mix.player, mix.starts);
+        rows.push(NewVideo { aula, about, picture, files, seconds, player, snapshot, starts });
     }
     Ok((NewSite { id, site, videos: rows }, sent))
 }
@@ -235,10 +244,12 @@ impl NewSite {
         .await?;
         for (place, video) in (0..).zip(&self.videos) {
             let BuildVideo { id, title, description, chapters, page, narrator, .. } = &video.about;
+            // `$16` and `$17` are text: sqlx sends JSON as JSONB, which refuses the character NUL.
             sqlx::query!(
                 "INSERT INTO site_videos (site, project, video, place, title, description, chapters, seconds, page,
-                   picture, narrator, voices, aula, player, files)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
+                   picture, narrator, voices, aula, player, files, snapshot, starts)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::TEXT::JSON,
+                   $17::TEXT::JSON)",
                 self.id,
                 project.key(),
                 id,
@@ -254,6 +265,8 @@ impl NewSite {
                 video.aula,
                 video.player,
                 Json(&video.files) as _,
+                serde_json::to_string(&video.snapshot)?,
+                serde_json::to_string(&video.starts)?,
             )
             .execute(&mut *change)
             .await?;
@@ -277,7 +290,7 @@ mod tests {
         let picture = root.join("one.png");
         let metadata = json!({
             "contract": 1, "aula": "1.9.0", "warnings": [], "times": { "check": 1, "site": 1 },
-            "site": { "root": "video", "series": [] },
+            "site": { "root": "video", "playlists": [] },
             "videos": [{
                 "id": "one", "title": "One", "description": null, "chapters": 1,
                 "page": "one/page-01234567.json", "thumbnail": picture, "narrator": "nova",

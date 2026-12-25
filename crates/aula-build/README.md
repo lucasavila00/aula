@@ -15,7 +15,7 @@ use std::time::Duration;
 
 let modules = BTreeMap::from([(
     "main.js".to_owned(),
-    "export const run = async (args, host) => { host.stdout(args[0]); return 0; }".to_owned(),
+    "export const run = async (args, host) => { host.stdout(args[0]); return 0; }".to_owned().into(),
 )]);
 let program = aula_build::Program {
     modules: &modules,
@@ -57,7 +57,7 @@ An error has the `code` and the message that Node gives.
 #### `guard`
 
 `aula` checks the types of a video while the code of the video runs ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)).
-The check is the guard of the run: the file `module` exports `guard(input, host)`, which gives a text when
+The check is the guard of the run: the module `module` of the program exports `guard(input, host)`, which gives a text when
 the run must not go on, and else `null`. It has its own isolate, on its own thread. Its `host` has the
 `fs` of the run, and `answer()`, which waits for the text of `answerGuard`.
 

@@ -120,7 +120,7 @@ export default AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.pictu
 
 ### Fonts
 
-The font files are in `theme.picture.fonts`: `{ family, file, weight?, style? }`. The files of a kit, a series and a video add up. aula reads TTF and OTF only, not WOFF, WOFF2 or TTC.
+The font files are in `theme.picture.fonts`: `{ family, file, weight?, style? }`. The files of a kit, a playlist and a video add up. aula reads TTF and OTF only, not WOFF, WOFF2 or TTC.
 
 | Role | Theme fields | Texts | Default |
 | --- | --- | --- | --- |
@@ -132,11 +132,11 @@ The font files are in `theme.picture.fonts`: `{ family, file, weight?, style? }`
 - Make each text in the timeline of a chapter: the video fonts exist only while a chapter runs (`text-outside-chapter`).
 - Check the licence of a font before you add it.
 
-## A series and a library: `AulaSeries`, `AulaLibrary`
+## A playlist and a library: `AulaPlaylist`, `AulaLibrary`
 
-`AulaSeries({ id, title, description?, videos, theme? })` lists its videos, in order. `AulaLibrary({ id, title, description?, series, theme? })` lists its series, in order ([The order of the videos](./site.md#the-order-of-the-videos)).
+`AulaPlaylist({ id, title, description?, videos, theme? })` lists its videos, in order. `AulaLibrary({ id, title, description?, playlists, theme? })` lists its playlists, in order ([The order of the videos](./site.md#the-order-of-the-videos)).
 
-The theme of a video is `m.theme`, then the theme of the repository's `aula.json`, then the library, then the series, then the video. For each field, the nearest part wins. The font files, the lexicon and the rules add up ([Themes](./kits.md#themes)).
+The theme of a video is `m.theme`, then the theme of the repository's `aula.json`, then the library, then the playlist, then the video. For each field, the nearest part wins. The font files, the lexicon and the rules add up ([Themes](./kits.md#themes)).
 
 ## Limits
 
