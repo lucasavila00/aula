@@ -133,7 +133,8 @@ One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39
 | `lock_token` | `TEXT` | Yes | [The lock](../adr/39-cloud-build-states.md#the-lock) of a running build: a random token of the task that took it. An ended build keeps its last one. |
 | `lock_until` | `TIMESTAMPTZ` | Yes | The time when the lock expires. |
 | `stalled` | `BIGINT` | No | How many builds before this one, for the same request, lost their lock: 0 or 1. |
-| `moved_at` | `TIMESTAMPTZ` | Yes | The time when the server put the build at the top of the queue, after a lost lock or a stop of the server. When it is null, `queued_at` gives the place. |
+| `by_queue` | `BOOLEAN` | No | Whether the queue made the build, after a lost lock or a stop of the server. It does not count for the hourly limit. |
+| `moved_at` | `TIMESTAMPTZ` | Yes | The time when a person, or the server for a build that it made, put the build at the top of the queue. When it is null, `queued_at` gives the place. |
 | `stopped_by` | `TEXT`, foreign key of `people` | Yes | The person who stopped the build. When it is null, no person did. |
 
 The number `n` is unique for each project and commit.
@@ -144,6 +145,16 @@ The number `n` is unique for each project and commit.
 | `builds_project_created_at` | `project`, `created_at` | No |
 | `builds_pushed_by_queued_at` | `pushed_by`, `queued_at` | No |
 | `builds_site` | `site` | No |
+
+### `queue_pause`
+
+The pause of the queue. While it has its one row, no new build starts ([ADR 39](../adr/39-cloud-build-states.md#the-controls-of-the-queue)).
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `one` | `BOOLEAN`, primary key | No | Always `TRUE`: the table has one row at most. |
+| `paused_by` | `TEXT`, foreign key of `people` | No | The person who paused the queue. |
+| `paused_at` | `TIMESTAMPTZ` | No | When. |
 
 ### `build_log`
 

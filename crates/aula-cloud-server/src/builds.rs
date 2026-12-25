@@ -326,14 +326,15 @@ async fn copy_to_main(
     Ok(Ok(true))
 }
 
-/// The build `id` when it is ended. When the server stops, a build that waits comes as it is: the next server makes it.
+/// The build `id` when it is ended. When the server stops or the queue is paused, a build that waits comes as it is.
 pub async fn ended(server: &Server, id: &BuildId) -> Result<Build, Failure> {
     let stopping = server.stopping.subscribe();
     loop {
         let stops = *stopping.borrow();
         let build = server.build(id).await?;
         let build = build.ok_or_else(|| format!("there is no build {}", id.key()))?;
-        if !build.is_active() || (stops && build.state == BuildState::Queued) {
+        let waits = build.state == BuildState::Queued;
+        if !build.is_active() || waits && (stops || queue::paused(server).await?.is_some()) {
             return Ok(build);
         }
         sleep(LOOK).await;
@@ -437,7 +438,7 @@ async fn insert(
 }
 
 /// Why the person `person` can start no build now, if they started `buildsPerPersonPerHour` in this hour. A build that
-/// the queue made does not count: it is at the top from its start.
+/// the queue made does not count.
 async fn over_limit(
     server: &Server,
     change: &mut PgConnection,
@@ -453,7 +454,7 @@ async fn over_limit(
     .await?;
     let hour = sqlx::query!(
         r#"SELECT COUNT(*) AS "started!", MIN(queued_at) AS oldest
-           FROM builds WHERE pushed_by = $1 AND moved_at IS DISTINCT FROM created_at
+           FROM builds WHERE pushed_by = $1 AND NOT by_queue
              AND queued_at >= now() - interval '1 hour'"#,
         person.key(),
     )

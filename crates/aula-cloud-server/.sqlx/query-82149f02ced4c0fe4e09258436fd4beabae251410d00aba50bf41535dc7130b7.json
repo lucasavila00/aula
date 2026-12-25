@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM queue_pause",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "82149f02ced4c0fe4e09258436fd4beabae251410d00aba50bf41535dc7130b7"
+}

@@ -9,6 +9,8 @@ import {
   allBuildsLongNames,
   allBuildsLongQueue,
   allBuildsNoQueue,
+  allBuildsPaused,
+  allBuildsPausedEmpty,
   allBuildsOneRuns,
 } from "./builds.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
@@ -30,5 +32,16 @@ export const AllStates: Story = { args: allBuilds };
 /** One build runs, and one place is free. */
 export const OneRuns: Story = { args: allBuildsOneRuns };
 export const LongQueue: Story = { args: allBuildsLongQueue };
+/** The menu of a build that waits. */
+export const MenuOpen: Story = {
+  args: allBuildsLongQueue,
+  play: async ({ canvas, userEvent }) => {
+    const menus = canvas.getAllByRole("button", { name: /^More about/ });
+    const third = menus[3];
+    if (third != null) await userEvent.click(third);
+  },
+};
+export const Paused: Story = { args: allBuildsPaused };
+export const PausedEmpty: Story = { args: allBuildsPausedEmpty };
 export const NoQueue: Story = { args: allBuildsNoQueue };
 export const LongNames: Story = { args: allBuildsLongNames };

@@ -20,6 +20,7 @@ use super::view::{
 use crate::answer::Failure;
 use crate::builds::{errors, summary_of};
 use crate::paging::page;
+use crate::queue;
 use crate::records::{Build, BuildId, newest};
 use crate::server::Server;
 
@@ -80,7 +81,7 @@ pub async fn builds_page(view: &View, cursor: Option<&str>) -> Result<BuildsProp
     Ok(BuildsProps {
         bar: view.bar_of_home(),
         head: head(&["Builds"]),
-        queue: BuildQueue { places, in_use, builds },
+        queue: BuildQueue { places, in_use, paused: queue::paused(server).await?, builds },
         builds: page_of(items, page),
     })
 }
@@ -222,6 +223,10 @@ pub async fn build_page(
 ) -> Result<BuildProps, Reply> {
     let (server, commit) = (&view.server, &path.commit);
     let (project, build) = at(view, path).await?;
+    let paused = match build.state {
+        BuildState::Queued => queue::paused(server).await?,
+        _ => None,
+    };
     let versions = project.versions()?;
     let all = server.builds_of(&project.id, commit).await?;
     let result = server.result(&build).await?;
@@ -263,6 +268,7 @@ pub async fn build_page(
         newest: newer(server, &project, &build, &all).await?,
         info: passed.as_ref().map(|passed| info(&passed.site)),
         warnings,
+        paused,
         retryable: project.archived.is_none()
             && newest(&all).is_none_or(|build| !build.is_active()),
         build: BuildDetail {

@@ -10,7 +10,7 @@ Retry creates a new build for the same commit when its newest build has ended, a
 
 **Retry** in the web app answers when the build has its row. The page then shows the running build, and loads its data again until the build ends. The tool `retry` answers when the build ends, because an agent waits for the result.
 
-**Stop** and **Restart** are for a build that waits or runs: [the stop by a person](#the-stop-by-a-person).
+**Stop** and **Restart** are for a build that waits or runs: [the stop by a person](#the-stop-by-a-person). **Move to top** is for a build that waits.
 
 Publish copies the result of the passed build to the squash commit, which has the same tree. It runs no build.
 
@@ -48,7 +48,19 @@ A build with `moved_at` is before the others, the newest one first. The others g
 The queue task looks at the rows at the start of the server, at each new row, at each end of a build, and each 30 seconds. Each look does this:
 
 1. It ends each build whose lock expired.
-2. While fewer than `buildsAtOnce` builds run, it starts the first build of the queue. A task uses its place until its end.
+2. While fewer than `buildsAtOnce` builds run and the queue is not paused, it starts the first build of the queue. A task uses its place until its end.
+
+### The controls of the queue
+
+Each person who is signed in can use them.
+
+| Action | What one transaction does |
+| --- | --- |
+| **Move to top** | It writes `moved_at` in the row of a build that waits, and the activity `buildMovedToTop`. It also works on a build of an archived project. |
+| **Pause** | It writes the one row of `queue_pause`, and the activity `queuePaused`. No new build starts. The builds that run continue. |
+| **Continue** | It deletes the row, and writes the activity `queueContinued`. |
+
+The pause has no time limit, and stays through a start of the server. The tool `retry` does not wait in a paused queue: its answer says who paused the queue.
 
 ### The lock
 
@@ -63,7 +75,7 @@ A build that runs holds a lock in its row: a random token and a time. The rules 
 
 This rule covers a crash, a `SIGKILL` and a task that ended in an unexpected way. A lock that is still valid is not taken: a new server waits 30 seconds at most for the builds of the old one.
 
-The new build is for the same person. It does not count for their hourly limit, and has no row in the activity. There is no new build in these cases:
+The new build is for the same person. It does not count for their hourly limit (`by_queue`), and has no row in the activity. There is no new build in these cases:
 
 - The lost build is already the new one of a lost build. A build that makes the server crash runs two times at most, and then a person retries.
 - The project is archived.

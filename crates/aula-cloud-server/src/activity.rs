@@ -1,6 +1,6 @@
 //! The actions of persons and agents in the projects: the table `activity`, and the page that lists it.
 
-use aula_cloud_contract::{ActivityRow, Page, Platform, Visibility};
+use aula_cloud_contract::{ActivityRow, BUILDS, Page, Platform, Visibility};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgExecutor, Result};
 
@@ -94,6 +94,9 @@ pub enum Action {
     DraftClosed(Draft),
     BuildRetried(Draft),
     BuildStopped(Draft),
+    BuildMovedToTop(Draft),
+    QueuePaused,
+    QueueContinued,
     CommentCreated(OnVideo),
     CommentClosed {
         #[serde(flatten)]
@@ -114,7 +117,7 @@ pub enum Action {
 pub struct Draft {
     pub project: String,
     pub project_name: String,
-    /// `main` for a retry or a stop of a build of `main`.
+    /// `main` for an action on a build of `main`.
     pub branch: String,
     pub draft_name: String,
 }
@@ -149,9 +152,10 @@ enum Target<'a> {
 }
 
 impl Action {
-    /// The id of the project of the action, and what the action names there.
-    fn target(&self) -> (&str, Target<'_>) {
-        match self {
+    /// The id of the project of the action, and what the action names there. `None`: it is of the queue.
+    fn target(&self) -> Option<(&str, Target<'_>)> {
+        Some(match self {
+            Self::QueuePaused | Self::QueueContinued => return None,
             Self::ProjectCreated { project, .. }
             | Self::ProjectRenamed { project, .. }
             | Self::ProjectAddressChanged { project, .. }
@@ -159,6 +163,7 @@ impl Action {
             | Self::ProjectVisibilityChanged { project, .. } => (project, Target::Project),
             Self::BuildRetried(Draft { project, branch, .. })
             | Self::BuildStopped(Draft { project, branch, .. })
+            | Self::BuildMovedToTop(Draft { project, branch, .. })
                 if branch == "main" =>
             {
                 (project, Target::Project)
@@ -169,7 +174,10 @@ impl Action {
             | Self::DraftPublished(Draft { project, branch, .. })
             | Self::DraftClosed(Draft { project, branch, .. })
             | Self::BuildRetried(Draft { project, branch, .. })
-            | Self::BuildStopped(Draft { project, branch, .. }) => (project, Target::Draft(branch)),
+            | Self::BuildStopped(Draft { project, branch, .. })
+            | Self::BuildMovedToTop(Draft { project, branch, .. }) => {
+                (project, Target::Draft(branch))
+            }
             Self::ThreadStarted(on)
             | Self::ThreadClosed(on)
             | Self::ThreadReopened(on)
@@ -177,7 +185,7 @@ impl Action {
             Self::CommentCreated(on)
             | Self::CommentArchived(on)
             | Self::CommentClosed { on, .. } => (&on.project, Target::Video(&on.video)),
-        }
+        })
     }
 
     /// What the page shows after the person.
@@ -214,6 +222,14 @@ impl Action {
                 format!("stopped a build of {project_name}")
             }
             Self::BuildStopped(draft) => format!("stopped a build of {}", draft.text()),
+            Self::BuildMovedToTop(Draft { branch, project_name, .. }) if branch == "main" => {
+                format!("moved a build of {project_name} to the top of the queue")
+            }
+            Self::BuildMovedToTop(draft) => {
+                format!("moved a build of {} to the top of the queue", draft.text())
+            }
+            Self::QueuePaused => "paused the queue of the builds".to_owned(),
+            Self::QueueContinued => "continued the queue of the builds".to_owned(),
             Self::ThreadStarted(on) => format!("commented on {}", on.draft.text()),
             Self::ThreadClosed(on) => format!("closed a comment on {}", on.draft.text()),
             Self::ThreadReopened(on) => format!("opened a comment again on {}", on.draft.text()),
@@ -342,7 +358,7 @@ impl Server {
         action: &Action,
         projects: &[ProjectRow],
     ) -> Result<Option<String>, Failure> {
-        let (id, target) = action.target();
+        let Some((id, target)) = action.target() else { return Ok(Some(BUILDS.href(&(), &()))) };
         let Some(project) = projects.iter().find(|project| project.id.key() == id) else {
             return Ok(None);
         };

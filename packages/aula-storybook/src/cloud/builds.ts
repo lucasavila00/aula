@@ -647,6 +647,7 @@ const OTHER_ROWS = [
 const queueOf = (places: number, builds: readonly QueuedBuild[]): BuildsProps["queue"] => ({
   places,
   inUse: builds.filter((one) => (one.kind === "shown" ? one.build : one).state === "running").length,
+  paused: null,
   builds: [...builds],
 });
 /** The rows of the queue: those that run, then those that wait. */
@@ -874,6 +875,7 @@ const attemptPage = ({ draft, commit }: Place, n: number): BuildProps => {
     warnings: shownWarnings(run.recorded?.warnings ?? []),
     name: draft.name,
     info: isPassed ? INFO : null,
+    paused: null,
     retryable: commit.runs.every((one) => !isActive(one)),
   };
 };
@@ -1066,6 +1068,14 @@ export const buildStoppedByPerson: BuildProps = {
 };
 export const buildRefused = buildPage(refused);
 export const buildQueued = buildPage(queued);
+/** Who paused the queue. */
+const PAUSED = { person: BEN, time: "2026-12-22T16:41:00Z" };
+/** The third build of a paused queue. */
+export const buildPaused: BuildProps = {
+  ...buildQueued,
+  build: { ...buildQueued.build, place: 3 },
+  paused: PAUSED,
+};
 export const buildAtStart = buildPage(atStart);
 export const buildInCheck = buildPage(inCheck);
 export const buildInNarration = buildPage(inNarration);
@@ -1177,6 +1187,13 @@ export const allBuildsLongQueue: BuildsProps = {
       }),
   ]),
 };
+/** Its builds wait until a person continues it. */
+export const allBuildsPaused: BuildsProps = {
+  ...allBuildsLongQueue,
+  queue: { ...allBuildsLongQueue.queue, paused: PAUSED },
+};
+/** The queue is paused, and no build runs or waits. */
+export const allBuildsPausedEmpty: BuildsProps = { ...allBuilds, queue: { ...queueOf(2, []), paused: PAUSED } };
 export const projectBuilds: ProjectBuildsProps = {
   bar: { ...project.bar, codeMode: true },
   head: headOf("Builds", PROJECT_NAME),

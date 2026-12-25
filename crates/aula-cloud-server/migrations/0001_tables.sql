@@ -91,6 +91,9 @@ CREATE TABLE builds (
   lock_until TIMESTAMPTZ,
   -- How many builds before this one, for the same request, lost their lock.
   stalled BIGINT NOT NULL DEFAULT 0,
+  -- Whether the queue made the build, after one that a stop of the server ended. It does not count for the limit of
+  -- an hour.
+  by_queue BOOLEAN NOT NULL DEFAULT FALSE,
   -- The time when the build went to the top of the queue. NULL: its place is by queued_at.
   moved_at TIMESTAMPTZ,
   -- The person who stopped the build. NULL: no person did.
@@ -100,6 +103,13 @@ CREATE UNIQUE INDEX builds_commit_n ON builds (project, "commit", n);
 CREATE INDEX builds_project_created_at ON builds (project, created_at);
 CREATE INDEX builds_pushed_by_queued_at ON builds (pushed_by, queued_at);
 CREATE INDEX builds_site ON builds (site);
+
+-- The pause of the queue: no new build starts while it has its one row.
+CREATE TABLE queue_pause (
+  one BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (one),
+  paused_by TEXT NOT NULL REFERENCES people (id),
+  paused_at TIMESTAMPTZ NOT NULL
+);
 
 -- The logs of the builds: a row for each line. A row never changes.
 CREATE TABLE build_log (

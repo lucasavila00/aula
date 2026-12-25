@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_cloud_build::State;
+use aula_cloud_contract::DoneBy;
 use aula_contract::Finding;
 use aula_git_server::CommitId;
 use serde_json::json;
@@ -21,7 +22,7 @@ use crate::answer::Failure;
 use crate::builds::Order;
 use crate::log::{self, Log, News};
 use crate::making::make;
-use crate::projects::ProjectId;
+use crate::projects::{ProjectId, done_by};
 use crate::records::{Build, BuildId};
 use crate::server::Server;
 use crate::session::random;
@@ -98,7 +99,7 @@ async fn pass(server: &Arc<Server>, tasks: &mut JoinSet<()>) -> Result<(), Failu
 }
 
 /// Takes the lock of the first build of the queue (the column `place` in `records.rs` has the same order), when fewer
-/// than `buildsAtOnce` run: the build, and how long it waited, in milliseconds. Only the queue of the one server with
+/// than `buildsAtOnce` run and no person paused the queue: the build, and how long it waited, in milliseconds. Only the queue of the one server with
 /// the lock of the folder `data` calls it, so no other one counts the builds at the same time.
 async fn take(server: &Server) -> Result<Option<(Lock, Order, f64)>, Failure> {
     let token = random()?;
@@ -110,6 +111,7 @@ async fn take(server: &Server) -> Result<Option<(Lock, Order, f64)>, Failure> {
                ORDER BY moved_at DESC NULLS LAST, queued_at, id LIMIT 1)
              AND state = 'queued'
              AND $2 > (SELECT COUNT(*) FROM builds WHERE state = 'running')
+             AND NOT EXISTS (SELECT 1 FROM queue_pause)
            RETURNING id AS "id: BuildId", project AS "project: ProjectId", branch, "commit", n,
              (EXTRACT(EPOCH FROM now() - queued_at) * 1000)::FLOAT8 AS "waited!""#,
         token,
@@ -293,6 +295,56 @@ pub async fn stop(
     Ok(Some(result))
 }
 
+/// Puts `build` at the top of the queue, when it waits.
+pub async fn move_to_top(server: &Server, build: &Build, by: Actor<'_>) -> Result<(), Failure> {
+    let mut change = server.database.begin().await?;
+    let moved = sqlx::query!(
+        "UPDATE builds SET moved_at = now() WHERE id = $1 AND state = 'queued'",
+        build.id.key(),
+    );
+    if moved.execute(&mut *change).await?.rows_affected() == 1 {
+        let draft = Draft::of(&mut *change, &build.project, &build.branch).await?;
+        record(&mut change, by, &Action::BuildMovedToTop(draft)).await?;
+        change.commit().await?;
+    }
+    Ok(())
+}
+
+/// Pauses the queue: no new build starts, and those that run continue.
+pub async fn pause(server: &Server, by: Actor<'_>) -> Result<(), Failure> {
+    let mut change = server.database.begin().await?;
+    let paused = sqlx::query!(
+        "INSERT INTO queue_pause (paused_by, paused_at) VALUES ($1, now()) ON CONFLICT DO NOTHING",
+        by.person.key(),
+    );
+    if paused.execute(&mut *change).await?.rows_affected() == 1 {
+        record(&mut change, by, &Action::QueuePaused).await?;
+        change.commit().await?;
+    }
+    Ok(())
+}
+
+/// Ends the pause of the queue.
+pub async fn resume(server: &Server, by: Actor<'_>) -> Result<(), Failure> {
+    let mut change = server.database.begin().await?;
+    let ended = sqlx::query!("DELETE FROM queue_pause");
+    if ended.execute(&mut *change).await?.rows_affected() == 1 {
+        record(&mut change, by, &Action::QueueContinued).await?;
+        change.commit().await?;
+        server.queue.notify_one();
+    }
+    Ok(())
+}
+
+/// Who paused the queue. `None`: it is not paused.
+pub async fn paused(server: &Server) -> sqlx::Result<Option<DoneBy>> {
+    let row = sqlx::query!(
+        "SELECT email, paused_at FROM queue_pause JOIN people ON people.id = paused_by"
+    );
+    let row = row.fetch_optional(&server.database).await?;
+    Ok(row.and_then(|row| done_by(Some(row.email), Some(row.paused_at))))
+}
+
 /// Ends each build whose lock expired. The one that started first is the last one, so its next build is the first of
 /// the queue.
 async fn end_expired(server: &Server) -> Result<(), Failure> {
@@ -373,8 +425,8 @@ async fn end_stopped(
         let next = BuildId::of(&build.project, &build.commit, n);
         let stalled = build.stalled + i64::from(lost);
         sqlx::query!(
-            r#"INSERT INTO builds (id, project, branch, "commit", n, state, stalled, pushed_by, platform, created_at, queued_at, moved_at)
-               SELECT $1, project, branch, "commit", $2, 'queued', $4, pushed_by, platform, now(), now(), now()
+            r#"INSERT INTO builds (id, project, branch, "commit", n, state, stalled, pushed_by, platform, created_at, queued_at, moved_at, by_queue)
+               SELECT $1, project, branch, "commit", $2, 'queued', $4, pushed_by, platform, now(), now(), now(), TRUE
                FROM builds WHERE id = $3"#,
             next.key(),
             n,
