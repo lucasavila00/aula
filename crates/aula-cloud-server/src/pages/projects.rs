@@ -32,7 +32,7 @@ pub async fn videos(app: WebApp, request: Request, (): (), (): ()) -> Result<Vid
     };
     let view = View { server: app.server.clone(), person };
     let mut projects = Vec::new();
-    for row in app.server.projects().await? {
+    for row in app.server.readable_projects(view.person.in_web_app()).await? {
         let Some(project) = app.server.open_project(row)? else { continue };
         projects.push(ProjectRow {
             published: published(&app.server, &project).await?,
@@ -40,6 +40,7 @@ pub async fn videos(app: WebApp, request: Request, (): (), (): ()) -> Result<Vid
             address: project.address.to_string(),
             name: project.name,
             visibility: project.visibility,
+            archived: project.archived,
         });
     }
     let (bar, app) = (view.bar_of_home(), app.server.settings.app.url.clone());
@@ -65,7 +66,7 @@ pub async fn project(
     let project = view.project(&path.address).await?;
     let published = published(&app.server, &project).await?;
     Ok(ProjectProps {
-        bar: view.bar_of_project(),
+        bar: view.bar_of_project(&project),
         project: head_of(&app.server, &project, &published),
         connector: view.connector(),
         kind: published.kind,

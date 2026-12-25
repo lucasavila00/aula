@@ -26,12 +26,12 @@ pub fn files_of(times: &[&str]) -> Vec<String> {
 /// The one action that a stranger can send, when a listed project has a published video.
 const SHOW: &str = "projects/show";
 
-/// An answer to a request with no sign-in.
+/// An answer to a request.
 #[derive(Debug, PartialEq)]
-struct Answer {
-    status: StatusCode,
-    headers: HeaderMap,
-    body: String,
+pub struct Answer {
+    pub status: StatusCode,
+    pub headers: HeaderMap,
+    pub body: String,
 }
 
 impl Answer {
@@ -54,7 +54,7 @@ impl Install {
         self.answered(request).await
     }
 
-    async fn answered(&self, request: Request<Body>) -> Answer {
+    pub async fn answered(&self, request: Request<Body>) -> Answer {
         let answer = router(&self.server).unwrap().oneshot(request).await.unwrap();
         let (parts, body) = answer.into_parts();
         let body = to_bytes(body, usize::MAX).await.unwrap();
@@ -80,7 +80,7 @@ impl Install {
     }
 
     /// Requires that the request signs in and comes back, as for a project that does not exist.
-    async fn closed(&self, path: &str) {
+    pub async fn closed(&self, path: &str) {
         let next: String = url::form_urlencoded::byte_serialize(path.as_bytes()).collect();
         let answer = self.read(path).await;
         assert_eq!(answer.status, StatusCode::FOUND, "{path}: {answer:?}");
@@ -113,7 +113,7 @@ impl Install {
     }
 
     /// The number of the rows of each table.
-    async fn rows(&self) -> Vec<(String, i64)> {
+    pub async fn rows(&self) -> Vec<(String, i64)> {
         let database = &self.server.database;
         let tables: Vec<String> =
             sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
@@ -131,16 +131,20 @@ impl Install {
 }
 
 /// A project with two published videos, `bonds` and `loans`, and an open draft. Each version has a site.
-struct Finance {
-    install: Install,
+pub struct Finance {
+    pub install: Install,
     project: RepositoryId,
-    main: String,
-    draft: String,
+    pub main: String,
+    pub draft: String,
 }
 
 impl Finance {
-    async fn new() -> Self {
-        let install = Install::new().await;
+    pub async fn new() -> Self {
+        let install = Install::with(|settings| {
+            settings.limits.tool_calls_per_person_per_hour = NonZeroU32::MAX;
+            settings.limits.tokens_per_person_per_hour = NonZeroU32::MAX;
+        })
+        .await;
         let project = install.finance().await;
         let first = install.commit("ana/bonds", "first");
         let main = publish(&install, &project, "ana/bonds", &first, None);
@@ -171,7 +175,7 @@ impl Finance {
         Self { install, project, main, draft }
     }
 
-    async fn set(&self, visibility: &str) {
+    pub async fn set(&self, visibility: &str) {
         let body =
             json!({ "address": "finance", "visibility": visibility, "back": "/projects/finance" });
         let changed = self.install.act("project/visibility", body).await;
@@ -180,7 +184,8 @@ impl Finance {
 
     /// The key of `video`, from the dialog **Share** of a public project.
     async fn key(&self, video: &str) -> String {
-        let address = self.install.server.projects().await.unwrap().remove(0).address;
+        let address =
+            self.install.server.unarchived_projects().await.unwrap().remove(0).address.clone();
         let (_, props) = self.install.page(&format!("/r/{address}/{video}/")).await;
         assert_ne!(props["share"]["visibility"], "private");
         let link = props["share"]["link"].as_str().unwrap();
@@ -192,7 +197,7 @@ impl Finance {
 
     /// Each path of the app that a stranger cannot open, also when the project is public: each page of the web
     /// app but the home page and the one of a key, and other links.
-    fn closed(&self) -> Vec<String> {
+    pub fn closed(&self) -> Vec<String> {
         let (main, draft) = (&self.main, &self.draft);
         let contract = typescript();
         let paths =
@@ -232,7 +237,7 @@ impl Finance {
 }
 
 /// Each action of the web app.
-fn actions() -> Vec<String> {
+pub fn actions() -> Vec<String> {
     let contract = typescript();
     let actions = contract.lines().filter_map(|line| line.trim().strip_prefix("\"/actions/"));
     let actions: Vec<_> = actions.map(|line| line.split_once('"').unwrap().0.to_owned()).collect();
@@ -617,12 +622,12 @@ async fn a_key_stays_and_opens_only_a_published_video_of_a_public_project() {
     assert_eq!(install.read(&link).await.status, StatusCode::OK);
 
     // Another address.
-    let (id, money) = (install.id("finance").await, Address::parse("money").unwrap());
-    install.server.rename_project(&id, "Money", &money, &ana()).await.unwrap();
+    let (renamed, money) = (install.project("finance").await, Address::parse("money").unwrap());
+    install.server.rename_project(&renamed, "Money", &money, &ana()).await.unwrap();
     assert_eq!(finance.key("bonds").await, key);
     assert_eq!(install.read(&link).await.status, StatusCode::OK);
     let finance_again = Address::parse("finance").unwrap();
-    install.server.rename_project(&id, "finance", &finance_again, &ana()).await.unwrap();
+    install.server.rename_project(&renamed, "finance", &finance_again, &ana()).await.unwrap();
 
     // The next version: the link plays it, and a person who watches the first one continues.
     let chapters = json!([chapter("one", "a")]);
@@ -727,8 +732,8 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     assert_eq!((&*component, &props["share"]), ("Playlist", &share));
 
     // An old address goes to the main one.
-    let (id, money) = (install.id("finance").await, Address::parse("money").unwrap());
-    install.server.rename_project(&id, "finance", &money, &ana()).await.unwrap();
+    let (renamed, money) = (install.project("finance").await, Address::parse("money").unwrap());
+    install.server.rename_project(&renamed, "finance", &money, &ana()).await.unwrap();
     let answer = install.read(playlist).await;
     let main = Some("/projects/money/playlists/money");
     assert_eq!((answer.status, answer.header("location")), (StatusCode::SEE_OTHER, main));
@@ -736,7 +741,7 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     install.closed(playlist).await;
     finance.set("public-listed").await;
     let address = Address::parse("finance").unwrap();
-    install.server.rename_project(&id, "finance", &address, &ana()).await.unwrap();
+    install.server.rename_project(&renamed, "finance", &address, &ana()).await.unwrap();
 
     // The next version has no `bonds`.
     let draft = install.commit("ana/no-bonds", "third");

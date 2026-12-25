@@ -97,12 +97,12 @@ impl Server {
         let Some((project, id)) = self.project_of_key(key).await? else { return Ok(None) };
         let open = match project.visibility {
             Visibility::Private => false,
-            Visibility::PublicUnlisted | Visibility::PublicListed => !project.archived,
+            Visibility::PublicUnlisted | Visibility::PublicListed => true,
         };
         if !open {
             return Ok(None);
         }
-        let Some(project) = self.open_project(project)? else { return Ok(None) };
+        let Some(project) = self.open_project(project.into_inner())? else { return Ok(None) };
         let Some((build, files)) = self.published(&project).await? else { return Ok(None) };
         let (Some(site), Some(video)) = (build.site, files.video(&id).cloned()) else {
             return Ok(None);
@@ -112,22 +112,21 @@ impl Server {
 
     /// The project at `address`, when anyone can open its page: it is listed and not archived.
     pub async fn listed(&self, address: &str) -> Result<Option<Project>, Failure> {
-        let project = self.project_at(address).await?;
-        let project =
-            project.filter(|row| row.visibility == Visibility::PublicListed && !row.archived);
+        let project = self.unarchived(address).await?.ok();
+        let project = project.filter(|row| row.visibility == Visibility::PublicListed);
         let Some(project) = project else { return Ok(None) };
-        Ok(self.open_project(project)?)
+        Ok(self.open_project(project.into_inner())?)
     }
 
     /// The projects that the home page of a stranger shows: those that are listed, are not archived and have a
     /// published video. They are in the order of their main addresses.
     pub async fn listed_projects(&self) -> Result<Vec<Project>, Failure> {
         let mut listed = Vec::new();
-        for row in self.projects().await? {
+        for row in self.unarchived_projects().await? {
             if row.visibility != Visibility::PublicListed {
                 continue;
             }
-            let Some(project) = self.open_project(row)? else { continue };
+            let Some(project) = self.open_project(row.into_inner())? else { continue };
             let Some((_, files)) = self.published(&project).await? else { continue };
             let mut videos = files.site.series.iter().flat_map(|series| &series.videos);
             if videos.any(|id| files.video(id).is_some()) {

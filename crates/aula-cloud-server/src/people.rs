@@ -94,6 +94,14 @@ impl Server {
         .await
     }
 
+    /// Shows the archived projects to an admin in the web app, or hides them.
+    pub async fn set_show_archived(&self, by: &Allowed, on: bool) -> Result<()> {
+        sqlx::query!("UPDATE people SET show_archived = ? WHERE id = ?", on, by.person)
+            .execute(&self.database)
+            .await?;
+        Ok(())
+    }
+
     /// Turns the code mode of a person on or off.
     pub async fn set_code_mode(&self, person: &PersonId, on: bool) -> Result<()> {
         sqlx::query!("UPDATE people SET code_mode = ? WHERE id = ?", on, person)

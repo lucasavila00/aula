@@ -5,6 +5,7 @@ use crate::activity::{Action, Actor, Draft, OnDraft, record};
 use crate::answer::Failure;
 use crate::pages::view::Project;
 use crate::people::PersonId;
+use crate::projects::Unarchived;
 use crate::server::Server;
 
 /// Who wrote a text: the columns `person` and `platform`.
@@ -32,7 +33,7 @@ impl Server {
     /// why not.
     pub async fn undo(
         &self,
-        project: &Project,
+        project: &Unarchived<Project>,
         id: &str,
         person: &PersonId,
     ) -> Result<Result<&'static str, String>, Failure> {
