@@ -447,8 +447,7 @@ impl Tools {
             let latest = versions.first().map_or_else(
                 || "no version yet".to_owned(),
                 |latest| {
-                    let (number, by) = (latest.number, latest.published_by.as_deref());
-                    let by = by.unwrap_or_default();
+                    let (number, by) = (latest.number, &latest.published_by);
                     format!("version {number}, \"{}\", published by {by}", latest.title)
                 },
             );

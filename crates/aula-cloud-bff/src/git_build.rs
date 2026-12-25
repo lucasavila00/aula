@@ -181,7 +181,6 @@ impl GitBuild {
             draft: draft.to_owned(),
             commit,
             base,
-            person: person.id.key().to_owned(),
             email: person.email.clone(),
         })
         .await

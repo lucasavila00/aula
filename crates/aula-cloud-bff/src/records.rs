@@ -5,8 +5,8 @@ use aula_cloud_contract::Page;
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
-use aula_cloud_store::records::{Build, DraftRow, VersionRow};
-use aula_cloud_store::{builds, drafts, versions};
+use aula_cloud_store::records::{Build, DraftRow, VersionRow, latest};
+use aula_cloud_store::{builds, drafts};
 use sqlx::Result;
 
 use crate::answer::Failure;
@@ -120,9 +120,7 @@ impl Server {
 
     /// The newest published version of a project.
     pub async fn latest(&self, project: &ProjectId) -> Result<Option<VersionRow>> {
-        versions!("WHERE project = $1 ORDER BY number DESC LIMIT 1", project.key())
-            .fetch_optional(&self.store.database)
-            .await
+        latest(&self.store.database, project).await
     }
 
     /// Changes the name of a draft. `name` is one line (`clean_name`). `false` when there is no such draft.
