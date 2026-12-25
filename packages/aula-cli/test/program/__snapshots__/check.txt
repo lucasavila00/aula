@@ -1,11 +1,11 @@
 errors/say-first.ts
-  8:20 error[before-first-paragraph]: video errors, chapter 1: say: called before the first paragraph()
+  8:20 error[before-first-paragraph]: say: called before the first paragraph()
        fix: start the paragraph first: paragraph()
 errors/empty-paragraph.ts
-  8:20 error[paragraph-no-say]: video errors, chapter 2: the paragraph before has no say
+  8:20 error[paragraph-no-say]: the paragraph before has no say
        fix: each paragraph is one narration cue: give it at least one say
 errors/show-first.ts
-  8:39 error[show-before-say]: video errors, chapter 3: show: called before the first say of its paragraph
+  8:39 error[show-before-say]: show: called before the first say of its paragraph
        fix: a move starts on the first word of the say above it: put this show below the first say
 errors/bad-heading.ts
   5:12 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
@@ -16,40 +16,40 @@ errors/picture-as-clip.ts
   10:52 error[asset-kind]: embed: "errors/shot.png" is not a clip: MP4 or WebM video, WAV or MP3 sound
         fix: a picture goes with a sound: embed`note`(sound, { image: picture })
 errors/path-as-clip.ts
-  12:5 error[api-error]: video errors, chapter 6: embed: give an imported file, not the string "clips/demo.mp4"
+  12:5 error[api-error]: embed: give an imported file, not the string "clips/demo.mp4"
        fix: import the file at the top of the module, and give its default export: import file from "./clips/demo.mp4"
 errors/silent-paragraph.ts
   8:20 error[paragraph-no-spoken]: paragraph "..." has no spoken words
        fix: give the say items words that the narrator can say
 errors: 8 errors, 0 warnings, 0 open moves, 0 notes
 move-errors/not-finite.ts
-  12:15 error[bad-argument]: video move-errors, chapter 1: Circle: radius must be a finite number; got the number NaN
+  12:15 error[bad-argument]: Circle: radius must be a finite number; got the number NaN
 move-errors/updater-throws.ts
-  15:17 error[thrown]: video move-errors, chapter 2: the updater broke
+  15:17 error[thrown]: the updater broke
 move-errors/kit-error.ts
-  14:13 error[thrown]: video move-errors, chapter 3: thing: no "colr"; use color or size
+  14:13 error[thrown]: thing: no "colr"; use color or size
 move-errors/bad-latex.ts
-  12:15 error[api-error]: video move-errors, chapter 4: MathTex: part 2, "\frac{b}", does not parse: Missing argument for \frac
+  12:15 error[api-error]: MathTex: part 2, "\frac{b}", does not parse: Missing argument for \frac
         fix: each argument and each {{ }} group must be LaTeX that parses alone (MathJax); colour parts with setColorByTex
 move-errors/item-in-move.ts
-  13:7 error[api-error]: video move-errors, chapter 5: say: called while a move runs
+  13:7 error[api-error]: say: called while a move runs
        fix: items are the entries of the list that timeline returns; a move only changes the picture
 move-errors/not-a-file.ts
-  13:15 error[asset-path]: video move-errors, chapter 6: m.Image: give an imported file, not the string "pictures/photo.png"
+  13:15 error[asset-path]: m.Image: give an imported file, not the string "pictures/photo.png"
         fix: import the file at the top of the module, and give its default export: import file from "./pictures/photo.png"
 move-errors/not-a-picture.ts
-  14:15 error[asset-kind]: video move-errors, chapter 7: m.Image: "move-errors/clip.mp4" is not a picture: PNG, JPEG, WebP, GIF or SVG
+  14:15 error[asset-kind]: m.Image: "move-errors/clip.mp4" is not a picture: PNG, JPEG, WebP, GIF or SVG
         fix: give m.Image a picture: PNG, JPEG, WebP, GIF or SVG
 move-errors/broken-picture.ts
-  14:15 error[asset-file]: video move-errors, chapter 8: m.Image: "move-errors/broken.png" has an unknown format: aula draws PNG, JPEG, WebP, GIF (its first frame) or SVG
+  14:15 error[asset-file]: m.Image: "move-errors/broken.png" has an unknown format: aula draws PNG, JPEG, WebP, GIF (its first frame) or SVG
 move-errors/gone-picture.ts
-  16:15 error[asset-missing]: video move-errors, chapter 9: m.Image: no file "move-errors/gone.png"
+  16:15 error[asset-missing]: m.Image: no file "move-errors/gone.png"
         fix: add the file, or correct the path of its import
 move-errors: 9 errors, 0 warnings, 0 open moves, 0 notes
 unloaded/good.ts
   13:9 warning[fixture-good-ran]: the good chapter ran
 unloaded/broken.ts
-  10:11 error[type-error]: video unloaded, chapter 2: m.Nothing is not a function
+  10:11 error[type-error]: m.Nothing is not a function
 unloaded: 1 error, 1 warning, 0 open moves, 0 notes
 notes/decided.ts
   13:9 error[test-missing-glyph]: no glyph for 日本: ok 日本
@@ -87,7 +87,7 @@ bad-lexicon/index.ts
   4:16 error[lexicon-key]: lexicon: the key "two words" is not one word
        fix: write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`
 bad-lexicon/thumbnail.ts
-  4:16 error[thumbnail-invalid]: video bad-lexicon, thumbnail: the thumbnail does not give a mobject: its module gives no AulaThumbnail, or its function no mobject
+  4:16 error[thumbnail-invalid]: the thumbnail does not give a mobject: its module gives no AulaThumbnail, or its function no mobject
        fix: write `export default AulaThumbnail((theme) => ...)` and give one mobject: m.VGroup(a, b) for more
 bad-lexicon: 2 errors, 0 warnings, 0 open moves, 0 notes
 open: 0 errors, 0 warnings, 1 open move, 0 notes

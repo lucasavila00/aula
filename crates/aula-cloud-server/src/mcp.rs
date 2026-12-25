@@ -8,11 +8,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::sync::Arc;
 
+use aula_cloud_build::text;
 use aula_cloud_contract::{
-    BuildState, BuildWarnings, Comment, DoneBy, DraftThreads, FilePath, GIT, ProjectComments,
-    Visibility, WarningCount,
+    BuildErrors, BuildState, BuildWarnings, Comment, DoneBy, DraftThreads, FilePath, GIT,
+    ProjectComments, Visibility, WarningCount,
 };
-use aula_contract::{BuildWarning, ChangeState};
+use aula_contract::{ChangeState, Finding};
 use aula_diagnostic::plural;
 use aula_git_server::{CommitId, DraftState, Version, remote};
 use aula_site::catalog;
@@ -116,6 +117,14 @@ struct WatchInput {
 struct RetryInput {
     /// The build id from list.
     build: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ErrorsInput {
+    /// The build id, as list and retry give it.
+    build: String,
+    /// The nextCursor of the answer before, with the same build. With no cursor, the first page.
+    cursor: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -236,6 +245,7 @@ impl ServerHandler for Tools {
             tool::<NoInput>("list", include_str!("mcp/list.txt")),
             tool::<RemoteInput>("remote", include_str!("mcp/remote.txt")),
             tool::<RetryInput>("retry", include_str!("mcp/retry.txt")),
+            tool::<ErrorsInput>("errors", include_str!("mcp/errors.txt")).with_output_schema::<BuildErrors>(),
             tool::<WarningsInput>("warnings", include_str!("mcp/warnings.txt")).with_output_schema::<BuildWarnings>(),
             tool::<CommentsInput>("comments", include_str!("mcp/comments.txt")).with_output_schema::<ProjectComments>(),
             tool::<FixesInput>("fixes", include_str!("mcp/fixes.txt")),
@@ -302,6 +312,10 @@ impl ServerHandler for Tools {
             },
             "retry" => match read(input) {
                 Ok(input) => self.retry(person, input).await,
+                Err(reason) => Ok(Err(reason)),
+            },
+            "errors" => match read(input) {
+                Ok(input) => keep(self.errors(person, input).await, "errors", &mut data),
                 Err(reason) => Ok(Err(reason)),
             },
             "warnings" => match read(input) {
@@ -539,7 +553,7 @@ impl Tools {
                 _ => "the build failed".to_owned(),
             };
             let at = shown.step.as_ref().map(|step| format!(" at {step}")).unwrap_or_default();
-            let errors = errors_of(shown, result.as_ref()).replace('\n', "\n    ");
+            let errors = errors_text(shown, result.as_ref()).replace('\n', "\n    ");
             let warnings = warnings_line(result.as_ref(), draft);
             format!("{state} ({id}){at}{steps}\n    {errors}{warnings}")
         };
@@ -591,16 +605,17 @@ impl Tools {
             BuildState::Stopped => "stopped",
             _ => "failed",
         };
-        let errors = errors_of(&build, result.as_ref());
+        let at = build.step.as_ref().map(|step| format!(" at {step}")).unwrap_or_default();
+        let errors = errors_text(&build, result.as_ref());
         let warnings = warnings_line(result.as_ref(), build.branch != "main");
-        Ok(Err(format!("retry failed: {of} {why} ({id})\n{errors}{warnings}")
+        Ok(Err(format!("retry failed: {of} {why} ({id}){at}\n{errors}{warnings}")
             .trim_end()
             .to_owned()))
     }
 
-    /// A page of the warnings of a build, and the number of them for each video and rule.
-    async fn warnings(&self, person: &Person, input: WarningsInput) -> Answer<card::Told> {
-        let known = builds::known(&self.server, input.build.trim(), person.in_chat());
+    /// The name and the row of the ended build `name`. `tool` reads it.
+    async fn ended(&self, person: &Person, name: &str, tool: &str) -> Answer<(String, Build)> {
+        let known = builds::known(&self.server, name.trim(), person.in_chat());
         let (project, build) = match known.await? {
             Ok(known) => known,
             Err(reason) => return Ok(Err(reason)),
@@ -608,9 +623,34 @@ impl Tools {
         let id = build.name(&project.address);
         if build.is_active() {
             return Ok(Err(format!(
-                "the build {id} has not ended: call list, and call warnings when it ends"
+                "the build {id} has not ended: call list, and call {tool} when it ends"
             )));
         }
+        Ok(Ok((id, build)))
+    }
+
+    /// A page of the errors of a build, and the step that they are of.
+    async fn errors(&self, person: &Person, input: ErrorsInput) -> Answer<card::Told> {
+        let (id, build) = match self.ended(person, &input.build, "errors").await? {
+            Ok(ended) => ended,
+            Err(reason) => return Ok(Err(reason)),
+        };
+        let all = builds::errors(&build, self.server.result(&build)?.as_ref());
+        let cursor = input.cursor.as_deref();
+        let errors = match page(cursor, FINDINGS_OF_PAGE, all.len(), |range| all[range].to_vec()) {
+            Ok(errors) => errors,
+            Err(reason) => return Ok(Err(reason)),
+        };
+        let data = serde_json::to_value(BuildErrors { build: id, step: build.step, errors })?;
+        Ok(Ok(card::Told { text: data.to_string(), data }))
+    }
+
+    /// A page of the warnings of a build, and the number of them for each video and rule.
+    async fn warnings(&self, person: &Person, input: WarningsInput) -> Answer<card::Told> {
+        let (id, build) = match self.ended(person, &input.build, "warnings").await? {
+            Ok(ended) => ended,
+            Err(reason) => return Ok(Err(reason)),
+        };
         let Some(BuildResult { warnings: all, .. }) = self.server.result(&build)? else {
             return Ok(Err(format!(
                 "the build {id} has no result, so its warnings are not known: call retry with this build id"
@@ -618,7 +658,7 @@ impl Tools {
         };
         let WarningsInput { video, rule, cursor, .. } = &input;
         let (video, rule, cursor) = (video.as_deref(), rule.as_deref(), cursor.as_deref());
-        let warnings = match builds::warnings(&all, video, rule, cursor, WARNINGS_OF_PAGE) {
+        let warnings = match builds::warnings(&all, video, rule, cursor, FINDINGS_OF_PAGE) {
             Ok(warnings) => warnings,
             Err(reason) => return Ok(Err(reason)),
         };
@@ -935,9 +975,20 @@ fn state_name(build: &Build) -> String {
     state.to_owned()
 }
 
-fn errors_of<'a>(build: &'a Build, result: Option<&'a BuildResult>) -> &'a str {
-    let errors = result.and_then(|result| result.end.errors());
-    errors.or(build.error.as_deref()).unwrap_or_default()
+/// The most errors of a build that the text of an answer has.
+const ERRORS_OF_TEXT: usize = 10;
+
+/// The first errors of a build, and the number of the others.
+fn errors_text(build: &Build, result: Option<&BuildResult>) -> String {
+    let errors = builds::errors(build, result);
+    let shown = text(&errors[..errors.len().min(ERRORS_OF_TEXT)]);
+    match errors.len().saturating_sub(ERRORS_OF_TEXT) {
+        0 => shown,
+        more => format!(
+            "{shown}\n{}: call errors with this build id",
+            plural(more, "more error", "more errors")
+        ),
+    }
 }
 
 /// The number of the warnings of a build, below its other lines, and what to do with them.
@@ -957,8 +1008,8 @@ fn warnings_line(result: Option<&BuildResult>, draft: bool) -> String {
     format!("\n    {passed}{count}: call warnings with this build id, {then}")
 }
 
-/// The most warnings of an answer of the tool `warnings`.
-const WARNINGS_OF_PAGE: usize = 50;
+/// The most errors of an answer of the tool `errors`, and the most warnings of one of the tool `warnings`.
+const FINDINGS_OF_PAGE: usize = 50;
 
 /// The most comments of an answer of the tool `comments`.
 const COMMENTS_OF_PAGE: usize = 50;
@@ -967,9 +1018,9 @@ const COMMENTS_OF_PAGE: usize = 50;
 const THREADS_OF_PAGE: usize = 50;
 
 /// How many warnings have each video and rule, most first.
-fn summary_of(warnings: &[BuildWarning]) -> Vec<WarningCount> {
+fn summary_of(warnings: &[Finding]) -> Vec<WarningCount> {
     let mut counts = BTreeMap::new();
-    for BuildWarning { video, rule, .. } in warnings {
+    for Finding { video, rule, .. } in warnings {
         *counts.entry((video, rule)).or_default() += 1;
     }
     let mut summary: Vec<_> = counts

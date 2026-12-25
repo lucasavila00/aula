@@ -273,7 +273,8 @@ test("a reload in the background that fails changes nothing on the page, and the
     n: 1,
     state: "running",
     warningCount: 0,
-    errors: null,
+    step: null,
+    errors: [],
   };
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
@@ -382,7 +383,7 @@ test("a request for the log of a build fails: the page stays, and the next one g
       platform: "mcp",
       milliseconds: 60_000,
       endedTime: null,
-      errors: null,
+      errors: [],
       videos: [],
       log: `${path}/log`,
       rawLog: `${path}/log.txt`,

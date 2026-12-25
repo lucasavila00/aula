@@ -91,7 +91,7 @@ Only an [admin](65-two-access-levels.md) can archive a project, in its tab **Set
 
 | Who | In the web app | In a chat, through MCP |
 | --- | --- | --- |
-| An admin, with **Show archived projects** on in the profile menu | Its pages and its videos | It is in `list`, after the other projects, and `show`, `comments`, `threads` and `warnings` read it |
+| An admin, with **Show archived projects** on in the profile menu | Its pages and its videos | It is in `list`, after the other projects, and `show`, `comments`, `threads`, `errors` and `warnings` read it |
 | An admin, with it off | Nothing | The same: the setting is only for the web app |
 | A person with the level `write` | Nothing | Nothing |
 | A person with no sign-in | Nothing, as for a project that does not exist | – |

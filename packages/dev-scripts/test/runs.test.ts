@@ -108,7 +108,7 @@ test("an object of a run that ended is an error", async () => {
   const second = readChapter(project, 2, {});
   expect(second.ok).toBe(false);
   expect(second.diagnostics.map((d) => d.message)).toEqual([
-    `video runs, chapter 2: ${kept?.name ?? ""}: this object was made by a run of a chapter that ended, and the engine freed it`,
+    `${kept?.name ?? ""}: this object was made by a run of a chapter that ended, and the engine freed it`,
   ]);
   // The objects of a new run work.
   kept = undefined;
@@ -147,10 +147,10 @@ test("a run that an error stops also frees its objects", async () => {
   );
   const first = readChapter(project, 1, {});
   expect(first.ok).toBe(false);
-  expect(first.diagnostics.map((d) => d.message)).toEqual(["video runs, chapter 1: the rows stopped"]);
+  expect(first.diagnostics.map((d) => d.message)).toEqual(["the rows stopped"]);
   const second = readChapter(project, 2, {});
   expect(second.diagnostics.map((d) => d.message)).toEqual([
-    `video runs, chapter 2: ${kept?.name ?? ""}: this object was made by a run of a chapter that ended, and the engine freed it`,
+    `${kept?.name ?? ""}: this object was made by a run of a chapter that ended, and the engine freed it`,
   ]);
 });
 

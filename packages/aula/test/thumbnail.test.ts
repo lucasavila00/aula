@@ -30,7 +30,7 @@ test("an error of the code of a thumbnail has the prefix of the thumbnail", asyn
     }),
   };
   const thrown = renderThumbnail(video, module, { host });
-  expect(thrown.diagnostics.map((d) => d.message)).toEqual(["video v, thumbnail: no shape"]);
+  expect(thrown.diagnostics.map((d) => d.message)).toEqual(["no shape"]);
 });
 
 test("a video with no thumbnail function is thumbnail-missing at the AulaVideo call, with the file to write", async () => {

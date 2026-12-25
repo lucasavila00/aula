@@ -1,6 +1,10 @@
 {
   "ms": 34637,
-  "errors": "aula narrate failed:\nerror[api-error]: the speech of \"When a new bond promises more, nobody pays the full price for the old one.\" failed: HTTP 502: the speech server gave no answer: error sending request for url (http://127.0.0.1:9/speech?voice=phonon%2Fzoey): client error (Connect): tcp connect error: Connection refused (os error 111)\nfix: fix the cause, and push again",
+  "errors": [
+    {
+      "message": "error[api-error]: the speech of \"When a new bond promises more, nobody pays the full price for the old one.\" failed: HTTP 502: the speech server gave no answer: error sending request for url (http://127.0.0.1:9/speech?voice=phonon%2Fzoey): client error (Connect): tcp connect error: Connection refused (os error 111)\nfix: fix the cause, and push again"
+    }
+  ],
   "warnings": [],
   "lines": [
     {
@@ -280,12 +284,6 @@
       "ms": 34619,
       "step": "narration",
       "text": "fix: fix the cause, and push again"
-    },
-    {
-      "ms": 34637,
-      "step": "narration",
-      "text": "aula narrate failed:",
-      "error": true
     }
   ]
 }

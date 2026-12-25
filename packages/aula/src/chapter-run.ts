@@ -58,13 +58,13 @@ ownModule(new Error("chapter-run.ts"));
 export type Passed<T> = T & { formula: boolean };
 
 /** Runs one pass of a chapter (`renderChapter`, `readChapter`, `checkChapter`); a throw is a
- * diagnostic at the line of the chapter file `file`, with the prefix `where`. At its end, also after an error, the
+ * diagnostic at the line of the chapter file `file`, with the fields of `where`. At its end, also after an error, the
  * engine frees the chapter and the objects of the pass (`closeRun`). A trap or a full call stack stops the engine:
  * its diagnostic is thrown. */
 function attempt<T extends { diagnostics: Diagnostic[] }>(
   file: string,
   host: Host,
-  where: string,
+  where: Pick<Diagnostic, "chapter">,
   f: () => T,
 ): ChapterResult<Passed<T>> {
   using _run = openRun();
@@ -72,7 +72,7 @@ function attempt<T extends { diagnostics: Diagnostic[] }>(
   const run = runUserCode(f);
   if (run._tag === "Left") {
     const thrown = diagnosticOf(currentRun().capabilities, run.left, file, host);
-    const diagnostic = { ...thrown, message: `${where}: ${thrown.message}` };
+    const diagnostic = { ...thrown, ...where };
     // A stopped engine draws no other chapter: the error ends the command.
     const { stop } = currentEngine();
     if (stop.ends(run.left)) throw stop.at(diagnostic);
@@ -81,11 +81,6 @@ function attempt<T extends { diagnostics: Diagnostic[] }>(
   const { diagnostics } = run.right;
   return { ok: !diagnostics.some(isError), diagnostics, value: { ...run.right, formula: pass.formula } };
 }
-
-/** The prefix of an error that chapter `index` of `project` throws: the number that the commands take and the
- * chapter list shows (0 is the title card). */
-const chapterPart = ({ id }: Pick<ResolvedVideo, "id">, index: number): string =>
-  `video ${id}, chapter ${String(index)}`;
 
 /** Chapter `index` (from 1) of `project`. */
 function chapterOf(project: Pick<ResolvedVideo, "title" | "chapters">, index: number): AulaChapter | Diagnostic {
@@ -297,7 +292,7 @@ export function readChapter(
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host, false);
   const run = withProjectFonts(project, host, () =>
-    attempt(slot.source, host, chapterPart(project, index), () => readTimeline(chapter, slot)),
+    attempt(slot.source, host, { chapter: index }, () => readTimeline(chapter, slot)),
   );
   return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
 }
@@ -314,7 +309,7 @@ export function chapterClips(
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host, false);
   return withProjectFonts(project, host, () =>
-    attempt(slot.source, host, chapterPart(project, index), () => ({
+    attempt(slot.source, host, { chapter: index }, () => ({
       clips: timelineClips(chapter, slot),
       diagnostics: [],
     })),
@@ -343,14 +338,14 @@ export function checkChapter(
     const slot = projectSlot(project, 0, host, false);
     const at = placeOf(project, host);
     return withProjectFonts(project, host, () =>
-      attempt(slot.source, host, chapterPart(project, 0), () => checkTitleCard(project.title, theme, slot, at)),
+      attempt(slot.source, host, { chapter: 0 }, () => checkTitleCard(project.title, theme, slot, at)),
     );
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host, false);
   return withProjectFonts(project, host, () =>
-    attempt(slot.source, host, chapterPart(project, index), () =>
+    attempt(slot.source, host, { chapter: index }, () =>
       checkTimeline(chapter, theme, slot, (p) => host.exists(p), options.text),
     ),
   );
@@ -474,7 +469,7 @@ export function renderThumbnail(
   const project = { theme: video.theme, language: video.language, call: thumbnail.call, chapters: [] };
   const slot = projectSlot(project, 0, host, false);
   return withProjectFonts(project, host, () =>
-    attempt(slot.source, host, `video ${video.id}, thumbnail`, () => ({
+    attempt(slot.source, host, {}, () => ({
       ...drawThumbnail(thumbnail, video.theme, slot),
       diagnostics: [],
     })),
@@ -521,7 +516,7 @@ export function walkChapter(
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host, true);
   return withProjectFonts(project, host, () =>
-    attempt(slot.source, host, chapterPart(project, index), () => {
+    attempt(slot.source, host, { chapter: index }, () => {
       walkTimeline(chapter, project.theme, slot);
       return { diagnostics: [] };
     }),
@@ -553,13 +548,13 @@ export function renderChapter(
     const slot = projectSlot(project, 0, host, false);
     const at = placeOf(project, host);
     return withProjectFonts(project, host, () =>
-      attempt(slot.source, host, chapterPart(project, 0), () => drawTitle(project.title, theme, slot, at, drawing)),
+      attempt(slot.source, host, { chapter: 0 }, () => drawTitle(project.title, theme, slot, at, drawing)),
     );
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host, drawOnly);
   return withProjectFonts(project, host, () =>
-    attempt(slot.source, host, chapterPart(project, index), () => drawTimeline(chapter, theme, slot, drawing)),
+    attempt(slot.source, host, { chapter: index }, () => drawTimeline(chapter, theme, slot, drawing)),
   );
 }

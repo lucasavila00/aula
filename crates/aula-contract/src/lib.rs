@@ -389,7 +389,7 @@ pub struct BuildBuilt {
     /// The version of the aula CLI that wrote the file.
     pub aula: String,
     /// The warnings of the check. They do not stop a build.
-    pub warnings: Vec<BuildWarning>,
+    pub warnings: Vec<Finding>,
     /// The time of each part.
     pub times: BuildTimes,
     /// What the site lists.
@@ -416,7 +416,7 @@ pub struct BuildFailed {
     /// The errors. One or more.
     pub errors: Vec<Finding>,
     /// The warnings of the check.
-    pub warnings: Vec<BuildWarning>,
+    pub warnings: Vec<Finding>,
     /// The time of the check.
     pub times: CheckTimes,
 }
@@ -437,51 +437,61 @@ pub struct CheckTimes {
     pub check: u64,
 }
 
-/// A warning of the check, as `aula check` prints it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct BuildWarning {
-    /// The id of the video. `null`: the warning is of the repository.
-    pub video: Option<String>,
-    /// The number of the chapter; the title card is 0. `null`: the warning is of the video or of the
-    /// repository.
-    pub chapter_number: Option<u32>,
-    /// What is wrong.
-    pub message: String,
-    /// How to correct it.
-    pub fix: Option<String>,
-    /// The name of the rule.
-    pub rule: String,
-}
-
-/// An error, as `aula check` prints it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+/// An error or a warning of a build. The check gives each field that it knows. An error of another step of a host, for
+/// example `npm ci`, has only `message`: the end of the output of that step.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Finding {
-    /// The id of the video. `null`: the error is of the repository.
+    /// The id of the video. `null`: it is of the repository.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video: Option<String>,
-    /// The number of the chapter; the title card is 0. `null`: the error is of the video or of the
-    /// repository.
+    /// The number of the chapter; the title card is 0. `null`: it is of the video or of the repository.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chapter_number: Option<u32>,
     /// What is wrong.
     pub message: String,
     /// How to correct it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fix: Option<String>,
+    /// The name of the rule. Each warning has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule: Option<String>,
+    /// The path of the file, from the root of the repository. `null`: aula does not know the place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// The line in `file`, from 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<u32>,
 }
 
-/// The text of an error, as `aula build` writes it.
+impl Finding {
+    /// A finding that has only a text.
+    pub fn text(message: impl Into<String>) -> Self {
+        Self { message: message.into(), ..Self::default() }
+    }
+}
+
+/// `<video>, chapter <n> (<file>:<line>) [<rule>]: <message>`, with the parts that it has, then the fix on a line of its
+/// own.
 impl fmt::Display for Finding {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match (&self.video, self.chapter_number) {
-            (None, _) => f.write_str("the repository")?,
-            (Some(video), None) => f.write_str(video)?,
-            (Some(video), Some(chapter)) => write!(f, "{video}, chapter {chapter}")?,
+        let Self { video, chapter_number, message, fix, rule, file, line } = self;
+        let mut place = Vec::new();
+        if let Some(video) = video {
+            let chapter = chapter_number.map(|chapter| format!(", chapter {chapter}"));
+            place.push(format!("{video}{}", chapter.unwrap_or_default()));
         }
-        write!(f, ": {}", self.message)?;
-        match self.fix.as_deref() {
-            None | Some("") => Ok(()),
-            Some(fix) => write!(f, "\n  fix: {fix}"),
+        if let Some(file) = file {
+            let at = line.map_or_else(|| file.clone(), |line| format!("{file}:{line}"));
+            place.push(if video.is_some() { format!("({at})") } else { at });
         }
+        place.extend(rule.as_ref().map(|rule| format!("[{rule}]")));
+        if !place.is_empty() {
+            write!(f, "{}: ", place.join(" "))?;
+        }
+        f.write_str(message)?;
+        fix.as_ref().map_or(Ok(()), |fix| write!(f, "\n  fix: {fix}"))
     }
 }
 

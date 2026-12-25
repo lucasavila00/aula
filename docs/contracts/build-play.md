@@ -229,6 +229,8 @@ The chapter hash is 64 lowercase hexadecimal characters. It is the SHA-256 of al
 
 The file is a [`BuildMetadata`](../../crates/aula-contract/src/lib.rs), serde JSON. The CLI writes it, and the host reads it after exit code `0`. The host refuses a file of another contract, a `built` result with no video and a `failed` result with no error.
 
+The errors and the warnings have one type, `Finding`. It has the video, the chapter, the message, the fix, the rule, and the file with its line. The CLI writes each field that it knows. `file` is a path from the root of the repository.
+
 ### The site folder
 
 The first folder of a path in `dist/` tells what the file is.

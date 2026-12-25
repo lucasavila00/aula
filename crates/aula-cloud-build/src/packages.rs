@@ -18,7 +18,7 @@ use url::Url;
 use crate::program::download;
 use crate::source::json;
 use crate::steps::within;
-use crate::{Failure, Install, REGISTRY, Say, State, Step};
+use crate::{Failure, Install, REGISTRY, Say, Step};
 
 /// The most time of the install.
 const TIME: Duration = Duration::from_secs(90);
@@ -84,8 +84,7 @@ pub async fn install(
     repository: &Path,
     say: Say<'_>,
 ) -> Result<(), Failure> {
-    let failed = |errors: String| Failure::of(Step::NpmCi.name(), errors);
-    let tarballs = tarballs(install, repository).map_err(failed)?;
+    let tarballs = tarballs(install, repository).map_err(Failure::failed)?;
     // The commit can have the folder, or a link in its place.
     let modules = repository.join("node_modules");
     if modules.symlink_metadata().is_ok() {
@@ -108,10 +107,7 @@ pub async fn install(
         }
         Ok(())
     };
-    within(Step::NpmCi, TIME, all).await.map_err(|failure| match failure.state {
-        State::Failed => failed(failure.errors),
-        State::Stopped => failure,
-    })
+    within(Step::NpmCi, TIME, all).await
 }
 
 /// The packages of the lock file, or the line that says why this server does not install them.

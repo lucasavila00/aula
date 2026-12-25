@@ -14,6 +14,7 @@ import type {
   ChapterChange,
   Changes,
   Check,
+  Finding,
   CommitProps,
   Info,
   ListedBuild,
@@ -23,7 +24,6 @@ import type {
   TabVideos,
   VersionProps,
   VideoChange,
-  Warning,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { draft as moneyDraft, history, homePage, project, version as version3 } from "../happy-path/data.ts";
 import {
@@ -61,8 +61,8 @@ interface Recorded {
   readonly ms: number;
   /** The log, with the time of each line from the start. A line with no text is the start of its step. */
   readonly lines: readonly RecordedLine[];
-  readonly errors: string | null | undefined;
-  readonly warnings: readonly Warning[];
+  readonly errors: readonly Finding[];
+  readonly warnings: readonly Finding[];
 }
 /** One build of a commit. `at` is the time of its start. */
 interface Run {
@@ -93,25 +93,40 @@ interface StoryDraft {
 
 const pass = (at: string, recorded: Recorded): Run => ({ state: "passed", at, recorded });
 const fail = (at: string, recorded: Recorded): Run => ({ state: "failed", at, recorded });
-/** A build that the server ended after `ms` with `errors`: it has the first lines of `from`. */
-const ended = (errors: string, from: readonly RecordedLine[], ms: number): Recorded => {
+/** A build that ended after `ms` with the error `message`: it has the first lines of `from`. */
+const ended = (
+  state: "failed" | "stopped" | "refused",
+  message: string,
+  from: readonly RecordedLine[],
+  ms: number,
+): Recorded => {
   const lines = from.filter((line) => line.ms < ms);
   const step = lines.at(-1)?.step ?? "queue";
   return {
     ms,
-    lines: [...lines, ...errors.split("\n").map((text) => ({ ms, step, text, error: true }))],
-    errors,
+    lines: [
+      ...lines,
+      ...[...(state === "failed" ? [`${step} failed:`] : []), ...message.split("\n")].map((text) => ({
+        ms,
+        step,
+        text,
+        error: true,
+      })),
+    ],
+    errors: [{ message }],
     warnings: [],
   };
 };
 const SERVER_STOPPED = ended(
+  "stopped",
   "the build stopped before it ended: the server stopped (for example in a deploy). Retry the build.",
   passedSentence.lines,
   9000,
 );
 /** A scene that never ends: the server gives a run of the program 15 minutes. */
 const TOO_LONG = ended(
-  "aula build failed:\nthe run took more than its 900s",
+  "failed",
+  "the run took more than its 900s",
   passed.lines.slice(
     0,
     passed.lines.findIndex(({ text }) => text?.startsWith("checked 8/") === true),
@@ -344,6 +359,7 @@ const rateLabel: StoryDraft = {
           state: "refused",
           at: "2026-12-21T17:52:07Z",
           recorded: ended(
+            "refused",
             `Build limit reached: 5 builds in one hour (buildsPerPersonPerHour) for ${DIEGO}.\nThe commit 84490cc was not built. After 18:04, push a new commit to build it:\ngit commit --allow-empty -m "Build again" && git push`,
             [QUEUE],
             6,
@@ -413,7 +429,7 @@ const pictures: StoryDraft = {
           recorded: {
             ms: 0,
             lines: [QUEUE, { ...QUEUE, text: "waits for a free place (buildsAtOnce: 2). Builds before this one: 0" }],
-            errors: null,
+            errors: [],
             warnings: [],
           },
         },
@@ -531,6 +547,19 @@ const stepOf = (run: Run): string | null | undefined => {
   }
 };
 
+/** The first line of an error, as the server writes it in the row of the build. */
+const rowError = (error: Finding | null | undefined): string | null | undefined => {
+  if (error == null) return null;
+  const { video, chapterNumber, file, line, rule, message } = error;
+  const at = file == null ? null : `${file}:${String(line)}`;
+  const place = [
+    video == null ? null : `${video}, chapter ${String(chapterNumber)}`,
+    video == null || at == null ? at : `(${at})`,
+    rule == null ? null : `[${rule}]`,
+  ].filter((part) => part != null);
+  return `${place.length === 0 ? "" : `${place.join(" ")}: `}${message.split("\n")[0] ?? ""}`;
+};
+
 /** How long a build ran, or runs until now. */
 const millisecondsOf = (run: Run): number | null | undefined => {
   if (run.state === "accepted" || run.state === "queued" || run.state === "refused") return null;
@@ -547,7 +576,7 @@ const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): Bui
   state: run.state,
   step: stepOf(run),
   site: null,
-  error: run.recorded?.errors?.split("\n")[0],
+  error: rowError(run.recorded?.errors[0]),
   warningCount: run.recorded?.warnings.length ?? 0,
   person: draft.author,
   platform: n > 1 ? "web" : "mcp",
@@ -734,7 +763,14 @@ const checkOf = ({ hash, runs }: StoryCommit): Check | null | undefined => {
   const run = runs[at];
   if (run == null) return null;
   const { state, recorded } = run;
-  return { commit: hash, n: at + 1, state, warningCount: recorded?.warnings.length ?? 0, errors: recorded?.errors };
+  return {
+    commit: hash,
+    n: at + 1,
+    state,
+    warningCount: recorded?.warnings.length ?? 0,
+    step: isActive(run) ? null : stepOf(run),
+    errors: recorded?.errors ?? [],
+  };
 };
 const baseOf = (draft: StoryDraft): BranchProps["base"] =>
   draft === firstVideos ? { kind: "first" } : { kind: "version", number: 3, commit: VERSION_3 };
@@ -767,7 +803,7 @@ const attemptPage = ({ draft, commit }: Place, n: number): BuildProps => {
     build: {
       ...row,
       endedTime: row.endedAt == null ? null : ago(row.endedAt),
-      errors: run.recorded?.errors,
+      errors: isActive(run) ? [] : (run.recorded?.errors ?? []),
       videos: isPassed ? linksAt(commit.hash) : [],
       log: `/projects/${ADDRESS}/builds/${commit.hash}/${String(n)}/log`,
       rawLog: `/projects/${ADDRESS}/builds/${commit.hash}/${String(n)}/log.txt`,
@@ -985,9 +1021,19 @@ export const draftRunningPlain = plain(draftPage(inNarration));
 
 /** Version 3 of the happy path. */
 export const versionPassed: VersionProps = { ...version3, bar: { ...version3.bar, codeMode: true } };
-const versionWith = (state: Check["state"] | null | undefined, errors?: string | null | undefined): VersionProps => ({
+const versionWith = (state: Check["state"] | null | undefined, error?: string | null | undefined): VersionProps => ({
   ...versionPassed,
-  check: state == null ? null : { commit: version3.version.commit, n: 1, state, warningCount: 0, errors },
+  check:
+    state == null
+      ? null
+      : {
+          commit: version3.version.commit,
+          n: 1,
+          state,
+          warningCount: 0,
+          step: null,
+          errors: error == null ? [] : [{ message: error }],
+        },
   current: null,
   changes: null,
   info: null,
