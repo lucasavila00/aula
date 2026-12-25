@@ -1,7 +1,7 @@
-// The Video page of the aula-cloud web app: a video link stays on the app, with the top bar, the bar of
-// its playlist and the video in a frame of the media origin. The bar of a video of a draft has the state of the draft
-// and the way to it. Look at the page at 1920 px and at 375 px: the ends of the two bars line up with
-// the player. The stories of a comment have the video of the happy path, which has the page with the typical comments and
+// The Video page of the aula-cloud web app: a video link stays on the app, with the top bar and the
+// video in a frame of the media origin. The bar has the playlist of the video, and for a draft its state and the way to
+// it. Look at the page at 1920 px, 1280 px, 768 px and 390 px: the ends of the bar line up with the player, and no button
+// goes away. The stories of a comment have the video of the happy path, which has the page with the typical comments and
 // the dialog **New comment**.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
@@ -17,6 +17,7 @@ import {
   videoOfOpenDraft,
   videoOfPublic,
   videoOfPublishedDraft,
+  videoOneInPlaylist,
   videoTypical,
 } from "./fixtures.ts";
 import {
@@ -120,7 +121,9 @@ export const ShareOpen: Story = {
 };
 export const ShareOpenPublic: Story = { ...ShareOpen, args: videoOfPublic };
 export const LongNames: Story = { args: videoLongNames, play: paintPlayer };
-/** A project of one video has no playlist, so there is no bar. */
+/** The playlist has only this video: the bar has no place. */
+export const OneInPlaylist: Story = { args: videoOneInPlaylist, play: paintPlayer };
+/** A project of one video has no playlist: the bar has only the project. */
 export const OneVideo: Story = { args: videoAlone, play: paintPlayer };
 
 export const Wide: Story = {

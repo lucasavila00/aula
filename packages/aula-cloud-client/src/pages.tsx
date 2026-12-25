@@ -67,14 +67,12 @@ import type {
   TopBarData,
   VersionProps,
   VideoDiffProps,
-  VideoPlaylist,
   VideoProps,
   WatchProps,
   WelcomeProps,
   ListedHomeProps,
   ListedPlaylistProps,
   ListedProjectProps,
-  NextVideo,
   VideosProps,
 } from "./generated/contract.ts";
 import { actorOf, codeUrl, dayName, dayTime, hour, plural, shortTime, videoChangesLine } from "./page-texts.ts";
@@ -120,7 +118,6 @@ import { Part } from "./part.tsx";
 import { Share } from "./share.tsx";
 import { VISIBILITY } from "./visibility.ts";
 import { SURFACE } from "aula-ui/surface";
-import { UpLink } from "aula-ui/up-link";
 import { Chevron, CodeId, LINK, VideoList } from "./videos.tsx";
 
 /** The namespace of the git views, as the server names it. */
@@ -2200,45 +2197,8 @@ export function ListedPlaylist({
   );
 }
 
-/** The bar over a video: the name of its playlist, as a link to the page of the playlist, and the place
- * of the video in it, then the link of the next video, when the page has it. Its ends line up with the
- * top bar. A long name is cut. */
-function PlaylistBar({
-  capabilities,
-  playlist: { title, href, position, count },
-  next,
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly playlist: VideoPlaylist;
-  readonly next?: NextVideo | null | undefined;
-}) {
-  return (
-    <nav
-      aria-label="Playlist"
-      className={`flex h-11 flex-none items-center border-b border-kumo-line bg-kumo-base px-4 medium:px-aula-6 wide:px-aula-3 ${FOCUS}`}
-    >
-      <span className="flex min-w-0 items-center">
-        <UpLink kind="Playlist" href={href} onClick={(event) => follow(capabilities, event, href)}>
-          {title}
-        </UpLink>
-      </span>
-      <span className="flex-none text-kumo-subtle">{`· ${String(position)} of ${String(count)}`}</span>
-      {next != null && (
-        <Link
-          capabilities={capabilities}
-          {...pageLink(next.link)}
-          className="ml-auto min-w-0 truncate pl-6 text-kumo-link hover:underline"
-        >
-          Next: {next.title}
-        </Link>
-      )}
-    </nav>
-  );
-}
-
-/** The page of a video link: the app's top bar, the bar of the playlist of the video, then the player of
- * the one video in a frame of the media origin, then its comments. The two bars and the frame fill the
- * window less 4 rem, so the heading of the comments is in view. Each video gets a new frame. The address
+/** The page of a video link: the app's top bar with the playlist of the video, then the player of the one
+ * video in a frame of the media origin, then its comments. The bar and the frame fill the window less 4 rem, so the heading of the comments is in view. Each video gets a new frame. The address
  * bar keeps the app's URL. */
 export function Video({
   capabilities,
@@ -2269,6 +2229,7 @@ export function Video({
           capabilities={capabilities}
           full
           data={bar}
+          playlist={playlist}
           onNavigate={(href) => visitHref(capabilities, href)}
           onSignOut={() => signOut(capabilities)}
           onCodeModeChange={(on) => changeCodeMode(capabilities, on, url)}
@@ -2277,7 +2238,6 @@ export function Video({
         >
           {share != null && <Share capabilities={capabilities} title={title} share={share} />}
         </TopBar>
-        {playlist != null && <PlaylistBar capabilities={capabilities} playlist={playlist} />}
         <main className="grid min-h-0 flex-1">
           <VideoFrame
             key={frame}
@@ -2573,7 +2533,7 @@ function Authorize({ client, redirectHost, local, handle }: AuthorizeProps) {
 }
 
 /** The page of a published video of a public project, for anyone with its link: the top bar with Sign in, the player,
- * then the title and the description. Only for a listed project, it has the bar of the playlist, with the next video. */
+ * then the title and the description. Only for a listed project, the bar has the playlist and the next video. */
 export function Watch({
   capabilities,
   bar,
@@ -2587,8 +2547,15 @@ export function Watch({
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
       <div className="flex h-[calc(100dvh-4rem)] flex-col">
         <PageHead head={head} />
-        <TopBar capabilities={capabilities} full data={bar} onCopy={(text) => capabilities.clipboard.writeText(text)} />
-        {playlist != null && <PlaylistBar capabilities={capabilities} playlist={playlist} next={next} />}
+        <TopBar
+          capabilities={capabilities}
+          full
+          data={bar}
+          playlist={playlist}
+          next={next}
+          onNavigate={(href) => visitHref(capabilities, href)}
+          onCopy={(text) => capabilities.clipboard.writeText(text)}
+        />
         <main className="grid min-h-0 flex-1">
           <VideoFrame key={frame} capabilities={capabilities} title={title} src={frame} full />
         </main>

@@ -2275,8 +2275,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const ofDraft = (video: string) => `${APP}/r/finance/@${newer}/${video}/`;
       await page.goto(ofDraft("two-columns"));
       await page
-        .getByRole("navigation", { name: "Playlist" })
-        .getByRole("link", { name: /Finance/ })
+        .getByRole("navigation", { name: "Up" })
+        .getByRole("link", { name: "Playlist Finance", exact: true })
         .click();
       await page.waitForURL(new RegExp(`^${APP}/projects/finance/commit/${newer}/playlists/[^/]+$`));
       await expect(page.locator(".aula-top-bar")).toContainText("Draft, not published");
@@ -2533,11 +2533,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(bar.getByRole("button", { name: "alice@example.com" })).toBeVisible();
     await expect(page.frameLocator("iframe").locator(".aula-top-bar")).toHaveCount(0);
     await expect(bar.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/");
-    // The playlist of the video is no second way up: it has its word and no arrow. The frame has no link
-    // to another page.
-    const playlist = page.getByRole("navigation", { name: "Playlist" });
-    await expect(playlist).toHaveText("Playlist Finance· 1 of 2");
-    await expect(playlist.locator("svg")).toHaveCount(0);
+    // The way up has the project and the playlist, and the arrow goes to the playlist. The frame has no link to
+    // another page.
+    const up = page.getByRole("navigation", { name: "Up" });
+    await expect(up).toHaveText("Project finance/Playlist Finance· 1 of 2");
+    const ofPlaylist = await up.getByRole("link", { name: "Playlist Finance", exact: true }).getAttribute("href");
+    await expect(up.getByRole("link", { name: "Up to the playlist Finance" })).toHaveAttribute(
+      "href",
+      ofPlaylist ?? "",
+    );
     const inFrame = page.frameLocator("iframe");
     await expect(inFrame.locator(".up-link")).toHaveCount(0);
     const links = await inFrame.locator("a[href]").evaluateAll((all) => all.map((one) => one.getAttribute("href")));
@@ -2558,6 +2562,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.setViewportSize({ width, height: 740 });
       await page.goto(link);
       await expect(bar).toContainText("Draft, not published");
+      // One line, also on a phone.
+      expect((await bar.boundingBox())?.height).toBeLessThanOrEqual(49);
       await bar.getByRole("link", { name: "Review and publish", exact: true }).click();
       await page.waitForURL(`${APP}/projects/finance/drafts/bob/columns`);
       await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
@@ -2629,14 +2635,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("the bar of a published video opens its playlist, and Play and each video are visits", async () => {
     const desktop = page.viewportSize();
-    const bar = page.getByRole("navigation", { name: "Playlist" });
+    const bar = page.getByRole("navigation", { name: "Up" });
     const content = page.getByRole("main");
     for (const width of [1920, 375]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(published("two-columns"));
       const loaded = loads;
       await expect(bar).toContainText("1 of 2");
-      await bar.getByRole("link", { name: /Finance/ }).click();
+      await bar.getByRole("link", { name: "Playlist Finance", exact: true }).click();
       await page.waitForURL(new RegExp(`^${APP}/projects/finance/playlists/[^/]+$`));
       const playlist = page.url();
       await expect(content.getByRole("heading", { level: 1, name: "Finance", exact: true })).toBeVisible();
@@ -2653,10 +2659,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.waitForURL(published("two-columns"));
     }
     if (desktop != null) await page.setViewportSize(desktop);
-    // A project of one video has no playlist.
+    // A project of one video has no playlist: the bar has only the project.
     await page.goto(`${APP}/r/onboarding/two-columns-short/`);
     await expect(page.locator("main iframe")).toBeVisible();
-    await expect(bar).toHaveCount(0);
+    await expect(bar).toHaveText("Project onboarding");
   });
 
   await step("a person comments on a sentence from the player, goes to it, and closes the comment", async () => {
@@ -3650,7 +3656,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await stranger.page.locator(`a[href="${link}"]`).first().click();
     await expect(stranger.page).toHaveURL(`${APP}${link}`);
     await plays(stranger.page);
-    await expect(stranger.page.locator(`a[href="/projects/finance/playlists/finance"]`)).toBeVisible();
+    await expect(stranger.page.getByRole("link", { name: "Playlist Finance", exact: true })).toHaveAttribute(
+      "href",
+      "/projects/finance/playlists/finance",
+    );
+    await expect(stranger.page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
     expect(await context.cookies()).toEqual([]);
     expect(failed).toEqual([]);
 

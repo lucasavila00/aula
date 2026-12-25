@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Watch } from "../../../aula-cloud-client/src/pages.tsx";
 
-import { watchListed, watchTypical } from "./fixtures.ts";
+import { watchListed, watchLongNames, watchTypical } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { paintPlayer } from "./paint-player.ts";
 
@@ -27,3 +27,4 @@ export const NoDescription: Story = {
 };
 /** A video of a listed project: its playlist and the next video. */
 export const Listed: Story = { args: watchListed, play: paintPlayer };
+export const LongNames: Story = { args: watchLongNames, play: paintPlayer };
