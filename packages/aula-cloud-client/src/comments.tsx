@@ -41,7 +41,7 @@ const oldSentence = ({ sentence }: Comment): string => `The sentence was: “${s
 /** The id of `comment`, in code mode. */
 const idIn = (codeMode: boolean, { id }: Comment): string | null | undefined => (codeMode ? id : null);
 
-/** What the publish of a draft does to the comments, in one line below its title. Each part goes to the tab
+/** What the publish of a draft does to the comments, in one line below its title. It goes to the tab
  * **Comments**. */
 export function DraftCommentsLine({
   comments,
@@ -59,18 +59,13 @@ export function DraftCommentsLine({
   ];
   if (parts.length === 0) return null;
   return (
-    <p className="m-0 flex flex-wrap gap-x-1.5">
-      {parts.map((part) => (
-        <button
-          key={part}
-          type="button"
-          className={`cursor-pointer border-0 bg-transparent p-0 text-left pointer-coarse:min-h-10 ${LINK}`}
-          onClick={onComments}
-        >
-          {part}
-        </button>
-      ))}
-    </p>
+    <button
+      type="button"
+      className={`cursor-pointer self-start border-0 bg-transparent p-0 text-left pointer-coarse:min-h-10 ${LINK}`}
+      onClick={onComments}
+    >
+      {parts.join(" ")}
+    </button>
   );
 }
 
