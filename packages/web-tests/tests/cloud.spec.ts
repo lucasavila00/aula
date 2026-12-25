@@ -543,9 +543,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       body: await readFile(file),
     });
   });
-  const { aula: aulaTgz, cli: cliTgz } = await packages;
+  const { aula: aulaTgz, cli: cliTgz, programs } = await packages;
   await cloud.npm.publish(aulaTgz);
   const cliManifest = await cloud.npm.publish(cliTgz);
+  for (const program of programs) await cloud.npm.publish(program);
   const source = await testRepository(temp.path, cloud, "finance", FINANCE);
   const onboardingSource = await testRepository(temp.path, cloud, "onboarding", ONBOARDING);
   const short = join(onboardingSource, SHORT);
@@ -1014,8 +1015,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         '"private": true,\n  "scripts": { "postinstall": "node own-install.cjs" },',
       );
     });
-    // The installed aula has another version: one with no release, one whose program has other bytes, or one
+    // The installed aula has another version: one with no program, one whose program has other bytes, or one
     // that is not a version.
+    await cloud.npm.publish(programs[0] ?? "", BAD_PROGRAM, "other bytes");
     for (const [name, npmVersion, version] of [
       ["no-version", "99.0.0", "99.0.0"],
       ["bad-program", BAD_PROGRAM, BAD_PROGRAM],
@@ -1190,19 +1192,19 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(portuguese).toContain("the repository is in pt-BR: this install builds repositories in en");
     expect(portuguese).toMatch(/\) at git checkout\n/);
     const noVersion = await listed("finance", "no-version");
-    const releases = `${cloud.releases.url}/lucasavila00/aula/releases/download/`;
-    expect(noVersion).toContain(`aula 99.0.0 has no program: ${releases}`);
+    const program = `${cloud.npm.url}/@beff/aula-cli-linux-x64`;
+    expect(noVersion).toContain(`aula 99.0.0 has no program: ${program}/99.0.0 gave 404`);
     expect(noVersion).not.toContain(`${APP}/r/`);
     const badProgram = await listed("finance", "bad-program");
     expect(badProgram).toContain(
-      `aula-${BAD_PROGRAM}-linux-x64.tar.gz of the release of aula ${BAD_PROGRAM} does not have its SHA-256`,
+      `aula ${BAD_PROGRAM} has no program: ${program}/-/aula-cli-linux-x64-${BAD_PROGRAM}.tgz does not have the integrity of @beff/aula-cli-linux-x64@${BAD_PROGRAM}`,
     );
     expect(badProgram).not.toContain(`${APP}/r/`);
     expect(local.hasObject("npm/99.0.0.json")).toBe(false);
     const badVersion = await listed("finance", "bad-version");
     expect(badVersion).toContain("the version of the installed @beff/aula-cli is not x.y.z");
     expect(badVersion).toMatch(/\) at npm ci\n/);
-    expect([...cloud.npm.requests, ...cloud.releases.requests].filter((one) => one.includes(".."))).toEqual([]);
+    expect(cloud.npm.requests.filter((one) => one.includes(".."))).toEqual([]);
     // Each file of the player is the file of npm's package, also for the video of the repository that changed
     // them.
     const ownPlayer = await frameUrlOf(preview("own-player", "two-columns"), session);

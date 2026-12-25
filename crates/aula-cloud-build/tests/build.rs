@@ -45,7 +45,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let mut server = Server::start().await;
     let theme = r#"export default { narration: { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey", "aula/george"] } };"#;
     server.files.insert("theme.ts".into(), theme.into());
-    server.release(&version(), &fs::read(support::aula()).unwrap(), false);
+    server.publish_program(&version(), &fs::read(support::aula()).unwrap(), false);
     let commit = server.commit(|_| ());
     // Two builds at the same time get the program.
     let mut said = Vec::new();
@@ -68,8 +68,8 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
         "package-lock.json has 1 package to install",
         "installed 1/1 node_modules/@beff/aula-cli",
         "-- aula program",
-        &format!("aula {version}: the program comes from its release"),
-        "the program has its SHA-256",
+        &format!("aula {version}: the program comes from npm"),
+        "the program has its integrity",
         "-- aula build",
         "$ aula build",
         "loading the repository",
@@ -255,19 +255,20 @@ async fn a_program_that_is_open_for_writing_starts_when_it_is_closed() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_program_with_another_hash_is_refused() {
+async fn a_program_with_another_integrity_is_refused() {
     let mut server = Server::start().await;
-    server.release(&version(), b"a program", true);
+    server.publish_program(&version(), b"a program", true);
     let expected = format!(
-        "aula-{0}-linux-x64.tar.gz of the release of aula {0} does not have its SHA-256",
-        version()
+        "aula {0} has no program: {1}@beff/aula-cli-linux-x64/-/aula-cli-linux-x64-{0}.tgz does not have the integrity of @beff/aula-cli-linux-x64@{0}",
+        version(),
+        server.install.registry
     );
     assert_eq!(server.errors().await, expected);
     assert_eq!(fs::read_dir(&server.install.programs).unwrap().count(), 0);
 
-    let no_release = json!({ "version": "0.40.0" });
+    let no_program = json!({ "version": "0.40.0" });
     server = Server::start().await;
-    server.package("@beff/aula-cli", &no_release);
+    server.package("@beff/aula-cli", &no_program);
     assert!(server.errors().await.starts_with("aula 0.40.0 has no program"));
 }
 

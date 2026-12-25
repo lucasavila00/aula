@@ -1,12 +1,12 @@
 name: aula program
 
 # The aula program of a release for Linux, built one time for a run, for each system of `systems`: linux-x64
-# and linux-arm64. program-macos.yml has the program for macOS. Each job builds the program on its own system, packs it and
-# starts it (packages/dev-scripts/pack-program.sh), and gives the artifact `program-<system>`. On arm64, one test
+# and linux-arm64. program-macos.yml has the program for macOS. Each job builds the program on its own system, packs it as
+# an npm package, installs it and starts it (packages/dev-scripts/pack-program.sh), and gives the artifact `program-<system>`. On arm64, one test
 # then exports a video: it uses V8, the engine, the voice and the drawing, so it shows that the program is
 # linked correctly. All the other tests of the program run on Linux x64 (ci.yml). The jobs of a
-# workflow that calls this one get the program with .github/actions/program. publish.yml puts the programs
-# in the release.
+# workflow that calls this one get the program with .github/actions/program. publish.yml publishes the
+# packages on npm.
 # With `server`, the job of Linux x64 then builds the server of aula-cloud, for the job `cloud` of ci.yml: the two
 # programs have most of their crates in common, and one job compiles these one time.
 on:
@@ -63,7 +63,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: program-${{ matrix.system }}
-          path: ${{ runner.temp }}/program/*.tar.gz
+          path: ${{ runner.temp }}/program/*.tgz
           if-no-files-found: error
           compression-level: 0
           retention-days: 1

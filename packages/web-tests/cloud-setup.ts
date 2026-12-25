@@ -1,7 +1,7 @@
 // What the tests of aula-cloud (tests/cloud.spec.ts, tests/cloud-sign-in.spec.ts,
 // tests/cloud-conformance.spec.ts, tests/cloud-lock.spec.ts) use: a real Keycloak in
 // Docker (the realm of keycloak/), an install of the Docker image of the server, a fake of aula's
-// CDN, a fake npm registry that has the packed aula, a fake GitHub that has the release of its program,
+// CDN, a fake npm registry that has the packed aula and its program,
 // the sign-in of an MCP client at the OAuth server of the app, and the calls of the MCP server and of git.
 //
 // The image is the one of crates/aula-cloud-server (`pnpm build:cloud-image`), with a settings file and two
@@ -217,7 +217,6 @@ export async function installImage(
       ? undefined
       : {
           npm: `${fakes.npm.url}/`,
-          releases: `${fakes.releases.url}/lucasavila00/aula/releases/download/`,
           cdn: fakes.host.url,
         };
   await writeFile(
@@ -393,15 +392,15 @@ export async function listening(server: Server): Promise<{ url: string; [Symbol.
   };
 }
 
-/** npm's registry of the cloud tests: it has only the published versions of the packed aula and CLI of this
- * checkout and of the kit of the videos. A request for another package goes on to npm. */
+/** npm's registry of the cloud tests: it has only the published versions of the packed aula, CLI and program of
+ * this checkout and of the kit of the videos. A request for another package goes on to npm. */
 export interface FakeNpm {
   readonly url: string;
   /** The paths requested, in order. */
   readonly requests: string[];
   /** Publishes the package of the archive `tgz`, as `version` when it has another one in its package.json.
-   * Gives its package.json. */
-  publish(tgz: string, version?: string | null | undefined): Promise<object>;
+   * With `other`, the registry gives these bytes in place of the archive. Gives its package.json. */
+  publish(tgz: string, version?: string | null | undefined, other?: string | null | undefined): Promise<object>;
 }
 
 const NPM = "https://registry.npmjs.org";
@@ -436,7 +435,11 @@ async function fakeNpm(): Promise<{ npm: FakeNpm; [Symbol.asyncDispose]: () => P
     );
   });
   const { url, [Symbol.asyncDispose]: close } = await listening(server);
-  const publish = async (tgz: string, as?: string | null | undefined): Promise<object> => {
+  const publish = async (
+    tgz: string,
+    as?: string | null | undefined,
+    other?: string | null | undefined,
+  ): Promise<object> => {
     const manifest: unknown = JSON.parse(
       execFileSync("tar", ["-xOzf", tgz, "package/package.json"], { encoding: "utf8" }),
     );
@@ -446,7 +449,7 @@ async function fakeNpm(): Promise<{ npm: FakeNpm; [Symbol.asyncDispose]: () => P
     const archive = `/${name}/-/${name.split("/").at(-1) ?? ""}-${version}.tgz`;
     const integrity = `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
     const answer = { ...Object(manifest), version, dist: { tarball: `${NPM}${archive}`, integrity } };
-    published.set(archive, bytes);
+    published.set(archive, other ?? bytes);
     published.set(`/${name}/${version}`, JSON.stringify(answer));
     packages.set(name, { ...packages.get(name), [version]: answer });
     return Object(manifest);
@@ -454,50 +457,8 @@ async function fakeNpm(): Promise<{ npm: FakeNpm; [Symbol.asyncDispose]: () => P
   return { npm: { url, requests, publish }, [Symbol.asyncDispose]: close };
 }
 
-/** The releases of aula on GitHub, for the cloud tests: the program of this checkout at its version, and
- * a release `BAD_PROGRAM` whose program does not have its SHA-256. */
-export interface FakeReleases {
-  readonly url: string;
-  /** The paths requested, in order. */
-  readonly requests: string[];
-}
-
-/** A version of aula that npm does not have, and whose program has other bytes than its release says. */
+/** A version of aula whose program npm gives with other bytes than its integrity says. */
 export const BAD_PROGRAM = "99.0.1";
-
-/** The archive of the program of aula `version`. */
-const archiveOf = (version: string): string => `aula-${version}-linux-x64.tar.gz`;
-
-/** Starts the fake GitHub at a free local port, with the program of the checkout in `folder`. */
-async function fakeReleases(
-  folder: string,
-): Promise<{ releases: FakeReleases; [Symbol.asyncDispose]: () => Promise<void> }> {
-  const { version }: { version: string } = JSON.parse(
-    await readFile(join(ROOT, "packages/aula-cli/package.json"), "utf8"),
-  );
-  const program = `aula-${version}`;
-  await copyFile(AULA, join(folder, program));
-  await runAsync("tar", ["-czf", `${program}.tar.gz`, program], folder);
-  const archive = await readFile(join(folder, `${program}.tar.gz`));
-  const sha256 = createHash("sha256").update(archive).digest("hex");
-  const releases = "/lucasavila00/aula/releases/download";
-  const files = new Map<string, string | Uint8Array>([
-    [`${releases}/v${version}/SHA256SUMS`, `${sha256}  ${archiveOf(version)}\n`],
-    [`${releases}/v${version}/${archiveOf(version)}`, archive],
-    [`${releases}/v${BAD_PROGRAM}/SHA256SUMS`, `${sha256}  ${archiveOf(BAD_PROGRAM)}\n`],
-    [`${releases}/v${BAD_PROGRAM}/${archiveOf(BAD_PROGRAM)}`, "other bytes"],
-  ]);
-  const requests: string[] = [];
-  const server = createServer((request, response) => {
-    const path = request.url ?? "";
-    requests.push(path);
-    const found = files.get(path);
-    response.writeHead(found == null ? 404 : 200);
-    response.end(found);
-  });
-  const { url, [Symbol.asyncDispose]: close } = await listening(server);
-  return { releases: { url, requests }, [Symbol.asyncDispose]: close };
-}
 
 /** Runs `command` in `cwd` to its end, with its output in the test's. */
 function runAsync(command: string, args: string[], cwd: string): Promise<void> {
@@ -551,24 +512,55 @@ async function packPublished(name: string, folder: string, out: string): Promise
   await packCopy(from, files.map(String), manifest, folder, out);
 }
 
-/** Builds and packs @beff/aula and @beff/aula-cli into `folder`. No step changes a package.json of
+/** The systems of the aula program, as npm names them. aula-cloud uses the first one. */
+const SYSTEMS = ["linux-x64", "linux-arm64", "darwin-arm64"] as const;
+
+/** Packs the package of the aula program for `system` into `folder`. Only that of Linux x64 has the program of this
+ * checkout: the tests need the others only for the lock files. */
+async function packProgram(system: (typeof SYSTEMS)[number], folder: string): Promise<string> {
+  const { version }: { version: string } = JSON.parse(
+    await readFile(join(ROOT, "packages/aula-cli/package.json"), "utf8"),
+  );
+  await using stage = await mkdtempDisposable(join(folder, "program-"));
+  await mkdir(join(stage.path, "package"));
+  const [os, cpu] = system.split("-");
+  const manifest = { name: `@beff/aula-cli-${system}`, version, os: [os], cpu: [cpu] };
+  await writeFile(join(stage.path, "package/package.json"), JSON.stringify(manifest));
+  if (system === "linux-x64") await copyFile(AULA, join(stage.path, "package/aula"));
+  const out = join(folder, `aula-cli-${system}.tgz`);
+  await runAsync("tar", ["-czf", out, "package"], stage.path);
+  return out;
+}
+
+/** Builds and packs @beff/aula and @beff/aula-cli into `folder`, and the packages of the program. No step changes a package.json of
  * the workspace: the other groups run next to the cloud tests. */
-async function packPackages(folder: string): Promise<{ aula: string; cli: string }> {
+async function packPackages(folder: string): Promise<Packages> {
   const aula = join(folder, "aula.tgz");
   const cli = join(folder, "aula-cli.tgz");
   await Promise.all([
     runAsync("pnpm", ["--filter", "@beff/aula", "build"], ROOT),
     runAsync("node", ["packages/aula-cli/scripts/bundle.ts"], ROOT),
   ]);
-  await Promise.all([packPublished("aula", folder, aula), packPublished("aula-cli", folder, cli)]);
-  return { aula, cli };
+  const [programs] = await Promise.all([
+    Promise.all(SYSTEMS.map((system) => packProgram(system, folder))),
+    packPublished("aula", folder, aula),
+    packPublished("aula-cli", folder, cli),
+  ]);
+  return { aula, cli, programs };
 }
 
-/** The servers of the tests in place of aula's host, npm's registry and GitHub. */
+/** The servers of the tests in place of aula's host and npm's registry. */
 interface Fakes {
   readonly host: FakeHost;
   readonly npm: FakeNpm;
-  readonly releases: FakeReleases;
+}
+
+/** The archives of the packages of aula. */
+interface Packages {
+  readonly aula: string;
+  readonly cli: string;
+  /** The package of the program for each system. The first one is that of the server. */
+  readonly programs: readonly string[];
 }
 
 /** What the tests of aula-cloud use. */
@@ -578,8 +570,8 @@ export interface Cloud extends Fakes {
   install(app: string, limits: InstallLimits): Promise<Install>;
   /** The sentences that the voices spoke so far. */
   readonly speechCalls: readonly SpeechCall[];
-  /** Builds and packs what a repository in git installs: @beff/aula and @beff/aula-cli. */
-  packages(): Promise<{ aula: string; cli: string }>;
+  /** Builds and packs what a repository in git installs: @beff/aula, @beff/aula-cli and its program. */
+  packages(): Promise<Packages>;
   /** Packs @beff/aula-cli with only its package.json, with `version`. */
   otherCli(manifest: object, version: string): Promise<string>;
 }
@@ -596,9 +588,8 @@ export const test = base.extend<object, { cloud: Cloud }>({
       await using _stopIssuer = { [Symbol.asyncDispose]: async () => (await issuer)[Symbol.asyncDispose]() };
       await using host = await fakeHost();
       await using npm = await fakeNpm();
-      await using github = await fakeReleases(folder.path);
       await using speech = await speechServer();
-      const fakes: Fakes = { host: host.host, npm: npm.npm, releases: github.releases };
+      const fakes: Fakes = { host: host.host, npm: npm.npm };
       await use({
         ...fakes,
         issuer,
@@ -610,7 +601,14 @@ export const test = base.extend<object, { cloud: Cloud }>({
           const out = join(folder.path, `aula-cli-${createHash("sha256").update(version).digest("hex")}.tgz`);
           // Not npm: it does not pack a version that is not x.y.z.
           await mkdir(join(empty.path, "package"));
-          const bare = { ...manifest, version, bin: {}, dependencies: {}, peerDependencies: {} };
+          const bare = {
+            ...manifest,
+            version,
+            bin: {},
+            dependencies: {},
+            optionalDependencies: {},
+            peerDependencies: {},
+          };
           await writeFile(join(empty.path, "package/package.json"), JSON.stringify(bare));
           await runAsync("tar", ["-czf", out, "package"], empty.path);
           return out;

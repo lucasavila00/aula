@@ -1,7 +1,7 @@
 name: aula program for macOS
 
 # The aula program of a release for macOS (arm64). Linux builds it, packs it and checks its signature
-# (packages/dev-scripts/pack-program.sh), and gives the artifact `program-macos-arm64`, as program.yml does for
+# (packages/dev-scripts/pack-program.sh), and gives the artifact `program-darwin-arm64`, as program.yml does for
 # Linux: GitHub has few Macs, and CI and a release must not wait for one. macos-test.yml tests the program on a
 # Mac. Its own workflow, not a system of program.yml: the Rust cache has the name of its job
 # (.github/actions/rust).
@@ -24,11 +24,11 @@ jobs:
       - uses: ./.github/actions/v8
         with:
           target: aarch64-apple-darwin
-      - run: bash packages/dev-scripts/pack-program.sh macos-arm64 "$RUNNER_TEMP/program"
+      - run: bash packages/dev-scripts/pack-program.sh darwin-arm64 "$RUNNER_TEMP/program"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: program-macos-arm64
-          path: ${{ runner.temp }}/program/*.tar.gz
+          name: program-darwin-arm64
+          path: ${{ runner.temp }}/program/*.tgz
           if-no-files-found: error
           compression-level: 0
           retention-days: 1

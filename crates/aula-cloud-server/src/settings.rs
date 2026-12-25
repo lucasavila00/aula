@@ -58,8 +58,6 @@ pub struct Limits {
 pub struct Sources {
     /// npm's registry. It ends with `/`.
     pub npm: Url,
-    /// The releases of aula. It ends with `/`.
-    pub releases: Url,
     /// The origin of aula's CDN.
     pub cdn: Url,
 }
@@ -67,11 +65,7 @@ pub struct Sources {
 impl Default for Sources {
     fn default() -> Self {
         let url = |text| Url::parse(text).expect("a constant is a URL");
-        Self {
-            npm: url(aula_cloud_build::REGISTRY),
-            releases: url(aula_cloud_build::RELEASES),
-            cdn: url(aula_cdn::HOSTED_ORIGIN),
-        }
+        Self { npm: url(aula_cloud_build::REGISTRY), cdn: url(aula_cdn::HOSTED_ORIGIN) }
     }
 }
 

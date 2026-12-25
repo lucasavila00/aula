@@ -10,7 +10,7 @@ use std::fs::File;
 use std::io::{BufReader, Read as _};
 use std::path::Path;
 
-use aula_cloud_build::{Failure, REGISTRY, Say, Work, download};
+use aula_cloud_build::{Failure, Say, Work, package};
 use aula_cloud_store::players::{Pages, key, record};
 use aula_contract::{AulaPlayer, AulaPlayerFile};
 use aula_diagnostic::{causes, plural};
@@ -19,7 +19,6 @@ use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use tar::Archive;
-use url::Url;
 
 use super::GitBuild;
 use super::making::size_text;
@@ -28,17 +27,11 @@ const PACKAGE: &str = "@beff/aula-cli";
 /// The most bytes of the package, with no compression.
 const LARGEST: u64 = 200_000_000;
 
-/// What npm says of a version.
+/// What the server reads of the package.json.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Package {
-    dist: Dist,
+struct Manifest {
     aula_player: AulaPlayer,
-}
-
-#[derive(Deserialize)]
-struct Dist {
-    tarball: String,
 }
 
 /// Makes sure that the bucket has the player of aula `version`.
@@ -49,22 +42,10 @@ pub async fn store(server: &GitBuild, version: &str, say: Say<'_>) -> Result<(),
         return Ok(());
     }
     say(&format!("the player of aula {version} comes from npm"));
-    let npm = |path: &str| {
-        Url::parse(&format!("{}{path}", server.settings.sources.npm)).map_err(Failure::stopped)
-    };
     let folder = Work::new(server.files.work()?)?;
-    let about = folder.path().join("package.json");
-    download(&server.install.http, &npm(&format!("{PACKAGE}/{version}"))?, &about, |_| ()).await?;
-    let package: Package =
-        serde_json::from_slice(&tokio::fs::read(about).await?).map_err(|error| {
-            Failure::failed(format!("{PACKAGE}@{version} does not list its player: {error}"))
-        })?;
-    let Some(tarball) = package.dist.tarball.strip_prefix(REGISTRY) else {
-        return Err(Failure::failed(format!("{PACKAGE}@{version} is not in {REGISTRY}")));
-    };
-    let archive = folder.path().join("package.tgz");
-    download(&server.install.http, &npm(tarball)?, &archive, |_| ()).await?;
-    let AulaPlayer { full, lite, files } = package.aula_player;
+    let (manifest, archive) =
+        package::<Manifest>(&server.install, PACKAGE, version, folder.path()).await?;
+    let AulaPlayer { full, lite, files } = manifest.aula_player;
     let (count, of) = (files.len(), version.to_owned());
     let files = folder.blocking(move || unpack(&archive, &of, files)).await?;
     let size = files.iter().map(|(_, bytes)| bytes.len() as u64).sum();
