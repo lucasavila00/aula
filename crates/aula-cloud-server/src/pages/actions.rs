@@ -192,7 +192,7 @@ pub async fn publish(app: WebApp, request: Request, body: PublishDraft) -> Resul
             0 => reading(|| server.repositories.publish(project.id.repository(), &publishing)),
             open => Err(Error::Refused(format!(
                 "the draft has {}: close each one, then publish",
-                plural(open, "open thread", "open threads")
+                plural(open, "open comment", "open comments")
             ))),
         }
     };

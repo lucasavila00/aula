@@ -2,4 +2,4 @@
 "@beff/aula-cli": patch
 ---
 
-The page of a draft of aula-cloud has a tab **Comments**: the comments that the publish closes and the comments whose sentence the draft removes, each with the sentence of the draft in the same place and **Watch**.
+The page of a draft of aula-cloud has one tab **Comments** in place of the tab **Threads**. One list has the comments on the draft, and the comments on the published video that the draft closes or whose sentence it removes, with the words of the draft and **Watch**. A button shows the closed ones. The web app does not use the word "thread" any more.

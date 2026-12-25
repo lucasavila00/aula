@@ -395,12 +395,8 @@ impl Server {
                 .into_iter()
                 .map(|row| {
                     let at = videos.iter().position(|video| video.id == row.video);
-                    let title = at.map_or(&row.video, |at| &videos[at].title).clone();
                     let says = draft.as_ref().map(|draft| says(&row, draft));
-                    (
-                        at.unwrap_or(usize::MAX),
-                        DraftComment { title, closes, says, comment: row.into() },
-                    )
+                    (at.unwrap_or(usize::MAX), DraftComment { closes, says, comment: row.into() })
                 })
                 .collect();
             part.sort_by_key(|(at, _)| *at);

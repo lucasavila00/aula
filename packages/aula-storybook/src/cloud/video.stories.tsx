@@ -105,8 +105,8 @@ export const NewCommentNoText = withComments(video, {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
   },
 });
-/** The dialog of the comment button on the video of a draft: it starts a thread. */
-export const NewThreadOpen = withComments(videoOfDraft, {
+/** The dialog of the comment button on the video of a draft: it writes a comment on the draft. */
+export const NewCommentOnDraftOpen = withComments(videoOfDraft, {
   play: async ({ canvasElement }) => {
     await openComment(canvasElement);
   },

@@ -98,7 +98,8 @@ import type {
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
 import { changesHeading, versionName, VideoChapterChanges, VideoChanges } from "./changes.tsx";
-import { DeletedVideoComments, DraftComments, DraftCommentsLine, useWayBack, VideoComments } from "./comments.tsx";
+import { DeletedVideoComments, useWayBack, VideoComments } from "./comments.tsx";
+import { DraftComments, DraftCommentsLine } from "./draft-comments.tsx";
 import { InfoMenu } from "./info-menu.tsx";
 import { pageLink, visitHref } from "./links.ts";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
@@ -113,7 +114,6 @@ import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode } from "./player-mes
 import { PLAYLIST_STRINGS, PlaylistRows, ProjectBox, ProjectCounts, ProjectPanel } from "./project.tsx";
 import { SettingsSections } from "./project-settings.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
-import { Threads } from "./threads.tsx";
 import { ListedRows, listedVideo } from "./listed.tsx";
 import { PageHead } from "./page-head.tsx";
 import { Part } from "./part.tsx";
@@ -965,8 +965,8 @@ const VIEW_TABS: readonly TabItem<PageView>[] = [
   { id: "videos", label: "Videos" },
 ];
 
-/** A tab of a draft page: a version page has no comments and no threads. */
-type DraftView = PageView | "comments" | "threads";
+/** A tab of a draft page: a version page has no comments. */
+type DraftView = PageView | "comments";
 
 /** The banner of a draft whose head build did not pass, or passed with warnings: what the head build does, as a
  * link to its page, and, on the Videos tab, the build whose videos the list shows. */
@@ -1059,18 +1059,18 @@ function HeadBanner({
 function DraftActions({
   capabilities,
   draft: { bar, address, branch, commit, name, state, check, base, info },
-  openThreads,
-  onThreads,
+  openComments,
+  onComments,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly draft: Pick<
     BranchProps,
     "bar" | "address" | "branch" | "commit" | "name" | "state" | "check" | "base" | "info"
   >;
-  /** The number of the open threads: one stops Publish. */
-  readonly openThreads: number;
-  /** Shows the threads. */
-  readonly onThreads: () => void;
+  /** The number of the open comments on the draft: one stops Publish. */
+  readonly openComments: number;
+  /** Shows the comments. */
+  readonly onComments: () => void;
 }) {
   const publish = useAction(capabilities, "/actions/draft/publish");
   const close = useAction(capabilities, "/actions/draft/close");
@@ -1079,16 +1079,16 @@ function DraftActions({
   if (bar.archived) return info == null ? null : <InfoMenu name={name} info={info} app={bar.about.version} />;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {state !== "published" && openThreads > 0 && (
-        <Button variant="ghost" className="text-accent" onClick={onThreads}>
-          {plural(openThreads, "open thread", "open threads")}
+      {state !== "published" && openComments > 0 && (
+        <Button variant="ghost" className="text-accent" onClick={onComments}>
+          {plural(openComments, "open comment", "open comments")}
         </Button>
       )}
       {state !== "published" && (
         <Button
           variant="primary"
           size="lg"
-          disabled={check.state !== "passed" || openThreads > 0}
+          disabled={check.state !== "passed" || openComments > 0}
           loading={publish.pending}
           onClick={() =>
             void publish.submit(
@@ -1125,7 +1125,7 @@ function DraftActions({
 
 /** The page of a draft, in the order of a review: its name with its actions, why
  * an action was refused, its errors in code mode, its tabs (Changes from its base, the first one,
- * the Videos of its newest passed build, its Comments and its Threads), and in code mode the commits that Publish squashes.
+ * the Videos of its newest passed build, and its Comments), and in code mode the commits that Publish squashes.
  * Code mode adds the ids, the commit hash and the code diff against its reviewed base. */
 export function Branch({
   capabilities,
@@ -1151,20 +1151,16 @@ export function Branch({
 }: BranchProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
   const [view, setView] = useState<DraftView>("changes");
   const views = useRef<HTMLDivElement>(null);
-  const openThreads = threads.filter((thread) => thread.open).length;
+  const openComments = threads.filter((thread) => thread.open).length;
   const tabs: readonly TabItem<DraftView>[] = [
     ...VIEW_TABS,
     {
       id: "comments",
       label: "Comments",
       counter:
-        comments.length === 0 ? null : { count: comments.length, name: plural(comments.length, "comment", "comments") },
-    },
-    {
-      id: "threads",
-      label: "Threads",
-      counter:
-        openThreads === 0 ? null : { count: openThreads, name: plural(openThreads, "open thread", "open threads") },
+        openComments === 0
+          ? null
+          : { count: openComments, name: plural(openComments, "open comment", "open comments") },
     },
   ];
   const when = (
@@ -1220,8 +1216,8 @@ export function Branch({
         <DraftActions
           capabilities={capabilities}
           draft={{ bar, address, branch, commit, name, state, check, base, info }}
-          openThreads={openThreads}
-          onThreads={() => show("threads")}
+          openComments={openComments}
+          onComments={() => show("comments")}
         />
       </PageHeader>
       <div className={REVIEW}>
@@ -1247,14 +1243,7 @@ export function Branch({
             <DraftComments
               capabilities={capabilities}
               codeMode={bar.codeMode}
-              draft={{ address, branch, state, comments }}
-              archived={bar.archived}
-            />
-          ) : view === "threads" ? (
-            <Threads
-              capabilities={capabilities}
-              codeMode={bar.codeMode}
-              draft={{ address, branch, state, threads }}
+              draft={{ address, branch, state, threads, comments }}
               archived={bar.archived}
             />
           ) : view === "videos" ? (
@@ -2267,7 +2256,7 @@ export function Video({
   const [writing, setWriting] = useState(false);
   /** The index of the sentence of the last press, or the one that the person selected in the dialog. */
   const [at, setAt] = useState(0);
-  /** The text box of a new comment or of a new thread. */
+  /** The text box of a new comment. */
   const field = useField();
   const way = useWayBack();
   const state = bar.draft?.state;
@@ -2317,10 +2306,11 @@ export function Video({
       <div className={FOCUS}>
         {draft != null && state != null && (
           <div className="px-4 pt-3 medium:px-aula-6 wide:px-aula-3">
-            <Threads
+            <DraftComments
               capabilities={capabilities}
               codeMode={bar.codeMode}
-              draft={{ address, branch: draft, state, threads }}
+              // Those on the published video are in the next list, at their sentences.
+              draft={{ address, branch: draft, state, threads, comments: [] }}
               archived={bar.archived}
               below="video"
               wayBack={way.button}

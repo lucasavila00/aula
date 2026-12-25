@@ -61,7 +61,7 @@ export const Overview: Story = {
         NewProject,
         ProjectCreated,
         Drafts,
-        DraftThreads,
+        DraftComments,
         DraftChanges,
         DraftVideos,
         DraftPublished,
@@ -106,12 +106,12 @@ export const Drafts = {
   name: "Drafts",
   render: () => <PageStory component={Branches} name="Branches" props={{ ...drafts, ...bag }} />,
 } satisfies Story;
-/** The review of the draft: two of the five threads are open and first, and they stop the publish. */
-export const DraftThreads = {
-  name: "Draft: Threads",
+/** The review of the draft: two of the five comments on it are open and first, and they stop the publish. */
+export const DraftComments = {
+  name: "Draft: Comments",
   render: () => <PageStory component={Branch} name="Branch" props={{ ...draftInReview, ...bag }} />,
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("tab", { name: /^Threads/ }));
+    await userEvent.click(within(canvasElement).getByRole("tab", { name: /^Comments/ }));
   },
 } satisfies Story;
 export const DraftChanges = {

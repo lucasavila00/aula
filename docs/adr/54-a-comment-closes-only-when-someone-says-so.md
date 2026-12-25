@@ -24,9 +24,11 @@ The list of a draft is the work of the agent. On the page of a draft, a person d
 | A draft that has the comment in its list is closed and not published | Stays open                                                   |
 | A long time goes by                                                  | Stays open                                                   |
 
-## A thread of a draft
+## A comment on a draft
 
-A thread is what a person writes about a draft on its page, before the publish. It closes in the same way: a person closes it with a text, or an agent closes it with the commit that does what the thread asks. The agent names the thread and the commit. Nothing else closes a thread, and it closes at once.
+A person also writes comments on a draft, before the publish. The MCP tools and the database call such a comment, with its answers, a thread. It closes in the same way: a person closes it with a text, or an agent closes it with the commit that does what the thread asks. The agent names the thread and the commit. Nothing else closes a thread, and it closes at once.
+
+The tab **Comments** of a draft has one list with both kinds: the comments on the draft, and the comments on the published video that the draft closes or whose sentence it removes. Only an open comment on the draft stops the publish.
 
 ## Example
 

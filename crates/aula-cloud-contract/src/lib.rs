@@ -975,8 +975,6 @@ data! {
     pub struct DraftComment {
         #[serde(flatten)]
         pub comment: Comment,
-        /// The title of its video.
-        pub title: String,
         /// The draft fixes it: the publish closes it. If not, it stays open, and the draft removes its sentence.
         pub closes: bool,
         /// Null until the build of the draft passes.

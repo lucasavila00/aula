@@ -739,7 +739,7 @@ test("no action on the page of a video loads the player again", async ({ page })
   await expect(page).toHaveURL(new URL(VIDEO_PAGE, server.url).href);
 
   await open(draft);
-  await write("New thread", "Message", "Start thread");
+  await write("New comment", "Comment", "Save");
   await same(2);
 });
 

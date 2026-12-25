@@ -51,7 +51,7 @@ import {
   VIDEO,
   VIDEO_TITLE,
 } from "./team.ts";
-import { closedByAgent, finishedReview, review } from "./threads.ts";
+import { finishedReview, review } from "./threads.ts";
 
 /** The URL of a file of `player-site/`, which the Storybook serves at `player-site/`. It is read
  * when the story loads: a page of Inertia changes the URL of the document. */
@@ -560,17 +560,10 @@ export const published: BranchProps = {
   version: 3,
   comments: draft.comments.filter(({ closes }) => closes),
 };
-/** The draft closes one comment. */
-export const draftOneComment: BranchProps = { ...draft, comments: published.comments };
-/** The draft closes no comment, and it removes the sentence of one. */
-export const draftOnlyLost: BranchProps = { ...draft, comments: draft.comments.filter(({ closes }) => !closes) };
-export const draftNoComment: BranchProps = { ...draft, comments: [] };
+export const draftNoComment: BranchProps = { ...draft, comments: [], threads: [] };
 export const draftTenComments: BranchProps = { ...draft, comments: tenOfDraft(draftLink(VIDEO)) };
-/** The draft in the review: an open thread stops the publish. */
+/** The draft in the review: an open comment stops the publish. */
 export const draftInReview: BranchProps = { ...draft, threads: review };
-/** The draft just after its first push. */
-export const draftNoThread: BranchProps = { ...draft, threads: [] };
-export const draftClosedByAgent: BranchProps = { ...draft, threads: closedByAgent };
 export const codeMode: BranchProps = { ...draft, bar: { ...draft.bar, codeMode: true } };
 
 export const drafts: BranchesProps = {

@@ -134,12 +134,12 @@ export const threadPrompt = (
   { address, branch }: Pick<BranchProps, "address" | "branch">,
   { id }: Thread,
 ): PromptText => ({
-  title: "Ask your agent about this thread",
-  description: "Your agent does what the thread asks, in the draft. Copy this and give it to your agent.",
+  title: "Ask your agent about this comment",
+  description: "Your agent does what the comment asks, in the draft. Copy this and give it to your agent.",
   text: [
-    `In the aula-cloud project with the address ${address}, read the thread ${id} of the draft ${branch} with the tool threads.`,
+    `In the aula-cloud project with the address ${address}, read the comment ${id} on the draft ${branch} with the tool threads.`,
     "Do what it asks in the draft and push.",
-    "Then close the thread with the tool answer, with the commit that you pushed.",
-    "If you cannot do it, answer in the thread and tell me.",
+    "Then close the comment with the tool answer, with the commit that you pushed.",
+    "If you cannot do it, answer the comment and tell me.",
   ].join(" "),
 });

@@ -8,7 +8,7 @@ import type {
   VideoComment,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { NARRATOR, SENTENCES } from "./sentences.ts";
-import { ANA, BEN, CLARA, DIEGO, VIDEO, VIDEO_TITLE } from "./team.ts";
+import { ANA, BEN, CLARA, DIEGO, VIDEO } from "./team.ts";
 
 /** The sentence `number` of the chapter `chapterNumber`. */
 function sentenceOf(chapterNumber: number, number: number) {
@@ -77,13 +77,13 @@ export const commentsOfPage = (link: string): readonly DraftComment[] => {
   return [
     {
       ...moneyAbove,
-      title: VIDEO_TITLE,
+
       closes: true,
       says: { kind: "same", link: `${link}?at=${moneyAbove.chapter}.1` },
     },
     {
       ...whichLimit,
-      title: VIDEO_TITLE,
+
       closes: false,
       says: { kind: "changed", text: sentence.text, link: `${link}?at=${sentence.chapter}.4` },
     },
@@ -209,7 +209,6 @@ export const longEmail: readonly VideoComment[] = [
 
 /** Ten comments of a draft, on three videos: the draft closes eight of them. */
 export const tenOfDraft = (link: string): readonly DraftComment[] => {
-  const titles = [VIDEO_TITLE, "What Is a Bond?", "How a Central Bank Sets a Rate"];
   return [...AFTER_VERSION_3, ...MORE].slice(0, 10).map((told, index): DraftComment => {
     const comment = commentOf(told);
     const closes = index < 8;
@@ -221,6 +220,6 @@ export const tenOfDraft = (link: string): readonly DraftComment[] => {
         : index % 3 === 1 || !closes
           ? { kind: "changed", text: `Now, slowly: ${comment.sentence}`, link: place }
           : { kind: "same", link: place };
-    return { ...comment, video: `video-${String(video)}`, title: titles[video] ?? VIDEO_TITLE, closes, says };
+    return { ...comment, video: `video-${String(video)}`, closes, says };
   });
 };
