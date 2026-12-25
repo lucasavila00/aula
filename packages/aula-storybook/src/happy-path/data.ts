@@ -24,13 +24,16 @@ import type {
   VideoProps,
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { storyHttpOf } from "../cloud/fixtures.ts";
+import { NO_CLOSED, storyHttpOf } from "../cloud/fixtures.ts";
 import {
   comments,
   longEmail,
   manyComments,
   lostComment,
+  manyClosed,
   moneyAbove,
+  closedOfDeleted,
+  closedOfVideo,
   commentsBelowDraft,
   commentsOfPage,
   tenOfDraft,
@@ -335,6 +338,7 @@ export const newProject: ProjectProps = {
   kind: "series",
   series: [],
   comments: [],
+  closed: NO_CLOSED,
 };
 export const settings: ProjectSettingsProps = { ...projectTab, app: APP };
 export const project: ProjectProps = {
@@ -343,6 +347,7 @@ export const project: ProjectProps = {
   kind: row.kind,
   series: row.series,
   comments: [],
+  closed: NO_CLOSED,
 };
 
 /** The words that the draft adds to the script. */
@@ -609,12 +614,16 @@ export const video = (frame: string): VideoProps => ({
   sentences: SENTENCES,
   comments,
   draftComments: [],
+  closed: closedOfVideo,
+  link: `${ADDRESS}/${VIDEO}/`,
   threads: [],
 });
-export const videoNoComment = (frame: string): VideoProps => ({ ...video(frame), comments: [] });
+export const videoNoComment = (frame: string): VideoProps => ({ ...video(frame), comments: [], closed: NO_CLOSED });
 export const videoManyComments = (frame: string): VideoProps => ({ ...video(frame), comments: manyComments });
 export const videoLostSentence = (frame: string): VideoProps => ({ ...video(frame), comments: [lostComment] });
 export const videoLongEmail = (frame: string): VideoProps => ({ ...video(frame), comments: longEmail });
+/** 120 closed comments: the first page of the list. */
+export const videoManyClosed = (frame: string): VideoProps => ({ ...video(frame), closed: manyClosed });
 /** The page of the video of the draft. */
 export const videoOfDraft = (frame: string): VideoProps => {
   const ofVersion = video(frame);
@@ -638,6 +647,7 @@ export const videoOfDraft = (frame: string): VideoProps => {
       count: playlistOf.videos.length,
     },
     comments: [],
+    link: `${ADDRESS}/@${HEAD}/${VIDEO}/`,
     draftComments: commentsBelowDraft(draftLink(VIDEO)),
     threads: review,
   };
@@ -721,4 +731,5 @@ export const projectLostComments: ProjectProps = {
       time: "2026-12-16T13:12:00.000Z",
     },
   ],
+  closed: closedOfDeleted,
 };

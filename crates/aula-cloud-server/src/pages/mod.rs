@@ -145,6 +145,7 @@ pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
         CLOSE_COMMENT: action_handler(actions::close_comment),
         START_THREAD: action_handler(actions::start_thread),
         WRITE_MESSAGE: action_handler(actions::write_message),
+        SHOW_CLOSED_COMMENTS: action_handler(actions::show_closed_comments),
         SHOW_COMMITS: action_handler(actions::show_commits),
         SHOW_WARNINGS: action_handler(actions::show_warnings),
         SHOW_ACTIVITY: action_handler(actions::show_activity),

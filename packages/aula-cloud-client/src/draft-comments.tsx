@@ -3,23 +3,24 @@
 // of the draft has it below the video, with all the open comments on that published video. The server calls a comment on a draft, with its answers, a thread. The open comments
 // on a published video itself are in comments.tsx.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Button, Empty, Text } from "@cloudflare/kumo";
+import { Badge, Button, Empty } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { Link, useAction } from "aula-inertia/react";
 import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { Watch } from "./changes.tsx";
-import { placeOf } from "./clock.ts";
-import { useClosing, type useWayBack } from "./comments.tsx";
+import { ClosedRow, CommentsHead, useClosedList } from "./closed-comments.tsx";
+import { useClosing } from "./comments.tsx";
 import type { BranchProps, DraftComment, Message, Thread, ThreadChange, VideoProps } from "./generated/contract.ts";
-import { ITEM, LIST, MessageAction, MessageText } from "./message.tsx";
+import { BELOW, ITEM, LIST, MessageAction, MessageText } from "./message.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { plural } from "./page-texts.ts";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { commentPrompt, threadPrompt } from "./prompts.ts";
 import { ONLY_THREADS, ReasonDialog } from "./reason-dialog.tsx";
 import { LINK } from "./videos.tsx";
+import { type BelowVideo, GoTo } from "./way-back.tsx";
 
 /** What the publish of a draft does to the comments on the published video, in one line below the title of the draft.
  * It goes to the tab **Comments**. */
@@ -135,9 +136,6 @@ function Did({
   );
 }
 
-/** The box with a line at its left, below a comment: its answers, or the sentence that it is about. */
-const BELOW = "border-l-2 border-kumo-hairline pl-3";
-
 /** What the draft does to a comment on the published video, or to its sentence. */
 function doesTo({ closes, says }: DraftComment, { closed, archived }: { closed: boolean; archived: boolean }): string {
   if (closed) return "closed by this version";
@@ -186,13 +184,6 @@ function OnPublished({
   );
 }
 
-/** The video above the list. */
-interface BelowVideo extends Pick<VideoProps, "sentences"> {
-  /** The voice of the times. Null: the page does not know them. */
-  readonly narrator: string | null | undefined;
-  readonly way: ReturnType<typeof useWayBack>;
-}
-
 /** A comment of the list: its text and who wrote it, what is below it, and its actions. */
 interface Row {
   readonly id: string;
@@ -211,6 +202,7 @@ export function DraftComments({
   codeMode,
   draft: { address, branch, state, threads, comments },
   archived,
+  closed,
   video,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
@@ -218,15 +210,19 @@ export function DraftComments({
   readonly draft: Pick<BranchProps, "address" | "branch" | "state" | "threads" | "comments">;
   /** The project is archived: nobody writes a comment. */
   readonly archived: boolean;
+  /** On the page of a video of the draft: the closed comments on the published video. */
+  readonly closed?: VideoProps["closed"] | null | undefined;
   /** On the page of a video of the draft: the speech balloon of the video writes a comment. */
   readonly video?: BelowVideo | null | undefined;
 }) {
-  const [showClosed, setShowClosed] = useState(false);
   const [starting, setStarting] = useState(false);
-  const toggle = useRef<HTMLButtonElement>(null);
   const start = useRef<HTMLButtonElement>(null);
-  const { ask, dialog } = useWriting(capabilities, { address, branch }, () => toggle.current ?? start.current);
-  const closing = useClosing(capabilities, address);
+  const closedHere =
+    threads.filter((thread) => !thread.open).length +
+    (state === "published" ? comments.filter(({ closes }) => closes).length : 0);
+  const list = useClosedList(capabilities, { address, link: video?.link }, closed, closedHere);
+  const { ask, dialog } = useWriting(capabilities, { address, branch }, () => list.focus() ?? start.current);
+  const closing = useClosing(capabilities, address, list.hide);
   const writable = state === "open" && !archived;
   const onDraft = threads.toReversed().map((thread): Row | null | undefined => {
     const [first, ...answers] = thread.messages;
@@ -271,30 +267,25 @@ export function DraftComments({
     };
   });
   const onPublished = comments.map((comment): Row => {
-    const closed = comment.closes && state === "published";
+    const done = comment.closes && state === "published";
     const { says } = comment;
     const at = says == null || says.kind === "gone" ? null : says;
-    const sentence = video?.sentences.find((one) => one.chapter === at?.chapter && one.number === at.number);
     const play =
       at == null ? null : video == null ? (
         <Watch capabilities={capabilities} link={at.link} />
-      ) : sentence == null ? null : (
-        <button
-          type="button"
-          className={`cursor-pointer border-0 bg-transparent p-0 text-sm pointer-coarse:min-h-10 ${LINK}`}
-          onClick={(event) => video.way.go(event, sentence)}
-        >
-          Go to {placeOf(sentence, video.narrator)}
-        </button>
+      ) : (
+        <GoTo place={at} video={video} />
       );
     return {
       id: comment.id,
-      open: !closed,
+      open: !done,
       said: comment,
-      mark: closed ? "Closed" : null,
-      below: <OnPublished does={doesTo(comment, { closed, archived })} comment={comment} video={video} play={play} />,
+      mark: done ? "Closed" : null,
+      below: (
+        <OnPublished does={doesTo(comment, { closed: done, archived })} comment={comment} video={video} play={play} />
+      ),
       actions:
-        archived || closed ? null : (
+        archived || done ? null : (
           <>
             {writable && (video != null || !comment.closes) && (
               <AskAgent
@@ -317,33 +308,20 @@ export function DraftComments({
     };
   });
   const all = [...onDraft.filter((row) => row != null), ...onPublished];
-  const closed = all.filter((row) => !row.open);
   const open = all.filter((row) => row.open);
-  const rows = [...open, ...(showClosed ? closed : [])];
+  const rows = list.shown ? [...open, ...all.filter((row) => !row.open)] : open;
   const how = video != null ? "press the speech balloon in the controls of the video" : "press New comment";
   return (
     <section aria-label="Comments" className="flex max-w-[880px] flex-col gap-4">
-      <div className="flex min-h-9 flex-wrap items-center gap-3">
-        {video != null && (
-          <Text variant="heading" as="h2">
-            Comments ({String(open.length)})
-          </Text>
-        )}
-        {closed.length > 0 && (
-          <Button ref={toggle} variant="ghost" className="-ml-3 text-accent" onClick={() => setShowClosed(!showClosed)}>
-            {showClosed ? "Hide closed" : `Show ${String(closed.length)} closed`}
+      <CommentsHead count={video == null ? null : open.length} closed={list.button}>
+        {writable && video == null && (
+          <Button ref={start} variant="secondary" onClick={() => setStarting(true)}>
+            New comment
           </Button>
         )}
-        <span className="ml-auto flex items-center gap-3">
-          {writable && video == null && (
-            <Button ref={start} variant="secondary" onClick={() => setStarting(true)}>
-              New comment
-            </Button>
-          )}
-          {video?.way.button}
-        </span>
-      </div>
-      {rows.length === 0 ? (
+        {video?.way.button}
+      </CommentsHead>
+      {rows.length + list.items.length === 0 ? (
         <Empty title="No open comment" {...(writable ? { description: `To write one, ${how}.` } : {})} />
       ) : (
         <ul className={LIST}>
@@ -359,8 +337,21 @@ export function DraftComments({
               />
             </li>
           ))}
+          {list.items.map((comment) => (
+            <li key={comment.id} className={`px-4 py-3 ${ITEM}`}>
+              <ClosedRow
+                capabilities={capabilities}
+                codeMode={codeMode}
+                address={address}
+                comment={comment}
+                on="On the published video"
+                video={video}
+              />
+            </li>
+          ))}
         </ul>
       )}
+      {list.controls}
       {dialog}
       {closing.dialog}
       <NewThreadDialog

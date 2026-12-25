@@ -7,14 +7,15 @@ use aula_cloud_contract::{
     Published, PublishedVideo, Series, SiteRoot, VideosProps, WelcomeProps,
 };
 use aula_contract::{BuildRoot, BuildSite};
-use aula_inertia::{Reply, Request, page_here};
-use axum::http::HeaderMap;
+use aula_inertia::{Reply, Request, failure, page_here};
+use axum::http::{HeaderMap, StatusCode};
 
 use super::WebApp;
 use super::listed::{home_page, project_page};
 use super::playlist::{playlist_href, playlists, share_of_page};
 use super::view::{Passed, Project, SIGN_IN, View, project_href};
 use crate::answer::Failure;
+use crate::comments::{ClosedOf, ClosedPage};
 use crate::media::UNLISTED;
 use crate::server::Server;
 use crate::stored::Said;
@@ -62,19 +63,32 @@ pub async fn project(
             HeaderMap::new(),
         ));
     }
-    let view = View::of(&app, &request).await?;
+    videos_page(&View::of(&app, &request).await?, &path, None).await
+}
+
+/// The page of a project, with the page `shown` of the closed comments of its deleted videos.
+pub async fn videos_page(
+    view: &View,
+    path: &ProjectPath,
+    shown: Option<ClosedPage<'_>>,
+) -> Result<ProjectProps, Reply> {
+    let server = &view.server;
     let project = view.project(&path.address).await?;
-    let published = app.server.published(&project).await?;
-    let said = app.server.said_of(published.as_ref().map(|published| &published.build))?;
+    let published = server.published(&project).await?;
+    let said = server.said_of(published.as_ref().map(|published| &published.build))?;
     let Published { kind, series } =
-        series_of(&app.server, &project, published.as_ref(), said.as_ref()).await?;
+        series_of(server, &project, published.as_ref(), said.as_ref()).await?;
+    let closed =
+        server.closed_comments(&project, ClosedOf::DeletedVideos, said.as_ref(), shown).await?;
+    let closed = closed.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     Ok(ProjectProps {
         bar: view.bar_of_project(&project),
-        project: head_of(&app.server, &project, published.as_ref()),
+        project: head_of(server, &project, published.as_ref()),
         connector: view.connector(),
         kind,
         series,
-        comments: app.server.comments_of_deleted_videos(&project.id, said.as_ref()).await?,
+        comments: server.comments_of_deleted_videos(&project.id, said.as_ref()).await?,
+        closed,
     })
 }
 

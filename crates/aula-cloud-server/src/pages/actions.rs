@@ -5,9 +5,10 @@
 
 use aula_cloud_contract::{
     AfterRetry, ArchiveProject, BranchPath, BuildPath, BuildState, CloseComment, CloseDraft,
-    CommitPath, CreateProject, ProjectErrors, PublishDraft, RenameDraft, RenameProject, RetryBuild,
-    SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity, ShowCommits, ShowPeople,
-    ShowProjects, ShowWarnings, StartThread, TextErrors, ThreadChange, WriteComment, WriteMessage,
+    CommitPath, CreateProject, ProjectErrors, ProjectPath, PublishDraft, RenameDraft,
+    RenameProject, RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity,
+    ShowClosedComments, ShowCommits, ShowPeople, ShowProjects, ShowWarnings, StartThread,
+    TextErrors, ThreadChange, VideoPath, VideoQuery, WriteComment, WriteMessage,
 };
 use aula_git_server::{CommitId, Error, Publish as Publishing};
 use aula_inertia::{Reply, Request, failure, page_again, page_at, page_here, redirect};
@@ -20,11 +21,13 @@ use super::changes::{plural, version_at};
 use super::drafts::{commits_page, draft_href, draft_page, whole};
 use super::listed::home_page;
 use super::people::people_page;
+use super::projects::videos_page;
+use super::video::video_page;
 use super::view::{Project, View, drafts_href, missing, project_href, reading};
 use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
 use crate::builds;
-use crate::comments::NewComment;
+use crate::comments::{ClosedPage, NewComment};
 use crate::levels::Right;
 use crate::projects::{Address, Closed, ProjectId, Unarchived};
 use crate::records::{Build, BuildId, clean_name, current, newest};
@@ -341,6 +344,29 @@ async fn write_in_thread(
         Ok(_) => Ok(redirect(back)),
         Err(refused) => Ok(text_refused(back, refused.why())),
     }
+}
+
+/// The page of a video or of a project, with a page of its closed comments.
+pub async fn show_closed_comments(
+    app: WebApp,
+    request: Request,
+    body: ShowClosedComments,
+) -> Result<Reply, Reply> {
+    let view = View::of(&app, &request).await?;
+    let ShowClosedComments { address, link, cursor } = body;
+    let shown = Some(ClosedPage { cursor: cursor.as_deref() });
+    Ok(match link {
+        Some(link) => {
+            let path = VideoPath { link };
+            let page = video_page(&view, &path, VideoQuery { at: None }, shown).await?;
+            page_at(&aula_cloud_contract::VIDEO, &path, &VideoQuery { at: None }, &page)
+        }
+        None => {
+            let path = ProjectPath { address };
+            let page = videos_page(&view, &path, shown).await?;
+            page_at(&aula_cloud_contract::PROJECT, &path, &(), &page)
+        }
+    })
 }
 
 /// The history of a branch, with more commits than the page shows.

@@ -23,7 +23,6 @@ import {
   Empty,
   LinkButton,
   Loader,
-  Pagination,
   Select,
   Table,
   Tabs,
@@ -96,13 +95,15 @@ import type {
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
 import { changesHeading, versionName, VideoChapterChanges, VideoChanges } from "./changes.tsx";
-import { DeletedVideoComments, useWayBack, VideoComments } from "./comments.tsx";
+import { DeletedVideoComments, VideoComments } from "./comments.tsx";
+import { useWayBack } from "./way-back.tsx";
 import { DraftComments, DraftCommentsLine } from "./draft-comments.tsx";
 import { InfoMenu } from "./info-menu.tsx";
 import { pageLink, visitHref } from "./links.ts";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
 import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
+import { PageControls } from "./page-controls.tsx";
 import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
@@ -494,34 +495,6 @@ function CheckText({ children }: { children: string }) {
   return <pre className={`max-h-96 overflow-auto rounded-lg p-4 text-xs ${SURFACE}`}>{children}</pre>;
 }
 
-/** The controls of a list in pages: which items it shows, and the buttons to the other pages. A list of one
- * page has none. */
-function PageControls({
-  page: { items, total, start, size, previousCursor, nextCursor },
-  onCursor,
-}: {
-  readonly page: Omit<BuildProps["warnings"], "items"> & { readonly items: readonly unknown[] };
-  readonly onCursor: (cursor: string | null | undefined) => void;
-}) {
-  if (total <= size) return null;
-  const page = start / size + 1;
-  return (
-    <Pagination
-      page={page}
-      perPage={size}
-      totalCount={total}
-      setPage={(next) => onCursor(next > page ? nextCursor : previousCursor)}
-    >
-      <Pagination.Info className="grow">
-        {() => (
-          <span aria-live="polite">{`${String(start + 1)}–${String(start + items.length)} of ${String(total)}`}</span>
-        )}
-      </Pagination.Info>
-      <Pagination.Controls controls="simple" className="grow-0" />
-    </Pagination>
-  );
-}
-
 /** The warnings of a build: the page of the list that the server gives. */
 function Warnings({
   capabilities,
@@ -731,6 +704,7 @@ export function Project({
   kind,
   series,
   comments,
+  closed,
 }: ProjectProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { address, name } = project;
   return (
@@ -761,6 +735,7 @@ export function Project({
         address={address}
         archived={bar.archived}
         comments={comments}
+        closed={closed}
       />
     </ProjectShell>
   );
@@ -2208,6 +2183,8 @@ export function Video({
   playlist,
   comments,
   draftComments,
+  closed,
+  link,
   threads,
   share,
   ...video
@@ -2271,10 +2248,9 @@ export function Video({
             codeMode={bar.codeMode}
             address={address}
             archived={bar.archived}
-            sentences={sentences}
             comments={comments}
-            narrator={narrator}
-            way={way}
+            closed={closed}
+            video={{ link, sentences, narrator, way }}
           />
         ) : (
           <DraftComments
@@ -2282,7 +2258,8 @@ export function Video({
             codeMode={bar.codeMode}
             draft={{ address, branch: draft, state, threads, comments: draftComments }}
             archived={bar.archived}
-            video={{ sentences, narrator, way }}
+            closed={closed}
+            video={{ link, sentences, narrator, way }}
           />
         )}
       </div>

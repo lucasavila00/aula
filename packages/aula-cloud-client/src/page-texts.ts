@@ -3,7 +3,7 @@
 import { cloudApp } from "./app.ts";
 import { clockOf } from "./clock.ts";
 import type { Calendar } from "./calendar.ts";
-import type { ChapterChange, Platform, VideoChange } from "./generated/contract.ts";
+import type { ChapterChange, Comment, Platform, VideoChange } from "./generated/contract.ts";
 
 /** What the code URL reads of a place in the code browser. */
 type LinkLocation = {
@@ -97,3 +97,6 @@ export function videoRowLine(video: VideoChange, many: boolean): string {
 /** Who did something: the person on a page, or the agent of the person with a tool. */
 export const actorOf = ({ person, platform }: { readonly person: string; readonly platform: Platform }): string =>
   platform === "mcp" ? `${person}'s agent` : person;
+
+/** The sentence that the video does not have any more. */
+export const oldSentence = ({ sentence }: Pick<Comment, "sentence">): string => `The sentence was: “${sentence}”`;

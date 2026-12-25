@@ -838,7 +838,8 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     assert_eq!(shown[0]["sentence"], FAST);
     assert_eq!(lost().await, 1);
     assert_eq!(lists().await, (vec![ana.clone()], vec![]));
-    assert_eq!(of_video().await, both);
+    // The page of a video has the closed one in the list of the closed comments.
+    assert_eq!(of_video().await, both[1..]);
     assert!(text(&list(&[]).await).contains("the draft is published"));
 
     // A server that stops after git moved main: the next start gives main its build and closes the comment.
@@ -886,7 +887,65 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
             .unwrap();
     let id = |comment: &Value| comment.as_str().unwrap().to_owned();
     let why = "The new part\nis slow enough.".to_owned();
-    assert_eq!(answers, [(id(&ana), None), (id(&bruno), Some(why))]);
+    assert_eq!(answers, [(id(&ana), None), (id(&bruno), Some(why.clone()))]);
+
+    // The page has only the number of the closed comments. The action gives the comments with their answers, the
+    // newest close first.
+    let show = async |link: Option<&str>, cursor: Option<&str>| {
+        let body = json!({ "address": "finance", "link": link, "cursor": cursor });
+        let (status, mut page) = install.act("comments/closed", body).await;
+        (status, page["props"]["closed"].take())
+    };
+    let facts = |closed: &Value| -> Vec<Value> {
+        let items = closed["page"]["items"].as_array().unwrap().iter();
+        items.map(|one| json!([one["id"], one["place"].is_null(), one["answer"]])).collect()
+    };
+    let of_person = json!({ "kind": "person", "person": ANA, "text": why });
+    let of_version = json!({ "kind": "version", "number": 2 });
+    let draft_link = format!("finance/@{fix}/bonds/");
+    for link in ["finance/bonds/", &draft_link] {
+        let (_, page) = install.page(&format!("/r/{link}")).await;
+        assert_eq!(page["closed"], json!({ "count": 2, "page": null }));
+        assert_eq!(page["link"], link);
+        let (_, closed) = show(Some(link), None).await;
+        assert_eq!(closed["count"], 2);
+        // The video does not say the old sentences any more.
+        let both = [json!([bruno, true, of_person]), json!([ana, true, of_version])];
+        assert_eq!(facts(&closed), both);
+        assert!(closed["page"]["items"][0]["closed"].as_str().unwrap().ends_with('Z'));
+    }
+    assert_eq!(show(Some("finance/bonds/"), Some("7")).await.0, StatusCode::BAD_REQUEST);
+
+    // The closed comment of a deleted video is on the page of the project.
+    let of_project = async || install.page("/projects/finance").await.1["closed"].take();
+    assert_eq!(of_project().await["count"], 0);
+    install.sql("UPDATE comments SET video = 'loans' WHERE closed_by IS NOT NULL").await;
+    install
+        .sql("UPDATE comments SET sentence = 'The bank pays interest on 110.' WHERE closed_in IS NOT NULL")
+        .await;
+    assert_eq!(of_project().await, json!({ "count": 1, "page": null }));
+    assert_eq!(facts(&show(None, None).await.1), [json!([bruno, true, of_person])]);
+    // The video says the sentence of the other one: it has its place.
+    let (_, closed) = show(Some("finance/bonds/"), None).await;
+    assert_eq!(facts(&closed), [json!([ana, false, of_version])]);
+    // No list has a comment that its agent took back.
+    install.sql("UPDATE comments SET archived_at = '2026-12-05T10:00:00.000Z'").await;
+    assert_eq!(of_project().await["count"], 0);
+    assert_eq!(show(Some("finance/bonds/"), None).await.1["count"], 0);
+
+    // 51 closed comments are two pages.
+    install
+        .sql(
+            "WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 51)
+             INSERT INTO comments SELECT 'c' || i, project, 'bonds', chapter, number, sentence, \"commit\", text,
+               created_by, platform, created_at, closed_by, closed_text, closed_in, closed_at, NULL
+             FROM comments, n WHERE closed_by IS NOT NULL",
+        )
+        .await;
+    let (_, closed) = show(Some("finance/bonds/"), None).await;
+    let next = closed["page"]["nextCursor"].as_str().unwrap().to_owned();
+    assert_eq!((facts(&closed).len(), &closed["count"]), (50, &json!(51)));
+    assert_eq!(facts(&show(Some("finance/bonds/"), Some(&next)).await.1).len(), 1);
 }
 
 /// Persons and an agent work in two threads of a draft, and an open thread stops the publish. Then a thread and

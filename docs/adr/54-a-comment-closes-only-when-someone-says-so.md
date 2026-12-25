@@ -44,7 +44,7 @@ The draft is published. The comment stays open, because nobody said that it is d
 
 ## Consequences
 
-- aula-cloud keeps the version that closed a comment, or the person who closed it and their text.
+- aula-cloud keeps the version that closed a comment, or the person who closed it and their text. The page of the video shows it: a button shows the closed comments, each with this answer. The page of the project has those of the deleted videos.
 - A warning can say that a comment needs attention. It never stops a publish, and it never closes the comment.
 - Each open comment must be in a place where a person can find it, also when its sentence or its video is gone.
 - A new way to close a comment must name the comment and leave an answer.

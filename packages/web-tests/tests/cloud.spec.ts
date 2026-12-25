@@ -2733,6 +2733,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await close.click();
     await expect(dialog).toHaveCount(0);
     await expect(comments).toContainText("No open comment");
+    // The button shows the closed comment with its answer.
+    await comments.getByRole("button", { name: "Show 1 closed", exact: true }).click();
+    await expect(comments).toContainText("Say what equity is.");
+    await expect(comments).toContainText("The next chapter says it.");
+    await expect(comments.getByRole("button", { name: /^Go to / })).toHaveCount(1);
+    await expect(comments.getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
+    await comments.getByRole("button", { name: "Hide closed", exact: true }).click();
+    await expect(comments).not.toContainText("Say what equity is.");
     // The video does not load again.
     expect(await page.locator("iframe").getAttribute("src")).toBe(frame);
 

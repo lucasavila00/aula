@@ -8,7 +8,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 
 use aula_cloud_contract::{
-    Comment, CommentPlace, DraftComment, DraftSays, OpenComment, VideoSentence,
+    ClosedComment, ClosedComments, Comment, CommentAnswer, CommentPlace, DraftComment, DraftSays,
+    OpenComment, VideoSentence,
 };
 use aula_contract::{Snapshot, SnapshotVideo, Starts};
 use aula_git_server::{CommitId, DraftState, Version};
@@ -20,6 +21,7 @@ use crate::activity::{Action, Actor, OnVideo, platform, record};
 use crate::answer::Failure;
 use crate::pages::changes::Before;
 use crate::pages::view::{Project, video_at};
+use crate::paging::page;
 use crate::people::PersonId;
 use crate::projects::{ProjectId, Unarchived};
 use crate::server::Server;
@@ -45,6 +47,20 @@ impl Row {
         let video = snapshot.videos.iter().find(|video| video.id == self.video)?;
         let number = usize::try_from(self.number).unwrap_or_default();
         Some((video, find_paragraph(video, &self.chapter, number, &self.sentence)?))
+    }
+
+    /// The comment, with its place in `said`, and its time with the voice `narrator`. No name: the first narrator.
+    fn placed(self, said: Option<&Said>, narrator: Option<&str>) -> OpenComment {
+        let place = || {
+            let (video, place) = self.find(&said?.snapshot)?;
+            let times = voice_of(said?.video(&self.video)?, narrator).ok();
+            Some(CommentPlace {
+                chapter: video.chapters[place.chapter].id.clone(),
+                number: place.number,
+                seconds: times.map(|(_, starts)| starts.sentences[place.chapter][place.number - 1]),
+            })
+        };
+        OpenComment { place: place(), comment: self.into() }
     }
 
     /// Its sentence is in `published` and not in `draft`.
@@ -83,6 +99,23 @@ pub struct NewComment<'a> {
     pub number: usize,
     pub text: &'a str,
     pub by: Actor<'a>,
+}
+
+/// The most closed comments of a page.
+const CLOSED_OF_PAGE: usize = 50;
+
+/// The videos of a list of closed comments.
+#[derive(Clone, Copy)]
+pub enum ClosedOf<'a> {
+    Video(&'a str),
+    /// The videos that the published version does not have.
+    DeletedVideos,
+}
+
+/// The page of the closed comments that a person asks for. No cursor: the first one.
+#[derive(Clone, Copy)]
+pub struct ClosedPage<'a> {
+    pub cursor: Option<&'a str>,
 }
 
 /// A commit of a draft, and what a page read already about it.
@@ -249,17 +282,8 @@ impl Server {
         said: Option<&Said>,
         narrator: Option<&str>,
     ) -> Result<Vec<OpenComment>> {
-        let place = |row: &Row| {
-            let (video, place) = row.find(&said?.snapshot)?;
-            let times = voice_of(said?.video(&row.video)?, narrator).ok();
-            Some(CommentPlace {
-                chapter: video.chapters[place.chapter].id.clone(),
-                number: place.number,
-                seconds: times.map(|(_, starts)| starts.sentences[place.chapter][place.number - 1]),
-            })
-        };
         let rows = self.open_rows(project).await?.into_iter();
-        Ok(rows.map(|row| OpenComment { place: place(&row), comment: row.into() }).collect())
+        Ok(rows.map(|row| row.placed(said, narrator)).collect())
     }
 
     /// The open comments of the video `video`, in the order of the video. Those whose sentence is not in
@@ -279,6 +303,80 @@ impl Server {
             Some((chapter, place.number))
         });
         Ok(comments)
+    }
+
+    /// The closed comments of the videos `of`: their number, and with `shown` the page that it asks for. `said` is
+    /// what the page says. A comment that its agent took back is not one of them.
+    pub async fn closed_comments(
+        &self,
+        project: &Project,
+        of: ClosedOf<'_>,
+        said: Option<&Said>,
+        shown: Option<ClosedPage<'_>>,
+    ) -> Result<Result<ClosedComments, String>, Failure> {
+        let has = |video: &str| match of {
+            ClosedOf::Video(id) => video == id,
+            ClosedOf::DeletedVideos => {
+                said.is_some_and(|said| said.snapshot.videos.iter().all(|one| one.id != video))
+            }
+        };
+        let Some(ClosedPage { cursor }) = shown else {
+            let counts = sqlx::query!(
+                "SELECT video, COUNT(*) AS count FROM comments
+                 WHERE project = ? AND closed_at IS NOT NULL AND archived_at IS NULL
+                 GROUP BY video",
+                project.id,
+            );
+            let counts = counts.fetch_all(&self.database).await?;
+            let count: i64 = counts.iter().filter(|one| has(&one.video)).map(|one| one.count).sum();
+            return Ok(Ok(ClosedComments { count: usize::try_from(count)?, page: None }));
+        };
+        let rows = sqlx::query!(
+            r#"SELECT id, video, chapter, number, sentence, text,
+                 (SELECT email FROM people WHERE people.id = created_by) AS "person!: String",
+                 platform, created_at, closed_at AS "closed_at!", closed_in, closed_text,
+                 (SELECT email FROM people WHERE people.id = closed_by) AS "closed_by: String"
+               FROM comments
+               WHERE project = ? AND closed_at IS NOT NULL AND archived_at IS NULL
+               ORDER BY closed_at DESC, id"#,
+            project.id,
+        );
+        let rows = rows.fetch_all(&self.database).await?;
+        let versions = project.versions()?;
+        let mut items = Vec::new();
+        for row in rows.into_iter().filter(|row| has(&row.video)) {
+            let answer = match row.closed_in {
+                Some(commit) => {
+                    let version = versions.iter().find(|one| one.commit.as_str() == commit);
+                    let version = version.ok_or_else(|| {
+                        format!("no version has the commit {commit} of a comment")
+                    })?;
+                    CommentAnswer::Version { number: version.number }
+                }
+                None => CommentAnswer::Person {
+                    person: row.closed_by.unwrap_or_default(),
+                    text: row.closed_text.unwrap_or_default(),
+                },
+            };
+            let comment = Row {
+                id: row.id,
+                video: row.video,
+                chapter: row.chapter,
+                number: row.number,
+                sentence: row.sentence,
+                text: row.text,
+                person: row.person,
+                platform: row.platform,
+                created_at: row.created_at,
+            };
+            let comment = comment.placed(said, None);
+            items.push(ClosedComment { comment, answer, closed: row.closed_at });
+        }
+        let count = items.len();
+        let page = page(cursor, CLOSED_OF_PAGE, count, |range| {
+            items.into_iter().skip(range.start).take(range.len()).collect()
+        });
+        Ok(page.map(|page| ClosedComments { count, page: Some(page) }))
     }
 
     /// The open comments whose video is not in `published`, the oldest first.
@@ -370,14 +468,16 @@ impl Server {
         let &DraftSaid { branch, commit, versions, said, before } = of;
         let version = versions.iter().find(|version| version.draft == branch);
         let version = version.map(|version| version.commit.as_str());
-        // A comment that a person or another draft closed is not about this draft any more.
+        // A comment that a person or another draft closed is not about this draft any more. The page of a video has
+        // the closed ones in `closed_comments`.
+        let closed_in = version.filter(|_| video.is_none());
         let fixed = comments!(
             "WHERE id IN (SELECT comment FROM fixes WHERE project = ? AND branch = ?)
                AND archived_at IS NULL AND (closed_at IS NULL OR closed_in = ?)
              ORDER BY created_at, id",
             project.id,
             branch,
-            version,
+            closed_in,
         );
         let mut fixed = fixed.fetch_all(&self.database).await?;
         let others = match video {

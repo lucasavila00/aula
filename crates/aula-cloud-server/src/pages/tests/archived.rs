@@ -325,6 +325,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     ];
     let others = [
         "project/create",
+        "comments/closed",
         "commits/show",
         "build/warnings",
         "activity/show",

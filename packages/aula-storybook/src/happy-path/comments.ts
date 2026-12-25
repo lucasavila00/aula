@@ -1,6 +1,8 @@
 // The comments on the video of the happy path. Two are on version 2: the draft fixes the one of Ben, and it
 // changes the sentence of the one of Clara. The team then watches version 3 and writes the others.
 import type {
+  ClosedComment,
+  ClosedComments,
   Comment,
   DraftComment,
   DraftSays,
@@ -244,3 +246,58 @@ export const tenOfDraft = (link: string): readonly DraftComment[] => {
     return { ...comment, video: `video-${String(video)}`, title, closes, says };
   });
 };
+
+/** The closed comments `items`, of a list of `count`: its first page. */
+const closedList = (items: readonly ClosedComment[], count: number): ClosedComments => ({
+  count,
+  page: { items, total: count, start: 0, size: 50, previousCursor: null, nextCursor: count > 50 ? "50" : null },
+});
+
+/** The closed comments on the video: a person closed one, and version 2 fixed two. The video does not say the sentence of
+ * the last one any more. */
+const CLOSED: readonly ClosedComment[] = [
+  {
+    ...inVideo(["6c02fb9a", DIEGO, "17T15:30", [2, 1], "Can the video say the name of the host?"]),
+    answer: {
+      kind: "person",
+      person: ANA,
+      text: "We do not have his permission. The sources are in the description of the video.",
+    },
+    closed: "2026-12-18T11:04:00.000Z",
+  },
+  {
+    ...inVideo(["d8a71e34", CLARA, "16T10:12", [1, 2], "Show the word “equity” when the narrator says it."]),
+    answer: { kind: "version", number: 2 },
+    closed: "2026-12-17T10:00:00.000Z",
+  },
+  {
+    ...commentOf(["40be95c7", BEN, "16T09:48", [1, 3], "Is this true for each bank?"]),
+    sentence: "Each bank has the same two columns.",
+    place: null,
+    answer: { kind: "version", number: 2 },
+    closed: "2026-12-17T10:00:00.000Z",
+  },
+];
+export const closedOfVideo: ClosedComments = closedList(CLOSED, CLOSED.length);
+export const manyClosed: ClosedComments = closedList(
+  Array.from({ length: 50 }, (_, index) => CLOSED[index % CLOSED.length])
+    .filter((one) => one != null)
+    .map((one, index) => ({ ...one, id: `${String(index).padStart(8, "0")}${one.id.slice(8)}` })),
+  120,
+);
+
+/** The closed comments on a video that Ana deleted. */
+export const closedOfDeleted: ClosedComments = closedList(
+  [
+    {
+      ...commentOf(["b3905d1f", CLARA, "15T08:20", [1, 1], "The bread is too small on my phone."]),
+      video: "what-is-inflation",
+      chapter: "the-price-of-bread",
+      sentence: "In nineteen ninety, the same bread cost less than half of that.",
+      place: null,
+      answer: { kind: "person", person: ANA, text: "The bread now has the full height of the video." },
+      closed: "2026-12-16T09:00:00.000Z",
+    },
+  ],
+  1,
+);

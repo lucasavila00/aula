@@ -15,6 +15,7 @@ import type {
   Changes,
   Check,
   CodeProps,
+  ClosedComments,
   CommitProps,
   CommitRow,
   CommitsProps,
@@ -49,6 +50,9 @@ import type {
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import type { HttpCapability } from "../../../aula-cloud-client/src/capabilities.ts";
+
+/** A list with no closed comment. */
+export const NO_CLOSED: ClosedComments = { count: 0, page: null };
 
 type Video = Omit<PublishedVideo, "lostComments">;
 
@@ -420,6 +424,7 @@ export const projectEmptyWriter: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
   comments: [],
+  closed: NO_CLOSED,
   kind: "video",
   series: [],
 };
@@ -427,6 +432,7 @@ export const projectTypicalWriter: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS),
   ...INSTALL,
   comments: [],
+  closed: NO_CLOSED,
   kind: "library",
   series: [
     { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
@@ -450,6 +456,7 @@ export const projectLongNames: ProjectProps = {
   ...tabOf(longAddress, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   ...INSTALL,
   comments: [],
+  closed: NO_CLOSED,
   kind: "series",
   series: [
     {
@@ -477,6 +484,7 @@ export const projectFailedBuild: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
   comments: [],
+  closed: NO_CLOSED,
   kind: "library",
   series: [],
 };
@@ -484,6 +492,7 @@ export const projectBuilding: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
   comments: [],
+  closed: NO_CLOSED,
   kind: "video",
   series: [],
 };
@@ -1571,6 +1580,7 @@ export const projectCodeModeOff: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS, { codeMode: false }),
   ...INSTALL,
   comments: [],
+  closed: NO_CLOSED,
   kind: "library",
   series: [
     { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
@@ -1621,6 +1631,8 @@ export const videoTypical: VideoProps = {
   playlist: { title: "Getting started", href: playlistHref("demo-videos", "start"), position: 1, count: 2 },
   comments: [],
   draftComments: [],
+  closed: NO_CLOSED,
+  link: "demo-videos/first/",
   threads: [],
 };
 /** The same video in a public project. */
@@ -1758,6 +1770,8 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
   },
   comments: [],
   draftComments: [],
+  closed: NO_CLOSED,
+  link: "demo-videos/first/",
   threads: [],
 });
 /** With a playlist of six videos. */
@@ -1783,6 +1797,8 @@ export const videoLongNames: VideoProps = {
   playlist: { title: LONG_PLAYLIST, href: playlistHref(longAddress, "catalog"), position: 12, count: 120 },
   comments: [],
   draftComments: [],
+  closed: NO_CLOSED,
+  link: "demo-videos/first/",
   threads: [],
 };
 

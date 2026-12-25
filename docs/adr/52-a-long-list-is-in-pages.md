@@ -9,7 +9,7 @@ A long list of aula-cloud has one type, `Page<T>` of `aula-cloud-contract`. One 
 | How does a client ask for a page? | With `cursor`. No cursor is the first page. |
 | Where does the cursor come from? | From `nextCursor` or `previousCursor` of a page. A client sends it back as it got it: it does not make one and does not read one. |
 | When does the list end? | `nextCursor` is `null`. |
-| Who decides the size of a page? | The server: 50 items for an agent, 10 for a person. |
+| Who decides the size of a page? | The server: 50 items for an agent. For a person, 10 rows, or 50 closed comments. |
 | What does an MCP client get? | `structuredContent`, with an `outputSchema` from the Rust type. The text block is the same JSON. |
 | What does the web app get? | A `Page` as a prop. Next and previous post an action, whose answer has only that prop. |
 
