@@ -1,6 +1,6 @@
-//! The limits of a run. A thread looks at the clock and asks the isolate for its memory; V8 calls
-//! `near_heap_limit` when the JavaScript heap is full. Each one ends the code of the isolate:
-//! JavaScript cannot catch that end.
+//! The limits of a run, which are for all its isolates together. A thread for each isolate looks at the clock and
+//! asks the isolate for its memory; V8 calls `near_heap_limit` when the JavaScript heap is full. Each one ends the
+//! code of the isolates of the run: JavaScript cannot catch that end.
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -19,18 +19,22 @@ const LOOK: Duration = Duration::from_millis(10);
 /// array (1 GB). With no room for the allocation that it is in, V8 aborts the process.
 const LAST_ROOM: usize = 4 << 30;
 
-/// The limits of one isolate of a run. A run has one or two: its code, and its guard. The two share the
-/// memory and the end of the time.
+/// The looks at too much memory, one after the other, that end a run of several isolates: each one collects its garbage
+/// at its own look.
+const LOOKS: usize = 5;
+
+/// The limits of the code of one isolate, and what the isolates of a run share.
 #[derive(Clone)]
 pub struct Own {
     pub limits: Limits,
-    deadline: Option<Instant>,
+    /// The time and the error of the end of a run that has a time limit.
+    deadline: Option<(Instant, RunError)>,
+    /// The limit that the code went over.
+    over: Arc<OnceLock<RunError>>,
+    /// The bytes that all the isolates of the run hold.
+    held: Arc<AtomicUsize>,
     /// Another thread sets it to end the code of the isolate.
     pub stop: Arc<AtomicBool>,
-    /// The bytes that each isolate of the run holds.
-    held: Arc<[AtomicUsize; 2]>,
-    /// The place of this isolate in `held`.
-    place: usize,
 }
 
 impl Own {
@@ -38,104 +42,28 @@ impl Own {
     pub fn new(limits: Limits) -> Self {
         let deadline = match limits {
             Limits::Machine { .. } => None,
-            Limits::Run { time, .. } => Some(Instant::now() + time),
+            Limits::Run { time, .. } => Some((Instant::now() + time, RunError::Time(time))),
         };
-        Self { limits, deadline, stop: Arc::default(), held: Arc::default(), place: 0 }
+        Self { limits, deadline, over: Arc::default(), held: Arc::default(), stop: Arc::default() }
     }
 
-    /// Those of the code of the same run, which starts again.
-    pub fn again(&self) -> Self {
+    /// Those of other isolates that do work of the run: a limit of one of them ends all.
+    pub fn of_others(&self) -> Self {
         Self { stop: Arc::default(), ..self.clone() }
     }
 
-    /// Those of its guard.
-    pub fn of_guard(&self) -> Self {
-        Self { place: 1, ..self.again() }
-    }
-}
-
-/// What the thread and the callbacks of V8 share.
-struct Shared {
-    own: Own,
-    memories: Memories,
-    isolate: v8::IsolateHandle,
-    /// The limit that the run went over.
-    over: OnceLock<RunError>,
-    /// A `look_at_memory` waits for the isolate.
-    asked: AtomicBool,
-}
-
-impl Shared {
-    /// The bytes that the isolates of the run hold: their heaps, array buffers and WebAssembly memories.
-    fn held(&self, isolate: &mut v8::Isolate) -> usize {
-        let heap = isolate.get_heap_statistics();
-        let memories = self.memories.load(Ordering::Relaxed);
-        let own = heap.used_heap_size() + heap.external_memory() + memories;
-        self.own.held[self.own.place].store(own, Ordering::Relaxed);
-        self.own.held.iter().map(|held| held.load(Ordering::Relaxed)).sum()
-    }
-
-    fn end(&self, error: RunError) {
-        let _ = self.over.set(error);
-        self.isolate.terminate_execution();
-    }
-}
-
-/// Holds the code of one isolate to its limits. Drop it after the isolate: V8 has pointers to it.
-pub struct Watch {
-    shared: Arc<Shared>,
-    /// The time and the error of the end of a run that has a time limit.
-    deadline: Option<(Instant, RunError)>,
-    watch: Option<(Sender<()>, JoinHandle<()>)>,
-}
-
-impl Watch {
-    /// Starts to watch `isolate`.
-    pub fn start(isolate: &mut v8::Isolate, own: &Own) -> Self {
-        let limits = own.limits;
-        let shared = Arc::new(Shared {
-            own: own.clone(),
-            memories: Memories::default(),
-            isolate: isolate.thread_safe_handle(),
-            over: OnceLock::new(),
-            asked: AtomicBool::new(false),
-        });
-        platform::count_memories(Some(Arc::clone(&shared.memories)));
-        isolate.add_near_heap_limit_callback(near_heap_limit, pointer(&shared));
-        let deadline = match limits {
-            Limits::Machine { .. } => None,
-            Limits::Run { time, .. } => own.deadline.map(|end| (end, RunError::Time(time))),
-        };
-        let (stop, stopped) = channel::<()>();
-        let watched = Arc::clone(&shared);
-        let end = deadline.clone();
-        let thread = std::thread::spawn(move || {
-            while stopped.recv_timeout(LOOK) == Err(RecvTimeoutError::Timeout) {
-                // Again until the run is over: code that a callback calls after the first end runs.
-                if let Some(over) = watched.over.get() {
-                    watched.end(over.clone());
-                } else if watched.own.stop.load(Ordering::Relaxed) {
-                    watched.isolate.terminate_execution();
-                } else if let Some((_, error)) =
-                    end.as_ref().filter(|(end, _)| Instant::now() >= *end)
-                {
-                    watched.end(error.clone());
-                } else if matches!(limits, Limits::Run { .. })
-                    && !watched.asked.swap(true, Ordering::AcqRel)
-                {
-                    watched.isolate.request_interrupt(look_at_memory, pointer(&watched));
-                }
-            }
-        });
-        Self { shared, deadline, watch: Some((stop, thread)) }
+    /// Those of code next to this one or after it, with an end of its own: the guard of the run, and the run when it
+    /// starts again. The memory and the end of the time are those of the run.
+    pub fn apart(&self) -> Self {
+        Self { over: Arc::default(), ..self.of_others() }
     }
 
     /// Whether the code must end: the run is over one of its limits, or another thread stops the code.
     pub fn ended(&self) -> bool {
         if let Some((_, error)) = self.deadline.as_ref().filter(|(end, _)| Instant::now() >= *end) {
-            let _ = self.shared.over.set(error.clone());
+            let _ = self.over.set(error.clone());
         }
-        self.shared.over.get().is_some() || self.shared.own.stop.load(Ordering::Relaxed)
+        self.over.get().is_some() || self.stop.load(Ordering::Relaxed)
     }
 
     /// The time at which the run must end.
@@ -143,9 +71,81 @@ impl Watch {
         self.deadline.as_ref().map(|(end, _)| *end)
     }
 
-    /// The limit that the run went over.
+    /// The limit that the code went over.
     pub fn over(&self) -> Option<RunError> {
-        self.shared.over.get().cloned()
+        self.over.get().cloned()
+    }
+}
+
+/// What the thread and the callbacks of V8 share.
+struct Shared {
+    own: Own,
+    memories: Memories,
+    /// The bytes of this isolate in `Own::held`.
+    held: AtomicUsize,
+    isolate: v8::IsolateHandle,
+    /// A `look_at_memory` waits for the isolate.
+    asked: AtomicBool,
+    /// The last looks that found too much memory in the run.
+    full: AtomicUsize,
+}
+
+impl Shared {
+    /// The bytes that the isolates of the run hold: their heaps, array buffers and WebAssembly memories.
+    fn held(&self, isolate: &mut v8::Isolate) -> usize {
+        let heap = isolate.get_heap_statistics();
+        let memories = self.memories.load(Ordering::Relaxed);
+        self.hold(heap.used_heap_size() + heap.external_memory() + memories)
+    }
+
+    /// Counts `now` bytes for this isolate: the bytes of the run.
+    fn hold(&self, now: usize) -> usize {
+        let before = self.held.swap(now, Ordering::Relaxed);
+        let all = &self.own.held;
+        all.fetch_add(now, Ordering::Relaxed);
+        all.fetch_sub(before, Ordering::Relaxed) - before
+    }
+
+    fn end(&self, error: RunError) {
+        let _ = self.own.over.set(error);
+        self.isolate.terminate_execution();
+    }
+}
+
+/// Holds the code of one isolate to the limits of its run. Drop it after the isolate: V8 has pointers to it.
+pub struct Watch {
+    shared: Arc<Shared>,
+    watch: Option<(Sender<()>, JoinHandle<()>)>,
+}
+
+impl Watch {
+    /// Starts to watch `isolate`.
+    pub fn start(isolate: &mut v8::Isolate, own: &Own) -> Self {
+        let shared = Arc::new(Shared {
+            own: own.clone(),
+            memories: Memories::default(),
+            held: AtomicUsize::new(0),
+            isolate: isolate.thread_safe_handle(),
+            asked: AtomicBool::new(false),
+            full: AtomicUsize::new(0),
+        });
+        platform::count_memories(Some(Arc::clone(&shared.memories)));
+        isolate.add_near_heap_limit_callback(near_heap_limit, pointer(&shared));
+        let (stop, stopped) = channel::<()>();
+        let watched = Arc::clone(&shared);
+        let thread = std::thread::spawn(move || {
+            while stopped.recv_timeout(LOOK) == Err(RecvTimeoutError::Timeout) {
+                // Again until the run is over: code that a callback calls after the first end runs.
+                if watched.own.ended() {
+                    watched.isolate.terminate_execution();
+                } else if matches!(watched.own.limits, Limits::Run { .. })
+                    && !watched.asked.swap(true, Ordering::AcqRel)
+                {
+                    watched.isolate.request_interrupt(look_at_memory, pointer(&watched));
+                }
+            }
+        });
+        Self { shared, watch: Some((stop, thread)) }
     }
 }
 
@@ -156,8 +156,7 @@ impl Drop for Watch {
             drop(stop);
             let _ = thread.join();
         }
-        let Own { held, place, .. } = &self.shared.own;
-        held[*place].store(0, Ordering::Relaxed);
+        self.shared.hold(0);
     }
 }
 
@@ -175,10 +174,13 @@ unsafe extern "C" fn look_at_memory(isolate: v8::UnsafeRawIsolatePtr, data: *mut
     shared.asked.store(false, Ordering::Release);
     let Limits::Run { memory, .. } = shared.own.limits else { return };
     if shared.held(&mut isolate) <= memory {
-        return;
+        return shared.full.store(0, Ordering::Relaxed);
     }
     isolate.low_memory_notification();
-    if shared.held(&mut isolate) > memory {
+    let held = shared.held(&mut isolate);
+    let looks = shared.full.fetch_add(1, Ordering::Relaxed) + 1;
+    let alone = held == shared.held.load(Ordering::Relaxed);
+    if held > memory && (alone || looks >= LOOKS) {
         shared.end(RunError::Memory(memory));
     }
 }

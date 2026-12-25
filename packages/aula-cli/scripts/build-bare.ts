@@ -1,4 +1,4 @@
-// Makes the commands of aula with no Node (`run(args, host)`, src/bare/run.ts):
+// Makes the commands of aula with no Node (`run(args, host)` and `serve(start, host)`, src/bare/run.ts):
 // `pnpm build:bare` writes one self-contained ES module and the files that it reads at run time into
 // crates/aula-cli/dist, for the `aula` program. It is a package folder as npm has it (its dist/ mirrors
 // this package):
@@ -41,6 +41,7 @@ import * as method from "../aula-method/src/index.ts";
 import * as entry from "./src/bare/run.ts";
 export const provided = { "@beff/aula": aula, "@beff/aula-method": method };
 export const run = (args, host) => entry.run(args, host, provided);
+export const serve = (start, host) => entry.serve(start, host, provided);
 `;
 
 /** No module of Node: the ones of `NODE` in place of those that the code uses. */

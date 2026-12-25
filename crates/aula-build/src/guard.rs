@@ -47,7 +47,7 @@ struct Guard {
 }
 
 /// What a run does when its guard passes.
-enum Held {
+pub enum Held {
     Stdout(String),
     Stderr(String),
     File(PathBuf, Vec<u8>),
@@ -56,6 +56,8 @@ enum Held {
 /// Holds the effects of a run until its guard passes.
 #[derive(Default)]
 pub struct Gate {
+    /// The gate is that of another isolate of the run (`isolates`): the run takes what waits, and does it.
+    other: bool,
     guard: Option<Guard>,
     /// Why the run must end: the guard did not pass.
     refused: Option<Outcome>,
@@ -67,9 +69,15 @@ pub struct Gate {
 }
 
 impl Gate {
+    pub fn of_other() -> Self {
+        Self { other: true, ..Self::default() }
+    }
+
     /// Whether the effects of the run wait.
     fn holds(&self) -> bool {
-        self.refused.is_some() || self.guard.as_ref().is_some_and(|guard| guard.answer.is_none())
+        self.other
+            || self.refused.is_some()
+            || self.guard.as_ref().is_some_and(|guard| guard.answer.is_none())
     }
 
     fn take(&mut self, outcome: Outcome) {
@@ -89,6 +97,11 @@ impl Gate {
             self.take(outcome);
         }
         if self.holds() { Ok(()) } else { self.release(host, files) }
+    }
+
+    /// What waits, for the run.
+    pub fn held(&mut self) -> Vec<Held> {
+        std::mem::take(&mut self.held)
     }
 
     fn release(&mut self, host: &mut dyn Host, files: &dyn Files) -> Result<(), Failure> {
@@ -211,6 +224,10 @@ unsafe extern "C" fn flush_now(isolate: v8::UnsafeRawIsolatePtr, _: *mut c_void)
 /// Waits until the run can have an effect outside: the guard passed, or there is none. `None`: V8 has
 /// the exception, or the end of the code.
 pub fn pass(scope: Scope<'_, '_, '_>) -> Option<()> {
+    if State::of(scope).gate.other {
+        let why = "only the first isolate of a run does this".to_owned();
+        return settled(scope, Err(why.into()));
+    }
     if !State::of(scope).gate.wait() {
         scope.terminate_execution();
         return None;
@@ -228,6 +245,10 @@ pub fn pass_path(scope: Scope<'_, '_, '_>, path: &str) -> Option<()> {
 /// for the guard.
 pub fn mkdtemp(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     let Some(path) = text(scope, &args, 0) else { return };
+    if State::of(scope).gate.other {
+        pass(scope);
+        return;
+    }
     let State { files, gate, .. } = State::of(scope);
     let folder = PathBuf::from(&path);
     let made = files.make_folder(&folder);
@@ -287,7 +308,7 @@ fn new_guard(
 ) -> Result<Guard, Failure> {
     let module = state.modules.given(&name).cloned();
     let module = module.ok_or_else(|| format!("the program has no module {name}"))?;
-    let own = state.own.of_guard();
+    let own = state.own.apart();
     let stop = Arc::clone(&own.stop);
     let (stop_run, address) = (Arc::clone(&state.own.stop), state.address);
     let host = Reader { env: state.host.env(), files: Arc::clone(&state.files) };

@@ -1,7 +1,7 @@
 //! The module loader: the modules are in memory, by their URL, and an import finds only these. The
 //! code can add modules with `importModule`: it gives their text.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use url::Url;
@@ -27,9 +27,9 @@ struct Loaded {
 }
 
 impl Modules {
-    pub fn new(given: impl Iterator<Item = (String, Module)>) -> Self {
+    pub fn new(given: &BTreeMap<String, Module>) -> Self {
         Self {
-            given: given.map(|(name, module)| (url_of(&name), module)).collect(),
+            given: given.iter().map(|(name, module)| (url_of(name), module.clone())).collect(),
             loaded: HashMap::new(),
             urls: HashMap::new(),
         }

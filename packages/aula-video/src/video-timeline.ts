@@ -8,24 +8,21 @@
 // (`video-check`) and writes its texts.
 
 import type { Capabilities } from "@beff/diy";
-import { noticeText, renderChapter, type ResolvedVideo } from "@beff/aula";
+import { noticeText, type ResolvedVideo } from "@beff/aula";
 import {
   type AssetsCapability,
   chapterNames,
   getEngineMemoized,
   type Host,
-  type MediaSource,
   type CheckedChapter,
   type CheckedVideo,
   type CheckTarget,
   type DrawnTimeline,
-  type Pace,
   type ScriptCue,
   type UnclearWord,
   type Diagnostic,
   planned,
   type RunStorageCapability,
-  takesFile,
 } from "aula-engine";
 import {
   checkedChapter,
@@ -36,8 +33,9 @@ import {
   NO_FINDINGS,
   type Working,
 } from "./check.ts";
+import { type ChapterDraw, type ChapterWork, inChapterOrder } from "./chapter-work.ts";
 
-import { type NarratorCapability, projectNarrator } from "aula-voice";
+import type { NarratorCapability } from "aula-voice";
 
 /** What the model of a video uses: aula's files, the values of the run and the narrators. */
 type TimelineCapabilities = Capabilities<AssetsCapability | NarratorCapability | RunStorageCapability>;
@@ -88,25 +86,11 @@ export interface VideoCheck {
   snapshot: SnapshotVideoData | null | undefined;
 }
 
-/** One chapter run on the predicted clock. */
-interface ClockRun {
-  /** The timeline of the run, or undefined when the run failed. */
-  timeline: DrawnTimeline | undefined | null;
-  pace: Pace | undefined | null;
-  /** True when it drew a formula. */
-  formula: boolean;
-  diagnostics: Diagnostic[];
-  /** The bytes of its scene, when the snapshot is captured. */
-  scene?: Uint8Array | null | undefined;
-  /** The bytes of the files that it shows, when the snapshot is captured. */
-  files?: Uint8Array[] | null | undefined;
-}
-
 /** The runs of the chapters on one clock, the unclear words of each cue (null when the clock
  * stopped), and the cue-no-spoken finding of each cue with no spoken words, by chapter: such a cue
  * stops the clock, and then there are no runs. */
 interface Clock {
-  runs: Map<number, ClockRun>;
+  runs: Map<number, ChapterDraw>;
   unclear: readonly (readonly (readonly UnclearWord[])[])[] | null | undefined;
   unspoken: ReadonlyMap<number, Diagnostic[]>;
 }
@@ -130,68 +114,38 @@ async function predictedClock(
   capabilities: Capabilities<AssetsCapability | NarratorCapability | RunStorageCapability>,
   project: ResolvedVideo,
   host: Host,
+  work: ChapterWork,
   cues: readonly ScriptCue[][],
   drawn: readonly number[],
   working: Working,
 ): Promise<Clocked | null | undefined> {
   if (drawn.length === 0) return null;
-  const narrator = await projectNarrator(capabilities, project, host);
-  return clockPredicted(capabilities, project.language, narrator, cues, drawn, working);
-}
-
-/** True for a file that a chapter shows: a picture or a clip, not a font. */
-const isShown = (path: string): boolean => takesFile("m.Image", path) || takesFile("embed", path);
-
-/** `host` with its `media` wrapped to keep the source of each picture and clip that it reads. */
-function recordingHost(host: Host, files: Map<string, MediaSource>): Host {
-  const media = host.media;
-  if (media == null) return host;
-  return {
-    ...host,
-    media: (path) => {
-      const source = media(path);
-      if (source != null && isShown(path)) files.set(path, source);
-      return source;
-    },
-  };
+  return clockPredicted(capabilities, project, host, work, cues, drawn, working);
 }
 
 /** The runs of chapters `drawn` on one clock, and the unclear words of each cue. */
-function clockRuns(
+async function clockRuns(
   project: ResolvedVideo,
-  host: Host,
+  work: ChapterWork,
   cues: readonly ScriptCue[][],
   drawn: readonly number[],
   clocked: Clocked | null | undefined,
   snapshot: boolean,
   working: Working,
-): Clock {
-  const runs = new Map<number, ClockRun>();
-  if (clocked == null) return { runs, unclear: cues.map((chapter) => chapter.map(() => [])), unspoken: new Map() };
+): Promise<Clock> {
+  if (clocked == null)
+    return { runs: new Map(), unclear: cues.map((chapter) => chapter.map(() => [])), unspoken: new Map() };
   const { narrations, unclear, unspoken } = clocked;
-  if (unspoken.size > 0) return { runs, unclear: null, unspoken };
-  for (const [at, index] of drawn.entries()) {
-    const media = new Map<string, MediaSource>();
-    const run = renderChapter(project, index, {
-      host: snapshot ? recordingHost(host, media) : host,
-      narration: narrationAt(narrations, index),
-    });
-    const value = run.ok ? run.value : undefined;
-    runs.set(index, {
-      timeline: value?.timeline,
-      pace: value?.pace,
-      formula: value?.formula ?? false,
-      diagnostics: run.diagnostics,
-      ...(snapshot
-        ? {
-            scene: value == null ? undefined : value.scene.bytes,
-            files: [...media.values()].map((source) => new Uint8Array(source.read())),
-          }
-        : {}),
-    });
-    working?.(`drew ${String(at + 1)}/${String(drawn.length)} chapters`);
-  }
-  return { runs, unclear, unspoken };
+  if (unspoken.size > 0) return { runs: new Map(), unclear: null, unspoken };
+  let done = 0;
+  const runs = drawn.map(async (index): Promise<[number, ChapterDraw]> => {
+    const narration = narrationAt(narrations, index);
+    const run = await work.draw(project.id, index, narration, snapshot ? "files" : "timeline");
+    done += 1;
+    working?.(`drew ${String(done)}/${String(drawn.length)} chapters`);
+    return [index, run];
+  });
+  return { runs: new Map(await inChapterOrder(runs)), unclear, unspoken };
 }
 
 /** The model of `project`, for the targets `given` (`<chapter>` or `<chapter>:<line>`; every
@@ -200,19 +154,31 @@ function clockRuns(
  * cue with no spoken words), it does not time them: the items have no seconds and the chapters no
  * pace. A `<chapter>:<line>` target has only the items of the paragraph of that line, and no pace.
  * The counts are those of the chapters of the targets. Throws Problems for a wrong target. The cues
- * go to the narrator during the order pass, which calls `pause` before each chapter. With
+ * are timed during the order pass. With
  * `openMovesAreErrors` (`aula export`), each open move is an error. */
 export async function videoTimeline(
   capabilities: TimelineCapabilities,
   project: ResolvedVideo,
   host: Host,
+  work: ChapterWork,
   given: readonly string[],
   parts: readonly Diagnostic[],
   warningsAreErrors: boolean,
   openMovesAreErrors: boolean,
 ): Promise<VideoTimeline> {
   return (
-    await checkTimelineOf(capabilities, project, host, given, parts, warningsAreErrors, openMovesAreErrors, false, null)
+    await checkTimelineOf(
+      capabilities,
+      project,
+      host,
+      work,
+      given,
+      parts,
+      warningsAreErrors,
+      openMovesAreErrors,
+      false,
+      null,
+    )
   ).model;
 }
 
@@ -221,6 +187,7 @@ async function checkTimelineOf(
   capabilities: TimelineCapabilities,
   project: ResolvedVideo,
   host: Host,
+  work: ChapterWork,
   given: readonly string[],
   parts: readonly Diagnostic[],
   warningsAreErrors: boolean,
@@ -242,12 +209,13 @@ async function checkTimelineOf(
     capabilities,
     project,
     host,
+    work,
     only,
-    (script) => predictedClock(capabilities, project, host, script, drawn, working),
+    (script) => predictedClock(capabilities, project, host, work, script, drawn, working),
     parts,
     working,
   );
-  const timed = clocked == null ? null : clockRuns(project, host, cues, drawn, clocked, snapshot, working);
+  const timed = clocked == null ? null : await clockRuns(project, work, cues, drawn, clocked, snapshot, working);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const indexes = [...new Set(targets.map((t) => t.chapter).filter((i) => i > 0))];
   const chapters: CheckedChapter[] = indexes.map((index) => {
@@ -296,7 +264,7 @@ async function checkTimelineOf(
     const run = timed?.runs.get(index);
     if (run?.scene == null || run.files == null) return { model, formula, snapshot: null };
     snapshotChapters.push({
-      scene: run.scene,
+      scene: run.scene.bytes,
       script: cues[index] ?? [],
       clips: run.timeline?.clips ?? [],
       files: run.files,
@@ -314,7 +282,7 @@ async function checkTimelineOf(
       notice: noticeText(project.theme.picture.notice),
       captions: project.theme.captions,
       music: project.music === false ? null : { track: project.music.track, seed: project.music.seed },
-      titleCard: titleRun.scene,
+      titleCard: titleRun.scene.bytes,
       titleScript: cues[0] ?? [],
       titleTimeline: titleRun.timeline,
       chapters: snapshotChapters,
@@ -330,11 +298,12 @@ export function checkModel(
   capabilities: TimelineCapabilities,
   project: ResolvedVideo,
   host: Host,
+  work: ChapterWork,
   given: readonly string[],
   parts: readonly Diagnostic[],
   openMovesAreErrors: boolean,
 ): Promise<VideoTimeline> {
-  return videoTimeline(capabilities, project, host, given, parts, project.warningsAreErrors, openMovesAreErrors);
+  return videoTimeline(capabilities, project, host, work, given, parts, project.warningsAreErrors, openMovesAreErrors);
 }
 
 /** The check of one video of a repository, for the targets `given` (every chapter when none): its model, whether it
@@ -344,6 +313,7 @@ export function checkVideo(
   capabilities: TimelineCapabilities,
   project: ResolvedVideo,
   host: Host,
+  work: ChapterWork,
   given: readonly string[],
   parts: readonly Diagnostic[],
   snapshot: boolean,
@@ -353,6 +323,7 @@ export function checkVideo(
     capabilities,
     project,
     host,
+    work,
     given,
     parts,
     project.warningsAreErrors,

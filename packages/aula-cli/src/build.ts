@@ -75,6 +75,7 @@ import type {
   DrawCapability,
   EnvCapability,
   HostedFilesCapability,
+  IsolatesCapability,
   RepositoryModulesCapability,
   TypeCheckCapability,
 } from "./capabilities.ts";
@@ -439,6 +440,7 @@ type BuildCapabilities = Capabilities<
   | EnvCapability
   | FsCapability
   | HostedFilesCapability
+  | IsolatesCapability
   | LogCapability
   | NarratorCapability
   | BundleCapability

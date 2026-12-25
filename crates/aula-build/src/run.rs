@@ -1,4 +1,4 @@
-//! One run: the isolate, the call of `run`, and the loop that runs its promises and timers.
+//! The code of an isolate: its start, the call of a function, and the loop that runs its promises and timers.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -7,11 +7,13 @@ use std::time::Instant;
 use v8::script_compiler::CompileOptions;
 
 use crate::guard::{Answers, Gate};
+use crate::isolates::Isolates;
 use crate::jobs::Jobs;
 use crate::limits::{Own, Watch};
 use crate::modules::{self, Modules};
 use crate::outside::Outside;
 use crate::platform::Arrival;
+use crate::wasm::Compiled;
 use crate::{Files, Host, Limits, Module, Program, RunError, host, platform, web};
 
 /// A `setTimeout` that waits: its function and the arguments of the call.
@@ -34,6 +36,9 @@ pub struct State {
     pub host: Box<dyn Host>,
     pub files: Arc<dyn Files>,
     pub jobs: Jobs,
+    /// The other isolates of the run. `None` in one of them, and in a guard: it starts no isolate.
+    pub isolates: Option<Isolates>,
+    pub compiled: Compiled,
     pub outside: Outside,
     pub modules: Modules,
     /// The waiting timers, by their time and their id.
@@ -67,30 +72,33 @@ macro_rules! thrown {
 }
 
 /// What a run of code in an isolate leaves.
-struct Ended<T> {
-    made: Result<T, RunError>,
+pub struct Ended<T> {
+    pub made: Result<T, RunError>,
     host: Box<dyn Host>,
     files: Arc<dyn Files>,
     gate: Gate,
 }
 
 /// What starts the code of an isolate.
-struct Start {
-    start: Instant,
-    host: Box<dyn Host>,
-    modules: Modules,
-    found: Option<String>,
-    answers: Option<Answers>,
+pub struct Start {
+    pub start: Instant,
+    pub host: Box<dyn Host>,
+    pub modules: Modules,
+    pub gate: Gate,
+    pub found: Option<String>,
+    pub answers: Option<Answers>,
+    pub isolates: Option<Isolates>,
+    pub compiled: Compiled,
 }
 
 /// Calls `code` in a new isolate, on this thread.
-fn in_isolate<T>(
+pub fn in_isolate<T>(
     own: &Own,
     start: Start,
-    code: impl FnOnce(&mut v8::PinScope<'_, '_>, &Watch, usize) -> Result<T, String>,
+    code: impl FnOnce(&mut v8::PinScope<'_, '_>) -> Result<T, String>,
 ) -> Ended<T> {
     platform::start();
-    let limits;
+    let _watch;
     let address;
     let (made, State { host, files, gate, .. }) = {
         let params = v8::CreateParams::default().allow_atomics_wait(false);
@@ -99,23 +107,25 @@ fn in_isolate<T>(
             Limits::Run { memory, .. } => params.heap_limits(0, memory),
         };
         let isolate = &mut v8::Isolate::new(params);
-        limits = Watch::start(isolate, own);
+        _watch = Watch::start(isolate, own);
         address = address_of(isolate);
         isolate.set_microtasks_policy(v8::MicrotasksPolicy::Explicit);
         isolate.set_host_import_module_dynamically_callback(modules::import_dynamically);
         isolate.set_host_initialize_import_meta_object_callback(modules::fill_import_meta);
         isolate.set_promise_reject_callback(keep_rejection);
         isolate.add_message_listener(keep_uncaught);
-        let Start { start, host, modules, found, answers } = start;
+        let Start { start, host, modules, gate, found, answers, isolates, compiled } = start;
         isolate.set_slot(State {
             start,
             address,
             own: own.clone(),
-            gate: Gate::default(),
+            gate,
             found,
             answers,
             files: host.files(),
-            jobs: Jobs::new(address, host.env().cores),
+            jobs: Jobs::new(host.env().cores),
+            isolates,
+            compiled,
             outside: Outside::new(address),
             host,
             modules,
@@ -129,12 +139,12 @@ fn in_isolate<T>(
             let context = v8::Context::new(scope, v8::ContextOptions::default());
             let scope = &mut v8::ContextScope::new(scope, context);
             web::install(scope);
-            code(scope, &limits, address)
+            code(scope)
         };
         (made, isolate.remove_slot::<State>().expect("the isolate of a run has its state"))
     };
     platform::forget(address);
-    let made = made.map_err(|error| limits.over().unwrap_or(RunError::Code(error)));
+    let made = made.map_err(|error| own.over().unwrap_or(RunError::Code(error)));
     Ended { made, host, files, gate }
 }
 
@@ -143,16 +153,25 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
     let mut own = Own::new(program.limits);
     let mut host = host;
     let mut found = None;
+    let compiled = Compiled::default();
     loop {
-        let modules = Modules::new(program.modules.clone().into_iter());
-        let first = Start { start, host, modules, found, answers: None };
-        let mut ended = in_isolate(&own, first, |scope, limits, address| {
+        let first = Start {
+            start,
+            modules: Modules::new(program.modules),
+            gate: Gate::default(),
+            found,
+            answers: None,
+            isolates: Some(Isolates::new(program, &*host, start, &own, &compiled)),
+            compiled: compiled.clone(),
+            host,
+        };
+        let mut ended = in_isolate(&own, first, |scope| {
             v8::tc_scope!(let tc, scope);
             let args: Vec<v8::Local<'_, v8::Value>> =
                 args.iter().map(|arg| string(tc, arg).into()).collect();
             let args = v8::Array::new_with_elements(tc, &args).into();
             let host = host::object(tc).into();
-            let code = call(tc, program.entry, "run", [args, host], limits, address)?;
+            let code = call(tc, program.entry, "run", [args, host])?;
             v8::Local::<v8::Int32>::try_from(code)
                 .map(|code| code.value())
                 .map_err(|_| format!("run of {} gave no exit code", program.entry))
@@ -160,7 +179,7 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
         match ended.gate.end(ended.made, &mut *ended.host, &*ended.files) {
             Ok(made) => return made,
             // The code ended at any place, so what it left is not used again.
-            Err(what) => (found, host, own) = (Some(what), ended.host, own.again()),
+            Err(what) => (found, host, own) = (Some(what), ended.host, own.apart()),
         }
     }
 }
@@ -174,13 +193,21 @@ pub fn guard(
     host: Box<dyn Host>,
     answers: Answers,
 ) -> Result<Option<String>, RunError> {
-    let modules = Modules::new([(name.to_owned(), module)].into_iter());
-    let start = Start { start: Instant::now(), host, modules, found: None, answers: Some(answers) };
-    in_isolate(own, start, |scope, limits, address| {
+    let start = Start {
+        start: Instant::now(),
+        host,
+        modules: Modules::new(&[(name.to_owned(), module)].into()),
+        gate: Gate::default(),
+        found: None,
+        answers: Some(answers),
+        isolates: None,
+        compiled: Compiled::default(),
+    };
+    in_isolate(own, start, |scope| {
         v8::tc_scope!(let tc, scope);
         let input = string(tc, input).into();
         let host = host::of_guard(tc).into();
-        let found = call(tc, name, "guard", [input, host], limits, address)?;
+        let found = call(tc, name, "guard", [input, host])?;
         Ok(found.is_string().then(|| found.to_rust_string_lossy(tc)))
     })
     .made
@@ -212,31 +239,39 @@ fn address_of(isolate: &v8::Isolate) -> usize {
 }
 
 /// Loads the module `entry` and calls its function `name`: its value.
-fn call<'s>(
+pub fn call<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     entry: &str,
     name: &str,
     args: [v8::Local<'s, v8::Value>; 2],
-    limits: &Watch,
-    isolate: usize,
 ) -> Result<v8::Local<'s, v8::Value>, String> {
     v8::tc_scope!(let tc, scope);
     let Some((module, loaded)) = modules::load(tc, &modules::url_of(entry), None, None) else {
         return Err(thrown!(tc));
     };
-    settle(tc, loaded, limits, isolate)?;
+    settle(tc, loaded)?;
     let namespace = module.get_module_namespace().cast::<v8::Object>();
     let key = string(tc, name).into();
     let function = namespace
         .get(tc, key)
         .and_then(|value| v8::Local::<v8::Function>::try_from(value).ok())
         .ok_or_else(|| format!("{entry} exports no function {name}"))?;
+    ended(tc, function, &args)
+}
+
+/// The value of the call of `function` with `args`: the one of its promise when it gives a promise.
+pub fn ended<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    function: v8::Local<'s, v8::Function>,
+    args: &[v8::Local<'s, v8::Value>],
+) -> Result<v8::Local<'s, v8::Value>, String> {
+    v8::tc_scope!(let tc, scope);
     let nothing = v8::undefined(tc).into();
-    let Some(result) = function.call(tc, nothing, &args) else {
+    let Some(result) = function.call(tc, nothing, args) else {
         return Err(thrown!(tc));
     };
     match v8::Local::<v8::Promise>::try_from(result) {
-        Ok(promise) => settle(tc, promise, limits, isolate),
+        Ok(promise) => settle(tc, promise),
         Err(_) => Ok(result),
     }
 }
@@ -245,12 +280,12 @@ fn call<'s>(
 fn settle<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     promise: v8::Local<'s, v8::Promise>,
-    limits: &Watch,
-    isolate: usize,
 ) -> Result<v8::Local<'s, v8::Value>, String> {
+    let State { address, own, .. } = State::of(scope);
+    let (address, own) = (*address, own.clone());
     loop {
         scope.perform_microtask_checkpoint();
-        if limits.ended() {
+        if own.ended() {
             return Err(String::new());
         }
         let result = match promise.state() {
@@ -269,16 +304,16 @@ fn settle<'s>(
             return Err(error);
         }
         // Asked before the look at the tasks: work that ends between the two is a task.
-        let State { jobs, outside, .. } = State::of(scope);
-        let working = jobs.any() || outside.any();
+        let State { jobs, isolates, outside, .. } = State::of(scope);
+        let working = jobs.any() || isolates.as_ref().is_some_and(Isolates::any) || outside.any();
         let working = working || scope.has_pending_background_tasks();
         let timer = State::of(scope).timers.keys().next().copied();
         let until = match timer {
-            Some((due, _)) => Some(limits.deadline().map_or(due, |end| due.min(end))),
-            None if working => limits.deadline(),
+            Some((due, _)) => Some(own.deadline().map_or(due, |end| due.min(end))),
+            None if working => own.deadline(),
             None => Some(Instant::now()),
         };
-        let arrived = platform::wait(isolate, until);
+        let arrived = platform::wait(address, until);
         if !arrived.is_empty() {
             for work in arrived {
                 match work {

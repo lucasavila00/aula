@@ -32,7 +32,13 @@ import {
   loadProject,
   type LocalVideo,
 } from "aula-project";
-import { type DeclaredRepository, declaredRepository, type SiteCapability, writtenBundle } from "aula-project/program";
+import {
+  type DeclaredRepository,
+  declaredRepository,
+  loadWritten,
+  type SiteCapability,
+  writtenBundle,
+} from "aula-project/program";
 import type { RepositoryBundle } from "aula-engine/site";
 import type { FsCapability } from "aula-voice/program";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
@@ -106,6 +112,29 @@ export interface BuiltRepository {
    * load. Throws the errors of its chapter modules. */
   project(id: string): Promise<Either<Diagnostic[], LocalVideo>>;
   host: Host;
+  /** What another isolate loads the same videos from. */
+  copy: RepositoryCopy;
+}
+
+/** The files of a bundle on the disk: their folder, and the path and the source map of each one. */
+interface WrittenFiles {
+  folder: string;
+  files: { at: string; map: string }[];
+}
+
+/** The videos of an open repository as data, for another isolate (`loadCopy`): the files of its bundle are on the
+ * disk. */
+export interface RepositoryCopy {
+  /** The working directory. */
+  repository: string;
+  /** The folder of the tree of the bundle. */
+  treeRoot: string;
+  /** The folder of `aula.json`. */
+  folder: string;
+  language: NarrationLanguage;
+  /** Whether each theme keeps its `rules`. */
+  rules: boolean;
+  bundle: WrittenFiles & { entry: string };
 }
 
 /** A bundle of one repository, written to its scratch folder: the files stay until the run ends, so the lazy thunks of its videos still import them. */
@@ -113,6 +142,7 @@ interface PreparedRepository {
   key: string;
   bundle: RepositoryBundle;
   load: LoadFile;
+  files: WrittenFiles;
   close(): Promise<void>;
 }
 
@@ -156,27 +186,61 @@ async function prepareRepository(
     closed = true;
     await scratch[Symbol.asyncDispose]();
   };
+  const files: WrittenFiles = { folder: path.join(scratchPath, "bundle"), files: [] };
   const written = await settled(
     writtenBundle(
       capabilities,
-      path.join(scratchPath, "bundle"),
+      files.folder,
       bundled.right.files,
       (code) => capabilities.site.linkBundle(code, Object.entries(capabilities.repositoryModules.provided)),
       capabilities.repositoryModules.load,
-      (at, map) => {
-        getSourceMapsMemoized(capabilities).add(pathToFileURL(at).href, map, SOURCE_PREFIX);
-        getSourceMapsMemoized(capabilities).add(at, map, SOURCE_PREFIX);
-      },
+      (at, map) => void files.files.push({ at, map }),
     ),
   );
   if (written._tag === "Left") {
     await close();
     throw written.left;
   }
+  addSourceMaps(capabilities, files);
   return {
     _tag: "Right",
-    right: { key, bundle: bundled.right, load: written.right, close },
+    right: { key, bundle: bundled.right, load: written.right, files, close },
   };
+}
+
+/** Maps the frames of an error in the files of a bundle back through their source maps. */
+function addSourceMaps(capabilities: Capabilities<RunStorageCapability>, { files }: WrittenFiles): void {
+  const maps = getSourceMapsMemoized(capabilities);
+  for (const { at, map } of files) {
+    maps.add(pathToFileURL(at).href, map, SOURCE_PREFIX);
+    maps.add(at, map, SOURCE_PREFIX);
+  }
+}
+
+/** The host of the repository `folder` (that of its `aula.json`), whose code runs from its bundle. */
+async function builtHost(
+  capabilities: Capabilities<FsCapability | RunStorageCapability>,
+  repository: string,
+  folder: string,
+  treeRoot: string,
+): Promise<Host> {
+  const frames = await bundleFrames(capabilities, getSourceMapsMemoized(capabilities).original);
+  return repositoryHost(capabilities, repository, folder, { frames, treeRoot, glue: [fileURLToPath(import.meta.url)] });
+}
+
+/** The videos of `copy`, in another isolate than the one that opened the repository, with their host and with the text
+ * data of their language. The first isolate reported each error of this load. */
+export async function loadCopy(
+  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
+  copy: RepositoryCopy,
+): Promise<{ videos: readonly LazyVideo[]; host: Host }> {
+  const host = await builtHost(capabilities, copy.repository, copy.folder, copy.treeRoot);
+  addSourceMaps(capabilities, copy.bundle);
+  const load = loadWritten(copy.bundle.folder, capabilities.repositoryModules.load);
+  const loaded = await loadBuiltVideos(capabilities, copy.bundle, host, load, copy.rules);
+  if (loaded._tag === "Left") throw new Problems(loaded.left);
+  await textEngine(capabilities, copy.language);
+  return { videos: loaded.right.videos, host };
 }
 
 /** Gives the end of the bundle to the check of the types of the run. */
@@ -257,12 +321,7 @@ export async function withRepository<T>(
     language: declared.language,
     warningsAreErrors: declared.warningsAreErrors,
   };
-  const frames = await bundleFrames(capabilities, getSourceMapsMemoized(capabilities).original);
-  const host = repositoryHost(capabilities, repository, declared.folder, {
-    frames,
-    treeRoot,
-    glue: [fileURLToPath(import.meta.url)],
-  });
+  const host = await builtHost(capabilities, repository, declared.folder, treeRoot);
   const shown = (left: readonly Diagnostic[]): Diagnostic[] =>
     left.map((d) =>
       d.location == null
@@ -333,6 +392,14 @@ export async function withRepository<T>(
     ids,
     project,
     host,
+    copy: {
+      repository,
+      treeRoot,
+      folder: declared.folder,
+      language: declared.language,
+      rules: options.rules,
+      bundle: { ...prepared.files, entry: bundle.entry },
+    },
   });
 }
 

@@ -462,3 +462,68 @@ test(
     `);
   },
 );
+
+/** `CHAPTER` with the id `name` and the move `move`. */
+const chapter = (name: string, move: string): string =>
+  CHAPTER.replace('id: "one"', `id: "${name}"`).replace('s.warn("test-warning", "a warning of a move");', move);
+
+/** A chapter that writes `name` in each of its runs, with a warning, after `moves` moves. */
+const writes = (name: string, moves: number): string =>
+  chapter(
+    name,
+    `console.log("${name}"); for (let i = 0; i < ${String(moves)}; i++) s.play(m.FadeIn(m.Square())); s.warn("test-warning", "${name}");`,
+  );
+
+// The chapters run at the same time, each in an isolate of the command. The first ones here take the longest.
+test(
+  "the output is in the order of the chapters, and an engine that stops ends only the check of its video",
+  { tags: ["program"], timeout: 120_000 },
+  async () => {
+    const three = ["a", "b", "c"].map((name) => `() => import("./${name}.ts")`).join(", ");
+    await using repository = await writtenRepository({
+      "aula.json": aulaJson({}),
+      "theme.ts": NO_THEME,
+      "index.ts": `import { AulaPlaylist } from "@beff/aula";
+import stops from "./stops/index.ts";
+import goes from "./goes/index.ts";
+export default AulaPlaylist({ id: "all", title: "All", videos: [stops, goes] });
+`,
+      "stops/index.ts": videoModule("stops", { head: "", fields: "", chapters: three }),
+      "stops/a.ts": writes("a", 200),
+      // Rust cannot make a list of 2 GB: the engine traps.
+      "stops/b.ts": chapter("b", "s.add(m.Dot().addUpdater(() => m.VMobject().insertNCurves(2 ** 25)));"),
+      "stops/c.ts": writes("c", 1),
+      "goes/index.ts": videoModule("goes", { head: "", fields: "", chapters: three }),
+      "goes/a.ts": writes("d", 100),
+      "goes/b.ts": writes("e", 10),
+      "goes/c.ts": writes("f", 1),
+    });
+    const { code, stdout, stderr } = await repository.run(["check"]);
+    expect(code).toBe(1);
+    expect(stdout.replaceAll(/panicked at \S+/g, "panicked at <rust>")).toMatchInlineSnapshot(`
+      "a
+      c
+      d
+      e
+      f
+      d
+      e
+      f
+      stops/b.ts
+        11:51 error[engine-stopped]: the engine stopped: panicked at <rust> capacity overflow
+              fix: an engine bug, not a chapter error: report it with the chapter line
+      stops: 1 error, 0 warnings, 0 open moves, 0 notes
+      goes/a.ts
+        11:87 warning[test-warning]: d
+      goes/b.ts
+        11:86 warning[test-warning]: e
+      goes/c.ts
+        11:85 warning[test-warning]: f
+      goes: 0 errors, 3 warnings, 0 open moves, 0 notes
+      repository: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+      next: fix the first error of each file, then run aula check --video stops
+      "
+    `);
+    expect(stderr).toMatchInlineSnapshot(`""`);
+  },
+);
