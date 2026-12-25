@@ -11,6 +11,8 @@ function sentenceOf(chapterNumber: number, number: number) {
   return found;
 }
 
+const LONG_EMAIL = "maximiliana.featherstonehaugh-cholmondeley@international-training.acme.test";
+
 type Place = readonly [chapterNumber: number, number: number];
 type Told = readonly [
   id: string,
@@ -167,4 +169,16 @@ const at = (told: Told): number => sentenceOf(...told[3]).starts[NARRATOR] ?? 0;
 export const manyComments: readonly VideoComment[] = [
   lostComment,
   ...[...AFTER_VERSION_3, ...MORE].toSorted((one, other) => at(one) - at(other)).map(inVideo),
+];
+/** A comment of a person with a long email, and one of two paragraphs from their agent. */
+export const longEmail: readonly VideoComment[] = [
+  inVideo(["9e4d20ab", LONG_EMAIL, "20T09:15", [1, 2], "Too fast."]),
+  inVideo([
+    "2f8c61d7",
+    LONG_EMAIL,
+    "20T09:20",
+    [1, 2],
+    "The word “cushion” is new here.\n\nSay first what it is for, and then show the number.",
+    "mcp",
+  ]),
 ];

@@ -105,10 +105,11 @@ fn is_readable(c: char) -> bool {
 }
 
 /// What a voice reads of `text`: each character that it does not read is a gap, and a part between two gaps with no
-/// letter goes out. `foo=bar` is "foo bar", and `__` is nothing.
+/// letter goes out. `foo=bar` is "foo bar", and `__` is nothing. An accent alone (`d´água`) is an apostrophe.
 pub(crate) fn readable(text: &str) -> String {
+    let text = text.replace(['´', '`'], "'");
     if text.chars().all(|c| is_readable(c) || c.is_whitespace()) {
-        return text.to_string();
+        return text;
     }
     text.split(|c| !is_readable(c))
         .flat_map(str::split_whitespace)
@@ -146,7 +147,7 @@ pub fn say_text(
     after: impl Fn(&str) -> String,
 ) -> String {
     // The inline form has square brackets: a square bracket of the text would take a part
-    // of the text into the inline form. So a changed text has round brackets.
+    // of the text into the inline form. So the text has round brackets.
     let words: Vec<String> =
         words
             .iter()
@@ -165,7 +166,7 @@ pub fn say_text(
         .filter(|w| !w.is_empty())
         .map(|w| if has_inline_form(&w) { w } else { after(&w) })
         .collect();
-    if said == words { text.to_string() } else { said.join(" ") }
+    if said == words && !text.contains('[') { text.to_string() } else { said.join(" ") }
 }
 
 /// A unit after a number: its symbol, its words for one and for more, the gender of its noun, and

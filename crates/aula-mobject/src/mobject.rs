@@ -188,6 +188,8 @@ pub struct Node {
     /// goes through [`Node::children_mut`] or [`Node::set_children`], which count it
     /// ([`structure`]).
     children: Vec<Mob>,
+    /// The count of [`structure`] at the last change of the children; 0 before the first one.
+    arranged: u64,
     /// What the node is.
     pub(crate) kind: Kind,
     /// The Manim class it stands for ("Rectangle", "VGroup", ...), for audit messages.
@@ -214,7 +216,10 @@ impl Node {
     /// The children, to change: the change counts as a change of the structure
     /// ([`structure`]).
     pub(crate) fn children_mut(&mut self) -> &mut Vec<Mob> {
-        STRUCTURE.with(|s| s.set(s.get() + 1));
+        self.arranged = STRUCTURE.with(|s| {
+            s.set(s.get() + 1);
+            s.get()
+        });
         &mut self.children
     }
 
@@ -439,6 +444,7 @@ impl Mob {
             path,
             style,
             children: Vec::new(),
+            arranged: 0,
             name: match kind {
                 Kind::Group => "VGroup",
                 Kind::Shape => "VMobject",
@@ -521,6 +527,20 @@ impl Mob {
     /// The children, in drawing order.
     pub fn children(&self) -> Vec<Mob> {
         self.node().children.clone()
+    }
+
+    /// The version of [`Mob::children`]: a number that a change of the children makes larger. A
+    /// reader that keeps the list reads it again only when the version is another one.
+    pub fn children_version(&self) -> u64 {
+        self.node().arranged
+    }
+
+    /// The version of [`Mob::family`]: a number that a change of the children of a member makes
+    /// larger. Each change has a number that no change before it had, so the largest one of the
+    /// members tells it, also when a member leaves.
+    pub fn family_version(&self) -> u64 {
+        let n = self.node();
+        n.children.iter().map(Mob::family_version).fold(n.arranged, u64::max)
     }
 
     /// Child `i`.
@@ -1073,6 +1093,7 @@ impl Mob {
             path: n.path.clone(),
             style: n.style,
             children: n.children.iter().map(Mob::copy).collect(),
+            arranged: 0,
             kind: n.kind.clone(),
             name: n.name,
             updaters: Vec::new(),
