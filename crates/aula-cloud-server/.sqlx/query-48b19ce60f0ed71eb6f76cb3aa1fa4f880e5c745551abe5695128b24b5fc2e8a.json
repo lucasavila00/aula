@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM sign_ins WHERE cookie = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "48b19ce60f0ed71eb6f76cb3aa1fa4f880e5c745551abe5695128b24b5fc2e8a"
+}

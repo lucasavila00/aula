@@ -2,7 +2,7 @@
 
 use aula_cloud_contract::{ActivityRow, Page, Platform, Visibility};
 use serde::{Deserialize, Serialize};
-use sqlx::{Result, PgConnection, PgExecutor};
+use sqlx::{PgConnection, PgExecutor, Result};
 
 use crate::answer::Failure;
 use crate::levels::Reader;
@@ -305,7 +305,7 @@ impl Server {
                ), rows AS (SELECT MAX(id) AS id, COUNT(*) AS times FROM runs GROUP BY run)
                SELECT at, email, platform, action, times AS "times!"
                FROM rows JOIN activity USING (id) JOIN people ON people.id = person
-               ORDER BY id DESC LIMIT $1 OFFSET $2"#,
+               ORDER BY activity.id DESC LIMIT $1 OFFSET $2"#,
             count,
             start,
         )

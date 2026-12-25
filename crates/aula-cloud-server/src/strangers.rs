@@ -80,7 +80,8 @@ impl Server {
         &self,
         project: &ProjectId,
     ) -> Result<HashMap<String, WatchPath>, Failure> {
-        let rows = sqlx::query!("SELECT video, key FROM video_keys WHERE project = $1", project.key());
+        let rows =
+            sqlx::query!("SELECT video, key FROM video_keys WHERE project = $1", project.key());
         let rows = rows.fetch_all(&self.database).await?.into_iter();
         Ok(rows.map(|row| (row.video, WatchPath { key: row.key })).collect())
     }

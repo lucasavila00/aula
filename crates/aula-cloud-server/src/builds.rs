@@ -8,10 +8,11 @@ use std::collections::BTreeMap;
 use std::pin::pin;
 use std::sync::Arc;
 
-use aula_cloud_contract::{Page, WarningCount};
+use aula_cloud_contract::{BuildState, Page, WarningCount};
 use aula_contract::Finding;
 use aula_git_server::{CommitId, Version};
-use sqlx::SqliteConnection;
+use chrono::TimeDelta;
+use sqlx::PgConnection;
 
 use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
@@ -257,15 +258,13 @@ async fn copy_to_main(
     let mut change = server.database.begin().await?;
     let inserted = sqlx::query!(
         r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, warnings, pushed_by, platform, created_at, ended_at)
-           SELECT ?1, ?2, 'main', ?3, 1, 'passed', ?4, ?5, ?6, ?7, now.at, now.at
-           FROM (SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now') AS at) AS now
-           WHERE TRUE ON CONFLICT DO NOTHING"#,
-        id,
-        project,
+           VALUES ($1, $2, 'main', $3, 1, 'passed', $4, $5, $6, $7, now(), now()) ON CONFLICT DO NOTHING"#,
+        id.key(),
+        project.key(),
         main,
         site,
         warnings,
-        by.person,
+        by.person.key(),
         platform,
     )
     .execute(&mut *change)
@@ -284,17 +283,22 @@ async fn copy_to_main(
     Ok(Ok(true))
 }
 
-/// The build `id` when it is ended.
+/// The build `id` when it is ended. When the server stops, a build that waits comes as it is: the next server makes it.
 pub async fn ended(server: &Server, id: &BuildId) -> Result<Build, Failure> {
+    let mut stopping = server.stopping.subscribe();
     loop {
+        let stops = *stopping.borrow_and_update();
         let mut change = pin!(server.ended.notified());
         change.as_mut().enable();
         let build = server.build(id).await?;
         let build = build.ok_or_else(|| format!("there is no build {}", id.key()))?;
-        if !build.is_active() {
+        if !build.is_active() || (stops && build.state == BuildState::Queued) {
             return Ok(build);
         }
-        change.await;
+        tokio::select! {
+            () = change => {}
+            _ = stopping.changed() => {}
+        }
     }
 }
 
@@ -310,30 +314,28 @@ async fn start(
 ) -> Result<bool, Failure> {
     let id = order.id();
     let (commit, platform) = (order.commit.as_str(), by.column());
-    // It reads before it writes: no other write can come between the two.
-    let mut change = server.database.begin_with("BEGIN IMMEDIATE").await?;
+    let mut change = server.database.begin().await?;
     let refused = over_limit(server, &mut change, by.person).await?;
     let state = if refused.is_some() { "refused" } else { "queued" };
     let error = refused.as_ref().map(ToString::to_string);
     let error = error.as_deref().and_then(|error| error.lines().next());
     let inserted = sqlx::query!(
         r#"INSERT INTO builds (id, project, branch, "commit", n, state, error, pushed_by, platform, created_at, queued_at, ended_at)
-           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, now.at,
-             CASE ?6 WHEN 'queued' THEN now.at END, CASE ?6 WHEN 'refused' THEN now.at END
-           FROM (SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now') AS at) AS now
-           WHERE ?5 = 1 + (SELECT COALESCE(MAX(n), 0) FROM builds
-               WHERE project = ?2 AND "commit" = ?4)
-             AND NOT EXISTS (SELECT 1 FROM builds WHERE project = ?2 AND "commit" = ?4
+           SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, now(),
+             CASE $6 WHEN 'queued' THEN now() END, CASE $6 WHEN 'refused' THEN now() END
+           WHERE $5 = 1 + (SELECT COALESCE(MAX(n), 0) FROM builds
+               WHERE project = $2 AND "commit" = $4)
+             AND NOT EXISTS (SELECT 1 FROM builds WHERE project = $2 AND "commit" = $4
                AND state IN ('queued', 'running'))
            ON CONFLICT DO NOTHING"#,
-        id,
-        order.project,
+        id.key(),
+        order.project.key(),
         order.branch,
         commit,
         order.n,
         state,
         error,
-        by.person,
+        by.person.key(),
         platform,
     )
     .execute(&mut *change)
@@ -343,8 +345,8 @@ async fn start(
     }
     if let Some(name) = name {
         sqlx::query!(
-            "INSERT INTO drafts (project, branch, name) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
-            order.project,
+            "INSERT INTO drafts (project, branch, name) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+            order.project.key(),
             order.branch,
             name,
         )
@@ -374,30 +376,37 @@ async fn start(
 }
 
 /// Why the person `person` can start no build now, if they started `buildsPerPersonPerHour` in this hour. A build that
-/// the queue made again for a lost one does not count.
+/// the queue made does not count: it is at the top from its start.
 async fn over_limit(
     server: &Server,
-    change: &mut SqliteConnection,
+    change: &mut PgConnection,
     person: &PersonId,
 ) -> Result<Option<Finding>, Failure> {
     let most = server.settings.limits.builds_per_person_per_hour.get();
+    // Two starts at the same time do not count the same builds.
+    let email =
+        sqlx::query_scalar!("SELECT email FROM people WHERE id = $1 FOR UPDATE", person.key(),)
+            .fetch_one(&mut *change)
+            .await?;
     let hour = sqlx::query!(
-        r#"SELECT COUNT(*) AS "started: i64", strftime('%H:%M', MIN(queued_at), '+1 hour') AS "after: String"
-           FROM builds WHERE pushed_by = ? AND stalled = 0
-             AND queued_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 hour')"#,
-        person,
+        r#"SELECT COUNT(*) AS "started!", MIN(queued_at) AS oldest
+           FROM builds WHERE pushed_by = $1 AND moved_at IS DISTINCT FROM created_at
+             AND queued_at >= now() - interval '1 hour'"#,
+        person.key(),
     )
     .fetch_one(change)
     .await?;
     if hour.started < i64::from(most) {
         return Ok(None);
     }
+    let after =
+        hour.oldest.map(|oldest| (oldest + TimeDelta::hours(1)).format("%H:%M").to_string());
     let builds = if most == 1 { "build" } else { "builds" };
     Ok(Some(Finding::text(format!(
         "Build limit reached: {most} {builds} in one hour (buildsPerPersonPerHour) for {}.\n\
          The build did not start. Retry it after {} UTC.",
-        server.email_of(person).await?,
-        hour.after.unwrap_or_default(),
+        email,
+        after.unwrap_or_default(),
     ))))
 }
 
@@ -415,8 +424,8 @@ pub async fn stop_without_files(server: &Server) -> Result<(), Failure> {
         }
         sqlx::query!(
             "UPDATE builds SET state = 'stopped', site = NULL, error = 'the files of this build are gone'
-             WHERE id = ? AND state = 'passed'",
-            build.id,
+             WHERE id = $1 AND state = 'passed'",
+            build.id.key(),
         )
         .execute(&server.database)
         .await?;

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO oauth_consents (id, expires_at) VALUES ($1, now() + make_interval(secs => 2 * $2::BIGINT))\n           ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f4a389ba1acfb9a3498fb488423e8e51913fa01f497ddd1801d8be306eec1f8e"
+}

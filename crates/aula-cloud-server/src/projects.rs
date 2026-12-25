@@ -308,9 +308,7 @@ impl Server {
 
     /// Each project, in the order of the main addresses. One can be archived, so only this file calls it.
     async fn projects(&self) -> Result<Vec<ProjectRow>> {
-        projects!("ORDER BY lower(main.address), main.address")
-            .fetch_all(&self.database)
-            .await
+        projects!("ORDER BY lower(main.address), main.address").fetch_all(&self.database).await
     }
 
     /// Whether the site `site` is of an archived project. `grants.rs` asks it for each file of a person.
@@ -405,11 +403,8 @@ impl Server {
         }
         let project = || id.key().to_owned();
         if was != name {
-            let action = Action::ProjectRenamed {
-                project: project(),
-                was,
-                became: name.to_owned(),
-            };
+            let action =
+                Action::ProjectRenamed { project: project(), was, became: name.to_owned() };
             record(&mut change, Actor::web(person), &action).await?;
         }
         if was_at != address.as_str() {

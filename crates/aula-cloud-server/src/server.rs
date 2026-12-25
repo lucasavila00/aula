@@ -14,8 +14,8 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware;
 use axum::response::Response;
 use reqwest::redirect::Policy;
-use sqlx::SqlitePool;
-use tokio::sync::{Mutex, Notify};
+use sqlx::PgPool;
+use tokio::sync::{Mutex, Notify, watch};
 
 use crate::answer::{Failure, text};
 use crate::files::Files;
@@ -29,7 +29,7 @@ use crate::{builds, database, web_app};
 /// What a route needs of the install.
 pub struct Server {
     pub settings: Settings,
-    pub database: SqlitePool,
+    pub database: PgPool,
     pub files: Files,
     /// The git repositories of the projects.
     pub repositories: Repositories,
@@ -50,6 +50,8 @@ pub struct Server {
     pub mirrors: [Mutex<()>; 64],
     /// The lock of the threads: a message and a publish take it, so a new thread cannot miss the publish.
     pub threads: Mutex<()>,
+    /// Whether the server stops: the queue starts no build.
+    pub stopping: watch::Sender<bool>,
     /// The lock of the folder `data`. Each task that uses the server keeps it.
     pub _data_lock: File,
 }
@@ -65,7 +67,7 @@ impl Server {
     pub async fn open(settings: Settings, web_app: web_app::WebApp) -> Result<Arc<Self>, Failure> {
         fs::create_dir_all(&settings.data)?;
         let data_lock = lock(&settings.data)?;
-        let database = database::open(&settings.database).await?;
+        let database = database::open(&settings.database, &settings.database_password).await?;
         let files = Files::open(&settings.builds)?;
         fs::create_dir_all(&settings.repositories)?;
         let repositories = Repositories::open(&settings.repositories, settings.app.root.clone())?;
@@ -96,6 +98,7 @@ impl Server {
             refreshes: std::array::from_fn(|_| Mutex::default()),
             mirrors: std::array::from_fn(|_| Mutex::new(())),
             threads: Mutex::new(()),
+            stopping: watch::Sender::default(),
             _data_lock: data_lock,
         };
         builds::stop_without_files(&server).await?;
@@ -135,15 +138,15 @@ pub fn router(server: &Arc<Server>) -> io::Result<Router> {
         .layer(middleware::map_response(checked_again)))
 }
 
-/// Says if the server can read its database: for a probe, with any `Host`.
+/// Says if the database answers: for a probe, with any `Host`.
 pub async fn health(app: WebApp, (): (), _: Request, (): ()) -> Response {
     match database::check(&app.server.database).await {
         Ok(()) => text(StatusCode::OK, "ok"),
         Err(failure) => {
-            eprintln!("aula-cloud error: the database cannot be read: {failure}");
+            eprintln!("aula-cloud error: the database gives no answer: {failure}");
             text(
                 StatusCode::SERVICE_UNAVAILABLE,
-                "aula-cloud cannot read its database: its log has the error",
+                "the database of aula-cloud gives no answer: its log has the error",
             )
         }
     }
@@ -159,6 +162,8 @@ async fn checked_again(mut answer: Response) -> Response {
 #[cfg(test)]
 mod tests {
     use std::process::Command;
+    use std::thread::sleep;
+    use std::time::Instant;
 
     use super::*;
 
@@ -173,7 +178,15 @@ mod tests {
         assert!(error.starts_with(&says), "{error}");
         // The end of a process closes its files, as this does.
         drop(first);
-        let second = lock(data.path());
+        // A process that another test starts has a copy of each open file until its `exec`, some moments later.
+        let start = Instant::now();
+        let second = loop {
+            let second = lock(data.path());
+            if second.is_ok() || start.elapsed() > Duration::from_secs(10) {
+                break second;
+            }
+            sleep(Duration::from_millis(5));
+        };
         let runs = child.try_wait().unwrap().is_none();
         child.kill().unwrap();
         child.wait().unwrap();

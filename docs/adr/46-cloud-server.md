@@ -1,23 +1,24 @@
-# ADR 46: The server of aula-cloud is one Rust process with two volumes
+# ADR 46: The server of aula-cloud is one Rust process with Postgres and two volumes
 
 [`crates/aula-cloud-server`](../../crates/aula-cloud-server) is aula-cloud: one program that a company runs on its own computer.
 
 ## Decision
 
-An install is one Docker image, one settings file, one secret and two volumes, one for each kind of backup.
+An install is one Docker image, one Postgres, one settings file, two secrets and two volumes.
 
 | Part | What it is |
 | --- | --- |
 | Process | One. It serves the app and the media origin on one port, and tells them apart by the `Host` header. |
-| Database | SQLite, in the volume `data`. Refer to [The migrations](#the-migrations). |
+| Database | Postgres 18, a server of its own. Refer to [The migrations](#the-migrations) and [Two changes at the same time](#two-changes-at-the-same-time). |
 | Files | A folder of the volume `builds`. A file is written under a temporary name, then moved to its key. |
 | Git | The program `/usr/bin/git` of the image, on repositories in the volume `data`. |
 | OAuth server of the MCP clients | Our own code ([ADR 28](28-cloud-own-oauth-for-mcp.md)). The core of `oxide-auth` has had no release since June 2024, and the newer crates have almost no users. |
 | Image | Alpine with `git`, `tini`, the static server and the built web app. The base image has a fixed digest; `git` and `tini` have a fixed minor version and take its security fixes. The server does not run as root. |
 
-| Volume | What it has | Backup |
+| Place | What it has | Backup |
 | --- | --- | --- |
-| `data` | What nobody can make again: the database and the git repositories | One snapshot of the volume |
+| Postgres | What nobody can make again: the rows | A dump, made at the same time as the backup of `data` |
+| `data` | What nobody can make again: the git repositories | One snapshot of the volume |
 | `builds` | What a build can make again: the stored files and the aula programs | None |
 
 ### The built videos have no backup
@@ -51,14 +52,26 @@ The server reads the result of a build and the record of its site each time a pe
 
 ## The migrations
 
-One SQL file, `crates/aula-cloud-server/migrations/0001_tables.sql`, has all the tables. The program has the file in it, and makes the tables of a new database when it starts.
+One SQL file, `crates/aula-cloud-server/migrations/0001_tables.sql`, has all the tables. The program has the file in it. When it starts, it makes the database when Postgres does not have it, and the tables of a new database.
 
 | When | How the tables change |
 | --- | --- |
 | Before aula v1 | Edit the file in place. Do not add a second file. Each install then needs a [reset](27-cloud-reset-before-v1.md). |
 | From aula v1 | The file never changes. Each change is a new numbered file, and it goes only forward. An install upgrades from each 1.x release to each later 1.x release, and keeps all its data. |
 
-The server does not start on a database that another text of the file made, also when only a comment is different. Its error says to write new names in the settings `databaseFileName` and `repositoriesFolderName`, and to empty `builds`. The folder `data` stays the same, so a backup of it that is already set up continues to work.
+The server does not start on a database that another text of the file made, also when only a comment is different. Its error says to write new names in the settings `database` and `repositoriesFolderName`, and to empty `builds`. The folder `data` stays the same, so a backup of it that is already set up continues to work.
+
+## Two changes at the same time
+
+Postgres runs the writes of two requests at the same time. The code is made for the usual case, where nothing else writes. When two changes meet, one of them fails:
+
+| Order | What protects the data | What the second change gets |
+| --- | --- | --- |
+| 1 | A unique index, and one transaction | The transaction keeps nothing. The answer is 409, "try again". One place in the server makes it from the error of Postgres. |
+| 2 | One statement with its condition in `WHERE` | It changes no row: another change was first. |
+| 3 | `SELECT … FOR UPDATE` of one row, only where the first two cannot do it: a count for a limit, a refresh token | It waits, then sees what the first one wrote. |
+
+The server never does a change again by itself.
 
 ## A build is in the server, and its programs are child processes
 
@@ -86,7 +99,7 @@ The data of [the build and play contract](../contracts/build-play.md) is not in 
 
 ## What the server keeps in memory
 
-Each request reads SQLite, the files and git again. The server keeps the discovery and the keys of the issuer.
+Each request reads Postgres, the files and git again. The server keeps the discovery and the keys of the issuer.
 
 | When | What the server does |
 | --- | --- |
@@ -97,7 +110,7 @@ Each request reads SQLite, the files and git again. The server keeps the discove
 
 At `/callback`, the server sends the code to the token endpoint of the issuer: only the issuer can say if a code is right. It asks only for a sign-in that it started, and that is not late.
 
-A page asks the issuer at most one time each hour: [ADR 28](28-cloud-own-oauth-for-mcp.md#a-sign-in-and-its-keys) has the rule. The sign-in is a row of SQLite, and its cookie is a random value. In memory, the server has only the last sign-in of each lock for which the issuer was down, for 5 seconds.
+A page asks the issuer at most one time each hour: [ADR 28](28-cloud-own-oauth-for-mcp.md#a-sign-in-and-its-keys) has the rule. The sign-in is a row of the database, and its cookie is a random value. In memory, the server has only the last sign-in of each lock for which the issuer was down, for 5 seconds.
 
 ## The CDN files
 
@@ -110,7 +123,7 @@ The server gives the [CDN files](../contracts/cdn.md) to anyone, and gets each o
 
 ## What follows
 
-- Two server processes cannot share the volumes. The server takes a lock on the file `aula-cloud.lock` in `data` before it opens the database, and the lock refuses a second server on the same computer. A deploy stops the app for some seconds, and the builds that it ended start again after 30 seconds at most.
-- A stop with `SIGTERM` lets the running requests end.
+- Two server processes cannot share the volumes. The server takes a lock on the file `aula-cloud.lock` in `data` before it opens the database, and the lock refuses a second server on the same computer. A deploy stops the app for some seconds.
+- A stop with `SIGTERM` lets the running requests end. It ends the running builds too, and the next server starts them again ([ADR 39](39-cloud-build-states.md#the-stop-of-a-build)). A narration makes the stop 20 seconds longer at most.
 - A build gets the CDN files from the app origin, as a player does. The server must thus reach its own public URL.
 - A proxy in front of the server must keep the `Host` header.

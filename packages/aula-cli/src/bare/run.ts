@@ -37,6 +37,7 @@ import type {
   FfmpegCapability,
   HostedFilesCapability,
   RepositoryModulesCapability,
+  StoppingCapability,
   TypeScript,
 } from "../capabilities.ts";
 import { getCloud } from "../cloud.ts";
@@ -76,6 +77,7 @@ type HostCapability =
   | RepositoryModulesCapability
   | RunStorageCapability
   | SiteCapability
+  | StoppingCapability
   | TexCapability;
 
 /** The text of a module that gives the exports `names` of the provided package `name`. The entry
@@ -140,6 +142,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     },
     ffmpeg: host.ffmpeg,
     site: host.site,
+    stopping: host.stopping,
     tex: importTex,
     esbuild: async () => {
       const wasmModule = await own.wasm(new URL("esbuild.wasm", import.meta.url));

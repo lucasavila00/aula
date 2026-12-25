@@ -7,12 +7,13 @@
 //! # Run it
 //!
 //! `aula-cloud-server <settings file>`, with the secret of the client at the issuer in
-//! `OIDC_CLIENT_SECRET`, and the email of the person who is always an admin in `FORCED_ADMIN_EMAIL`.
+//! `OIDC_CLIENT_SECRET`, the password of the database in `DATABASE_PASSWORD`, and the email of the person who is
+//! always an admin in `FORCED_ADMIN_EMAIL`. Its database is Postgres 18.
 //! It listens on the port 8787. It ships only as a Docker image:
 //!
 //! ```sh
 //! pnpm build:cloud-image
-//! docker run -p 8787:8787 -e OIDC_CLIENT_SECRET -e FORCED_ADMIN_EMAIL \
+//! docker run -p 8787:8787 -e OIDC_CLIENT_SECRET -e DATABASE_PASSWORD -e FORCED_ADMIN_EMAIL \
 //!   -v ./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro \
 //!   -v aula-cloud-data:/data -v aula-cloud-builds:/builds aula-cloud
 //! ```
@@ -28,12 +29,12 @@
 //! # The two volumes
 //!
 //! `data` has what nobody can make again: back it up. `builds` has what a build can make again: it
-//! needs no backup. `<databaseFileName>` and `<repositoriesFolderName>` are settings: with new names and an
-//! empty `builds`, the server starts with no data, and the old data stays in `data`.
+//! needs no backup. The database is in Postgres: back it up with `data`. `database` and
+//! `repositoriesFolderName` are settings: with new names and an empty `builds`, the server starts with no data, and the
+//! old data stays.
 //!
 //! | Volume | Path | What it is |
 //! | --- | --- | --- |
-//! | `data` | `<databaseFileName>` | The database. |
 //! | `data` | `<repositoriesFolderName>/<id>.git` | The git repository of each project. |
 //! | `data` | `aula-cloud.lock` | An empty file. The server that runs has its lock: a second one does not start. |
 //! | `builds` | `files/<key>` | The files that never change, and the log of each build. The keys are those of `docs/contracts/stored-data.md`. |
@@ -81,12 +82,16 @@
 //! tables, write the data again, with `sqlx-cli` 0.9:
 //!
 //! ```sh
-//! export DATABASE_URL=sqlite:/tmp/aula-cloud.sqlite
+//! docker compose up --detach --wait postgres
+//! export DATABASE_URL=postgres://aula:the-password-of-the-tests@127.0.0.1:5432/aula-cloud-queries
 //! cargo sqlx database reset -y
 //! cargo sqlx prepare
 //! ```
 //!
 //! # Tests
+//!
+//! The tests use the Postgres of `compose.yaml`: run `docker compose up --detach --wait postgres` first. Each test has
+//! a database of its own (`src/database/tests.rs`).
 //!
 //! `src/pages/tests.rs` sends the requests of the web app to a project with a version and a draft.
 //!
@@ -143,6 +148,7 @@ mod web_app;
 use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
@@ -176,18 +182,26 @@ async fn run() -> Result<(), Failure> {
     let web_app = WebApp::read(program.parent().ok_or("the program has no folder")?)?;
     let server = Server::open(settings, web_app).await?;
     server.follow_lost().await?;
-    queue::start(&server);
-    let app = router(&server)?;
-    let mut stop = signal(SignalKind::terminate())?;
-    let mut interrupt = signal(SignalKind::interrupt())?;
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;
     println!("aula-cloud is ready at {}", server.settings.app.url);
+    serve(&server, listener).await
+}
+
+/// Runs `server` until a signal stops it. Then the queue ends its builds, and at the same time the requests that run get
+/// their answers. The next signals change nothing.
+pub async fn serve(server: &Arc<Server>, listener: TcpListener) -> Result<(), Failure> {
+    let mut stop = signal(SignalKind::terminate())?;
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    let app = router(server)?;
+    let queue = queue::start(server);
+    let stopped = server.clone();
     axum::serve(listener, app)
-        // The requests that run get their answers.
         .with_graceful_shutdown(async move {
             tokio::select! { _ = stop.recv() => {}, _ = interrupt.recv() => {} }
+            stopped.stopping.send_replace(true);
         })
         .await?;
+    queue.await?;
     server.database.close().await;
     Ok(())
 }

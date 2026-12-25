@@ -4,8 +4,9 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 use std::process::{Child, Command};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use serde_json::json;
 use tokio::sync::watch;
 use tokio::time::sleep;
 use url::Url;
@@ -14,15 +15,31 @@ use super::{Lock, hold, start};
 use crate::builds::tests::support::{processes, until, video};
 use crate::builds::tests::{Install, settings, web_app};
 use crate::records::BuildId;
+use crate::serve;
 use crate::server::Server;
 
-/// The variable that gives `a_server_to_kill` its install.
+/// The variable that gives `a_server_to_stop` its install.
 const INSTALL: &str = "AULA_CLOUD_TEST_INSTALL";
 /// The code of a video whose build runs for some minutes.
 const SLOW: &str = "const end = Date.now() + 200000; while (Date.now() < end);";
 
-/// A second process on the volumes of an install: a server that only runs the queue.
+/// A second process on the volumes of an install: its server, at the same port.
 struct Other(Child);
+
+impl Other {
+    /// `SIGTERM`, two times, and the end of the process.
+    async fn terminate(&mut self) {
+        for _ in 0..2 {
+            let id = self.0.id().to_string();
+            assert!(Command::new("kill").arg("-TERM").arg(id).status().unwrap().success());
+            sleep(Duration::from_millis(100)).await;
+        }
+        while self.0.try_wait().unwrap().is_none() {
+            sleep(Duration::from_millis(20)).await;
+        }
+        assert!(self.0.wait().unwrap().success());
+    }
+}
 
 impl Drop for Other {
     fn drop(&mut self) {
@@ -31,25 +48,66 @@ impl Drop for Other {
 }
 
 impl Install {
-    /// The server of the test gives it the lock of `data`, and then only reads the rows.
-    fn other_server(&self) -> Other {
+    /// The server of the test gives it its port and the lock of `data`, and then only reads the rows.
+    async fn other_server(&mut self) -> Other {
+        self.close().await;
         self.server._data_lock.unlock().unwrap();
-        let install = (self.fakes.at(""), &self.fakes.install.app);
+        let port = self.server.settings.app.root.port().unwrap();
+        let install = (self.fakes.at(""), &self.fakes.install.app, port, self.databases.url("052"));
         let mut other = Command::new(env::current_exe().unwrap());
-        other.args(["--exact", "queue::tests::a_server_to_kill", "--ignored", "--nocapture"]);
+        other.args(["--exact", "queue::tests::a_server_to_stop", "--ignored", "--nocapture"]);
         other.env(INSTALL, serde_json::to_string(&install).unwrap());
         Other(other.spawn().unwrap())
     }
 
+    /// Ends a server with `SIGTERM`: how long it takes. The server of the test gets the lock of `data` and the port again.
+    async fn terminate(&mut self, mut other: Other) -> Duration {
+        let start = Instant::now();
+        other.terminate().await;
+        let time = start.elapsed();
+        until(async || processes(&self.work()).is_empty()).await;
+        self.server._data_lock.try_lock().unwrap();
+        self.listen().await;
+        time
+    }
+
+    /// How many sentences the store has.
+    fn stored(&self) -> usize {
+        let stored = self.server.settings.builds.join("files/aula-speech");
+        fs::read_dir(stored).map_or(0, Iterator::count)
+    }
+
+    /// The requests for speech from now on, after those that are taken.
+    fn asked(&self) -> usize {
+        let requests = self.fakes.shared.requests.lock().unwrap();
+        requests.iter().filter(|one| one.starts_with("POST /speech")).count()
+    }
+
+    /// A site of `count` sentences: those of the chapter, its heading and the title of the video.
+    fn sentences(&mut self, count: usize) {
+        let says = "    say`Vello draws a square.`,\n";
+        let one = |at: usize| format!("    say`Vello draws the square {at}.`,\n");
+        let chapter = &self.fakes.files["chapter.ts"];
+        assert!(chapter.contains(says));
+        let chapter = chapter.replace(says, &(1..=count - 2).map(one).collect::<String>());
+        self.fakes.files.insert("chapter.ts".to_owned(), chapter);
+    }
+
+    fn log(&self, id: &BuildId) -> String {
+        let log = format!("files/builds/{}.log", id.key());
+        fs::read_to_string(self.server.settings.builds.join(log)).unwrap()
+    }
+
     /// `SIGKILL` of a server: the system ends each process of its container. The server of the test gets the lock of
-    /// `data` again.
-    fn kill(&self, mut other: Other) {
+    /// `data` and the port again.
+    async fn kill(&mut self, mut other: Other) {
         other.0.kill().unwrap();
         assert!(!other.0.wait().unwrap().success());
         let left = processes(&self.work());
         assert!(!left.is_empty());
         assert!(Command::new("kill").arg("-9").args(left).status().unwrap().success());
         self.server._data_lock.try_lock().unwrap();
+        self.listen().await;
     }
 
     /// The folder of the work folders.
@@ -75,22 +133,24 @@ impl Install {
 
     /// Each build in the order of the rows: its commit, its number and its state.
     async fn states(&self) -> Vec<(String, i64, String)> {
-        let rows = r#"SELECT "commit", n, state FROM builds ORDER BY rowid"#;
+        let rows = r#"SELECT "commit", n, state FROM builds ORDER BY created_at"#;
         sqlx::query_as(rows).fetch_all(&self.server.database).await.unwrap()
     }
 }
 
-const EXPIRE: &str = "UPDATE builds SET lock_until = '2026' WHERE state = 'running'";
+const EXPIRE: &str = "UPDATE builds SET lock_until = '2026-01-01' WHERE state = 'running'";
 
 /// The process that `other_server` starts.
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "a_killed_server_loses_no_build starts it"]
-async fn a_server_to_kill() {
+#[ignore = "other_server starts it"]
+async fn a_server_to_stop() {
     let install = env::var(INSTALL).expect("the test that starts it gives the install");
-    let (folder, fakes): (PathBuf, Url) = serde_json::from_str(&install).unwrap();
-    // It does not listen: the port is only a part of its URL.
-    let server = Server::open(settings(&folder, &fakes, 4, "052", 1), web_app()).await.unwrap();
-    start(&server).await.unwrap();
+    let (folder, fakes, port, database): (PathBuf, Url, u16, Url) =
+        serde_json::from_str(&install).unwrap();
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await.unwrap();
+    let server =
+        Server::open(settings(&folder, &fakes, 4, "052", port, database), web_app()).await.unwrap();
+    serve(&server, listener).await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -108,9 +168,9 @@ async fn a_killed_server_loses_no_build() {
     let row = |commit: &str, n: i64, state: &str| (commit.to_owned(), n, state.to_owned());
     let waiting = [row(&second, 1, "queued"), row(&third, 1, "queued")];
 
-    let other = install.other_server();
+    let other = install.other_server().await;
     install.runs(&first, 1).await;
-    install.kill(other);
+    install.kill(other).await;
 
     // The next server waits for the lock of the first one.
     install.queue = start(&install.server);
@@ -121,7 +181,7 @@ async fn a_killed_server_loses_no_build() {
 
     // After the lock expired, the first build ends, and its next one is before the two others.
     install.sql(EXPIRE).await;
-    let other = install.other_server();
+    let other = install.other_server().await;
     install.runs(&first, 2).await;
     let (state, error) = install.ended(&install.build(&first, 1).await).await;
     assert_eq!(state, "Stopped");
@@ -131,7 +191,7 @@ async fn a_killed_server_loses_no_build() {
     assert_eq!(install.states().await, expected);
 
     // It is lost too: there is no third one, and the others run in their order.
-    install.kill(other);
+    install.kill(other).await;
     install.sql(EXPIRE).await;
     install.queue = start(&install.server);
     for commit in [&second, &third] {
@@ -160,6 +220,138 @@ async fn a_killed_server_loses_no_build() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_stopped_server_leaves_its_build_at_the_top_of_the_queue() {
+    let mut install = Install::new(3).await;
+    install.stop_queue().await;
+    let index = install.fakes.files.insert("index.ts".to_owned(), video(SLOW)).unwrap();
+    let first = install.push().await;
+    install.fakes.files.insert("index.ts".to_owned(), index);
+    let second = install.push().await;
+    for n in 1..=3 {
+        let other = install.other_server().await;
+        install.runs(&first, n).await;
+        let time = install.terminate(other).await;
+        assert!(time < Duration::from_secs(5), "{time:?}");
+        let (state, error) = install.ended(&install.build(&first, n).await).await;
+        assert_eq!(state, "Stopped");
+        let next = format!("Build {} of the commit starts by itself.", n + 1);
+        assert!(error.ends_with(&next), "{error}");
+        let waiting = install.server.queue().await.unwrap().into_iter();
+        let waiting: Vec<_> = waiting.map(|one| (one.commit, one.n, one.place)).collect();
+        assert_eq!(waiting, [(first.clone(), n + 1, Some(1)), (second.clone(), 1, Some(2))]);
+    }
+    install.queue = start(&install.server);
+    install.runs(&first, 4).await;
+    // The builds of the queue do not count for the limit of the person.
+    install.fakes.files.insert("more.txt".to_owned(), String::new());
+    let third = install.push().await;
+    assert_eq!(install.states().await.pop(), Some((third, 1, "queued".to_owned())));
+}
+
+/// The narration of `count` sentences by `voice`, which `during` waits for, in a server that gets `SIGTERM`: how many
+/// sentences the store has. The next build makes only the others.
+async fn stopped_narration(voice: &str, count: usize, during: impl AsyncFn(&Install)) -> usize {
+    let mut install = Install::new(4).await;
+    install.stop_queue().await;
+    install.narrator(voice);
+    install.sentences(count);
+    let commit = install.push().await;
+    let other = install.other_server().await;
+    during(&install).await;
+    let time = install.terminate(other).await;
+    assert!(time < Duration::from_secs(15), "{time:?}");
+    let (stored, asked) = (install.stored(), install.asked());
+    assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Stopped");
+    install.queue = start(&install.server);
+    let next = install.build(&commit, 2).await;
+    let (state, error) = install.ended(&next).await;
+    let log = install.log(&next);
+    assert_eq!(state, "Passed", "{error}\n{log}");
+    let new = count - stored;
+    assert!(
+        log.contains(&format!("{count} sentences: {new} to make, {stored} on the server")),
+        "{log}"
+    );
+    assert_eq!(install.stored(), count);
+    if asked > 0 {
+        assert_eq!((asked, install.asked()), (stored, count));
+    }
+    stored
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stopped_server_keeps_the_sentences_that_the_speech_server_makes() {
+    let stored = stopped_narration("phonon/zoey", 10, async |install| {
+        let unspoken = install.fakes.shared.unspoken.clone();
+        unspoken.send_replace(Some(("Vello", None)));
+        // The program asks for 8 sentences at the same time.
+        until(async || install.asked() == 8).await;
+        tokio::spawn(async move {
+            sleep(Duration::from_secs(1)).await;
+            unspoken.send_replace(None);
+        });
+    });
+    assert_eq!(stored.await, 8);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stopped_server_keeps_the_sentences_that_the_engine_makes() {
+    const COUNT: usize = 20;
+    let stored = stopped_narration("aula/george", COUNT, async |install| {
+        // The first file with the name of a hash.
+        until(async || {
+            let folders = fs::read_dir(install.work()).unwrap().flatten();
+            let files = folders.filter_map(|folder| fs::read_dir(folder.path()).ok()).flatten();
+            files.flatten().any(|file| file.file_name().len() == 64)
+        })
+        .await;
+    });
+    let stored = stored.await;
+    assert!((1..COUNT).contains(&stored), "{stored}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stopped_server_waits_20_seconds_for_a_speech_server() {
+    let mut install = Install::new(4).await;
+    install.stop_queue().await;
+    install.fakes.shared.unspoken.send_replace(Some(("Vello", None)));
+    let commit = install.push().await;
+    let other = install.other_server().await;
+    until(async || install.asked() == 1).await;
+    let time = install.terminate(other).await.as_secs();
+    assert!((20..25).contains(&time), "{time}");
+    let states = [(commit.clone(), 1, "stopped".to_owned()), (commit, 2, "queued".to_owned())];
+    assert_eq!(install.states().await, states);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stopped_server_answers_a_call_that_waits_for_a_build() {
+    let mut install = Install::new(4).await;
+    install.sign_in().await;
+    install.stop_queue().await;
+    let commit = install.push().await;
+    install.sql("UPDATE builds SET state = 'stopped'").await;
+    // The other server has one place.
+    install.fakes.files.insert("index.ts".to_owned(), video(SLOW));
+    let slow = install.push().await;
+    let other = install.other_server().await;
+    install.runs(&slow, 1).await;
+    let retry = install.tool("retry", json!({ "build": format!("finance@{commit}/1") }));
+    let next = install.build(&commit, 2).await;
+    let (mut other, start) = (other, Instant::now());
+    let stop = async {
+        until(async || install.server.build(&next).await.unwrap().is_some()).await;
+        other.terminate().await;
+    };
+    let ((status, answer), ()) = tokio::join!(retry, stop);
+    let time = start.elapsed();
+    assert_eq!(status, 200, "{answer}");
+    let says = format!("the build finance@{commit}/2 waits: the app stops");
+    assert!(answer["content"][0]["text"].as_str().unwrap().starts_with(&says), "{answer}");
+    assert!(time < Duration::from_secs(5), "{time:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn the_builds_start_in_the_order_of_their_places() {
     let mut install = Install::new(10).await;
     install.occupy().await;
@@ -182,7 +374,7 @@ async fn the_builds_start_in_the_order_of_their_places() {
     assert_eq!(waiting().await, expected([(one, 1), (two, 1), (three, 1)]));
 
     // The second one ran and lost its lock: its next build is at the top.
-    let lost = r#"UPDATE builds SET state = 'running', lock_token = 'lost', lock_until = '2026' WHERE "commit" = ?"#;
+    let lost = r#"UPDATE builds SET state = 'running', lock_token = 'lost', lock_until = '2026-01-01' WHERE "commit" = $1"#;
     sqlx::query(lost).bind(two).execute(&install.server.database).await.unwrap();
     install.server.queue.notify_one();
     install.ended(&install.build(two, 1).await).await;
@@ -207,7 +399,7 @@ async fn a_build_whose_lock_another_queue_took_ends_with_no_write() {
     install.fakes.files.insert("index.ts".to_owned(), video(SLOW));
     let commit = install.push().await;
     install.runs(&commit, 1).await;
-    install.sql("UPDATE builds SET lock_token = 'other', lock_until = '9999'").await;
+    install.sql("UPDATE builds SET lock_token = 'other', lock_until = 'infinity'").await;
     install.server.queue.notify_one();
     until(async || {
         processes(&install.work()).is_empty() && fs::read_dir(install.work()).unwrap().count() == 0
@@ -216,11 +408,11 @@ async fn a_build_whose_lock_another_queue_took_ends_with_no_write() {
     // The end of the queue waits for the task of the build.
     let id = install.build(&commit, 1).await;
     let row: (String, String, String, Option<String>) =
-        sqlx::query_as("SELECT state, lock_token, lock_until, ended_at FROM builds")
+        sqlx::query_as("SELECT state, lock_token, lock_until::TEXT, ended_at::TEXT FROM builds")
             .fetch_one(&install.server.database)
             .await
             .unwrap();
-    assert_eq!(row, ("running".to_owned(), "other".to_owned(), "9999".to_owned(), None));
+    assert_eq!(row, ("running".to_owned(), "other".to_owned(), "infinity".to_owned(), None));
     assert!(install.server.files.result(&id).unwrap().is_none());
 }
 
@@ -232,19 +424,22 @@ async fn a_lock_is_renewed_until_another_queue_takes_it() {
     let id: BuildId =
         sqlx::query_scalar("SELECT id FROM builds").fetch_one(database).await.unwrap();
     let row = async || -> (Option<String>, String) {
-        sqlx::query_as("SELECT step, lock_until FROM builds").fetch_one(database).await.unwrap()
+        sqlx::query_as("SELECT step, lock_until::TEXT FROM builds")
+            .fetch_one(database)
+            .await
+            .unwrap()
     };
     let lock = Lock { id, token: "other".to_owned() };
     let (step, shown) = watch::channel(None);
     let test = async {
         // Each renewal gives a later time.
-        until(async || row().await.1 != "9999").await;
+        until(async || row().await.1 != "infinity").await;
         let first = row().await.1;
         until(async || row().await.1 > first).await;
         step.send(Some("npm ci")).unwrap();
         until(async || row().await.0.as_deref() == Some("npm ci")).await;
-        install.sql("UPDATE builds SET lock_token = 'a third one', lock_until = '9999'").await;
+        install.sql("UPDATE builds SET lock_token = 'a third one', lock_until = 'infinity'").await;
     };
     tokio::join!(hold(&install.server, &lock, shown, Duration::from_millis(50)), test);
-    assert_eq!(row().await.1, "9999");
+    assert_eq!(row().await.1, "infinity");
 }

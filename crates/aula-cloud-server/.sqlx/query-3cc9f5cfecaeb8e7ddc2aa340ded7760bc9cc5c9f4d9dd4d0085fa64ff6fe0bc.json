@@ -1,0 +1,73 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT project AS \"project: ProjectId\", \"commit\", n, stalled,\n             EXISTS (SELECT 1 FROM projects WHERE projects.id = project AND archived_at IS NULL)\n               AS \"open!\"\n           FROM builds WHERE id = $1 AND lock_token = $2 AND state = 'running'\n             AND (NOT $3 OR lock_until <= now())\n           FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "project: ProjectId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "project"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "commit",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "commit"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "n",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "n"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "stalled",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "stalled"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "open!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "3cc9f5cfecaeb8e7ddc2aa340ded7760bc9cc5c9f4d9dd4d0085fa64ff6fe0bc"
+}

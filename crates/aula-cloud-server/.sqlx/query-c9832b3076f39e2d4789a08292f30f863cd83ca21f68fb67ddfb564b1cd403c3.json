@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM sign_ins\n           WHERE person IN (SELECT id FROM people WHERE subject = $1) AND id IN (SELECT id FROM oauth_grants WHERE client = $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c9832b3076f39e2d4789a08292f30f863cd83ca21f68fb67ddfb564b1cd403c3"
+}

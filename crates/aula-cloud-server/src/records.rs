@@ -256,9 +256,10 @@ impl Server {
 
     /// The names of the drafts of a project, by branch.
     pub async fn draft_names(&self, project: &ProjectId) -> Result<HashMap<String, String>> {
-        let rows = sqlx::query!("SELECT branch, name FROM drafts WHERE project = $1", project.key())
-            .fetch_all(&self.database)
-            .await?;
+        let rows =
+            sqlx::query!("SELECT branch, name FROM drafts WHERE project = $1", project.key())
+                .fetch_all(&self.database)
+                .await?;
         Ok(rows.into_iter().map(|row| (row.branch, row.name)).collect())
     }
 

@@ -647,7 +647,7 @@ impl Server {
         let mut change = self.database.begin().await?;
         // Two lists at the same time would mix.
         sqlx::query!("SELECT id FROM projects WHERE id = $1 FOR UPDATE", project.key())
-            .execute(&mut *change)
+            .fetch_one(&mut *change)
             .await?;
         sqlx::query!("DELETE FROM fixes WHERE project = $1 AND branch = $2", project.key(), branch)
             .execute(&mut *change)

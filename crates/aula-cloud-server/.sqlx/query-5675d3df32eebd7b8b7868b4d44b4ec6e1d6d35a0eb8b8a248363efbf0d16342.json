@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT builds.\"commit\", builds.branch, drafts.name AS \"name?\"\n               FROM builds LEFT JOIN drafts\n                 ON drafts.project = builds.project AND drafts.branch = builds.branch\n               WHERE builds.project = $1 AND builds.branch <> 'main'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "commit",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "commit"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "branch",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "branch"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "drafts",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "5675d3df32eebd7b8b7868b4d44b4ec6e1d6d35a0eb8b8a248363efbf0d16342"
+}

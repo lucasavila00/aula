@@ -17,7 +17,7 @@ use aula_diagnostic::plural;
 use aula_git_server::{CommitId, DraftState, Version, remote};
 use aula_site::catalog;
 use axum::http::request::Parts;
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
     ListResourcesResult, ListToolsResult, MetaObject, PaginatedRequestParams,
@@ -367,7 +367,7 @@ impl ServerHandler for Tools {
         };
         let answer = answer.map_err(|failure| {
             eprintln!("aula-cloud error: the tool {}: {failure}", call.name);
-            ErrorData::internal_error("aula-cloud failed: its log has the error", None)
+            ErrorData::internal_error(failure.says().1, None)
         })?;
         let text = |text: String| vec![ContentBlock::text(text)];
         Ok(match answer {
@@ -590,6 +590,11 @@ impl Tools {
         let build = builds::ended(server, &id).await?;
         let result = server.result(&build)?;
         let (address, id) = (&project.address, build.name(&project.address));
+        if build.is_active() {
+            return Ok(Ok(format!(
+                "the build {id} waits: the app stops, for example in a deploy. It starts by itself when the app is on again: call list, and do not retry it"
+            )));
+        }
         let of = format!("build {} of {address}@{}", build.n, build.commit);
         if let Some(BuildResult { end: End::Passed { videos, .. }, .. }) = &result {
             let mut lines = vec![format!("{of} passed ({id})")];

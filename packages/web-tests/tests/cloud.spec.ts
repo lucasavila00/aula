@@ -219,7 +219,7 @@ async function servedNames(root: string, video: string, init: RequestInit): Prom
 }
 
 /** Makes the last yes of Keycloak one hour older for each sign-in: the server asks it again. */
-const OLD_YES = "UPDATE sign_ins SET confirmed_at = confirmed_at - 3600";
+const OLD_YES = "UPDATE sign_ins SET confirmed_at = confirmed_at - interval '1 hour'";
 
 /** A token of `claims`, signed as the app signs one (crates/aula-cloud-server/src/grants.rs). */
 function signedToken(claims: object): string {
@@ -1751,7 +1751,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     //
     // The database refuses the build of the version after git took it. The person gets the error page, and not the
     // error. Its link opens the draft, which is published, and Retry gives the version its build.
-    await local.run("CREATE TRIGGER broken BEFORE INSERT ON builds BEGIN SELECT RAISE(ABORT, 'broken'); END");
+    await local.run(
+      `CREATE FUNCTION broken() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'broken'; END $$;
+       CREATE TRIGGER broken BEFORE INSERT ON builds FOR EACH ROW EXECUTE FUNCTION broken()`,
+    );
     const draftPage = `${APP}/projects/onboarding/drafts/first-week`;
     await page.goto(draftPage);
     await page.getByRole("button", { name: "Publish", exact: true }).click();
@@ -1765,7 +1768,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await failed.getByRole("link", { name: "Go back", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "your first week", exact: true })).toBeVisible();
     await expect(page.getByRole("main")).toContainText(/Published as\s*version 1/);
-    await local.run("DROP TRIGGER broken");
+    await local.run("DROP FUNCTION broken CASCADE");
     await page.goto(`${APP}/projects/onboarding/history/1`);
     const retry = page.getByRole("button", { name: "Retry", exact: true });
     await retry.click();
@@ -3977,7 +3980,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const tokens = HIGH_LIMITS.tokensPerPersonPerHour;
       await local.run(`INSERT INTO starts (kind, person, at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(tokens)})
-       SELECT 'token', '${alice}', ${String(Date.now())} FROM k`);
+       SELECT 'token', '${alice}', now() FROM k`);
       const refusedToken = await mcp(bearer, "tools/call", { name: "remote", arguments: { address: "finance" } });
       expect(refusedToken.status).toBe(429);
       const tokenRefused = await refusedToken.text();

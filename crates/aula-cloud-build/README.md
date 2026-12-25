@@ -33,7 +33,8 @@ let missing: Vec<_> = site.speech()?.into_iter().filter(|one| !stored(&one.hash)
 let speech = "http://127.0.0.1:9000".parse().expect("a URL");
 let mut say = |line: &str| println!("  {line}");
 let folder = Work::new(tempfile::tempdir()?)?;
-narrate(&install, &site, &missing, &speech, &folder, &mut say).await.result?;
+let stop = std::future::pending();
+narrate(&install, &site, &missing, &speech, &folder, stop, &mut say).await.result?;
 // The server keeps the files of `folder` in its store, also while `narrate` runs.
 let stored = |name: &str| File::open(Path::new("store").join(name));
 let mixed = mix(&install, &site, stored, &mut say).await.result?;
@@ -96,6 +97,8 @@ There is no limit of the disk.
 or a drop of the build by the caller), the runner kills the group, so no process of a build stays. Each file step runs
 in a thread of its own, and a drop does not wait for it: it ends by itself. The last one that uses the work folder
 removes it.
+
+One program can end its work first: `aula narrate` gets `SIGTERM` when the caller asks for it (`stop` of `narrate`).
 
 ### Work on this crate
 

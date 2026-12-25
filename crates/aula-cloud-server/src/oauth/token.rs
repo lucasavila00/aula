@@ -246,9 +246,10 @@ async fn of_refresh(
     let given = id_of(given);
     let refused = |reason: &str| OAuthError::new("invalid_grant", reason);
     let unknown = || refused("Invalid refresh token");
-    let id = sqlx::query_scalar!(r#"SELECT "grant" FROM oauth_refresh_tokens WHERE id = $1"#, given)
-        .fetch_optional(&server.database)
-        .await?;
+    let id =
+        sqlx::query_scalar!(r#"SELECT "grant" FROM oauth_refresh_tokens WHERE id = $1"#, given)
+            .fetch_optional(&server.database)
+            .await?;
     let id = id.ok_or_else(unknown)?;
     renewed(server, id).await?;
 

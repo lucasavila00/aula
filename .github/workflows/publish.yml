@@ -73,7 +73,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           rust: "true"
-      # musl-gcc: the server has C code (SQLite and aws-lc-rs).
+      # musl-gcc: the server has C code (aws-lc-rs).
       - uses: ./.github/actions/v8
       - run: pnpm build:cloud-image
       - run: docker save --output "$RUNNER_TEMP/aula-cloud.tar" aula-cloud

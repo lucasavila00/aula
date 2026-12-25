@@ -55,18 +55,12 @@ impl Server {
         }
         let mut change = self.database.begin().await?;
         // An id is a UUID: only one of the two tables has it.
-        sqlx::query!(
-            "UPDATE comments SET archived_at = now() WHERE id = $1",
-            id,
-        )
-        .execute(&mut *change)
-        .await?;
-        sqlx::query!(
-            "UPDATE draft_threads SET archived_at = now() WHERE id = $1",
-            id,
-        )
-        .execute(&mut *change)
-        .await?;
+        sqlx::query!("UPDATE comments SET archived_at = now() WHERE id = $1", id,)
+            .execute(&mut *change)
+            .await?;
+        sqlx::query!("UPDATE draft_threads SET archived_at = now() WHERE id = $1", id,)
+            .execute(&mut *change)
+            .await?;
         record(&mut change, Actor::agent(person), &action).await?;
         change.commit().await?;
         Ok(Ok(what))

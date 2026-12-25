@@ -1,11 +1,11 @@
 {
-  "db_name": "SQLite",
+  "db_name": "PostgreSQL",
   "query": "SELECT lock_token AS \"token!\" FROM builds WHERE state = 'running' AND lock_token IS NOT NULL",
   "describe": {
     "columns": [
       {
-        "name": "token!",
         "ordinal": 0,
+        "name": "token!",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -16,7 +16,7 @@
       }
     ],
     "parameters": {
-      "Right": 0
+      "Left": []
     },
     "nullable": [
       true

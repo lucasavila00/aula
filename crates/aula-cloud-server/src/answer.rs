@@ -51,11 +51,17 @@ impl Failure {
     /// Writes the error to the log, and gives the status and what the person reads.
     pub fn told(&self) -> (StatusCode, String) {
         eprintln!("aula-cloud error: {self}");
+        self.says()
+    }
+
+    /// The status and what the person or the agent reads.
+    pub fn says(&self) -> (StatusCode, String) {
         match self.0.downcast_ref::<Down>() {
             Some(down) => (StatusCode::SERVICE_UNAVAILABLE, down.again.clone()),
             None if self.is_overtaken() => (
                 StatusCode::CONFLICT,
-                "another change came at the same time, and nothing of this one is kept: try again".to_owned(),
+                "another change came at the same time, and nothing of this one is kept: try again"
+                    .to_owned(),
             ),
             None => (
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -63,9 +69,7 @@ impl Failure {
             ),
         }
     }
-}
 
-impl Failure {
     /// Whether Postgres refused the transaction because of another one: a row that is there already, or two
     /// transactions that wait for each other.
     fn is_overtaken(&self) -> bool {

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE oauth_grants SET code_used = TRUE WHERE id = $1 AND NOT code_used",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e62498d4d3e3254f01e0a49b931d4cb1408c2a83b907f368559a74396f9a4c46"
+}

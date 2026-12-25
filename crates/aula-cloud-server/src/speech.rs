@@ -64,19 +64,20 @@ async fn speak(
 }
 
 /// Makes the speech `missing` of `site` in the empty folder `folder`. `aula narrate` asks for each
-/// sentence at a port of this machine, which is open only while it runs.
+/// sentence at a port of this machine, which is open only while it runs. When `stop` ends, it asks for no other one.
 pub async fn narrate(
     server: &Arc<Server>,
     site: &Site,
     missing: &[MissingSpeech],
     folder: &Work,
+    stop: impl Future<Output = ()>,
     say: Say<'_>,
 ) -> Result<(), Failure> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
     let url = format!("http://{}", listener.local_addr()?).parse().map_err(Failure::stopped)?;
     let router = Router::new().route("/speech", post(sentence)).with_state(server.clone());
     tokio::select! {
-        report = aula_cloud_build::narrate(&server.install, site, missing, &url, folder, say) => report.result,
+        report = aula_cloud_build::narrate(&server.install, site, missing, &url, folder, stop, say) => report.result,
         ended = axum::serve(listener, router).into_future() => {
             Err(Failure::stopped(format!("the speech service ended: {ended:?}")))
         }

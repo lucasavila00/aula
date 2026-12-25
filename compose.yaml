@@ -8,11 +8,11 @@
 # To use the server of this checkout: pnpm build:cloud-image, then AULA_CLOUD_IMAGE=aula-cloud docker compose up
 # To remove the containers and all the data: docker compose down --volumes
 #
-# It is only for tests on one computer. The secret and the password are public: they are those of the browser
+# It is only for tests on one computer. The secret and the passwords are public: they are those of the browser
 # tests. docs/cloud/install.md is the page for a real install.
 #
 # The browser tests (packages/web-tests/cloud-setup.ts) use the images of `keycloak` and `phonon-native-en`
-# of this file.
+# of this file, and its service `postgres`.
 name: aula-cloud-local
 
 services:
@@ -31,14 +31,33 @@ services:
       interval: 2s
       retries: 300
 
+  # The database. The Rust tests and the browser tests use it too: `docker compose up --detach --wait postgres`.
+  postgres:
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    # Each Rust test has a server of its own, with its connections.
+    command: ["-c", "max_connections=500"]
+    ports: ["127.0.0.1:5432:5432"]
+    environment: { POSTGRES_USER: aula, POSTGRES_PASSWORD: the-password-of-the-tests }
+    volumes: ["database:/var/lib/postgresql"]
+    healthcheck:
+      # Not the socket: the server that makes the first files listens only there.
+      test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=aula"]
+      interval: 1s
+      retries: 60
+
   # `pnpm version-packages` writes the version of the image.
   aula-cloud:
     image: ${AULA_CLOUD_IMAGE:-ghcr.io/lucasavila00/aula-cloud:0.53.1}
     network_mode: service:keycloak
-    depends_on: { keycloak: { condition: service_healthy } }
-    environment: { OIDC_CLIENT_SECRET: the client secret of the tests, FORCED_ADMIN_EMAIL: alice@example.com }
+    depends_on: { keycloak: { condition: service_healthy }, postgres: { condition: service_healthy } }
+    environment:
+      OIDC_CLIENT_SECRET: the client secret of the tests
+      DATABASE_PASSWORD: the-password-of-the-tests
+      FORCED_ADMIN_EMAIL: alice@example.com
     configs: [{ source: settings, target: /etc/aula-cloud/aula-cloud.jsonc }]
     volumes: ["data:/data", "builds:/builds"]
+    # A narration ends its sentences in 20 seconds. The default is 10 seconds.
+    stop_grace_period: 30s
 
   phonon-native-en:
     image: ghcr.io/lucasavila00/phonon-native-en@sha256:8cb58e4611eaa694e49bc5c177a36e945982617a37d8e33c703c6e3c65ef3091
@@ -63,13 +82,14 @@ configs:
           "tokensPerPersonPerHour": 30,
           "toolCallsPerPersonPerHour": 600,
         },
+        "database": "postgres://aula@postgres/aula-cloud",
         "data": "/data",
-        "databaseFileName": "aula-cloud.sqlite",
         "repositoriesFolderName": "repositories",
         "builds": "/builds",
       }
 
 volumes:
+  database:
   data:
   builds:
   voices:

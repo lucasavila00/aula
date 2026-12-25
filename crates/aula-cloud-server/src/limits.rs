@@ -80,7 +80,7 @@ async fn over(
     let mut change = server.database.begin().await?;
     // Two calls at the same time do not count the same rows.
     sqlx::query!("SELECT id FROM people WHERE id = $1 FOR UPDATE", person.key())
-        .execute(&mut *change)
+        .fetch_one(&mut *change)
         .await?;
     sqlx::query!(
         "DELETE FROM starts WHERE person = $1 AND at <= now() - interval '1 hour'",

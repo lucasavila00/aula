@@ -18,7 +18,7 @@ async fn read(answer: Response<Body>) -> (StatusCode, Value) {
     let status = answer.status();
     let body = to_bytes(answer.into_body(), usize::MAX).await.unwrap();
     let text = String::from_utf8(body.into()).unwrap();
-    assert!(!text.contains("broken") && !text.contains("no such table"), "{text}");
+    assert!(!text.contains("broken") && !text.contains("does not exist"), "{text}");
     (status, serde_json::from_str(&text).unwrap_or_else(|_| json!(text.trim_end())))
 }
 
@@ -49,8 +49,9 @@ async fn an_unexpected_error_gives_the_error_page() {
     // An action. A reload of its error page loads the page that sent it.
     install
         .sql(
-            "CREATE TRIGGER broken BEFORE INSERT ON projects
-             BEGIN SELECT RAISE(ABORT, 'broken'); END",
+            "CREATE FUNCTION broken() RETURNS TRIGGER LANGUAGE plpgsql
+               AS $$ BEGIN RAISE EXCEPTION 'broken'; END $$;
+             CREATE TRIGGER broken BEFORE INSERT ON projects FOR EACH ROW EXECUTE FUNCTION broken()",
         )
         .await;
     let mut request = Request::post("/actions/project/create")
@@ -84,4 +85,24 @@ fn the_log_has_each_unexpected_error_one_time() {
     for (error, cause) in errors.iter().zip(causes) {
         assert!(error.contains("database") && error.contains(cause), "{error}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_that_another_one_overtakes_says_to_try_again() {
+    let install = Install::new().await;
+    // What Postgres says when another transaction wrote the same row first.
+    install
+        .sql(
+            "CREATE FUNCTION overtaken() RETURNS TRIGGER LANGUAGE plpgsql
+               AS $$ BEGIN RAISE EXCEPTION 'overtaken' USING ERRCODE = 'unique_violation'; END $$;
+             CREATE TRIGGER overtaken BEFORE INSERT ON activity FOR EACH ROW EXECUTE FUNCTION overtaken()",
+        )
+        .await;
+    let money = json!({ "name": "Money", "address": "money" });
+    let (status, page) = install.act("project/create", money.clone()).await;
+    let says = "another change came at the same time, and nothing of this one is kept: try again";
+    assert_eq!((status, &page["props"]["message"]), (StatusCode::CONFLICT, &json!(says)));
+    // Nothing of it is there: the person tries again.
+    install.sql("DROP FUNCTION overtaken CASCADE").await;
+    assert_eq!(install.act("project/create", money).await.0, StatusCode::SEE_OTHER);
 }
