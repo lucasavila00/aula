@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\", step, site, error, warnings, created_at, queued_at,\n                 ended_at FROM builds WHERE id = ?",
+  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\", step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!: String\",\n                 platform, created_at, queued_at, started_at, ended_at FROM builds WHERE project = ? AND \"commit\" = ? ORDER BY created_at DESC, id DESC",
   "describe": {
     "columns": [
       {
@@ -114,8 +114,30 @@
         }
       },
       {
-        "name": "created_at",
+        "name": "person!: String",
         "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "name": "platform",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "platform"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 12,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -126,7 +148,7 @@
       },
       {
         "name": "queued_at",
-        "ordinal": 11,
+        "ordinal": 13,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -136,8 +158,19 @@
         }
       },
       {
+        "name": "started_at",
+        "ordinal": 14,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "started_at"
+          }
+        }
+      },
+      {
         "name": "ended_at",
-        "ordinal": 12,
+        "ordinal": 15,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -148,7 +181,7 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 2
     },
     "nullable": [
       false,
@@ -161,10 +194,13 @@
       true,
       true,
       false,
+      true,
       false,
+      false,
+      true,
       true,
       true
     ]
   },
-  "hash": "c0ed4d51be94bc236838012deea2597cb13e2e13229ceb281d6b6ffdbd45ace7"
+  "hash": "935ea89d80c4eae4980519eec4bf3a8503cd00582a869027923f08421592bf63"
 }
