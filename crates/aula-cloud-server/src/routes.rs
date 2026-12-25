@@ -269,6 +269,6 @@ async fn main_address(
 ) -> Result<Option<(&'static str, String)>, Failure> {
     let Some(address) = params.get("address") else { return Ok(None) };
     let project = view.server.readable(address, view.person.in_web_app()).await?;
-    let main = project.ok().map(|project| project.address.to_string());
+    let main = project.map(|project| project.address.to_string());
     Ok(main.filter(|main| main != address).map(|main| ("address", main)))
 }

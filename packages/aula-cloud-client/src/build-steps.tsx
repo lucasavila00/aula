@@ -46,9 +46,10 @@ const MARK: Readonly<Record<StepState, React.ReactNode>> = {
   skipped: <MinusCircleIcon size={16} className="flex-none text-kumo-subtle" />,
 };
 
-/** The look of a line: an error, the command of the step, or an output. */
-const toneOf = ({ error, text }: NumberedLine): string => {
-  if (error) return "bg-kumo-danger-tint text-kumo-danger";
+/** The look of a line: a problem, the command of the step, or an output. */
+const toneOf = ({ level, text }: NumberedLine): string => {
+  if (level === "error") return "bg-kumo-danger-tint text-kumo-danger";
+  if (level === "warning") return "bg-kumo-warning-tint";
   return text?.startsWith("$ ") === true ? "font-semibold text-kumo-strong" : "";
 };
 
@@ -135,7 +136,8 @@ export function BuildSteps({
   const [log] = useState(() => logStore(capabilities, build.log));
   const [end] = useState(endFollower);
   const lost = useSyncExternalStore(end.subscribe, end.lost);
-  const steps = stepsOf(useSyncExternalStore(log.subscribe, log.shown));
+  const shown = useSyncExternalStore(log.subscribe, log.shown);
+  const steps = stepsOf(shown);
   const last = steps.findLastIndex(({ ms }) => ms != null);
   const stateAt = (at: number): StepState => {
     if (at < last) return "passed";
@@ -144,7 +146,8 @@ export function BuildSteps({
   };
   return (
     <>
-      {active && <ReloadWhileBuilding onReloaded={log.more} />}
+      {/* After the end of the build too, when the page does not have its last lines. */}
+      {(active || shown.behind) && <ReloadWhileBuilding onReloaded={log.more} />}
       {steps.length > 0 && (
         <section aria-label="Steps">
           {/* `overflow-clip`: with `overflow-hidden`, a row does not stay at the top of the window. */}

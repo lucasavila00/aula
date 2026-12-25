@@ -266,7 +266,7 @@ impl Server {
         fs::create_dir(&work).unwrap();
         let mut git = Command::new("git");
         git.arg("--git-dir").arg(repository);
-        build(&self.install, Commit { git, id }, &work, happens).await
+        build(&self.install, Commit { git, id, subject: "a commit" }, &work, happens).await
     }
 
     /// The errors of the build of `files`.
