@@ -1032,7 +1032,7 @@ export const branchChanges: BranchProps = { ...branchTypicalWriter, changes: scr
 export const branchNewLink: BranchProps = {
   ...branchChanges,
   ...page(inDrafts("demo-videos"), { codeMode: false }),
-  newLinks: ["First Video"],
+  newLinks: ["Compound interest"],
 };
 export const branchClosed: BranchProps = {
   ...branchChanges,
