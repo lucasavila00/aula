@@ -8,13 +8,17 @@ const RELOAD_WHILE_BUILDING_MS = 2000;
  * server or in the network changes nothing on the page: the next one comes in 2 seconds. */
 export function ReloadWhileBuilding({
   onReloaded,
+  only,
 }: {
   /** The page has its new data. It runs one more time after the end of the build. */
   readonly onReloaded?: (() => void) | null | undefined;
+  /** The props that it loads again. Null: all. It never changes: give the part a new `key`. */
+  readonly only?: string[] | null | undefined;
 }) {
   usePoll(
     RELOAD_WHILE_BUILDING_MS,
     {
+      ...(only == null ? {} : { only }),
       onHttpException: ({ status }) => status < 500,
       onNetworkError: () => false,
       onSuccess: () => onReloaded?.(),

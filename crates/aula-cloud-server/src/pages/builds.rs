@@ -3,8 +3,9 @@
 use std::collections::HashMap;
 
 use aula_cloud_contract::{
-    BUILD_LOG, BuildDetail, BuildPath, BuildProps, BuildsProps, ListedBuild, PROJECT_BUILDS, Page,
-    ProjectBuildsProps, ProjectPath, RAW_BUILD_LOG, TopBarLevel,
+    BUILD_LOG, BuildDetail, BuildPath, BuildProps, BuildQueue, BuildState, BuildsProps,
+    ListedBuild, PROJECT_BUILDS, Page, ProjectBuildsProps, ProjectPath, QueuedBuild, RAW_BUILD_LOG,
+    TopBarLevel,
 };
 use aula_git_server::{CommitId, Version};
 use aula_inertia::{Reply, Request, failure};
@@ -13,7 +14,8 @@ use axum::http::StatusCode;
 use super::WebApp;
 use super::drafts::{level_of, whole};
 use super::view::{
-    Project, View, head, info, links_of, missing, path_of, reading, relative_time, subject_and_body,
+    Project, View, head, info, links_of, milliseconds_of, missing, path_of, reading, relative_time,
+    subject_and_body,
 };
 use crate::answer::Failure;
 use crate::builds::{errors, warnings as warnings_page};
@@ -33,26 +35,47 @@ pub async fn builds(
 /// The page at `cursor` of the builds of all the projects.
 pub async fn builds_page(view: &View, cursor: Option<&str>) -> Result<BuildsProps, Reply> {
     let server = &view.server;
+    let queue = server.queue().await?;
     let page = server.builds(None, cursor).await?;
     let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     let mut projects = HashMap::new();
-    for project in server.unarchived_projects().await? {
-        if !page.items.iter().any(|build| build.project == project.id) {
+    for project in server.readable_projects(view.person.in_web_app()).await? {
+        if !queue.iter().chain(&page.items).any(|build| build.project == project.id) {
             continue;
         }
-        if let Some(project) = project.open(server)? {
+        if let Some(project) = server.open_project(project)? {
             let versions = project.versions()?;
             projects.insert(project.id.clone(), (project, versions));
         }
     }
+    let row = |build: &Build| {
+        let project = projects.get(&build.project);
+        project.map(|(project, versions)| listed(project, versions, build)).transpose()
+    };
+    let places = server.settings.limits.builds_at_once.get();
+    let in_use = queue.iter().filter(|build| build.state == BuildState::Running).count();
+    let mut builds = Vec::new();
+    for build in &queue {
+        builds.push(match row(build)? {
+            Some(build) => QueuedBuild::Shown { build: Box::new(build) },
+            None => QueuedBuild::Hidden {
+                state: build.state,
+                place: build.place,
+                milliseconds: milliseconds_of(build),
+            },
+        });
+    }
     let mut items = Vec::new();
     for build in &page.items {
-        // It was archived after the read of the builds.
-        let Some((project, versions)) = projects.get(&build.project) else { continue };
-        items.push(listed(project, versions, build)?);
+        // None: it was archived after the read of the builds.
+        items.extend(row(build)?);
     }
-    let builds = page_of(items, page);
-    Ok(BuildsProps { bar: view.bar_of_home(), head: head(&["Builds"]), builds })
+    Ok(BuildsProps {
+        bar: view.bar_of_home(),
+        head: head(&["Builds"]),
+        queue: BuildQueue { places, in_use, builds },
+        builds: page_of(items, page),
+    })
 }
 
 /// The builds of one project.

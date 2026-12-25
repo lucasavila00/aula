@@ -271,6 +271,7 @@ impl View {
             commit: build.commit.clone(),
             n: build.n,
             state: build.state,
+            place: build.place,
             step: step_of(build),
             site: build.site.clone(),
             error: build.error.clone(),
@@ -287,10 +288,11 @@ impl View {
     }
 }
 
-/// How long a build ran, or runs until now.
-fn milliseconds_of(build: &Build) -> Option<i64> {
+/// How long a build ran, or runs or waits until now.
+pub fn milliseconds_of(build: &Build) -> Option<i64> {
     let time = |time: &String| DateTime::parse_from_rfc3339(time).ok().map(|at| at.to_utc());
-    let start = build.started_at.as_ref().and_then(time)?;
+    let waits = build.place.is_some().then_some(&build.created_at);
+    let start = build.started_at.as_ref().or(waits).and_then(time)?;
     let end = build.ended_at.as_ref().map_or_else(|| Some(Utc::now()), time)?;
     Some((end - start).num_milliseconds())
 }
@@ -367,6 +369,7 @@ impl Server {
             commit: shown.commit.clone(),
             n: shown.n,
             state: shown.state,
+            place: shown.place,
             warning_count: shown.warnings,
             step,
             errors,

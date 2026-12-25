@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\", step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!: String\",\n                 platform, created_at, queued_at, started_at, ended_at FROM builds WHERE id = ?",
+  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\",\n                 CASE WHEN state IN ('accepted', 'queued') THEN (\n                   SELECT COUNT(*) FROM builds AS other WHERE other.state IN ('accepted', 'queued')\n                     AND (other.queued_at IS NULL, COALESCE(other.queued_at, other.created_at), other.id)\n                       <= (builds.queued_at IS NULL, COALESCE(builds.queued_at, builds.created_at), builds.id)\n                 ) END AS \"place: i64\", step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!: String\",\n                 platform, created_at, queued_at, started_at, ended_at FROM builds WHERE project = (SELECT project FROM project_addresses WHERE address = ?)\n                 AND \"commit\" = ? AND n = ?",
   "describe": {
     "columns": [
       {
@@ -70,8 +70,14 @@
         }
       },
       {
-        "name": "step",
+        "name": "place: i64",
         "ordinal": 6,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "step",
+        "ordinal": 7,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -82,7 +88,7 @@
       },
       {
         "name": "site",
-        "ordinal": 7,
+        "ordinal": 8,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -93,7 +99,7 @@
       },
       {
         "name": "error",
-        "ordinal": 8,
+        "ordinal": 9,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -104,7 +110,7 @@
       },
       {
         "name": "warnings",
-        "ordinal": 9,
+        "ordinal": 10,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -115,7 +121,7 @@
       },
       {
         "name": "person!: String",
-        "ordinal": 10,
+        "ordinal": 11,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -126,7 +132,7 @@
       },
       {
         "name": "platform",
-        "ordinal": 11,
+        "ordinal": 12,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -137,7 +143,7 @@
       },
       {
         "name": "created_at",
-        "ordinal": 12,
+        "ordinal": 13,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -148,7 +154,7 @@
       },
       {
         "name": "queued_at",
-        "ordinal": 13,
+        "ordinal": 14,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -159,7 +165,7 @@
       },
       {
         "name": "started_at",
-        "ordinal": 14,
+        "ordinal": 15,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -170,7 +176,7 @@
       },
       {
         "name": "ended_at",
-        "ordinal": 15,
+        "ordinal": 16,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -181,7 +187,7 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 3
     },
     "nullable": [
       false,
@@ -190,6 +196,7 @@
       false,
       false,
       false,
+      true,
       true,
       true,
       true,
@@ -202,5 +209,5 @@
       true
     ]
   },
-  "hash": "ecc8b04a1cfcd48441245eface5a1dd8c4dbcdcd2d5200bf0288c27aea94363d"
+  "hash": "2685a74345401e012cd6bec718c8c1bc5b25bde2ec5f736fc38873d4b69fef6f"
 }

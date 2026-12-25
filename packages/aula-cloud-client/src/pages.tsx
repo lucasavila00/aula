@@ -91,7 +91,7 @@ import {
 } from "./page-texts.ts";
 import { BuildSteps } from "./build-steps.tsx";
 import { DoneBy, Person } from "./done-by.tsx";
-import { BuildsList } from "./builds-table.tsx";
+import { BuildsList, QueueAndBuilds } from "./builds-table.tsx";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar } from "./top-bar.tsx";
 import {
@@ -699,6 +699,7 @@ export function Branches({
                               capabilities={capabilities}
                               address={address}
                               build={draft.check}
+                              place={bar.codeMode ? draft.check?.place : null}
                               link={bar.codeMode}
                             />
                           )}
@@ -1206,7 +1207,15 @@ export function Branch({
                       },
                       {
                         id: "state",
-                        fact: <BuildState capabilities={capabilities} address={address} build={check} link />,
+                        fact: (
+                          <BuildState
+                            capabilities={capabilities}
+                            address={address}
+                            build={check}
+                            place={check?.place}
+                            link
+                          />
+                        ),
                       },
                     ]
                   : []),
@@ -1519,7 +1528,14 @@ export function Commits({
               </span>
               {bar.codeMode && (
                 <span className="relative flex flex-none items-center gap-3">
-                  <BuildState capabilities={capabilities} address={address} build={commit.check} link word="label" />
+                  <BuildState
+                    capabilities={capabilities}
+                    address={address}
+                    build={commit.check}
+                    place={commit.check?.place}
+                    link
+                    word="label"
+                  />
                   <CommitRef capabilities={capabilities} address={address} commit={commit.hash} />
                 </span>
               )}
@@ -1641,7 +1657,15 @@ export function Commit({
           { id: "time", fact: <time dateTime={commit.time}>{shortTime(commit.time)}</time> },
           {
             id: "state",
-            fact: <BuildState capabilities={capabilities} address={address} build={commit.check} link />,
+            fact: (
+              <BuildState
+                capabilities={capabilities}
+                address={address}
+                build={commit.check}
+                place={bar.codeMode ? commit.check?.place : null}
+                link
+              />
+            ),
           },
         ]}
       />
@@ -1682,7 +1706,7 @@ export function Commit({
             <ul className="flex flex-col gap-1 wrap-anywhere">
               {commit.builds.map((build) => (
                 <li key={build.id} className="flex flex-wrap items-center gap-2">
-                  <BuildState capabilities={capabilities} address={address} build={build} link />
+                  <BuildState capabilities={capabilities} address={address} build={build} place={build.place} link />
                   <span className="text-kumo-subtle">
                     Attempt {String(build.n)} · {build.time}
                   </span>
@@ -1905,18 +1929,19 @@ export function People({
   );
 }
 
-/** The global page of the builds: each commit with its newest build, newest first. */
+/** The global page of the builds: the queue, then each commit whose newest build ended, newest first. */
 export function Builds({
   capabilities,
   bar,
   head,
+  queue,
   builds,
 }: BuildsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="Builds" />
       <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="builds" />
-      <BuildsList capabilities={capabilities} builds={builds} address={null} />
+      <QueueAndBuilds capabilities={capabilities} queue={queue} builds={builds} />
     </Shell>
   );
 }
@@ -2028,6 +2053,12 @@ function Attempts({
   );
 }
 
+/** How many builds are before the one at `place` of the queue. */
+const beforeLine = (place: number): string => {
+  if (place === 1) return "It is the next one that starts.";
+  return place === 2 ? "1 build is before this one." : `${String(place - 1)} builds are before this one.`;
+};
+
 /** The page of one build. For the person, the build is one item: its draft or its version, its
  * state, the step that failed, its errors, its warnings, its video links, and one Retry that builds
  * the commit again. Code mode adds the ids, and the steps with their log. A build that is not ended has no
@@ -2089,7 +2120,15 @@ export function Build({
         facts={[
           {
             id: "state",
-            fact: <BuildState capabilities={capabilities} address={build.address} build={build} link={false} />,
+            fact: (
+              <BuildState
+                capabilities={capabilities}
+                address={build.address}
+                build={build}
+                place={build.place}
+                link={false}
+              />
+            ),
           },
           ...(bar.codeMode
             ? [
@@ -2147,7 +2186,17 @@ export function Build({
             <span className={`font-medium ${TONE_COLOR.default}`}>
               {build.state === "running" ? "This build is running" : "This build waits for its turn"}
             </span>
-            . Its result shows here when it ends.
+            .{" "}
+            {bar.codeMode && build.place != null && (
+              <>
+                {beforeLine(build.place)}{" "}
+                <Link variant="inline" render={<InertiaLink capabilities={capabilities} to="/builds" />}>
+                  See the queue
+                </Link>
+                .{" "}
+              </>
+            )}
+            Its result shows here when it ends.
           </StateBanner>
         </>
       )}
@@ -2519,7 +2568,15 @@ export function Version({
                     },
                     {
                       id: "state",
-                      fact: <BuildState capabilities={capabilities} address={address} build={check} link />,
+                      fact: (
+                        <BuildState
+                          capabilities={capabilities}
+                          address={address}
+                          build={check}
+                          place={check?.place}
+                          link
+                        />
+                      ),
                     },
                   ]
                 : []),
