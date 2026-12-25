@@ -1746,9 +1746,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("heading", { level: 1, name: "your first week", exact: true })).toBeVisible();
     await local.run("DROP FUNCTION broken CASCADE");
     await page.goto(`${APP}/projects/onboarding/history/1`);
-    const retry = page.getByRole("button", { name: "Retry", exact: true });
-    await retry.click();
-    await expect(retry).toHaveCount(0);
+    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    // The page has this menu only when the version has its rows. The button Retry has another name while it works.
+    await expect(page.getByRole("button", { name: "More about version 1", exact: true })).toBeVisible();
     await page.goto(draftPage);
     await expect(page.getByRole("main")).toContainText(/Published as\s*version 1/);
     const onboardingMain = mainVersion(onboarding);
