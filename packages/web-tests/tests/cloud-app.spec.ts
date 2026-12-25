@@ -414,7 +414,10 @@ test("the log of a build: a request that fails changes nothing, and an error of 
     {
       [path]: {
         component: "Build",
-        props: () => (ended ? { ...building, build: { ...building.build, state: "failed", errors: [{ message: "three" }] } } : building),
+        props: () =>
+          ended
+            ? { ...building, build: { ...building.build, state: "failed", errors: [{ message: "three" }] } }
+            : building,
       },
     },
     () => true,

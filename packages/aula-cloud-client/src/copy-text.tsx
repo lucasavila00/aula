@@ -21,7 +21,9 @@ export function CopyText({
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex items-center gap-3 rounded-lg bg-kumo-tint py-2 pr-2 pl-4 upto640:pl-3">
-      <span className="min-w-0 flex-1 text-[15px] leading-6 wrap-anywhere whitespace-pre-wrap select-all upto640:text-[14px]">{text}</span>
+      <span className="min-w-0 flex-1 text-[15px] leading-6 wrap-anywhere whitespace-pre-wrap select-all upto640:text-[14px]">
+        {text}
+      </span>
       <Button
         variant="secondary"
         className="self-start"

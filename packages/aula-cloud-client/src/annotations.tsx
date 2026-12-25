@@ -90,12 +90,7 @@ function Annotation({
           )}
         </div>
         {line != null && onLine != null && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="flex-none self-start upto640:-ml-2"
-            onClick={() => onLine(line)}
-          >
+          <Button variant="ghost" size="sm" className="flex-none self-start upto640:-ml-2" onClick={() => onLine(line)}>
             Log line {String(line)}
           </Button>
         )}

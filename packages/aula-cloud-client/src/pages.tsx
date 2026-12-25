@@ -1981,7 +1981,11 @@ function Attempts({
           </Button>
         }
       />
-      <DropdownMenu.Content align="end" sideOffset={6} className="max-w-[min(420px,calc(100vw-16px))] min-w-[260px] font-app">
+      <DropdownMenu.Content
+        align="end"
+        sideOffset={6}
+        className="max-w-[min(420px,calc(100vw-16px))] min-w-[260px] font-app"
+      >
         {attempts.map((attempt) => (
           <DropdownMenu.Item
             key={attempt.n}
@@ -2077,9 +2081,7 @@ function NotTheCommit({
       <span className="block wrap-anywhere whitespace-pre-line first-letter:uppercase">
         {errors.map(({ message }) => message).join("\n")}
       </span>
-      {state === "stopped" && (
-        <span className="block">The {codeMode ? "commit is" : "videos are"} not the cause.</span>
-      )}
+      {state === "stopped" && <span className="block">The {codeMode ? "commit is" : "videos are"} not the cause.</span>}
     </StateBanner>
   );
 }
@@ -2257,9 +2259,7 @@ export function Build({
                   },
                 ]
               : []),
-            ...(codeMode && build.milliseconds != null
-              ? [{ id: "duration", fact: <BuildTime build={build} /> }]
-              : []),
+            ...(codeMode && build.milliseconds != null ? [{ id: "duration", fact: <BuildTime build={build} /> }] : []),
           ]}
         />
       </header>
@@ -2292,9 +2292,7 @@ export function Build({
           warnings={warnings}
         />
       )}
-      {build.videos.length > 0 && (
-        <BuiltVideos capabilities={capabilities} videos={build.videos} codeMode={codeMode} />
-      )}
+      {build.videos.length > 0 && <BuiltVideos capabilities={capabilities} videos={build.videos} codeMode={codeMode} />}
     </Shell>
   );
 }
