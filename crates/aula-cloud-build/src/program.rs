@@ -19,17 +19,26 @@ use tokio::task::spawn_blocking;
 use url::Url;
 
 use crate::steps::within;
-use crate::{Failure, Install, State, Step};
+use crate::{Failure, Install, Say, State, Step};
 
 /// The most time of the download.
 const TIME: Duration = Duration::from_secs(90);
 
 /// The program of aula `version` in the folder of the programs. The first build of a version gets it from
 /// the release.
-pub async fn program(install: &Install, version: &str, work: &Path) -> Result<PathBuf, Failure> {
+pub async fn program(
+    install: &Install,
+    version: &str,
+    work: &Path,
+    say: Say<'_>,
+) -> Result<PathBuf, Failure> {
     let program = install.programs.join(format!("aula-{version}"));
-    if !program.try_exists()? {
+    if program.try_exists()? {
+        say(&format!("aula {version}: the server has the program"));
+    } else {
+        say(&format!("aula {version}: the program comes from its release"));
         within(Step::AulaProgram, TIME, get(install, version, work, &program)).await?;
+        say("the program has its SHA-256");
     }
     Ok(program)
 }

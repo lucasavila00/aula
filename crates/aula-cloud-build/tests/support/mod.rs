@@ -10,7 +10,7 @@ use std::process::Command;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use aula_cloud_build::{Commit, Install, Limits, Report, Site, build};
+use aula_cloud_build::{Commit, Event, Install, Limits, Report, Site, build};
 use axum::Router;
 use axum::extract::State;
 use axum::http::{Method, StatusCode, Uri};
@@ -251,12 +251,22 @@ impl Server {
     }
 
     /// Builds the commit `id` in the work folder `work`.
-    pub async fn build(&self, (repository, id): &(PathBuf, String), work: &str) -> Report<Site> {
+    pub async fn build(&self, commit: &(PathBuf, String), work: &str) -> Report<Site> {
+        self.build_with(commit, work, |_| ()).await
+    }
+
+    /// Builds the commit `id` in the work folder `work`. `happens` gets its steps and its lines.
+    pub async fn build_with(
+        &self,
+        (repository, id): &(PathBuf, String),
+        work: &str,
+        happens: impl FnMut(Event<'_>) + Send,
+    ) -> Report<Site> {
         let work = self.at(work);
         fs::create_dir(&work).unwrap();
         let mut git = Command::new("git");
         git.arg("--git-dir").arg(repository);
-        build(&self.install, Commit { git, id }, &work, |_| ()).await
+        build(&self.install, Commit { git, id }, &work, happens).await
     }
 
     /// The errors of the build of `files`.

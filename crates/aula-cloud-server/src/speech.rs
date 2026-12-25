@@ -7,7 +7,7 @@ use std::net::Ipv4Addr;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use aula_cloud_build::{Failure, Site};
+use aula_cloud_build::{Failure, Say, Site};
 use aula_contract::{BuildBuilt, Finding, MissingSpeech};
 use aula_site::catalog;
 use axum::Router;
@@ -71,12 +71,13 @@ pub async fn narrate(
     server: &Arc<Server>,
     site: &Site,
     missing: &[MissingSpeech],
+    say: Say<'_>,
 ) -> Result<PathBuf, Failure> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
     let url = format!("http://{}", listener.local_addr()?).parse().map_err(stopped)?;
     let router = Router::new().route("/speech", post(sentence)).with_state(server.clone());
     tokio::select! {
-        report = aula_cloud_build::narrate(&server.install, site, missing, &url) => report.result,
+        report = aula_cloud_build::narrate(&server.install, site, missing, &url, say) => report.result,
         ended = axum::serve(listener, router).into_future() => {
             Err(stopped(format!("the speech service ended: {ended:?}")))
         }

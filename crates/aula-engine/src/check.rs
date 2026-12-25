@@ -1041,7 +1041,7 @@ pub(crate) fn timeline_text(v: &CheckedVideo) -> String {
     out
 }
 
-/// The line of a series check before a video starts.
+/// The line of a check before a video starts.
 fn check_progress_line(index: u32, total: u32, label: &str) -> String {
     format!("checking {index}/{total} {label}")
 }
@@ -1114,12 +1114,7 @@ impl CheckRun {
     }
 
     fn started(&self, index: u32) -> CheckLines {
-        let err = if self.videos.len() > 1 {
-            vec![check_progress_line(index + 1, self.total(), self.label(index))]
-        } else {
-            vec![]
-        };
-        check_lines(vec![], err)
+        check_lines(vec![], vec![check_progress_line(index + 1, self.total(), self.label(index))])
     }
 
     fn checked(&mut self, index: u32, v: CheckedVideo) -> CheckLines {

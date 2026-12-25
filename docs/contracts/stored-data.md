@@ -261,13 +261,14 @@ The id of an MCP client is not in a table. It is the registration of the client 
 
 ## The files
 
-[Serde JSON](README.md#the-rules) is the format of most records. aula-cloud writes each key one time. It never changes or deletes a key.
+[Serde JSON](README.md#the-rules) is the format of most records. aula-cloud writes each key one time. It never changes or deletes a key. Only [the log of a build](#the-log-of-a-build) grows while the build runs.
 
-From aula v1, the type of a JSON file gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-a-stored-json-file)). The rule is for `builds/<build id>.json`, `sites/<site id>.json` and `npm/<aula version>.json`, and for each type in them. Some of these types are also in the metadata of `aula build`: `Snapshot`, `BuildSite`, `BuildVideo` and `Finding`. `Starts` is also in `mix.json`. The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in these files. `player` of a video in the result is not one of these types: the server keeps it as the CLI wrote it, and does not read it.
+From aula v1, the type of a JSON file gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-a-stored-json-file)). The rule is for `builds/<build id>.json`, each line of `builds/<build id>.log`, `sites/<site id>.json` and `npm/<aula version>.json`, and for each type in them. Some of these types are also in the metadata of `aula build`: `Snapshot`, `BuildSite`, `BuildVideo` and `Finding`. `Starts` is also in `mix.json`. The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in these files. `player` of a video in the result is not one of these types: the server keeps it as the CLI wrote it, and does not read it.
 
 | Key | What it is | Format |
 | --- | --- | --- |
 | `builds/<build id>.json` | The end of a build. For a build that passed: the snapshot, and for each video its first narrator, the names of its files in `aula-mix/`, its starts and its `player`. | [`BuildResult`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |
+| `builds/<build id>.log` | [The log of a build](#the-log-of-a-build): what each step said. A published version has none: it has the build of its draft. | One `Record` of [`log.rs`](../../crates/aula-cloud-server/src/log.rs) on each line, serde JSON |
 | `stills/<project>/<thumbnail>` | The thumbnail of a video. Builds of one project that make the same picture share the file. | PNG |
 | `sites/<site id>.tar` | The user content of a site: each file of `dist/` but `aula-npm/`. | tar |
 | `sites/<site id>.json` | The index of that tar. | [`Site`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |
@@ -280,6 +281,29 @@ From aula v1, the type of a JSON file gets only new fields that can be absent ([
 - The files of a site are 500 MB or less, without `aula-npm/`. The package of a player is 200 MB or less with no compression. A build over a limit fails.
 - Each build that makes a site gives it a new id. A publish of the same tree has the site of its draft.
 - Both players read the `player` of each video of the result through `aula-host.json`.
+
+### The log of a build
+
+aula-cloud adds a line to the file when a step starts, and for each line that the step says, at that moment. So after a stop of the server, the file has the lines from before the stop.
+
+```text
+{"at":"2026-12-18T14:05:00.120Z","step":"npm ci"}
+{"at":"2026-12-18T14:05:00.310Z","step":"npm ci","text":"package-lock.json has 4 packages to install"}
+{"at":"2026-12-18T14:05:02.900Z","step":"aula build"}
+{"at":"2026-12-18T14:05:09.004Z","step":"aula build","text":"aula build failed:","error":true}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `at` | The time of the line, ISO 8601. |
+| `step` | The step that ran. It has the names of the column `step` of `builds`, and `queue` before the first one. |
+| `text` | What the step said. It is absent when the step started. |
+| `error` | `true`: the line is of the error that ended the build. It is absent on each other line. |
+
+- A line is only added, never changed or removed.
+- The code of a video can print any text. A line has no terminal colour and no control character, but it is still text from other people: show it only as text.
+- The file has 1 MB or less. When the lines of the steps reach 900 kB, one line says that the log is full. After it come only the starts of the steps and the errors.
+- A reader skips a line that is not a record: a stop of the computer can cut the last line.
 
 ## The build states
 

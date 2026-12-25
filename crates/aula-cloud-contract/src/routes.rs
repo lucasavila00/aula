@@ -285,6 +285,9 @@ routes! {
         CDN_FILE: Both, &[GET, HEAD], "/aula-cdn/{...path}" (FilePath), Anyone, NO_BODY;
         STILL: App, &[GET, HEAD], "/stills/{address}/{name}" (StillPath), Listed, NO_BODY;
         ARTIFACTS: App, ANY, "/api/artifacts/{...path}" (FilePath), Own(Credential::Session), NO_BODY;
+        // The lines that the page of the build asks for: after those that it has.
+        BUILD_LOG: App, &[GET, HEAD], "/projects/{address}/builds/{commit}/{n}/log" (BuildPath), Person, NO_BODY;
+        RAW_BUILD_LOG: App, &[GET, HEAD], "/projects/{address}/builds/{commit}/{n}/log.txt" (BuildPath), Person, NO_BODY;
         LOGIN: App, &[GET, HEAD], "/login" (()), Anyone, NO_BODY;
         CALLBACK: App, &[GET, HEAD], "/callback" (()), Anyone, NO_BODY;
         AUTHORIZE: App, &[GET, HEAD, POST], "/authorize" (()), Anyone, 1 << 20;

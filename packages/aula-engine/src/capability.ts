@@ -13,9 +13,9 @@ export interface Clock {
 }
 export type ClockCapability = Capability<"clock", Clock>;
 
-/** Output lines: `out` and `write` to stdout, `err` to stderr. `progress` is there only when
- * stderr is a terminal: it writes `line` as one line that replaces itself, and a nullish value
- * clears it. */
+/** Output lines: `out` and `write` to stdout, `err` to stderr. `progress` says what a long
+ * command does now, and is there only when someone reads it. On a terminal, `line` replaces itself, and a nullish
+ * value clears it. For a server that builds, each one is a line of stdout. */
 export interface Log {
   out(line: string): void;
   write(text: string): void;

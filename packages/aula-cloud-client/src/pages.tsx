@@ -32,7 +32,7 @@ import {
 } from "@cloudflare/kumo";
 import { MODE_FRAME } from "aula-engine/contract";
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
-import { usePage, usePoll } from "@inertiajs/react";
+import { usePage } from "@inertiajs/react";
 import { WarningCircleIcon } from "@phosphor-icons/react";
 import type { Link as LinkOf } from "aula-inertia";
 import { Link as InertiaLink, navigate, useAction } from "aula-inertia/react";
@@ -79,6 +79,7 @@ import type {
   VideosProps,
 } from "./generated/contract.ts";
 import { actorOf, codeUrl, dayName, dayTime, hour, plural, shortTime, videoChangesLine } from "./page-texts.ts";
+import { BuildSteps } from "./build-steps.tsx";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar } from "./top-bar.tsx";
 import {
@@ -116,6 +117,7 @@ import { useField } from "./reason-dialog.tsx";
 import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode } from "./player-messages.ts";
 import { PLAYLIST_STRINGS, PlaylistRows, ProjectBox, ProjectCounts, ProjectPanel } from "./project.tsx";
 import { SettingsSections } from "./project-settings.tsx";
+import { ReloadWhileBuilding } from "./reload-while-building.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { ListedRows, listedVideo } from "./listed.tsx";
 import { PageHead } from "./page-head.tsx";
@@ -219,16 +221,6 @@ export function openVideoOf(
 
 /** Whether a build is not ended. */
 const isActive = ({ state }: BuildRow): boolean => state === "accepted" || state === "queued" || state === "running";
-
-/** How often a page with a running build reloads its data. */
-const RELOAD_WHILE_BUILDING_MS = 2000;
-
-/** Reloads the page data while it is mounted. The caller mounts it only while a build runs, so it
- * stops and cleans up its timer when the build ends. */
-function ReloadWhileBuilding() {
-  usePoll(RELOAD_WHILE_BUILDING_MS, {}, { autoStart: true });
-  return null;
-}
 
 /** Signs the viewer out: ends the session in the app and at the issuer. */
 const signOut = (capabilities: Capabilities<CloudInertiaCapability>): void => {
@@ -2081,7 +2073,7 @@ function BuildSubject({
 
 /** The page of one build. For the person, the build is one item: its draft or its version, its
  * state, the step that failed, its errors, its warnings, its video links, and one Retry that builds
- * the commit again. Code mode adds the ids and the time of each step. A build that is not ended has no
+ * the commit again. Code mode adds the ids, and the steps with their log. A build that is not ended has no
  * result: the page says so, and loads again until it ends. */
 export function Build({
   capabilities,
@@ -2091,9 +2083,9 @@ export function Build({
   name,
   info,
   retryable,
-}: BuildProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: BuildProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
   const active = isActive(build);
-  const shownStep = build.step != null && (bar.codeMode || !active) ? build.step : null;
+  const failedStep = bar.codeMode || active ? null : build.step;
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <div className="flex flex-wrap items-center gap-3">
@@ -2114,7 +2106,7 @@ export function Build({
           {info != null && <InfoMenu name={`the build of ${name}`} info={info} app={bar.about.version} />}
         </span>
       </div>
-      {(bar.codeMode || shownStep != null) && (
+      {(bar.codeMode || failedStep != null) && (
         <dl className={FACTS}>
           {bar.codeMode && (
             <>
@@ -2149,17 +2141,17 @@ export function Build({
               )}
             </>
           )}
-          {shownStep != null && (
+          {failedStep != null && (
             <>
-              <dt className="text-kumo-subtle">{active ? "Step" : "Failed step"}</dt>
-              <dd>{shownStep}</dd>
+              <dt className="text-kumo-subtle">Failed step</dt>
+              <dd>{failedStep}</dd>
             </>
           )}
         </dl>
       )}
-      {active ? (
+      {active && (
         <>
-          <ReloadWhileBuilding />
+          {!bar.codeMode && <ReloadWhileBuilding />}
           <StateBanner tone="default" building>
             <span className={`font-medium ${TONE_COLOR.default}`}>
               {build.state === "running" ? "This build is running" : "This build waits for its turn"}
@@ -2167,25 +2159,10 @@ export function Build({
             . Its result shows here when it ends.
           </StateBanner>
         </>
-      ) : (
+      )}
+      {bar.codeMode && <BuildSteps key={build.id} capabilities={capabilities} build={build} active={active} />}
+      {!active && (
         <>
-          {bar.codeMode && (
-            <section aria-label="Steps" className="flex flex-col gap-2">
-              <Text variant="heading">Steps</Text>
-              {build.steps.length === 0 ? (
-                <p className="text-kumo-subtle">No steps to show.</p>
-              ) : (
-                <ul className="flex flex-col gap-1">
-                  {build.steps.map((step, at) => (
-                    <li key={`${step.step}-${String(at)}`} className="flex gap-2">
-                      <span>{step.step}</span>
-                      <span className="text-kumo-subtle">{String(Math.round(step.ms / 1000))} s</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
           {build.errors != null && <CheckText>{build.errors}</CheckText>}
           <Warnings capabilities={capabilities} build={build} warnings={warnings} />
           <section aria-label="Videos" className="flex flex-col gap-2">
