@@ -1,10 +1,12 @@
 //! The guard of a run: a module that looks at the same input as the run, in its own isolate on its own
 //! thread, while the code of the run goes on. The run shows and saves nothing before the guard passes.
 
+use std::ffi::c_void;
 use std::io::{self, ErrorKind};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -58,6 +60,8 @@ pub struct Gate {
     /// Why the run must end: the guard did not pass.
     refused: Option<Outcome>,
     held: Vec<Held>,
+    /// Why `flush_between` did not do all of what waited. The next output of the run, or its end, gives it.
+    failed: Option<Failure>,
     /// The temporary folders of the run, which its end removes.
     temporary: Vec<PathBuf>,
 }
@@ -88,6 +92,9 @@ impl Gate {
     }
 
     fn release(&mut self, host: &mut dyn Host, files: &dyn Files) -> Result<(), Failure> {
+        if let Some(failure) = self.failed.take() {
+            return Err(failure);
+        }
         for one in self.held.drain(..) {
             match one {
                 Held::Stdout(text) => written(host.stdout(&text))?,
@@ -179,10 +186,26 @@ impl State {
         gate.flush(&mut **host, &**files)
     }
 
+    /// As `flush`, when no call of the code can get the error.
+    fn flush_between(&mut self) {
+        if let Err(failure) = self.flush() {
+            self.gate.failed = Some(failure);
+        }
+    }
+
     /// Whether `path` is in a temporary folder of the run.
     fn is_temporary(&self, path: &Path) -> bool {
         self.gate.temporary.iter().any(|folder| path.starts_with(folder))
     }
+}
+
+/// Does what waited while the code of the run goes on. V8 calls it only from code that it runs. A function
+/// of the host cannot hold the state while it calls V8, so nothing else has the state here.
+#[expect(unsafe_code, reason = "V8 gives the isolate as a raw pointer")]
+unsafe extern "C" fn flush_now(isolate: v8::UnsafeRawIsolatePtr, _: *mut c_void) {
+    // SAFETY: V8 calls this on the thread of the isolate, which is alive and entered.
+    let mut isolate = unsafe { v8::Isolate::from_raw_isolate_ptr(isolate) };
+    State::of(&mut isolate).flush_between();
 }
 
 /// Waits until the run can have an effect outside: the guard passed, or there is none. `None`: V8 has
@@ -244,18 +267,24 @@ pub fn start(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     let (Some(module), Some(input)) = (text(scope, &args, 0), text(scope, &args, 1)) else {
         return;
     };
+    let isolate = scope.thread_safe_handle();
     let state = State::of(scope);
     let started = if state.found.is_some() || state.gate.guard.is_some() {
         Err("a run has one guard".to_owned().into())
     } else {
-        new_guard(state, module, input)
+        new_guard(state, isolate, module, input)
     };
     if let Some(guard) = settled(scope, started) {
         State::of(scope).gate.guard = Some(guard);
     }
 }
 
-fn new_guard(state: &State, name: String, input: String) -> Result<Guard, Failure> {
+fn new_guard(
+    state: &State,
+    isolate: v8::IsolateHandle,
+    name: String,
+    input: String,
+) -> Result<Guard, Failure> {
     let module = state.modules.given(&name).cloned();
     let module = module.ok_or_else(|| format!("the program has no module {name}"))?;
     let own = state.own.of_guard();
@@ -283,14 +312,14 @@ fn new_guard(state: &State, name: String, input: String) -> Result<Guard, Failur
         }
         let passed = matches!(outcome, Outcome::Passed);
         let _ = gives.send(outcome);
-        if !passed {
+        if passed {
+            // The code of the run can go on for long with no call of the host.
+            isolate.request_interrupt(flush_now, ptr::null_mut());
+        } else {
             stop_run.store(true, Ordering::Relaxed);
         }
-        // The run can wait for something else.
-        platform::post_call(address, |scope| {
-            let done = State::of(scope).flush();
-            settled(scope, done);
-        });
+        // Or the run waits for something else, and no code runs.
+        platform::post_call(address, |scope| State::of(scope).flush_between());
     };
     let thread = thread::Builder::new().stack_size(STACK).spawn(work);
     let thread = thread.map_err(|error| Failure::from(error.to_string()))?;
