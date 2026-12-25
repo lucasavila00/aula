@@ -40,10 +40,30 @@ pub const SENTENCE_WORDS: usize = 22;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum Family {
-    /// aula-voice, which the engine runs: it reads phonemes.
+    /// aula-voice, which the engine runs.
     Aula,
-    /// Phonon (Gradium): it reads text.
+    /// Phonon (Gradium).
     Phonon,
+}
+
+/// What the voices of a family read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reader {
+    /// The phonemes of aula: those of its G2P, or the `phonemes` of a reading.
+    Phonemes,
+    /// Words: the `say` of a reading, else the written word. aula cannot see how the voice says them.
+    Text,
+}
+
+impl Family {
+    /// What the voices of the family read. `aula check` gives a note about sounds only to a video
+    /// that names a voice with its reader.
+    pub const fn reader(self) -> Reader {
+        match self {
+            Self::Aula => Reader::Phonemes,
+            Self::Phonon => Reader::Text,
+        }
+    }
 }
 
 /// How an install of aula-cloud makes the speech of a voice.

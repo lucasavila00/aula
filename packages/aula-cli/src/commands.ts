@@ -18,7 +18,14 @@ import path from "node:path";
 import { printErrors } from "@beff/client";
 import { Capabilities } from "@beff/diy";
 
-import { type LazyVideo, resolveChapters, noticeText, renderChapter, type ResolvedVideo } from "@beff/aula";
+import {
+  type LazyVideo,
+  namedVoices,
+  resolveChapters,
+  noticeText,
+  renderChapter,
+  type ResolvedVideo,
+} from "@beff/aula";
 import {
   chapterNames,
   type CheckLines,
@@ -601,6 +608,7 @@ export async function preview(
     cues,
     scope,
     clocked.unclear.map((chapter) => chapter.map((cue) => [...cue])),
+    [...namedVoices(project.theme)],
   );
   const jobPlan = planned(capabilities, () => engine.engine.previewJobs(names, [...given], checked.texts));
   const jobs = jobPlan.jobs.map((job) => ({

@@ -410,7 +410,7 @@ export function localProject(
     title: definition.title,
     music: definition.music,
     narrator: definition.theme.narration.narrator,
-    prebuiltVoices: definition.theme.narration.prebuiltVoices ?? [definition.theme.narration.narrator],
+    prebuiltVoices: Engine.namedVoices(definition.theme),
     language: definition.language,
     captions: definition.theme.captions,
     pauses: {

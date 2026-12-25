@@ -268,6 +268,10 @@ const notice: FieldCheck = (at, value) => {
   if (text.trim() === "" || /[\r\n]/.test(text)) fault(`${at}: the text must be one line that is not empty`, usage);
 };
 
+/** The voices that a video names: the prebuilt voices of its theme, else its initial narrator alone. */
+export const namedVoices = ({ narration }: Theme): readonly string[] =>
+  narration.prebuiltVoices ?? [narration.narrator];
+
 /** A narrator is a voice id: a theme is checked where it is written, with no run. The
  * initial narrator is data of the video; `aula check` checks it against the catalog and the
  * language of the video (`checkNarrator`). */

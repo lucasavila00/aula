@@ -213,7 +213,7 @@ export const COMMANDS = {
     options: ["--video", "--language"],
     summary: "The phonemes of a chapter or of texts: to test a reading, and for training data.",
     description:
-      'With <chapter>, it writes one JSON line {"file", "line", "text", "phonemes"} for each say of the chapter, with its pronounce words and the lexicon of the video: on a series, give --video <id>. With no <chapter>, it gives Kokoro v1.0\'s token ids of texts, for training data: it reads JSON lines {"id"?, "text"} on stdin, and writes {"id"?, "batches": [{"phonemes", "ids"}]} on stdout, with the whole text in one batch. With no --video, give --language. With --video, it reads the texts in the language and with the lexicon of the video: the phonemes that the narrator reads, to test a reading.',
+      'With <chapter>, it writes one JSON line {"file", "line", "text", "phonemes"} for each say of the chapter, with its pronounce words and the lexicon of the video: on a series, give --video <id>. With no <chapter>, it gives Kokoro v1.0\'s token ids of texts, for training data: it reads JSON lines {"id"?, "text"} on stdin, and writes {"id"?, "batches": [{"phonemes", "ids"}]} on stdout, with the whole text in one batch. With no --video, give --language. With --video, it reads the texts in the language and with the lexicon of the video: the phonemes that the aula voices speak, to test a reading.',
   },
 } as const satisfies Readonly<Record<CommandName, Command>>;
 

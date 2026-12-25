@@ -180,18 +180,18 @@ const GUESSED = [
     language: "pt-BR",
     title: "O vídeo",
     sentence: "O Vrelkin de GB roda o nginx às 3:00.",
-    notes: `  8 note[unknown]: "Vrelkin": the G2P does not know it, and guesses /vɾˈɛwki/
+    notes: `  8 note[unknown]: "Vrelkin": the aula voices do not know it, and guess /vɾˈɛwki/
     fix: give the word its reading with pronounce or in the video lexicon
-  8 note[unsure]: "nginx": the G2P is not sure of it, and says /nʤĩˈɛks/`,
+  8 note[unsure]: "nginx": the aula voices are not sure of it, and say /nʤĩˈɛks/`,
     lexicon: 'Vrelkin: { say: "vrélquin" }, nginx: { say: "engine xis" }',
   },
   {
     language: "es",
     title: "El video",
     sentence: "¿Vrelkin usa GB a las 3:00? El laser corta el metal.",
-    notes: `  8 note[unknown]: "Vrelkin": the G2P does not know it, and guesses /bɾˈelkin/
+    notes: `  8 note[unknown]: "Vrelkin": the aula voices do not know it, and guess /bɾˈelkin/
     fix: give the word its reading with pronounce or in the video lexicon
-  8 note[unsure]: "laser": the G2P is not sure of it, and says /laseɾ/`,
+  8 note[unsure]: "laser": the aula voices are not sure of it, and say /laseɾ/`,
     lexicon: 'Vrelkin: { say: "brelquin" }, laser: { say: "láser" }',
   },
 ];
@@ -222,6 +222,65 @@ export default AulaSeries({ id: "all", title: "All", videos: [guessed, read] });
     expect(said(await repository.run(["check"]))).toBe(
       `guessed/chapter.ts\n${notes}\nguessed: 0 errors, 0 warnings, 0 open moves, 2 notes\nrepository: 2 videos, 0 errors, 0 warnings, 0 open moves, 2 notes\nnext: aula timeline --video guessed\nexit 0\n`,
     );
+  },
+);
+
+test(
+  "a note about words is for each video, and a note about sounds is only for the voices that the video names",
+  { tags: ["program"], timeout: 120_000 },
+  async () => {
+    const voices = {
+      aula: "",
+      phonon: 'narrator: "phonon/maeve",',
+      both: 'narrator: "phonon/maeve", prebuiltVoices: ["phonon/maeve", "aula/george"],',
+    };
+    const ids = Object.keys(voices);
+    const videos = Object.entries(voices).map(([id, named]) => [
+      `${id}/index.ts`,
+      videoModule(id, {
+        ...ONE_CHAPTER,
+        fields: `theme: { narration: { ${named} lexicon: { Lottie: { phonemes: { aula: "lˈɒti" } } } } },`,
+      }),
+    ]);
+    const chapter = CHAPTER.replace("Vello draws a square.", "Vrelkin and Lottie draw the sin of Ca2+.").replace(
+      '      s.warn("test-warning", "a warning of a move");\n',
+      "",
+    );
+    await using repository = await writtenRepository({
+      "aula.json": aulaJson({}),
+      "theme.ts": NO_THEME,
+      "index.ts": `import { AulaSeries } from "@beff/aula";
+${ids.map((id) => `import ${id} from "./${id}/index.ts";`).join("\n")}
+export default AulaSeries({ id: "all", title: "All", videos: [${ids.join(", ")}] });
+`,
+      ...Object.fromEntries(videos),
+      ...Object.fromEntries(ids.map((id) => [`${id}/chapter.ts`, chapter])),
+    });
+    expect(said(await repository.run(["check"]))).toMatchInlineSnapshot(`
+      "aula/chapter.ts
+        8 note[unknown]: "Vrelkin": the aula voices do not know it, and guess /vɹˈɛlkɪn/
+          fix: give the word its reading with pronounce or in the video lexicon
+        8 note[ambiguous]: "sin": the context decides its reading, and the lexicon says "sine"
+        8 note[unread]: "Ca2+": no rule reads this number or sign, and the voice says "Ca two+"
+          fix: write the words, or \${pronounce("Ca2+", { say: "<your words>" })}
+      aula: 0 errors, 0 warnings, 0 open moves, 3 notes
+      phonon/chapter.ts
+        8 note[ambiguous]: "sin": the context decides its reading, and the lexicon says "sine"
+        8 note[unread]: "Ca2+": no rule reads this number or sign, and the voice says "Ca two+"
+        8 note[reader]: "Lottie": its reading has no say, so each voice that is not an aula voice says it as written
+          fix: add the words to its reading: { say: "<your words>", phonemes: { aula: "…" } }
+      phonon: 0 errors, 0 warnings, 0 open moves, 3 notes
+      both/chapter.ts
+        8 note[unknown]: "Vrelkin": the aula voices do not know it, and guess /vɹˈɛlkɪn/
+        8 note[ambiguous]: "sin": the context decides its reading, and the lexicon says "sine"
+        8 note[unread]: "Ca2+": no rule reads this number or sign, and the voice says "Ca two+"
+        8 note[reader]: "Lottie": its reading has no say, so each voice that is not an aula voice says it as written
+      both: 0 errors, 0 warnings, 0 open moves, 4 notes
+      repository: 3 videos, 0 errors, 0 warnings, 0 open moves, 10 notes
+      next: aula timeline --video aula
+      exit 0
+      "
+    `);
   },
 );
 

@@ -131,15 +131,7 @@
       "related": []
     }
   ],
-  "notes": [
-    {
-      "word": "GB](/ɡ/b",
-      "kind": "reader",
-      "reading": "text",
-      "uses": 1,
-      "place": "errors/bad-heading.ts:5"
-    }
-  ]
+  "notes": []
 }
 {
   "name": "move-errors",
@@ -325,13 +317,6 @@
     }
   ],
   "notes": [
-    {
-      "word": "Lottie",
-      "kind": "reader",
-      "reading": "text",
-      "uses": 2,
-      "place": "notes/words.ts:6"
-    },
     {
       "word": "Vrelkin",
       "kind": "unknown",
@@ -519,15 +504,7 @@
       "related": []
     }
   ],
-  "notes": [
-    {
-      "word": "GB](/ɡ/b",
-      "kind": "reader",
-      "reading": "text",
-      "uses": 1,
-      "place": null
-    }
-  ]
+  "notes": []
 }
 {
   "name": "bad-lexicon",

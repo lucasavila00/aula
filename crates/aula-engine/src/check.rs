@@ -9,7 +9,7 @@
 
 use sha2::{Digest, Sha256};
 
-use crate::bindings::aula::engine::types::{ChapterText, Move};
+use crate::bindings::aula::engine::types::{ChapterText, Move, Readers};
 use crate::bindings::aula::engine::types::{Diagnostic, Location, Severity};
 use crate::bindings::exports::aula::engine::engine::{
     ChapterCheck, ChapterFindings, ChapterSource, CheckEnd, CheckLines, CheckOptions,
@@ -20,6 +20,7 @@ use crate::bindings::exports::aula::engine::engine::{
 use aula_contract as contract;
 use aula_diagnostic as d;
 use aula_scene::{SceneView, binary};
+use aula_site::catalog::{self, Reader};
 
 mod json;
 
@@ -273,14 +274,28 @@ impl Notes {
     }
 }
 
+/// The readers of the voices `voices`, by the family of each voice in the catalogue. An id that is
+/// not a voice has no reader: the check of the narrator reports it.
+fn readers_of(voices: &[String]) -> Readers {
+    voices.iter().filter_map(|id| catalog::voice(id)).fold(Readers::empty(), |readers, voice| {
+        readers
+            | match voice.family.reader() {
+                Reader::Phonemes => Readers::PHONEMES,
+                Reader::Text => Readers::TEXT,
+            }
+    })
+}
+
 /// The notes of the words of `script` (the cues of each chapter, the title card first) in
 /// `scope`: one note for each word, at its first use, in the order of the script. A word with a
 /// capital first letter (the start of a sentence) and the same word in lower case are one word,
-/// and the note has the form in lower case.
+/// and the note has the form in lower case. A note about phonemes is there only when `named`, the
+/// readers of the voices of the video, has the reader of phonemes.
 fn word_notes(
     script: &[Vec<ScriptCue>],
     scope: Option<&[u32]>,
     unclear: &[Vec<Vec<UnclearWord>>],
+    named: Readers,
 ) -> Vec<WordNote> {
     let mut notes = Notes::default();
     for (index, cues) in script.iter().enumerate() {
@@ -297,6 +312,10 @@ fn word_notes(
                     UnclearKind::Unsure => NoteKind::Unsure,
                     UnclearKind::Unread => NoteKind::Unread,
                 };
+                let about_phonemes = matches!(kind, NoteKind::Unknown | NoteKind::Unsure);
+                if about_phonemes && !named.contains(Readers::PHONEMES) {
+                    continue;
+                }
                 let key = format!("{kind:?} {lower}");
                 match notes.find(&key) {
                     Some(note) => {
@@ -344,10 +363,10 @@ fn written_word(spoken: &str) -> String {
     word.strip_suffix("'s").or_else(|| word.strip_suffix("’s")).unwrap_or(word).to_string()
 }
 
-/// The notes of the two readers: one for each word that has a reading (`pronounce` or the
-/// project lexicon) for one reader but none for the other, at its first use, naming the
+/// The notes of the readers `named`: one for each word that has a reading (`pronounce` or the
+/// project lexicon) for one reader but none for a named one, at its first use, naming the
 /// reader with no reading.
-fn reader_notes(script: &[Vec<ScriptCue>], scope: Option<&[u32]>) -> Vec<WordNote> {
+fn reader_notes(script: &[Vec<ScriptCue>], scope: Option<&[u32]>, named: Readers) -> Vec<WordNote> {
     let mut notes = Notes::default();
     for (index, cues) in script.iter().enumerate() {
         if !in_scope(scope, index) {
@@ -360,11 +379,8 @@ fn reader_notes(script: &[Vec<ScriptCue>], scope: Option<&[u32]>) -> Vec<WordNot
                     continue;
                 }
                 let word = written_word(spoken);
-                for (reader, flag) in [
-                    ("phonemes", crate::bindings::aula::engine::types::Readers::PHONEMES),
-                    ("text", crate::bindings::aula::engine::types::Readers::TEXT),
-                ] {
-                    if readers.contains(flag) {
+                for (reader, flag) in [("phonemes", Readers::PHONEMES), ("text", Readers::TEXT)] {
+                    if readers.contains(flag) || !named.contains(flag) {
                         continue;
                     }
                     let key = format!("{reader} {word}");
@@ -388,15 +404,18 @@ fn reader_notes(script: &[Vec<ScriptCue>], scope: Option<&[u32]>) -> Vec<WordNot
     notes.0.into_iter().map(|(_, n)| n).collect()
 }
 
-/// The notes of the words of `script` (the word notes and the reader notes) in `scope`.
+/// The notes of the words of `script` (the word notes and the reader notes) in `scope`, for a video
+/// that names the voices `voices`.
 pub(crate) fn check_notes(
     script: Vec<Vec<ScriptCue>>,
     scope: Option<Vec<u32>>,
     unclear: Vec<Vec<Vec<UnclearWord>>>,
+    voices: &[String],
 ) -> Vec<WordNote> {
     let scope = scope.as_deref();
-    let mut notes = word_notes(&script, scope, &unclear);
-    notes.extend(reader_notes(&script, scope));
+    let named = readers_of(voices);
+    let mut notes = word_notes(&script, scope, &unclear, named);
+    notes.extend(reader_notes(&script, scope, named));
     notes
 }
 
@@ -431,7 +450,7 @@ pub(crate) fn video_check(
             })
             .collect::<Result<Vec<_>, _>>()?,
     };
-    let notes = check_notes(o.script.clone(), o.scope.clone(), unclear.clone());
+    let notes = check_notes(o.script.clone(), o.scope.clone(), unclear.clone(), &o.voices);
     let mut own = o.findings.clone();
     own.extend(joined(&o.title_card));
     let (mut errors, mut warnings) = count(&own);
@@ -649,6 +668,10 @@ fn note_fix(note: &WordNote) -> String {
         let word = quoted(&note.word);
         return format!("write the words, or ${{pronounce({word}, {{ say: \"<your words>\" }})}}");
     }
+    if note.kind == NoteKind::Reader && note.reading == "text" {
+        return "add the words to its reading: { say: \"<your words>\", phonemes: { aula: \"…\" } }"
+            .to_string();
+    }
     "give the word its reading with pronounce or in the video lexicon".to_string()
 }
 
@@ -685,11 +708,14 @@ fn note_message(note: &WordNote) -> String {
             format!("no rule reads this number or sign, and the voice says \"{r}\"")
         }
         NoteKind::Reader => match r.as_str() {
-            "text" => "it has no say, so a voice that reads text says it as written".to_string(),
-            _ => "it has no phonemes, so a voice that reads phonemes says its say".to_string(),
+            "text" => {
+                "its reading has no say, so each voice that is not an aula voice says it as written"
+                    .to_string()
+            }
+            _ => "its reading has no phonemes, so the aula voices say its say".to_string(),
         },
-        NoteKind::Unknown => format!("the G2P does not know it, and guesses /{r}/"),
-        NoteKind::Unsure => format!("the G2P is not sure of it, and says /{r}/"),
+        NoteKind::Unknown => format!("the aula voices do not know it, and guess /{r}/"),
+        NoteKind::Unsure => format!("the aula voices are not sure of it, and say /{r}/"),
     };
     format!("{}: {why}", quoted(&note.word))
 }
@@ -1440,11 +1466,8 @@ fn hash_script(hash: &mut Sha256, cues: &[ScriptCue]) {
         }
         hash_u32(hash, cue.readers.len() as u32);
         for readers in &cue.readers {
-            hash_bool(
-                hash,
-                readers.contains(crate::bindings::aula::engine::types::Readers::PHONEMES),
-            );
-            hash_bool(hash, readers.contains(crate::bindings::aula::engine::types::Readers::TEXT));
+            hash_bool(hash, readers.contains(Readers::PHONEMES));
+            hash_bool(hash, readers.contains(Readers::TEXT));
         }
         hash_u32(hash, cue.sentences.len() as u32);
         for sentence in &cue.sentences {

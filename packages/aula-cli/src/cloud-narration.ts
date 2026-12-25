@@ -6,7 +6,7 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 import type { BuildCue, MissingSpeech, PrebuiltVideo, SpeechKey } from "aula-engine/contract";
 import { Parsers } from "aula-engine/parsers";
-import { resolveChapters } from "@beff/aula";
+import { namedVoices, resolveChapters } from "@beff/aula";
 import {
   type AssetsCapability,
   type Diagnostic,
@@ -93,9 +93,8 @@ export async function listCues(
       const picks: Listed["picks"] = new Map();
       for (const video of built.loaded.videos) {
         const project = await resolveChapters(video, null);
-        const { narrator, prebuiltVoices } = project.theme.narration;
-        const voices = prebuiltVoices ?? [narrator];
-        picks.set(project.id, { narrator, prebuiltVoices: voices });
+        const voices = namedVoices(project.theme);
+        picks.set(project.id, { narrator: project.theme.narration.narrator, prebuiltVoices: voices });
         for (const voice of voices) cacheNumbers[voice] = catalogVoice(catalog, voice).cache;
         language = project.language;
         const script = narrationScript(capabilities, project, texts(project, built.host));

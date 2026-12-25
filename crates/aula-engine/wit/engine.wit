@@ -1818,7 +1818,8 @@ interface engine {
   /// context decides its reading, and aula's lexicon gives it one reading. `unknown`: the
   /// G2P does not know it and guesses it. `unsure`: the G2P is not sure of its phonemes. `unread`: it has a
   /// digit or a sign, and no rule reads all of it. `reader`: it has a reading for one reader, but
-  /// none for the other (`reading` names the reader).
+  /// none for the other (`reading` names the reader). A note about sounds (`unknown`, `unsure` and
+  /// `reader`) is there only when the video names a voice with its reader.
   enum note-kind { ambiguous, unknown, unsure, unread, reader }
   /// `reading` is the reading now (words, phonemes, or the reader with no reading);
   /// `uses` the number of times the narration has the word;
@@ -1853,6 +1854,8 @@ interface engine {
   /// What a check is of. `findings` are those of the video (its fonts, lexicon, title and lazy
   /// parts), and `title-card` what the passes of the title card gave: both are the video's.
   /// `title-timeline` is the timeline of the title card, none when it is not timed.
+  /// `voice` is the voice of the predicted clock. `voices` has the ids of the voices that the video names:
+  /// a note about sounds is only for them.
   /// `script` is the narration script (the title card first) and `scope` its chapters
   /// (all when none); `unclear` the unclear words of each cue that the clock found (none: the
   /// engine finds them). `warnings-are-errors` makes each warning an error, the counts too. `open-moves-are-errors`
@@ -1863,6 +1866,7 @@ interface engine {
     title: string,
     storyboard: string,
     voice: string,
+    voices: list<string>,
     findings: list<diagnostic>,
     title-card: chapter-findings,
     title-timeline: option<drawn-timeline>,
@@ -2067,11 +2071,12 @@ interface engine {
   /// no word that the narrator can say. At the line of the cue.
   cue-no-spoken: func(cue: script-cue, chapter: u32) -> diagnostic;
   /// The notes of the words of `script` in `scope`: the word notes and the reader notes, as
-  /// `video-check` gives them. `unclear` is the unclear words of each cue.
+  /// `video-check` gives them for the voices `voices`. `unclear` is the unclear words of each cue.
   word-notes: func(
     script: list<list<script-cue>>,
     scope: option<list<u32>>,
     unclear: list<list<list<unclear-word>>>,
+    voices: list<string>,
   ) -> list<word-note>;
   /// `aula check --json` for an error that stops the command: one JSON object with the finding
   /// `findings` of the video `name`, as a check with no chapters prints it.

@@ -137,13 +137,21 @@ The phonemes are those of the `aula` voices, also when the narrator of the video
 
 ### Words whose reading is not clear
 
-`aula check` gives a note (not an error) for each such word, once per video:
+`aula check` gives a note (not an error) for each such word, once per video. The notes are for the voices that the video names in `narrator` and `prebuiltVoices` (with none, the default voice of the language):
+
+| Voices of the video | Notes about words: ambiguous, unread | Notes about sounds |
+| --- | --- | --- |
+| Only `aula` | Yes | Unknown, unsure |
+| Only `phonon` | Yes | No `say` |
+| Both | Yes | Unknown, unsure, no `say` |
+
+aula cannot see how a Phonon voice says a word. For such a voice, listen to the speech.
 
 - **Ambiguous:** in English, aula's lexicon picks one reading (`sin`, `GB`, `*`, `3:00`).
-- **Unknown:** the G2P does not know the word and guesses its phonemes (`Manim`). About half of these guesses are wrong.
-- **Unsure:** the G2P knows the word, but it is not sure of its phonemes here.
+- **Unknown:** the aula voices do not know the word and guess its phonemes (`Manim`). About half of these guesses are wrong.
+- **Unsure:** the aula voices know the word, but they are not sure of its phonemes here.
 - **Unread:** the word has a digit or a sign, and aula has no rule for it (`Ca2+`, `24/7`, `10 - 3`, `n!`). The voice can say it badly.
-- **No `say`:** a reading has `phonemes` but no `say`.
+- **No `say`:** a reading has `phonemes` but no `say`, so a Phonon voice says the word as written.
 
 A note for an unknown or an unsure word has its phonemes. To remove a note, give the word its reading in the video lexicon or with `pronounce`. For an unread word, write the words in the `say`, or keep the form in the captions: `${pronounce("24/7", { say: "all day, every day" })}`. `pronounce` takes one word, so write `10 - 3` as "ten minus three".
 

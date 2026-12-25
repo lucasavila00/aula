@@ -8,11 +8,13 @@ A video is written one time, and any voice of aula can speak it. Voices differ: 
 
 ### The rule
 
-The narrator is chosen last, at the narration step. Nothing before that step depends on the voice: the script, the text rules and their limits, and the findings of `aula check` are the same for every voice.
+The narrator is chosen last, at the narration step. Nothing before that step depends on the voice: the script, the text rules and their limits, the predicted times, and the errors and warnings of `aula check` are the same for every voice.
 
-The configuration check validates the ids and requires the initial narrator in the list. [Cloud videos](40-cloud-initial-narrator.md) start with a [cloud voice](../contracts/voices.md#the-cloud-voices). Neither field affects script checks, text rules, limits or predicted times.
+Only the notes of `aula check` look at the voices that the video names (`narrator` and `prebuiltVoices`). A note about words (`ambiguous`, `unread`) is for every voice. A note about sounds (`unknown`, `unsure`, a reading with no `say`) is there only when the video names a voice of its family: an author corrects only what a viewer can hear. The family of a voice says what it reads (`crates/aula-site/src/catalog.rs`).
 
-A run can change its voice with no change to the video and no change to a check result.
+The configuration check validates the ids and requires the initial narrator in the list. [Cloud videos](40-cloud-initial-narrator.md) start with a [cloud voice](../contracts/voices.md#the-cloud-voices). Neither field affects script errors, text rules, limits or predicted times.
+
+A run can change its voice (`--voice`, or the player) with no change to the video and no change to a check result.
 
 ### Where the voice is chosen
 

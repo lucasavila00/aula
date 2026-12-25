@@ -13,7 +13,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
-import { type LazyVideo, type NarrationLanguage, repositoryFindings, rulesOf } from "@beff/aula";
+import { type LazyVideo, namedVoices, type NarrationLanguage, repositoryFindings, rulesOf } from "@beff/aula";
 
 import {
   bundleRepository,
@@ -293,18 +293,16 @@ export async function withRepository<T>(
   if (declared.cloud != null) {
     const { voices } = engine.catalog;
     const problems = listed.flatMap((video) => {
-      const { narrator, prebuiltVoices } = video.theme.narration;
       // The check of the video reports an id that is not a voice (`voice-unknown`).
-      const known = (prebuiltVoices ?? [narrator]).filter((id) => voices.some((voice) => voice.id === id));
+      const known = namedVoices(video.theme).filter((id) => voices.some((voice) => voice.id === id));
       return capabilities.site.notOnCloud(video.id, known, declared.language) ?? [];
     });
     if (problems.length > 0) return { _tag: "Left", left: problems };
   }
   if (options.prebuilt === true) {
-    const problems = listed.flatMap((video) => {
-      const { narrator, prebuiltVoices } = video.theme.narration;
-      return capabilities.site.unspoken(prebuiltVoices ?? [narrator], declared.language) ?? [];
-    });
+    const problems = listed.flatMap(
+      (video) => capabilities.site.unspoken(namedVoices(video.theme), declared.language) ?? [],
+    );
     if (problems.length > 0) return { _tag: "Left", left: problems };
   }
   await using lazies = Lazy.scope();

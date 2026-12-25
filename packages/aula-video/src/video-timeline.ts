@@ -8,7 +8,7 @@
 // (`video-check`) and writes its texts.
 
 import type { Capabilities } from "@beff/diy";
-import { noticeText, renderChapter, type ResolvedVideo } from "@beff/aula";
+import { namedVoices, noticeText, renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
   type AssetsCapability,
   chapterNames,
@@ -254,6 +254,7 @@ async function checkTimelineOf(
     title: project.title,
     storyboard: project.storyboard ?? "",
     voice: engine.site.defaultVoice(project.language),
+    voices: [...namedVoices(project.theme)],
     findings: checked.video,
     titleCard: {
       ...(checked.chapters.get(0) ?? NO_FINDINGS),

@@ -197,5 +197,5 @@ export type {
 } from "aula-engine";
 export type { ChapterCheckOptions, FontProject, ReadOptions, RenderOptions } from "./chapter-run.ts";
 export type { Lexicon, FamilyPhonemes, Reading } from "aula-engine";
-export { checkThemePart, themePartProblems } from "./theme.ts";
+export { checkThemePart, namedVoices, themePartProblems } from "./theme.ts";
 export type { Captions, Theme, ThemePart, Track } from "./theme.ts";

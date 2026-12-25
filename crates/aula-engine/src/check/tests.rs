@@ -142,7 +142,7 @@ Camera: off
 Double the side (75.3 s, starts at 4.9 s)  a.ts
     4    0.0s paragraph
         sources: a, b
-              note[unknown]: \"GB\": the G2P does not know it, and guesses /ɡˈɪb/
+              note[unknown]: \"GB\": the aula voices do not know it, and guess /ɡˈɪb/
     5    0.3s   say  The side doubles.
               warning[narration-waits]: the narration waits
     6    2.0s   show the square grows (25%)
@@ -290,6 +290,7 @@ fn options(open_moves_are_errors: bool) -> CheckOptions {
         title: "Demo".into(),
         storyboard: String::new(),
         voice: String::new(),
+        voices: vec![],
         findings: vec![finding(Severity::Warning, "font", "font", None)],
         title_card: passes(&[], None, &[]),
         title_timeline: Some(title_timeline()),

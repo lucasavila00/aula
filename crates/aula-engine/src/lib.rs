@@ -2928,8 +2928,9 @@ impl Guest for Component {
         script: Vec<Vec<bindings::exports::aula::engine::engine::ScriptCue>>,
         scope: Option<Vec<u32>>,
         unclear: Vec<Vec<Vec<bindings::exports::aula::engine::engine::UnclearWord>>>,
+        voices: Vec<String>,
     ) -> Vec<bindings::exports::aula::engine::engine::WordNote> {
-        check::check_notes(script, scope, unclear)
+        check::check_notes(script, scope, unclear, &voices)
     }
     fn check_error_json(name: String, findings: Vec<Diagnostic>) -> String {
         check::check_error_json(name, findings)
