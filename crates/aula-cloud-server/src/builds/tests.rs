@@ -676,13 +676,24 @@ const end = Date.now() + 4000;
 while (Date.now() < end);"#;
     install.fakes.files.insert("index.ts".to_owned(), support::video(code));
     let slot = install.server.slots.clone().acquire_owned().await.unwrap();
+    install
+        .sql(
+            r#"INSERT INTO builds (id, project, branch, "commit", n, state, created_at, queued_at)
+               VALUES ('older', 'other', 'draft', '0', 1, 'queued', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')"#,
+        )
+        .await;
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
     let page = format!("/projects/finance/builds/{commit}/1");
-    // It waits for the one slot.
-    let queue = json!("waits for a free place (buildsAtOnce: 1). Builds before this one: 0");
-    while install.lines(&page, 0).await["lines"][1]["text"] != queue {
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    // It waits for the one slot, first after another build and then as the next one.
+    for before in [1, 0] {
+        let queue =
+            format!("waits for a free place (buildsAtOnce: 1). Builds before this one: {before}");
+        let at = 2 - before;
+        while install.lines(&page, 0).await["lines"][at]["text"] != json!(queue) {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        install.sql("DELETE FROM builds WHERE id = 'older'").await;
     }
     drop(slot);
     let script = json!("<script>alert(1)</script>");
@@ -733,7 +744,7 @@ while (Date.now() < end);"#;
     for start in [
         format!("commit {commit} "),
         "the player".to_owned(),
-        "the thumbnails: 1 files, ".to_owned(),
+        "the thumbnails: 1 file, ".to_owned(),
         "the site: ".to_owned(),
     ] {
         assert!(texts.iter().any(|text| text.starts_with(&start)), "{start}: {texts:?}");

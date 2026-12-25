@@ -12,7 +12,7 @@ Good  unloaded/good.ts
 ## broken
               10:11 error[type-error]: video unloaded, chapter 2: m.Nothing is not a function
 
-unloaded: 1 errors, 1 warnings, 0 open moves, 0 notes
+unloaded: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
 
 # Camera modes
@@ -59,7 +59,7 @@ No camera  camera/none.ts
    10       -   say  A square comes in.
    11       -   show a square fades in (25%)
 
-camera: 1 errors, 0 warnings, 0 open moves, 0 notes
+camera: 1 error, 0 warnings, 0 open moves, 0 notes
 exit 1
 
 # Held picture

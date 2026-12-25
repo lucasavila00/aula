@@ -25,7 +25,7 @@ import { cueSentences, type NarratorCapability, warpedSpeech } from "aula-voice"
 import type { LocalVideo } from "aula-project";
 import type { FsCapability } from "aula-voice/program";
 
-/** The sentences that a build makes at the same time. */
+/** The sentences that a host speaks at the same time for a build. */
 const AT_ONCE = 8;
 
 /** What the narration uses. */
@@ -92,22 +92,26 @@ const engineSpeech = (
   { voice, language, sentence }: SpeechKey,
 ): Promise<SentenceSpeech> => capabilities.narrator.of(voice, language).speak(mutable(sentence));
 
-/** Calls `make`, which speaks a sentence and stores its speech, for each of `missing`: some at the same time. */
+/** Calls `make`, which speaks a sentence and stores its speech, for each of `missing`: `atOnce` at the same time. The engine
+ * speaks in this thread, so for it more than one at a time gives no speed, and a group of sentences ends at one moment. */
 async function speakEach(
   capabilities: Capabilities<LogCapability>,
   missing: readonly MissingSpeech[],
+  atOnce: number,
   make: (one: MissingSpeech) => Promise<unknown>,
 ): Promise<void> {
   let next = 0;
   let done = 0;
+  // A server gets a line only after some seconds with no other one: a site has hundreds of sentences.
+  const say = capabilities.log.working ?? capabilities.log.progress;
   const work = async (): Promise<void> => {
     for (let at = next++; at < missing.length; at = next++) {
       await make(missing[at] ?? fault("no sentence"));
       done += 1;
-      capabilities.log.progress?.(`narrated ${String(done)}/${String(missing.length)} sentences`);
+      say?.(`narrated ${String(done)}/${String(missing.length)} sentences`);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(AT_ONCE, missing.length) }, work));
+  await Promise.all(Array.from({ length: Math.min(atOnce, missing.length) }, work));
 }
 
 /** Makes the speech that the site of `listed` needs, each sentence one time. The narrator of the CLI keeps it
@@ -119,7 +123,9 @@ export async function narrateSite(
   const { tts } = await getEngineMemoized(capabilities);
   const voices = [...picks].map(([video, { prebuiltVoices }]): [string, string[]] => [video, [...prebuiltVoices]]);
   const said = cues.map(({ video, sentences }): [string, Sentence[]] => [video, sentences.map(mutable)]);
-  await speakEach(capabilities, tts.siteSpeech(language, voices, said), ({ key }) => engineSpeech(capabilities, key));
+  await speakEach(capabilities, tts.siteSpeech(language, voices, said), 1, ({ key }) =>
+    engineSpeech(capabilities, key),
+  );
 }
 
 export async function narrate(
@@ -179,8 +185,9 @@ export async function narrate(
         return fault(`aula narrate cannot make the speech of ${voice}`, "name a voice whose speech the host makes");
     }
   };
-  await speakEach(capabilities, missing, async ({ hash, key }) =>
+  const byEngine = missing.every(({ key }) => catalogVoice(catalog, key.voice).cloud === "engine");
+  await speakEach(capabilities, missing, byEngine ? 1 : AT_ONCE, async ({ hash, key }) =>
     capabilities.fs.writeFile(path.join(folder, hash), tts.speechBytes(await speak(key))),
   );
-  capabilities.log.out(`aula narrate: ${String(missing.length)} sentences`);
+  capabilities.log.out(`aula narrate: ${String(missing.length)} ${missing.length === 1 ? "sentence" : "sentences"}`);
 }

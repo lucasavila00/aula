@@ -332,7 +332,7 @@ test(
 
       one/thumbnail.ts
         2:38 error[bad-argument]: video one, thumbnail: Circle: radius must be a finite number; got the number NaN
-      one: 1 errors, 0 warnings, 0 open moves, 0 notes
+      one: 1 error, 0 warnings, 0 open moves, 0 notes
       exit 1"
     `);
     expect(await fs.readdir(out)).toEqual(["old", "site-deadbeef.json"]);
