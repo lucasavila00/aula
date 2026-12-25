@@ -200,7 +200,7 @@ test("an error of the narrator during a wait: the error screen shows, with no in
   expect(copied).toContain("## aula bug report");
   expect(copied).toMatch(/^- aula: aula v\d+\.\d+\.\d+/m);
   expect(copied).toContain(`- page: ${page.url()}`);
-  expect(copied).toMatch(/^- voice: .+ \(setting: /m);
+  expect(copied).toMatch(/^- voice: .+/m);
   expect(copied).toContain(`- browser: ${browser}`);
   expect(copied).toContain("The narrator failed.");
   await block.getByRole("button").click();

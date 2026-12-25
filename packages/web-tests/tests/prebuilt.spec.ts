@@ -206,12 +206,11 @@ test("the first picture waits for no file of React, and the files before it keep
   const asked: string[] = [];
   /** The answers that wait: the code of React and of the error screen. */
   const held: (() => void)[] = [];
-  const later = withNoHash([playerChunk("site"), playerChunk("crash")]);
+  const later = [playerChunk("site"), playerChunk("crash")];
   await using server = await siteServer(PREBUILT_SITE, (path, response) => {
     const name = path.slice(1);
     if (name.startsWith("aula-mix/")) return false;
-    const [plain = ""] = withNoHash([name]);
-    if (later.includes(plain)) {
+    if (later.includes(name)) {
       held.push(() => {
         sendFile(response, join(PREBUILT_SITE, name));
       });
