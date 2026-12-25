@@ -12,7 +12,6 @@ use aula_contract::Finding;
 use aula_git_server::CommitId;
 use serde_json::json;
 use sqlx::PgConnection;
-use sqlx::types::Json;
 use tokio::sync::watch;
 use tokio::task::{JoinError, JoinHandle, JoinSet};
 use tokio::time::{sleep, timeout};
@@ -409,10 +408,10 @@ async fn end_row(
         End::Failed { .. } | End::Refused { .. } | End::Stopped { .. } => None,
     };
     let error = result.end.errors().first().map(ToString::to_string);
-    let error = error.as_deref().and_then(|error| error.lines().next());
-    // The step of a lost build is in its row.
+    let error = error.as_deref().and_then(|error| error.lines().next()).map(log::plain);
+    // The step of a lost build is in its row. `$5` is text: sqlx sends JSON as JSONB, which refuses the character NUL.
     let ended = sqlx::query!(
-        "UPDATE builds SET state = $1, site = $2, error = $3, warnings = $4, result = $5,
+        "UPDATE builds SET state = $1, site = $2, error = $3, warnings = $4, result = $5::TEXT::JSON,
            step = CASE $1 WHEN 'passed' THEN NULL ELSE COALESCE($6, step) END,
            ended_at = now()
          WHERE id = $7 AND lock_token = $8 AND state = 'running'",
@@ -420,7 +419,7 @@ async fn end_row(
         site,
         error,
         i64::try_from(result.warnings.len())?,
-        Json(&result) as _,
+        serde_json::to_string(&result)?,
         news.step(),
         id.key(),
         token,

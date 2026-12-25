@@ -14,7 +14,6 @@ use aula_contract::Finding;
 use aula_git_server::{CommitId, Version};
 use chrono::TimeDelta;
 use sqlx::PgConnection;
-use sqlx::types::Json;
 use tokio::time::sleep;
 
 use crate::activity::{Action, Actor, Draft, record};
@@ -301,13 +300,13 @@ async fn copy_to_main(
     let mut change = server.database.begin().await?;
     let inserted = sqlx::query!(
         r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, warnings, result, pushed_by, platform, created_at, ended_at)
-           VALUES ($1, $2, 'main', $3, 1, 'passed', $4, $5, $6, $7, $8, now(), now()) ON CONFLICT DO NOTHING"#,
+           VALUES ($1, $2, 'main', $3, 1, 'passed', $4, $5, $6::TEXT::JSON, $7, $8, now(), now()) ON CONFLICT DO NOTHING"#,
         id.key(),
         project.key(),
         main,
         site,
         warnings,
-        Json(&result) as _,
+        serde_json::to_string(&result)?,
         by.person.key(),
         platform,
     )
@@ -393,7 +392,7 @@ async fn insert(
         refused.map(|error| steps.end(End::Refused { errors: vec![error] }, Vec::new()).0);
     let inserted = sqlx::query!(
         r#"INSERT INTO builds (id, project, branch, "commit", n, state, error, result, pushed_by, platform, created_at, queued_at, ended_at)
-           SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now(),
+           SELECT $1, $2, $3, $4, $5, $6, $7, $8::TEXT::JSON, $9, $10, now(),
              CASE $6 WHEN 'queued' THEN now() END, CASE $6 WHEN 'refused' THEN now() END
            WHERE $5 = 1 + (SELECT COALESCE(MAX(n), 0) FROM builds
                WHERE project = $2 AND "commit" = $4)
@@ -407,7 +406,7 @@ async fn insert(
         order.n,
         state,
         error,
-        refused.as_ref().map(Json) as _,
+        refused.as_ref().map(serde_json::to_string).transpose()?,
         by.person.key(),
         platform,
     )

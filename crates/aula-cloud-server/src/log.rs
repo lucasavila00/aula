@@ -206,7 +206,7 @@ fn level(line: &str) -> Option<LogLevel> {
 
 /// `line` with no terminal colour and no control character. After a `\r`, a terminal writes over the line: the last text
 /// stays. The characters that change the direction of the text go too, because they hide what a line says.
-fn plain(line: &str) -> String {
+pub fn plain(line: &str) -> String {
     let line = line.trim_end_matches('\r');
     let line = line.rsplit('\r').next().unwrap_or(line);
     let mut text = String::with_capacity(line.len());

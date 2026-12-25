@@ -1331,12 +1331,13 @@ async fn git_and_the_tools_take_an_old_address() {
 async fn an_agent_reads_the_errors_of_a_build_with_their_fields() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
-    let package = r#"{ "dependencies": { "b": "2" } }"#;
+    // The text of an error is from the repository: it can have each character.
+    let package = r#"{ "dependencies": { "b": "2\u0000" } }"#;
     install.fakes.files.insert("package.json".to_owned(), package.to_owned());
     let commit = install.push().await;
     let (key, id) = (install.build(&commit, 1).await, format!("finance@{commit}/1"));
-    let why = "package-lock.json does not have b 2 of package.json: run `npm install` and commit package-lock.json";
-    assert_eq!(install.ended(&key).await, ("Failed".to_owned(), why.to_owned()));
+    let why = "package-lock.json does not have b 2\0 of package.json: run `npm install` and commit package-lock.json";
+    assert_eq!(install.ended(&key).await, ("Failed".to_owned(), why.replace('\0', "")));
     let text_of = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
     let list = async || text_of(&install.tool("list", json!({})).await.1);
     let errors =
@@ -1359,14 +1360,14 @@ async fn an_agent_reads_the_errors_of_a_build_with_their_fields() {
             })
         })
         .collect();
-    sqlx::query(
-        "UPDATE builds SET result = jsonb_set(result::JSONB, '{errors}', $1) WHERE id = $2",
-    )
-    .bind(json!(all))
-    .bind(&key)
-    .execute(&install.server.database)
-    .await
-    .unwrap();
+    let mut result = serde_json::to_value(install.result(&key).await.unwrap()).unwrap();
+    result["errors"] = json!(all);
+    sqlx::query("UPDATE builds SET result = $1 WHERE id = $2")
+        .bind(result)
+        .bind(&key)
+        .execute(&install.server.database)
+        .await
+        .unwrap();
     let listed = list().await;
     let tenth = "    one, chapter 1 (chapter.ts:10) [empty-say]: say: empty text\n      fix: delete the say\n    51 more errors: call errors with this build id\n";
     assert!(listed.contains(tenth), "{listed}");
