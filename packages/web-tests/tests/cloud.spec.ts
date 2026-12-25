@@ -1114,7 +1114,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(firstWeekSteps).toMatch(times);
     const broken = await listed("finance", "broken");
     expect(broken).toContain("the build failed");
-    expect(broken).toContain("aula build failed");
+    expect(broken).toMatch(/\) at aula build\n/);
     expect(broken).toContain("a broken chapter");
     expect(broken).not.toContain(`${APP}/r/`);
     expect(broken).toContain(`\n    draft page: ${APP}/projects/finance/drafts/broken`);
@@ -1160,9 +1160,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     const noCloud = await listed("finance", "no-cloud");
     expect(noCloud).toContain('aula.json has no cloud: set "cloud": "');
-    expect(noCloud).not.toContain("aula build failed");
+    expect(noCloud).toMatch(/\) at git checkout\n/);
     const mute = await listed("finance", "mute");
-    expect(mute).toContain("aula narrate failed");
+    expect(mute).toMatch(/\) at narration\n/);
     expect(mute).toContain("the speech server gave 500: ");
     expect(mute).toMatch(/the test fails the text "[^"]*it owes xyzzy deposits\."/);
     expect(mute).not.toContain(`${APP}/r/`);
@@ -1173,7 +1173,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The host refuses another language before the check.
     const portuguese = await listed("finance", "portuguese");
     expect(portuguese).toContain("the repository is in pt-BR: this install builds repositories in en");
-    expect(portuguese).not.toContain("aula build failed");
+    expect(portuguese).toMatch(/\) at git checkout\n/);
     const noVersion = await listed("finance", "no-version");
     const releases = `${cloud.releases.url}/lucasavila00/aula/releases/download/`;
     expect(noVersion).toContain(`aula 99.0.0 has no program: ${releases}`);
@@ -1186,7 +1186,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(await local.hasFile("npm/99.0.0.json")).toBe(false);
     const badVersion = await listed("finance", "bad-version");
     expect(badVersion).toContain("the version of the installed @beff/aula-cli is not x.y.z");
-    expect(badVersion).not.toContain("aula build failed");
+    expect(badVersion).toMatch(/\) at npm ci\n/);
     expect([...cloud.npm.requests, ...cloud.releases.requests].filter((one) => one.includes(".."))).toEqual([]);
     // Each file of the player is the file of npm's package, also in the site of the repository that changed
     // them.
@@ -2386,7 +2386,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await linkOf(failedRow, "Failed").click();
     await page.waitForURL(`${APP}/projects/finance/builds/${broken}/1`);
     await expect(page.getByText("Failed", { exact: true }).first()).toBeVisible();
-    await expect(page.locator("pre").first()).toContainText("a broken chapter");
+    const error = page.getByRole("region", { name: "Errors" }).getByRole("listitem");
+    await expect(error).toHaveCount(1);
+    await expect(error).toContainText("a broken chapter");
+    await expect(error.getByRole("link")).toHaveAttribute(
+      "href",
+      new RegExp(`^/projects/finance/blob/${broken}/.+\\.ts$`),
+    );
     const steps = page.getByRole("region", { name: "Steps" });
     await expect(steps).toContainText(/npm ci passed\s*(\d+m )?\d+s\s*aula program passed\s*(\d+m )?\d+s/);
     await expect(steps.getByRole("button", { name: /^aula build failed/ })).toHaveAttribute("aria-expanded", "true");

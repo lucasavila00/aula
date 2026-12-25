@@ -273,7 +273,8 @@ test("a reload in the background that fails changes nothing on the page, and the
     n: 1,
     state: "running",
     warningCount: 0,
-    errors: null,
+    step: null,
+    errors: [],
   };
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
@@ -360,6 +361,7 @@ test("a request for the log of a build fails: the page stays, and the next one g
   const path = `/projects/demo-videos/builds/${commit}/1`;
   const building: BuildProps = {
     bar: codeFileWriter.bar,
+    head: { title: "Build of Add the docs page · aula-cloud", description: null },
     build: {
       id: `demo-videos@${commit}/1`,
       address: "demo-videos",
@@ -377,9 +379,8 @@ test("a request for the log of a build fails: the page stays, and the next one g
       warningCount: 0,
       version: null,
       site: null,
-      draft: null,
       endedTime: null,
-      errors: null,
+      errors: [],
       videos: [],
       log: `${path}/log`,
       rawLog: `${path}/log.txt`,
@@ -387,6 +388,8 @@ test("a request for the log of a build fails: the page stays, and the next one g
     warnings: { items: [], total: 0, start: 0, size: 10, previousCursor: null, nextCursor: null },
     info: null,
     name: "Add the docs page",
+    subject: "Add the docs page",
+    attempts: [],
     retryable: false,
   };
   /** The parts of the log, by the place where they start. The build ends when the page has the second one. */

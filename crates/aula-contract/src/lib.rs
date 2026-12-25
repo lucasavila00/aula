@@ -444,18 +444,24 @@ pub struct CheckTimes {
 #[serde(rename_all = "camelCase")]
 pub struct Finding {
     /// The id of the video. `null`: it is of the repository.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video: Option<String>,
     /// The number of the chapter; the title card is 0. `null`: it is of the video or of the repository.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chapter_number: Option<u32>,
     /// What is wrong.
     pub message: String,
     /// How to correct it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fix: Option<String>,
     /// The name of the rule. Each warning has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rule: Option<String>,
     /// The path of the file, from the root of the repository. `null`: aula does not know the place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
     /// The line in `file`, from 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub line: Option<u32>,
 }
 

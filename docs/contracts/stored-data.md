@@ -112,7 +112,7 @@ One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39
 | `state` | `TEXT` | No | A `BuildState` (see [The build states](#the-build-states)). |
 | `step` | `TEXT` | Yes | What a running build does, for example `npm ci`, or did when it failed or stopped. |
 | `site` | `TEXT` | Yes | `<site id>` of a passed build. It is the link of the commit. |
-| `error` | `TEXT` | Yes | The first line of the error of a build that did not pass. |
+| `error` | `TEXT` | Yes | The first line of the first error of a build that did not pass. |
 | `warnings` | `INTEGER` | No | The number of the warnings of the check. The result file has their texts. |
 | `pushed_by` | `TEXT`, foreign key of `people` | Yes | The person who pushed or retried. It is null for a publish. |
 | `created_at` | `TEXT` | No | The time of the row, ISO 8601. For a push, it is the time of the push. |
@@ -267,7 +267,7 @@ From aula v1, the type of a JSON file gets only new fields that can be absent ([
 
 | Key | What it is | Format |
 | --- | --- | --- |
-| `builds/<build id>.json` | The end of a build. For a build that passed: the snapshot, and for each video its first narrator, the names of its files in `aula-mix/`, its starts and its `player`. | [`BuildResult`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |
+| `builds/<build id>.json` | The end of a build. For a build that passed: the snapshot, and for each video its first narrator, the names of its files in `aula-mix/`, its starts and its `player`. For another build: [its errors](#the-errors-of-a-build). | [`BuildResult`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |
 | `builds/<build id>.log` | [The log of a build](#the-log-of-a-build): what each step said. A published version has none: it has the build of its draft. | One `Record` of [`log.rs`](../../crates/aula-cloud-server/src/log.rs) on each line, serde JSON |
 | `stills/<project>/<thumbnail>` | The thumbnail of a video. Builds of one project that make the same picture share the file. | PNG |
 | `sites/<site id>.tar` | The user content of a site: each file of `dist/` but `aula-npm/`. | tar |
@@ -281,6 +281,35 @@ From aula v1, the type of a JSON file gets only new fields that can be absent ([
 - The files of a site are 500 MB or less, without `aula-npm/`. The package of a player is 200 MB or less with no compression. A build over a limit fails.
 - Each build that makes a site gives it a new id. A publish of the same tree has the site of its draft.
 - Both players read the `player` of each video of the result through `aula-host.json`.
+
+### The errors of a build
+
+`errors` of a result that did not pass is a list with one error or more, and `warnings` has the warnings of the check. An item of the two is a [`Finding`](../../crates/aula-contract/src/lib.rs), the type of the metadata file of `aula build`. A field that aula does not know is null or absent.
+
+```json
+{
+  "state": "failed",
+  "errors": [
+    {
+      "video": "mortgage",
+      "chapterNumber": 2,
+      "message": "s.wait: duration must be a number above 0",
+      "fix": "write the seconds of the wait in Manim, as s.wait(0.5)",
+      "rule": "wait-bad-duration",
+      "file": "mortgage/mostly-interest-at-first.ts",
+      "line": 15
+    }
+  ]
+}
+```
+
+| The build ended in | `errors` |
+| --- | --- |
+| The check | Each error, with the fields that aula knows. A type error has its file and its line, and no video: aula checks the types before it knows the videos. |
+| Another step, for example `npm ci` | One error with only `message`: the end of the output of the step |
+| A stop or a refusal | One error with only `message`: why |
+
+The column `step` of `builds` has the step that ended the build. The errors of the check are of the step `aula build`. The server never reads an error from the text of the output.
 
 ### The log of a build
 

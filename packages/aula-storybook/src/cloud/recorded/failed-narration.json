@@ -289,12 +289,6 @@
       "ms": 34619,
       "step": "narration",
       "text": "fix: fix the cause, and push again"
-    },
-    {
-      "ms": 34637,
-      "step": "narration",
-      "text": "narration failed:",
-      "error": true
     }
   ]
 }

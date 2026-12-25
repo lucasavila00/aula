@@ -540,10 +540,10 @@ async fn end(
     let result = server.files.keep_result(id, result)?;
     let errors = result.end.errors();
     // The log is complete before the row says that the build ended.
-    if matches!(result.end, End::Failed { .. }) {
-        log.failed();
-    }
     if !printed {
+        if matches!(result.end, End::Failed { .. }) {
+            log.failed();
+        }
         log.errors(&text(errors));
     }
     let (state, site) = match &result.end {

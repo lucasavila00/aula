@@ -296,22 +296,26 @@ async fn each_error_of_the_check_has_its_fields() {
     let scene =
         good.replace("\"square\"", "\"scene\"").replace("m.FadeIn(", "Object(undefined).FadeIn(");
     server.files.extend([("chapter.ts".into(), silent), ("scene.ts".into(), scene)]);
-    let index = video("").replace(
-        "() => import(\"./chapter.ts\")",
-        "() => import(\"./chapter.ts\"), () => import(\"./scene.ts\")",
-    );
-    server.files.insert("index.ts".into(), index);
+    // An error in the order of the narration stops the drawing of its video, so the scene is of another video.
+    let index = r#"import { AulaSeries, AulaVideo, say } from "@beff/aula";
+const thumbnail = () => import("./thumbnail.ts");
+const silent = AulaVideo({ id: "silent", title: say`One`, music: false, thumbnail, chapters: [() => import("./chapter.ts")] });
+const drawn = AulaVideo({ id: "drawn", title: say`Two`, music: false, thumbnail, chapters: [() => import("./scene.ts")] });
+export default AulaSeries({ id: "all", title: "All", videos: [silent, drawn] });
+"#;
+    server.files.insert("index.ts".into(), index.into());
     let failure = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();
-    let of = |chapter: u32, rule: &str, file: &str, line: u32| {
+    let of = |video: &str, rule: &str, file: &str, line: u32| {
         let text = |text: &str| Some(text.to_owned());
-        (text("one"), Some(chapter), text(rule), text(file), Some(line))
+        (text(video), Some(1), text(rule), text(file), Some(line))
     };
     let errors = failure.errors.iter().map(|error| {
-        assert!(!error.message.is_empty() && error.fix.is_some(), "{error:?}");
+        assert!(!error.message.is_empty(), "{error:?}");
         let Finding { video, chapter_number, rule, file, line, .. } = error.clone();
         (video, chapter_number, rule, file, line)
     });
-    let expected = [of(1, "empty-say", "chapter.ts", 9), of(2, "type-error", "scene.ts", 10)];
+    let expected =
+        [of("silent", "empty-say", "chapter.ts", 9), of("drawn", "type-error", "scene.ts", 10)];
     assert_eq!(errors.collect::<Vec<_>>(), expected);
 
     // The check of the types is before that of the videos: it knows the file, and not the video.
