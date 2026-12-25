@@ -40,14 +40,14 @@
       "files": [
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-voice/models/aula-voice-george/",
-          "name": "aula-voice-d8409f1d.avw",
-          "bytes": 20317888,
-          "sha256": "d8409f1d7af8114846ba2713faad38aa0ac1159a1d666b5ed86c1094af8f9229"
+          "name": "aula-voice-ce775105.avw",
+          "bytes": 20318096,
+          "sha256": "ce775105b824b760276eef4f6683bf159649d82d2734d6c0396247bc85e27655"
         }
       ],
       "notice": null,
       "cloud": "engine",
-      "cache": 4
+      "cache": 5
     },
     {
       "id": "aula/dora-pt",

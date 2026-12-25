@@ -167,7 +167,7 @@ test(
       {
         name: "en",
         files: AULA_VOICE_FILES,
-        f32: "b454d45231d0809bede18203d31a2ccb9a3f34d93317575977d349a759208d63",
+        f32: "c7d3594b4d504f84838aba2da052e83d461d16ae95ce7933d942e13f5e9b914f",
         language: "en" as const,
         cues: CUES,
         onnxFile: AULA_VOICE_ONNX,
