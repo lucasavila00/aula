@@ -1,6 +1,6 @@
 {
   "name": "errors",
-  "errors": 9,
+  "errors": 8,
   "warnings": 0,
   "openMoves": 0,
   "findings": [
@@ -67,28 +67,15 @@
     },
     {
       "severity": "error",
-      "code": "pronounce-symbols",
-      "message": "pronounce: the reading of \"GB\" has symbols that the voices do not read: \"/\"",
-      "location": {
-        "file": "errors/bad-heading.ts",
-        "line": 5,
-        "col": 12
-      },
-      "stack": [],
-      "hint": "write the phonemes as `aula tokens` shows them for a similar word, or give the reading as { say: \"…\" }",
-      "related": []
-    },
-    {
-      "severity": "error",
       "code": "pronounce-empty",
-      "message": "pronounce: the reading of \"x\" has no phonemes",
+      "message": "pronounce: the reading of \"GB\" has no spoken words",
       "location": {
         "file": "errors/bad-heading.ts",
         "line": 5,
         "col": 12
       },
       "stack": [],
-      "hint": "give the phonemes, or the words, that the narrator must say",
+      "hint": "give the words that the narrator must say: { say: \"…\" }",
       "related": []
     },
     {
@@ -131,15 +118,7 @@
       "related": []
     }
   ],
-  "notes": [
-    {
-      "word": "GB](/ɡ/b",
-      "kind": "reader",
-      "reading": "text",
-      "uses": 1,
-      "place": "errors/bad-heading.ts:5"
-    }
-  ]
+  "notes": []
 }
 {
   "name": "move-errors",
@@ -326,16 +305,8 @@
   ],
   "notes": [
     {
-      "word": "Lottie",
-      "kind": "reader",
-      "reading": "text",
-      "uses": 2,
-      "place": "notes/words.ts:6"
-    },
-    {
       "word": "Vrelkin",
       "kind": "unknown",
-      "reading": "vɹˈɛlkɪn",
       "uses": 2,
       "place": "notes/words.ts:10"
     },
@@ -475,7 +446,7 @@
 }
 {
   "name": "bad-title",
-  "errors": 3,
+  "errors": 2,
   "warnings": 0,
   "openMoves": 0,
   "findings": [
@@ -494,47 +465,19 @@
     },
     {
       "severity": "error",
-      "code": "pronounce-symbols",
-      "message": "pronounce: the reading of \"GB\" has symbols that the voices do not read: \"/\"",
-      "location": {
-        "file": "bad-title/index.ts",
-        "line": 9,
-        "col": 10
-      },
-      "stack": [],
-      "hint": "write the phonemes as `aula tokens` shows them for a similar word, or give the reading as { say: \"…\" }",
-      "related": []
-    },
-    {
-      "severity": "error",
       "code": "pronounce-empty",
-      "message": "pronounce: the reading of \"x\" has no phonemes",
+      "message": "pronounce: the reading of \"GB\" has no spoken words",
       "location": {
         "file": "bad-title/index.ts",
         "line": 9,
         "col": 10
       },
       "stack": [],
-      "hint": "give the phonemes, or the words, that the narrator must say",
+      "hint": "give the words that the narrator must say: { say: \"…\" }",
       "related": []
     }
   ],
-  "notes": [
-    {
-      "word": "of",
-      "kind": "unsure",
-      "reading": "ˌəʊv",
-      "uses": 1,
-      "place": null
-    },
-    {
-      "word": "GB](/ɡ/b",
-      "kind": "reader",
-      "reading": "text",
-      "uses": 1,
-      "place": null
-    }
-  ]
+  "notes": []
 }
 {
   "name": "bad-lexicon",

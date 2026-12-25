@@ -14,8 +14,8 @@ use crate::bindings::aula::engine::types::{Diagnostic, Location, Severity};
 use crate::bindings::exports::aula::engine::engine::{
     ChapterCheck, ChapterFindings, ChapterSource, CheckEnd, CheckLines, CheckOptions,
     CheckedChapter, CheckedItem, CheckedVideo, CueKind, DrawnTimeline, GuestCheckRun, ItemKind,
-    NoteKind, OrderChecked, Pace, PaceStretch, ScriptCue, SnapshotChapter, SnapshotVideo,
-    TimelineEntry, UnclearKind, UnclearWord, VideoLength, WordNote,
+    OrderChecked, Pace, PaceStretch, ScriptCue, SnapshotChapter, SnapshotVideo, TimelineEntry,
+    UnclearKind, UnclearWord, VideoLength, WordNote,
 };
 use aula_contract as contract;
 use aula_diagnostic as d;
@@ -277,7 +277,7 @@ impl Notes {
 /// `scope`: one note for each word, at its first use, in the order of the script. A word with a
 /// capital first letter (the start of a sentence) and the same word in lower case are one word,
 /// and the note has the form in lower case.
-fn word_notes(
+pub(crate) fn word_notes(
     script: &[Vec<ScriptCue>],
     scope: Option<&[u32]>,
     unclear: &[Vec<Vec<UnclearWord>>],
@@ -291,12 +291,6 @@ fn word_notes(
             let words = unclear.get(index).and_then(|c| c.get(i)).map_or(&[][..], Vec::as_slice);
             for UnclearWord { word, kind, reading } in words {
                 let lower = lower_first(word);
-                let kind = match kind {
-                    UnclearKind::Ambiguous => NoteKind::Ambiguous,
-                    UnclearKind::Unknown => NoteKind::Unknown,
-                    UnclearKind::Unsure => NoteKind::Unsure,
-                    UnclearKind::Unread => NoteKind::Unread,
-                };
                 let key = format!("{kind:?} {lower}");
                 match notes.find(&key) {
                     Some(note) => {
@@ -309,7 +303,7 @@ fn word_notes(
                         key,
                         WordNote {
                             word: word.clone(),
-                            kind,
+                            kind: *kind,
                             reading: reading.clone(),
                             uses: 1,
                             place: cue.place.clone(),
@@ -320,84 +314,6 @@ fn word_notes(
         }
     }
     notes.0.into_iter().map(|(_, n)| n).collect()
-}
-
-/// The written word of a spoken word: the word of the inline form (`[word](/phonemes/)`),
-/// else the word with no marks around it and no possessive `'s`.
-fn written_word(spoken: &str) -> String {
-    if let Some(open) = (0..spoken.len()).filter(|&i| spoken.is_char_boundary(i)).find_map(|i| {
-        let rest = &spoken[i..];
-        let inner = rest.strip_prefix('[')?;
-        let close = inner.find(']')?;
-        let word = &inner[..close];
-        if word.is_empty() || word.chars().any(char::is_whitespace) {
-            return None;
-        }
-        let phonemes = inner[close + 1..].strip_prefix("(/")?;
-        let end = phonemes.find('/')?;
-        phonemes[end + 1..].starts_with(')').then_some(word)
-    }) {
-        return open.to_string();
-    }
-    let word = spoken.trim_start_matches(|c: char| !c.is_alphanumeric());
-    let word = word.trim_end_matches(|c: char| !c.is_alphanumeric());
-    word.strip_suffix("'s").or_else(|| word.strip_suffix("’s")).unwrap_or(word).to_string()
-}
-
-/// The notes of the two readers: one for each word that has a reading (`pronounce` or the
-/// project lexicon) for one reader but none for the other, at its first use, naming the
-/// reader with no reading.
-fn reader_notes(script: &[Vec<ScriptCue>], scope: Option<&[u32]>) -> Vec<WordNote> {
-    let mut notes = Notes::default();
-    for (index, cues) in script.iter().enumerate() {
-        if !in_scope(scope, index) {
-            continue;
-        }
-        for cue in cues {
-            for (i, spoken) in cue.words.iter().enumerate() {
-                let Some(readers) = cue.readers.get(i) else { continue };
-                if readers.is_empty() {
-                    continue;
-                }
-                let word = written_word(spoken);
-                for (reader, flag) in [
-                    ("phonemes", crate::bindings::aula::engine::types::Readers::PHONEMES),
-                    ("text", crate::bindings::aula::engine::types::Readers::TEXT),
-                ] {
-                    if readers.contains(flag) {
-                        continue;
-                    }
-                    let key = format!("{reader} {word}");
-                    match notes.find(&key) {
-                        Some(note) => note.uses += 1,
-                        None => notes.0.push((
-                            key,
-                            WordNote {
-                                word: word.clone(),
-                                kind: NoteKind::Reader,
-                                reading: reader.into(),
-                                uses: 1,
-                                place: cue.place.clone(),
-                            },
-                        )),
-                    }
-                }
-            }
-        }
-    }
-    notes.0.into_iter().map(|(_, n)| n).collect()
-}
-
-/// The notes of the words of `script` (the word notes and the reader notes) in `scope`.
-pub(crate) fn check_notes(
-    script: Vec<Vec<ScriptCue>>,
-    scope: Option<Vec<u32>>,
-    unclear: Vec<Vec<Vec<UnclearWord>>>,
-) -> Vec<WordNote> {
-    let scope = scope.as_deref();
-    let mut notes = word_notes(&script, scope, &unclear);
-    notes.extend(reader_notes(&script, scope));
-    notes
 }
 
 /// `d` as an error.
@@ -431,7 +347,7 @@ pub(crate) fn video_check(
             })
             .collect::<Result<Vec<_>, _>>()?,
     };
-    let notes = check_notes(o.script.clone(), o.scope.clone(), unclear.clone());
+    let notes = word_notes(&o.script, o.scope.as_deref(), &unclear);
     let mut own = o.findings.clone();
     own.extend(joined(&o.title_card));
     let (mut errors, mut warnings) = count(&own);
@@ -645,11 +561,19 @@ pub(crate) fn duration_text(seconds: f64) -> String {
 
 /// The fix of a note.
 fn note_fix(note: &WordNote) -> String {
-    if note.kind == NoteKind::Unread {
-        let word = quoted(&note.word);
-        return format!("write the words, or ${{pronounce({word}, {{ say: \"<your words>\" }})}}");
+    match note.kind {
+        UnclearKind::Ambiguous => {
+            "give the word its reading with pronounce or in the video lexicon".to_string()
+        }
+        UnclearKind::Unknown | UnclearKind::Unsure => {
+            "write it as it sounds, in words: { say: \"…\" }, with pronounce or in the video lexicon"
+                .to_string()
+        }
+        UnclearKind::Unread => {
+            let word = quoted(&note.word);
+            format!("write the words, or ${{pronounce({word}, {{ say: \"<your words>\" }})}}")
+        }
     }
-    "give the word its reading with pronounce or in the video lexicon".to_string()
 }
 
 /// The last line of `check`, `timeline` and `preview`: the counts of the video.
@@ -664,35 +588,30 @@ pub(crate) fn count_line(
 }
 
 /// The code of a note: its kind.
-fn note_kind_name(kind: NoteKind) -> &'static str {
+fn note_kind_name(kind: UnclearKind) -> &'static str {
     match kind {
-        NoteKind::Ambiguous => "ambiguous",
-        NoteKind::Unknown => "unknown",
-        NoteKind::Unsure => "unsure",
-        NoteKind::Unread => "unread",
-        NoteKind::Reader => "reader",
+        UnclearKind::Ambiguous => "ambiguous",
+        UnclearKind::Unknown => "unknown",
+        UnclearKind::Unsure => "unsure",
+        UnclearKind::Unread => "unread",
     }
 }
 
 /// The message of a note: the word and why its reading is not clear.
 fn note_message(note: &WordNote) -> String {
-    let r = &note.reading;
+    let r = note.reading.as_deref().unwrap_or_default();
     let why = match note.kind {
-        NoteKind::Ambiguous => {
+        UnclearKind::Ambiguous => {
             format!("the context decides its reading, and the lexicon says \"{r}\"")
         }
-        NoteKind::Unread if r.is_empty() => {
+        UnclearKind::Unread if r.is_empty() => {
             "no rule reads this number or sign, and the voice says nothing for it".to_string()
         }
-        NoteKind::Unread => {
+        UnclearKind::Unread => {
             format!("no rule reads this number or sign, and the voice says \"{r}\"")
         }
-        NoteKind::Reader => match r.as_str() {
-            "text" => "it has no say, so a voice that reads text says it as written".to_string(),
-            _ => "it has no phonemes, so a voice that reads phonemes says its say".to_string(),
-        },
-        NoteKind::Unknown => format!("the G2P does not know it, and guesses /{r}/"),
-        NoteKind::Unsure => format!("the G2P is not sure of it, and says /{r}/"),
+        UnclearKind::Unknown => "aula does not know it, and guesses how it sounds".to_string(),
+        UnclearKind::Unsure => "aula is not sure how it sounds here".to_string(),
     };
     format!("{}: {why}", quoted(&note.word))
 }
@@ -1213,14 +1132,7 @@ impl CheckRun {
         check_lines(vec![], vec![])
     }
 
-    fn failed(
-        &mut self,
-        index: u32,
-        findings: Vec<Diagnostic>,
-    ) -> Result<CheckLines, Vec<Diagnostic>> {
-        if self.videos.len() == 1 {
-            return Err(findings);
-        }
+    fn failed(&mut self, index: u32, findings: Vec<Diagnostic>) -> CheckLines {
         let findings: Vec<Diagnostic> = if self.warnings_are_errors {
             findings.into_iter().map(as_error).collect()
         } else {
@@ -1230,7 +1142,7 @@ impl CheckRun {
         if let Some(slot) = self.outcomes.get_mut(index as usize) {
             *slot = CheckOutcome::Failed(findings);
         }
-        Ok(check_lines(vec![], vec![]))
+        check_lines(vec![], vec![])
     }
 
     fn series(&mut self, name: &str, findings: Vec<Diagnostic>) -> CheckLines {
@@ -1325,7 +1237,7 @@ impl GuestCheckRun for CheckRunRes {
         self.0.borrow_mut().checked(index, v)
     }
 
-    fn failed(&self, index: u32, findings: Vec<Diagnostic>) -> Result<CheckLines, Vec<Diagnostic>> {
+    fn failed(&self, index: u32, findings: Vec<Diagnostic>) -> CheckLines {
         self.0.borrow_mut().failed(index, findings)
     }
 
@@ -1432,14 +1344,6 @@ fn hash_script(hash: &mut Sha256, cues: &[ScriptCue]) {
         hash_u32(hash, cue.plain.len() as u32);
         for word in &cue.plain {
             hash_str(hash, word);
-        }
-        hash_u32(hash, cue.readers.len() as u32);
-        for readers in &cue.readers {
-            hash_bool(
-                hash,
-                readers.contains(crate::bindings::aula::engine::types::Readers::PHONEMES),
-            );
-            hash_bool(hash, readers.contains(crate::bindings::aula::engine::types::Readers::TEXT));
         }
         hash_u32(hash, cue.sentences.len() as u32);
         for sentence in &cue.sentences {

@@ -182,11 +182,8 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     return await startCommand(capabilities, cwd, command, given, {
       output,
       fetchLatest: (url, ended) => Promise.race([http(url), stopped(ended)]),
-      run: (repositoryCommand) => runCommand(capabilities, cwd, repositoryCommand, given, lines),
+      run: (repositoryCommand) => runCommand(capabilities, cwd, repositoryCommand, given),
     });
   };
-  async function* lines(): AsyncGenerator<string> {
-    for (let line = await host.readLine(); line != null; line = await host.readLine()) yield line;
-  }
   return await withErrors(capabilities, cwd, () => runLine(capabilities, cwd, commandLine(args), start));
 }

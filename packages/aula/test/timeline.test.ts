@@ -214,7 +214,7 @@ test("tagText takes only the value of pronounce, and gives the written text", as
   await using _run = await videoRun(await pageEngine());
   const gb = pronounce("GB", { say: "gigabytes" });
   expect(tag`The file is 4 ${gb}.`).toBe("The file is 4 GB.");
-  expect(tag`${pronounce("Mobject", { phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } })} and ${gb}`).toBe("Mobject and GB");
+  expect(tag`${pronounce("Mobject", { say: "M object" })} and ${gb}`).toBe("Mobject and GB");
   expect(tag`plain`).toBe("plain");
   for (const value of [4, "GB", { written: "GB", reading: { say: "gigabytes" } }, null, undefined]) {
     expect(() => tag`a ${value} b`).toThrow(
@@ -227,18 +227,13 @@ test("tagText takes only the value of pronounce, and gives the written text", as
   );
 });
 
-test("pronounce takes one written word and its reading: a say, phonemes or both", async () => {
+test("pronounce takes one written word and its reading", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect(pronounce("sin", { say: "sine", phonemes: { aula: "sˈaɪn" } })).toMatchObject({
-    written: "sin",
-    reading: { say: "sine", phonemes: { aula: "sˈaɪn" } },
-  });
+  expect(pronounce("sin", { say: "sine" })).toMatchObject({ written: "sin", reading: { say: "sine" } });
   const problems = [
-    [{ say: "sine", phonemes: "sˈaɪn" }, "its phonemes are not an object of families, { aula: string }"],
-    [{ words: "sine" }, '"words" is not a key of a reading (say or phonemes)'],
+    [{ say: "sine", words: "sine" }, '"words" is not a key of a reading (say)'],
     [{ say: 4 }, "its say is not a string"],
-    [{ phonemes: { phonon: "sˈaɪn" } }, '"phonon" is not a family of voices that reads phonemes (aula)'],
-    [{}, "it has no say and no phonemes"],
+    [{}, "it has no say"],
     ["sine", "it is not an object"],
     [null, "it is not an object"],
   ] as const;
@@ -253,14 +248,14 @@ test("a say keeps the written text and the spoken text", async () => {
   const text = (
     await read(() => [
       paragraph({}, {}),
-      say`The file is 4 ${pronounce("GB", { phonemes: { aula: "ɡˈɪɡəbˌaɪts" } })}.`,
-      say`The base class is ${pronounce("Mobject", { phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } })}.`,
+      say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.`,
+      say`The base class is ${pronounce("Mobject", { say: "M object" })}.`,
       say`No change.`,
     ])
   ).value;
   expect(text?.paragraphs[0]?.says.map((s) => [s.text, s.spoken])).toEqual([
     ["The file is 4 GB.", "The file is 4 [GB](/ɡˈɪɡəbˌaɪts/)."],
-    ["The base class is Mobject.", "The base class is [Mobject](/ˈɛm ˈɒbʤɪkt/)."],
+    ["The base class is Mobject.", "The base class is [Mobject](/ˈɛm ˈɒbʤɛkt/)."],
     ["No change.", "No change."],
   ]);
   const cue = narrationScript(
@@ -273,7 +268,7 @@ test("a say keeps the written text and the spoken text", async () => {
     ..."The file is 4".split(" "),
     "[GB](/ɡˈɪɡəbˌaɪts/).",
     ..."The base class is".split(" "),
-    "[Mobject](/ˈɛm ˈɒbʤɪkt/).",
+    "[Mobject](/ˈɛm ˈɒbʤɛkt/).",
     "No",
     "change.",
   ]);
@@ -288,7 +283,7 @@ test("a reading in words becomes phonemes with the front end of the narrator", a
   expect(text?.paragraphs[0]?.says[0]?.text).toBe("Here sin is a function.");
 });
 
-test("aula check: a written part that is not one word, or a phoneme not in the token table, is an error", async () => {
+test("aula check: a written part that is not one word, or a reading with no spoken words, is an error", async () => {
   await using _run = await videoRun(await pageEngine());
   expect(await errors(() => [paragraph({}, {}), say`It is ${pronounce("two words", { say: "two" })}.`])).toEqual([
     ["error", 'pronounce: the written part must be one word: "two words"'],
@@ -296,9 +291,9 @@ test("aula check: a written part that is not one word, or a phoneme not in the t
   expect(await errors(() => [paragraph({}, {}), say`It is 4${pronounce("GB", { say: "gigabytes" })}.`])).toEqual([
     ["error", 'pronounce: the written part must be one word: "GB"'],
   ]);
-  expect(
-    await errors(() => [paragraph({}, {}), say`It is ${pronounce("GB", { phonemes: { aula: "gigabytes/" } })}.`]),
-  ).toEqual([["error", `pronounce: the reading of "GB" has symbols that the voices do not read: "gaye/"`]]);
+  expect(await errors(() => [paragraph({}, {}), say`It is ${pronounce("GB", { say: " " })}.`])).toEqual([
+    ["error", 'pronounce: the reading of "GB" has no spoken words'],
+  ]);
 });
 
 test("a lead below 0 or not a number is an error at its paragraph", async () => {

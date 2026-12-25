@@ -85,7 +85,6 @@ export type {
   Result,
   RoleFont,
   SayPart,
-  SayReading,
   ScriptCue,
   Sheet,
   SnapshotChapter,
@@ -109,7 +108,6 @@ export type {
   VideoClip,
   VideoCue,
   VideoFormat,
-  WordReading,
   CommandName,
 } from "./generated/interfaces/aula-engine-engine.js";
 export type {
@@ -124,14 +122,12 @@ export type {
   Note,
   ParagraphText,
   Point,
-  Readers,
   Related,
   Say,
   Severity,
 } from "./generated/interfaces/aula-engine-types.js";
-export { hasPending, register, takePending } from "./host.ts";
-export { READING_FORM, badReadings, lexiconEntries, rawReading, readingProblem } from "./lexicon.ts";
-export type { Lexicon, FamilyPhonemes, Reading } from "./lexicon.ts";
+export { READING_FORM, badReadings, lexiconEntries, readingProblem } from "./lexicon.ts";
+export type { Lexicon, Reading } from "./lexicon.ts";
 export { Lazy } from "./lazy.ts";
 export type { LazyScope } from "./lazy.ts";
 export { once, memoryStorage } from "./run-storage.ts";
@@ -149,7 +145,6 @@ export type {
   SentenceTime,
   SpeechClock,
   TokenBatch,
-  WordPhonemes,
 } from "./generated/interfaces/aula-engine-tts.js";
 export type { DownloadFailure, SiteHost, ViewName } from "./generated/interfaces/aula-engine-site.js";
 export type {

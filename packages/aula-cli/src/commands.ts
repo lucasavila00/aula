@@ -38,7 +38,6 @@ import {
   wrongArgument,
   diagnosticsOf,
   parseJson,
-  type TokenBatch,
   type VideoFormat,
   type Host,
   planned,
@@ -51,7 +50,6 @@ import { seriesChecks } from "aula-music";
 import { type NarratedChapter, projectNarrator, type NarratorCapability } from "aula-voice";
 import {
   checkTimed,
-  chapterReadings,
   checkedChapter,
   clockPredicted,
   checkModel,
@@ -74,7 +72,6 @@ import type { DrawCapability, EnvCapability, FfmpegCapability, RepositoryModules
 import { duration, ffmpeg, hasAudio, quiet, succeeded } from "./media.ts";
 import { exportHost } from "./export-host.ts";
 import { narrate } from "./narrate.ts";
-import { Parsers } from "./parsers.ts";
 
 import { musicBed } from "./mix.ts";
 import { tempFolder } from "./temp.ts";
@@ -315,7 +312,7 @@ async function checkProjectLines(
 ): Promise<{ ok: boolean; lines: CheckLines }> {
   const engine = await getEngineMemoized(capabilities);
   const model = await checkModel(capabilities, project, files, only, parts, openMovesAreErrors);
-  using checks = new engine.engine.CheckRun(project.id, [project.id], json, project.warningsAreErrors, false);
+  using checks = new engine.report.CheckRun(project.id, [project.id], json, project.warningsAreErrors, false);
   checks.checked(0, model);
   const end = checks.end();
   return { ok: end.ok, lines: end.lines };
@@ -372,7 +369,7 @@ export async function checkRepository(
       >();
       const drawn = new Map<string, VideoDraws>();
       const collected: CheckFinding[] = [];
-      using checks = new engine.engine.CheckRun(
+      using checks = new engine.report.CheckRun(
         path.basename(folder),
         [...built.ids],
         json,
@@ -396,7 +393,11 @@ export async function checkRepository(
       // does (ADR 16): the one bundle of the repository. It draws each thumbnail, so it finds a thumbnail
       // that throws. A video whose chapters do not resolve fails in its own check.
       const parts = only.length > 0 ? null : await repositoryPartsOf(capabilities, built, built.ids);
+      const errors = new Set<Error>();
       const failedVideo = async (index: number, id: string, error: Error): Promise<void> => {
+        // A stopped engine gives its one error to each video after it: the first one reports it.
+        if (errors.has(error)) return;
+        errors.add(error);
         const diagnostics = diagnosticsOf(capabilities, error, built.host);
         collected.push(...findingsOf(id, null, diagnostics));
         showProgress(capabilities, checks.failed(index, diagnostics));
@@ -443,9 +444,10 @@ export async function checkRepository(
 
       // The series hooks of the rules: one call with every video of the check (two videos with
       // the same music bed). An error of a rule fails the check.
-      const series = seriesChecks(capabilities, videos, built.host);
+      const stopped = engine.stop.error != null;
+      const series = stopped ? [] : seriesChecks(capabilities, videos, built.host);
       // The repository hooks of the rules: one call with the files of the repository.
-      const files = only.length > 0 ? [] : await repositoryRuleFindings(capabilities, built, built.ids);
+      const files = stopped || only.length > 0 ? [] : await repositoryRuleFindings(capabilities, built, built.ids);
       const seriesFindings = [...series, ...files];
       collected.push(...findingsOf(null, null, seriesFindings));
       const placeOf = ({ video }: CheckFinding): number =>
@@ -912,41 +914,5 @@ export async function diffSnapshots(
   const engine = await getEngineMemoized(capabilities);
   const text = planned(capabilities, () => engine.engine.diffSnapshots(baseText, headText));
   capabilities.log.write(text);
-  return true;
-}
-
-/** `aula tokens <chapter>`: for each `say` of the chapters `given` (`<chapter>` or `<chapter>:<line>`),
- * one JSON line with its file, its line, its text and the phonemes of its speech. */
-export async function chapterTokens(
-  capabilities: Capabilities<AssetsCapability | LogCapability | RunStorageCapability>,
-  project: ResolvedVideo,
-  given: readonly string[],
-  files: Host,
-): Promise<boolean> {
-  for (const { place, text, phonemes } of await chapterReadings(capabilities, project, files, given))
-    capabilities.log.out(JSON.stringify({ file: place.file, line: place.line, text, phonemes }));
-  return true;
-}
-
-/** `aula tokens`: for each JSON line of `lines` (`{"id"?, "text"}`), one JSON line with the id and
- * the phonemes and token ids of the text in one batch (`{"id"?, "batches": [{"phonemes", "ids"}]}`), as
- * the narration makes them. Blank lines are skipped. A line that is not valid stops the command. */
-export async function tokens(
-  capabilities: Capabilities<LogCapability>,
-  tokensOf: (text: string) => Promise<TokenBatch[]>,
-  lines: AsyncIterable<string>,
-): Promise<boolean> {
-  let number = 0;
-  for await (const line of lines) {
-    number += 1;
-    if (!line.trim()) continue;
-    const json = parseJson(line);
-    if (json._tag === "Left") throw json.left;
-    const parsed = Parsers.TokensLine.safeParse(json.right);
-    if (!parsed.success) throw wrongArgument(`stdin line ${String(number)}: expected {"id"?: string, "text": string}`);
-    const { id, text } = parsed.data;
-    const batches = (await tokensOf(text)).map(({ phonemes, ids }) => ({ phonemes, ids: [...ids] }));
-    capabilities.log.out(JSON.stringify({ ...(id == null ? {} : { id }), batches }));
-  }
   return true;
 }

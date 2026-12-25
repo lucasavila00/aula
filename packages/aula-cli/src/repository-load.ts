@@ -70,7 +70,6 @@ const CHECKS_TYPES = {
   timeline: true,
   preview: true,
   export: true,
-  tokens: true,
   build: true,
   mix: false,
 };

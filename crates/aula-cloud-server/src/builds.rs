@@ -1,6 +1,8 @@
 //! The queue of the builds: it writes the rows of `builds` and runs each build.
 //! `docs/adr/39-cloud-build-states.md` has the states.
 //!
+//! `follow` gives a new commit its first build. `retry` gives a commit its next one.
+//!
 //! The rows are the state, and each change of a state says from which state it goes: a late change
 //! does nothing. The result file is written before the row ends, one time. A server that stops leaves
 //! rows that are not ended: the next start ends them, and a person retries.
@@ -13,7 +15,7 @@ use std::time::Duration;
 use aula_cloud_build::State;
 use aula_cloud_contract::{Page, Warning};
 use aula_contract::BuildWarning;
-use aula_git_server::CommitId;
+use aula_git_server::{CommitId, Version};
 use serde_json::json;
 use tokio::sync::{OwnedSemaphorePermit, watch};
 use tokio::time::timeout;
@@ -37,16 +39,30 @@ const QUEUED: Duration = Duration::from_secs(60 * 60);
 /// The most time of the site and its audio.
 const RUNNING: Duration = Duration::from_secs(60 * 60);
 
-/// A push that moved a draft.
-pub struct Pushed {
-    pub project: ProjectId,
-    /// The draft, with no `refs/heads/`.
-    pub branch: String,
-    pub commit: CommitId,
-    /// The person who pushed.
-    pub person: PersonId,
-    /// Whether it is the first push of the draft.
-    pub first: bool,
+/// What starts a build. The activity says it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Cause {
+    /// A push or a publish: a branch has a new commit.
+    Moved,
+    /// A person or an agent asks for the build.
+    Retried,
+}
+
+/// Why Retry makes no build.
+#[derive(Debug)]
+pub enum Refused {
+    /// The caller read an old list of the builds.
+    Old(String),
+    /// The commit is of `main`, and the build of its draft must come first.
+    Draft(String),
+}
+
+impl Refused {
+    /// The text for the agent.
+    pub fn why(self) -> String {
+        let (Self::Old(why) | Self::Draft(why)) = self;
+        why
+    }
 }
 
 /// A build to run.
@@ -65,19 +81,50 @@ impl Order {
     }
 }
 
-/// Starts the first build of the commit of a push. It does not wait for the build. A second call for
-/// the same commit does nothing.
-pub async fn accept(server: &Arc<Server>, pushed: Pushed) -> Result<(), Failure> {
-    let Pushed { project, branch, commit, person, first } = pushed;
-    let draft = Draft::of(&server.database, &project, &branch).await?;
-    // The tool `remote` gave the token of the push.
-    let action = if first { Action::DraftCreated(draft) } else { Action::DraftPushed(draft) };
-    start(server, Order { project, branch, commit, n: 1 }, Actor::agent(&person), &action).await?;
-    Ok(())
+/// Does what follows a push or a publish for the head of `branch`, when the head has no build. For a draft: its
+/// name and the start of its build. For `main`: the copy of the build of the draft, the closed comments and the
+/// keys of the videos. It gives whether it did it, or why it cannot. It does not wait for the build.
+///
+/// All its rows and the row of the activity are in one transaction with the row of the build. So a head with a
+/// build has all of them, and a head with no build has none: a second call, also at the same time, does nothing.
+pub async fn follow(
+    server: &Arc<Server>,
+    project: &Unarchived<Project>,
+    branch: &str,
+    by: Actor<'_>,
+    cause: Cause,
+) -> Result<Result<bool, String>, Failure> {
+    let head = project.refs.branch(branch).ok_or_else(|| format!("there is no branch {branch}"))?;
+    if !server.builds_of(&project.id, head.as_str()).await?.is_empty() {
+        return Ok(Ok(false));
+    }
+    if branch == "main" {
+        let versions = project.versions()?;
+        let version = versions.first().ok_or("main has a commit and no version")?;
+        return copy_to_main(server, &project.id, version, by, cause).await;
+    }
+    let named = server.draft_names(&project.id).await?.contains_key(branch);
+    let name = if named { None } else { Some(first_name(project, branch)?) };
+    let order = Order {
+        project: project.id.clone(),
+        branch: branch.to_owned(),
+        commit: head.clone(),
+        n: 1,
+    };
+    Ok(Ok(start(server, order, by, cause, name.as_deref()).await?))
+}
+
+/// The name of a new draft: the subject of its first new commit, which is the oldest commit on its first parents
+/// that no other branch has.
+fn first_name(project: &Project, draft: &str) -> Result<String, Failure> {
+    let first = reading(|| project.first_new(draft))?;
+    let subject = first.as_ref().and_then(|first| first.message.lines().next());
+    let name = subject.map(str::trim).filter(|name| !name.is_empty());
+    Ok(name.unwrap_or(draft).to_owned())
 }
 
 /// The build `<address>@<commit>/<n>` that an agent names, with this address, or why there is none for it. The
-/// caller then asks if the person can read or change the project of the address.
+/// caller then asks if the person can read the project of the address.
 pub async fn known<'a>(
     server: &Server,
     name: &'a str,
@@ -89,7 +136,7 @@ pub async fn known<'a>(
 }
 
 /// The address, the commit and the number of the name of a build.
-fn parts(name: &str) -> Option<(&str, &str, i64)> {
+pub fn parts(name: &str) -> Option<(&str, &str, i64)> {
     let (address, rest) = name.split_once('@')?;
     let (commit, n) = rest.split_once('/')?;
     Some((address, commit, n.parse().ok()?))
@@ -118,25 +165,41 @@ fn warning(BuildWarning { video, chapter_number, message, fix, rule }: BuildWarn
     Warning { video, chapter_number, message, fix: fix.filter(|fix| !fix.is_empty()), rule }
 }
 
-/// Starts the next build of the commit `commit` of a project, when its newest build is ended: the id of
-/// the new build, or why there is none. `by` retries, and the build counts for the hour of the person.
+/// Starts the next build of the commit `commit` of a project, when its newest build is ended, or the first one of
+/// the head of a branch: the id of the new build, or why there is none. `by` retries, and the build counts for the
+/// hour of the person.
 pub async fn retry(
     server: &Arc<Server>,
     project: &Unarchived<ProjectRow>,
     commit: &str,
     by: Actor<'_>,
-) -> Result<Result<BuildId, String>, Failure> {
+) -> Result<Result<BuildId, Refused>, Failure> {
     let address = &project.address;
+    let old = || {
+        let why = "has a newer build: call list, and retry its newest build";
+        Ok(Err(Refused::Old(format!("{address}@{commit} {why}"))))
+    };
     let builds = server.builds_of(&project.id, commit).await?;
     let Some(newest) = newest(&builds) else {
-        return Ok(Err(format!("{address}@{commit} has no build")));
+        let project = project.clone().open(server)?;
+        let project = project.ok_or_else(|| format!("{address} has no repository"))?;
+        let Some(branch) = project.branch_at(commit) else {
+            return Ok(Err(Refused::Old(format!(
+                "{address}@{commit} has no build, and only the newest commit of a draft or of main gets one"
+            ))));
+        };
+        return match follow(server, &project, branch, by, Cause::Retried).await? {
+            Ok(true) => Ok(Ok(BuildId::of(&project.id, commit, 1))),
+            Ok(false) => old(),
+            Err(why) => Ok(Err(Refused::Draft(why))),
+        };
     };
     if newest.is_active() {
-        return Ok(Err(format!(
+        return Ok(Err(Refused::Old(format!(
             "{address}@{commit} has a build that is not ended (build {} is {}): retry it when it ends",
             newest.n,
             serde_json::to_value(newest.state)?.as_str().unwrap_or_default(),
-        )));
+        ))));
     }
     let order = Order {
         project: project.id.clone(),
@@ -145,36 +208,40 @@ pub async fn retry(
         n: newest.n + 1,
     };
     let next = order.id();
-    let draft = Draft::of(&server.database, &order.project, &order.branch).await?;
-    if start(server, order, by, &Action::BuildRetried(draft)).await? {
-        return Ok(Ok(next));
-    }
-    Ok(Err(format!("{address}@{commit} has a newer build: call list, and retry its newest build")))
+    if start(server, order, by, Cause::Retried, None).await? { Ok(Ok(next)) } else { old() }
 }
 
-/// Gives the commit of `main` that published `source` the build of `source`: the two have the same tree.
-/// Nothing when it has a build. `person` published the draft `draft`. The same transaction closes the
-/// comments that the draft fixes: a server that stops before it leaves no build, and the next start does all.
-pub async fn copy_to_main(
+/// Gives the commit of `main` of `version` the build of the draft that it published: the two commits have the same
+/// tree. The same transaction closes the comments that the draft fixes, and makes the keys of the videos.
+async fn copy_to_main(
     server: &Server,
-    project: &Unarchived<Project>,
-    source: &CommitId,
-    main: &CommitId,
-    draft: &str,
-    person: &PersonId,
-) -> Result<(), Failure> {
-    let project = &project.id;
+    project: &ProjectId,
+    version: &Version,
+    by: Actor<'_>,
+    cause: Cause,
+) -> Result<Result<bool, String>, Failure> {
+    let Version { source, commit: main, draft, .. } = version;
     let builds = server.builds_of(project, source.as_str()).await?;
-    let build = current(&builds).ok_or_else(|| format!("{source} has no build that passed"))?;
+    let Some(build) = current(&builds) else {
+        let name = server.branch_name(project, draft).await?;
+        return Ok(Err(format!(
+            "version {} needs the build of its draft \"{name}\", and no build of the draft is there: retry the build of the draft first",
+            version.number,
+        )));
+    };
     let result = server.result(build)?;
     let result = result.ok_or_else(|| format!("the build {} has no result", build.id.key()))?;
     let id =
         Order { project: project.clone(), branch: "main".to_owned(), commit: main.clone(), n: 1 }
             .id();
     let result = BuildResult { steps: Vec::new(), ..result };
+    // A call that wrote no row can have kept the result of an older build of the draft.
     let result = reading(|| server.files.keep_result(&id, result))?;
+    let End::Passed { site, .. } = &result.end else {
+        return Err(format!("the result of {} did not pass", id.key()).into());
+    };
+    let warnings = i64::try_from(result.warnings.len())?;
     let main = main.as_str();
-    let published = Action::DraftPublished(Draft::of(&server.database, project, draft).await?);
     let mut change = server.database.begin().await?;
     let inserted = sqlx::query!(
         r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, warnings, created_at, queued_at, ended_at)
@@ -184,18 +251,23 @@ pub async fn copy_to_main(
         id,
         project,
         main,
-        build.site,
-        build.warnings,
+        site,
+        warnings,
     )
     .execute(&mut *change)
     .await?;
-    if inserted.rows_affected() > 0 {
-        record(&mut change, Actor::web(person), &published).await?;
-        close_fixed(&mut change, project, draft, main).await?;
-        make_keys(&mut change, project, &result.end).await?;
+    if inserted.rows_affected() == 0 {
+        return Ok(Ok(false));
     }
+    let action = match cause {
+        Cause::Moved => Action::DraftPublished(Draft::of(&mut *change, project, draft).await?),
+        Cause::Retried => Action::BuildRetried(Draft::of(&mut *change, project, "main").await?),
+    };
+    record(&mut change, by, &action).await?;
+    close_fixed(&mut change, project, draft, main).await?;
+    make_keys(&mut change, project, &result.end).await?;
     change.commit().await?;
-    Ok(())
+    Ok(Ok(true))
 }
 
 /// The build `id` when it is ended.
@@ -213,12 +285,13 @@ pub async fn ended(server: &Server, id: &BuildId) -> Result<Build, Failure> {
 }
 
 /// Inserts the build `accepted` and runs it, when it is the next build of its commit and each other
-/// one is ended. Gives whether it did. `action` is what `by` did to start it.
+/// one is ended. Gives whether it did. A new draft gets the name `name` with it.
 async fn start(
     server: &Arc<Server>,
     order: Order,
     by: Actor<'_>,
-    action: &Action,
+    cause: Cause,
+    name: Option<&str>,
 ) -> Result<bool, Failure> {
     let id = order.id();
     let commit = order.commit.as_str();
@@ -243,7 +316,23 @@ async fn start(
     if inserted.rows_affected() == 0 {
         return Ok(false);
     }
-    record(&mut change, by, action).await?;
+    if let Some(name) = name {
+        sqlx::query!(
+            "INSERT INTO drafts (project, branch, name) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+            order.project,
+            order.branch,
+            name,
+        )
+        .execute(&mut *change)
+        .await?;
+    }
+    let draft = Draft::of(&mut *change, &order.project, &order.branch).await?;
+    let action = match cause {
+        Cause::Retried => Action::BuildRetried(draft),
+        Cause::Moved if name.is_some() => Action::DraftCreated(draft),
+        Cause::Moved => Action::DraftPushed(draft),
+    };
+    record(&mut change, by, &action).await?;
     change.commit().await?;
     tokio::spawn(run(server.clone(), order, by.person.clone()));
     Ok(true)

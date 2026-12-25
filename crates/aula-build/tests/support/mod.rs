@@ -21,7 +21,6 @@ pub struct Output {
 pub struct TestHost {
     files: Arc<dyn Files>,
     output: Output,
-    lines: Vec<&'static str>,
     pub variables: BTreeMap<String, String>,
     /// The program that is ffmpeg.
     pub ffmpeg: Option<&'static str>,
@@ -34,7 +33,6 @@ pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
         TestHost {
             files: Arc::new(files),
             output: output.clone(),
-            lines: vec!["é two", "one"],
             variables: [("NAME".to_owned(), "é".to_owned())].into(),
             ffmpeg: None,
         },
@@ -63,9 +61,6 @@ impl Host for TestHost {
     fn stderr(&mut self, text: &str) -> io::Result<()> {
         self.output.stderr.borrow_mut().push_str(text);
         Ok(())
-    }
-    fn read_line(&mut self) -> io::Result<Option<String>> {
-        Ok(self.lines.pop().map(str::to_owned))
     }
     fn install(&mut self, folder: &str, version: &str, dry_run: bool) -> io::Result<StepResult> {
         if dry_run {

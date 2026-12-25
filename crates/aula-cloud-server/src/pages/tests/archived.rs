@@ -318,10 +318,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
             "thread/write",
             with(json!({ "thread": thread, "text": "Done.", "does": null, "back": "/" })),
         ),
-        (
-            "build/retry",
-            json!({ "address": "finance", "commit": draft, "n": 1, "redirect": "build" }),
-        ),
+        ("build/retry", json!({ "address": "finance", "commit": draft })),
     ];
     let others = [
         "project/create",

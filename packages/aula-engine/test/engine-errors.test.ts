@@ -3,26 +3,30 @@
 import { expect, test } from "vitest";
 
 import { diagnosticErrors, EngineStop } from "../src/engine-errors.ts";
-import { reportPanic } from "../src/host.ts";
+import { engineHost } from "../src/host.ts";
 import { runUserCode } from "../src/user-code.ts";
 
 declare const WebAssembly: {
   RuntimeError: new (message: string, options?: { cause: unknown } | null | undefined) => Error;
 };
 
-/** An engine whose call `trap` throws `error`, with 4000 MB of memory. */
-function engineThatThrows(error: () => Error) {
+/** An engine whose call `trap` throws `error`, after `panic`, with 4000 MB of memory. */
+function engineThatThrows(error: () => Error, panic?: string | null | undefined) {
   const calls: string[] = [];
+  const host = engineHost();
   const stop = new EngineStop(
+    host,
     () => 4000 * 2 ** 20,
     () => calls.push("end"),
   );
   const engine = diagnosticErrors(
     new WeakSet(),
     stop,
+    host,
   )({
     trap: () => {
       calls.push("trap");
+      if (panic != null) host.imports.reportPanic(panic);
       throw error();
     },
     other: () => calls.push("other"),
@@ -44,8 +48,8 @@ test("a trap stops the engine: each later call throws the first error and does n
 /** The trap of Rust that has no memory, or after a panic. */
 const unreachable = () => new WebAssembly.RuntimeError("wasm trap: wasm `unreachable` instruction executed");
 /** The text of the error of an engine that `error` stopped. */
-const said = (error: () => Error): string => {
-  const { engine, stop } = engineThatThrows(error);
+const said = (error: () => Error, panic?: string | null | undefined): string => {
+  const { engine, stop } = engineThatThrows(error, panic);
   runUserCode(() => engine.trap());
   const { code, message, hint } = stop.error?.diagnostic ?? {};
   return `${String(code)}: ${String(message)}\n${String(hint)}`;
@@ -55,10 +59,7 @@ test("the error of a trap says what the limit is and what to do", () => {
   expect(
     [
       said(unreachable),
-      said(() => {
-        reportPanic("panicked at crates/a.rs:1:2:\nindex out of bounds");
-        return unreachable();
-      }),
+      said(unreachable, "panicked at crates/a.rs:1:2:\nindex out of bounds"),
       said(() => {
         const cause = new RangeError("Set maximum size exceeded");
         return new WebAssembly.RuntimeError("out of bounds memory access", { cause });

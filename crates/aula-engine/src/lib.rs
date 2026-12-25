@@ -29,7 +29,7 @@ mod update;
 
 pub use mobject::constants;
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::f64::consts::TAU;
 use std::rc::Rc;
 
@@ -60,42 +60,19 @@ use bindings::exports::aula::engine::engine::{
 pub(crate) struct Component;
 
 thread_local! {
-    /// Depth of nested export calls (a JS callback can call back in).
-    static DEPTH: Cell<u32> = const { Cell::new(0) };
-    /// True when a JS callback threw during the outermost export call.
-    static THREW: Cell<bool> = const { Cell::new(false) };
     /// The Mobject that the last `call-redraw` handed back.
     static REDRAWN: RefCell<Option<Mob>> = const { RefCell::new(None) };
 }
 
-/// Runs an export: installs the panic hook, and turns a JS callback that threw during the
-/// outermost call into an error (the JS side rethrows its own error).
+/// Runs an export with the panic hook installed. A Rust panic is an engine bug: the hook reports it to
+/// the host, then the instance traps.
 ///
 /// JS callbacks (updaters, checks, `always-redraw`, `update-from-alpha`, `apply-points`) are
-/// host calls by id. A callback that throws makes the host call return a failure; the engine
-/// finishes its step with a neutral value, the export that ran it returns an error, and the JS
-/// side rethrows the original error. A Rust panic is an engine bug: the hook reports it to the
-/// host, then the instance traps.
+/// host calls by id. When a callback throws, the host keeps the error and the engine finishes its
+/// step with a neutral value; then the host throws the error from the export that the chapter called.
 pub(crate) fn run<T>(f: impl FnOnce() -> Result<T, Diagnostic>) -> Result<T, Diagnostic> {
-    let depth = DEPTH.with(|d| {
-        let n = d.get();
-        d.set(n + 1);
-        n
-    });
-    if depth == 0 {
-        hook();
-        THREW.with(|t| t.set(false));
-    }
-    let result = f();
-    DEPTH.with(|d| d.set(depth));
-    if depth == 0 && THREW.with(|t| t.replace(false)) {
-        return Err(crate::convert::err_code(
-            "a JS callback threw".into(),
-            None,
-            "js-callback-threw",
-        ));
-    }
-    result
+    hook();
+    f()
 }
 
 /// Ends the run of a chapter: drops the object that the last `call-redraw` handed back, and
@@ -104,11 +81,6 @@ pub(crate) fn close_run() {
     let redrawn = REDRAWN.with(|r| r.borrow_mut().take());
     drop(redrawn);
     aula_mobject::close_run();
-}
-
-/// Records that a JS callback threw.
-pub(crate) fn threw() {
-    THREW.with(|t| t.set(true));
 }
 
 /// The panic hook: an engine bug is reported to the host before the trap.
@@ -129,6 +101,16 @@ pub(crate) struct Callback(pub u32);
 impl Callback {
     pub(crate) fn id(&self) -> u32 {
         self.0
+    }
+
+    /// The point that the function gives for `p`; None when it failed.
+    pub(crate) fn point(&self, p: P) -> Option<P> {
+        bindings::aula::engine::host::call_point(self.0, point(p)).map(|(x, y)| [x, y])
+    }
+
+    /// The first number of that point; NaN when it failed.
+    fn number(&self, p: P) -> f64 {
+        self.point(p).map_or(f64::NAN, |[x, _]| x)
     }
 }
 
@@ -405,19 +387,14 @@ fn rate_of(r: Rate) -> aula_mobject::rate::Rate {
         Rate::Named(name) => aula_mobject::rate::Rate::Named(named(name)),
         Rate::Custom(f) => {
             let cb = Callback(f);
-            let rate: Rc<dyn Fn(f64) -> f64> = Rc::new(move |t| {
-                bindings::aula::engine::host::call_rate(cb.id(), t).unwrap_or_else(|| {
-                    threw();
-                    t
-                })
-            });
+            let rate: Rc<dyn Fn(f64) -> f64> =
+                Rc::new(move |t| bindings::aula::engine::host::call_rate(cb.id(), t).unwrap_or(t));
             aula_mobject::rate::Rate::Custom(rate)
         }
     }
 }
 
-/// Puts rate function `r` on `a`. A JS function that throws or returns no number counts as
-/// a callback that threw (`run` turns it into an error) and gives `t`.
+/// Puts rate function `r` on `a`. A JS function that fails gives `t`.
 fn with_rate(a: Anim, r: Rate) -> Anim {
     a.rate(rate_of(r))
 }
@@ -454,10 +431,7 @@ impl GuestAnimation for AnimationRes {
                     Some(ps) if ps.len() == starts.len() => {
                         ps.into_iter().map(|(x, y)| [x, y]).collect()
                     }
-                    _ => {
-                        threw();
-                        starts.to_vec()
-                    }
+                    _ => starts.to_vec(),
                 }
             }))
         })
@@ -896,13 +870,7 @@ impl Guest for Component {
         let cb = Callback(f);
         run(|| {
             Ok(aula_mobject::geometry::binary_search(
-                |x| match bindings::aula::engine::host::call_number(cb.id(), x) {
-                    Some(v) => v,
-                    None => {
-                        threw();
-                        f64::NAN
-                    }
-                },
+                |x| bindings::aula::engine::host::call_number(cb.id(), x).unwrap_or(f64::NAN),
                 target,
                 lower_bound,
                 upper_bound,
@@ -1789,43 +1757,24 @@ impl Guest for Component {
         let graph = mobject::of(&graph);
         let alpha = Callback(alpha_x);
         let point_cb = Callback(point_x);
-        fn x_of(cb: &Callback, input: (f64, f64)) -> Option<f64> {
-            match bindings::aula::engine::host::call_point(cb.id(), input) {
-                Some((v, _)) => Some(v),
-                None => {
-                    threw();
-                    None
-                }
-            }
-        }
         run(|| {
-            let result = aula_mobject::graphing::input_to_graph_point(
+            aula_mobject::graphing::input_to_graph_point(
                 &graph,
                 x,
-                |a| x_of(&alpha, (a, 0.0)),
-                |p| x_of(&point_cb, (p[0], p[1])),
-            );
-            match result {
-                Ok(p) => Ok(point(p)),
-                Err(aula_mobject::graphing::GraphPointError::Threw) => {
-                    threw();
-                    Err(crate::convert::err_code(
-                        "a JS callback threw".into(),
-                        None,
-                        "js-callback-threw",
-                    ))
-                }
-                Err(aula_mobject::graphing::GraphPointError::NotInRange(v)) => {
-                    Err(crate::convert::err_code(
-                        format!(
-                            "inputToGraphPoint: x={} is not in the range of the graph",
-                            js_number(v)
-                        ),
-                        None,
-                        "bad-argument",
-                    ))
-                }
-            }
+                |a| alpha.number([a, 0.0]),
+                |p| point_cb.number(p),
+            )
+            .map(point)
+            .ok_or_else(|| {
+                crate::convert::err_code(
+                    format!(
+                        "inputToGraphPoint: x={} is not in the range of the graph",
+                        js_number(x)
+                    ),
+                    None,
+                    "bad-argument",
+                )
+            })
         })
     }
     fn riemann_sample_positions(
@@ -1892,26 +1841,9 @@ impl Guest for Component {
         let samples = samples.unwrap_or(50) as usize;
         let cb = Callback(f);
         run(|| {
-            let v = aula_mobject::graphing::antiderivative(x, y_intercept, samples, |t| {
-                match bindings::aula::engine::host::call_point(cb.id(), (t, 0.0)) {
-                    Some((v, _)) => Some(v),
-                    None => {
-                        threw();
-                        None
-                    }
-                }
-            });
-            match v {
-                Some(v) => Ok(v),
-                None => {
-                    threw();
-                    Err(crate::convert::err_code(
-                        "a JS callback threw".into(),
-                        None,
-                        "js-callback-threw",
-                    ))
-                }
-            }
+            Ok(aula_mobject::graphing::antiderivative(x, y_intercept, samples, |t| {
+                cb.number([t, 0.0])
+            }))
         })
     }
     fn secant_slope_group(
@@ -2454,9 +2386,7 @@ impl Guest for Component {
         let run_time =
             chapter::seconds("Animation", "runTime", run_time, 0.0, "a number of seconds >= 0")?;
         fn call(cb: &Callback, alpha: f64) {
-            if !bindings::aula::engine::host::call_alpha(cb.id(), alpha) {
-                threw();
-            }
+            bindings::aula::engine::host::call_alpha(cb.id(), alpha);
         }
         let (b, s, f) = (Callback(begin), Callback(step), Callback(finish));
         Ok(AnimationRes::handle(aula_mobject::anim::driven(
@@ -2525,14 +2455,7 @@ impl Guest for Component {
             Ok(point(aula_mobject::motion::homotopy_point(
                 [p.0, p.1],
                 [about.0, about.1],
-                |relative| match bindings::aula::engine::host::call_point(cb.id(), point(relative))
-                {
-                    Some((x, y)) => [x, y],
-                    None => {
-                        threw();
-                        relative
-                    }
-                },
+                |relative| cb.point(relative).unwrap_or(relative),
             )))
         })
     }
@@ -2725,13 +2648,7 @@ impl Guest for Component {
         let range = |r: Option<FieldRange>| r.map(|r| (r.lo, r.hi, r.step));
         run(|| {
             let lines = aula_mobject::motion::stream_lines(
-                |p| match bindings::aula::engine::host::call_point(cb.id(), point(p)) {
-                    Some((x, y)) => [x, y],
-                    None => {
-                        threw();
-                        [0.0, 0.0]
-                    }
-                },
+                |p| cb.point(p).unwrap_or([0.0, 0.0]),
                 range(x_range),
                 range(y_range),
                 noise_factor,
@@ -2931,7 +2848,7 @@ impl Guest for Component {
         scope: Option<Vec<u32>>,
         unclear: Vec<Vec<Vec<bindings::exports::aula::engine::engine::UnclearWord>>>,
     ) -> Vec<bindings::exports::aula::engine::engine::WordNote> {
-        check::check_notes(script, scope, unclear)
+        check::word_notes(&script, scope.as_deref(), &unclear)
     }
     fn check_error_json(name: String, findings: Vec<Diagnostic>) -> String {
         check::check_error_json(name, findings)
@@ -2981,21 +2898,6 @@ impl Guest for Component {
             crate::lexicon::FrontEnd::of(language.into()),
         )
     }
-    fn chapter_readings(
-        language: crate::bindings::aula::engine::types::NarrationLanguage,
-        title: bindings::aula::engine::types::Location,
-        cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,
-        text: Option<bindings::aula::engine::types::ChapterText>,
-        cue: Option<u32>,
-    ) -> Result<Vec<bindings::exports::aula::engine::engine::SayReading>, Diagnostic> {
-        text::chapter_readings(
-            crate::convert::place(&title),
-            cues,
-            text,
-            cue.map(|i| i as usize),
-            crate::lexicon::FrontEnd::of(language.into()),
-        )
-    }
     fn unclear_words(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         words: Vec<String>,
@@ -3006,10 +2908,9 @@ impl Guest for Component {
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         words: Vec<String>,
         guesses: Vec<bindings::exports::aula::engine::engine::UnclearWord>,
-        alone_phonemes: Vec<String>,
-    ) -> Result<Vec<bindings::exports::aula::engine::engine::UnclearWord>, Diagnostic> {
+    ) -> Vec<bindings::exports::aula::engine::engine::UnclearWord> {
         let front_end = crate::lexicon::FrontEnd::of(language.into());
-        text::unclear_words_from(&words, &guesses, Some(&alone_phonemes), front_end)
+        text::unclear_words_from(&words, &guesses, front_end)
     }
     fn update_notice(
         command: bindings::exports::aula::engine::engine::CommandName,
@@ -3026,13 +2927,6 @@ impl Guest for Component {
     }
     fn plan_command(command: bindings::exports::aula::engine::engine::CommandName) -> CommandPlan {
         command::plan_command(command)
-    }
-    fn tokens_language(
-        language: Option<String>,
-        video: Option<String>,
-        chapters: bool,
-    ) -> Result<Option<bindings::aula::engine::types::NarrationLanguage>, Diagnostic> {
-        command::tokens_language(language, video, chapters)
     }
     fn one_version(
         cli: String,

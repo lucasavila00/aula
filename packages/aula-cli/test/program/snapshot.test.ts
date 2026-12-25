@@ -48,12 +48,6 @@ test(
       ["check", "--video", "nobody"],
       ["export", "out/a.mov", "--video", "notes"],
       ["export", "out/a.mp4", "--video", "notes", "--voice", "nobody"],
-      ["tokens"],
-      ["tokens", "--language", "fr"],
-      ["tokens", "--language", "en", "--video", "notes"],
-      ["tokens", "--language", "en", "1"],
-      ["tokens", "1"],
-      ["tokens", "9", "--video", "notes"],
     ])
       texts.push((await lines(...args, ...inFindings)).replaceAll(path.relative(wrong.cwd, FINDINGS), "<findings>"));
     // An open move stops an export before the narration.

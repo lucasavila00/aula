@@ -680,6 +680,8 @@ export const version: VersionProps = {
   ...inProject(historyHref),
   version: version3,
   draftName: DRAFT,
+  check: { state: "passed" },
+  retryable: true,
   current: videosOf(VERSION_3, PUBLISHED, videoLink),
   changes,
   base: VERSION_2,

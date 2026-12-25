@@ -186,16 +186,14 @@ export type {
   ParagraphText,
   ParagraphView,
   Piece,
-  Readers,
   Related,
   Say,
   SayPart,
   Severity,
   Still,
   StillEmbed,
-  WordReading,
 } from "aula-engine";
 export type { ChapterCheckOptions, FontProject, Passed, ReadOptions, RenderOptions } from "./chapter-run.ts";
-export type { Lexicon, FamilyPhonemes, Reading } from "aula-engine";
+export type { Lexicon, Reading } from "aula-engine";
 export { checkThemePart, themePartProblems } from "./theme.ts";
 export type { Captions, Theme, ThemePart, Track } from "./theme.ts";

@@ -1,9 +1,8 @@
 import type { Lexicon } from "@beff/aula";
 
-/** The names that the example projects and fixtures use, as a teacher says them, in words, with
- * phonemes for `aula` where its G2P reads them badly. A `say` is for every family of voices. It is the lexicon of the
+/** The names that the example projects and fixtures use, as a teacher says them, in words. It is the lexicon of the
  * kit's `theme`; a project adds its own words in its part:
- * `theme: m.mergeTheme(theme, { narration: { lexicon: { aula: { say: "ow la" } } } })`. */
+ * `theme: m.mergeTheme(theme, { narration: { lexicon: { aula: { say: "owlah" } } } })`. */
 export const lexicon: Lexicon = {
   Mobject: { say: "M object" },
   Mobjects: { say: "M objects" },
@@ -12,6 +11,6 @@ export const lexicon: Lexicon = {
   VGroup: { say: "V group" },
   MathTex: { say: "math tek" },
   addUpdater: { say: "add updater" },
-  FINMA: { say: "fin-ma", phonemes: { aula: "fˈɪnmə" } },
+  FINMA: { say: "finma" },
   esbuild: { say: "E S build" },
 };

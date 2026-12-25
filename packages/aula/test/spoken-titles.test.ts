@@ -94,10 +94,7 @@ test("a title and a heading with pronounce show the written text and speak the r
     camera: "off",
     timeline,
   });
-  const { project, text, cues } = await script(
-    chapter,
-    say`The ${pronounce("GB", { phonemes: { aula: "ɡɹˈeɪt bɹˈɪtən" } })} story`,
-  );
+  const { project, text, cues } = await script(chapter, say`The ${pronounce("GB", { say: "Great Britain" })} story`);
   // The written text: the project, the chapter text, the cues and the script.
   expect(project.title).toBe("The GB story");
   expect(chapter.heading).toBe("Why lead pipes failed");
@@ -239,7 +236,7 @@ test("a title or a heading that is not a say does not compile, and is an error w
 test("aula check: a bad pronounce of the title is an error at the line of its say", async () => {
   await using _run = await videoRun(await pageEngine());
   const titleLine = here() + 1;
-  const title = say`The ${pronounce("lead pipes", { say: "led pipes" })} ${pronounce("GB", { phonemes: { aula: "ɡ/b" } })} ${pronounce("x", { say: "" })}`;
+  const title = say`The ${pronounce("lead pipes", { say: "led pipes" })} ${pronounce("GB", { say: " " })}`;
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -252,8 +249,7 @@ test("aula check: a bad pronounce of the title is an error at the line of its sa
   expect(checkTitle(project, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual(
     [
       'pronounce: the written part must be one word: "lead pipes"',
-      `pronounce: the reading of "GB" has symbols that the voices do not read: "/"`,
-      'pronounce: the reading of "x" has no phonemes',
+      'pronounce: the reading of "GB" has no spoken words',
     ].map((message) => [message, "spoken-titles.test.ts", titleLine]),
   );
   // A plain string has no problem.
@@ -276,7 +272,7 @@ test("aula check: a bad pronounce of the title is an error at the line of its sa
 test("aula check: a bad pronounce of a heading is an error at the line of its say", async () => {
   await using _run = await videoRun(await pageEngine());
   const headingLine = here() + 1;
-  const heading = say`The ${pronounce("lead pipes", { say: "led pipes" })} ${pronounce("GB", { phonemes: { aula: "ɡ/b" } })}`;
+  const heading = say`The ${pronounce("lead pipes", { say: "led pipes" })} ${pronounce("GB", { say: " " })}`;
   const chapter = AulaChapter({
     id: "the-lead-pipes-gb",
     heading,
@@ -298,7 +294,7 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
   expect(read.diagnostics.map((d) => [d.message, d.location?.file, d.location?.line])).toEqual(
     [
       'pronounce: the written part must be one word: "lead pipes"',
-      `pronounce: the reading of "GB" has symbols that the voices do not read: "/"`,
+      'pronounce: the reading of "GB" has no spoken words',
     ].map((message) => [message, "spoken-titles.test.ts", headingLine]),
   );
 });
@@ -372,7 +368,6 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
           heading: "",
           headingSpoken: "",
           headingPlain: [],
-          headingReaders: [],
           metaphor: "",
           paragraphs: [],
         },

@@ -30,7 +30,6 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     set(scope, host, "env", env.into());
     method(scope, host, "stdout", stdout);
     method(scope, host, "stderr", stderr);
-    method(scope, host, "readLine", read_line);
     method(scope, host, "importModule", import_module);
     method(scope, host, "install", install);
     method(scope, host, "fetch", outside::fetch);
@@ -204,21 +203,6 @@ fn stderr(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
         let written = State::of(scope).host.stderr(&text);
         give(scope, written, "write");
     }
-}
-
-/// `readLine()`: a promise. The run waits for the line.
-fn read_line(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
-    let line = State::of(scope).host.read_line();
-    let (Some(line), Some(promise)) = (give(scope, line, "read"), v8::PromiseResolver::new(scope))
-    else {
-        return;
-    };
-    let line = match line {
-        Some(line) => string(scope, &line).into(),
-        None => v8::null(scope).into(),
-    };
-    promise.resolve(scope, line);
-    given.set(promise.get_promise(scope).into());
 }
 
 /// `install(folder, version, dryRun)`: the lines, and the code, the message and the fix of each error.

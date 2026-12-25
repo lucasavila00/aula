@@ -108,7 +108,6 @@ function timedChapter(
     heading: "Clock",
     headingSpoken: "Clock",
     headingPlain: [],
-    headingReaders: [],
     metaphor: "a clock",
     number: 1,
     count: 1,
@@ -122,7 +121,6 @@ function timedChapter(
           text: "A line.",
           spoken: "A line.",
           plain: [],
-          readers: [],
         })),
         moves: says.flatMap((moved, i) =>
           moved ? [{ place: at(5 + 2 * i), note: "a move", timing: "25%", done: true, say: i }] : [],

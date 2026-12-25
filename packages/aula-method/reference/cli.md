@@ -141,26 +141,6 @@ A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the sa
 
 A host runs `aula mix <speech> <out>` in the repository, after `narrate`. `<speech>` is a folder with the speech of each sentence. The command writes the scene and the final sound of each chapter by each prebuilt voice, the times of each video, and `mix.json`, the record of these files for the host. It makes no speech: a speech that is not there is an error.
 
-## tokens
-
-Use it to [test a reading](./narration.md#test-a-reading).
-
-With `<chapter>` or `<chapter>:<line>`, it writes one JSON line for each `say`: `{"file", "line", "text", "phonemes"}`. The heading is the first line of a chapter, and chapter `0` has the title.
-
-```sh
-npx aula tokens --video <id> 2
-```
-
-- The phonemes are those that the `aula` voices speak, with the video lexicon and each `pronounce`.
-- A voice reads one sentence at a time. When a sentence continues in the next `say`, the line of the first `say` has the full sentence, and the next `say` has no line for it.
-- An error in the text of the chapter, in the title or in the lexicon stops the command. The moves do not run.
-
-With no chapter, it reads JSON lines `{"id"?, "text"}` on stdin and writes the phonemes and token ids on stdout. With `--video <id>`, it uses the language and the lexicon of that video.
-
-```sh
-echo '{"id": "a", "text": "It costs $5."}' | npx aula tokens --video <id>
-```
-
 ## Files
 
 - The asset cache is `~/.cache/aula/assets/`. `AULA_CACHE` moves it. The first command that times or narrates downloads the narrator (about 20 MB).
@@ -192,7 +172,7 @@ double-the-side.ts
 
 ### The types
 
-`check`, `timeline`, `preview`, `export`, `tokens` and `build` check the types of the videos before they run their code. A type error stops the command, and the exit code is 1. `mix` does not check them: a host runs it after `build`.
+`check`, `timeline`, `preview`, `export` and `build` check the types of the videos before they run their code. A type error stops the command, and the exit code is 1. `mix` does not check them: a host runs it after `build`.
 
 - aula checks the entry and the theme of `aula.json`, and each TypeScript file that they import. It does not check a file that no video imports, a package in `node_modules` or a JavaScript file.
 - The settings are fixed. aula does not read the `tsconfig.json` of the project.
@@ -211,8 +191,8 @@ A code that is not in this list is a rule of the theme. The rules of the method 
 | JavaScript errors | `thrown`, `syntax-error`, `reference-error`, `type-error`, `range-error`, `rule-threw` |
 | Engine limits | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `limit-scene`, `limit-memory`, `sentence-too-long` |
 | Slides | `slide-empty` |
-| Narration | `empty-title`, `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-symbols`, `pronounce-empty`, `pronounce-error`, `lexicon-symbols`, `lexicon-no-phonemes`, `lexicon-reading`, `lexicon-shape`, `lexicon-key`, `lexicon-empty-reading`, `g2p-read-error` |
+| Narration | `empty-title`, `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-empty`, `pronounce-error`, `lexicon-reading`, `lexicon-shape`, `lexicon-key`, `lexicon-empty-reading`, `g2p-read-error` |
 | Video, files, fonts | `id-invalid`, `id-duplicate`, `thumbnail-missing`, `thumbnail-invalid`, `chapter-static-import`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-outside`, `import-kind`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
 | Commands | `wrong-argument`, `show-open-move`, `bundle-error`, `not-listed`, `version-mismatch` |
 
-These codes are bugs of aula, not of the video. Report them with the chapter line: `engine-error`, `engine-part-tape`, `engine-stopped`, `js-callback-threw`, `paragraph-no-cue`, `narration-speech-mismatch`, `narration-error`, `g2p-not-loaded`, `g2p-load-error`, `tts-error`, `tts-g2p`, `warp-error`, `music-error`, `music-load`, `task-in-task`.
+These codes are bugs of aula, not of the video. Report them with the chapter line: `engine-error`, `engine-part-tape`, `engine-stopped`, `paragraph-no-cue`, `narration-speech-mismatch`, `narration-error`, `g2p-not-loaded`, `g2p-load-error`, `tts-error`, `tts-g2p`, `warp-error`, `music-error`, `music-load`, `task-in-task`.

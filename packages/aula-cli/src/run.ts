@@ -143,8 +143,6 @@ export async function run(
     case "timeline":
       // `timeline` has no voice (#1384): it times the cues with aula-voice's durations only.
       return commands.timeline(capabilities, project, rest, flags.has("--json"), files);
-    case "tokens":
-      return commands.chapterTokens(capabilities, project, rest, files);
     default:
       throw new Error(`aula ${command} is not a command of one video`);
   }

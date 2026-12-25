@@ -23,6 +23,8 @@
     "signIn": "/login"
   },
   "address": "test123",
+  "check": { "state": "passed" },
+  "retryable": true,
   "version": {
     "number": 2,
     "title": "Narration: one place for the videos",

@@ -76,36 +76,6 @@ error[voice-unknown]: --voice nobody is not a voice of aula
 fix: give one of the voices: aula/george, aula/dora-pt, aula/dora-es, phonon/zoey, phonon/juniper, phonon/everly, phonon/harper, phonon/hadley, phonon/delia, phonon/easton, phonon/micah, phonon/trevor, phonon/russell, phonon/preston, phonon/miles, phonon/maeve, phonon/freya, phonon/pippa, phonon/elodie-rose, phonon/imogen, phonon/lottie, phonon/alfie, phonon/hugh, phonon/edwin, phonon/spencer, phonon/toby, phonon/teddy, phonon/noa, phonon/lucia-sol, phonon/candela, phonon/celia, phonon/alba, phonon/alicia, phonon/marcos, phonon/borja, phonon/iker, phonon/nuno, phonon/izan, phonon/guillermo, phonon/rebeca, phonon/regina, phonon/danae, phonon/azucena, phonon/jimena, phonon/ximena, phonon/lalo, phonon/aldo, phonon/yael, phonon/ulises, phonon/leonel, phonon/nico, phonon/manuela-lu, phonon/isadora, phonon/debora, phonon/rafaela, phonon/clarice, phonon/flavia, phonon/davi, phonon/igor, phonon/kaua, phonon/vitor, phonon/otavio, phonon/marcelo, phonon/bryony, phonon/nerea
 exit 1
 
-$ aula tokens --repository <findings>
-error[wrong-argument]: aula tokens needs --language <language> (en, pt-BR, es) or --video <id>
-fix: run `aula tokens --help`
-exit 1
-
-$ aula tokens --language fr --repository <findings>
-error[wrong-argument]: --language fr must be one of en, pt-BR, es
-fix: run `aula tokens --help`
-exit 1
-
-$ aula tokens --language en --video notes --repository <findings>
-error[wrong-argument]: aula tokens --language en takes no --video
-fix: run `aula tokens --help`
-exit 1
-
-$ aula tokens --language en 1 --repository <findings>
-error[wrong-argument]: aula tokens --language en takes no <chapter>
-fix: run `aula tokens --help`
-exit 1
-
-$ aula tokens 1 --repository <findings>
-error[wrong-argument]: aula tokens needs one video: <findings>/index.ts is a series; give --video <id>
-fix: the ids of the videos: errors, move-errors, unloaded, notes, camera, held-picture, voice-language, bad-font, bad-title, bad-lexicon, clean, open
-exit 1
-
-$ aula tokens 9 --video notes --repository <findings>
-error[wrong-argument]: no chapter '9': give the number of the chapter, from 1 to 2 (0 is the title card)
-fix: the number of a chapter is its place in chapters, as the chapter list of the page numbers it
-exit 1
-
 $ aula export out/a.mp4 --video first-video-draft --repository <fixtures>
 <fixtures>/first-video-draft/double-the-side.ts
   11:5 error[show-open-move]: show: the move "a yellow unit square fades in, with its area under it" has no animation yet

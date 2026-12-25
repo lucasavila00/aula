@@ -68,8 +68,7 @@ export function getAulaVoiceNarratorMemoized(
       async (sentence) => {
         const spoken = (await loaded()).speakSentence(sentence, language);
         if (spoken.tag === "ok") return spoken.val;
-        const what = spoken.val === "no-phonemes" ? "phonemes" : "spoken sounds";
-        throw new Error(`Nothing to say: ${JSON.stringify(sentence.plain)} has no ${what}`);
+        throw new Error(`Nothing to say: ${JSON.stringify(sentence.plain)} has no spoken sounds`);
       },
       async (sentence) => (await loaded()).timeSentence(sentence, language),
     ),

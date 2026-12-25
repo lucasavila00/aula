@@ -99,7 +99,8 @@ struct Clip {
 pub(super) struct WordNote {
     word: String,
     kind: NoteKind,
-    reading: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reading: Option<String>,
     uses: u32,
     place: Option<String>,
 }
@@ -112,7 +113,6 @@ enum NoteKind {
     Unknown,
     Unsure,
     Unread,
-    Reader,
 }
 
 /// The pace of a chapter or of a video.
@@ -269,11 +269,10 @@ impl From<wit::WordNote> for WordNote {
     fn from(note: wit::WordNote) -> Self {
         let wit::WordNote { word, kind, reading, uses, place } = note;
         let kind = match kind {
-            wit::NoteKind::Ambiguous => NoteKind::Ambiguous,
-            wit::NoteKind::Unknown => NoteKind::Unknown,
-            wit::NoteKind::Unsure => NoteKind::Unsure,
-            wit::NoteKind::Unread => NoteKind::Unread,
-            wit::NoteKind::Reader => NoteKind::Reader,
+            wit::UnclearKind::Ambiguous => NoteKind::Ambiguous,
+            wit::UnclearKind::Unknown => NoteKind::Unknown,
+            wit::UnclearKind::Unsure => NoteKind::Unsure,
+            wit::UnclearKind::Unread => NoteKind::Unread,
         };
         Self { word, kind, reading, uses, place }
     }
