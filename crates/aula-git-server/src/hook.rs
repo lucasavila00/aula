@@ -20,6 +20,9 @@ pub(crate) const VERDICT: &str = "AULA_GIT_VERDICT";
 /// The variable with the path of the file of the heads: a line of `heads_text` for each `Head`.
 pub(crate) const HEADS: &str = "AULA_GIT_HEADS";
 
+/// The most bytes that a file can have.
+const FILE_LIMIT: u64 = 50_000_000;
+
 /// A commit that was the newest one of a push, and its draft.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Head {
@@ -188,7 +191,45 @@ fn verdict(input: &str, email: &str, heads: &str) -> io::Result<Verdict> {
             "This commit is already {owner}.\nMake a commit first, then push the new draft."
         )));
     }
+    if let Some((path, size)) = large_file(&git, new)? {
+        return Ok(Verdict::Refused(format!(
+            "`{path}` has {}, and a file can have {} at most: make it smaller, and take it out of each commit of this push.",
+            megabytes(size),
+            megabytes(FILE_LIMIT)
+        )));
+    }
     Ok(Verdict::Accepted(moved))
+}
+
+/// The path and the size of a file above the limit in the commits that no ref has yet. A file that a
+/// later commit deletes counts too: git keeps it.
+fn large_file(git: &Git<'_>, new: &CommitId) -> io::Result<Option<(String, u64)>> {
+    let list = |options: &[&str]| {
+        let args = [&["rev-list", "--objects"], options, &[new.as_str(), "--not", "--all"]];
+        git.run(&args.concat(), "")
+    };
+    // The filter leaves out each file of this size or more, and git prints its id after a `~`.
+    let filter = format!("--filter=blob:limit={}", FILE_LIMIT + 1);
+    let listed = list(&[&filter, "--filter-print-omitted"])?;
+    let Some(id) = listed.lines().find_map(|line| line.strip_prefix('~')) else {
+        return Ok(None);
+    };
+    let size = git.run(&["cat-file", "-s", id], "")?;
+    let size = size.trim().parse().map_err(io::Error::other)?;
+    // Only the list with no filter has the path: `<id> <path>`.
+    let named = list(&[])?;
+    let path = named.lines().find_map(|line| line.strip_prefix(id)?.strip_prefix(' '));
+    let path = path.ok_or_else(|| io::Error::other(format!("git gave no path of {id}")))?;
+    Ok(Some((path.to_owned(), size)))
+}
+
+/// `bytes` in MB, rounded up to one decimal: a file above the limit never shows the limit.
+fn megabytes(bytes: u64) -> String {
+    let tenths = bytes.div_ceil(100_000);
+    match tenths % 10 {
+        0 => format!("{} MB", tenths / 10),
+        tenth => format!("{}.{tenth} MB", tenths / 10),
+    }
 }
 
 /// Where `new` is already: in a version, or in another draft than `draft`
