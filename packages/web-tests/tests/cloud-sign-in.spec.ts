@@ -45,9 +45,9 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
   // The server does not start in another language.
   const settings = join(temp.path, "aula-cloud-bff.jsonc");
   const english = await readFile(settings, "utf8");
-  await writeFile(settings, english.replace('"language": "en"', '"language": "pt-BR"'));
+  await writeFile(settings, english.replace('"videoLanguage": "en"', '"videoLanguage": "pt-BR"'));
   await expect(installed.start()).rejects.toThrow(
-    'language is "pt-BR", but aula-cloud supports only English for now: set "language": "en"',
+    'videoLanguage is "pt-BR", but aula-cloud supports only English for now: set "videoLanguage": "en"',
   );
   await writeFile(settings, english);
   let session = "";

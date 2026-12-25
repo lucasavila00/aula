@@ -304,9 +304,7 @@ impl ServerHandler for Tools {
             ErrorData::internal_error(failure.says().1, None)
         };
         let text = |text: String| vec![ContentBlock::text(text)];
-        if let Err(reason) =
-            limits::count(&self.server, person, &call.name).await.map_err(failed)?
-        {
+        if let Err(reason) = limits::count_call(&self.server, person).await.map_err(failed)? {
             return Ok(CallToolResult::error(text(reason)).into());
         }
         let input = call.arguments.unwrap_or_default();
@@ -896,25 +894,41 @@ impl Tools {
             let reason = "a project needs a name: give one, or leave out name";
             return Ok(Err(reason.to_owned()));
         }
-        // Two calls can ask for the same address at the same time: one makes the project.
-        let new_name = name.as_deref().unwrap_or(address.as_str());
         let owner = server.store.owner(address.as_str()).await?;
         if matches!(owner, Some(Owner::Archived(_))) && !person.in_chat().reads_archived() {
             return Ok(Err(format!(
                 "the address {address} is taken: call remote with another address"
             )));
         }
-        let made = owner.is_none()
-            && server.create_project(&address, new_name, Actor::agent(&person.id)).await?;
+        let exists = || {
+            format!(
+                "the project {address} exists already: call remote with no name. A person changes the name in the web app, in the tab Settings of the project"
+            )
+        };
+        if owner.is_some() {
+            if let Err(reason) = self.unarchived(person, address.as_str()).await? {
+                return Ok(Err(reason));
+            }
+            if name.is_some() {
+                return Ok(Err(exists()));
+            }
+        }
+        // A refused address uses no token, and a call over the limit makes no project.
+        if let Err(reason) = limits::count_token(server, person).await? {
+            return Ok(Err(reason));
+        }
+        if owner.is_none() {
+            // Two calls can ask for the same address at the same time: one makes the project.
+            let new_name = name.as_deref().unwrap_or(address.as_str());
+            let made = server.create_project(&address, new_name, Actor::agent(&person.id)).await?;
+            if name.is_some() && !made {
+                return Ok(Err(exists()));
+            }
+        }
         let project = match self.unarchived(person, address.as_str()).await? {
             Ok(project) => project,
             Err(reason) => return Ok(Err(reason)),
         };
-        if name.is_some() && !made {
-            return Ok(Err(format!(
-                "the project {address} exists already: call remote with no name. A person changes the name in the web app, in the tab Settings of the project"
-            )));
-        }
         let token = server.git_token(&project, person.sign_in).await?;
         let app = &server.settings.app_url.url;
         let url = remote(app, &project.address);
