@@ -767,7 +767,7 @@ const tabs = (): { shown: string[]; selected: string | undefined | null } => {
 };
 
 /** For each panel, Chapters and Transcript: true when it is hidden. */
-const panels = (): boolean[] =>
+const panels = (): HTMLElement["hidden"][] =>
   ["chapters", "transcript"].map((id) => document.getElementById(`panel-${id}`)?.hidden ?? true);
 
 /** A library of two playlists: Basics (intro, rates) and Money (banks, intro-2). */
