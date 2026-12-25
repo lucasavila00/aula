@@ -1120,8 +1120,8 @@ const versionWith = (state: Check["state"] | null | undefined, error?: string | 
 });
 /** A person retried its build. */
 export const versionRunning = versionWith("running");
-/** The server lost the files of the build. */
-export const versionStopped = versionWith("stopped", "the files of this build are gone");
+/** The server lost the build. */
+export const versionStopped = versionWith("stopped", "the build stopped before it ended: retry the build");
 export const versionNotBuilt = versionWith(null);
 
 const homeBar: Bar = { ...homePage.bar, codeMode: true };

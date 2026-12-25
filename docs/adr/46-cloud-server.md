@@ -21,11 +21,11 @@ An install is one Docker image, one Postgres, one S3 bucket, one settings file, 
 | Postgres | What nobody can make again: the rows | A dump, made at the same time as the backup of `data` |
 | `data` | What nobody can make again: the git repositories | One snapshot of the volume |
 | The bucket | What a build can make again: the files that the viewers load | None |
-| `builds` | What a build can make again: the results, the speech and the aula programs | None |
+| `builds` | What only a build uses, and can make again: the speech and the aula programs | None |
 
 ### The built videos have no backup
 
-A build is cheap and fast: that is a goal of aula. The source of each video is in the git repository, in `data`, and a build makes the video again from it. So the bucket and `builds` normally have no backup. When their files are lost, no video plays until a person clicks **Retry** on its build. This is on purpose: do not move the built videos to `data`, and do not ask for a backup of the bucket or of `builds`.
+A build is cheap and fast: that is a goal of aula. The source of each video is in the git repository, in `data`, and a build makes the video again from it. So the bucket and `builds` normally have no backup. When `builds` is lost, each video continues to play, and the next build makes what it needs. When the bucket is lost, no video plays until a person clicks **Retry** on its build. This is on purpose: do not move the built videos to `data`, and do not ask for a backup of the bucket or of `builds`.
 
 ## The files of the viewers
 
@@ -43,26 +43,23 @@ The server does not make the bucket: it does not start when the bucket is not th
 
 The first write of a key wins. A retry, a publish and an archive leave each stored file intact, so each link keeps its bytes.
 
-The one file that grows is [the log of a build](../contracts/stored-data.md#the-log-of-a-build). The server only adds lines to it, and only while the build runs.
-
 | What names the file | Examples |
 | --- | --- |
 | Its bytes | The files of a video, its picture, and the copies of the [CDN files](38-asset-host.md) |
 | What made it | The player of a version of aula, and the speech of a [sentence by a voice](32-the-host-makes-the-speech-once.md) |
-| The build | The result and the log of a build |
 
-[The contract of the stored data](../contracts/stored-data.md) has the keys. The server can change which result it serves without a change of a file. [The access checks](25-cloud-visibility.md) do not use the key.
+[The contract of the stored data](../contracts/stored-data.md) has the keys. The server can change which site it serves without a change of a file. [The access checks](25-cloud-visibility.md) do not use the key.
 
-### The form of a stored JSON file
+### The form of the stored JSON
 
-The server reads the result of a build each time a person opens the page of the video. A file never changes, so from aula v1 a server must read the files that each earlier 1.x release wrote.
+The server reads the result of a build each time a person opens the page of the video. It never changes, so from aula v1 a server must read the JSON that each earlier 1.x release wrote.
 
-| When | How the type of a file changes |
+| When | How the type changes |
 | --- | --- |
 | Before aula v1 | Change it in place ([ADR 27](27-cloud-reset-before-v1.md)). |
 | From aula v1 | Add only a field that can be absent (`Option`). No field is removed or gets another meaning. |
 
-[The contract of the stored data](../contracts/stored-data.md#the-files) says which files and types have this rule.
+[The contract of the stored data](../contracts/stored-data.md#the-stored-json) says which types have this rule.
 
 ## The migrations
 
@@ -73,7 +70,7 @@ One SQL file, `crates/aula-cloud-server/migrations/0001_tables.sql`, has all the
 | Before aula v1 | Edit the file in place. Do not add a second file. Each install then needs a [reset](27-cloud-reset-before-v1.md). |
 | From aula v1 | The file never changes. Each change is a new numbered file, and it goes only forward. An install upgrades from each 1.x release to each later 1.x release, and keeps all its data. |
 
-The server does not start on a database that another text of the file made, also when only a comment is different. Its error says to write new names in the settings `database` and `repositoriesFolderName`, and to empty `builds`. The folder `data` stays the same, so a backup of it that is already set up continues to work.
+The server does not start on a database that another text of the file made, also when only a comment is different. Its error says to write new names in the settings `database` and `repositoriesFolderName`. The folder `data` stays the same, so a backup of it that is already set up continues to work.
 
 ## Two changes at the same time
 

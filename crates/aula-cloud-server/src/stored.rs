@@ -1,18 +1,13 @@
-//! The result of a build, `builds/<build id>.json`, written one time when it ends, and what the pages read of its site
-//! (`sites.rs`). `log.rs` has its log. `docs/contracts/stored-data.md` has all the files.
+//! The result of a build, the column `result` of its row, written one time when it ends, and what the pages read of its
+//! site (`sites.rs`). `log.rs` has its log.
 
 use std::collections::BTreeMap;
-use std::io::{self, Read as _};
 
 use aula_contract::{BuildSeries, BuildSite, Finding, Snapshot, SnapshotVideo, Starts};
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::files::Files;
-use crate::records::BuildId;
-
 /// The end of a build, the warnings of its check, and the time of each step that ran.
-#[derive(Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct BuildResult {
     #[serde(flatten)]
     pub end: End,
@@ -23,7 +18,7 @@ pub struct BuildResult {
 }
 
 /// The time of one step of a build.
-#[derive(Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct StepTime {
     /// The name of the step: `npm ci`.
     pub step: String,
@@ -31,7 +26,7 @@ pub struct StepTime {
     pub ms: f64,
 }
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(tag = "state", rename_all = "lowercase", rename_all_fields = "camelCase")]
 pub enum End {
     /// The build has a site.
@@ -71,7 +66,7 @@ impl End {
 }
 
 /// What the videos of a build that passed say and show, and when.
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct Said {
     /// The audio of each video, by its id.
     pub audio: BTreeMap<String, Audio>,
@@ -80,7 +75,7 @@ pub struct Said {
 }
 
 /// The audio of a video.
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct Audio {
     /// `narrator` of the metadata file: its first narrator.
     pub narrator: String,
@@ -163,35 +158,4 @@ impl Site {
         let series = self.site.series.iter().map(|series| (series, self.videos_of(series)));
         series.filter(|(_, videos)| !videos.is_empty())
     }
-}
-
-impl Files {
-    fn json<T: DeserializeOwned>(&self, key: &str) -> io::Result<Option<T>> {
-        let Some(mut file) = self.read(key)? else { return Ok(None) };
-        // From bytes, the parse takes about half of the time that it takes from a reader.
-        let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes)?;
-        Ok(Some(serde_json::from_slice(&bytes)?))
-    }
-
-    /// The result of the build `id`, or `None` while it is not ended.
-    pub fn result(&self, id: &BuildId) -> io::Result<Option<BuildResult>> {
-        self.json(&result_key(id))
-    }
-
-    /// Keeps the result of the build `id`, and gives the one that the store has.
-    pub fn keep_result(&self, id: &BuildId, result: BuildResult) -> io::Result<BuildResult> {
-        self.write(&result_key(id), &serde_json::to_vec(&result)?)?;
-        Ok(self.result(id)?.unwrap_or(result))
-    }
-
-    /// Whether the store has the result of the build `id`.
-    pub fn has_result(&self, id: &BuildId) -> bool {
-        self.has(&result_key(id))
-    }
-}
-
-/// The key of the result of the build `id`.
-fn result_key(id: &BuildId) -> String {
-    format!("builds/{}.json", id.key())
 }

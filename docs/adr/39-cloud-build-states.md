@@ -4,7 +4,7 @@ A push and Retry make a build, and Publish copies one. An error must leave a com
 
 ## One function
 
-A build is one row of the database, one result file and one function. The function makes the site, makes the audio that is not stored, and passes. It has no stored parts: a build that ends before it passes gives no links.
+A build is one row of the database and one function. The function makes the site, makes the audio that is not stored, and passes. It has no stored parts: a build that ends before it passes gives no links.
 
 Retry creates a new build for the same commit when its newest build has ended, and runs the function from the start. It makes only what is not stored. The person who retries pays for one start. A failed retry leaves the links of the latest passed build intact.
 
@@ -56,7 +56,7 @@ A build that runs holds a lock in its row: a random token and a time. The rules 
 | Moment | Rule |
 | --- | --- |
 | Take | One statement changes the row from `queued` to `running`, with a new token and a lock of 30 seconds. |
-| Renew | Each 15 seconds, the task sets the lock to 30 seconds from now. |
+| Renew | Each second, one transaction sets the lock to 30 seconds from now, and writes the step and the new lines of [the log](../contracts/stored-data.md#build_log). |
 | Each write of the task | It changes the row only if the row has the token. A task that lost its lock stops, and writes nothing more. |
 | The lock expired | The build ends as `stopped`, and the same transaction puts one new build of the commit at the top of the queue. |
 
@@ -65,10 +65,9 @@ This rule covers a crash, a `SIGKILL` and a task that ended in an unexpected way
 The new build is for the same person. It does not count for their hourly limit, and has no row in the activity. There is no new build in these cases:
 
 - The lost build is already the new one of a lost build. A build that makes the server crash runs two times at most, and then a person retries.
-- The lost build has a result file that says that it did not pass. It gets the state of that result. A result that says `passed` does not count: the rows of its site are missing.
 - The project is archived.
 
-BullMQ puts the same job back in the queue. aula makes a new build, because a build runs one time: the file of its result and the id of its site never change.
+BullMQ puts the same job back in the queue. aula makes a new build, because a build runs one time: its result and the id of its site never change.
 
 ### The stop of a build
 
@@ -93,6 +92,6 @@ The next server has no lock to wait for, so it starts these builds at once. When
 
 ## The end
 
-An ended build is passed, failed, refused or stopped. The result file is written one time, before the row ends. An ended row changes in one case only: its files are gone.
+An ended build is passed, failed, refused or stopped. One statement writes the end and [the result](../contracts/stored-data.md#the-result-of-a-build), only when the row is `running` and has the token of the task: the first end stays. The same transaction writes the rows of the site and the last lines of the log. An ended row never changes.
 
-At its start, the server stops each build that passed and whose files are not in the volume `builds`. It does not build these commits again by itself: a person retries.
+The page of a build and the tool `retry` read the row each second until the build ends.

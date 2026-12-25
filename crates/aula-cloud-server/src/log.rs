@@ -1,86 +1,107 @@
-//! The log of a build: `builds/<build id>.log`, a line of JSON for each line of the build, with its time and its step.
+//! The log of a build: a row of `build_log` for each line, with its time and its step.
 //!
-//! The server adds each line when it comes, so the file has the lines of a build that a stop of the server ended. The
-//! page of the build reads it, while the build runs and after its end.
+//! The server writes the new lines of a build that runs each second (`hold` in `queue.rs`), and the last ones with its
+//! end. The page of the build reads them, while the build runs and after its end.
 //!
-//! The code of a video can print anything. So a line loses its terminal colours and its control characters before it
-//! goes into the file, and the file has a limit. A line over the limit is dropped, and the build goes on. The memory has
-//! no line.
+//! The code of a video can print anything. So a line loses its terminal colours and its control characters, and the log
+//! has a limit. A line over the limit is dropped, and the build goes on.
 
-use std::fs::File;
-use std::io::{self, Read as _, Seek as _, SeekFrom, Write as _};
 use std::mem;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aula_cloud_contract::{LogLevel, LogLine};
-use chrono::{DateTime, SecondsFormat, Utc};
-use serde::{Deserialize, Serialize};
+use chrono::{DateTime, Utc};
+use sqlx::{PgConnection, PgPool};
 
-use crate::files::Files;
 use crate::records::BuildId;
+use crate::server::Server;
 use crate::steps::QUEUE;
 
 /// The most bytes of a log.
-const MOST: u64 = 1_000_000;
+const MOST: usize = 1_000_000;
 /// The most bytes of a log that a line of a step can fill. The rest is for the start of each step, and for the errors at
 /// the end.
-const MOST_OF_LINES: u64 = 900_000;
+const MOST_OF_LINES: usize = 900_000;
+/// The bytes of a row, without its texts.
+const ROW: usize = 60;
 
-/// A line of the file.
-#[derive(Deserialize, Serialize)]
-struct Record {
-    /// The time, ISO 8601.
-    at: String,
-    /// The step that ran, for example `npm ci`.
+/// A row of `build_log`.
+#[derive(Clone)]
+pub struct Line {
+    n: i64,
+    at: DateTime<Utc>,
     step: String,
-    /// The text of the line. Absent: the step started.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// `None`: the step started.
     text: Option<String>,
-    /// Whether the line is of the error that ended the build.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     error: bool,
 }
 
-/// The log of a build that runs. An error of the disk ends the log and not the build.
+/// The log of a build that did not end. It gives lines, and `write` puts them in the database.
 pub struct Log {
-    /// The name of the file, for the log of the server.
-    key: String,
-    file: Option<File>,
-    size: u64,
+    news: News,
+    /// The number of the last line.
+    n: i64,
+    size: usize,
     step: String,
     full: bool,
 }
 
-fn key(id: &BuildId) -> String {
-    format!("builds/{}.log", id.key())
+/// What a log has that the database does not have yet.
+#[derive(Clone, Default)]
+pub struct News(Arc<Mutex<Unwritten>>);
+
+#[derive(Default)]
+struct Unwritten {
+    /// The step that runs. `None`: no step started since the server has this log.
+    step: Option<String>,
+    lines: Vec<Line>,
+}
+
+impl News {
+    fn now(&self) -> MutexGuard<'_, Unwritten> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The step that runs.
+    pub fn step(&self) -> Option<String> {
+        self.now().step.clone()
+    }
+
+    /// The lines that are not written.
+    pub fn lines(&self) -> Vec<Line> {
+        self.now().lines.clone()
+    }
+
+    /// The database has the first `count` lines.
+    pub fn written(&self, count: usize) {
+        self.now().lines.drain(..count);
+    }
 }
 
 impl Log {
-    /// The log of the build `id`, to add lines to it. After its queue, it has lines already. A file that does not open
-    /// gives a log that keeps no line.
-    pub fn open(files: &Files, id: &BuildId) -> Self {
-        let key = key(id);
-        Self::read(files, key.clone()).unwrap_or_else(|error| {
-            eprintln!("aula-cloud error: {key}: {error}");
-            Self { key, file: None, size: 0, step: QUEUE.to_owned(), full: false }
-        })
+    /// The log of a new build.
+    pub fn new() -> Self {
+        Self { news: News::default(), n: 0, size: 0, step: QUEUE.to_owned(), full: false }
     }
 
-    fn read(files: &Files, key: String) -> io::Result<Self> {
-        let mut file = files.append(&key)?;
-        let mut text = Vec::new();
-        file.read_to_end(&mut text)?;
-        if text.last().is_some_and(|byte| *byte != b'\n') {
-            // The computer stopped in the middle of a line.
-            file.write_all(b"\n")?;
-            text.push(b'\n');
-        }
-        let step = records(&text).last().map_or_else(|| QUEUE.to_owned(), |record| record.step);
-        Ok(Self { key, file: Some(file), size: text.len() as u64, step, full: false })
+    /// The log of the build `id`, to add lines after those that it has.
+    pub async fn open(database: &PgPool, id: &BuildId) -> sqlx::Result<Self> {
+        let last = sqlx::query!(
+            "SELECT n, step FROM build_log WHERE build = $1 ORDER BY n DESC LIMIT 1",
+            id.key(),
+        );
+        let last = last.fetch_optional(database).await?;
+        Ok(last.map_or_else(Self::new, |last| Self { n: last.n, step: last.step, ..Self::new() }))
+    }
+
+    pub fn news(&self) -> News {
+        self.news.clone()
     }
 
     /// The step `step` starts.
     pub fn step(&mut self, step: &str) {
         step.clone_into(&mut self.step);
+        self.news.now().step = Some(step.to_owned());
         self.add(None, false, MOST);
     }
 
@@ -106,51 +127,69 @@ impl Log {
     }
 
     /// Adds a line, or gives false when the log would then have more than `most` bytes.
-    fn add(&mut self, text: Option<&str>, error: bool, most: u64) -> bool {
-        let Some(file) = &mut self.file else { return true };
-        let at = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
-        let record = Record { at, step: self.step.clone(), text: text.map(plain), error };
-        let written = serde_json::to_vec(&record).map_err(io::Error::from).and_then(|mut line| {
-            line.push(b'\n');
-            let size = self.size + line.len() as u64;
-            if size > most {
-                return Ok(false);
-            }
-            // One write: a reader has the whole line or the start of it.
-            file.write_all(&line)?;
-            self.size = size;
-            Ok(true)
-        });
-        written.unwrap_or_else(|error| {
-            eprintln!("aula-cloud error: {}: {error}", self.key);
-            self.file = None;
-            true
-        })
+    fn add(&mut self, text: Option<&str>, error: bool, most: usize) -> bool {
+        let text = text.map(plain);
+        let size = self.size + ROW + self.step.len() + text.as_ref().map_or(0, String::len);
+        if size > most {
+            return false;
+        }
+        self.size = size;
+        self.n += 1;
+        let line = Line { n: self.n, at: Utc::now(), step: self.step.clone(), text, error };
+        self.news.now().lines.push(line);
+        true
     }
 }
 
-/// The complete lines of `text`. The part of a line that a stop of the computer left is not one.
-fn records(text: &[u8]) -> impl DoubleEndedIterator<Item = Record> {
-    text.split(|byte| *byte == b'\n').filter_map(|line| serde_json::from_slice(line).ok())
+/// Writes `lines` of the log of the build `id`. A line that is there already stays: a write that the server dropped can
+/// have ended.
+pub async fn write(change: &mut PgConnection, id: &BuildId, lines: Vec<Line>) -> sqlx::Result<()> {
+    if lines.is_empty() {
+        return Ok(());
+    }
+    let (mut n, mut at, mut step, mut text, mut error) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for line in lines {
+        n.push(line.n);
+        at.push(line.at);
+        step.push(line.step);
+        text.push(line.text);
+        error.push(line.error);
+    }
+    sqlx::query!(
+        "INSERT INTO build_log (build, n, at, step, text, error)
+         SELECT $1, * FROM UNNEST($2::BIGINT[], $3::TIMESTAMPTZ[], $4::TEXT[], $5::TEXT[], $6::BOOLEAN[])
+         ON CONFLICT DO NOTHING",
+        id.key(),
+        &n,
+        &at,
+        &step,
+        &text as &[Option<String>],
+        &error,
+    )
+    .execute(change)
+    .await?;
+    Ok(())
 }
 
-impl Files {
-    /// The lines of the log of the build `id` from the byte `from`, and the byte after them. A build with no log has no
-    /// line.
-    pub fn log(&self, id: &BuildId, from: u64) -> io::Result<(Vec<LogLine>, u64)> {
-        let Some(mut file) = self.read(&key(id))? else { return Ok((Vec::new(), from)) };
-        file.seek(SeekFrom::Start(from))?;
-        let mut text = Vec::new();
-        file.take(MOST).read_to_end(&mut text)?;
-        // The rest is a line that the server writes now.
-        text.truncate(text.iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at + 1));
-        let lines = records(&text).filter_map(|Record { at, step, text, error }| {
-            let at = DateTime::parse_from_rfc3339(&at).ok()?.timestamp_millis();
-            let level = if error { Some(LogLevel::Error) } else { text.as_deref().and_then(level) };
+impl Server {
+    /// The lines of the log of the build `id` after the line `after`, and the number of the last one.
+    pub async fn log(&self, id: &BuildId, after: i64) -> sqlx::Result<(Vec<LogLine>, i64)> {
+        let rows = sqlx::query!(
+            "SELECT n, at, step, text, error FROM build_log WHERE build = $1 AND n > $2 ORDER BY n",
+            id.key(),
+            after,
+        );
+        let rows = rows.fetch_all(&self.database).await?;
+        let last = rows.last().map_or(after, |row| row.n);
+        let lines = rows.into_iter().map(|row| {
+            let error = row.error.then_some(LogLevel::Error);
             #[expect(clippy::cast_precision_loss, reason = "a time has fewer than 53 bits")]
-            Some(LogLine { at: at as f64, step, text, level })
+            let at = row.at.timestamp_millis() as f64;
+            let level = error.or_else(|| row.text.as_deref().and_then(level));
+            LogLine { at, step: row.step, text: row.text, level }
         });
-        Ok((lines.collect(), from + text.len() as u64))
+        Ok((lines.collect(), last))
     }
 }
 

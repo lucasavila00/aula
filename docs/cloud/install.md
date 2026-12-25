@@ -239,7 +239,7 @@ The server of aula-cloud starts without a speech server. Then this is what works
 | The volume of Postgres | The database. Nobody can make it again. | With `data`: the two are one backup. |
 | `data` | The git repositories of the projects. Nobody can make them again. | Each day, for example. |
 | The bucket | The files that the viewers load. A build makes them again. | Not necessary. |
-| `builds` | The results of the builds, the speech and the `aula` programs. A build makes them again. | Not necessary. |
+| `builds` | The speech and the `aula` programs. Only the builds use them, and make them again. | Not necessary. |
 
 The server of aula-cloud runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
 
@@ -273,13 +273,13 @@ docker run --rm --volume aula-cloud-data:/data --volume "$PWD:/backup:ro" \
   alpine tar -xzf /backup/aula-cloud-data.tar.gz -C /data
 ```
 
-### When the volume `builds` or the bucket is lost
+### When the bucket is lost
 
-No video plays until its commit is built again. If the bucket is lost, make an empty bucket. Turn on **Code mode** in the profile menu, open **Builds**, open the newest build of each version or draft that you want to watch, and click **Retry**.
+No video plays until its commit is built again. Make an empty bucket and start the server. Turn on **Code mode** in the profile menu, open **Builds**, open the newest build of each version or draft that you want to watch, and click **Retry**.
 
 ## Start with no data
 
-Before aula v1, a new release can need a start with no data. Write two new names, and empty the volume `builds`: its files belong to the old database. Keep the bucket: its files belong to no database. The old data stays next to the new data:
+Before aula v1, a new release can need a start with no data. Write two new names. Keep the bucket and the volume `builds`: their files belong to no database. The old data stays next to the new data:
 
 | | The database, in Postgres | The git repositories |
 | --- | --- | --- |
@@ -290,15 +290,9 @@ The folder `data` does not change, so its backup continues to work. Write the ne
 
 | To do this | Do this |
 | --- | --- |
-| Start a new release with no data | Stop the old server. Write two new names, empty `builds`, and start the new release. |
-| Go back | Stop the new server. Write the two old names, empty `builds`, and start the old release. The projects are there. Then [retry the build](#when-the-volume-builds-or-the-bucket-is-lost) of each video that you want to watch. |
+| Start a new release with no data | Stop the old server. Write two new names, and start the new release. |
+| Go back | Stop the new server. Write the two old names, and start the old release. The projects and their videos are there. |
 | Get the videos of an old project | Clone its repository from the old folder, for example `/data/repositories-054/`, with git. It is a normal bare repository. |
-
-To empty `builds` when the server is stopped:
-
-```bash
-docker run --rm --volume aula-cloud-builds:/builds alpine sh -c "rm -rf /builds/*"
-```
 
 ## Restore an archived project
 

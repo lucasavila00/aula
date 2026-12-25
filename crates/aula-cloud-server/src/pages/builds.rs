@@ -215,7 +215,7 @@ pub async fn build_page(
     let (project, build) = at(view, path).await?;
     let versions = project.versions()?;
     let all = server.builds_of(&project.id, commit).await?;
-    let result = server.result(&build)?;
+    let result = server.result(&build).await?;
     let passed = server.passed(Some(&build)).await?;
     let warnings = result.as_ref().map_or(&[][..], |result| &result.warnings);
     let warnings = shown_warnings(warnings, group, cursor)
@@ -233,7 +233,7 @@ pub async fn build_page(
     } else {
         level_of(&project, &build.branch, &name)
     };
-    let errors = errors(&build, result.as_ref());
+    let errors = errors(result.as_ref()).to_vec();
     let videos = match (&passed, result.and_then(|result| result.end.said())) {
         (Some(passed), Some(said)) => {
             let TabVideos { videos, .. } = server.tab_videos(&project.address, passed, &said)?;

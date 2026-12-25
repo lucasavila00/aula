@@ -103,7 +103,7 @@ pub async fn video_page(
     let address = &project.address;
     let Passed { build, id, site } = shown_build(view, &project, commit.as_ref()).await?;
     let known = site.video(video).ok_or_else(no_video)?;
-    let said = server.said_of(Some(&build))?.ok_or_else(no_video)?;
+    let said = server.said_of(Some(&build)).await?.ok_or_else(no_video)?;
     let playlist = playlist_of(&site.site, address, commit.as_ref(), video);
     let spoken = said.video(video).ok_or_else(no_video)?;
     let bar = bar_of(view, &project, &build, commit.as_ref());

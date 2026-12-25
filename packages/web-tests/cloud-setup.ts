@@ -130,11 +130,9 @@ const logged = (server: Running, log: string): Running => ({
   },
 });
 
-/** The files and the database of an install. The keys and the tables are those of
+/** The bucket and the database of an install. The keys and the tables are those of
  * docs/contracts/stored-data.md. */
 interface LocalState {
-  /** Whether the volume `builds` has the file `key`. */
-  hasFile(key: string): Promise<boolean>;
   /** Whether the bucket has the object `key`. */
   hasObject(key: string): boolean;
   /** The rows of `sql` (one statement). */
@@ -178,10 +176,9 @@ const postgres = (program: string, ...args: string[]): string =>
 const psql = (database: string, sql: string): string =>
   postgres("psql", "--no-psqlrc", "-v", "ON_ERROR_STOP=1", "-qAt", "--dbname", database, "--command", sql);
 
-/** The state of an install of the image: its volume `builds`, its bucket and its database. */
-function installState(builds: string): LocalState {
+/** The state of an install of the image: its bucket and its database. */
+function installState(): LocalState {
   return {
-    hasFile: (key) => Promise.resolve(existsSync(join(builds, "files", key))),
     // The S3 server keeps an object as a file.
     hasObject: (key) =>
       inService("s3", "sh", "-c", 'test -f "$0" && echo yes || echo no', `/data/${BUCKET}/${key}`).trim() === "yes",
@@ -272,7 +269,7 @@ export async function installImage(
   let running: Running | null | undefined;
   let before = "";
   return {
-    state: installState(builds),
+    state: installState(),
     start: async (secret) => {
       env.OIDC_CLIENT_SECRET = secret ?? CLIENT_SECRET;
       running = await container();

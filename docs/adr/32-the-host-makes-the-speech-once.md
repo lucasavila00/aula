@@ -10,7 +10,7 @@ aula-cloud looks in its stored files first. For the missing sentences only, it r
 
 aula-cloud stores the speech of a sentence at most about a second after it is made. A build that fails or stops keeps what it made, and the next build makes only the other sentences.
 
-The install keeps each speech at `aula-speech/<speech>` forever, unless it [loses the volume `builds`](46-cloud-server.md#the-built-videos-have-no-backup). The first write wins. Then `aula mix` makes the final sound of each chapter from the speech and the music, and the player plays only that sound. The narrators of a video are in its source (`theme.narration`): a change of them is a new commit.
+The install keeps each speech at `aula-speech/<speech>` forever, unless it loses the volume `builds`. The first write wins. Then `aula mix` makes the final sound of each chapter from the speech and the music, and the player plays only that sound. The narrators of a video are in its source (`theme.narration`): a change of them is a new commit.
 
 ## A site of `aula build`
 

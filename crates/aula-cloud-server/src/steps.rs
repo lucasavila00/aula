@@ -2,10 +2,11 @@
 
 use std::time::{Duration, Instant};
 
-use tokio::sync::watch;
+use aula_cloud_build::text;
+use aula_contract::Finding;
 
 use crate::log::Log;
-use crate::stored::StepTime;
+use crate::stored::{BuildResult, End, StepTime};
 
 /// Each step of a build that passes, in order.
 pub const ORDER: [&str; 8] =
@@ -21,20 +22,13 @@ pub struct Steps {
     /// Whether the log has the error of the build already: the aula program printed it.
     pub printed: bool,
     now: Option<(&'static str, Instant)>,
-    pub times: Vec<StepTime>,
-    /// The step that runs. `None`: no step started.
-    shown: watch::Sender<Option<&'static str>>,
+    times: Vec<StepTime>,
 }
 
 impl Steps {
     /// The steps of a build that continues `log`.
     pub fn new(log: Log) -> Self {
-        Self { log, printed: false, now: None, times: Vec::new(), shown: watch::Sender::default() }
-    }
-
-    /// The step that runs, and each next one.
-    pub fn shown(&self) -> watch::Receiver<Option<&'static str>> {
-        self.shown.subscribe()
+        Self { log, printed: false, now: None, times: Vec::new() }
     }
 
     /// The build waited `ms` milliseconds in the queue.
@@ -52,7 +46,6 @@ impl Steps {
     /// Shows `step`. Its time comes with `add`.
     pub fn say(&mut self, step: &'static str) {
         self.log.step(step);
-        self.shown.send_replace(Some(step));
     }
 
     /// Ends the step that runs.
@@ -67,6 +60,18 @@ impl Steps {
         let steps = steps.iter();
         self.times
             .extend(steps.map(|time| step_time(time.step.name(), Duration::from_millis(time.ms))));
+    }
+
+    /// The build ends with `end`: its result, and its log with the errors.
+    pub fn end(mut self, end: End, warnings: Vec<Finding>) -> (BuildResult, Log) {
+        self.close();
+        if !self.printed {
+            if matches!(end, End::Failed { .. }) {
+                self.log.failed();
+            }
+            self.log.errors(&text(end.errors()));
+        }
+        (BuildResult { end, warnings, steps: self.times }, self.log)
     }
 }
 

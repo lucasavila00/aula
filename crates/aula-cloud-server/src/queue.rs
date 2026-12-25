@@ -6,23 +6,22 @@
 
 use std::collections::HashMap;
 use std::future::pending;
-use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
-use aula_cloud_build::{State, text};
+use aula_cloud_build::State;
 use aula_contract::Finding;
 use aula_git_server::CommitId;
 use serde_json::json;
 use sqlx::PgConnection;
+use sqlx::types::Json;
 use tokio::sync::watch;
 use tokio::task::{JoinError, JoinHandle, JoinSet};
 use tokio::time::{sleep, timeout};
 
 use crate::answer::Failure;
 use crate::builds::Order;
-use crate::files::Files;
-use crate::log::Log;
+use crate::log::{self, Log, News};
 use crate::making::make;
 use crate::projects::ProjectId;
 use crate::records::BuildId;
@@ -33,10 +32,10 @@ use crate::steps::{NARRATION, QUEUE, Steps};
 use crate::stored::{BuildResult, End};
 
 // The numbers of the lock are the defaults of BullMQ (https://github.com/taskforcesh/bullmq): `lockDuration`,
-// `lockRenewTime`, `stalledInterval` and `maxStalledCount`.
+// `stalledInterval` and `maxStalledCount`.
 // A lock is valid for 30 seconds: `interval '30 seconds'` in the queries.
-/// The time between two renewals of a lock.
-const RENEW: Duration = Duration::from_secs(15);
+/// The time between two writes of a build that runs: its lock, its step and the new lines of its log.
+const SHOW: Duration = Duration::from_secs(1);
 /// The most time between two looks at the rows.
 const CHECK: Duration = Duration::from_secs(30);
 /// How many times the queue makes a build again because it lost its lock.
@@ -158,17 +157,25 @@ async fn run(
     waited: f64,
     stop: watch::Sender<bool>,
 ) {
-    let mut steps = Steps::new(Log::open(&server.files, &lock.id));
+    let log = match Log::open(&server.database, &lock.id).await {
+        Ok(log) => log,
+        // Its lock expires.
+        Err(error) => {
+            eprintln!("aula-cloud error: the log of {}: {error}", lock.id.key());
+            return;
+        }
+    };
+    let news = log.news();
+    let mut steps = Steps::new(log);
     steps.waited(waited);
     steps.log.line("the build has a place to run");
-    let step = steps.shown();
     let mut warnings = Vec::new();
     // The end of this select drops the work, which kills its processes.
     let ended = tokio::select! {
         ended = work(&server, &order, &mut steps, &mut warnings, asked(stop.subscribe())) => Some(ended),
-        () = stopped(stop.subscribe(), step.clone()) => None,
+        () = stopped(stop.subscribe(), &news) => None,
         () = async {
-            hold(&server, &lock, step, RENEW).await;
+            hold(&server, &lock, &news).await;
             stop.send_replace(true);
             pending().await
         } => None,
@@ -194,36 +201,49 @@ async fn asked(mut stop: watch::Receiver<bool>) {
 
 /// The one way to stop a build that runs. It ends when the work of the build can be dropped: a narration first ends the
 /// sentences that it started, and each other step stops at once.
-async fn stopped(stop: watch::Receiver<bool>, mut step: watch::Receiver<Option<&'static str>>) {
+async fn stopped(stop: watch::Receiver<bool>, news: &News) {
     asked(stop).await;
-    let _ = timeout(NARRATED, step.wait_for(|step| *step != Some(NARRATION))).await;
+    let narration = async {
+        while news.step().as_deref() == Some(NARRATION) {
+            sleep(SHOW).await;
+        }
+    };
+    let _ = timeout(NARRATED, narration).await;
 }
 
-/// Shows each step of a build in its row, and renews its lock each `renew`. It ends when the lock is lost: the row is
+/// Shows a build that runs in the database, and renews its lock, each second. It ends when the lock is lost: the row is
 /// ended, or another queue took the build for lost.
-async fn hold(
-    server: &Server,
-    Lock { id, token }: &Lock,
-    mut step: watch::Receiver<Option<&'static str>>,
-    renew: Duration,
-) {
+async fn hold(server: &Server, lock: &Lock, news: &News) {
     loop {
-        let now = *step.borrow_and_update();
-        let renewed = sqlx::query!(
-            "UPDATE builds SET step = $1, lock_until = now() + interval '30 seconds'
-             WHERE id = $2 AND lock_token = $3 AND state = 'running'",
-            now,
-            id.key(),
-            token,
-        );
-        match renewed.execute(&server.database).await {
-            Ok(renewed) if renewed.rows_affected() == 0 => return,
-            Ok(_) => {}
-            // The next renewal comes before the lock expires.
-            Err(error) => eprintln!("aula-cloud error: the lock of {}: {error}", id.key()),
+        match show(server, lock, news).await {
+            Ok(true) => {}
+            Ok(false) => return,
+            // The next write comes before the lock expires.
+            Err(error) => eprintln!("aula-cloud error: the lock of {}: {error}", lock.id.key()),
         }
-        let _ = timeout(renew, step.changed()).await;
+        sleep(SHOW).await;
     }
+}
+
+/// Writes the step and the new lines of a build, and renews its lock. It gives false, and writes nothing, with no lock.
+async fn show(server: &Server, Lock { id, token }: &Lock, news: &News) -> sqlx::Result<bool> {
+    let lines = news.lines();
+    let count = lines.len();
+    let mut change = server.database.begin().await?;
+    let renewed = sqlx::query!(
+        "UPDATE builds SET step = $1, lock_until = now() + interval '30 seconds'
+         WHERE id = $2 AND lock_token = $3 AND state = 'running'",
+        news.step(),
+        id.key(),
+        token,
+    );
+    if renewed.execute(&mut *change).await?.rows_affected() == 0 {
+        return Ok(false);
+    }
+    log::write(&mut change, id, lines).await?;
+    change.commit().await?;
+    news.written(count);
+    Ok(true)
 }
 
 /// Makes the site and the audio of a build: its end, and the rows of its site when it passes.
@@ -258,24 +278,15 @@ async fn end(
     warnings: Vec<Finding>,
     steps: Steps,
 ) -> Result<(), Failure> {
-    // `FOR UPDATE`: no other queue can take the lock between the read and the write of the result file.
     let mut change = server.database.begin().await?;
-    let held = sqlx::query_scalar!(
-        "SELECT n FROM builds WHERE id = $1 AND lock_token = $2 AND state = 'running' FOR UPDATE",
-        lock.id.key(),
-        lock.token,
-    );
-    if held.fetch_optional(&mut *change).await?.is_none() {
+    let Some(result) = end_row(&mut change, lock, end, warnings, steps).await? else {
         return Ok(());
-    }
+    };
     if let Some(site) = site {
         site.write(&mut change, project).await?;
     }
-    let step = *steps.shown().borrow();
-    let result = keep_end(&server.files, &lock.id, end, warnings, steps)?;
-    end_row(&mut change, lock, &result.end, result.warnings.len(), step).await?;
     change.commit().await?;
-    tell_end(server, &lock.id, &result);
+    tell_end(&lock.id, &result);
     Ok(())
 }
 
@@ -291,8 +302,11 @@ async fn end_expired(server: &Server) -> Result<(), Failure> {
     .await?;
     for row in expired {
         let lock = Lock { id: row.id, token: row.token };
-        let steps = Steps::new(Log::open(&server.files, &lock.id));
-        if let Err(error) = end_stopped(server, &lock, Why::Lost, Vec::new(), steps).await {
+        let ended = async {
+            let steps = Steps::new(Log::open(&server.database, &lock.id).await?);
+            end_stopped(server, &lock, Why::Lost, Vec::new(), steps).await
+        };
+        if let Err(error) = ended.await {
             eprintln!("aula-cloud error: the lost build {}: {error}", lock.id.key());
         }
     }
@@ -308,8 +322,8 @@ enum Why {
     Server,
 }
 
-/// Ends the build of `lock` as stopped, and puts its next build at the top of the queue. A build with a stored result that
-/// did not pass has its end already: it gets that one, and no next build. With no lock, it writes nothing.
+/// Ends the build of `lock` as stopped, and puts its next build at the top of the queue. With no lock, it writes
+/// nothing.
 async fn end_stopped(
     server: &Server,
     lock: &Lock,
@@ -318,8 +332,7 @@ async fn end_stopped(
     steps: Steps,
 ) -> Result<(), Failure> {
     let lost = why == Why::Lost;
-    // `FOR UPDATE`: no other queue can take the lock, and no task can renew it, between the read and the write of the
-    // result file.
+    // `FOR UPDATE`: no other queue can take the lock, and no task can renew it, between the read and the write.
     let mut change = server.database.begin().await?;
     let build = sqlx::query!(
         r#"SELECT project AS "project: ProjectId", "commit", n, stalled,
@@ -339,10 +352,7 @@ async fn end_stopped(
         return Ok(());
     };
     // A stop of the server is not a fault of the build, so it is not one of its `STALLED` times.
-    // The result of a build that passed can be there with no rows of its site: then the build did not pass.
-    let kept = server.files.result(&lock.id)?;
-    let kept = kept.is_some_and(|kept| !matches!(kept.end, End::Passed { .. }));
-    let again = (!lost || build.stalled < STALLED) && build.open && !kept;
+    let again = (!lost || build.stalled < STALLED) && build.open;
     let n = build.n + 1;
     let next = if again {
         format!("Build {n} of the commit starts by itself.")
@@ -354,11 +364,8 @@ async fn end_stopped(
         Why::Server => "the server stopped, for example in a deploy",
     };
     let why = format!("the build stopped before it ended: {why}. {next}");
-    let step = *steps.shown().borrow();
-    let stopped = end_of(why);
-    let result = keep_end(&server.files, &lock.id, stopped.clone(), warnings, steps)?;
-    let end = if kept { &result.end } else { &stopped };
-    end_row(&mut change, lock, end, result.warnings.len(), step).await?;
+    let result = end_row(&mut change, lock, end_of(why), warnings, steps).await?;
+    let result = result.ok_or("the build lost its lock")?;
     if again {
         let next = BuildId::of(&build.project, &build.commit, n);
         let stalled = build.stalled + i64::from(lost);
@@ -373,72 +380,56 @@ async fn end_stopped(
         )
         .execute(&mut *change)
         .await?;
-        Log::open(&server.files, &next).step(QUEUE);
+        let mut log = Log::new();
+        log.step(QUEUE);
+        log::write(&mut change, &next, log.news().lines()).await?;
     }
     change.commit().await?;
-    tell_end(server, &lock.id, &result);
+    tell_end(&lock.id, &result);
     Ok(())
 }
 
-/// Writes the end `end` of the build of `lock` in its row, with the number of its warnings. `step` is its last step: `None`
-/// keeps the one of the row.
+/// Ends the row of the build of `lock` with `end`, and writes the last lines of its log: its result. With no lock, it
+/// writes nothing and gives `None`, so the first end stays.
 async fn end_row(
     change: &mut PgConnection,
     Lock { id, token }: &Lock,
-    end: &End,
-    warnings: usize,
-    step: Option<&str>,
-) -> Result<(), Failure> {
-    let state = state_of(end);
-    let site = match end {
+    end: End,
+    warnings: Vec<Finding>,
+    steps: Steps,
+) -> Result<Option<BuildResult>, Failure> {
+    let (result, log) = steps.end(end, warnings);
+    let news = log.news();
+    let site = match &result.end {
         End::Passed { site, .. } => Some(site),
         End::Failed { .. } | End::Refused { .. } | End::Stopped { .. } => None,
     };
-    let error = end.errors().first().map(ToString::to_string);
+    let error = result.end.errors().first().map(ToString::to_string);
     let error = error.as_deref().and_then(|error| error.lines().next());
-    let warnings = i64::try_from(warnings)?;
-    sqlx::query!(
-        "UPDATE builds SET state = $1, site = $2, error = $3, warnings = $4,
-           step = CASE $1 WHEN 'passed' THEN NULL ELSE COALESCE($5, step) END,
+    // The step of a lost build is in its row.
+    let ended = sqlx::query!(
+        "UPDATE builds SET state = $1, site = $2, error = $3, warnings = $4, result = $5,
+           step = CASE $1 WHEN 'passed' THEN NULL ELSE COALESCE($6, step) END,
            ended_at = now()
-         WHERE id = $6 AND lock_token = $7 AND state = 'running'",
-        state,
+         WHERE id = $7 AND lock_token = $8 AND state = 'running'",
+        state_of(&result.end),
         site,
         error,
-        warnings,
-        step,
+        i64::try_from(result.warnings.len())?,
+        Json(&result) as _,
+        news.step(),
         id.key(),
         token,
-    )
-    .execute(change)
-    .await?;
-    Ok(())
-}
-
-/// Keeps the end of the build `id`: the result file, then the errors in its log. A result that is already there is the
-/// end. Call it before the row ends.
-pub fn keep_end(
-    files: &Files,
-    id: &BuildId,
-    end: End,
-    warnings: Vec<Finding>,
-    mut steps: Steps,
-) -> io::Result<BuildResult> {
-    steps.close();
-    let Steps { mut log, printed, times, .. } = steps;
-    let result = files.keep_result(id, BuildResult { end, warnings, steps: times })?;
-    if !printed {
-        if matches!(result.end, End::Failed { .. }) {
-            log.failed();
-        }
-        log.errors(&text(result.end.errors()));
+    );
+    if ended.execute(&mut *change).await?.rows_affected() == 0 {
+        return Ok(None);
     }
-    Ok(result)
+    log::write(change, id, news.lines()).await?;
+    Ok(Some(result))
 }
 
-/// Tells who waits, and the log of the server, that the row of the build `id` ended.
-pub fn tell_end(server: &Server, id: &BuildId, result: &BuildResult) {
-    server.ended.notify_waiters();
+/// Tells the log of the server that the row of the build `id` ended.
+pub fn tell_end(id: &BuildId, result: &BuildResult) {
     let log = json!({
         "message": "aula-cloud build ended",
         "build": id.key(),
