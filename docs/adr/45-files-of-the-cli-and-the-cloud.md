@@ -26,6 +26,23 @@ Why: the repositories come from other people, and the server holds the files of 
 
 The rule of `host` is not sufficient for this. The code of a video and the code of aula are in one isolate, so the code of a video can change the JavaScript functions that aula uses. `Folders` is outside the isolate: the code cannot change it.
 
+### The two layers
+
+aula-cloud keeps a build in its folders with two layers. The first is `Folders`, in the program. The second is [Landlock](https://docs.kernel.org/userspace-api/landlock.html), in the kernel ([`crates/aula-cloud-build`](../../crates/aula-cloud-build/src/kernel.rs)): before it starts each aula process of a build, the server takes the rights of the process away, so the kernel refuses each path and each port that the build does not need, also when the code gets out of the isolate.
+
+| Layer | Where | What it keeps |
+| --- | --- | --- |
+| `Folders` | The program, outside the isolate | A path or a link that leaves the folders is an error, with the code and the message of Node. |
+| Landlock | The Linux kernel | Each process of a build (`build`, `narrate`, `mix`) reaches only the files and the one port below. |
+
+| Right | Paths and ports |
+| --- | --- |
+| Read and write | The repository, the asset cache and the temporary folder of this build |
+| Read | The aula program, and the two files that the C library reads to find a host (`/etc/resolv.conf` and `/etc/hosts`) |
+| Connect | The port of the server that this step reaches |
+
+The server checks Landlock when it starts: a system without it does not run the server, and the error names the kernel that it needs ([the install page](../cloud/install.md#what-you-need)). There is no build with only one layer, and no setting that turns a layer off.
+
 ## What follows
 
 - The two values have the same functions, and an error has the code and the message that Node gives: `ENOENT: no such file or directory, open '/a/b'`. A path that leaves the folders has the code `EACCES`.

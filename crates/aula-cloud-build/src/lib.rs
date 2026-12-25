@@ -71,6 +71,10 @@
 //! The runner starts the program as a child process with an empty environment and the variable `AULA_SERVER`:
 //! the code reaches its folders and the origin of the server, and nothing else.
 //!
+//! A second wall is in the kernel (`kernel.rs`): the runner takes the rights of the process away with Landlock
+//! before it starts the program, so the kernel refuses each file and each port that the build does not need,
+//! also when the code gets out of the isolate. `check_kernel` fails when the system has no Landlock.
+//!
 //! `aula build` and `aula mix` run the code of the videos. `aula mix` has the wall of `aula build`: the code cannot ask for
 //! speech.
 //!
@@ -93,6 +97,8 @@
 //!
 //! `pnpm test cloud-build` runs the tests. They start `target/aula`: run `pnpm build:aula` first.
 
+#[cfg_attr(not(target_os = "linux"), path = "kernel_other.rs")]
+mod kernel;
 mod metadata;
 mod packages;
 mod program;
@@ -110,6 +116,7 @@ use aula_contract::{BuildBuilt, MissingSpeech, VideoMix};
 use reqwest::Client;
 use url::Url;
 
+pub use kernel::check as check_kernel;
 pub use program::{causes, client, download};
 pub use steps::{Event, Failure, Report, Say, State, Step, StepTime};
 

@@ -288,6 +288,47 @@ async fn the_code_of_a_video_reaches_only_its_build() {
     assert_eq!(files(&outside).len(), 1);
 }
 
+/// A secret in each of the three places (a file outside the repository, a file of another project, and the
+/// environment of the server) never reaches the site, the errors or the log of a build: the code tries to
+/// read each one by an absolute path and through `/proc`, and the build fails with no secret.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_build_reads_no_secret_outside_its_folders() {
+    const SECRET: &str = "TOP-SECRET-VALUE";
+    let mut server = Server::start().await;
+    server.keep_program();
+    let outside = server.at("a-file-outside");
+    fs::write(&outside, SECRET).unwrap();
+    let other = server.at("another-project");
+    fs::create_dir(&other).unwrap();
+    fs::write(other.join("aula.json"), SECRET).unwrap();
+    // Each way the code of a video can name a file or the environment of the server: an absolute path, and
+    // the environment in /proc. The bundler and the module loader of the program refuse each import.
+    let targets = [
+        outside.display().to_string(),
+        other.join("aula.json").display().to_string(),
+        "/proc/self/environ".to_owned(),
+        "/proc/1/environ".to_owned(),
+        "/etc/passwd".to_owned(),
+    ];
+    let imports =
+        targets.iter().map(|path| format!("import {path:?};")).collect::<Vec<_>>().join("\n");
+    server.files.insert("index.ts".into(), video(&imports));
+    let mut lines = Vec::new();
+    let commit = server.commit(|_| ());
+    let built = server
+        .build_with(&commit, "work", |event| {
+            if let Event::Line(line) = event {
+                lines.push(line.to_owned());
+            }
+        })
+        .await;
+    let errors = built.result.expect_err("the build fails").errors;
+    assert!(!errors.contains(SECRET), "the errors have the secret: {errors}");
+    assert!(!lines.iter().any(|line| line.contains(SECRET)), "a line has the secret: {lines:?}");
+    // The file of the other project is untouched.
+    assert_eq!(fs::read_to_string(other.join("aula.json")).unwrap(), SECRET);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_build_over_a_limit_ends() {
     let forever = "for (;;);";

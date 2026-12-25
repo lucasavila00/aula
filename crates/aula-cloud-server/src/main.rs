@@ -168,6 +168,8 @@ fn main() -> ExitCode {
 #[tokio::main]
 async fn run() -> Result<(), Failure> {
     let path = env::args_os().nth(1).ok_or("usage: aula-cloud-server <settings file>")?;
+    // The kernel keeps each build in its folders (ADR 45). The server does not start without it.
+    aula_cloud_build::check_kernel()?;
     let settings = Settings::read(&PathBuf::from(path), |name| env::var(name).ok())?;
     // The image has the web app next to the program.
     let program = env::current_exe()?;

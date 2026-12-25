@@ -8,7 +8,7 @@ To try it on your own computer first, with one command, refer to [Test aula-clou
 
 | Part | What it must be |
 | --- | --- |
-| A computer | Linux x64 with Docker. Each build can use 4 GiB of memory. |
+| A computer | Linux x64 with Docker. The kernel is Linux 6.12 or later with Landlock on (`landlock` in `/sys/kernel/security/lsm`), so that each build stays in its own folders ([ADR 45](../adr/45-files-of-the-cli-and-the-cloud.md#the-two-layers)). Each build can use 4 GiB of memory. |
 | Two host names | One for the app and one for the media, for example `videos.example.com` and `media.example.com`. |
 | A proxy | It has the TLS certificates of the two host names, and sends their requests to the server. |
 | An OIDC issuer | The sign-in of your company, for example Keycloak. |

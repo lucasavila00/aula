@@ -18,6 +18,7 @@ use tokio::process::{Child, Command};
 use tokio::time::sleep;
 use url::Url;
 
+use crate::kernel::{self, Reach};
 use crate::metadata::Read;
 use crate::source::text;
 use crate::{Failure, Install, Mixed, Say, Site, Step};
@@ -272,7 +273,8 @@ impl Run<'_> {
         });
         // Its arguments have the folders and the addresses of the server.
         say(&format!("$ {}", self.name));
-        let mut child = Command::new(self.program)
+        let mut command = Command::new(self.program);
+        command
             .args(args)
             .current_dir(self.folder)
             .env_clear()
@@ -280,12 +282,12 @@ impl Run<'_> {
             .env("TMPDIR", self.temp)
             .env("AULA_CACHE", self.cache)
             .env("AULA_SERVER", server.to_string())
-            .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .kill_on_drop(true)
-            .spawn()
-            .map_err(|error| failed(&error))?;
+            .kill_on_drop(true);
+        let Self { program, folder, temp, cache, origin, .. } = *self;
+        let reach = Reach { program, folders: [folder, temp, cache], origin };
+        let mut child = kernel::spawn(command, &reach).map_err(|error| failed(&error))?;
         let id = child.id().unwrap_or_default();
         let ended = tokio::select! {
             ended = read(&mut child, say) => Ok(ended.map_err(|error| failed(&error))?),

@@ -71,6 +71,10 @@ The wall is the V8 isolate of the program ([ADR 45](../../docs/adr/45-files-of-t
 The runner starts the program as a child process with an empty environment and the variable `AULA_SERVER`:
 the code reaches its folders and the origin of the server, and nothing else.
 
+A second wall is in the kernel (`kernel.rs`): the runner takes the rights of the process away with Landlock
+before it starts the program, so the kernel refuses each file and each port that the build does not need,
+also when the code gets out of the isolate. `check_kernel` fails when the system has no Landlock.
+
 `aula build` and `aula mix` run the code of the videos. `aula mix` has the wall of `aula build`: the code cannot ask for
 speech.
 
