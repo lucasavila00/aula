@@ -23,7 +23,7 @@ export async function runJson(
     if (!(error instanceof Error)) throw error;
     const engine = await getEngineMemoized(capabilities);
     const diagnostics = diagnosticsOf(capabilities, error, host(capabilities, cwd));
-    capabilities.log.out(engine.engine.checkErrorJson(name, diagnostics));
+    capabilities.log.out(engine.report.checkErrorJson(name, diagnostics));
     return 1;
   }
 }

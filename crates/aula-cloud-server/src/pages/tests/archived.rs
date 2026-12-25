@@ -1,0 +1,371 @@
+//! Who reads an archived project, and that nobody changes it: each page, link, file, tool and action, through the
+//! router. Ana is an admin, and Bruno has the level `write`.
+
+use super::strangers::{Answer, Finance, actions};
+use super::*;
+
+const VIDEO: &str = "/r/finance/bonds/";
+const DRAFT: &str = "ana/more-bonds";
+const ARCHIVED: &str = "the project finance is archived";
+const NO_FRAME: &str = "sign in to watch this video\n";
+const NO_CARD: &str = "this card link is not valid or has expired\n";
+
+impl Install {
+    /// The answer to a request for `path` with the header `name`.
+    async fn asks(&self, host: &str, path: &str, name: &str, value: &str) -> Answer {
+        let request = Request::builder().uri(path).header(header::HOST, host).header(name, value);
+        self.answered(request.body(Body::empty()).unwrap()).await
+    }
+
+    /// The answer of the app to a request with the session of `person`.
+    async fn sees(&self, person: &str, path: &str) -> Answer {
+        self.asks("app.test", path, "cookie", &format!("aula-session={person}")).await
+    }
+
+    /// The answer of the media origin to `url`.
+    async fn plays(&self, url: &str, cookie: &str) -> Answer {
+        self.asks("media.test", url.strip_prefix("http://media.test").unwrap(), "cookie", cookie)
+            .await
+    }
+
+    /// The URL of the video of the page `VIDEO`, and the cookie that it gives to the browser of `person`.
+    async fn frame(&self, person: &str) -> (String, String) {
+        let (_, props) = self.page_of(person, VIDEO).await;
+        let url = props["frame"].as_str().unwrap();
+        let granted = self.plays(url, "").await;
+        assert_eq!(granted.status, StatusCode::FOUND);
+        let cookie = granted.headers[header::SET_COOKIE].to_str().unwrap();
+        (url.split_once('?').unwrap().0.to_owned(), cookie.split_once(';').unwrap().0.to_owned())
+    }
+
+    /// The URL of the folder of the site that the card of a chat of `person` reads.
+    async fn card(&self, person: &str) -> String {
+        let link = json!({ "link": format!("http://app.test{VIDEO}") });
+        let watched = self.tool_of(person, "watch", link).await;
+        watched["structuredContent"]["start"]["site"].as_str().unwrap().to_owned()
+    }
+
+    async fn show_archived(&self, on: bool) {
+        let body = json!({ "showArchived": on, "back": "/" });
+        let shown = self.act("archived-projects", body).await;
+        assert_eq!(shown, (StatusCode::SEE_OTHER, json!("/")));
+    }
+
+    async fn archive(&self) {
+        let archived = self.act("project/archive", json!({ "address": "finance" })).await;
+        assert_eq!(archived, (StatusCode::SEE_OTHER, json!("/")));
+    }
+}
+
+fn text_of(answer: &Value) -> &str {
+    answer["content"][0]["text"].as_str().unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_an_admin_with_the_setting_opens_the_pages() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    install.sign_in("bruno").await;
+    install.create("other").await;
+    finance.set("public-listed").await;
+    let api = "/api/artifacts/namespaces/default/repos/finance";
+    let mut paths = finance.closed();
+    // The other project is not archived, and these pages are of no project.
+    paths.retain(|path| path.contains("finance"));
+    paths.extend([api.to_owned(), format!("{api}/raw/main/videos/index.ts")]);
+    let mut before = Vec::new();
+    for path in &paths {
+        before.push(install.sees("ana", path).await.status);
+    }
+    assert!(before.iter().filter(|status| **status == StatusCode::OK).count() > 15, "{before:?}");
+    install.archive().await;
+
+    // Bruno, also with the setting in the database, and Ana with the setting off: there is no project.
+    let hidden = async |person: &str| {
+        for path in &paths {
+            let answer = install.sees(person, path).await;
+            assert_eq!(answer.status, StatusCode::NOT_FOUND, "{person} {path}: {answer:?}");
+            if path.starts_with("/projects/") {
+                let ghost = install.sees(person, &path.replace("finance", "missing")).await;
+                assert_eq!(answer.body.replace("finance", "missing"), ghost.body, "{path}");
+                assert_eq!(answer.headers, ghost.headers, "{path}");
+            } else if path.starts_with("/stills/") {
+                let none = install.sees(person, "/stills/finance/none.png").await;
+                assert_eq!((answer.body, answer.headers), (none.body, none.headers), "{path}");
+            } else if path.starts_with("/api/") {
+                assert_eq!(answer.body, "not found\n", "{path}");
+            }
+        }
+        let gone = install.sees(person, VIDEO).await;
+        assert!(gone.body.contains(ARCHIVED), "{gone:?}");
+        let (_, home) = install.page_of(person, "/").await;
+        assert_eq!(home["projects"].as_array().unwrap().len(), 1);
+        assert_eq!(home["projects"][0]["address"], "other");
+    };
+    hidden("ana").await;
+    hidden("bruno").await;
+    install.sql("UPDATE people SET show_archived = 1 WHERE id = 'bruno'").await;
+    hidden("bruno").await;
+    let on = json!({ "showArchived": true, "back": "/" });
+    let (status, page) = install.act_of("bruno", "archived-projects", on).await;
+    let why = json!("Only an admin can see the archived projects.");
+    assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &why));
+
+    // Ana with the setting on: each page as before.
+    install.show_archived(true).await;
+    for (path, before) in paths.iter().zip(&before) {
+        let answer = install.sees("ana", path).await;
+        if path.ends_with("/settings") {
+            // Each control of the page writes.
+            assert_eq!(answer.status, StatusCode::FORBIDDEN, "{path}: {answer:?}");
+            assert!(answer.body.contains(ARCHIVED), "{answer:?}");
+            continue;
+        }
+        assert_eq!(answer.status, *before, "{path}: {answer:?}");
+    }
+    let (_, home) = install.page("/").await;
+    let list: Vec<_> = home["projects"].as_array().unwrap().iter().collect();
+    let mark = |at: usize| json!([list[at]["address"], list[at]["archived"]]);
+    assert_eq!((mark(0), mark(1)), (json!(["other", false]), json!(["finance", true])));
+    let (_, props) = install.page("/projects/finance").await;
+    assert_eq!(json!([props["bar"]["archived"], props["project"]["share"]]), json!([true, null]));
+    let (_, props) = install.page(VIDEO).await;
+    assert_eq!(json!([props["bar"]["archived"], props["share"]]), json!([true, null]));
+    let (_, props) = install.page("/projects/finance/builds").await;
+    assert_eq!(props["builds"].as_array().unwrap().len(), 2);
+    let (_, props) = install.page(&format!("/projects/finance/commit/{}", finance.draft)).await;
+    assert_eq!(props["retryable"], json!(false));
+    let repository = install.sees("ana", api).await.body;
+    assert!(repository.contains(r#""read_only":true"#), "{repository}");
+    let (_, activity) = install.page("/activity").await;
+    assert_eq!(activity["activity"]["items"][0]["href"], "/projects/finance");
+
+    // A person with no sign-in sees no project, whatever the setting of Ana is. (`closed` compares with a project
+    // that does not exist.)
+    for path in paths.iter().filter(|path| !path.starts_with("/api/")) {
+        install.closed(path).await;
+    }
+}
+
+/// The keys of the files of a video stop with the right to read the project, not at their end.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_of_a_video_stops_when_the_person_cannot_read_the_project() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    install.agent().await;
+    install.sign_in("bruno").await;
+    // Bruno is an admin at first.
+    let level = async |level: &str| {
+        let body = json!({ "person": "bruno", "level": level });
+        assert_eq!(install.act("people/level", body).await.0, StatusCode::OK);
+    };
+    level("admin").await;
+    let (frame, cookie) = install.frame("bruno").await;
+    let card = install.card("bruno").await;
+    let host = |site: &str| format!("{}/aula-host.json", site.split("/bonds/").next().unwrap());
+    let comment = async |url: String, cookie: &str| {
+        let answer = install.plays(&url.replace("//aula-host", "/aula-host"), cookie).await;
+        assert_eq!(answer.status, StatusCode::OK, "{url}: {answer:?}");
+        serde_json::from_str::<Value>(&answer.body).unwrap()["comment"].take()
+    };
+    let video = format!("{card}bonds/");
+    assert_eq!(install.plays(&frame, &cookie).await.status, StatusCode::OK);
+    assert_eq!(install.plays(&video, "").await.status, StatusCode::OK);
+    assert_eq!(comment(host(&frame), &cookie).await, json!(true));
+    install.archive().await;
+
+    // The setting is off: the page plays nothing, and the chat plays the video.
+    let closed = install.plays(&frame, &cookie).await;
+    let no_key = install.plays(&frame, "").await;
+    assert_eq!((closed.status, &*closed.body), (StatusCode::FORBIDDEN, NO_FRAME));
+    assert_eq!(closed, no_key);
+    assert_eq!(install.plays(&video, "").await.status, StatusCode::OK);
+    let new_card = install.card("bruno").await;
+    assert_eq!(install.plays(&format!("{new_card}bonds/"), "").await.status, StatusCode::OK);
+    // Nobody comments on it.
+    assert_eq!(comment(format!("{card}aula-host.json"), "").await, json!(false));
+
+    // The setting is on.
+    install.sql("UPDATE people SET show_archived = 1 WHERE id = 'bruno'").await;
+    assert_eq!(install.plays(&frame, &cookie).await.status, StatusCode::OK);
+    assert_eq!(comment(host(&frame), &cookie).await, json!(false));
+    let (_, new_cookie) = install.frame("bruno").await;
+
+    // Bruno is no admin now. His keys are not at their end, and the next request is closed.
+    level("write").await;
+    for cookie in [&cookie, &new_cookie] {
+        assert_eq!(install.plays(&frame, cookie).await, no_key);
+    }
+    let (_, rest) = video.split_once("/card/").unwrap().1.split_once('/').unwrap();
+    let wrong = install.plays(&format!("http://media.test/card/wrong/{rest}"), "").await;
+    assert_eq!((wrong.status, &*wrong.body), (StatusCode::FORBIDDEN, NO_CARD));
+    for card in [&card, &new_card] {
+        assert_eq!(install.plays(&format!("{card}bonds/"), "").await, wrong);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_agent_of_an_admin_reads_and_nobody_writes() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    install.agent().await;
+    install.create("other").await;
+    let on_draft = json!({ "address": "finance", "branch": DRAFT });
+    let of_project = json!({ "address": "finance" });
+    let comments = install.tool("comments", of_project.clone()).await;
+    let comment = comments["structuredContent"]["comments"]["items"][0]["id"].clone();
+    let threads = install.tool("threads", on_draft.clone()).await;
+    let thread = threads["structuredContent"]["threads"]["items"][0]["id"].clone();
+    assert!(comment.is_string() && thread.is_string(), "{comments} {threads}");
+    let remote = install.tool("remote", of_project.clone()).await;
+    let token = text_of(&remote).split_once("Bearer ").unwrap().1.split('"').next().unwrap();
+    let build = format!("finance@{}/1", finance.draft);
+    let links = [
+        format!("http://app.test{VIDEO}"),
+        format!("http://app.test/r/finance/@{}/bonds/", finance.draft),
+    ];
+    let with = |more: Value| {
+        let mut body = on_draft.clone();
+        body.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        body
+    };
+    let reads = [
+        ("show", json!({ "links": links })),
+        ("watch", json!({ "link": links[0] })),
+        ("comments", of_project.clone()),
+        ("threads", on_draft.clone()),
+        ("warnings", json!({ "build": build })),
+    ];
+    install.archive().await;
+
+    // The setting of the web app is off. The archived project is last, and it has its mark.
+    let list = install.tool("list", json!({})).await;
+    let list = text_of(&list);
+    let (other, archived) = (
+        list.find("other (other): no version yet").unwrap(),
+        list.find("ARCHIVED, only to read: finance (finance): version 1").unwrap(),
+    );
+    assert!(other < archived, "{list}");
+    let of_bruno = install.tool_of("bruno", "list", json!({})).await;
+    assert!(!text_of(&of_bruno).contains("finance"), "{of_bruno}");
+    for (tool, input) in reads {
+        let read = install.tool(tool, input.clone()).await;
+        assert_ne!(read["isError"], true, "{tool}: {read}");
+        let refused = install.tool_of("bruno", tool, input).await;
+        assert_eq!(refused["isError"], true, "{tool}");
+        assert!(text_of(&refused).contains(ARCHIVED), "{tool}: {refused}");
+        if tool == "show" {
+            let lines = text_of(&read);
+            assert_eq!(lines.matches("(finance, archived").count(), 2, "{lines}");
+            // The card of an open draft has the button Review and publish.
+            let card = &read["structuredContent"]["cards"][1];
+            assert_eq!(json!([card["draft"], card["page"]]), json!([null, links[1]]));
+        }
+        if tool == "watch" {
+            assert_eq!(read["structuredContent"]["start"]["comment"], false, "{read}");
+        }
+    }
+
+    // No tool writes.
+    install.show_archived(true).await;
+    let rows = install.rows().await;
+    let writes = [
+        ("remote", of_project.clone()),
+        ("retry", json!({ "build": build })),
+        ("fixes", with(json!({ "comments": [comment] }))),
+        ("answer", with(json!({ "thread": thread, "text": "Done." }))),
+        ("start_thread", with(json!({ "text": "Say it again." }))),
+        (
+            "write_comment",
+            json!({ "address": "finance", "video": "bonds", "text": "Slow.", "seconds": 3 }),
+        ),
+        ("archive", json!({ "address": "finance", "id": comment })),
+    ];
+    for (tool, input) in writes {
+        for person in ["ana", "bruno"] {
+            let refused = install.tool_of(person, tool, input.clone()).await;
+            assert_eq!(refused["isError"], true, "{tool}");
+            assert!(text_of(&refused).contains(ARCHIVED), "{tool}: {refused}");
+        }
+    }
+
+    // No action writes. Each action of a project is here.
+    let (main, draft) = (&finance.main, &finance.draft);
+    let writes = [
+        (
+            "project/rename",
+            json!({ "address": "finance", "name": "A", "newAddress": "a", "back": "/" }),
+        ),
+        ("project/archive", of_project.clone()),
+        (
+            "project/visibility",
+            json!({ "address": "finance", "visibility": "public-listed", "back": "/" }),
+        ),
+        ("draft/rename", with(json!({ "name": "A" }))),
+        ("draft/publish", with(json!({ "commit": draft, "base": main }))),
+        ("draft/close", with(json!({ "commit": draft }))),
+        (
+            "comment/write",
+            json!({ "address": "finance", "video": "bonds", "commit": main, "back": VIDEO,
+            "chapter": "one", "number": 1, "text": "Slow." }),
+        ),
+        (
+            "comment/close",
+            json!({ "address": "finance", "comment": comment, "text": "No.", "back": VIDEO }),
+        ),
+        ("thread/start", with(json!({ "text": "Say it again.", "back": "/" }))),
+        (
+            "thread/write",
+            with(json!({ "thread": thread, "text": "Done.", "does": null, "back": "/" })),
+        ),
+        (
+            "build/retry",
+            json!({ "address": "finance", "commit": draft, "n": 1, "redirect": "build" }),
+        ),
+    ];
+    let others = [
+        "project/create",
+        "commits/show",
+        "build/warnings",
+        "activity/show",
+        "people/show",
+        "projects/show",
+        "people/level",
+        "code-mode",
+        "archived-projects",
+        "sign-out",
+    ];
+    let mut known: Vec<_> = writes.iter().map(|(action, _)| *action).chain(others).collect();
+    let mut all = actions();
+    known.sort_unstable();
+    all.sort_unstable();
+    assert_eq!(known, all);
+    let heads = install.git(&["ls-remote", "origin"]);
+    for (action, body) in writes {
+        let (status, page) = install.act(action, body).await;
+        let why = &page["props"]["message"];
+        let expected = match action {
+            "build/retry" => (StatusCode::NOT_FOUND, json!("not found")),
+            // The page of the refusal has the text beside the threads.
+            "thread/start" | "thread/write" => {
+                assert!(page.to_string().contains(ARCHIVED), "{action}: {page}");
+                continue;
+            }
+            _ => (StatusCode::FORBIDDEN, json!(ARCHIVED)),
+        };
+        assert_eq!((status, why.clone()), expected, "{action}: {page}");
+    }
+    assert_eq!(install.git(&["ls-remote", "origin"]), heads);
+    // `starts` counts the calls of the tools.
+    let changed: Vec<_> =
+        install.rows().await.into_iter().zip(rows).filter(|(a, b)| a != b).collect();
+    assert!(changed.iter().all(|(now, _)| now.0 == "starts"), "{changed:?}");
+
+    // No clone and no push, with a token from before.
+    for service in ["git-upload-pack", "git-receive-pack"] {
+        let path = format!("/git/finance.git/info/refs?service={service}");
+        let bearer = format!("Bearer {token}");
+        let answer = install.asks("app.test", &path, "authorization", &bearer).await;
+        assert!(answer.body.contains("the repository finance is archived"), "{answer:?}");
+    }
+}

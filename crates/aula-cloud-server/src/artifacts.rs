@@ -26,7 +26,7 @@ use url::form_urlencoded;
 
 use crate::answer::{Failure, text};
 use crate::pages::view::reading;
-use crate::projects::Address;
+use crate::projects::{Closed, ProjectRow, Unarchived};
 use crate::server::Server;
 use crate::sign_in::Renewed;
 
@@ -70,12 +70,17 @@ pub async fn answer(
     let mut parts = path.split('/').map(|part| percent_decode_str(part).decode_utf8_lossy());
     let address = parts.next().unwrap_or_default();
     let route: Vec<_> = parts.collect();
-    let project = server.project_at(&address).await?;
-    if route == ["log"] || project.as_ref().is_some_and(|project| project.archived) {
+    let person = server.person(&headers).await?;
+    let project = match &person {
+        Renewed::Signed(person) => server.readable(&address, person.in_web_app()).await?,
+        Renewed::Ended | Renewed::Unavailable => {
+            server.unarchived(&address).await?.map(Unarchived::into_inner)
+        }
+    };
+    if route == ["log"] || matches!(project, Err(Closed::Archived)) {
         return Ok(text(StatusCode::NOT_FOUND, "not found"));
     }
     let refused = |status, message| Err(Refused::Request { status, code: 0, message });
-    let person = server.person(&headers).await?;
     let data = if matches!(person, Renewed::Ended) {
         refused(StatusCode::UNAUTHORIZED, "sign in again".to_owned())
     } else if matches!(person, Renewed::Unavailable) {
@@ -84,11 +89,11 @@ pub async fn answer(
         refused(StatusCode::FORBIDDEN, "this server only reads".to_owned())
     } else {
         reading(|| {
-            let project = project.ok_or_else(|| missing("Repo"))?;
+            let project = project.map_err(|_| missing("Repo"))?;
             let repository = server.repositories.read(project.id.repository())?;
             let repository = repository.ok_or_else(|| missing("Repo"))?;
             let route: Vec<_> = route.iter().map(|part| &**part).collect();
-            read(&server, &project.address, &repository, &route, uri.query().unwrap_or_default())
+            read(&server, &project, &repository, &route, uri.query().unwrap_or_default())
         })
     };
     let (status, kind, body) = match data {
@@ -118,7 +123,7 @@ fn envelope(success: bool, result: &Value, errors: &Value) -> Vec<u8> {
 
 fn read(
     server: &Server,
-    address: &Address,
+    project: &ProjectRow,
     repository: &Repository,
     route: &[&str],
     query: &str,
@@ -128,6 +133,7 @@ fn read(
         query.find(|(key, _)| key == name).map(|(_, value)| value.into_owned())
     };
     let at = || value("ref").unwrap_or_else(|| "main".to_owned());
+    let address = &project.address;
     Ok(match route {
         [] => Data::Json(json!({
             "id": address.as_str(),
@@ -135,7 +141,7 @@ fn read(
             "description": null,
             "default_branch": "main",
             "source": null,
-            "read_only": false,
+            "read_only": project.archived,
             "remote": format!("{}/git/{address}.git", server.settings.app.url),
         })),
         ["commits"] => {

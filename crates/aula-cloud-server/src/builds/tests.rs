@@ -25,7 +25,7 @@ use crate::activity::Actor;
 use crate::grants::{card_url, frame_url};
 use crate::pages::tests::ana;
 use crate::pages::view::Project;
-use crate::projects::{Address, ProjectId, ProjectRow};
+use crate::projects::{Address, ProjectId, ProjectRow, Unarchived};
 use crate::records::BuildId;
 use crate::server::{Server, router};
 use crate::settings::{Limits, Origin, Settings, Sources};
@@ -219,17 +219,17 @@ impl Install {
     }
 
     /// The project, also after a change of its main address.
-    async fn row(&self) -> ProjectRow {
-        self.server.project_at("finance").await.unwrap().unwrap()
+    async fn row(&self) -> Unarchived<ProjectRow> {
+        self.server.unarchived("finance").await.unwrap().ok().unwrap()
     }
 
     /// The id of the project.
     async fn finance(&self) -> ProjectId {
-        self.row().await.id
+        self.row().await.id.clone()
     }
 
-    async fn project(&self) -> Project {
-        self.server.open_project(self.row().await).unwrap().unwrap()
+    async fn project(&self) -> Unarchived<Project> {
+        self.row().await.open(&self.server).unwrap().unwrap()
     }
 
     /// The build `n` of a commit of the project.
@@ -619,7 +619,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(loading.data, json!({ "state": "loading" }));
     assert_eq!(install.ended(&id).await.0, "Passed");
     // The card of an open draft opens the page of the draft.
-    let open = crate::card::show(server, std::slice::from_ref(&link)).await.unwrap().ok().unwrap();
+    let open = crate::card::show(server, &chat, std::slice::from_ref(&link)).await.unwrap();
+    let open = open.ok().unwrap();
     let open = &open.data["cards"][0];
     assert_eq!(open["draft"], json!({ "name": "draft", "state": "open" }));
     assert_eq!(open["page"], format!("{app}{DRAFT}"));
@@ -745,7 +746,7 @@ async fn new_names_are_a_reset_and_the_old_names_need_only_retry() {
     let main = project.refs.main().unwrap().as_str().to_owned();
 
     install.reset("053").await;
-    assert!(install.server.projects().await.unwrap().is_empty());
+    assert!(install.server.unarchived_projects().await.unwrap().is_empty());
 
     // Back to the old names: the project and its repository are there, and the builds have no files.
     install.reset("052").await;
@@ -784,15 +785,15 @@ async fn git_and_the_tools_take_an_old_address() {
     let install = Install::new(10).await;
     install.sign_in().await;
     let app = &install.server.settings.app.url;
-    let id = install.finance().await;
-    let renamed = install.server.rename_project(&id, "Money", &address("money"), &ana()).await;
+    let project = install.project().await;
+    let renamed = install.server.rename_project(&project, "Money", &address("money"), &ana()).await;
     assert!(renamed.unwrap());
 
     // The tool remote gives the main address, and makes no second project.
     let (_, given) = install.tool("remote", json!({ "address": "finance" })).await;
     let given = given["content"][0]["text"].as_str().unwrap().to_owned();
     assert!(given.starts_with(&format!("Git URL: {app}/git/money.git\n")), "{given}");
-    assert_eq!(install.server.projects().await.unwrap().len(), 1);
+    assert_eq!(install.server.unarchived_projects().await.unwrap().len(), 1);
 
     // Git reads at the old address. (A push needs the program of the server as the hook of git, and this is
     // the program of the tests: `packages/web-tests/tests/cloud.spec.ts` pushes.)
@@ -822,7 +823,7 @@ async fn git_and_the_tools_take_an_old_address() {
         let text = answer.to_string();
         assert_ne!(answer["isError"], true, "{text}");
         assert!(text.contains(&part), "{part}: {text}");
-        assert!(!text.contains("finance") && !text.contains(id.key()), "{text}");
+        assert!(!text.contains("finance") && !text.contains(project.id.key()), "{text}");
     }
 }
 

@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use crate::activity::{Action, Actor, Draft, OnDraft, platform, record};
 use crate::answer::Failure;
-use crate::projects::ProjectId;
+use crate::projects::{Closed, ProjectId};
 use crate::server::Server;
 
 /// The most characters of a message.
@@ -114,11 +114,11 @@ impl Server {
         let refused = |why: String| Ok(Err(Refused::Rule(why)));
         // A publish has the same lock. The refs are read after the lock: the draft can be published now.
         let _turn = self.threads.lock().await;
-        let row = self.project_at(address).await?;
-        if row.as_ref().is_some_and(|row| row.archived) {
-            return refused(format!("the project {address} is archived"));
+        let row = self.unarchived(address).await?;
+        if matches!(row, Err(Closed::Archived)) {
+            return refused(Closed::Archived.why(address));
         }
-        let project = row.map(|row| self.open_project(row)).transpose()?.flatten();
+        let project = row.ok().map(|row| row.open(self)).transpose()?.flatten();
         let head = project.as_ref().filter(|_| branch != "main");
         let head = head.and_then(|project| Some((project, project.refs.branch(branch)?)));
         let Some((project, head)) = head else {

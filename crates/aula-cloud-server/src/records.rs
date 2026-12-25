@@ -16,8 +16,9 @@ use sqlx::{Decode, Result, Sqlite, Type};
 
 use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
+use crate::pages::view::Project;
 use crate::people::PersonId;
-use crate::projects::{Address, ProjectId};
+use crate::projects::{Address, ProjectId, Unarchived};
 use crate::server::Server;
 
 /// The id of a build: `<project id>@<commit>/<n>`. It is only for the database and the files, so it has no
@@ -162,12 +163,24 @@ impl Server {
         builds!("WHERE id = ?", id).fetch_optional(&self.database).await
     }
 
-    /// The 50 newest builds of the projects that are not archived: of one project, when
-    /// it is given.
+    /// The build `n` of the commit `commit` of the project that `address` opens. The project can be archived.
+    pub async fn build_at(&self, address: &str, commit: &str, n: i64) -> Result<Option<Build>> {
+        builds!(
+            r#"WHERE project = (SELECT project FROM project_addresses WHERE address = ?)
+                 AND "commit" = ? AND n = ?"#,
+            address,
+            commit,
+            n,
+        )
+        .fetch_optional(&self.database)
+        .await
+    }
+
+    /// The 50 newest builds of one project, or of all the projects that are not archived.
     pub async fn builds(&self, project: Option<&ProjectId>) -> Result<Vec<Build>> {
         builds!(
-            "WHERE (?1 IS NULL OR project = ?1)
-             AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)
+            "WHERE project = ?1
+               OR (?1 IS NULL AND project IN (SELECT id FROM projects WHERE archived_at IS NULL))
              ORDER BY created_at DESC, id DESC LIMIT 50",
             project,
         )
@@ -198,11 +211,12 @@ impl Server {
     /// Changes the name of a draft. `name` is one line (`clean_name`).
     pub async fn rename_draft(
         &self,
-        project: &ProjectId,
+        project: &Unarchived<Project>,
         branch: &str,
         name: &str,
         person: &PersonId,
     ) -> Result<(), Failure> {
+        let project = &project.id;
         // It reads before it writes: no other write can come between the two.
         let mut change = self.database.begin_with("BEGIN IMMEDIATE").await?;
         let was = Draft::of(&mut *change, project, branch).await?;

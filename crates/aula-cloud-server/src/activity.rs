@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{Result, SqliteConnection, SqliteExecutor};
 
 use crate::answer::Failure;
+use crate::levels::Reader;
 use crate::pages::drafts::draft_href;
 use crate::pages::view::project_href;
 use crate::paging::page;
@@ -269,10 +270,12 @@ pub async fn record(
 
 impl Server {
     /// The page at `cursor` of the actions of all the projects, newest first, or why there is none. The same
-    /// action many times in a row, such as the pushes of an agent to its draft, is one row for each day.
+    /// action many times in a row, such as the pushes of an agent to its draft, is one row for each day. A row has
+    /// a link only to a project that `reader` can read.
     pub async fn activity(
         &self,
         cursor: Option<&str>,
+        reader: Reader,
     ) -> Result<Result<Page<ActivityRow>, String>, Failure> {
         let total = sqlx::query_scalar!(
             "WITH actions AS (
@@ -307,7 +310,7 @@ impl Server {
         )
         .fetch_all(&self.database)
         .await?;
-        let projects = self.projects().await?;
+        let projects = self.readable_projects(reader).await?;
         let mut items = Vec::new();
         for row in rows {
             let action: Action = serde_json::from_str(&row.action)?;
@@ -323,7 +326,7 @@ impl Server {
         Ok(Ok(Page { items, ..page }))
     }
 
-    /// The link of what an action names, if it is still there. `projects` are those that are not archived.
+    /// The link of what an action names, if it is still there. `projects` are those that the person can read.
     async fn href_of(
         &self,
         action: &Action,

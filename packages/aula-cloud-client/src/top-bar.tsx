@@ -7,7 +7,8 @@
 //
 // When the line is short of space, the project goes away first, then the text of the state (its dot stays), and then the
 // name of the playlist is cut. The buttons always stay. The avatar opens the profile menu: who is signed in, the Appearance
-// (automatic, light or dark), the Code mode switch, About (about-dialog.tsx) and sign out.
+// (automatic, light or dark), the Code mode switch, for an admin the Show archived projects switch, About
+// (about-dialog.tsx) and sign out.
 
 import { DropdownMenu, LinkButton, Switch } from "@cloudflare/kumo";
 import type { Capabilities } from "@beff/diy";
@@ -17,16 +18,18 @@ import type { NextVideo, TopBarData, TopBarDraft, TopBarUp, VideoPlaylist } from
 import type { AppearanceChoice } from "./appearance.ts";
 import type { AppearanceCapability } from "./capabilities.ts";
 import { AboutDialog } from "./about-dialog.tsx";
+import { ArchivedBadge } from "./archived-badge.tsx";
 import { DRAFT_STATE, DraftBadge } from "./draft-badge.tsx";
 import { Icon } from "aula-ui/icon";
 
-/** What the bar shows, and what it does on a link, a sign-out, a code mode change or a copy. */
+/** What the bar shows, and what it does on a link, a sign-out, a change of a switch or a copy. */
 export interface TopBarProps {
   readonly data: TopBarData;
   /** Follows a link of the bar in the app (an Inertia visit). With no handler, a link loads the page. */
   readonly onNavigate?: ((href: string) => void) | null | undefined;
   readonly onSignOut?: (() => void) | null | undefined;
   readonly onCodeModeChange?: ((codeMode: boolean) => void) | null | undefined;
+  readonly onShowArchivedChange?: ((showArchived: boolean) => void) | null | undefined;
   /** Puts the text of the About dialog on the clipboard. */
   readonly onCopy: (text: string) => Promise<void>;
   /** When true, the bar fills the window. The side padding is the margin of the player. */
@@ -56,7 +59,11 @@ function follow(event: MouseEvent, href: string, onNavigate: TopBarProps["onNavi
 
 /** The link to the level above the page: "‹ Projects", or "‹ Project" and the name of the project. A
  * long name is cut. */
-function Up({ up, onNavigate }: { readonly up: TopBarUp } & Pick<TopBarProps, "onNavigate">) {
+function Up({
+  up,
+  archived,
+  onNavigate,
+}: { readonly up: TopBarUp; readonly archived: boolean } & Pick<TopBarProps, "onNavigate">) {
   return (
     <a
       href={up.href}
@@ -68,7 +75,16 @@ function Up({ up, onNavigate }: { readonly up: TopBarUp } & Pick<TopBarProps, "o
         <span className="font-semibold">Projects</span>
       ) : (
         <span className="flex min-w-0 items-center gap-x-1.5 upto640:flex-col upto640:items-start">
-          <span className="flex-none text-kumo-subtle upto640:text-[12px] upto640:leading-4">Project</span>{" "}
+          <span className="flex-none text-kumo-subtle upto640:text-[12px] upto640:leading-4">
+            {archived ? (
+              <>
+                <span className="upto640:hidden">Project</span>
+                <span className="hidden upto640:inline">Archived project</span>
+              </>
+            ) : (
+              "Project"
+            )}
+          </span>{" "}
           <span className="min-w-0 truncate font-semibold upto640:max-w-full upto640:leading-[18px]">{up.project}</span>
         </span>
       )}
@@ -85,11 +101,15 @@ const LEVEL =
 function VideoUp({
   up,
   draft,
+  archived,
   playlist: { title, href, position, count },
   onNavigate,
-}: Pick<TopBarData, "up" | "draft"> & { readonly playlist: VideoPlaylist } & Pick<TopBarProps, "onNavigate">) {
+}: Pick<TopBarData, "up" | "draft" | "archived"> & { readonly playlist: VideoPlaylist } & Pick<
+    TopBarProps,
+    "onNavigate"
+  >) {
   // The state of a draft needs space: the project goes away before it.
-  const wide = draft == null ? "hidden md:flex" : "hidden lg:flex";
+  const wide = draft == null ? "hidden md:block" : "hidden lg:block";
   return (
     <>
       <a
@@ -101,14 +121,24 @@ function VideoUp({
         <Icon name="caret-left" className="size-4" />
       </a>
       {up != null && (
-        <span className={`${wide} min-w-0 shrink-[4] items-center`}>
-          <a href={up.href} onClick={(event) => follow(event, up.href, onNavigate)} className={LEVEL}>
-            <span className="sr-only">Project </span>
-            {up.project}
-          </a>
-          <span aria-hidden className="flex-none text-kumo-subtle">
-            /
-          </span>
+        <a
+          href={up.href}
+          onClick={(event) => follow(event, up.href, onNavigate)}
+          className={`${wide} shrink-[4] ${LEVEL}`}
+        >
+          <span className="sr-only">Project </span>
+          {up.project}
+        </a>
+      )}
+      {/* The mark of the project stays when its name has no space. */}
+      {archived && (
+        <span className="mx-1 inline-flex flex-none">
+          <ArchivedBadge />
+        </span>
+      )}
+      {up != null && (
+        <span aria-hidden className={`${wide} flex-none text-kumo-subtle`}>
+          /
         </span>
       )}
       <a href={href} onClick={(event) => follow(event, href, onNavigate)} className={`${LEVEL} font-semibold`}>
@@ -121,8 +151,12 @@ function VideoUp({
 }
 
 /** What the bar has for a draft: its state, which is only a dot when the line is short, and the way to its page. That of an
- * open draft is a button. */
-function Draft({ draft, onNavigate }: { readonly draft: TopBarDraft } & Pick<TopBarProps, "onNavigate">) {
+ * open draft is a button, but nobody publishes a draft of an archived project. */
+function Draft({
+  draft,
+  archived,
+  onNavigate,
+}: { readonly draft: TopBarDraft; readonly archived: boolean } & Pick<TopBarProps, "onNavigate">) {
   const text = DRAFT_STATE[draft.state].ofDraft;
   const toDraft = {
     href: draft.href,
@@ -135,7 +169,7 @@ function Draft({ draft, onNavigate }: { readonly draft: TopBarDraft } & Pick<Top
       </DraftBadge>
     </span>
   );
-  if (draft.state !== "open") {
+  if (draft.state !== "open" || archived) {
     return (
       <a {...toDraft} className="flex h-9 flex-none items-center rounded-md px-1.5 hover:bg-kumo-tint">
         {state}
@@ -174,14 +208,46 @@ function AppearanceItems({ capabilities }: { readonly capabilities: Capabilities
   );
 }
 
+/** A menu item that holds Kumo's Switch. The switch has no handler and no tab stop: a click on it goes up to the
+ * item, and the item (click, Space or Enter) changes the mode once. On, the switch has aula's accent under its white
+ * thumb, not Kumo's blue. */
+function SwitchItem({
+  label,
+  on,
+  onChange,
+}: {
+  readonly label: string;
+  readonly on: boolean;
+  readonly onChange: ((on: boolean) => void) | null | undefined;
+}) {
+  return (
+    <DropdownMenu.Item
+      aria-label={label}
+      closeOnClick={false}
+      className="justify-between gap-4"
+      onClick={() => onChange?.(!on)}
+    >
+      {label}
+      <Switch
+        size="sm"
+        checked={on}
+        tabIndex={-1}
+        aria-label={label}
+        className="aria-checked:bg-accent-fill aria-checked:ring-accent-fill"
+      />
+    </DropdownMenu.Item>
+  );
+}
+
 /** The avatar and its profile menu, or the link to sign in. */
 function Profile({
   capabilities,
   data,
   onSignOut,
   onCodeModeChange,
+  onShowArchivedChange,
   onAbout,
-}: Pick<TopBarProps, "data" | "onSignOut" | "onCodeModeChange"> & {
+}: Pick<TopBarProps, "data" | "onSignOut" | "onCodeModeChange" | "onShowArchivedChange"> & {
   readonly capabilities: Capabilities<AppearanceCapability>;
   readonly onAbout: () => void;
 }) {
@@ -213,25 +279,10 @@ function Profile({
             <DropdownMenu.Separator />
             <AppearanceItems capabilities={capabilities} />
             <DropdownMenu.Separator />
-            {/* A menu item that holds Kumo's Switch. The switch has no handler and no tab stop: a
-                click on it goes up to the item, and the item (click, Space or Enter) changes the
-                mode once. On, the switch has aula's accent under its white
-                thumb, not Kumo's blue. */}
-            <DropdownMenu.Item
-              aria-label="Code mode"
-              closeOnClick={false}
-              className="justify-between gap-4"
-              onClick={() => onCodeModeChange?.(!data.codeMode)}
-            >
-              Code mode
-              <Switch
-                size="sm"
-                checked={data.codeMode}
-                tabIndex={-1}
-                aria-label="Code mode"
-                className="aria-checked:bg-accent-fill aria-checked:ring-accent-fill"
-              />
-            </DropdownMenu.Item>
+            <SwitchItem label="Code mode" on={data.codeMode} onChange={onCodeModeChange} />
+            {data.level === "admin" && (
+              <SwitchItem label="Show archived projects" on={data.showArchived} onChange={onShowArchivedChange} />
+            )}
             <DropdownMenu.Separator />
             <DropdownMenu.Item onClick={onAbout}>About</DropdownMenu.Item>
             <DropdownMenu.Item onClick={() => onSignOut?.()}>Sign out</DropdownMenu.Item>
@@ -248,13 +299,14 @@ export function TopBar({
   onNavigate,
   onSignOut,
   onCodeModeChange,
+  onShowArchivedChange,
   onCopy,
   full,
   playlist,
   next,
   children,
 }: TopBarProps & { readonly capabilities: Capabilities<AppearanceCapability> }): ReactNode {
-  const { up, draft } = data;
+  const { up, draft, archived } = data;
   const [aboutOpen, setAboutOpen] = useState(false);
   // From 1100 px the player starts 12 px from the left, and the bar has the same space at the two sides.
   const [inner, mark] =
@@ -278,12 +330,18 @@ export function TopBar({
           </a>
           <nav aria-label="Up" className="flex min-w-0 flex-1 items-center overflow-hidden">
             {playlist != null ? (
-              <VideoUp up={up} draft={draft} playlist={playlist} onNavigate={onNavigate} />
+              <VideoUp up={up} draft={draft} archived={archived} playlist={playlist} onNavigate={onNavigate} />
             ) : (
-              up != null && <Up up={up} onNavigate={onNavigate} />
+              up != null && <Up up={up} archived={archived} onNavigate={onNavigate} />
+            )}
+            {/* The page of the project has the mark beside its own name. A phone has it above the name of the project (`Up`). */}
+            {archived && playlist == null && up?.project != null && (
+              <span className="inline-flex upto640:hidden">
+                <ArchivedBadge />
+              </span>
             )}
           </nav>
-          {draft != null && <Draft draft={draft} onNavigate={onNavigate} />}
+          {draft != null && <Draft draft={draft} archived={archived} onNavigate={onNavigate} />}
           {next != null && (
             <LinkButton
               variant="secondary"
@@ -304,6 +362,7 @@ export function TopBar({
             data={data}
             onSignOut={onSignOut}
             onCodeModeChange={onCodeModeChange}
+            onShowArchivedChange={onShowArchivedChange}
             onAbout={() => setAboutOpen(true)}
           />
         </div>

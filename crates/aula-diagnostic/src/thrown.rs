@@ -225,12 +225,6 @@ fn error_diagnostic(thrown: &Thrown, chapter_file: &str) -> Diagnostic {
                     hint = Some("too much recursion or a loop that never ends".into());
                 }
             }
-            _ if message.starts_with("unreachable") => {
-                code = "unreachable".into();
-                hint = Some(
-                    "an engine bug, not a chapter error: report it with the chapter line".into(),
-                );
-            }
             _ => {}
         }
     }

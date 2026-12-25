@@ -46,7 +46,7 @@ A person signs in to open these links. [Three of the pages](#with-no-sign-in) al
 | `P/changes/<video>/<branch>`                                              | Video changes in a draft                                                  |
 | `P/commits/<branch>`, `P/commit/<commit>`                                 | Branch history and one commit                                             |
 | `P/history`, `P/history/<version>`, `P/history/<version>/changes/<video>` | Published versions, one version and its changes to a video                |
-| `P/settings`                                                              | The name, the address and the visibility of a project, and its archive     |
+| `P/settings`                                                              | The name, the address and the visibility of a project, and its archive. An archived project has no such page |
 | `P/tree`, `P/tree/<ref>/<path>`, `P/blob/<ref>/<path>`                    | Source tree, folder and file. Omit the folder path for the root of a ref. |
 | `/activity`                                                               | The actions in all projects.                                              |
 | `/people`                                                                 | Each person who signed in, and their level.                               |
@@ -61,7 +61,7 @@ For example, `/projects/finance/drafts/maria/two-columns` opens a draft.
 
 ## Video links
 
-A shared video link opens the app. A link to an archived project returns `404` to a signed-in person.
+A shared video link opens the app. A link to an archived project returns `404` to a signed-in person who [cannot read it](../adr/25-cloud-visibility.md#who-reads-an-archived-project).
 
 | URL                                       | What it opens                                                                              | Who can open it            |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------- |
@@ -107,7 +107,7 @@ A link from one page of the app to a video can have the place where the video st
 
 The web app embeds these URLs in a frame. A person with access to the site can also open them directly. The app gives the browser access to the selected site on the media origin. Signing in to the app alone does not grant direct access to private media URLs.
 
-The access of a signed-in person stops when the person signs out in that browser, or loses the access at the identity provider. A request gets `503` when the provider is down.
+The access of a signed-in person stops when the person signs out in that browser, or loses the access at the identity provider. The access to a site of an archived project also stops when the person [cannot read the project](../adr/25-cloud-visibility.md#who-reads-an-archived-project). A request gets `503` when the provider is down.
 
 | URL                                       | What it gives                                                                                         | Who can open it                     |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------- |
