@@ -31,9 +31,9 @@ export function NewThreadDialog({
   const start = useAction(capabilities, "/actions/thread/start");
   return (
     <ReasonDialog
-      title="New thread"
-      label="Message"
-      action="Start thread"
+      title="New comment"
+      label="Comment"
+      action="Save"
       pending={start.pending}
       besideVideo={field}
       open={open}

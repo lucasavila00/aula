@@ -150,6 +150,7 @@ actions! {
     CLOSE_COMMENT: "/actions/comment/close" (CloseComment),
     START_THREAD: "/actions/thread/start" (StartThread),
     WRITE_MESSAGE: "/actions/thread/write" (WriteMessage),
+    SHOW_CLOSED_COMMENTS: "/actions/comments/closed" (ShowClosedComments),
     SHOW_COMMITS: "/actions/commits/show" (ShowCommits),
     SHOW_WARNINGS: "/actions/build/warnings" (ShowWarnings),
     SHOW_ACTIVITY: "/actions/activity/show" (ShowActivity),
@@ -286,6 +287,17 @@ pub struct WriteMessage {
     pub does: Option<ThreadChange>,
     /// The page to show again, as in `StartThread`.
     pub back: String,
+}
+
+/// Shows a page of the closed comments of a video or, with no video, of the deleted videos of a project. It changes
+/// nothing on the server.
+#[derive(Deserialize, TS)]
+pub struct ShowClosedComments {
+    pub address: String,
+    /// The `link` of the page of the video. `null`: the page of the project.
+    pub link: Option<String>,
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
+    pub cursor: Option<String>,
 }
 
 /// Shows the newest commits of a branch: those that the page shows, and the next ones. It changes
@@ -945,7 +957,7 @@ data! {
         /// The time of the comment (ISO 8601).
         pub time: String,
     }
-    /// An open comment, and its place in one version of the video.
+    /// A comment, and its place in one version of the video.
     #[derive(JsonSchema)]
     pub struct OpenComment {
         #[serde(flatten)]
@@ -964,12 +976,49 @@ data! {
         /// `null`: the build has no times for this voice.
         pub seconds: Option<f64>,
     }
-    /// An open comment on the page of a video.
-    pub struct VideoComment {
+    /// The closed comments of a list. A page has the number, and its rows come when a person asks for them.
+    pub struct ClosedComments {
+        pub count: usize,
+        /// The newest close is first. Null: nobody asked for them.
+        pub page: Option<Page<ClosedComment>>,
+    }
+    /// A closed comment on a published video.
+    pub struct ClosedComment {
         #[serde(flatten)]
         pub comment: OpenComment,
-        /// The draft of the page fixes it.
-        pub fixed: bool,
+        pub answer: CommentAnswer,
+        /// The time of the close (ISO 8601).
+        pub closed: String,
+    }
+    /// How a comment closed.
+    #[serde(tag = "kind")]
+    pub enum CommentAnswer {
+        /// The person with the email `person` closed it, and wrote why.
+        Person { person: String, text: String },
+        /// A version fixed it. Its publish closed the comment.
+        Version { number: usize },
+    }
+    /// A comment on the published video, on the page of a draft and on the page of a video of the draft.
+    pub struct DraftComment {
+        #[serde(flatten)]
+        pub comment: Comment,
+        /// The title of its video.
+        pub title: String,
+        /// The draft fixes it: the publish closes it. If not, it stays open.
+        pub closes: bool,
+        /// Null: the draft has no build that passed, or the sentence is of another version of the video.
+        pub says: Option<DraftSays>,
+    }
+    /// What a draft says in the place of the sentence of a comment. `chapter` and `number` are the place of the
+    /// sentence in the draft, and `link` plays the draft from there.
+    #[serde(tag = "kind")]
+    pub enum DraftSays {
+        /// The same sentence.
+        Same { chapter: String, number: usize, link: String },
+        /// This sentence.
+        Changed { text: String, chapter: String, number: usize, link: String },
+        /// Nothing.
+        Gone,
     }
     /// A sentence of a video: a paragraph of narration.
     pub struct VideoSentence {
@@ -1126,6 +1175,8 @@ data! {
         pub series: Vec<Series>,
         /// The open comments whose video is not in the published version, the oldest first.
         pub comments: Vec<Comment>,
+        /// The closed ones of these videos.
+        pub closed: ClosedComments,
     }
     /// The Drafts tab of a project: every draft, newest first.
     pub struct BranchesProps {
@@ -1162,11 +1213,9 @@ data! {
         /// Null until the build passes.
         pub changes: Option<Changes>,
         pub base: Base,
-        /// The comments that the draft fixes: its publish closes them.
-        pub fixes: Vec<Comment>,
-        /// The open comments that the draft does not fix, and whose sentence it removes from the published
-        /// video.
-        pub removed: Vec<Comment>,
+        /// The comments that the publish of the draft closes, then the open ones whose sentence it does not
+        /// have. Each part is in the order of the videos of the project.
+        pub comments: Vec<DraftComment>,
         /// All the threads of the draft, the oldest first. An open one stops Publish.
         pub threads: Vec<Thread>,
         /// Which action was refused, and why: "Publish refused: …", or null.
@@ -1350,8 +1399,15 @@ data! {
         /// The sentences of the video, in order.
         pub sentences: Vec<VideoSentence>,
         /// The open comments of the video, in the order of the video. Those whose sentence is not in this
-        /// version are first.
-        pub comments: Vec<VideoComment>,
+        /// version are first. None on the page of a draft.
+        pub comments: Vec<OpenComment>,
+        /// On the page of a draft: the comments on the published video that the publish closes, then the other open
+        /// ones.
+        pub draft_comments: Vec<DraftComment>,
+        /// The closed comments on the published video.
+        pub closed: ClosedComments,
+        /// The `link` of the page, for `ShowClosedComments`.
+        pub link: String,
         /// The threads of the draft of the page, the oldest first. None without a draft.
         pub threads: Vec<Thread>,
     }

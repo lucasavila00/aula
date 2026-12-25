@@ -51,10 +51,14 @@ const VIDEO_HEAD = "flex flex-wrap items-center gap-2 px-4 py-3";
 /** One chapter of a video in that list. */
 const CHAPTER_ROW = "border-t border-kumo-hairline py-3 first:border-t-0 first:pt-0";
 
-/** The Watch link of a video in the list of videos. */
-function Watch({ capabilities, link }: { capabilities: Capabilities<CloudInertiaCapability>; link: string }) {
+/** The link that plays a video from the place of `link`. */
+export function Watch({ capabilities, link }: { capabilities: Capabilities<CloudInertiaCapability>; link: string }) {
   return (
-    <Link capabilities={capabilities} {...pageLink(link)} className="text-sm text-kumo-link hover:underline">
+    <Link
+      capabilities={capabilities}
+      {...pageLink(link)}
+      className="inline-flex items-center text-sm text-kumo-link hover:underline pointer-coarse:min-h-10"
+    >
       Watch
     </Link>
   );

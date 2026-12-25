@@ -1,21 +1,22 @@
-// The comments on the videos: the list below a video, the comments of the deleted videos, and
-// what a draft does to the comments.
+// The comments on the published videos: the list below a published video, and the comments of the deleted videos. The
+// closed ones are in closed-comments.tsx, and the comments of a draft are in draft-comments.tsx.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Banner, Button, Empty, Text } from "@cloudflare/kumo";
+import { Badge, Empty } from "@cloudflare/kumo";
 import { Icon } from "aula-ui/icon";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
-import { type MouseEvent, type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
-import type { BranchProps, Comment, VideoComment, VideoProps, VideoSentence } from "./generated/contract.ts";
+import type { ClosedComments, Comment, OpenComment, VideoProps, VideoSentence } from "./generated/contract.ts";
 import { placeOf, startOf } from "./clock.ts";
+import { ClosedRow, CommentsHead, useClosedList } from "./closed-comments.tsx";
 import { ITEM, LIST, ListHeading, MessageAction, MessageText } from "./message.tsx";
-import { plural } from "./page-texts.ts";
-import { goTo, playerFrame } from "./player-messages.ts";
+import { oldSentence, plural } from "./page-texts.ts";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { commentPrompt } from "./prompts.ts";
 import { ONLY_COMMENTS, ReasonDialog } from "./reason-dialog.tsx";
+import type { BelowVideo } from "./way-back.tsx";
 
 /** The warning of a published video whose open comments lost their sentences. */
 export function LostComments({ count }: { readonly count: number }) {
@@ -23,92 +24,16 @@ export function LostComments({ count }: { readonly count: number }) {
   return <Badge variant="warning">{plural(count, "comment lost its sentence", "comments lost their sentences")}</Badge>;
 }
 
-/** The sentence that the video does not have any more. */
-const oldSentence = ({ sentence }: Comment): string => `The sentence was: “${sentence}”`;
-
 /** The id of `comment`, in code mode. */
 const idIn = (codeMode: boolean, { id }: Comment): string | null | undefined => (codeMode ? id : null);
 
-/** The comments that a draft fixes, then the warning of the comments whose sentence it removes. Only the
- * agent changes the list, with the MCP tool `fixes`. */
-export function DraftComments({
-  capabilities,
-  codeMode,
-  draft: { address, branch, state, fixes, removed },
-  archived,
-}: {
-  readonly capabilities: Capabilities<ClipboardCapability>;
-  readonly codeMode: boolean;
-  readonly draft: Pick<BranchProps, "address" | "branch" | "state" | "fixes" | "removed">;
-  readonly archived: boolean;
-}) {
-  return (
-    <>
-      {fixes.length > 0 && (
-        <section className="flex max-w-[880px] flex-col gap-2">
-          <ListHeading>
-            {fixes.length === 1 ? "This draft fixes a comment" : `This draft fixes ${String(fixes.length)} comments`}
-          </ListHeading>
-          <ul aria-label="Comments that this draft fixes" className={LIST}>
-            {fixes.map((comment) => (
-              <li key={comment.id} className={`px-4 py-3 ${ITEM}`}>
-                <MessageText text={comment.text} said={comment} id={idIn(codeMode, comment)} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {removed.length > 0 && (
-        <Banner
-          variant="alert"
-          className="max-w-[880px] text-[14px] leading-5 text-kumo-default"
-          description={
-            <div className="flex flex-col gap-3">
-              <p className="m-0 font-medium text-kumo-warning">
-                {removed.length === 1
-                  ? "This draft removes a sentence that has an open comment."
-                  : `This draft removes the sentences of ${String(removed.length)} open comments.`}
-              </p>
-              <ul className="flex flex-col gap-3">
-                {removed.map((comment) => (
-                  <li key={comment.id}>
-                    <MessageText
-                      text={comment.text}
-                      said={comment}
-                      id={idIn(codeMode, comment)}
-                      below={oldSentence(comment)}
-                      actions={
-                        state === "open" &&
-                        !archived && (
-                          <AskAgent
-                            capabilities={capabilities}
-                            prompt={commentPrompt({ address, branch }, comment, "gone")}
-                          />
-                        )
-                      }
-                    />
-                  </li>
-                ))}
-              </ul>
-              {!archived && (
-                <p className="m-0">
-                  You can publish the draft. A comment that it does not fix then stays open, and its video gets a
-                  warning.
-                </p>
-              )}
-            </div>
-          }
-        />
-      )}
-    </>
-  );
-}
-
-/** Puts the focus on an element that the page just made. */
-const focusNow = (element: HTMLElement | null | undefined): void => element?.focus({ preventScroll: true });
-
-/** The dialog that closes a comment of a list, and the function that opens it. */
-function useClosing(capabilities: Capabilities<CloudInertiaCapability>, address: string) {
+/** The dialog that closes a comment on a published video, and the function that opens it. */
+export function useClosing(
+  capabilities: Capabilities<CloudInertiaCapability>,
+  address: string,
+  /** The comment is closed. */
+  onClosed: () => void,
+) {
   const { url } = usePage();
   const action = useAction(capabilities, "/actions/comment/close");
   const [open, setOpen] = useState(false);
@@ -129,7 +54,18 @@ function useClosing(capabilities: Capabilities<CloudInertiaCapability>, address:
         onOpenChange={setOpen}
         onSend={(text, sent) => {
           if (closing == null) return;
-          void action.submit({ address, comment: closing.id, text, back: url }, { ...ONLY_COMMENTS, ...sent });
+          void action.submit(
+            { address, comment: closing.id, text, back: url },
+            {
+              ...ONLY_COMMENTS,
+              only: [...ONLY_COMMENTS.only, "closed"],
+              ...sent,
+              onSuccess: () => {
+                sent.onSuccess();
+                onClosed();
+              },
+            },
+          );
         }}
       >
         {closing != null && (
@@ -144,7 +80,7 @@ function useClosing(capabilities: Capabilities<CloudInertiaCapability>, address:
 
 /** The comments of a video that have their sentence in it, by chapter and then by sentence, in the order of the
  * video. */
-function byChapter(sentences: readonly VideoSentence[], comments: readonly VideoComment[]) {
+function byChapter(sentences: readonly VideoSentence[], comments: readonly OpenComment[]) {
   const said = sentences.flatMap((at) => {
     const own = comments.filter(({ place }) => place?.chapter === at.chapter && place.number === at.number);
     return own.length === 0 ? [] : [{ at, comments: own }];
@@ -152,86 +88,45 @@ function byChapter(sentences: readonly VideoSentence[], comments: readonly Video
   return [...Map.groupBy(said, ({ at }) => at.chapterNumber).values()];
 }
 
-/** The way from a comment to its sentence in the video, and back. When the top of the video is not in the window,
- * `go` moves the page there too. `button` then goes back to the same place in the list: it is in the first line
- * below the video. */
-export function useWayBack() {
-  /** Where the page was before it moved to the video, and the button of the sentence. */
-  const [left, setLeft] = useState<{ readonly top: number; readonly button: HTMLElement } | null | undefined>(null);
-  const go = ({ currentTarget: button }: MouseEvent<HTMLElement>, { chapterNumber, number }: VideoSentence): void => {
-    const document = button.ownerDocument;
-    goTo(document, { chapterNumber, number });
-    const [frame, window] = [playerFrame(document), document.defaultView];
-    if (frame == null || window == null || frame.getBoundingClientRect().top >= 0) return;
-    setLeft({ top: window.scrollY, button });
-    frame.scrollIntoView();
-  };
-  const back = (): void => {
-    if (left == null) return;
-    left.button.ownerDocument.defaultView?.scrollTo({ top: left.top });
-    left.button.focus({ preventScroll: true });
-    setLeft(null);
-  };
-  return {
-    go,
-    forget: (): void => setLeft(null),
-    button:
-      left == null ? null : (
-        <Button ref={focusNow} variant="secondary" size="sm" onClick={back}>
-          Back to the comment
-        </Button>
-      ),
-  };
-}
-
-/** The open comments of a video, below it: a list for each chapter. Those that lost their sentence are first. A
+/** The comments of a published video, below it: a list of the open ones for each chapter, then the closed ones. Those that
+ * lost their sentence are first. A
  * click on the time of a sentence moves the video to it. */
 export function VideoComments({
   capabilities,
   codeMode,
   address,
   archived,
-  draft,
-  sentences,
   comments,
-  narrator,
-  way: { go, forget },
-  wayBack,
-}: Pick<VideoProps, "address" | "sentences" | "comments"> & {
+  closed,
+  video,
+}: Pick<VideoProps, "address" | "comments" | "closed"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
   /** The project is archived: nobody writes or closes a comment. */
   readonly archived: boolean;
-  /** The draft of the page. */
-  readonly draft: { readonly branch: string; readonly open: boolean } | null | undefined;
-  /** The voice of the times. Null: the page does not know them, and shows a play button. */
-  readonly narrator: string | null | undefined;
-  readonly way: Pick<ReturnType<typeof useWayBack>, "go" | "forget">;
-  /** The button of `useWayBack`, when the comments are the first thing below the video. */
-  readonly wayBack: ReactNode | null | undefined;
+  readonly video: BelowVideo;
 }) {
-  const { close, dialog } = useClosing(capabilities, address);
+  const {
+    sentences,
+    narrator,
+    way: { go, forget, button: wayBack },
+  } = video;
+  const list = useClosedList(capabilities, { address, link: video.link }, closed);
+  const { close, dialog } = useClosing(capabilities, address, list.hide);
   const lost = comments.filter(({ place }) => place == null);
-  const row = (comment: VideoComment) => (
+  const row = (comment: OpenComment) => (
     <MessageText
       text={comment.text}
       said={comment}
       id={idIn(codeMode, comment)}
-      mark={comment.fixed ? <Badge variant="success">This draft fixes it</Badge> : null}
       below={comment.place == null ? oldSentence(comment) : null}
       actions={
         archived ? null : (
           <>
-            {draft?.open !== false && (
-              <AskAgent
-                capabilities={capabilities}
-                prompt={commentPrompt(
-                  { address, branch: draft?.branch },
-                  comment,
-                  comment.place == null ? "gone" : "in the video",
-                )}
-              />
-            )}
+            <AskAgent
+              capabilities={capabilities}
+              prompt={commentPrompt({ address }, comment, comment.place == null ? "gone" : "in the video")}
+            />
             <MessageAction
               icon="check"
               name="Close"
@@ -246,15 +141,12 @@ export function VideoComments({
     />
   );
   return (
-    <section aria-label="Comments" className="px-4 pt-3 pb-16 medium:px-aula-6 wide:px-aula-3">
+    <section aria-label="Comments">
       <div className="flex max-w-[880px] flex-col gap-4">
-        <div className="flex h-8 items-center justify-between gap-3">
-          <Text variant="heading" as="h2">
-            Comments ({String(comments.length)})
-          </Text>
+        <CommentsHead count={comments.length} closed={list.button}>
           {wayBack}
-        </div>
-        {comments.length === 0 && (
+        </CommentsHead>
+        {comments.length === 0 && list.items.length === 0 && (
           <Empty
             title="No open comment"
             {...(archived
@@ -305,20 +197,37 @@ export function VideoComments({
             </div>
           );
         })}
+        {list.items.length > 0 && (
+          <ul className={LIST}>
+            {list.items.map((comment) => (
+              <li key={comment.id} className={`px-4 py-3 ${ITEM}`}>
+                <ClosedRow
+                  capabilities={capabilities}
+                  codeMode={codeMode}
+                  address={address}
+                  comment={comment}
+                  video={video}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+        {list.controls}
       </div>
       {dialog}
     </section>
   );
 }
 
-/** The open comments of the videos that the project does not have any more, on the page of the project: a list for
- * each video. */
+/** The comments of the videos that the project does not have any more, on the page of the project: a list of the open
+ * ones for each video, then the closed ones. */
 export function DeletedVideoComments({
   capabilities,
   codeMode,
   address,
   archived,
   comments,
+  closed,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
@@ -326,15 +235,15 @@ export function DeletedVideoComments({
   /** The project is archived: nobody closes a comment. */
   readonly archived: boolean;
   readonly comments: readonly Comment[];
+  readonly closed: ClosedComments;
 }) {
-  const { close, dialog } = useClosing(capabilities, address);
+  const list = useClosedList(capabilities, { address, link: null }, closed);
+  const { close, dialog } = useClosing(capabilities, address, list.hide);
   return (
     <>
-      {comments.length > 0 && (
+      {comments.length + closed.count > 0 && (
         <section aria-label="Comments on deleted videos" className="flex max-w-[880px] flex-col gap-5">
-          <Text variant="heading" as="h2">
-            Comments on deleted videos ({String(comments.length)})
-          </Text>
+          <CommentsHead of="deleted videos" count={comments.length} closed={list.button} />
           {[...Map.groupBy(comments, ({ video }) => video)].map(([video, own]) => (
             <div key={video} className="flex flex-col gap-2">
               <ListHeading>{video}</ListHeading>
@@ -355,6 +264,22 @@ export function DeletedVideoComments({
               </ul>
             </div>
           ))}
+          {list.items.length > 0 && (
+            <ul className={LIST}>
+              {list.items.map((comment) => (
+                <li key={comment.id} className={`px-4 py-3 ${ITEM}`}>
+                  <ClosedRow
+                    capabilities={capabilities}
+                    codeMode={codeMode}
+                    address={address}
+                    comment={comment}
+                    on={`On the deleted video “${comment.video}”`}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          {list.controls}
         </section>
       )}
       {dialog}

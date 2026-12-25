@@ -23,7 +23,7 @@ export interface Sent {
 
 /** The options of a post from the page of a video. It reads only the comments again: a new `frame` starts the
  * video again. */
-export const ONLY_COMMENTS = { only: ["comments"], preserveScroll: true, preserveState: true };
+export const ONLY_COMMENTS = { only: ["comments", "draftComments"], preserveScroll: true, preserveState: true };
 /** The options of a post about a thread of a draft, from the page of the draft or of its video. */
 export const ONLY_THREADS = { ...ONLY_COMMENTS, only: ["threads"] };
 

@@ -205,10 +205,10 @@ impl Action {
                 format!("retried a build of {project_name}")
             }
             Self::BuildRetried(draft) => format!("retried a build of {}", draft.text()),
-            Self::ThreadStarted(on) => format!("started a thread on {}", on.draft.text()),
-            Self::ThreadClosed(on) => format!("closed a thread on {}", on.draft.text()),
-            Self::ThreadReopened(on) => format!("opened a thread again on {}", on.draft.text()),
-            Self::ThreadArchived(on) => format!("archived a thread on {}", on.draft.text()),
+            Self::ThreadStarted(on) => format!("commented on {}", on.draft.text()),
+            Self::ThreadClosed(on) => format!("closed a comment on {}", on.draft.text()),
+            Self::ThreadReopened(on) => format!("opened a comment again on {}", on.draft.text()),
+            Self::ThreadArchived(on) => format!("archived a comment on {}", on.draft.text()),
             Self::CommentCreated(OnVideo { video_title, project_name, .. }) => {
                 format!("commented on the video {video_title} in {project_name}")
             }

@@ -127,11 +127,11 @@ impl Server {
         match project.refs.state(branch, head) {
             DraftState::Open => {}
             DraftState::Published => {
-                return refused("the draft is published: its threads do not change".to_owned());
+                return refused("the draft is published: nobody writes on it".to_owned());
             }
             DraftState::Closed => {
                 return refused(
-                    "the draft is closed: its threads do not change. A push opens the draft again"
+                    "the draft is closed: nobody writes on it. A push opens the draft again"
                         .to_owned(),
                 );
             }
@@ -158,9 +158,7 @@ impl Server {
                 );
                 let found = found.fetch_optional(&self.database).await?;
                 if found.as_ref().is_some_and(|found| found.archived_at.is_some()) {
-                    return refused(format!(
-                        "the thread {thread} is archived: nobody writes in it"
-                    ));
+                    return refused("it is archived: nobody writes in it".to_owned());
                 }
                 match (found.map(|found| found.open), write) {
                     (None, _) => {
@@ -169,12 +167,13 @@ impl Server {
                         ));
                     }
                     (Some(true), Write::Reopen(_)) => {
-                        return refused(format!("the thread {thread} is open"));
+                        return refused("it is open".to_owned());
                     }
                     (Some(false), Write::Answer(_) | Write::Close(_) | Write::CloseWith { .. }) => {
-                        return refused(format!(
-                            "the thread {thread} is closed: a person opens it again on the page of the draft"
-                        ));
+                        return refused(
+                            "it is closed: a person opens it again on the page of the draft"
+                                .to_owned(),
+                        );
                     }
                     _ => thread.to_owned(),
                 }

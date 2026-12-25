@@ -24,13 +24,14 @@ import {
   video,
   videoLongEmail,
   videoLostSentence,
+  videoManyClosed,
   videoManyComments,
   videoNoComment,
   videoOfDraft,
 } from "../happy-path/data.ts";
 import { modeOf } from "../happy-path/overview.tsx";
 import { nextSentence, openComment, VideoPage } from "../happy-path/video-page.tsx";
-import { PageStory, storyCapabilities } from "./inertia.tsx";
+import { done, PageStory, storyCapabilities } from "./inertia.tsx";
 import { paintPlayer } from "./paint-player.ts";
 
 const meta = {
@@ -55,6 +56,21 @@ const withComments = (of: typeof video, more?: Partial<Story> | null | undefined
   render: (_, { globals }) => <VideoPage of={of} mode={modeOf(globals)} />,
   ...more,
 });
+/** Presses the button that shows the closed comments. */
+const showClosed: NonNullable<Story["play"]> = async ({ canvasElement }) => {
+  await userEvent.click(within(canvasElement).getByRole("button", { name: /^Show \d+ closed$/ }));
+};
+const withClosed = (of: typeof video): Story =>
+  withComments(of, {
+    render: (_, { globals }) => <VideoPage of={of} mode={modeOf(globals)} post={done} />,
+    play: showClosed,
+  });
+/** The closed comments, after the open ones: one that a person closed, and two that a version fixed. */
+export const ClosedComments = withClosed(video);
+/** The first page of 120 closed comments. */
+export const ManyClosedComments = withClosed(videoManyClosed);
+/** The closed comments on the draft and on the published video, in one list. */
+export const ClosedCommentsOfDraft = withClosed(videoOfDraft);
 export const NoComment = withComments(videoNoComment);
 /** Twenty comments. */
 export const ManyComments = withComments(videoManyComments);
@@ -72,7 +88,8 @@ export const WentToSentence = withComments(videoManyComments, {
     if (button != null) await userEvent.click(button);
   },
 });
-/** The comments on the video of a draft: the draft changes the sentence of the first one, and fixes the second one. */
+/** The comments below the video of a draft: those on the draft, then those on the published video. The draft closes
+ * the first one, changes the sentence of the second one, and keeps that of the third one. */
 export const CommentsOfDraft = withComments(videoOfDraft);
 /** The dialog that closes a comment with an answer. */
 export const CloseCommentOpen = withComments(video, {
@@ -106,8 +123,8 @@ export const NewCommentNoText = withComments(video, {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
   },
 });
-/** The dialog of the comment button on the video of a draft: it starts a thread. */
-export const NewThreadOpen = withComments(videoOfDraft, {
+/** The dialog of the comment button on the video of a draft: it writes a comment on the draft. */
+export const NewCommentOnDraftOpen = withComments(videoOfDraft, {
   play: async ({ canvasElement }) => {
     await openComment(canvasElement);
   },

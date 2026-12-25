@@ -1,8 +1,16 @@
 // The comments on the video of the happy path. Two are on version 2: the draft fixes the one of Ben, and it
 // changes the sentence of the one of Clara. The team then watches version 3 and writes the others.
-import type { Comment, Platform, VideoComment } from "../../../aula-cloud-client/src/generated/contract.ts";
+import type {
+  ClosedComment,
+  ClosedComments,
+  Comment,
+  DraftComment,
+  DraftSays,
+  Platform,
+  OpenComment,
+} from "../../../aula-cloud-client/src/generated/contract.ts";
 import { NARRATOR, SENTENCES } from "./sentences.ts";
-import { ANA, BEN, CLARA, DIEGO, VIDEO } from "./team.ts";
+import { ANA, BEN, CLARA, DIEGO, VIDEO, VIDEO_TITLE } from "./team.ts";
 
 /** The sentence `number` of the chapter `chapterNumber`. */
 function sentenceOf(chapterNumber: number, number: number) {
@@ -38,9 +46,9 @@ const commentOf = ([id, person, time, [chapterNumber, number], text, platform]: 
 };
 
 /** The comment on the video, at its sentence. */
-const inVideo = (told: Told): VideoComment => {
+const inVideo = (told: Told): OpenComment => {
   const { chapter, number, starts } = sentenceOf(...told[3]);
-  return { ...commentOf(told), place: { chapter, number, seconds: starts[NARRATOR] }, fixed: false };
+  return { ...commentOf(told), place: { chapter, number, seconds: starts[NARRATOR] } };
 };
 
 const MONEY_ABOVE: Told = [
@@ -54,7 +62,7 @@ const MONEY_ABOVE: Told = [
 export const moneyAbove: Comment = commentOf(MONEY_ABOVE);
 
 /** The comment that lost its sentence: the draft says “and no bank's limit rises”. */
-export const whichLimit: Comment = {
+const whichLimit: Comment = {
   ...commentOf([
     "5e0b92d6",
     CLARA,
@@ -65,10 +73,44 @@ export const whichLimit: Comment = {
   sentence:
     "These deposit networks split one large balance into pieces at many banks, each under that bank's own limit. The money spreads out, and the limit stays the same.",
 };
-export const lostComment: VideoComment = { ...whichLimit, place: null, fixed: false };
-
-/** The open comments on the video of the draft. */
-export const commentsOfDraft: readonly VideoComment[] = [lostComment, { ...inVideo(MONEY_ABOVE), fixed: true }];
+/** The comments of the pages of the draft and of its video: `link` is the page of the video of the draft. */
+export const commentsOfPage = (link: string): readonly DraftComment[] => {
+  const sentence = sentenceOf(3, 4);
+  return [
+    {
+      ...moneyAbove,
+      title: VIDEO_TITLE,
+      closes: true,
+      says: { kind: "same", chapter: moneyAbove.chapter, number: 1, link: `${link}?at=${moneyAbove.chapter}.1` },
+    },
+    {
+      ...whichLimit,
+      title: VIDEO_TITLE,
+      closes: false,
+      says: {
+        kind: "changed",
+        text: sentence.text,
+        chapter: sentence.chapter,
+        number: 4,
+        link: `${link}?at=${sentence.chapter}.4`,
+      },
+    },
+  ];
+};
+/** The comments below the video of the draft: also the one whose sentence the draft keeps. */
+export const commentsBelowDraft = (link: string): readonly DraftComment[] => {
+  const kept = commentOf(["7d15c0be", DIEGO, "18T10:02", [2, 1], "Say this part more slowly."]);
+  return [
+    ...commentsOfPage(link),
+    {
+      ...kept,
+      title: VIDEO_TITLE,
+      closes: false,
+      says: { kind: "same", chapter: kept.chapter, number: 1, link: `${link}?at=${kept.chapter}.1` },
+    },
+  ];
+};
+export const lostComment: OpenComment = { ...whichLimit, place: null };
 
 const AFTER_VERSION_3: readonly Told[] = [
   ["c7d3e05b", DIEGO, "20T08:55", [1, 1], "Good start. After ten seconds I knew what the two columns are."],
@@ -111,7 +153,7 @@ const AFTER_VERSION_3: readonly Told[] = [
   ],
 ];
 /** The open comments on version 3, in the order of the page: the one that lost its sentence is first. */
-export const comments: readonly VideoComment[] = [lostComment, ...AFTER_VERSION_3.map(inVideo)];
+export const comments: readonly OpenComment[] = [lostComment, ...AFTER_VERSION_3.map(inVideo)];
 
 const MORE: readonly Told[] = [
   [
@@ -166,12 +208,12 @@ const MORE: readonly Told[] = [
 ];
 const at = (told: Told): number => sentenceOf(...told[3]).starts[NARRATOR] ?? 0;
 /** Twenty open comments. */
-export const manyComments: readonly VideoComment[] = [
+export const manyComments: readonly OpenComment[] = [
   lostComment,
   ...[...AFTER_VERSION_3, ...MORE].toSorted((one, other) => at(one) - at(other)).map(inVideo),
 ];
 /** A comment of a person with a long email, and one of two paragraphs from their agent. */
-export const longEmail: readonly VideoComment[] = [
+export const longEmail: readonly OpenComment[] = [
   inVideo(["9e4d20ab", LONG_EMAIL, "20T09:15", [1, 2], "Too fast."]),
   inVideo([
     "2f8c61d7",
@@ -182,3 +224,80 @@ export const longEmail: readonly VideoComment[] = [
     "mcp",
   ]),
 ];
+
+/** Ten comments of a draft, on three videos: the draft closes eight of them. */
+export const tenOfDraft = (link: string): readonly DraftComment[] => {
+  return [...AFTER_VERSION_3, ...MORE].slice(0, 10).map((told, index): DraftComment => {
+    const comment = commentOf(told);
+    const closes = index < 8;
+    const video = closes ? Math.floor(index / 3) : index - 7;
+    const title = [VIDEO_TITLE, "What Is a Bond?", "How a Central Bank Sets a Rate"][video] ?? "";
+    const place = {
+      chapter: comment.chapter,
+      number: told[3][1],
+      link: `${link}?at=${comment.chapter}.${String(told[3][1])}`,
+    };
+    const says: DraftSays =
+      index % 3 === 2
+        ? { kind: "gone" }
+        : index % 3 === 1 || !closes
+          ? { kind: "changed", text: `Now, slowly: ${comment.sentence}`, ...place }
+          : { kind: "same", ...place };
+    return { ...comment, video: `video-${String(video)}`, title, closes, says };
+  });
+};
+
+/** The closed comments `items`, of a list of `count`: its first page. */
+const closedList = (items: readonly ClosedComment[], count: number): ClosedComments => ({
+  count,
+  page: { items, total: count, start: 0, size: 50, previousCursor: null, nextCursor: count > 50 ? "50" : null },
+});
+
+/** The closed comments on the video: a person closed one, and version 2 fixed two. The video does not say the sentence of
+ * the last one any more. */
+const CLOSED: readonly ClosedComment[] = [
+  {
+    ...inVideo(["6c02fb9a", DIEGO, "17T15:30", [2, 1], "Can the video say the name of the host?"]),
+    answer: {
+      kind: "person",
+      person: ANA,
+      text: "We do not have his permission. The sources are in the description of the video.",
+    },
+    closed: "2026-12-18T11:04:00.000Z",
+  },
+  {
+    ...inVideo(["d8a71e34", CLARA, "16T10:12", [1, 2], "Show the word “equity” when the narrator says it."]),
+    answer: { kind: "version", number: 2 },
+    closed: "2026-12-17T10:00:00.000Z",
+  },
+  {
+    ...commentOf(["40be95c7", BEN, "16T09:48", [1, 3], "Is this true for each bank?"]),
+    sentence: "Each bank has the same two columns.",
+    place: null,
+    answer: { kind: "version", number: 2 },
+    closed: "2026-12-17T10:00:00.000Z",
+  },
+];
+export const closedOfVideo: ClosedComments = closedList(CLOSED, CLOSED.length);
+export const manyClosed: ClosedComments = closedList(
+  Array.from({ length: 50 }, (_, index) => CLOSED[index % CLOSED.length])
+    .filter((one) => one != null)
+    .map((one, index) => ({ ...one, id: `${String(index).padStart(8, "0")}${one.id.slice(8)}` })),
+  120,
+);
+
+/** The closed comments on a video that Ana deleted. */
+export const closedOfDeleted: ClosedComments = closedList(
+  [
+    {
+      ...commentOf(["b3905d1f", CLARA, "15T08:20", [1, 1], "The bread is too small on my phone."]),
+      video: "what-is-inflation",
+      chapter: "the-price-of-bread",
+      sentence: "In nineteen ninety, the same bread cost less than half of that.",
+      place: null,
+      answer: { kind: "person", person: ANA, text: "The bread now has the full height of the video." },
+      closed: "2026-12-16T09:00:00.000Z",
+    },
+  ],
+  1,
+);

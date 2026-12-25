@@ -75,19 +75,19 @@ fn a_stored_action_never_changes() {
         ),
         (
             r#"{"kind":"threadStarted","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","thread":"t"}"#,
-            "started a thread on the draft Fix the intro in Finance course",
+            "commented on the draft Fix the intro in Finance course",
         ),
         (
             r#"{"kind":"threadClosed","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","thread":"t"}"#,
-            "closed a thread on the draft Fix the intro in Finance course",
+            "closed a comment on the draft Fix the intro in Finance course",
         ),
         (
             r#"{"kind":"threadReopened","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","thread":"t"}"#,
-            "opened a thread again on the draft Fix the intro in Finance course",
+            "opened a comment again on the draft Fix the intro in Finance course",
         ),
         (
             r#"{"kind":"threadArchived","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","thread":"t"}"#,
-            "archived a thread on the draft Fix the intro in Finance course",
+            "archived a comment on the draft Fix the intro in Finance course",
         ),
     ];
     for (row, text) in stored {

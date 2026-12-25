@@ -15,6 +15,7 @@ import type {
   Changes,
   Check,
   CodeProps,
+  ClosedComments,
   CommitProps,
   CommitRow,
   CommitsProps,
@@ -49,6 +50,9 @@ import type {
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import type { HttpCapability } from "../../../aula-cloud-client/src/capabilities.ts";
+
+/** A list with no closed comment. */
+export const NO_CLOSED: ClosedComments = { count: 0, page: null };
 
 type Video = Omit<PublishedVideo, "lostComments">;
 
@@ -420,6 +424,7 @@ export const projectEmptyWriter: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
   comments: [],
+  closed: NO_CLOSED,
   kind: "video",
   series: [],
 };
@@ -427,6 +432,7 @@ export const projectTypicalWriter: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS),
   ...INSTALL,
   comments: [],
+  closed: NO_CLOSED,
   kind: "library",
   series: [
     { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
@@ -450,6 +456,7 @@ export const projectLongNames: ProjectProps = {
   ...tabOf(longAddress, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   ...INSTALL,
   comments: [],
+  closed: NO_CLOSED,
   kind: "series",
   series: [
     {
@@ -477,6 +484,7 @@ export const projectFailedBuild: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
   comments: [],
+  closed: NO_CLOSED,
   kind: "library",
   series: [],
 };
@@ -484,6 +492,7 @@ export const projectBuilding: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
   comments: [],
+  closed: NO_CLOSED,
   kind: "video",
   series: [],
 };
@@ -630,9 +639,8 @@ export const branchEmptyWriter: BranchProps = {
   name: "Add the docs page and its screenshots",
   changes: null,
   base: VERSION_3,
-  fixes: [],
   threads: [],
-  removed: [],
+  comments: [],
   refused: null,
 };
 const branchTypicalWriter: BranchProps = {
@@ -649,9 +657,8 @@ const branchTypicalWriter: BranchProps = {
   name: "Add the docs page and its screenshots",
   changes: null,
   base: VERSION_3,
-  fixes: [],
   threads: [],
-  removed: [],
+  comments: [],
   refused: null,
 };
 export const branchLongNames: BranchProps = {
@@ -679,9 +686,8 @@ export const branchLongNames: BranchProps = {
   name: "Add the docs page and its screenshots",
   changes: null,
   base: VERSION_3,
-  fixes: [],
   threads: [],
-  removed: [],
+  comments: [],
   refused: null,
 };
 /** A draft whose build stopped: the cause is the install, and Retry builds it. */
@@ -734,9 +740,8 @@ export const branchPublishRefused: BranchProps = {
   name: "Add the docs page and its screenshots",
   changes: null,
   base: VERSION_3,
-  fixes: [],
   threads: [],
-  removed: [],
+  comments: [],
   refused: "Publish refused: main moved: merge main into the draft, then review the new diff",
 };
 
@@ -1575,6 +1580,7 @@ export const projectCodeModeOff: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS, { codeMode: false }),
   ...INSTALL,
   comments: [],
+  closed: NO_CLOSED,
   kind: "library",
   series: [
     { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
@@ -1624,6 +1630,9 @@ export const videoTypical: VideoProps = {
   frame: "about:blank",
   playlist: { title: "Getting started", href: playlistHref("demo-videos", "start"), position: 1, count: 2 },
   comments: [],
+  draftComments: [],
+  closed: NO_CLOSED,
+  link: "demo-videos/first/",
   threads: [],
 };
 /** The same video in a public project. */
@@ -1760,6 +1769,9 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
     count: 1,
   },
   comments: [],
+  draftComments: [],
+  closed: NO_CLOSED,
+  link: "demo-videos/first/",
   threads: [],
 });
 /** With a playlist of six videos. */
@@ -1784,6 +1796,9 @@ export const videoLongNames: VideoProps = {
   frame: "about:blank",
   playlist: { title: LONG_PLAYLIST, href: playlistHref(longAddress, "catalog"), position: 12, count: 120 },
   comments: [],
+  draftComments: [],
+  closed: NO_CLOSED,
+  link: "demo-videos/first/",
   threads: [],
 };
 
@@ -1924,9 +1939,8 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   current: liquidityVideos(LIQUIDITY_HEAD, count, "2026-12-21T14:04:00Z"),
   changes: scriptChanges,
   base: { kind: "version", number: 2, commit: DEMO_MAIN },
-  fixes: [],
   threads: [],
-  removed: [],
+  comments: [],
   refused: null,
 });
 const liquidityFailed = (codeMode: boolean): BranchProps => ({

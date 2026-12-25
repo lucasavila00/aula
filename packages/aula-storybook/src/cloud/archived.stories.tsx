@@ -44,11 +44,11 @@ export const Home: Story = {
 export const ProjectPage: Story = {
   render: () => <PageStory component={Project} name="Project" props={{ ...archived(project), ...bag }} />,
 };
-/** The threads of a draft that was open: the page has no Publish, and nobody answers. */
+/** The comments of a draft that was open: the page has no Publish, and nobody answers. */
 export const DraftPage: Story = {
   render: () => <PageStory component={Branch} name="Branch" props={{ ...archived(draftInReview), ...bag }} />,
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("tab", { name: /^Threads/ }));
+    await userEvent.click(within(canvasElement).getByRole("tab", { name: /^Comments/ }));
   },
 };
 /** The server sends no `share`. The frame is the player of another story, so it has the comment button. */

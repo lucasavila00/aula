@@ -15,6 +15,7 @@ use super::view::{
     Project, View, drafts_href, info, iso_time, links_of, missing, project_href, reading,
     relative_time, squashed_of,
 };
+use crate::comments::DraftSaid;
 use crate::projects::Address;
 use crate::records::{Build, current, name_of, newest};
 
@@ -134,7 +135,11 @@ pub async fn draft_page(
     let videos = server.videos(address, videos, Some(commit)).into_iter();
     let href = |video: &str| Some(video_href(address, branch, video));
     let base = base_of(&project, &versions, head)?;
-    let changes = server.changes(&project, &base, said, commit, href).await?;
+    let published = server.said_of(published.as_ref().map(|published| &published.build))?;
+    let before = &server.before(&project, &base, published).await?;
+    let changes = server.changes_from(&project, (&base, before.base()), said, commit, href);
+    let of = DraftSaid { branch, commit: head, versions: &versions, said, before };
+    let comments = server.draft_comments(&project, &of, None).await?;
     let author = reading(|| project.commit(head))?.map(|commit| commit.author);
     let squashed = reading(|| project.squashed(head, &versions))?;
     let version = versions.iter().find(|version| version.draft == branch);
@@ -155,8 +160,7 @@ pub async fn draft_page(
         current: current_videos,
         changes,
         base,
-        fixes: server.fixes(id, branch).await?,
-        removed: server.removed_comments(&project, branch, head, said).await?,
+        comments,
         threads: server.threads(id, branch).await?,
         refused,
         info: shown.as_ref().map(|shown| info(&shown.site)),

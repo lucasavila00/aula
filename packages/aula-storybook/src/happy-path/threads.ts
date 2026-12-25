@@ -89,5 +89,3 @@ export const finishedReview: readonly Thread[] = [
     written(CLARA, "14:55", "I had the page of an older commit open. In the new one I can read the text.", "close"),
   ]),
 ];
-/** One thread, which the agent closed. */
-export const closedByAgent: readonly Thread[] = [whichLimit];

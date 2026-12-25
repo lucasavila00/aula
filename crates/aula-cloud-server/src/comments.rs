@@ -7,16 +7,21 @@
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 
-use aula_cloud_contract::{Comment, CommentPlace, OpenComment, VideoComment, VideoSentence};
+use aula_cloud_contract::{
+    ClosedComment, ClosedComments, Comment, CommentAnswer, CommentPlace, DraftComment, DraftSays,
+    OpenComment, VideoSentence,
+};
 use aula_contract::{Snapshot, SnapshotVideo, Starts};
-use aula_git_server::{CommitId, DraftState};
-use aula_site::snapshot::{Place, find_paragraph, paragraph_at, paragraphs};
+use aula_git_server::{CommitId, DraftState, Version};
+use aula_site::snapshot::{Place, find_paragraph, paragraph_at, paragraph_instead, paragraphs};
 use sqlx::{Result, SqliteConnection};
 use uuid::Uuid;
 
 use crate::activity::{Action, Actor, OnVideo, platform, record};
 use crate::answer::Failure;
-use crate::pages::view::Project;
+use crate::pages::changes::Before;
+use crate::pages::view::{Project, video_at};
+use crate::paging::page;
 use crate::people::PersonId;
 use crate::projects::{ProjectId, Unarchived};
 use crate::server::Server;
@@ -42,6 +47,25 @@ impl Row {
         let video = snapshot.videos.iter().find(|video| video.id == self.video)?;
         let number = usize::try_from(self.number).unwrap_or_default();
         Some((video, find_paragraph(video, &self.chapter, number, &self.sentence)?))
+    }
+
+    /// The comment, with its place in `said`, and its time with the voice `narrator`. No name: the first narrator.
+    fn placed(self, said: Option<&Said>, narrator: Option<&str>) -> OpenComment {
+        let place = || {
+            let (video, place) = self.find(&said?.snapshot)?;
+            let times = voice_of(said?.video(&self.video)?, narrator).ok();
+            Some(CommentPlace {
+                chapter: video.chapters[place.chapter].id.clone(),
+                number: place.number,
+                seconds: times.map(|(_, starts)| starts.sentences[place.chapter][place.number - 1]),
+            })
+        };
+        OpenComment { place: place(), comment: self.into() }
+    }
+
+    /// Its sentence is in `published` and not in `draft`.
+    fn lost(&self, published: &Said, draft: &Said) -> bool {
+        self.find(&published.snapshot).is_some() && self.find(&draft.snapshot).is_none()
     }
 }
 
@@ -75,6 +99,33 @@ pub struct NewComment<'a> {
     pub number: usize,
     pub text: &'a str,
     pub by: Actor<'a>,
+}
+
+/// The most closed comments of a page.
+const CLOSED_OF_PAGE: usize = 50;
+
+/// The videos of a list of closed comments.
+#[derive(Clone, Copy)]
+pub enum ClosedOf<'a> {
+    Video(&'a str),
+    /// The videos that the published version does not have.
+    DeletedVideos,
+}
+
+/// The page of the closed comments that a person asks for. No cursor: the first one.
+#[derive(Clone, Copy)]
+pub struct ClosedPage<'a> {
+    pub cursor: Option<&'a str>,
+}
+
+/// A commit of a draft, and what a page read already about it.
+pub struct DraftSaid<'a> {
+    pub branch: &'a str,
+    pub commit: &'a CommitId,
+    pub versions: &'a [Version],
+    /// What the commit says. None without a build that passed.
+    pub said: Option<&'a Said>,
+    pub before: &'a Before,
 }
 
 /// How an agent names a sentence of a video.
@@ -231,28 +282,18 @@ impl Server {
         said: Option<&Said>,
         narrator: Option<&str>,
     ) -> Result<Vec<OpenComment>> {
-        let place = |row: &Row| {
-            let (video, place) = row.find(&said?.snapshot)?;
-            let times = voice_of(said?.video(&row.video)?, narrator).ok();
-            Some(CommentPlace {
-                chapter: video.chapters[place.chapter].id.clone(),
-                number: place.number,
-                seconds: times.map(|(_, starts)| starts.sentences[place.chapter][place.number - 1]),
-            })
-        };
         let rows = self.open_rows(project).await?.into_iter();
-        Ok(rows.map(|row| OpenComment { place: place(&row), comment: row.into() }).collect())
+        Ok(rows.map(|row| row.placed(said, narrator)).collect())
     }
 
     /// The open comments of the video `video`, in the order of the video. Those whose sentence is not in
-    /// `said` are first. `draft` is the draft of the page.
+    /// `said` are first.
     pub async fn comments_of_video(
         &self,
         project: &ProjectId,
         video: &str,
         said: &Said,
-        draft: Option<&str>,
-    ) -> Result<Vec<VideoComment>> {
+    ) -> Result<Vec<OpenComment>> {
         let mut comments = self.open_comments(project, Some(said), None).await?;
         comments.retain(|one| one.comment.video == video);
         let video = said.video(video).map(|said| said.video);
@@ -261,13 +302,81 @@ impl Server {
             let chapter = video?.chapters.iter().position(|one| one.id == place.chapter);
             Some((chapter, place.number))
         });
-        let fixes = match draft {
-            Some(branch) => self.fixes(project, branch).await?,
-            None => Vec::new(),
+        Ok(comments)
+    }
+
+    /// The closed comments of the videos `of`: their number, and with `shown` the page that it asks for. `said` is
+    /// what the page says. A comment that its agent took back is not one of them.
+    pub async fn closed_comments(
+        &self,
+        project: &Project,
+        of: ClosedOf<'_>,
+        said: Option<&Said>,
+        shown: Option<ClosedPage<'_>>,
+    ) -> Result<Result<ClosedComments, String>, Failure> {
+        let has = |video: &str| match of {
+            ClosedOf::Video(id) => video == id,
+            ClosedOf::DeletedVideos => {
+                said.is_some_and(|said| said.snapshot.videos.iter().all(|one| one.id != video))
+            }
         };
-        let fixed = |one: &OpenComment| fixes.iter().any(|fix| fix.id == one.comment.id);
-        let comments = comments.into_iter();
-        Ok(comments.map(|comment| VideoComment { fixed: fixed(&comment), comment }).collect())
+        let Some(ClosedPage { cursor }) = shown else {
+            let counts = sqlx::query!(
+                "SELECT video, COUNT(*) AS count FROM comments
+                 WHERE project = ? AND closed_at IS NOT NULL AND archived_at IS NULL
+                 GROUP BY video",
+                project.id,
+            );
+            let counts = counts.fetch_all(&self.database).await?;
+            let count: i64 = counts.iter().filter(|one| has(&one.video)).map(|one| one.count).sum();
+            return Ok(Ok(ClosedComments { count: usize::try_from(count)?, page: None }));
+        };
+        let rows = sqlx::query!(
+            r#"SELECT id, video, chapter, number, sentence, text,
+                 (SELECT email FROM people WHERE people.id = created_by) AS "person!: String",
+                 platform, created_at, closed_at AS "closed_at!", closed_in, closed_text,
+                 (SELECT email FROM people WHERE people.id = closed_by) AS "closed_by: String"
+               FROM comments
+               WHERE project = ? AND closed_at IS NOT NULL AND archived_at IS NULL
+               ORDER BY closed_at DESC, id"#,
+            project.id,
+        );
+        let rows = rows.fetch_all(&self.database).await?;
+        let versions = project.versions()?;
+        let mut items = Vec::new();
+        for row in rows.into_iter().filter(|row| has(&row.video)) {
+            let answer = match row.closed_in {
+                Some(commit) => {
+                    let version = versions.iter().find(|one| one.commit.as_str() == commit);
+                    let version = version.ok_or_else(|| {
+                        format!("no version has the commit {commit} of a comment")
+                    })?;
+                    CommentAnswer::Version { number: version.number }
+                }
+                None => CommentAnswer::Person {
+                    person: row.closed_by.unwrap_or_default(),
+                    text: row.closed_text.unwrap_or_default(),
+                },
+            };
+            let comment = Row {
+                id: row.id,
+                video: row.video,
+                chapter: row.chapter,
+                number: row.number,
+                sentence: row.sentence,
+                text: row.text,
+                person: row.person,
+                platform: row.platform,
+                created_at: row.created_at,
+            };
+            let comment = comment.placed(said, None);
+            items.push(ClosedComment { comment, answer, closed: row.closed_at });
+        }
+        let count = items.len();
+        let page = page(cursor, CLOSED_OF_PAGE, count, |range| {
+            items.into_iter().skip(range.start).take(range.len()).collect()
+        });
+        Ok(page.map(|page| ClosedComments { count, page: Some(page) }))
     }
 
     /// The open comments whose video is not in `published`, the oldest first.
@@ -311,7 +420,7 @@ impl Server {
     }
 
     /// The open comments that the draft `branch` does not fix, and whose sentence is in the published
-    /// version and not in `said`, of its newest commit `head`. None when one of the two has no build that passed.
+    /// version and not in `said`, of `head`, its newest commit. None when one of the two has no build that passed.
     pub async fn removed_comments(
         &self,
         project: &Project,
@@ -320,20 +429,118 @@ impl Server {
         said: Option<&Said>,
     ) -> Result<Vec<Comment>, Failure> {
         let Some(draft) = said else { return Ok(Vec::new()) };
-        let mut rows = self.open_rows(&project.id).await?;
-        let fixes = self.fixes(&project.id, branch).await?;
-        rows.retain(|row| fixes.iter().all(|fixed| fixed.id != row.id));
+        let mut rows = self.other_rows(project, branch, head).await?;
         let Some(main) = project.refs.main().filter(|_| !rows.is_empty()) else {
             return Ok(Vec::new());
         };
+        let published = self.said(&project.id, main.as_str()).await?;
+        let Some(published) = published else { return Ok(Vec::new()) };
+        rows.retain(|row| row.lost(&published, draft));
+        Ok(rows.into_iter().map(Comment::from).collect())
+    }
+
+    /// The open comments that the draft `branch` does not fix. None when the draft is published.
+    async fn other_rows(
+        &self,
+        project: &Project,
+        branch: &str,
+        head: &CommitId,
+    ) -> Result<Vec<Row>, Failure> {
         if project.refs.state(branch, head) == DraftState::Published {
             return Ok(Vec::new());
         }
-        let published = self.said(&project.id, main.as_str()).await?;
-        let Some(published) = published else { return Ok(Vec::new()) };
-        let has = |said: &Said, row: &Row| row.find(&said.snapshot).is_some();
-        rows.retain(|row| has(&published, row) && !has(draft, row));
-        Ok(rows.into_iter().map(Comment::from).collect())
+        let mut rows = self.open_rows(&project.id).await?;
+        let fixes = self.fixes(&project.id, branch).await?;
+        rows.retain(|row| fixes.iter().all(|fixed| fixed.id != row.id));
+        Ok(rows)
+    }
+
+    /// The comments on the published videos, for the pages of the draft `of`: those that its publish closes or
+    /// closed, then other open ones. The page of the draft has the ones whose sentence the draft does not have. The
+    /// page of its video `video` has all of that video. Each part is in the order of the videos and of their
+    /// sentences.
+    pub async fn draft_comments(
+        &self,
+        project: &Project,
+        of: &DraftSaid<'_>,
+        video: Option<&str>,
+    ) -> Result<Vec<DraftComment>, Failure> {
+        let &DraftSaid { branch, commit, versions, said, before } = of;
+        let version = versions.iter().find(|version| version.draft == branch);
+        let version = version.map(|version| version.commit.as_str());
+        // A comment that a person or another draft closed is not about this draft any more. The page of a video has
+        // the closed ones in `closed_comments`.
+        let closed_in = version.filter(|_| video.is_none());
+        let fixed = comments!(
+            "WHERE id IN (SELECT comment FROM fixes WHERE project = ? AND branch = ?)
+               AND archived_at IS NULL AND (closed_at IS NULL OR closed_in = ?)
+             ORDER BY created_at, id",
+            project.id,
+            branch,
+            closed_in,
+        );
+        let mut fixed = fixed.fetch_all(&self.database).await?;
+        let others = match video {
+            None => {
+                let mut rows = self.other_rows(project, branch, commit).await?;
+                let both = before.published().zip(said);
+                rows.retain(|row| {
+                    both.is_some_and(|(published, draft)| row.lost(published, draft))
+                });
+                rows
+            }
+            Some(video) => {
+                fixed.retain(|row| row.video == video);
+                let mut open = self.open_rows(&project.id).await?;
+                open.retain(|row| row.video == video && fixed.iter().all(|one| one.id != row.id));
+                open
+            }
+        };
+        let draft = said.map(|said| &said.snapshot);
+        let base = before.base().map(|said| &said.snapshot);
+        // What the publish replaces. After it, `main` is a version of the draft or a later one.
+        let replaced = before.published().filter(|_| version.is_none()).map(|said| &said.snapshot);
+        let says = |row: &Row| {
+            let said = draft?;
+            let at = |video: &SnapshotVideo, place: Place| {
+                let page = self.video_link(&project.address, Some(commit.as_str()), &video.id);
+                let chapter = video.chapters[place.chapter].id.clone();
+                (video_at(&page, &chapter, Some(place.number)), chapter, place.number)
+            };
+            if let Some((video, place)) = row.find(said) {
+                let (link, chapter, number) = at(video, place);
+                return Some(DraftSays::Same { chapter, number, link });
+            }
+            let before = base.and_then(|base| row.find(base));
+            let video = said.videos.iter().find(|video| video.id == row.video);
+            let instead = before.zip(video).and_then(|((before, place), video)| {
+                let (place, text) = paragraph_instead(before, place, video)?;
+                let (link, chapter, number) = at(video, place);
+                Some(DraftSays::Changed { text, chapter, number, link })
+            });
+            let had = before.is_some() || replaced.is_some_and(|main| row.find(main).is_some());
+            instead.or_else(|| had.then_some(DraftSays::Gone))
+        };
+        // A video that the draft removes is only in the base.
+        let videos: Vec<_> =
+            [draft, base].into_iter().flatten().flat_map(|one| &one.videos).collect();
+        let part = |rows: Vec<Row>, closes: bool| {
+            let mut part: Vec<_> = rows
+                .into_iter()
+                .map(|row| {
+                    let at = videos.iter().position(|video| video.id == row.video);
+                    let title = at.map_or(&row.video, |at| &videos[at].title).clone();
+                    let says = says(&row);
+                    let place = draft.and_then(|draft| row.find(draft));
+                    let place = place.map(|(_, Place { chapter, number, .. })| (chapter, number));
+                    let order = (at.unwrap_or(usize::MAX), place);
+                    (order, DraftComment { title, closes, says, comment: row.into() })
+                })
+                .collect();
+            part.sort_by_key(|(order, _)| *order);
+            part.into_iter().map(|(_, comment)| comment)
+        };
+        Ok(part(fixed, true).chain(part(others, false)).collect())
     }
 
     /// Writes a comment on a sentence of `said`, of the build of a commit, and gives its id. `None` when the

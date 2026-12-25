@@ -4,8 +4,8 @@
 // live install does not have: no video, long names, a stopped build (with the videos of an older
 // passed build), a commit with no build, a refused Publish, and each case of the
 // changes section. The page opens on the Changes tab; most stories click the Videos tab. The Design
-// stories are the frames of the design of #2410. The stories of the comments and the threads have the draft of the
-// happy path, which has the warning of a removed sentence and a review of five threads.
+// stories are the frames of the design of #2410. The stories of the comments have the draft of the happy
+// path: five comments on the draft, and two on the published video.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
 
@@ -31,7 +31,7 @@ import {
   designMain,
   designSeveral,
 } from "./fixtures.ts";
-import { draft, draftClosedByAgent, draftInReview, draftNoThread, published } from "../happy-path/data.ts";
+import { draft, draftInReview, draftNoComment, draftTenComments, published } from "../happy-path/data.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { realDraftBuilding, realDraftFailed, realDraftPassed, realDraftPublished } from "./real.ts";
 
@@ -101,51 +101,45 @@ export const FirstVersion: Story = { args: branchFirstVersion };
 export const ChangesCodeMode: Story = { args: branchChangesCodeMode };
 export const ChangesWholeAndRemoved: Story = { args: branchChangesWholeAndRemoved };
 export const Warnings: Story = { args: branchWarnings };
-/** The prompt about a comment whose sentence the draft removes. */
-export const AskAgentOpen: Story = {
-  args: draft,
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "Ask agent" }));
-  },
+/** Shows the tab Comments. */
+const showComments: NonNullable<Story["play"]> = async ({ canvas, userEvent }) => {
+  await userEvent.click(canvas.getByRole("tab", { name: /^Comments/ }));
 };
-
-/** Shows the tab Threads. */
-const showThreads: NonNullable<Story["play"]> = async ({ canvas, userEvent }) => {
-  await userEvent.click(canvas.getByRole("tab", { name: /^Threads/ }));
-};
-/** Shows the tab Threads, and the messages of the first closed thread. */
+/** Shows the tab Comments, with the closed ones. */
 const showClosed: NonNullable<Story["play"]> = async (context) => {
-  await showThreads(context);
-  const [line] = context.canvas.getAllByRole("button", { expanded: false, name: / by |^“/ });
-  if (line != null) await context.userEvent.click(line);
+  await showComments(context);
+  await context.userEvent.click(context.canvas.getByRole("button", { name: /^Show \d+ closed$/ }));
 };
-/** Shows the tab Threads, and presses the first button `name` there. */
-const pressInThreads =
-  (name: string): NonNullable<Story["play"]> =>
+/** Shows the tab Comments, with `show`, and presses the first button `name` there. */
+const pressInComments =
+  (show: NonNullable<Story["play"]>, name: string): NonNullable<Story["play"]> =>
   async (context) => {
-    await showThreads(context);
+    await show(context);
     const [button] = context.canvas.getAllByRole("button", { name });
     if (button != null) await context.userEvent.click(button);
   };
-export const NoThread: Story = { args: draftNoThread, play: showThreads };
-/** A thread that the agent closed with a commit, after a click on its line. */
-export const ThreadClosedByAgent: Story = { args: draftClosedByAgent, play: showClosed };
-/** The dialog that answers a thread. */
-export const AnswerThreadOpen: Story = { args: draftInReview, play: pressInThreads("Answer") };
-/** The dialog that closes a thread. */
-export const CloseThreadOpen: Story = { args: draftInReview, play: pressInThreads("Close") };
-/** The dialog that opens a closed thread again. */
-export const OpenThreadAgainOpen: Story = {
-  args: draftInReview,
-  play: async (context) => {
-    await showClosed(context);
-    await context.userEvent.click(context.canvas.getByRole("button", { name: "Open again" }));
-  },
+/** Two open comments on the draft, which stop the publish, and two on the published video. */
+export const Comments: Story = { args: draftInReview, play: showComments };
+export const CommentsWithClosed: Story = { args: draftInReview, play: showClosed };
+export const CommentsCodeMode: Story = {
+  args: { ...draftInReview, bar: { ...draftInReview.bar, codeMode: true } },
+  play: showClosed,
 };
-/** Two open threads stop the publish. */
+/** Each comment on the draft is closed: the publish can start. */
+export const CommentsReady: Story = { args: draft, play: showComments };
+export const TenComments: Story = { args: draftTenComments, play: showComments };
+/** Nobody writes on a published draft. The agent took one comment back. */
+export const CommentsOfPublished: Story = { args: published, play: showComments };
+export const CommentsOfPublishedWithClosed: Story = { args: published, play: showClosed };
+export const NoComment: Story = { args: draftNoComment, play: showComments };
+/** The prompt about a comment on the draft. */
+export const AskAgentOpen: Story = { args: draftInReview, play: pressInComments(showComments, "Ask agent") };
+export const NewCommentOpen: Story = { args: draftNoComment, play: pressInComments(showComments, "New comment") };
+export const AnswerOpen: Story = { args: draftInReview, play: pressInComments(showComments, "Answer") };
+export const CloseCommentOpen: Story = { args: draftInReview, play: pressInComments(showComments, "Close") };
+export const OpenAgainOpen: Story = { args: draftInReview, play: pressInComments(showClosed, "Open again") };
+/** Two open comments stop the publish. */
 export const PublishStopped: Story = { args: draftInReview };
-/** The threads of a published draft take no more text. The agent took one of them back. */
-export const ThreadsOfPublished: Story = { args: published, play: showThreads };
 export const NoChange: Story = { args: branchNoChange };
 export const DesignMain: Story = { args: designMain, play: showVideos };
 export const DesignSeveral: Story = { args: designSeveral, play: showVideos };

@@ -24,8 +24,20 @@ import type {
   VideoProps,
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { storyHttpOf } from "../cloud/fixtures.ts";
-import { comments, commentsOfDraft, longEmail, manyComments, lostComment, moneyAbove, whichLimit } from "./comments.ts";
+import { NO_CLOSED, storyHttpOf } from "../cloud/fixtures.ts";
+import {
+  comments,
+  longEmail,
+  manyComments,
+  lostComment,
+  manyClosed,
+  moneyAbove,
+  closedOfDeleted,
+  closedOfVideo,
+  commentsBelowDraft,
+  commentsOfPage,
+  tenOfDraft,
+} from "./comments.ts";
 import { SENTENCES } from "./sentences.ts";
 import {
   ADDRESS,
@@ -42,7 +54,7 @@ import {
   VIDEO,
   VIDEO_TITLE,
 } from "./team.ts";
-import { closedByAgent, finishedReview, review } from "./threads.ts";
+import { finishedReview, review } from "./threads.ts";
 
 /** The URL of a file of `player-site/`, which the Storybook serves at `player-site/`. It is read
  * when the story loads: a page of Inertia changes the URL of the document. */
@@ -326,6 +338,7 @@ export const newProject: ProjectProps = {
   kind: "series",
   series: [],
   comments: [],
+  closed: NO_CLOSED,
 };
 export const settings: ProjectSettingsProps = { ...projectTab, app: APP };
 export const project: ProjectProps = {
@@ -334,6 +347,7 @@ export const project: ProjectProps = {
   kind: row.kind,
   series: row.series,
   comments: [],
+  closed: NO_CLOSED,
 };
 
 /** The words that the draft adds to the script. */
@@ -540,17 +554,21 @@ export const draft: BranchProps = {
   current: videosOf(HEAD, TIME, draftLink),
   changes: changesWith(draftLink),
   base: VERSION_2,
-  fixes: [moneyAbove],
+  comments: commentsOfPage(draftLink(VIDEO)),
   threads: finishedReview,
-  removed: [whichLimit],
   refused: null,
 };
-export const published: BranchProps = { ...draft, state: "published", version: 3, removed: [] };
-/** The draft in the review: an open thread stops the publish. */
+/** A published draft keeps its list, and no sentence of `main` is lost. */
+export const published: BranchProps = {
+  ...draft,
+  state: "published",
+  version: 3,
+  comments: draft.comments.filter(({ closes }) => closes),
+};
+export const draftNoComment: BranchProps = { ...draft, comments: [], threads: [] };
+export const draftTenComments: BranchProps = { ...draft, comments: tenOfDraft(draftLink(VIDEO)) };
+/** The draft in the review: an open comment stops the publish. */
 export const draftInReview: BranchProps = { ...draft, threads: review };
-/** The draft just after its first push. */
-export const draftNoThread: BranchProps = { ...draft, threads: [] };
-export const draftClosedByAgent: BranchProps = { ...draft, threads: closedByAgent };
 export const codeMode: BranchProps = { ...draft, bar: { ...draft.bar, codeMode: true } };
 
 export const drafts: BranchesProps = {
@@ -595,12 +613,17 @@ export const video = (frame: string): VideoProps => ({
   share: { link: `${APP}${videoLink(VIDEO)}`, embed: null, visibility: "private" },
   sentences: SENTENCES,
   comments,
+  draftComments: [],
+  closed: closedOfVideo,
+  link: `${ADDRESS}/${VIDEO}/`,
   threads: [],
 });
-export const videoNoComment = (frame: string): VideoProps => ({ ...video(frame), comments: [] });
+export const videoNoComment = (frame: string): VideoProps => ({ ...video(frame), comments: [], closed: NO_CLOSED });
 export const videoManyComments = (frame: string): VideoProps => ({ ...video(frame), comments: manyComments });
 export const videoLostSentence = (frame: string): VideoProps => ({ ...video(frame), comments: [lostComment] });
 export const videoLongEmail = (frame: string): VideoProps => ({ ...video(frame), comments: longEmail });
+/** 120 closed comments: the first page of the list. */
+export const videoManyClosed = (frame: string): VideoProps => ({ ...video(frame), closed: manyClosed });
 /** The page of the video of the draft. */
 export const videoOfDraft = (frame: string): VideoProps => {
   const ofVersion = video(frame);
@@ -623,7 +646,9 @@ export const videoOfDraft = (frame: string): VideoProps => {
       position: 1,
       count: playlistOf.videos.length,
     },
-    comments: commentsOfDraft,
+    comments: [],
+    link: `${ADDRESS}/@${HEAD}/${VIDEO}/`,
+    draftComments: commentsBelowDraft(draftLink(VIDEO)),
     threads: review,
   };
 };
@@ -706,4 +731,5 @@ export const projectLostComments: ProjectProps = {
       time: "2026-12-16T13:12:00.000Z",
     },
   ],
+  closed: closedOfDeleted,
 };
