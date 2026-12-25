@@ -3,6 +3,7 @@
 //! packages/aula-engine.
 
 use aula_site::aula_json::AulaJsonFields;
+use aula_site::link_id::LinkedVideo;
 use aula_site::render::{Clip, Pictures, Ran};
 use aula_site::repository::{RepositoryInput, RepositoryPlan};
 use aula_site::{
@@ -16,6 +17,7 @@ fn main() {
     file.add::<BundleManifest>();
     file.add::<PageData>();
     file.add::<AulaJsonFields>();
+    file.add::<LinkedVideo>();
     file.add::<RepositoryInput>();
     file.add::<RepositoryPlan>();
     file.add::<SiteSourceVideo>();

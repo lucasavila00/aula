@@ -7,6 +7,7 @@ import type { Capability } from "@beff/diy";
 import type { Diagnostic, Either } from "aula-engine";
 import type {
   AulaJsonFields,
+  LinkedVideo,
   NarrationLanguage,
   RepositoryInput,
   RepositoryPlan,
@@ -25,6 +26,9 @@ export interface Site {
   /** `voice-not-live`: the error of the first of `voices` that the engine does not speak, for `aula export`
    * and `aula build --prebuilt`. Null when it speaks each one. */
   readonly notLive: (voices: readonly string[], language: NarrationLanguage) => Diagnostic | null | undefined;
+  /** The problem of the `linkId` of each video of a repository, in the order of `videos`: null for a good one. With
+   * `cloud` (`aula.json` has it), each video needs a `linkId`. */
+  readonly linkIds: (videos: readonly LinkedVideo[], cloud: boolean) => readonly (Diagnostic | null | undefined)[];
   /** `code`, a file of a bundle, with each package that the player provides linked to its module: `player`
    * gives the name and the URL of each one. Each line stays at its place, for the source map. */
   readonly linkBundle: (code: string, player: readonly (readonly [name: string, url: string])[]) => string;

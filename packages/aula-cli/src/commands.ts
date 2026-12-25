@@ -22,6 +22,7 @@ import { Capabilities } from "@beff/diy";
 import { type LazyVideo, resolveChapters, noticeText, renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
   chapterNames,
+  definedAt,
   type CheckLines,
   Problems,
   narrationScript,
@@ -390,6 +391,15 @@ export async function checkRepository(
       // that throws. A video whose chapters do not resolve fails in its own check.
       if (only.length === 0) capabilities.log.progress?.("drawing the thumbnails");
       const parts = only.length > 0 ? null : await repositoryPartsOf(capabilities, built, built.ids);
+      // Two videos of the repository can have one `linkId`, so the check of one video reads all of them.
+      const links = capabilities.site.linkIds(
+        listed.map((video) => {
+          const { file, line, col } = definedAt(video, built.host);
+          return { id: video.id, linkId: video.linkId, place: { file, line, col } };
+        }),
+        built.declared.cloud != null,
+      );
+      const linkFindings = new Map(listed.map(({ id }, at) => [id, links[at]]));
       const errors = new Set<Error>();
       const failedVideo = async (index: number, { id }: LazyVideo, error: Error): Promise<void> => {
         // A stopped engine gives its one error to each video after it: the first one reports it.
@@ -408,12 +418,13 @@ export async function checkRepository(
         }
         try {
           const own = parts?.get(video.id);
+          const link = parts == null ? null : linkFindings.get(video.id);
           const made = await checkVideo(
             capabilities,
             chapterLoad.right,
             built.host,
             only,
-            own?.findings ?? [],
+            [...(link == null ? [] : [link]), ...(own?.findings ?? [])],
             snapshot,
             working == null ? null : (line) => working(`${video.id}: ${line}`),
           );

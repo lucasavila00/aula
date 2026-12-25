@@ -25,6 +25,7 @@ use crate::answer::Failure;
 use crate::builds::errors;
 use crate::comments::{DraftSaid, takes};
 use crate::server::Server;
+use crate::sites::SiteVideo;
 
 /// The commits of the page of the commits of a branch, those that **Show more** adds, and the most commits of the page of
 /// a draft or of a version.
@@ -159,15 +160,20 @@ pub async fn draft_page(
     let of_head = shown.as_ref().filter(|_| passed.is_some());
     let said = said.as_ref().filter(|_| passed.is_some());
     let published = server.published(&project).await?;
-    let links = server.links_of(id).await?;
-    let main = |video: &str| {
-        let there = published.as_ref().is_some_and(|main| main.site.video(video).is_some());
-        there.then(|| links.link(video)).transpose()
-    };
+    let main = |video: &str| published.as_ref().and_then(|main| main.site.video(video));
     let videos = of_head.into_iter().flat_map(|passed| &passed.site.videos);
     let videos = server.commit_videos(address, videos, commit).into_iter();
-    let videos = videos.map(|video| Ok(BranchVideo { main: main(&video.video)?, video }));
-    let videos = videos.collect::<Result<_, Failure>>()?;
+    let videos = videos.map(|video| {
+        let main = main(&video.video).map(|main| server.watch_link(&main.link_id));
+        BranchVideo { main, video }
+    });
+    let videos = videos.collect();
+    let new_link = |video: &&SiteVideo| {
+        matches!(state, DraftState::Open)
+            && main(&video.id).is_some_and(|main| main.link_id != video.link_id)
+    };
+    let new_links = of_head.into_iter().flat_map(|passed| &passed.site.videos).filter(new_link);
+    let new_links = new_links.map(|video| video.title.clone()).collect();
     let href = |video: &str| Some(video_href(address, branch, video));
     let base = base_of(server, &project, &versions, head).await?;
     let published = server.said_of(published.as_ref().map(|published| &published.build)).await?;
@@ -213,6 +219,7 @@ pub async fn draft_page(
         commits,
         commit_count: squashed.len(),
         videos,
+        new_links,
         current: current_videos,
         changes,
         base,

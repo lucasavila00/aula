@@ -1,13 +1,13 @@
-//! The player of one video of a public project in a page of another site: `<app>/embed/<key>`.
+//! The player of one video of a public project in a page of another site: `<app>/embed/<link id>`.
 //!
 //! It is the lite player, the one of a card in a chat (`docs/contracts/build-play.md`). [`Server::opens`]
-//! (`strangers.rs`) gives it the video, and it loads the files that the key opens.
+//! (`strangers.rs`) gives it the video, and it loads the files that the link id opens.
 //!
 //! Each site can show the page, so its header has a sandbox: its origin is opaque, also when a person opens the URL
 //! directly. So a site that shows it gets no access to the cookies and the storage of the app. The sandbox lets
 //! the player open a link in a new window, with no sandbox there: its link to the website of aula.
 
-use aula_cloud_contract::{EMBED, KeyFilePath, WATCH_FILE, WatchPath};
+use aula_cloud_contract::{EMBED, LinkFilePath, WATCH_FILE, WatchPath};
 use aula_contract::LiteStart;
 use aula_site::escape_html;
 use axum::http::{HeaderName, HeaderValue, header};
@@ -35,12 +35,12 @@ const HEADERS: [(HeaderName, HeaderValue); 3] = [
     ),
 ];
 
-/// The page of `key`, or `None` when it is closed.
-pub async fn page(server: &Server, key: &str) -> Result<Option<Response>, Failure> {
-    let Some(Opened { site, video, .. }) = server.opens(key).await? else {
+/// The page of `link_id`, or `None` when it is closed.
+pub async fn page(server: &Server, link_id: &str) -> Result<Option<Response>, Failure> {
+    let Some(Opened { site, video, .. }) = server.opens(link_id).await? else {
         return Ok(None);
     };
-    let folder = KeyFilePath { key: key.to_owned(), site, path: String::new() };
+    let folder = LinkFilePath { link_id: link_id.to_owned(), site, path: String::new() };
     let start = LiteStart {
         site: format!("{}{}", server.settings.app_url.url, WATCH_FILE.href(&folder)),
         video: video.id,
@@ -55,14 +55,14 @@ pub async fn page(server: &Server, key: &str) -> Result<Option<Response>, Failur
     Ok(Some(answer))
 }
 
-/// The code that shows the video of `link` with the title `title` in a page of another site. The origin
+/// The code that shows the video of the link id `link_id` with the title `title` in a page of another site. The origin
 /// of the page is opaque, so each permission names all origins (`*`).
-pub fn code(server: &Server, link: &WatchPath, title: &str) -> String {
+pub fn code(server: &Server, link_id: &str, title: &str) -> String {
     format!(
         "<iframe src=\"{}{}\" style=\"width:100%;aspect-ratio:16/9;border:0\" \
          allow=\"autoplay *; fullscreen *\" allowfullscreen title=\"{}\"></iframe>",
         server.settings.app_url.url,
-        EMBED.href(link),
+        EMBED.href(&WatchPath { link_id: link_id.to_owned() }),
         escape_html(title),
     )
 }

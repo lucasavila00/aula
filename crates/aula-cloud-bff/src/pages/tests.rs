@@ -6,7 +6,7 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 
-use aula_cloud_git_build::{GitBuild, make_keys};
+use aula_cloud_git_build::{GitBuild, take_link_ids};
 use aula_cloud_s2s_contract::{CommitId, RepositoryId};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::people::PersonId;
@@ -183,18 +183,17 @@ impl Install {
             .unwrap()
     }
 
-    /// The path of the page of the published video `video` of the project at `address`, from its key.
+    /// The path of the page of the published video `video` of the project at `address`.
     pub async fn video(&self, address: &str, video: &str) -> String {
-        let key = "SELECT key FROM video_keys JOIN project_addresses USING (project) WHERE address = $1 AND video = $2";
-        let key: String = sqlx::query_scalar(key)
+        let row = "SELECT link_id FROM link_ids JOIN site_videos USING (link_id, project)
+                     JOIN project_addresses USING (project) WHERE address = $1 AND video = $2 LIMIT 1";
+        let link_id: String = sqlx::query_scalar(row)
             .bind(address)
             .bind(video)
             .fetch_one(&self.server.store.database)
             .await
             .unwrap();
-        // 128 bits in base64url.
-        assert_eq!(key.len(), 22, "{key}");
-        format!("/v/{key}")
+        format!("/v/{link_id}")
     }
 
     /// Makes the folder of work a repository that pushes to the project at `address`.
@@ -323,9 +322,9 @@ impl Install {
             .unwrap();
         sqlx::query(
             r#"INSERT INTO site_videos (site, project, video, place, title, chapters, seconds, page, picture, narrator,
-                 voices, aula, player, files, snapshot, starts)
+                 voices, aula, player, files, snapshot, starts, link_id)
                VALUES ($1, $2, 'bonds', 0, 'Bonds', $3, $4, 'bonds/page-01234567.json', $5, 'nova', '{nova,dora}', '1.9.0',
-                 '{ "of the player": "bonds" }', '{}', $6, $7)"#,
+                 '{ "of the player": "bonds" }', '{}', $6, $7, 'Ym9uZHMtYm9uZHMtYm9uZA')"#,
         )
         .bind(site)
         .bind(project.key())
@@ -338,9 +337,9 @@ impl Install {
         .await
         .unwrap();
         if branch == "main" {
-            // As the end of a build of `main` does.
+            // As a publish does.
             let mut database = self.server.store.database.acquire().await.unwrap();
-            make_keys(&mut database, &project, site).await.unwrap();
+            take_link_ids(&mut database, &project, site).await.unwrap().unwrap();
         }
     }
 
@@ -791,7 +790,7 @@ async fn a_project_with_a_version_and_a_draft() {
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;
     assert_eq!(install.page("/").await.1["projects"], json!([]));
     assert_eq!(install.page("/projects/finance").await.0, "Error");
-    // The same as for a key that does not exist.
+    // The same as for a link id that does not exist.
     let gone = install.get(&video_link).await;
     assert_eq!((gone.0, &gone), (StatusCode::NOT_FOUND, &install.get("/v/none").await));
     assert_eq!(install.get(&raw).await.0, StatusCode::NOT_FOUND);

@@ -35,7 +35,7 @@ fn link<P: Serialize + DeserializeOwned>(
 struct Examples<'a> {
     finance: &'a Finance,
     address: &'a str,
-    key: &'a str,
+    link_id: &'a str,
 }
 
 impl Examples<'_> {
@@ -67,7 +67,7 @@ impl Examples<'_> {
         let commit = self.finance.main.clone();
         let branch = "ana/more-bonds".to_owned();
         let (video, playlist) = ("bonds".to_owned(), "money".to_owned());
-        let (key, site) = (self.key.to_owned(), self.finance.main[..8].to_owned());
+        let (link_id, site) = (self.link_id.to_owned(), self.finance.main[..8].to_owned());
         let (path, token) = ("bonds/site-01234567.json".to_owned(), "none".to_owned());
         let file = |path: &str| FilePath { path: path.to_owned() };
         match name {
@@ -102,7 +102,7 @@ impl Examples<'_> {
                 let params = CommitVideoPath { address, commit, video };
                 page!(COMMIT_VIDEO, params, VideoQuery { at: None })
             }
-            Name::WATCH => page!(WATCH, WatchPath { key }, VideoQuery { at: None }),
+            Name::WATCH => page!(WATCH, WatchPath { link_id }, VideoQuery { at: None }),
             Name::CREATE_PROJECT => action!(CREATE_PROJECT),
             Name::RENAME_PROJECT => action!(RENAME_PROJECT),
             Name::ARCHIVE_PROJECT => action!(ARCHIVE_PROJECT),
@@ -159,8 +159,8 @@ impl Examples<'_> {
                 assert_eq!(link, service);
                 (link, reads)
             }
-            Name::EMBED => endpoint!(EMBED, WatchPath { key }),
-            Name::WATCH_FILE => endpoint!(WATCH_FILE, KeyFilePath { key, site, path }),
+            Name::EMBED => endpoint!(EMBED, WatchPath { link_id }),
+            Name::WATCH_FILE => endpoint!(WATCH_FILE, LinkFilePath { link_id, site, path }),
             Name::PLAYER_FILE => {
                 let version = "1.9.0".to_owned();
                 let path = "index-01234567.js".to_owned();
@@ -208,10 +208,10 @@ fn expected(route: &Route, public: bool) -> [StatusCode; 3] {
             _ => [passed; 3],
         },
         Who::Visitor => [passed; 3],
-        Who::Listed | Who::Key => [if public { passed } else { SIGN_IN }, passed, passed],
+        Who::Listed | Who::LinkId => [if public { passed } else { SIGN_IN }, passed, passed],
         Who::Person => [SIGN_IN, passed, passed],
         Who::Admin(_) => [SIGN_IN, NO, passed],
-        Who::Own(Credential::Key) => [open(public); 3],
+        Who::Own(Credential::LinkId) => [open(public); 3],
         Who::Own(Credential::Session) if route.name == Name::SITE_FILE => [NO, passed, passed],
         Who::Own(Credential::Session) => [StatusCode::UNAUTHORIZED, passed, passed],
         Who::Own(Credential::CardToken) => [NO; 3],
@@ -228,8 +228,8 @@ async fn each_row_says_who_can_ask() {
     let install = &finance.install;
     install.sign_in("bruno").await;
     finance.set("public-listed").await;
-    let key = finance.key("bonds").await;
-    let examples = Examples { finance: &finance, address: "finance", key: &key };
+    let link_id = finance.link_id("bonds").await;
+    let examples = Examples { finance: &finance, address: "finance", link_id: &link_id };
     for (visibility, public) in [("public-listed", true), ("private", false)] {
         finance.set(visibility).await;
         for route in ROUTES {
@@ -274,9 +274,9 @@ async fn an_old_address_goes_to_the_main_one_after_the_guard() {
     let money = Address::parse("money").unwrap();
     install.server.rename_project(&project, "finance", &money, &ana()).await.unwrap();
     finance.set("public-listed").await;
-    let key = finance.key("bonds").await;
-    let old = Examples { finance: &finance, address: "finance", key: &key };
-    let main = Examples { finance: &finance, address: "money", key: &key };
+    let link_id = finance.link_id("bonds").await;
+    let old = Examples { finance: &finance, address: "finance", link_id: &link_id };
+    let main = Examples { finance: &finance, address: "money", link_id: &link_id };
     let mut pages = 0;
     for (visibility, public) in [("public-listed", true), ("public-unlisted", false)] {
         finance.set(visibility).await;
@@ -309,7 +309,7 @@ async fn an_old_address_goes_to_the_main_one_after_the_guard() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_link_is_of_one_row() {
     let finance = Finance::new().await;
-    let examples = Examples { finance: &finance, address: "finance", key: "none" };
+    let examples = Examples { finance: &finance, address: "finance", link_id: "none" };
     for route in ROUTES {
         let (link, _) = examples.of(route.name);
         let rows = ROUTES.iter().filter(|other| examples.of(other.name).1(&link));

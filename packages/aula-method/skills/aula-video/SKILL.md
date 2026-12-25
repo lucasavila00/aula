@@ -24,6 +24,8 @@ The look (the theme, the initial voice, the music and the title, in the video mo
 
 **The rule**: make the earliest asset that is missing or rejected, in the smallest part that holds the problem, and each asset after it in that part. Keep each asset before it. An asset is made from the one before it, so a new one makes the later ones out of date. A new video has every asset missing, and a video with open moves has its animation missing there.
 
+**The link of a video** (`linkId`, only when `aula.json` has `cloud`): never write a `linkId` by hand and never change it. `aula check` gives a new one for a video that has none: copy it. When you copy a video, take a new one ([The video](../../reference/api.md#the-video-aulavideo)).
+
 **Layout of a new video**: write the video module at `<id>/index.ts`, in the folder named by its `id`, and each chapter module directly in that folder. Put the list of playlists and videos in the repository's `index.ts`. Code that two or more videos use goes in `shared/`. A video imports only its own folder, `shared/` and packages. Name each code file (`.ts`, `.js` and the like) in `kebab-case`. `aula check` warns `repository-layout`, `repository-import` and `file-names` for a module, an import or a name outside this layout ([Repository layout](../../reference/cli.md#repository-layout)).
 
 Each asset has one check, on the finished asset, before the next asset is built on it (refer to [Make each asset](../../METHOD.md#make-each-asset)). A failed check sends its findings back to the agent that made the asset, and a finding goes to the asset that it rejects (refer to [Checks and findings](../../METHOD.md#checks-and-findings)).

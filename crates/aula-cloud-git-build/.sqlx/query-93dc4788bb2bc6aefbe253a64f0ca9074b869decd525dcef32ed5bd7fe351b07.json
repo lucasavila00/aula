@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT video FROM site_videos WHERE site = $1",
+  "query": "SELECT v.video FROM site_videos v JOIN link_ids USING (link_id)\n         WHERE v.site = $1 AND link_ids.project <> $2 ORDER BY v.place LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -17,6 +17,7 @@
     ],
     "parameters": {
       "Left": [
+        "Text",
         "Text"
       ]
     },
@@ -24,5 +25,5 @@
       false
     ]
   },
-  "hash": "061e28ed52a6ab7013670a7925fda558655023405af7079afd4f39bd8b7c8c8f"
+  "hash": "93dc4788bb2bc6aefbe253a64f0ca9074b869decd525dcef32ed5bd7fe351b07"
 }

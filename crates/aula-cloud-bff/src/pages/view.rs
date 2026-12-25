@@ -21,7 +21,6 @@ use chrono::{DateTime, Utc};
 
 use super::drafts::draft_href;
 use super::projects::head_of;
-use super::video::Links;
 use crate::answer::Failure;
 use crate::builds::errors;
 use crate::projects::Closed;
@@ -313,6 +312,16 @@ impl Server {
         videos.into_iter().map(video).collect()
     }
 
+    /// `videos` of the published site of the project at `address`, with their links.
+    pub fn published_videos<'a>(
+        &self,
+        address: &Address,
+        videos: impl IntoIterator<Item = &'a SiteVideo>,
+    ) -> Vec<Video> {
+        let video = |video: &SiteVideo| video_of(address, video, self.watch_link(&video.link_id));
+        videos.into_iter().map(video).collect()
+    }
+
     /// The videos of a build of the project at `address`, for the tab Videos. `said` is what they say.
     pub fn tab_videos(
         &self,
@@ -375,16 +384,6 @@ fn no_video(build: &Build, video: &str) -> io::Error {
 /// The URL of the thumbnail of a video.
 pub fn still_url(address: &Address, video: &SiteVideo) -> String {
     STILL.href(&StillPath { address: address.to_string(), hash: video.picture.clone() })
-}
-
-/// `videos` of the published site of the project at `address`, with their links.
-pub fn published_videos<'a>(
-    address: &Address,
-    videos: impl IntoIterator<Item = &'a SiteVideo>,
-    links: &Links,
-) -> Result<Vec<Video>, Failure> {
-    let video = |video: &SiteVideo| Ok(video_of(address, video, links.link(&video.id)?));
-    videos.into_iter().map(video).collect()
 }
 
 /// The video `video` of a site of the project at `address`, for a page that has its link.

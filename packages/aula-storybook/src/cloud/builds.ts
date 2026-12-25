@@ -961,6 +961,7 @@ const draftPage = ({ draft, commit }: Place): BranchProps => {
     threads: [],
     takesComment: true,
     notPublishable: notPublishable(check),
+    newLinks: [],
     refused: null,
     info: isPassed ? INFO : null,
   };

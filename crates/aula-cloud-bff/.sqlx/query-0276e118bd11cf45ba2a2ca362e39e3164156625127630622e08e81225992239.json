@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT k.video, a.address AS \"address: Address\"\n               FROM video_keys k JOIN project_addresses a ON a.project = k.project AND a.main\n               WHERE k.key = $1",
+  "query": "SELECT v.video, a.address AS \"address: Address\"\n               FROM link_ids l\n               JOIN project_addresses a ON a.project = l.project AND a.main\n               JOIN versions n ON n.project = l.project\n                 AND n.number = (SELECT MAX(number) FROM versions WHERE project = l.project)\n               JOIN site_videos v ON v.site = n.site AND v.link_id = l.link_id\n               WHERE l.link_id = $1",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "video_keys",
+            "table": "site_videos",
             "name": "video"
           }
         }
@@ -36,5 +36,5 @@
       false
     ]
   },
-  "hash": "ca741dabbc02ee403b02a0d4ae12adb29077d9c247c8174e9a26d69532c781e9"
+  "hash": "0276e118bd11cf45ba2a2ca362e39e3164156625127630622e08e81225992239"
 }
