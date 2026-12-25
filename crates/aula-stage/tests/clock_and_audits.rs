@@ -195,10 +195,10 @@ fn a_say_with_the_inline_form_is_an_error() {
         s.problems().iter().map(|d| (d.message.clone(), d.hint.clone())).collect()
     };
     let error = (
-        "say: the text has the inline form `[…](/…/)`, and the narrator would read it as phonemes"
+        "say: the text has the form `[…](/…/)`, which aula uses for a reading: the narrator would not say it as it is written"
             .to_string(),
         Some(
-            r#"to give a word a reading, use pronounce: ${pronounce("word", { say: "…" })} or ${pronounce("word", { say: "…", phonemes: { aula: "…" } })}"#
+            r#"to give a word a reading, use pronounce: ${pronounce("word", { say: "…" })}"#
                 .to_string(),
         ),
     );
