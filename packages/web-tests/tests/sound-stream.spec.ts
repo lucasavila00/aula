@@ -12,7 +12,7 @@ const SECOND = 12_000;
 // The stream of the final sound in a prebuilt page (ADR 06), in each browser: the read of an answer that is not complete,
 // and the stop of a request.
 
-test(`the player of ${PREBUILT} starts with the first seconds of an answer, and a seek asks for the sound there first`, async ({
+test(`the player of ${PREBUILT} starts with the first seconds of an answer, and a seek asks for the sound there and plays it`, async ({
   page,
 }) => {
   const { chapters } = videoTimes();
@@ -46,11 +46,13 @@ test(`the player of ${PREBUILT} starts with the first seconds of an answer, and 
   const place = lengths.slice(0, chapter).reduce((sum, seconds) => sum + seconds, 0) + inside;
   const before = asked.length;
   await seek.fill(String(place));
-  await expect.poll(() => asked.length).toBeGreaterThan(before);
-  const next = asked[before];
-  expect(next?.file).toBe(chapters[chapter]?.sound);
-  expect(next?.first).toBeLessThanOrEqual(inside * SECOND);
-  expect(next?.last).toBeGreaterThan(inside * SECOND);
+  // The player sends the request of the place first, then the one of the next seconds: the server can get them in the
+  // other order.
+  const sound = chapters[chapter]?.sound;
+  const byte = inside * SECOND;
+  const covers = () =>
+    asked.slice(before).some(({ file, first, last }) => file === sound && first <= byte && byte < last);
+  await expect.poll(covers).toBe(true);
   // The end of no answer is there.
   await expect.poll(at).toBeGreaterThan(place + 0.5);
 
