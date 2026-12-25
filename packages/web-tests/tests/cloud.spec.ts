@@ -2103,7 +2103,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
     await expect(page.getByRole("region", { name: "Steps" })).toHaveCount(0);
     await expect(page.locator("dl")).toHaveText(/^Failed step\s*aula build$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Build of broken");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Failed Build of broken");
     await expect(page.getByRole("main")).not.toContainText(brokenCommit.slice(0, 7));
     // The page of a draft shows its name, its author and its time: no branch and no commit.
     await page.goto(`${APP}/projects/finance/drafts/maria/two-columns`);

@@ -1976,13 +1976,15 @@ async fn each_page_has_a_title() {
             "Build of Two bonds · Finance course · aula-cloud",
         ),
         (&format!("/r/finance/@{commit}/bonds/"), "Bonds · Finance course · aula-cloud"),
-        ("/projects/finance/history/7", "Error 404 · aula-cloud"),
     ];
     for (path, title) in titles {
         let html = String::from_utf8(install.get(path).await.1).unwrap();
         let title = format!("<title data-inertia=\"\">{title}</title>");
         assert!(html.contains(&title), "{path}: {html}");
     }
+    // Only a visit gets the error page: another request gets text.
+    let (_, props) = install.page("/projects/finance/history/7").await;
+    assert_eq!(props["head"]["title"], "Error 404 · aula-cloud");
 
     // A build knows the subject of its commit, and all the builds of the commit.
     let (_, props) = install.page(&format!("/projects/finance/builds/{commit}/1")).await;
