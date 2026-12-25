@@ -31,13 +31,13 @@ use aula_inertia::{App, Fault, Reply, away, failure};
 use aula_site::escape_html;
 use axum::Router;
 use axum::extract::Request;
-use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Deserialize;
 use url::Url;
 
-use self::view::{Project, View, bar_below_projects, bar_of_stranger, home, reading};
+use self::view::{Project, View, bar_below_projects, bar_of_stranger, reading};
 use crate::answer::Failure;
 use crate::mcp;
 use crate::server::Server;
@@ -81,24 +81,9 @@ impl WebApp {
 
     /// The sign-in, and then the page of `request`.
     pub fn sign_in(&self, request: &aula_inertia::Request) -> Reply {
-        let next = utf8_percent_encode(&back_of(self, request), COMPONENT).to_string();
+        let next = utf8_percent_encode(&request.page(), COMPONENT).to_string();
         away(format!("{}?next={next}", LOGIN.href(&())), HeaderMap::new())
     }
-}
-
-/// Where the browser goes after the sign-in that `request` needs: its own path and query. An action has no
-/// page at its path, so its request goes back to the page that sent it (`Referer`).
-fn back_of(app: &WebApp, request: &aula_inertia::Request) -> String {
-    if request.method == Method::GET || request.method == Method::HEAD {
-        return request.path();
-    }
-    let root = &app.server.settings.app.root;
-    let page = request.headers.get(header::REFERER).and_then(|page| page.to_str().ok());
-    let page = page.and_then(|page| Url::parse(page).ok());
-    let page = page.filter(|page| page.origin() == root.origin());
-    page.map_or_else(home, |page| {
-        page[url::Position::BeforePath..url::Position::AfterQuery].to_owned()
-    })
 }
 
 impl App for WebApp {
@@ -127,18 +112,25 @@ impl App for WebApp {
         self.server.web_app.document.replace("<!--head-->", &head).replace("<!--page-->", page)
     }
 
+    fn fault(&self, fault: Fault) -> (StatusCode, String) {
+        Failure(fault).told()
+    }
+
     async fn error(
         &self,
         request: &aula_inertia::Request,
         status: StatusCode,
         message: String,
-    ) -> Result<ErrorProps, Fault> {
-        // The page of an error is also for a stranger, and for a person whom the guard did not let in.
+    ) -> ErrorProps {
+        // The page of an error is also for a stranger, for a person whom the guard did not let in, and for a person
+        // whom the server cannot read.
         let bar = match self.server.person(&request.headers).await {
             Ok(Renewed::Signed(person)) => bar_below_projects(&self.server, &person),
             _ => bar_of_stranger(&self.server),
         };
-        Ok(ErrorProps { bar, status: status.as_u16(), message })
+        // The bar has the home page.
+        let back = request.sender().filter(|page| *page != bar.home);
+        ErrorProps { bar, status: status.as_u16(), message, back }
     }
 }
 

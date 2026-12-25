@@ -1,7 +1,7 @@
 //! The answers that more than one route gives, and the error of a request.
 
 use std::error::Error;
-use std::{fmt, io};
+use std::fmt;
 
 use aula_cloud_build::causes;
 use aula_inertia::Reply;
@@ -31,7 +31,7 @@ impl fmt::Display for Down {
 impl Error for Down {}
 
 /// An error that no route handles. A request gets 503 for `Down` and 500 for each other one, and the log of the
-/// server gets the error.
+/// server gets the error. A visit of the web app gets it on the error page.
 #[derive(Debug)]
 pub struct Failure(pub Box<dyn Error + Send + Sync>);
 
@@ -43,12 +43,20 @@ impl<E: Into<Box<dyn Error + Send + Sync>>> From<E> for Failure {
 
 impl From<Failure> for Reply {
     fn from(failure: Failure) -> Self {
-        match failure.0.downcast_ref::<Down>() {
-            Some(down) => {
-                eprintln!("aula-cloud error: {down}");
-                aula_inertia::failure(StatusCode::SERVICE_UNAVAILABLE, &*down.again)
-            }
-            None => io::Error::other(failure.0).into(),
+        aula_inertia::fault(failure.0)
+    }
+}
+
+impl Failure {
+    /// Writes the error to the log, and gives the status and what the person reads.
+    pub fn told(&self) -> (StatusCode, String) {
+        eprintln!("aula-cloud error: {self}");
+        match self.0.downcast_ref::<Down>() {
+            Some(down) => (StatusCode::SERVICE_UNAVAILABLE, down.again.clone()),
+            None => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "aula-cloud failed: its log has the error".to_owned(),
+            ),
         }
     }
 }
@@ -62,11 +70,8 @@ impl fmt::Display for Failure {
 
 impl IntoResponse for Failure {
     fn into_response(self) -> Response {
-        eprintln!("aula-cloud error: {self}");
-        if let Some(down) = self.0.downcast_ref::<Down>() {
-            return text(StatusCode::SERVICE_UNAVAILABLE, &down.again);
-        }
-        text(StatusCode::INTERNAL_SERVER_ERROR, "aula-cloud failed: its log has the error")
+        let (status, message) = self.told();
+        text(status, message)
     }
 }
 

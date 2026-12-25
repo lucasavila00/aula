@@ -11,6 +11,8 @@ import { expect, type Frame, type Page, test } from "@playwright/test";
 import type {
   ActivityProps,
   BranchProps,
+  BuildLog,
+  BuildProps,
   Card,
   CodeProps,
   CommitsProps,
@@ -55,6 +57,9 @@ const {
   videoOfOpenDraft: VideoProps;
   videoTypical: VideoProps;
 } = await import(FIXTURES);
+const { buildInCheck }: { buildInCheck: BuildProps } = await import(
+  new URL("../../aula-storybook/src/cloud/builds.ts", import.meta.url).href
+);
 const { card: publishedCard }: { card: Card } = await import(
   new URL("../../aula-storybook/src/happy-path/cards.ts", import.meta.url).href
 );
@@ -102,8 +107,13 @@ interface Shown {
   url?: string | null | undefined;
 }
 
-/** The server of the web app, with `props` as the page of each path. */
-async function appServer(app: App, pages: Record<string, Shown>, has: Has) {
+/** The server of the web app, with `props` as the page of each path. `log` answers for the log of a build. */
+async function appServer(
+  app: App,
+  pages: Record<string, Shown>,
+  has: Has,
+  log?: ((after: string, response: ServerResponse) => void) | null | undefined,
+) {
   const manifest: Record<string, { file: string; isEntry?: boolean | null | undefined }> = JSON.parse(
     readFileSync(join(CLIENT, "dist/app/.vite/manifest.json"), "utf8"),
   );
@@ -117,6 +127,10 @@ async function appServer(app: App, pages: Record<string, Shown>, has: Has) {
         response.writeHead(got.status, { "Content-Type": got.headers.get("content-type") ?? "text/plain" });
         response.end(Buffer.from(await got.arrayBuffer()));
       });
+      return true;
+    }
+    if (log != null && path.endsWith("/log")) {
+      log(url.searchParams.get("after") ?? "", response);
       return true;
     }
     if (path.startsWith("/app/")) {
@@ -253,6 +267,48 @@ for (const deploys of [true, false]) {
   });
 }
 
+test("a reload in the background that fails changes nothing on the page, and the next one shows the new data", async ({
+  page,
+}) => {
+  const path = "/projects/demo-videos/drafts/building";
+  let check: BranchProps["check"] = { state: "building" };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [path]: { component: "Branch", props: () => ({ ...branchChanges, check }) } },
+    () => true,
+  );
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(new URL(path, server.url).href);
+  const building = page.getByText("Building the newest push");
+  await expect(building).toBeVisible();
+  // The page reloads its data while the build runs. First the server fails, and then the network.
+  let failures = 0;
+  await page.route(
+    (url) => url.pathname === path,
+    async (route) => {
+      failures += 1;
+      if (failures > 1) {
+        await route.abort();
+        return;
+      }
+      const props = { errors: {}, bar: branchChanges.bar, status: 500, message: "failed", back: path };
+      await route.fulfill({
+        status: 500,
+        headers: { "Content-Type": "application/json", "X-Inertia": "true" },
+        body: JSON.stringify({ component: "Error", props, url: path, version: "1.0.0" }),
+      });
+    },
+    { times: 2 },
+  );
+  await expect.poll(() => failures).toBe(2);
+  await expect(building).toBeVisible();
+  check = branchChanges.check;
+  await expect(building).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: branchChanges.name, exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("the tabs of a draft and of a version, and those of the code, ask the server for no page", async ({ page }) => {
   const app: App = { version: "1.0.0", visits: [] };
   const [draft, version] = ["/projects/demo-videos/drafts/a", "/projects/demo-videos/history/1"];
@@ -288,6 +344,55 @@ test("the tabs of a draft and of a version, and those of the code, ask the serve
   await expect(page.locator(".shiki").first()).toBeVisible();
   expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(CODE);
   expect(app.visits).toEqual([]);
+});
+
+test("a request for the log of a build fails: the page stays, and the next one gets the same lines", async ({ page }) => {
+  const { build } = buildInCheck;
+  const path = new URL(build.log, "http://app.test").pathname.replace(/\/log$/, "");
+  const line = (at: number, text: string | null) => ({ at, step: "aula build", text, level: null });
+  /** The parts of the log, by the place where they start. The build ends when the page has the second one. */
+  const parts: Record<string, BuildLog["lines"]> = {
+    0: [line(0, null), line(0, "one")],
+    1: [line(1000, "two")],
+    2: [line(2000, "three")],
+  };
+  let ended = false;
+  const asked: string[] = [];
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [path]: {
+        component: "Build",
+        props: () => (ended ? { ...buildInCheck, build: { ...build, state: "passed" } } : buildInCheck),
+      },
+    },
+    () => true,
+    (after, response) => {
+      const first = !asked.includes(after);
+      asked.push(after);
+      if (first && after === "1") {
+        response.writeHead(503).end("aula-cloud is down");
+        return;
+      }
+      if (first && after === "2") {
+        response.destroy();
+        return;
+      }
+      ended ||= after === "1";
+      const lines = parts[after] ?? [];
+      const log: BuildLog = { steps: ["aula build"], lines, next: Number(after) + (lines.length > 0 ? 1 : 0), until: 2000 };
+      response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(log));
+    },
+  );
+  await page.goto(new URL(path, server.url).href);
+  const steps = page.getByRole("region", { name: "Steps" });
+  const shows = (text: string) => expect(steps.getByText(text, { exact: true })).toBeVisible({ timeout: 15_000 });
+  await shows("one");
+  // The step of a build that passed is closed.
+  await steps.getByRole("button", { name: "aula build, passed" }).click({ timeout: 15_000 });
+  for (const text of ["one", "two", "three"]) await shows(text);
+  expect(asked.slice(0, 5)).toEqual(["0", "1", "1", "2", "2"]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("Show more adds the next commits below the list, and the URL stays", async ({ page }) => {

@@ -329,7 +329,6 @@ export default defineConfig({
           "packages/web-tests/pool-harness/tasks.ts",
           "packages/web-tests/pool-harness/page.ts",
           "packages/aula-inertia/src/index.ts#decode",
-          "packages/aula-cloud-client/src/build-log.ts#answerOf",
         ],
       },
     ],

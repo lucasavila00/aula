@@ -8,7 +8,7 @@ use aula_inertia::{
 };
 use axum::Router;
 use axum::extract::{Request as Asked, State};
-use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse as _, Response};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -165,13 +165,13 @@ impl App for Server {
         format!("<html>{page}</html>")
     }
 
-    async fn error(
-        &self,
-        _request: &Request,
-        status: StatusCode,
-        message: String,
-    ) -> Result<ErrorProps, Fault> {
-        Ok(ErrorProps { status: status.as_u16(), message })
+    fn fault(&self, fault: Fault) -> (StatusCode, String) {
+        assert_eq!(fault.to_string(), "invalid HTTP header name");
+        (StatusCode::INTERNAL_SERVER_ERROR, "the server failed".to_owned())
+    }
+
+    async fn error(&self, _request: &Request, status: StatusCode, message: String) -> ErrorProps {
+        ErrorProps { status: status.as_u16(), message }
     }
 }
 
@@ -241,6 +241,7 @@ async fn publish(
             )
         }
         Some("reply=failure") => return Err(failure(StatusCode::UNPROCESSABLE_ENTITY, "no")),
+        Some("reply=fault") => return Err("a b".parse::<HeaderName>().unwrap_err().into()),
         Some("reply=page") => page_at(&BRANCH, &path, &(), &path),
         Some("reply=errors") => page_again("/", &HomeErrors { id: "taken" }),
         _ => redirect(COMMITS.href(&path, &CommitsSearch { offset: Some(30.0), view: None })),
