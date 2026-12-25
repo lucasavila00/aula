@@ -100,11 +100,14 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     server.shared.requests.lock().unwrap().clear();
     let mut said = Vec::new();
     let mut say = |line: &str| said.push(line.to_owned());
-    let report = narrate(&server.install, &site, &speech, &server.install.app, &mut say).await;
+    let audio = server.at("audio");
+    fs::create_dir(&audio).unwrap();
+    let app = &server.install.app;
+    let report = narrate(&server.install, &site, &speech, app, &audio, &mut say).await;
     // A slow computer adds a line each 5 seconds.
     said.retain(|line| !line.starts_with("narrated "));
     assert_eq!(said, ["$ aula narrate", "aula narrate: 6 sentences"]);
-    let audio = report.result.unwrap();
+    report.result.unwrap();
     for one in &speech {
         assert!(fs::metadata(audio.join(&one.hash)).unwrap().len() > 1000);
     }
