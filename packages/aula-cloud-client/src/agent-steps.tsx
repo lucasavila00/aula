@@ -70,7 +70,7 @@ function AgentSteps({
     <ol className="m-0 list-none p-0">
       <Step title="1. Connect Claude" text="You do this one time for all projects.">
         <Client name="Claude on the web and on the desktop" text="Add a custom connector with this address.">
-          <ClipboardText text={connector} labels={{ copyAction: "Copy the address" }} />
+          <ClipboardText className="contain-inline-size" text={connector} labels={{ copyAction: "Copy the address" }} />
         </Client>
         <Client
           name="Claude Code"
@@ -81,6 +81,7 @@ function AgentSteps({
           }
         >
           <ClipboardText
+            className="contain-inline-size"
             text={`claude mcp add --transport http --scope user aula-cloud ${connector}`}
             labels={{ copyAction: "Copy the command" }}
           />

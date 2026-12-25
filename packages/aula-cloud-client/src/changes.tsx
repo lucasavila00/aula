@@ -124,7 +124,7 @@ function SameRun({
   const [open, setOpen] = useState(false);
   return (
     <Collapsible.Root open={open} onOpenChange={setOpen}>
-      <Collapsible.DefaultTrigger className="min-h-7">
+      <Collapsible.DefaultTrigger className="min-h-7 text-kumo-subtle">
         {`${plural(paragraphs.length, "paragraph", "paragraphs")} unchanged`}
       </Collapsible.DefaultTrigger>
       <Collapsible.Panel className="flex flex-col gap-2 pt-2">
@@ -210,7 +210,7 @@ function Chapter({
   const canOpen = !pictureOnly && (chapter.narration || chapter.state === "new" || chapter.state === "removed");
   const folds = canOpen && (many || chapter.state === "removed");
   const heading = (
-    <div className="flex min-h-7 flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {folds ? (
         <Collapsible.DefaultTrigger className="min-h-7 text-left">{chapter.heading}</Collapsible.DefaultTrigger>
       ) : (

@@ -39,11 +39,15 @@ export function Share({
           <LayerDialog.Title>Share {title}</LayerDialog.Title>
           <LayerDialog.Description>{WHO[share.visibility]}</LayerDialog.Description>
           <LayerDialog.Body>
-            <ClipboardText text={share.link} labels={{ copyAction: "Copy the link" }} />
+            <ClipboardText className="contain-inline-size" text={share.link} labels={{ copyAction: "Copy the link" }} />
             {share.embed != null && (
               <>
                 <p className="mt-4 mb-2 text-kumo-subtle">Show the video on another site</p>
-                <ClipboardText text={share.embed} labels={{ copyAction: "Copy the code of the player" }} />
+                <ClipboardText
+                  className="contain-inline-size"
+                  text={share.embed}
+                  labels={{ copyAction: "Copy the code of the player" }}
+                />
               </>
             )}
           </LayerDialog.Body>

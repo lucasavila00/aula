@@ -44,9 +44,9 @@ export function DraftCommentsLine({
   if (parts.length === 0) return null;
   return (
     <Button
-      variant="ghost"
+      variant="secondary"
       size="sm"
-      className="-ml-2 h-auto min-h-6.5 max-w-full self-start text-left pointer-coarse:min-h-10"
+      className="mt-1 h-auto min-h-6.5 w-auto self-start text-left pointer-coarse:min-h-10"
       onClick={onComments}
     >
       {parts.join(" ")}

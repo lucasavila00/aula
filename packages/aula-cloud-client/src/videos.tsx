@@ -26,7 +26,7 @@ function Thumbnail({ capabilities, video }: { capabilities: Capabilities<CloudIn
     >
       {video.still !== "" && <img src={video.still} alt="" className="block size-full object-cover" />}
       <span className="absolute bottom-2 left-2 flex size-7 items-center justify-center rounded-full bg-white/95">
-        <PlayIcon weight="fill" aria-hidden="true" className="size-3.5 text-stage" />
+        <PlayIcon weight="fill" aria-hidden="true" className="size-3 text-stage" />
       </span>
       {length !== "" && (
         <span className="absolute right-2 bottom-2 rounded bg-black/80 px-1.5 py-px text-[12px] leading-[18px] text-white tabular-nums">

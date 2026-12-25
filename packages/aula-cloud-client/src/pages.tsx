@@ -305,7 +305,7 @@ function PageTabs<Id extends string>({
             ) : (
               <span className="flex items-center gap-2">
                 {text}
-                <Badge variant="secondary">{counter.count}</Badge>
+                <Badge variant="outline">{counter.count}</Badge>
               </span>
             ),
           className: `px-3 py-0 text-[14px] leading-5 font-medium text-kumo-subtle aria-selected:text-kumo-strong ${FOCUS_INSIDE}`,
