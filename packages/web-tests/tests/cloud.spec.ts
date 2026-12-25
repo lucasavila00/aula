@@ -730,7 +730,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     }
     for (const phrase of [
       "the step that failed",
-      "the last 20,000 characters",
+      "the end of the output of that step, or the first 10 errors of aula check",
+      "call errors with this build id",
       "building: <step>",
       `each as "<name> (<address>)"`,
       "with its latest version (its number, its title and who published it)",
@@ -1095,8 +1096,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         },
       )
       .toEqual([]);
-    // A build that is not ended gives its step ("not started" before its run takes it, "in the
-    // queue" before it has a slot) and the seconds since the push.
+    // A build that is not ended gives its step ("in the queue" before it has a place, "starting" before
+    // its first step) and the seconds since the push.
     for (const line of building)
       expect(line.split("\n")[0]).toMatch(/: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
@@ -2415,10 +2416,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // A build that waits is in the queue. When it ends, it goes to the list below, with no click.
     await expect(page.getByRole("region", { name: "Queue" })).toHaveCount(0);
     const failedBuild = `WHERE id = '${financeId}@${broken}/1'`;
+    // Builds of no project have all the places, and no lock that expires: the server does not start the build that waits.
+    const places = HIGH_LIMITS.buildsAtOnce;
+    await local.run(`INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at)
+       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(places)})
+       SELECT 'places-fill@' || i || '/1', 'places-fill', 'main', 'fill' || i, 1, 'running', '${await personId("alice@example.com")}', 'mcp', '${new Date().toISOString()}' FROM k`);
     await local.run(`UPDATE builds SET state = 'queued' ${failedBuild}`);
     await page.reload();
     const queue = page.getByRole("region", { name: "Queue" });
-    await expect(queue).toContainText("0 of 16 places in use");
+    await expect(queue).toContainText(`${String(places)} of ${String(places)} places in use`);
     const waits = queue.getByRole("row").filter({ hasText: broken.slice(0, 7) });
     await expect(waits).toContainText("Queued, 1st");
     await expect(page.getByRole("region", { name: "Builds" }).getByText(broken.slice(0, 7))).toHaveCount(0);
@@ -2429,6 +2435,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.waitForURL(`${APP}/builds`);
     await expect(waits).toHaveCount(1);
     await local.run(`UPDATE builds SET state = 'failed' ${failedBuild}`);
+    await local.run("DELETE FROM builds WHERE project = 'places-fill'");
     await expect(queue).toHaveCount(0);
     await expect(failedRow).toContainText("Failed");
 
@@ -3919,13 +3926,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         "href",
         `/projects/finance/builds/${refusedCommit}/1`,
       );
-      await expect(page.locator("pre").filter({ hasText: reached }).first()).toBeVisible();
+      const limitError = page.getByRole("region", { name: "Errors" }).getByRole("listitem");
+      await expect(limitError).toContainText(reached);
       await page.goto(`${APP}/projects/finance/commit/${refusedCommit}`);
       await expect(page.getByRole("link", { name: "Refused", exact: true }).first()).toHaveAttribute(
         "href",
         `/projects/finance/builds/${refusedCommit}/1`,
       );
-      await expect(page.locator("pre").filter({ hasText: reached }).first()).toBeVisible();
+      await expect(limitError).toContainText(reached);
       // A retry counts as a build of its person for buildsPerPersonPerHour: over the limit, it is
       // refused too.
       const refusedRetry = await tool(bearer, "retry", { build: `finance@${refusedCommit}/1` });
