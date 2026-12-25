@@ -362,8 +362,6 @@ async function writeSite(
     | HostedFilesCapability
     | LogCapability
     | NarratorCapability
-    | EsbuildCapability
-    | RepositoryModulesCapability
     | SiteCapability
   >,
   options: BuildArguments,
