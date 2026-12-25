@@ -277,6 +277,26 @@ pub struct RetryBuild {
     pub back: Option<String>,
 }
 
+/// Stops a build that waits or runs. A build that ended stays as it is.
+#[derive(Deserialize, TS)]
+pub struct StopBuild {
+    pub address: String,
+    pub commit: String,
+    pub n: f64,
+    /// The page to show again.
+    pub back: String,
+}
+
+/// Stops a build that waits or runs, and starts a new build of its commit.
+#[derive(Deserialize, TS)]
+pub struct RestartBuild {
+    pub address: String,
+    pub commit: String,
+    pub n: f64,
+    /// The page to show while the new build runs. `null`: the page of the new build.
+    pub back: Option<String>,
+}
+
 /// Turns code mode on or off.
 #[derive(Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -665,7 +685,8 @@ data! {
     /// A build of the queue.
     #[serde(tag = "kind")]
     pub enum QueuedBuild {
-        Shown { build: Box<ListedBuild> },
+        /// `archived`: its project is archived, so the build can stop and not restart.
+        Shown { build: Box<ListedBuild>, archived: bool },
         /// The person cannot see the project of the build.
         Hidden { state: BuildState, place: Option<i64>, milliseconds: Option<i64> },
     }
@@ -676,6 +697,8 @@ data! {
         /// Why it has no videos: the errors of its check, or one error with the text of the step `step`. Empty while it
         /// is not ended, and when it passed.
         pub errors: Vec<Finding>,
+        /// The email of the person who stopped it. Null: no person did.
+        pub stopped_by: Option<String>,
         pub videos: Vec<BuiltVideo>,
         /// The link of its [`BuildLog`]: `BUILD_LOG`.
         pub log: String,

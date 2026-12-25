@@ -19,7 +19,7 @@ These limits count by person. A request with no sign-in has no person, so it has
 
 ## Enforcement
 
-The database counts the builds that each person puts in the queue over a rolling hour. A retry counts against the person who requests it. A build that the queue makes again [after a lost lock](39-cloud-build-states.md#the-lock) does not count. The transaction that writes the row of a build counts first: over the limit, the build never waits, and its row is `refused` from the start. It needs a new request to run again.
+The database counts the builds that each person puts in the queue over a rolling hour. A retry or a restart counts against the person who requests it. A build that the queue makes again [after a lost lock](39-cloud-build-states.md#the-lock) does not count. The transaction that writes the row of a build counts first: over the limit, the build never waits, and its row is `refused` from the start. It needs a new request to run again.
 
 The queue starts a build only while fewer than `buildsAtOnce` rows are `running` ([ADR 39](39-cloud-build-states.md#the-queue)).
 

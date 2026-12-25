@@ -10,11 +10,13 @@ Retry creates a new build for the same commit when its newest build has ended, a
 
 **Retry** in the web app answers when the build has its row. The page then shows the running build, and loads its data again until the build ends. The tool `retry` answers when the build ends, because an agent waits for the result.
 
+**Stop** and **Restart** are for a build that waits or runs: [the stop by a person](#the-stop-by-a-person).
+
 Publish copies the result of the passed build to the squash commit, which has the same tree. It runs no build.
 
 ## The first build of a commit
 
-Git has the commit before the database has its build, so the server can lose the build in between. One function, `follow`, does what follows a push or a publish of one branch. It does it only when the head of the branch has no build, so each caller can call it again.
+Git has the commit before the database has its build, so the server can lose the build in between. `first_build` gives the head of a draft its first build, and `copy_to_main` gives a version the build of its draft. A second call for the same commit makes no second build, so each caller can call them again.
 
 | Caller | When | The person of the build |
 | --- | --- | --- |
@@ -22,7 +24,7 @@ Git has the commit before the database has its build, so the server can lose the
 | The start of the server | For each branch whose head has no build | The person with the email that git has. With no such person, there is no build, and the log says it. |
 | Retry | When the head of a branch has no build | The person who retries |
 
-One transaction writes the build and all that comes with it: the name of the draft, the closed comments, the keys of the videos and the row of the activity. So a commit has all of them or none, and two calls at the same time make one build.
+One transaction writes the build and all that comes with it: the row of the version, the closed comments, the keys of the videos and the row of the activity. So a commit has all of them or none, and two calls at the same time make one build.
 
 An older commit that has no build gets none.
 
@@ -46,8 +48,7 @@ A build with `moved_at` is before the others, the newest one first. The others g
 The queue task looks at the rows at the start of the server, at each new row, at each end of a build, and each 30 seconds. Each look does this:
 
 1. It ends each build whose lock expired.
-2. It [stops](#the-stop-of-a-build) each of its tasks that does not have the lock of its row. The task uses its place until its end.
-3. While fewer than `buildsAtOnce` builds run, it starts the first build of the queue.
+2. While fewer than `buildsAtOnce` builds run, it starts the first build of the queue. A task uses its place until its end.
 
 ### The lock
 
@@ -57,7 +58,7 @@ A build that runs holds a lock in its row: a random token and a time. The rules 
 | --- | --- |
 | Take | One statement changes the row from `queued` to `running`, with a new token and a lock of 30 seconds. |
 | Renew | Each second, one transaction sets the lock to 30 seconds from now, and writes the step and the new lines of [the log](../contracts/stored-data.md#build_log). |
-| Each write of the task | It changes the row only if the row has the token. A task that lost its lock stops, and writes nothing more. |
+| Each write of the task | It changes the row only if the row has the token. A task that lost its lock, or whose row ended, sees it in one second: it kills its processes, and writes nothing more. |
 | The lock expired | The build ends as `stopped`, and the same transaction puts one new build of the commit at the top of the queue. |
 
 This rule covers a crash, a `SIGKILL` and a task that ended in an unexpected way. A lock that is still valid is not taken: a new server waits 30 seconds at most for the builds of the old one.
@@ -69,9 +70,24 @@ The new build is for the same person. It does not count for their hourly limit, 
 
 BullMQ puts the same job back in the queue. aula makes a new build, because a build runs one time: its result and the id of its site never change.
 
-### The stop of a build
+### The stop by a person
 
-A build that runs stops in one way, for each reason: its server stops, or it lost its lock.
+Each person who is signed in can stop or restart a build that waits or runs. The buttons are on the page of the build and in the queue.
+
+| Action | What one transaction does |
+| --- | --- |
+| **Stop** | It ends the row as `stopped`, with the person in `stopped_by`, and writes the activity `buildStopped`. |
+| **Restart** | It does the same, and puts the next build of the commit in the queue, as Retry does. Over [the hourly limit](34-cloud-rate-limits.md#enforcement) of the person, it changes nothing, and the page says when to try again. |
+
+- The row changes only when it is `queued` or `running`. So a build that passed stays passed, and a second stop does nothing.
+- A stop is always a kill: the task of the build loses its row, and a narration does not end its sentences.
+- A stopped build gives no build back to the hour of the person who pushed.
+- Stop also works on a build of an archived project, because it has a place in the queue.
+- An agent has no tool for this. `list` and `retry` tell it who stopped the build, and not to retry it unless the person asks.
+
+### The stop of the server
+
+When its server stops, a build that runs stops in this way:
 
 | Step of the build | What happens |
 | --- | --- |

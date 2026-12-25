@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", subject,\n                 (SELECT number FROM versions WHERE versions.project = builds.project\n                   AND versions.\"commit\" = builds.\"commit\" AND builds.branch = 'main') AS version, n,\n                 state AS \"state: StateColumn\",\n                 (SELECT place FROM (\n                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place\n                   FROM builds WHERE state = 'queued'\n                 ) AS waiting WHERE waiting.id = builds.id) AS place, step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!\",\n                 platform, created_at, queued_at, started_at, ended_at FROM builds WHERE (project = $1\n                 OR ($1 IS NULL AND state NOT IN ('queued', 'running')\n                   AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))\n                 AND n = (SELECT MAX(n) FROM builds AS other\n                   WHERE other.project = builds.project AND other.\"commit\" = builds.\"commit\")\n               ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3",
+  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", subject,\n                 (SELECT number FROM versions WHERE versions.project = builds.project\n                   AND versions.\"commit\" = builds.\"commit\" AND builds.branch = 'main') AS version, n,\n                 state AS \"state: StateColumn\",\n                 (SELECT place FROM (\n                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, id) AS place\n                   FROM builds WHERE state = 'queued'\n                 ) AS waiting WHERE waiting.id = builds.id) AS place, step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!\",\n                 platform, created_at, queued_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by FROM builds WHERE project = $1 AND branch = $2 AND state = 'passed'\n             ORDER BY created_at DESC, n DESC LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -196,13 +196,18 @@
             "name": "ended_at"
           }
         }
+      },
+      {
+        "ordinal": 19,
+        "name": "stopped_by",
+        "type_info": "Text",
+        "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
         "Text",
-        "Int8",
-        "Int8"
+        "Text"
       ]
     },
     "nullable": [
@@ -224,8 +229,9 @@
       false,
       true,
       true,
-      true
+      true,
+      null
     ]
   },
-  "hash": "ba08ae393c965738634618d06ee60fdf0103b054143874af84b615c3c7582309"
+  "hash": "ba770741808923079787a7f300f063f6f59ec87d97e14962650184f0d5bf2bd0"
 }

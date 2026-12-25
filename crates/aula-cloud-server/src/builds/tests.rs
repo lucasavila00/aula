@@ -331,7 +331,7 @@ impl Install {
     }
 
     /// The project, also after a change of its main address.
-    async fn project(&self) -> Unarchived<Project> {
+    pub async fn project(&self) -> Unarchived<Project> {
         self.server.owner("finance").await.unwrap().and_then(Owner::open).unwrap()
     }
 

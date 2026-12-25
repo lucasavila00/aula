@@ -228,7 +228,7 @@ impl View {
             place: build.place,
             step: step_of(build),
             site: build.site.clone(),
-            error: build.error.clone(),
+            error: build.why(),
             warning_count: build.warnings,
             person: build.person.clone(),
             platform: platform(&build.platform),

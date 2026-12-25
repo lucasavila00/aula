@@ -94,7 +94,9 @@ CREATE TABLE builds (
   -- How many builds before this one, for the same request, lost their lock.
   stalled BIGINT NOT NULL DEFAULT 0,
   -- The time when the build went to the top of the queue. NULL: its place is by queued_at.
-  moved_at TIMESTAMPTZ
+  moved_at TIMESTAMPTZ,
+  -- The person who stopped the build. NULL: no person did.
+  stopped_by TEXT REFERENCES people (id)
 );
 CREATE UNIQUE INDEX builds_commit_n ON builds (project, "commit", n);
 CREATE INDEX builds_project_created_at ON builds (project, created_at);

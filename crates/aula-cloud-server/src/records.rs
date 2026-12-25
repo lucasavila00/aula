@@ -79,12 +79,20 @@ pub struct Build {
     /// When it got a place to run.
     pub started_at: Option<DateTime<Utc>>,
     pub ended_at: Option<DateTime<Utc>>,
+    /// The email of the person who stopped it.
+    pub stopped_by: Option<String>,
 }
 
 impl Build {
     /// What people and agents call the build.
     pub fn name(&self, address: &Address) -> String {
         build_name(address, &self.commit, self.n)
+    }
+
+    /// Why it did not pass, in one line.
+    pub fn why(&self) -> Option<String> {
+        let stopped = self.stopped_by.as_ref().map(|person| format!("stopped by {person}"));
+        stopped.or_else(|| self.error.clone())
     }
 
     /// Whether it is not ended.
@@ -245,7 +253,8 @@ macro_rules! builds {
                    FROM builds WHERE state = 'queued'
                  ) AS waiting WHERE waiting.id = builds.id) AS place, step, site, error, warnings,
                  (SELECT email FROM people WHERE people.id = pushed_by) AS "person!",
-                 platform, created_at, queued_at, started_at, ended_at FROM builds "# + $end,
+                 platform, created_at, queued_at, started_at, ended_at,
+                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by FROM builds "# + $end,
             $($value),*
         )
     };
