@@ -15,11 +15,10 @@ use sha2::{Digest as _, Sha256};
 use tar::Archive;
 use tempfile::NamedTempFile;
 use tokio::io::AsyncWriteExt as _;
-use tokio::task::spawn_blocking;
 use url::Url;
 
 use crate::steps::within;
-use crate::{Failure, Install, Say, State, Step};
+use crate::{Failure, Install, Say, State, Step, Work};
 
 /// The most time of the download.
 const TIME: Duration = Duration::from_secs(90);
@@ -29,7 +28,7 @@ const TIME: Duration = Duration::from_secs(90);
 pub async fn program(
     install: &Install,
     version: &str,
-    work: &Path,
+    work: &Work,
     say: Say<'_>,
 ) -> Result<PathBuf, Failure> {
     let program = install.programs.join(format!("aula-{version}"));
@@ -43,7 +42,7 @@ pub async fn program(
     Ok(program)
 }
 
-async fn get(install: &Install, version: &str, work: &Path, program: &Path) -> Result<(), Failure> {
+async fn get(install: &Install, version: &str, work: &Work, program: &Path) -> Result<(), Failure> {
     let name = format!("aula-{version}-linux-x64.tar.gz");
     let file = |name: &str| {
         Url::parse(&format!("{}v{version}/{name}", install.releases)).map_err(Failure::stopped)
@@ -52,14 +51,14 @@ async fn get(install: &Install, version: &str, work: &Path, program: &Path) -> R
         State::Failed => failure.within(format!("aula {version} has no program")),
         State::Stopped => failure,
     };
-    let sums = work.join("SHA256SUMS");
+    let sums = work.path().join("SHA256SUMS");
     download(&install.http, &file("SHA256SUMS")?, &sums, |_| ()).await.map_err(none)?;
-    let sums = std::fs::read_to_string(sums)?;
+    let sums = tokio::fs::read_to_string(sums).await?;
     let mut lines = sums.lines().filter_map(|line| line.split_once("  "));
     let Some((wanted, _)) = lines.find(|(_, file)| *file == name) else {
         return Err(Failure::failed(format!("SHA256SUMS of aula {version} has no {name}")));
     };
-    let archive = work.join(&name);
+    let archive = work.path().join(&name);
     let mut hash = Sha256::new();
     download(&install.http, &file(&name)?, &archive, |bytes| hash.update(bytes))
         .await
@@ -70,8 +69,7 @@ async fn get(install: &Install, version: &str, work: &Path, program: &Path) -> R
         )));
     }
     let program = program.to_owned();
-    spawn_blocking(move || unpack(&archive, &program)).await.map_err(Failure::stopped)??;
-    Ok(())
+    work.blocking(move || Ok(unpack(&archive, &program)?)).await
 }
 
 /// Writes the file of `archive` that has the name of `program`. Two builds can do it at the same time: each

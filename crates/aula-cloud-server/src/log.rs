@@ -55,9 +55,17 @@ fn key(id: &BuildId) -> String {
 }
 
 impl Log {
-    /// The log of the build `id`, to add lines to it. After a stop of the server, it has lines already.
-    pub fn open(files: &Files, id: &BuildId) -> io::Result<Self> {
+    /// The log of the build `id`, to add lines to it. After its queue, it has lines already. A file that does not open
+    /// gives a log that keeps no line.
+    pub fn open(files: &Files, id: &BuildId) -> Self {
         let key = key(id);
+        Self::read(files, key.clone()).unwrap_or_else(|error| {
+            eprintln!("aula-cloud error: {key}: {error}");
+            Self { key, file: None, size: 0, step: QUEUE.to_owned(), full: false }
+        })
+    }
+
+    fn read(files: &Files, key: String) -> io::Result<Self> {
         let mut file = files.append(&key)?;
         let mut text = Vec::new();
         file.read_to_end(&mut text)?;
@@ -68,13 +76,6 @@ impl Log {
         }
         let step = records(&text).last().map_or_else(|| QUEUE.to_owned(), |record| record.step);
         Ok(Self { key, file: Some(file), size: text.len() as u64, step, full: false })
-    }
-
-    /// The log of a build whose file does not open: it keeps no line.
-    pub fn lost(id: &BuildId, error: &io::Error) -> Self {
-        let key = key(id);
-        eprintln!("aula-cloud error: {key}: {error}");
-        Self { key, file: None, size: 0, step: QUEUE.to_owned(), full: false }
     }
 
     /// The step `step` starts.

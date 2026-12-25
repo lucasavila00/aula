@@ -37,7 +37,7 @@ fn a_line_is_only_text() {
     // A line cannot end its record and start another one.
     let folder = tempfile::tempdir().unwrap();
     let (files, id) = (Files::open(folder.path()).unwrap(), build());
-    let mut log = Log::open(&files, &id).unwrap();
+    let mut log = Log::open(&files, &id);
     log.line("a\n{\"at\":\"2026-01-01T00:00:00Z\",\"step\":\"wait\",\"text\":\"b\"}");
     assert_eq!(files.log(&id, 0).unwrap().0.len(), 1);
 }
@@ -61,7 +61,7 @@ fn a_log_continues_after_a_stop_and_gives_only_the_next_lines() {
     let folder = tempfile::tempdir().unwrap();
     let (files, id) = (Files::open(folder.path()).unwrap(), build());
     assert!(texts(&files, &id).is_empty());
-    let mut log = Log::open(&files, &id).unwrap();
+    let mut log = Log::open(&files, &id);
     log.step("npm ci");
     log.line("one");
     let (_, next) = files.log(&id, 0).unwrap();
@@ -76,7 +76,7 @@ fn a_log_continues_after_a_stop_and_gives_only_the_next_lines() {
     let text = fs::read(&path).unwrap();
     fs::write(&path, [&*text, b"{\"at\":\"2026"].concat()).unwrap();
     assert_eq!(files.log(&id, end).unwrap().1, end);
-    let mut log = Log::open(&files, &id).unwrap();
+    let mut log = Log::open(&files, &id);
     log.errors("the server stopped\nretry");
     assert_eq!(texts(&files, &id), ["-- npm ci", "one", "two", "! the server stopped", "! retry"]);
     assert_eq!(files.log(&id, end).unwrap().0[0].step, "npm ci");
@@ -86,7 +86,7 @@ fn a_log_continues_after_a_stop_and_gives_only_the_next_lines() {
 fn a_log_does_not_grow_over_its_limit() {
     let folder = tempfile::tempdir().unwrap();
     let (files, id) = (Files::open(folder.path()).unwrap(), build());
-    let mut log = Log::open(&files, &id).unwrap();
+    let mut log = Log::open(&files, &id);
     log.step("aula build");
     for _ in 0..20_000 {
         log.line(&"\"".repeat(100));

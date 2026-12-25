@@ -7,20 +7,20 @@ use std::fs::{self, File};
 use std::io;
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
-use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
 use aula_contract::{MIX_FILE, MissingSpeech, SiteMix};
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use tokio::io::AsyncReadExt as _;
-use tokio::process::{Child, Command};
+use tokio::process::{ChildStderr, ChildStdout, Command};
 use tokio::time::sleep;
 use url::Url;
 
+use crate::group::Group;
 use crate::metadata::Read;
 use crate::source::text;
-use crate::{Failure, Install, Mixed, Say, Site, Step};
+use crate::{Failure, Install, Mixed, Say, Site, Step, Work};
 
 /// The folder of the repository in the work folder.
 pub const REPOSITORY: &str = "repository";
@@ -39,66 +39,82 @@ const LINE: usize = 4000;
 pub async fn build(
     install: &Install,
     program: &Path,
-    work: &Path,
+    work: &Work,
     repository: &Path,
     say: Say<'_>,
 ) -> Result<Read, Failure> {
-    // The commit can have the files that the build makes, or links in their places.
-    for made in [SITE, METADATA] {
-        let made = repository.join(made);
-        if made.symlink_metadata().is_ok() {
-            remove(&made)?;
+    let (temp, cache) = (work.path().join("temp"), cache(work));
+    let new = [temp.clone(), cache.clone()];
+    let from = repository.to_owned();
+    let ready = work.blocking(move || {
+        // The commit can have the files that the build makes, or links in their places.
+        for made in [SITE, METADATA] {
+            let made = from.join(made);
+            if made.symlink_metadata().is_ok() {
+                remove(&made)?;
+            }
         }
-    }
-    let temp = work.join("temp");
-    let cache = cache(work);
-    fs::create_dir(&temp)?;
-    fs::create_dir(&cache)?;
+        Ok(new.iter().try_for_each(fs::create_dir)?)
+    });
+    ready.await?;
     let thumbnails = temp.join("thumbnails");
     let args = ["build", SITE, "--json-metadata", METADATA, "--thumbnails"].map(OsStr::new);
     let args = args.into_iter().chain([thumbnails.as_os_str()]);
     let name = Step::AulaBuild.name();
     let origin = &install.app;
     let run = Run { name, program, folder: repository, temp: &temp, cache: &cache, origin };
-    run.aula(install, args, say).await?;
-    let text = text(repository, METADATA).map_err(Read::none)?;
-    let metadata = Read::parse(&text.ok_or_else(|| Read::none("it is not there"))?)?;
-    metadata.check_thumbnails(&thumbnails)?;
-    Ok(metadata)
+    run.aula(install, &[work], args, say).await?;
+    let from = repository.to_owned();
+    let metadata = work.blocking(move || {
+        let text = text(&from, METADATA).map_err(Read::none)?;
+        let metadata = Read::parse(&text.ok_or_else(|| Read::none("it is not there"))?)?;
+        metadata.check_thumbnails(&thumbnails)?;
+        Ok(metadata)
+    });
+    metadata.await
 }
 
 /// Runs `aula narrate` for `missing`: it writes the audio in `folder`.
 pub async fn narrate(
     install: &Install,
     program: &Path,
-    work: &Path,
+    work: &Work,
     missing: &[MissingSpeech],
     speech: &Url,
-    folder: &Path,
+    folder: &Work,
     say: Say<'_>,
 ) -> Result<(), Failure> {
     let cache = cache(work);
-    check_cache(&cache)?;
     // The program names its files by paths with no link.
-    let folder = &folder.canonicalize()?;
-    let list = folder.join("missing.json");
-    fs::write(&list, serde_json::to_vec(missing).map_err(io::Error::from)?)?;
+    let out = folder.path().to_owned();
+    let list = out.join("missing.json");
+    let (kept, to) = (cache.clone(), list.clone());
+    let text = serde_json::to_vec(missing).map_err(io::Error::from)?;
+    let ready = folder.blocking(move || {
+        check_cache(&kept)?;
+        Ok(fs::write(to, text)?)
+    });
+    ready.await?;
     let args = [
         "narrate".as_ref(),
         list.as_os_str(),
-        folder.as_os_str(),
+        out.as_os_str(),
         "--narrator-url".as_ref(),
         speech.as_str().as_ref(),
     ];
     let name = "aula narrate";
-    let run = Run { name, program, folder, temp: folder, cache: &cache, origin: speech };
-    run.aula(install, args, say).await?;
-    for MissingSpeech { hash, .. } in missing {
-        if !fs::metadata(folder.join(hash)).is_ok_and(|file| file.len() > 0) {
-            return Err(Failure::failed(format!("missing speech {hash}")));
+    let run = Run { name, program, folder: &out, temp: &out, cache: &cache, origin: speech };
+    run.aula(install, &[work, folder], args, say).await?;
+    let names: Vec<_> = missing.iter().map(|one| one.hash.clone()).collect();
+    let made = folder.blocking(move || {
+        for hash in names {
+            if !fs::metadata(out.join(&hash)).is_ok_and(|file| file.len() > 0) {
+                return Err(Failure::failed(format!("missing speech {hash}")));
+            }
         }
-    }
-    Ok(())
+        Ok(())
+    });
+    made.await
 }
 
 /// Runs `aula mix` for `site`, with the speech that `speech` gives by its name. The code of the videos runs, so nothing of
@@ -113,10 +129,10 @@ pub async fn mix(
     let cache = cache(work);
     let names = site.speech()?;
     // A new folder: the code of the videos wrote no file in it.
-    let temp = work.join("mix");
+    let temp = work.path().join("mix");
     let (from, out) = (temp.join("speech"), temp.join("out"));
     let (kept, copies) = (cache.clone(), from.clone());
-    blocking(move || {
+    let ready = work.blocking(move || {
         check_cache(&kept)?;
         fs::create_dir_all(&copies)?;
         for MissingSpeech { hash, .. } in names {
@@ -124,27 +140,20 @@ pub async fn mix(
             io::copy(&mut speech(&hash)?, &mut File::create(copies.join(hash))?)?;
         }
         Ok(())
-    })
-    .await?;
+    });
+    ready.await?;
     let args = ["mix".as_ref(), from.as_os_str(), out.as_os_str()];
-    let folder = &work.join(REPOSITORY);
+    let folder = &work.path().join(REPOSITORY);
     let name = Step::AulaMix.name();
     let run = Run { name, program, folder, temp: &temp, cache: &cache, origin: &install.app };
-    run.aula(install, args, say).await?;
+    run.aula(install, &[work], args, say).await?;
     let voices = site.metadata.videos.iter();
     let voices = voices.map(|video| (video.id.clone(), video.prebuilt_voices.clone())).collect();
-    blocking(move || {
+    let mixed = work.blocking(move || {
         only_files(&temp)?;
         mixed(out, voices).map_err(Failure::failed)
-    })
-    .await
-}
-
-/// Runs `work`, which blocks its thread.
-async fn blocking<T: Send + 'static>(
-    work: impl FnOnce() -> Result<T, Failure> + Send + 'static,
-) -> Result<T, Failure> {
-    tokio::task::spawn_blocking(work).await.map_err(Failure::stopped)?
+    });
+    mixed.await
 }
 
 /// What `aula mix` wrote in `folder` for the videos `voices`, each with the ids of its prebuilt voices.
@@ -183,8 +192,8 @@ fn hashed(folder: &Path, name: &str) -> Result<(), String> {
 }
 
 /// The asset cache of a build.
-fn cache(work: &Path) -> PathBuf {
-    work.join("cache")
+fn cache(work: &Work) -> PathBuf {
+    work.path().join("cache")
 }
 
 /// Keeps only the files of the asset cache whose folder has the SHA-256 of their bytes as its name. The code of a video
@@ -254,11 +263,12 @@ struct Run<'a> {
 }
 
 impl Run<'_> {
-    /// Runs `aula <args>` in the limits of `install`. `say` gets each line that it prints. The failure has the end of
+    /// Runs `aula <args>`, which works in `works`, in the limits of `install`. `say` gets each line that it prints. The failure has the end of
     /// its stderr, or the limit.
     async fn aula<'b>(
         &self,
         install: &Install,
+        works: &[&Work],
         args: impl IntoIterator<Item = &'b OsStr>,
         say: Say<'_>,
     ) -> Result<(), Failure> {
@@ -271,35 +281,25 @@ impl Run<'_> {
         });
         // Its arguments have the folders and the addresses of the server.
         say(&format!("$ {}", self.name));
-        let mut child = Command::new(self.program)
+        let mut command = Command::new(self.program);
+        command
             .args(args)
             .current_dir(self.folder)
             .env_clear()
             .env("HOME", self.temp)
             .env("TMPDIR", self.temp)
             .env("AULA_CACHE", self.cache)
-            .env("AULA_SERVER", server.to_string())
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true)
-            .spawn()
-            .map_err(|error| failed(&error))?;
-        let id = child.id().unwrap_or_default();
+            .env("AULA_SERVER", server.to_string());
+        let group = Group::start(&mut command, works).await.map_err(|error| failed(&error))?;
+        let id = group.id();
         let ended = tokio::select! {
-            ended = read(&mut child, say) => Ok(ended.map_err(|error| failed(&error))?),
+            ended = group.end(say) => Ok(ended.map_err(|error| failed(&error))?),
             () = over(id, limits.memory) => {
                 Err(format!("the run used more than its {} MB of memory", limits.memory >> 20))
             }
             () = sleep(limits.time) => Err(format!("the run took more than its {:?}", limits.time)),
         };
-        let (status, errors) = match ended {
-            Ok(ended) => ended,
-            Err(limit) => {
-                child.kill().await.map_err(|error| failed(&error))?;
-                return Err(failed(&limit));
-            }
-        };
+        let (status, errors) = ended.map_err(|limit| failed(&limit))?;
         if status.success() {
             return Ok(());
         }
@@ -310,12 +310,12 @@ impl Run<'_> {
     }
 }
 
-/// Reads the output of `child` to its end, and gives each line to `say` when it comes: how the program ended, and the
-/// end of its stderr.
-async fn read(child: &mut Child, say: Say<'_>) -> io::Result<(ExitStatus, String)> {
-    let none = || io::Error::other("the program has no output");
-    let mut stdout = child.stdout.take().ok_or_else(none)?;
-    let mut stderr = child.stderr.take().ok_or_else(none)?;
+/// Reads the output of a program to its end, and gives each line to `say` when it comes: the end of its stderr.
+pub async fn read(
+    mut stdout: ChildStdout,
+    mut stderr: ChildStderr,
+    say: Say<'_>,
+) -> io::Result<String> {
     let (mut out, mut err) = (Vec::with_capacity(8192), Vec::with_capacity(8192));
     let (mut out_line, mut err_line) = (Line::default(), Line::default());
     let (mut out_open, mut err_open) = (true, true);
@@ -339,7 +339,7 @@ async fn read(child: &mut Child, say: Say<'_>) -> io::Result<(ExitStatus, String
     }
     out_line.end(say);
     err_line.end(say);
-    Ok((child.wait().await?, end.text()))
+    Ok(end.text())
 }
 
 /// A line of the program that is not complete: its first `LINE` bytes.

@@ -15,6 +15,7 @@ test-support = []
 aula-kernels.workspace = true
 aula-mobject.workspace = true
 aula-diagnostic.workspace = true
+opus-pure.workspace = true
 
 [lints]
 workspace = true

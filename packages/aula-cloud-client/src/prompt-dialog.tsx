@@ -52,31 +52,34 @@ export function PromptDialog({
   );
 }
 
+/** The look of **Ask agent** at each place with text. */
+const PLACES = { page: "primary", card: "ghost" } as const;
+
 /** The action **Ask agent** of a comment, of a thread or of a build, with the dialog of its prompt. */
 export function AskAgent({
   capabilities,
   prompt,
-  named,
+  place,
 }: {
   readonly capabilities: Capabilities<ClipboardCapability>;
   readonly prompt: PromptText;
-  /** In the head of a card: the name is beside the icon. */
-  readonly named?: boolean | null | undefined;
+  /** The main action of a page, or an action in the head of a card. Null: an icon, on a message. */
+  readonly place?: keyof typeof PLACES | null | undefined;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      {named === true ? (
+      {place == null ? (
+        <MessageAction icon={RobotIcon} name="Ask agent" onClick={() => setOpen(true)} />
+      ) : (
         <Button
-          variant="ghost"
+          variant={PLACES[place]}
           size="sm"
           icon={<RobotIcon size={14} aria-hidden="true" />}
           onClick={() => setOpen(true)}
         >
           Ask agent
         </Button>
-      ) : (
-        <MessageAction icon={RobotIcon} name="Ask agent" onClick={() => setOpen(true)} />
       )}
       <PromptDialog capabilities={capabilities} prompt={prompt} open={open} onOpenChange={setOpen} />
     </>

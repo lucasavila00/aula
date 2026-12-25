@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT n FROM builds WHERE id = ? AND lock_token = ? AND state = 'running'",
+  "describe": {
+    "columns": [
+      {
+        "name": "n",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "n"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3e85e3ff40f1b8c0f478ca5732b55a49bbd229920ef78c8e73666794c8691e1c"
+}

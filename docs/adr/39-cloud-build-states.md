@@ -1,6 +1,6 @@
 # ADR 39. One function makes a build, and one queue owns its row
 
-A push and Retry make a build, and Publish copies one. An error, a crash or a stop of the server must leave a commit that a person can retry.
+A push and Retry make a build, and Publish copies one. An error must leave a commit that a person can retry. A crash or a stop of the server must lose no build.
 
 ## One function
 
@@ -28,16 +28,54 @@ An older commit that has no build gets none.
 
 ## The states
 
-Only [the queue](../../crates/aula-cloud-server/src/builds.rs) writes the rows. Each change of a state says from which state it goes, so a late change does nothing.
+Each change of a state says from which state it goes, so a late change does nothing.
 
 | State | What happens next | Deadline |
 | --- | --- | --- |
-| accepted | The build goes in the queue, or it is refused at the hourly limit. | None |
-| queued | It takes one slot of `buildsAtOnce`. | 60 minutes |
+| queued | [The queue](#the-queue) starts it. | None |
 | running | It runs the function. | 60 minutes |
+
+A new row is `queued`, or `refused` when the person is over [the hourly limit](34-cloud-rate-limits.md#enforcement).
+
+## The queue
+
+The rows are the queue, and one task of the server, [the queue task](../../crates/aula-cloud-server/src/queue.rs), starts the builds. Its memory has only the tasks of the builds that run. So a stop of the server changes no row, and a build that waits keeps its place.
+
+A build with `moved_at` is before the others, the newest one first. The others go by `queued_at`: first in, first out.
+
+The queue task looks at the rows at the start of the server, at each new row, at each end of a build, and each 30 seconds. Each look does this:
+
+1. It ends each build whose lock expired.
+2. It stops each of its tasks that does not have the lock of its row, and waits for the end of the task.
+3. While fewer than `buildsAtOnce` rows are `running`, it starts the first build of the queue.
+
+### The lock
+
+A build that runs holds a lock in its row: a random token and a time. The rules and the numbers are those of [BullMQ](https://github.com/taskforcesh/bullmq).
+
+| Moment | Rule |
+| --- | --- |
+| Take | One statement changes the row from `queued` to `running`, with a new token and a lock of 30 seconds. |
+| Renew | Each 15 seconds, the task sets the lock to 30 seconds from now. |
+| Each write of the task | It changes the row only if the row has the token. A task that lost its lock stops, and writes nothing more. |
+| The lock expired | The build ends as `stopped`, and the same transaction puts one new build of the commit at the top of the queue. |
+
+One rule thus covers a crash, a `SIGKILL` and a task that ended in an unexpected way. A lock that is still valid is not taken: a new server waits 30 seconds at most for the builds of the old one.
+
+The new build is for the same person. It does not count for their hourly limit, and has no row in the activity. There is no new build in these cases:
+
+- The lost build is already the new one of a lost build. A build that makes the server crash runs two times at most, and then a person retries.
+- The lost build has a result file. It gets the state of that result.
+- The project is archived.
+
+BullMQ puts the same job back in the queue. aula makes a new build, because a build runs one time: the file of its result and the id of its site never change.
+
+### The processes
+
+`git` and the aula program each lead a process group. At each end of a run (its end, a limit, a lost lock), [the build runner](../../crates/aula-cloud-build/README.md) sends `SIGKILL` to the group, so no process of a build stays. A file step runs in its own thread and ends by itself. The last one that uses the work folder removes it.
 
 ## The end
 
 An ended build is passed, failed, refused or stopped. The result file is written one time, before the row ends. An ended row changes in one case only: its files are gone.
 
-A server that stops leaves rows that are not ended. The next start ends them: a build with a result file gets the state of that result, and each other build is stopped. It also stops each build that passed and whose files are not in the volume `builds`. The server builds no commit again by itself: a person retries. It makes only [the first build](#the-first-build-of-a-commit) of a head that has none.
+At its start, the server stops each build that passed and whose files are not in the volume `builds`. It does not build these commits again by itself: a person retries.

@@ -17,15 +17,6 @@ const videoOf = ({ video, chapterNumber }: Finding): string | null | undefined =
 const fileOf = ({ file, line }: Finding): string | null | undefined =>
   file == null ? null : `${file}${line == null ? "" : `:${String(line)}`}`;
 
-/** The errors of a build as one text, for a person who does not see the code. */
-export const errorsText = (errors: readonly Finding[]): string =>
-  errors
-    .map((error) => {
-      const place = videoOf(error) ?? fileOf(error);
-      return `${place == null ? "" : `${place}: `}${error.message}${error.fix == null ? "" : `\n  fix: ${error.fix}`}`;
-    })
-    .join("\n");
-
 /** The errors of the build of `commit`. An error with no place is the end of the output of `step`. */
 export function Errors({
   capabilities,

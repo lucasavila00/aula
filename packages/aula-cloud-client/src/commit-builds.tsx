@@ -1,6 +1,6 @@
 // The card Builds of the page of a commit: one row for each attempt, the newest first.
 import type { Capabilities } from "@beff/diy";
-import { LayerCard, Table } from "@cloudflare/kumo";
+import { Table } from "@cloudflare/kumo";
 import { Link as InertiaLink, navigate } from "aula-inertia/react";
 import { usePage } from "@inertiajs/react";
 
@@ -9,6 +9,7 @@ import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } 
 import type { CommitBuild } from "./generated/contract.ts";
 import { BuildState, WarningCount } from "./git-parts.tsx";
 import { plural } from "./page-texts.ts";
+import { RowsPart } from "./part.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { buildPrompt } from "./prompts.ts";
 import { RetryButton } from "./retry-button.tsx";
@@ -60,7 +61,7 @@ function Attempt({
             {warningCount > 0 && <WarningCount count={warningCount} />}
           </span>
           {note != null && note !== "" && <span>{note}</span>}
-          {errors > 1 && <span>And {plural(errors - 1, "more error", "more errors")}</span>}
+          {errors.length > 1 && <span>And {plural(errors.length - 1, "more error", "more errors")}</span>}
           <PlaceOnPhone build={build} />
           <div className="hidden flex-wrap items-center gap-x-2 gap-y-1 upto640:flex">{start}</div>
         </div>
@@ -77,7 +78,6 @@ function Attempt({
 export function CommitBuilds({
   capabilities,
   address,
-  branch,
   commit,
   builds,
   retryable,
@@ -85,7 +85,6 @@ export function CommitBuilds({
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability | ClipboardCapability>;
   readonly address: string;
-  readonly branch: string;
   readonly commit: string;
   /** The newest first. */
   readonly builds: readonly CommitBuild[];
@@ -97,49 +96,42 @@ export function CommitBuilds({
   // An old commit with no build cannot get one.
   if (newest == null && (archived || !retryable)) return null;
   return (
-    <section aria-label="Builds">
-      <LayerCard>
-        <LayerCard.Secondary className="flex items-center gap-2">
-          <h2 className="m-0 flex-1 text-[14px] leading-5 font-medium text-kumo-strong">
-            Builds
-            {builds.length > 1 && (
-              <span className="ml-2 font-normal text-kumo-subtle">{plural(builds.length, "attempt", "attempts")}</span>
+    <RowsPart
+      title="Builds"
+      count={builds.length > 1 ? plural(builds.length, "attempt", "attempts") : null}
+      action={
+        archived ? null : (
+          <span className="flex items-center gap-1">
+            {newest?.state === "failed" && (
+              <AskAgent capabilities={capabilities} prompt={buildPrompt(newest, newest.errors)} place="card" />
             )}
-          </h2>
-          {!archived && (
-            <span className="-my-1.5 -mr-2 flex items-center gap-1">
-              {newest?.state === "failed" && (
-                <AskAgent capabilities={capabilities} prompt={buildPrompt({ address, branch }, newest)} named />
-              )}
-              <RetryButton
-                capabilities={capabilities}
-                address={address}
-                commit={commit}
-                back={url}
-                retryable={retryable}
-                size="sm"
-                quiet
-              />
-            </span>
-          )}
-        </LayerCard.Secondary>
-        {newest != null && (
-          <LayerCard.Primary className="p-0">
-            <Table layout="fixed" aria-label="Builds">
-              <colgroup>
-                <col className="w-[136px] upto640:w-[44px]" />
-                <col />
-                <col className="w-[32%] upto640:hidden" />
-              </colgroup>
-              <Table.Body>
-                {builds.map((build) => (
-                  <Attempt key={build.id} capabilities={capabilities} build={build} />
-                ))}
-              </Table.Body>
-            </Table>
-          </LayerCard.Primary>
-        )}
-      </LayerCard>
-    </section>
+            <RetryButton
+              capabilities={capabilities}
+              address={address}
+              commit={commit}
+              back={url}
+              retryable={retryable}
+              size="sm"
+              quiet
+            />
+          </span>
+        )
+      }
+    >
+      {newest != null && (
+        <Table layout="fixed" aria-label="Builds">
+          <colgroup>
+            <col className="w-[136px] upto640:w-[44px]" />
+            <col />
+            <col className="w-[32%] upto640:hidden" />
+          </colgroup>
+          <Table.Body>
+            {builds.map((build) => (
+              <Attempt key={build.id} capabilities={capabilities} build={build} />
+            ))}
+          </Table.Body>
+        </Table>
+      )}
+    </RowsPart>
   );
 }

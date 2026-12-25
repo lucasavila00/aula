@@ -3,7 +3,7 @@
 import { cloudApp } from "./app.ts";
 import { clockOf } from "./clock.ts";
 import type { Calendar } from "./calendar.ts";
-import type { BuildRow, ChapterChange, Comment, Platform, VideoChange } from "./generated/contract.ts";
+import type { BuildRow, ChapterChange, Comment, Finding, Platform, VideoChange } from "./generated/contract.ts";
 
 /** What the code URL reads of a place in the code browser. */
 type LinkLocation = {
@@ -43,12 +43,21 @@ export const duration = (ms: number): string => {
 };
 
 /** Whether a build is not ended. */
-export const isActive = ({ state }: Pick<BuildRow, "state">): boolean =>
-  state === "accepted" || state === "queued" || state === "running";
+export const isActive = ({ state }: Pick<BuildRow, "state">): boolean => state === "queued" || state === "running";
 
 /** A count with its singular or plural noun. */
 export const plural = (count: number, one: string, many: string): string =>
   `${String(count)} ${count === 1 ? one : many}`;
+
+/** The video and the chapter of a finding: `card-payment › chapter 2`. Null: it is of the repository. */
+export const findingPlace = ({ video, chapterNumber }: Finding): string | null | undefined => {
+  if (video == null || chapterNumber == null) return video;
+  return `${video} › ${chapterNumber === 0 ? "title card" : `chapter ${String(chapterNumber)}`}`;
+};
+
+/** The file of a finding and its line: `card-payment/two-banks-talk.ts:15`. */
+export const findingFile = ({ file, line }: Finding): string | null | undefined =>
+  file == null || line == null ? file : `${file}:${String(line)}`;
 
 const ORDINALS = new Intl.PluralRules("en", { type: "ordinal" });
 const ENDINGS: Readonly<Partial<Record<Intl.LDMLPluralRule, string>>> = { one: "st", two: "nd", few: "rd" };

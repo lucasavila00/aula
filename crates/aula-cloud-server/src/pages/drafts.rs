@@ -362,7 +362,7 @@ pub async fn commit(
     let mut attempts = Vec::new();
     for (row, build) in View::rows_of(&project, &builds, &versions).into_iter().zip(&builds) {
         let ended = build.state != BuildState::Passed && !build.is_active();
-        let errors = if ended { errors(build, server.result(build)?.as_ref()).len() } else { 0 };
+        let errors = if ended { errors(build, server.result(build)?.as_ref()) } else { Vec::new() };
         attempts.push(CommitBuild { build: row, errors });
     }
     Ok(CommitProps {

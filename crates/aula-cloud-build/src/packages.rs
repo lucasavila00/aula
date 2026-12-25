@@ -12,13 +12,12 @@ use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use serde::Deserialize;
 use ssri::{Integrity, IntegrityChecker};
 use tar::{Archive, EntryType};
-use tokio::task::spawn_blocking;
 use url::Url;
 
 use crate::program::download;
 use crate::source::json;
 use crate::steps::within;
-use crate::{Failure, Install, REGISTRY, Say, Step};
+use crate::{Failure, Install, REGISTRY, Say, Step, Work};
 
 /// The most time of the install.
 const TIME: Duration = Duration::from_secs(90);
@@ -80,23 +79,29 @@ struct Tarball {
 /// Installs the packages of the lock file in `node_modules` of `repository`.
 pub async fn install(
     install: &Install,
-    work: &Path,
+    work: &Work,
     repository: &Path,
     say: Say<'_>,
 ) -> Result<(), Failure> {
-    let tarballs = tarballs(install, repository).map_err(Failure::failed)?;
-    // The commit can have the folder, or a link in its place.
-    let modules = repository.join("node_modules");
-    if modules.symlink_metadata().is_ok() {
-        fs::remove_dir_all(&modules)?;
-    }
-    let archives = work.join("packages");
-    fs::create_dir(&archives)?;
+    let archives = work.path().join("packages");
+    let (registry, from, folder) =
+        (install.registry.clone(), repository.to_owned(), archives.clone());
+    let tarballs = work.blocking(move || {
+        let tarballs = tarballs(&registry, &from).map_err(Failure::failed)?;
+        // The commit can have the folder, or a link in its place.
+        let modules = from.join("node_modules");
+        if modules.symlink_metadata().is_ok() {
+            fs::remove_dir_all(&modules)?;
+        }
+        fs::create_dir(folder)?;
+        Ok(tarballs)
+    });
+    let tarballs = tarballs.await?;
     let count = tarballs.len();
     say(&format!("package-lock.json has {} to install", plural(count, "package", "packages")));
     let all = stream::iter(tarballs.into_iter().enumerate()).map(|(number, tarball)| {
         let archive = archives.join(number.to_string());
-        one(install, tarball, archive, repository)
+        one(install, work, tarball, archive, repository)
     });
     let mut all = all.buffer_unordered(AT_ONCE);
     let all = async {
@@ -111,7 +116,7 @@ pub async fn install(
 }
 
 /// The packages of the lock file, or the line that says why this server does not install them.
-fn tarballs(install: &Install, repository: &Path) -> Result<Vec<Tarball>, String> {
+fn tarballs(registry: &Url, repository: &Path) -> Result<Vec<Tarball>, String> {
     let wanted: Dependencies = json(repository, "package.json")?;
     let mut lock: Lock = json(repository, "package-lock.json")?;
     let Some(root) = lock.packages.remove("") else {
@@ -127,11 +132,13 @@ fn tarballs(install: &Install, repository: &Path) -> Result<Vec<Tarball>, String
         }
     }
     let packages = lock.packages.into_iter();
-    packages.filter_map(|(folder, package)| tarball(install, folder, package).transpose()).collect()
+    packages
+        .filter_map(|(folder, package)| tarball(registry, folder, package).transpose())
+        .collect()
 }
 
 /// The tarball of the package `folder`: `None` when there is nothing to install.
-fn tarball(install: &Install, folder: String, package: Package) -> Result<Option<Tarball>, String> {
+fn tarball(registry: &Url, folder: String, package: Package) -> Result<Option<Tarball>, String> {
     if package.link || !in_node_modules(&folder) {
         return Err(format!(
             "{folder} is a folder of the repository: aula-cloud installs only packages of {REGISTRY}"
@@ -152,7 +159,7 @@ fn tarball(install: &Install, folder: String, package: Package) -> Result<Option
     let integrity =
         integrity.ok_or_else(|| format!("{folder} has no integrity in package-lock.json"))?;
     // Not `Url::join`: the path can be a whole URL.
-    let url = Url::parse(&format!("{}{path}", install.registry))
+    let url = Url::parse(&format!("{registry}{path}"))
         .map_err(|error| format!("{folder} is from {resolved:?}: {error}"))?;
     Ok(Some(Tarball { folder, url, integrity }))
 }
@@ -166,6 +173,7 @@ fn in_node_modules(folder: &str) -> bool {
 /// Downloads `tarball` to `archive`, checks it and unpacks it: its folder.
 async fn one(
     install: &Install,
+    work: &Work,
     tarball: Tarball,
     archive: PathBuf,
     repository: &Path,
@@ -177,13 +185,12 @@ async fn one(
         return Err(Failure::failed(format!("{url} does not have the integrity of {folder}")));
     }
     let to = repository.join(&folder);
-    let unpacked = spawn_blocking(move || {
-        unpack(&archive, &to)?;
-        fs::remove_file(&archive)
+    let unpacked = work.blocking(move || {
+        let unpacked = unpack(&archive, &to).and_then(|()| fs::remove_file(&archive));
+        unpacked.map_err(|error| Failure::failed(format!("{folder}: {error}")))?;
+        Ok(folder)
     });
-    let unpacked = unpacked.await.map_err(Failure::stopped)?;
-    unpacked.map_err(|error| Failure::failed(format!("{folder}: {error}")))?;
-    Ok(folder)
+    unpacked.await
 }
 
 /// Unpacks a tarball of npm: the files below its one top folder, whose name can be any.

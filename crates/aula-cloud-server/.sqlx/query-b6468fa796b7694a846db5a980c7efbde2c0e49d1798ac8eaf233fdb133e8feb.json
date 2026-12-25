@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\",\n                 CASE WHEN state IN ('accepted', 'queued') THEN (\n                   SELECT COUNT(*) FROM builds AS other WHERE other.state IN ('accepted', 'queued')\n                     AND (other.queued_at IS NULL, COALESCE(other.queued_at, other.created_at), other.id)\n                       <= (builds.queued_at IS NULL, COALESCE(builds.queued_at, builds.created_at), builds.id)\n                 ) END AS \"place: i64\", step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!: String\",\n                 platform, created_at, queued_at, started_at, ended_at FROM builds WHERE (project = ?1\n                 OR (?1 IS NULL AND state NOT IN ('accepted', 'queued', 'running')\n                   AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))\n                 AND n = (SELECT MAX(n) FROM builds AS other\n                   WHERE other.project = builds.project AND other.\"commit\" = builds.\"commit\")\n               ORDER BY created_at DESC, id DESC LIMIT ?2 OFFSET ?3",
+  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\",\n                 (SELECT place FROM (\n                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, rowid) AS place\n                   FROM builds WHERE state = 'queued'\n                 ) AS waiting WHERE waiting.id = builds.id) AS \"place: i64\", step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!: String\",\n                 platform, created_at, queued_at, started_at, ended_at FROM builds WHERE project = ? AND \"commit\" = ? ORDER BY created_at DESC, id DESC",
   "describe": {
     "columns": [
       {
@@ -187,7 +187,7 @@
       }
     ],
     "parameters": {
-      "Right": 3
+      "Right": 2
     },
     "nullable": [
       false,
@@ -209,5 +209,5 @@
       true
     ]
   },
-  "hash": "bb2cbcedf9704ef45abea88ed4a68c7306548b7d136658cd06687d47bb97406e"
+  "hash": "b6468fa796b7694a846db5a980c7efbde2c0e49d1798ac8eaf233fdb133e8feb"
 }

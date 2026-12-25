@@ -89,9 +89,10 @@ import {
   shortTime,
   videoChangesLine,
 } from "./page-texts.ts";
-import { BuildSteps } from "./build-steps.tsx";
+import { Annotations } from "./annotations.tsx";
+import { BuildReport } from "./build-report.tsx";
 import { DoneBy, Person } from "./done-by.tsx";
-import { BuildsList, QueueAndBuilds } from "./builds-table.tsx";
+import { BuildsList, BuildTime, QueueAndBuilds } from "./builds-table.tsx";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar } from "./top-bar.tsx";
 import {
@@ -123,12 +124,17 @@ import { PageHeader } from "aula-ui/page-header";
 import { PageControls } from "./page-controls.tsx";
 import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
-import { Errors, errorsText } from "./errors.tsx";
-import { BranchRef, BuildState, CommitRef } from "./git-parts.tsx";
+import { Errors } from "./errors.tsx";
+import { BranchRef, BuildState, CommitRef, stateText, WarningCount } from "./git-parts.tsx";
 import { CommitBuilds } from "./commit-builds.tsx";
 import { CommitsTable } from "./commits-table.tsx";
+import { ItemHead } from "./item-head.tsx";
 import { LocalTime } from "./local-time.tsx";
 import { RetryButton } from "./retry-button.tsx";
+import { RowsPart } from "./part.tsx";
+import { AskAgent } from "./prompt-dialog.tsx";
+import { buildPrompt } from "./prompts.ts";
+import { clockOf } from "./clock.ts";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
@@ -141,8 +147,7 @@ import { ListedRows, listedVideo } from "./listed.tsx";
 import { PageHead } from "./page-head.tsx";
 import { Share } from "./share.tsx";
 import { VISIBILITY } from "./visibility.ts";
-import { SURFACE } from "aula-ui/surface";
-import { VideoList } from "./videos.tsx";
+import { CodeId, VideoList } from "./videos.tsx";
 
 /** The namespace of the git views, as the server names it. */
 const NAMESPACE = "default";
@@ -396,53 +401,6 @@ function ProjectShell({
       <PageTabs capabilities={capabilities} label="Project tabs" current={tab} tabs={tabs} />
       {children}
     </Shell>
-  );
-}
-
-/** The warnings of a build: the page of the list that the server gives. */
-function Warnings({
-  capabilities,
-  build,
-  warnings,
-}: {
-  capabilities: Capabilities<CloudInertiaCapability>;
-  build: BuildRow;
-  warnings: BuildProps["warnings"];
-}) {
-  const { items, total, start } = warnings;
-  return (
-    <section aria-label="Warnings" className="flex flex-col gap-2">
-      <Text variant="heading" as="h2">
-        Warnings ({String(total)})
-      </Text>
-      {items.length === 0 ? (
-        <p className="text-kumo-subtle">No warnings to show.</p>
-      ) : (
-        <ul className={`flex flex-col rounded-lg ${SURFACE}`}>
-          {items.map(({ video, chapterNumber, message, fix, rule }, at) => (
-            <li
-              key={start + at}
-              className="border-b border-kumo-hairline px-4 py-2 font-mono text-xs wrap-anywhere whitespace-pre-wrap last:border-b-0"
-            >
-              {video ?? "the address"}
-              {chapterNumber != null && `, chapter ${String(chapterNumber)}`}: {message}
-              {rule != null && ` (${rule})`}
-              {fix != null && `\n  fix: ${fix}`}
-            </li>
-          ))}
-        </ul>
-      )}
-      <PageControls
-        page={warnings}
-        onCursor={(cursor) =>
-          void capabilities.inertia.post(
-            "/actions/build/warnings",
-            { address: build.address, commit: build.commit, n: build.n, cursor },
-            { only: ["warnings"], preserveScroll: true, preserveState: true },
-          )
-        }
-      />
-    </section>
   );
 }
 
@@ -766,8 +724,8 @@ function BranchDiff({ address, base, head }: { address: string; base: string; he
 /** The color of the title and of the icon of a `StateBanner`. */
 const TONE_COLOR = { error: "text-kumo-danger", alert: "text-kumo-warning", default: "text-kumo-info" } as const;
 
-/** The banner of the state of a build, on the page of a draft, of a version and of a build. `building`: the build
- * waits or runs, and the icon is a spinner. */
+/** The banner of the state of a build, on the page of a draft, of a version, of a commit and of a build. `building`: the
+ * build waits or runs, and the icon is a spinner. On a phone, the action is below the text. */
 function StateBanner({
   tone,
   building,
@@ -783,7 +741,7 @@ function StateBanner({
     <Banner
       role="status"
       variant={tone}
-      className="text-[14px] leading-5 text-kumo-default"
+      className="text-[14px] leading-5 text-kumo-default upto640:[&>div]:flex-col upto640:[&>div]:items-start"
       icon={
         building === true ? (
           <span aria-hidden="true" className={`mt-0.5 block shrink-0 ${TONE_COLOR[tone]}`}>
@@ -793,9 +751,68 @@ function StateBanner({
           <WarningCircleIcon size={16} aria-hidden="true" className={`mt-0.5 shrink-0 ${TONE_COLOR[tone]}`} />
         )
       }
-      description={<span>{children}</span>}
+      description={<span className="wrap-anywhere">{children}</span>}
       action={action}
     />
+  );
+}
+
+/** The banner of a commit, or of a build of a commit, that is not the newest one of its draft. */
+function NewerCommit({
+  capabilities,
+  address,
+  newest: { commit, subject },
+  action,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly address: string;
+  readonly newest: Squashed;
+  readonly action?: ReactNode | null | undefined;
+}) {
+  return (
+    <StateBanner tone="default" action={action}>
+      The draft has a newer commit: <CommitRef capabilities={capabilities} address={address} commit={commit} />{" "}
+      <Link
+        variant="plain"
+        render={
+          <InertiaLink
+            capabilities={capabilities}
+            to="/projects/{address}/commit/{commit}"
+            params={{ address, commit }}
+          />
+        }
+      >
+        {subject}
+      </Link>
+    </StateBanner>
+  );
+}
+
+/** The name of a draft, as the link of its page. */
+function DraftLink({
+  capabilities,
+  address,
+  branch,
+  name,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly address: string;
+  readonly branch: string;
+  readonly name: string;
+}) {
+  return (
+    <Link
+      variant="plain"
+      render={
+        <InertiaLink
+          capabilities={capabilities}
+          to="/projects/{address}/drafts/{...branch}"
+          params={{ address, branch }}
+        />
+      }
+    >
+      {name}
+    </Link>
   );
 }
 
@@ -1548,14 +1565,10 @@ export function Commit({
   const files = codeUrl(address, { ref: hash });
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-          <div className="min-w-0 flex-1 basis-[280px] wrap-anywhere">
-            <Text variant="heading" size="lg" as="h1">
-              {commit.subject}
-            </Text>
-          </div>
-          <span className="flex flex-none items-center gap-2">
+      <ItemHead
+        title={commit.subject}
+        actions={
+          <>
             {video != null && <OpenVideo capabilities={capabilities} href={video.link} />}
             {bar.codeMode && (
               <LinkButton
@@ -1569,8 +1582,9 @@ export function Commit({
               </LinkButton>
             )}
             {info != null && <InfoMenu name={commit.subject} info={info} app={bar.about.version} />}
-          </span>
-        </div>
+          </>
+        }
+      >
         {body !== "" && (
           <pre className="m-0 font-app text-[14px] leading-5 break-words whitespace-pre-wrap text-kumo-subtle">
             {body}
@@ -1623,57 +1637,20 @@ export function Commit({
               : [
                   {
                     id: "draft",
-                    fact: (
-                      <Link
-                        variant="plain"
-                        render={
-                          <InertiaLink
-                            capabilities={capabilities}
-                            to="/projects/{address}/drafts/{...branch}"
-                            params={{ address, branch }}
-                          />
-                        }
-                      >
-                        {name}
-                      </Link>
-                    ),
+                    fact: <DraftLink capabilities={capabilities} address={address} branch={branch} name={name} />,
                   },
                 ]),
             { id: "author", fact: <Person email={commit.author} /> },
             { id: "time", fact: <LocalTime capabilities={capabilities} time={commit.time} /> },
           ]}
         />
-      </header>
+      </ItemHead>
       {commit.builds.some(isActive) && <ReloadWhileBuilding />}
-      {bar.codeMode && newest != null && (
-        <Banner
-          variant="default"
-          className="text-[14px] leading-5"
-          description={
-            <span className="wrap-anywhere">
-              The draft has a newer commit:{" "}
-              <CommitRef capabilities={capabilities} address={address} commit={newest.commit} />{" "}
-              <Link
-                variant="plain"
-                render={
-                  <InertiaLink
-                    capabilities={capabilities}
-                    to="/projects/{address}/commit/{commit}"
-                    params={{ address, commit: newest.commit }}
-                  />
-                }
-              >
-                {newest.subject}
-              </Link>
-            </span>
-          }
-        />
-      )}
+      {bar.codeMode && newest != null && <NewerCommit capabilities={capabilities} address={address} newest={newest} />}
       {bar.codeMode && (
         <CommitBuilds
           capabilities={capabilities}
           address={address}
-          branch={branch}
           commit={hash}
           builds={commit.builds}
           retryable={retryable}
@@ -1960,20 +1937,7 @@ function BuildSubject({
     );
   }
   if (build.branch === "main") return "the published version";
-  return (
-    <Link
-      variant="plain"
-      render={
-        <InertiaLink
-          capabilities={capabilities}
-          to="/projects/{address}/drafts/{...branch}"
-          params={{ address: build.address, branch: build.branch }}
-        />
-      }
-    >
-      {name}
-    </Link>
-  );
+  return <DraftLink capabilities={capabilities} address={build.address} branch={build.branch} name={name} />;
 }
 
 /** The menu of the builds of the commit, newest first. */
@@ -1996,7 +1960,11 @@ function Attempts({
           </Button>
         }
       />
-      <DropdownMenu.Content align="end" sideOffset={6} className="min-w-[220px] font-app">
+      <DropdownMenu.Content
+        align="end"
+        sideOffset={6}
+        className="max-w-[min(420px,calc(100vw-16px))] min-w-[260px] font-app"
+      >
         {attempts.map((attempt) => (
           <DropdownMenu.Item
             key={attempt.n}
@@ -2016,7 +1984,10 @@ function Attempts({
                 word="label"
               />
               <span className={attempt.n === build.n ? "font-semibold" : ""}>Attempt {String(attempt.n)}</span>
-              <span className="ml-auto pl-4 text-kumo-subtle">{attempt.time}</span>
+              <span className="ml-auto flex min-w-0 pl-4 whitespace-pre text-kumo-subtle">
+                <Person email={attempt.person} />
+                {` · ${attempt.time}`}
+              </span>
             </span>
           </DropdownMenu.Item>
         ))}
@@ -2025,16 +1996,119 @@ function Attempts({
   );
 }
 
-/** How many builds are before the one at `place` of the queue. */
-const beforeLine = (place: number): string => {
-  if (place === 1) return "It is the next one that starts.";
-  return place === 2 ? "1 build is before this one." : `${String(place - 1)} builds are before this one.`;
+/** Who made a build: a push, a retry, or the publish of a version. */
+const madeBy = ({ person, n, branch }: Pick<BuildRow, "person" | "n" | "branch">): string => {
+  if (n > 1) return `${person} retried on`;
+  return `${person} ${branch === "main" ? "published" : "pushed"} to`;
 };
 
-/** The page of one build. For the person, the build is one item: its draft or its version, its
- * state, the step that failed, its errors, its warnings, its video links, and one Retry that builds
- * the commit again. Code mode adds the ids, and the steps with their log. A build that is not ended has no
- * result: the page says so, and loads again until it ends. */
+/** How a build is now, after "The newest attempt". */
+const SAYS: Readonly<Record<BuildRow["state"], string>> = {
+  queued: "waits for its turn",
+  running: "is running",
+  passed: "passed",
+  failed: "failed",
+  stopped: "was stopped",
+  refused: "was refused",
+};
+
+/** The banner of a build that is not the newest one of its draft, with the way to that one. */
+function OlderBuild({
+  capabilities,
+  build,
+  attempts,
+  newest,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly build: BuildRow;
+  readonly attempts: number;
+  readonly newest: NonNullable<BuildProps["newest"]>;
+}) {
+  const { address } = build;
+  const { commit, n, state } = newest;
+  const href = cloudApp.href({ to: "/projects/{address}/builds/{commit}/{n}", params: { address, commit, n } });
+  const open = (
+    <LinkButton variant="secondary" size="sm" href={href} onClick={(event) => follow(capabilities, event, href)}>
+      Open the newest build
+    </LinkButton>
+  );
+  if (commit !== build.commit) {
+    return <NewerCommit capabilities={capabilities} address={address} newest={newest} action={open} />;
+  }
+  return (
+    <StateBanner tone="default" action={open}>
+      This is attempt {String(build.n)} of {String(attempts)} of this commit. The newest attempt {SAYS[state]}.
+    </StateBanner>
+  );
+}
+
+/** Why a build stopped or did not start: the install is the cause, and not what the person made. */
+function NotTheCommit({
+  state,
+  errors,
+  codeMode,
+}: Pick<BuildProps["build"], "errors"> & { readonly state: "stopped" | "refused"; readonly codeMode: boolean }) {
+  return (
+    <StateBanner tone="alert">
+      <span className={`font-medium ${TONE_COLOR.alert}`}>The server {state} this build</span>
+      <span className="block wrap-anywhere whitespace-pre-line first-letter:uppercase">
+        {errors.map(({ message }) => message).join("\n")}
+      </span>
+      {state === "stopped" && <span className="block">The {codeMode ? "commit is" : "videos are"} not the cause.</span>}
+    </StateBanner>
+  );
+}
+
+/** The videos that a build made. */
+function BuiltVideos({
+  capabilities,
+  videos,
+  codeMode,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly videos: BuildProps["build"]["videos"];
+  readonly codeMode: boolean;
+}) {
+  return (
+    <RowsPart title="Videos" count={String(videos.length)}>
+      <Table>
+        <Table.Body>
+          {videos.map(({ video, title, link, chapters, seconds }) => (
+            <Table.Row key={video}>
+              <Table.Cell className="wrap-anywhere">
+                <Link
+                  variant="plain"
+                  className="font-medium"
+                  render={<InertiaLink capabilities={capabilities} {...pageLink(link)} />}
+                >
+                  {title}
+                </Link>
+                {codeMode && (
+                  <span className="hidden upto640:block">
+                    <CodeId>{video}</CodeId>
+                  </span>
+                )}
+              </Table.Cell>
+              {codeMode && (
+                <Table.Cell className="upto640:hidden">
+                  <CodeId>{video}</CodeId>
+                </Table.Cell>
+              )}
+              <Table.Cell className="text-right whitespace-nowrap text-kumo-subtle tabular-nums">
+                {plural(chapters, "chapter", "chapters")} · {clockOf(seconds)}
+              </Table.Cell>
+            </Table.Row>
+          ))}
+        </Table.Body>
+      </Table>
+    </RowsPart>
+  );
+}
+
+/** The page of one build. For the person, the build is one item: its draft or its version, its state, its errors, its
+ * warnings, its videos, **Ask agent** and one Retry that builds the commit again. Code mode adds the commit, the branch,
+ * the attempts, and the steps with their log. A build that is not ended has no result: the page loads again until it
+ * ends. */
 export function Build({
   capabilities,
   bar,
@@ -2044,171 +2118,149 @@ export function Build({
   name,
   subject,
   attempts,
+  newest,
   info,
   retryable,
-}: BuildProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
+}: BuildProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability | CalendarCapability> }) {
+  const { codeMode } = bar;
+  const { state, address, commit } = build;
   const active = isActive(build);
-  const failedStep = bar.codeMode || active ? null : build.step;
+  const errors = state === "failed" ? build.errors : [];
+  const copy = (text: string): void => void capabilities.clipboard.writeText(text);
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <div className="flex flex-wrap items-center gap-3">
-        <Text variant="heading" size="lg" as="h1">
+      <ItemHead
+        title={
           <span className="flex items-center gap-2.5">
             <BuildState
               capabilities={capabilities}
-              address={build.address}
+              address={address}
               build={build}
               link={false}
               word="label"
               size={20}
             />
-            <span className="wrap-anywhere">
+            <span className="min-w-0 wrap-anywhere">
               Build of <BuildSubject capabilities={capabilities} build={build} name={name} />
             </span>
           </span>
-        </Text>
-        <span className="ml-auto flex items-center gap-2">
-          {bar.codeMode && attempts.length > 1 && (
-            <Attempts capabilities={capabilities} build={build} attempts={attempts} />
-          )}
-          {!bar.archived && (
-            <RetryButton
-              capabilities={capabilities}
-              address={build.address}
-              commit={build.commit}
-              retryable={retryable}
-            />
-          )}
-          {info != null && <InfoMenu name={`the build of ${name}`} info={info} app={bar.about.version} />}
-        </span>
-      </div>
-      {bar.codeMode && (
-        <p className="m-0 flex min-w-0 items-center gap-2">
-          <CommitRef capabilities={capabilities} address={build.address} commit={build.commit} />
-          <span className="min-w-0 wrap-anywhere">{subject}</span>
-        </p>
-      )}
-      <FactsLine
-        facts={[
-          {
-            id: "state",
-            fact: (
-              <BuildState
+        }
+        actions={
+          <>
+            {codeMode && attempts.length > 1 && (
+              <Attempts capabilities={capabilities} build={build} attempts={attempts} />
+            )}
+            {!bar.archived && state === "failed" && (
+              <AskAgent capabilities={capabilities} prompt={buildPrompt(build, errors)} place="page" />
+            )}
+            {!bar.archived && (
+              <RetryButton
                 capabilities={capabilities}
-                address={build.address}
-                build={build}
-                place={build.place}
-                link={false}
+                address={address}
+                commit={commit}
+                retryable={retryable}
+                size="sm"
               />
-            ),
-          },
-          ...(bar.codeMode
-            ? [
-                {
-                  id: "branch",
-                  fact: <BranchRef capabilities={capabilities} address={build.address} branch={build.branch} />,
-                },
-              ]
-            : []),
-        ]}
-      />
-      {(bar.codeMode || failedStep != null) && (
-        <dl className={FACTS}>
-          {bar.codeMode && (
-            <>
-              <dt className="text-kumo-subtle">Project</dt>
-              <dd>
-                <Link
-                  variant="plain"
-                  render={
-                    <InertiaLink
-                      capabilities={capabilities}
-                      to="/projects/{address}"
-                      params={{ address: build.address }}
-                    />
-                  }
+            )}
+            {(codeMode || info != null) && (
+              <InfoMenu name={`the build of ${name}`} info={info} app={bar.about.version}>
+                {codeMode && (
+                  <>
+                    <DropdownMenu.Item onClick={() => copy(build.id)}>Copy the build id</DropdownMenu.Item>
+                    <DropdownMenu.Item onClick={() => copy(commit)}>Copy the commit hash</DropdownMenu.Item>
+                  </>
+                )}
+              </InfoMenu>
+            )}
+          </>
+        }
+      >
+        {codeMode && (
+          <p className="m-0 flex min-w-0 items-start gap-2">
+            <CommitRef capabilities={capabilities} address={address} commit={commit} />
+            <span className="min-w-0 wrap-anywhere">{subject}</span>
+          </p>
+        )}
+        <FactsLine
+          facts={[
+            {
+              id: "state",
+              // With code mode off, the banner of a build that runs is the status.
+              fact: (
+                <span
+                  {...(codeMode ? { role: "status" } : {})}
+                  className="inline-flex flex-wrap items-center gap-x-2 gap-y-1"
                 >
-                  {build.projectName}
-                </Link>
-              </dd>
-              <dt className="text-kumo-subtle">Build</dt>
-              <dd className="font-mono text-[13px] text-kumo-subtle">{build.id}</dd>
-              <dt className="text-kumo-subtle">Started</dt>
-              <dd>{build.time}</dd>
-              {build.endedTime != null && (
-                <>
-                  <dt className="text-kumo-subtle">Ended</dt>
-                  <dd>{build.endedTime}</dd>
-                </>
-              )}
-            </>
-          )}
-          {failedStep != null && (
-            <>
-              <dt className="text-kumo-subtle">Failed step</dt>
-              <dd>{failedStep}</dd>
-            </>
-          )}
-        </dl>
-      )}
-      {active && (
+                  <span className="font-medium text-kumo-default">
+                    {stateText(state, codeMode ? build.place : null)}
+                  </span>
+                  {build.warningCount > 0 && <WarningCount count={build.warningCount} />}
+                </span>
+              ),
+            },
+            ...(codeMode && build.place != null
+              ? [
+                  {
+                    id: "queue",
+                    fact: (
+                      <Link variant="plain" render={<InertiaLink capabilities={capabilities} to="/builds" />}>
+                        See the queue
+                      </Link>
+                    ),
+                  },
+                ]
+              : []),
+            ...(codeMode
+              ? [
+                  {
+                    id: "person",
+                    fact: (
+                      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                        <span className="min-w-0">{madeBy(build)}</span>{" "}
+                        <BranchRef capabilities={capabilities} address={address} branch={build.branch} />
+                      </span>
+                    ),
+                  },
+                  {
+                    id: "start",
+                    fact: <LocalTime capabilities={capabilities} time={build.createdAt} />,
+                  },
+                ]
+              : []),
+            ...(codeMode && build.milliseconds != null ? [{ id: "duration", fact: <BuildTime build={build} /> }] : []),
+          ]}
+        />
+      </ItemHead>
+      {active && !codeMode && (
         <>
-          {!bar.codeMode && <ReloadWhileBuilding />}
+          <ReloadWhileBuilding />
           <StateBanner tone="default" building>
             <span className={`font-medium ${TONE_COLOR.default}`}>
-              {build.state === "running" ? "This build is running" : "This build waits for its turn"}
+              {state === "running" ? "This build is running" : "This build waits for its turn"}
             </span>
-            .{" "}
-            {bar.codeMode && build.place != null && (
-              <>
-                {beforeLine(build.place)}{" "}
-                <Link variant="inline" render={<InertiaLink capabilities={capabilities} to="/builds" />}>
-                  See the queue
-                </Link>
-                .{" "}
-              </>
-            )}
-            Its result shows here when it ends.
+            . Its result shows here when it ends.
           </StateBanner>
         </>
       )}
-      {build.errors.length > 0 &&
-        (bar.codeMode ? (
-          <Errors
-            capabilities={capabilities}
-            address={build.address}
-            commit={build.commit}
-            step={build.step}
-            errors={build.errors}
-          />
-        ) : (
-          <pre className={`max-h-96 overflow-auto rounded-lg p-4 text-xs ${SURFACE}`}>{errorsText(build.errors)}</pre>
-        ))}
-      {bar.codeMode && <BuildSteps key={build.id} capabilities={capabilities} build={build} active={active} />}
-      {!active && (
-        <>
-          <Warnings capabilities={capabilities} build={build} warnings={warnings} />
-          <section aria-label="Videos" className="flex flex-col gap-2">
-            <Text variant="heading">Videos</Text>
-            {build.videos.length === 0 ? (
-              <p className="text-kumo-subtle">No videos to show.</p>
-            ) : (
-              <ul className="flex flex-col gap-1">
-                {build.videos.map((video) => (
-                  <li key={video.video}>
-                    <Link
-                      variant="plain"
-                      render={<InertiaLink capabilities={capabilities} {...pageLink(video.link)} />}
-                    >
-                      {video.title}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </>
+      {(state === "stopped" || state === "refused") && (
+        <NotTheCommit state={state} errors={build.errors} codeMode={codeMode} />
       )}
+      {codeMode && newest != null && (
+        <OlderBuild capabilities={capabilities} build={build} attempts={attempts.length} newest={newest} />
+      )}
+      {codeMode ? (
+        <BuildReport key={build.id} capabilities={capabilities} build={build} errors={errors} warnings={warnings} />
+      ) : (
+        <Annotations
+          key={build.id}
+          capabilities={capabilities}
+          build={build}
+          codeMode={false}
+          errors={errors}
+          warnings={warnings}
+        />
+      )}
+      {build.videos.length > 0 && <BuiltVideos capabilities={capabilities} videos={build.videos} codeMode={codeMode} />}
     </Shell>
   );
 }

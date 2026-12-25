@@ -120,7 +120,7 @@ const ended = (
 };
 const SERVER_STOPPED = ended(
   "stopped",
-  "the build stopped before it ended: the server stopped (for example in a deploy). Retry the build.",
+  "the build stopped before it ended: the server stopped, or it lost the build. Retry the build.",
   passedSentence.lines,
   9000,
 );
@@ -361,7 +361,7 @@ const rateLabel: StoryDraft = {
           at: "2026-12-21T17:52:07Z",
           recorded: ended(
             "refused",
-            `Build limit reached: 5 builds in one hour (buildsPerPersonPerHour) for ${DIEGO}.\nThe commit 84490cc was not built. After 18:04, push a new commit to build it:\ngit commit --allow-empty -m "Build again" && git push`,
+            `Build limit reached: 5 builds in one hour (buildsPerPersonPerHour) for ${DIEGO}.\nThe build did not start. Retry it after 18:04 UTC.`,
             [QUEUE],
             6,
           ),
@@ -429,7 +429,7 @@ const pictures: StoryDraft = {
           at: "2026-12-22T16:59:52Z",
           recorded: {
             ms: 0,
-            lines: [QUEUE, { ...QUEUE, text: "waits for a free place (buildsAtOnce: 2). Builds before this one: 0" }],
+            lines: [QUEUE],
             errors: [],
             warnings: [],
           },
@@ -526,7 +526,7 @@ const ago = (time: string): string => {
 };
 const later = (time: string, ms: number): string => new window.Date(window.Date.parse(time) + ms).toISOString();
 
-const isActive = ({ state }: Pick<Run, "state">): boolean => ["accepted", "queued", "running"].includes(state);
+const isActive = ({ state }: Pick<Run, "state">): boolean => state === "queued" || state === "running";
 /** The log of a build: all of it, or until now. */
 const linesOf = (run: Run): readonly RecordedLine[] => {
   const lines = run.recorded?.lines ?? [];
@@ -536,8 +536,6 @@ const linesOf = (run: Run): readonly RecordedLine[] => {
 /** The step of a build that waits, or the last step that started. A build that passed or did not start has none. */
 const stepOf = (run: Run): string | null | undefined => {
   switch (run.state) {
-    case "accepted":
-      return "Not started";
     case "queued":
       return "In the queue";
     case "passed":
@@ -576,7 +574,7 @@ const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): Bui
   n,
   state: run.state,
   // The other builds that are not ended run.
-  place: run.state === "accepted" || run.state === "queued" ? 1 : null,
+  place: run.state === "queued" ? 1 : null,
   step: stepOf(run),
   site: null,
   error: rowError(run.recorded?.errors[0]),
@@ -585,7 +583,7 @@ const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): Bui
   platform: n > 1 ? "web" : "mcp",
   milliseconds: millisecondsOf(run),
   createdAt: run.at,
-  queuedAt: run.state === "accepted" || run.state === "refused" ? null : run.at,
+  queuedAt: run.state === "refused" ? null : run.at,
   endedAt: isActive(run) ? null : later(run.at, run.recorded?.ms ?? 0),
   time: ago(run.at),
   version: null,
@@ -708,8 +706,16 @@ const videosAt = (commit: string): TabVideos["videos"] =>
     link: video.link.replace(HEAD, commit),
     chapters: video.chapters.map((chapter) => ({ ...chapter, link: chapter.link.replace(HEAD, commit) })),
   }));
-const linksAt = (commit: string): BuildProps["build"]["videos"] =>
+const linksAt = (commit: string): CommitProps["commit"]["videos"] =>
   videosAt(commit).map(({ id, title, link }) => ({ video: id, title, link }));
+const builtAt = (commit: string): BuildProps["build"]["videos"] =>
+  videosAt(commit).map(({ id, title, link, seconds, chapters }) => ({
+    video: id,
+    title,
+    link,
+    seconds,
+    chapters: chapters.length,
+  }));
 const BOND = "bond-prices";
 const INFO: Info = {
   aula: "0.53.1",
@@ -780,7 +786,7 @@ const checkOf = ({ hash, runs }: StoryCommit): Check | null | undefined => {
   const run = runs[at];
   if (run == null) return null;
   const { state, recorded } = run;
-  const place = state === "accepted" || state === "queued" ? 1 : null;
+  const place = state === "queued" ? 1 : null;
   return {
     commit: hash,
     n: at + 1,
@@ -807,34 +813,64 @@ const place = (draft: StoryDraft, at: number): Place => {
 
 /** The most warnings of the page of a build. */
 const PAGE = 10;
+/** The most warnings with no groups. */
+const FEW = 5;
+/** The warnings of a build as the server gives them first: `shown_warnings` of
+ * `crates/aula-cloud-server/src/pages/builds.rs`. */
+const shownWarnings = (all: readonly Finding[]): BuildProps["warnings"] => {
+  const counts = new Map<string, BuildProps["warnings"]["groups"][number]>();
+  for (const { video, rule } of all) {
+    const key = JSON.stringify([video, rule]);
+    counts.set(key, { video, rule, count: (counts.get(key)?.count ?? 0) + 1 });
+  }
+  const groups = all.length <= FEW ? [] : [...counts.values()].toSorted((a, b) => b.count - a.count);
+  const [first] = groups;
+  const items = first == null ? all : all.filter(({ video, rule }) => video === first.video && rule === first.rule);
+  return {
+    groups,
+    group: 0,
+    page: {
+      items: items.slice(0, PAGE),
+      total: items.length,
+      start: 0,
+      size: PAGE,
+      previousCursor: null,
+      nextCursor: items.length > PAGE ? String(PAGE) : null,
+    },
+  };
+};
+/** The newest build of the draft when build `n` of `commit` is not it. */
+const newestOf = ({ draft, commit }: Place, n: number): BuildProps["newest"] => {
+  const head = draft.commits.at(-1);
+  const at = head == null || head.hash === commit.hash ? commit : head;
+  const run = at.runs.at(-1);
+  if (run == null || (at.hash === commit.hash && at.runs.length === n)) return null;
+  return { commit: at.hash, n: at.runs.length, state: run.state, subject: at.subject };
+};
 /** The page of build `n` of a commit. Each page here is in code mode. */
 const attemptPage = ({ draft, commit }: Place, n: number): BuildProps => {
   const run = commit.runs[n - 1];
   if (run == null) throw new Error(`${commit.subject} has no build ${String(n)}`);
   const row = rowOf(draft, commit, run, n);
   const isPassed = run.state === "passed";
-  const warnings = run.recorded?.warnings ?? [];
+  const isOpen = isPassed && draft.version == null;
   return {
-    bar: barBelow(BUILDS_LEVEL),
+    bar: {
+      ...barBelow(BUILDS_LEVEL),
+      draft: isOpen ? { state: "open", href: draftLevel(draft).href } : null,
+    },
     head: headOf(`Build of ${draft.name}`, PROJECT_NAME),
     subject: commit.subject,
     attempts: rowsOf(draft, commit),
+    newest: newestOf({ draft, commit }, n),
     build: {
       ...row,
-      endedTime: row.endedAt == null ? null : ago(row.endedAt),
       errors: isActive(run) ? [] : (run.recorded?.errors ?? []),
-      videos: isPassed ? linksAt(commit.hash) : [],
+      videos: isPassed ? builtAt(commit.hash) : [],
       log: `/projects/${ADDRESS}/builds/${commit.hash}/${String(n)}/log`,
       rawLog: `/projects/${ADDRESS}/builds/${commit.hash}/${String(n)}/log.txt`,
     },
-    warnings: {
-      items: warnings.slice(0, PAGE),
-      total: warnings.length,
-      start: 0,
-      size: PAGE,
-      previousCursor: null,
-      nextCursor: warnings.length > PAGE ? String(PAGE) : null,
-    },
+    warnings: shownWarnings(run.recorded?.warnings ?? []),
     name: draft.name,
     info: isPassed ? INFO : null,
     retryable: commit.runs.every((one) => !isActive(one)),
@@ -848,7 +884,7 @@ const commitPage = ({ draft, commit }: Place): CommitProps => {
   const isPassed = check?.state === "passed";
   const builds = rowsOf(draft, commit).map((build) => ({
     ...build,
-    errors: commit.runs[build.n - 1]?.recorded?.errors.length ?? 0,
+    errors: commit.runs[build.n - 1]?.recorded?.errors ?? [],
   }));
   const parent = draft.commits[draft.commits.findIndex(({ hash }) => hash === commit.hash) - 1];
   const newest = draft.commits.at(-1);
@@ -934,17 +970,29 @@ const tooLong = place(rateLabel, 3);
 const refused = place(rateLabel, 5);
 const queued = place(pictures, 1);
 const inCheck = place(darkPages, 0);
-/** The same build before a run has it. */
-const accepted: Place = {
-  draft: darkPages,
-  commit: { ...inCheck.commit, runs: [{ state: "accepted", at: NOW }] },
-};
 /** The same build two seconds after its start. */
 const atStart: Place = {
   draft: darkPages,
   commit: { ...inCheck.commit, runs: [{ state: "running", at: "2026-12-22T16:59:58Z", recorded: passedVoice }] },
 };
 const inNarration = place(fullName, 1);
+/** A check that prints more lines than a step shows at first. */
+const longLog: Place = {
+  draft: pictures,
+  commit: {
+    ...failedInCheck.commit,
+    runs: [
+      fail("2026-12-22T14:20:17Z", {
+        ...failedScenes,
+        lines: failedScenes.lines.flatMap((line) =>
+          line.text === "$ aula build"
+            ? [line, ...Array.from({ length: 7400 }, (_, at) => ({ ...line, text: `checking ${String(at + 1)}/7400` }))]
+            : [line],
+        ),
+      }),
+    ],
+  },
+};
 /** A push whose build the server lost. */
 const notBuilt = early(inNarration, 0);
 
@@ -973,7 +1021,7 @@ const logOf = ({ hash, subject }: StoryCommit, run: Run): BuildLog => {
     until: isActive(run) ? window.Date.parse(NOW) : start + (run.recorded?.ms ?? 0),
   };
 };
-const RUNS = [...DRAFTS.flatMap(({ commits }) => commits), accepted.commit, atStart.commit].flatMap((commit) =>
+const RUNS = [...DRAFTS.flatMap(({ commits }) => commits), atStart.commit, longLog.commit].flatMap((commit) =>
   commit.runs.map((run) => ({ commit, run })),
 );
 /** The fake `http` of the page of `build`: its log. */
@@ -993,10 +1041,10 @@ export const buildManyWarnings = buildPage(manyWarnings);
 export const buildFailedInCheck = buildPage(failedInCheck);
 export const buildFailedInPackages = buildPage(failedInPackages);
 export const buildFailedInNarration = buildPage(failedInNarration);
+export const buildLongLog = buildPage(longLog);
 export const buildTooLong = buildPage(tooLong);
 export const buildStopped = buildPage(stopped);
 export const buildRefused = buildPage(refused);
-export const buildAccepted = buildPage(accepted);
 export const buildQueued = buildPage(queued);
 export const buildAtStart = buildPage(atStart);
 export const buildInCheck = buildPage(inCheck);

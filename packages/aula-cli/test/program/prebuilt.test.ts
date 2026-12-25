@@ -80,7 +80,9 @@ test(
     expect([...first.files.keys()].toSorted()).toEqual(namesOf(first.mix, first.times).toSorted());
     for (const [name, bytes] of first.files) expect(createHash("sha256").update(bytes).digest("hex")).toBe(name);
     // A sound has the samples of the timeline: this video has no music that goes on in the next chapter.
-    for (const { sound, samples } of chapters) expect(first.files.get(sound)?.length).toBe(2 * samples);
+    // Its file has Opus packets of 480 samples and 240 bytes, after a pre-skip of 156 samples.
+    for (const { sound, samples } of chapters)
+      expect(first.files.get(sound)?.length).toBe(240 * Math.ceil((156 + samples) / 480));
 
     // A host makes the same files, in a cache of its own.
     const hosted = await newCache(at("hosted-cache"));

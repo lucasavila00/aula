@@ -9,7 +9,7 @@ use std::fs::File;
 use std::io::{self, BufReader, Read as _};
 use std::path::Path;
 
-use aula_cloud_build::{Failure, REGISTRY, Say, download};
+use aula_cloud_build::{Failure, REGISTRY, Say, Work, download};
 use aula_contract::{AulaPlayer, AulaPlayerFile};
 use aula_diagnostic::plural;
 use flate2::read::MultiGzDecoder;
@@ -17,7 +17,6 @@ use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use tar::Archive;
-use tokio::task::spawn_blocking;
 use url::Url;
 
 use crate::files::Files;
@@ -72,20 +71,21 @@ pub async fn store(server: &Server, version: &str, say: Say<'_>) -> Result<(), F
     let npm = |path: &str| {
         Url::parse(&format!("{}{path}", server.settings.sources.npm)).map_err(Failure::stopped)
     };
-    let folder = server.files.work()?;
+    let folder = Work::new(server.files.work()?)?;
     let about = folder.path().join("package.json");
     download(&server.install.http, &npm(&format!("{PACKAGE}/{version}"))?, &about, |_| ()).await?;
-    let package: Package = serde_json::from_slice(&std::fs::read(about)?).map_err(|error| {
-        Failure::failed(format!("{PACKAGE}@{version} does not list its player: {error}"))
-    })?;
+    let package: Package =
+        serde_json::from_slice(&tokio::fs::read(about).await?).map_err(|error| {
+            Failure::failed(format!("{PACKAGE}@{version} does not list its player: {error}"))
+        })?;
     let Some(tarball) = package.dist.tarball.strip_prefix(REGISTRY) else {
         return Err(Failure::failed(format!("{PACKAGE}@{version} is not in {REGISTRY}")));
     };
     let archive = folder.path().join("package.tgz");
     download(&server.install.http, &npm(tarball)?, &archive, |_| ()).await?;
     let (files, version) = (server.files.clone(), version.to_owned());
-    let kept = spawn_blocking(move || unpack(&files, &archive, &version, package.aula_player));
-    say(&kept.await.map_err(Failure::stopped)??);
+    let kept = folder.blocking(move || unpack(&files, &archive, &version, package.aula_player));
+    say(&kept.await?);
     Ok(())
 }
 
