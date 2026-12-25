@@ -24,7 +24,7 @@ import type {
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { storyHttpOf } from "../cloud/fixtures.ts";
-import { comments, commentsOfDraft, manyComments, lostComment, moneyAbove, whichLimit } from "./comments.ts";
+import { comments, commentsOfDraft, longEmail, manyComments, lostComment, moneyAbove, whichLimit } from "./comments.ts";
 import { SENTENCES } from "./sentences.ts";
 import {
   ADDRESS,
@@ -596,6 +596,7 @@ export const video = (frame: string): VideoProps => ({
 export const videoNoComment = (frame: string): VideoProps => ({ ...video(frame), comments: [] });
 export const videoManyComments = (frame: string): VideoProps => ({ ...video(frame), comments: manyComments });
 export const videoLostSentence = (frame: string): VideoProps => ({ ...video(frame), comments: [lostComment] });
+export const videoLongEmail = (frame: string): VideoProps => ({ ...video(frame), comments: longEmail });
 /** The page of the video of the draft. */
 export const videoOfDraft = (frame: string): VideoProps => {
   const ofVersion = video(frame);

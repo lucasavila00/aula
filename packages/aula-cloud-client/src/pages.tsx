@@ -748,7 +748,7 @@ export function Project({
           />
         </div>
       )}
-      <DeletedVideoComments capabilities={capabilities} address={address} comments={comments} />
+      <DeletedVideoComments capabilities={capabilities} codeMode={bar.codeMode} address={address} comments={comments} />
     </ProjectShell>
   );
 }
@@ -1224,7 +1224,11 @@ export function Branch({
             <pre className="m-0 overflow-x-auto text-xs whitespace-pre-wrap">{check.errors}</pre>
           </Part>
         )}
-        <DraftComments capabilities={capabilities} draft={{ address, branch, state, fixes, removed }} />
+        <DraftComments
+          capabilities={capabilities}
+          codeMode={bar.codeMode}
+          draft={{ address, branch, state, fixes, removed }}
+        />
         <div ref={views} tabIndex={-1} className="flex flex-col gap-4">
           <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={tabs} onTab={setView} />
           <HeadBanner
@@ -1236,7 +1240,7 @@ export function Branch({
             codeMode={bar.codeMode}
           />
           {view === "threads" ? (
-            <Threads capabilities={capabilities} draft={{ address, branch, state, threads }} />
+            <Threads capabilities={capabilities} codeMode={bar.codeMode} draft={{ address, branch, state, threads }} />
           ) : view === "videos" ? (
             <VideoList
               capabilities={capabilities}
@@ -2292,6 +2296,7 @@ export function Video({
           <div className="px-4 pt-3 medium:px-aula-6 wide:px-aula-3">
             <Threads
               capabilities={capabilities}
+              codeMode={bar.codeMode}
               draft={{ address, branch: draft, state, threads }}
               below="video"
               wayBack={way.button}
@@ -2300,7 +2305,9 @@ export function Video({
         )}
         <VideoComments
           capabilities={capabilities}
+          codeMode={bar.codeMode}
           address={address}
+          draft={draft == null ? null : { branch: draft, open: state === "open" }}
           sentences={sentences}
           comments={comments}
           narrator={narrator}

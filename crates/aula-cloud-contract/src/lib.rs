@@ -912,7 +912,7 @@ data! {
     /// A comment on a video.
     #[derive(JsonSchema)]
     pub struct Comment {
-        /// The id: a UUID. The pages show its first 8 characters.
+        /// The id: a UUID. Code mode shows its first 8 characters.
         pub id: String,
         /// The id of the video.
         pub video: String,
@@ -979,7 +979,7 @@ data! {
     /// A thread of a draft, with its messages in the order of time. The first one starts it.
     #[derive(JsonSchema)]
     pub struct Thread {
-        /// The id: a UUID. The pages show its first 8 characters.
+        /// The id: a UUID. Code mode shows its first 8 characters.
         pub id: String,
         /// An open thread stops the publish. An archived one is not open.
         pub open: bool,

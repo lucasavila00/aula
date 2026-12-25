@@ -2691,8 +2691,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await written.getByRole("button", { name: "Save" }).click();
     await expect(written).toHaveCount(0);
     expect((await tool(bearer, "comments", { address: "finance" })).text).toContain("Say what equity is.");
-    await expect(comments).toContainText("“So the gap between them is the equity.”");
+    // The list has the text of the comment, and not the sentence.
     await expect(comments).toContainText("Say what equity is.");
+    await expect(comments).not.toContainText("So the gap between them is the equity.");
     // The sentence of the list moves the video: the comment button then has it.
     const second = await controls.locator(".time").innerText();
     await press(player.getByRole("button", { name: "Comment", exact: true }), player);
