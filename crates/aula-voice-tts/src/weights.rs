@@ -23,7 +23,8 @@
 //! tensors `"f32"`; the quantized files of aula-voice come from its own writer.
 
 use crate::Error;
-use crate::config::{self, Settings};
+use crate::config::{self, Prosody, Settings};
+use crate::flow;
 use aula_kernels::json::{self, Value};
 use aula_kernels::safetensors;
 pub use aula_kernels::transformer::CHANNELS;
@@ -63,7 +64,12 @@ pub struct Weights {
 }
 
 /// The names and shapes of the tensors of a model, in the order of the weight file.
-pub fn tensor_list(vocab: usize, voices: usize, head_blocks: usize) -> Vec<(String, Vec<usize>)> {
+pub fn tensor_list(
+    vocab: usize,
+    voices: usize,
+    head_blocks: usize,
+    prosody: Prosody,
+) -> Vec<(String, Vec<usize>)> {
     let c = CHANNELS;
     let mut list: Vec<(String, Vec<usize>)> = Vec::new();
     let mut add = |name: String, shape: &[usize]| list.push((name, shape.to_vec()));
@@ -90,8 +96,13 @@ pub fn tensor_list(vocab: usize, voices: usize, head_blocks: usize) -> Vec<(Stri
     add(s("model.frame_position.weight"), &[3, c]);
     add(s("model.frame_position.bias"), &[c]);
     STACK.tensors("model.prosody_stack", PROSODY_LAYERS, &mut add);
-    add(s("model.prosody_head.weight"), &[c, 3]);
-    add(s("model.prosody_head.bias"), &[3]);
+    match prosody {
+        Prosody::Average => {
+            add(s("model.prosody_head.weight"), &[c, 3]);
+            add(s("model.prosody_head.bias"), &[3]);
+        }
+        Prosody::Flow => flow::tensors("model.prosody_flow", &mut add),
+    }
     add(s("model.prosody_projection.weight"), &[3, c]);
     add(s("model.prosody_projection.bias"), &[c]);
     STACK.tensors("model.acoustic_stack", ACOUSTIC_LAYERS, &mut add);
@@ -173,7 +184,7 @@ impl Weights {
             .get("tensors")
             .and_then(Value::as_array)
             .ok_or_else(|| bad("the header has no tensor list"))?;
-        let expected = tensor_list(vocab, voices, head_blocks);
+        let expected = tensor_list(vocab, voices, head_blocks, settings.prosody);
         if listed.len() != expected.len() {
             return Err(bad(format!("{} tensors; the model has {}", listed.len(), expected.len())));
         }
@@ -321,7 +332,8 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
     if vowel_ids.iter().any(|&id| id >= vocab) {
         return Err(raw(format!("config.json's tokens.vowel_ids must be token ids below {vocab}")));
     }
-    let list = tensor_list(vocab, voices, head_blocks);
+    let prosody = config::prosody(settings)?;
+    let list = tensor_list(vocab, voices, head_blocks, prosody);
     let names: Vec<&str> =
         list.iter().map(|(name, _)| name.strip_prefix("model.").unwrap_or(name)).collect();
     let unused: Vec<&str> =
@@ -479,7 +491,11 @@ pub fn synthetic_weight_file_with(
         s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         s as f64 / 4_294_967_296.0 - 0.5
     };
-    let tensors = tensor_list(vocab, voices, 8);
+    let prosody = json::parse(settings.as_bytes())
+        .ok()
+        .and_then(|s| config::prosody(&s).ok())
+        .unwrap_or_default();
+    let tensors = tensor_list(vocab, voices, 8, prosody);
     let mut declared = tensors.clone();
     for (name, shape) in &mut declared {
         edit(name, shape);

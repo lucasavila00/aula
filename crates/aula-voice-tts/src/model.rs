@@ -4,7 +4,9 @@
 use aula_kernels::transformer::{BLOCK_TENSORS, StackWork, depthwise, fill, linear, stack, take};
 use aula_kernels::{Arena, exp, fill_blocks, gelu, gemm, layer_norm_welford as layer_norm, pack};
 
+use crate::config::Prosody;
 use crate::fft::Plan;
+use crate::flow::{self, Flow, FlowWork};
 use crate::kernels::{PredictorWork, conv, im2col_weight, predictor};
 use crate::musl;
 use crate::tables::STUDENT_WINDOW;
@@ -40,7 +42,7 @@ pub(crate) const HARMONIC_LIMIT: f64 = 0.1042;
 pub(crate) const SOURCE_FADE: f64 = 1.0;
 /// ln(2) × SOURCE_FADE in float32: the divisor of the soft edge (model.fade_level).
 const FADE_OCTAVES: f32 = (core::f64::consts::LN_2 * SOURCE_FADE) as f32;
-const SEED: u32 = 20_261_203;
+pub(crate) const SEED: u32 = 20_261_203;
 const NOISE_SEED: u32 = SEED.wrapping_add(1_000_003);
 const MAX_HARMONICS: usize = 256;
 /// The samples before sample 0 in the first window of the head: frame t covers the samples from
@@ -108,25 +110,33 @@ struct Layout {
     duration: usize,
     frame_voices: usize,
     prosody: usize,
-    prosody_head: usize,
+    /// `prosody_head`, or the network of [`crate::flow`].
+    curves: usize,
+    projection: usize,
     acoustic: usize,
     after: usize,
 }
 
-fn layout() -> Layout {
+fn layout(prosody_kind: Prosody) -> Layout {
     let encoder = 2;
     let duration = encoder + stack_tensors(ENCODER_LAYERS);
     let frame_voices = duration + 10;
     let prosody = frame_voices + 3;
-    let prosody_head = prosody + stack_tensors(PROSODY_LAYERS);
-    let acoustic = prosody_head + 4;
+    let curves = prosody + stack_tensors(PROSODY_LAYERS);
+    let projection = curves
+        + match prosody_kind {
+            Prosody::Average => 2,
+            Prosody::Flow => flow::TENSORS,
+        };
+    let acoustic = projection + 2;
     Layout {
         voices: 1,
         encoder,
         duration,
         frame_voices,
         prosody,
-        prosody_head,
+        curves,
+        projection,
         acoustic,
         after: acoustic + stack_tensors(ACOUSTIC_LAYERS),
     }
@@ -145,6 +155,7 @@ pub struct Scratch {
     frames: Vec<f32>,
     prosody_hidden: Vec<f32>,
     prosody: Vec<f32>,
+    flow: FlowWork,
     voiced: Vec<f32>,
     condition: Vec<f32>,
     acoustic: Vec<f32>,
@@ -186,6 +197,7 @@ impl Default for Scratch {
             frames: Vec::new(),
             prosody_hidden: Vec::new(),
             prosody: Vec::new(),
+            flow: FlowWork::default(),
             voiced: Vec::new(),
             condition: Vec::new(),
             acoustic: Vec::new(),
@@ -247,6 +259,7 @@ impl Scratch {
             + self.zeros.capacity();
         4 * (floats
             + self.stack.floats()
+            + self.flow.floats()
             + self.predictor.floats()
             + self.owner.capacity()
             + self.duration_out.capacity())
@@ -290,10 +303,12 @@ pub struct Model {
     forward: Vec<f32>,
     /// Start phase of harmonic k (index 0 unused), from hash32(SEED + k).
     seeded_phases: Vec<f32>,
+    /// The time steps of the network that gives the pitch, for a model that has it.
+    flow: Option<Flow>,
 }
 
 /// A 32-bit integer hash (lowbias32, by Chris Wellons): the same as aula_voice.model.hash32.
-fn hash32(mut value: u32) -> u32 {
+pub(crate) fn hash32(mut value: u32) -> u32 {
     value ^= value >> 16;
     value = value.wrapping_mul(0x7FEB_352D);
     value ^= value >> 15;
@@ -370,7 +385,7 @@ fn time_noise(n: i64) -> f32 {
 impl Model {
     /// A model from checked weights, with the FFT (see [`Model::set_parity`]).
     pub fn new(w: Weights) -> Model {
-        let l = layout();
+        let l = layout(w.settings.prosody);
         let mut t = w.tensors;
         // The weights of the linear layers, packed for `gemm`.
         let linear = [
@@ -382,12 +397,16 @@ impl Model {
             "frame_position.weight",
             "prosody_head.weight",
             "prosody_projection.weight",
+            "prosody_flow.states.weight",
+            "prosody_flow.curves.weight",
+            "prosody_flow.time1.weight",
+            "prosody_flow.time2.weight",
+            "prosody_flow.out.weight",
             "head.out.weight",
             "source_in.weight",
         ];
-        for (tensor, (name, shape)) in
-            t.iter_mut().zip(tensor_list(w.vocab, w.voices, w.head_blocks))
-        {
+        let list = tensor_list(w.vocab, w.voices, w.head_blocks, w.settings.prosody);
+        for (tensor, (name, shape)) in t.iter_mut().zip(list) {
             if linear.iter().any(|suffix| name.ends_with(suffix)) {
                 *tensor = pack(tensor, shape[0], shape[1]);
             }
@@ -395,6 +414,8 @@ impl Model {
         let conv1 = im2col_weight(&t[l.duration], 3, CHANNELS, 128);
         let conv2 = im2col_weight(&t[l.duration + 4], 3, 128, 128);
         let embed = im2col_weight(&t[l.after], HEAD_KERNEL, CHANNELS + 3, HEAD);
+        let flow = (w.settings.prosody == Prosody::Flow)
+            .then(|| Flow::new(&t[l.curves..l.curves + flow::TENSORS]));
         Model {
             vocab: w.vocab,
             voices: w.voices,
@@ -408,6 +429,7 @@ impl Model {
             basis: None,
             forward: forward_basis(),
             seeded_phases: seeded_phases(),
+            flow,
         }
     }
 
@@ -424,7 +446,8 @@ impl Model {
             + self.embed.len()
             + self.basis.as_ref().map_or(0, |b| b.len())
             + self.forward.len()
-            + self.seeded_phases.len())
+            + self.seeded_phases.len()
+            + self.flow.as_ref().map_or(0, Flow::floats))
     }
 
     /// The encoder output (to `s.hidden` [count, CHANNELS]) and the duration logits (to `s.logits`
@@ -520,7 +543,7 @@ impl Model {
                 row[c] = (h[c] + row[c]) + voices[c];
             }
         }
-        // Frame transformer A and the prosody head.
+        // Frame transformer A, and the pitch, the voicing and the energy.
         let prosody_hidden = take(&mut s.prosody_hidden, total * CHANNELS);
         stack(
             STACK,
@@ -532,17 +555,28 @@ impl Model {
             &mut s.stack,
         );
         let prosody = take(&mut s.prosody, total * 3);
-        linear(
-            prosody_hidden,
-            total,
-            CHANNELS,
-            &t[l.prosody_head],
-            &t[l.prosody_head + 1],
-            3,
-            prosody,
-            false,
-            &mut s.stack.gemm,
-        );
+        match &self.flow {
+            Some(flow) => flow.sample(
+                &t[l.curves..l.curves + flow::TENSORS],
+                ids,
+                prosody_hidden,
+                total,
+                prosody,
+                &mut s.flow,
+                &mut s.stack,
+            ),
+            None => linear(
+                prosody_hidden,
+                total,
+                CHANNELS,
+                &t[l.curves],
+                &t[l.curves + 1],
+                3,
+                prosody,
+                false,
+                &mut s.stack.gemm,
+            ),
+        }
         // After norm_out (2), out (2) and source_in (2).
         let vowels = &t[l.after + 4 + self.head_blocks * HEAD_BLOCK + 6];
         let voiced = take(&mut s.voiced, total);
@@ -564,8 +598,8 @@ impl Model {
             condition,
             total,
             3,
-            &t[l.prosody_head + 2],
-            &t[l.prosody_head + 3],
+            &t[l.projection],
+            &t[l.projection + 1],
             CHANNELS,
             prosody_hidden,
             true,
@@ -916,8 +950,12 @@ mod tests {
             vocab: 1,
             voices: 1,
             head_blocks: 0,
-            settings: crate::config::Settings { g2p: crate::G2p::AulaEn, eq: None },
-            tensors: tensor_list(1, 1, 0)
+            settings: crate::config::Settings {
+                g2p: crate::G2p::AulaEn,
+                prosody: Prosody::Average,
+                eq: None,
+            },
+            tensors: tensor_list(1, 1, 0, Prosody::Average)
                 .iter()
                 .map(|(_, s)| vec![0.0; s.iter().product()])
                 .collect(),

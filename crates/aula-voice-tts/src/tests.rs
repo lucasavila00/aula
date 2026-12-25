@@ -3,6 +3,7 @@
 //! test/adversarial.test.ts), so the golden hashes here are the hashes of the WebAssembly build
 //! there: the native build and the WebAssembly build give the same bytes.
 
+use crate::config::Prosody;
 use crate::weights::synthetic_weight_file;
 use crate::{Engine, Options};
 
@@ -104,6 +105,23 @@ fn golden_hashes() {
     let out = engine().speak(&IDS, &Options::default()).unwrap();
     assert_eq!(sha256(out.durations.iter().copied()), GOLDEN.0, "durations");
     assert_eq!(sha256(out.audio.iter().map(|x| x.to_bits())), GOLDEN.1, "audio");
+}
+
+/// The hash of the audio of the inputs of [`GOLDEN`] with the network that samples the pitch, and its random weights.
+const GOLDEN_FLOW: &str = "01cde5f6c7f6cd0e3a52be43aa0afac8505b61df36449c0ecb91360ef02dc06b";
+
+#[test]
+fn a_model_can_sample_its_pitch_from_the_tokens() {
+    use crate::weights::{STUDENT_CONFIG, synthetic_weight_file_with};
+    let settings = STUDENT_CONFIG.replacen('{', "{\"prosody\": \"flow\", ", 1);
+    let mut engine = Engine::new(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
+    let hash = |audio: &[f32]| sha256(audio.iter().map(|x| x.to_bits()));
+    let long: Vec<u32> = (0..160).map(|i| 1 + (i * 7) % 60).collect();
+    let first = engine.speak(&IDS, &Options::default()).unwrap();
+    engine.speak(&long, &Options::default()).unwrap();
+    let again = engine.speak(&IDS, &Options::default()).unwrap();
+    assert_eq!(hash(&first.audio), hash(&again.audio));
+    assert_eq!(hash(&first.audio), GOLDEN_FLOW);
 }
 
 /// The bytes that WebAssembly gives too. Without an equalizer (no key, or `null`) no sample changes.
@@ -257,7 +275,7 @@ fn a_model_with_other_settings_does_not_load() {
 fn raw_release(file: &[u8]) -> (Vec<u8>, Vec<u8>) {
     use crate::weights::{STUDENT_CONFIG, Weights, tensor_list};
     let w = Weights::read(file).unwrap();
-    let list = tensor_list(w.vocab, w.voices, w.head_blocks);
+    let list = tensor_list(w.vocab, w.voices, w.head_blocks, w.settings.prosody);
     let mut header = Vec::new();
     let mut data: Vec<u8> = Vec::new();
     let mut vowels = Vec::new();
@@ -356,7 +374,7 @@ fn with_tensor(name: &str, dtype: &str, bytes: &[u8]) -> Vec<u8> {
     file.extend(header.as_bytes());
     pad(&mut file);
     let mut at = (8 + length).div_ceil(16) * 16;
-    for (tensor, shape) in tensor_list(178, 2, 8) {
+    for (tensor, shape) in tensor_list(178, 2, 8, Prosody::Average) {
         let size = shape.iter().product::<usize>() * 4;
         file.extend(if tensor == name { bytes } else { &good[at..at + size] });
         pad(&mut file);
@@ -367,7 +385,10 @@ fn with_tensor(name: &str, dtype: &str, bytes: &[u8]) -> Vec<u8> {
 
 /// The index of the tensor `name` in the weight file.
 fn index_of(name: &str) -> usize {
-    crate::weights::tensor_list(178, 2, 8).iter().position(|(n, _)| n == name).unwrap()
+    crate::weights::tensor_list(178, 2, 8, Prosody::Average)
+        .iter()
+        .position(|(n, _)| n == name)
+        .unwrap()
 }
 
 #[test]

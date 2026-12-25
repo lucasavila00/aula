@@ -12,8 +12,8 @@ import { aulaVoiceUrl, type ModelFile } from "aula-voice";
  * `AULA_VOICE_RELEASE`). */
 export const AULA_VOICE_ONNX: ModelFile = {
   name: "model.onnx",
-  bytes: 34_580_229,
-  sha256: "7550c8dcce846401e82bb1a14564ef697aad8b1d3c123b45730f1a9ac440e4c5",
+  bytes: 38_929_100,
+  sha256: "6907141bae4b616fbc3cec89be4893fb691a0560685557af575d569a658baeb8",
 };
 
 /** The pt-BR release's ONNX export (`AULA_VOICE_RELEASE_PT`). */
@@ -31,7 +31,7 @@ export const AULA_VOICE_ONNX_ES: ModelFile = {
 };
 
 /** The tensor of the graph with the spectrum that the model asks for: `TtsOutput.spectrum`. */
-export const ONNX_SPECTRUM = "/Cast_6_output_0";
+export const ONNX_SPECTRUM = "/out/Add_output_0";
 
 /** A protobuf field with bytes. */
 const field = (id: number, body: readonly number[]): number[] => [(id << 3) | 2, body.length, ...body];
