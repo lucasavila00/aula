@@ -209,7 +209,7 @@ In Kubernetes, use:
 | The strategy of the Deployment | `strategy.type: Recreate` | It stops the old pod before it starts the new one. The default, `RollingUpdate`, starts the new pod first, and that pod cannot start its server. |
 | The access mode of the two volumes | `ReadWriteOnce` | The server sees a second one only on the same computer. |
 
-A deploy can come at any time. The server ends the builds that run, and the next server starts them again before the builds that wait. A build that makes speech first ends the sentences that it started, in 20 seconds at most, so the next build does not make them again. The server needs 30 seconds for this. That is the default grace period of Kubernetes, and `--stop-timeout 30` gives it to each `docker stop` of this page.
+A deploy can come at any time. The server ends the builds that run, and the next server starts them again before the builds that wait. A build that makes speech first ends the sentences that it started, in 20 seconds at most, so the next build does not make them again. Give the server 30 seconds to stop. That is the default grace period of Kubernetes, and `--stop-timeout 30` gives it to each `docker stop` of this page.
 
 To make a backup, stop the server, copy the volume, and start the server:
 
@@ -272,7 +272,7 @@ docker start aula-cloud
 1. Make a backup of the volume `data`.
 2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). Until aula v1, a release can need [a start with no data](#start-with-no-data).
 3. Compare your settings file with the [`aula-cloud.jsonc`](../../crates/aula-cloud-server/example/aula-cloud.jsonc) of the release. The server does not start with a setting that is missing or that it does not know.
-4. Stop and remove the container. Then start the new version, with the same volumes:
+4. Stop and remove the container. Then start the new version with the command of [the installation](#install-it), and the same volumes:
 
    ```bash
    docker stop aula-cloud
@@ -281,4 +281,4 @@ docker start aula-cloud
 
 To go back to the old version, put back the backup. If you started the new version with new names, [write the old names](#start-with-no-data) again: you need no backup.
 
-The app does not answer during the change. A build that runs gets the state `stopped`: retry it.
+The app does not answer during the change. A build that runs gets the state `stopped`, and its next build starts by itself in the new version.
