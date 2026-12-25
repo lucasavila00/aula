@@ -55,6 +55,12 @@ The textures of the pictures (`aula-texture`, #896), with the same code as the e
   pixels with the transform `a b c d` (the pixels of the picture to the pixels of the canvas).
   Its whole part is the level, and the rest is the share of the next level to blend with it.
 
+The timeline of a saved video, before it opens:
+
+- `saved_timeline() -> n`: the seconds of the staged list of `u32`: the number of the chapters of the video, the samples of
+  each one, then samples of the video. Gives `n` `f64` at `saved_seconds_ptr()`: the samples in a second, the sample and
+  the second of the start and of the end of each chapter, then the second of each sample.
+
 The saved video of a prebuilt page (`aula_stage::saved`), one at a time:
 
 - `saved_open() -> status`: opens the staged video, a list of `u32`: the number of its chapters, the samples and the tail

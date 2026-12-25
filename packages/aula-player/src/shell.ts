@@ -102,6 +102,6 @@ export interface ReactPart {
   commit(): void;
 }
 
-/** Loads the code of the React part and shows it, with the props `shell`. A video page calls it after its first
- * picture, or when the viewer opens a menu or a dialog; each other page at once (app.ts). */
+/** Loads the code of the React part and shows it, with the props `shell`. The page of a prebuilt video
+ * calls it after its first picture, or when the viewer opens a menu or a dialog; each other page at once (app.ts). */
 export type LoadReact = (shell: Shell) => Promise<ReactPart>;
