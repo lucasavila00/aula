@@ -25,12 +25,20 @@ import { cueSentences, type NarratorCapability, warpedSpeech } from "aula-voice"
 import type { LocalVideo } from "aula-project";
 import { type FsCapability, writeAtomic } from "aula-voice/program";
 
+import type { StoppingCapability } from "./capabilities.ts";
+
 /** The sentences that a host speaks at the same time for a build. */
 const AT_ONCE = 8;
 
 /** What the narration uses. */
 type NarrateCapabilities = Capabilities<
-  AssetsCapability | FsCapability | HttpCapability | LogCapability | NarratorCapability | RunStorageCapability
+  | AssetsCapability
+  | FsCapability
+  | HttpCapability
+  | LogCapability
+  | NarratorCapability
+  | RunStorageCapability
+  | StoppingCapability
 >;
 
 export interface Listed {
@@ -93,25 +101,28 @@ const engineSpeech = (
 ): Promise<SentenceSpeech> => capabilities.narrator.of(voice, language).speak(mutable(sentence));
 
 /** Calls `make`, which speaks a sentence and stores its speech, for each of `missing`: `atOnce` at the same time. The engine
- * speaks in this thread, so for it more than one at a time gives no speed, and a group of sentences ends at one moment. */
+ * speaks in this thread, so for it more than one at a time gives no speed, and a group of sentences ends at one moment.
+ * When `stopping` is true, it starts no other sentence. It gives how many it made. */
 async function speakEach(
   capabilities: Capabilities<LogCapability>,
   missing: readonly MissingSpeech[],
   atOnce: number,
+  stopping: () => boolean,
   make: (one: MissingSpeech) => Promise<unknown>,
-): Promise<void> {
+): Promise<number> {
   let next = 0;
   let done = 0;
   // A server gets a line only after some seconds with no other one: a site has hundreds of sentences.
   const say = capabilities.log.working ?? capabilities.log.progress;
   const work = async (): Promise<void> => {
-    for (let at = next++; at < missing.length; at = next++) {
+    for (let at = next++; at < missing.length && !stopping(); at = next++) {
       await make(missing[at] ?? fault("no sentence"));
       done += 1;
       say?.(`narrated ${String(done)}/${String(missing.length)} sentences`);
     }
   };
   await Promise.all(Array.from({ length: Math.min(atOnce, missing.length) }, work));
+  return done;
 }
 
 /** Makes the speech that the site of `listed` needs, each sentence one time. The narrator of the CLI keeps it
@@ -123,8 +134,12 @@ export async function narrateSite(
   const { tts } = await getEngineMemoized(capabilities);
   const voices = [...picks].map(([video, { prebuiltVoices }]): [string, string[]] => [video, [...prebuiltVoices]]);
   const said = cues.map(({ video, sentences }): [string, Sentence[]] => [video, sentences.map(mutable)]);
-  await speakEach(capabilities, tts.siteSpeech(language, voices, said), 1, ({ key }) =>
-    engineSpeech(capabilities, key),
+  await speakEach(
+    capabilities,
+    tts.siteSpeech(language, voices, said),
+    1,
+    () => false,
+    ({ key }) => engineSpeech(capabilities, key),
   );
 }
 
@@ -186,8 +201,13 @@ export async function narrate(
   };
   const byEngine = missing.every(({ key }) => catalogVoice(catalog, key.voice).cloud === "engine");
   // The host keeps the speech while this command runs: a file with the name of a hash is complete.
-  await speakEach(capabilities, missing, byEngine ? 1 : AT_ONCE, async ({ hash, key }) =>
-    writeAtomic(capabilities, path.join(folder, hash), tts.speechBytes(await speak(key))),
+  const made = await speakEach(
+    capabilities,
+    missing,
+    byEngine ? 1 : AT_ONCE,
+    () => capabilities.stopping(),
+    async ({ hash, key }) => writeAtomic(capabilities, path.join(folder, hash), tts.speechBytes(await speak(key))),
   );
-  capabilities.log.out(`aula narrate: ${String(missing.length)} ${missing.length === 1 ? "sentence" : "sentences"}`);
+  const of = made < missing.length ? ` of ${String(missing.length)}: the host stopped the command` : "";
+  capabilities.log.out(`aula narrate: ${String(made)} ${made === 1 ? "sentence" : "sentences"}${of}`);
 }

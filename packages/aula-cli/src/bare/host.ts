@@ -66,6 +66,9 @@ export interface Host {
     readonly lines: readonly string[];
     readonly failed: readonly Pick<Diagnostic, "code" | "message" | "hint">[];
   };
+  /** Whether the system asked the command to end (`SIGTERM`). From the first call, the signal does not kill the
+   * process: the command ends its work. */
+  readonly stopping: () => boolean;
   /** Draws while the code goes on. It reads and writes the files of `fs`. A job that fails rejects with an
    * `Error`: for a file, the one that the call of `fs` throws. */
   readonly draw: Drawing;

@@ -15,7 +15,7 @@ use sha2::{Digest as _, Sha256};
 use crate::builds::Order;
 use crate::files::Files;
 use crate::server::Server;
-use crate::steps::Steps;
+use crate::steps::{NARRATION, Steps};
 use crate::stored::{Audio, End, Said};
 use crate::{players, sites, speech, starts};
 
@@ -24,12 +24,13 @@ const KEEP: Duration = Duration::from_secs(1);
 
 /// Makes the build of `order`. Everything that its players ask for is in the store when it passes.
 /// `warnings` gets the warnings of its check. The queue can drop it at any moment: its programs end, and it waits for no
-/// file step.
+/// file step. When `stop` ends, the narration starts no other sentence.
 pub async fn make(
     server: &Arc<Server>,
     order: &Order,
     steps: &mut Steps,
     warnings: &mut Vec<Finding>,
+    stop: impl Future<Output = ()>,
 ) -> Result<End, Failure> {
     let work = Work::new(server.files.work()?)?;
     let git = server.repositories.command(order.project.repository());
@@ -73,7 +74,7 @@ pub async fn make(
         }
     }
 
-    steps.next("narration");
+    steps.next(NARRATION);
     let count = speech.len();
     let files = server.files.clone();
     let missing = work.blocking(move || {
@@ -88,7 +89,7 @@ pub async fn make(
         count - new
     ));
     if !missing.is_empty() {
-        narrate(server, &site, &missing, &mut |line| steps.log.line(line)).await?;
+        narrate(server, &site, &missing, stop, &mut |line| steps.log.line(line)).await?;
     }
 
     steps.next("aula mix");
@@ -166,6 +167,7 @@ async fn narrate(
     server: &Arc<Server>,
     site: &Site,
     missing: &[MissingSpeech],
+    stop: impl Future<Output = ()>,
     say: Say<'_>,
 ) -> Result<(), Failure> {
     let folder = Work::new(server.files.work()?)?;
@@ -185,7 +187,7 @@ async fn narrate(
             }
         }
     });
-    let spoken = speech::narrate(server, site, missing, &folder, say).await;
+    let spoken = speech::narrate(server, site, missing, &folder, stop, say).await;
     drop(runs);
     let kept = keeper.await;
     spoken?;

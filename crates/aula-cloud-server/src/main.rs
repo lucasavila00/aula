@@ -143,6 +143,7 @@ mod web_app;
 use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
@@ -176,18 +177,26 @@ async fn run() -> Result<(), Failure> {
     let web_app = WebApp::read(program.parent().ok_or("the program has no folder")?)?;
     let server = Server::open(settings, web_app).await?;
     server.follow_lost().await?;
-    queue::start(&server);
-    let app = router(&server)?;
-    let mut stop = signal(SignalKind::terminate())?;
-    let mut interrupt = signal(SignalKind::interrupt())?;
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;
     println!("aula-cloud is ready at {}", server.settings.app.url);
+    serve(&server, listener).await
+}
+
+/// Runs `server` until a signal stops it. Then the queue ends its builds, and at the same time the requests that run get
+/// their answers. The next signals change nothing.
+pub async fn serve(server: &Arc<Server>, listener: TcpListener) -> Result<(), Failure> {
+    let mut stop = signal(SignalKind::terminate())?;
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    let app = router(server)?;
+    let queue = queue::start(server);
+    let stopped = server.clone();
     axum::serve(listener, app)
-        // The requests that run get their answers.
         .with_graceful_shutdown(async move {
             tokio::select! { _ = stop.recv() => {}, _ = interrupt.recv() => {} }
+            stopped.stopping.send_replace(true);
         })
         .await?;
+    queue.await?;
     server.database.close().await;
     Ok(())
 }

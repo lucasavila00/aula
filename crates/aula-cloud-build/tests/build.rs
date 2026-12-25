@@ -4,6 +4,7 @@ mod support;
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::future::pending;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::Path;
 use std::process::Command;
@@ -107,7 +108,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let folder = Work::new(TempDir::new().unwrap()).unwrap();
     let audio = folder.path().to_owned();
     let app = &server.install.app;
-    let report = narrate(&server.install, &site, &speech, app, &folder, &mut say).await;
+    let report = narrate(&server.install, &site, &speech, app, &folder, pending(), &mut say).await;
     // A slow computer adds a line each 5 seconds.
     said.retain(|line| !line.starts_with("narrated "));
     assert_eq!(said, ["$ aula narrate", "aula narrate: 6 sentences"]);

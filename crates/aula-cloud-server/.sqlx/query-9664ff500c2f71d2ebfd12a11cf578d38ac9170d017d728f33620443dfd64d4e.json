@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO builds (id, project, branch, \"commit\", n, state, stalled, pushed_by, platform, created_at, queued_at, moved_at)\n               SELECT ?1, project, branch, \"commit\", ?2, 'queued', stalled + ?4, pushed_by, platform, now.at, now.at, now.at\n               FROM builds, (SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now') AS at) AS now WHERE id = ?3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "9664ff500c2f71d2ebfd12a11cf578d38ac9170d017d728f33620443dfd64d4e"
+}

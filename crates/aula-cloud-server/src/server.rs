@@ -15,7 +15,7 @@ use axum::middleware;
 use axum::response::Response;
 use reqwest::redirect::Policy;
 use sqlx::SqlitePool;
-use tokio::sync::{Mutex, Notify};
+use tokio::sync::{Mutex, Notify, watch};
 
 use crate::answer::{Failure, text};
 use crate::files::Files;
@@ -50,6 +50,8 @@ pub struct Server {
     pub mirrors: [Mutex<()>; 64],
     /// The lock of the threads: a message and a publish take it, so a new thread cannot miss the publish.
     pub threads: Mutex<()>,
+    /// Whether the server stops: the queue starts no build.
+    pub stopping: watch::Sender<bool>,
     /// The lock of the folder `data`. Each task that uses the server keeps it.
     pub _data_lock: File,
 }
@@ -96,6 +98,7 @@ impl Server {
             refreshes: std::array::from_fn(|_| Mutex::default()),
             mirrors: std::array::from_fn(|_| Mutex::new(())),
             threads: Mutex::new(()),
+            stopping: watch::Sender::default(),
             _data_lock: data_lock,
         };
         builds::stop_without_files(&server).await?;
@@ -159,6 +162,8 @@ async fn checked_again(mut answer: Response) -> Response {
 #[cfg(test)]
 mod tests {
     use std::process::Command;
+    use std::thread::sleep;
+    use std::time::Instant;
 
     use super::*;
 
@@ -173,7 +178,15 @@ mod tests {
         assert!(error.starts_with(&says), "{error}");
         // The end of a process closes its files, as this does.
         drop(first);
-        let second = lock(data.path());
+        // A process that another test starts has a copy of each open file until its `exec`, some moments later.
+        let start = Instant::now();
+        let second = loop {
+            let second = lock(data.path());
+            if second.is_ok() || start.elapsed() > Duration::from_secs(10) {
+                break second;
+            }
+            sleep(Duration::from_millis(5));
+        };
         let runs = child.try_wait().unwrap().is_none();
         child.kill().unwrap();
         child.wait().unwrap();

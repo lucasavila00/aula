@@ -179,9 +179,22 @@ impl Install {
         self.start(names).await;
     }
 
-    async fn stop(&mut self) {
+    /// Frees the port of the install.
+    pub async fn close(&mut self) {
         self.listens.abort();
         assert!((&mut self.listens).await.unwrap_err().is_cancelled());
+    }
+
+    /// Listens at the port of the install again.
+    pub async fn listen(&mut self) {
+        let port = self.server.settings.app.root.port().unwrap();
+        let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
+        let app = router(&self.server).unwrap();
+        self.listens = tokio::spawn(async move { axum::serve(listener, app).await });
+    }
+
+    async fn stop(&mut self) {
+        self.close().await;
         self.queue.abort();
         assert!((&mut self.queue).await.unwrap_err().is_cancelled());
         self.server.database.close().await;
@@ -197,7 +210,7 @@ impl Install {
     }
 
     /// The person `ana` signs in, in the browser and in a chat.
-    async fn sign_in(&self) {
+    pub async fn sign_in(&self) {
         let ana = format!("{:x}", Sha256::digest("ana"));
         let rows = format!(
             r#"INSERT INTO sign_ins (id, person, upstream, confirmed_at, cookie)
@@ -759,7 +772,7 @@ impl Install {
         serde_json::from_slice(&log).unwrap()
     }
 
-    async fn tool(&self, name: &str, arguments: Value) -> (StatusCode, Value) {
+    pub async fn tool(&self, name: &str, arguments: Value) -> (StatusCode, Value) {
         self.mcp("tools/call", json!({ "name": name, "arguments": arguments })).await
     }
 }

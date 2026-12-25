@@ -63,11 +63,14 @@ use std::io::{self, ErrorKind, IsTerminal, Write};
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::{env, process, thread};
 
 use aula_build::{Disk, Env, Files, Host, Limits, MayFetch, Program};
 use aula_install::StepResult;
 use rustix::process::{getpriority_process, setpriority_process};
+use signal_hook::consts::SIGTERM;
+use signal_hook::flag;
 use sysinfo::System;
 
 use release::{ENTRY, Release};
@@ -81,6 +84,8 @@ struct Terminal {
     env: Env,
     server: Option<Server>,
     files: Arc<dyn Files>,
+    /// `SIGTERM` sets it. `None`: the command did not ask for it, so the signal kills the process.
+    stopping: Option<Arc<AtomicBool>>,
 }
 
 impl Host for Terminal {
@@ -102,6 +107,15 @@ impl Host for Terminal {
             return Err(server::refused("a build on a server does not install aula"));
         }
         Ok(install::install(folder, version, dry_run))
+    }
+    fn stopping(&mut self) -> io::Result<bool> {
+        if let Some(stopping) = &self.stopping {
+            return Ok(stopping.load(Ordering::Relaxed));
+        }
+        let stopping = Arc::default();
+        flag::register(SIGTERM, Arc::clone(&stopping))?;
+        self.stopping = Some(stopping);
+        Ok(false)
     }
     fn files(&self) -> Arc<dyn Files> {
         Arc::clone(&self.files)
@@ -187,7 +201,7 @@ fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
     let source = String::from_utf8(files.read(Path::new(ENTRY))?)?;
     let program =
         Program { modules: &BTreeMap::from([(ENTRY.to_owned(), source)]), entry: ENTRY, limits };
-    Ok(program.run(args, Terminal { env, server, files })?)
+    Ok(program.run(args, Terminal { env, server, files, stopping: None })?)
 }
 
 fn main() {

@@ -38,6 +38,7 @@ import type {
   FfmpegCapability,
   HostedFilesCapability,
   RepositoryModulesCapability,
+  StoppingCapability,
 } from "./capabilities.ts";
 import { startCloud } from "./cloud.ts";
 import { checkRepository, diffSnapshots } from "./commands.ts";
@@ -180,6 +181,7 @@ export async function startCommand(
     | NarratorCapability
     | RunStorageCapability
     | SiteCapability
+    | StoppingCapability
   >,
   cwd: string,
   command: Exclude<CommandName, "install">,

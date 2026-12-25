@@ -1,11 +1,14 @@
 //! A program of a build, in a process group of its own. No process of the group stays after the run.
 
+use std::future::pending;
 use std::io::{self, ErrorKind};
 use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
 use rustix::io::retry_on_intr;
-use rustix::process::{Pid, Signal, WaitId, WaitIdOptions, kill_process_group, waitid};
+use rustix::process::{
+    Pid, Signal, WaitId, WaitIdOptions, kill_process, kill_process_group, waitid,
+};
 use tokio::process::{Child, Command};
 use tokio::runtime::Handle;
 use tokio::task::spawn_blocking;
@@ -55,7 +58,13 @@ impl Group {
 
     /// Reads the output of the program to its end, and gives each line to `say` when it comes: how the program ended,
     /// and the end of its stderr. A process that the program leaves behind is killed when the program ends.
-    pub async fn end(mut self, say: Say<'_>) -> io::Result<(ExitStatus, String)> {
+    ///
+    /// When `stop` ends, the leader gets `SIGTERM`: a program that knows it ends its work, and each other one ends.
+    pub async fn end(
+        mut self,
+        stop: impl Future<Output = ()>,
+        say: Say<'_>,
+    ) -> io::Result<(ExitStatus, String)> {
         let none = || io::Error::other("the program has no output");
         let child = self.child.as_mut().ok_or_else(none)?;
         let stdout = child.stdout.take().ok_or_else(none)?;
@@ -71,7 +80,16 @@ impl Group {
             self.kill();
             Ok(())
         };
-        let (errors, ()) = tokio::try_join!(read(stdout, stderr, say), ended)?;
+        let asked = async {
+            stop.await;
+            // The one error is that the program ended.
+            let _ = kill_process(leader, Signal::TERM);
+            pending::<(String, ())>().await
+        };
+        let (errors, ()) = tokio::select! {
+            ended = async { tokio::try_join!(read(stdout, stderr, say), ended) } => ended?,
+            never = asked => never,
+        };
         let child = self.child.as_mut().ok_or_else(none)?;
         Ok((child.wait().await?, errors))
     }
