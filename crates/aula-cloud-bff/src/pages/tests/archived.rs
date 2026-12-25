@@ -4,10 +4,12 @@
 use super::strangers::{Answer, Finance, actions};
 use super::*;
 
-const VIDEO: &str = "/r/finance/bonds/";
 const DRAFT: &str = "ana/more-bonds";
 const ARCHIVED: &str = "the project finance is archived";
 const NO_PROJECT: &str = "there is no project finance";
+const NO_VIDEO: &str = "is not a link of a video of this app";
+/// The key of no video.
+const NO_KEY: &str = "AAAAAAAAAAAAAAAAAAAAAA";
 const NO_FRAME: &str = "sign in to watch this video\n";
 const NO_CARD: &str = "this card link is not valid or has expired\n";
 
@@ -24,15 +26,16 @@ impl Install {
         self.sees(person, url.strip_prefix("http://app.test").unwrap()).await
     }
 
-    /// The URL of the frame of the page `VIDEO`.
+    /// The URL of the frame of the page of the published video.
     async fn frame(&self, person: &str) -> String {
-        let (_, props) = self.page_of(person, VIDEO).await;
+        let (_, props) = self.page_of(person, &self.video("finance", "bonds").await).await;
         props["frame"].as_str().unwrap().to_owned()
     }
 
     /// The URL of the folder of the site that the card of a chat of `person` reads.
     pub async fn card(&self, person: &str) -> String {
-        let link = json!({ "link": format!("http://app.test{VIDEO}") });
+        let video = self.video("finance", "bonds").await;
+        let link = json!({ "link": format!("http://app.test{video}") });
         let watched = self.tool_of(person, "watch", link).await;
         watched["structuredContent"]["start"]["site"].as_str().unwrap().to_owned()
     }
@@ -47,10 +50,15 @@ impl Install {
     async fn no_project_for_bruno(&self, tool: &str, input: &Value) {
         let refused = self.tool_of("bruno", tool, input.clone()).await;
         assert_eq!(refused["isError"], true, "{tool}");
-        assert!(text_of(&refused).contains(NO_PROJECT), "{tool}: {refused}");
-        let missing = self.tool_of("bruno", tool, no_address(input)).await;
+        let why = if input.to_string().contains("/v/") { NO_VIDEO } else { NO_PROJECT };
+        assert!(text_of(&refused).contains(why), "{tool}: {refused}");
+        let video = self.video("finance", "bonds").await;
+        let key = video.strip_prefix("/v/").unwrap();
+        let none = serde_json::from_str(&input.to_string().replace(key, NO_KEY)).unwrap();
+        let missing = self.tool_of("bruno", tool, no_address(&none)).await;
         assert_eq!(missing["isError"], true, "{tool}");
-        assert_eq!(text_of(&refused), text_of(&missing).replace("missing", "finance"), "{tool}");
+        let missing = text_of(&missing).replace("missing", "finance").replace(NO_KEY, key);
+        assert_eq!(text_of(&refused), missing, "{tool}");
     }
 
     async fn archive(&self) {
@@ -88,6 +96,8 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
         before.push(install.sees("ana", path).await.status);
     }
     assert!(before.iter().filter(|status| **status == StatusCode::OK).count() > 15, "{before:?}");
+    let video = &*install.video("finance", "bonds").await;
+    assert_eq!(install.sees("bruno", video).await.status, StatusCode::OK);
     install.archive().await;
 
     // Bruno, also with the setting in the database, and Ana with the setting off: there is no project.
@@ -107,8 +117,9 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
                 assert_eq!(answer, ghost, "{path}");
             }
         }
-        let gone = install.sees(person, VIDEO).await;
-        assert!(gone.body.contains(ARCHIVED), "{gone:?}");
+        let gone = install.sees(person, video).await;
+        assert_eq!(gone, install.sees(person, &format!("/v/{NO_KEY}")).await);
+        assert_eq!(gone.status, StatusCode::NOT_FOUND, "{gone:?}");
         let (_, home) = install.page_of(person, "/").await;
         assert_eq!(home["projects"].as_array().unwrap().len(), 1);
         assert_eq!(home["projects"][0]["address"], "other");
@@ -140,7 +151,7 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     assert_eq!((mark(0), mark(1)), (json!(["other", null]), json!(["finance", ANA])));
     let (_, props) = install.page("/projects/finance").await;
     assert_eq!(json!([props["bar"]["archived"], props["project"]["share"]]), json!([true, null]));
-    let (_, props) = install.page(VIDEO).await;
+    let (_, props) = install.page(video).await;
     assert_eq!(json!([props["bar"]["archived"], props["share"]]), json!([true, null]));
     let (_, props) = install.page("/projects/finance/builds").await;
     assert_eq!(props["builds"]["total"], json!(2));
@@ -258,8 +269,9 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     let remote = install.tool("remote", of_project.clone()).await;
     let token = text_of(&remote).split_once("Bearer ").unwrap().1.split('"').next().unwrap();
     let build = format!("finance@{}/1", finance.draft);
+    let video = &*install.video("finance", "bonds").await;
     let links = [
-        format!("http://app.test{VIDEO}"),
+        format!("http://app.test{video}"),
         format!("http://app.test/projects/finance/commit/{}/videos/bonds", finance.draft),
     ];
     let with = |more: Value| {
@@ -313,10 +325,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         ("fixes", with(json!({ "comments": [comment] }))),
         ("answer", with(json!({ "thread": thread, "text": "Done." }))),
         ("start_thread", with(json!({ "text": "Say it again." }))),
-        (
-            "write_comment",
-            json!({ "address": "finance", "video": "bonds", "text": "Slow.", "seconds": 3 }),
-        ),
+        ("write_comment", json!({ "link": links[0], "text": "Slow.", "seconds": 3 })),
         ("archive", json!({ "address": "finance", "id": comment })),
     ];
     for (tool, input) in writes {
@@ -351,12 +360,12 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         ("draft/close", with(json!({ "commit": draft }))),
         (
             "comment/write",
-            json!({ "address": "finance", "video": "bonds", "commit": main, "back": VIDEO,
+            json!({ "address": "finance", "video": "bonds", "commit": main, "back": video,
             "chapter": "one", "number": 1, "text": "Slow." }),
         ),
         (
             "comment/close",
-            json!({ "address": "finance", "comment": comment, "text": "No.", "back": VIDEO }),
+            json!({ "address": "finance", "comment": comment, "text": "No.", "back": video }),
         ),
         ("thread/start", with(json!({ "text": "Say it again.", "back": "/" }))),
         (

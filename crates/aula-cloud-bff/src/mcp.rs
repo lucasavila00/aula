@@ -830,9 +830,8 @@ impl Tools {
         if text.is_empty() {
             return refused("a comment needs a text");
         }
-        let Some(VersionRow { commit, .. }) = self.server.latest(&project.id).await? else {
-            return refused("the project has no published version");
-        };
+        let version = self.server.latest(&project.id).await?;
+        let VersionRow { commit, .. } = version.ok_or("a video with a key has no version")?;
         let published = self.server.said(&project.id, commit.as_str()).await?;
         let Some(found) = published.as_ref().and_then(|published| published.video(&video)) else {
             return refused(&format!("the published version has no video {video}"));

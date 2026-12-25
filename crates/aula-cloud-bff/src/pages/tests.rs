@@ -183,6 +183,20 @@ impl Install {
             .unwrap()
     }
 
+    /// The path of the page of the published video `video` of the project at `address`, from its key.
+    pub async fn video(&self, address: &str, video: &str) -> String {
+        let key = "SELECT key FROM video_keys JOIN project_addresses USING (project) WHERE address = $1 AND video = $2";
+        let key: String = sqlx::query_scalar(key)
+            .bind(address)
+            .bind(video)
+            .fetch_one(&self.server.store.database)
+            .await
+            .unwrap();
+        // 128 bits in base64url.
+        assert_eq!(key.len(), 22, "{key}");
+        format!("/v/{key}")
+    }
+
     /// Makes the folder of work a repository that pushes to the project at `address`.
     async fn clone_of(&self, address: &str) {
         self.git(&["init", "-q", "-b", "work"]);
@@ -485,6 +499,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let main = main.as_str();
     let chapters = json!([chapter("one", "a")]);
     install.passed("main", main, "2026-12-02T10:00:00.000Z", chapters).await;
+    let video_link = install.video("finance", "bonds").await;
     let second = install.commit("ana/more-bonds", "second").await;
     install.sql("UPDATE drafts SET name = 'More bonds' WHERE branch = 'ana/more-bonds'").await;
     let chapters = json!([chapter("one", "a b"), chapter("two", "c")]);
@@ -496,7 +511,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["bar"]["up"], json!(null));
     let video = json!({
         "video": "bonds", "title": "Bonds", "description": null, "chapters": 1,
-        "link": "http://app.test/r/finance/bonds/",
+        "link": format!("http://app.test{video_link}"),
         "still": format!("/stills/finance/{PICTURE}"), "lostComments": 0,
     });
     let series = json!([
@@ -535,7 +550,7 @@ async fn a_project_with_a_version_and_a_draft() {
         json!([props["commits"], props["commitCount"], props["builds"]]),
         json!([[], 1, []])
     );
-    assert_eq!(props["videos"][0]["main"], "http://app.test/r/finance/bonds/");
+    assert_eq!(props["videos"][0]["main"], format!("http://app.test{video_link}"));
     // The title card is in the times.
     assert_eq!(props["current"]["videos"][0]["seconds"], 11.5);
     assert_eq!(props["current"]["videos"][0]["chapters"][0]["start"], 2.5);
@@ -608,7 +623,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["newest"], json!(null));
 
     // The video links.
-    let (_, props) = install.page("/r/finance/bonds/").await;
+    let (_, props) = install.page(&video_link).await;
     assert_eq!(props["title"], "Bonds");
     let frame = props["frame"].as_str().unwrap();
     assert_eq!(frame, format!("http://app.test/s/{}/bonds/", &main[..8]));
@@ -644,9 +659,9 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["playlist"], playlist(&of_commit));
     let draft = json!({ "state": "open", "href": "/projects/finance/drafts/ana/more-bonds" });
     assert_eq!((&props["bar"]["up"]["href"], &props["bar"]["draft"]), (&drafts, &draft));
-    assert_eq!(install.get("/r/finance/").await.0, StatusCode::NOT_FOUND);
-    for path in ["none/".to_owned(), format!("@{second}/"), format!("@{second}/bonds")] {
-        let (status, _) = install.get(&format!("/r/finance/{path}")).await;
+    assert_eq!(install.get("/v/none").await.0, StatusCode::NOT_FOUND);
+    for path in [format!("{second}/videos/none"), "none/videos/bonds".to_owned()] {
+        let (status, _) = install.get(&format!("/projects/finance/commit/{path}")).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
     }
 
@@ -772,9 +787,9 @@ async fn a_project_with_a_version_and_a_draft() {
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;
     assert_eq!(install.page("/").await.1["projects"], json!([]));
     assert_eq!(install.page("/projects/finance").await.0, "Error");
-    let (status, page) = install.get("/r/finance/bonds/").await;
-    assert_eq!(status, StatusCode::NOT_FOUND);
-    assert!(String::from_utf8(page).unwrap().contains("the project finance is archived"));
+    // The same as for a key that does not exist.
+    let gone = install.get(&video_link).await;
+    assert_eq!((gone.0, &gone), (StatusCode::NOT_FOUND, &install.get("/v/none").await));
     assert_eq!(install.get(&raw).await.0, StatusCode::NOT_FOUND);
 }
 
@@ -853,8 +868,6 @@ async fn the_page_of_a_draft_compares_the_sentence_of_each_comment() {
 async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     const SEE: StatusCode = StatusCode::SEE_OTHER;
     const DRAFT: &str = "/projects/finance/drafts/ana/fix";
-    // The page keeps the place of its link after each action.
-    const VIDEO: &str = "/r/finance/bonds/?at=two.1";
     const WRONG: &str = "The bank pays interest on 100 again.";
     const FAST: &str = "Now the same thing happens each year.";
     const NEW: &str = "The bank pays interest on 110.";
@@ -885,23 +898,26 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     let chapters = json!([chapter("one", "Hello."), chapter("two", WRONG), chapter("three", FAST)]);
     install.passed("ana/first", &first, day, chapters).await;
     let main = publish("ana/first", &first, "none").await;
+    let published = install.video("finance", "bonds").await;
+    // The page keeps the place of its link after each action.
+    let video = &*format!("{published}?at=two.1");
 
     // Two comments on the published video. The server reads the sentence.
     let write = async |commit: &str, chapter: &str, number: u32, text: &str| {
-        let body = json!({ "address": "finance", "video": "bonds", "commit": commit, "back": VIDEO,
+        let body = json!({ "address": "finance", "video": "bonds", "commit": commit, "back": video,
             "chapter": chapter, "number": number, "text": text });
         install.act("comment/write", body).await
     };
-    assert_eq!(write(&main, "two", 1, " The interest is on 110.\n").await, (SEE, json!(VIDEO)));
-    assert_eq!(write(&main, "three", 1, "Too fast.").await, (SEE, json!(VIDEO)));
+    assert_eq!(write(&main, "two", 1, " The interest is on 110.\n").await, (SEE, json!(video)));
+    assert_eq!(write(&main, "three", 1, "Too fast.").await, (SEE, json!(video)));
     assert_eq!(write(&main, "two", 2, "None").await.0, StatusCode::NOT_FOUND);
     let (status, page) = write(&main, "two", 1, " \n").await;
     let errors = json!({ "text": "Write the comment." });
     assert_eq!((status, &page["props"]["errors"]), (StatusCode::OK, &errors));
-    assert_eq!(page["url"], VIDEO);
+    assert_eq!(page["url"], video);
     assert_eq!(activity().await, (2, "commented on the video Bonds in finance".to_owned()));
     let comments = async |path: &str| install.page(path).await.1["comments"].take();
-    let shown = comments(VIDEO).await;
+    let shown = comments(video).await;
     let (ana, bruno) = (shown[0]["id"].clone(), shown[1]["id"].clone());
     assert_eq!(
         (&shown[0]["sentence"], &shown[0]["text"], &shown[0]["person"]),
@@ -914,9 +930,9 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     let changed = &page["changes"]["videos"][0]["chapters"][1]["paragraphs"][0];
     assert_eq!(changed["seconds"], shown[0]["place"]["seconds"]);
     let link = changed["link"].as_str().unwrap();
-    assert!(link.ends_with("/bonds/?at=two.1"), "{link}");
+    assert!(link.ends_with("/bonds?at=two.1"), "{link}");
     // The page has the sentences of the video, for the dialog of a new comment.
-    let (_, page) = install.page(VIDEO).await;
+    let (_, page) = install.page(video).await;
     assert_eq!((&page["commit"], &page["video"]), (&json!(main), &json!("bonds")));
     let sentence = json!({ "chapter": "two", "chapterNumber": 2, "title": "TWO", "number": 1,
         "starts": { "dora": 3.75, "nova": 7.5 }, "text": WRONG });
@@ -990,7 +1006,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     // The publish closes the comment of the list. Nobody did anything for the other one: it stays.
     let main = publish("ana/fix", &fix, &main).await;
     assert_eq!(activity().await, (2, "published the draft fix in finance".to_owned()));
-    let shown = comments(VIDEO).await;
+    let shown = comments(video).await;
     assert_eq!((ids(&shown), &shown[0]["place"]), (vec![bruno.clone()], &Value::Null));
     assert_eq!(shown[0]["sentence"], FAST);
     assert_eq!(lost().await, 1);
@@ -1026,21 +1042,21 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
 
     // A person closes a comment only with a text.
     let close = async |text: &str| {
-        let body = json!({ "address": "finance", "comment": bruno, "text": text, "back": VIDEO });
+        let body = json!({ "address": "finance", "comment": bruno, "text": text, "back": video });
         install.act("comment/close", body).await
     };
     let (status, page) = close(" \n").await;
     let errors = json!({ "text": "Write why you close the comment." });
     assert_eq!((status, &page["props"]["errors"]), (StatusCode::OK, &errors));
-    assert_eq!(comments(VIDEO).await[0]["id"], bruno);
+    assert_eq!(comments(video).await[0]["id"], bruno);
     // The second time, the comment is closed: no row.
     for _ in 0..2 {
-        assert_eq!(close(" The new part\nis slow enough. ").await, (SEE, json!(VIDEO)));
+        assert_eq!(close(" The new part\nis slow enough. ").await, (SEE, json!(video)));
         let closed =
             "closed a comment on the video Bonds in finance: \"The new part\nis slow enough.\"";
         assert_eq!(activity().await, (3, closed.to_owned()));
     }
-    assert_eq!((comments(VIDEO).await, lost().await), (json!([]), json!(0)));
+    assert_eq!((comments(video).await, lost().await), (json!([]), json!(0)));
     let answers: Vec<(String, Option<String>)> =
         sqlx::query_as("SELECT id, closed_text FROM comments ORDER BY created_at")
             .fetch_all(&install.server.store.database)
@@ -1064,10 +1080,10 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     let of_person = json!({ "kind": "person", "person": ANA, "text": why });
     let of_version = json!({ "kind": "version", "number": 2 });
     let draft_link = format!("/projects/finance/commit/{fix}/videos/bonds");
-    for link in ["/r/finance/bonds/", &draft_link] {
+    for link in [&published, &draft_link] {
         let (_, page) = install.page(link).await;
         assert_eq!(page["closed"], json!({ "count": 2, "page": null }));
-        assert_eq!(page["link"], link);
+        assert_eq!(page["link"], **link);
         let (_, closed) = show(Some(link), None).await;
         assert_eq!(closed["count"], 2);
         // The video does not say the old sentences any more.
@@ -1075,7 +1091,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
         assert_eq!(facts(&closed), both);
         assert!(closed["page"]["items"][0]["closed"].as_str().unwrap().ends_with('Z'));
     }
-    assert_eq!(show(Some("/r/finance/bonds/"), Some("7")).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(show(Some(&published), Some("7")).await.0, StatusCode::BAD_REQUEST);
 
     // The closed comment of a deleted video is on the page of the project.
     let of_project = async || install.page("/projects/finance").await.1["closed"].take();
@@ -1087,12 +1103,12 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     assert_eq!(of_project().await, json!({ "count": 1, "page": null }));
     assert_eq!(facts(&show(None, None).await.1), [json!([bruno, true, of_person])]);
     // The video says the sentence of the other one: it has its place.
-    let (_, closed) = show(Some("/r/finance/bonds/"), None).await;
+    let (_, closed) = show(Some(&published), None).await;
     assert_eq!(facts(&closed), [json!([ana, false, of_version])]);
     // No list has a comment that its agent took back.
     install.sql("UPDATE comments SET archived_at = '2026-12-05T10:00:00.000Z'").await;
     assert_eq!(of_project().await["count"], 0);
-    assert_eq!(show(Some("/r/finance/bonds/"), None).await.1["count"], 0);
+    assert_eq!(show(Some(&published), None).await.1["count"], 0);
 
     // 51 closed comments are two pages.
     install
@@ -1103,10 +1119,10 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
              FROM comments, n WHERE closed_by IS NOT NULL",
         )
         .await;
-    let (_, closed) = show(Some("/r/finance/bonds/"), None).await;
+    let (_, closed) = show(Some(&published), None).await;
     let next = closed["page"]["nextCursor"].as_str().unwrap().to_owned();
     assert_eq!((facts(&closed).len(), &closed["count"]), (50, &json!(51)));
-    assert_eq!(facts(&show(Some("/r/finance/bonds/"), Some(&next)).await.1).len(), 1);
+    assert_eq!(facts(&show(Some(&published), Some(&next)).await.1).len(), 1);
 }
 
 /// Persons and an agent work in two threads of a draft, and an open thread stops the publish. Then a thread and
@@ -1483,7 +1499,6 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
 /// with the voice that she hears, and archives it. It cannot archive a comment of a person.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_agent_writes_a_comment_and_archives_only_its_own() {
-    const VIDEO: &str = "/r/finance/bonds/";
     const PAYS: &str = "The bank pays interest on 100.";
     const AGAIN: &str = "The bank pays interest on 110.";
     let install = Install::with(|settings| {
@@ -1498,22 +1513,27 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
         let answer = install.tool_of(token, tool, input).await;
         answer["content"][0]["text"].as_str().unwrap().to_owned()
     };
-    let write = async |more: Value| {
-        let mut input = json!({ "video": "bonds", "text": " Too fast. " });
-        input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
-        call("ana", "write_comment", input).await
-    };
     let no = |why: &str| format!("write_comment refused: {why}");
     let first = install.commit("ana/first", "first").await;
-    let none = no("the project has no published version");
-    assert_eq!(write(json!({ "seconds": 3 })).await, none);
     let day = "2026-12-01T10:00:00.000Z";
     let chapters = json!([chapter("one", PAYS), chapter("two", AGAIN)]);
     install.passed("ana/first", &first, day, chapters).await;
     let publish =
         json!({ "address": "finance", "branch": "ana/first", "commit": first, "base": "none" });
     assert_eq!(install.act("draft/publish", publish).await.0, StatusCode::SEE_OTHER);
-    let comments = async || install.page(VIDEO).await.1["comments"].take();
+    let video = &*install.video("finance", "bonds").await;
+    let link = format!("http://app.test{video}");
+    let comments = async || install.page(video).await.1["comments"].take();
+    let write = async |more: Value| {
+        let mut input = json!({ "link": link, "text": " Too fast. " });
+        input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        let answer = install.tool("write_comment", input).await;
+        answer["content"][0]["text"].as_str().unwrap().to_owned()
+    };
+    // `list` says which video each link is of.
+    let listed = install.tool("list", json!({})).await["content"][0]["text"].to_string();
+    assert!(listed.contains(&format!(": bonds: {link} (finance@")), "{listed}");
+    let of_draft = format!("http://app.test/projects/finance/commit/{first}/videos/bonds");
 
     // What names no sentence. The title card is 2.5 s, a chapter is 4.5 s, and a sentence starts after 0.5 s.
     let choose = "give words of only one of these sentences, or its time";
@@ -1525,8 +1545,14 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
         (json!({ "sentence": "110", "seconds": 8 }), one),
         (json!({ "sentence": "110", "text": " " }), no("a comment needs a text")),
         (
-            json!({ "sentence": "110", "video": "loans" }),
-            no("the published version has no video loans"),
+            json!({ "sentence": "110", "link": "http://app.test/v/none" }),
+            no("http://app.test/v/none is not a link of a video of this app"),
+        ),
+        (
+            json!({ "sentence": "110", "link": of_draft }),
+            no(&format!(
+                "{of_draft} is the link of a video of a commit. Give the link of the published video, from the line main of list. For a draft, call start_thread"
+            )),
         ),
         (
             json!({ "sentence": "120" }),
@@ -1600,7 +1626,7 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
         .unwrap()
         .commit
         .to_string();
-    let body = json!({ "address": "finance", "video": "bonds", "commit": main, "back": VIDEO,
+    let body = json!({ "address": "finance", "video": "bonds", "commit": main, "back": video,
         "chapter": "two", "number": 1, "text": "Wrong." });
     assert_eq!(install.act("comment/write", body).await.0, StatusCode::SEE_OTHER);
     let of_ana = comments().await[1].clone();
@@ -1624,7 +1650,7 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
         ]
     );
     let href = props["activity"]["items"][0]["href"].as_str().unwrap();
-    assert!(href.ends_with(VIDEO), "{href}");
+    assert!(href.ends_with(video), "{href}");
 
     // The same time is another sentence with another voice, and the same sentence has another time.
     for (narrator, words, at) in [("nova", PAYS, "3.0"), ("dora", AGAIN, "3.8")] {
@@ -1845,9 +1871,7 @@ async fn the_addresses_of_a_project() {
         ("/projects/", format!("/builds/{draft}/1")),
         ("/projects/", "/playlists/money".to_owned()),
         ("/projects/", format!("/commit/{draft}/playlists/money")),
-        ("/r/", "/bonds/".to_owned()),
-        ("/r/", "/bonds/?at=one.1".to_owned()),
-        ("/r/", format!("/@{draft}/bonds/?at=one.1")),
+        ("/projects/", format!("/commit/{draft}/videos/bonds?at=one.1")),
     ]);
     for (start, rest) in &paths {
         let new = format!("{start}money-course{rest}");
@@ -1858,7 +1882,9 @@ async fn the_addresses_of_a_project() {
         assert!(!body.contains(finance.as_str()), "{new}: {body}");
         assert!(!body.contains("finance"), "{new}: {body}");
     }
-    for path in ["/", "/builds"] {
+    // The link of a published video does not have the address.
+    let video = install.video("money-course", "bonds").await;
+    for path in ["/", "/builds", &video] {
         let body = String::from_utf8(install.get(path).await.1).unwrap();
         assert!(body.contains("money-course") && !body.contains(finance.as_str()), "{path}");
     }

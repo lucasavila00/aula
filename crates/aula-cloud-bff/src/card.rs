@@ -141,11 +141,8 @@ async fn read(
     let VideoAt { project, commit, video } = &at;
     let (address, id) = (&project.address, &project.id);
     let of = match commit {
-        Some(commit) => Some(commit.clone()),
-        None => server.latest(id).await?.map(|version| version.commit),
-    };
-    let Some(of) = of else {
-        return no(format!("is no video: {address} has no published video"));
+        Some(commit) => commit.clone(),
+        None => server.latest(id).await?.ok_or("a video with a key has no version")?.commit,
     };
     let builds = server.store.builds_of(id, of.as_str()).await?;
     let state = if let Some(build) = current(&builds) {
