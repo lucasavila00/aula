@@ -12,7 +12,6 @@ import { noticeText, renderChapter, type ResolvedVideo } from "@beff/aula";
 import {
   type AssetsCapability,
   chapterNames,
-  getEngine,
   getEngineMemoized,
   type Host,
   type MediaSource,
@@ -136,8 +135,7 @@ async function predictedClock(
   working: Working,
 ): Promise<Clocked | null | undefined> {
   if (drawn.length === 0) return null;
-  const { site } = await getEngineMemoized(capabilities);
-  const narrator = await projectNarrator(capabilities, project, site.defaultVoice(project.language), host);
+  const narrator = await projectNarrator(capabilities, project, host);
   return clockPredicted(capabilities, project.language, narrator, cues, drawn, working);
 }
 
@@ -160,7 +158,6 @@ function recordingHost(host: Host, files: Map<string, MediaSource>): Host {
 
 /** The runs of chapters `drawn` on one clock, and the unclear words of each cue. */
 function clockRuns(
-  capabilities: Capabilities<RunStorageCapability>,
   project: ResolvedVideo,
   host: Host,
   cues: readonly ScriptCue[][],
@@ -173,13 +170,11 @@ function clockRuns(
   if (clocked == null) return { runs, unclear: cues.map((chapter) => chapter.map(() => [])), unspoken: new Map() };
   const { narrations, unclear, unspoken } = clocked;
   if (unspoken.size > 0) return { runs, unclear: null, unspoken };
-  const voice = getEngine(capabilities).site.defaultVoice(project.language);
   for (const [at, index] of drawn.entries()) {
     const media = new Map<string, MediaSource>();
     const run = renderChapter(project, index, {
       host: snapshot ? recordingHost(host, media) : host,
       narration: narrationAt(narrations, index),
-      voice,
     });
     const value = run.ok ? run.value : undefined;
     runs.set(index, {
@@ -252,8 +247,7 @@ async function checkTimelineOf(
     parts,
     working,
   );
-  const timed =
-    clocked == null ? null : clockRuns(capabilities, project, host, cues, drawn, clocked, snapshot, working);
+  const timed = clocked == null ? null : clockRuns(project, host, cues, drawn, clocked, snapshot, working);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const indexes = [...new Set(targets.map((t) => t.chapter).filter((i) => i > 0))];
   const chapters: CheckedChapter[] = indexes.map((index) => {

@@ -238,20 +238,17 @@ function getVoiceFileMemoized(
   );
 }
 
-/** The check of the files of `voice` speaking `language` and of aula-voice in the asset cache
- * `cache`, downloaded from their hosts or from the aula-cloud install `cloud`
- * (`Narrators.files`): each file one time in the run (`getVoiceFileMemoized`), so
- * aula-voice's weight file and the files that voices share are checked and downloaded once. A call
- * starts every check of its voice, and gives the first `Left` in file order. */
+/** The check of the files of the live voice of `language` in the asset cache `cache`, downloaded from
+ * their hosts or from the aula-cloud install `cloud` (`Narrators.files`): each file one time in the run
+ * (`getVoiceFileMemoized`). It gives the first `Left` in file order. */
 export async function checkVoiceFiles(
   capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | RunStorageCapability>,
   cache: string,
   cloud: string | null | undefined,
-  voice: string,
   language: NarrationLanguage,
 ): Promise<Either<VoiceDownload, void>> {
   const { site } = await getEngineMemoized(capabilities);
-  const files = site.voiceFiles(voice, language);
+  const files = site.voiceFiles(language);
   for (const got of await Promise.all(files.map((file) => getVoiceFileMemoized(capabilities, cache, cloud, file)))) {
     if (got._tag === "Left") return got;
   }
@@ -263,27 +260,24 @@ export async function checkVoiceFiles(
  * an error with its path. Nothing deletes old files. */
 type KeptCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
 
-/** The speech of `sentence` by `voice` in `language` in the cache `cache`
+/** The speech of `sentence` by the live voice of `language` in the cache `cache`
  * (`<cache>/aula-speech/<name>`): the kept file, or the speech of `make`, which it then keeps. The first run
  * and the next runs give the same samples: those of the file. */
 export async function keptSpeech(
   capabilities: KeptCapabilities,
   cache: string,
-  voice: string,
   language: NarrationLanguage,
   sentence: Sentence,
   make: () => Promise<SentenceSpeech>,
 ): Promise<SentenceSpeech> {
-  const { tts } = await getEngineMemoized(capabilities);
-  const hash = tts.speechHash(voice, language, sentence);
+  const { site, tts } = await getEngineMemoized(capabilities);
+  const hash = tts.speechHash(site.defaultVoice(language), language, sentence);
   return tts.keptSpeech(cache, hash) ?? tts.keepSpeech(cache, hash, await make());
 }
 
 /** The predicted time of `sentence` in `language` in the cache `cache`
  * (`<cache>/aula-times/<version>/<name>.json`): the kept file, or the time of `make`, which it then keeps.
- * `version` is that of aula: each version reads only its own times. It is the
- * time of the default voice of the language for each voice, so its name is the one of the speech of that
- * voice. */
+ * `version` is that of aula: each version reads only its own times. Its name is that of the speech. */
 export async function keptTime(
   capabilities: KeptCapabilities,
   cache: string,

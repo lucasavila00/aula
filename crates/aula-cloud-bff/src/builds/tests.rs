@@ -717,17 +717,27 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_build_that_does_not_run_or_pass_says_why() {
     let mut install = Install::new(2).await;
-    install.narrator("phonon/debora");
+    install.narrator("aula/dora-pt");
+    install.sign_in().await;
     install.occupy().await;
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
+    // Why the page of the draft does not let a person publish it.
+    let not_publishable = async || {
+        let mut page = install.props("/projects/finance/drafts/draft").await;
+        page["notPublishable"].take()
+    };
+    let why = "the build of the draft has not ended: publish the draft when its build passes";
+    assert_eq!(not_publishable().await, why);
     let active = install.retry(&commit).await.unwrap_err();
     install.free().await;
     assert!(active.contains("(build 1 is queued)"), "{active}");
     assert_eq!(install.ended(&id).await.0, "Failed");
+    let why = "the build of the draft failed: publish the draft when a new push fixes its errors";
+    assert_eq!(not_publishable().await, why);
     let result = install.result(&id).await.unwrap();
     let error = aula_cloud_build::text(result.end.errors());
-    let expected = "the video one has the prebuilt voice phonon/debora, but aula-cloud does not make this voice\n  fix: name only these voices";
+    let expected = r#"theme.narration.narrator: "aula/dora-pt" cannot speak a en video"#;
     assert!(error.contains(expected), "{error}");
     let none = "finance@0 has no build, and only the newest commit of a draft or of main gets one";
     assert_eq!(install.retry("0").await.unwrap_err(), none);
@@ -741,6 +751,9 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     assert_eq!(state, "Stopped");
     assert!(error.contains("the server stopped") && error.ends_with("Retry the build."), "{error}");
     install.sql("UPDATE projects SET archived_at = NULL").await;
+    let why =
+        "the build of the draft stopped: retry it, and publish the draft when its build passes";
+    assert_eq!(not_publishable().await, why);
     let builds = "SELECT COUNT(*) FROM builds";
     let builds: i64 =
         sqlx::query_scalar(builds).fetch_one(&install.server.store.database).await.unwrap();
@@ -750,7 +763,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let texts: Vec<_> = lines.iter().filter_map(|line| line.text.as_deref()).collect();
     let start = ["the build has a place to run", &format!("commit {commit} One")];
     assert!(texts.windows(2).any(|two| two == start), "{texts:?}");
-    assert!(texts.iter().any(|text| text.contains("phonon/debora")), "{texts:?}");
+    assert!(texts.iter().any(|text| text.contains("aula/dora-pt")), "{texts:?}");
     let last = lines.last().unwrap();
     assert_eq!(last.level, Some(aula_cloud_contract::LogLevel::Error));
     assert!(last.text.as_deref().unwrap().contains("the server stopped"));
@@ -765,6 +778,8 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
         error,
         format!("Build limit reached: 2 builds in one hour (buildsPerPersonPerHour) for {ANA}.")
     );
+    let why = format!("the build of the draft was refused: {error}");
+    assert_eq!(not_publishable().await, why);
     let result = install.result(&third).await.unwrap();
     let said = result.end.errors()[0].to_string();
     assert!(said.contains("\nThe build did not start. Retry it after "), "{said}");
@@ -1179,6 +1194,19 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     let (_, listed) = install.tool("list", json!({})).await;
     let first = format!("not built: retry the build finance@{commit}/1");
     assert!(listed.to_string().contains(&first), "{listed}");
+    // Nothing runs: the card has an error, the page of the video says why, and Publish refuses.
+    let link = format!("{}{of_commit}/videos/one", server.settings.app_url.url);
+    let (_, card) = install.tool("show", json!({ "links": [link] })).await;
+    assert_eq!(card["structuredContent"]["cards"][0]["link"], link, "{card}");
+    let (_, watched) = install.tool("watch", json!({ "link": link })).await;
+    assert_eq!(watched["structuredContent"], json!({ "state": "error" }));
+    let video = install.props(&format!("{of_commit}/videos/one")).await;
+    assert_eq!(video["message"], "this commit has no build");
+    let publish =
+        json!({ "address": "finance", "branch": "draft", "commit": commit, "base": "none" });
+    let (_, page) = install.act("draft/publish", publish.clone()).await;
+    let why = "Publish refused: the draft has no build: retry it, and publish the draft when its build passes";
+    assert_eq!(page["props"]["refused"], why);
 
     // The push, the start and two clicks of Ana at the same time make one build. It is of who made it.
     // The page of the draft and of the commit show it while it waits.
@@ -1214,8 +1242,6 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert_eq!((&draft["name"], &draft["check"]["state"]), (&json!("One"), &json!("passed")));
 
     // The same for a publish. The tool retry makes the build of main.
-    let publish =
-        json!({ "address": "finance", "branch": "draft", "commit": commit, "base": "none" });
     install.sql(BROKEN).await;
     let failed = install.act("draft/publish", publish).await;
     assert_eq!(failed.0, StatusCode::INTERNAL_SERVER_ERROR);

@@ -76,6 +76,7 @@ import type {
   EnvCapability,
   HostedFilesCapability,
   RepositoryModulesCapability,
+  TypeCheckCapability,
 } from "./capabilities.ts";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/program";
@@ -131,7 +132,6 @@ interface Site {
 type Resolved = Pick<LoadedRepository, "root" | "title" | "description" | "playlists"> & {
   projects: LocalVideo[];
   bundle: RepositoryBundle;
-  bundled: "all" | readonly string[];
   /** The `cloud` of the repository's `aula.json`: the aula-cloud install of the hosted files. */
   cloud: string | null | undefined;
   /** The `language` of the repository's `aula.json`. */
@@ -250,8 +250,6 @@ async function siteFiles(
       file: project.file,
     };
   });
-  // A site with copies of the hosted files has only the voices of `bundle.voices`.
-  const bundled = options.copyCdn && resolved.bundled !== "all" ? resolved.bundled : null;
   // The files that the scenes import. A file of a package out of the folder
   // (`node_modules/<name>/…`) is read where the tree finds the package.
   const media = new Map(
@@ -284,7 +282,6 @@ async function siteFiles(
     {
       base: options.base,
       code,
-      bundled,
       localAssets: options.copyCdn,
       cloud: resolved.cloud,
       host: options.host,
@@ -355,10 +352,7 @@ async function narrateAndMix(
   drawn: ReadonlyMap<string, VideoDraws>,
 ): Promise<MixedFiles & { folder: string }> {
   await narrateSite(capabilities, listed);
-  const kept: SpeechOf = (voice, language) => {
-    const narrator = capabilities.narrator.of(voice, language);
-    return (sentence) => narrator.speak(sentence);
-  };
+  const kept: SpeechOf = (_voice, language) => (sentence) => capabilities.narrator.of(language).speak(sentence);
   const thumbnailOf: ThumbnailOf = ({ id }) => Promise.resolve(drawnOf(drawn, id).thumbnail);
   return { ...(await mixSite(capabilities, projects, kept, thumbnailOf, folder)), folder };
 }
@@ -451,6 +445,7 @@ type BuildCapabilities = Capabilities<
   | RepositoryModulesCapability
   | RunStorageCapability
   | SiteCapability
+  | TypeCheckCapability
 >;
 
 /** The names of the files of the player that the build of the page wrote (`.player.json`). */
@@ -506,7 +501,8 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
     snapshot: forServer != null,
     prebuilt: options.prebuilt,
   });
-  const check = elapsed(start);
+  // With type errors, the command started again: the time is that of the two starts.
+  const check = elapsed(capabilities.typeCheck.found == null ? start : 0);
   if (found._tag === "Left") {
     if (forServer == null) throw new Problems(found.left);
     // The output has the errors of a check with a metadata file too: it is the log of a build of aula-cloud.

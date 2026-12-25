@@ -15,6 +15,7 @@ import { type ReactNode, type Ref, useRef } from "react";
 import type { NarrationCatalog, NarrationLanguage, Voice } from "@beff/aula";
 import { catalogLanguage } from "aula-engine";
 
+import type { Offered } from "../host-data.ts";
 import type { Shell } from "../shell.ts";
 import { fill, type UiStrings } from "../ui-catalog/index.ts";
 import { shownName, type UiEvent, type UiState } from "../ui/state.ts";
@@ -26,13 +27,10 @@ const GROUP_HEADINGS: Readonly<Record<string, (strings: UiStrings) => string>> =
   "en-US": (strings) => strings.menu.american,
   "pt-BR": (strings) => strings.menu.brazilian,
   "es-419": (strings) => strings.menu.spanishLatinAmerica,
-  "es-MX": (strings) => strings.menu.spanishLatinAmerica,
-  "es-ES": (strings) => strings.menu.spanishSpain,
 };
 
 /** The groups of the voices in the dialog of the voices, in order, for a video in `language`:
- * one group for each heading of the locales of the language in the engine's catalog. The aula
- * and Phonon voices of a locale are listed in its group. No branch on a language tag: a new
+ * one group for each heading of the locales of the language in the engine's catalog. No branch on a language tag: a new
  * group is a catalog row and a heading row. */
 interface VoiceGroup {
   language: string;
@@ -58,7 +56,7 @@ function voiceGroups(catalog: NarrationCatalog, language: NarrationLanguage, str
 }
 
 /** One row of the dialog of the voices: "" is "Use initial". A voice shows its id after its
- * name, the value that `theme.narration.narrator` and `--voice` take. `currentRef` gets the current row. */
+ * name, the value that `theme.narration.narrator` takes. `currentRef` gets the current row. */
 function VoiceRow({
   picked,
   label,
@@ -105,40 +103,31 @@ function VoiceRow({
 }
 
 /** The rows of the dialog of the voices: "Use initial (<name>)", then a section for each group
- * (British English with aula-voice first, then American English), with each voice of the table: its
- * name, its gender ("non-commercial" too for a Phonon 40M voice, #1438), its id and its description.
+ * (British English, then American English), with each prebuilt voice of the video in the order of the catalog: its
+ * name, its gender, its id and its description.
  * The row of the setting is the current one. A pick closes the dialog (the state). */
 function Voices({
   state,
+  offered,
   send,
   strings,
   row,
 }: {
   state: DialogState;
+  offered: Offered;
   send: (event: UiEvent) => void;
   strings: UiStrings;
   row: Ref<HTMLButtonElement>;
 }) {
-  const initial = state.videoValues.narrator;
   const current = state.settings.narrator._tag === "video" ? "" : state.settings.narrator.value;
   const sections: ReactNode[] = [];
-  // A video shows the voices of its language (#1429, #1438): the aula voices and the Phonon
-  // voices of that language.
   // The catalog comes with the list of the videos: before it, the dialog lists no voice.
   const groups = state.catalog == null ? [] : voiceGroups(state.catalog, state.language, strings);
   for (const [index, group] of groups.entries()) {
-    // The offered voices: the prebuilt voices, or those of the page (`PageData.voices`), with
-    // `aula build --copy-cdn` only the voices that the site bundles (#1560).
     const shown = (state.catalog?.voices ?? []).filter(
-      (voice) => group.include(voice) && state.voices.includes(voice.id),
+      (voice) => group.include(voice) && offered.prebuilt.includes(voice.id),
     );
     if (shown.length === 0) continue;
-    const others = shown.filter((v) => v.family !== "aula");
-    const sorted = [
-      ...shown.filter((v) => v.family === "aula"),
-      ...others.filter((v) => v.gender === "female"),
-      ...others.filter((v) => v.gender !== "female"),
-    ];
     sections.push(
       <section key={group.language} aria-labelledby={`voices-group-${String(index)}`}>
         <div className="px-3 pt-4 pb-1">
@@ -146,13 +135,12 @@ function Voices({
             {group.heading}
           </Text>
         </div>
-        {sorted.map((voice) => {
-          const { id, name, gender, description } = voice;
+        {shown.map(({ id, name, gender, description }) => {
           return (
             <VoiceRow
               key={id}
               picked={id}
-              label={fill(voice.notice != null ? strings.menu.voiceLabelNonCommercial : strings.menu.voiceLabel, {
+              label={fill(strings.menu.voiceLabel, {
                 name,
                 gender: gender === "female" ? strings.menu.female : strings.menu.male,
               })}
@@ -170,31 +158,28 @@ function Voices({
   }
   return (
     <div className="voices-list -mx-3 flex flex-col">
-      {state.voices.includes(initial) && (
-        <VoiceRow
-          picked={null}
-          label={fill(strings.menu.useInitial, { name: shownName(state, initial) })}
-          description=""
-          current={current === ""}
-          currentRef={row}
-          onPick={(picked) => {
-            send({ type: "voice click", picked });
-          }}
-        />
-      )}
+      <VoiceRow
+        picked={null}
+        label={fill(strings.menu.useInitial, { name: shownName(state, offered.initial) })}
+        description=""
+        current={current === ""}
+        currentRef={row}
+        onPick={(picked) => {
+          send({ type: "voice click", picked });
+        }}
+      />
       {sections}
     </div>
   );
 }
 
 /** The fields of the UI state that the dialogs show. */
-const shownOf = ({ dialog, info, settings, videoValues, catalog, voices, language }: UiState) => ({
+const shownOf = ({ dialog, info, settings, catalog, offered, language }: UiState) => ({
   dialog,
   info,
   settings,
-  videoValues,
   catalog,
-  voices,
+  offered,
   language,
 });
 
@@ -230,7 +215,9 @@ export function Dialogs({ shell }: { shell: Pick<Shell, DialogsShell> }) {
         <LayerDialog.Content {...place} size="sm" initialFocus={row}>
           <LayerDialog.Title>{strings.menu.narrator}</LayerDialog.Title>
           <LayerDialog.Body>
-            <Voices state={state} send={send} strings={strings} row={row} />
+            {state.offered == null ? null : (
+              <Voices state={state} offered={state.offered} send={send} strings={strings} row={row} />
+            )}
           </LayerDialog.Body>
         </LayerDialog.Content>
       </LayerDialog>

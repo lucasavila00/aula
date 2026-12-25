@@ -2,10 +2,6 @@
 // of the build on the port, with a speech task on the worker pool (sentence-task.ts of aula-voice), in the order of their answers. A request that fails is posted to the build
 // as an error, which stops the app with it; a failure of the pool itself goes up to the page's error
 // handler.
-//
-// The build asks for the speech of one voice. A request of another voice means that the viewer chose
-// it: the requests of the old voice stop (a waiting task leaves the queue, a running one stops
-// its worker), and their answer is `dropped`. So the new voice does not wait for them.
 
 import type { NarrationLanguage } from "@beff/aula";
 import type { Sentence, SentenceSpeech } from "aula-engine";
@@ -16,11 +12,8 @@ import type { NarratorAnswer, NarratorProgress, NarratorRequest } from "./protoc
 /** The narrator of the page. */
 export interface PageVoice {
   /** The speech of `sentence`, from a task on the pool. */
-  speak(sentence: Sentence, language: NarrationLanguage, voice: string, signal: AbortSignal): Promise<SentenceSpeech>;
+  speak(sentence: Sentence, language: NarrationLanguage): Promise<SentenceSpeech>;
 }
-
-/** The message of a failed request. */
-const failure = (error: Error): NarratorAnswer => ({ kind: "error", message: error.message, stack: error.stack ?? "" });
 
 /** Answers the requests of the build on `port` with `voice`. `progress` gets `start` with the first
  * request of a speech and `ready` with its answer (the splash shows them). */
@@ -29,31 +22,21 @@ export function serveNarrator(port: MessagePort, voice: PageVoice, progress: (re
   const post = (answer: NarratorAnswer, transfer: Transferable[]): void => {
     port.postMessage(answer, transfer);
   };
-  /** The requests in progress, with their voice. */
-  const pending = new Map<number, { voice: string; stop: AbortController }>();
   port.addEventListener("message", (event: MessageEvent<NarratorRequest>) => {
-    const request = event.data;
-    const { id, voice: spoken } = request;
+    const { id, sentence, language } = event.data;
     const opening = first;
     first = false;
-    if (opening) progress({ kind: "start" });
-    for (const other of pending.values()) if (other.voice !== spoken) other.stop.abort();
-    const stop = new AbortController();
-    pending.set(id, { voice: spoken, stop });
+    if (opening) progress("start");
     const answer = async (): Promise<void> => {
       try {
-        const speech = await voice.speak(request.sentence, request.language, spoken, stop.signal);
+        const speech = await voice.speak(sentence, language);
         post({ kind: "speech", id, speech }, [speech.samples.buffer]);
       } catch (error: unknown) {
         if (error instanceof PoolFailure || !(error instanceof Error)) throw error;
-        pending.delete(id);
-        if (stop.signal.aborted) post({ kind: "dropped", id }, []);
-        else post(failure(error), []);
+        post({ kind: "error", message: error.message, stack: error.stack ?? "" }, []);
         return;
       }
-      pending.delete(id);
-      if (stop.signal.aborted) post({ kind: "dropped", id }, []);
-      else if (opening) progress({ kind: "ready" });
+      if (opening) progress("ready");
     };
     void answer();
   });

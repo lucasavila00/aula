@@ -1,4 +1,4 @@
-// `node speech-fixture.ts <out>`: what the test of the voices in the build host (crates/aula-build)
+// `node speech-fixture.ts <out>`: what the test of the voice in the build host (crates/aula-build)
 // compares. It writes:
 // - `modules/`: speech.ts and all that it imports, bundled, in files that import each other;
 // - `files/`: the files that it reads, and `isolate/`: the empty folder of its output;
@@ -9,12 +9,12 @@ import { fileURLToPath } from "node:url";
 
 import { build } from "rolldown";
 
-import { catalogVoice, fault, getCatalogMemoized } from "aula-engine";
+import { fault, getEngineMemoized } from "aula-engine";
 import { CORE } from "aula-engine/core-files";
-import { voiceNarrator } from "aula-voice";
+import { liveNarrator } from "aula-voice";
 
 import { sharedStorage, voiceBag } from "../assets.ts";
-import { SENTENCE, VOICES } from "./cue.ts";
+import { SENTENCE } from "./cue.ts";
 
 const out = path.resolve(process.argv[2] ?? fault("give the output folder"));
 const at = (file: string): string => fileURLToPath(new URL(file, import.meta.url));
@@ -27,26 +27,19 @@ await build({
 });
 
 const bag = voiceBag(sharedStorage);
-const wasm = [
-  ...Object.values(CORE),
-  // The build with one thread.
-  import.meta.resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm"),
-];
-for (const url of wasm) {
+for (const url of Object.values(CORE)) {
   const file = fileURLToPath(url);
   await copyFile(file, path.join(out, "files", path.basename(file)));
 }
-const catalog = await getCatalogMemoized(bag);
+const { catalog, site } = await getEngineMemoized(bag);
 for (const file of [
   ...catalog.textModels.filter((one) => one.language === "en").flatMap((one) => one.files),
-  ...Object.values(VOICES).flatMap((voice) => catalogVoice(catalog, voice).files),
+  ...site.voiceFiles("en"),
 ]) {
   const bytes = await bag.assets.hosted(file);
   if (bytes._tag === "Left") throw new Error(bytes.left);
   await writeFile(path.join(out, "files", file.sha256), bytes.right);
 }
-for (const [name, voice] of Object.entries(VOICES)) {
-  const speech = await voiceNarrator(bag, voice, "en").speak(SENTENCE);
-  await writeFile(path.join(out, "node", `${name}.f32`), new Uint8Array(speech.samples.buffer));
-  await writeFile(path.join(out, "node", `${name}.u32`), new Uint8Array(speech.words.buffer));
-}
+const speech = await liveNarrator(bag, "en").speak(SENTENCE);
+await writeFile(path.join(out, "node", "speech.f32"), new Uint8Array(speech.samples.buffer));
+await writeFile(path.join(out, "node", "speech.u32"), new Uint8Array(speech.words.buffer));

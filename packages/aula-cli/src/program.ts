@@ -39,6 +39,7 @@ import type {
   HostedFilesCapability,
   RepositoryModulesCapability,
   StoppingCapability,
+  TypeCheckCapability,
 } from "./capabilities.ts";
 import { startCloud } from "./cloud.ts";
 import { checkRepository, diffSnapshots } from "./commands.ts";
@@ -64,7 +65,8 @@ type CommandCapability =
   | BundleCapability
   | RepositoryModulesCapability
   | RunStorageCapability
-  | SiteCapability;
+  | SiteCapability
+  | TypeCheckCapability;
 
 /** Runs `task` in the aula run of `capabilities`. An error that stops it goes to the log, and the
  * exit code is 1. */
@@ -112,16 +114,13 @@ export async function runLine(
 /** Starts the voice of the language that the `aula.json` of `folder` declares
  * (`Narrators.files`). */
 async function startVoice(
-  capabilities: Capabilities<
-    AssetsCapability | FsCapability | NarratorCapability | RunStorageCapability | SiteCapability
-  >,
+  capabilities: Capabilities<FsCapability | NarratorCapability | RunStorageCapability | SiteCapability>,
   cwd: string,
   folder: string,
 ): Promise<void> {
   const declared = await settled(getDeclaredRepositoryMemoized(capabilities, cwd, folder));
   if (declared._tag === "Left" || declared.right == null) return;
-  const { site } = await getEngineMemoized(capabilities);
-  await settled(capabilities.narrator.files(site.defaultVoice(declared.right.language), declared.right.language));
+  await settled(capabilities.narrator.files(declared.right.language));
 }
 
 /** What the host gives of `aula install`: the lines to print, and the errors of the steps that failed. */

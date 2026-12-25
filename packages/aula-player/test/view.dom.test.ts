@@ -46,7 +46,6 @@ const moment = (changes: Partial<Moment>): Moment => ({
   waiting: false,
   loading: false,
   wait: null,
-  slow: null,
   error: null,
   chapter: 0,
   ready: [{ start: 0, end: 10 }],
@@ -73,36 +72,23 @@ const rings = (): number[] =>
     button.getAttribute("aria-busy") === "true" ? [index] : [],
   );
 
-test("the load of a voice: its name and its share, then its start, each with Cancel; no text names the id of the voice", () => {
+test("a wait: the indicator names its step and the chapter has the ring; the sound starts: neither", () => {
   shown(() => {
     page.chapters(CHAPTERS, 40);
   });
   shown(() => {
-    page.render(waiting({ kind: "voice", name: "Hugh", received: 999, total: 1000 }, 1));
+    page.render(waiting({ kind: "speak", chapter: 1, done: 1, total: 3 }, 1));
   });
-  expect(busy()).toBe("Loading the voice Hugh… 99%");
-  expect(page.voiceCancel.hidden).toBe(false);
+  expect(busy()).toBe("Making the speech of chapter 1… 1/3 cues");
   expect(rings()).toEqual([1]);
-  shown(() => {
-    page.render(waiting({ kind: "voice", name: "Hugh", received: 0, total: 0 }, 1));
-  });
-  expect(busy()).toBe("Loading the voice Hugh… 0%");
-  shown(() => {
-    page.render(waiting({ kind: "start", name: "Hugh" }, 1));
-  });
-  expect(busy()).toBe("Starting the voice Hugh…");
-  expect(page.voiceCancel.hidden).toBe(false);
-  expect(busy()).not.toContain("phonon/");
-  // The sound starts: no indicator, no Cancel, no ring.
   shown(() => {
     page.render(moment({ chapter: 1 }));
   });
   expect(busy()).toBe("");
-  expect(page.voiceCancel.hidden).toBe(true);
   expect(rings()).toEqual([]);
 });
 
-test("a failed build shows its error in the indicator, with no Cancel", () => {
+test("a failed build shows its error in the indicator", () => {
   shown(() => {
     page.chapters(CHAPTERS, 40);
   });
@@ -111,7 +97,6 @@ test("a failed build shows its error in the indicator, with no Cancel", () => {
   });
   expect(busy()).toBe("The video could not be built.");
   expect(page.busy.getAttribute("data-wait")).toBe("failed");
-  expect(page.voiceCancel.hidden).toBe(true);
 });
 
 test("the play button, the time, the seek bar and the playback state follow the moment", () => {

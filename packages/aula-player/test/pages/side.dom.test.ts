@@ -287,7 +287,6 @@ const at = (now: number, duration: number, chapter: number, caption: Moment["cap
   waiting: false,
   loading: false,
   wait: null,
-  slow: null,
   error: null,
   chapter,
   ready: [{ start: 0, end: duration }],

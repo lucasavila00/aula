@@ -30,7 +30,7 @@ In another terminal, in the same folder:
 node packages/dev-scripts/cloud-sample.ts
 ```
 
-The script waits for the app, adds one short video in two voices, and prints the link of each video and of their draft. The voices are Hugh of Phonon and George of aula. If you run it again, it prints the same links.
+The script waits for the app, adds one short video in two voices, and prints the link of each video and of their draft. The voices are Hugh of the speech server and George of aula. If you run it again, it prints the same links.
 
 Open the link of a video, and sign in:
 

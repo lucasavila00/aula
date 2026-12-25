@@ -1,54 +1,53 @@
 //! The published versions: Publish, and the rows of a version.
 
-use aula_cloud_contract::BuildState;
 use aula_cloud_s2s_contract::{Publish, Version};
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::new_build::{Cause, Order};
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{self, ProjectId};
-use aula_cloud_store::records::{Build, current, newest, open_threads};
+use aula_cloud_store::records::{self, Build, ShownBuild, current, not_publishable, open_threads};
 use aula_cloud_store::stored::{BuildResult, End};
 use aula_cloud_store::{Failure, secret, time_of};
-use aula_diagnostic::plural;
 use sqlx::{PgConnection, Result};
 
 use crate::{ARCHIVED, GitBuild};
 
 impl GitBuild {
-    /// Publishes a draft at its head, with the name of the draft: a new version with its rows. It gives why it cannot.
+    /// Publishes a draft at its head, with the name of the draft: a new version with its rows. It gives why it cannot
+    /// ([`not_publishable`], or a refusal of git).
     pub(crate) async fn publish(&self, asked: Publish) -> Result<Result<(), String>, Failure> {
         let Publish { repository, draft, commit, base, person, email } = asked;
         let (project, person) = (ProjectId::of(repository), PersonId::of(person));
         let builds = self.store.builds_of(&project, commit.as_str()).await?;
-        let Some(result) = self.passed(&builds).await? else { return Ok(Err(no_build(&builds))) };
-        let End::Passed { site } = &result.end else {
-            return Err(format!("the result of the build of {commit} did not pass").into());
-        };
-        let aula =
-            sqlx::query_scalar!("SELECT aula FROM site_videos WHERE site = $1 LIMIT 1", site);
-        let aula = aula.fetch_one(&self.store.database).await?;
-        let title = self.store.branch_name(&project, &draft).await?;
-        let publish = aula_git_server::Publish {
-            draft: &draft,
-            commit: &commit,
-            base: base.as_ref(),
-            title: &title,
-            published_by: &email,
-            aula: &aula,
-        };
+        let result = self.passed(&builds).await?;
         let mut change = self.store.database.begin().await?;
         // A new message of a thread takes the same lock: it is counted here, or it finds a published draft. The next
         // publish waits until this version has its rows.
         if projects::lock(&mut change, &project).await?.is_none() {
             return Ok(Err(ARCHIVED.to_owned()));
         }
+        let Some(row) = records::draft(&mut *change, &project, &draft).await? else {
+            return Ok(Err("the project has no such draft".to_owned()));
+        };
         let open = open_threads(&mut *change, &project, &draft).await?;
-        if open > 0 {
-            return Ok(Err(format!(
-                "the draft has {}: close each one, then publish",
-                plural(open, "open comment", "open comments")
-            )));
+        if let Some(why) = not_publishable(&row, ShownBuild::of(&builds), open) {
+            return Ok(Err(why));
         }
+        let result = result.ok_or_else(|| format!("the build of {commit} has no result"))?;
+        let End::Passed { site } = &result.end else {
+            return Err(format!("the result of the build of {commit} did not pass").into());
+        };
+        let aula =
+            sqlx::query_scalar!("SELECT aula FROM site_videos WHERE site = $1 LIMIT 1", site);
+        let aula = aula.fetch_one(&mut *change).await?;
+        let publish = aula_git_server::Publish {
+            draft: &draft,
+            commit: &commit,
+            base: base.as_ref(),
+            title: &row.name,
+            published_by: &email,
+            aula: &aula,
+        };
         let version = match self.git.publish(&project, &publish).await? {
             Ok(version) => version,
             Err(why) => return Ok(Err(why)),
@@ -88,24 +87,6 @@ impl GitBuild {
         change.commit().await?;
         Ok(Ok(written))
     }
-}
-
-/// Why a draft with these builds cannot be published.
-fn no_build(builds: &[Build]) -> String {
-    match newest(builds) {
-        Some(Build { state: BuildState::Refused, error, .. }) => {
-            let error = error.as_deref().unwrap_or_default();
-            return format!("the build of the draft was refused: {error}");
-        }
-        Some(Build { state: BuildState::Stopped, .. }) => {
-            "the build of the draft stopped: retry it, and publish the draft when its build passes"
-        }
-        Some(build) if !build.is_active() => {
-            "the build of the draft failed: publish the draft when a new push fixes its errors"
-        }
-        _ => "the build of the draft has not ended: publish the draft when its build passes",
-    }
-    .to_owned()
 }
 
 /// Writes the row of `version`, and gives its commit of `main` the build of the draft that it published, with the result

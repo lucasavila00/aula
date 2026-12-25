@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from "vitest";
 import { uiStrings } from "../../src/ui-catalog/index.ts";
 
 import { AULA_URL, markup } from "../../src/markup.ts";
-import { type Choices, VIDEO, viewer } from "../../src/settings.ts";
+import { type Choices, viewer } from "../../src/settings.ts";
 import { Writes } from "../../src/writes.ts";
 import { listen, render, type UiDom, uiDom } from "../../src/ui/render.ts";
 import type { UiEvent, UiState } from "../../src/ui/state.ts";
@@ -29,24 +29,6 @@ const state = (change: Partial<UiState>): UiState => ({ ...start("en"), ...chang
 /** The start state with the choices `choices`. */
 const choosing = (choices: Partial<Choices>, change: Partial<UiState>): UiState =>
   state({ settings: { ...start("en").settings, ...choices }, ...change });
-
-/** An isolated page on a video that recommends Maeve, with the voice `picked` (null: "Use
- * initial"). */
-const onMaeve = (picked: string | null | undefined, change: Partial<UiState>): UiState => {
-  const theme = {
-    narrator: "phonon/maeve",
-    captions: { on: true, size: "medium", colors: "white-on-dark" },
-    pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-  } as const;
-  return choosing(
-    { narrator: picked == null ? VIDEO : viewer(picked) },
-    {
-      videoValues: { ...start("en").videoValues, narrator: "phonon/maeve" },
-      video: { name: "voice-phonon", theme },
-      ...change,
-    },
-  );
-};
 
 test("a click on a control of the bar is an event; a click out of the settings button is an 'outside click'", () => {
   const events: UiEvent[] = [];
@@ -107,27 +89,11 @@ test("Down and Up on the settings button are events, with no scroll of the page;
 
 test("the toast shows its text, and is empty with none", () => {
   const writes = new Writes();
-  render(dom, state({ toast: { id: 1, text: "The voice Hugh did not load: x: HTTP 404" } }), writes);
-  expect(dom.toast.textContent).toBe("The voice Hugh did not load: x: HTTP 404");
+  render(dom, state({ toast: { id: 1, text: "Turn your device" } }), writes);
+  expect(dom.toast.textContent).toBe("Turn your device");
   expect(dom.toast.getAttribute("role")).toBe("alert");
   render(dom, state({}), writes);
   expect(dom.toast.textContent).toBe("");
-});
-
-test("a click on 'Cancel' or on 'Use aula-voice' is an event", () => {
-  render(dom, onMaeve("aula/george", {}), new Writes());
-  const events: UiEvent[] = [];
-  listen(
-    dom,
-    (event) => events.push(event),
-    () => 0,
-  );
-  dom.cancel.click();
-  dom.slow.click();
-  expect(events.filter((event) => event.type !== "outside click")).toEqual([
-    { type: "cancel click" },
-    { type: "slow click" },
-  ]);
 });
 
 /** The state of a video that plays, with `changes` to its controls. */

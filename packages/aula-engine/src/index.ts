@@ -146,8 +146,6 @@ export type { DownloadFailure, ViewName } from "./generated/interfaces/aula-engi
 export type {
   BedDucks,
   BedMix,
-  CloudSpeech,
-  Family,
   Gender,
   HostedFile,
   LanguageFiles,

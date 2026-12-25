@@ -66,7 +66,7 @@ async function run(
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
   const narration = narrate(narrationScript(tested, project, [read.value])[1] ?? []);
-  return renderChapter(project, 1, { voice: "aula/george", narration, lint }).diagnostics;
+  return renderChapter(project, 1, { narration, lint }).diagnostics;
 }
 
 /** The messages of a run with no frames. */

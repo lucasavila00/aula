@@ -25,7 +25,7 @@ To try it on your own computer first, with one command, refer to [Test aula-clou
 | A Postgres | Version 18, for [the database](#postgres). |
 | An S3 bucket | It is for [the files that the viewers load](#the-s3-bucket). |
 | An OIDC issuer | The sign-in of your company, for example Keycloak. |
-| A speech server | It speaks the English voices of Phonon: the image of [`phonon-native-en`](#the-speech-server). Its CPU must have AVX2. |
+| A speech server | It speaks the voices that aula does not speak: the image of [`phonon-native-en`](#the-speech-server). Its CPU must have AVX2. |
 
 The servers must reach these addresses:
 
@@ -272,7 +272,7 @@ The servers of aula-cloud start without a speech server. Then this is what works
 | The sign-in, the web app, MCP and git | They work. |
 | A video that has a build that passed | It plays, with its audio. |
 | A build with a voice of aula only, `aula/george` | It passes. |
-| A build with a new sentence in a voice of Phonon | It fails at the step `narration`. Start the speech server, then retry the build. |
+| A build with a new sentence in another voice | It fails at the step `narration`. Start the speech server, then retry the build. |
 | A build in which each sentence has its audio from an earlier build | It passes. |
 
 ## The volumes and the backup

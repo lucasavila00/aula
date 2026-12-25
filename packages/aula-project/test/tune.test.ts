@@ -80,10 +80,9 @@ async function build() {
           asked.push(sentence.plain);
           return Promise.resolve(speak(sentence));
         },
-        workers: () => 1,
+        workers: 1,
       },
     }),
-    { picked: null },
     () => Promise.resolve(listedOf([local])),
     () => Promise.resolve({ _tag: "Right", right: stems }),
   );

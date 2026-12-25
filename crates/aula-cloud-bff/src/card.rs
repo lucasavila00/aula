@@ -8,7 +8,7 @@
 use aula_cloud_contract::{
     Card, CardDraft, DraftState, PLAYER_FILE, PlayerPath, Shown, VideoParagraph, Watched,
 };
-use aula_cloud_store::records::{current, newest};
+use aula_cloud_store::records::{ShownBuild, newest};
 use aula_contract::LiteStart;
 use serde_json::Value;
 use url::Url;
@@ -18,7 +18,7 @@ use crate::comments::paragraphs_of;
 use crate::grants::card_url;
 use crate::pages::changes::{base_of, commit_of, version_at};
 use crate::pages::video::VideoAt;
-use crate::pages::view::Passed;
+use crate::pages::view::{Passed, no_site};
 use crate::players;
 use crate::server::Server;
 use crate::sign_in::Person;
@@ -126,8 +126,8 @@ async fn takes_comment(server: &Server, linked: &Linked) -> sqlx::Result<bool> {
     Ok(draft.is_some_and(|draft| draft.is_open()))
 }
 
-/// Reads a link, or says why it is not one of a video. A link whose build runs or failed is one: its card
-/// says so.
+/// Reads a link, or says why it is not one of a video. A link whose build runs or failed, or that has no build, is one:
+/// its card says so.
 async fn read(
     server: &Server,
     person: &Person,
@@ -145,21 +145,19 @@ async fn read(
         None => server.latest(id).await?.ok_or("a video with a key has no version")?.commit,
     };
     let builds = server.store.builds_of(id, of.as_str()).await?;
-    let state = if let Some(build) = current(&builds) {
-        let Some(passed) = server.passed(Some(build)).await? else {
-            return Err(format!("the build {} passed, and has no site", build.id.key()).into());
-        };
-        if passed.site.video(video).is_none() {
-            return no(format!("is no video: the build of {of} has no video {video}"));
+    let state = match ShownBuild::of(&builds) {
+        ShownBuild::Passed(build) => {
+            let passed = server.passed(Some(build)).await?.ok_or_else(|| no_site(build))?;
+            if passed.site.video(video).is_none() {
+                return no(format!("is no video: the build of {of} has no video {video}"));
+            }
+            let said = server.store.said_video(&passed.id, video).await?;
+            let said = said.as_ref().and_then(|said| said.video(video));
+            let paragraphs = said.map(paragraphs_of).unwrap_or_default();
+            State::Ready { passed: Box::new(passed), paragraphs }
         }
-        let said = server.store.said_video(&passed.id, video).await?;
-        let said = said.as_ref().and_then(|said| said.video(video));
-        let paragraphs = said.map(paragraphs_of).unwrap_or_default();
-        State::Ready { passed: Box::new(passed), paragraphs }
-    } else if newest(&builds).is_none_or(|build| build.is_active()) {
-        State::Loading
-    } else {
-        State::Error
+        ShownBuild::Active(_) => State::Loading,
+        ShownBuild::Ended(_) | ShownBuild::None => State::Error,
     };
     let branch = newest(&builds).map(|build| build.branch.clone());
     let link = match commit {

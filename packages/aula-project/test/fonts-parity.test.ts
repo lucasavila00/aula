@@ -64,7 +64,7 @@ const BUILT_IN = {
 /** The scene of each chapter of `project` on `aula export`'s path. */
 function exportScenes(project: ResolvedVideo, disk: Host, narrations: readonly Narration[]): Uint8Array[] {
   return narrations.map((narration, index) => {
-    const drawn = renderChapter(project, index, { voice: "aula/george", host: disk, narration });
+    const drawn = renderChapter(project, index, { host: disk, narration });
     if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
     return drawn.value.scene.bytes;
   });

@@ -11,15 +11,10 @@ import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-engine";
 
 import { voiceScript } from "../early.ts";
 
-const SCRIPT = await voiceScript("isolation-3f9a1c2b.js", {
-  en: "This page is not cross-origin isolated, so the voices cannot run.",
-});
+const SCRIPT = await voiceScript();
 
-/** The fake page of a run: an isolated window (so the download can start at once) and the
- * request. */
+/** The fake page of a run, and the request. */
 interface FakeWindow {
-  crossOriginIsolated: boolean;
-  navigator: Record<string, never>;
   document: object;
   fetch: (url: string) => Promise<{ ok: boolean }>;
   caches: { open: (name: string) => Promise<{ match: (url: string) => Promise<unknown> }> } | null | undefined;
@@ -33,8 +28,6 @@ function run(script: string, data: Record<string, unknown>, marks: readonly stri
   const fetched: string[] = [];
   let baseURI = "https://site.example/any/page/";
   const window: FakeWindow = {
-    crossOriginIsolated: true,
-    navigator: {},
     document: {
       get baseURI(): string {
         return baseURI;
@@ -71,8 +64,7 @@ const settled = (): Promise<void> =>
  * fetches. */
 async function fetchedUrl(script: string, data: Record<string, unknown>): Promise<string> {
   const { aulaVoice, fetched } = run(script, data, [VIDEO_PAGE_MARK], null);
-  // The isolated page of a video downloads at once, before the app asks: once the open isolation
-  // gate lets the lazy go on.
+  // The page of a video downloads at once, before the app asks.
   await settled();
   expect(fetched).toHaveLength(1);
   await aulaVoice();
@@ -93,7 +85,7 @@ const weightsAt = (url: string) => ({
 const dataAt = (url: string) => ({
   list: "site-ab.json",
   language: "en",
-  live: { weights: weightsAt(url), voices: ["aula/george"] },
+  live: weightsAt(url),
 });
 
 const BASE = dataAt("https://en.example/voice/ensha/aula-voice.avw");

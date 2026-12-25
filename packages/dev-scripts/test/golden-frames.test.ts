@@ -105,7 +105,7 @@ async function sceneOf(example: string, chapter: number): Promise<SceneFile> {
   const cues = narrationScript(tested, project, texts(project, disk))[chapter] ?? [];
   const speeches = await Promise.all(cues.map((cue) => cueSpeech(tested, cue, speak)));
   const { narration } = narratedChapter(tested, cues, speeches);
-  const drawn = renderChapter(project, chapter, { voice: "aula/george", host: disk, narration });
+  const drawn = renderChapter(project, chapter, { host: disk, narration });
   if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   return drawn.value.scene;
 }

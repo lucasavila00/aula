@@ -20,4 +20,4 @@ Read [CHANGELOG.md](CHANGELOG.md) in this package: it lists the changes of each 
 
 ## Licenses
 
-aula's own code is MIT. The licenses of the packages in the player are in `dist/web/site/aula-npm/third-party-licenses-<hash>.md`. `third-party-licenses/` next to it has the notices of the engine (Skia PathOps, the fonts and the Rust crates) and of the Phonon runtime. `aula build` writes the same files into each site.
+aula's own code is MIT. The licenses of the packages in the player are in `dist/web/site/aula-npm/third-party-licenses-<hash>.md`. `third-party-licenses/` next to it has the notices of the engine (Skia PathOps, the fonts and the Rust crates). `aula build` writes the same files into each site.

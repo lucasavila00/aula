@@ -4,7 +4,6 @@
 
 use aula_site::aula_json::AulaJsonFields;
 use aula_site::bundle::{BundleInput, RepositoryBundle};
-use aula_site::catalog::RunVoice;
 use aula_site::render::{Clip, Pictures, Ran};
 use aula_site::repository::{RepositoryInput, RepositoryPlan};
 use aula_site::{
@@ -20,7 +19,6 @@ fn main() {
     file.add::<AulaJsonFields>();
     file.add::<RepositoryInput>();
     file.add::<RepositoryPlan>();
-    file.add::<RunVoice>();
     file.add::<SiteSourceVideo>();
     file.add::<SiteSource>();
     file.add::<SiteFilesOptions>();

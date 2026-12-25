@@ -303,7 +303,6 @@ export default defineConfig({
         files: [
           "packages/aula-project/src/bundle.ts",
           "packages/aula-player/src/webaudio.ts",
-          "packages/aula-player/src/isolation/register.ts",
           "packages/aula-cli/src/proxy.ts#installed",
           "packages/aula-cli/src/program.ts",
           "packages/aula-cli/src/commands.ts",
@@ -592,7 +591,6 @@ export default defineConfig({
         "packages/web-tests/playwright.config.ts",
         "packages/web-tests/build-sites.ts",
         "packages/web-tests/tests/pool.spec.ts",
-        "packages/web-tests/tests/isolation.spec.ts",
         "packages/web-tests/tests/cloud.spec.ts",
         "packages/web-tests/tests/cloud-sign-in.spec.ts",
         "packages/web-tests/tests/cloud-lock.spec.ts",
@@ -606,11 +604,9 @@ export default defineConfig({
         "packages/aula-cloud-client/src/main.tsx",
         "packages/aula-homepage/build.ts",
         "packages/aula-player/vite.ts",
-        "packages/aula-player/src/pool/pool-worker-main.ts",
         "packages/aula-player/src/pool/pool-worker.ts",
         "packages/aula-player/src/pool/worker-scope.ts",
         "packages/aula-player/src/saved/saved-worker.ts",
-        "packages/aula-player/src/isolation/isolation-worker.ts",
       ],
       rules: {
         "no-restricted-globals": "off",

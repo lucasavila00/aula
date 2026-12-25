@@ -984,7 +984,6 @@ function HeadBanner({
   current,
   videos,
   codeMode,
-  archived,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
   address: string;
@@ -994,7 +993,6 @@ function HeadBanner({
   current: TabVideos | null | undefined;
   videos: boolean;
   codeMode: boolean;
-  archived: boolean;
 }) {
   const passed = check?.state === "passed";
   const warnings = passed ? check.warningCount : 0;
@@ -1047,26 +1045,25 @@ function HeadBanner({
       >
         {title}
       </InertiaLink>
-      .{failed && !archived && " Publish is possible when a build passes."}
-      {below}
+      .{below}
     </StateBanner>
   );
 }
 
-/** The actions of a draft. **Publish** is the main one. The other ones are in a menu, with Info. A draft of an
- * archived project has only Info. */
+/** The actions of a draft. **Publish** is the main one. The other ones are in a menu, with Info. When nobody
+ * can publish the draft, **Publish** is disabled, and the reason is below the title. A draft of an archived project has only Info. */
 function DraftActions({
   capabilities,
-  draft: { bar, address, branch, commit, name, state, check, base, info },
+  draft: { bar, address, branch, commit, name, state, notPublishable, base, info },
   openComments,
   onComments,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly draft: Pick<
     BranchProps,
-    "bar" | "address" | "branch" | "commit" | "name" | "state" | "check" | "base" | "info"
+    "bar" | "address" | "branch" | "commit" | "name" | "state" | "notPublishable" | "base" | "info"
   >;
-  /** The number of the open comments on the draft: one stops Publish. */
+  /** The number of the open comments on the draft. */
   readonly openComments: number;
   /** Shows the comments. */
   readonly onComments: () => void;
@@ -1087,7 +1084,7 @@ function DraftActions({
         <Button
           variant="primary"
           size="lg"
-          disabled={check?.state !== "passed" || openComments > 0}
+          disabled={notPublishable != null}
           loading={publish.pending}
           onClick={() =>
             void publish.submit(
@@ -1147,6 +1144,7 @@ export function Branch({
   current,
   changes,
   base,
+  notPublishable,
   refused,
   comments,
   threads,
@@ -1223,14 +1221,19 @@ export function Branch({
               ]}
             />
             {state !== "published" && !bar.archived && (
-              <DraftCommentsLine comments={comments} onComments={() => show("comments")} />
+              <>
+                {notPublishable != null && (
+                  <p className="m-0 text-[14px] text-kumo-subtle first-letter:uppercase">{notPublishable}</p>
+                )}
+                <DraftCommentsLine comments={comments} onComments={() => show("comments")} />
+              </>
             )}
           </>
         }
       >
         <DraftActions
           capabilities={capabilities}
-          draft={{ bar, address, branch, commit, name, state, check, base, info }}
+          draft={{ bar, address, branch, commit, name, state, notPublishable, base, info }}
           openComments={openComments}
           onComments={() => show("comments")}
         />
@@ -1257,7 +1260,6 @@ export function Branch({
             current={current}
             videos={view === "videos"}
             codeMode={bar.codeMode}
-            archived={bar.archived}
           />
           {view === "comments" ? (
             <DraftComments

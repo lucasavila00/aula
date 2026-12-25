@@ -13,7 +13,6 @@
 export const ENGLISH_CATALOG = {
   controls: {
     hint: "Choose a video.",
-    cancel: "Cancel",
     back10: "Back 10 seconds",
     forward10: "Forward 10 seconds",
     play: "Play",
@@ -31,8 +30,6 @@ export const ENGLISH_CATALOG = {
   },
   waits: {
     build: "Building the video…",
-    voice: "Loading the voice {name}… {percent}%",
-    voiceStart: "Starting the voice {name}…",
     music: "Loading music…{count}",
     speakTitleCard: "Making the speech of the title card…{count}",
     speakChapter: "Making the speech of chapter {chapter}…{count}",
@@ -51,13 +48,8 @@ export const ENGLISH_CATALOG = {
     notReady: "not ready",
     seek: "{now} of {duration}, {state}",
   },
-  slow: {
-    use: "Use {name}",
-    text: "{name} is too slow on this device. {aula} plays without pauses.",
-  },
   toast: {
     turnDevice: "Turn the device to fill the screen.",
-    voiceDidNotLoad: "The voice {name} did not load: {message}",
   },
   clip: {
     failed: "The embed clip {path} could not be played: {reason}",
@@ -65,7 +57,6 @@ export const ENGLISH_CATALOG = {
     browserError: "the browser reported error {code} while loading it",
   },
   app: {
-    isolationError: "This page is not cross-origin isolated, so the voices cannot run.",
     videoNotInList: "This video is not in the list.",
     videoCouldNotBeBuilt: "The video could not be built.",
   },
@@ -144,11 +135,9 @@ export const ENGLISH_CATALOG = {
     american: "American English",
     brazilian: "Brazilian Portuguese",
     spanishLatinAmerica: "Spanish (Latin America)",
-    spanishSpain: "Spanish (Spain)",
     female: "female",
     male: "male",
     voiceLabel: "{name} ({gender})",
-    voiceLabelNonCommercial: "{name} ({gender}, non-commercial)",
     madeWith: "Made with aula.",
     voiceTag: "voice {voice}",
   },

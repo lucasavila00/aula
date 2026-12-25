@@ -44,12 +44,10 @@ import {
   type FocusTarget,
   isMenuKey,
   type ItemId,
-  defaultVoice,
   level,
   setting,
   start as startState,
   type UiEvent,
-  voiceName,
 } from "./ui/state.ts";
 import { createUi, type Ui } from "./ui/ui.ts";
 
@@ -103,11 +101,6 @@ const count = ({ done, total }: { done: number; total: number }, unit: string): 
 export function waitText(wait: WaitReason, strings: UiStrings): string {
   const waits = strings.waits;
   if (wait.kind === "build") return waits.build;
-  if (wait.kind === "voice") {
-    const share = wait.total > 0 ? Math.floor((100 * wait.received) / wait.total) : 0;
-    return fill(waits.voice, { name: wait.name, percent: share });
-  }
-  if (wait.kind === "start") return fill(waits.voiceStart, { name: wait.name });
   if (wait.kind === "music") return fill(waits.music, { count: count(wait, "") });
   if (wait.kind === "speak") {
     const part = count(wait, plural(waits.cue, wait.total, strings.language));
@@ -192,19 +185,15 @@ export class Page implements View {
   /** The text of the caption for a screen reader: visually hidden, as the render worker draws
    * the caption on the canvas (the engine's commands, as the export draws it). */
   readonly captionText: HTMLElement;
-  /** The loading indicator on the stage: a status line, empty when nothing loads, the "Cancel" of
-   * the load of a voice, and the "Use aula-voice" of a slow voice. */
+  /** The loading indicator on the stage: a status line, empty when nothing loads. */
   readonly waits: HTMLElement;
   readonly busy: HTMLElement;
-  readonly voiceCancel: HTMLButtonElement;
-  readonly voiceSlow: HTMLButtonElement;
   readonly volume: HTMLInputElement;
   readonly fullscreen: HTMLButtonElement;
   /** The comment button: it shows only on aula-cloud (`onComment`), for a video with a paragraph. */
   readonly comment: HTMLButtonElement;
   /** The settings button (a cog) and its menu (#987): a main panel with a row for each setting and
-   * its value. The Narrator row opens the dialog of the voices: the player's setting of the voice
-   * (#934). The Captions row opens its submenu in the same menu: it shows or hides the captions,
+   * its value. The Narrator row opens the dialog of the prebuilt voices (#934). The Captions row opens its submenu in the same menu: it shows or hides the captions,
    * and sets their size. */
   readonly settings: HTMLButtonElement;
   /** The center play button of touch. */
@@ -413,8 +402,6 @@ export class Page implements View {
     renderer: (() => RenderLike) | undefined | null,
     strings: UiStrings,
     language: NarrationLanguage,
-    voices: readonly string[],
-    hostNarrator: string | null | undefined,
     page: PlayerPage,
     mode: PageModeSource,
   ) {
@@ -437,8 +424,6 @@ export class Page implements View {
     this.captionText = find(this.box, ".caption-text", HTMLElement);
     this.waits = find(this.box, ".waits", HTMLElement);
     this.busy = find(this.waits, ".busy", HTMLElement);
-    this.voiceCancel = find(this.waits, ".voice-cancel", HTMLButtonElement);
-    this.voiceSlow = find(this.waits, ".voice-slow", HTMLButtonElement);
     this.volume = find(this.box, ".volume", HTMLInputElement);
     this.comment = find(this.box, ".comment", HTMLButtonElement);
     this.fullscreen = find(this.box, ".fullscreen", HTMLButtonElement);
@@ -466,7 +451,7 @@ export class Page implements View {
         this.focus(target);
       },
     });
-    this.ui = createUi(dom, edge, startState(language, voices, page, null, hostNarrator, mode.ofHost));
+    this.ui = createUi(dom, edge, startState(language, page, null, mode.ofHost));
     // A page with no hover is touch until the first pointer says otherwise. A browser that does
     // not allow full screen (an iPhone) has no full screen button.
     this.send({
@@ -849,15 +834,6 @@ export class Page implements View {
     this.send({ type: "catalog", catalog });
   }
 
-  /** The default voice of the catalog, or null before the page reads it and when the video does not
-   * offer that voice. */
-  defaultVoice(): string | null | undefined {
-    const { state } = this.ui;
-    if (state.catalog == null) return null;
-    const voice = defaultVoice(state);
-    return state.voices.includes(voice) ? voice : null;
-  }
-
   /** The share of the seek bar under `x` (a client coordinate), from 0 to 1, or null. */
   private shareAt(x: number): number | null | undefined {
     const box = this.seekBar.getBoundingClientRect();
@@ -925,9 +901,7 @@ export class Page implements View {
   /** Shows the loading indicator of `moment` (null: none): the step that the player waits for
    * (`waitText`) and the spinner on the chapter that it waits for (where the ready part ends, the
    * chapter that the text names), else on the chapter at the position, or the error of a failed
-   * build. The
-   * "Cancel" shows while a voice loads, and "Use aula-voice" while the player waits for the speech
-   * of a voice that is too slow (`Moment.slow`). The status line says it to a screen reader. The page keeps
+   * build. The status line says it to a screen reader. The page keeps
    * no flag of its own: each call sets every mark from `moment`, and changes only what is different
    * in the DOM. */
   private indicate(moment: Moment | null | undefined): void {
@@ -937,18 +911,6 @@ export class Page implements View {
     const error = moment?.error;
     this.writes.text(this.busy, error ?? (wait ? waitText(wait, this.strings) : ""));
     this.writes.attribute(this.busy, "data-wait", error == null ? wait?.kind : "failed");
-    this.writes.hidden(this.voiceCancel, error != null || (wait?.kind !== "voice" && wait?.kind !== "start"));
-    const slow = error == null ? moment?.slow : null;
-    this.writes.hidden(this.voiceSlow, slow == null);
-    if (slow != null) {
-      const aula = voiceName(this.ui.state, defaultVoice(this.ui.state));
-      this.writes.text(this.voiceSlow, fill(this.strings.slow.use, { name: aula }));
-      this.writes.attribute(
-        this.voiceSlow,
-        "title",
-        fill(this.strings.slow.text, { name: voiceName(this.ui.state, slow), aula }),
-      );
-    }
     // The center buttons hide while the indicator shows.
     this.writes.attribute(this.box, "data-loading", error != null || wait ? "true" : null);
   }

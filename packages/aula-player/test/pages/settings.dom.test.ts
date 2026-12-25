@@ -1,10 +1,9 @@
-import { pageVoices } from "../fixtures/catalog.ts";
-import type { VoiceChoice } from "aula-voice";
-import type { Either } from "aula-engine";
+import { spokenBy } from "../fixtures/catalog.ts";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { openPage, shown, type TestPage } from "../fixtures/page.ts";
 import { MENU_ROWS, readSettings, SETTINGS, type SettingStore, type Speed, VIDEO, viewer } from "../../src/settings.ts";
+import type { Offered } from "../../src/host-data.ts";
 import type { Outside } from "../../src/ui/edge.ts";
 import { isItem, ITEMS, type Panel, setting } from "../../src/ui/state.ts";
 
@@ -40,67 +39,50 @@ const memory = (): SettingStore & { entries: Map<string, string> } => {
 };
 
 /** What the app gives the page, as plain fakes on the store `settings`: the calls of the voice
- * and the speed are recorded, and a download of a voice is one the test ends. */
+ * and the speed are recorded. */
 const fakeOutside = (settings: SettingStore) => {
   const calls: string[] = [];
-  const downloads: { voice: string; done(): void }[] = [];
   const outside: Outside = {
     settings,
-    prepare: (voice) => {
-      calls.push(`prepare ${voice}`);
-      const { promise, resolve } = Promise.withResolvers<Either<string, void>>();
-      downloads.push({ voice, done: () => resolve({ _tag: "Right", right: undefined }) });
-      return promise;
-    },
-    cancelLoad: () => {
-      calls.push("cancel load");
-    },
     expect: (voice) => {
-      calls.push(`expect ${String(voice)}`);
+      calls.push(`expect ${voice}`);
     },
-    useVoice: (choice: VoiceChoice) => {
-      calls.push(`use ${String(choice.picked)}`);
-    },
-    crash: (message) => {
-      calls.push(`crash ${message}`);
+    useVoice: (voice) => {
+      calls.push(`use ${voice}`);
     },
     useSpeed: (speed: Speed) => {
       calls.push(`speed ${String(speed)}`);
     },
     useTuning: () => undefined,
   };
-  return { outside, calls, downloads };
+  return { outside, calls };
 };
 type Fake = ReturnType<typeof fakeOutside>;
 
 /** The page at intro of an English site, with the kept settings of `store`, and its fake outside.
- * `voices` are the voices of its site (`PageData.voices`). */
+ * `offered` are the voices of a prebuilt video; null: the browser speaks. */
 async function settingsPage(
   store: SettingStore & { entries: Map<string, string> },
-  voices: readonly string[],
+  offered: Offered | null | undefined,
 ): Promise<{ page: TestPage["page"]; fake: Fake; store: SettingStore & { entries: Map<string, string> } }> {
   const fake = fakeOutside(store);
-  current = await openPage("intro/", {}, fake.outside, [], "en", undefined, voices);
+  current = await openPage("intro/", {}, fake.outside, [], "en");
   const page = current.page;
   shown(() => {
-    page.send({ type: "kept", settings: readSettings(store, voices) });
+    page.send({ type: "kept", settings: readSettings(store, []) });
+    if (offered != null) page.send({ type: "offer narrators", offered, narrator: VIDEO });
   });
   return { page, fake, store };
 }
 
-/** The theme of a video that recommends Maeve, with the default captions. */
-const maeveTheme = {
-  narrator: "phonon/maeve",
+/** The prebuilt voices of a video that starts with Maeve. */
+const MAEVE: Offered = { initial: "phonon/maeve", prebuilt: spokenBy("en") };
+
+/** The theme of a video with the default captions. */
+const THEME = {
   captions: { on: true, size: "medium", colors: "white-on-dark" },
   pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
 } as const;
-
-/** Shows the video that recommends Maeve on `page`. */
-const onMaeve = (page: TestPage["page"]): void => {
-  shown(() => {
-    page.send({ type: "video", name: "voice-phonon", theme: maeveTheme });
-  });
-};
 
 /** The item `id` of the menu; a missing one fails the test. */
 const item = (id: string): HTMLElement => {
@@ -181,21 +163,30 @@ const currentVoices = (): (string | null | undefined)[] =>
 const heading = (section: Element | undefined | null): string | null | undefined =>
   section && document.getElementById(section.getAttribute("aria-labelledby") ?? "")?.textContent;
 
+/** Checks that the row `id` of the menu is in its panel, with its label. */
+const checkRow = (id: string, { label, panel: panelId }: { label: string; panel: string }): void => {
+  expect(isItem(id)).toBe(true);
+  const element = item(id);
+  expect(element.querySelector(".name")?.textContent).toBe(label);
+  expect(element.closest("[data-panel]")?.getAttribute("data-panel")).toBe(panelId);
+  expect(element.getAttribute("role")).toBe("menuitem");
+  expect(element.getAttribute("tabindex")).toBe("-1");
+};
+
 test("the menu is in the player box, and each row of the table has one row in its panel, with its label", async () => {
-  const { page } = await settingsPage(memory(), pageVoices("en"));
+  const { page } = await settingsPage(memory(), null);
   expect(menu().closest(".player")).toBe(page.box);
-  for (const [id, { label, panel: panelId }] of Object.entries(MENU_ROWS)) {
-    expect(isItem(id)).toBe(true);
-    const element = item(id);
-    expect(element.querySelector(".name")?.textContent).toBe(label);
-    expect(element.closest("[data-panel]")?.getAttribute("data-panel")).toBe(panelId);
-    expect(element.getAttribute("role")).toBe("menuitem");
-    expect(element.getAttribute("tabindex")).toBe("-1");
-  }
+  const { narrator, ...rows } = MENU_ROWS;
+  for (const [id, row] of Object.entries(rows)) checkRow(id, row);
+  // Only a video with two or more prebuilt voices has the Narrator row.
+  shown(() => {
+    page.send({ type: "offer narrators", offered: MAEVE, narrator: VIDEO });
+  });
+  checkRow("narrator", narrator);
 });
 
 test("the captions off, small: 'Off' and 'Small' are checked, and the row says 'Off'; on, large: checked, and 'On · Large'", async () => {
-  const { page } = await settingsPage(memory(), pageVoices("en"));
+  const { page } = await settingsPage(memory(), null);
   shown(() => {
     page.send({
       type: "kept",
@@ -218,7 +209,7 @@ test("the captions off, small: 'Off' and 'Small' are checked, and the row says '
 });
 
 test("the speed 1.5: its item is checked, and the Speed row says '1.5×'", async () => {
-  const { page } = await settingsPage(memory(), pageVoices("en"));
+  const { page } = await settingsPage(memory(), null);
   shown(() => {
     page.send({
       type: "kept",
@@ -231,13 +222,12 @@ test("the speed 1.5: its item is checked, and the Speed row says '1.5×'", async
 });
 
 test("each row shows 'Auto · <value>' for the video's value, and the viewer's value alone with a mark; each submenu has 'Auto: the video's value'", async () => {
-  const { page } = await settingsPage(memory(), pageVoices("en"));
-  onMaeve(page);
+  const { page } = await settingsPage(memory(), MAEVE);
   shown(() => {
     page.send({
       type: "video",
       name: "quiet",
-      theme: { ...maeveTheme, captions: { on: false, size: "large", colors: "white-on-dark" } },
+      theme: { ...THEME, captions: { on: false, size: "large", colors: "white-on-dark" } },
     });
   });
   const shownRow = (id: "narrator" | "captions" | "speed") => ({
@@ -270,7 +260,7 @@ test("each row shows 'Auto · <value>' for the video's value, and the viewer's v
 });
 
 test("the menu closed, open on its main panel, open on the Captions submenu, closed again", async () => {
-  const { page } = await settingsPage(memory(), pageVoices("en"));
+  const { page } = await settingsPage(memory(), null);
   const shows = () => ({
     expanded: settingsButton().getAttribute("aria-expanded"),
     label: menu().getAttribute("aria-label"),
@@ -297,11 +287,10 @@ test("the menu closed, open on its main panel, open on the Captions submenu, clo
 });
 
 test("each row that opens a submenu is described by the note at the top of its submenu (#1266); the Narrator row has none", async () => {
-  await settingsPage(memory(), pageVoices("en"));
+  const { page } = await settingsPage(memory(), null);
   const submenus = ["captions", "speed", "advanced", "words", "colors", "pauses", "mix", "mode"] as const;
   // The list is each row of the table with a note.
   expect(submenus).toHaveLength(Object.values(MENU_ROWS).filter((entry) => "note" in entry).length);
-  expect(item("narrator").getAttribute("aria-describedby")).toBeNull();
   for (const id of submenus) {
     const element = item(id);
     expect(element.getAttribute("data-open")).toBe(id);
@@ -316,10 +305,14 @@ test("each row that opens a submenu is described by the note at the top of its s
     // The note is under the Back row of its panel.
     expect(item(`back:${id}`).compareDocumentPosition(noted) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
   }
+  shown(() => {
+    page.send({ type: "offer narrators", offered: MAEVE, narrator: VIDEO });
+  });
+  expect(item("narrator").getAttribute("aria-describedby")).toBeNull();
 });
 
 test("the open menu is described by the note of the panel that shows (#1266); the main panel has none", async () => {
-  const { page } = await settingsPage(memory(), pageVoices("en"));
+  const { page } = await settingsPage(memory(), null);
   const showing = (panelId: Panel): string | null | undefined => {
     shown(() => {
       if (page.ui.state.menu.open) page.send({ type: "settings click" });
@@ -339,7 +332,7 @@ test("the open menu is described by the note of the panel that shows (#1266); th
 });
 
 test("the 'Highlight spoken word' row opens the submenu with that name (#1266)", async () => {
-  const { page } = await settingsPage(memory(), pageVoices("en"));
+  const { page } = await settingsPage(memory(), null);
   click(settingsButton());
   click(item("advanced"));
   click(item("words"));
@@ -353,19 +346,14 @@ test("the 'Highlight spoken word' row opens the submenu with that name (#1266)",
   expect(panel("words").querySelector("[role=group]")?.getAttribute("aria-label")).toBe("Highlight spoken word");
 });
 
-test("the Narrator row always shows; the radio items only have aria-checked", async () => {
-  const { page } = await settingsPage(memory(), pageVoices("en"));
-  expect(item("narrator").hidden).toBe(false);
-  shown(() => {
-    page.send({ type: "kept", settings: page.ui.state.settings });
-  });
-  expect(item("narrator").hidden).toBe(false);
-  for (const id of ["narrator", "captions", "back:captions"] as const)
-    expect(item(id).hasAttribute("aria-checked")).toBe(false);
+test("the menu of a page whose browser speaks has no Narrator row; the radio items only have aria-checked", async () => {
+  await settingsPage(memory(), null);
+  expect(document.querySelector('[data-item="narrator"]')).toBeNull();
+  for (const id of ["captions", "back:captions"] as const) expect(item(id).hasAttribute("aria-checked")).toBe(false);
 });
 
 test("a key in the menu is an event with the item that has the focus; Tab keeps its default action; other keys are none", async () => {
-  const { page } = await settingsPage(memory(), pageVoices("en"));
+  const { page } = await settingsPage(memory(), null);
   click(settingsButton());
   click(item("captions"));
   shown(() => {
@@ -403,7 +391,7 @@ test("a key in the menu is an event with the item that has the focus; Tab keeps 
 });
 
 test("a pick in a submenu checks it, keeps it, and the reset removes its key", async () => {
-  const { page, fake, store } = await settingsPage(memory(), pageVoices("en"));
+  const { page, fake, store } = await settingsPage(memory(), null);
   click(settingsButton());
   click(item("captions"));
   click(item("size:large"));
@@ -423,9 +411,7 @@ test("a pick in a submenu checks it, keeps it, and the reset removes its key", a
 });
 
 test("the Narrator row shows the setting: 'Auto · <initial>', or the name of the picked voice", async () => {
-  const { page } = await settingsPage(memory(), pageVoices("en"));
-  onMaeve(page);
-  expect(item("narrator").hidden).toBe(false);
+  const { page } = await settingsPage(memory(), MAEVE);
   expect(item("narrator").querySelector(".value")?.textContent).toBe("Auto · Maeve");
   expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Auto · Maeve");
   expect(item("narrator").getAttribute("title")).toBe("Narrator: Auto · Maeve");
@@ -447,24 +433,16 @@ test("the Narrator row shows the setting: 'Auto · <initial>', or the name of th
   expect(item("narrator").getAttribute("title")).toBe("Narrator: Elodie-Rose");
   shown(() => {
     page.send({
-      type: "kept",
-      settings: { ...page.ui.state.settings, narrator: VIDEO },
+      type: "offer narrators",
+      offered: { initial: "aula/george", prebuilt: ["aula/george", "phonon/zoey"] },
+      narrator: VIDEO,
     });
-    page.send({ type: "video", name: "start-here", theme: { ...maeveTheme, narrator: "aula/george" } });
   });
   expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Auto · George");
 });
 
-test("Use initial is absent when the site does not offer the video's voice", async () => {
-  const { page } = await settingsPage(memory(), ["aula/george"]);
-  onMaeve(page);
-  await openDialog("narrator");
-  expect(voiceRows().map((row) => row.dataset["voice"])).toEqual(["aula/george"]);
-});
-
 test("the dialog lists 'Use initial', then British English with George first, then American English", async () => {
-  const { page } = await settingsPage(memory(), pageVoices("en"));
-  onMaeve(page);
+  await settingsPage(memory(), MAEVE);
   const dialog = await openDialog("narrator");
   expect(dialog.closest(".player")).toBe(document.querySelector(".player"));
   const list = dialog.querySelector(".voices-list");
@@ -484,8 +462,8 @@ test("the dialog lists 'Use initial', then British English with George first, th
   expect(maeve.querySelector(".voice-name")?.textContent).toBe("Maeve (female) phonon/maeve");
   expect(voiceRow("George (male)").querySelector(".voice-id")?.textContent).toBe(" aula/george");
   expect(voiceRows()[0]?.querySelector(".voice-id")).toBeNull();
-  // Each voice of English has its row, after "Use initial" (#1438: the pt-BR voices are not).
-  const english = pageVoices("en");
+  // Each voice of the video has its row, after "Use initial".
+  const english = spokenBy("en");
   expect(
     voiceRows()
       .slice(1)
@@ -494,44 +472,8 @@ test("the dialog lists 'Use initial', then British English with George first, th
   expect(voiceRows()).toHaveLength(english.length + 1);
 });
 
-test("a pt-BR video lists Dora and the Phonon 40M voices, each marked non-commercial (#1438)", async () => {
-  // The voices of a pt-BR site, with the strings of the English page.
-  const { page } = await settingsPage(memory(), pageVoices("pt-BR"));
-  shown(() => {
-    page.send({ type: "video", name: "pt", theme: { ...maeveTheme, narrator: "aula/dora-pt", language: "pt-BR" } });
-  });
-  const dialog = await openDialog("narrator");
-  expect(dialog.closest(".player")).toBe(document.querySelector(".player"));
-  const list = dialog.querySelector(".voices-list");
-  if (list == null) throw new Error("the dialog has no list");
-  expect([...list.querySelectorAll("section")].map(heading)).toEqual(["Brazilian Portuguese"]);
-  expect(voiceRows()).toHaveLength(14);
-  expect(voiceRow("Dora (female)").dataset["voice"]).toBe("aula/dora-pt");
-  expect(voiceRow("Débora (female, non-commercial)").dataset["voice"]).toBe("phonon/debora");
-  expect(voiceRow("Davi (male, non-commercial)").dataset["voice"]).toBe("phonon/davi");
-});
-
-test("an es video lists Dora and the Phonon 40M es voices, Latin America first, each marked non-commercial (#1440)", async () => {
-  // The voices of an es site, with the strings of the English page.
-  const { page } = await settingsPage(memory(), pageVoices("es"));
-  shown(() => {
-    page.send({ type: "video", name: "es", theme: { ...maeveTheme, narrator: "aula/dora-es", language: "es" } });
-  });
-  const dialog = await openDialog("narrator");
-  expect(dialog.closest(".player")).toBe(document.querySelector(".player"));
-  const list = dialog.querySelector(".voices-list");
-  if (list == null) throw new Error("the dialog has no list");
-  expect([...list.querySelectorAll("section")].map(heading)).toEqual(["Spanish (Latin America)", "Spanish (Spain)"]);
-  expect(voiceRows()).toHaveLength(27);
-  expect(voiceRow("Dora (female)").dataset["voice"]).toBe("aula/dora-es");
-  expect(voiceRow("Rebeca (female, non-commercial)").dataset["voice"]).toBe("phonon/rebeca");
-  expect(voiceRow("Borja (male, non-commercial)").dataset["voice"]).toBe("phonon/borja");
-  expect(voiceRows().some((row) => row.dataset["voice"] === "phonon/maeve")).toBe(false);
-});
-
 test("the row of the setting is the current one", async () => {
-  const { page } = await settingsPage(memory(), pageVoices("en"));
-  onMaeve(page);
+  const { page } = await settingsPage(memory(), MAEVE);
   await openDialog("narrator");
   expect(currentVoices()).toEqual(["Use initial (Maeve)"]);
   shown(() => {
@@ -551,12 +493,11 @@ test("the row of the setting is the current one", async () => {
 });
 
 test("the Appearance row says 'Auto · <mode>', and picks keep the viewer's mode", async () => {
-  const { page, store } = await settingsPage(memory(), pageVoices("en"));
+  const { page, store } = await settingsPage(memory(), null);
   shown(() => {
     page.send({ type: "scheme", mode: "dark" });
   });
   expect(item("mode").querySelector(".value")?.textContent).toBe("Auto · Dark");
-  expect(item("mode").hidden).toBe(false);
   expect(item("reset:mode").textContent).toBe("Auto: the browser's mode (Dark)");
   expect(checked()).toContain("mode:dark");
   click(settingsButton());
@@ -569,12 +510,12 @@ test("the Appearance row says 'Auto · <mode>', and picks keep the viewer's mode
 });
 
 test("the Pauses and Music panels: each field has its number, its lowest value and its step, and is not a radio item", async () => {
-  const { page } = await settingsPage(memory(), pageVoices("en"));
+  const { page } = await settingsPage(memory(), null);
   shown(() => {
     page.send({
       type: "video",
       name: "slow",
-      theme: { ...maeveTheme, pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 } },
+      theme: { ...THEME, pauses: { paragraphPauseSeconds: 3, sentencePauseSeconds: 0.5 } },
     });
   });
   expect(item("pauses").querySelector(".value")?.textContent).toBe("Auto · 3 s · 0.5 s");

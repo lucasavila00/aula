@@ -184,8 +184,9 @@ function rowValue(
 
 /** A row of a panel of the settings menu: its label, its value (a row with a setting), and the
  * submenu (or, for the narrator, the dialog) that it opens. A row with a submenu describes itself
- * with the note of that submenu (#1266). */
+ * with the note of that submenu (#1266). None when the video has no such row (`rowShown`). */
 function MenuRow({ state, id, strings }: { state: UiState; id: MenuRowId; strings: UiStrings }) {
+  if (!rowShown(state, id)) return null;
   const entry = MENU_ROWS[id];
   const dialog = id === "narrator";
   const shown = rowValue(state, id, strings);
@@ -202,7 +203,6 @@ function MenuRow({ state, id, strings }: { state: UiState; id: MenuRowId; string
       aria-label={shown?.label}
       title={shown?.label}
       data-choice={shown?.choice}
-      hidden={!rowShown(state, id)}
     >
       <span className="name flex-none whitespace-nowrap">{rowLabel(strings, id)}</span>
       <span

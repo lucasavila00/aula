@@ -6,12 +6,13 @@ use std::time::Instant;
 
 use v8::script_compiler::CompileOptions;
 
+use crate::guard::{Answers, Gate};
 use crate::jobs::Jobs;
-use crate::limits::Watch;
+use crate::limits::{Own, Watch};
 use crate::modules::{self, Modules};
 use crate::outside::Outside;
 use crate::platform::Arrival;
-use crate::{Files, Host, Limits, Program, RunError, host, platform, web};
+use crate::{Files, Host, Limits, Module, Program, RunError, host, platform, web};
 
 /// A `setTimeout` that waits: its function and the arguments of the call.
 pub struct Timer {
@@ -22,6 +23,14 @@ pub struct Timer {
 /// What the callbacks of an isolate use: V8 keeps it in a slot of the isolate.
 pub struct State {
     pub start: Instant,
+    /// The address of the isolate.
+    pub address: usize,
+    pub own: Own,
+    pub gate: Gate,
+    /// What the guard of the first run of the same code found.
+    pub found: Option<String>,
+    /// In the isolate of a guard: the way of the answer of the run.
+    pub answers: Option<Answers>,
     pub host: Box<dyn Host>,
     pub files: Arc<dyn Files>,
     pub jobs: Jobs,
@@ -57,43 +66,124 @@ macro_rules! thrown {
     };
 }
 
-pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Result<i32, RunError> {
+/// What a run of code in an isolate leaves.
+struct Ended<T> {
+    made: Result<T, RunError>,
+    host: Box<dyn Host>,
+    files: Arc<dyn Files>,
+    gate: Gate,
+}
+
+/// What starts the code of an isolate.
+struct Start {
+    start: Instant,
+    host: Box<dyn Host>,
+    modules: Modules,
+    found: Option<String>,
+    answers: Option<Answers>,
+}
+
+/// Calls `code` in a new isolate, on this thread.
+fn in_isolate<T>(
+    own: &Own,
+    start: Start,
+    code: impl FnOnce(&mut v8::PinScope<'_, '_>, &Watch, usize) -> Result<T, String>,
+) -> Ended<T> {
     platform::start();
     let limits;
     let address;
-    let made = {
+    let (made, State { host, files, gate, .. }) = {
         let params = v8::CreateParams::default().allow_atomics_wait(false);
-        let params = match program.limits {
+        let params = match own.limits {
             Limits::Machine { memory } => params.heap_limits_from_system_memory(memory, 0),
             Limits::Run { memory, .. } => params.heap_limits(0, memory),
         };
         let isolate = &mut v8::Isolate::new(params);
-        limits = Watch::start(isolate, program.limits);
+        limits = Watch::start(isolate, own);
         address = address_of(isolate);
         isolate.set_microtasks_policy(v8::MicrotasksPolicy::Explicit);
         isolate.set_host_import_module_dynamically_callback(modules::import_dynamically);
         isolate.set_host_initialize_import_meta_object_callback(modules::fill_import_meta);
         isolate.set_promise_reject_callback(keep_rejection);
         isolate.add_message_listener(keep_uncaught);
+        let Start { start, host, modules, found, answers } = start;
         isolate.set_slot(State {
-            start: Instant::now(),
+            start,
+            address,
+            own: own.clone(),
+            gate: Gate::default(),
+            found,
+            answers,
             files: host.files(),
             jobs: Jobs::new(address, host.env().cores),
             outside: Outside::new(address),
             host,
-            modules: Modules::new(program.modules.clone().into_iter()),
+            modules,
             timers: BTreeMap::new(),
             last_timer: 0,
             uncaught: None,
             rejected: Vec::new(),
         });
-        v8::scope!(let scope, isolate);
-        let context = v8::Context::new(scope, v8::ContextOptions::default());
-        let scope = &mut v8::ContextScope::new(scope, context);
-        call(scope, program.entry, args, &limits, address)
+        let made = {
+            v8::scope!(let scope, isolate);
+            let context = v8::Context::new(scope, v8::ContextOptions::default());
+            let scope = &mut v8::ContextScope::new(scope, context);
+            web::install(scope);
+            code(scope, &limits, address)
+        };
+        (made, isolate.remove_slot::<State>().expect("the isolate of a run has its state"))
     };
     platform::forget(address);
-    made.map_err(|error| limits.over().unwrap_or(RunError::Code(error)))
+    let made = made.map_err(|error| limits.over().unwrap_or(RunError::Code(error)));
+    Ended { made, host, files, gate }
+}
+
+pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Result<i32, RunError> {
+    let start = Instant::now();
+    let mut own = Own::new(program.limits);
+    let mut host = host;
+    let mut found = None;
+    loop {
+        let modules = Modules::new(program.modules.clone().into_iter());
+        let first = Start { start, host, modules, found, answers: None };
+        let mut ended = in_isolate(&own, first, |scope, limits, address| {
+            v8::tc_scope!(let tc, scope);
+            let args: Vec<v8::Local<'_, v8::Value>> =
+                args.iter().map(|arg| string(tc, arg).into()).collect();
+            let args = v8::Array::new_with_elements(tc, &args).into();
+            let host = host::object(tc).into();
+            let code = call(tc, program.entry, "run", [args, host], limits, address)?;
+            v8::Local::<v8::Int32>::try_from(code)
+                .map(|code| code.value())
+                .map_err(|_| format!("run of {} gave no exit code", program.entry))
+        });
+        match ended.gate.end(ended.made, &mut *ended.host, &*ended.files) {
+            Ok(made) => return made,
+            // The code ended at any place, so what it left is not used again.
+            Err(what) => (found, host, own) = (Some(what), ended.host, own.again()),
+        }
+    }
+}
+
+/// Calls the function `guard(input, host)` of `module`, whose name is `name`: what it found.
+pub fn guard(
+    own: &Own,
+    name: &str,
+    module: Module,
+    input: &str,
+    host: Box<dyn Host>,
+    answers: Answers,
+) -> Result<Option<String>, RunError> {
+    let modules = Modules::new([(name.to_owned(), module)].into_iter());
+    let start = Start { start: Instant::now(), host, modules, found: None, answers: Some(answers) };
+    in_isolate(own, start, |scope, limits, address| {
+        v8::tc_scope!(let tc, scope);
+        let input = string(tc, input).into();
+        let host = host::of_guard(tc).into();
+        let found = call(tc, name, "guard", [input, host], limits, address)?;
+        Ok(found.is_string().then(|| found.to_rust_string_lossy(tc)))
+    })
+    .made
 }
 
 /// Compiles a module with the text `text`, and each function in it.
@@ -121,42 +211,34 @@ fn address_of(isolate: &v8::Isolate) -> usize {
     unsafe { std::mem::transmute::<v8::UnsafeRawIsolatePtr, usize>(isolate.as_raw_isolate_ptr()) }
 }
 
-/// Loads the module `entry` and calls its function `run`: the exit code.
-fn call(
-    scope: &mut v8::PinScope<'_, '_>,
+/// Loads the module `entry` and calls its function `name`: its value.
+fn call<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
     entry: &str,
-    args: &[String],
+    name: &str,
+    args: [v8::Local<'s, v8::Value>; 2],
     limits: &Watch,
     isolate: usize,
-) -> Result<i32, String> {
-    web::install(scope);
+) -> Result<v8::Local<'s, v8::Value>, String> {
     v8::tc_scope!(let tc, scope);
     let Some((module, loaded)) = modules::load(tc, &modules::url_of(entry), None, None) else {
         return Err(thrown!(tc));
     };
     settle(tc, loaded, limits, isolate)?;
     let namespace = module.get_module_namespace().cast::<v8::Object>();
-    let key = string(tc, "run").into();
-    let run = namespace
+    let key = string(tc, name).into();
+    let function = namespace
         .get(tc, key)
         .and_then(|value| v8::Local::<v8::Function>::try_from(value).ok())
-        .ok_or_else(|| format!("{entry} exports no function run"))?;
-
-    let args: Vec<v8::Local<'_, v8::Value>> =
-        args.iter().map(|arg| string(tc, arg).into()).collect();
-    let args = v8::Array::new_with_elements(tc, &args).into();
-    let host = host::object(tc).into();
+        .ok_or_else(|| format!("{entry} exports no function {name}"))?;
     let nothing = v8::undefined(tc).into();
-    let Some(result) = run.call(tc, nothing, &[args, host]) else {
+    let Some(result) = function.call(tc, nothing, &args) else {
         return Err(thrown!(tc));
     };
-    let result = match v8::Local::<v8::Promise>::try_from(result) {
-        Ok(promise) => settle(tc, promise, limits, isolate)?,
-        Err(_) => result,
-    };
-    v8::Local::<v8::Int32>::try_from(result)
-        .map(|code| code.value())
-        .map_err(|_| format!("run of {entry} gave no exit code"))
+    match v8::Local::<v8::Promise>::try_from(result) {
+        Ok(promise) => settle(tc, promise, limits, isolate),
+        Err(_) => Ok(result),
+    }
 }
 
 /// Runs the promises, the tasks of V8, the calls of other threads and the timers until `promise` has its value.

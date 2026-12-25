@@ -12,6 +12,7 @@ use aula_cloud_s2s_contract::{CommitId, RepositoryId, Squashed, Version};
 
 const NO_DRAFT: &str = "the project has no such draft";
 const MAIN_MOVED: &str = "main moved: merge main into the draft, then review the new diff";
+const CLOSED: &str = "the draft is closed: a push opens the draft again";
 const DRAFT_MOVED: &str = "the draft moved: review its new changes, then publish it";
 
 /// A publish that a person asks for.
@@ -55,6 +56,9 @@ impl Repositories {
         let refs = repository.refs()?;
         if head(&refs, draft)? != commit {
             return refused(DRAFT_MOVED);
+        }
+        if refs.closed(draft, commit).is_some() {
+            return refused(CLOSED);
         }
         let main = refs.main();
         if main != base {

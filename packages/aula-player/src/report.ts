@@ -14,7 +14,7 @@ export interface ReportFacts {
   commit: string;
   /** The URL of the page: the project and the chapter. */
   url: string;
-  /** The voice that plays, and the player's setting of the voice. */
+  /** The voice that plays. */
   voice: string;
   /** `navigator.userAgent`. */
   browser: string;

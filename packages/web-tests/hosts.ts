@@ -1,5 +1,5 @@
 // The files that the page loads from aula's hosts on a site with no copy (#956): aula-voice's
-// weight files (the hosts of the engine's catalog), the stems and the Phonon files. The web tests
+// weight files (the hosts of the engine's catalog), and the stems. The web tests
 // never download from the internet (#1530): each site of the tests is built with
 // `aula build --copy-cdn` (build-sites.ts), so it serves them from its own `aula-cdn/`. The build fills the asset cache with the product's
 // download, and the page loads each file with its own code.

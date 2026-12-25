@@ -24,7 +24,7 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { cueSpeech, narratedChapter, type Speech, voiceNarrator } from "aula-voice";
+import { cueSpeech, liveNarrator, narratedChapter, type Speech } from "aula-voice";
 import { loadMusicBed, pickBed, musicStems } from "aula-music";
 import { type FsCapability } from "aula-voice/program";
 import { sharedStorage, voiceBag } from "../assets.ts";
@@ -45,8 +45,8 @@ const SEED = "warm-field";
  * long fixture cover each set of the arc of the instruments (pad and bass, pulse, all four): the
  * later chapters repeat the same set. */
 const VOICES = [
-  { voice: "aula/george", language: "en", folder: "fixtures/pages", video: "a-long-music-video" },
-  { voice: "aula/dora-pt", language: "pt-BR", folder: "fixtures/language-pt-br", video: "language-pt-br" },
+  { language: "en", folder: "fixtures/pages", video: "a-long-music-video" },
+  { language: "pt-BR", folder: "fixtures/language-pt-br", video: "language-pt-br" },
 ] as const;
 
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
@@ -55,9 +55,9 @@ const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunSt
 });
 
 test.each(VOICES)(
-  "$voice: the mixed audio of a video has a true peak of -1 dBTP or lower in each track",
+  "$language: the mixed audio of a video has a true peak of -1 dBTP or lower in each track",
   { timeout: 1_800_000 },
-  async ({ voice, language, folder, video }) => {
+  async ({ language, folder, video }) => {
     await using _run = await videoRun(await pageEngine());
     const MIX = getEngine(tested).catalog.mix;
     await using _lazies = Lazy.scope();
@@ -65,14 +65,13 @@ test.each(VOICES)(
     const project = loaded.project;
     const hosted = loaded.host;
     const script = narrationScript(tested, project, texts(project, hosted));
-    const narrator = voiceNarrator(voiceBag(sharedStorage), voice, language);
+    const narrator = liveNarrator(voiceBag(sharedStorage), language);
     const chapters = [];
     for (const [index, cues] of script.slice(0, 4).entries()) {
       const speeches: Speech[] = [];
       for (const cue of cues) speeches.push(await cueSpeech(tested, cue, (sentence) => narrator.speak(sentence)));
       const narrated = narratedChapter(tested, cues, speeches);
       const drawn = renderChapter(project, index, {
-        voice,
         host: hosted,
         narration: narrated.narration,
       });
@@ -85,7 +84,7 @@ test.each(VOICES)(
       const { samples, sampleRate } = exportAudio(tested, bed, chapters);
       const peak = truePeak(samples);
       console.log(
-        `true-peak: ${voice}: ${track}: ${String(chapters.length)} chapters, ${(samples.length / sampleRate).toFixed(1)} s, ` +
+        `true-peak: ${language}: ${track}: ${String(chapters.length)} chapters, ${(samples.length / sampleRate).toFixed(1)} s, ` +
           `${loudness(samples, sampleRate).toFixed(1)} LUFS, true peak ${peak.toFixed(2)} dBTP`,
       );
       expect(samples.length).toBeGreaterThan(30 * sampleRate);

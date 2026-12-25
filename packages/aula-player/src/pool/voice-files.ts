@@ -1,6 +1,6 @@
 // The names of the shared values of the page (`BrowserPoolOptions.shared`): the URL of the site
 // root, and aula's own files: the compiled modules of its packages, and the hosted
-// files of the voices that are not aula-voice, of the text models and of the music. The page reads a
+// files of the live voice, of the text models and of the music. The page reads a
 // file when a worker asks for it.
 
 import type { PinnedFile } from "aula-engine";
@@ -28,4 +28,4 @@ export const hostedSha256 = (name: string): string | undefined | null =>
 
 /** A hosted file as the page shares it: its bytes, or the message of a download that failed (a
  * stem of the music: the build shows it as an error of the music). */
-export type SharedFile = ArrayBuffer | SharedArrayBuffer | { failed: string };
+export type SharedFile = ArrayBuffer | { failed: string };

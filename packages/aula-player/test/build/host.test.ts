@@ -8,7 +8,7 @@ import { Capabilities } from "@beff/diy";
 import { bundledRepositoryHost, type LoadFile, loadBuiltVideos, loadProject } from "aula-project";
 
 import { type BuildWorkerCapabilities, type BuildWorkerIo, buildHost } from "../../src/build/host.ts";
-import { type NarratorWorkers, portNarrator } from "../../src/narrator/port.ts";
+import { portNarrator } from "../../src/narrator/port.ts";
 import type { NarratorAnswer, NarratorRequest } from "../../src/narrator/protocol.ts";
 import type { SlideChapterBytes } from "../../src/render/protocol.ts";
 import type { FromBuild, LoadStage } from "../../src/build/protocol.ts";
@@ -63,9 +63,6 @@ interface Asked {
 /** Nothing asked yet. */
 const nothingAsked = (): Asked => ({ questions: [], stages: [] });
 
-/** The workers of the narrator of a test: one of each. */
-const ONE_WORKER: NarratorWorkers = { aulaVoice: 1, phonon: 1 };
-
 /** The script file of the bundle of the video that `modules` gives, as `aula build` writes it. */
 async function scriptOf(modules: LoadFile): Promise<VideoScript> {
   const host = bundledRepositoryHost(() => []);
@@ -81,12 +78,7 @@ async function scriptOf(modules: LoadFile): Promise<VideoScript> {
 /** The bag of the build of a test: the engine of the tests, a clock that stands still, the files
  * of the page (the bundle of the video `demo`: `MANIFEST` and its script, and no other file), the modules `modules`, the narrator at
  * the other end of `narrator` with `workers`, and no music. */
-function buildBag(
-  modules: LoadFile,
-  asked: Asked,
-  narrator: MessagePort,
-  workers: NarratorWorkers,
-): BuildWorkerCapabilities {
+function buildBag(modules: LoadFile, asked: Asked, narrator: MessagePort, workers: number): BuildWorkerCapabilities {
   return Capabilities.create<BuildWorkerIo>({
     ...tested,
     clock: stillClock,
@@ -109,15 +101,12 @@ function buildBag(
     stage: (stage) => {
       asked.stages.push(stage);
     },
-    voice: portNarrator(narrator, workers),
+    voice: { speak: portNarrator(narrator), workers },
   });
 }
 
 describe("buildHost", () => {
-  test.each([
-    ["aula/george", 3],
-    ["phonon/maeve", 2],
-  ] as const)("with %s, the build has as many requests in work as the voice has workers", async (voice, count) => {
+  test("the build has as many requests in work as the narrator has workers", async () => {
     await using _run = await videoRun(await pageEngine());
     const chapter = AulaChapter({
       id: "many",
@@ -152,18 +141,17 @@ describe("buildHost", () => {
         () => Promise.resolve({ url: "blob:built", exports: { ...ROOT_EXPORTS, default: project } }),
         nothingAsked(),
         narrator.port1,
-        { aulaVoice: 3, phonon: 2 },
+        3,
       ),
       () => undefined,
       () => undefined,
-      { picked: voice },
     );
     send({ kind: "watch", watch: 1, name: "demo" });
-    // The title and the 4 cues of the chapter wait for a worker: only `count` go to the narrator.
-    await expect.poll(() => requests.length).toBe(count);
+    // The title and the 4 cues of the chapter wait for a worker: only 3 go to the narrator.
+    await expect.poll(() => requests.length).toBe(3);
     // A speech frees one worker: one more request.
     const [first] = requests;
-    if (first?.kind !== "speak") throw new Error("no request for a speech");
+    if (first == null) throw new Error("no request for a speech");
     const words = Uint32Array.from(first.sentence.words, (_, i) => i * 2400);
     const answer: NarratorAnswer = {
       kind: "speech",
@@ -171,7 +159,7 @@ describe("buildHost", () => {
       speech: { samples: new Float32Array(24_000), words },
     };
     narrator.port2.postMessage(answer);
-    await expect.poll(() => requests.length).toBe(count + 1);
+    await expect.poll(() => requests.length).toBe(4);
     narrator.port1.close();
     narrator.port2.close();
   });
@@ -196,13 +184,12 @@ describe("buildHost", () => {
         () => Promise.resolve({ url: "blob:built", exports: { ...ROOT_EXPORTS, default: project } }),
         nothingAsked(),
         new MessageChannel().port1,
-        ONE_WORKER,
+        1,
       ),
       (message) => {
         if (message.kind === "thumbnailed") drawn.push(message.id);
       },
       () => undefined,
-      { picked: null },
     );
     send({ kind: "thumbnail", id: 1, name: "demo" });
     send({ kind: "thumbnail", id: 2, name: "demo" });
@@ -243,13 +230,12 @@ describe("buildHost", () => {
         () => Promise.resolve({ url: "blob:built", exports: { ...ROOT_EXPORTS, default: project } }),
         nothingAsked(),
         new MessageChannel().port1,
-        ONE_WORKER,
+        1,
       ),
       (message) => {
         if (message.kind === "stilled") stilled.set(message.id, message);
       },
       () => undefined,
-      { picked: null },
     );
     send({ kind: "stills", id: 1, name: "demo", chapter: 0 });
     send({ kind: "stills", id: 2, name: "demo", chapter: 1 });
@@ -290,7 +276,7 @@ describe("buildHost", () => {
         () => Promise.resolve({ url: "blob:built", exports: { ...ROOT_EXPORTS, default: project } }),
         nothingAsked(),
         new MessageChannel().port1,
-        ONE_WORKER,
+        1,
       ),
       (message) => {
         if (message.kind === "slided") slided.resolve(message);
@@ -298,7 +284,6 @@ describe("buildHost", () => {
       (message) => {
         sent.push(message);
       },
-      { picked: null },
     );
 
     send({ kind: "slides", id: 1, name: "demo", chapter: 1, key: "key-1" });

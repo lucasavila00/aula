@@ -8,7 +8,7 @@ export { slideTextFrame, slideTextScene } from "./slide-text.ts";
 export { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 export type { DrawnThumbnail } from "./thumbnail.ts";
 export { Parsers } from "./parsers.ts";
-export { PoolFailure, browserSize, createPool, phononWorkers, serveTasks, transferables } from "./pool.ts";
+export { PoolFailure, browserSize, createPool, serveTasks, transferables } from "./pool.ts";
 export type { ParentMessage, Pool, RunOptions, TaskRef, WorkerMessage } from "./pool.ts";
 export { readyEnd, readyParts, soundParts } from "./ready.ts";
 export type { ReadyChapter, Span } from "./ready.ts";

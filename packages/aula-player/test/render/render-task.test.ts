@@ -104,7 +104,6 @@ beforeAll(async () => {
   const read = readChapter(project, 1, { host: photoHost });
   if (read.value == null) throw new Error("chapter 1 did not read");
   const drawn = renderChapter(project, 1, {
-    voice: "aula/george",
     host: photoHost,
     narration: estimateNarration(tested, narrationScript(tested, project, [read.value])[1] ?? [], "en"),
   });

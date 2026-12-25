@@ -269,12 +269,12 @@ One row for each comment on a video. A row is never deleted.
 | `number` | `BIGINT` | No | The number of the paragraph in its chapter. The first is 1. |
 | `paragraph` | `TEXT` | No | The paragraph that the narrator said, with its text in the snapshot. |
 | `"commit"` | `TEXT` | No | The `<commit>` that the person watched: a published version. |
-| `text` | `TEXT` | No | What the person wrote. |
+| `text` | `TEXT` | No | What the person wrote. It is not empty, and has 10,000 characters or less. |
 | `created_by` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person wrote it on a page. `mcp`: their agent wrote it with a tool. |
 | `created_at` | `TIMESTAMPTZ` | No | The time of the comment. |
 | `closed_by` | `TEXT`, foreign key of `people` | Yes | The person who closed it. It is null when a publish closed it. |
-| `closed_text` | `TEXT` | Yes | Why the person closed it: their answer to the comment. It is null when a publish closed it, because the draft is then the answer. |
+| `closed_text` | `TEXT` | Yes | Why the person closed it: their answer to the comment, with the same rule as `text`. It is null when a publish closed it, because the draft is then the answer. |
 | `closed_in` | `TEXT` | Yes | The commit of `main` of the version that closed it. It is null when a person closed it. |
 | `closed_at` | `TIMESTAMPTZ` | Yes | The time of the close. It is null while the comment is open. |
 | `archived_at` | `TIMESTAMPTZ` | Yes | The time when an agent took back the comment that it wrote ([ADR 55](../adr/55-an-agent-can-undo-only-its-own-action.md)). No page and no tool then shows the comment. It is null for each other comment. |
@@ -324,7 +324,7 @@ One row for each message of a thread. The first message of a thread starts it. A
 | `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person wrote it on a page. `mcp`: their agent wrote it with a tool. |
 | `at` | `TIMESTAMPTZ` | No | The time of the message. |
-| `text` | `TEXT` | No | The text. It is not empty. |
+| `text` | `TEXT` | No | The text. It is not empty, and has 10,000 characters or less. |
 | `"commit"` | `TEXT` | No | The `<commit>` that was the newest one of the draft at that time. |
 | `did` | `TEXT` | Yes | `open`: the message started the thread, or opened it again. `close`: it closed the thread. It is null for an answer. |
 

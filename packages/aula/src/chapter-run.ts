@@ -480,9 +480,6 @@ export function renderThumbnail(
 export interface RenderOptions extends ReadOptions {
   /** The narration of this chapter: a cue for its heading and for each paragraph. */
   narration: Narration;
-  /** The voice that speaks this chapter: its notice (`run-notice` of the catalog) is the notice
-   * of the run, with the notice of the video. */
-  voice: string;
   /** Draw no frames: only the clock (the waits and the narration on the clock of the
    * picture). */
   lint?: boolean | undefined | null;
@@ -534,7 +531,7 @@ export function renderChapter(
   const host = options.host ?? stackHost(currentRun().capabilities);
   const drawOnly = options.drawOnly ?? false;
   const { theme } = drawOnly ? unruled(project) : project;
-  const notice = currentEngine().site.runNotice(options.voice, noticeText(theme.picture.notice));
+  const notice = noticeText(theme.picture.notice);
   const drawing = {
     narration: options.narration,
     notice,

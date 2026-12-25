@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use ts_rs::TS;
 
 use crate::catalog::pinned_file;
-use crate::catalog::{self, NarrationLanguage, Voice};
+use crate::catalog::{self, NarrationLanguage};
 use crate::code::{NamedCode, hashed_name, named_code, sha256, with_hash};
 use crate::out::list_name;
 use crate::site_list::{SiteList, SiteListPlaylist, SiteListVideo, narration_catalog};
@@ -257,8 +257,6 @@ pub struct SiteFilesOptions {
     pub base: Option<String>,
     /// The code of the repository.
     pub code: SiteCode,
-    /// The voices of `bundle.voices` of `aula.json` (`--copy-cdn`); none: every voice.
-    pub bundled: Option<Vec<String>>,
     /// True when the page loads the hosted files from the site, which has copies of them.
     pub local_assets: bool,
     /// The aula-cloud install of the root (the `cloud` field of `aula.json`): the page loads the
@@ -358,8 +356,8 @@ const TITLE_SLOT: &str = "<title>{{aula:title}}</title>";
 const DATA_SLOT: &str = "{{aula:data}}";
 /// The start of the head, where the base goes.
 const HEAD: &str = "<head>";
-/// The start of the script of the template that only the pages whose browser speaks have: it isolates the
-/// page and downloads the weight file.
+/// The start of the script of the template that only the pages whose browser speaks have: it
+/// downloads the weight file.
 const VOICE_SCRIPT: &str = "<script data-aula-voice>";
 /// The start of the style of the loading card, which only the pages whose browser speaks have.
 const CARD_STYLE: &str = "<style data-aula-screen=\"card\">";
@@ -493,58 +491,20 @@ fn video_head(title: &str, description: Option<&str>) -> String {
     head
 }
 
-/// The voices of a site, the default voice of `language` first, then each live voice of `bundled`
-/// (every live voice with no `bundled`).
-fn site_voices(options: &SiteFilesOptions, language: NarrationLanguage) -> Vec<&'static Voice> {
-    let default = catalog::default_voice(language);
-    let first = catalog::voice(default).into_iter();
-    first
-        .chain(catalog::voices().iter().filter(move |voice| {
-            voice.id != default
-                && voice.live()
-                && options
-                    .bundled
-                    .as_ref()
-                    .is_none_or(|bundled| bundled.iter().any(|id| id == voice.id))
-        }))
-        .collect()
-}
-
-/// The hosted files of a site with `videos` whose pages speak, sorted by SHA-256, each one time: the weight
-/// file of the default voice of the language of the repository, the files of each voice of the site in the
-/// language of each video, the files of the text model of the language of each video, and the stems
-/// of each video. Then the weight file. A voice that a video starts with and that the site does not bundle is an error.
+/// The hosted files of a site with `videos` whose pages speak, sorted by SHA-256, each one time: the files of
+/// the live voice and of the text model of the language of the repository, and the stems of each video. Then the
+/// weight file of the voice.
 fn hosted_files(
     videos: &[PageVideo],
-    options: &SiteFilesOptions,
     language: NarrationLanguage,
 ) -> Result<(Vec<PinnedFile>, PinnedFile), Diagnostic> {
-    let in_site = site_voices(options, language);
-    for video in videos {
-        if in_site.iter().any(|one| one.id == video.narrator) {
-            continue;
-        }
-        return Err(Diagnostic::error(format!(
-            "video \"{}\" starts with \"{}\", but the site bundles only the voices in bundle.voices of aula.json, and \"{}\" is not there",
-            video.id, video.narrator, video.narrator
-        ))
-        .code("wrong-argument")
-        .hint(format!("add \"{}\" to bundle.voices of aula.json", video.narrator)));
-    }
-    let weights = catalog::voice(catalog::default_voice(language))
-        .and_then(|voice| voice.files_in(language).into_iter().next())
-        .ok_or_else(|| {
-            Diagnostic::error(format!("the default voice of {} has no weight file", language.tag()))
-                .code("site-page")
-        })?;
-    let mut files = vec![weights.clone()];
-    for video in videos {
-        for voice in &in_site {
-            files.extend(voice.files_in(video.language));
-        }
-        files.extend(crate::text_models::text_model(video.language));
-        files.extend(video.stems.iter().cloned());
-    }
+    let mut files = catalog::voice_files(language);
+    let weights = files.first().cloned().ok_or_else(|| {
+        Diagnostic::error(format!("the default voice of {} has no weight file", language.tag()))
+            .code("site-page")
+    })?;
+    files.extend(crate::text_models::text_model(language));
+    files.extend(videos.iter().flat_map(|video| video.stems.iter().cloned()));
     files.sort_by(|a, b| a.sha256.cmp(&b.sha256));
     files.dedup_by(|a, b| a.sha256 == b.sha256);
     Ok((files, weights))
@@ -576,7 +536,7 @@ pub enum PageHost {
     },
 }
 
-/// The weight file of the voices of aula in the language of a page.
+/// The weight file of the live voice of the language of a page.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct PageWeights {
     /// Its URL, from the site root or absolute: the early script of the page downloads it.
@@ -591,16 +551,6 @@ pub struct PageWeights {
     pub sha256: String,
 }
 
-/// The voices that the browser speaks on a page.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
-pub struct LiveVoices {
-    /// The weight file of the voices of aula in the language of the page.
-    pub weights: PageWeights,
-    /// The voices of the dialog of the voices: the voices of the site that speak its language. With
-    /// `aula build --copy-cdn`, only the voices that it bundles.
-    pub voices: Vec<String>,
-}
-
 /// The data of a page, in the data element of its HTML: the page reads it before its site list.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct PageData {
@@ -608,10 +558,10 @@ pub struct PageData {
     pub list: String,
     /// The language of the repository.
     pub language: NarrationLanguage,
-    /// The voices that the browser speaks. None: the page is prebuilt, and it only plays files.
+    /// The weight file of the voice that the browser speaks. None: the page is prebuilt, and it only plays files.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
-    pub live: Option<LiveVoices>,
+    pub live: Option<PageWeights>,
     /// The program that serves the site.
     pub host: PageHost,
 }
@@ -623,8 +573,8 @@ pub struct PlayerPageData {
     pub list: String,
     /// The language of the page.
     pub language: NarrationLanguage,
-    /// The voices that the browser speaks. None: the page is prebuilt.
-    pub live: Option<LiveVoices>,
+    /// The weight file of the voice that the browser speaks. None: the page is prebuilt.
+    pub live: Option<PageWeights>,
     /// The voices of each video, when the site is prebuilt.
     pub prebuilt: Option<PrebuiltSite>,
 }
@@ -850,8 +800,7 @@ fn prebuilt_site(mix: &SiteMix) -> PrebuiltSite {
 /// manifest, its code and its media files), `llms.txt`, with
 /// `local_assets` the copies of the hosted files, and with `mixed` the final sounds of the videos. A prebuilt site
 /// has no hosted file, none of `dynamic_files` and no code of a video. `source` is what the repository gives the site. An error when the page is not a template of this version, when
-/// `--base` does not start and end with `/`, when a video needs a voice that the site does not
-/// bundle, or when `narrator` is not a voice of aula of the language of the site.
+/// `--base` does not start and end with `/`, or when `narrator` is not a voice of aula of the language of the site.
 pub fn site_files(
     projects: &[SiteSourceVideo],
     source: &SiteSource,
@@ -880,7 +829,7 @@ pub fn site_files(
     let (hosted, weights) = if options.prebuilt() {
         (Vec::new(), None)
     } else {
-        let (files, weights) = hosted_files(videos, options, language)?;
+        let (files, weights) = hosted_files(videos, language)?;
         (files, Some(weights))
     };
     let named = named_code(&options.code)?;
@@ -904,25 +853,17 @@ pub fn site_files(
             cloud: options.cloud.clone(),
         },
     );
-    let live = weights.map(|weights| LiveVoices {
-        weights: PageWeights {
-            // Where the page loads it from: `hosted` has it, in the order of `paths.hosted`.
-            url: hosted
-                .iter()
-                .zip(&paths.hosted)
-                .find(|(file, _)| file.sha256 == weights.sha256)
-                .map_or_else(String::new, |(_, at)| at.url.clone()),
-            host: weights.host,
-            name: weights.name,
-            bytes: weights.bytes,
-            sha256: weights.sha256,
-        },
-        // The voices of the site that speak its language, the default voice first.
-        voices: site_voices(options, language)
-            .into_iter()
-            .filter(|voice| voice.speaks(language))
-            .map(|voice| voice.id.to_owned())
-            .collect(),
+    let live = weights.map(|weights| PageWeights {
+        // Where the page loads it from: `hosted` has it, in the order of `paths.hosted`.
+        url: hosted
+            .iter()
+            .zip(&paths.hosted)
+            .find(|(file, _)| file.sha256 == weights.sha256)
+            .map_or_else(String::new, |(_, at)| at.url.clone()),
+        host: weights.host,
+        name: weights.name,
+        bytes: weights.bytes,
+        sha256: weights.sha256,
     });
     let mut files: Vec<SiteFile> = page_files
         .iter()
@@ -1466,16 +1407,13 @@ mod tests {
         "    <p><span lang=\"en\">Loading aula…</span></p></body>\n</html>\n",
     );
 
-    fn live() -> LiveVoices {
-        LiveVoices {
-            weights: PageWeights {
-                url: "https://host.example/w".into(),
-                host: "https://host.example/".into(),
-                name: "w".into(),
-                bytes: 3,
-                sha256: "ab".into(),
-            },
-            voices: vec!["aula/george".into()],
+    fn live() -> PageWeights {
+        PageWeights {
+            url: "https://host.example/w".into(),
+            host: "https://host.example/".into(),
+            name: "w".into(),
+            bytes: 3,
+            sha256: "ab".into(),
         }
     }
 
@@ -1553,15 +1491,11 @@ mod tests {
                 provided: vec![("@beff/aula".into(), vec!["m".into(), "say".into()])],
                 media: vec![("intro/logo.svg".into(), b"<svg/>".to_vec())],
             },
-            bundled: Some(vec!["phonon/maeve".into()]),
             local_assets: true,
             cloud: None,
             host: SiteHost::Static,
             mixed: None,
-            dynamic_files: vec![
-                "aula-npm/assets/live-0a1b2c3d.js".into(),
-                "isolation-0a1b2c3d.js".into(),
-            ],
+            dynamic_files: vec!["aula-npm/assets/live-0a1b2c3d.js".into()],
         }
     }
 
@@ -1570,7 +1504,6 @@ mod tests {
             "index.html".into(),
             "aula-npm/assets/index-0a1b2c3d.js".into(),
             "aula-npm/assets/live-0a1b2c3d.js".into(),
-            "isolation-0a1b2c3d.js".into(),
         ]
     }
 
@@ -1623,15 +1556,6 @@ mod tests {
                 format!("{} | {} | {kind}\n", file.path, file.content_type)
             })
             .collect()
-    }
-
-    #[test]
-    fn a_site_has_each_live_voice() {
-        let every = SiteFilesOptions { bundled: None, ..options() };
-        let ids: Vec<&str> =
-            site_voices(&every, NarrationLanguage::En).iter().map(|voice| voice.id).collect();
-        assert_eq!(ids.len(), catalog::voices().iter().filter(|voice| voice.live()).count());
-        assert_eq!(ids.first(), Some(&"aula/george"));
     }
 
     #[test]
@@ -1767,7 +1691,6 @@ mod tests {
             concat!(
                 "aula-npm/assets/index-<hash>.js | text/javascript | copy Page aula-npm/assets/index-<hash>.js\n",
                 "aula-npm/assets/live-<hash>.js | text/javascript | copy Page aula-npm/assets/live-<hash>.js\n",
-                "isolation-<hash>.js | text/javascript | copy Page isolation-<hash>.js\n",
                 "start-here/aula-bundle-<hash>.json | application/json | text\n",
                 "start-here/code/aula-provide-beff-aula-<hash>.js | text/javascript | code aula-provide-beff-aula-<hash>.js\n",
                 "start-here/code/index-<hash>.js | text/javascript | code index-<hash>.js\n",
@@ -1790,12 +1713,8 @@ mod tests {
                 "llms.txt | text/plain; charset=utf-8 | text\n",
                 "aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav\n",
                 "aula-cdn/aula-models/spacy/pt_core_news_sm-3.8.0/LICENSE-<hash> | application/octet-stream | hosted <origin>/aula-cdn/aula-models/spacy/pt_core_news_sm-3.8.0/LICENSE-<hash>\n",
-                "aula-cdn/aula-models/phonon/6PWnV0Nq4wu7RVBT-<hash>.safetensors | application/octet-stream | hosted <origin>/aula-cdn/aula-models/phonon/6PWnV0Nq4wu7RVBT-<hash>.safetensors\n",
                 "aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pad-0-<hash>.wav\n",
-                "aula-cdn/aula-models/phonon/tokenizer-<hash>.json | application/json | hosted <origin>/aula-cdn/aula-models/phonon/tokenizer-<hash>.json\n",
                 "aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-piano-1-<hash>.wav\n",
-                "aula-cdn/aula-models/phonon/model.q8-<hash>.gguf | application/octet-stream | hosted <origin>/aula-cdn/aula-models/phonon/model.q8-<hash>.gguf\n",
-                "aula-cdn/aula-models/phonon/config-<hash>.json | application/json | hosted <origin>/aula-cdn/aula-models/phonon/config-<hash>.json\n",
                 "aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-bass-3-<hash>.wav\n",
                 "aula-cdn/aula-models/g2p/g2p_en-<hash>.safetensors | application/octet-stream | hosted <origin>/aula-cdn/aula-models/g2p/g2p_en-<hash>.safetensors\n",
                 "aula-cdn/aula-models/g2p/NOTICE-<hash> | application/octet-stream | hosted <origin>/aula-cdn/aula-models/g2p/NOTICE-<hash>\n",
@@ -1815,7 +1734,7 @@ mod tests {
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-<hash>.json\",",
-                "\"language\":\"en\",\"live\":{\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice-george/\",\"name\":\"aula-voice-<hash>.avw\",\"bytes\":25951920,\"sha256\":\"<sha256>\"},\"voices\":[\"aula/george\",\"phonon/maeve\"]},\"host\":{\"kind\":\"static\",\"version\":\"<sha256>\"}}</script>\n",
+                "\"language\":\"en\",\"live\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice-george/\",\"name\":\"aula-voice-<hash>.avw\",\"bytes\":25951920,\"sha256\":\"<sha256>\"},\"host\":{\"kind\":\"static\",\"version\":\"<sha256>\"}}</script>\n",
                 "    <script data-aula-host=\"static\">check()</script>\n",
                 "    <script data-aula-voice>speak()</script>\n",
                 "    <style data-aula-screen=\"card\">.card{}</style>\n    \n",
@@ -1852,7 +1771,7 @@ mod tests {
         let mut hashed = 0;
         for file in site.files.iter().filter(|file| {
             !file.path.ends_with(".html")
-                && !["llms.txt", "isolation-0a1b2c3d.js"].contains(&file.path.as_str())
+                && file.path != "llms.txt"
                 && !file.path.starts_with("aula-")
         }) {
             let hash = &sha256(bytes(file).as_bytes())[..8];
@@ -1965,7 +1884,7 @@ mod tests {
 
     #[test]
     fn a_dynamic_page_has_the_loading_card_and_a_prebuilt_page_has_the_skeleton_of_its_view() {
-        let screens = |live: Option<LiveVoices>, view: Option<View>| {
+        let screens = |live: Option<PageWeights>, view: Option<View>| {
             let page = PlayerPage {
                 title: "A".into(),
                 video: view.map(|view| ("a".into(), view)),

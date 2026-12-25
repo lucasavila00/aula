@@ -56,7 +56,7 @@ interface HostedRow {
 | Prefix | What its files are |
 | --- | --- |
 | `aula-models/g2p/` | The G2P model of each language. |
-| `aula-models/phonon/` | The Phonon voice models and voices. |
+| `aula-models/phonon/` | The models and the voices of Phonon. aula does not load them. |
 | `aula-models/spacy/<model>/` | spaCy taggers of pt-BR and es. aula does not load them. The license text of the pt-BR tagger is also the license text of the G2P models. |
 | `aula-ost/stems/` | The music stems. |
 | `aula-voice/models/<voice>/` | The weights of the aula voices. |

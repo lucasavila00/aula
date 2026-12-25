@@ -418,7 +418,6 @@ function setup() {
       onError: unused,
       blobUrl: unused,
       userAgent: "test",
-      isolated: true,
       player: "full",
     },
     audio: {
@@ -1211,7 +1210,7 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ playback: "playing", loading: false, wait: null });
   });
 
-  test("a wait names the first step that blocks the sound: the build, the voice, the drawing, the speech", async () => {
+  test("a wait names the first step that blocks the sound: the build, the drawing, the speech", async () => {
     await using _run = await videoRun(await pageEngine());
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
@@ -1223,15 +1222,6 @@ describe("the player with cues", () => {
     player.seek(5);
     audio.advance(0.2);
     expect(player.tick()).toMatchObject({ loading: true, chapter: 1, wait: { kind: "draw", chapter: 1 } });
-    // A voice loads: the drawing waits for it.
-    player.voice({ voice: "phonon/maeve", name: "Maeve", step: "download", received: 30, total: 120 });
-    expect(player.tick()).toMatchObject({
-      wait: { kind: "voice", name: "Maeve", received: 30, total: 120 },
-    });
-    // Its files are here: a worker starts it.
-    player.voice({ voice: "phonon/maeve", name: "Maeve", step: "start" });
-    expect(player.tick()).toMatchObject({ wait: { kind: "start", name: "Maeve" } });
-    player.voice(null);
     // Chapter 1 is drawn: the start at 5 s needs its two cues to 6 s, of 2 and 3 sentences. The
     // first one is spoken.
     publish(
@@ -1286,19 +1276,16 @@ describe("the player with cues", () => {
     player.tick();
     const at = player.tick()?.now ?? 0;
     expect(at).toBeGreaterThan(0.5);
-    // The pick: the files of the voice download. The build still has the old voice.
+    // The pick: the build still has the old voice.
     player.expect("phonon/hugh");
-    player.voice({ voice: "phonon/hugh", name: "Hugh", step: "download", received: 10, total: 100 });
     audio.advance(0.5);
-    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "voice" } });
+    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "draw", chapter: 0 } });
     // A new state of the build with the old voice: its chapters are not ready.
     publish(timeline([4, 4], [done(4, 0), done(4, 0)], true, null, 1));
-    player.voice({ voice: "phonon/hugh", name: "Hugh", step: "start" });
     audio.advance(0.5);
-    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "start" } });
+    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "draw", chapter: 0 } });
     // The build has the new voice: the drawings of the old voice keep their picture.
     publish({ ...timeline([4, 4], [stale(done(4, 0)), stale(done(4, 0))], true, null, 1), voice: "phonon/hugh" });
-    player.voice(null);
     audio.advance(0.5);
     expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "draw", chapter: 0 } });
     // The position did not move during the wait.
@@ -1317,7 +1304,7 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, chapter: 1 });
   });
 
-  test("a pick of a voice while it plays is one wait with no gap: its steps in order (download, start, speech, drawing), at the position and playing; then no other wait", async () => {
+  test("a pick of a voice while it plays is one wait with no gap: its steps in order (speech, drawing), at the position and playing; then no other wait", async () => {
     await using _opened = await videoRun(await pageEngine());
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
@@ -1341,14 +1328,8 @@ describe("the player with cues", () => {
       speeches,
     });
     player.expect("phonon/hugh");
-    player.voice({ voice: "phonon/hugh", name: "Hugh", step: "download", received: 0, total: 100 });
-    run(0.3);
-    player.voice({ voice: "phonon/hugh", name: "Hugh", step: "download", received: 60, total: 100 });
-    run(0.3);
-    player.voice({ voice: "phonon/hugh", name: "Hugh", step: "start" });
     run(0.3);
     // The build has the new voice: the cues of chapter 0 get their speech, then it is drawn.
-    player.voice(null);
     publish(hugh([stale(done(4, 0)), stale(done(4, 0)), stale(done(4, 0))], [{ done: 0, total: 2 }, null, null]));
     run(0.3);
     publish(hugh([stale(done(4, 0)), stale(done(4, 0)), stale(done(4, 0))], [{ done: 1, total: 2 }, null, null]));
@@ -1375,13 +1356,12 @@ describe("the player with cues", () => {
       .map((frame) => {
         const step = frame.wait;
         if (!step) return "none";
-        if (step.kind === "voice") return `voice ${String(step.received)}/${String(step.total)}`;
         if (step.kind === "speak") return `speak ${String(step.chapter)} ${String(step.done)}/${String(step.total)}`;
         if (step.kind === "draw") return `draw ${String(step.chapter)}`;
         return step.kind;
       })
       .filter((step, i, all) => all[i - 1] !== step);
-    expect(steps).toEqual(["voice 0/100", "voice 60/100", "start", "speak 0 0/2", "speak 0 1/2", "draw 0"]);
+    expect(steps).toEqual(["draw 0", "speak 0 0/2", "speak 0 1/2", "draw 0"]);
     // Then it plays on from the position, with no other wait.
     const after = frames.slice(wait.length);
     expect(after.length).toBeGreaterThan(20);
@@ -1438,28 +1418,7 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ waiting: true });
   });
 
-  test("a pick whose files still load goes on in the next video: its chapters with the old voice do not play", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const { player, publish, timeline, audio, plays } = setup();
-    player.choose("a", false);
-    publish(timeline([4], [done(4, 0)], true, null, 1));
-    player.expect("phonon/hugh");
-    player.voice({ voice: "phonon/hugh", name: "Hugh", step: "download", received: 10, total: 100 });
-    // Another video, while the files of the voice download: the build speaks it with the old voice.
-    player.choose("b", true);
-    publish(timeline([4], [done(4, 0)], true, null, 1));
-    audio.advance(0.5);
-    expect(player.tick()).toMatchObject({ playback: "starting", waiting: true, wait: { kind: "voice" } });
-    expect(plays()).toEqual([]);
-    // The build has the new voice: it plays.
-    player.voice(null);
-    publish({ ...timeline([4], [done(4, 0)], true, null, 1), voice: "phonon/hugh" });
-    player.tick();
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
-    expect(plays()).toEqual([0]);
-  });
-
-  test("a chapter that waits for the speech of its cues (a Phonon clock) names the speech, then the drawing", async () => {
+  test("a chapter that waits for the speech of its cues names the speech, then the drawing", async () => {
     await using _run = await videoRun(await pageEngine());
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
@@ -1502,22 +1461,6 @@ describe("the player with cues", () => {
     player.tick();
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
     audio.advance(2);
-    player.tick();
-    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
-  });
-
-  test("a pick that stops (Cancel, a failed download) plays the old voice on, from the position", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const { player, publish, timeline, audio } = setup();
-    player.choose("a", true);
-    publish(timeline([4], [done(4, 0)], true, null, 1));
-    audio.advance(1);
-    player.tick();
-    player.expect("phonon/hugh");
-    audio.advance(0.3);
-    expect(player.tick()).toMatchObject({ waiting: true });
-    player.expect(null);
-    audio.advance(0.3);
     player.tick();
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
   });

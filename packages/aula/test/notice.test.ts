@@ -194,7 +194,6 @@ function chapterCues(project: ResolvedVideo, index: number) {
 function drawnScene(project: ResolvedVideo, index: number): SceneFile {
   const cues = index === 0 ? (narrationScript(tested, project, [])[0] ?? []) : chapterCues(project, index);
   const drawn = renderChapter(project, index, {
-    voice: "aula/george",
     narration: estimateNarration(tested, cues, "en"),
   });
   if (!drawn.ok || drawn.value?.scene == null) {

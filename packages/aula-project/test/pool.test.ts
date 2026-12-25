@@ -7,7 +7,6 @@ import {
   createPool,
   effects,
   next,
-  phononWorkers,
   type Pool,
   PoolFailure,
   type PoolState,
@@ -382,19 +381,6 @@ describe("the size and the growth of a pool", () => {
     expect(browserSize(null)).toBe(1);
     expect(browserSize(4, 0.25)).toBe(1);
     expect(browserSize(8, 1)).toBe(1);
-  });
-
-  test("the Phonon workers are at most 2 (#1517), otherwise cpus less 4, at least 1", () => {
-    expect(phononWorkers(1)).toBe(1);
-    expect(phononWorkers(2)).toBe(1);
-    expect(phononWorkers(3)).toBe(1);
-    expect(phononWorkers(4)).toBe(1);
-    expect(phononWorkers(5)).toBe(1);
-    expect(phononWorkers(6)).toBe(2);
-    expect(phononWorkers(7)).toBe(2);
-    expect(phononWorkers(8)).toBe(2);
-    expect(phononWorkers(16)).toBe(2);
-    expect(phononWorkers(32)).toBe(2);
   });
 
   test("a worker for each task that waits, up to the size (#1171)", () => {

@@ -10,7 +10,6 @@ import type {
   NarrationLanguage,
   RepositoryInput,
   RepositoryPlan,
-  RunVoice,
   SiteFiles,
   SiteFilesOptions,
   SiteRemoval,
@@ -23,25 +22,9 @@ export interface Site {
   /** The `aula.json` `shown` from its text: null when the file cannot be read. */
   readonly aulaJson: (shown: string, text: string | null | undefined) => Either<Diagnostic, AulaJsonFields>;
   readonly planRepository: (input: RepositoryInput) => RepositoryPlan;
-  /** The voice of a run: `--voice` (`given`), or the voice of the theme (`recommended`), and its notice
-   * when its licence needs one. Only a run whose host gives the speech (`hosted`) can have a voice
-   * that the engine does not speak. */
-  readonly runVoice: (
-    given: string | null | undefined,
-    recommended: string,
-    language: NarrationLanguage,
-    hosted: boolean,
-  ) => Either<Diagnostic, RunVoice>;
-  /** `voice-not-on-cloud`: the error of the first prebuilt voice of the video that an install of aula-cloud
-   * in `language` does not make. Null when it makes each one. */
-  readonly notOnCloud: (
-    video: string,
-    prebuiltVoices: readonly string[],
-    language: NarrationLanguage,
-  ) => Diagnostic | null | undefined;
-  /** `voice-not-live`: the error of the first prebuilt voice that the engine does not speak, for
-   * `aula build --prebuilt`. Null when it speaks each one. */
-  readonly unspoken: (prebuiltVoices: readonly string[], language: NarrationLanguage) => Diagnostic | null | undefined;
+  /** `voice-not-live`: the error of the first of `voices` that the engine does not speak, for `aula export`
+   * and `aula build --prebuilt`. Null when it speaks each one. */
+  readonly notLive: (voices: readonly string[], language: NarrationLanguage) => Diagnostic | null | undefined;
   /** For each of the imports `specifiers` of `module`, the error of a path that leaves the folder `folder` of
    * `aula.json` (ADR 58), or null. The paths are from the root of the tree. */
   readonly outsideImports: (

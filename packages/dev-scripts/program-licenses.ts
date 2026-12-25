@@ -1,7 +1,7 @@
 // `node packages/dev-scripts/program-licenses.ts <target> <folder>` (pack-program.sh, after `pnpm build:aula`):
 // writes the licenses of all that is in the aula program for <target> into <folder>:
 // - the license files of the player that the program has: the npm packages of the page, and Skia
-//   PathOps, the fonts, Phonon and the Rust crates of the wasm. The commands use the
+//   PathOps, the fonts and the Rust crates of the wasm. The commands use the
 //   same engine and data (packages/aula-player/vite.ts);
 // - `npm-packages-LICENSES.txt`: the npm packages of the commands;
 // - `rust-program-LICENSES.txt`: the Rust crates of the program, V8 with its parts too (rust-licenses.ts);
@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import { inlinedPackages } from "aula-engine/npm-licenses";
 
-import { bundleBare, bundleTypeScript } from "../aula-cli/scripts/build-bare.ts";
+import { bundleBare, bundleTypeCheck } from "../aula-cli/scripts/build-bare.ts";
 import { writeRustLicenses } from "../aula-engine/scripts/rust-licenses.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -31,7 +31,7 @@ for (const name of notices) cpSync(join(player, name), join(out, name), { recurs
 using temp = mkdtempDisposableSync(join(tmpdir(), "aula-licenses-"));
 const inputs = [
   ...(await bundleBare(join(temp.path, "run.js"))),
-  ...(await bundleTypeScript(join(temp.path, "typescript.js"))),
+  ...(await bundleTypeCheck(join(temp.path, "type-check.js"))),
 ];
 writeFileSync(
   join(out, "npm-packages-LICENSES.txt"),

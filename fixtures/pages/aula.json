@@ -1,8 +1,5 @@
 {
   "entry": "./index.ts",
   "theme": "./theme.ts",
-  "language": "en",
-  "bundle": {
-    "voices": ["phonon/zoey"]
-  }
+  "language": "en"
 }
