@@ -9,27 +9,9 @@ no-entry/aula.json
     fix: create the entry module, or fix the entry field of aula.json
 exit 1
 
-$ aula check --repository no-theme
-no-theme/aula.json
-  1 error[bad-entry]: no-theme/aula.json declares theme "my-kit", but no-theme/my-kit does not exist
-    fix: create the theme module, or fix the theme field of aula.json
-exit 1
-
-$ aula check --repository language
-language/aula.json
-  1 error[bad-aula-json]: language/aula.json: (language) expected one of "en", "pt-BR", "es", received: "fr"
-    fix: aula.json has the fields {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}; "language" is "en", "pt-BR" or "es"
-exit 1
-
 $ aula check --repository extra
 extra/aula.json
   1 error[bad-aula-json]: extra/aula.json: (extra) extra property. Allowed: "cloud", "entry", "language", "theme", "warningsAreErrors", received: 1
-    fix: aula.json has the fields {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}; "language" is "en", "pt-BR" or "es"
-exit 1
-
-$ aula check --repository cloud
-cloud/aula.json
-  1 error[bad-aula-json]: cloud/aula.json: (cloud) expected the URL of an aula-cloud install, like "https://videos.example.com", received: "videos.example.com"
     fix: aula.json has the fields {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}; "language" is "en", "pt-BR" or "es"
 exit 1
 

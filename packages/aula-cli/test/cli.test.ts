@@ -7,20 +7,32 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
 import { AULA } from "./program.ts";
+import { aula, NO_PROGRAMS } from "./program/run.ts";
+import { aulaJson, CHAPTER, ONE_CHAPTER, videoModule, writtenRepository } from "./program/written.ts";
 
 describe("aula CLI", () => {
   test(
     "--repository from another folder: the sources of a paragraph are paths from the repository, not from the working directory",
     { timeout: 60_000, tags: "program" },
     async () => {
-      // The sources of the bank fixture are paths from fixtures/; the command runs at the top of the checkout.
-      const argv = ["check", "1", "--video", "bank-funding-and-solvency", "--json"];
-      const ran = spawnSync(AULA, [...argv, "--repository", "fixtures"], {
-        cwd: fileURLToPath(new URL("../../..", import.meta.url)),
-        encoding: "utf8",
+      await using written = await writtenRepository({
+        "aula.json": aulaJson({}),
+        "theme.ts": 'export { method as default } from "@beff/aula-method";\n',
+        "index.ts": videoModule("one", ONE_CHAPTER),
+        "chapter.ts": CHAPTER.replace(
+          "    paragraph({}, {}),",
+          '    paragraph`a square`({ sources: ["notes.md", "repository/notes.md"] }),',
+        )
+          .replace("paragraph, say, show }", "say, show }")
+          .replace("import {", 'import { paragraph } from "@beff/aula-method";\nimport {'),
+        "notes.md": "# Notes\n",
       });
-      expect(ran.stdout).toContain('"findings"');
-      expect(ran.stdout).not.toContain("method-missing-source");
+      const args = ["check", "--json", "--repository", "repository"];
+      const ran = await aula(args, { cwd: written.at(), out: written.out, input: "", env: NO_PROGRAMS });
+      const { findings }: { findings: { code: string; message: string }[] } = JSON.parse(ran.stdout);
+      expect(findings.filter((one) => one.code === "method-missing-source")).toMatchObject([
+        { message: expect.stringContaining('"repository/notes.md"') },
+      ]);
       // A source checkout has no out-of-date line (#1651).
       expect(ran.stderr).not.toContain("out of date");
     },

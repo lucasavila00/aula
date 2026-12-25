@@ -1,27 +1,12 @@
 // The files of the releases of aula-voice that the tests read besides the hosted weight files: the
 // raw model (`model.safetensors` and `config.json`, pinned in aula-voice) and its ONNX
-// export, the reference of the engine in test/release.test.ts and test/audio-path.test.ts. aula
+// export, the reference of the engine in test/release.test.ts (Spanish only). aula
 // does not use the ONNX export, so it is pinned here. The tests get each file with the product's
 // download (`hostedFiles` of aula-voice/program, #1530): from the release into the asset
 // cache, checked by its SHA-256.
 
 import { getEngine, type HostedFile } from "aula-engine";
 import { aulaVoiceUrl, type ModelFile } from "aula-voice";
-
-/** The release's ONNX export of the float32 weights (aula-voice, the release of
- * `AULA_VOICE_RELEASE`). */
-export const AULA_VOICE_ONNX: ModelFile = {
-  name: "model.onnx",
-  bytes: 42_747_194,
-  sha256: "3d8472c28ab8c1f18ec4c06469edd5ffa7d1fd23f1552e15df03e1d28a546154",
-};
-
-/** The pt-BR release's ONNX export (`AULA_VOICE_RELEASE_PT`). */
-export const AULA_VOICE_ONNX_PT: ModelFile = {
-  name: "model.onnx",
-  bytes: 42_747_194,
-  sha256: "c41d6f1d6e8abd0ca27131d5767f2e7516cb38742584fa8ce4a1e49f04d55ae3",
-};
 
 /** The Spanish release's ONNX export (`AULA_VOICE_RELEASE_ES`). */
 export const AULA_VOICE_ONNX_ES: ModelFile = {

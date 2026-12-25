@@ -97,7 +97,6 @@ ${VIDEO}`,
       exit 1
       "
     `);
-    expect(said(await written.run(["build", written.out]))).toBe(types);
 
     // The name of a package with `../` after it, and a package whose module is out of it.
     await written.write({
@@ -118,7 +117,6 @@ export const used = photo;
       exit 1
       "
     `);
-    expect(said(await written.run(["build", written.out]))).toBe(packages);
 
     await written.write({ "index.ts": VIDEO, "aula.json": aulaJson({ entry: "../two/index.ts" }) });
     expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`

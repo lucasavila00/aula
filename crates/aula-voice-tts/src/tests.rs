@@ -1,5 +1,5 @@
 //! Tests of the whole engine with random weights (no model files, so they run in CI). The random
-//! weight files and the inputs are those of packages/tts-tests (src/fixtures.ts and
+//! weight files and the input of the golden hashes are those of packages/tts-tests (src/fixtures.ts and
 //! test/adversarial.test.ts), so the golden hashes here are the hashes of the WebAssembly build
 //! there: the native build and the WebAssembly build give the same bytes.
 
@@ -155,6 +155,24 @@ fn the_same_bytes_on_reuse() {
     assert_eq!(again.durations, short.durations);
     assert!(again.audio.iter().zip(&short.audio).all(|(a, b)| a.to_bits() == b.to_bits()));
     assert_eq!(e.durations(&IDS, &Options::default()).unwrap(), short.durations);
+    // The memory does not grow on the same input, and a failed call changes nothing.
+    let memory = e.memory_bytes();
+    let huge = Options { durations: Some(&[1 << 23, 1]), ..Options::default() };
+    assert!(e.speak(&[1, 2], &huge).is_err());
+    e.speak(&long, &Options::default()).unwrap();
+    assert_eq!(e.speak(&IDS, &Options::default()).unwrap(), short);
+    assert_eq!(e.memory_bytes(), memory);
+}
+
+#[test]
+fn given_durations_give_audio_of_that_length() {
+    let mut e = engine();
+    let durations: Vec<u32> = (0..9).map(|i| 1 + i % 5).collect();
+    let out =
+        e.speak(&IDS, &Options { durations: Some(&durations), ..Options::default() }).unwrap();
+    assert_eq!(out.audio.len(), durations.iter().sum::<u32>() as usize * e.hop());
+    assert_eq!(out.durations, durations);
+    assert!(out.audio.iter().all(|x| x.is_finite()) && out.audio.iter().any(|&x| x != 0.0));
 }
 
 /// The model always gets speed 1 (aula issue #527): the frames of each token are the predicted
@@ -221,6 +239,22 @@ fn bad_weight_files_give_errors() {
         }
     });
     assert!(Engine::new(&renamed).is_err(), "a renamed tensor");
+    // A config that does not match the tensors.
+    for (own, other) in [
+        ("\"vocab\":178", "\"vocab\":500"),
+        ("\"voices\":2", "\"voices\":9"),
+        ("\"channels\":192", "\"channels\":256"),
+        ("\"head_blocks\":8", "\"head_blocks\":9"),
+    ] {
+        let at = good.windows(own.len()).position(|w| w == own.as_bytes()).unwrap();
+        let mut wrong = good.clone();
+        wrong[at..at + own.len()].copy_from_slice(other.as_bytes());
+        assert!(Engine::new(&wrong).is_err(), "{other}");
+    }
+    // A header that is longer than the file.
+    let mut header = good.clone();
+    header[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+    assert!(Engine::new(&header).is_err(), "a header longer than the file");
     // A NaN weight.
     let mut nan = good.clone();
     let header = u32::from_le_bytes(nan[4..8].try_into().unwrap()) as usize;

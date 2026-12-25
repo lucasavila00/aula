@@ -9,7 +9,7 @@ import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
-import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, videoModule, writtenRepository } from "./written.ts";
+import { aulaJson, NO_THEME, ONE_CHAPTER, videoModule, writtenRepository } from "./written.ts";
 
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
 /** The hash in the name of a file. */
@@ -205,14 +205,14 @@ test(
   },
 );
 
-/** A chapter with no formula that prints a line each time its move runs. */
+/** A chapter with no formula that prints a line each time its text is read, and each time its move runs. */
 const COUNTED = `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 export default AulaChapter({
   id: "one",
   heading: say\`One\`,
   metaphor: "a square",
   camera: "off",
-  timeline: () => [
+  timeline: () => (console.log("#timeline"), 0) || [
     paragraph({}, {}),
     say\`Vello draws a square.\`,
     show\`a square fades in\`\`25%\`((s) => {
@@ -223,11 +223,11 @@ export default AulaChapter({
 });
 `;
 
-// The output of a command is the same when it draws a chapter two times, so this test counts (#2970). The video has no
-// formula: a search for one goes through every chapter of such a video. A command runs the moves one time in order with
-// no clock, and one time for each clock that it needs.
+// The output of a command is the same when it draws a chapter or reads its text two times, so this test counts
+// (#2970). The video has no formula: a search for one goes through every chapter of such a video. A command runs the
+// moves one time in order with no clock, and one time for each clock that it needs.
 test(
-  "a command draws a chapter one time for each clock, and its thumbnail one time",
+  "a command draws a chapter one time for each clock and its thumbnail one time, and the steps after the check read its text one time",
   {
     tags: ["program"],
     timeout: 180_000,
@@ -245,25 +245,32 @@ export default AulaThumbnail(() => {
 });
 `,
     });
-    const draws = async (...args: string[]): Promise<{ move: number; thumbnail: number }> => {
+    const draws = async (...args: string[]): Promise<{ move: number; thumbnail: number; text: number }> => {
       const { code, stdout, stderr } = await written.run(args);
       expect({ code, stderr }).toEqual({ code: 0, stderr: "" });
       const count = (line: string): number => stdout.split("\n").filter((one) => one === line).length;
-      return { move: count("#move"), thumbnail: count("#thumbnail") };
+      return { move: count("#move"), thumbnail: count("#thumbnail"), text: count("#timeline") };
     };
     // The order, and the predicted clock.
-    expect(await draws("check")).toEqual({ move: 2, thumbnail: 1 });
-    expect(await draws("build", written.at("site"))).toEqual({ move: 2, thumbnail: 1 });
+    expect(await draws("check")).toMatchObject({ move: 2, thumbnail: 1 });
+    const plain = await draws("build", written.at("site"));
+    expect(plain).toMatchObject({ move: 2, thumbnail: 1 });
+    expect(plain.text).toBeGreaterThan(0);
     const metadata = written.at("aula-build.json");
-    expect(await draws("build", written.at("host"), "--for-server", metadata)).toEqual({ move: 2, thumbnail: 1 });
+    // The metadata has the sentences.
+    expect(await draws("build", written.at("host"), "--for-server", metadata)).toEqual(plain);
     // The mix step draws on the clock of each prebuilt voice too: this video has one.
-    expect(await draws("build", written.at("prebuilt"), "--prebuilt")).toEqual({ move: 3, thumbnail: 1 });
+    expect(await draws("build", written.at("prebuilt"), "--prebuilt")).toEqual({
+      move: 3,
+      thumbnail: 1,
+      text: plain.text + 1,
+    });
     // A process of its own, on checked code: only the clock of the voice.
     const built: BuildBuilt = JSON.parse(await fs.readFile(metadata, "utf8"));
     await fs.writeFile(written.at("missing.json"), JSON.stringify(await siteSpeech(built)));
     const narrate = ["narrate", written.at("missing.json"), written.at("speech"), "--narrator-url", "http://127.0.0.1"];
     expect((await written.run(narrate)).code).toBe(0);
-    expect(await draws("mix", written.at("speech"), written.at("mix"))).toEqual({ move: 1, thumbnail: 1 });
+    expect(await draws("mix", written.at("speech"), written.at("mix"))).toMatchObject({ move: 1, thumbnail: 1 });
   },
 );
 
@@ -339,30 +346,5 @@ test(
       exit 1"
     `);
     expect(await fs.readdir(out)).toEqual(["old", "site-deadbeef.json"]);
-  },
-);
-
-// The output is the same when a step reads the text of a chapter again, so this test counts the calls of `timeline`.
-test(
-  "the steps of a build after its check read the text of a chapter one time",
-  { tags: ["program"], timeout: 120_000 },
-  async () => {
-    await using written = await writtenRepository({
-      "aula.json": aulaJson({}),
-      "theme.ts": NO_THEME,
-      "index.ts": videoModule("one", ONE_CHAPTER),
-      "chapter.ts": CHAPTER.replace("timeline: () => [", 'timeline: () => (console.log("#timeline"), 0) || ['),
-    });
-    const reads = async (...args: string[]): Promise<number> => {
-      const { code, stdout } = await written.run(["build", ...args]);
-      expect(code).toBe(0);
-      return stdout.split("\n").filter((line) => line === "#timeline").length;
-    };
-    const plain = await reads(written.at("site"));
-    expect(plain).toBeGreaterThan(0);
-    // The metadata has the sentences.
-    expect(await reads(written.at("host"), "--for-server", written.at("aula-build.json"))).toBe(plain);
-    // The narration has them too, and the mix step draws the chapter by its one voice.
-    expect(await reads(written.at("prebuilt"), "--prebuilt")).toBe(plain + 1);
   },
 );

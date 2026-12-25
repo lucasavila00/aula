@@ -16,8 +16,7 @@
     "aula-ui": "workspace:*",
     "aula-video": "workspace:*",
     "aula-voice": "workspace:*",
-    "es-check": "^9.9.1",
-    "rolldown": "~1.3.2"
+    "es-check": "^9.9.1"
   },
   "devDependencies": {}
 }

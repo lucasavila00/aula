@@ -91,7 +91,7 @@ async function exporting() {
 }
 
 test(
-  "export writes a video with the voice, the frames and the captions",
+  "export writes a video with the voice, the frames and the captions, and a second export speaks nothing",
   { tags: ["program"], timeout: 120_000 },
   async () => {
     await using made = await exporting();
@@ -128,23 +128,19 @@ test(
 
       "
     `);
+
+    // The samples of each kept sentence become silence: the next video has the kept speech.
+    const folder = made.at("cache/aula-speech");
+    const kept = await fs.readdir(folder);
+    expect(kept).toHaveLength(4);
+    for (const name of kept) {
+      const speech = await fs.readFile(path.join(folder, name));
+      await fs.writeFile(path.join(folder, name), speech.fill(0, 12 + speech.readUInt32LE(8)));
+    }
+    expect(loudest(await made.video(await made.export()))).toBeLessThan(-80);
+    expect(await fs.readdir(folder)).toEqual(kept);
   },
 );
-
-test("a second export speaks nothing", { tags: ["program"], timeout: 120_000 }, async () => {
-  await using made = await exporting();
-  expect(loudest(await made.video(await made.export()))).toBeGreaterThan(-12);
-  // The samples of each kept sentence become silence: the next video has the kept speech.
-  const folder = made.at("cache/aula-speech");
-  const kept = await fs.readdir(folder);
-  expect(kept).toHaveLength(4);
-  for (const name of kept) {
-    const speech = await fs.readFile(path.join(folder, name));
-    await fs.writeFile(path.join(folder, name), speech.fill(0, 12 + speech.readUInt32LE(8)));
-  }
-  expect(loudest(await made.video(await made.export()))).toBeLessThan(-80);
-  expect(await fs.readdir(folder)).toEqual(kept);
-});
 
 test("export --captions picture draws the captions", { tags: ["program"], timeout: 120_000 }, async () => {
   await using made = await exporting();

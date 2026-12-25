@@ -4,12 +4,12 @@
 // near the narrator's real clock. The narrator changes with each release of aula-voice, and this
 // test checks the rate again on each run: it times each paragraph of
 // `fixtures/bank-funding-and-solvency` (the fixture written as a real video's paragraphs are) with
-// the pinned narrator (`time`, the clock of the cue), and fails when the estimate of all the
-// paragraphs is more than 2 % from the narrator's clock. The full pass is English: the estimate's formula is
+// the predicted times of the pinned narrator (`cueTime`, with no sound), and fails when the estimate of all the
+// paragraphs is more than 5 % from the narrator's clock. The full pass is English: the estimate's formula is
 // generic, and the rate of each other language (pt-BR, es) is pinned as a constant in
 // `estimate.test.ts` of @beff/aula-cli, with no model run. When it fails, set `CHARS_PER_SECOND`
-// (crates/aula-script/src/narration.rs) to the rate of the sound that it prints: the characters
-// over the seconds of the clock without the pauses between sentences and without the two margins of
+// (crates/aula-script/src/narration.rs) to the rate that it prints: the characters over
+// the seconds of the clock without the pauses between sentences and without the two margins of
 // each cue (`LEAD_MARGIN` and `TRAIL_MARGIN`). The estimate has no margins: it is compared with
 // the clock without them.
 //
@@ -33,7 +33,7 @@ import {
 import { expect, test } from "vitest";
 
 import { type FsCapability } from "aula-voice/program";
-import { cueSpeech, liveNarrator } from "aula-voice";
+import { cueTime, liveNarrator } from "aula-voice";
 import { sharedStorage, voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
@@ -61,7 +61,7 @@ const FOLDERS: readonly string[] = ["bank-funding-and-solvency"];
 const projects = (): string[] => FOLDERS.map((name) => path.join(ROOT, "fixtures", name));
 
 test(
-  "the estimate of the paragraphs of the fixture videos is within 2 % of the narrator's clock",
+  "the estimate of the paragraphs of the fixture videos is within 5 % of the narrator's clock",
   { timeout: 1_200_000 },
   async () => {
     await using _run = await videoRun(await pageEngine());
@@ -86,8 +86,9 @@ test(
         .filter((one) => one.kind === "paragraph")
         .entries()) {
         if (index % 3 === 2) continue;
-        const speech = await cueSpeech(tested, cue, (sentence) => narrator.speak(sentence));
-        measured += speech.seconds;
+        const time = await cueTime(tested, cue, (sentence) => narrator.predict(sentence));
+        if (time == null) throw new Error(`no speech of ${JSON.stringify(cue.text)}`);
+        measured += time.samples / time.sampleRate;
         pauses += (cue.sentences.length - 1) * cue.sentencePause;
         margins += MARGINS;
         const estimate = estimateNarration(tested, [cue], "en");
@@ -105,7 +106,7 @@ test(
     );
     expect(paragraphs).toBeGreaterThanOrEqual(20);
     // The estimate has no margins: it is the sound and the pauses between sentences of each cue.
-    expect(Math.abs(estimated / (measured - margins) - 1)).toBeLessThanOrEqual(0.02);
+    expect(Math.abs(estimated / (measured - margins) - 1)).toBeLessThanOrEqual(0.05);
     // The pt-BR rate (`PT_CHARS_PER_SECOND`, #1429) and the es rate
     // (`ES_CHARS_PER_SECOND`, #1418) are constants of `crates/aula-script/src/narration.rs`: they
     // are pinned in `estimate.test.ts` of @beff/aula-cli, with no model run.

@@ -4,10 +4,12 @@
 // acoustic stack and the head blocks, f16 for three head tensors, the rest float32. This test
 // checks that:
 // - the conversion gives the same bytes two times, and the pinned SHA-256 of both files;
-// - with the float32 file, both builds give the durations of ONNX Runtime Web on the release's ONNX
-//   export (`model.onnx`, with no graph optimizations), and audio within the limits below;
-// - the hosted file gives the durations and the word times of the float32 file, and audio within
-//   the quality gates below (`GATES`).
+// - with the float32 file, the engine gives the durations of ONNX Runtime Web on the release's ONNX
+//   export (`model.onnx`, with no graph optimizations), and audio within the limits below. The engine
+//   has no code for one language, so only Spanish runs this: its cue has the strictest limits. The
+//   parity build is in parity.test.ts;
+// - for each language, the hosted file gives the durations of the float32 file, and audio within
+//   the quality gates below (`GATES`). The word times come from the durations.
 //
 // Why this test does not require byte identity with ONNX Runtime:
 // The head is `convnext-src` (aula-voice ADR-001 / arm 23). The trunk matches bit-
@@ -22,8 +24,8 @@
 //   float64 ops, so SHA-256 of the PCM differs).
 // Requiring `sameBytes` would force the engine to clone ORT's float64 path for no audible gain.
 // But a 50 dB floor against ORT would be too loose: that number already budgets for the
-// CPU-vs-CUDA gap. The floors of both builds are therefore equal durations, a median frame SNR and a
-// whole-call SNR for each voice (`floors`), and the levels below.
+// CPU-vs-CUDA gap. The floors are therefore equal durations, a median frame SNR and a
+// whole-call SNR (`FLOORS`), and the levels below.
 // An engine bug makes many frames bad, and the median finds it; the whole-call floor finds a very
 // large error in a few frames.
 //
@@ -32,16 +34,16 @@
 // 0.9 dB (log-mel 99th percentile of the audio), and the levels that the model asks for stay
 // almost the same. The phase of these frames has no right value, so a distance of the audio there
 // does not find a fault of the engine. Thus the worst frames of the float32 file have the distance
-// of the levels (`levelDifference`: the power of each bin that the head gives, before the phase),
-// for each voice. The phase has the median frame SNR: a fault in it is in many frames.
+// of the levels (`levelDifference`: the power of each bin that the head gives, before the phase).
+// The phase has the median frame SNR: a fault in it is in many frames.
 //
 // Each voice samples its pitch. The network of the pitch runs 8 times, one after the other, and each run adds its
 // float32 rounding to the pitch: about 1e-7 of log F0. The phase is the sum of the pitch, so each frame has a small drift
 // (50 to 80 dB), and it moves the levels by up to 0.07 dB in the longest call. The hosted file adds the rounding of int8.
-// A few frames then turn, and the limit of the whole call allows them. The limits of a voice (`floors`, `levelP99` and
-// `gates` of its case) are for its cues: the short cues of Portuguese and Spanish have stricter ones.
+// A few frames then turn, and the limit of the whole call allows them. The gates of a voice (`gates` of its case) are for
+// its cues: the short cues of Portuguese and Spanish have stricter ones.
 //
-// The reference is ONNX Runtime's plain graph for both builds. Its optimized graph drifts from its
+// The reference is ONNX Runtime's plain graph. Its optimized graph drifts from its
 // own plain graph, so a comparison with it measures ONNX Runtime and not the engine.
 //
 // The inputs are the token batches of real cues (the engine's `tokenBatches`: the G2P of the
@@ -68,17 +70,10 @@ import * as ort from "onnxruntime-web";
 import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
-import { difference, sha256 } from "../src/fixtures.ts";
+import { difference } from "../src/fixtures.ts";
 import { LOG_MEL_GATES, levelDifference, logMelDifference } from "../src/mel.ts";
 import { ASSETS, sharedStorage, voiceBag } from "../../dev-scripts/assets.ts";
-import {
-  AULA_VOICE_ONNX,
-  AULA_VOICE_ONNX_ES,
-  AULA_VOICE_ONNX_PT,
-  ONNX_SPECTRUM,
-  releaseFile,
-  withSpectrum,
-} from "../src/release-files.ts";
+import { AULA_VOICE_ONNX_ES, ONNX_SPECTRUM, releaseFile, withSpectrum } from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { pageEngine } from "aula-engine/test";
 import { catalogLanguage, catalogVoice, getEngine, getCatalogMemoized } from "aula-engine";
@@ -86,25 +81,19 @@ import { catalogLanguage, catalogVoice, getEngine, getCatalogMemoized } from "au
 /** The root bag of the tests. */
 const tested = await pageEngine();
 
-/** Real cues: a heading, and paragraphs with numbers and a question; the last one is
- * longer than one model call. */
+/** Real cues: a heading, and paragraphs with numbers and a question. */
 const CUES: string[] = [
   "One request, three layers.",
   "In 2023, it covered $250,000 per depositor!",
   "Why does the move wait? It starts on the first word of its say, and not before.",
-  "A move gets the frames of its share of the say, from the first word of the say. Each play in it gets an equal part, in whole frames. In a play, the longest animation fills the part. A shorter one keeps its length in proportion and holds its end state, and finish runs for all of them on the last frame.",
 ];
 
-/** One cue in Brazilian Portuguese (#1429): the full pass of cues, the long cue over one model
- * call and the cold-cache race is English below. What differs in pt-BR is the model and its ONNX
- * export, and one cue in each build (parity and optimized) proves those; the forms of its rules
- * (numbers, amounts, file names) are pinned as tokens in `portuguese.test.ts` of aula-voice,
- * with no model run. */
+/** One cue in Brazilian Portuguese (#1429). The forms of its rules (numbers, amounts, file names) are
+ * pinned as tokens in `portuguese.test.ts` of aula-voice, with no model run. */
 const CUES_PT: string[] = ["Um pedido, três camadas."];
 
-/** One cue in Spanish (#1418, with `¿` and `¡`), for the same reason as the
- * pt-BR cue above; the forms of its rules are pinned as tokens in `spanish.test.ts` of
- * aula-voice, with no model run. */
+/** One cue in Spanish (#1418, with `¿` and `¡`). The forms of its rules are pinned as tokens in
+ * `spanish.test.ts` of aula-voice, with no model run. */
 const CUES_ES: string[] = ["¿Por qué espera la jugada? ¡Empieza en la primera palabra de su frase, y no antes!"];
 
 /** The samples of one frame of the model (its hop). */
@@ -141,8 +130,8 @@ function medianFrameSnr(ours: Float32Array, reference: Float32Array): number {
 /** The quality gates of the hosted (quantized) file against the float32 file of the same release. */
 const GATES = { medianFrameSnr: 30, wholeSnr: 25, logMelMean: LOG_MEL_GATES.mean, logMelP99: LOG_MEL_GATES.p99 };
 
-/** The sentences of `text`. */
-const sentencesOf = (text: string) => text.split(/(?<=[.?!]) /).map((plain) => ({ words: plain.split(" "), plain }));
+/** The limits of the float32 file against ONNX Runtime, for the Spanish cue. */
+const FLOORS = { medianFrameSnr: 70, wholeSnr: 60, levelP99: 0.03 };
 
 /** The bag of the tests: the hosted files in the asset cache, as the CLI gets them. The values
  * of the run live as long as the test file. */
@@ -170,11 +159,9 @@ test(
         f32: "f81272e43d66df5093219c428ba81a4981306dbf4762df33164b3de3a2e04e59",
         language: "en" as const,
         cues: CUES,
-        onnxFile: AULA_VOICE_ONNX,
+        onnxFile: null,
         release: AULA_VOICE_RELEASE,
         full: true,
-        floors: { medianFrameSnr: 48, wholeSnr: 25 },
-        levelP99: 0.08,
         gates: { ...GATES, wholeSnr: 20 },
       },
       {
@@ -183,11 +170,9 @@ test(
         f32: "7f42c47c23aeb57275d03cb218ac222458e5eaa26f7e63cdce203c77ab541866",
         language: "pt-BR" as const,
         cues: CUES_PT,
-        onnxFile: AULA_VOICE_ONNX_PT,
+        onnxFile: null,
         release: AULA_VOICE_RELEASE_PT,
         full: false,
-        floors: { medianFrameSnr: 70, wholeSnr: 60 },
-        levelP99: 0.03,
         gates: GATES,
       },
       {
@@ -199,8 +184,6 @@ test(
         onnxFile: AULA_VOICE_ONNX_ES,
         release: AULA_VOICE_RELEASE_ES,
         full: false,
-        floors: { medianFrameSnr: 70, wholeSnr: 60 },
-        levelP99: 0.03,
         gates: GATES,
       },
     ];
@@ -245,76 +228,60 @@ test(
           .map(({ ids }) => [0, ...ids, 0]),
       );
 
-      ort.env.wasm.numThreads = 1;
       const model = load(tested, f32);
-      const reference = await releaseBytes(kase.onnxFile, kase.release);
-      const results = [];
-      /** The optimized build's output of each call, reused in the hosted comparison below. */
-      const optimized: ReturnType<typeof model.speak>[] = [];
-      const session = await ort.InferenceSession.create(withSpectrum(reference), {
-        executionProviders: ["wasm"],
-        graphOptimizationLevel: "disabled",
-      });
-      // The output of ONNX Runtime for each call: the reference of both builds.
-      const references = [];
-      for (const ids of calls) {
-        references.push(
-          await session.run({
+      const exact = calls.map((ids) => model.speak(Uint32Array.from(ids), options({})));
+      /** What of the float32 file is not as ONNX Runtime gives it. */
+      const faults: string[] = [];
+      if (kase.onnxFile != null) {
+        ort.env.wasm.numThreads = 1;
+        const session = await ort.InferenceSession.create(
+          withSpectrum(await releaseBytes(kase.onnxFile, kase.release)),
+          { executionProviders: ["wasm"], graphOptimizationLevel: "disabled" },
+        );
+        for (const [index, ids] of calls.entries()) {
+          const ours = exact[index];
+          const out = await session.run({
             input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
             voice: new ort.Tensor("int64", BigInt64Array.of(0n), [1]),
             // The engine always speaks at speed 1 (issue #527).
             speed: new ort.Tensor("float32", Float32Array.of(1), [1]),
-          }),
-        );
-      }
-      await session.release();
-      for (const parity of [true, false]) {
-        model.setParity(parity);
-        for (const [index, ids] of calls.entries()) {
-          const ours = model.speak(Uint32Array.from(ids), options({}));
-          if (!parity) optimized[index] = ours;
-          const out = references[index] ?? {};
+          });
           const audio = out["audio"]?.data;
           const durations = out["durations"]?.data;
           const spectrum = out[ONNX_SPECTRUM]?.data;
           if (
+            ours == null ||
             !(audio instanceof Float32Array) ||
             !(durations instanceof BigInt64Array) ||
             !(spectrum instanceof Float32Array)
           ) {
             throw new Error("the graph has no audio, durations or spectrum");
           }
-          const equal = Array.from(ours.durations).join() === Array.from(durations, Number).join();
-          const snr = equal ? difference(ours.audio, audio).snr : 0;
-          const frameSnr = equal ? medianFrameSnr(Float32Array.from(ours.audio), audio) : 0;
-          const mel = logMelDifference(ours.audio, audio);
+          const frameSnr = medianFrameSnr(Float32Array.from(ours.audio), audio);
+          const wholeSnr = difference(ours.audio, audio).snr;
           const level = levelDifference(ours.spectrum, spectrum);
-          const gates = {
-            medianFrameSnr: frameSnr >= kase.floors.medianFrameSnr,
-            wholeSnr: snr >= kase.floors.wholeSnr,
-            levelP99: level.p99 <= kase.levelP99,
-          };
-          results.push({ build: parity ? "parity" : "optimized", tokens: ids.length, equalDurations: equal, ...gates });
           console.log(
-            `${kase.name} ${parity ? "parity" : "optimized"}, ${String(ids.length)} tokens: median frame SNR ${frameSnr.toFixed(1)} dB, whole SNR ${snr.toFixed(1)} dB, log-mel ${mel.mean.toFixed(3)} / p99 ${mel.p99.toFixed(3)} dB, levels p99 ${level.p99.toFixed(4)} dB` +
-              (equal && sha256(ours.audio) === sha256(audio) ? ", same bytes" : ""),
+            `${kase.name} against ONNX Runtime, ${String(ids.length)} tokens: median frame SNR ${frameSnr.toFixed(1)} dB, whole SNR ${wholeSnr.toFixed(1)} dB, levels p99 ${level.p99.toFixed(4)} dB`,
           );
+          if (Array.from(ours.durations).join() !== Array.from(durations, Number).join()) faults.push("durations");
+          if (!(frameSnr >= FLOORS.medianFrameSnr)) faults.push("median frame SNR");
+          if (!(wholeSnr >= FLOORS.wholeSnr)) faults.push("whole SNR");
+          if (!(level.p99 <= FLOORS.levelP99)) faults.push("levels");
         }
+        await session.release();
       }
+      expect(faults).toEqual([]);
 
-      // The hosted file against the float32 file: the same durations and word times, and audio
-      // within `GATES`.
-      model.setParity(false);
+      // The hosted file against the float32 file: the same durations, and audio within the gates.
       const hosted = load(tested, avw);
-      hosted.setParity(false);
       for (const [index, ids] of calls.entries()) {
-        const exact = optimized[index];
-        if (exact == null) throw new Error(`no optimized speech for call ${String(index)}`);
+        const full = exact[index];
+        if (full == null) throw new Error(`no speech of the float32 file for call ${String(index)}`);
         const small = hosted.speak(Uint32Array.from(ids), options({}));
-        const equal = Array.from(small.durations).join() === Array.from(exact.durations).join();
-        const frameSnr = medianFrameSnr(Float32Array.from(small.audio), Float32Array.from(exact.audio));
-        const wholeSnr = difference(small.audio, exact.audio).snr;
-        const mel = logMelDifference(small.audio, exact.audio);
+        const equal = Array.from(small.durations).join() === Array.from(full.durations).join();
+        const frameSnr = medianFrameSnr(Float32Array.from(small.audio), Float32Array.from(full.audio));
+        const wholeSnr = difference(small.audio, full.audio).snr;
+        const mel = logMelDifference(small.audio, full.audio);
         console.log(
           `${kase.name} hosted against float32, ${String(ids.length)} tokens: median frame SNR ${frameSnr.toFixed(1)} dB, whole SNR ${wholeSnr.toFixed(1)} dB, log-mel ${mel.mean.toFixed(3)} / p99 ${mel.p99.toFixed(3)} dB`,
         );
@@ -325,25 +292,6 @@ test(
           logMelMean: mel.mean <= kase.gates.logMelMean,
           logMelP99: mel.p99 <= kase.gates.logMelP99,
         }).toEqual({ equalDurations: true, medianFrameSnr: true, wholeSnr: true, logMelMean: true, logMelP99: true });
-      }
-      for (const text of kase.cues) {
-        // The word times of the sentences. The length of the speech may differ
-        // by one 10 ms frame: its last sound ends at a level threshold (`sound_span` of
-        // aula-script), and the quiet decay of the last sound can cross it.
-        const clock = (m: typeof model) =>
-          sentencesOf(text).map((sentence) => {
-            const spoken = m.speakSentence(sentence, kase.language);
-            if (spoken.tag === "err") throw new Error(`no speech for "${sentence.plain}": ${spoken.val}`);
-            return spoken.val.words;
-          });
-        expect(clock(hosted)).toEqual(clock(model));
-      }
-      for (const { build, tokens, ...gates } of results) {
-        expect({ build, tokens, ...gates }).toEqual({
-          build,
-          tokens,
-          ...Object.fromEntries(Object.keys(gates).map((gate) => [gate, true])),
-        });
       }
     }
   },

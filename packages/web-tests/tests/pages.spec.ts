@@ -980,7 +980,7 @@ async function countingPage(browser: Browser): Promise<{ other: Page; documents:
   return { other, documents, checks };
 }
 
-test("an old page from the cache loads the page again one time", async ({ browser }) => {
+test("an old page from the cache loads the page again one time", { tag: "@chromium" }, async ({ browser }) => {
   const { other, documents } = await countingPage(browser);
   await using _opened = other;
   let answered = false;
@@ -994,7 +994,7 @@ test("an old page from the cache loads the page again one time", async ({ browse
   expect(documents).toHaveLength(2);
 });
 
-test("an old page that stays old does not load again and again", async ({ browser }) => {
+test("an old page that stays old does not load again and again", { tag: "@chromium" }, async ({ browser }) => {
   const { other, documents, checks } = await countingPage(browser);
   await using _opened = other;
   await other.route("**/*", async (route) =>
@@ -1009,7 +1009,7 @@ test("an old page that stays old does not load again and again", async ({ browse
   expect(documents).toHaveLength(2);
 });
 
-test("a current page does not load again", async ({ browser }) => {
+test("a current page does not load again", { tag: "@chromium" }, async ({ browser }) => {
   const { other, documents, checks } = await countingPage(browser);
   await using _opened = other;
   await other.goto("/");
@@ -1168,11 +1168,15 @@ test("the Markdown button of the view switch shows the Markdown of the video, ma
   await expect(text).toHaveCount(0);
 });
 
-test("a script that does not load: the splash says so, with no page behind it", async ({ browser }) => {
-  await using other = await browser.newPage();
-  await other.route("**/assets/**/*.js", (route) => route.abort());
-  await other.goto("/");
-  await expect(other.locator("#splash")).toBeVisible();
-  await expect(other.locator("#splash .splash-error")).toHaveText("The app did not load.", { useInnerText: true });
-  await expect(other.locator("#splash")).toHaveAttribute("data-failed", "");
-});
+test(
+  "a script that does not load: the splash says so, with no page behind it",
+  { tag: "@chromium" },
+  async ({ browser }) => {
+    await using other = await browser.newPage();
+    await other.route("**/assets/**/*.js", (route) => route.abort());
+    await other.goto("/");
+    await expect(other.locator("#splash")).toBeVisible();
+    await expect(other.locator("#splash .splash-error")).toHaveText("The app did not load.", { useInnerText: true });
+    await expect(other.locator("#splash")).toHaveAttribute("data-failed", "");
+  },
+);

@@ -1,5 +1,6 @@
 // The errors of a wrong command, `aula check --snapshot` with `aula diff`, and the cache of the times. check.test.ts has
-// the findings of a repository. The two files run at the same time.
+// the findings of a repository. The two files run at the same time. The tests of crates/aula-site have the other errors
+// of the fields of aula.json.
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
@@ -18,11 +19,7 @@ test(
     await using wrong = await writtenRepository({
       "none/readme.txt": "",
       "no-entry/aula.json": aulaJson({}),
-      "no-theme/aula.json": aulaJson({ theme: "my-kit" }),
-      "no-theme/index.ts": videoModule("one", { head: "", fields: "", chapters: "" }),
-      "language/aula.json": aulaJson({ language: "fr" }),
       "extra/aula.json": aulaJson({ extra: 1 }),
-      "cloud/aula.json": aulaJson({ cloud: "videos.example.com" }),
       "not-entry/aula.json": aulaJson({}),
       "not-entry/theme.ts": NO_THEME,
       "not-entry/index.ts": 'export default { title: "Not a video" };\n',
@@ -40,7 +37,7 @@ test(
       `$ aula ${args.join(" ")}\n${said(await wrong.run(args))}`;
     const inFindings = ["--repository", path.relative(wrong.cwd, FINDINGS)];
     const texts: string[] = [];
-    const folders = ["none", "no-entry", "no-theme", "language", "extra", "cloud", "not-entry"];
+    const folders = ["none", "no-entry", "extra", "not-entry"];
     for (const folder of [...folders, "no-default-entry", "no-default-theme", "not-theme"])
       texts.push(await lines("check", "--repository", folder));
     for (const args of [
