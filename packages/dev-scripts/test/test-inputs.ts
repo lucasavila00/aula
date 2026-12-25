@@ -3,6 +3,7 @@ import {
   type AulaChapter,
   type AulaVideo,
   type Lazy,
+  type NarrationLanguage,
   readChapter,
   renderChapter,
   resolveChapters,
@@ -23,10 +24,10 @@ const EN: VideoInputs = {
   warningsAreErrors: false,
 };
 
-/** `video` alone, resolved for `EN` in an aula run, with its chapters. */
-export async function resolvedVideo(video: AulaVideo): Promise<ResolvedVideo> {
+/** `video` alone, resolved for `EN` in `language` in an aula run, with its chapters. */
+export async function resolvedVideo(video: AulaVideo, language: NarrationLanguage): Promise<ResolvedVideo> {
   await using _run = await videoRun(await pageEngine());
-  return await resolveChapters(resolveVideo(video, EN));
+  return await resolveChapters(resolveVideo(video, { ...EN, language }));
 }
 
 /** `chapter` as a lazy part, for a video that a test makes in code. */

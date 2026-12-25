@@ -19,10 +19,12 @@ The speech of a sentence is its sound, with 0.15 s before it and 0.2 s after it.
 
 | Voice | The sound of the sentence |
 | --- | --- |
-| A voice of aula | From the start of the first sound token to 0.1 s after the end of the last one |
+| A voice of aula | From 25 ms after the start of its first token to 25 ms after the end of its last one |
 | A voice of the speech server | From the first to the last 10 ms of its audio above -40 dBFS |
 
-A voice of aula decides the length of each token before it makes the audio. So the length of a sentence and the time of each word are known with no audio, and they are those of the audio, to the sample. `aula check` uses them. The 0.1 s is there because the sound of a last token can go on after the token.
+A voice of aula decides the length of each token before it makes the audio. So the length of a sentence and the time of each word are known with no audio, and they are those of the audio, to the sample. `aula check` uses them.
+
+The tokens of a sound are its phoneme, the stress marks before it and the tilde after it: the voice gives a part of the sound to each of them. A word starts at the first token of its first sound. The 25 ms are 2 frames of the model: the voice starts the first token before its sound, and the last sound goes on after its token.
 
 ## The cache number
 
