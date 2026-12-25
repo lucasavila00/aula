@@ -30,7 +30,11 @@ pub async fn make(
     let work = server.files.work()?;
     let git = server.repositories.command(order.project.repository());
     let git = git.ok_or_else(|| stopped("the project has no git repository on the server"))?;
-    let commit = Commit { git, id: order.commit.as_str() };
+    let repository = server.repositories.read(order.project.repository())?;
+    let commit = repository.map(|repository| repository.commit(&order.commit)).transpose()?;
+    let message = commit.flatten().map(|commit| commit.message).unwrap_or_default();
+    let subject = message.lines().next().unwrap_or_default();
+    let commit = Commit { git, id: order.commit.as_str(), subject };
     steps.close();
     let report = build(&server.install, commit, work.path(), |event| match event {
         Event::Started(step) => steps.say(step.name()),
@@ -52,11 +56,10 @@ pub async fn make(
         let (files, id) = (server.files.clone(), id.clone());
         let (folder, metadata) = (site.folder.clone(), site.metadata.clone());
         let stills = format!("stills/{}", order.project.key());
-        spawn_blocking(move || store(&files, &id, &folder, metadata, &stills))
-            .await
-            .map_err(stopped)??;
-        let videos = site.metadata.videos.len();
-        steps.log.line(&format!("the server keeps the site: {videos} videos"));
+        let kept = spawn_blocking(move || store(&files, &id, &folder, metadata, &stills));
+        for line in kept.await.map_err(stopped)?? {
+            steps.log.line(&line);
+        }
     }
 
     steps.next("narration");
@@ -105,14 +108,15 @@ pub fn mix_file(name: &str) -> String {
     format!("{MIX_FOLDER}{name}")
 }
 
-/// Keeps the pictures and the site of a build. It blocks its thread.
+/// Keeps the pictures and the site of a build. It gives the lines of the log, and blocks its thread.
 fn store(
     files: &Files,
     id: &str,
     folder: &Path,
     mut metadata: BuildBuilt,
     stills: &str,
-) -> Result<(), Failure> {
+) -> Result<[String; 2], Failure> {
+    let (mut count, mut bytes) = (0, 0);
     for video in &mut metadata.videos {
         // `build` refuses a site that has a video with no thumbnail.
         let Some(thumbnail) = &mut video.thumbnail else { continue };
@@ -121,8 +125,20 @@ fn store(
         let name = format!("{}-{}.png", video.id, &hash[..8]);
         files.write(&format!("{stills}/{name}"), &png)?;
         *thumbnail = name;
+        count += 1;
+        bytes += png.len() as u64;
     }
-    sites::store(files, id, folder, metadata)
+    let thumbnails = format!("the thumbnails: {count} files, {}", size_text(bytes));
+    Ok([thumbnails, sites::store(files, id, folder, metadata)?])
+}
+
+/// A size as people read it: `640 kB`, `12.3 MB`.
+pub fn size_text(bytes: u64) -> String {
+    if bytes < 1_000_000 {
+        return format!("{} kB", bytes.div_ceil(1000));
+    }
+    let tenths = bytes / 100_000;
+    format!("{}.{} MB", tenths / 10, tenths % 10)
 }
 
 /// Makes the speech `missing` and keeps it.

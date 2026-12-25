@@ -145,10 +145,30 @@ impl Unarchived<ProjectRow> {
     }
 }
 
-/// Why an address gives no project.
+/// The project that has an address, with no question about who asks. It is for a check that is of no person, or that
+/// has its own answer for an address that is taken. A read of a person is `Server::readable`, and a write is
+/// `Server::unarchived`.
+pub enum Owner {
+    Open(Unarchived<ProjectRow>),
+    Archived,
+}
+
+impl Owner {
+    /// The project, when it is not archived.
+    pub fn open(self) -> Option<Unarchived<ProjectRow>> {
+        match self {
+            Self::Open(project) => Some(project),
+            Self::Archived => None,
+        }
+    }
+}
+
+/// Why an address gives no project to a person.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Closed {
+    /// No project has the address, or the person cannot read the archived project that has it.
     Missing,
+    /// The person reads the project, and nobody changes it.
     Archived,
 }
 
@@ -194,16 +214,26 @@ const fn column(visibility: Visibility) -> &'static str {
 }
 
 impl Server {
-    /// The project that `address` opens, when it is not archived.
+    /// The project that `address` opens for a write. For a person who cannot read an archived project, it is
+    /// `Closed::Missing`: the answer of an address that opens nothing.
     pub async fn unarchived(
         &self,
         address: &str,
+        reader: Reader,
     ) -> Result<Result<Unarchived<ProjectRow>, Closed>> {
-        Ok(match self.project_at(address).await? {
-            None => Err(Closed::Missing),
-            Some(project) if project.archived => Err(Closed::Archived),
-            Some(project) => Ok(Unarchived(project)),
+        Ok(match self.owner(address).await? {
+            Some(Owner::Open(project)) => Ok(project),
+            Some(Owner::Archived) if reader.reads_archived() => Err(Closed::Archived),
+            Some(Owner::Archived) | None => Err(Closed::Missing),
         })
+    }
+
+    /// Who has `address`.
+    pub async fn owner(&self, address: &str) -> Result<Option<Owner>> {
+        let project = self.project_at(address).await?;
+        Ok(project.map(|project| {
+            if project.archived { Owner::Archived } else { Owner::Open(Unarchived(project)) }
+        }))
     }
 
     /// The project `id` with the refs that its repository has now, when it is not archived.
@@ -217,16 +247,9 @@ impl Server {
     }
 
     /// The project that `address` opens, when `reader` can read it.
-    pub async fn readable(
-        &self,
-        address: &str,
-        reader: Reader,
-    ) -> Result<Result<ProjectRow, Closed>> {
-        Ok(match self.project_at(address).await? {
-            None => Err(Closed::Missing),
-            Some(project) if project.archived && !reader.reads_archived() => Err(Closed::Archived),
-            Some(project) => Ok(project),
-        })
+    pub async fn readable(&self, address: &str, reader: Reader) -> Result<Option<ProjectRow>> {
+        let project = self.project_at(address).await?;
+        Ok(project.filter(|project| !project.archived || reader.reads_archived()))
     }
 
     /// The project that `address` opens. It can be archived, so only this file calls it. `address` is a text from
@@ -397,7 +420,8 @@ impl Server {
             key,
         );
         let Some(found) = found.fetch_optional(&self.database).await? else { return Ok(None) };
-        Ok(self.unarchived(&found.address).await?.ok().map(|project| (project, found.video)))
+        let project = self.owner(&found.address).await?.and_then(Owner::open);
+        Ok(project.map(|project| (project, found.video)))
     }
 
     /// Sets who can watch the published videos of a project.

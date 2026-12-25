@@ -26,7 +26,7 @@ use crate::answer::Failure;
 use crate::comments::{ClosedOf, ClosedPage, DraftSaid, sentences_of};
 use crate::embed::code;
 use crate::grants::frame_url;
-use crate::projects::Closed;
+use crate::projects::{Closed, Owner};
 use crate::server::Server;
 
 /// The published video.
@@ -55,9 +55,12 @@ pub async fn commit_video(
 }
 
 async fn page(view: &View, asked: VideoAt, query: &VideoQuery) -> Result<VideoProps, Reply> {
-    let project = view.server.readable(&asked.address, view.person.in_web_app()).await?;
-    if let Err(Closed::Archived) = project {
-        return Err(missing(Closed::Archived.why(&asked.address)));
+    let VideoAt { address, .. } = &asked;
+    // A person can have the link from before the archive, so the page says why it does not open.
+    if view.server.readable(address, view.person.in_web_app()).await?.is_none()
+        && matches!(view.server.owner(address).await?, Some(Owner::Archived))
+    {
+        return Err(missing(Closed::Archived.why(address)));
     }
     video_page(view, &asked, query, None).await
 }

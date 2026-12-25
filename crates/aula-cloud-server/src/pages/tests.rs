@@ -18,7 +18,7 @@ use url::Url;
 use crate::activity::Actor;
 use crate::pages::view::Project;
 use crate::people::PersonId;
-use crate::projects::{Address, ProjectId, Unarchived};
+use crate::projects::{Address, Owner, ProjectId, Unarchived};
 use crate::records::BuildId;
 use crate::server::{Server, router};
 use crate::settings::{Limits, Origin, Settings, Sources};
@@ -149,7 +149,7 @@ impl Install {
     }
 
     async fn project(&self, address: &str) -> Unarchived<Project> {
-        let row = self.server.unarchived(address).await.unwrap().ok().unwrap();
+        let row = self.server.owner(address).await.unwrap().and_then(Owner::open).unwrap();
         row.open(&self.server).unwrap().unwrap()
     }
 
@@ -1607,7 +1607,7 @@ async fn the_actions_of_a_project() {
     let errors = json!({ "address": "An archived project has this address. Change it." });
     assert_eq!(page["props"]["errors"], errors);
     let renamed = install.act("draft/rename", draft(json!({ "name": "Bonds" }))).await;
-    assert_eq!(renamed.0, StatusCode::FORBIDDEN);
+    assert_eq!(renamed.0, StatusCode::NOT_FOUND);
 }
 
 /// Each address of a project opens it, and the app writes only the main one. The id is nowhere.

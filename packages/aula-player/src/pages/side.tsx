@@ -260,7 +260,7 @@ function TranscriptChapter({
   return (
     <section className="flex flex-col gap-1">
       <div className="px-2 pb-1">
-        <Text as="h2" bold>
+        <Text as="h2" variant="heading">
           {chapter.title}
         </Text>
       </div>

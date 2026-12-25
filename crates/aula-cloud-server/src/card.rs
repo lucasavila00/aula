@@ -155,10 +155,10 @@ async fn read(
         return no("is not a link of a video of this app".to_owned());
     };
     let project = match server.readable(&address, person.in_chat()).await? {
-        Ok(project) => project,
-        Err(closed) => return no(format!("is no video: {}", closed.why(&address))),
+        Some(project) => server.open_project(project)?,
+        None => None,
     };
-    let Some(project) = server.open_project(project)? else {
+    let Some(project) = project else {
         return no(format!("is no video: {}", Closed::Missing.why(&address)));
     };
     let Some(at) = commit.as_ref().or_else(|| project.refs.main()) else {

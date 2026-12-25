@@ -192,20 +192,20 @@ pub fn bar_of_stranger(server: &Server) -> TopBarData {
 impl View {
     /// The project that `address` opens, for a page, or the answer when the person can read none there.
     pub async fn project(&self, address: &str) -> Result<Project, Reply> {
-        let row = self.server.readable(address, self.person.in_web_app()).await?.ok();
+        let row = self.server.readable(address, self.person.in_web_app()).await?;
         let found = row.map(|row| self.server.open_project(row)).transpose()?.flatten();
         found.ok_or_else(|| missing(Closed::Missing.why(address)))
     }
 
     /// The project that `address` opens, for an action that writes or a page that only writes, or the answer when there is none. It is never
-    /// archived. Only a person who can read the archived project gets the reason.
+    /// archived.
     pub async fn unarchived(&self, address: &str) -> Result<Unarchived<Project>, Reply> {
-        let found = match self.server.unarchived(address).await? {
+        let found = match self.server.unarchived(address, self.person.in_web_app()).await? {
             Ok(row) => row.open(&self.server)?,
-            Err(Closed::Archived) if self.person.in_web_app().reads_archived() => {
+            Err(Closed::Archived) => {
                 return Err(failure(StatusCode::FORBIDDEN, Closed::Archived.why(address)));
             }
-            Err(_) => None,
+            Err(Closed::Missing) => None,
         };
         found.ok_or_else(|| missing(Closed::Missing.why(address)))
     }

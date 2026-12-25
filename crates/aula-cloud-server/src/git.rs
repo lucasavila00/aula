@@ -15,9 +15,9 @@ use crate::activity::Actor;
 use crate::answer::Failure;
 use crate::builds::{self, Cause};
 use crate::pages::WebApp;
-use crate::pages::view::reading;
+use crate::pages::view::{Project, reading};
 use crate::people::PersonId;
-use crate::projects::{Closed, ProjectId, ProjectRow, Unarchived};
+use crate::projects::{ProjectId, Unarchived};
 use crate::server::Server;
 use crate::session::{id_of, now, random};
 use crate::sign_in::Renewed;
@@ -65,7 +65,7 @@ impl Server {
     /// A new write token of the repository of a project: a key of a sign-in.
     pub async fn git_token(
         &self,
-        project: &Unarchived<ProjectRow>,
+        project: &Unarchived<Project>,
         sign_in: i64,
     ) -> Result<String, Failure> {
         let (token, now) = (random()?, now()?);
@@ -91,12 +91,9 @@ impl Server {
         token: Option<&str>,
     ) -> Result<Access, Failure> {
         // Also for an admin: a clone is the start of a push.
-        let project = self.unarchived(address).await?;
-        if matches!(project, Err(Closed::Missing)) {
-            return Ok(Access::Missing);
-        }
+        let Some(owner) = self.owner(address).await? else { return Ok(Access::Missing) };
         let Some(token) = token else { return Ok(Access::Expired) };
-        let Ok(project) = project else { return Ok(Access::Archived) };
+        let Some(project) = owner.open() else { return Ok(Access::Archived) };
         let (id, now) = (id_of(token), now()?);
         let sign_in = sqlx::query_scalar!(
             "SELECT sign_in FROM git_tokens WHERE id = ? AND project = ? AND expires_at > ?",
