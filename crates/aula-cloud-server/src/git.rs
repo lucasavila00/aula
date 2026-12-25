@@ -138,49 +138,60 @@ impl Server {
         Ok(lines)
     }
 
-    /// Does what a stop of the server between git and the database lost. Each draft gets its row from its head, and a build
-    /// when the head has none. Each version that has no row gets it. Call it at the start.
+    /// Does what a stop of the server between git and the database lost. Call it at the start. A project whose repository
+    /// is missing or broken does not stop the others: the log has its error.
     pub async fn follow_git(self: &Arc<Self>) -> Result<(), Failure> {
-        for Project { id, address, .. } in self.projects().await? {
-            // An archived project gets no build.
-            let open = self.unarchived_now(&id).await?;
-            let lost = |commit: &CommitId, why: &str| {
-                eprintln!("aula-cloud error: the commit {commit} of {address} has no build: {why}");
-            };
-            let nobody = "nobody has the email of its person. A person can retry it";
-            let refs = self.git.refs(&id).await?;
-            for (branch, _) in refs.branches() {
-                let Some((draft, new)) = self.set_draft(&id, branch).await? else { continue };
-                let Some(project) = &open else { continue };
-                if !self.builds_of(&id, draft.head.as_str()).await?.is_empty() {
-                    continue;
-                }
-                // Git has only the email of the person.
-                let person = match &draft.pushed_by {
-                    Some(email) => self.person_with(email).await?,
-                    None => None,
-                };
-                let Some(person) = person else {
-                    lost(&draft.head, nobody);
-                    continue;
-                };
-                let cause = if new { Cause::Created } else { Cause::Moved };
-                builds::first_build(self, project, &draft, Actor::agent(&person), cause).await?;
+        for project in self.projects().await? {
+            if let Err(failure) = self.follow_project(&project).await {
+                eprintln!("aula-cloud error: the project {}: {failure}", project.address);
             }
-            let known = self.versions(&id).await?;
-            for version in self.git.versions(&id).await?.iter().rev() {
-                if known.iter().any(|one| one.commit == version.commit) {
-                    continue;
-                }
-                let Some(person) = self.person_with(&version.published_by).await? else {
-                    lost(&version.commit, nobody);
-                    continue;
-                };
-                let by = Actor::web(&person);
-                if let Err(why) = builds::copy_to_main(self, &id, version, by, Cause::Moved).await?
-                {
-                    lost(&version.commit, &why);
-                }
+        }
+        Ok(())
+    }
+
+    /// Gives each draft its row from its head, and a build when the head has none. Gives each version that has no row its
+    /// row.
+    async fn follow_project(
+        self: &Arc<Self>,
+        Project { id, address, .. }: &Project,
+    ) -> Result<(), Failure> {
+        // An archived project gets no build.
+        let open = self.unarchived_now(id).await?;
+        let lost = |commit: &CommitId, why: &str| {
+            eprintln!("aula-cloud error: the commit {commit} of {address} has no build: {why}");
+        };
+        let nobody = "nobody has the email of its person. A person can retry it";
+        let refs = self.git.refs(id).await?;
+        for (branch, _) in refs.branches() {
+            let Some((draft, new)) = self.set_draft(id, branch).await? else { continue };
+            let Some(project) = &open else { continue };
+            if !self.builds_of(id, draft.head.as_str()).await?.is_empty() {
+                continue;
+            }
+            // Git has only the email of the person.
+            let person = match &draft.pushed_by {
+                Some(email) => self.person_with(email).await?,
+                None => None,
+            };
+            let Some(person) = person else {
+                lost(&draft.head, nobody);
+                continue;
+            };
+            let cause = if new { Cause::Created } else { Cause::Moved };
+            builds::first_build(self, project, &draft, Actor::agent(&person), cause).await?;
+        }
+        let known = self.versions(id).await?;
+        for version in self.git.versions(id).await?.iter().rev() {
+            if known.iter().any(|one| one.commit == version.commit) {
+                continue;
+            }
+            let Some(person) = self.person_with(&version.published_by).await? else {
+                lost(&version.commit, nobody);
+                continue;
+            };
+            let by = Actor::web(&person);
+            if let Err(why) = builds::copy_to_main(self, id, version, by, Cause::Moved).await? {
+                lost(&version.commit, &why);
             }
         }
         Ok(())

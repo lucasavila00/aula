@@ -1230,6 +1230,12 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert_eq!(install.props("/projects/finance/history/1").await["check"]["state"], "passed");
 
     // With no click, the start makes the two builds. The persons are those of git.
+    // A project before it, with no repository, does not stop the start.
+    let broken = address("broken");
+    assert!(server.create_project(&broken, "Broken", Actor::web(&ana())).await.unwrap());
+    let project = server.owner("broken").await.unwrap().and_then(Owner::open).unwrap();
+    let bare = format!("{}.git", project.id.key());
+    fs::remove_dir_all(server.settings.repositories.join(bare)).unwrap();
     install.sql("DELETE FROM versions; DELETE FROM site_videos; DELETE FROM sites; DELETE FROM builds; DELETE FROM drafts; DELETE FROM activity").await;
     server.follow_git().await.unwrap();
     let id = install.build(&commit, 1).await;
