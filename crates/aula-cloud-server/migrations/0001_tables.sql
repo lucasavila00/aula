@@ -142,7 +142,7 @@ CREATE TABLE site_videos (
   chapters BIGINT NOT NULL,
   -- Its length with `narrator`.
   seconds DOUBLE PRECISION NOT NULL,
-  -- The path of its page in the site: `<video>/`.
+  -- The path of the data of its page in the site: `<video>/page-<hash>.json`.
   page TEXT NOT NULL,
   -- The SHA-256 of its picture, a PNG: the object `files/<picture>`.
   picture TEXT NOT NULL,
@@ -338,12 +338,3 @@ CREATE TABLE git_tokens (
   expires_at TIMESTAMPTZ NOT NULL
 );
 CREATE INDEX git_tokens_sign_in ON git_tokens (sign_in);
-
--- The grants of the media origin. A browser changes one for the cookie of its site, one time.
-CREATE TABLE media_grants (
-  id TEXT PRIMARY KEY,
-  sign_in BIGINT NOT NULL REFERENCES sign_ins (id) ON DELETE CASCADE,
-  site TEXT NOT NULL,
-  expires_at TIMESTAMPTZ NOT NULL
-);
-CREATE INDEX media_grants_sign_in ON media_grants (sign_in);

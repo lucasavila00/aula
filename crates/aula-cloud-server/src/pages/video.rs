@@ -1,4 +1,4 @@
-//! The page of a video link: the top bar, and the video in a frame of the media origin.
+//! The page of a video link: the top bar, and the video in a frame.
 //!
 //! | Link | What it plays |
 //! | --- | --- |
@@ -9,8 +9,8 @@
 //! chapter (ADR 57). The page gives the place to the frame.
 
 use aula_cloud_contract::{
-    COMMIT_VIDEO, CommitVideoPath, Share, VIDEO, VideoPath, VideoProps, VideoQuery, Visibility,
-    WATCH,
+    COMMIT_VIDEO, CommitVideoPath, SITE_FILE, Share, SiteFilePath, VIDEO, VideoPath, VideoProps,
+    VideoQuery, Visibility, WATCH,
 };
 use aula_contract::SnapshotVideo;
 use aula_git_server::CommitId;
@@ -25,7 +25,6 @@ use super::view::{Passed, View, head, missing, video_href};
 use crate::answer::Failure;
 use crate::comments::{ClosedOf, ClosedPage, DraftSaid, sentences_of};
 use crate::embed::code;
-use crate::grants::frame_url;
 use crate::projects::{Closed, Owner, Project};
 use crate::server::Server;
 
@@ -109,6 +108,7 @@ pub async fn video_page(
     let bar = bar_of(view, &project, &build, commit.as_ref()).await?;
     // A place that the video does not have does not count.
     let start = query.at.as_ref().and_then(|at| start_of(spoken.video, at)).unwrap_or_default();
+    let page = SiteFilePath { site: id, path: format!("{video}/") };
     let draft = bar.draft.as_ref().map(|_| build.branch.clone());
     let threads = match &draft {
         Some(branch) => server.threads(&project.id, branch).await?,
@@ -145,7 +145,7 @@ pub async fn video_page(
         commit: build.commit.clone(),
         video: video.clone(),
         title: known.title.clone(),
-        frame: frame_url(server, view.person.sign_in, &id, &known.page).await? + &start,
+        frame: format!("{}{}{start}", server.settings.app.url, SITE_FILE.href(&page)),
         playlist: playlist.map(|(playlist, _)| playlist),
         share,
         sentences: sentences_of(spoken),
@@ -184,7 +184,7 @@ async fn share_of(
 fn start_of(video: &SnapshotVideo, at: &str) -> Option<String> {
     let (id, number) = at.split_once('.').map_or((at, None), |(id, number)| (id, Some(number)));
     let chapter = video.chapters.iter().position(|chapter| chapter.id == id)? + 1;
-    let Some(number) = number else { return Some(format!("&chapterNumber={chapter}")) };
+    let Some(number) = number else { return Some(format!("?chapterNumber={chapter}")) };
     let number = number.parse().ok()?;
-    paragraph_at(video, id, number).map(|_| format!("&chapterNumber={chapter}&sentence={number}"))
+    paragraph_at(video, id, number).map(|_| format!("?chapterNumber={chapter}&sentence={number}"))
 }

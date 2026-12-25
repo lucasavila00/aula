@@ -3,19 +3,18 @@
 // from a `blob:` document. The card makes each URL of the lite page absolute at the folder of the
 // player (`/aula-npm/<aula version>/`), with no `<base>` (the CSP of Claude has `base-uri
 // 'self'`), and adds the `aula-lite` element: the lite start data of the contract (the site root, the
-// video and its page, which the tool `watch` gives; src/host-data.ts). The page reads no base URL
+// video and the data of its page, which the tool `watch` gives; src/host-data.ts). The page reads no base URL
 // of its own: the files of the player resolve from the URL of each module, and those of the site
 // from the `site` of the lite start data.
 //
-// The embed page of aula-cloud (`<media>/embed/<key>`, docs/contracts/public-urls.md) is this page too: the server adds
+// The embed page of aula-cloud (`<app>/embed/<key>`, docs/contracts/public-urls.md) is this page too: the server adds
 // the `aula-lite` element and a `<base>`, and a header gives it its sandbox.
 //
 // It is the app of src/main.ts with other capabilities. The page has an opaque origin and is not
 // cross-origin isolated: it registers no service worker, reads no `localStorage`, no
 // `sessionStorage` and no Cache Storage, and has no history. So:
 //
-// - The page's data comes from the page of the video on the site: the entry puts it in this page
-//   (the `PAGE_DATA_ID` element). The page is prebuilt, as each page of aula-cloud.
+// - The page's data is a file of the site: the entry puts it in this page (`putPageData`). The page is prebuilt, as each page of aula-cloud.
 // - The settings are in memory (a card keeps no setting): the player starts with the narrator.
 // - Each worker of the pool starts from a classic `blob:` script that imports the worker of the
 //   player with `import()`: an opaque origin starts no worker by a URL of another origin, and
@@ -34,11 +33,11 @@
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
 
-import { fault, PAGE_DATA_ID, settled } from "aula-engine";
+import { fault, settled } from "aula-engine";
 import { crashOf, FileError, placeText } from "aula-ui/crash";
 
 import { cardOf, frameHost } from "./frame-host.ts";
-import { pageDataOf } from "./page-data.ts";
+import { putPageData } from "./page-data.ts";
 import { bugReport } from "./report.ts";
 import { createApp, type Platform } from "./services.ts";
 import type { SettingStore } from "./settings.ts";
@@ -76,7 +75,7 @@ const crashed = async (error: unknown, place: string | null | undefined): Promis
 /** The handler of the events of the player: messages to the card. The origin of the card is opaque or
  * of the chat app, and the page cannot know it: so the target is `*`, and the message has no secret. */
 const events = frameHost(window.parent, "*");
-/** An error before the app has its handler (the page of the site did not load: its link expired)
+/** An error before the app has its handler (the data of the page did not load: its link expired)
  * shows the same error screen, and the card gets the same event. */
 const stopped = (error: unknown, place: string | null | undefined): void => {
   void crashed(error, place);
@@ -92,7 +91,7 @@ const earlyRejection = (event: PromiseRejectionEvent): void => {
 addEventListener("error", early);
 addEventListener("unhandledrejection", earlyRejection);
 
-/** The lite start data of the card: the site root, the video and its page. */
+/** The lite start data of the card: the site root, the video and the data of its page. */
 const start = liteStart(document);
 const root = new URL(start.site);
 /** The file at `url`: one that does not load is a `FileError` (the link of the site expired). */
@@ -103,17 +102,9 @@ const download = async (url: URL): Promise<Response> => {
     throw new FileError(url.href, new Error(`HTTP ${String(got.right.status)}: ${(await got.right.text()).trim()}`));
   return got.right;
 };
-const data = pageDataOf(document, await (await download(new URL(start.page, root))).text(), root);
-const host = pageHost(
-  async (url) => (await download(url)).text(),
-  data.host.kind === "cloud" ? data.host.data : fault("the card needs host data", "open a video on aula-cloud"),
-  root,
-);
+const data = putPageData(document, await (await download(new URL(start.page, root))).text());
+const host = pageHost(async (url) => (await download(url)).text(), data.host.data, root);
 await host;
-document.documentElement.lang = data.language;
-const element =
-  document.getElementById(PAGE_DATA_ID) ?? fault(`the lite page has no element #${PAGE_DATA_ID}`, "report it");
-element.textContent = JSON.stringify(data);
 
 const files = siteFiles(
   async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),

@@ -18,13 +18,13 @@ import {
   type Request,
 } from "@playwright/test";
 import { faviconHref, type SiteList, VIEWS } from "aula-engine";
+import type { FullStart } from "aula-engine/contract";
 
 import {
   APP,
   type Cloud,
   endIssuerSession,
   ISSUER,
-  MEDIA,
   mcp,
   ROOT,
   findHosted,
@@ -74,7 +74,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 // published videos of each repository, plays a video in a frame, shows a draft (a commit's builds,
 // its build, its code diff, the links of its video and of the video of main), retries a build, publishes a
 // draft (the History tab lists the version), closes a draft and archives a repository. The test
-// keeps to the flow of the app: the tests of the crates check the parts (the grant, the
+// keeps to the flow of the app: the tests of the crates check the parts (the access to a site, the
 // diff of two snapshots, the limit messages), the Storybook the pages,
 // and the player tests the playback. Only in Chromium: the other browsers play the same player in
 // player-package.spec.ts.
@@ -176,7 +176,7 @@ async function writerHtml(session: string, path: string): Promise<string> {
   return await answer.text();
 }
 
-/** A file of the media origin, as the nested frame of the card reads it: from an opaque origin,
+/** A file of the app, as the nested frame of the card reads it: from an opaque origin,
  * with no cookie. It must be 200 with CORS `*` and set no cookie. */
 async function openFile(url: string): Promise<Response> {
   const answer = await fetch(url, { headers: { Origin: "null" } });
@@ -187,8 +187,15 @@ async function openFile(url: string): Promise<Response> {
   return answer;
 }
 
-/** Checks each file of the site at `root`, read with `init`, from the page of its `video`: its name has the hash of its content, or
- * it is a page or `llms.txt`, and its `Cache-Control` is the one of its name (ADR 44). */
+/** The start data of the page of a video, from its HTML. */
+function startOf(html: string): FullStart {
+  const json = /<script id="aula-full" type="application\/json">(.*?)<\/script>/s.exec(html)?.[1];
+  if (json == null) throw new Error(`the page has no start data: ${html.slice(0, 200)}`);
+  return JSON.parse(json);
+}
+
+/** Checks each file of the site at `root`, read with `init`, from the page of its `video`: its name has the hash of its
+ * content, and its `Cache-Control` is the one of its name (ADR 44). The server writes the pages: no cache keeps them. */
 async function servedNames(root: string, video: string, init: RequestInit): Promise<void> {
   const caches: Record<string, string | null | undefined> = {};
   const read = async (file: string): Promise<Buffer> => {
@@ -197,23 +204,21 @@ async function servedNames(root: string, video: string, init: RequestInit): Prom
     caches[file] = answer.headers.get("cache-control");
     return Buffer.from(await answer.arrayBuffer());
   };
-  const list = /"list":"([^"]+)"/.exec((await read(`${video}/`)).toString("utf8"))?.[1] ?? "";
+  const { page } = startOf((await read(`${video}/`)).toString("utf8"));
+  const data = (await read(page)).toString("utf8");
+  const list = /"list":"([^"]+)"/.exec(data)?.[1] ?? "";
   const siteList: SiteList = JSON.parse((await read(list)).toString("utf8"));
   for (const { bundle } of siteList.series.flatMap((series) => series.videos))
     for (const view of VIEWS) await read(`${bundle}${view.path}`);
   const files = new Map<string, Buffer>();
-  for (const file of [list, ...siteList.files]) {
-    const bytes = await read(file);
-    if (!/(^|\/)(index\.html|llms\.txt)$/.test(file)) files.set(file, bytes);
-  }
-  expect(files.size).toBeGreaterThan(40);
+  // The player is at `/aula-npm/` of the app.
+  for (const file of [page, list, ...siteList.files.filter((one) => !one.startsWith("aula-npm/"))])
+    files.set(file, await read(file));
+  expect(files.size).toBeGreaterThan(2);
   expect(await wrongHashes(files)).toEqual([]);
   expect(caches).toEqual(
     Object.fromEntries(
-      Object.keys(caches).map((file) => {
-        if (!files.has(file)) return [file, "no-cache"];
-        return [file, `${file.startsWith("aula-npm/") ? "public" : "private"}, max-age=31536000, immutable`];
-      }),
+      Object.keys(caches).map((file) => [file, files.has(file) ? "private, max-age=31536000, immutable" : "no-store"]),
     ),
   );
 }
@@ -252,20 +257,17 @@ async function frameUrlOf(link: string, session: string): Promise<string> {
   return frame;
 }
 
-/** The page of the frame of the video at `link`, with the signed-in `session`, and what reads a file of its
- * site. */
+/** The URL of the frame of the video at `link`, with the signed-in `session`, that of the data of its page, and what
+ * reads a file of its site. */
 async function sitePage(
   link: string,
   session: string,
-): Promise<{ page: string; get: (url: string) => Promise<string> }> {
+): Promise<{ frame: string; page: string; get: (url: string) => Promise<string> }> {
   const frame = await frameUrlOf(link, session);
-  const moved = await fetch(frame, { redirect: "manual" });
-  expect(moved.status).toBe(302);
-  const media = /^aula-media=([^;]+)/.exec(moved.headers.get("set-cookie") ?? "")?.[1] ?? "";
-  expect(media).not.toBe("");
   const get = async (url: string): Promise<string> =>
-    await (await fetch(url, { headers: { Cookie: `aula-media=${media}` } })).text();
-  return { page: frame.replace(/\?.*$/, ""), get };
+    await (await fetch(url, { headers: { Cookie: `aula-session=${session}` } })).text();
+  const { site, page } = startOf(await get(frame));
+  return { frame, page: `${site}${page}`, get };
 }
 
 /** The title of a published video, from its bundle, with the signed-in `session`. */
@@ -344,7 +346,7 @@ function keyOfVoice(id: string): string {
 
 /** The aula version of the URL of `watch`'s lite page (`/aula-npm/<version>/lite-<hash>.html`). */
 const playerAulaOf = (player: string): string =>
-  new RegExp(`^${MEDIA}/aula-npm/(\\d+\\.\\d+\\.\\d+)/lite-[0-9a-f]{8}\\.html$`).exec(player)?.[1] ?? "";
+  new RegExp(`^${APP}/aula-npm/(\\d+\\.\\d+\\.\\d+)/lite-[0-9a-f]{8}\\.html$`).exec(player)?.[1] ?? "";
 
 /** Writes the package-lock.json of the package.json in `repository`, from the npm registry `registry`. */
 const writeLock = (repository: string, registry: string) =>
@@ -1201,13 +1203,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(badVersion).toContain("the version of the installed @beff/aula-cli is not x.y.z");
     expect(badVersion).toMatch(/\) at npm ci\n/);
     expect([...cloud.npm.requests, ...cloud.releases.requests].filter((one) => one.includes(".."))).toEqual([]);
-    // Each file of the player is the file of npm's package, also in the site of the repository that changed
+    // Each file of the player is the file of npm's package, also for the video of the repository that changed
     // them.
     const ownPlayer = await frameUrlOf(preview("own-player", "two-columns"), session);
-    const ownSite = /\/s\/[a-z2-7]+\//.exec(ownPlayer)?.[0] ?? "";
+    const ownPage = await fetch(ownPlayer, { headers: { Cookie: `aula-session=${session}` } });
+    expect(await ownPage.text()).toContain(`<base href="${APP}/aula-npm/${VERSION}/">`);
     const files: unknown = Reflect.get(Object(Reflect.get(cliManifest, "aulaPlayer")), "files");
     for (const [path, place] of Object.entries(Object(files))) {
-      const answer = await fetch(`${MEDIA}${ownSite}aula-npm/${path}`);
+      const answer = await fetch(`${APP}/aula-npm/${VERSION}/${path}`);
       expect(answer.status, path).toBe(200);
       const served = createHash("sha256")
         .update(Buffer.from(await answer.arrayBuffer()))
@@ -1337,7 +1340,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     const frame = await page.locator("iframe").getAttribute("src");
     if (frame == null) throw new Error("the video page has no frame");
-    expect(frame).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/\\?grant=`));
+    expect(frame).toMatch(new RegExp(`^${APP}/s/[a-z2-7]+/two-columns/$`));
     const hostRequests = cloud.host.requests.length;
     await plays(page);
     expect(refusals).toEqual([]);
@@ -1360,36 +1363,33 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const id = /\/s\/([a-z2-7]+)\//.exec(frame)?.[1] ?? "";
     expect(id).not.toBe("");
     site = id;
-    const videoPage = `${MEDIA}/s/${id}/two-columns/`;
-    const mediaCookie = (await page.context().cookies(videoPage)).find((one) => one.name === "aula-media")?.value ?? "";
-    expect(mediaCookie).not.toBe("");
-    const headers = { Cookie: `aula-media=${mediaCookie}` };
-    const path = await manifestUrl(videoPage, async (url) => (await fetch(url, { headers })).text());
+    const videoPage = `${APP}/s/${id}/two-columns/`;
+    const headers = { Cookie: `aula-session=${session}` };
+    const start = startOf(await (await fetch(videoPage, { headers })).text());
+    const path = await manifestUrl(`${start.site}${start.page}`, async (url) => (await fetch(url, { headers })).text());
     const ranged = await fetch(path, { headers: { ...headers, Range: "bytes=0-99" } });
     expect(ranged.status).toBe(206);
     const full = Buffer.from(await (await fetch(path, { headers })).arrayBuffer());
     expect(ranged.headers.get("content-range")).toBe(`bytes 0-99/${String(full.length)}`);
     expect(Buffer.from(await ranged.arrayBuffer()).equals(full.subarray(0, 100))).toBe(true);
-    expect((await fetch(`${MEDIA}/s/${id}/not-in-the-site`, { headers })).status).toBe(404);
+    expect((await fetch(`${APP}/s/${id}/not-in-the-site`, { headers })).status).toBe(404);
     // The build made every sound that its player asks for: a sound of no build is a 404.
-    expect((await fetch(`${MEDIA}/s/${id}/aula-mix/${"0".repeat(64)}`, { headers })).status).toBe(404);
+    expect((await fetch(`${APP}/s/${id}/aula-mix/${"0".repeat(64)}`, { headers })).status).toBe(404);
     // The host data of the contract: the sounds in the site.
-    const host = await fetch(`${MEDIA}/s/${id}/aula-host.json`, { headers });
+    const host = await fetch(`${APP}/s/${id}/aula-host.json`, { headers });
     expect(host.status).toBe(200);
     expect(host.headers.get("cache-control")).toBe("no-store");
     expect(await host.json()).toEqual(HOST_DATA);
     // Only the videos have a page.
     for (const root of ["", "index.html"]) {
-      expect((await fetch(`${MEDIA}/s/${id}/${root}`, { headers })).status, root).toBe(404);
+      expect((await fetch(`${APP}/s/${id}/${root}`, { headers })).status, root).toBe(404);
     }
     // The names and the cache headers of the site (ADR 44).
-    await servedNames(`${MEDIA}/s/${id}/`, "two-columns", { headers });
-    // A page is asked for again each time, with the cookie: the grant was for the first load.
-    const etag = (await fetch(videoPage, { headers })).headers.get("etag") ?? "";
-    const known = await fetch(videoPage, { headers: { ...headers, "If-None-Match": etag } });
-    expect(known.status).toBe(304);
-    expect(known.headers.get("cache-control")).toBe("no-cache");
-    expect((await fetch(videoPage, { headers: { "If-None-Match": etag } })).status).toBe(403);
+    await servedNames(`${APP}/s/${id}/`, "two-columns", { headers });
+    const etag = (await fetch(path, { headers })).headers.get("etag") ?? "";
+    expect((await fetch(path, { headers: { ...headers, "If-None-Match": etag } })).status).toBe(304);
+    expect((await fetch(path, { headers: { "If-None-Match": etag } })).status).toBe(403);
+    expect((await fetch(videoPage)).status).toBe(403);
     // One hour later, the page that is open plays, and the web app and the client are signed in.
     await local.run(OLD_YES);
     const opened = page.frames().find((one) => one.url() === videoPage);
@@ -1422,7 +1422,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("a video in the voice of aula plays its sounds in the full player and in a card", async () => {
     const link = preview("george", "two-columns");
-    const { page: videoPage, get } = await sitePage(link, session);
+    const { frame: videoPage, get } = await sitePage(link, session);
     const host: unknown = JSON.parse(await get(new URL("../aula-host.json", videoPage).href));
     expect(host).toMatchObject({
       prebuilt: {
@@ -1561,10 +1561,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const urls: unknown = result["structuredContent"];
       // The lite start data of the contract: the site root of the card, the video and its page.
       const start: unknown = Reflect.get(Object(urls), "start");
-      expect(start).toMatchObject({ video: "two-columns", page: "two-columns/" });
+      expect(start).toMatchObject({
+        video: "two-columns",
+        page: expect.stringMatching(/^two-columns\/page-[0-9a-f]{8}\.json$/),
+      });
       const card = `${String(Reflect.get(Object(start), "site"))}${String(Reflect.get(Object(start), "page"))}`;
       const player = String(Reflect.get(Object(urls), "player"));
-      const token = new RegExp(`^${MEDIA}/card/([\\w-]+\\.[\\w-]+)/s/${site}/two-columns/$`).exec(card)?.[1] ?? "";
+      const root = String(Reflect.get(Object(start), "site"));
+      const token = new RegExp(`^${APP}/card/([\\w-]+\\.[\\w-]+)/s/${site}/$`).exec(root)?.[1] ?? "";
       expect(token, "the card URL has a token").not.toBe("");
       expect(playerAulaOf(player), player).toBe(VERSION);
       // A video of another commit with the same aula has the same player URL: a browser
@@ -1574,59 +1578,40 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         arguments: { link: preview("bob/columns", "two-columns") },
       });
       expect(String(Reflect.get(Object(sameAula["structuredContent"]), "player"))).toBe(player);
-      const html = await (await openFile(card)).text();
-      // The page of a video sets its base at the site root (`../` from `<video>/`): the player
-      // files it names relative to that base are served at /card/<token>/s/<id>/aula-npm/assets/.
-      const baseHref = /<base href="([^"]*)" \/>/.exec(html)?.[1];
-      expect(baseHref, "the page of the video names the site root as its base").toBe("../");
-      const asset = /(?:src|href)="([^"]*aula-npm\/assets\/[^"]+\.js)"/.exec(html)?.[1] ?? "";
-      expect(asset, "the page of the video loads a player file").not.toBe("");
-      const assetUrl = new URL(asset, new URL(baseHref ?? "", card)).href;
-      expect(assetUrl.startsWith(`${MEDIA}/card/${token}/s/${site}/aula-npm/assets/`), assetUrl).toBe(true);
-      const assetBytes = Buffer.from(await (await openFile(assetUrl)).arrayBuffer());
+      // The player of the aula version, with no token: the same files, for every card.
+      const html = await (await openFile(player)).text();
+      const asset = /(?:src|href)="([^"]*assets\/[^"]+\.js)"/.exec(html)?.[1] ?? "";
+      expect(asset, "the lite page loads a player file").not.toBe("");
+      const shared = await openFile(new URL(asset, player).href);
+      expect(shared.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+      await shared.body?.cancel();
       const manifest = await manifestUrl(card, async (url) => (await openFile(url)).text());
-      const manifestName = manifest.slice(card.length);
+      const manifestName = manifest.slice(`${root}two-columns/`.length);
       const bundle: unknown = await (await openFile(manifest)).json();
       expect(Reflect.get(Object(bundle), "title")).toBe("Two Columns");
-      expect(await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-host.json`)).json()).toEqual(HOST_DATA);
+      expect(await (await openFile(`${APP}/card/${token}/s/${site}/aula-host.json`)).json()).toEqual(HOST_DATA);
       expect(sound).toMatch(/^[0-9a-f]{64}$/);
       expect(
-        (await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-mix/${sound}`)).arrayBuffer()).byteLength,
+        (await (await openFile(`${APP}/card/${token}/s/${site}/aula-mix/${sound}`)).arrayBuffer()).byteLength,
       ).toBeGreaterThan(0);
-      // The player of the aula version, with no token: the same bytes, for every card.
-      const npmPath = assetUrl.slice(`${MEDIA}/card/${token}/s/${site}/aula-npm/`.length);
-      const shared = await openFile(`${MEDIA}/aula-npm/${VERSION}/${npmPath}`);
-      expect(shared.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
-      // The page of the card is asked for again each time, and the token still gives it.
-      const cardPage = await openFile(card);
-      expect(cardPage.headers.get("cache-control")).toBe("no-cache");
-      const knownPage = await fetch(card, { headers: { "If-None-Match": cardPage.headers.get("etag") ?? "" } });
-      expect(knownPage.status).toBe(304);
-      await knownPage.body?.cancel();
-      expect(Buffer.from(await shared.arrayBuffer()).equals(assetBytes)).toBe(true);
-      expect((await fetch(`${MEDIA}/aula-npm/${VERSION}/two-columns/index.html`)).status).toBe(404);
+      // The card has the files of the video, and no page.
+      expect((await fetch(`${root}two-columns/`)).status).toBe(404);
+      expect((await fetch(`${APP}/aula-npm/${VERSION}/two-columns/index.html`)).status).toBe(404);
       // No other path serves the player or a CDN file: not /public/player/<version>/, and not /<key>.
-      expect((await fetch(`${MEDIA}/public/player/${VERSION}/${npmPath}`)).status).toBe(404);
+      expect((await fetch(new URL(asset, `${APP}/public/player/${VERSION}/`))).status).toBe(404);
       const weights = keyOfHostedUrl(hostedUrl);
-      for (const origin of [APP, MEDIA]) {
-        const answer = await fetch(`${origin}/${weights}`);
-        expect(answer.status, `${origin}/${weights}`).toBe(404);
-        await answer.body?.cancel();
-      }
-      // A CDN file at /aula-cdn/<key> on both origins, for anyone; a key that is not in the
-      // manifest is 404.
-      for (const origin of [APP, MEDIA]) {
-        const answer = await fetch(`${origin}/aula-cdn/${weights}`);
-        expect(answer.status, `${origin}/aula-cdn/${weights}`).toBe(200);
-        expect(answer.headers.get("access-control-allow-origin")).toBe("*");
-        await answer.body?.cancel();
-        const missing = `${origin}/aula-cdn/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw`;
-        expect((await fetch(missing)).status, missing).toBe(404);
-      }
+      expect((await fetch(`${APP}/${weights}`)).status).toBe(404);
+      // A CDN file at /aula-cdn/<key>, for anyone; a key that is not in the manifest is 404.
+      const kept = await fetch(`${APP}/aula-cdn/${weights}`);
+      expect(kept.status).toBe(200);
+      expect(kept.headers.get("access-control-allow-origin")).toBe("*");
+      await kept.body?.cancel();
+      const missing = `${APP}/aula-cdn/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw`;
+      expect((await fetch(missing)).status, missing).toBe(404);
       // The install does not keep a CDN file with other bytes.
       const wrong = keyOfVoice("phonon/zoey");
       cloud.host.corrupt.add(`/${CDN_FOLDER}${wrong}`);
-      const changedFile = await fetch(`${MEDIA}/${CDN_FOLDER}${wrong}`);
+      const changedFile = await fetch(`${APP}/${CDN_FOLDER}${wrong}`);
       expect([changedFile.status, await changedFile.text()]).toEqual([
         404,
         `this app cannot get this CDN file: ${cloud.host.url}/${CDN_FOLDER}${wrong} does not have its SHA-256\n`,
@@ -1636,26 +1621,20 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const [payload = "", signature = ""] = token.split(".");
       const changed = `${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
       const claims: unknown = JSON.parse(Buffer.from(payload, "base64url").toString());
-      const good = { kind: "media-card", site, sign_in: Reflect.get(Object(claims), "sign_in") };
+      const good = { site, sign_in: Reflect.get(Object(claims), "sign_in") };
       expect(claims).toEqual(good);
       const otherSite = signedToken({ ...good, site: "nosuchlinkxx" });
-      const grantKind = signedToken({ ...good, kind: "media-session" });
       const otherSignIn = signedToken({ ...good, sign_in: 1_000_000 });
-      for (const bad of [changed, otherSite, grantKind, otherSignIn]) {
-        const answer = await fetch(`${MEDIA}/card/${bad}/s/${site}/two-columns/${manifestName}`, {
+      for (const bad of [changed, otherSite, otherSignIn]) {
+        const answer = await fetch(`${APP}/card/${bad}/s/${site}/two-columns/${manifestName}`, {
           headers: { Origin: "null" },
         });
         expect(answer.status).toBe(403);
       }
       // A token that the tests sign for this site works: the 403s above come from their claims.
-      expect((await fetch(`${MEDIA}/card/${signedToken(good)}/s/${site}/two-columns/${manifestName}`)).status).toBe(
-        200,
-      );
-      // /s/<id>/ still needs the grant or the cookie, but its player at /s/<id>/aula-npm/ is public.
-      expect((await fetch(`${MEDIA}/s/${site}/two-columns/${manifestName}`)).status).toBe(403);
-      const sitePlayer = await fetch(`${MEDIA}/s/${site}/aula-npm/${npmPath}`);
-      expect(sitePlayer.status).toBe(200);
-      expect(Buffer.from(await sitePlayer.arrayBuffer()).equals(assetBytes)).toBe(true);
+      expect((await fetch(`${APP}/card/${signedToken(good)}/s/${site}/two-columns/${manifestName}`)).status).toBe(200);
+      // /s/<id>/ needs the cookie of the sign-in.
+      expect((await fetch(`${APP}/s/${site}/two-columns/${manifestName}`)).status).toBe(403);
       // watch refuses a link that is not a video of the app.
       const other = "https://example.com/r/finance/two-columns/";
       const refused = await tool(bearer, "watch", { link: other });
@@ -1861,7 +1840,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step(
-    "Play of a card plays the video in the card, from the media origin only; the code of the video calls no tool",
+    "Play of a card plays the video in the card, from the app only; the code of the video calls no tool",
     async () => {
       const link = preview("carol/columns", "two-columns");
       const callsBeforePlay = cloud.speechCalls.length;
@@ -1892,9 +1871,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // window above it, and it made no build.
       expect(log.calls.map((call) => Reflect.get(Object(call.params), "name"))).toEqual(["watch"]);
       expect(await local.rows(buildsOfBase)).toEqual(buildsBefore);
-      // The card and its player made requests to the media origin only: the sounds of the
+      // The card and its player made requests to the app only: the sounds of the
       // build, with no speech of a sentence and no stem of the music.
-      expect(log.requests.filter((url) => !url.startsWith(`${MEDIA}/`))).toEqual([]);
+      expect(log.requests.filter((url) => !url.startsWith(`${APP}/`))).toEqual([]);
       expect(log.requests.some((url) => /\/aula-mix\/[0-9a-f]{64}$/.test(url))).toBe(true);
       expect(log.requests.filter((url) => /\/aula-speech\/|\.wav$/.test(url))).toEqual([]);
       // No voice model file, and no chunk of the code that reads it.
@@ -2657,7 +2636,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const open = async (draft: string): Promise<Frame> => {
       await page.goto(preview(draft, "two-columns"));
       await expect(frame.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-      const player = page.frames().find((one) => one.url().startsWith(`${MEDIA}/s/`));
+      const player = page.frames().find((one) => one.url().startsWith(`${APP}/s/`));
       if (player == null) throw new Error("the page has no frame of the video");
       return player;
     };
@@ -2680,7 +2659,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     });
   });
 
-  await step("a signed-in preview link stays on the app, has the top bar, and its grant works once", async () => {
+  await step("a signed-in preview link stays on the app, has the top bar, and the frame of its video", async () => {
     const link = preview("bob/columns", "two-columns");
     await page.goto(link);
     expect(page.url()).toBe(link);
@@ -2703,15 +2682,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(inFrame.locator(".up-link")).toHaveCount(0);
     const links = await inFrame.locator("a[href]").evaluateAll((all) => all.map((one) => one.getAttribute("href")));
     expect(links.filter((href) => href?.includes("two-columns-short"))).toEqual([]);
-    // The frame's grant is in its URL once; the media origin redirects to the same URL without it.
-    const frame = await page.locator("iframe").getAttribute("src");
-    if (frame == null) throw new Error("the video page has no frame");
-    expect(frame).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/\\?grant=`));
     const player = page.frames().find((one) => one.url().includes("/s/"));
-    expect(player?.url()).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/$`));
-    // Opening the frame URL with the same grant a second time is refused.
-    const replay = await fetch(frame, { redirect: "manual" });
-    expect(replay.status).toBe(403);
+    expect(player?.url()).toMatch(new RegExp(`^${APP}/s/[a-z2-7]+/two-columns/$`));
     // One click goes from the video to the page that has Publish, and one click from there to the
     // project, with no menu, also on a phone.
     const desktop = page.viewportSize();
@@ -2737,7 +2709,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const controls = player.locator("main");
     let players = 0;
     const count = (request: Request): void => {
-      if (request.isNavigationRequest() && request.url().startsWith(`${MEDIA}/s/`) && request.redirectedFrom() == null)
+      if (request.isNavigationRequest() && request.url().startsWith(`${APP}/s/`) && request.redirectedFrom() == null)
         players += 1;
     };
     page.on("request", count);
@@ -3788,7 +3760,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // The code of **Share** shows the player in a page of another site.
     const code = /<iframe .*<\/iframe>/s.exec(await share.innerText())?.[0] ?? "";
-    expect(code).toContain(`src="${MEDIA}/embed/${link.slice("/v/".length)}"`);
+    expect(code).toContain(`src="${APP}/embed/${link.slice("/v/".length)}"`);
     const another = createServer((_request, response) => {
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       response.end(`<!doctype html><title>Another site</title>${code}`);
@@ -4081,7 +4053,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step(
-    "each other page and link sends the browser to sign-in, and the media origin refuses a direct request",
+    "each other page and link sends the browser to sign-in, and a file of a site refuses a direct request",
     async () => {
       // With no session, the app sends the browser to /login with next.
       for (const link of [`${APP}/people`, published("two-columns"), preview("maria/two-columns", "two-columns")]) {
@@ -4092,14 +4064,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       }
       // A path that cannot exist needs no sign-in.
       expect((await fetch(`${APP}/r/finance/`, { redirect: "manual" })).status).toBe(404);
-      // The media origin checks the sign-in before it reads the site: no grant or cookie gets 403,
+      // The server checks the sign-in before it reads the site: no cookie gets 403,
       // also for a site that does not exist.
       for (const path of [
         `/s/${site}/two-columns/`,
         `/s/${site}/two-columns/aula-bundle-0a1b2c3d.json`,
-        "/s/nosuchlinkxx/",
+        "/s/nosuchlinkxx/two-columns/",
       ]) {
-        expect((await fetch(`${MEDIA}${path}`)).status, path).toBe(403);
+        expect((await fetch(`${APP}${path}`)).status, path).toBe(403);
       }
     },
   );

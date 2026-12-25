@@ -8,7 +8,7 @@ An install is one Docker image, one Postgres, one S3 bucket, one settings file, 
 
 | Part | What it is |
 | --- | --- |
-| Process | One. It serves the app and the media origin on one port, and tells them apart by the `Host` header. |
+| Process | One. It serves the web app, the videos, MCP and git on one port, with [one host name](25-cloud-visibility.md#one-origin). |
 | Database | Postgres 18, a server of its own. Refer to [The migrations](#the-migrations) and [Two changes at the same time](#two-changes-at-the-same-time). |
 | Files of the viewers | An S3 bucket, with `aws-sdk-s3`, the client of AWS. Refer to [The files of the viewers](#the-files-of-the-viewers). |
 | Files of the builds | A folder of the volume `builds`. A file is written under a temporary name, then moved to its key. |

@@ -2403,22 +2403,17 @@ interface site {
   hosted-files: func(files: list<pinned-file>, cloud: option<string>) -> list<hosted-file>;
   /// A view of a video: the player, the article or the slides.
   enum view-name { video, article, slides }
-  /// The program that serves a site: a static host (`aula build`), a host that follows the contract
-  /// of aula-cloud (`aula build --json-metadata`), with the URL of its host data from the site root
-  /// (`aula-host.json`).
-  variant site-host { static-host, cloud(string) }
   /// The voices that the browser speaks on a page (`LiveVoices` of crates/aula-site): the URL of the
   /// weight file (from the site root, or absolute), its pin (the file of the language's default
   /// voice), and the ids of the voices.
   record live-voices { weights-url: string, weights: pinned-file, voices: list<string> }
-  /// The data of a page (`PageData` of crates/aula-site): the URL of its site list (from the site
-  /// root, or absolute), its language, the voices that the browser speaks (none: the page is
-  /// prebuilt), and the program that serves the site.
+  /// The data of a page of a static host (`PageData` of crates/aula-site): the URL of its site list (from the site
+  /// root, or absolute), its language and the voices that the browser speaks (none: the page is
+  /// prebuilt).
   record player-page-data {
     %list: string,
     language: narration-language,
     live: option<live-voices>,
-    host: site-host,
   }
   /// A page of a player: its title, the id of the video that it plays (none: a page of the list), its `<base href>` (the site root;
   /// none: no base), the tags of its head after the title and its data.
@@ -2429,8 +2424,8 @@ interface site {
     head: string,
     data: player-page-data,
   }
-  /// The HTML of a page: `template` (the `index.html` of a player) with every slot filled. The
-  /// page of a static host also has the version of the site (a hash of `template` and of the URL of
+  /// The HTML of a page of a static host: `template` (the `index.html` of a player) with every slot filled. The
+  /// page has the version of the site (a hash of `template` and of the URL of
   /// the site list) and the script of the template that compares it with the server. An error (`site-page`) when the template is not one of this version.
   player-page: func(template: string, options: player-page-options) -> result<string, diagnostic>;
   /// What the player reads of the manifest of a video bundle, with each path from the folder of the

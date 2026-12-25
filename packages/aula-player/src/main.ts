@@ -1,4 +1,5 @@
-// The entry file of the player full, the page of `aula build` (ADR 04): the app with the files of the
+// The entry file of the player full, the page of `aula build` (ADR 04) and the page of a video on aula-cloud, whose
+// `aula-full` element has the start data (src/host-data.ts): the app with the files of the
 // site root (the site list that the page's data names, and the bundle of each video). The page is one app (#1281):
 // its router (aula-player's src/pages/router.tsx) gives each view of each video its URL, and a move
 // between them does not load the page again, so the engine and the narrator start one time.
@@ -9,8 +10,8 @@ import "virtual:polyfills";
 import { PAGE_DATA_ID, settled, VIDEO_PAGE_MARK } from "aula-engine";
 import { FileError } from "aula-ui/crash";
 
-import { pageHost, prebuiltSite } from "./host-data.ts";
-import { pageData } from "./page-data.ts";
+import { fullStart, pageHost, prebuiltSite } from "./host-data.ts";
+import { pageData, putPageData } from "./page-data.ts";
 import { frameHost, webAppOf } from "./frame-host.ts";
 import { browserMode } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
@@ -19,10 +20,12 @@ import { placeAt, siteRoot, startOf } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";
 import { loadNewVersion, startsPlaying } from "./site-version.ts";
 
-// The site root, before the URL changes: a page of a video (`<video>/index.html`) has a
+/** The start data of a page that a host wrote: null on a static site. */
+const start = fullStart(document);
+// The site root, before the URL changes: a page of a video of a static site (`<video>/index.html`) has a
 // `<base href>` at the root. The downloads resolve against it, because the URL can change to a
 // video's.
-const root = siteRoot(document);
+const root = start == null ? siteRoot(document) : new URL(start.site);
 /** The place where the first video starts, from the URL that the page opened with. */
 const at = startOf(location.search);
 
@@ -33,12 +36,13 @@ const download = async (url: URL): Promise<Response> => {
   if (!response.right.ok) throw new FileError(url.href, new Error(`HTTP ${String(response.right.status)}`));
   return response.right;
 };
-const data = pageData(document);
+/** The web app of the host data, on aula-cloud: the page listens to it from now. */
+const webAppAt = webAppOf(window);
+const data =
+  start == null ? pageData(document) : putPageData(document, await (await download(new URL(start.page, root))).text());
 /** The host data of a site on aula-cloud, read one time now (src/host-data.ts). */
 const host =
   data.host.kind === "cloud" ? pageHost(async (url) => (await download(url)).text(), data.host.data, root) : null;
-/** The web app of the host data, on aula-cloud: the page listens to it from now. */
-const webAppAt = webAppOf(window);
 
 const files = siteFiles(
   async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),

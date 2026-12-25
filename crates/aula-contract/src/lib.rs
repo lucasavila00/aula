@@ -14,6 +14,7 @@
 //! | `SiteMix` | `aula mix` | The host. Its `player` is for the player of the same release |
 //! | `VideoTimes`, next to the scenes and the final sounds of a video | `aula mix`, or `aula build --prebuilt` | The player of the same release |
 //! | `HostData` | The host | The player |
+//! | `FullStart` | The host | The full player |
 //! | `LiteStart` | The host | The lite player |
 //! | `PlayerMessage` | The player in a frame | The page of the host |
 //! | `PageMessage` | The page of the host | The player in a frame |
@@ -542,7 +543,7 @@ pub struct BuildVideo {
     pub description: Option<String>,
     /// The number of its chapters.
     pub chapters: u32,
-    /// The path of its page from the root of the site: `<id>/`.
+    /// The path of the data of its page from the root of the site: `<id>/page-<hash>.json`.
     pub page: String,
     /// The path of the PNG file of its thumbnail: `<folder>/<id>.png`. `null`: the command has no `--thumbnails`.
     pub thumbnail: Option<String>,
@@ -821,6 +822,15 @@ pub struct PrebuiltSite {
     pub mix_folder: String,
 }
 
+/// The start data of a full player that a host shows: the element `aula-full` of its page.
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub struct FullStart {
+    /// The URL of the root of the site. It is absolute, and it ends with `/`.
+    pub site: String,
+    /// The path of the data of the page from the root of the site: `page` of the metadata.
+    pub page: String,
+}
+
 /// The start data of a lite player: the element `aula-lite` of its page.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct LiteStart {
@@ -828,7 +838,7 @@ pub struct LiteStart {
     pub site: String,
     /// The id of the video.
     pub video: String,
-    /// The path of the page of the video from the root of the site: `page` of the metadata.
+    /// The path of the data of the page from the root of the site: `page` of the metadata.
     pub page: String,
     /// The card takes a comment on the video: the player shows the comment button, and says where the video
     /// pauses.
@@ -915,6 +925,8 @@ pub struct AulaProgram {
 /// The field `aulaPlayer` of the package.json of `@beff/aula-cli`: the player that the package has.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct AulaPlayer {
+    /// The path of the page of the full player in `PLAYER_FOLDER`: a host shows it.
+    pub full: String,
     /// The path of the page of the lite player in `PLAYER_FOLDER`.
     pub lite: String,
     /// Each file, by its path in `PLAYER_FOLDER`.

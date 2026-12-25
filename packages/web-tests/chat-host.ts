@@ -12,20 +12,20 @@ import * as esbuild from "esbuild-wasm";
 const HOST = "https://claude.test";
 const SANDBOX = "https://sandbox.test";
 
-/** The CSP that claude.ai gives a view that declares `resourceDomains: [media]` and
- * `connectDomains: [media]`, word for word as the probe of #2142 read it there, with the origins of
- * the test: `media` for the media origin, SANDBOX for the origin of the view, and HOST for
+/** The CSP that claude.ai gives a view that declares `resourceDomains: [app]` and
+ * `connectDomains: [app]`, word for word as the probe of #2142 read it there, with the origins of
+ * the test: `app` for the app, SANDBOX for the origin of the view, and HOST for
  * claude.ai in `frame-ancestors`. The view and each `blob:` frame and worker of it keep it. */
-const cspOf = (media: string): string =>
+const cspOf = (app: string): string =>
   [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data: ${media} https://assets.claude.ai`,
-    `style-src 'self' 'unsafe-inline' ${media} https://assets.claude.ai`,
-    `img-src 'self' data: blob: ${media} https://assets.claude.ai`,
-    `connect-src 'self' ${SANDBOX} blob: data: ${media}`,
-    `font-src 'self' data: ${media} https://assets.claude.ai`,
-    `media-src 'self' blob: data: ${media} https://assets.claude.ai`,
-    `worker-src 'self' blob: ${media} https://assets.claude.ai`,
+    `script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data: ${app} https://assets.claude.ai`,
+    `style-src 'self' 'unsafe-inline' ${app} https://assets.claude.ai`,
+    `img-src 'self' data: blob: ${app} https://assets.claude.ai`,
+    `connect-src 'self' ${SANDBOX} blob: data: ${app}`,
+    `font-src 'self' data: ${app} https://assets.claude.ai`,
+    `media-src 'self' blob: data: ${app} https://assets.claude.ai`,
+    `worker-src 'self' blob: ${app} https://assets.claude.ai`,
     "frame-src blob: data:",
     "base-uri 'self'",
     "object-src 'none'",
@@ -111,8 +111,8 @@ export interface ChatCalls {
 
 /** The view that a test shows. */
 export interface ChatView extends Pick<ChatPage, "html" | "input" | "result"> {
-  /** The media origin, which the view declares. */
-  readonly media: string;
+  /** The origin of the app, which the view declares. */
+  readonly app: string;
   readonly holdsMessages?: boolean | null | undefined;
   /** The answer to a call of a tool by the view. */
   readonly call: (call: ToolCall) => unknown;
@@ -134,7 +134,7 @@ async function hostScript(): Promise<string> {
 
 /** Shows a view in the chat on `page`. Gives the view, the log of the host, and what the chat does later. */
 export async function showInChat(page: Page, shown: ChatView) {
-  const { html, input, result, media, call } = shown;
+  const { html, input, result, app, call } = shown;
   const log: HostLog = { opened: [], calls: [], messages: [], context: [], requests: [], blocked: [] };
   const calls: { [K in keyof ChatCalls]: (...args: Parameters<ChatCalls[K]>) => unknown } = {
     hostToolCall: async (params) => {
@@ -162,8 +162,8 @@ export async function showInChat(page: Page, shown: ChatView) {
     if (message.text().includes("violates the following Content Security Policy")) log.blocked.push(message.text());
   });
   // The host and the proxy are documents that Playwright fulfills: Chromium gives them the public
-  // address space, so its Local Network Access check blocks their fetches of the media origin on
-  // loopback (claude.ai and a real media origin are both public). Allow those fetches, from the
+  // address space, so its Local Network Access check blocks their fetches of the app on
+  // loopback (claude.ai and a real app are both public). Allow those fetches, from the
   // proxy, the card's `blob:` frame and its workers.
   await page.context().grantPermissions(["local-network-access"]);
   script ??= hostScript();
@@ -185,7 +185,7 @@ export async function showInChat(page: Page, shown: ChatView) {
   );
   await page.route(`${SANDBOX}/**`, (route) =>
     route.fulfill({
-      headers: { "Content-Type": "text/html", "Content-Security-Policy": cspOf(media) },
+      headers: { "Content-Type": "text/html", "Content-Security-Policy": cspOf(app) },
       body: proxyPage,
     }),
   );

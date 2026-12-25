@@ -1,27 +1,27 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT v.video, v.aula, v.files -> $3 AS \"file: Json<StoredFile>\"\n               FROM video_keys k\n               JOIN projects p ON p.id = k.project\n               JOIN versions n ON n.project = k.project AND n.site = $2\n               JOIN site_videos v ON v.site = n.site AND v.video = k.video\n               WHERE k.key = $1 AND p.visibility <> 'private' AND p.archived_at IS NULL",
+  "query": "SELECT v.aula, v.page, v.files -> $4 AS \"file: Json<StoredFile>\"\n               FROM versions n\n               JOIN site_videos v ON v.site = n.site\n               WHERE n.site = $1 AND n.project = $2 AND v.video = $3",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "video",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "site_videos",
-            "name": "video"
-          }
-        }
-      },
-      {
-        "ordinal": 1,
         "name": "aula",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "site_videos",
             "name": "aula"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "page",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "page"
           }
         }
       },
@@ -36,6 +36,7 @@
       "Left": [
         "Text",
         "Text",
+        "Text",
         "Text"
       ]
     },
@@ -45,5 +46,5 @@
       null
     ]
   },
-  "hash": "0296af3f52aed6a38ca4dce667cbffd49582615f6a84f9e1d563dfe86ff1452a"
+  "hash": "d3056d86e5484b4fedbcbe09736469227f1dc6d6e6849f8ca7e3c7bc41d2abc0"
 }

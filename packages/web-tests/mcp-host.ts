@@ -3,7 +3,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import { showInChat } from "./chat-host.ts";
-import { MEDIA, mcp } from "./cloud-setup.ts";
+import { APP, mcp } from "./cloud-setup.ts";
 
 /** The result of a JSON-RPC call of the MCP server: a JSON answer, or a stream of server-sent
  * events with one message. */
@@ -36,8 +36,8 @@ export async function showInHost(page: Page, bearer: string, links: string[]) {
   const contents: unknown = Reflect.get(read, "contents");
   const resource: unknown = Array.isArray(contents) ? contents[0] : null;
   expect(Reflect.get(Object(resource), "mimeType")).toBe("text/html;profile=mcp-app");
-  // The view may load and fetch the files of the media origin, and nothing more.
-  const declared = { resourceDomains: [MEDIA], connectDomains: [MEDIA] };
+  // The view may load and fetch the files of the app, and nothing more.
+  const declared = { resourceDomains: [APP], connectDomains: [APP] };
   expect(Reflect.get(Object(Reflect.get(Object(Reflect.get(Object(resource), "_meta")), "ui")), "csp")).toEqual(
     declared,
   );
@@ -49,7 +49,7 @@ export async function showInHost(page: Page, bearer: string, links: string[]) {
     html: String(Reflect.get(Object(resource), "text")),
     input,
     result,
-    media: MEDIA,
+    app: APP,
     call: (params) => rpc(bearer, "tools/call", params),
   });
 }

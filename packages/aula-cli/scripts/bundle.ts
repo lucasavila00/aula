@@ -60,7 +60,7 @@ function playerFiles(): AulaPlayer["files"] {
       ]),
   );
 }
-const aulaPlayer: AulaPlayer = { lite: page.lite, files: playerFiles() };
+const aulaPlayer: AulaPlayer = { full: page.full, lite: page.lite, files: playerFiles() };
 const aulaProgram: AulaProgram = {
   commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: PACKAGE, encoding: "utf8" }).trim(),
 };

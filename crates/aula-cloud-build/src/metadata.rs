@@ -3,7 +3,7 @@
 
 use std::fmt;
 use std::mem;
-use std::path::Path;
+use std::path::{Component, Path};
 
 use aula_contract::{BuildBuilt, BuildFailed, BuildMetadata, BuildVideo, CONTRACT, Finding};
 use serde_json::Value;
@@ -93,8 +93,18 @@ impl Read {
             return Err(Self::none("the site has no video"));
         }
         for BuildVideo { id, page, .. } in &metadata.videos {
-            if !page.ends_with('/') {
-                return Err(Self::none(format!("the page {page} of {id} does not end with /")));
+            let mut parts = Path::new(id).components();
+            let one = matches!((parts.next(), parts.next()), (Some(Component::Normal(name)), None) if name == &**id);
+            if !one {
+                return Err(Self::none(format!(
+                    "the id {id} of a video is not the name of a folder"
+                )));
+            }
+            let file = page.strip_prefix(id).and_then(|file| file.strip_prefix('/'));
+            if file.is_none_or(|file| file.is_empty() || file.contains('/')) {
+                return Err(Self::none(format!(
+                    "the page {page} of {id} is not a file of its folder"
+                )));
             }
         }
         Ok(metadata)

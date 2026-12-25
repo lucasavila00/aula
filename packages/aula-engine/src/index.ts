@@ -146,7 +146,7 @@ export type {
   SpeechClock,
   TokenBatch,
 } from "./generated/interfaces/aula-engine-tts.js";
-export type { DownloadFailure, SiteHost, ViewName } from "./generated/interfaces/aula-engine-site.js";
+export type { DownloadFailure, ViewName } from "./generated/interfaces/aula-engine-site.js";
 export type {
   BedDucks,
   BedMix,

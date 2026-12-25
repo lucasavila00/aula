@@ -283,9 +283,9 @@ impl ServerHandler for Tools {
             return Err(ErrorData::resource_not_found(message, Some(data)));
         }
         let Server { web_app, settings, .. } = &*self.server;
-        // A card loads the player and the video from the media origin only.
-        let media = [&settings.media.url];
-        let csp = json!({ "resourceDomains": media, "connectDomains": media });
+        // A card loads the player and the video from the app only.
+        let app = [&settings.app.url];
+        let csp = json!({ "resourceDomains": app, "connectDomains": app });
         let view = ResourceContents::text(&web_app.card, CARD_URI)
             .with_mime_type(CARD_TYPE)
             .with_meta(meta(json!({ "ui": { "csp": csp } })));

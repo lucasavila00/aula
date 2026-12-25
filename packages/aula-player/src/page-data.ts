@@ -1,5 +1,6 @@
 // The data of the page (`PageData` of crates/aula-site): `aula build` writes it in the
-// page's HTML, in the element `PAGE_DATA_ID` of aula-engine. It names the site list, the
+// page's HTML, in the element `PAGE_DATA_ID` of aula-engine. On a host that writes the page it is a file of the site, and
+// the entry of the page puts it in that element (`putPageData`). It names the site list, the
 // language of the repository and, when the browser speaks, the weight file of aula-voice and the voices of the site. The
 // page builds no path: it reads them here and in the site list (`SiteList`).
 //
@@ -8,7 +9,7 @@
 
 import type { PrebuiltSite } from "aula-engine/contract";
 import { Parsers } from "aula-engine/parsers";
-import type { PageData } from "aula-engine/site";
+import type { PageData, PageHost } from "aula-engine/site";
 import { fault, PAGE_DATA_ID, parseJson } from "aula-engine";
 import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
@@ -38,14 +39,20 @@ export function pageData(document: {
   return { ...data, live: { ...live, weights: { ...weights, url: new URL(weights.url, document.baseURI).href } } };
 }
 
-/** The data of the page with the HTML `html` of the site at `root`. The HTML is read as the content
- * of a `<template>`, not with DOMParser: a document of DOMParser keeps the CSP of this page
- * (`base-uri 'self'` in the card of Claude), which the `<base href>` of the HTML can violate. The
- * content of a template sets no base URL. `page` is the document of this page. */
-export function pageDataOf(page: Pick<Document, "createElement">, html: string, root: URL): PageData {
-  const template = page.createElement("template");
-  template.innerHTML = html;
-  return pageData({ baseURI: root.href, getElementById: (id) => template.content.getElementById(id) });
+/** Puts the data `text` of the page of a video in the page `document`, and its language on the root element. A host gives
+ * the text: a file of the site, which the start data names. The page of a host plays only files: other data is an error. */
+export function putPageData(
+  document: Pick<Document, "baseURI" | "documentElement" | "getElementById">,
+  text: string,
+): PageData & { readonly host: Extract<PageHost, { kind: "cloud" }> } {
+  const element =
+    document.getElementById(PAGE_DATA_ID) ?? fault(`the page has no element #${PAGE_DATA_ID}`, "report it");
+  element.textContent = text;
+  const { live, host, ...data } = pageData(document);
+  if (live != null || host.kind !== "cloud")
+    return fault("the data of the page is not of a page of a host", "build the video again");
+  document.documentElement.lang = data.language;
+  return { ...data, host };
 }
 
 /** The language of the repository, from the page's data. */

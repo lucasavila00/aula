@@ -24,7 +24,6 @@ const FORCED_ADMIN: &str = "FORCED_ADMIN_EMAIL";
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct File {
     app: Url,
-    media: Url,
     issuer: String,
     client_id: String,
     language: String,
@@ -76,7 +75,7 @@ impl Default for Sources {
     }
 }
 
-/// One of the two origins of an install.
+/// The origin of an install.
 pub struct Origin {
     /// For example `https://videos.example.com`.
     pub url: String,
@@ -102,10 +101,8 @@ impl Origin {
 
 /// What the server reads of the install.
 pub struct Settings {
-    /// The web app, MCP and git.
+    /// The web app, the videos, MCP and git.
     pub app: Origin,
-    /// The videos: the code of a video runs there.
-    pub media: Origin,
     /// The OIDC issuer of the sign-in.
     pub issuer: String,
     /// The client of the app at the issuer.
@@ -141,10 +138,6 @@ impl Settings {
         let file: File = jsonc_parser::parse_to_serde_value(&text, &ParseOptions::default())
             .map_err(|error| wrong(path, error))?;
         let app = Origin::of(&file.app)?;
-        let media = Origin::of(&file.media)?;
-        if app.host == media.host {
-            return Err(wrong(path, "app and media must be two origins"));
-        }
         let (language, english) = (&file.language, NarrationLanguage::En.tag());
         if language != english {
             let reason = format!(
@@ -177,7 +170,6 @@ impl Settings {
         let forced_admin = necessary(FORCED_ADMIN)?.to_lowercase();
         Ok(Self {
             app,
-            media,
             issuer: file.issuer,
             client_id: file.client_id,
             client_secret,

@@ -1,4 +1,4 @@
-//! The built web app: its files, `/app/<path>`, on both origins, for anyone, and what the build wrote
+//! The built web app: its files, `/app/<path>`, for anyone, and what the build wrote
 //! about it.
 
 use std::io::{self, BufReader};

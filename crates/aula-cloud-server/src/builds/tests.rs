@@ -27,7 +27,7 @@ use crate::activity::Actor;
 use crate::answer::Failure;
 use crate::bucket::tests::{TestBucket, key, place};
 use crate::database::tests::{Databases, password};
-use crate::grants::{card_url, frame_url};
+use crate::grants::card_url;
 use crate::pages::tests::ana;
 use crate::projects::{Address, Owner, Project, ProjectId, Unarchived};
 use crate::queue;
@@ -39,13 +39,15 @@ use crate::stored::BuildResult;
 use crate::web_app::WebApp;
 
 const ANA: &str = "ana@acme.com";
-/// The sign-ins of `sign_in`: the one of the browser, and the one of the chat.
-const BROWSER: i64 = 1;
+/// The sign-in of the chat (`sign_in`). The one of the browser is 1.
 const CHAT: i64 = 2;
+/// The cookie of the browser of Ana.
+const SESSION: (&str, &str) = ("cookie", "aula-session=ana");
 const VOICE: &str = "phonon/zoey";
 
-/// The lite player of the package of aula.
-const LITE: &[u8] = b"<p>the lite player</p>";
+/// The two players of the package of aula.
+const LITE: &[u8] = b"<head><p>the lite player</p>";
+const FULL: &[u8] = b"<head><p>the full player</p>";
 
 /// Makes the package `version` of aula the one package of the repository, and gives it to the registry.
 fn lock_aula(fakes: &mut support::Server, version: &str) {
@@ -53,14 +55,19 @@ fn lock_aula(fakes: &mut support::Server, version: &str) {
     let archive = support::tarball(&[
         ("package/package.json", program.as_bytes()),
         ("package/dist/lite.html", LITE),
+        ("package/dist/full.html", FULL),
     ]);
     fakes.lock("@beff/aula-cli", &archive, |_| ());
-    let sha256 = format!("{:x}", Sha256::digest(LITE));
+    let sha256 = |page: &[u8]| format!("{:x}", Sha256::digest(page));
     let about = json!({
         "dist": { "tarball": "https://registry.npmjs.org/@beff/aula-cli/-/package-1.0.0.tgz" },
         "aulaPlayer": {
+            "full": "full.html",
             "lite": "lite.html",
-            "files": { "lite.html": { "file": "dist/lite.html", "sha256": sha256 } },
+            "files": {
+                "full.html": { "file": "dist/full.html", "sha256": sha256(FULL) },
+                "lite.html": { "file": "dist/lite.html", "sha256": sha256(LITE) },
+            },
         },
     });
     let path = format!("/registry/@beff/aula-cli/{version}");
@@ -97,7 +104,6 @@ pub fn settings(
     };
     Settings {
         app: origin("127.0.0.1"),
-        media: origin("localhost"),
         issuer: "http://issuer.test".to_owned(),
         client_id: "aula".to_owned(),
         client_secret: "secret".to_owned(),
@@ -249,7 +255,7 @@ impl Install {
         let ana = format!("{:x}", Sha256::digest("ana"));
         let rows = format!(
             r#"INSERT INTO sign_ins (id, person, upstream, confirmed_at, cookie) OVERRIDING SYSTEM VALUE
-                 VALUES ({BROWSER}, 'ana', '', '2255-01-01', '{ana}'), ({CHAT}, 'ana', '', '2255-01-01', NULL);
+                 VALUES (1, 'ana', '', '2255-01-01', '{ana}'), ({CHAT}, 'ana', '', '2255-01-01', NULL);
                INSERT INTO oauth_grants (id, client, redirect_uri, scope, code_challenge, code, code_used, code_ends)
                  VALUES ({CHAT}, 'chat', '', '', '', '', TRUE, 'epoch');
                ALTER TABLE sign_ins ALTER id RESTART WITH 3;
@@ -394,7 +400,7 @@ pub fn web_app() -> WebApp {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
+async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     let install = Install::new(10).await;
     install.sign_in().await;
     let commit = install.push().await;
@@ -429,51 +435,36 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     assert!(speech, "the speech server gets the id of the voice");
     let site = result["site"].as_str().unwrap();
 
-    // A site with no grant and no cookie, or with those of another site, is refused.
-    let media = install.server.settings.media.url.clone();
-    let root = format!("{media}/s/{site}/");
+    // Only a person who signed in to the app opens the page of the video and its files.
+    let app = install.server.settings.app.url.clone();
+    let root = format!("{app}/s/{site}/");
     let page = format!("{root}one/");
     let (status, _, body) = install.get(&page, &[]).await;
     assert_eq!((status, &*body), (StatusCode::FORBIDDEN, &b"sign in to watch this video\n"[..]));
-    let other = "a".repeat(52);
-    let grant = frame_url(&install.server, BROWSER, &other, "one/").await.unwrap();
-    let grant = grant.split_once('?').unwrap().1;
-    assert_eq!(install.get(&format!("{page}?{grant}"), &[]).await.0, StatusCode::FORBIDDEN);
-
-    // A grant works one time, and gives the cookie of the site.
-    // The page of the video gave the frame the sentence where it starts.
-    let grant = frame_url(&install.server, BROWSER, site, "one/").await.unwrap()
-        + "&chapterNumber=3&sentence=2";
-    let (status, headers, _) = install.get(&grant, &[]).await;
-    assert_eq!(status, StatusCode::FOUND);
+    let cookie = [SESSION];
+    // The page of the player of npm, with the data of the page of the video. The frame gets the sentence where it starts.
+    let (status, _, body) =
+        install.get(&format!("{page}?chapterNumber=1&sentence=1"), &cookie).await;
+    let body = String::from_utf8(body).unwrap();
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.ends_with("<p>the full player</p>"), "{body}");
+    let start =
+        body.split_once("application/json\">").unwrap().1.split_once("</script>").unwrap().0;
+    let start: Value = serde_json::from_str(start).unwrap();
+    assert_eq!(start["site"], root);
+    let data = format!("{root}{}", start["page"].as_str().unwrap());
+    assert_eq!(install.get(&data, &[]).await.0, StatusCode::FORBIDDEN);
+    let (status, headers, body) = install.get(&data, &cookie).await;
     assert_eq!(
-        headers[header::LOCATION],
-        format!("/s/{site}/one/?chapterNumber=3&sentence=2").as_str()
+        (status, headers[header::CONTENT_TYPE].to_str().unwrap()),
+        (StatusCode::OK, "application/json")
     );
-    let set = headers[header::SET_COOKIE].to_str().unwrap();
-    assert!(set.contains(&format!("; Path=/s/{site}/; ")) && set.contains("HttpOnly"), "{set}");
-    let cookie = [("cookie", set.split_once(';').unwrap().0)];
-    assert_eq!(install.get(&grant, &[]).await.0, StatusCode::FORBIDDEN);
-    // The browser loads the frame again: the cookie opens the page.
-    assert_eq!(install.get(&grant, &cookie).await.0, StatusCode::OK);
-    let old = frame_url(&install.server, BROWSER, site, "one/").await.unwrap();
-    sqlx::query("UPDATE media_grants SET expires_at = expires_at - interval '60 seconds'")
-        .execute(&install.server.database)
-        .await
-        .unwrap();
-    assert_eq!(install.get(&old, &[]).await.0, StatusCode::FORBIDDEN);
-
-    // The files of the site. Only a video has a page.
-    assert_eq!(install.get(&root, &cookie).await.0, StatusCode::NOT_FOUND);
-    let (status, headers, body) = install.get(&page, &cookie).await;
-    assert_eq!(
-        (status, &headers[header::CONTENT_TYPE] == "text/html; charset=utf-8"),
-        (StatusCode::OK, true)
-    );
-    let part = install.get(&page, &[cookie[0], ("range", "bytes=1-4")]).await;
+    let about: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(about["host"]["video"], "one", "{about}");
+    let part = install.get(&data, &[SESSION, ("range", "bytes=1-4")]).await;
     assert_eq!((part.0, &*part.2), (StatusCode::PARTIAL_CONTENT, &body[1..5]));
     let tag = headers[header::ETAG].to_str().unwrap();
-    let known = install.get(&page, &[cookie[0], ("if-none-match", tag)]).await;
+    let known = install.get(&data, &[SESSION, ("if-none-match", tag)]).await;
     assert_eq!(known.0, StatusCode::NOT_MODIFIED);
     let (_, headers, host) = install.get(&format!("{root}aula-host.json"), &cookie).await;
     assert_eq!(headers[header::CACHE_CONTROL], "no-store");
@@ -504,10 +495,10 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
         assert_eq!(install.get(&url, &[]).await.0, StatusCode::FORBIDDEN);
         // The player asks for a part.
         let (status, headers, part) =
-            install.get(&url, &[cookie[0], ("range", "bytes=100-299")]).await;
+            install.get(&url, &[SESSION, ("range", "bytes=100-299")]).await;
         assert_eq!((status, &part[..]), (StatusCode::PARTIAL_CONTENT, &sound[100..300]));
         assert_eq!(headers["content-range"], format!("bytes 100-299/{}", sound.len()));
-        let far = install.get(&url, &[cookie[0], ("range", "bytes=99999999-")]).await;
+        let far = install.get(&url, &[SESSION, ("range", "bytes=99999999-")]).await;
         assert_eq!(far.0, StatusCode::RANGE_NOT_SATISFIABLE);
     }
     for speech in fs::read_dir(install.server.settings.builds.join("files/aula-speech")).unwrap() {
@@ -515,17 +506,14 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
         let (status, ..) = install.get(&format!("{root}aula-speech/{speech}"), &cookie).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
     }
-    let lite = install.get(&format!("{root}aula-npm/lite.html"), &[]).await;
-    assert_eq!((lite.0, &*lite.2), (StatusCode::OK, &b"<p>the lite player</p>"[..]));
-
     // The card of a chat has no cookie.
-    let card = card_url(&install.server, CHAT, site, "one/").unwrap();
+    let card = card_url(&install.server, CHAT, site, start["page"].as_str().unwrap()).unwrap();
     let (status, headers, _) = install.get(&card, &[]).await;
     assert_eq!(
         (status, &headers[header::ACCESS_CONTROL_ALLOW_ORIGIN] == "*"),
         (StatusCode::OK, true)
     );
-    let wrong = card.replace(site, &other);
+    let wrong = card.replace(site, &"a".repeat(52));
     assert_eq!(install.get(&wrong, &[]).await.0, StatusCode::FORBIDDEN);
 
     // The same commit again: the audio and the player are in the store.
@@ -670,7 +658,7 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     assert_eq!((&audio["narrator"], &player["prebuiltVoices"]), (&json!(GEORGE), &json!([GEORGE])));
     // Each file is an object with the hash of its bytes as its name.
     let files = files.as_object().unwrap();
-    assert!(files.contains_key("one/index.html"), "{files:?}");
+    assert!(files.keys().any(|path| path.starts_with("one/page-")), "{files:?}");
     for (path, file) in files {
         let hash = file["hash"].as_str().unwrap();
         let object = install.server.bucket.get(&format!("files/{hash}"), None).await.unwrap();
@@ -1066,8 +1054,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let view = &view["contents"][0];
     assert_eq!(view["text"], "<p>the cards</p>");
     assert_eq!(view["mimeType"], "text/html;profile=mcp-app");
-    let media = [&server.settings.media.url];
-    let csp = json!({ "resourceDomains": media, "connectDomains": media });
+    let origin = [&server.settings.app.url];
+    let csp = json!({ "resourceDomains": origin, "connectDomains": origin });
     assert_eq!(view["_meta"]["ui"]["csp"], csp);
 
     // The cards of the draft and of the published video.
@@ -1089,7 +1077,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(install.get(&page, &[]).await.0, StatusCode::OK, "{page}");
     // A browser can ask if the card may send a range. The answer does not check the token: the request for the file does.
     let (_, rest) = page.split_once("/card/").unwrap().1.split_once('/').unwrap();
-    let wrong = format!("{}/card/wrong/{rest}", server.settings.media.url);
+    let wrong = format!("{}/card/wrong/{rest}", server.settings.app.url);
     for url in [&page, &wrong] {
         let ask = install.http.request(reqwest::Method::OPTIONS, url);
         let ask = ask.header("origin", "null").header("access-control-request-method", "GET");
@@ -1100,7 +1088,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     }
     assert_eq!(install.get(&wrong, &[("range", "bytes=0-9")]).await.0, StatusCode::FORBIDDEN);
     let player = install.get(&part("/player"), &[]).await;
-    assert_eq!((player.0, &*player.2), (StatusCode::OK, &b"<p>the lite player</p>"[..]));
+    assert_eq!((player.0, &*player.2), (StatusCode::OK, LITE));
     let none = json!({ "links": [format!("{app}/r/finance/two/")] });
     let (_, refused) = install.tool("show", none).await;
     assert_eq!(refused["isError"], true);
@@ -1272,10 +1260,8 @@ async fn new_names_are_a_reset_and_the_old_names_have_the_old_videos() {
         assert_eq!(page(path).await.0, StatusCode::OK, "{path}");
     }
     let build = install.server.build(&id).await.unwrap().unwrap();
-    let frame = frame_url(&install.server, BROWSER, &build.site.unwrap(), "one/").await.unwrap();
-    let (_, headers, _) = install.get(&frame, &[]).await;
-    let cookie = headers[header::SET_COOKIE].to_str().unwrap().split_once(';').unwrap().0;
-    let player = install.get(frame.split_once('?').unwrap().0, &[("cookie", cookie)]).await;
+    let frame = format!("{app}/s/{}/one/", build.site.unwrap());
+    let player = install.get(&frame, &[SESSION]).await;
     assert_eq!(player.0, StatusCode::OK);
 
     // A new build makes the speech again.

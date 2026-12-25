@@ -10,8 +10,8 @@
 //! | Who | Rows | What decides |
 //! | --- | --- | --- |
 //! | `Visitor` | The home page, and the action that shows another page of its projects | [`Server::listed_projects`]. With none, the home page is the same for each install. |
-//! | `Key` | `/v/<key>` of the app | [`Server::opens`] |
-//! | `Own(Credential::Key)` | `/embed/<key>` and `/v/<key>/<site id>/<path>` of the media origin | [`Server::opens`], and [`Server::opens_file`] |
+//! | `Key` | `/v/<key>` | [`Server::opens`] |
+//! | `Own(Credential::Key)` | `/embed/<key>` and `/v/<key>/<site id>/<path>` | [`Server::opens`], and [`Server::opens_file`], which first asks it |
 //! | `Listed` | The page of a project, and those of its playlists | [`Server::listed`] |
 //! | `Listed` | The picture of a video | [`Server::listed`], and then only a picture of the published version |
 //!
@@ -24,15 +24,16 @@
 use std::collections::HashMap;
 
 use aula_cloud_contract::{Visibility, WatchPath};
-use aula_contract::{HOST_FILE, PLAYER_FOLDER};
+use aula_contract::HOST_FILE;
 use sqlx::types::Json;
 use sqlx::{PgConnection, Result};
 
 use crate::answer::Failure;
+use crate::media::page_of;
 use crate::projects::{Address, Owner, Project, ProjectId, Unarchived, VisibilityColumn};
 use crate::server::Server;
 use crate::session::secret;
-use crate::sites::StoredFile;
+use crate::sites::{StoredFile, VideoPage};
 use crate::stored::{End, Site, SiteVideo};
 
 /// The published video of a key.
@@ -51,8 +52,8 @@ pub struct Opened {
 pub enum OpenedFile {
     /// `aula-host.json`, with only this video.
     Host { video: String },
-    /// The file `path` of the player of aula `aula`.
-    Player { aula: String, path: String },
+    /// The page of the video.
+    Page(VideoPage),
     /// A file of the video.
     Stored(StoredFile),
 }
@@ -167,22 +168,22 @@ impl Server {
         site: &str,
         path: &str,
     ) -> Result<Option<OpenedFile>> {
+        let Some(Opened { project, video, .. }) = self.opens(key).await? else { return Ok(None) };
         let row = sqlx::query!(
-            r#"SELECT v.video, v.aula, v.files -> $3 AS "file: Json<StoredFile>"
-               FROM video_keys k
-               JOIN projects p ON p.id = k.project
-               JOIN versions n ON n.project = k.project AND n.site = $2
-               JOIN site_videos v ON v.site = n.site AND v.video = k.video
-               WHERE k.key = $1 AND p.visibility <> 'private' AND p.archived_at IS NULL"#,
-            key,
+            r#"SELECT v.aula, v.page, v.files -> $4 AS "file: Json<StoredFile>"
+               FROM versions n
+               JOIN site_videos v ON v.site = n.site
+               WHERE n.site = $1 AND n.project = $2 AND v.video = $3"#,
             site,
+            project.key(),
+            video.id,
             path,
         );
         let Some(row) = row.fetch_optional(&self.database).await? else { return Ok(None) };
         Ok(if path == HOST_FILE {
-            Some(OpenedFile::Host { video: row.video })
-        } else if let Some(path) = path.strip_prefix(PLAYER_FOLDER) {
-            Some(OpenedFile::Player { aula: row.aula, path: path.to_owned() })
+            Some(OpenedFile::Host { video: video.id })
+        } else if page_of(path) == Some(&video.id) {
+            Some(OpenedFile::Page(VideoPage { aula: row.aula, page: row.page }))
         } else {
             row.file.map(|Json(file)| OpenedFile::Stored(file))
         })
