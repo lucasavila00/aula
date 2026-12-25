@@ -31,6 +31,7 @@ import {
 import { MODE_FRAME } from "aula-engine/contract";
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
 import { usePage, usePoll } from "@inertiajs/react";
+import { WarningCircleIcon } from "@phosphor-icons/react";
 import type { Link as LinkOf } from "aula-inertia";
 import { Link, navigate, useAction } from "aula-inertia/react";
 import { useId, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
@@ -905,10 +906,7 @@ function StateBanner({
             <Loader size="sm" />
           </span>
         ) : (
-          <svg viewBox="0 0 16 16" aria-hidden="true" className={`mt-0.5 size-4 shrink-0 ${TONE_COLOR[tone]}`}>
-            <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-            <path d="M8 4.5v4M8 11v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          </svg>
+          <WarningCircleIcon size={16} aria-hidden="true" className={`mt-0.5 shrink-0 ${TONE_COLOR[tone]}`} />
         )
       }
       description={<span>{children}</span>}
