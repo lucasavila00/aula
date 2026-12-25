@@ -655,6 +655,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "git switch -c",
       "git push origin",
       "Push one draft at a time",
+      "The output of git push gives the build that it started and the link of the draft page",
       "Call list again until",
       "Call show",
       "give the person the link of the draft page",
@@ -848,8 +849,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       gitOk(work, "switch", "-c", "maria/two-columns");
       gitOk(work, "add", ".");
       gitOk(work, "commit", "-m", "two columns");
-      gitOk(work, "push", "origin", "maria/two-columns");
+      const pushed = gitOk(work, "push", "origin", "maria/two-columns");
       commits["maria/two-columns"] = gitOk(work, "rev-parse", "HEAD");
+      // Git shows the next step of the agent, and the page for the person. It pads each line with spaces.
+      const told = pushed.split("\n").filter((line) => line.startsWith("remote: "));
+      expect(told.map((line) => line.trimEnd())).toEqual([
+        `remote: Build finance@${commits["maria/two-columns"]}/1 started. Call list until it shows links or errors.`,
+        "remote: Draft page, for the person to review when the build passed:",
+        `remote:   ${APP}/projects/finance/drafts/maria/two-columns`,
+      ]);
       // The server writes an accepted build when git accepts the push: list shows the draft before its
       // build ends.
       expect(await listed("finance", "maria/two-columns")).toMatch(
@@ -1119,13 +1127,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(broken).not.toContain(`${APP}/r/`);
     expect(broken).toContain(`\n    draft page: ${APP}/projects/finance/drafts/broken`);
     expect(broken).toContain(`
-    21 warnings: call warnings with this build id, and correct them in the same push as the errors
+    21 warnings: call warnings with this build id, and correct those that are right in the same push as the errors
     draft page: `);
     // A build that passed with warnings has its links, and then the number of the warnings.
     const warned = await listed("finance", "warned");
     expect(warned).toContain(preview("warned", "two-columns-short"));
     expect(warned).toContain(`)
-    passed with 2 warnings: call warnings with this build id, correct them, and push again
+    passed with 2 warnings: call warnings with this build id, correct those that are right, and push again
     draft page: `);
     const warnedBuild = `finance@${commits["warned"] ?? ""}/1`;
     const slow = { chapterNumber: 1, message: "part 1 is slow", fix: "say it in fewer words", rule: "test-pace" };
@@ -2233,7 +2241,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await up.click();
     await page.waitForURL(`${APP}/projects/finance`);
     await expect(tabs.getByRole("tab", { name: "Code", exact: true })).toBeVisible();
-    await expect(tabs.getByRole("tab", { name: "Builds", exact: true })).toBeVisible();
+    await expect(tabs.getByRole("tab")).toHaveText(["Videos", /^Drafts/, "History", "Code", "Builds", "Settings"]);
     await bar.getByRole("link", { name: "Home", exact: true }).click();
     await page.waitForURL(`${APP}/`);
     const homeTabs = page.getByRole("tablist", { name: "Home tabs" });
@@ -2344,6 +2352,26 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     },
   );
 
+  await step("in code mode, a build, its commit and its draft lead to each other, each with one way up", async () => {
+    const up = page.getByRole("navigation", { name: "Up" });
+    const content = page.getByRole("main");
+    const draft = "/projects/finance/drafts/maria/two-columns";
+    await page.goto(`${APP}/projects/finance/builds`);
+    await expect(up).toHaveText("Projects");
+    await content.locator(`a[href="/projects/finance/builds/${base}/1"]`).first().click();
+    await page.waitForURL(`${APP}/projects/finance/builds/${base}/1`);
+    await expect(up).toHaveText("Project finance/Builds");
+    await expect(up.getByRole("link", { name: "Up to Builds" })).toHaveAttribute("href", "/projects/finance/builds");
+    await content.getByRole("link", { name: base.slice(0, 7), exact: true }).click();
+    await page.waitForURL(`${APP}/projects/finance/commit/${base}`);
+    await expect(up).toHaveText(/^Project finance\/(?!Builds|History)/);
+    await expect(up.getByRole("link").last()).toHaveAttribute("href", draft);
+    await content.getByRole("link", { name: "maria/two-columns", exact: true }).last().click();
+    await page.waitForURL(`${APP}${draft}`);
+    await expect(up).toHaveText("Project finance");
+    await expect(up.getByRole("link")).toHaveAttribute("href", "/projects/finance/drafts");
+  });
+
   await step("builds list the builds, and the History tab lists the versions with who published them", async () => {
     const broken = commits["broken"] ?? "";
     await page.goto(`${APP}/builds`);
@@ -2439,13 +2467,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       preview("maria/two-columns", "two-columns").slice(APP.length),
     );
 
-    // At 375 px the top bar of a build page is one line, with the link to the project.
+    // At 375 px the top bar of a build page is one line, with only the nearest level: the tab Builds.
     const desktop = page.viewportSize();
     await page.setViewportSize({ width: 375, height: 740 });
     const bar = page.locator(".aula-top-bar");
     expect((await bar.boundingBox())?.height).toBeLessThanOrEqual(49);
-    await bar.getByRole("link", { name: "Project finance", exact: true }).click();
-    await page.waitForURL(`${APP}/projects/finance`);
+    await expect(bar.getByRole("link", { name: "Project finance", exact: true })).toBeHidden();
+    await bar.getByRole("link", { name: "Builds", exact: true }).click();
+    await page.waitForURL(`${APP}/projects/finance/builds`);
     await bar.getByRole("link", { name: "Projects", exact: true }).click();
     await page.waitForURL(`${APP}/`);
     await section("onboarding")

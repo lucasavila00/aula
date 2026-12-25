@@ -37,11 +37,10 @@ use crate::activity::Actor;
 use crate::answer::Failure;
 use crate::comments::{Named, NewComment, fixed_list, sentence, voice_of};
 use crate::pages::changes::{base_of, commit_of};
-use crate::pages::drafts::draft_href;
 use crate::pages::view::{Project, reading};
 use crate::paging::page;
 use crate::projects::{Address, Closed, Owner, Unarchived};
-use crate::records::{Build, clean_name, current, name_of};
+use crate::records::{Build, build_name, clean_name, current, name_of};
 use crate::server::Server;
 use crate::sign_in::Person;
 use crate::stored::{BuildResult, End, Said, StepTime};
@@ -476,8 +475,8 @@ impl Tools {
                         plural(open, "open thread", "open threads")
                     ));
                 }
-                let page = draft_href(&project.address, branch);
-                lines.push(format!("    draft page: {}{page}", server.settings.app.url));
+                let page = server.draft_link(&project.address, branch);
+                lines.push(format!("    draft page: {page}"));
             }
             if ended > 0 {
                 lines.push(format!("  {} published or closed", plural(ended, "draft", "drafts")));
@@ -498,7 +497,7 @@ impl Tools {
         let (server, commit) = (&self.server, at.as_str());
         let builds = server.builds_of(&project.id, commit).await?;
         let Some(shown) = current(&builds).or_else(|| builds.first()) else {
-            let first = format!("{}@{commit}/1", project.address);
+            let first = build_name(&project.address, commit, 1);
             let retry = if project.archived.is_some() {
                 String::new()
             } else {
@@ -901,7 +900,7 @@ impl Tools {
         write!(
             text,
             "The clone command sets git user.name and user.email to the email of the signed-in person. Each commit must have this email as its committer: a push with another committer email is refused before it changes the repository, and the refusal gives the command to amend it. The author may be another person or the agent.\n\
-             Work on a draft (git switch -c <person>-<what>-<MMDD>, for example lucas-video-01-edit-1219) and push it. Push one draft at a time. A push to main is refused: when the video is ready, give the person the link of the draft page (list gives it), where they can publish it. Merge main into a draft, never rebase: a force push is refused.\n\
+             Work on a draft (git switch -c <person>-<what>-<MMDD>, for example lucas-video-01-edit-1219) and push it. Push one draft at a time. A push to main is refused: when the video is ready, give the person the link of the draft page (git push and list give it), where they can publish it. Merge main into a draft, never rebase: a force push is refused.\n\
              When the token expires: call remote again, then run git config {header} \"Authorization: Bearer <the new token>\".\n\
              One token per clone: in a clone that already has a token, use git config (it replaces the token), not git -c (git then sends two tokens, and the app refuses the request).\n\
              In aula.json of the repository, set \"cloud\": \"{app}\": aula then downloads its files from this app."
@@ -948,7 +947,7 @@ fn warnings_line(result: Option<&BuildResult>, draft: bool) -> String {
         return String::new();
     }
     let passed = result.is_some_and(|result| matches!(result.end, End::Passed { .. }));
-    let them = if count == 1 { "it" } else { "them" };
+    let them = if count == 1 { "it if it is right" } else { "those that are right" };
     let (passed, then) = match (passed, draft) {
         (true, true) => ("passed with ", format!("correct {them}, and push again")),
         (true, false) => ("passed with ", format!("and correct {them} in a draft")),

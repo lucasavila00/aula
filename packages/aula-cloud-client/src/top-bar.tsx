@@ -1,21 +1,21 @@
 // The top bar of the aula-cloud web app, one line on each page. At the left it has aula's mark (the list of the projects)
 // and the way up; at the right, the avatar. It draws only the data that it gets.
 //
-// The way up of most pages is one link: the type of the level above and its name. The page of a video in a playlist has
-// two levels, the project and the playlist, with the place of the video. It also has the next video, and the state of the
-// draft with the way to it.
+// The way up of a page directly below a project is one link: the type of the level above and its name. A page with a level
+// between it and the project (a draft, a tab of the project, a playlist) has the project and that level. The page of a video
+// also has the place of the video in its playlist, the next video, and the state of the draft with the way to it.
 //
 // When the line is short of space, the project goes away first, then the text of the state (its dot stays), and then the
-// name of the playlist is cut. The buttons always stay. The avatar opens the profile menu: who is signed in, the Appearance
+// name of the nearest level is cut. The buttons always stay. The avatar opens the profile menu: who is signed in, the Appearance
 // (automatic, light or dark), Code mode, for an admin Show archived projects, About
 // (about-dialog.tsx) and sign out.
 
 import { DropdownMenu, LinkButton } from "@cloudflare/kumo";
 import type { Capabilities } from "@beff/diy";
-import { CaretRightIcon } from "@phosphor-icons/react";
+import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { type MouseEvent, type ReactNode, useState, useSyncExternalStore } from "react";
 
-import type { NextVideo, TopBarData, TopBarDraft, TopBarUp, VideoPlaylist } from "./generated/contract.ts";
+import type { NextVideo, TopBarData, TopBarDraft, TopBarLevel, TopBarUp, VideoPlaylist } from "./generated/contract.ts";
 import type { AppearanceChoice } from "./appearance.ts";
 import type { AppearanceCapability } from "./capabilities.ts";
 import { AboutDialog } from "./about-dialog.tsx";
@@ -68,7 +68,7 @@ function Up({
       onClick={(event) => follow(event, up.href, onNavigate)}
       className="flex h-9 min-w-0 items-center gap-1.5 rounded-md pr-2.5 pl-1.5 text-kumo-default no-underline hover:bg-kumo-tint upto640:h-11"
     >
-      <Icon name="caret-left" className="size-4 flex-none" />
+      <CaretLeftIcon aria-hidden="true" className="size-4 flex-none" />
       {up.project == null ? (
         <span className="font-semibold">Projects</span>
       ) : (
@@ -90,33 +90,33 @@ function Up({
   );
 }
 
-/** A link in the way up of a video: `kind` is for a screen reader. A long name is cut. */
+/** A link in the way up with two levels. A long name is cut. */
 const LEVEL =
   "min-w-0 truncate rounded-md px-1.5 leading-9 text-kumo-default no-underline hover:bg-kumo-tint focus-visible:-outline-offset-2";
 
-/** The way up of a video in a playlist: the arrow, which goes to the playlist, then the project, and the playlist with the
- * place of the video. A page for anyone has no project. */
-function VideoUp({
+/** The way up with two levels: the arrow, which goes to the nearest level, then the project, and the nearest level. A
+ * playlist also has the place of the video. A page for anyone has no project. */
+function LevelUp({
   up,
   draft,
   archived,
-  playlist: { title, href, position, count },
+  level: { title, href },
+  playlist,
   onNavigate,
-}: Pick<TopBarData, "up" | "draft" | "archived"> & { readonly playlist: VideoPlaylist } & Pick<
-    TopBarProps,
-    "onNavigate"
-  >) {
+}: Pick<TopBarData, "up" | "draft" | "archived"> & {
+  readonly level: TopBarLevel;
+} & Pick<TopBarProps, "playlist" | "onNavigate">) {
   // The state of a draft needs space: the project goes away before it.
   const wide = draft == null ? "hidden md:block" : "hidden lg:block";
   return (
     <>
       <a
         href={href}
-        aria-label={`Up to the playlist ${title}`}
+        aria-label={`Up to ${playlist == null ? "" : "the playlist "}${title}`}
         onClick={(event) => follow(event, href, onNavigate)}
         className="flex h-9 w-7 flex-none items-center justify-center rounded-md text-kumo-default hover:bg-kumo-tint focus-visible:-outline-offset-2"
       >
-        <Icon name="caret-left" className="size-4" />
+        <CaretLeftIcon aria-hidden="true" className="size-4" />
       </a>
       {up != null && (
         <a
@@ -140,10 +140,14 @@ function VideoUp({
         </span>
       )}
       <a href={href} onClick={(event) => follow(event, href, onNavigate)} className={`${LEVEL} font-semibold`}>
-        <span className="sr-only">Playlist </span>
+        {playlist != null && <span className="sr-only">Playlist </span>}
         {title}
       </a>
-      {count > 1 && <span className="flex-none text-kumo-subtle">{`· ${String(position)} of ${String(count)}`}</span>}
+      {playlist != null && playlist.count > 1 && (
+        <span className="flex-none text-kumo-subtle">
+          {`· ${String(playlist.position)} of ${String(playlist.count)}`}
+        </span>
+      )}
     </>
   );
 }
@@ -283,6 +287,7 @@ export function TopBar({
   children,
 }: TopBarProps & { readonly capabilities: Capabilities<AppearanceCapability> }): ReactNode {
   const { up, draft, archived } = data;
+  const level = playlist ?? up?.level;
   const [aboutOpen, setAboutOpen] = useState(false);
   // From 1100 px the player starts 12 px from the left, and the bar has the same space at the two sides.
   const [inner, mark] =
@@ -307,13 +312,20 @@ export function TopBar({
             <Icon name="aula" className="size-5 -translate-y-0.5" />
           </LinkButton>
           <nav aria-label="Up" className="flex min-w-0 flex-1 items-center overflow-hidden">
-            {playlist != null ? (
-              <VideoUp up={up} draft={draft} archived={archived} playlist={playlist} onNavigate={onNavigate} />
+            {level != null ? (
+              <LevelUp
+                up={up}
+                draft={draft}
+                archived={archived}
+                level={level}
+                playlist={playlist}
+                onNavigate={onNavigate}
+              />
             ) : (
               up != null && <Up up={up} archived={archived} onNavigate={onNavigate} />
             )}
             {/* The page of the project has the mark beside its own name. A phone has it above the name of the project (`Up`). */}
-            {archived && playlist == null && up?.project != null && (
+            {archived && level == null && up?.project != null && (
               <span className="inline-flex upto640:hidden">
                 <ArchivedBadge />
               </span>

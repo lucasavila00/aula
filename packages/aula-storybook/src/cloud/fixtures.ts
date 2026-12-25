@@ -361,20 +361,32 @@ const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): P
 });
 
 /** The level above a tab of a project, and above an error. */
-const PROJECTS: TopBarData["up"] = { project: null, href: "/" };
+const PROJECTS: TopBarData["up"] = { project: null, href: "/", level: null };
 /** The levels above a page of a project: the tab of the project that has the page. */
 const inVideos = (address: string): TopBarData["up"] => ({
   project: projectName(address),
   href: cloudApp.href({ to: "/projects/{address}", params: { address } }),
+  level: null,
 });
 const inDrafts = (address: string): TopBarData["up"] => ({
   project: projectName(address),
   href: cloudApp.href({ to: "/projects/{address}/drafts", params: { address } }),
+  level: null,
 });
 const inHistory = (address: string): TopBarData["up"] => ({
   project: projectName(address),
   href: cloudApp.href({ to: "/projects/{address}/history", params: { address } }),
+  level: null,
 });
+
+/** The way up of a page below a level of a project. */
+const inLevel = (address: string, title: string, href: string): TopBarData["up"] => ({
+  project: projectName(address),
+  href: cloudApp.href({ to: "/projects/{address}", params: { address } }),
+  level: { title, href },
+});
+const inDraft = (address: string, name: string, branch: string): TopBarData["up"] =>
+  inLevel(address, name, cloudApp.href({ to: "/projects/{address}/drafts/{...branch}", params: { address, branch } }));
 
 /** A tab of a project, and its head. */
 const tabOf = (
@@ -1038,8 +1050,9 @@ const mainCommits: CommitRow[] = [
   commitRow("7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2", "Initial commit", AUTHOR, "2026-12-17T09:30:00Z", passed),
 ];
 
+const DOCS_DRAFT = inDraft("demo-videos", "Add the docs page and its screenshots", "feature/add-docs");
 export const commitsTypicalWriter: CommitsProps = {
-  ...page(inVideos("demo-videos")),
+  ...page(DOCS_DRAFT),
   address: "demo-videos",
   projectName: projectName("demo-videos"),
   name: "Add the docs page and its screenshots",
@@ -1049,10 +1062,10 @@ export const commitsTypicalWriter: CommitsProps = {
 };
 export const commitsCodeModeOff: CommitsProps = {
   ...commitsTypicalWriter,
-  ...page(inVideos("demo-videos"), { codeMode: false }),
+  ...page(DOCS_DRAFT, { codeMode: false }),
 };
 export const commitsEmptyWriter: CommitsProps = {
-  ...page(inVideos("demo-videos")),
+  ...page(DOCS_DRAFT),
   address: "demo-videos",
   projectName: projectName("demo-videos"),
   name: "Add the docs page and its screenshots",
@@ -1061,7 +1074,13 @@ export const commitsEmptyWriter: CommitsProps = {
   hasMore: false,
 };
 export const commitsMoreWriter: CommitsProps = {
-  ...page(inVideos("demo-videos")),
+  ...page(
+    inLevel(
+      "demo-videos",
+      "History",
+      cloudApp.href({ to: "/projects/{address}/history", params: { address: "demo-videos" } }),
+    ),
+  ),
   address: "demo-videos",
   projectName: projectName("demo-videos"),
   name: "main",
@@ -1070,7 +1089,7 @@ export const commitsMoreWriter: CommitsProps = {
   hasMore: true,
 };
 export const commitsLongNames: CommitsProps = {
-  ...page(inVideos(LONG_ADDRESS), { user: LONG_AUTHOR }),
+  ...page(inDraft(LONG_ADDRESS, "Add the docs page and its screenshots", LONG_BRANCH), { user: LONG_AUTHOR }),
   address: LONG_ADDRESS,
   projectName: projectName(LONG_ADDRESS),
   name: "Add the docs page and its screenshots",
@@ -1329,7 +1348,10 @@ export const listedHomeLong: ListedHomeProps = {
 };
 /** The page of a playlist of a listed project, for a person with no sign-in. */
 export const listedPlaylist: ListedPlaylistProps = {
-  bar: { ...watchTypical.bar, up: { project: projectTypicalWriter.project.name, href: "/projects/demo-videos" } },
+  bar: {
+    ...watchTypical.bar,
+    up: { project: projectTypicalWriter.project.name, href: "/projects/demo-videos", level: null },
+  },
   head: {
     title: "Getting started",
     description: "The first videos to watch: what the catalog is, and how a video gets there.",

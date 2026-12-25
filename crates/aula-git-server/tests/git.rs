@@ -31,6 +31,7 @@ fn main() -> ExitCode {
     }
     let tests: &[(&str, fn())] = &[
         ("clone_fetch_and_push", clone_fetch_and_push),
+        ("git_shows_the_lines_of_the_host", git_shows_the_lines_of_the_host),
         ("a_large_push", a_large_push),
         ("a_push_to_main_is_refused", a_push_to_main_is_refused),
         ("only_one_branch_moves", only_one_branch_moves),
@@ -120,9 +121,11 @@ impl Host for People {
         Ok(of.map(head).collect())
     }
 
-    async fn pushed(&self, push: Push) {
+    async fn pushed(&self, push: Push) -> Vec<String> {
+        let told = vec![format!("Got {}.", push.new), "  The next line".to_owned()];
         self.0.all.lock().unwrap().push(push);
         self.0.added.notify_all();
+        told
     }
 }
 
@@ -215,6 +218,7 @@ impl Site {
         assert!(output.contains(message), "{output}\ndoes not have\n{message}");
         assert_eq!(self.state(), before, "git push {args:?} left something");
         assert_eq!(self.pushes.all.lock().unwrap().len(), events);
+        assert_eq!(told(&output), [""; 0], "{output}");
     }
 
     fn publish(&self, draft: &str, commit: &str, base: Option<&str>) -> Result<Published, String> {
@@ -271,6 +275,11 @@ fn run(command: &mut Command) -> (bool, String) {
     let output = command.output().unwrap();
     let text = [output.stdout, output.stderr].concat();
     (output.status.success(), String::from_utf8_lossy(&text).into_owned())
+}
+
+/// The lines of the server in the output of git: it pads each one with spaces.
+fn told(output: &str) -> Vec<&str> {
+    output.lines().filter_map(|line| line.strip_prefix("remote: ")).map(str::trim_end).collect()
 }
 
 struct Checkout(PathBuf);
@@ -356,6 +365,21 @@ fn clone_fetch_and_push() {
     assert!(ok && trace.contains("Content-Encoding: gzip"), "{trace}");
     assert_eq!(ana.git(&["rev-parse", "origin/many-39"]), bob.git(&["rev-parse", "HEAD"]));
     bob.git(&["fsck", "--strict"]);
+}
+
+fn git_shows_the_lines_of_the_host() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    ana.git(&["switch", "-q", "-c", "ana/columns"]);
+    // A new branch, then a second push to it.
+    for message in ["one", "two"] {
+        let commit = ana.commit("text.txt", message);
+        let output = ana.git(&["push", "origin", "ana/columns"]);
+        assert_eq!(told(&output), [&format!("Got {commit}."), "  The next line"], "{output}");
+    }
+    // A push with nothing new.
+    let output = ana.git(&["push", "origin", "ana/columns"]);
+    assert_eq!(told(&output), [""; 0], "{output}");
 }
 
 fn a_large_push() {
@@ -545,6 +569,7 @@ fn a_push_with_no_side_band() {
     let pack = Command::new("sh").current_dir(&ana.0).arg(&empty).output().unwrap().stdout;
     let answer = raw_push(&site, &commit, "report-status", &pack);
     assert!(answer.contains("unpack ok\n") && answer.contains("ok refs/heads/raw\n"), "{answer}");
+    assert!(!answer.contains("Got "), "{answer}");
     assert_eq!(site.at("refs/heads/raw"), Some(commit));
     assert_eq!(site.pushes.all.lock().unwrap().len(), 2);
 }

@@ -646,12 +646,30 @@ const headOf = (...parts: readonly string[]): PageHead => ({
   title: [...parts, "aula-cloud"].join(" · "),
   description: null,
 });
-/** The top bar of a page of the project, below its tab `to`. */
-const barBelow = (to: "/projects/{address}" | "/projects/{address}/drafts"): Bar => ({
-  ...homePage.bar,
-  up: { project: PROJECT_NAME, href: cloudApp.href({ to, params: { address: ADDRESS } }) },
-  codeMode: true,
+/** The top bar of a page of the project. */
+const barWith = (up: Bar["up"]): Bar => ({ ...homePage.bar, up, codeMode: true });
+/** The top bar of a draft: the arrow opens the tab Drafts. */
+const DRAFT_BAR = barWith({
+  project: PROJECT_NAME,
+  href: cloudApp.href({ to: "/projects/{address}/drafts", params: { address: ADDRESS } }),
+  level: null,
 });
+/** The top bar of a page below `level`. */
+const barBelow = (level: NonNullable<Bar["up"]>["level"]): Bar =>
+  barWith({
+    project: PROJECT_NAME,
+    href: cloudApp.href({ to: "/projects/{address}", params: { address: ADDRESS } }),
+    level,
+  });
+/** The level of a draft of the project. */
+const draftLevel = ({ name, branch }: Pick<StoryDraft, "name" | "branch">) => ({
+  title: name,
+  href: cloudApp.href({ to: "/projects/{address}/drafts/{...branch}", params: { address: ADDRESS, branch } }),
+});
+const BUILDS_LEVEL = {
+  title: "Builds",
+  href: cloudApp.href({ to: "/projects/{address}/builds", params: { address: ADDRESS } }),
+};
 
 const VIDEOS = moneyDraft.current?.videos ?? [];
 /** The videos of the build of `commit`. */
@@ -767,7 +785,7 @@ const attemptPage = ({ draft, commit }: Place, n: number): BuildProps => {
   const isPassed = run.state === "passed";
   const warnings = run.recorded?.warnings ?? [];
   return {
-    bar: barBelow("/projects/{address}"),
+    bar: barBelow(BUILDS_LEVEL),
     head: headOf(`Build of ${draft.name}`, PROJECT_NAME),
     subject: commit.subject,
     attempts: rowsOf(draft, commit),
@@ -799,13 +817,12 @@ const commitPage = ({ draft, commit }: Place): CommitProps => {
   const check = checkOf(commit);
   const isPassed = check?.state === "passed";
   const builds = rowsOf(draft, commit);
-  const isBuilt = builds.length > 0;
   return {
-    bar: barBelow("/projects/{address}"),
+    bar: barBelow(draftLevel(draft)),
     head: headOf(commit.subject, PROJECT_NAME),
     address: ADDRESS,
-    name: isBuilt ? draft.name : null,
-    branch: isBuilt ? draft.branch : null,
+    name: draft.name,
+    branch: draft.branch,
     commit: {
       hash: commit.hash,
       subject: commit.subject,
@@ -829,7 +846,7 @@ const draftPage = ({ draft, commit }: Place): BranchProps => {
   const commits = [...draft.commits.filter((one) => one.time < commit.time), commit];
   const shown = commits.findLast((one) => checkOf(one)?.state === "passed");
   return {
-    bar: barBelow("/projects/{address}/drafts"),
+    bar: DRAFT_BAR,
     head: headOf(draft.name, PROJECT_NAME),
     address: ADDRESS,
     name: draft.name,
@@ -857,6 +874,9 @@ const draftPage = ({ draft, commit }: Place): BranchProps => {
 
 /** A page with code mode off. */
 const plain = <P extends { readonly bar: Bar }>(page: P): P => ({ ...page, bar: { ...page.bar, codeMode: false } });
+/** The page of a build with code mode off: the project has no tab Builds, so the way up is the draft. */
+const plainBuild = (page: BuildProps): BuildProps =>
+  plain({ ...page, bar: barBelow(draftLevel({ name: page.name, branch: page.build.branch })) });
 
 /** `place` when only its first `count` builds were there. */
 const early = ({ draft, commit }: Place, count: number): Place => ({
@@ -946,13 +966,13 @@ export const buildInCheck = buildPage(inCheck);
 export const buildInNarration = buildPage(inNarration);
 export const buildRetried = buildPage(retried);
 export const buildOlder = attemptPage(retried, 1);
-export const buildWarningsPlain = plain(buildPage(someWarnings));
-export const buildManyWarningsPlain = plain(buildPage(manyWarnings));
-export const buildFailedPlain = plain(buildPage(failedInTypes));
-export const buildFailedWarningsPlain = plain(buildPage(failedInCheck));
-export const buildStoppedPlain = plain(buildPage(stopped));
-export const buildRefusedPlain = plain(buildPage(refused));
-export const buildRunningPlain = plain(buildPage(inCheck));
+export const buildWarningsPlain = plainBuild(buildPage(someWarnings));
+export const buildManyWarningsPlain = plainBuild(buildPage(manyWarnings));
+export const buildFailedPlain = plainBuild(buildPage(failedInTypes));
+export const buildFailedWarningsPlain = plainBuild(buildPage(failedInCheck));
+export const buildStoppedPlain = plainBuild(buildPage(stopped));
+export const buildRefusedPlain = plainBuild(buildPage(refused));
+export const buildRunningPlain = plainBuild(buildPage(inCheck));
 
 export const commitPassed = commitPage(passedLast);
 export const commitManyWarnings = commitPage(manyWarnings);
@@ -1066,7 +1086,7 @@ export const buildLongNames: BuildProps = {
 };
 export const commitLongNames: CommitProps = {
   ...commitRetried,
-  bar: longBar(commitRetried.bar),
+  bar: longBar(barBelow(draftLevel({ name: LONG_DRAFT, branch: LONG_BRANCH }))),
   name: LONG_DRAFT,
   branch: LONG_BRANCH,
   commit: {

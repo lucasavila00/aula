@@ -4,17 +4,18 @@ use std::collections::HashMap;
 
 use aula_cloud_contract::{
     BUILD_LOG, BuildDetail, BuildPath, BuildProps, BuildQueue, BuildState, BuildsProps,
-    ListedBuild, Page, ProjectBuildsProps, ProjectPath, QueuedBuild, RAW_BUILD_LOG,
+    ListedBuild, PROJECT_BUILDS, Page, ProjectBuildsProps, ProjectPath, QueuedBuild, RAW_BUILD_LOG,
+    TopBarLevel,
 };
 use aula_git_server::{CommitId, Version};
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
 use super::WebApp;
-use super::drafts::whole;
+use super::drafts::{level_of, whole};
 use super::view::{
-    Project, View, head, info, links_of, milliseconds_of, missing, project_href, reading,
-    relative_time, subject_and_body,
+    Project, View, head, info, links_of, milliseconds_of, missing, path_of, reading, relative_time,
+    subject_and_body,
 };
 use crate::answer::Failure;
 use crate::builds::warnings as warnings_page;
@@ -173,9 +174,16 @@ pub async fn build_page(
         Some(version) => format!("Build of version {version}"),
         None => format!("Build of {name}"),
     };
+    // Only code mode has the tab Builds.
+    let level = if view.person.code_mode {
+        let href = PROJECT_BUILDS.href(&path_of(&project.address), &());
+        TopBarLevel { title: "Builds".to_owned(), href }
+    } else {
+        level_of(&project, &build.branch, &name)
+    };
     let videos = passed.iter().flat_map(|passed| &passed.site.videos);
     Ok(BuildProps {
-        bar: view.bar_in_project(&project, project_href(&project.address)),
+        bar: view.bar_in_level(&project, level),
         head: head(&[&title, &project.name]),
         name,
         subject: subject_and_body(&of.message).0,
