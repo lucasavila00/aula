@@ -74,7 +74,7 @@ function BuildItem({
   /** The number of the builds of the commit. */
   readonly attempts: number;
   /** The buttons of a build of the queue. */
-  readonly actions?: ReactNode;
+  readonly actions?: ReactNode | null | undefined;
 }) {
   const { address, commit, n, version, warningCount } = build;
   const link = { to: "/projects/{address}/builds/{commit}/{n}", params: { address, commit, n } } as const;

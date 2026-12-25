@@ -2040,7 +2040,10 @@ function NotTheCommit({
   errors,
   stoppedBy,
   codeMode,
-}: Pick<BuildProps["build"], "errors" | "stoppedBy"> & { readonly state: "stopped" | "refused"; readonly codeMode: boolean }) {
+}: Pick<BuildProps["build"], "errors" | "stoppedBy"> & {
+  readonly state: "stopped" | "refused";
+  readonly codeMode: boolean;
+}) {
   if (stoppedBy != null) {
     return (
       <StateBanner tone="alert">
