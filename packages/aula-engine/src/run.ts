@@ -15,7 +15,7 @@ import { AulaError, type Either } from "./errors.ts";
 import { getEngine } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import { runUserCode } from "./user-code.ts";
-import { hasPending, takePending } from "./host.ts";
+import { takePending } from "./host.ts";
 import type { Diagnostic, Frame, Location } from "./generated/interfaces/aula-engine-types.js";
 import type { Thrown } from "./generated/interfaces/aula-engine-engine.js";
 import { ownModule } from "./asset.ts";
@@ -154,8 +154,14 @@ function causeChain(value: unknown): unknown[] {
 }
 
 /** One value of a thrown chain as the engine takes it: its frames as `host` reads and names
- * them (the frames of files that `host` does not name are left out). */
-function thrownOf(capabilities: Capabilities<RunStorageCapability>, value: unknown, host: Host): Thrown {
+ * them (the frames of files that `host` does not name are left out). The frames of `call`, the call of the engine
+ * that ran the callback which threw it, are after its own: they are farther out in the same stack. A frame in both is there one time. */
+function thrownOf(
+  capabilities: Capabilities<RunStorageCapability>,
+  value: unknown,
+  host: Host,
+  call?: Error | null | undefined,
+): Thrown {
   if (!(value instanceof Error)) {
     return { error: false, name: "", message: typeof value === "string" ? value : String(value), frames: [] };
   }
@@ -164,8 +170,11 @@ function thrownOf(capabilities: Capabilities<RunStorageCapability>, value: unkno
     line: at.line,
     col: at.col,
   });
-  const frames: Frame[] = host
-    .frames(value)
+  const inner = host.frames(value);
+  const outer = (call == null ? [] : host.frames(call)).filter(
+    (f) => !inner.some((g) => g.file === f.file && g.line === f.line && g.col === f.col),
+  );
+  const frames: Frame[] = [...inner, ...outer]
     .filter((f) => host.name(f.file) != null)
     .map((f) => ({ function: f.function, location: named(f) }));
   const syntax = getEngine(capabilities).report.syntaxPlace(value.stack ?? "");
@@ -196,8 +205,10 @@ export function diagnosticOf(
   chapterFile: string,
   host: Host,
 ): Diagnostic {
-  const thrown = hasPending() ? takePending() : value;
-  const chain = causeChain(thrown).map((link) => thrownOf(capabilities, link, host));
+  const callback = takePending();
+  const chain = causeChain(callback == null ? value : callback.error).map((link, i) =>
+    thrownOf(capabilities, link, host, i === 0 ? callback?.call : null),
+  );
   return getEngine(capabilities).report.thrownDiagnostic(chain, host.name(chapterFile) ?? chapterFile);
 }
 

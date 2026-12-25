@@ -3,7 +3,7 @@
 // one place, so that it throws that diagnostic as an AulaError with its text: a new call of the
 // WIT gets it too. The same place finds the trap that stops the engine.
 import { AulaError, Problems } from "./errors.ts";
-import { takePanic } from "./host.ts";
+import { keepCall, takePanic } from "./host.ts";
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 
 function isDiagnostic(value: unknown): value is Diagnostic {
@@ -129,6 +129,8 @@ export function diagnosticErrors(thrown: WeakSet<AulaError>, stop: EngineStop): 
         return Reflect.apply(call, this, args);
       } catch (error: unknown) {
         return fail(error);
+      } finally {
+        keepCall();
       }
     };
   /** A resource class with its constructor wrapped. */

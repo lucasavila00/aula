@@ -368,5 +368,15 @@ test(
       exit 1
       "
     `);
+    // A stack has 10 frames. Here they are all of the engine: the updater is a function of JavaScript, not of the chapter.
+    await using native = await moving('s.add(m.Dot().addUpdater(decodeURI.bind(null, "%")));');
+    expect(said(await native.run(["check"]))).toMatchInlineSnapshot(`
+      "chapter.ts
+        12:9 error[thrown]: video stops, chapter 1: URI malformed
+      stops: 1 errors, 0 warnings, 0 open moves, 0 notes
+      next: fix the first error of each file, then run aula check --video stops
+      exit 1
+      "
+    `);
   },
 );

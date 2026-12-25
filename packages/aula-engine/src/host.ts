@@ -9,7 +9,25 @@ import { runUserCode } from "./user-code.ts";
 
 const table = new Map<number, (...args: never[]) => unknown>();
 let next = 1;
-let pending: unknown[] = [];
+/** An error that a callback threw, and the call of the engine that ran the callback. A stack has only its first
+ * frames, and one turn through the engine has more than that. When the call stack is full in the engine's own
+ * code, the error has no frame of the chapter: `call` is an error made at the call, near the chapter. */
+export interface CallbackError {
+  readonly error: unknown;
+  call: Error | null | undefined;
+}
+
+/** The first error a callback threw since the last `takePending`. */
+let pending: CallbackError | null | undefined;
+
+function keep(error: unknown): void {
+  pending ??= { error, call: null };
+}
+
+/** At the end of each call of the engine: the call that ran the callback of the kept error, the innermost one. */
+export function keepCall(): void {
+  if (pending != null && pending.call == null) pending.call = new Error("the call of the engine");
+}
 
 /** Keeps `f` for the engine; the engine drops it with its owner. */
 export function register(f: (...args: never[]) => unknown): number {
@@ -18,15 +36,10 @@ export function register(f: (...args: never[]) => unknown): number {
   return id;
 }
 
-/** True when a callback threw since the last `takePending`. */
-export function hasPending(): boolean {
-  return pending.length > 0;
-}
-
-/** The first error a callback threw since the last call, taken. */
-export function takePending(): unknown {
-  const first = pending[0];
-  pending = [];
+/** The first error a callback threw since the last call, taken; none when no callback threw. */
+export function takePending(): CallbackError | null | undefined {
+  const first = pending;
+  pending = null;
   return first;
 }
 
@@ -36,7 +49,7 @@ function run(id: number, args: unknown[]): { value: unknown } | null | undefined
   if (f == null) return { value: undefined };
   const r = runUserCode((): unknown => Reflect.apply(f, undefined, args));
   if (r._tag === "Left") {
-    pending.push(r.left);
+    keep(r.left);
     return null;
   }
   return { value: r.right };
@@ -75,7 +88,7 @@ export function callRate(id: number, t: number) {
   const r = run(id, [t]);
   if (r == null) return undefined;
   if (typeof r.value === "number" && Number.isFinite(r.value)) return r.value;
-  pending.push(
+  keep(
     aulaError(
       `rateFunc: returned ${String(r.value)} for t = ${String(t)}`,
       "a rate function returns a finite number, like m.smooth or (t) => t * t",
@@ -95,7 +108,7 @@ export function callPath(id: number, starts: Point[], ends: Point[], t: number) 
     v.length === starts.length &&
     v.every((p: unknown) => Array.isArray(p) && typeof p[0] === "number" && typeof p[1] === "number");
   if (ok) return v.map((p: Point): Point => [p[0], p[1]]);
-  pending.push(
+  keep(
     aulaError(
       `pathFunc: returned ${String(v)} for t = ${String(t)}`,
       "a path function returns one point [x, y] for each start point",
