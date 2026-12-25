@@ -758,7 +758,13 @@ export function Project({
           />
         </div>
       )}
-      <DeletedVideoComments capabilities={capabilities} address={address} archived={bar.archived} comments={comments} />
+      <DeletedVideoComments
+        capabilities={capabilities}
+        codeMode={bar.codeMode}
+        address={address}
+        archived={bar.archived}
+        comments={comments}
+      />
     </ProjectShell>
   );
 }
@@ -1217,6 +1223,7 @@ export function Branch({
         )}
         <DraftComments
           capabilities={capabilities}
+          codeMode={bar.codeMode}
           draft={{ address, branch, state, fixes, removed }}
           archived={bar.archived}
         />
@@ -1232,7 +1239,12 @@ export function Branch({
             archived={bar.archived}
           />
           {view === "threads" ? (
-            <Threads capabilities={capabilities} draft={{ address, branch, state, threads }} archived={bar.archived} />
+            <Threads
+              capabilities={capabilities}
+              codeMode={bar.codeMode}
+              draft={{ address, branch, state, threads }}
+              archived={bar.archived}
+            />
           ) : view === "videos" ? (
             <VideoList
               capabilities={capabilities}
@@ -2295,6 +2307,7 @@ export function Video({
           <div className="px-4 pt-3 medium:px-aula-6 wide:px-aula-3">
             <Threads
               capabilities={capabilities}
+              codeMode={bar.codeMode}
               draft={{ address, branch: draft, state, threads }}
               archived={bar.archived}
               below="video"
@@ -2304,8 +2317,10 @@ export function Video({
         )}
         <VideoComments
           capabilities={capabilities}
+          codeMode={bar.codeMode}
           address={address}
           archived={bar.archived}
+          draft={draft == null ? null : { branch: draft, open: state === "open" }}
           sentences={sentences}
           comments={comments}
           narrator={narrator}

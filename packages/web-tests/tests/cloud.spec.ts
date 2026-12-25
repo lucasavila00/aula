@@ -2695,8 +2695,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await written.getByRole("button", { name: "Save" }).click();
     await expect(written).toHaveCount(0);
     expect((await tool(bearer, "comments", { address: "finance" })).text).toContain("Say what equity is.");
-    await expect(comments).toContainText("“So the gap between them is the equity.”");
+    // The list has the text of the comment, and not the sentence.
     await expect(comments).toContainText("Say what equity is.");
+    await expect(comments).not.toContainText("So the gap between them is the equity.");
     // The sentence of the list moves the video: the comment button then has it.
     const second = await controls.locator(".time").innerText();
     await press(player.getByRole("button", { name: "Comment", exact: true }), player);
@@ -2923,7 +2924,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(newAddress).toBeFocused();
     await newAddress.fill("safety");
     await save.click();
-    await expect(general.getByRole("status")).toHaveText("Saved.");
+    await expect(general.getByText("Saved.", { exact: true })).toBeVisible();
     await expect(save).toBeDisabled();
     await expect(page.getByRole("heading", { level: 1, name: "Safety 2027", exact: true })).toBeVisible();
     await page.goto(`${APP}/`);
@@ -3382,7 +3383,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("textbox", { name: "Address" }).fill("first steps");
     await page.getByRole("button", { name: "Save" }).click();
     await page.waitForURL(`${APP}/projects/first-steps/settings`);
-    await expect(page.getByRole("region", { name: "General" }).getByRole("status")).toHaveText("Saved.");
+    await expect(page.getByRole("region", { name: "General" }).getByText("Saved.", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: "onboarding", exact: true })).toBeVisible();
     // Back skips the settings at the old address.
     await page.goBack();

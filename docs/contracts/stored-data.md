@@ -146,7 +146,7 @@ One row for each comment on a video. A row is never deleted.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `id` | `TEXT`, primary key | No | A UUID. It never changes. The pages show its first 8 characters: `#3f2a91c4`. |
+| `id` | `TEXT`, primary key | No | A UUID. It never changes. Code mode shows its first 8 characters: `#3f2a91c4`. |
 | `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
 | `video` | `TEXT` | No | `<video>` |
 | `chapter` | `TEXT` | No | The id of the chapter. |
@@ -189,7 +189,7 @@ One row for each thread of a draft: what a person wrote about the draft, and the
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `id` | `TEXT`, primary key | No | A UUID. It never changes. The pages show its first 8 characters: `#3f2a91c4`. |
+| `id` | `TEXT`, primary key | No | A UUID. It never changes. Code mode shows its first 8 characters: `#3f2a91c4`. |
 | `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
 | `branch` | `TEXT` | No | `<draft>` |
 | `open` | `INTEGER` | No | `1`: the thread is open. `0`: it is closed. It is what the last message of the thread with a `did` says. |
