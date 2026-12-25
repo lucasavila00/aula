@@ -20,7 +20,7 @@ Each rule is also code to keep in three languages. The texts of our videos have 
 
 ## Consequences
 
-- A rule never picks between two probable readings. It leaves the form as it is, and the warning comes.
-- One general test makes the warning: after the step, a word still has a digit or a sign. There is no list of the forms that aula cannot read.
+- A rule never picks between two probable readings. It leaves the form, and the warning comes. Each voice then says only the numbers and the letters of the form, because a sign that a voice did not learn is noise: `__init__` is "init".
+- One general test makes the warning: no rule reads all of a word that has a digit or a sign. There is no list of the forms that aula cannot read.
 - A new rule needs a warning that authors get often and always answer in the same way.
 - The warning says how to correct the text. It is not an error, because the voice can still read the text.

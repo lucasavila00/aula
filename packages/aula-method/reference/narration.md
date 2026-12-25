@@ -68,7 +68,7 @@ A word is a run with no space.
 
 ## Pronunciation
 
-aula writes a number, a sign or a file name as words, before every voice, when its form has one reading (`12x`, `$5M`, `10-20%`, `v1.4.2`, `C++`). For each other form, `aula check` gives a [note](#words-whose-reading-is-not-clear), and you pick the words. A number takes the gender of the noun after it. In Spanish, `$` alone is "pesos" and `US$` is "dólares". Captions show the written text.
+aula writes a number, a sign or a file name as words, before every voice, when its form has one reading (`12x`, `$5M`, `10-20%`, `v1.4.2`, `C++`). For each other form, `aula check` gives a [note](#words-whose-reading-is-not-clear), and you pick the words. Until then, each voice says only the numbers and the letters of the form: `foo=bar` is "foo bar", and `__` is silent. A number takes the gender of the noun after it. In Spanish, `$` alone is "pesos" and `US$` is "dólares". Captions show the written text.
 
 aula's lexicon fixes words that the G2P reads badly. The phonemes of a reading use the symbols that `aula tokens` shows ([Test a reading](#test-a-reading)). Another symbol is an error.
 
@@ -142,7 +142,7 @@ The phonemes are those of the `aula` voices, also when the narrator of the video
 - **Ambiguous:** in English, aula's lexicon picks one reading (`sin`, `GB`, `*`, `3:00`).
 - **Unknown:** the G2P does not know the word and guesses its phonemes (`Manim`). About half of these guesses are wrong.
 - **Unsure:** the G2P knows the word, but it is not sure of its phonemes here.
-- **Unread:** the word has a digit or a sign, and aula has no rule for it (`Ca2+`, `24/7`, `10 - 3`, `n!`). The voice can say it badly.
+- **Unread:** the word has a digit or a sign, and aula has no rule for it (`Ca2+`, `24/7`, `10 - 3`, `n!`). The note shows the words that the voice says.
 - **No `say`:** a reading has `phonemes` but no `say`.
 
 A note for an unknown or an unsure word has its phonemes. To remove a note, give the word its reading in the video lexicon or with `pronounce`. For an unread word, write the words in the `say`, or keep the form in the captions: `${pronounce("24/7", { say: "all day, every day" })}`. `pronounce` takes one word, so write `10 - 3` as "ten minus three".

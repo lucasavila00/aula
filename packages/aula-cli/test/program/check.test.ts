@@ -226,6 +226,49 @@ export default AulaSeries({ id: "all", title: "All", videos: [guessed, read] });
 );
 
 test(
+  "a word with signs is said with its letters, and it does not change the words after it",
+  { tags: ["program"], timeout: 120_000 },
+  async () => {
+    const says = [
+      "A file named __init__, and the rest.",
+      'A file named ${pronounce("__init__", { phonemes: { aula: "ˈɪnɪt" }, say: "init" })}, and the rest.',
+      'A file named "${pronounce("_", { phonemes: { aula: "ˈɪnɪt" }, say: "init" })}", and the rest.',
+      "A file named __, and the rest.",
+    ];
+    await using signs = await writtenRepository({
+      "aula.json": aulaJson({}),
+      "theme.ts": NO_THEME,
+      "index.ts": videoModule("one", ONE_CHAPTER),
+      "chapter.ts": CHAPTER.replace("paragraph, say", "paragraph, pronounce, say")
+        .replace("    say`Vello draws a square.`,", says.map((text) => `    say\`${text}\`,`).join("\n"))
+        .replace('      s.warn("test-warning", "a warning of a move");\n', ""),
+    });
+    expect(said(await signs.run(["check"]))).toMatchInlineSnapshot(`
+      "chapter.ts
+        8 note[unread]: "__init__": no rule reads this number or sign, and the voice says "init"
+          fix: write the words, or \${pronounce("__init__", { say: "<your words>" })}
+        8 note[unread]: "__": no rule reads this number or sign, and the voice says nothing for it
+          fix: write the words, or \${pronounce("__", { say: "<your words>" })}
+      one: 0 errors, 0 warnings, 0 open moves, 2 notes
+      next: aula timeline --video one
+      exit 0
+      "
+    `);
+    const { stdout } = await signs.run(["tokens", "1"]);
+    const phonemes = stdout.trimEnd().split("\n").map((line): unknown => JSON.parse(line).phonemes);
+    expect(phonemes).toMatchInlineSnapshot(`
+      [
+        "wˈʌn.",
+        "ə fˈaɪl nˈeɪmd ˈɪnɪt, ənd ðə ɹˈɛst.",
+        "ə fˈaɪl nˈeɪmd ˈɪnɪt, ənd ðə ɹˈɛst.",
+        "ə fˈaɪl nˈeɪmd "ˈɪnɪt", ənd ðə ɹˈɛst.",
+        "ə fˈaɪl nˈeɪmd, ənd ðə ɹˈɛst.",
+      ]
+    `);
+  },
+);
+
+test(
   "a sentence of few words with too many phonemes is an error at the line of its text, before any narration",
   { tags: ["program"], timeout: 120_000 },
   async () => {

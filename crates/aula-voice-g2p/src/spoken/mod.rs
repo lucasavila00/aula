@@ -3,7 +3,8 @@
 //! words. Every narrator speaks its output: aula-voice phonemizes it (its neural G2P), and
 //! a voice that reads text gets it as its text. No digit gets past it, so no G2P reads a number, and
 //! two voices say the same words for the same cue. A rule reads a form only when the form has one reading. Of
-//! each written word [`read`] also says if a rule reads all of it: the others get a note of `aula check`.
+//! each written word [`read`] also says if a rule reads all of it: the others are said with their letters only, and
+//! they get a note of `aula check`.
 //!
 //! [`spoken`] takes the written words of a cue and gives, for each one, the words that are said
 //! for it: letters and sentence marks only. A form of two written words with a sign before its
@@ -45,7 +46,8 @@ pub enum Sure {
     Read,
     /// The word has two readings, and the step takes one (`3:00`, `30s`).
     Guess,
-    /// The word has a digit or a sign, and no rule reads all of it.
+    /// The word has a digit or a sign, and no rule reads all of it. The step gives the words of its numbers and its
+    /// letters.
     Unread,
 }
 
@@ -58,9 +60,10 @@ pub struct Said {
     pub sure: Sure,
 }
 
-/// The words of each written word of a cue, in `language`, and how sure the step is of them.
+/// The words of each written word of a cue, in `language`, and how sure the step is of them. They have only what
+/// a voice reads ([`readable`]). A word with nothing to read has no words, and its end marks go to the word before it.
 pub fn read(words: &[&str], language: Language) -> Vec<Said> {
-    match language {
+    let mut said = match language {
         Language::English => {
             let mut said = say_all::<en::English>(words);
             for word in said.iter_mut().map(|s| &mut s.words).filter(|w| !has_inline_form(w)) {
@@ -70,7 +73,61 @@ pub fn read(words: &[&str], language: Language) -> Vec<Said> {
         }
         Language::Portuguese => say_all::<pt::Portuguese>(words),
         Language::Spanish => say_all::<es::Spanish>(words),
+    };
+    // The place of the last word that has letters.
+    let mut last: Option<usize> = None;
+    for i in 0..said.len() {
+        let (lead, core, trail) = marks(&said[i].words);
+        if !has_inline_form(&said[i].words) && !core.is_empty() {
+            let words = readable(core);
+            if !words.is_empty() {
+                said[i].words = format!("{lead}{words}{trail}");
+            } else {
+                let (lead, trail) = (lead.to_string(), trail.to_string());
+                said[i].words.clear();
+                if let Some(last) = last {
+                    end_with(&mut said[last].words, &lead, &trail);
+                }
+            }
+        }
+        if said[i].words.contains(char::is_alphabetic) {
+            last = Some(i);
+        }
     }
+    said
+}
+
+/// True for a character that a voice reads: a letter, a mark of a sentence, a hyphen, a dash or an apostrophe. The
+/// training texts of aula-voice have only these.
+fn is_readable(c: char) -> bool {
+    let mark = is_end_mark(c) || OPENING.contains(c) || "-–—".contains(c);
+    c.is_alphabetic() || is_joiner(c) || (mark && c != ']')
+}
+
+/// What a voice reads of `text`: each character that it does not read is a gap, and a part between two gaps with no
+/// letter goes out. `foo=bar` is "foo bar", and `__` is nothing.
+pub(crate) fn readable(text: &str) -> String {
+    if text.chars().all(|c| is_readable(c) || c.is_whitespace()) {
+        return text.to_string();
+    }
+    text.split(|c| !is_readable(c))
+        .flat_map(str::split_whitespace)
+        .filter(|part| part.contains(char::is_alphabetic))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// `before` with the end marks `trail` of the word after it, which has no words. A closing mark of that word goes out
+/// when the word also has its opening mark (`lead`), and `before` ends with one mark of a sentence or a clause.
+fn end_with(before: &mut String, lead: &str, trail: &str) {
+    let stop = |c: char| FINAL.contains(c) || CLAUSE.contains(c);
+    let ended = before.trim_end_matches(|c| CLOSING.contains(c)).ends_with(|c| FINAL.contains(c));
+    let kept = |c: &char| if stop(*c) { !ended } else { lead.is_empty() };
+    let trail: String = trail.chars().filter(kept).collect();
+    if trail.starts_with(stop) {
+        before.truncate(before.trim_end_matches(|c| CLAUSE.contains(c)).len());
+    }
+    before.push_str(&trail);
 }
 
 /// The words of each written word of a cue, in `language`.
@@ -931,11 +988,8 @@ fn whole<R: Rules>(core: &str) -> Option<(String, Sure)> {
 
 /// True for letters with only marks, hyphens and apostrophes between them ("well-known", "U.S", "—").
 fn is_plain(t: &str) -> bool {
-    let mark = |c: char| is_end_mark(c) || OPENING.contains(c) || "-–—".contains(c);
     let joined = !t.starts_with('-') && !t.ends_with('-');
-    t.chars().all(|c| c.is_alphabetic() || mark(c) || is_joiner(c))
-        && !t.contains("::")
-        && (joined || !t.contains(char::is_alphabetic))
+    t.chars().all(is_readable) && !t.contains("::") && (joined || !t.contains(char::is_alphabetic))
 }
 
 /// True for a character that has no sound and no sign: a combining mark or a soft hyphen.
@@ -1330,6 +1384,27 @@ mod tests {
         }
         for text in ["3:00", "30s", "GB", "*", "5k", "30d"] {
             assert_eq!(sure(text, Language::English), Sure::Guess, "{text}");
+        }
+    }
+
+    #[test]
+    fn the_end_marks_of_a_word_with_nothing_to_read_go_to_the_word_before_it() {
+        for (text, said) in [
+            ("we use __, and", "we use, and"),
+            ("we use, __. And", "we use. And"),
+            ("is it? __.", "is it?"),
+            ("(we use __), and", "(we use), and"),
+            ("we use (__), and", "we use, and"),
+            ("we use \"__\" and", "we use and"),
+            ("[we](/w/) __, and", "[we](/w/), and"),
+            ("we — __, and", "we, — and"),
+            ("__, we use", "we use"),
+            ("__ ~_ __.", ""),
+        ] {
+            let words: Vec<&str> = text.split(' ').collect();
+            let words = spoken(&words, Language::English);
+            let words: Vec<String> = words.into_iter().filter(|w| !w.is_empty()).collect();
+            assert_eq!(words.join(" "), said, "{text}");
         }
     }
 
