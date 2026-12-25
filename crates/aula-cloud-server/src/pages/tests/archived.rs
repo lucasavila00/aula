@@ -283,6 +283,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         ("watch", json!({ "link": links[0] })),
         ("comments", of_project.clone()),
         ("threads", on_draft.clone()),
+        ("errors", json!({ "build": build })),
         ("warnings", json!({ "build": build })),
     ];
     install.archive().await;

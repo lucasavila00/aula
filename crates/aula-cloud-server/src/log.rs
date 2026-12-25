@@ -92,6 +92,11 @@ impl Log {
         self.add(Some("the log has more than 1 MB: the next lines are not kept"), false, MOST);
     }
 
+    /// The step that runs failed.
+    pub fn failed(&mut self) {
+        self.add(Some(&format!("{} failed:", self.step)), true, MOST);
+    }
+
     /// The step that runs ended the build with `errors`.
     pub fn errors(&mut self, errors: &str) {
         for line in errors.lines() {

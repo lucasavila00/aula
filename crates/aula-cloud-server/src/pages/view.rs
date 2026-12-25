@@ -21,6 +21,7 @@ use super::drafts::{draft_href, state_of};
 use super::projects::head_of;
 use crate::activity::platform;
 use crate::answer::Failure;
+use crate::builds::errors;
 use crate::projects::{Address, Closed, ProjectId, ProjectRow, Unarchived};
 use crate::records::{Build, current};
 use crate::server::Server;
@@ -359,12 +360,10 @@ impl Server {
     /// The check of a commit: its newest build that passed, or else its newest build. `None`: it has no build.
     pub fn check(&self, builds: &[Build]) -> io::Result<Option<Check>> {
         let Some(shown) = current(builds).or_else(|| builds.first()) else { return Ok(None) };
-        let errors = if shown.state == BuildState::Passed || shown.is_active() {
-            None
+        let (step, errors) = if shown.state == BuildState::Passed || shown.is_active() {
+            (None, Vec::new())
         } else {
-            let result = self.result(shown)?;
-            let errors = result.as_ref().and_then(|result| result.end.errors());
-            Some(errors.or(shown.error.as_deref()).unwrap_or_default().to_owned())
+            (shown.step.clone(), errors(shown, self.result(shown)?.as_ref()))
         };
         Ok(Some(Check {
             commit: shown.commit.clone(),
@@ -372,6 +371,7 @@ impl Server {
             state: shown.state,
             place: shown.place,
             warning_count: shown.warnings,
+            step,
             errors,
         }))
     }

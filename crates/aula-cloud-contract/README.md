@@ -15,9 +15,9 @@ types, and the program of this crate writes them as TypeScript with `aula-typesc
 | The parsers | One for the props of each component, the path and the query of each page, and the body of each action. Beff makes their code from the types. |
 | `declaration` | The components, the pages and the actions, with their parsers. `cloudApp` of `aula-cloud-client` is made from it. |
 
-The crate also has five answers of the MCP server: those to the cards of the videos in a chat, of the tools
-`show` (`Shown`) and `watch` (`Watched`), and those of the tools `warnings` (`BuildWarnings`), `comments`
-(`ProjectComments`) and `threads` (`DraftThreads`).
+The crate also has six answers of the MCP server: those to the cards of the videos in a chat, of the tools
+`show` (`Shown`) and `watch` (`Watched`), and those of the tools `errors` (`BuildErrors`), `warnings`
+(`BuildWarnings`), `comments` (`ProjectComments`) and `threads` (`DraftThreads`).
 
 ## Change a page or an action
 

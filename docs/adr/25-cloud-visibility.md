@@ -9,7 +9,7 @@ The app origin serves the web app, Git, MCP and video links. A video link opens 
 The [media access checks](../../crates/aula-cloud-server/src/grants.rs) for a signed-in person have two paths.
 
 - The app issues a short-lived grant for one site. The media origin exchanges it once for a cookie scoped to that site and redirects to a URL without the grant. The cookie has no fixed end, so a page that stays open plays.
-- A chat card cannot use that cookie. The `watch` tool supplies a signed path for one site. That path can be used repeatedly for one hour.
+- A chat card cannot use that cookie. The `watch` tool supplies a signed path for one site. That path has no fixed end, so a card that stays open plays.
 
 Each one is a key of a sign-in, and stops with it: [ADR 28](28-cloud-own-oauth-for-mcp.md#a-sign-in-and-its-keys) has the rule. With each request, the media origin also asks if the project of the site is archived. If it is, the key opens the site only while the person can [read the project](#who-reads-an-archived-project).
 
@@ -91,7 +91,7 @@ Only an [admin](65-two-access-levels.md) can archive a project, in its tab **Set
 
 | Who | In the web app | In a chat, through MCP |
 | --- | --- | --- |
-| An admin, with **Show archived projects** on in the profile menu | Its pages and its videos | It is in `list`, after the other projects, and `show`, `comments`, `threads` and `warnings` read it |
+| An admin, with **Show archived projects** on in the profile menu | Its pages and its videos | It is in `list`, after the other projects, and `show`, `comments`, `threads`, `errors` and `warnings` read it |
 | An admin, with it off | Nothing | The same: the setting is only for the web app |
 | A person with the level `write` | Nothing | Nothing |
 | A person with no sign-in | Nothing, as for a project that does not exist | – |

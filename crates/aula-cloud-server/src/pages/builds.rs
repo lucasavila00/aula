@@ -18,7 +18,7 @@ use super::view::{
     subject_and_body,
 };
 use crate::answer::Failure;
-use crate::builds::warnings as warnings_page;
+use crate::builds::{errors, warnings as warnings_page};
 use crate::records::{Build, BuildId, newest};
 
 /// The builds of all the projects.
@@ -161,7 +161,6 @@ pub async fn build_page(
     let all = server.builds_of(&project.id, commit).await?;
     let result = server.result(&build)?;
     let passed = server.passed(Some(&build))?;
-    let errors = result.as_ref().and_then(|result| result.end.errors()).or(build.error.as_deref());
     let warnings = result.as_ref().map_or(&[][..], |result| &result.warnings);
     let warnings = warnings_page(warnings, None, None, cursor, WARNINGS_OF_PAGE)
         .map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
@@ -195,7 +194,7 @@ pub async fn build_page(
         build: BuildDetail {
             build: row,
             ended_time: build.ended_at.as_deref().map(relative_time),
-            errors: errors.map(ToOwned::to_owned),
+            errors: errors(&build, result.as_ref()),
             log: BUILD_LOG.href(path),
             raw_log: RAW_BUILD_LOG.href(path),
             videos: links_of(server.videos(&project.address, videos, Some(commit))),

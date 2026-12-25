@@ -220,10 +220,7 @@ describe("localProject", () => {
       fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
     });
     const project = localProject(files, video, host(files, root, []));
-    const expected = [
-      "video w, chapter 2: halfEditedSymbol is not defined",
-      "video w, chapter 3: halfEditedSymbol is not defined",
-    ];
+    const expected = ["halfEditedSymbol is not defined", "halfEditedSymbol is not defined"];
     const script = project.script();
     if (script._tag === "Right") throw new Error("the script did not fail");
     expect(script.left.map((d) => d.message)).toEqual(expected);
@@ -252,8 +249,6 @@ describe("loadProject", () => {
     if (loaded._tag !== "Right") throw new Error("the video loads");
     const script = loaded.right.script();
     if (script._tag !== "Left") throw new Error("its chapter does not read");
-    expect(script.left.map((d) => d.message)).toEqual([
-      "video w, chapter 1: the chapter module has no AulaChapter as its default export",
-    ]);
+    expect(script.left.map((d) => d.message)).toEqual(["the chapter module has no AulaChapter as its default export"]);
   });
 });

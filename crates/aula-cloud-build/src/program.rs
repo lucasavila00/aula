@@ -49,9 +49,7 @@ async fn get(install: &Install, version: &str, work: &Path, program: &Path) -> R
         Url::parse(&format!("{}v{version}/{name}", install.releases)).map_err(Failure::stopped)
     };
     let none = |failure: Failure| match failure.state {
-        State::Failed => {
-            Failure::failed(format!("aula {version} has no program: {}", failure.errors))
-        }
+        State::Failed => failure.within(format!("aula {version} has no program")),
         State::Stopped => failure,
     };
     let sums = work.join("SHA256SUMS");

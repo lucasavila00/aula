@@ -33,7 +33,6 @@ import type { Capabilities } from "@beff/diy";
 import {
   type BuildMetadata,
   CONTRACT,
-  type BuildWarning,
   type Finding,
   HOST_FILE,
   PLAYER_FOLDER,
@@ -46,6 +45,7 @@ import {
   isAssetFile,
   parseJson,
   Problems,
+  getEngineMemoized,
   type SiteHost,
   videoScript,
   wrongArgument,
@@ -458,23 +458,9 @@ function readSnapshot(snapshot: string): Snapshot {
   return parsed.data;
 }
 
-/** The errors of the check as the metadata file writes them. */
-const buildErrors = (findings: readonly CheckFinding[]): Finding[] =>
-  findings
-    .filter(({ severity }) => severity === "error")
-    .map(({ video, chapter, message, fix }) => ({ video, chapterNumber: chapter, message, fix }));
-
-/** The warnings of the check as the metadata file writes them. */
-const buildWarnings = (findings: readonly CheckFinding[]): BuildWarning[] =>
-  findings
-    .filter(({ severity }) => severity === "warning")
-    .map(({ video, chapter, message, fix, rule }) => ({
-      video,
-      chapterNumber: chapter,
-      message,
-      fix,
-      rule: rule ?? fault(`the warning "${message}" has no rule`, "report it"),
-    }));
+/** The errors or the warnings of the check as the metadata file writes them. */
+const findingsOf = (findings: readonly CheckFinding[], severity: CheckFinding["severity"]): Finding[] =>
+  findings.filter((one) => one.severity === severity).map(({ finding }) => finding);
 
 /** Writes the metadata file of the contract. */
 async function writeMetadata(
@@ -507,7 +493,12 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
     prebuilt: options.prebuilt,
   });
   const check = elapsed(start);
-  if (found._tag === "Left" && jsonMetadata == null) throw new Problems(found.left);
+  if (found._tag === "Left") {
+    if (jsonMetadata == null) throw new Problems(found.left);
+    // The output has the errors of a check with a metadata file too: it is the log of a build of aula-cloud.
+    const { report } = await getEngineMemoized(capabilities);
+    capabilities.log.err(report.renderDiagnostics(found.left).trimEnd());
+  }
   const checked = found._tag === "Left" ? { ok: false as const, findings: loadFindings(found.left) } : found.right;
   const fail = async (errors: readonly Finding[]): Promise<boolean> => {
     if (jsonMetadata == null) return false;
@@ -516,12 +507,12 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
       aula,
       result: "failed",
       errors,
-      warnings: buildWarnings(checked.findings),
+      warnings: findingsOf(checked.findings, "warning"),
       times: { check },
     });
     return true;
   };
-  if (!checked.ok) return fail(buildErrors(checked.findings));
+  if (!checked.ok) return fail(findingsOf(checked.findings, "error"));
   const { drawn } = checked;
 
   start = capabilities.clock.now();
@@ -557,7 +548,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
       contract: CONTRACT,
       aula,
       result: "built",
-      warnings: buildWarnings(checked.findings),
+      warnings: findingsOf(checked.findings, "warning"),
       times: {
         check,
         site: elapsed(start),

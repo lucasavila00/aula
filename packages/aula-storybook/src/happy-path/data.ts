@@ -540,7 +540,7 @@ const build: BuildRow = {
   version: null,
 };
 
-const PASSED: Check = { commit: HEAD, n: 1, state: "passed", place: null, warningCount: 0, errors: null };
+const PASSED: Check = { commit: HEAD, n: 1, state: "passed", place: null, warningCount: 0, step: null, errors: [] };
 
 const squashed = COMMITS.map(({ commit, subject }) => ({ commit, subject }));
 

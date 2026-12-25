@@ -1,6 +1,13 @@
 {
   "ms": 2993,
-  "errors": "aula build failed:\nthe repository: central-bank/one-rate-for-all.ts:14:55: Cannot find name 'rate'.",
+  "errors": [
+    {
+      "message": "Cannot find name 'rate'.",
+      "rule": "TS2304",
+      "file": "central-bank/one-rate-for-all.ts",
+      "line": 14
+    }
+  ],
   "warnings": [],
   "lines": [
     {
@@ -76,14 +83,12 @@
     {
       "ms": 2993,
       "step": "aula build",
-      "text": "aula build failed:",
-      "error": true
+      "text": "central-bank/one-rate-for-all.ts"
     },
     {
       "ms": 2993,
       "step": "aula build",
-      "text": "the repository: central-bank/one-rate-for-all.ts:14:55: Cannot find name 'rate'.",
-      "error": true
+      "text": "  14:55 error[TS2304]: Cannot find name 'rate'."
     }
   ]
 }

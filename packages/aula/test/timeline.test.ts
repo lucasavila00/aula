@@ -102,11 +102,11 @@ test("a line break in the text is an error at the item", async () => {
   await using _run = await videoRun(await pageEngine());
   const sayLine = here() + 1;
   expect(await failure(() => [paragraph({}, {}), say`one\ntwo`])).toBe(
-    `timeline.test.ts:${String(sayLine)}: video timeline, chapter 1: say: write the text on one line`,
+    `timeline.test.ts:${String(sayLine)}: say: write the text on one line`,
   );
   const showLine = here() + 1;
   expect(await failure(() => [paragraph({}, {}), say`ok`, show`one\rtwo``25%`])).toBe(
-    `timeline.test.ts:${String(showLine)}: video timeline, chapter 1: show: write the text on one line`,
+    `timeline.test.ts:${String(showLine)}: show: write the text on one line`,
   );
 });
 
@@ -300,9 +300,7 @@ test("a lead below 0 or not a number is an error at its paragraph", async () => 
   await using _run = await videoRun(await pageEngine());
   for (const lead of [-0.1, Number.NaN, Number.POSITIVE_INFINITY]) {
     const first = async () => await failure(() => [paragraph({}, { lead }), say`A square.`, show`it holds``25%`]);
-    expect(await first()).toMatch(
-      /^timeline\.test\.ts:\d+: video timeline, chapter 1: paragraph: lead must be a number of 0 or more$/,
-    );
+    expect(await first()).toMatch(/^timeline\.test\.ts:\d+: paragraph: lead must be a number of 0 or more$/);
   }
 });
 

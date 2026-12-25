@@ -78,24 +78,20 @@ const DEMO_FEATURE = "8831a6c31cf7ff78b813adb7561f248be40a067c";
 const LONG_FEATURE = "28c0b5a37779442c871c349bbb1d1547394fed1c";
 
 /** The check of a commit whose first build has the state `state`. */
-const checkOf = (state: Check["state"], errors: string | null | undefined): Check => ({
+const checkOf = (state: Check["state"], errors: Check["errors"]): Check => ({
   commit: DEMO_FEATURE,
   n: 1,
   state,
   place: state === "accepted" || state === "queued" ? 1 : null,
   warningCount: 0,
+  step: state === "failed" ? "aula build" : null,
   errors,
 });
-const passed = checkOf("passed", null);
-const running = checkOf("running", null);
-const failed = checkOf(
-  "failed",
-  [
-    "aula check failed in chapter intro:",
-    "  fixtures/demo-videos/intro/index.ts:4:3",
-    "  error: The chapter has no scene.",
-  ].join("\n"),
-);
+const passed = checkOf("passed", []);
+const running = checkOf("running", []);
+const failed = checkOf("failed", [
+  { video: "intro", chapterNumber: 1, message: "the chapter has no scene", file: "intro/index.ts", line: 4 },
+]);
 
 const typicalVideos: PublishedVideo[] = [
   {

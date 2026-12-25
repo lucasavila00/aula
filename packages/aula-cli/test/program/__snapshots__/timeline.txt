@@ -10,7 +10,7 @@ Good  unloaded/good.ts
               13:9 warning[fixture-good-ran]: the good chapter ran
 
 ## broken
-              10:11 error[type-error]: video unloaded, chapter 2: m.Nothing is not a function
+              10:11 error[type-error]: m.Nothing is not a function
 
 unloaded: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1

@@ -112,7 +112,7 @@ use reqwest::Client;
 use url::Url;
 
 pub use program::{causes, client, download};
-pub use steps::{Event, Failure, Report, Say, State, Step, StepTime};
+pub use steps::{Event, Failure, Report, Say, State, Step, StepTime, text};
 
 use steps::Steps;
 

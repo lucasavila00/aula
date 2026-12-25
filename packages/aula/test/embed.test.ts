@@ -128,7 +128,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
   await using _run = await videoRun(await pageEngine());
   const beforeSayLine = here() + 1;
   expect(await diagnostics(() => [paragraph({}, {}), embed`a clip`(file("clips/demo.mp4")), say`Late.`])).toEqual([
-    `error ${String(beforeSayLine)}: video timeline, chapter 1: embed: called before the first say of its paragraph`,
+    `error ${String(beforeSayLine)}: embed: called before the first say of its paragraph`,
   ]);
   const duplicateLine = here() + 5;
   const duplicate = await diagnostics(() => [
@@ -137,9 +137,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
     embed`a clip`(file("clips/demo.mp4")),
     embed`a clip again`(file("clips/demo.mp4")),
   ]);
-  expect(duplicate).toEqual([
-    `error ${String(duplicateLine)}: video timeline, chapter 1: embed: the say above already has an embed`,
-  ]);
+  expect(duplicate).toEqual([`error ${String(duplicateLine)}: embed: the say above already has an embed`]);
   const showLine = here() + 5;
   const afterEmbed = await diagnostics(() => [
     paragraph({}, {}),
@@ -147,7 +145,5 @@ test("an embed with no say before it, or a second embed after one say, is an err
     embed`a clip`(file("clips/demo.mp4")),
     show`a note``25%`(() => undefined),
   ]);
-  expect(afterEmbed).toEqual([
-    `error ${String(showLine)}: video timeline, chapter 1: show: the say above has an embed`,
-  ]);
+  expect(afterEmbed).toEqual([`error ${String(showLine)}: show: the say above has an embed`]);
 });

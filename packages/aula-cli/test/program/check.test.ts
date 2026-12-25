@@ -57,15 +57,15 @@ export default AulaSeries({ id: "all", title: "All", videos: [${series.map((_, i
     });
     expect(said(await loaded.run(["check"]))).toMatchInlineSnapshot(`
       "no-file/chapter.ts
-        1:19 error[import-missing]: video no-file, chapter 1: no file "./gone.png" (looked for no-file/gone.png)
+        1:19 error[import-missing]: no file "./gone.png" (looked for no-file/gone.png)
              fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
       no-file: 1 error, 0 warnings, 0 open moves, 0 notes
       not-a-module/chapter.ts
-        1:18 error[import-kind]: video not-a-module, chapter 1: "./notes.txt" is not a module or a file that aula loads
+        1:18 error[import-kind]: "./notes.txt" is not a module or a file that aula loads
              fix: import a module (.ts, .mts, .cts, .js, .mjs, .cjs, .json) or a file with one of these extensions: mp4, webm, wav, mp3, png, jpg, jpeg, webp, gif, svg, ttf, otf
       not-a-module: 1 error, 0 warnings, 0 open moves, 0 notes
       not-parsed/chapter.ts
-        15:3 error[bundle-error]: video not-parsed, chapter 1: Expected ")" but found ";"
+        15:3 error[bundle-error]: Expected ")" but found ";"
       not-parsed: 1 error, 0 warnings, 0 open moves, 0 notes
       static/chapter.ts
         2:16 error[chapter-static-import]: video static: the chapter module static/chapter.ts loads with the entry of the site: an import statement in static/index.ts imports it
@@ -73,7 +73,7 @@ export default AulaSeries({ id: "all", title: "All", videos: [${series.map((_, i
         11:9 warning[test-warning]: a warning of a move
       static: 1 error, 1 warning, 0 open moves, 0 notes
       node_modules/a-kit/card.js
-        2:9 error[thrown]: video kit, chapter 0: the card failed
+        2:9 error[thrown]: the card failed
       kit: 1 error, 0 warnings, 0 open moves, 0 notes
       good/chapter.ts
         11:9 warning[test-warning]: a warning of a move
@@ -140,14 +140,19 @@ test(
     `);
     expect(said(await typed.run(["build", typed.out]))).toBe(checked);
     const metadata = path.join(typed.out, "aula-build.json");
-    const { files } = await typed.run(["build", path.join(typed.out, "site"), "--json-metadata", metadata]);
+    const { files, stderr } = await typed.run(["build", path.join(typed.out, "site"), "--json-metadata", metadata]);
+    // The output has the errors also when the metadata file has them.
+    expect(checked).toContain(stderr);
+    expect(stderr).toContain("error[TS2322]: Type 'string' is not assignable to type 'number'.");
     const { result, errors } = JSON.parse(String(files.get("aula-build.json")));
     expect({ result, error: errors[0] }).toMatchInlineSnapshot(`
       {
         "error": {
           "chapterNumber": null,
-          "fix": null,
-          "message": "local-kit/side.ts:1:14: Type 'string' is not assignable to type 'number'.",
+          "file": "local-kit/side.ts",
+          "line": 1,
+          "message": "Type 'string' is not assignable to type 'number'.",
+          "rule": "TS2322",
           "video": null,
         },
         "result": "failed",
@@ -165,7 +170,7 @@ test("the types of a JavaScript file are not checked", { tags: ["program"], time
   });
   expect(said(await script.run(["check"]))).toMatchInlineSnapshot(`
     "chapter.js
-      12:25 error[type-error]: video one, chapter 1: m.Sqare is not a function
+      12:25 error[type-error]: m.Sqare is not a function
     one: 1 error, 0 warnings, 0 open moves, 0 notes
     next: fix the first error of each file, then run aula check --video one
     exit 1
@@ -327,7 +332,7 @@ test(
     await using trap = await moving("s.add(m.Dot().addUpdater(() => m.VMobject().insertNCurves(2 ** 25)));");
     expect(noRust(said(await trap.run(["check"])))).toMatchInlineSnapshot(`
       "chapter.ts
-        11:51 error[engine-stopped]: video stops, chapter 1: the engine stopped: panicked at <rust> capacity overflow
+        11:51 error[engine-stopped]: the engine stopped: panicked at <rust> capacity overflow
               fix: an engine bug, not a chapter error: report it with the chapter line
       stops: 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video stops
@@ -336,7 +341,7 @@ test(
     `);
     expect(noRust(said(await trap.run(["build", trap.out])))).toMatchInlineSnapshot(`
       "chapter.ts
-        11:51 error[engine-stopped]: video stops, chapter 1: the engine stopped: panicked at <rust> capacity overflow
+        11:51 error[engine-stopped]: the engine stopped: panicked at <rust> capacity overflow
               fix: an engine bug, not a chapter error: report it with the chapter line
       stops: 1 error, 0 warnings, 0 open moves, 0 notes
       exit 1
@@ -350,7 +355,7 @@ test(
     await using recursion = await moving("s.add(m.Dot().addUpdater((dot) => dot.update()));");
     expect(said(await recursion.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
-        11:45 error[range-error]: video stops, chapter 1: Maximum call stack size exceeded
+        11:45 error[range-error]: Maximum call stack size exceeded
               fix: too much recursion or a loop that never ends
       stops: 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video stops
@@ -363,7 +368,7 @@ test(
     );
     expect(said(await inFunction.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
-        11:17 error[range-error]: video stops, chapter 1: Maximum call stack size exceeded
+        11:17 error[range-error]: Maximum call stack size exceeded
               fix: too much recursion or a loop that never ends
       stops: 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video stops
@@ -384,7 +389,7 @@ test(
     );
     expect(said(await native.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
-        13:9 error[thrown]: video stops, chapter 1: URI malformed
+        13:9 error[thrown]: URI malformed
       stops: 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1
@@ -396,7 +401,7 @@ test(
     );
     expect(said(await caught.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
-        12:15 error[thrown]: video stops, chapter 1: new
+        12:15 error[thrown]: new
       stops: 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1

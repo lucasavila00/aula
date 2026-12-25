@@ -7,14 +7,13 @@
 //! does nothing. The result file is written before the row ends, one time. A server that stops leaves
 //! rows that are not ended: the next start ends them, and a person retries.
 
-use std::fmt::Display;
 use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use aula_cloud_build::State;
-use aula_cloud_contract::{Page, Warning};
-use aula_contract::BuildWarning;
+use aula_cloud_build::{State, text};
+use aula_cloud_contract::Page;
+use aula_contract::Finding;
 use aula_git_server::{CommitId, Version};
 use serde_json::json;
 use tokio::sync::{OwnedSemaphorePermit, watch};
@@ -151,25 +150,28 @@ pub fn parts(name: &str) -> Option<(&str, &str, i64)> {
 
 /// The page at `cursor` of the warnings that have this video and this rule: `None` keeps each one.
 pub fn warnings(
-    warnings: &[BuildWarning],
+    warnings: &[Finding],
     video: Option<&str>,
     rule: Option<&str>,
     cursor: Option<&str>,
     size: usize,
-) -> Result<Page<Warning>, String> {
+) -> Result<Page<Finding>, String> {
     let kept = warnings.iter().filter(|one| {
         (video.is_none() || one.video.as_deref() == video)
-            && rule.is_none_or(|rule| one.rule == rule)
+            && (rule.is_none() || one.rule.as_deref() == rule)
     });
     page(cursor, size, kept.clone().count(), |range| {
-        let shown = kept.skip(range.start).take(range.len());
-        shown.cloned().map(warning).collect()
+        kept.skip(range.start).take(range.len()).cloned().collect()
     })
 }
 
-fn warning(BuildWarning { video, chapter_number, message, fix, rule }: BuildWarning) -> Warning {
-    // A warning with no fix can have an empty text.
-    Warning { video, chapter_number, message, fix: fix.filter(|fix| !fix.is_empty()), rule }
+/// Why the ended build `build` with the result `result` has no site ([`End::errors`]). A build with no result has the
+/// text of its row.
+pub fn errors(build: &Build, result: Option<&BuildResult>) -> Vec<Finding> {
+    result.map_or_else(
+        || build.error.iter().map(Finding::text).collect(),
+        |result| result.end.errors().to_vec(),
+    )
 }
 
 /// Starts the next build of the commit `commit` of a project, when its newest build is ended, or the first one of
@@ -393,7 +395,7 @@ async fn run(server: Arc<Server>, order: Order, person: PersonId) {
     let (ended, _slot) = match slot(&server, &order, &person, &mut steps.log).await {
         Ok(Ok(slot)) => (work(&server, &order, &mut steps, &mut warnings).await, Some(slot)),
         Ok(Err(refused)) => (refused, None),
-        Err(error) => (stopped(format!("the build stopped:\n{error}")), None),
+        Err(error) => (stopped(format!("the build stopped: {error}")), None),
     };
     if let Err(error) = end(&server, &id, ended, warnings, steps).await {
         eprintln!("aula-cloud error: the build {} has no end: {error}", id.key());
@@ -436,7 +438,7 @@ async fn slot(
             &order.commit.as_str()[..7],
             after.unwrap_or_default(),
         );
-        return Ok(Err(End::Refused { errors }));
+        return Ok(Err(End::Refused { errors: vec![Finding::text(errors)] }));
     }
     // First in, first out.
     let mut turn = pin!(timeout(QUEUED, server.slots.clone().acquire_owned()));
@@ -484,7 +486,7 @@ async fn work(
     server: &Arc<Server>,
     order: &Order,
     steps: &mut Steps,
-    warnings: &mut Vec<BuildWarning>,
+    warnings: &mut Vec<Finding>,
 ) -> End {
     let id = order.id();
     let (step, mut now) = watch::channel("");
@@ -513,7 +515,7 @@ async fn work(
             steps.printed = failure.printed;
             match failure.state {
                 State::Failed => End::Failed { errors: failure.errors },
-                State::Stopped => stopped(failure.errors),
+                State::Stopped => End::Stopped { errors: failure.errors },
             }
         }
         Err(_) => stopped("the build stopped: it ran for more than 60 minutes. Retry the build."),
@@ -526,16 +528,20 @@ async fn end(
     server: &Server,
     id: &BuildId,
     end: End,
-    warnings: Vec<BuildWarning>,
+    warnings: Vec<Finding>,
     mut steps: Steps,
 ) -> Result<(), Failure> {
     steps.close();
     let Steps { mut log, printed, times, .. } = steps;
     let result = BuildResult { end, warnings, steps: times };
     let result = server.files.keep_result(id, result)?;
-    if let Some(errors) = result.end.errors() {
-        // The log is complete before the row says that the build ended.
-        log.errors(if printed { errors.lines().next().unwrap_or_default() } else { errors });
+    let errors = result.end.errors();
+    // The log is complete before the row says that the build ended.
+    if !printed {
+        if matches!(result.end, End::Failed { .. }) {
+            log.failed();
+        }
+        log.errors(&text(errors));
     }
     let (state, site) = match &result.end {
         End::Passed { site, .. } => ("passed", Some(site)),
@@ -543,7 +549,8 @@ async fn end(
         End::Refused { .. } => ("refused", None),
         End::Stopped { .. } => ("stopped", None),
     };
-    let error = result.end.errors().map(|errors| errors.lines().next().unwrap_or_default());
+    let error = errors.first().map(ToString::to_string);
+    let error = error.as_deref().and_then(|error| error.lines().next());
     let warnings = i64::try_from(result.warnings.len())?;
     sqlx::query!(
         "UPDATE builds SET state = ?1, site = ?2, error = ?3, warnings = ?5,
@@ -563,15 +570,15 @@ async fn end(
         "message": "aula-cloud build ended",
         "build": id.key(),
         "result": state,
-        "error": result.end.errors(),
+        "errors": errors,
         "steps": result.steps,
     });
     println!("{log}");
     Ok(())
 }
 
-fn stopped(errors: impl Display) -> End {
-    End::Stopped { errors: errors.to_string() }
+fn stopped(why: impl Into<String>) -> End {
+    End::Stopped { errors: vec![Finding::text(why)] }
 }
 
 #[cfg(test)]

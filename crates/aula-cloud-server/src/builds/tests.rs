@@ -621,7 +621,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     assert!(active.contains("has a build that is not ended"), "{active}");
     assert_eq!(install.ended(&id).await.0, "Failed");
     let result = install.server.files.result(&id).unwrap().unwrap();
-    let error = result.end.errors().unwrap();
+    let error = aula_cloud_build::text(result.end.errors());
     let expected = "the video one has the prebuilt voice phonon/debora, but aula-cloud does not make this voice\n  fix: name only these voices";
     assert!(error.contains(expected), "{error}");
     let none = "finance@0 has no build, and only the newest commit of a draft or of main gets one";
@@ -1261,6 +1261,56 @@ async fn git_and_the_tools_take_an_old_address() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_agent_reads_the_errors_of_a_build_with_their_fields() {
+    let mut install = Install::new(10).await;
+    install.sign_in().await;
+    let package = r#"{ "dependencies": { "b": "2" } }"#;
+    install.fakes.files.insert("package.json".to_owned(), package.to_owned());
+    let commit = install.push().await;
+    let (key, id) = (install.build(&commit, 1).await, format!("finance@{commit}/1"));
+    let why = "package-lock.json does not have b 2 of package.json: run `npm install` and commit package-lock.json";
+    assert_eq!(install.ended(&key).await, ("Failed".to_owned(), why.to_owned()));
+    let text_of = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
+    let list = async || text_of(&install.tool("list", json!({})).await.1);
+    let errors =
+        async |input: Value| install.tool("errors", input).await.1["structuredContent"].clone();
+
+    // An error of another step has the step and its text.
+    let listed = list().await;
+    assert!(listed.contains(&format!("the build failed ({id}) at npm ci\n")), "{listed}");
+    assert!(listed.contains(&format!("\n    {why}\n    draft page: ")), "{listed}");
+    let first = errors(json!({ "build": id })).await;
+    assert_eq!((&first["build"], &first["step"]), (&json!(id), &json!("npm ci")));
+    assert_eq!(first["errors"]["items"], json!([{ "message": why }]));
+
+    // The result of a check with 61 errors: the list has the first ones, and the tool has them all.
+    let all: Vec<Value> = (1..=61)
+        .map(|line| {
+            json!({
+                "video": "one", "chapterNumber": 1, "message": "say: empty text", "fix": "delete the say",
+                "rule": "empty-say", "file": "chapter.ts", "line": line,
+            })
+        })
+        .collect();
+    let file = format!("files/builds/{}.json", key.key());
+    let file = install.server.settings.builds.join(file);
+    let mut result: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    result["errors"] = json!(all);
+    fs::remove_file(&file).unwrap();
+    fs::write(&file, result.to_string()).unwrap();
+    let listed = list().await;
+    let tenth = "    one, chapter 1 (chapter.ts:10) [empty-say]: say: empty text\n      fix: delete the say\n    51 more errors: call errors with this build id\n";
+    assert!(listed.contains(tenth), "{listed}");
+    let first = errors(json!({ "build": id })).await;
+    assert_eq!(first["errors"]["items"], json!(all[..50]));
+    let last = errors(json!({ "build": id, "cursor": first["errors"]["nextCursor"] })).await;
+    assert_eq!(
+        (&last["errors"]["items"], &last["errors"]["total"]),
+        (&json!(all[50..]), &json!(61))
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
@@ -1282,7 +1332,7 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     warnings.extend((1..=3).map(|n| warning("one", n, "slow-move")));
     warnings.extend((4..=5).map(|n| warning("one", n, "layout-tiny")));
     warnings.push(json!({
-        "video": null, "chapterNumber": null, "message": "it is old", "fix": null, "rule": "old-voice",
+        "message": "it is old", "rule": "old-voice",
     }));
     let file = format!("files/builds/{}.json", key.key());
     let file = install.server.settings.builds.join(file);

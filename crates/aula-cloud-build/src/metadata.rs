@@ -5,7 +5,7 @@ use std::fmt;
 use std::mem;
 use std::path::Path;
 
-use aula_contract::{BuildBuilt, BuildFailed, BuildMetadata, BuildVideo, BuildWarning, CONTRACT};
+use aula_contract::{BuildBuilt, BuildFailed, BuildMetadata, BuildVideo, CONTRACT, Finding};
 use serde_json::Value;
 
 use crate::{Failure, Step, StepTime};
@@ -51,7 +51,7 @@ impl Read {
     }
 
     /// Takes the warnings of the check.
-    pub fn take_warnings(&mut self) -> Vec<BuildWarning> {
+    pub fn take_warnings(&mut self) -> Vec<Finding> {
         match &mut self.0 {
             BuildMetadata::Built(BuildBuilt { warnings, .. })
             | BuildMetadata::Failed(BuildFailed { warnings, .. }) => mem::take(warnings),
@@ -83,8 +83,7 @@ impl Read {
                 return Err(Self::none("a failed check has no error"));
             }
             BuildMetadata::Failed(BuildFailed { errors, .. }) => {
-                let lines: Vec<String> = errors.iter().map(ToString::to_string).collect();
-                return Err(Failure::of(Step::AulaBuild.name(), lines.join("\n")));
+                return Err(Failure { printed: true, ..Failure::check(errors) });
             }
         };
         if metadata.aula != version {
@@ -110,7 +109,7 @@ mod tests {
     fn a_file_of_another_contract_says_which_side_is_behind() {
         let refused = |contract: u64| {
             let text = format!(r#"{{"contract":{contract},"aula":"1.9.0"}}"#);
-            Read::parse(&text).err().unwrap().errors
+            Read::parse(&text).err().unwrap().to_string()
         };
         assert_eq!(
             refused(CONTRACT - 1),

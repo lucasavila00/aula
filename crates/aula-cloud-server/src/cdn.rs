@@ -17,7 +17,6 @@ use sha2::{Digest as _, Sha256};
 use tempfile::TempPath;
 
 use crate::answer::{Failure, text};
-use crate::making::{failed, stopped};
 use crate::media::{OPEN, put, whole};
 use crate::pages::WebApp;
 use crate::server::Server;
@@ -52,16 +51,16 @@ async fn mirror(server: &Server, key: &str, sha256: &str) -> Result<(), Unbuilt>
         return Ok(());
     }
     let Some(url) = url(server, key) else {
-        return Err(failed(format!("{key} is not a key of aula's CDN")));
+        return Err(Unbuilt::failed(format!("{key} is not a key of aula's CDN")));
     };
     let folder = server.files.work()?;
     let file = folder.path().join("file");
     let mut hash = Sha256::new();
     download(&server.install.http, &url, &file, |bytes| hash.update(bytes)).await?;
     if format!("{:x}", hash.finalize()) != sha256 {
-        return Err(failed(format!("{url} does not have its SHA-256")));
+        return Err(Unbuilt::failed(format!("{url} does not have its SHA-256")));
     }
-    let file = TempPath::try_from_path(file).map_err(stopped)?;
+    let file = TempPath::try_from_path(file).map_err(Unbuilt::stopped)?;
     Ok(server.files.keep(&stored(key), file)?)
 }
 
@@ -81,8 +80,7 @@ pub async fn file(
         // A client that goes away does not stop this: the next one has the file.
         let (got, name) = (server.clone(), key.clone());
         let got = tokio::spawn(async move { mirror(&got, &name, sha256).await });
-        if let Err(failure) = got.await? {
-            let why = failure.errors;
+        if let Err(why) = got.await? {
             let refused = format!("this app cannot get this CDN file: {why}");
             return Ok(text(StatusCode::NOT_FOUND, refused));
         }
