@@ -108,7 +108,8 @@ function that `serve` gives, for one call at a time. The values are copies, as t
 promise gives `value`, and in `printed` what the isolate wrote in the call. After an error, and after a call that
 gives `last: true`, the next call gets a new isolate.
 
-The number of isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. The `host` of
+The number of isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. The memory
+limit of a `Run` bounds it too. The `host` of
 an isolate reads the files of the run. Its output and the files of `fs.keep` go to the run with the result of the
 call; each other change, a request and a program are an error. It has no guard and no `isolates`. The end of the
 run ends each isolate.
