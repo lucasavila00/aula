@@ -79,7 +79,7 @@ The page and the bars around the picture have the same colours for each video.
 - A URL opens a page, never a slide, a chapter or the Markdown view.
 - A path that is not a file gets the host's 404. There is no fallback page.
 - `--base <path>` sets the `<base>` of the page. URLs are relative, so no base is needed on most hosts.
-- A plain `aula build` draws no picture. The site draws its thumbnails in the browser.
+- A plain `aula build` writes no picture. The site draws its thumbnails in the browser. An error in a thumbnail stops the build, as in `aula check`.
 
 ### The files of a site
 
@@ -144,4 +144,4 @@ The weight file of the narrator's aula voice (aula-voice, about 20 MB, Apache-2.
 - `aula build --copy-cdn` copies them into `aula-cdn/<key>`: the default aula voice of the repository's language, the voices in `bundle.voices` of `aula.json` (including their aula voices), the files of the G2P of the language, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the command. With `--prebuilt`, it copies none of them.
 - The page keeps each file in Cache Storage and checks its SHA-256. A page that is not a secure context (http on a LAN address) has no Cache Storage and does not check the SHA-256.
 - The G2P loads when the voice first speaks. A failed download stops the app. There is no fallback voice.
-- A page loads MathJax (1.7 MB, in the files of the player) only for a video or a thumbnail with a formula (`m.MathTex`, `m.Tex` and what uses them). `aula build` runs each chapter and thumbnail to find the formulas.
+- A page loads MathJax (1.7 MB, in the files of the player) only for a video or a thumbnail with a formula (`m.MathTex`, `m.Tex` and what uses them). The check of `aula build` finds the formulas.

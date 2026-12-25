@@ -45,6 +45,7 @@ fn the_model_gets_words_cut_into_sentences() {
     assert_eq!(english("A file __init__, and foo=bar."), ["A file init, and foo bar."]);
     assert_eq!(english(" — …"), [""; 0]);
     assert_eq!(english("__, 🙂."), [""; 0]);
+    assert_eq!(english("in Lisbon [Portugal]"), ["in Lisbon (Portugal)"]);
     assert_eq!(inputs("São R$ 20. Já?", Language::Portuguese), ["São vinte reais.", "Já?"]);
     assert_eq!(inputs("¿Son 2? Sí.", Language::Spanish), ["¿Son dos?", "Sí."]);
 }

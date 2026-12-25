@@ -23,6 +23,7 @@ Code mode is off by default, and it usually stays off. A person turns it on in t
 | Project, draft, video, chapter | The name, the title or the heading | The address of the project, the branch, the video id, the chapter id |
 | Version | The number, the title, who published it, when, and the name of its draft | The commit hashes |
 | Changes of a draft or a version | The videos and chapters that changed, with their words | The code diff and the base commit |
+| Comments and threads | The text, who wrote it and the day. **Ask agent** copies a text for the agent, with the id in it | The start of the id, for example `#3f2a91c4`, and the commit that an agent closed a thread with |
 | Commits | Nothing: no list, no count, no hash, and no link to a commit page | The commits of a draft or a version, and the page of each commit |
 | State of a build | Whether it runs, passed or failed | The build number and the commit that it built |
 | Page of a build | The state, the failed step, the error text, the warnings, the videos and **Retry** | The build id, the full commit hash, the branch and each step with its time |
@@ -48,7 +49,6 @@ The video card of the MCP tools is for the person in the chat. It always follows
 | Place | What it shows |
 | --- | --- |
 | The dialog that creates a project, and the tab **Settings** of a project | The address of the project, because the person can change it there. |
-| The start of the id of a comment, for example `#3f2a91c4` | A person gives it to their agent, and finds the comment of a draft with it. |
 | **About** in the profile menu | The version and the commit of the install. They identify the app, not a project. |
 | **Info** in the "…" menu of a draft, a version, a commit or a build | The version of aula that made the videos, the version of the app, and the ids of the voices. It is the same in both modes. No page and no video card shows them. |
 

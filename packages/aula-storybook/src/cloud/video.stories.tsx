@@ -20,7 +20,14 @@ import {
   videoOneInPlaylist,
   videoTypical,
 } from "./fixtures.ts";
-import { video, videoLostSentence, videoManyComments, videoNoComment, videoOfDraft } from "../happy-path/data.ts";
+import {
+  video,
+  videoLongEmail,
+  videoLostSentence,
+  videoManyComments,
+  videoNoComment,
+  videoOfDraft,
+} from "../happy-path/data.ts";
 import { modeOf } from "../happy-path/overview.tsx";
 import { nextSentence, openComment, VideoPage } from "../happy-path/video-page.tsx";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
@@ -53,6 +60,8 @@ export const NoComment = withComments(videoNoComment);
 export const ManyComments = withComments(videoManyComments);
 /** A comment whose sentence is not in the video any more. */
 export const LostSentence = withComments(videoLostSentence);
+/** Two comments on one sentence, of a person with a long email. */
+export const LongEmail = withComments(videoLongEmail);
 /** After a click on a sentence far down in the list: the page is at the video, with the button that goes back. */
 export const WentToSentence = withComments(videoManyComments, {
   play: async ({ canvasElement }) => {

@@ -1,11 +1,12 @@
-// The dialog with a prompt to copy (prompts.ts): of an item of a "…" menu, of a comment in a draft, and of a
-// thread of a draft.
+// The dialog with a prompt to copy (prompts.ts): of an item of a "…" menu, of a comment, and of a thread of a
+// draft.
 import type { Capabilities } from "@beff/diy";
-import { Button, LayerDialog } from "@cloudflare/kumo";
+import { LayerDialog } from "@cloudflare/kumo";
 import { useState } from "react";
 
 import type { ClipboardCapability } from "./capabilities.ts";
 import { CopyText } from "./copy-text.tsx";
+import { MessageAction } from "./message.tsx";
 import type { PromptText } from "./prompts.ts";
 
 export function PromptDialog({
@@ -50,24 +51,18 @@ export function PromptDialog({
   );
 }
 
-/** The button **Ask agent**, with the dialog of its prompt. */
+/** The action **Ask agent** of a comment or of a thread, with the dialog of its prompt. */
 export function AskAgent({
   capabilities,
   prompt,
-  variant,
-  size,
 }: {
   readonly capabilities: Capabilities<ClipboardCapability>;
   readonly prompt: PromptText;
-  readonly variant: "secondary" | "ghost";
-  readonly size: "sm" | "base";
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant={variant} size={size} onClick={() => setOpen(true)}>
-        Ask agent
-      </Button>
+      <MessageAction icon="robot" name="Ask agent" onClick={() => setOpen(true)} />
       <PromptDialog capabilities={capabilities} prompt={prompt} open={open} onOpenChange={setOpen} />
     </>
   );
