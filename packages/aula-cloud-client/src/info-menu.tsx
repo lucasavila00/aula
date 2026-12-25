@@ -1,6 +1,6 @@
 // The "…" menu of a draft, a version, a commit and a build, with its last item Info. Its dialog shows the
 // version of aula that made the videos, the version of the app, and the ids of the voices.
-import { DropdownMenu, LayerDialog } from "@cloudflare/kumo";
+import { DropdownMenu, LayerDialog, Text } from "@cloudflare/kumo";
 import { type ReactNode, useState } from "react";
 
 import type { Info } from "./generated/contract.ts";
@@ -36,7 +36,7 @@ export function InfoMenu({
               <div className="flex flex-col gap-4">
                 <div>
                   <p className="m-0">Made with aula {info.aula}</p>
-                  <p className="m-0 text-kumo-subtle">This app is on aula {app}</p>
+                  <Text variant="secondary">This app is on aula {app}</Text>
                 </div>
                 {info.voices.map(({ videos, narrator, others }) => (
                   <div key={videos.join("\n")} className="flex flex-col gap-1">

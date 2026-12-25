@@ -1,8 +1,8 @@
 // The closed comments of a list. One button shows them after the open ones, and each has the answer that closed it. The
 // list only shows: nobody writes on a closed comment of a published video.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Button, Text } from "@cloudflare/kumo";
-import { Link, useAction } from "aula-inertia/react";
+import { Badge, Button, Link, Text } from "@cloudflare/kumo";
+import { Link as InertiaLink, useAction } from "aula-inertia/react";
 import { type ReactNode, useRef, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
@@ -10,7 +10,6 @@ import type { ClosedComment, ClosedComments, ShowClosedComments } from "./genera
 import { BELOW, MessageText } from "./message.tsx";
 import { PageControls } from "./page-controls.tsx";
 import { day, oldSentence, shortTime } from "./page-texts.ts";
-import { LINK } from "./videos.tsx";
 import { type BelowVideo, GoTo } from "./way-back.tsx";
 
 /** The state of the closed comments of a list, its button and the controls of its pages. */
@@ -44,7 +43,6 @@ export function useClosedList(
         <Button
           ref={button}
           variant="ghost"
-          className="text-accent"
           loading={show.pending}
           onClick={() => {
             if (shown || count === 0) setShown(!shown);
@@ -131,10 +129,14 @@ export function ClosedRow({
               <p className="m-0 text-kumo-default">
                 Fixed in{" "}
                 <Link
-                  capabilities={capabilities}
-                  to="/projects/{address}/history/{version}"
-                  params={{ address, version: answer.number }}
-                  className={LINK}
+                  variant="plain"
+                  render={
+                    <InertiaLink
+                      capabilities={capabilities}
+                      to="/projects/{address}/history/{version}"
+                      params={{ address, version: answer.number }}
+                    />
+                  }
                 >
                   version {String(answer.number)}
                 </Link>{" "}

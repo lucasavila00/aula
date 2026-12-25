@@ -17,7 +17,7 @@ use url::Url;
 use crate::program::download;
 use crate::source::json;
 use crate::steps::within;
-use crate::{Failure, Install, REGISTRY, State, Step};
+use crate::{Failure, Install, REGISTRY, Say, State, Step};
 
 /// The most time of the install.
 const TIME: Duration = Duration::from_secs(90);
@@ -77,7 +77,12 @@ struct Tarball {
 }
 
 /// Installs the packages of the lock file in `node_modules` of `repository`.
-pub async fn install(install: &Install, work: &Path, repository: &Path) -> Result<(), Failure> {
+pub async fn install(
+    install: &Install,
+    work: &Path,
+    repository: &Path,
+    say: Say<'_>,
+) -> Result<(), Failure> {
     let failed = |errors: String| Failure::of(Step::NpmCi.name(), errors);
     let tarballs = tarballs(install, repository).map_err(failed)?;
     // The commit can have the folder, or a link in its place.
@@ -87,11 +92,21 @@ pub async fn install(install: &Install, work: &Path, repository: &Path) -> Resul
     }
     let archives = work.join("packages");
     fs::create_dir(&archives)?;
-    let all = stream::iter(tarballs.into_iter().enumerate()).map(Ok);
-    let all = all.try_for_each_concurrent(AT_ONCE, |(number, tarball)| {
+    let count = tarballs.len();
+    say(&format!("package-lock.json has {count} packages to install"));
+    let all = stream::iter(tarballs.into_iter().enumerate()).map(|(number, tarball)| {
         let archive = archives.join(number.to_string());
         one(install, tarball, archive, repository)
     });
+    let mut all = all.buffer_unordered(AT_ONCE);
+    let all = async {
+        let mut done = 0;
+        while let Some(folder) = all.try_next().await? {
+            done += 1;
+            say(&format!("installed {done}/{count} {folder}"));
+        }
+        Ok(())
+    };
     within(Step::NpmCi, TIME, all).await.map_err(|failure| match failure.state {
         State::Failed => failed(failure.errors),
         State::Stopped => failure,
@@ -151,13 +166,13 @@ fn in_node_modules(folder: &str) -> bool {
         && folder.starts_with("node_modules/")
 }
 
-/// Downloads `tarball` to `archive`, checks it and unpacks it.
+/// Downloads `tarball` to `archive`, checks it and unpacks it: its folder.
 async fn one(
     install: &Install,
     tarball: Tarball,
     archive: PathBuf,
     repository: &Path,
-) -> Result<(), Failure> {
+) -> Result<String, Failure> {
     let Tarball { folder, url, integrity } = tarball;
     let mut checker = IntegrityChecker::new(integrity);
     download(&install.http, &url, &archive, |bytes| checker.input(bytes)).await?;
@@ -170,7 +185,8 @@ async fn one(
         fs::remove_file(&archive)
     });
     let unpacked = unpacked.await.map_err(Failure::stopped)?;
-    unpacked.map_err(|error| Failure::failed(format!("{folder}: {error}")))
+    unpacked.map_err(|error| Failure::failed(format!("{folder}: {error}")))?;
+    Ok(folder)
 }
 
 /// Unpacks a tarball of npm: the files below its one top folder, whose name can be any.

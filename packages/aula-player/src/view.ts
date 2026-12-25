@@ -923,7 +923,7 @@ export class Page implements View {
   }
 
   /** Shows the loading indicator of `moment` (null: none): the step that the player waits for
-   * (`waitText`) and the ring on the chapter that it waits for (where the ready part ends, the
+   * (`waitText`) and the spinner on the chapter that it waits for (where the ready part ends, the
    * chapter that the text names), else on the chapter at the position, or the error of a failed
    * build. The
    * "Cancel" shows while a voice loads, and "Use aula-voice" while the player waits for the speech

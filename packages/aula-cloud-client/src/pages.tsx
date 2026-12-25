@@ -21,6 +21,8 @@ import {
   Collapsible,
   DropdownMenu,
   Empty,
+  LayerCard,
+  Link,
   LinkButton,
   Loader,
   Select,
@@ -30,11 +32,11 @@ import {
 } from "@cloudflare/kumo";
 import { MODE_FRAME } from "aula-engine/contract";
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
-import { usePage, usePoll } from "@inertiajs/react";
+import { usePage } from "@inertiajs/react";
 import { WarningCircleIcon } from "@phosphor-icons/react";
 import type { Link as LinkOf } from "aula-inertia";
-import { Link, navigate, useAction } from "aula-inertia/react";
-import { useId, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { Link as InertiaLink, navigate, useAction } from "aula-inertia/react";
+import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
 import { appArtifactsUrl } from "./artifacts.ts";
@@ -77,6 +79,7 @@ import type {
   VideosProps,
 } from "./generated/contract.ts";
 import { actorOf, codeUrl, dayName, dayTime, hour, plural, shortTime, videoChangesLine } from "./page-texts.ts";
+import { BuildSteps } from "./build-steps.tsx";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar } from "./top-bar.tsx";
 import {
@@ -101,7 +104,7 @@ import { DeletedVideoComments, VideoComments } from "./comments.tsx";
 import { useWayBack } from "./way-back.tsx";
 import { DraftComments, DraftCommentsLine } from "./draft-comments.tsx";
 import { InfoMenu } from "./info-menu.tsx";
-import { pageLink, visitHref } from "./links.ts";
+import { follow, pageLink, visitHref } from "./links.ts";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
 import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
@@ -114,6 +117,7 @@ import { useField } from "./reason-dialog.tsx";
 import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode } from "./player-messages.ts";
 import { PLAYLIST_STRINGS, PlaylistRows, ProjectBox, ProjectCounts, ProjectPanel } from "./project.tsx";
 import { SettingsSections } from "./project-settings.tsx";
+import { ReloadWhileBuilding } from "./reload-while-building.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { ListedRows, listedVideo } from "./listed.tsx";
 import { PageHead } from "./page-head.tsx";
@@ -121,7 +125,7 @@ import { Part } from "./part.tsx";
 import { Share } from "./share.tsx";
 import { VISIBILITY } from "./visibility.ts";
 import { SURFACE } from "aula-ui/surface";
-import { Chevron, CodeId, LINK, VideoList } from "./videos.tsx";
+import { CodeId, VideoList } from "./videos.tsx";
 
 /** The namespace of the git views, as the server names it. */
 const NAMESPACE = "default";
@@ -139,21 +143,7 @@ const FOCUS_INSIDE = "focus-visible:-outline-offset-2";
 /** The shell of the pages: one column of 1360 px with the gutter of the mockup. */
 const SHELL = "mx-auto flex max-w-[1360px] flex-col gap-6 px-10 pt-8 pb-16 upto640:gap-4 upto640:px-4 upto640:pt-5";
 /** The box of the steps to connect an agent. */
-const STEPS = `max-w-[720px] rounded-xl p-6 upto640:p-4 ${SURFACE}`;
-/** The edge of a card, the fill of a banner and a card, and the shadow of the mockup. */
-const SMALL = "text-kumo-subtle text-[14px] leading-5";
-
-/** Follows a link with an Inertia visit, unless a key or another button asks the browser for a
- * new tab or window: for a Kumo `LinkButton`, which renders its own anchor. */
-function follow(
-  capabilities: Capabilities<CloudInertiaCapability>,
-  event: MouseEvent<HTMLAnchorElement>,
-  href: string,
-): void {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  visitHref(capabilities, href);
-}
+const STEPS = "max-w-[720px] p-6 upto640:p-4";
 
 /** The state of the open button of a build: the build runs, it failed (with the link of the page
  * of its newest build, when there is one), the commit has no build, or the build is ready. */
@@ -232,16 +222,6 @@ export function openVideoOf(
 /** Whether a build is not ended. */
 const isActive = ({ state }: BuildRow): boolean => state === "accepted" || state === "queued" || state === "running";
 
-/** How often a page with a running build reloads its data. */
-const RELOAD_WHILE_BUILDING_MS = 2000;
-
-/** Reloads the page data while it is mounted. The caller mounts it only while a build runs, so it
- * stops and cleans up its timer when the build ends. */
-function ReloadWhileBuilding() {
-  usePoll(RELOAD_WHILE_BUILDING_MS, {}, { autoStart: true });
-  return null;
-}
-
 /** Signs the viewer out: ends the session in the app and at the issuer. */
 const signOut = (capabilities: Capabilities<CloudInertiaCapability>): void => {
   void capabilities.inertia.post("/actions/sign-out", {});
@@ -319,9 +299,7 @@ function PageTabs<Id extends string>({
             ) : (
               <span className="flex items-center gap-2">
                 {text}
-                <span className="min-w-5 rounded-full bg-kumo-line px-1.5 text-center text-[12px] text-kumo-strong tabular-nums">
-                  {counter.count}
-                </span>
+                <Badge variant="outline">{counter.count}</Badge>
               </span>
             ),
           className: `px-3 py-0 text-[14px] leading-5 font-medium text-kumo-subtle aria-selected:text-kumo-strong ${FOCUS_INSIDE}`,
@@ -330,7 +308,7 @@ function PageTabs<Id extends string>({
             : {
                 nativeButton: false,
                 render: (
-                  <Link
+                  <InertiaLink
                     capabilities={capabilities}
                     {...link}
                     {...(counter == null ? {} : { "aria-label": counter.name })}
@@ -447,7 +425,7 @@ function ProjectShell({
         title={name}
         below={<ProjectCounts codeMode={bar.codeMode} address={address} counts={counts} />}
       >
-        {share == null ? null : <Share capabilities={capabilities} title={name} share={share} large />}
+        {share == null ? null : <Share title={name} share={share} large />}
       </PageHeader>
       <PageTabs capabilities={capabilities} label="Project tabs" current={tab} tabs={tabs} />
       {children}
@@ -609,9 +587,9 @@ export function Videos({
             <p className="m-0 text-[17px] leading-6">A project keeps related videos together in playlists.</p>
             {button}
           </div>
-          <div className={STEPS}>
+          <LayerCard className={STEPS}>
             <ConnectSteps capabilities={capabilities} connector={connector} />
-          </div>
+          </LayerCard>
         </>
       ) : (
         <>
@@ -717,11 +695,11 @@ export function Project({
       {series.length === 0 && bar.archived ? (
         <Empty title="No video" />
       ) : series.length === 0 ? (
-        <div className={STEPS}>
+        <LayerCard className={STEPS}>
           <FirstVideo capabilities={capabilities} name={name} connector={connector} />
-        </div>
+        </LayerCard>
       ) : (
-        <div className={`overflow-hidden rounded-xl ${SURFACE}`}>
+        <LayerCard>
           <PlaylistRows
             capabilities={capabilities}
             codeMode={bar.codeMode}
@@ -732,7 +710,7 @@ export function Project({
             archived={bar.archived}
             headingLevel={2}
           />
-        </div>
+        </LayerCard>
       )}
       <DeletedVideoComments
         capabilities={capabilities}
@@ -763,7 +741,7 @@ export function Branches({
           {...(bar.archived ? {} : { description: "An agent pushes its work to a draft." })}
         />
       ) : (
-        <div className={`overflow-hidden rounded-lg ${SURFACE}`}>
+        <LayerCard>
           <Table>
             <Table.Header>
               <Table.Row>
@@ -787,14 +765,14 @@ export function Branches({
                     <Table.Cell>
                       <span className="flex min-w-0 flex-col">
                         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <Link
+                          <InertiaLink
                             capabilities={capabilities}
                             {...link}
                             className="font-medium text-kumo-strong"
                             onClick={(event) => event.stopPropagation()}
                           >
                             {draft.name}
-                          </Link>
+                          </InertiaLink>
                           <DraftBadge state={draft.state} />
                           {draft.state === "open" && draft.check.state !== "passed" && (
                             <CheckBadge check={draft.check} />
@@ -820,7 +798,7 @@ export function Branches({
               })}
             </Table.Body>
           </Table>
-        </div>
+        </LayerCard>
       )}
       {branches.some((branch) => branch.check.state === "building") && <ReloadWhileBuilding />}
     </ProjectShell>
@@ -974,39 +952,44 @@ function CommitsRow({
 }) {
   const [open, setOpen] = useState(startOpen);
   return (
-    <section aria-label="Commits" className={`rounded-lg ${SURFACE}`}>
+    <LayerCard render={<section aria-label="Commits" />}>
       <Collapsible.Root open={open} onOpenChange={setOpen}>
         <div className="flex min-h-11 items-center gap-2 px-4">
-          <Collapsible.Trigger className="-ml-1 inline-flex cursor-pointer items-center gap-1.5 p-1 font-medium text-kumo-strong">
-            <Chevron open={open} />
-            <span>{title}</span>
-          </Collapsible.Trigger>
+          <Collapsible.DefaultTrigger className="min-h-7">{title}</Collapsible.DefaultTrigger>
           <Link
-            capabilities={capabilities}
-            to="/projects/{address}/commits/{...branch}"
-            params={{ address, branch }}
-            className="ml-auto text-kumo-link hover:underline"
+            variant="plain"
+            className="ml-auto"
+            render={
+              <InertiaLink
+                capabilities={capabilities}
+                to="/projects/{address}/commits/{...branch}"
+                params={{ address, branch }}
+              />
+            }
           >
             All commits
           </Link>
         </div>
         <Collapsible.Panel>
           {commits.length === 0 ? (
-            <p className="border-t border-kumo-hairline py-3 pr-4 pl-[38px] text-kumo-subtle">
-              Nothing new to publish.
-            </p>
+            <p className="border-t border-kumo-hairline px-4 py-3 text-kumo-subtle">Nothing new to publish.</p>
           ) : (
-            <ul className="flex flex-col gap-1 border-t border-kumo-hairline pt-2 pr-4 pb-3 pl-[38px]">
+            <ul className="flex flex-col gap-1 border-t border-kumo-hairline px-4 pt-2 pb-3">
               {commits.map((one) => (
                 <li key={one.commit} className="flex min-w-0 gap-2">
                   <span className="font-mono text-[13px] text-kumo-subtle" title={one.commit}>
                     {one.commit.slice(0, 7)}
                   </span>
                   <Link
-                    capabilities={capabilities}
-                    to="/projects/{address}/commit/{commit}"
-                    params={{ address, commit: one.commit }}
-                    className="min-w-0 text-kumo-link hover:underline"
+                    variant="plain"
+                    className="min-w-0"
+                    render={
+                      <InertiaLink
+                        capabilities={capabilities}
+                        to="/projects/{address}/commit/{commit}"
+                        params={{ address, commit: one.commit }}
+                      />
+                    }
                   >
                     {one.subject || "(no message)"}
                   </Link>
@@ -1016,7 +999,7 @@ function CommitsRow({
           )}
         </Collapsible.Panel>
       </Collapsible.Root>
-    </section>
+    </LayerCard>
   );
 }
 
@@ -1101,14 +1084,14 @@ function HeadBanner({
   }
   return (
     <StateBanner tone={tone} building={check.state === "building"}>
-      <Link
+      <InertiaLink
         capabilities={capabilities}
         to="/projects/{address}/builds/{commit}/{n}"
         params={{ address: newest.address, commit: newest.commit, n: newest.n }}
         className={`font-medium underline underline-offset-2 ${TONE_COLOR[tone]}`}
       >
         {title}
-      </Link>
+      </InertiaLink>
       .{failed && !archived && " Publish is possible when a build passes."}
       {below}
     </StateBanner>
@@ -1245,10 +1228,14 @@ export function Branch({
                 <>
                   Published as{" "}
                   <Link
-                    capabilities={capabilities}
-                    to="/projects/{address}/history/{version}"
-                    params={{ address, version }}
-                    className={LINK}
+                    variant="plain"
+                    render={
+                      <InertiaLink
+                        capabilities={capabilities}
+                        to="/projects/{address}/history/{version}"
+                        params={{ address, version }}
+                      />
+                    }
                   >
                     version {String(version)}
                   </Link>
@@ -1521,10 +1508,14 @@ export function Commits({
             <>
               History of{" "}
               <Link
-                capabilities={capabilities}
-                to="/projects/{address}/drafts/{...branch}"
-                params={{ address, branch }}
-                className={LINK}
+                variant="plain"
+                render={
+                  <InertiaLink
+                    capabilities={capabilities}
+                    to="/projects/{address}/drafts/{...branch}"
+                    params={{ address, branch }}
+                  />
+                }
               >
                 {name}
               </Link>
@@ -1541,13 +1532,10 @@ export function Commits({
           }
         />
       ) : (
-        <ul
-          aria-label={published ? "Published versions" : "History"}
-          className={`flex flex-col overflow-hidden rounded-lg ${SURFACE}`}
-        >
+        <LayerCard render={<ul aria-label={published ? "Published versions" : "History"} />}>
           {commits.map((commit) => (
             <li key={commit.hash} className="border-b border-kumo-hairline last:border-b-0">
-              <Link
+              <InertiaLink
                 capabilities={capabilities}
                 to="/projects/{address}/commit/{commit}"
                 params={{ address, commit: commit.hash }}
@@ -1565,10 +1553,10 @@ export function Commits({
                   </span>
                 )}
                 {bar.codeMode && <CheckBadge check={commit.check} />}
-              </Link>
+              </InertiaLink>
             </li>
           ))}
-        </ul>
+        </LayerCard>
       )}
       {hasMore && (
         <Button
@@ -1648,10 +1636,14 @@ export function Commit({
         {branch != null && name != null && branch !== "main" && (
           <>
             <Link
-              capabilities={capabilities}
-              to="/projects/{address}/drafts/{...branch}"
-              params={{ address, branch }}
-              className={LINK}
+              variant="plain"
+              render={
+                <InertiaLink
+                  capabilities={capabilities}
+                  to="/projects/{address}/drafts/{...branch}"
+                  params={{ address, branch }}
+                />
+              }
             >
               {name}
             </Link>
@@ -1698,10 +1690,14 @@ export function Commit({
               {commit.builds.map((build) => (
                 <li key={build.id} className="flex flex-wrap items-center gap-2">
                   <Link
-                    capabilities={capabilities}
-                    to="/projects/{address}/builds/{commit}/{n}"
-                    params={{ address: build.address, commit: build.commit, n: build.n }}
-                    className={LINK}
+                    variant="plain"
+                    render={
+                      <InertiaLink
+                        capabilities={capabilities}
+                        to="/projects/{address}/builds/{commit}/{n}"
+                        params={{ address: build.address, commit: build.commit, n: build.n }}
+                      />
+                    }
                   >
                     build {String(build.n)}
                   </Link>
@@ -1742,7 +1738,7 @@ function BuildsTable({
 }) {
   if (builds.length === 0) return <Empty title={empty.title} description={empty.description} />;
   return (
-    <div className={`overflow-hidden rounded-lg ${SURFACE}`}>
+    <LayerCard>
       <Table>
         <Table.Header>
           <Table.Row>
@@ -1760,9 +1756,9 @@ function BuildsTable({
               params: { address: build.address, commit: build.commit, n: build.n },
             } as const;
             const commit = (
-              <Link capabilities={capabilities} {...link} onClick={(event) => event.stopPropagation()}>
+              <InertiaLink capabilities={capabilities} {...link} onClick={(event) => event.stopPropagation()}>
                 <Text variant="mono-secondary">{build.commit.slice(0, 7)}</Text>
-              </Link>
+              </InertiaLink>
             );
             return (
               <Table.Row
@@ -1796,7 +1792,7 @@ function BuildsTable({
           })}
         </Table.Body>
       </Table>
-    </div>
+    </LayerCard>
   );
 }
 
@@ -1832,13 +1828,13 @@ function ActivityItem({
       {row.href == null ? (
         <div className={box}>{content}</div>
       ) : (
-        <Link
+        <InertiaLink
           capabilities={capabilities}
           {...pageLink(row.href)}
           className={`${box} hover:bg-kumo-tint ${FOCUS_INSIDE}`}
         >
           {content}
-        </Link>
+        </InertiaLink>
       )}
     </li>
   );
@@ -1867,13 +1863,13 @@ export function Activity({
             <Text variant="heading" as="h2">
               {name}
             </Text>
-            <ul aria-label={`Activity, ${name}`} className={`flex flex-col overflow-hidden rounded-lg ${SURFACE}`}>
+            <LayerCard render={<ul aria-label={`Activity, ${name}`} />}>
               {items
                 .filter(({ local }) => local.startsWith(date))
                 .map(({ row, local }, at) => (
                   <ActivityItem key={at} capabilities={capabilities} row={row} local={local} />
                 ))}
-            </ul>
+            </LayerCard>
           </section>
         ))
       )}
@@ -1929,8 +1925,10 @@ function PersonItem({
             }}
           />
           {forced && (
-            <span id={forcedLine} className={`whitespace-nowrap ${SMALL}`}>
-              Set by the server
+            <span className="whitespace-nowrap">
+              <Text variant="secondary" as="span" id={forcedLine}>
+                Set by the server
+              </Text>
             </span>
           )}
         </div>
@@ -1953,11 +1951,11 @@ export function People({
       <PageHeader title="People" />
       <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="people" />
       {!admin && (
-        <p id={refusal} className={`m-0 ${SMALL}`}>
+        <Text variant="secondary" id={refusal}>
           Only an admin can change a level.
-        </p>
+        </Text>
       )}
-      <div className={`overflow-hidden rounded-lg ${SURFACE}`}>
+      <LayerCard>
         <Table>
           <Table.Header>
             <Table.Row>
@@ -1976,7 +1974,7 @@ export function People({
             ))}
           </Table.Body>
         </Table>
-      </div>
+      </LayerCard>
       <PageControls
         page={people}
         onCursor={(cursor) =>
@@ -2043,10 +2041,14 @@ function BuildSubject({
   if (build.version != null) {
     return (
       <Link
-        capabilities={capabilities}
-        to="/projects/{address}/history/{version}"
-        params={{ address: build.address, version: build.version }}
-        className={LINK}
+        variant="plain"
+        render={
+          <InertiaLink
+            capabilities={capabilities}
+            to="/projects/{address}/history/{version}"
+            params={{ address: build.address, version: build.version }}
+          />
+        }
       >
         version {String(build.version)}
       </Link>
@@ -2055,10 +2057,14 @@ function BuildSubject({
   if (build.branch === "main") return "the published version";
   return (
     <Link
-      capabilities={capabilities}
-      to="/projects/{address}/drafts/{...branch}"
-      params={{ address: build.address, branch: build.branch }}
-      className={LINK}
+      variant="plain"
+      render={
+        <InertiaLink
+          capabilities={capabilities}
+          to="/projects/{address}/drafts/{...branch}"
+          params={{ address: build.address, branch: build.branch }}
+        />
+      }
     >
       {name}
     </Link>
@@ -2067,7 +2073,7 @@ function BuildSubject({
 
 /** The page of one build. For the person, the build is one item: its draft or its version, its
  * state, the step that failed, its errors, its warnings, its video links, and one Retry that builds
- * the commit again. Code mode adds the ids and the time of each step. A build that is not ended has no
+ * the commit again. Code mode adds the ids, and the steps with their log. A build that is not ended has no
  * result: the page says so, and loads again until it ends. */
 export function Build({
   capabilities,
@@ -2077,9 +2083,9 @@ export function Build({
   name,
   info,
   retryable,
-}: BuildProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: BuildProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
   const active = isActive(build);
-  const shownStep = build.step != null && (bar.codeMode || !active) ? build.step : null;
+  const failedStep = bar.codeMode || active ? null : build.step;
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <div className="flex flex-wrap items-center gap-3">
@@ -2100,17 +2106,21 @@ export function Build({
           {info != null && <InfoMenu name={`the build of ${name}`} info={info} app={bar.about.version} />}
         </span>
       </div>
-      {(bar.codeMode || shownStep != null) && (
+      {(bar.codeMode || failedStep != null) && (
         <dl className={FACTS}>
           {bar.codeMode && (
             <>
               <dt className="text-kumo-subtle">Project</dt>
               <dd>
                 <Link
-                  capabilities={capabilities}
-                  to="/projects/{address}"
-                  params={{ address: build.address }}
-                  className={LINK}
+                  variant="plain"
+                  render={
+                    <InertiaLink
+                      capabilities={capabilities}
+                      to="/projects/{address}"
+                      params={{ address: build.address }}
+                    />
+                  }
                 >
                   {build.projectName}
                 </Link>
@@ -2131,17 +2141,17 @@ export function Build({
               )}
             </>
           )}
-          {shownStep != null && (
+          {failedStep != null && (
             <>
-              <dt className="text-kumo-subtle">{active ? "Step" : "Failed step"}</dt>
-              <dd>{shownStep}</dd>
+              <dt className="text-kumo-subtle">Failed step</dt>
+              <dd>{failedStep}</dd>
             </>
           )}
         </dl>
       )}
-      {active ? (
+      {active && (
         <>
-          <ReloadWhileBuilding />
+          {!bar.codeMode && <ReloadWhileBuilding />}
           <StateBanner tone="default" building>
             <span className={`font-medium ${TONE_COLOR.default}`}>
               {build.state === "running" ? "This build is running" : "This build waits for its turn"}
@@ -2149,25 +2159,10 @@ export function Build({
             . Its result shows here when it ends.
           </StateBanner>
         </>
-      ) : (
+      )}
+      {bar.codeMode && <BuildSteps key={build.id} capabilities={capabilities} build={build} active={active} />}
+      {!active && (
         <>
-          {bar.codeMode && (
-            <section aria-label="Steps" className="flex flex-col gap-2">
-              <Text variant="heading">Steps</Text>
-              {build.steps.length === 0 ? (
-                <p className="text-kumo-subtle">No steps to show.</p>
-              ) : (
-                <ul className="flex flex-col gap-1">
-                  {build.steps.map((step, at) => (
-                    <li key={`${step.step}-${String(at)}`} className="flex gap-2">
-                      <span>{step.step}</span>
-                      <span className="text-kumo-subtle">{String(Math.round(step.ms / 1000))} s</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
           {build.errors != null && <CheckText>{build.errors}</CheckText>}
           <Warnings capabilities={capabilities} build={build} warnings={warnings} />
           <section aria-label="Videos" className="flex flex-col gap-2">
@@ -2178,7 +2173,10 @@ export function Build({
               <ul className="flex flex-col gap-1">
                 {build.videos.map((video) => (
                   <li key={video.video}>
-                    <Link capabilities={capabilities} {...pageLink(video.link)} className={LINK}>
+                    <Link
+                      variant="plain"
+                      render={<InertiaLink capabilities={capabilities} {...pageLink(video.link)} />}
+                    >
                       {video.title}
                     </Link>
                   </li>
@@ -2217,7 +2215,7 @@ export function Playlist({
           still: video.still,
         }))}
         strings={{ ...PLAYLIST_STRINGS, play: "Play" }}
-        actions={share != null && <Share capabilities={capabilities} title={title} share={share} large />}
+        actions={share != null && <Share title={title} share={share} large />}
         onPlay={(video) => visitHref(capabilities, video.href)}
       />
     </Shell>
@@ -2243,9 +2241,9 @@ export function ListedProject({
       {series.length === 0 ? (
         <Empty title="No video yet" description="Each published video of this project shows here." />
       ) : (
-        <div className={`overflow-hidden rounded-xl ${SURFACE}`}>
+        <LayerCard>
           <ListedRows capabilities={capabilities} project={project} headingLevel={2} />
-        </div>
+        </LayerCard>
       )}
     </Shell>
   );
@@ -2315,7 +2313,7 @@ export function Video({
           onShowArchivedChange={(on) => showArchived(capabilities, on, url)}
           onCopy={(text) => capabilities.clipboard.writeText(text)}
         >
-          {share != null && <Share capabilities={capabilities} title={title} share={share} />}
+          {share != null && <Share title={title} share={share} />}
         </TopBar>
         <main className="grid min-h-0 flex-1">
           <VideoFrame
@@ -2401,10 +2399,10 @@ export function History({
       {versions.length === 0 ? (
         <Empty title="No version yet" description="Publish a draft to make the first version." />
       ) : (
-        <ol aria-label="Versions" className={`flex flex-col overflow-hidden rounded-lg ${SURFACE}`}>
+        <LayerCard render={<ol aria-label="Versions" />}>
           {versions.map((version) => (
             <li key={version.commit} className="border-b border-kumo-hairline last:border-b-0">
-              <Link
+              <InertiaLink
                 capabilities={capabilities}
                 to="/projects/{address}/history/{version}"
                 params={{ address: project.address, version: version.number }}
@@ -2426,10 +2424,10 @@ export function History({
                     {version.commit.slice(0, 7)}
                   </span>
                 )}
-              </Link>
+              </InertiaLink>
             </li>
           ))}
-        </ol>
+        </LayerCard>
       )}
     </ProjectShell>
   );
@@ -2490,10 +2488,14 @@ export function Version({
                   <>
                     from the draft{" "}
                     <Link
-                      capabilities={capabilities}
-                      to="/projects/{address}/drafts/{...branch}"
-                      params={{ address, branch: version.draft }}
-                      className={LINK}
+                      variant="plain"
+                      render={
+                        <InertiaLink
+                          capabilities={capabilities}
+                          to="/projects/{address}/drafts/{...branch}"
+                          params={{ address, branch: version.draft }}
+                        />
+                      }
                     >
                       {draftName}
                     </Link>
@@ -2559,10 +2561,14 @@ export function Version({
             <dt className="text-kumo-subtle">Source</dt>
             <dd className="font-mono">
               <Link
-                capabilities={capabilities}
-                to="/projects/{address}/commit/{commit}"
-                params={{ address, commit: version.source }}
-                className={LINK}
+                variant="plain"
+                render={
+                  <InertiaLink
+                    capabilities={capabilities}
+                    to="/projects/{address}/commit/{commit}"
+                    params={{ address, commit: version.source }}
+                  />
+                }
               >
                 {version.source}
               </Link>
@@ -2600,7 +2606,7 @@ function Authorize({ client, redirectHost, local, handle }: AuthorizeProps) {
       <Text variant="heading" size="lg">
         Allow {client} to use aula-cloud?
       </Text>
-      <Text DANGEROUS_className={SMALL}>
+      <Text variant="secondary">
         The app registered this name itself: aula-cloud did not check it. Your access goes to{" "}
         <strong>{redirectHost}</strong>.
       </Text>
@@ -2681,7 +2687,7 @@ export function VideoDiff({
         below={
           <p className="m-0 text-kumo-subtle">
             {from.kind === "draft" ? "from the draft" : "in"}{" "}
-            <Link capabilities={capabilities} {...pageLink(from.href)} className={LINK}>
+            <Link variant="plain" render={<InertiaLink capabilities={capabilities} {...pageLink(from.href)} />}>
               {from.name}
             </Link>
           </p>
@@ -2700,9 +2706,9 @@ export function VideoDiff({
             {base.kind === "version" ? videoChangesLine(video) : plural(video.chapters.length, "chapter", "chapters")}
           </p>
         </div>
-        <div className={`rounded-lg px-4 pt-3 pb-1 ${SURFACE}`}>
+        <LayerCard className="px-4 pt-3 pb-1">
           <VideoChapterChanges capabilities={capabilities} video={video} codeMode={bar.codeMode} many={changes.many} />
-        </div>
+        </LayerCard>
       </section>
     </Shell>
   );

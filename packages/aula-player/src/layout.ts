@@ -39,9 +39,9 @@ export const SIDE_OF_PLAYER = "medium:mx-auto medium:w-(--aula-column) short:mx-
 /** The side column of an article: over the article on a narrow screen. */
 export const SIDE_OF_ARTICLE = "max-wide:order-first max-wide:flex-none short:order-first short:h-auto print:hidden!";
 
-/** The panel of the side column. */
+/** The panel of the side column, a card: below the player it has no edge. */
 export const SIDE_BOX =
-  "flex min-h-0 flex-1 flex-col bg-kumo-base pr-inset-right pl-inset-left wide:overflow-hidden wide:px-0 wide:rounded-xl wide:border wide:border-page-fg-2/40 short:rounded-none short:border-0 short:px-0";
+  "flex min-h-0 flex-1 flex-col pr-inset-right pl-inset-left wide:px-0 max-wide:overflow-visible max-wide:rounded-none max-wide:shadow-none max-wide:ring-0 short:rounded-none short:px-0 short:shadow-none short:ring-0";
 
 /** The head of the panel: the title and the view switch. */
 export const SIDE_HEAD = "flex flex-none flex-col gap-3 px-4 pt-2 pb-4";
@@ -50,9 +50,9 @@ export const SIDE_HEAD = "flex flex-none flex-col gap-3 px-4 pt-2 pb-4";
 export const ARTICLE_PLACE =
   "wide:col-start-1 wide:row-start-1 wide:min-w-0 wide:py-3 wide:pr-3 wide:pl-panel-left print:p-0!";
 
-/** The white box of the article. */
+/** The card of the article: on a narrow screen it has only a line above it, and in a print no edge. */
 export const ARTICLE =
-  "pr-side-right-6 pl-side-left-6 pt-10 pb-end-12 wide:min-h-full wide:rounded-xl wide:pb-10 upto640:px-4 upto640:pt-6 print:border-0! max-wide:border-0 max-wide:border-t";
+  "overflow-visible pr-side-right-6 pl-side-left-6 pt-10 pb-end-12 wide:min-h-full wide:pb-10 upto640:px-4 upto640:pt-6 max-wide:rounded-none max-wide:border-t max-wide:border-kumo-line max-wide:shadow-none max-wide:ring-0 print:border-0! print:shadow-none! print:ring-0!";
 
 /** The text of the article. */
 export const ARTICLE_TEXT = "mx-auto max-w-[66ch] text-[17px] leading-7";

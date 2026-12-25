@@ -89,6 +89,9 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     // The other project is not archived, and these pages are of no project.
     paths.retain(|path| path.contains("finance"));
     paths.extend([api.to_owned(), format!("{api}/raw/main/videos/index.ts")]);
+    // The log of a build is no page.
+    let build = format!("/projects/finance/builds/{}/1", finance.main);
+    paths.extend([format!("{build}/log"), format!("{build}/log.txt")]);
     let mut before = Vec::new();
     for path in &paths {
         before.push(install.sees("ana", path).await.status);

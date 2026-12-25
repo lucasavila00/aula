@@ -1,9 +1,9 @@
 // The shared playlist of aula-ui (#2155): the rows of the page of all videos of the player, used by the
 // player and by the web app of aula-cloud.
+import { LayerCard } from "@cloudflare/kumo";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Playlist, type PlaylistSeries, type PlaylistStrings } from "../../../aula-ui/src/playlist.tsx";
-import { SURFACE } from "../../../aula-ui/src/surface.ts";
 
 const still = (label: string): string =>
   `data:image/svg+xml,${encodeURIComponent(
@@ -50,9 +50,9 @@ const meta = {
   args: { series: SERIES, strings: STRINGS },
   render: (args) => (
     <div className="min-h-dvh bg-page-canvas p-10 font-app text-[14px] leading-5 text-kumo-default">
-      <div className={`mx-auto max-w-[1360px] overflow-hidden rounded-xl ${SURFACE}`}>
+      <LayerCard className="mx-auto max-w-[1360px]">
         <Playlist {...args} />
-      </div>
+      </LayerCard>
     </div>
   ),
 } satisfies Meta<typeof Playlist>;

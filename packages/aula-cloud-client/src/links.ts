@@ -4,6 +4,7 @@
 import type { Capabilities } from "@beff/diy";
 import type { Link } from "aula-inertia";
 import { navigate } from "aula-inertia/react";
+import type { MouseEvent } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
@@ -18,4 +19,16 @@ export function pageLink(href: string): Link<CloudDecl> {
 /** A visit of the page at `href`. */
 export function visitHref(capabilities: Capabilities<CloudInertiaCapability>, href: string): void {
   navigate(capabilities, pageLink(href));
+}
+
+/** Follows a link with an Inertia visit, unless a key or another button asks the browser for a
+ * new tab or window: for a Kumo `LinkButton`, which renders its own anchor. */
+export function follow(
+  capabilities: Capabilities<CloudInertiaCapability>,
+  event: MouseEvent<HTMLAnchorElement>,
+  href: string,
+): void {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  visitHref(capabilities, href);
 }

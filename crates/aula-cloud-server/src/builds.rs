@@ -24,6 +24,7 @@ use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
 use crate::comments::close_fixed;
 use crate::levels::Reader;
+use crate::log::Log;
 use crate::making::make;
 use crate::pages::view::{Project, reading};
 use crate::paging::page;
@@ -31,7 +32,7 @@ use crate::people::PersonId;
 use crate::projects::{Closed, ProjectId, ProjectRow, Unarchived};
 use crate::records::{Build, BuildId, current, newest};
 use crate::server::Server;
-use crate::steps::Steps;
+use crate::steps::{QUEUE, Steps};
 use crate::stored::{BuildResult, End};
 use crate::strangers::make_keys;
 
@@ -350,7 +351,8 @@ pub async fn stop_unfinished(server: &Server) -> Result<(), Failure> {
     .await?;
     for id in ids {
         let why = "the build stopped before it ended: the server stopped (for example in a deploy). Retry the build.";
-        end(server, &id, stopped(why), Vec::new(), Steps::default()).await?;
+        let steps = Steps::new(Log::open(&server.files, &id)?);
+        end(server, &id, stopped(why), Vec::new(), steps).await?;
     }
     let passed = sqlx::query!(
         r#"SELECT id AS "id: BuildId", site AS "site!" FROM builds WHERE state = 'passed'"#
@@ -375,10 +377,15 @@ pub async fn stop_unfinished(server: &Server) -> Result<(), Failure> {
 /// Runs an accepted build to its end.
 async fn run(server: Arc<Server>, order: Order, person: PersonId) {
     let id = order.id();
-    let mut steps = Steps::start("wait");
+    let log = match Log::open(&server.files, &id) {
+        Ok(log) => log,
+        Err(error) => Log::lost(&id, &error),
+    };
+    let mut steps = Steps::new(log);
+    steps.next(QUEUE);
     let mut warnings = Vec::new();
     // The slot is free after the row ended.
-    let (ended, _slot) = match slot(&server, &order, &person).await {
+    let (ended, _slot) = match slot(&server, &order, &person, &mut steps.log).await {
         Ok(Ok(slot)) => (work(&server, &order, &mut steps, &mut warnings).await, Some(slot)),
         Ok(Err(refused)) => (refused, None),
         Err(error) => (stopped(format!("the build stopped:\n{error}")), None),
@@ -393,6 +400,7 @@ async fn slot(
     server: &Server,
     order: &Order,
     person: &PersonId,
+    log: &mut Log,
 ) -> Result<Result<OwnedSemaphorePermit, End>, Failure> {
     let id = order.id();
     let most = server.settings.limits.builds_per_person_per_hour.get();
@@ -425,6 +433,12 @@ async fn slot(
         );
         return Ok(Err(End::Refused { errors }));
     }
+    if server.slots.available_permits() == 0 {
+        let most = server.settings.limits.builds_at_once;
+        log.line(&format!(
+            "the build waits: {most} other builds run now, which is the most (buildsAtOnce)"
+        ));
+    }
     // First in, first out.
     let Ok(slot) = timeout(QUEUED, server.slots.clone().acquire_owned()).await else {
         return Ok(Err(stopped(
@@ -432,6 +446,7 @@ async fn slot(
         )));
     };
     let slot = slot?;
+    log.line("the build has a place to run");
     sqlx::query!("UPDATE builds SET state = 'running' WHERE id = ? AND state = 'queued'", id)
         .execute(&server.database)
         .await?;
@@ -468,24 +483,34 @@ async fn work(
     };
     match tokio::join!(made, shown).0 {
         Ok(Ok(passed)) => passed,
-        Ok(Err(failure)) => match failure.state {
-            State::Failed => End::Failed { errors: failure.errors },
-            State::Stopped => stopped(failure.errors),
-        },
+        Ok(Err(failure)) => {
+            steps.printed = failure.printed;
+            match failure.state {
+                State::Failed => End::Failed { errors: failure.errors },
+                State::Stopped => stopped(failure.errors),
+            }
+        }
         Err(_) => stopped("the build stopped: it ran for more than 60 minutes. Retry the build."),
     }
 }
 
-/// Ends the build `id`: the result file, then the row. A result that is already there is the end.
+/// Ends the build `id`: the result file, the errors in its log, then the row. A result that is already there is the
+/// end.
 async fn end(
     server: &Server,
     id: &BuildId,
     end: End,
     warnings: Vec<BuildWarning>,
-    steps: Steps,
+    mut steps: Steps,
 ) -> Result<(), Failure> {
-    let result = BuildResult { end, warnings, steps: steps.end() };
+    steps.close();
+    let Steps { mut log, printed, times, .. } = steps;
+    let result = BuildResult { end, warnings, steps: times };
     let result = server.files.keep_result(id, result)?;
+    if let Some(errors) = result.end.errors() {
+        // The log is complete before the row says that the build ended.
+        log.errors(if printed { errors.lines().next().unwrap_or_default() } else { errors });
+    }
     let (state, site) = match &result.end {
         End::Passed { site, .. } => ("passed", Some(site)),
         End::Failed { .. } => ("failed", None),

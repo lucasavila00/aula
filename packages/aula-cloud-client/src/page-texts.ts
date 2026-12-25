@@ -31,6 +31,17 @@ export const codeUrl = (address: string, location: LinkLocation): string => {
   return cloudApp.href(path === "" ? tree : { ...tree, params: { address, path: `${ref}/${path}` } });
 };
 
+/** A time in milliseconds as GitHub writes it: `4s`, `1m 4s`, `1h 2m 3s`. */
+export const duration = (ms: number): string => {
+  const seconds = Math.floor(ms / 1000);
+  const [hours, minutes] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60];
+  return [
+    hours > 0 ? `${String(hours)}h ` : "",
+    seconds >= 60 ? `${String(minutes)}m ` : "",
+    `${String(seconds % 60)}s`,
+  ].join("");
+};
+
 /** A count with its singular or plural noun. */
 export const plural = (count: number, one: string, many: string): string =>
   `${String(count)} ${count === 1 ? one : many}`;

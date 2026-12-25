@@ -58,6 +58,18 @@ pub struct StepTime {
     pub ms: u64,
 }
 
+/// What a build does now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Event<'a> {
+    /// A step started, and the step before it ended.
+    Started(Step),
+    /// The step that runs says this line, at this moment. The code of a video can write it, so it is only text.
+    Line(&'a str),
+}
+
+/// Gets each line of a step at the moment that it comes.
+pub type Say<'a> = &'a mut (dyn FnMut(&str) + Send);
+
 /// The end of a build or of its narration.
 #[derive(Debug)]
 pub struct Report<T> {
@@ -76,6 +88,8 @@ pub struct Failure {
     pub state: State,
     /// What people read.
     pub errors: String,
+    /// Whether the aula program printed the errors, so that the lines of the step have them.
+    pub printed: bool,
 }
 
 /// The state of a build that did not pass.
@@ -90,11 +104,12 @@ pub enum State {
 
 impl Failure {
     pub(crate) fn failed(errors: impl Into<String>) -> Self {
-        Self { state: State::Failed, errors: errors.into() }
+        Self { state: State::Failed, errors: errors.into(), printed: false }
     }
 
     pub(crate) fn stopped(error: impl fmt::Display) -> Self {
-        Self { state: State::Stopped, errors: format!("the build stopped:\n{error}") }
+        let errors = format!("the build stopped:\n{error}");
+        Self { state: State::Stopped, errors, printed: false }
     }
 
     /// A failure of the repository in `step`.
@@ -122,7 +137,7 @@ pub(crate) async fn within<T>(
 
 /// Measures the steps.
 pub(crate) struct Steps<F> {
-    started: F,
+    happens: F,
     now: Option<(Step, Instant)>,
     times: Vec<StepTime>,
     phases: Option<Vec<StepTime>>,
@@ -130,16 +145,21 @@ pub(crate) struct Steps<F> {
     pub warnings: Vec<BuildWarning>,
 }
 
-impl<F: FnMut(Step)> Steps<F> {
-    pub fn new(started: F) -> Self {
-        Self { started, now: None, times: Vec::new(), phases: None, warnings: Vec::new() }
+impl<F: FnMut(Event<'_>)> Steps<F> {
+    pub fn new(happens: F) -> Self {
+        Self { happens, now: None, times: Vec::new(), phases: None, warnings: Vec::new() }
     }
 
     /// Ends the step that runs, and starts `step`.
     pub fn start(&mut self, step: Step) {
         self.close();
         self.now = Some((step, Instant::now()));
-        (self.started)(step);
+        (self.happens)(Event::Started(step));
+    }
+
+    /// The step that runs says `line`.
+    pub fn say(&mut self, line: &str) {
+        (self.happens)(Event::Line(line));
     }
 
     /// The parts of the step that runs, in place of its time.

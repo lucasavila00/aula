@@ -8,10 +8,10 @@
 // playlist calls the host's callback when it gives one; a click with a key or another button is the
 // browser's.
 
+import { Button } from "@cloudflare/kumo";
+import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { type MouseEvent, type ReactNode, type Ref, type RefCallback, type RefObject, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-
-import { Icon } from "./icon.tsx";
 
 /** One video of a playlist, with its link and its still. */
 export interface PlaylistVideo {
@@ -244,11 +244,15 @@ function Arrow({
   readonly shown: boolean;
   readonly list: RefObject<HTMLOListElement | null | undefined>;
 }) {
+  const Caret = side === "left" ? CaretLeftIcon : CaretRightIcon;
   return (
-    <button
+    <Button
       ref={ref}
-      type="button"
-      className={`${side === "left" ? "previous left-aula-2" : "more right-aula-2"} absolute top-[46px] flex size-11 cursor-pointer items-center justify-center rounded-round border border-page-line bg-page-bg p-0 text-page-fg hover:bg-page-hover max-medium:hidden`}
+      shape="circle"
+      size="lg"
+      icon={<Caret aria-hidden="true" className="size-5" />}
+      // The middle of the arrow is on the middle of the thumbnails.
+      className={`${side === "left" ? "previous left-aula-2" : "more right-aula-2"} absolute top-[48px] max-medium:hidden`}
       aria-label={label}
       hidden={!shown}
       onClick={() => {
@@ -256,9 +260,7 @@ function Arrow({
         const by = (row?.clientWidth ?? 0) * 0.8;
         row?.scrollBy({ left: side === "left" ? -by : by, behavior: "smooth" });
       }}
-    >
-      <Icon name={`caret-${side}`} className="size-5" />
-    </button>
+    />
   );
 }
 

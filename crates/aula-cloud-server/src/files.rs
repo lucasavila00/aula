@@ -1,5 +1,6 @@
 //! The files that builds and players keep: `files/<key>` of the volume `builds`. The keys are those of
-//! `docs/contracts/stored-data.md`. A file is written one time and never changes (ADR 46).
+//! `docs/contracts/stored-data.md`. A file is written one time and never changes (ADR 46), but the log
+//! of a build, which grows while the build runs.
 
 use std::fs::{self, File};
 use std::io::{self, Write as _};
@@ -60,6 +61,15 @@ impl Files {
         let mut file = NamedTempFile::new_in(&self.pending)?;
         file.write_all(bytes)?;
         self.keep(key, file.into_temp_path())
+    }
+
+    /// Opens the file `key` to add bytes to its end, and to read it. It makes the file when there is none.
+    pub fn append(&self, key: &str) -> io::Result<File> {
+        let path = inside(&self.folder, key).ok_or(io::ErrorKind::InvalidInput)?;
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        File::options().read(true).append(true).create(true).open(path)
     }
 
     /// Whether the store has the file `key`.

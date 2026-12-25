@@ -19,9 +19,7 @@ const meta = {
     playlist: videoLongNames.playlist,
     next: watchLongNames.next,
     onCopy: async () => {},
-    children: videoTypical.share != null && (
-      <Share capabilities={storyCapabilities} title={videoTypical.title} share={videoTypical.share} />
-    ),
+    children: videoTypical.share != null && <Share title={videoTypical.title} share={videoTypical.share} />,
   },
 } satisfies Meta<typeof TopBar>;
 

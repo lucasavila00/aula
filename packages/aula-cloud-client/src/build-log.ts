@@ -1,0 +1,93 @@
+// The log of a build in the browser: the lines that the page has, and the request for the next ones. The server
+// (`build_log.rs`) gives only the lines after those that the page has.
+import type { Capabilities } from "@beff/diy";
+
+import type { HttpCapability } from "./capabilities.ts";
+import { type BuildLog, buildLogParser, type LogLine } from "./generated/contract.ts";
+
+/** What the page knows of the log now. */
+export interface ShownLog extends Pick<BuildLog, "steps" | "lines" | "until"> {}
+
+/** The log of one build, for `useSyncExternalStore`. */
+export interface LogStore {
+  /** Asks for the first lines too. */
+  readonly subscribe: (changed: () => void) => () => void;
+  readonly shown: () => ShownLog;
+  /** Asks for the lines that came after those of the page. */
+  readonly more: () => void;
+}
+
+/** The log at the link `url`. */
+export function logStore(capabilities: Capabilities<HttpCapability>, url: string): LogStore {
+  const changes = new Set<() => void>();
+  let shown: ShownLog = { steps: [], lines: [], until: 0 };
+  let next: BuildLog["next"] = 0;
+  let turn = Promise.resolve();
+  const load = async (): Promise<void> => {
+    const answer = await capabilities.http(`${url}?after=${String(next)}`, {
+      redirect: "manual",
+    });
+    // The sign-in ended: the next visit of the page goes to the sign-in.
+    if (answer.type === "opaqueredirect") return;
+    if (!answer.ok) throw new Error(`the log of the build: ${String(answer.status)} ${await answer.text()}`);
+    const log = buildLogParser.parse(await answer.json());
+    next = log.next;
+    shown = {
+      steps: log.steps,
+      lines: log.lines.length === 0 ? shown.lines : [...shown.lines, ...log.lines],
+      until: log.until,
+    };
+    for (const changed of changes) changed();
+  };
+  const more = (): void => {
+    // One request at a time: two would get the same lines.
+    turn = turn.then(load);
+  };
+  return {
+    subscribe: (changed) => {
+      changes.add(changed);
+      more();
+      return () => {
+        changes.delete(changed);
+      };
+    },
+    shown: () => shown,
+    more,
+  };
+}
+
+/** A line of a step. */
+export interface NumberedLine extends LogLine {
+  /** Its number in the log of the build. */
+  readonly number: number;
+  /** Its time in milliseconds from the start of the build. */
+  readonly after: number;
+}
+
+/** A step of a build and its lines. */
+export interface LogStep {
+  readonly name: string;
+  /** Its time in milliseconds. Null: the step did not start. */
+  readonly ms: number | null | undefined;
+  readonly lines: readonly NumberedLine[];
+}
+
+/** The steps of `log`, in order, and then those that did not start. A step ends when the next one starts. */
+export function stepsOf({ steps: names, lines, until }: ShownLog): LogStep[] {
+  const steps: { name: string; from: number; lines: NumberedLine[] }[] = [];
+  let number = 0;
+  for (const line of lines) {
+    if (line.text == null) steps.push({ name: line.step, from: line.at, lines: [] });
+    else steps.at(-1)?.lines.push({ ...line, number: ++number, after: line.at - (steps[0]?.from ?? line.at) });
+  }
+  if (steps.length === 0) return [];
+  const started = new Set(steps.map(({ name }) => name));
+  return [
+    ...steps.map(({ name, from, lines: own }, at) => ({
+      name,
+      ms: Math.max(0, (steps[at + 1]?.from ?? until) - from),
+      lines: own,
+    })),
+    ...names.filter((name) => !started.has(name)).map((name) => ({ name, ms: null, lines: [] })),
+  ];
+}

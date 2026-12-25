@@ -9,7 +9,7 @@ function kept() {
   const output = runLog(
     (text) => written.push(`out ${text}`),
     (text) => written.push(`err ${text}`),
-    false,
+    "none",
   );
   return { written, output };
 }
@@ -27,12 +27,12 @@ test("a notice prints on stderr after each other line of the run, also after an 
   expect(written).toEqual(["out a result\n", "out a text", "err progress\n", "err aula is out of date\n"]);
 });
 
-test("a terminal replaces one progress line and clears it before a result; a pipe has no progress", () => {
+test("a terminal replaces one progress line and clears it before a result; a server gets each one as a line", () => {
   const written: string[] = [];
   const output = runLog(
     (text) => written.push(`out ${text}`),
     (text) => written.push(`err ${text}`),
-    true,
+    "terminal",
   );
   using run = output;
   run.log.progress?.("checking 1/2 a");
@@ -47,7 +47,17 @@ test("a terminal replaces one progress line and clears it before a result; a pip
   const piped = runLog(
     () => undefined,
     () => undefined,
-    false,
+    "none",
   );
-  expect(piped.log.progress).toBeUndefined();
+  expect(piped.log.progress).toBeNull();
+  const lines: string[] = [];
+  using server = runLog(
+    (text) => lines.push(`out ${text}`),
+    (text) => lines.push(`err ${text}`),
+    "server",
+  );
+  server.log.progress?.("checking 1/2 a");
+  server.log.progress?.(null);
+  server.log.out("done");
+  expect(lines).toEqual(["out checking 1/2 a\n", "out done\n"]);
 });
