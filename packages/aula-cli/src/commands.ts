@@ -403,6 +403,7 @@ export async function checkRepository(
         collected.push(...findingsOf(id, null, diagnostics));
         showProgress(capabilities, checks.failed(index, diagnostics));
       };
+      const { working } = capabilities.log;
       const checkOne = async (video: LazyVideo, index: number): Promise<void> => {
         const chapterLoad = await chapters(video.id);
         if (chapterLoad._tag === "Left") {
@@ -418,6 +419,7 @@ export async function checkRepository(
             only,
             own?.findings ?? [],
             snapshot,
+            working == null ? null : (line) => working(`${video.id}: ${line}`),
           );
           collected.push(...findingsOfModel(video.id, made.model));
           showProgress(capabilities, checks.checked(index, made.model));
@@ -580,12 +582,13 @@ export async function preview(
     only,
     async (script) => {
       const narrator = await projectNarrator(capabilities, project, defaultVoice, files);
-      const timed = await clockPredicted(capabilities, project.language, narrator, script, only);
+      const timed = await clockPredicted(capabilities, project.language, narrator, script, only, null);
       if (timed.unspoken.size > 0) throw new Problems([...timed.unspoken.values()].flat());
       return timed;
     },
     // The thumbnail is drawn last, from its module (`previewThumbnail`).
     [],
+    null,
   );
   // Only an error of the chapters that it draws stops the preview (and then there is no clock).
   if (clocked == null) {

@@ -28,7 +28,15 @@ import {
   type RunStorageCapability,
   takesFile,
 } from "aula-engine";
-import { checkedChapter, checkTimed, type Clocked, clockPredicted, narrationAt, NO_FINDINGS } from "./check.ts";
+import {
+  checkedChapter,
+  checkTimed,
+  type Clocked,
+  clockPredicted,
+  narrationAt,
+  NO_FINDINGS,
+  type Working,
+} from "./check.ts";
 
 import { type NarratorCapability, projectNarrator } from "aula-voice";
 
@@ -125,11 +133,12 @@ async function predictedClock(
   host: Host,
   cues: readonly ScriptCue[][],
   drawn: readonly number[],
+  working: Working,
 ): Promise<Clocked | null | undefined> {
   if (drawn.length === 0) return null;
   const { site } = await getEngineMemoized(capabilities);
   const narrator = await projectNarrator(capabilities, project, site.defaultVoice(project.language), host);
-  return clockPredicted(capabilities, project.language, narrator, cues, drawn);
+  return clockPredicted(capabilities, project.language, narrator, cues, drawn, working);
 }
 
 /** True for a file that a chapter shows: a picture or a clip, not a font. */
@@ -158,13 +167,14 @@ function clockRuns(
   drawn: readonly number[],
   clocked: Clocked | null | undefined,
   snapshot: boolean,
+  working: Working,
 ): Clock {
   const runs = new Map<number, ClockRun>();
   if (clocked == null) return { runs, unclear: cues.map((chapter) => chapter.map(() => [])), unspoken: new Map() };
   const { narrations, unclear, unspoken } = clocked;
   if (unspoken.size > 0) return { runs, unclear: null, unspoken };
   const voice = getEngine(capabilities).site.defaultVoice(project.language);
-  for (const index of drawn) {
+  for (const [at, index] of drawn.entries()) {
     const media = new Map<string, MediaSource>();
     const run = renderChapter(project, index, {
       host: snapshot ? recordingHost(host, media) : host,
@@ -184,6 +194,7 @@ function clockRuns(
           }
         : {}),
     });
+    working?.(`drew chapter ${String(at + 1)}/${String(drawn.length)}`);
   }
   return { runs, unclear, unspoken };
 }
@@ -206,7 +217,7 @@ export async function videoTimeline(
   openMovesAreErrors: boolean,
 ): Promise<VideoTimeline> {
   return (
-    await checkTimelineOf(capabilities, project, host, given, parts, warningsAreErrors, openMovesAreErrors, false)
+    await checkTimelineOf(capabilities, project, host, given, parts, warningsAreErrors, openMovesAreErrors, false, null)
   ).model;
 }
 
@@ -220,6 +231,7 @@ async function checkTimelineOf(
   warningsAreErrors: boolean,
   openMovesAreErrors: boolean,
   snapshot: boolean,
+  working: Working,
 ): Promise<VideoCheck> {
   const engine = await getEngineMemoized(capabilities);
   const { targets, chapters: wanted } = planned(capabilities, () =>
@@ -236,10 +248,12 @@ async function checkTimelineOf(
     project,
     host,
     only,
-    (script) => predictedClock(capabilities, project, host, script, drawn),
+    (script) => predictedClock(capabilities, project, host, script, drawn, working),
     parts,
+    working,
   );
-  const timed = clocked == null ? null : clockRuns(capabilities, project, host, cues, drawn, clocked, snapshot);
+  const timed =
+    clocked == null ? null : clockRuns(capabilities, project, host, cues, drawn, clocked, snapshot, working);
   const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const indexes = [...new Set(targets.map((t) => t.chapter).filter((i) => i > 0))];
   const chapters: CheckedChapter[] = indexes.map((index) => {
@@ -331,7 +345,7 @@ export function checkModel(
 
 /** The check of one video of a repository, for the targets `given` (every chapter when none): its model, whether it
  * draws a formula and, with `snapshot`, the data of its snapshot. Each scene, script and file comes from the timed run
- * of its chapter: no chapter is drawn a second time. */
+ * of its chapter: no chapter is drawn a second time. `working` gets a line for each part that ended. */
 export function checkVideo(
   capabilities: TimelineCapabilities,
   project: ResolvedVideo,
@@ -339,6 +353,17 @@ export function checkVideo(
   given: readonly string[],
   parts: readonly Diagnostic[],
   snapshot: boolean,
+  working: Working,
 ): Promise<VideoCheck> {
-  return checkTimelineOf(capabilities, project, host, given, parts, project.warningsAreErrors, false, snapshot);
+  return checkTimelineOf(
+    capabilities,
+    project,
+    host,
+    given,
+    parts,
+    project.warningsAreErrors,
+    false,
+    snapshot,
+    working,
+  );
 }
