@@ -548,9 +548,11 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
 async fn a_build_that_does_not_run_or_pass_says_why() {
     let mut install = Install::new(2).await;
     install.narrator("phonon/debora");
+    let slot = install.server.slots.clone().acquire_owned().await.unwrap();
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
     let active = install.retry(&commit).await.unwrap_err();
+    drop(slot);
     assert!(active.contains("has a build that is not ended"), "{active}");
     assert_eq!(install.ended(&id).await.0, "Failed");
     let result = install.server.files.result(&id).unwrap().unwrap();
@@ -644,6 +646,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     install.sign_in().await;
 
     // Before the build passed.
+    let slot = server.slots.clone().acquire_owned().await.unwrap();
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
     let draft =
@@ -658,6 +661,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let Renewed::Signed(chat) = server.renew(CHAT).await.unwrap() else { panic!("no sign-in") };
     let loading = crate::card::watch(server, &chat, &link).await.unwrap().ok().unwrap();
     assert_eq!(loading.data, json!({ "state": "loading" }));
+    drop(slot);
     assert_eq!(install.ended(&id).await.0, "Passed");
     // The card of an open draft opens the page of the draft.
     let open = crate::card::show(server, &chat, std::slice::from_ref(&link)).await.unwrap();
@@ -708,13 +712,16 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!((refused.0, &refused.1["props"]["message"]), (StatusCode::CONFLICT, &message));
     let path = format!("/projects/finance/builds/{commit}/2");
     let props = install.props(&path).await;
-    let state = props["build"]["state"].as_str().unwrap();
-    assert!(matches!(state, "accepted" | "queued"), "{state}");
+    // The build goes from `accepted` to `queued` at any moment, also between two pages.
+    let waits = |state: &Value| {
+        assert!(matches!(state.as_str(), Some("accepted" | "queued")), "{state}");
+    };
+    waits(&props["build"]["state"]);
     assert_eq!(props["retryable"], false);
     // The commit has the build that passed before, and its page has the new one too.
     let props = install.props(&format!("/projects/finance/commit/{commit}")).await;
     assert_eq!(props["commit"]["check"]["state"], "passed");
-    assert_eq!(props["commit"]["builds"][0]["state"], state);
+    waits(&props["commit"]["builds"][0]["state"]);
     drop(slot);
     assert_eq!(install.ended(&install.build(&commit, 2).await).await.0, "Passed");
     assert_eq!(install.props(&path).await["build"]["state"], "passed");
