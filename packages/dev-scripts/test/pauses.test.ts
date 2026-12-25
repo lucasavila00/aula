@@ -71,6 +71,7 @@ async function paragraphs() {
       title: say`Banks`,
       chapters: [lazy(chapter)],
     }),
+    "en",
   );
   const read = readChapter(project, 1, { host });
   if (read.value == null) throw new Error("the chapter did not read");

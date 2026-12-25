@@ -25,7 +25,7 @@ const EN: VideoInputs = {
 };
 
 /** `video` alone, resolved for `EN` in `language` in an aula run, with its chapters. */
-export async function resolvedVideo(video: AulaVideo, language: NarrationLanguage = "en"): Promise<ResolvedVideo> {
+export async function resolvedVideo(video: AulaVideo, language: NarrationLanguage): Promise<ResolvedVideo> {
   await using _run = await videoRun(await pageEngine());
   return await resolveChapters(resolveVideo(video, { ...EN, language }));
 }
