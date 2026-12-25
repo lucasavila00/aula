@@ -1071,7 +1071,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step("the queue shows a build while it is building", async () => {
     await expect
       .poll(() => writerHtml(session, "/builds"), { timeout: 180_000, intervals: [1000] })
-      .toMatch(/"queue":\{"places":16,"inUse":\d+,"builds":\[\{"kind":"shown"/);
+      .toMatch(/"queue":\{"places":16,"inUse":\d+,"paused":null,"builds":\[\{"kind":"shown"/);
   });
   await step("each push is built: list gives its step while it runs, then its links or its errors", async () => {
     const names = [
