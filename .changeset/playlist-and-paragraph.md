@@ -15,7 +15,9 @@ Change these names in your code:
 | `isAulaSeries` | `isAulaPlaylist` |
 | The types `AulaSeriesFields` and `ResolvedSeries` | `AulaPlaylistFields` and `ResolvedPlaylist` |
 | The hook `series(videos, report)` of a rule of your own | `playlist(videos, report)` |
-| `"pt-br"`, as the language that a rule or a check reads | `"pt-BR"`, as in `aula.json` |
+| `seriesFindings` | `playlistFindings` |
+| `languages: { "pt-br": { … } }` of a rule of your own | `languages: { "pt-BR": { … } }` |
+| `"pt-br"` in each other `NarrationLanguage` | `"pt-BR"`, as in `aula.json` |
 
 `aula.json` does not change. The next build makes the speech of Portuguese videos again, one time, because the name of the stored speech has the language.
 
