@@ -949,7 +949,12 @@ test("the web app ignores the message of a player from another window and from a
 
 /** A chat with the card of one video: `watch` answers each call of the tool. With `holdsMessages`, the chat answers a
  * message only at `takeMessage`. */
-async function openChat(page: Page, media: string, watch: () => Watched | object, holdsMessages?: boolean | null | undefined) {
+async function openChat(
+  page: Page,
+  media: string,
+  watch: () => Watched | object,
+  holdsMessages?: boolean | null | undefined,
+) {
   let watches = 0;
   const { view, ...chat } = await showInChat(page, {
     html: readFileSync(join(CLIENT, "dist/card.html"), "utf8"),
