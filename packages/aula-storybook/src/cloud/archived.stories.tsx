@@ -3,11 +3,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 
-import type { TopBarData } from "../../../aula-cloud-client/src/generated/contract.ts";
+import type { DoneBy, TopBarData } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { Branch, Project, Videos } from "../../../aula-cloud-client/src/pages.tsx";
 import { draftInReview, home, project, video, videoOfDraft } from "../happy-path/data.ts";
 import { modeOf } from "../happy-path/overview.tsx";
 import { VideoPage } from "../happy-path/video-page.tsx";
+import { LONG_AUTHOR } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = { title: "Cloud/Archived", parameters: { layout: "fullscreen" } } satisfies Meta;
@@ -15,6 +16,9 @@ const meta = { title: "Cloud/Archived", parameters: { layout: "fullscreen" } } s
 export default meta;
 
 type Story = StoryObj<typeof meta>;
+
+/** The page cuts the long email. */
+const ARCHIVED: DoneBy = { person: LONG_AUTHOR, time: "2026-12-18T14:05:00.000Z" };
 
 const bag = { capabilities: storyCapabilities };
 
@@ -36,13 +40,19 @@ export const Home: Story = {
         ...home,
         ...bag,
         bar: { ...home.bar, showArchived: true },
-        projects: [...others, ...(first == null ? [] : [{ ...first, archived: true }])],
+        projects: [...others, ...(first == null ? [] : [{ ...first, archived: ARCHIVED }])],
       }}
     />
   ),
 };
 export const ProjectPage: Story = {
-  render: () => <PageStory component={Project} name="Project" props={{ ...archived(project), ...bag }} />,
+  render: () => (
+    <PageStory
+      component={Project}
+      name="Project"
+      props={{ ...archived(project), project: { ...project.project, archived: ARCHIVED }, ...bag }}
+    />
+  ),
 };
 /** The comments of a draft that was open: the page has no Publish, and nobody answers. */
 export const DraftPage: Story = {

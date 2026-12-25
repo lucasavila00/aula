@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 
 import type { ProjectCounts as Counts, ProjectRow } from "./generated/contract.ts";
 import { ArchivedBadge } from "./archived-badge.tsx";
+import { DoneBy } from "./done-by.tsx";
 import { countLine, plural } from "./page-texts.ts";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { LostComments } from "./comments.tsx";
@@ -24,22 +25,27 @@ export const PLAYLIST_STRINGS: PlaylistStrings = {
   chaptersCount: (count) => plural(count, "chapter", "chapters"),
 };
 
-/** What the page says under the name of a project: its counts, or that nothing is published. Code
- * mode adds the address. */
+/** What the page says under the name of a project: its counts, or that nothing is published, and who
+ * archived it. Code mode adds the address. */
 export function ProjectCounts({
   codeMode,
   address,
   counts,
+  archived,
 }: {
   readonly codeMode: boolean;
   readonly address: string;
   readonly counts: Counts;
+  readonly archived?: ProjectRow["archived"] | null | undefined;
 }) {
   return (
-    <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-kumo-subtle">
-      <span>{counts.videos === 0 ? "Nothing is published yet." : countLine(counts.playlists, counts.videos)}</span>
-      {codeMode && <CodeId>{address}</CodeId>}
-    </p>
+    <div className="flex min-w-0 flex-col gap-1 text-kumo-subtle">
+      <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span>{counts.videos === 0 ? "Nothing is published yet." : countLine(counts.playlists, counts.videos)}</span>
+        {codeMode && <CodeId>{address}</CodeId>}
+      </p>
+      {archived != null && <DoneBy what="Archived" by={archived} />}
+    </div>
   );
 }
 
@@ -108,7 +114,7 @@ export function PlaylistRows({
       }}
       renderNote={(video) => <LostComments count={lost.get(video.id) ?? 0} />}
       renderMenu={(one, video) => {
-        if (archived) return null;
+        if (archived != null) return null;
         const playlist = `the playlist ${quoted(one.title)}`;
         const last = quoted(one.videos.at(-1)?.title ?? "");
         const ofPlaylist = kind === "video" ? "" : ` of ${playlist}`;
@@ -144,7 +150,7 @@ export function ProjectBox({
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
   readonly project: Pick<ProjectRow, "address" | "name" | "kind"> & {
-    readonly archived?: boolean | null | undefined;
+    readonly archived?: ProjectRow["archived"] | null | undefined;
     readonly series: readonly { readonly videos: readonly unknown[] }[];
   };
   readonly actions?: ReactNode | null | undefined;
@@ -168,13 +174,13 @@ export function ProjectBox({
             >
               {name}
             </InertiaLink>
-            {archived === true && (
+            {archived != null && (
               <span className="inline-flex tracking-normal">
                 <ArchivedBadge />
               </span>
             )}
           </h2>
-          <ProjectCounts codeMode={codeMode} address={address} counts={counts} />
+          <ProjectCounts codeMode={codeMode} address={address} counts={counts} archived={archived} />
         </div>
         {actions}
       </div>

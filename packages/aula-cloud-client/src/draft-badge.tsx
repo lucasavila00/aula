@@ -21,7 +21,11 @@ export function DraftBadge({
   readonly children?: ReactNode | null | undefined;
 }) {
   return (
-    <Badge appearance="dot" variant={state === "open" ? "warning" : state === "published" ? "success" : "neutral"}>
+    <Badge
+      className="max-w-full min-w-0 shrink"
+      appearance="dot"
+      variant={state === "open" ? "warning" : state === "published" ? "success" : "neutral"}
+    >
       {children ?? DRAFT_STATE[state].alone}
     </Badge>
   );

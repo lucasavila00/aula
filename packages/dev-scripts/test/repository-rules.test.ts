@@ -79,7 +79,7 @@ export default AulaSeries({ id: "all", title: "All", videos: [one, two] });
       "one/Chart Final (2).svg
         1:1 error[file-names]: the file name Chart Final (2).svg is not snake_case (the pattern one/**)
             fix: rename it to chart_final_2.svg
-      repository: 2 videos, 1 errors, 0 warnings, 0 open moves, 0 notes
+      repository: 2 videos, 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -95,7 +95,7 @@ export default AulaSeries({ id: "all", title: "All", videos: [one, two] });
     expect(said(await files.run(["check"]))).toMatchInlineSnapshot(`
       "warning[file-names]: the pattern **/*.ts has the style "kebab", which is not a style
       fix: give the pattern one of these: kebab-case, camelCase, PascalCase, snake_case, any
-      repository: 2 videos, 0 errors, 1 warnings, 0 open moves, 0 notes
+      repository: 2 videos, 0 errors, 1 warning, 0 open moves, 0 notes
       next: aula timeline --video one
       exit 0
       "

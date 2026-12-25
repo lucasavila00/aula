@@ -6,10 +6,10 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildRow, BuildState, COMMIT_VIDEO, Check, CommitVideoPath, DraftState, Info, InfoVoices,
-    LOGIN, MCP, PageHead, ProjectHead, ProjectPath, STILL, Squashed, StillPath, TabChapter,
-    TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, VIDEO,
-    Video, VideoLink, VideoPath, VideoQuery, Visibility,
+    BuildRow, BuildState, COMMIT_VIDEO, Check, CommitVideoPath, DoneBy, DraftState, Info,
+    InfoVoices, LOGIN, MCP, PageHead, ProjectHead, ProjectPath, STILL, Squashed, StillPath,
+    TabChapter, TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp,
+    VIDEO, Video, VideoLink, VideoPath, VideoQuery, Visibility,
 };
 use aula_contract::BuildVideo;
 use aula_git_server::{CommitId, Refs, Repository, Version};
@@ -120,8 +120,10 @@ pub struct Project {
     pub address: Address,
     pub name: String,
     pub visibility: Visibility,
-    /// A function that writes takes an [`Unarchived`] project.
-    pub archived: bool,
+    /// Who set the visibility. `None`: nobody changed it.
+    pub visibility_set: Option<DoneBy>,
+    /// Who archived it. `None`: it is not archived. A function that writes takes an [`Unarchived`] project.
+    pub archived: Option<DoneBy>,
     pub refs: Refs,
     git: Repository,
 }
@@ -219,7 +221,7 @@ impl View {
     /// The top bar of a tab of a project.
     pub fn bar_of_project(&self, project: &Project) -> TopBarData {
         let bar = bar_below_projects(&self.server, &self.person);
-        TopBarData { archived: project.archived, ..bar }
+        TopBarData { archived: project.archived.is_some(), ..bar }
     }
 
     /// The top bar of a page directly below a project. `href` is the tab of the project that has the page.
@@ -235,7 +237,7 @@ impl View {
     fn bar_up(&self, project: &Project, href: String, level: Option<TopBarLevel>) -> TopBarData {
         let up = TopBarUp { project: Some(project.name.clone()), href, level };
         let bar = bar_of(&self.server, Some(&self.person), Some(up));
-        TopBarData { archived: project.archived, ..bar }
+        TopBarData { archived: project.archived.is_some(), ..bar }
     }
 
     /// The URL of the MCP server of the app.
@@ -314,10 +316,11 @@ pub struct Passed {
 impl Server {
     /// A project with its git repository. It can be archived.
     pub fn open_project(&self, project: ProjectRow) -> io::Result<Option<Project>> {
-        let ProjectRow { id, address, name, visibility, archived } = project;
+        let ProjectRow { id, address, name, archived, visibility, visibility_set } = project;
         reading(|| {
             let Some(git) = self.repositories.read(id.repository())? else { return Ok(None) };
-            Ok(Some(Project { id, address, name, visibility, archived, refs: git.refs()?, git }))
+            let refs = git.refs()?;
+            Ok(Some(Project { id, address, name, visibility, visibility_set, archived, refs, git }))
         })
     }
 

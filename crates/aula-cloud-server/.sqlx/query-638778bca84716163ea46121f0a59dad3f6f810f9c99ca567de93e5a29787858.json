@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "UPDATE projects SET visibility = ?1 WHERE id = ?2 AND visibility <> ?1 RETURNING name",
+  "query": "UPDATE projects SET visibility = ?1, visibility_by = ?3,\n               visibility_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')\n             WHERE id = ?2 AND visibility <> ?1 RETURNING name",
   "describe": {
     "columns": [
       {
@@ -16,11 +16,11 @@
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 3
     },
     "nullable": [
       false
     ]
   },
-  "hash": "eff0b336780b2cf28b568ac9e2ad954f66369662752f6be0ff5e9101602d1877"
+  "hash": "638778bca84716163ea46121f0a59dad3f6f810f9c99ca567de93e5a29787858"
 }

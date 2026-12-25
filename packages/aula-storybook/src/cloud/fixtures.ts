@@ -111,6 +111,7 @@ const longTitle =
 const branchRow = (
   name: string,
   branch: string,
+  author: string,
   time: string,
   updated: string,
   check: Check | null | undefined,
@@ -120,6 +121,7 @@ const branchRow = (
   branch,
   state,
   check,
+  author,
   time,
   updated,
 });
@@ -128,6 +130,7 @@ const typicalBranches: BranchRow[] = [
   branchRow(
     "Add the docs page and its screenshots",
     "maya-add-docs-1218",
+    OTHER_AUTHOR,
     "2026-12-18T14:05:00Z",
     "2 d ago",
     passed,
@@ -135,26 +138,60 @@ const typicalBranches: BranchRow[] = [
   ),
 ];
 const everyState: BranchRow[] = [
-  branchRow("Retitle the first video", "alice-retitle-1217", "2026-12-17T09:30:00Z", "just now", running, "open"),
+  branchRow(
+    "Retitle the first video",
+    "alice-retitle-1217",
+    AUTHOR,
+    "2026-12-17T09:30:00Z",
+    "just now",
+    running,
+    "open",
+  ),
   branchRow(
     "Add the docs page and its screenshots",
     "maya-add-docs-1218",
+    OTHER_AUTHOR,
     "2026-12-18T14:05:00Z",
     "12 min ago",
     passed,
     "open",
   ),
-  branchRow("Wait for the first build", "maya-wait-build-1216", "2026-12-16T18:00:00Z", "2 h ago", null, "open"),
-  branchRow("Try an older chapter cut", "maya-old-cut-1216", "2026-12-16T11:20:00Z", "3 h ago", failed, "open"),
+  branchRow(
+    "Wait for the first build",
+    "maya-wait-build-1216",
+    OTHER_AUTHOR,
+    "2026-12-16T18:00:00Z",
+    "2 h ago",
+    null,
+    "open",
+  ),
+  branchRow(
+    "Try an older chapter cut",
+    "maya-old-cut-1216",
+    OTHER_AUTHOR,
+    "2026-12-16T11:20:00Z",
+    "3 h ago",
+    failed,
+    "open",
+  ),
   branchRow(
     "Fix the voice of the intro",
     "alice-intro-voice-1212",
+    AUTHOR,
     "2026-12-12T10:00:00Z",
     "2 d ago",
     passed,
     "published",
   ),
-  branchRow("Try another music", "maya-try-music-1210", "2026-12-10T10:00:00Z", "5 d ago", passed, "closed"),
+  branchRow(
+    "Try another music",
+    "maya-try-music-1210",
+    OTHER_AUTHOR,
+    "2026-12-10T10:00:00Z",
+    "5 d ago",
+    passed,
+    "closed",
+  ),
 ];
 
 export const LONG_BRANCH = "feature/add-a-very-long-branch-name-that-describes-the-whole-change";
@@ -189,7 +226,7 @@ const mockRepos: Record<string, MockRepoFixture> = {
     commits: [
       {
         message: "Initial commit",
-        author: { name: "Avery Author", email: "avery@acme.test" },
+        author: { name: "avery@acme.test", email: "avery@acme.test" },
         files: {
           "README.md": "# demo-videos\n",
           "src/format.ts": "export const formatTitle = (title: string): string => title;\n",
@@ -197,7 +234,7 @@ const mockRepos: Record<string, MockRepoFixture> = {
       },
       {
         message: "Add the page of a video",
-        author: { name: "Maya Chen", email: OTHER_AUTHOR },
+        author: { name: OTHER_AUTHOR, email: OTHER_AUTHOR },
         files: repoFiles(false),
       },
     ],
@@ -207,7 +244,7 @@ const mockRepos: Record<string, MockRepoFixture> = {
         commits: [
           {
             message: "Add the docs page and its screenshots",
-            author: { name: "Maya Chen", email: OTHER_AUTHOR },
+            author: { name: OTHER_AUTHOR, email: OTHER_AUTHOR },
             files: {
               ...repoFiles(false),
               "docs/notes.md": "# Notes\n\nHow to review a video.\n",
@@ -222,12 +259,12 @@ const mockRepos: Record<string, MockRepoFixture> = {
     commits: [
       {
         message: "Initial commit of the long repository",
-        author: { name: "Avery Long-Name Author", email: "avery@acme.test" },
+        author: { name: LONG_AUTHOR, email: LONG_AUTHOR },
         files: repoFiles(true),
       },
       {
         message: "Add the long documentation path",
-        author: { name: "Maya Chen", email: OTHER_AUTHOR },
+        author: { name: OTHER_AUTHOR, email: OTHER_AUTHOR },
         files: repoFiles(true),
       },
     ],
@@ -237,7 +274,7 @@ const mockRepos: Record<string, MockRepoFixture> = {
         commits: [
           {
             message: "Add the very long branch's documentation change",
-            author: { name: "Maya Chen", email: OTHER_AUTHOR },
+            author: { name: OTHER_AUTHOR, email: OTHER_AUTHOR },
             files: repoFiles(true),
           },
         ],
@@ -357,7 +394,16 @@ const tabOf = (
   options?: PageOptions | null | undefined,
 ): PageBase & { readonly project: ProjectHead } => ({
   ...page(PROJECTS, options),
-  project: { address, name: projectName(address), visibility: "private", share: null, counts, openDrafts: 2 },
+  project: {
+    address,
+    name: projectName(address),
+    visibility: "private",
+    visibilitySet: null,
+    archived: null,
+    share: null,
+    counts,
+    openDrafts: 2,
+  },
 });
 /** The title of a long playlist. */
 const LONG_PLAYLIST = "A very long series title for the company's video catalog and its many chapters";
@@ -377,7 +423,7 @@ const typicalProjects: VideosProps["projects"] = [
   {
     address: "demo-videos",
     name: projectName("demo-videos"),
-    archived: false,
+    archived: null,
     openDrafts: 2,
     kind: "library",
     series: [
@@ -388,7 +434,7 @@ const typicalProjects: VideosProps["projects"] = [
   {
     address: "product-launch",
     name: projectName("product-launch"),
-    archived: false,
+    archived: null,
     openDrafts: 2,
     kind: "series",
     series: [{ title: "Launch", link: playlistHref("product-launch", "launch"), videos: typicalVideos.slice(2) }],
@@ -396,7 +442,7 @@ const typicalProjects: VideosProps["projects"] = [
   {
     address: "safety",
     name: projectName("safety"),
-    archived: false,
+    archived: null,
     openDrafts: 0,
     kind: "series",
     series: [],
@@ -478,7 +524,11 @@ export const projectLongNames: ProjectProps = {
 export const settingsPrivate: ProjectSettingsProps = { ...tabOf("demo-videos", TWO_PLAYLISTS), app: APP };
 export const settingsPublic: ProjectSettingsProps = {
   ...settingsPrivate,
-  project: { ...settingsPrivate.project, visibility: "public-unlisted" },
+  project: {
+    ...settingsPrivate.project,
+    visibility: "public-unlisted",
+    visibilitySet: { person: LONG_AUTHOR, time: "2026-12-18T14:05:00.000Z" },
+  },
 };
 export const settingsOfLevelWrite: ProjectSettingsProps = {
   ...settingsPublic,
@@ -528,6 +578,7 @@ export const branchesLongNames: BranchesProps = {
     branchRow(
       "Add the very long branch's documentation change with an equally long commit message that keeps going",
       LONG_BRANCH,
+      LONG_AUTHOR,
       "2026-12-18T14:05:00Z",
       "4 h ago",
       passed,
@@ -616,8 +667,9 @@ const typicalCurrent = draftCurrent(DEMO_FEATURE, [
 /** Who pushed the head of a draft and when, its build that passed, and the commits that Publish
  * squashes. */
 const draftHead = (address: string, branch: string, commit: string) => ({
-  author: "Maya Chen",
+  author: OTHER_AUTHOR,
   time: "2026-12-18T14:05:00Z",
+  closed: null,
   version: null,
   builds: [buildRow(address, branch, commit, 1, "passed", "2 min ago")],
   retryable: true,
@@ -945,6 +997,7 @@ export const branchClosed: BranchProps = {
   ...branchChanges,
   ...page(inDrafts("demo-videos"), { codeMode: false }),
   state: "closed",
+  closed: { person: LONG_AUTHOR, time: "2026-12-18T14:05:00.000Z" },
 };
 export const branchFirstVersion: BranchProps = {
   ...branchTypicalWriter,
@@ -973,7 +1026,7 @@ const commitRow = (hash: string, message: string, author: string, time: string, 
 });
 
 const typicalCommits: CommitRow[] = [
-  commitRow(DEMO_FEATURE, "Add the docs page and its screenshots", "Maya Chen", "2026-12-18T14:05:00Z", passed),
+  commitRow(DEMO_FEATURE, "Add the docs page and its screenshots", OTHER_AUTHOR, "2026-12-18T14:05:00Z", passed),
   commitRow(
     "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2",
     "Retitle the first video",
@@ -984,21 +1037,15 @@ const typicalCommits: CommitRow[] = [
   commitRow(
     "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
     "Try an older chapter cut",
-    "Maya Chen",
+    OTHER_AUTHOR,
     "2026-12-16T11:20:00Z",
     failed,
   ),
 ];
 
 const mainCommits: CommitRow[] = [
-  commitRow(DEMO_MAIN, "Add the page of a video", "Maya Chen", "2026-12-18T14:05:00Z", passed),
-  commitRow(
-    "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2",
-    "Initial commit",
-    "Avery Author",
-    "2026-12-17T09:30:00Z",
-    passed,
-  ),
+  commitRow(DEMO_MAIN, "Add the page of a video", OTHER_AUTHOR, "2026-12-18T14:05:00Z", passed),
+  commitRow("7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2", "Initial commit", AUTHOR, "2026-12-17T09:30:00Z", passed),
 ];
 
 const DOCS_DRAFT = inDraft("demo-videos", "Add the docs page and its screenshots", "feature/add-docs");
@@ -1049,7 +1096,7 @@ export const commitsLongNames: CommitsProps = {
     commitRow(
       LONG_FEATURE,
       "Add the very long branch's documentation change with an equally long commit message that keeps going",
-      "Alexandra Long-Name Author",
+      LONG_AUTHOR,
       "2026-12-18T14:05:00Z",
       passed,
     ),
@@ -1514,6 +1561,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   author: "ana@acme.com",
   time: "2026-12-21T14:02:00Z",
   state: "open",
+  closed: null,
   version: null,
   check: passed,
   builds: [buildRow("finance", LIQUIDITY_BRANCH, LIQUIDITY_HEAD, 1, "passed", "2 min ago")],

@@ -60,7 +60,7 @@ export interface Site {
   /** The files that an earlier `aula build` wrote in the folder `out`, and their parent folders, deepest
    * first: each is removed only when it is empty. */
   readonly earlierFiles: (out: string) => Either<Diagnostic, SiteRemoval>;
-  /** The last line of `aula build`: `<out>: N videos, N files, N kB`. */
-  readonly siteLine: (out: string, videos: number, copied: number, bytes: number) => string;
+  /** The last line of `aula build`: `<out>: N videos, N files, N kB`, with the path from `repository` of a folder in it. */
+  readonly siteLine: (repository: string, out: string, videos: number, files: number, bytes: number) => string;
 }
 export type SiteCapability = Capability<"site", Site>;

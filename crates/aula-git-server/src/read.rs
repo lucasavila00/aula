@@ -55,11 +55,14 @@ impl Refs {
         if self.published(draft).is_some() {
             return DraftState::Published;
         }
-        let closed = format!("{ARCHIVE}{draft}/closed-");
-        if self.0.iter().any(|(name, at)| at == commit && name.starts_with(&closed)) {
-            return DraftState::Closed;
-        }
-        DraftState::Open
+        if self.closed(draft, commit).is_some() { DraftState::Closed } else { DraftState::Open }
+    }
+
+    /// When the draft `draft` was closed at the head `commit`, in Unix seconds. `None`: a head that nobody closed.
+    pub fn closed(&self, draft: &str, commit: &CommitId) -> Option<i64> {
+        let start = format!("{ARCHIVE}{draft}/closed-");
+        let closed = self.0.iter().filter(|(_, at)| *at == commit);
+        closed.filter_map(|(name, _)| name.strip_prefix(&start)?.parse().ok()).max()
     }
 
     /// The newest version that the draft `draft` is, and the head that was published. `None` when the
@@ -137,6 +140,16 @@ pub struct Commit {
     pub committer: Signature,
     /// Its parents.
     pub parents: Vec<CommitId>,
+}
+
+impl Commit {
+    /// The email of the person who made it part of the project: who published it when it is one of `versions`, else who
+    /// pushed it. Each is checked. `versions` are all those of the repository. The author of a commit is a text that
+    /// nobody checks: do not show it.
+    pub fn person<'a>(&'a self, versions: &'a [Version]) -> &'a str {
+        let version = versions.iter().find(|version| version.commit == self.id);
+        version.map_or(&self.committer.email, |version| &version.published_by)
+    }
 }
 
 /// What an entry of a folder is.

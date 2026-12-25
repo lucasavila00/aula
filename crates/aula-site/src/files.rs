@@ -289,8 +289,6 @@ pub struct SiteFiles {
     pub files: Vec<SiteFile>,
     /// The path and the text of each file of the code of the repository (`SiteContent::Code`).
     pub code: Vec<(String, String)>,
-    /// The number of files that are copies of a file of the repository or of a host.
-    pub copied: u32,
     /// What the site is: `aula build --json-metadata` writes it in its metadata file.
     pub built: SiteBuilt,
 }
@@ -1076,13 +1074,6 @@ pub fn site_files(
         )?;
         files.push(file(one.path, SiteContent::Text(html)));
     }
-    let copied = files
-        .iter()
-        .filter(|file| {
-            matches!(&file.content, SiteContent::Hosted(_))
-                || matches!(&file.content, SiteContent::Copy(copy) if copy.source == FileRepository::Repository)
-        })
-        .count() as u32;
     let built = SiteBuilt {
         root: source.root,
         series: series
@@ -1113,7 +1104,7 @@ pub fn site_files(
         let files = named.files.into_iter().flat_map(|(file, map)| [file, map]);
         named.provided.into_iter().chain(files).map(|one| (one.path, one.text)).collect()
     };
-    Ok(SiteFiles { files, code, copied, built })
+    Ok(SiteFiles { files, code, built })
 }
 
 /// The files of the code of the repository's bundle that `video` loads: the entry file, the entry file

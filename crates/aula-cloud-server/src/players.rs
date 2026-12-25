@@ -11,6 +11,7 @@ use std::path::Path;
 
 use aula_cloud_build::{Failure, REGISTRY, Say, download};
 use aula_contract::{AulaPlayer, AulaPlayerFile};
+use aula_diagnostic::plural;
 use flate2::read::MultiGzDecoder;
 use serde::Deserialize;
 use serde_json::json;
@@ -124,5 +125,5 @@ fn unpack(
     }
     files.write(&record(version), json!({ "lite": player.lite }).to_string().as_bytes())?;
     println!("{}", json!({ "message": "aula-cloud store player", "aula": version }));
-    Ok(format!("the player: {count} files, {}", size_text(size)))
+    Ok(format!("the player: {}, {}", plural(count, "file", "files"), size_text(size)))
 }

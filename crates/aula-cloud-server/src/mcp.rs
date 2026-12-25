@@ -9,10 +9,11 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildState, BuildWarnings, Comment, DraftThreads, FilePath, GIT, ProjectComments, Visibility,
-    WarningCount,
+    BuildState, BuildWarnings, Comment, DoneBy, DraftThreads, FilePath, GIT, ProjectComments,
+    Visibility, WarningCount,
 };
 use aula_contract::{BuildWarning, ChangeState};
+use aula_diagnostic::plural;
 use aula_git_server::{CommitId, DraftState, Version, remote};
 use aula_site::catalog;
 use axum::http::request::Parts;
@@ -35,9 +36,9 @@ use serde_json::{Map, Value, json};
 use crate::activity::Actor;
 use crate::answer::Failure;
 use crate::comments::{Named, NewComment, fixed_list, sentence, voice_of};
-use crate::pages::changes::{base_of, commit_of, plural};
+use crate::pages::changes::{base_of, commit_of};
 use crate::pages::drafts::draft_href;
-use crate::pages::view::Project;
+use crate::pages::view::{Project, reading};
 use crate::paging::page;
 use crate::projects::{Address, Closed, Owner, Unarchived};
 use crate::records::{Build, clean_name, current, name_of};
@@ -430,12 +431,15 @@ impl Tools {
             let drafts = server.draft_names(&project.id).await?;
             let latest = versions.first().map_or_else(
                 || "no version yet".to_owned(),
-                |latest| format!("version {}, \"{}\"", latest.number, latest.title),
+                |latest| {
+                    let (number, by) = (latest.number, &latest.published_by);
+                    format!("version {number}, \"{}\", published by {by}", latest.title)
+                },
             );
-            if project.archived {
+            if let Some(DoneBy { person, time }) = &project.archived {
                 // Nobody watches it with no sign-in, whatever its visibility was.
                 lines.push(format!(
-                    "ARCHIVED, only to read: {} ({}): {latest}",
+                    "ARCHIVED, only to read: {} ({}), archived by {person} at {time}: {latest}",
                     project.name, project.address
                 ));
             } else {
@@ -458,7 +462,10 @@ impl Tools {
                     continue;
                 }
                 let (state, said) = self.commit(&project, &versions, commit, true).await?;
-                lines.push(format!("  {} ({branch}) @{commit}: {state}", name_of(&drafts, branch)));
+                let head = reading(|| project.commit(commit))?;
+                let by = head.as_ref().map(|head| head.person(&versions)).unwrap_or_default();
+                let name = name_of(&drafts, branch);
+                lines.push(format!("  {name} ({branch}) @{commit}, pushed by {by}: {state}"));
                 lines
                     .extend(self.comments_of_draft(&project, branch, commit, said.as_ref()).await?);
                 let open = server.open_threads(&project.id, branch).await?;
@@ -492,8 +499,11 @@ impl Tools {
         let builds = server.builds_of(&project.id, commit).await?;
         let Some(shown) = current(&builds).or_else(|| builds.first()) else {
             let first = format!("{}@{commit}/1", project.address);
-            let retry =
-                if project.archived { String::new() } else { format!(": retry the build {first}") };
+            let retry = if project.archived.is_some() {
+                String::new()
+            } else {
+                format!(": retry the build {first}")
+            };
             return Ok((format!("not built{retry}"), None));
         };
         let id = shown.name(&project.address);
