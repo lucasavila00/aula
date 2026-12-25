@@ -5,6 +5,7 @@ import type { Capabilities } from "@beff/diy";
 import { Button, Collapsible, LayerCard, LinkButton, Loader } from "@cloudflare/kumo";
 import {
   ArrowDownIcon,
+  CaretRightIcon,
   CheckCircleIcon,
   CircleDashedIcon,
   MinusCircleIcon,
@@ -19,7 +20,6 @@ import { type EndFollower, endFollower } from "./follow-end.ts";
 import type { BuildDetail } from "./generated/contract.ts";
 import { duration } from "./page-texts.ts";
 import { ReloadWhileBuilding } from "./reload-while-building.tsx";
-import { Chevron } from "./videos.tsx";
 
 /** How many lines of a step the page shows at first, and how many each click adds. */
 const LINES = 1000;
@@ -70,7 +70,7 @@ function Lines({ lines, running }: { readonly lines: readonly NumberedLine[]; re
           <li key={line.number} className={`flex ${toneOf(line)}`}>
             <span
               title={`${duration(line.after)} after the start of the build`}
-              className="w-13 flex-none pr-3 text-right text-kumo-subtle select-none upto640:w-10 upto640:pr-2"
+              className="w-[52px] flex-none pr-3 text-right text-kumo-subtle select-none upto640:w-[40px] upto640:pr-2"
             >
               {line.number}
             </span>
@@ -79,7 +79,7 @@ function Lines({ lines, running }: { readonly lines: readonly NumberedLine[]; re
         ))}
       </ol>
       {running && (
-        <div className="py-1 pl-13 upto640:pl-10">
+        <div className="py-1 pl-[52px] upto640:pl-[40px]">
           <Loader size={12} className="text-kumo-subtle" />
         </div>
       )}
@@ -100,9 +100,10 @@ function Step({ step, state, end }: { readonly step: LogStep; readonly state: St
           disabled={empty}
           className={`sticky top-0 flex min-h-10 w-full items-center gap-2.5 bg-kumo-base px-4 text-left ${empty ? "" : "cursor-pointer hover:bg-kumo-tint"}`}
         >
-          <span className={`flex text-kumo-subtle ${empty ? "invisible" : ""}`}>
-            <Chevron open={open} />
-          </span>
+          <CaretRightIcon
+            size={12}
+            className={`flex-none text-kumo-subtle transition-transform ${open ? "rotate-90" : ""} ${empty ? "invisible" : ""}`}
+          />
           {MARK[state]}
           <span
             className={`min-w-0 flex-1 font-mono text-[13px] wrap-anywhere ${step.ms == null ? "text-kumo-subtle" : "text-kumo-strong"}`}

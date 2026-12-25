@@ -317,18 +317,19 @@ async fn a_build_over_a_limit_ends() {
 async fn a_line_comes_while_the_code_runs() {
     let mut server = Server::start().await;
     server.keep_program();
-    // It prints, and runs until the limit.
-    server.files.insert("index.ts".into(), video("console.log(\"before\"); for (;;);"));
-    server.install.limits.time = Duration::from_secs(6);
+    // It prints, and then works for some seconds.
+    let code = "console.log(\"before\"); const end = Date.now() + 3000; while (Date.now() < end);";
+    server.files.insert("index.ts".into(), video(code));
     let mut before = None;
     let commit = server.commit(|_| ());
     let built = server.build_with(&commit, "work", |event| {
         if event == Event::Line("before") {
-            before = Some(Instant::now());
+            before.get_or_insert_with(Instant::now);
         }
     });
-    built.await.result.unwrap_err();
-    assert!(before.unwrap().elapsed() > Duration::from_secs(1));
+    let built = built.await.result;
+    assert!(built.is_ok(), "{built:?}");
+    assert!(before.unwrap().elapsed() > Duration::from_secs(2));
 }
 
 #[tokio::test(flavor = "multi_thread")]
