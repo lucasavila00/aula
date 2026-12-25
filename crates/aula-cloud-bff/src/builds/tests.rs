@@ -1179,6 +1179,19 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     let (_, listed) = install.tool("list", json!({})).await;
     let first = format!("not built: retry the build finance@{commit}/1");
     assert!(listed.to_string().contains(&first), "{listed}");
+    // Nothing runs: the card has an error, the page of the video says why, and Publish refuses.
+    let link = format!("{}{of_commit}/videos/one", server.settings.app_url.url);
+    let (_, card) = install.tool("show", json!({ "links": [link] })).await;
+    assert_eq!(card["structuredContent"]["cards"][0]["link"], link, "{card}");
+    let (_, watched) = install.tool("watch", json!({ "link": link })).await;
+    assert_eq!(watched["structuredContent"], json!({ "state": "error" }));
+    let video = install.props(&format!("{of_commit}/videos/one")).await;
+    assert_eq!(video["message"], "this commit has no build");
+    let publish =
+        json!({ "address": "finance", "branch": "draft", "commit": commit, "base": "none" });
+    let (_, page) = install.act("draft/publish", publish.clone()).await;
+    let why = "Publish refused: the draft has no build: retry it, and publish the draft when its build passes";
+    assert_eq!(page["props"]["refused"], why);
 
     // The push, the start and two clicks of Ana at the same time make one build. It is of who made it.
     // The page of the draft and of the commit show it while it waits.
@@ -1214,8 +1227,6 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert_eq!((&draft["name"], &draft["check"]["state"]), (&json!("One"), &json!("passed")));
 
     // The same for a publish. The tool retry makes the build of main.
-    let publish =
-        json!({ "address": "finance", "branch": "draft", "commit": commit, "base": "none" });
     install.sql(BROKEN).await;
     let failed = install.act("draft/publish", publish).await;
     assert_eq!(failed.0, StatusCode::INTERNAL_SERVER_ERROR);

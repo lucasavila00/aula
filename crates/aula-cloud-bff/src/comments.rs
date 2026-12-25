@@ -95,13 +95,35 @@ macro_rules! comments {
     };
 }
 
+/// The text of a comment, of a message on a draft, or of the close of a comment: not empty, and 10,000 characters or
+/// less.
+pub struct CommentText(String);
+
+impl CommentText {
+    /// The text of `text` with no space around it, or why it is wrong. `empty` says that there is no text.
+    pub fn parse(text: &str, empty: &'static str) -> std::result::Result<Self, &'static str> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Err(empty);
+        }
+        if text.chars().count() > 10_000 {
+            return Err("the text has more than 10,000 characters");
+        }
+        Ok(Self(text.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 /// A comment to write.
 pub struct NewComment<'a> {
     pub commit: &'a CommitId,
     pub video: &'a str,
     pub chapter: &'a str,
     pub number: usize,
-    pub text: &'a str,
+    pub text: &'a CommentText,
     pub by: Actor<'a>,
 }
 
@@ -551,7 +573,7 @@ impl Server {
             number,
             paragraph,
             commit,
-            text,
+            text.as_str(),
             by.person.key(),
             platform,
         )
@@ -568,7 +590,7 @@ impl Server {
         &self,
         project: &Unarchived<Project>,
         id: &str,
-        text: &str,
+        text: &CommentText,
         person: &PersonId,
     ) -> Result<(), Failure> {
         let comment = sqlx::query!(
@@ -585,14 +607,14 @@ impl Server {
             "UPDATE comments SET closed_by = $1, closed_text = $2, closed_at = now()
              WHERE id = $3 AND project = $4 AND closed_at IS NULL AND archived_at IS NULL",
             person.key(),
-            text,
+            text.as_str(),
             id,
             project.id.key(),
         )
         .execute(&mut *change)
         .await?;
         if closed.rows_affected() > 0 {
-            let closed = Action::CommentClosed { on, closed_text: text.to_owned() };
+            let closed = Action::CommentClosed { on, closed_text: text.as_str().to_owned() };
             record(&mut change, Actor::web(person), &closed).await?;
         }
         change.commit().await?;

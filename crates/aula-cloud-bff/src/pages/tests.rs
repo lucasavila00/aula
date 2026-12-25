@@ -906,10 +906,13 @@ async fn a_draft_fixes_a_comment_and_removes_the_paragraph_of_another() {
     assert_eq!(write(&main, "two", 1, " The interest is on 110.\n").await, (SEE, json!(video)));
     assert_eq!(write(&main, "three", 1, "Too fast.").await, (SEE, json!(video)));
     assert_eq!(write(&main, "two", 2, "None").await.0, StatusCode::NOT_FOUND);
-    let (status, page) = write(&main, "two", 1, " \n").await;
-    let errors = json!({ "text": "Write the comment." });
-    assert_eq!((status, &page["props"]["errors"]), (StatusCode::OK, &errors));
-    assert_eq!(page["url"], video);
+    let long = "é".repeat(10_001);
+    let too_long = "the text has more than 10,000 characters";
+    for (text, why) in [(" \n", "Write the comment."), (&*long, too_long)] {
+        let (status, page) = write(&main, "two", 1, text).await;
+        assert_eq!((status, &page["props"]["errors"]), (StatusCode::OK, &json!({ "text": why })));
+        assert_eq!(page["url"], video);
+    }
     assert_eq!(activity().await, (2, "commented on the video Bonds in finance".to_owned()));
     let comments = async |path: &str| install.page(path).await.1["comments"].take();
     let shown = comments(video).await;
@@ -1040,9 +1043,10 @@ async fn a_draft_fixes_a_comment_and_removes_the_paragraph_of_another() {
         let body = json!({ "address": "finance", "comment": bruno, "text": text, "back": video });
         install.act("comment/close", body).await
     };
-    let (status, page) = close(" \n").await;
-    let errors = json!({ "text": "Write why you close the comment." });
-    assert_eq!((status, &page["props"]["errors"]), (StatusCode::OK, &errors));
+    for (text, why) in [(" \n", "Write why you close the comment."), (&*long, too_long)] {
+        let (status, page) = close(text).await;
+        assert_eq!((status, &page["props"]["errors"]), (StatusCode::OK, &json!({ "text": why })));
+    }
     assert_eq!(comments(video).await[0]["id"], bruno);
     // The second time, the comment is closed: no row.
     for _ in 0..2 {
@@ -1539,6 +1543,10 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
         (json!({}), one.clone()),
         (json!({ "sentence": "110", "seconds": 8 }), one),
         (json!({ "sentence": "110", "text": " " }), no("a comment needs a text")),
+        (
+            json!({ "sentence": "110", "text": "é".repeat(10_001) }),
+            no("the text has more than 10,000 characters"),
+        ),
         (
             json!({ "sentence": "110", "link": "http://app.test/v/none" }),
             no("http://app.test/v/none is not a link of a video of this app"),
