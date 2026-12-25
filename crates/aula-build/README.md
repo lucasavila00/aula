@@ -44,6 +44,7 @@ import finds only the modules of the caller: any other import is an error that n
 | `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
 | `fetch(url, { method, headers, body })` | Sends a request to a URL that the caller permits |
 | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
+| `guard(module, input)`, `answerGuard(text)`, `found` | Runs a check of the run on another thread, while the code goes on |
 
 #### `fs`
 
@@ -52,6 +53,30 @@ The caller gives `Disk`, the whole disk, or `Folders`, some folders and nothing 
 what a link does in each. [cap-std](https://docs.rs/cap-std) resolves the paths of `Folders`.
 
 An error has the `code` and the message that Node gives.
+
+#### `guard`
+
+`aula` checks the types of a video while the code of the video runs ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)).
+The check is the guard of the run: the file `module` exports `guard(input, host)`, which gives a text when
+the run must not go on, and else `null`. It has its own isolate, on its own thread. Its `host` has the
+`fs` of the run, and `answer()`, which waits for the text of `answerGuard`.
+
+From `answerGuard` until the guard passes, nothing that the code does is outside the run:
+
+| The code calls | What happens |
+| --- | --- |
+| `stdout`, `stderr`, `console`, `fs.keep` | The text or the file waits in memory, in its order. The code goes on. |
+| A change of `fs`, `draw.pictures`, `draw.clip`, `ffmpeg`, `fetch` | The call waits for the guard. |
+| A change in a folder of `fs.mkdtemp`, a read | It does not wait. The end of the run removes the folders of `fs.mkdtemp`. |
+
+| The guard | The run |
+| --- | --- |
+| gives `null` | goes on, and does what waited |
+| gives a text | ends at any place, also in a loop with no end. What waited is dropped. Then `run` starts again in a new isolate, with the text in `host.found`: it shows it. |
+| fails, or goes over a limit | ends with that error |
+
+A run that ends before `answerGuard` stops its guard. Each other run waits for it, also after an error of
+its own.
 
 #### `importModule`
 
@@ -110,7 +135,7 @@ With the variable `NODE_USE_ENV_PROXY=1` of `Env`, the requests go through a pro
 | `Limits` | For | Memory | Time |
 | --- | --- | --- | --- |
 | `Machine` | A person who runs their own code | The JavaScript heap has the limit of Node on that machine. The array buffers and the WebAssembly memories have none. | No limit |
-| `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories | `time`, since the start of the run |
+| `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories, of the run and of its guard together | `time`, since the start of the run |
 
 A run that goes over a limit ends with an error, and the host continues. The limits are for code
 that has a defect. They are not a wall against code that attacks the host:

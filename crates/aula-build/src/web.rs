@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use sha2::{Digest, Sha256};
 use url::Url;
 
-use crate::host::give;
+use crate::host::settled;
 use crate::run::{State, Timer, string, text_of};
 
 type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
@@ -144,15 +144,15 @@ pub fn bytes<'s>(
 /// `console.log(…)`: one line of the output.
 fn log(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     let line = line_of(scope, &args);
-    let written = State::of(scope).host.stdout(&line);
-    give(scope, written, "write");
+    let written = State::of(scope).say(&line, false);
+    settled(scope, written);
 }
 
 /// `console.warn(…)`: one line of the messages.
 fn warn(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     let line = line_of(scope, &args);
-    let written = State::of(scope).host.stderr(&line);
-    give(scope, written, "write");
+    let written = State::of(scope).say(&line, true);
+    settled(scope, written);
 }
 
 /// The line of a call of `console`. An object is its JSON.

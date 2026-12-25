@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { inlinedPackages } from "aula-engine/npm-licenses";
 import * as esbuild from "esbuild-wasm";
 
-import { bundleBare, bundleTypeScript } from "../aula-cli/scripts/build-bare.ts";
+import { bundleBare, bundleTypeCheck } from "../aula-cli/scripts/build-bare.ts";
 import { writeRustLicenses } from "../aula-engine/scripts/rust-licenses.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -32,7 +32,7 @@ for (const name of notices) cpSync(join(player, name), join(out, name), { recurs
 using temp = mkdtempDisposableSync(join(tmpdir(), "aula-licenses-"));
 const inputs = [
   ...(await bundleBare(join(temp.path, "run.js"))),
-  ...(await bundleTypeScript(join(temp.path, "typescript.js"))),
+  ...(await bundleTypeCheck(join(temp.path, "type-check.js"))),
 ];
 await esbuild.stop();
 writeFileSync(

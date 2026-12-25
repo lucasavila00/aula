@@ -68,6 +68,7 @@ import type {
   EnvCapability,
   HostedFilesCapability,
   RepositoryModulesCapability,
+  TypeCheckCapability,
 } from "./capabilities.ts";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/program";
@@ -437,6 +438,7 @@ type BuildCapabilities = Capabilities<
   | RepositoryModulesCapability
   | RunStorageCapability
   | SiteCapability
+  | TypeCheckCapability
 >;
 
 /** The names of the files of the player that the build of the page wrote (`.player.json`). */
@@ -492,7 +494,8 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
     snapshot: forServer != null,
     prebuilt: options.prebuilt,
   });
-  const check = elapsed(start);
+  // With type errors, the command started again: the time is that of the two starts.
+  const check = elapsed(capabilities.typeCheck.found == null ? start : 0);
   if (found._tag === "Left") {
     if (forServer == null) throw new Problems(found.left);
     // The output has the errors of a check with a metadata file too: it is the log of a build of aula-cloud.

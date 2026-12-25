@@ -14,6 +14,7 @@ import {
   type Assets,
   type AssetsCapability,
   type CommandName,
+  type Diagnostic,
   type EngineFilesCapability,
   fault,
   importTex,
@@ -38,17 +39,18 @@ import type {
   HostedFilesCapability,
   RepositoryModulesCapability,
   StoppingCapability,
-  TypeScript,
+  TypeCheckCapability,
 } from "../capabilities.ts";
 import { getCloud } from "../cloud.ts";
 import { cliVersion } from "../package.ts";
 import { printInstall, runCommand, runLine, startCommand, withErrors } from "../program.ts";
-import { runLog } from "../run-log.ts";
+import { CLEAR_LINE, runLog } from "../run-log.ts";
 import { repositoryOf } from "../run.ts";
 import { engineFiles } from "./engine-files.ts";
 import { hostHttp } from "./host-http.ts";
 import { hostFs } from "./host-fs.ts";
 import type { Host } from "./host.ts";
+import { ownJson } from "./own-json.ts";
 
 /** The part of the WebAssembly API that aula uses: the types of this package have none. */
 declare const WebAssembly: { compile(bytes: Uint8Array): Promise<object> };
@@ -78,7 +80,8 @@ type HostCapability =
   | RunStorageCapability
   | SiteCapability
   | StoppingCapability
-  | TexCapability;
+  | TexCapability
+  | TypeCheckCapability;
 
 /** The text of a module that gives the exports `names` of the provided package `name`. The entry
  * exports `provided`, so the videos and the commands have one engine. */
@@ -90,7 +93,7 @@ const providedModule = (name: string, names: readonly string[]): string =>
     "",
   ].join("\n");
 
-/** A new name for a temporary file or folder. */
+/** A new name for a temporary folder. */
 const randomName = (): string =>
   Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
@@ -105,7 +108,10 @@ export async function run(args: readonly string[], host: Host, provided: Provide
   const { cwd, home, temp, terminal, variables } = host.env;
   // `AULA_SERVER`: docs/contracts/build-play.md.
   const reader = variables["AULA_SERVER"] != null ? "server" : terminal ? "terminal" : "none";
-  using output = runLog(host.stdout, host.stderr, reader, () => performance.now());
+  // The command starts again to show its type errors: its first start showed the progress.
+  const again = host.found != null;
+  if (again && reader === "terminal") host.stderr(CLEAR_LINE);
+  using output = runLog(host.stdout, host.stderr, again ? "none" : reader, () => performance.now());
   await using runStorage = memoryStorage();
   const fs = hostFs(host.fs, randomName);
   const http = hostHttp(host);
@@ -125,7 +131,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
   const capabilities: Capabilities<HostCapability> = Capabilities.create<HostCapability>({
     runStorage,
     fs,
-    engineFiles: engineFiles(host.fs, randomName),
+    engineFiles: engineFiles(host.fs),
     draw: host.draw,
     log: output.log,
     assets: {
@@ -153,12 +159,11 @@ export async function run(args: readonly string[], host: Host, provided: Provide
       folder: temp,
       provided: Object.fromEntries(Object.keys(provided).map((name) => [name, `${PROVIDED}${name}`])),
       load: (url) => host.importModule(url, source),
-      typescript: async () => {
-        const url = new URL("typescript.js", import.meta.url).href;
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- scripts/build-bare.ts writes the module
-        return ((await host.importModule(url, source)) as { default: TypeScript }).default;
-      },
-      types: fileURLToPath(new URL("types/", import.meta.url)),
+    },
+    typeCheck: {
+      start: (input) => host.guard(fileURLToPath(new URL("type-check.js", import.meta.url)), JSON.stringify(input)),
+      finish: (more) => host.answerGuard(JSON.stringify(more)),
+      found: host.found == null ? null : ownJson<Diagnostic[]>(host.found),
     },
     clock: {
       now: () => performance.now(),

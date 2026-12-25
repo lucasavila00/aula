@@ -21,16 +21,8 @@ const answered =
     }
   };
 
-/** The `files` import on `fs`. `name` gives a new name for a temporary file. */
-export const engineFiles = (fs: HostFs, name: () => string): EngineFiles => ({
+/** The `files` import on `fs`. */
+export const engineFiles = (fs: HostFs): EngineFiles => ({
   read: answered((path) => (fs.stat(path) == null ? null : fs.readFile(path))),
-  // The file is whole at its place, or not there: another process can read it at any time.
-  writeAtomic: answered((path, bytes) => {
-    const at = path.lastIndexOf("/");
-    const folder = path.slice(0, Math.max(at, 1));
-    const made = `${folder}/.${path.slice(at + 1)}.${name()}`;
-    fs.mkdir(folder);
-    fs.writeFile(made, bytes);
-    fs.rename(made, path);
-  }),
+  writeAtomic: answered((path, bytes) => fs.keep(path, bytes)),
 });
