@@ -1,5 +1,101 @@
 # @beff/aula-cli
 
+## 0.53.0
+
+### Minor Changes
+
+- 76eedfd: `aula build <out> --prebuilt` speaks the videos during the build and puts the speech in the site, at `aula-speech/<hash>`. The page then plays it: the browser makes no speech and downloads no voice. The voices are those of `theme.narration.prebuiltVoices`, and the asset cache keeps the speech for the next build and for `aula export`.
+
+  A prebuilt player offers only the prebuilt voices of the video, on such a site and on aula-cloud. Before, a video with two or more prebuilt voices on aula-cloud also had the live voices of the page.
+
+- f27ee9a: The manifest of a video bundle (`aula-bundle-<hash>.json`) has no `format`: the player reads only a bundle of its own version of aula, which `aula` gives. The player keeps the picked voice as `{ "narrator": "phonon/hugh" }` in `aula.narrator`. A file of the update notice that does not parse makes the CLI ask npm again.
+- b27ed90: In the metadata file of `aula build --json-metadata`, a warning always has its `rule`, and an error has no field `rule`. aula-cloud: the page of a listed project with no published video shows "No video yet".
+- f6c5f87: The number of a chapter is `chapterNumber` in the metadata file of `aula build`, in the messages of the player and in the URL of a video page (`?chapterNumber=3&sentence=2`).
+- 73bf87d: English narration uses a new model for its phonemes (aula-voice v0.0.4-aula-nn-g2p-en). It reads technical language much better: names from code, file names, tools and abbreviations ("openai", "vite.config.ts", "the read function"). It also reads one letter or one word alone with a mark ("n!"). Some rare names are read worse ("Dijkstra"): give such a name its reading in the lexicon. The first run downloads the new model file (5.8 MB), and aula makes the stored speech of `aula/george` again.
+- fb7fdb4: `aula build --prebuilt` and the new command `aula mix <speech> <out>` mix the final sound of each chapter, the voice and the music, for each prebuilt voice. The site has these sounds in `aula-mix/`, and no speech of a single sentence and no stem of the music.
+
+  A page with prebuilt voices plays only these sounds. The speed changes the voice and the music together, with the same pitch. The page has no settings of the pauses and of the music.
+
+- 878ccd7: The page of a prebuilt video loads React, its router and the settings menu after the first picture, or at once when the viewer opens a menu. The controls under the video work before. The head of each page asks for the WebAssembly file that draws the scenes, so it loads while the script loads. A prebuilt video shows its first picture after 0.84 MB and not 1.09 MB (without its sound).
+- 41d8ecf: The files of the models that make the phonemes have int8 weights in place of fp16, for English, Portuguese and Spanish (aula-voice v0.0.5-aula-nn-g2p-en, v0.0.3-aula-nn-g2p-pt-br and v0.0.3-aula-nn-g2p-es-419). Each file is about 3 MB, not 6 MB. The training of the models is the same. The phonemes of a rare word can differ, and stored speech stays. The first run of each language downloads its new model file.
+- ebd46b7: The player loads MathJax (1.7 MB) only for a video or a thumbnail that draws a formula. `aula build` draws each chapter and thumbnail to find the formulas, and writes the result in the manifest of the video (`formulas` of `aula-bundle-<hash>.json`).
+- 4fac3ef: A site of `aula build --prebuilt` has no code and no model that makes speech in the browser: no Phonon program, no weight file, no G2P, no music stem and no `isolation-<hash>.js`, also with `--copy-cdn`. Its pages need no cross-origin isolation, so they load one time on a host with no special headers. On aula-cloud, the full player asks for none of these files, and the app sends no `Cross-Origin-Opener-Policy` and no `Cross-Origin-Embedder-Policy`.
+
+  The npm package does not have the files that make speech in the browser. The metadata file of `aula build` and `aula-host.json` have no `cdn`, and a build of aula-cloud has no step "hosted files".
+
+- 76eedfd: The voices whose speech is made before a person watches are now called the prebuilt voices of a video. The names in the code follow:
+
+  - The theme field `theme.narration.preNarrators` is now `theme.narration.prebuiltVoices`.
+  - The error `narrator-not-pre-narrated` is now `narrator-not-prebuilt`, and `voice-not-prepared` is now `voice-not-on-cloud`.
+  - In the catalogue, the field `prepare` of a voice is now `cloud`, and its type `Prepare` is now `CloudSpeech`.
+  - In the metadata of `aula build` and in the host data, `preNarrators` is now `prebuiltVoices`. In the host data, `narration` is now `prebuilt`.
+
+- 35932c1: aula-cloud: each project has the setting **Visibility**, in **⋯ → Settings**: **Private**, **Public, unlisted** or **Public, listed**. A published video of a public project has the link `/v/<key>`: anyone with the link can watch this one video, with no sign-in. For an unlisted project, nothing lists the videos. For a listed project, anyone can open the page of the project and of each playlist, with the published videos, and a search engine can find them. The page of a published video has the button **Share**, with the link of the video, and in a public project with the code of an `<iframe>`: the player of the video at `<media>/embed/<key>`, for a page of another site. A listed project and its playlists have it too. The host data of a site (`aula-host.json`) has the new field `comment`: the player shows the comment button only when it is true.
+- 38fa629: `aula build --prebuilt` and `aula mix` save the scene of each chapter, with its pictures, next to its final sound in `aula-mix/`. The page of a prebuilt video paints these scenes. It loads no engine, no MathJax and no code of the video, on a site and on aula-cloud, and a prebuilt site has no such code. So the page shows its first picture after about 1.1 MB and not 5.5 MB.
+- 45385cc: The bundle of a video has its narration script (`<video>/script-<hash>.json`), and the player reads it. It does not make the script again from the chapters, so it downloads the G2P (about 6 MB) only when a voice first speaks in the browser. A prebuilt page never downloads it.
+
+  A prebuilt site has a file with the times of each video by each prebuilt voice, in `aula-speech/`. The player has the real length of the video before any audio loads.
+
+- e2fca42: `aula check` records the scene of each chapter and measures it after gzip. A scene of more than 1 MB is the error `limit-scene`.
+
+  The new rule `heavy-object` of the method warns before that, when the objects that one line shows take more than 250 KB of the scene. Both say what takes the most bytes, and how to fix it.
+
+  A rule can read the size: `TimedChapter` has `scene`.
+
+- 20fa98f: `aula diff` writes one Rust type, `SnapshotDiff`, with serde, and aula-cloud uses the same type for its Changes. Each video and each chapter of the JSON has all its fields. `head` of a video is `true` or `false`: its title card, its thumbnail or its settings changed.
+- 20f0379: The site list of `aula build` (`site-<hash>.json`) is one Rust type. Its JSON, its TypeScript type and the parser of the player come from that type, so a new field of a voice cannot be missing from the list.
+
+  - The list has no `paths`: each video in it has its `bundle` and its `manifest`, and the hosted files are in `hosted`.
+  - The catalog of the engine is `engine.catalog`, not `engine.site.catalog()`. The arrays of `NarrationCatalog`, `Voice`, `LanguageInfo`, `LanguageFiles`, `MusicTrack` and `MusicInstrument` are read-only.
+
+- fbce6de: `aula check` gives the new note `unread` for a word with a digit or a sign that no rule of aula reads (`Ca2+`, `24/7`, `555-1234`). The note has what the voice says now and the line that fixes it: write the words, or `pronounce("Ca2+", { say: "…" })`.
+
+  The step that writes numbers and signs as words has more rules, in English, Portuguese and Spanish. A rule reads a form only when the form has one reading:
+
+  | Written                               | Said                                                           |
+  | ------------------------------------- | -------------------------------------------------------------- |
+  | `12x`, `~5ms`, `30+`                  | "twelve times", "about five milliseconds", "thirty plus"       |
+  | `10-20%`, `1939-45`                   | "ten to twenty percent", "nineteen thirty nine to forty five"  |
+  | `$5M`, `$20/month`                    | "five million dollars", "twenty dollars per month"             |
+  | `3.6 m/s`, `60 fps`                   | "three point six metres per second", "sixty frames per second" |
+  | `1h30m`, `9am`                        | "one hour and thirty minutes", "nine AM"                       |
+  | `v1.4.2`, `3.10`                      | "v one point four point two", "three point one zero"           |
+  | `index.d.ts`, `https://example.com`   | "index dot D dot T S", "example dot com"                       |
+  | `C++`, `--watch`, `TCP/IP`            | "C plus plus", "dash dash watch", "TCP IP"                     |
+  | `e.g.`, `Dr. Lee`, `No. 5`, `Part II` | "for example", "Doctor Lee", "number five", "Part two"         |
+
+  `n!` and fractions other than halves, thirds and quarters have no rule now: `aula check` gives the note `unread` for them.
+
+- e477a68: aula-cloud: the home page `/` opens with no sign-in. It shows the listed projects that have a published video, with their playlists and videos, and a search engine can find it. With no such project, it says what aula-cloud is and has the button **Sign in**: this page is the same for each install, and does not say which projects are there. After **Sign out**, the browser goes to `/`, and `/signed-out` is gone.
+- 783b6c0: aula-cloud: each person has the level `write` or `admin`. Only an admin archives a project, and only an admin changes a level, on the new page **People**. The server needs the new environment variable `FORCED_ADMIN_EMAIL`: the person with this email is always an admin. The access token of the sign-in must have the claim `email`.
+
+### Patch Changes
+
+- 4cd9652: serde writes the JSON of `aula check --json` and `aula timeline --json` from one Rust type each. The fields and their names are the same. A length with no fraction is `3.0` in the text, and not `3`.
+- 4cd9652: aula-cloud: the errors of a refused form are two Rust types, `ProjectErrors` and `TextErrors`, with the TypeScript types and the parsers generated from them.
+- 8d11753: The vowels of the voice `aula/george` move faster from one to the next, so a glide ("With only") does not sound like a pitch corrector (aula-voice v0.0.5-george). aula downloads the new weight file (20.3 MB) one time, and makes the stored speech of this voice again.
+- 4cd9652: aula-cloud: the input schema of each MCP tool comes from the Rust struct that reads the input. An optional field of the schema takes `null` too, as the server does.
+- d3e278e: aula-cloud: the tools `list` and `show` no longer compare the version of aula of a build with the version of the app. `/aula-cdn/<key>` answers 404 for a key that is not in the manifest of the CDN files.
+- 3b0022c: The data that a player and its host exchange has no contract number: the host data, the start of the lite player and their messages. A player reads the fields that it knows, and does not refuse a host by a number.
+- 7872f24: aula-cloud: a publish at the same moment as a push to its draft waits for the push, up to 10 seconds. On a busy server it could fail with a git error about a lock.
+- 9e0d174: A prebuilt video that a person opens again in a private window of Chrome plays, and no longer stops on the error screen "the answer has not the … bytes of the file".
+
+  The requests for the parts of a sound do not use the HTTP cache of the browser. Chromium could end the answer of a part too soon when its cache in memory had another part of the same file. A person who opens the video again downloads the sound again: about 2.9 MB for each minute.
+
+- 6fd0d71: aula-cloud: the settings file has two new settings, `databaseFileName` and `repositoriesFolderName`: the names of the database and of the git folder in `data`. To start with no data, write two new names and empty `builds`. The old data stays in `data`.
+- 97a44ef: The scene of a chapter has the hash of each picture that it shows, not the picture file. `renderScene`, `renderChapter` and `renderThumbnail` give `scene` as an object: `bytes` is the scene, and `pictures` has each picture file with its name, the SHA-256 of its bytes. The types are `SceneFile` and `ScenePicture`.
+
+  The rate of the chapter card is a built-in rate, so a scene has no table for it: each scene is up to 32 KB smaller.
+
+- 71a1b42: The engine shapes the words of the captions one time, and the player draws a caption from that data in the sampler (8 KB more after gzip), with no font. The worker that draws the frames no longer loads the engine for a caption. The captions look the same.
+- e70aa79: `seconds` of a chapter and of an item is always a number in the snapshot of `aula check --snapshot`, and so is `seconds` of a chapter and of a paragraph in the JSON of `aula diff`. Before, the types also permitted `null`, which no command wrote.
+- 6dcfae8: A page with prebuilt voices asks for the final sound of a chapter in chunks of 10 seconds, and does not wait for the full chapter. It plays when the first 2 seconds are there. A seek asks for the sound at the new place first.
+
+  The web host of a site of `aula build --prebuilt` must answer range requests (`206`).
+
+- 0ca03ee: The Rust module that draws the frames of a prebuilt video now also makes the times of its chapters, cues, clips and captions in seconds, with the function that the engine uses for a drawn video. Before, the TypeScript of the player added the lengths of the chapters and divided by the sample rate. The times are the same. The module is 6 kB larger (3 kB with gzip).
+- 502666a: The voice engine reads only a model with `unvoiced_noise` 4000 and `breath_noise` true, as the three aula voices have. Their sound is the same.
+
 ## 0.52.1
 
 ### Patch Changes

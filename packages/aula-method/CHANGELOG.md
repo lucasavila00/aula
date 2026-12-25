@@ -1,5 +1,69 @@
 # @beff/aula-method
 
+## 0.53.0
+
+### Minor Changes
+
+- fb7fdb4: `aula build --prebuilt` and the new command `aula mix <speech> <out>` mix the final sound of each chapter, the voice and the music, for each prebuilt voice. The site has these sounds in `aula-mix/`, and no speech of a single sentence and no stem of the music.
+
+  A page with prebuilt voices plays only these sounds. The speed changes the voice and the music together, with the same pitch. The page has no settings of the pauses and of the music.
+
+- 76eedfd: The voices whose speech is made before a person watches are now called the prebuilt voices of a video. The names in the code follow:
+
+  - The theme field `theme.narration.preNarrators` is now `theme.narration.prebuiltVoices`.
+  - The error `narrator-not-pre-narrated` is now `narrator-not-prebuilt`, and `voice-not-prepared` is now `voice-not-on-cloud`.
+  - In the catalogue, the field `prepare` of a voice is now `cloud`, and its type `Prepare` is now `CloudSpeech`.
+  - In the metadata of `aula build` and in the host data, `preNarrators` is now `prebuiltVoices`. In the host data, `narration` is now `prebuilt`.
+
+- e2fca42: `aula check` records the scene of each chapter and measures it after gzip. A scene of more than 1 MB is the error `limit-scene`.
+
+  The new rule `heavy-object` of the method warns before that, when the objects that one line shows take more than 250 KB of the scene. Both say what takes the most bytes, and how to fix it.
+
+  A rule can read the size: `TimedChapter` has `scene`.
+
+- fbce6de: `aula check` gives the new note `unread` for a word with a digit or a sign that no rule of aula reads (`Ca2+`, `24/7`, `555-1234`). The note has what the voice says now and the line that fixes it: write the words, or `pronounce("Ca2+", { say: "…" })`.
+
+  The step that writes numbers and signs as words has more rules, in English, Portuguese and Spanish. A rule reads a form only when the form has one reading:
+
+  | Written                               | Said                                                           |
+  | ------------------------------------- | -------------------------------------------------------------- |
+  | `12x`, `~5ms`, `30+`                  | "twelve times", "about five milliseconds", "thirty plus"       |
+  | `10-20%`, `1939-45`                   | "ten to twenty percent", "nineteen thirty nine to forty five"  |
+  | `$5M`, `$20/month`                    | "five million dollars", "twenty dollars per month"             |
+  | `3.6 m/s`, `60 fps`                   | "three point six metres per second", "sixty frames per second" |
+  | `1h30m`, `9am`                        | "one hour and thirty minutes", "nine AM"                       |
+  | `v1.4.2`, `3.10`                      | "v one point four point two", "three point one zero"           |
+  | `index.d.ts`, `https://example.com`   | "index dot D dot T S", "example dot com"                       |
+  | `C++`, `--watch`, `TCP/IP`            | "C plus plus", "dash dash watch", "TCP IP"                     |
+  | `e.g.`, `Dr. Lee`, `No. 5`, `Part II` | "for example", "Doctor Lee", "number five", "Part two"         |
+
+  `n!` and fractions other than halves, thirds and quarters have no rule now: `aula check` gives the note `unread` for them.
+
+### Patch Changes
+
+- 76eedfd: `aula build <out> --prebuilt` speaks the videos during the build and puts the speech in the site, at `aula-speech/<hash>`. The page then plays it: the browser makes no speech and downloads no voice. The voices are those of `theme.narration.prebuiltVoices`, and the asset cache keeps the speech for the next build and for `aula export`.
+
+  A prebuilt player offers only the prebuilt voices of the video, on such a site and on aula-cloud. Before, a video with two or more prebuilt voices on aula-cloud also had the live voices of the page.
+
+- f27ee9a: The manifest of a video bundle (`aula-bundle-<hash>.json`) has no `format`: the player reads only a bundle of its own version of aula, which `aula` gives. The player keeps the picked voice as `{ "narrator": "phonon/hugh" }` in `aula.narrator`. A file of the update notice that does not parse makes the CLI ask npm again.
+- 41d8ecf: The files of the models that make the phonemes have int8 weights in place of fp16, for English, Portuguese and Spanish (aula-voice v0.0.5-aula-nn-g2p-en, v0.0.3-aula-nn-g2p-pt-br and v0.0.3-aula-nn-g2p-es-419). Each file is about 3 MB, not 6 MB. The training of the models is the same. The phonemes of a rare word can differ, and stored speech stays. The first run of each language downloads its new model file.
+- ebd46b7: The player loads MathJax (1.7 MB) only for a video or a thumbnail that draws a formula. `aula build` draws each chapter and thumbnail to find the formulas, and writes the result in the manifest of the video (`formulas` of `aula-bundle-<hash>.json`).
+- 4fac3ef: A site of `aula build --prebuilt` has no code and no model that makes speech in the browser: no Phonon program, no weight file, no G2P, no music stem and no `isolation-<hash>.js`, also with `--copy-cdn`. Its pages need no cross-origin isolation, so they load one time on a host with no special headers. On aula-cloud, the full player asks for none of these files, and the app sends no `Cross-Origin-Opener-Policy` and no `Cross-Origin-Embedder-Policy`.
+
+  The npm package does not have the files that make speech in the browser. The metadata file of `aula build` and `aula-host.json` have no `cdn`, and a build of aula-cloud has no step "hosted files".
+
+- bbaaf6e: `RULES.md` says that the engine puts a pause between two sentences, and a longer one after each paragraph.
+- 38fa629: `aula build --prebuilt` and `aula mix` save the scene of each chapter, with its pictures, next to its final sound in `aula-mix/`. The page of a prebuilt video paints these scenes. It loads no engine, no MathJax and no code of the video, on a site and on aula-cloud, and a prebuilt site has no such code. So the page shows its first picture after about 1.1 MB and not 5.5 MB.
+- 45385cc: The bundle of a video has its narration script (`<video>/script-<hash>.json`), and the player reads it. It does not make the script again from the chapters, so it downloads the G2P (about 6 MB) only when a voice first speaks in the browser. A prebuilt page never downloads it.
+
+  A prebuilt site has a file with the times of each video by each prebuilt voice, in `aula-speech/`. The player has the real length of the video before any audio loads.
+
+- 6dcfae8: A page with prebuilt voices asks for the final sound of a chapter in chunks of 10 seconds, and does not wait for the full chapter. It plays when the first 2 seconds are there. A seek asks for the sound at the new place first.
+
+  The web host of a site of `aula build --prebuilt` must answer range requests (`206`).
+
+- 06cd70c: The reference says that a voice keeps its id when its model changes.
+
 ## 0.52.1
 
 ### Patch Changes

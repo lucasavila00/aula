@@ -1,5 +1,47 @@
 # @beff/aula
 
+## 0.53.0
+
+### Minor Changes
+
+- 76eedfd: The voices whose speech is made before a person watches are now called the prebuilt voices of a video. The names in the code follow:
+
+  - The theme field `theme.narration.preNarrators` is now `theme.narration.prebuiltVoices`.
+  - The error `narrator-not-pre-narrated` is now `narrator-not-prebuilt`, and `voice-not-prepared` is now `voice-not-on-cloud`.
+  - In the catalogue, the field `prepare` of a voice is now `cloud`, and its type `Prepare` is now `CloudSpeech`.
+  - In the metadata of `aula build` and in the host data, `preNarrators` is now `prebuiltVoices`. In the host data, `narration` is now `prebuilt`.
+
+- 97a44ef: The scene of a chapter has the hash of each picture that it shows, not the picture file. `renderScene`, `renderChapter` and `renderThumbnail` give `scene` as an object: `bytes` is the scene, and `pictures` has each picture file with its name, the SHA-256 of its bytes. The types are `SceneFile` and `ScenePicture`.
+
+  The rate of the chapter card is a built-in rate, so a scene has no table for it: each scene is up to 32 KB smaller.
+
+- e2fca42: `aula check` records the scene of each chapter and measures it after gzip. A scene of more than 1 MB is the error `limit-scene`.
+
+  The new rule `heavy-object` of the method warns before that, when the objects that one line shows take more than 250 KB of the scene. Both say what takes the most bytes, and how to fix it.
+
+  A rule can read the size: `TimedChapter` has `scene`.
+
+- 20f0379: The site list of `aula build` (`site-<hash>.json`) is one Rust type. Its JSON, its TypeScript type and the parser of the player come from that type, so a new field of a voice cannot be missing from the list.
+
+  - The list has no `paths`: each video in it has its `bundle` and its `manifest`, and the hosted files are in `hosted`.
+  - The catalog of the engine is `engine.catalog`, not `engine.site.catalog()`. The arrays of `NarrationCatalog`, `Voice`, `LanguageInfo`, `LanguageFiles`, `MusicTrack` and `MusicInstrument` are read-only.
+
+### Patch Changes
+
+- f27ee9a: The manifest of a video bundle (`aula-bundle-<hash>.json`) has no `format`: the player reads only a bundle of its own version of aula, which `aula` gives. The player keeps the picked voice as `{ "narrator": "phonon/hugh" }` in `aula.narrator`. A file of the update notice that does not parse makes the CLI ask npm again.
+- 5219a55: `@beff/aula` exports the type `VideoPart`, the second argument of `drewFormula`.
+- fb7fdb4: `aula build --prebuilt` and the new command `aula mix <speech> <out>` mix the final sound of each chapter, the voice and the music, for each prebuilt voice. The site has these sounds in `aula-mix/`, and no speech of a single sentence and no stem of the music.
+
+  A page with prebuilt voices plays only these sounds. The speed changes the voice and the music together, with the same pitch. The page has no settings of the pauses and of the music.
+
+- ebd46b7: The player loads MathJax (1.7 MB) only for a video or a thumbnail that draws a formula. `aula build` draws each chapter and thumbnail to find the formulas, and writes the result in the manifest of the video (`formulas` of `aula-bundle-<hash>.json`).
+- 2b6ccd7: `NarrationLanguage` of `@beff/aula` is the type that `LanguageInfo` and `LanguageFiles` use. Before, they used a second type with the same name and values, which no import could name.
+- 45385cc: The bundle of a video has its narration script (`<video>/script-<hash>.json`), and the player reads it. It does not make the script again from the chapters, so it downloads the G2P (about 6 MB) only when a voice first speaks in the browser. A prebuilt page never downloads it.
+
+  A prebuilt site has a file with the times of each video by each prebuilt voice, in `aula-speech/`. The player has the real length of the video before any audio loads.
+
+- 71a1b42: The engine shapes the words of the captions one time, and the player draws a caption from that data in the sampler (8 KB more after gzip), with no font. The worker that draws the frames no longer loads the engine for a caption. The captions look the same.
+
 ## 0.52.1
 
 ## 0.52.0
