@@ -38,6 +38,11 @@ impl BuildId {
     }
 }
 
+/// `<main address>@<commit>/<n>`: what people and agents call the build `n` of a commit.
+pub fn build_name(address: &Address, commit: &str, n: i64) -> String {
+    format!("{address}@{commit}/{n}")
+}
+
 /// A row of `builds`.
 #[derive(Clone)]
 pub struct Build {
@@ -59,9 +64,9 @@ pub struct Build {
 }
 
 impl Build {
-    /// `<main address>@<commit>/<n>`: what people and agents call the build.
+    /// What people and agents call the build.
     pub fn name(&self, address: &Address) -> String {
-        format!("{address}@{}/{}", self.commit, self.n)
+        build_name(address, &self.commit, self.n)
     }
 
     /// Whether it is not ended.

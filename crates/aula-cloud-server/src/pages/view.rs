@@ -17,7 +17,7 @@ use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 use chrono::{DateTime, SecondsFormat, Utc};
 
-use super::drafts::state_of;
+use super::drafts::{draft_href, state_of};
 use super::projects::head_of;
 use crate::answer::Failure;
 use crate::projects::{Address, Closed, ProjectId, ProjectRow, Unarchived};
@@ -352,6 +352,11 @@ impl Server {
     /// The link of a video: of a commit, or of `main` when `commit` is `None`.
     pub fn video_link(&self, address: &Address, commit: Option<&str>, video: &str) -> String {
         format!("{}{}", self.settings.app.url, video_href(address, commit, video))
+    }
+
+    /// The link of the page of a draft.
+    pub fn draft_link(&self, address: &Address, branch: &str) -> String {
+        format!("{}{}", self.settings.app.url, draft_href(address, branch))
     }
 
     /// `videos` of a site of the project at `address`, with the links of its commit, or of `main` when `commit`

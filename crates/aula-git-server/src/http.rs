@@ -25,7 +25,7 @@ use tokio_util::io::{ReaderStream, StreamReader};
 use crate::git::command;
 use crate::hook::{EMAIL, HEADS, HOOK, Head, Move, VERDICT, Verdict, heads_text};
 use crate::ids::{CommitId, RepositoryId, is_name};
-use crate::pkt::{FLUSH, band, payloads, pkt, read_line};
+use crate::pkt::{FLUSH, REPORT, TEXT, band, payloads, pkt, read_line};
 use crate::repositories::Repositories;
 
 /// The bytes of an answer that wait for a slow client.
@@ -95,8 +95,8 @@ pub trait Host: Send + Sync + 'static {
     ) -> impl Future<Output = io::Result<Vec<Head>>> + Send;
 
     /// A push moved a draft. The client gets its answer when this ends. It runs also when the
-    /// client is gone.
-    fn pushed(&self, push: Push) -> impl Future<Output = ()> + Send;
+    /// client is gone. It gives the lines that git shows to who pushed, with `remote:` before each one.
+    fn pushed(&self, push: Push) -> impl Future<Output = Vec<String>> + Send;
 }
 
 struct Server<H> {
@@ -369,7 +369,11 @@ async fn push<H: Host>(
                 Some(Verdict::Accepted(moved)) if accepts(&report, &moved.reference)? => {
                     let Move { old, new, reference } = moved;
                     let push = Push { repository, reference, old, new, by: person };
-                    server.host.pushed(push).await;
+                    let lines = server.host.pushed(push).await;
+                    if report.banded {
+                        let text: String = lines.iter().map(|line| format!("{line}\n")).collect();
+                        send(&mut client, &band(TEXT, text.as_bytes())).await;
+                    }
                     report.lines
                 }
                 _ => report.lines,
@@ -406,9 +410,9 @@ async fn relay(git: ChildStdout, client: &mut DuplexStream) -> io::Result<Report
     while let Some(line) = read_line(&mut git).await? {
         match line.get(4) {
             // Band 2 is the progress, and an empty band 1 only keeps the connection open.
-            Some(2) => send(client, &line).await,
-            Some(1) if line.len() == 5 => send(client, &line).await,
-            Some(1) => {
+            Some(&TEXT) => send(client, &line).await,
+            Some(&REPORT) if line.len() == 5 => send(client, &line).await,
+            Some(&REPORT) => {
                 report.banded = true;
                 report.text.extend_from_slice(&line[5..]);
                 report.lines.extend(line);
@@ -439,5 +443,5 @@ fn refusal(report: &Report, reason: &str) -> io::Result<Vec<u8>> {
         text.extend(pkt(line.replace(DECLINED, reason).as_bytes()));
     }
     text.extend_from_slice(FLUSH);
-    Ok(if report.banded { band(&text) } else { text })
+    Ok(if report.banded { [&band(REPORT, &text), FLUSH].concat() } else { text })
 }

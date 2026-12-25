@@ -655,6 +655,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "git switch -c",
       "git push origin",
       "Push one draft at a time",
+      "The output of git push gives the build that it started and the link of the draft page",
       "Call list again until",
       "Call show",
       "give the person the link of the draft page",
@@ -848,8 +849,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       gitOk(work, "switch", "-c", "maria/two-columns");
       gitOk(work, "add", ".");
       gitOk(work, "commit", "-m", "two columns");
-      gitOk(work, "push", "origin", "maria/two-columns");
+      const pushed = gitOk(work, "push", "origin", "maria/two-columns");
       commits["maria/two-columns"] = gitOk(work, "rev-parse", "HEAD");
+      // Git shows the next step of the agent, and the page for the person. It pads each line with spaces.
+      const told = pushed.split("\n").filter((line) => line.startsWith("remote: "));
+      expect(told.map((line) => line.trimEnd())).toEqual([
+        `remote: Build finance@${commits["maria/two-columns"]}/1 started. Call list until it shows links or errors.`,
+        "remote: Draft page, for the person when the build passed with no warnings:",
+        `remote:   ${APP}/projects/finance/drafts/maria/two-columns`,
+      ]);
       // The server writes an accepted build when git accepts the push: list shows the draft before its
       // build ends.
       expect(await listed("finance", "maria/two-columns")).toMatch(
