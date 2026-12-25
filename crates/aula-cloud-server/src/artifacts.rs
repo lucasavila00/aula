@@ -16,7 +16,7 @@
 use std::io;
 
 use aula_cloud_contract::{ARTIFACTS, FilePath};
-use aula_git_server::{Commit, CommitId, Entry, EntryType, Repository, Signature, remote};
+use aula_git_server::{Commit, CommitId, Entry, EntryType, Repository, Version, remote};
 use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderName, HeaderValue, Method, StatusCode, header};
@@ -148,7 +148,7 @@ fn read(
             "description": null,
             "default_branch": "main",
             "source": null,
-            "read_only": project.archived,
+            "read_only": project.archived.is_some(),
             "remote": remote(&server.settings.app.url, address.as_str()),
         })),
         ["commits"] => {
@@ -162,7 +162,8 @@ fn read(
                 return Err(bad(LIMIT));
             }
             let log = repository.log(&at(), number("offset", 0, OFFSET)?, limit)?;
-            Data::Json(log.iter().map(commit_json).collect())
+            let versions = repository.versions(&repository.refs()?)?;
+            Data::Json(log.iter().map(|commit| commit_json(commit, &versions)).collect())
         }
         ["_sdk", "refs"] => {
             let refs = repository.refs()?;
@@ -184,7 +185,8 @@ fn read(
         }
         ["commit", id] => {
             let commit = repository.commit(&CommitId::parse(id).ok_or_else(|| not_an_id(id))?)?;
-            Data::Json(commit_json(&commit.ok_or_else(|| missing("Commit"))?))
+            let versions = repository.versions(&repository.refs()?)?;
+            Data::Json(commit_json(&commit.ok_or_else(|| missing("Commit"))?, &versions))
         }
         ["tree", id] => {
             let id = CommitId::parse(id).ok_or_else(|| not_an_id(id))?;
@@ -225,14 +227,16 @@ fn add_paths(
     Ok(())
 }
 
-fn commit_json(commit: &Commit) -> Value {
-    let person = |person: &Signature| json!({ "name": person.name, "email": person.email });
+/// A commit. The author is the checked person (`Commit::person`), not the author that the commit names.
+fn commit_json(commit: &Commit, versions: &[Version]) -> Value {
+    let person = commit.person(versions);
+    let committer = &commit.committer;
     json!({
         "hash": commit.id.as_str(),
         "treeHash": commit.tree,
         "message": commit.message,
-        "author": person(&commit.author),
-        "committer": person(&commit.committer),
+        "author": { "name": person, "email": person },
+        "committer": { "name": committer.name, "email": committer.email },
         "parents": commit.parents.iter().map(CommitId::as_str).collect::<Vec<_>>(),
         "authoredAt": commit.author.time,
         "committedAt": commit.committer.time,

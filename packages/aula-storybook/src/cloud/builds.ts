@@ -730,6 +730,7 @@ const draftPage = ({ draft, commit }: Place): BranchProps => {
     author: draft.author,
     time: commit.time,
     state: "open",
+    closed: null,
     version: null,
     check,
     builds: rowsOf(draft, commit),

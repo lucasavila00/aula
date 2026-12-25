@@ -20,7 +20,7 @@
 use std::io;
 use std::ops::Deref;
 
-use aula_cloud_contract::Visibility;
+use aula_cloud_contract::{DoneBy, Visibility};
 use aula_git_server::{RepositoryId, is_name};
 use serde::Deserialize as _;
 use serde::de::IntoDeserializer as _;
@@ -39,7 +39,7 @@ use crate::people::PersonId;
 use crate::server::Server;
 
 /// The id of a project: a UUID. It is also the id of its git repository.
-#[derive(Clone, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ProjectId(RepositoryId);
 
 impl ProjectId {
@@ -85,7 +85,7 @@ impl<'r> Decode<'r, Sqlite> for ProjectId {
 }
 
 /// An address of a project: 1 to 63 letters, digits, `-` and `_`. The first is a letter or a digit.
-#[derive(Clone, PartialEq, Eq, sqlx::Type)]
+#[derive(Clone, Debug, PartialEq, Eq, sqlx::Type)]
 #[sqlx(transparent)]
 pub struct Address(String);
 
@@ -114,8 +114,38 @@ pub struct ProjectRow {
     pub address: Address,
     /// What people read.
     pub name: String,
-    pub archived: bool,
+    /// Who archived it. `None`: it is not archived.
+    pub archived: Option<DoneBy>,
     pub visibility: Visibility,
+    /// Who set the visibility. `None`: nobody changed it.
+    pub visibility_set: Option<DoneBy>,
+}
+
+/// Who did something, from the time and the email of a row. No time: nobody did it.
+pub fn done_by(person: Option<String>, time: Option<String>) -> Option<DoneBy> {
+    time.map(|time| DoneBy { person: person.unwrap_or_default(), time })
+}
+
+/// The rows of `projects`, with the main address `main`, of the end of a query.
+macro_rules! projects {
+    ($end:literal $(, $value:expr)* $(,)?) => {
+        sqlx::query!(
+            r#"SELECT projects.id AS "id: ProjectId", main.address AS "address: Address", projects.name,
+                 projects.visibility AS "visibility: VisibilityColumn", archived_at, visibility_at,
+                 (SELECT email FROM people WHERE people.id = archived_by) AS "archived_by: String",
+                 (SELECT email FROM people WHERE people.id = visibility_by) AS "visibility_by: String"
+               FROM projects JOIN project_addresses main ON main.project = projects.id AND main.main = 1 "# + $end
+            $(, $value)*
+        )
+        .map(|row| ProjectRow {
+            id: row.id,
+            address: row.address,
+            name: row.name,
+            archived: done_by(row.archived_by, row.archived_at),
+            visibility: row.visibility.into(),
+            visibility_set: done_by(row.visibility_by, row.visibility_at),
+        })
+    };
 }
 
 /// A project that was not archived when this request read it: a `ProjectRow`, or a `Project` with its repository.
@@ -183,6 +213,7 @@ impl Closed {
 }
 
 /// The column `visibility` of `projects`: the text of a `Visibility`.
+#[derive(Debug)]
 struct VisibilityColumn(Visibility);
 
 impl Type<Sqlite> for VisibilityColumn {
@@ -232,7 +263,11 @@ impl Server {
     pub async fn owner(&self, address: &str) -> Result<Option<Owner>> {
         let project = self.project_at(address).await?;
         Ok(project.map(|project| {
-            if project.archived { Owner::Archived } else { Owner::Open(Unarchived(project)) }
+            if project.archived.is_some() {
+                Owner::Archived
+            } else {
+                Owner::Open(Unarchived(project))
+            }
         }))
     }
 
@@ -249,19 +284,14 @@ impl Server {
     /// The project that `address` opens, when `reader` can read it.
     pub async fn readable(&self, address: &str, reader: Reader) -> Result<Option<ProjectRow>> {
         let project = self.project_at(address).await?;
-        Ok(project.filter(|project| !project.archived || reader.reads_archived()))
+        Ok(project.filter(|project| project.archived.is_none() || reader.reads_archived()))
     }
 
     /// The project that `address` opens. It can be archived, so only this file calls it. `address` is a text from
     /// outside: it can be an address that is not the main one, or no address.
     async fn project_at(&self, address: &str) -> Result<Option<ProjectRow>> {
-        sqlx::query_as!(
-            ProjectRow,
-            r#"SELECT projects.id AS "id: ProjectId", main.address AS "address: Address", projects.name,
-                 projects.archived_at IS NOT NULL AS "archived: bool", projects.visibility AS "visibility: VisibilityColumn"
-               FROM project_addresses asked JOIN projects ON projects.id = asked.project
-                 JOIN project_addresses main ON main.project = projects.id AND main.main = 1
-               WHERE asked.address = ?"#,
+        projects!(
+            "WHERE projects.id = (SELECT project FROM project_addresses WHERE address = ?)",
             address,
         )
         .fetch_optional(&self.database)
@@ -271,28 +301,22 @@ impl Server {
     /// The projects that are not archived, in the order of their main addresses.
     pub async fn unarchived_projects(&self) -> Result<Vec<Unarchived<ProjectRow>>> {
         let projects = self.projects().await?.into_iter();
-        Ok(projects.filter(|project| !project.archived).map(Unarchived).collect())
+        Ok(projects.filter(|project| project.archived.is_none()).map(Unarchived).collect())
     }
 
     /// The projects that `reader` can read, in the order of their main addresses. The archived ones are last.
     pub async fn readable_projects(&self, reader: Reader) -> Result<Vec<ProjectRow>> {
         let mut projects = self.projects().await?;
-        projects.retain(|project| !project.archived || reader.reads_archived());
-        projects.sort_by_key(|project| project.archived);
+        projects.retain(|project| project.archived.is_none() || reader.reads_archived());
+        projects.sort_by_key(|project| project.archived.is_some());
         Ok(projects)
     }
 
     /// Each project, in the order of the main addresses. One can be archived, so only this file calls it.
     async fn projects(&self) -> Result<Vec<ProjectRow>> {
-        sqlx::query_as!(
-            ProjectRow,
-            r#"SELECT projects.id AS "id: ProjectId", main.address AS "address: Address", projects.name,
-                 projects.archived_at IS NOT NULL AS "archived: bool", projects.visibility AS "visibility: VisibilityColumn"
-               FROM projects JOIN project_addresses main ON main.project = projects.id AND main.main = 1
-               ORDER BY main.address COLLATE NOCASE, main.address"#
-        )
-        .fetch_all(&self.database)
-        .await
+        projects!("ORDER BY main.address COLLATE NOCASE, main.address")
+            .fetch_all(&self.database)
+            .await
     }
 
     /// Whether the site `site` is of an archived project. `grants.rs` asks it for each file of a person.
@@ -435,9 +459,12 @@ impl Server {
         let mut change = self.database.begin().await?;
         let became = column(visibility);
         let changed = sqlx::query!(
-            "UPDATE projects SET visibility = ?1 WHERE id = ?2 AND visibility <> ?1 RETURNING name",
+            "UPDATE projects SET visibility = ?1, visibility_by = ?3,
+               visibility_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+             WHERE id = ?2 AND visibility <> ?1 RETURNING name",
             became,
             id,
+            by.person,
         )
         .fetch_optional(&mut *change)
         .await?;

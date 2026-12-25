@@ -24,7 +24,7 @@ use super::projects::videos_page;
 use super::video::{VideoAt, no_video, video_page};
 use super::view::{Project, View, drafts_href, home, missing, project_href, reading};
 use super::{Visitor, WebApp};
-use crate::activity::{Action, Actor, Draft, record};
+use crate::activity::Actor;
 use crate::answer::Failure;
 use crate::builds::{self, Cause, Refused};
 use crate::comments::{ClosedPage, NewComment};
@@ -498,13 +498,8 @@ pub async fn close(app: WebApp, view: View, _: Request, body: CloseDraft) -> Res
     let project = view.unarchived(&address).await?;
     is_draft(&branch)?;
     let commit = CommitId::parse(&commit).ok_or_else(|| bad("Close needs the whole commit id"))?;
-    match reading(|| app.server.repositories.close(project.id.repository(), &branch, &commit)) {
-        Ok(()) => {
-            let database = &app.server.database;
-            let closed = Action::DraftClosed(Draft::of(database, &project.id, &branch).await?);
-            record(&mut *database.acquire().await?, Actor::web(&view.person.id), &closed).await?;
-            Ok(redirect(drafts_href(&project.address)))
-        }
+    match app.server.close_draft(&project, &branch, &commit, &view.person.id).await? {
+        Ok(()) => Ok(redirect(drafts_href(&project.address))),
         Err(Error::Refused(why)) => {
             let why = format!("Close refused: {why}");
             refused(&view, &project, branch, why).await
