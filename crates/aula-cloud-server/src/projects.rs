@@ -22,19 +22,19 @@ use std::ops::Deref;
 
 use aula_cloud_contract::{DoneBy, Visibility};
 use aula_git_server::{RepositoryId, is_name};
+use chrono::{DateTime, Utc};
 use serde::Deserialize as _;
 use serde::de::IntoDeserializer as _;
 use serde::de::value::{Error as WrongVisibility, StrDeserializer};
-use sqlx::encode::IsNull;
 use sqlx::error::BoxDynError;
-use sqlx::sqlite::{SqliteArgumentsBuffer, SqliteTypeInfo, SqliteValueRef};
-use sqlx::{Decode, Encode, Result, Sqlite, Type};
+use sqlx::postgres::{PgTypeInfo, PgValueRef};
+use sqlx::{Decode, Postgres, Result, Type};
 use uuid::Uuid;
 
 use crate::activity::{Action, Actor, record};
 use crate::answer::Failure;
 use crate::levels::{Allowed, Reader};
-use crate::pages::view::{Project, reading};
+use crate::pages::view::{Project, iso, reading};
 use crate::people::PersonId;
 use crate::server::Server;
 
@@ -64,21 +64,15 @@ impl ProjectId {
     }
 }
 
-impl Type<Sqlite> for ProjectId {
-    fn type_info() -> SqliteTypeInfo {
-        <str as Type<Sqlite>>::type_info()
+impl Type<Postgres> for ProjectId {
+    fn type_info() -> PgTypeInfo {
+        <str as Type<Postgres>>::type_info()
     }
 }
 
-impl<'q> Encode<'q, Sqlite> for ProjectId {
-    fn encode_by_ref(&self, buffer: &mut SqliteArgumentsBuffer) -> Result<IsNull, BoxDynError> {
-        <String as Encode<'q, Sqlite>>::encode(self.key().to_owned(), buffer)
-    }
-}
-
-impl<'r> Decode<'r, Sqlite> for ProjectId {
-    fn decode(value: SqliteValueRef<'r>) -> Result<Self, BoxDynError> {
-        let text = <&str as Decode<Sqlite>>::decode(value)?;
+impl<'r> Decode<'r, Postgres> for ProjectId {
+    fn decode(value: PgValueRef<'r>) -> Result<Self, BoxDynError> {
+        let text = <&str as Decode<Postgres>>::decode(value)?;
         let id = Uuid::try_parse(text)?.to_string();
         Ok(Self(RepositoryId::parse(&id).ok_or("a UUID is no id of a repository")?))
     }
@@ -122,8 +116,8 @@ pub struct ProjectRow {
 }
 
 /// Who did something, from the time and the email of a row. No time: nobody did it.
-pub fn done_by(person: Option<String>, time: Option<String>) -> Option<DoneBy> {
-    time.map(|time| DoneBy { person: person.unwrap_or_default(), time })
+pub fn done_by(person: Option<String>, time: Option<DateTime<Utc>>) -> Option<DoneBy> {
+    time.map(|time| DoneBy { person: person.unwrap_or_default(), time: iso(time) })
 }
 
 /// The rows of `projects`, with the main address `main`, of the end of a query.
@@ -132,9 +126,9 @@ macro_rules! projects {
         sqlx::query!(
             r#"SELECT projects.id AS "id: ProjectId", main.address AS "address: Address", projects.name,
                  projects.visibility AS "visibility: VisibilityColumn", archived_at, visibility_at,
-                 (SELECT email FROM people WHERE people.id = archived_by) AS "archived_by: String",
-                 (SELECT email FROM people WHERE people.id = visibility_by) AS "visibility_by: String"
-               FROM projects JOIN project_addresses main ON main.project = projects.id AND main.main = 1 "# + $end
+                 (SELECT email FROM people WHERE people.id = archived_by) AS archived_by,
+                 (SELECT email FROM people WHERE people.id = visibility_by) AS visibility_by
+               FROM projects JOIN project_addresses main ON main.project = projects.id AND main.main "# + $end
             $(, $value)*
         )
         .map(|row| ProjectRow {
@@ -216,15 +210,15 @@ impl Closed {
 #[derive(Debug)]
 struct VisibilityColumn(Visibility);
 
-impl Type<Sqlite> for VisibilityColumn {
-    fn type_info() -> SqliteTypeInfo {
-        <str as Type<Sqlite>>::type_info()
+impl Type<Postgres> for VisibilityColumn {
+    fn type_info() -> PgTypeInfo {
+        <str as Type<Postgres>>::type_info()
     }
 }
 
-impl<'r> Decode<'r, Sqlite> for VisibilityColumn {
-    fn decode(value: SqliteValueRef<'r>) -> Result<Self, BoxDynError> {
-        let text = <&str as Decode<Sqlite>>::decode(value)?.into_deserializer();
+impl<'r> Decode<'r, Postgres> for VisibilityColumn {
+    fn decode(value: PgValueRef<'r>) -> Result<Self, BoxDynError> {
+        let text = <&str as Decode<Postgres>>::decode(value)?.into_deserializer();
         Ok(Self(Visibility::deserialize::<StrDeserializer<WrongVisibility>>(text)?))
     }
 }
@@ -291,7 +285,7 @@ impl Server {
     /// outside: it can be an address that is not the main one, or no address.
     async fn project_at(&self, address: &str) -> Result<Option<ProjectRow>> {
         projects!(
-            "WHERE projects.id = (SELECT project FROM project_addresses WHERE address = ?)",
+            "WHERE projects.id = (SELECT project FROM project_addresses WHERE address = $1)",
             address,
         )
         .fetch_optional(&self.database)
@@ -314,9 +308,7 @@ impl Server {
 
     /// Each project, in the order of the main addresses. One can be archived, so only this file calls it.
     async fn projects(&self) -> Result<Vec<ProjectRow>> {
-        projects!("ORDER BY main.address COLLATE NOCASE, main.address")
-            .fetch_all(&self.database)
-            .await
+        projects!("ORDER BY lower(main.address), main.address").fetch_all(&self.database).await
     }
 
     /// Whether the site `site` is of an archived project. `grants.rs` asks it for each file of a person.
@@ -324,8 +316,8 @@ impl Server {
         sqlx::query_scalar!(
             r#"SELECT EXISTS (
                  SELECT 1 FROM builds JOIN projects ON projects.id = builds.project
-                 WHERE builds.site = ? AND projects.archived_at IS NOT NULL
-               ) AS "archived: bool""#,
+                 WHERE builds.site = $1 AND projects.archived_at IS NOT NULL
+               ) AS "archived!""#,
             site,
         )
         .fetch_one(&self.database)
@@ -345,14 +337,14 @@ impl Server {
     ) -> Result<bool, Failure> {
         let id = ProjectId::new()?;
         let mut change = self.database.begin().await?;
-        sqlx::query!("INSERT INTO projects (id, name) VALUES (?, ?)", id, name)
+        sqlx::query!("INSERT INTO projects (id, name) VALUES ($1, $2)", id.key(), name)
             .execute(&mut *change)
             .await?;
         let added = sqlx::query!(
-            "INSERT INTO project_addresses (address, project, main) VALUES (?, ?, 1)
+            "INSERT INTO project_addresses (address, project, main) VALUES ($1, $2, TRUE)
              ON CONFLICT (address) DO NOTHING",
-            address,
-            id,
+            address.as_str(),
+            id.key(),
         )
         .execute(&mut *change)
         .await?;
@@ -376,34 +368,33 @@ impl Server {
         person: &PersonId,
     ) -> Result<bool, Failure> {
         let id = &project.id;
-        // It reads before it writes: no other write can come between the two.
-        let mut change = self.database.begin_with("BEGIN IMMEDIATE").await?;
-        let was = sqlx::query!(
-            "SELECT projects.name, main.address FROM projects
-               JOIN project_addresses main ON main.project = projects.id AND main.main = 1
-             WHERE projects.id = ?",
-            id,
+        let mut change = self.database.begin().await?;
+        // The first write waits for another rename of the project, and gives the name that it wrote.
+        let was = sqlx::query_scalar!(
+            r#"UPDATE projects SET name = $1 WHERE id = $2 RETURNING old.name AS "name!""#,
+            name,
+            id.key(),
         )
         .fetch_one(&mut *change)
         .await?;
-        sqlx::query!("UPDATE projects SET name = ? WHERE id = ?", name, id)
-            .execute(&mut *change)
-            .await?;
         sqlx::query!(
-            "INSERT INTO project_addresses (address, project, main) VALUES (?, ?, 0)
+            "INSERT INTO project_addresses (address, project, main) VALUES ($1, $2, FALSE)
              ON CONFLICT (address) DO NOTHING",
-            address,
-            id,
+            address.as_str(),
+            id.key(),
         )
         .execute(&mut *change)
         .await?;
-        sqlx::query!("UPDATE project_addresses SET main = 0 WHERE project = ? AND main = 1", id)
-            .execute(&mut *change)
-            .await?;
+        let was_at = sqlx::query_scalar!(
+            "UPDATE project_addresses SET main = FALSE WHERE project = $1 AND main RETURNING address",
+            id.key(),
+        )
+        .fetch_one(&mut *change)
+        .await?;
         let main = sqlx::query!(
-            "UPDATE project_addresses SET main = 1 WHERE address = ? AND project = ?",
-            address,
-            id,
+            "UPDATE project_addresses SET main = TRUE WHERE address = $1 AND project = $2",
+            address.as_str(),
+            id.key(),
         )
         .execute(&mut *change)
         .await?;
@@ -411,19 +402,16 @@ impl Server {
             return Ok(false);
         }
         let project = || id.key().to_owned();
-        if was.name != name {
-            let action = Action::ProjectRenamed {
-                project: project(),
-                was: was.name,
-                became: name.to_owned(),
-            };
+        if was != name {
+            let action =
+                Action::ProjectRenamed { project: project(), was, became: name.to_owned() };
             record(&mut change, Actor::web(person), &action).await?;
         }
-        if was.address != address.as_str() {
+        if was_at != address.as_str() {
             let action = Action::ProjectAddressChanged {
                 project: project(),
                 name: name.to_owned(),
-                was: was.address,
+                was: was_at,
                 became: address.to_string(),
             };
             record(&mut change, Actor::web(person), &action).await?;
@@ -439,8 +427,8 @@ impl Server {
     ) -> Result<Option<(Unarchived<ProjectRow>, String)>> {
         let found = sqlx::query!(
             r#"SELECT video_keys.video, main.address FROM video_keys
-                 JOIN project_addresses main ON main.project = video_keys.project AND main.main = 1
-               WHERE video_keys.key = ?"#,
+                 JOIN project_addresses main ON main.project = video_keys.project AND main.main
+               WHERE video_keys.key = $1"#,
             key,
         );
         let Some(found) = found.fetch_optional(&self.database).await? else { return Ok(None) };
@@ -459,12 +447,12 @@ impl Server {
         let mut change = self.database.begin().await?;
         let became = column(visibility);
         let changed = sqlx::query!(
-            "UPDATE projects SET visibility = ?1, visibility_by = ?3,
-               visibility_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-             WHERE id = ?2 AND visibility <> ?1 RETURNING name",
+            "UPDATE projects SET visibility = $1, visibility_by = $3,
+               visibility_at = now()
+             WHERE id = $2 AND visibility <> $1 RETURNING name",
             became,
-            id,
-            by.person,
+            id.key(),
+            by.person.key(),
         )
         .fetch_optional(&mut *change)
         .await?;
@@ -487,10 +475,10 @@ impl Server {
         let id = &project.id;
         let mut change = self.database.begin().await?;
         let archived = sqlx::query!(
-            "UPDATE projects SET archived_by = ?, archived_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-             WHERE id = ? AND archived_at IS NULL RETURNING name",
-            by.person,
-            id,
+            "UPDATE projects SET archived_by = $1, archived_at = now()
+             WHERE id = $2 AND archived_at IS NULL RETURNING name",
+            by.person.key(),
+            id.key(),
         )
         .fetch_optional(&mut *change)
         .await?;

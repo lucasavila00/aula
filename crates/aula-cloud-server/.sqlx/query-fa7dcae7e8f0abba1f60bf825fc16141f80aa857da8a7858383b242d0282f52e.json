@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n                 SELECT 1 FROM builds\n                 WHERE site = $1 AND project = $2 AND branch = 'main' AND state = 'passed'\n               ) AS \"published!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "published!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "fa7dcae7e8f0abba1f60bf825fc16141f80aa857da8a7858383b242d0282f52e"
+}

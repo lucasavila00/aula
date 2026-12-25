@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM sign_ins\n             WHERE id IN (SELECT \"grant\" FROM oauth_refresh_tokens WHERE id = $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1f3fb0558a81320d95cd3ef8f374e294c595d91a1632a9031d16a6d543939353"
+}

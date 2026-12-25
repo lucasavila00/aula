@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COUNT(*) AS \"count!\" FROM builds WHERE (project = $1\n                 OR ($1 IS NULL AND state NOT IN ('queued', 'running')\n                   AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))\n                 AND n = (SELECT MAX(n) FROM builds AS other\n                   WHERE other.project = builds.project AND other.\"commit\" = builds.\"commit\")",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "53b95ba09e067e5a5cd4bc9151588732d554e3731814e9274f4e4db752eabcad"
+}

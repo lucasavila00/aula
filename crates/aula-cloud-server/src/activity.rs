@@ -2,12 +2,12 @@
 
 use aula_cloud_contract::{ActivityRow, Page, Platform, Visibility};
 use serde::{Deserialize, Serialize};
-use sqlx::{Result, SqliteConnection, SqliteExecutor};
+use sqlx::{PgConnection, PgExecutor, Result};
 
 use crate::answer::Failure;
 use crate::levels::Reader;
 use crate::pages::drafts::draft_href;
-use crate::pages::view::project_href;
+use crate::pages::view::{iso, project_href};
 use crate::paging::page;
 use crate::people::PersonId;
 use crate::projects::{ProjectId, ProjectRow};
@@ -227,17 +227,17 @@ impl Action {
 impl Draft {
     /// The draft `branch` of a project, with the names that it has now.
     pub async fn of(
-        database: impl SqliteExecutor<'_>,
+        database: impl PgExecutor<'_>,
         project: &ProjectId,
         branch: &str,
     ) -> Result<Self> {
         sqlx::query_as!(
             Self,
-            r#"SELECT projects.id AS project, projects.name AS project_name, ?2 AS "branch!: String",
-                 COALESCE(drafts.name, ?2) AS "draft_name!: String"
-               FROM projects LEFT JOIN drafts ON drafts.project = projects.id AND drafts.branch = ?2
-               WHERE projects.id = ?1"#,
-            project,
+            r#"SELECT projects.id AS project, projects.name AS project_name, $2 AS "branch!",
+                 COALESCE(drafts.name, $2) AS "draft_name!"
+               FROM projects LEFT JOIN drafts ON drafts.project = projects.id AND drafts.branch = $2
+               WHERE projects.id = $1"#,
+            project.key(),
             branch,
         )
         .fetch_one(database)
@@ -251,15 +251,15 @@ impl Draft {
 
 /// Writes the row of an action of `by`. `connection` is the transaction of the action.
 pub async fn record(
-    connection: &mut SqliteConnection,
+    connection: &mut PgConnection,
     by: Actor<'_>,
     action: &Action,
 ) -> Result<(), Failure> {
     let (action, platform) = (serde_json::to_string(action)?, by.column());
     sqlx::query!(
         "INSERT INTO activity (at, person, platform, action)
-         VALUES (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?, ?, ?)",
-        by.person,
+         VALUES (now(), $1, $2, $3)",
+        by.person.key(),
         platform,
         action,
     )
@@ -278,10 +278,10 @@ impl Server {
         reader: Reader,
     ) -> Result<Result<Page<ActivityRow>, String>, Failure> {
         let total = sqlx::query_scalar!(
-            "WITH actions AS (
-               SELECT id, substr(at, 1, 10) || platform || person || action AS same FROM activity
-             ), pairs AS (SELECT same, LAG(same) OVER (ORDER BY id) AS before FROM actions)
-             SELECT COUNT(*) FROM pairs WHERE same IS NOT before"
+            r#"WITH actions AS (
+                 SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same FROM activity
+               ), pairs AS (SELECT same, LAG(same) OVER (ORDER BY id) AS before FROM actions)
+               SELECT COUNT(*) AS "count!" FROM pairs WHERE same IS DISTINCT FROM before"#
         )
         .fetch_one(&self.database)
         .await?;
@@ -295,16 +295,17 @@ impl Server {
             Err(why) => return Ok(Err(why)),
         };
         let (count, start) = (i64::try_from(asked.len())?, i64::try_from(asked.start)?);
-        // `run` is the number of the row of an action. The other columns are of the action of `MAX(id)`.
+        // `run` is the number of the row of an action. The other columns are of its last action.
         let rows = sqlx::query!(
             r#"WITH actions AS (
-               SELECT *, (SELECT email FROM people WHERE people.id = person) AS email,
-                 substr(at, 1, 10) || platform || person || action AS same FROM activity
-             ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions),
-             runs AS (SELECT *, SUM(same IS NOT before) OVER (ORDER BY id) AS run FROM pairs)
-             SELECT MAX(id) AS "id!: i64", at AS "at!: String", email AS "email!: String",
-               platform AS "platform!: String", action AS "action!: String", COUNT(*) AS "times!: i64"
-             FROM runs GROUP BY run ORDER BY run DESC LIMIT ? OFFSET ?"#,
+                 SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same FROM activity
+               ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions),
+               runs AS (
+                 SELECT id, COUNT(*) FILTER (WHERE same IS DISTINCT FROM before) OVER (ORDER BY id) AS run FROM pairs
+               ), rows AS (SELECT MAX(id) AS id, COUNT(*) AS times FROM runs GROUP BY run)
+               SELECT at, email, platform, action, times AS "times!"
+               FROM rows JOIN activity USING (id) JOIN people ON people.id = person
+               ORDER BY activity.id DESC LIMIT $1 OFFSET $2"#,
             count,
             start,
         )
@@ -320,7 +321,7 @@ impl Server {
                 platform: platform(&row.platform),
                 text: action.text(),
                 times: usize::try_from(row.times)?,
-                time: row.at,
+                time: iso(row.at),
             });
         }
         Ok(Ok(Page { items, ..page }))

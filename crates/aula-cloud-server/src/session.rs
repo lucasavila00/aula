@@ -102,7 +102,7 @@ pub async fn callback(
     let mut change = server.database.begin().await?;
     // The new sign-in of a browser ends the one before it.
     if let Some(old) = cookie(&headers, SESSION).map(id_of) {
-        sqlx::query!("DELETE FROM sign_ins WHERE cookie = ?", old).execute(&mut *change).await?;
+        sqlx::query!("DELETE FROM sign_ins WHERE cookie = $1", old).execute(&mut *change).await?;
     }
     started.write(&mut change, Some(&id_of(&session))).await?;
     change.commit().await?;
@@ -137,7 +137,7 @@ impl Server {
     /// The sign-in of the browser of a request.
     async fn session(&self, headers: &HeaderMap) -> Result<Option<i64>, Failure> {
         let Some(session) = cookie(headers, SESSION).map(id_of) else { return Ok(None) };
-        let id = sqlx::query_scalar!("SELECT id FROM sign_ins WHERE cookie = ?", session);
+        let id = sqlx::query_scalar!("SELECT id FROM sign_ins WHERE cookie = $1", session);
         Ok(id.fetch_optional(&self.database).await?)
     }
 }

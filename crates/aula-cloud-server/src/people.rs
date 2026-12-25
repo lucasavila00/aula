@@ -44,7 +44,7 @@ impl Server {
     ) -> Result<Result<Page<PersonRow>, String>, Failure> {
         let rows = sqlx::query!(
             r#"SELECT id, email, level, level_at,
-                 (SELECT admins.email FROM people admins WHERE admins.id = people.level_by) AS "level_by: String"
+                 (SELECT admins.email FROM people admins WHERE admins.id = people.level_by) AS level_by
                FROM people ORDER BY email, id"#
         )
         .fetch_all(&self.database)
@@ -80,11 +80,11 @@ impl Server {
         }
         let level = column(level);
         sqlx::query!(
-            "UPDATE people SET level = ?1, level_by = ?3, level_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-             WHERE id = ?2 AND level <> ?1",
+            "UPDATE people SET level = $1, level_by = $3, level_at = now()
+             WHERE id = $2 AND level <> $1",
             level,
             id,
-            by.person,
+            by.person.key(),
         )
         .execute(&self.database)
         .await
@@ -94,7 +94,7 @@ impl Server {
 
     /// The email of a person.
     pub async fn email_of(&self, person: &PersonId) -> Result<String> {
-        sqlx::query_scalar!("SELECT email FROM people WHERE id = ?", person)
+        sqlx::query_scalar!("SELECT email FROM people WHERE id = $1", person.key())
             .fetch_one(&self.database)
             .await
     }
@@ -102,7 +102,7 @@ impl Server {
     /// The person who signed in with `email`: the newest one, when the issuer gave it to more than one.
     pub async fn person_with(&self, email: &str) -> Result<Option<PersonId>> {
         sqlx::query_scalar!(
-            r#"SELECT id AS "id: PersonId" FROM people WHERE email = ? ORDER BY rowid DESC LIMIT 1"#,
+            r#"SELECT id AS "id: PersonId" FROM people WHERE email = $1 ORDER BY created_at DESC LIMIT 1"#,
             email,
         )
         .fetch_optional(&self.database)
@@ -111,7 +111,7 @@ impl Server {
 
     /// Shows the archived projects to an admin in the web app, or hides them.
     pub async fn set_show_archived(&self, by: &Allowed, on: bool) -> Result<()> {
-        sqlx::query!("UPDATE people SET show_archived = ? WHERE id = ?", on, by.person)
+        sqlx::query!("UPDATE people SET show_archived = $1 WHERE id = $2", on, by.person.key())
             .execute(&self.database)
             .await?;
         Ok(())
@@ -119,7 +119,7 @@ impl Server {
 
     /// Turns the code mode of a person on or off.
     pub async fn set_code_mode(&self, person: &PersonId, on: bool) -> Result<()> {
-        sqlx::query!("UPDATE people SET code_mode = ? WHERE id = ?", on, person)
+        sqlx::query!("UPDATE people SET code_mode = $1 WHERE id = $2", on, person.key())
             .execute(&self.database)
             .await?;
         Ok(())

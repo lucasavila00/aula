@@ -124,7 +124,7 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     };
     hidden("ana").await;
     hidden("bruno").await;
-    install.sql("UPDATE people SET show_archived = 1 WHERE id = 'bruno'").await;
+    install.sql("UPDATE people SET show_archived = TRUE WHERE id = 'bruno'").await;
     hidden("bruno").await;
     let on = json!({ "showArchived": true, "back": "/" });
     let (status, page) = install.act_of("bruno", "archived-projects", on).await;
@@ -234,7 +234,7 @@ async fn a_key_of_a_video_stops_when_the_person_cannot_read_the_project() {
     assert_eq!(comment(format!("{card}aula-host.json"), "").await, json!(false));
 
     // The setting is on.
-    install.sql("UPDATE people SET show_archived = 1 WHERE id = 'bruno'").await;
+    install.sql("UPDATE people SET show_archived = TRUE WHERE id = 'bruno'").await;
     assert_eq!(install.plays(&frame, &cookie).await.status, StatusCode::OK);
     assert_eq!(comment(host(&frame), &cookie).await, json!(false));
     let (_, new_cookie) = install.frame("bruno").await;

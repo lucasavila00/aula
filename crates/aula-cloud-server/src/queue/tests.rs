@@ -53,7 +53,7 @@ impl Install {
         self.close().await;
         self.server._data_lock.unlock().unwrap();
         let port = self.server.settings.app.root.port().unwrap();
-        let install = (self.fakes.at(""), &self.fakes.install.app, port);
+        let install = (self.fakes.at(""), &self.fakes.install.app, port, self.databases.url("052"));
         let mut other = Command::new(env::current_exe().unwrap());
         other.args(["--exact", "queue::tests::a_server_to_stop", "--ignored", "--nocapture"]);
         other.env(INSTALL, serde_json::to_string(&install).unwrap());
@@ -133,21 +133,23 @@ impl Install {
 
     /// Each build in the order of the rows: its commit, its number and its state.
     async fn states(&self) -> Vec<(String, i64, String)> {
-        let rows = r#"SELECT "commit", n, state FROM builds ORDER BY rowid"#;
+        let rows = r#"SELECT "commit", n, state FROM builds ORDER BY created_at"#;
         sqlx::query_as(rows).fetch_all(&self.server.database).await.unwrap()
     }
 }
 
-const EXPIRE: &str = "UPDATE builds SET lock_until = '2026' WHERE state = 'running'";
+const EXPIRE: &str = "UPDATE builds SET lock_until = '2026-01-01' WHERE state = 'running'";
 
 /// The process that `other_server` starts.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "other_server starts it"]
 async fn a_server_to_stop() {
     let install = env::var(INSTALL).expect("the test that starts it gives the install");
-    let (folder, fakes, port): (PathBuf, Url, u16) = serde_json::from_str(&install).unwrap();
+    let (folder, fakes, port, database): (PathBuf, Url, u16, Url) =
+        serde_json::from_str(&install).unwrap();
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await.unwrap();
-    let server = Server::open(settings(&folder, &fakes, 4, "052", port), web_app()).await.unwrap();
+    let server =
+        Server::open(settings(&folder, &fakes, 4, "052", port, database), web_app()).await.unwrap();
     serve(&server, listener).await.unwrap();
 }
 
@@ -372,7 +374,7 @@ async fn the_builds_start_in_the_order_of_their_places() {
     assert_eq!(waiting().await, expected([(one, 1), (two, 1), (three, 1)]));
 
     // The second one ran and lost its lock: its next build is at the top.
-    let lost = r#"UPDATE builds SET state = 'running', lock_token = 'lost', lock_until = '2026' WHERE "commit" = ?"#;
+    let lost = r#"UPDATE builds SET state = 'running', lock_token = 'lost', lock_until = '2026-01-01' WHERE "commit" = $1"#;
     sqlx::query(lost).bind(two).execute(&install.server.database).await.unwrap();
     install.server.queue.notify_one();
     install.ended(&install.build(two, 1).await).await;
@@ -397,7 +399,7 @@ async fn a_build_whose_lock_another_queue_took_ends_with_no_write() {
     install.fakes.files.insert("index.ts".to_owned(), video(SLOW));
     let commit = install.push().await;
     install.runs(&commit, 1).await;
-    install.sql("UPDATE builds SET lock_token = 'other', lock_until = '9999'").await;
+    install.sql("UPDATE builds SET lock_token = 'other', lock_until = 'infinity'").await;
     install.server.queue.notify_one();
     until(async || {
         processes(&install.work()).is_empty() && fs::read_dir(install.work()).unwrap().count() == 0
@@ -406,11 +408,11 @@ async fn a_build_whose_lock_another_queue_took_ends_with_no_write() {
     // The end of the queue waits for the task of the build.
     let id = install.build(&commit, 1).await;
     let row: (String, String, String, Option<String>) =
-        sqlx::query_as("SELECT state, lock_token, lock_until, ended_at FROM builds")
+        sqlx::query_as("SELECT state, lock_token, lock_until::TEXT, ended_at::TEXT FROM builds")
             .fetch_one(&install.server.database)
             .await
             .unwrap();
-    assert_eq!(row, ("running".to_owned(), "other".to_owned(), "9999".to_owned(), None));
+    assert_eq!(row, ("running".to_owned(), "other".to_owned(), "infinity".to_owned(), None));
     assert!(install.server.files.result(&id).unwrap().is_none());
 }
 
@@ -422,19 +424,22 @@ async fn a_lock_is_renewed_until_another_queue_takes_it() {
     let id: BuildId =
         sqlx::query_scalar("SELECT id FROM builds").fetch_one(database).await.unwrap();
     let row = async || -> (Option<String>, String) {
-        sqlx::query_as("SELECT step, lock_until FROM builds").fetch_one(database).await.unwrap()
+        sqlx::query_as("SELECT step, lock_until::TEXT FROM builds")
+            .fetch_one(database)
+            .await
+            .unwrap()
     };
     let lock = Lock { id, token: "other".to_owned() };
     let (step, shown) = watch::channel(None);
     let test = async {
         // Each renewal gives a later time.
-        until(async || row().await.1 != "9999").await;
+        until(async || row().await.1 != "infinity").await;
         let first = row().await.1;
         until(async || row().await.1 > first).await;
         step.send(Some("npm ci")).unwrap();
         until(async || row().await.0.as_deref() == Some("npm ci")).await;
-        install.sql("UPDATE builds SET lock_token = 'a third one', lock_until = '9999'").await;
+        install.sql("UPDATE builds SET lock_token = 'a third one', lock_until = 'infinity'").await;
     };
     tokio::join!(hold(&install.server, &lock, shown, Duration::from_millis(50)), test);
-    assert_eq!(row().await.1, "9999");
+    assert_eq!(row().await.1, "infinity");
 }

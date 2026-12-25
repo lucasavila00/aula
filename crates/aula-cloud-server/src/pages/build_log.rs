@@ -38,8 +38,7 @@ async fn lines_of(view: &View, path: &BuildPath, query: Option<&str>) -> Result<
     // The state is read before the file: with an end, the file has each line.
     let (_, build) = builds::at(view, path).await?;
     let (lines, next) = reading(|| view.server.files.log(&build.id, after))?;
-    let ended = build.ended_at.as_deref().map(DateTime::parse_from_rfc3339).and_then(Result::ok);
-    let until = ended.map_or_else(Utc::now, Into::into).timestamp_millis();
+    let until = build.ended_at.unwrap_or_else(Utc::now).timestamp_millis();
     let steps = ORDER.map(ToOwned::to_owned).to_vec();
     #[expect(clippy::cast_precision_loss, reason = "a time has fewer than 53 bits")]
     let log = BuildLog { steps, lines, next, until: until as f64 };

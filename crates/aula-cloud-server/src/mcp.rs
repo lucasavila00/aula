@@ -17,7 +17,7 @@ use aula_diagnostic::plural;
 use aula_git_server::{CommitId, DraftState, Version, remote};
 use aula_site::catalog;
 use axum::http::request::Parts;
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
     ListResourcesResult, ListToolsResult, MetaObject, PaginatedRequestParams,
@@ -303,7 +303,7 @@ impl ServerHandler for Tools {
             person.ok_or_else(|| ErrorData::internal_error("the call has no person", None))?;
         let failed = |failure: Failure| {
             eprintln!("aula-cloud error: the tool {}: {failure}", call.name);
-            ErrorData::internal_error("aula-cloud failed: its log has the error", None)
+            ErrorData::internal_error(failure.says().1, None)
         };
         let text = |text: String| vec![ContentBlock::text(text)];
         if let Err(reason) =
@@ -969,8 +969,7 @@ fn building(build: &Build) -> String {
         BuildState::Queued => "in the queue",
         _ => build.step.as_deref().unwrap_or("starting"),
     };
-    let since = DateTime::parse_from_rfc3339(&build.created_at)
-        .map_or(0, |at| Utc::now().signed_duration_since(at).num_seconds());
+    let since = Utc::now().signed_duration_since(build.created_at).num_seconds();
     format!("building: {doing}, {since} s")
 }
 

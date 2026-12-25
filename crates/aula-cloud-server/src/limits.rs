@@ -2,14 +2,12 @@
 //! `tokensPerPersonPerHour` for the tool `remote`. The table `starts` has a row for each call of the last
 //! hour. `builds.rs` has the limit of the builds.
 
-use chrono::{DateTime, Utc};
+use chrono::{TimeDelta, Utc};
 
 use crate::answer::Failure;
 use crate::people::PersonId;
 use crate::server::Server;
 use crate::sign_in::Person;
-
-const HOUR: i64 = 3_600_000;
 
 /// Counts the call of the tool `name` by `person`, or gives what the agent reads when it is over a limit.
 pub async fn count(
@@ -47,29 +45,36 @@ async fn over(
     person: &PersonId,
     most: u32,
 ) -> Result<Option<String>, Failure> {
-    let now = Utc::now().timestamp_millis();
-    let old = now - HOUR;
-    sqlx::query!("DELETE FROM starts WHERE at <= ?", old).execute(&server.database).await?;
+    let mut change = server.database.begin().await?;
+    // Two calls at the same time do not count the same rows.
+    sqlx::query!("SELECT id FROM people WHERE id = $1 FOR UPDATE", person.key())
+        .fetch_one(&mut *change)
+        .await?;
+    sqlx::query!(
+        "DELETE FROM starts WHERE person = $1 AND at <= now() - interval '1 hour'",
+        person.key(),
+    )
+    .execute(&mut *change)
+    .await?;
     let counted = sqlx::query!(
-        "INSERT INTO starts (kind, person, at) SELECT ?1, ?2, ?3
-           WHERE (SELECT COUNT(*) FROM starts WHERE kind = ?1 AND person = ?2) < ?4",
+        r#"SELECT COUNT(*) AS "count!", MIN(at) AS oldest FROM starts WHERE kind = $1 AND person = $2"#,
         kind,
-        person,
-        now,
-        most,
+        person.key(),
     )
-    .execute(&server.database)
+    .fetch_one(&mut *change)
     .await?;
-    if counted.rows_affected() > 0 {
-        return Ok(None);
+    if counted.count >= i64::from(most) {
+        change.commit().await?;
+        let after = counted.oldest.unwrap_or_else(Utc::now) + TimeDelta::hours(1);
+        return Ok(Some(after.format("%H:%M").to_string()));
     }
-    let oldest = sqlx::query_scalar!(
-        r#"SELECT MIN(at) AS "at: i64" FROM starts WHERE kind = ? AND person = ?"#,
+    sqlx::query!(
+        "INSERT INTO starts (kind, person, at) VALUES ($1, $2, now())",
         kind,
-        person,
+        person.key(),
     )
-    .fetch_one(&server.database)
+    .execute(&mut *change)
     .await?;
-    let after = DateTime::from_timestamp_millis(oldest.unwrap_or(now) + HOUR).unwrap_or_default();
-    Ok(Some(after.format("%H:%M").to_string()))
+    change.commit().await?;
+    Ok(None)
 }

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE oauth_refresh_tokens\n             SET accepted_until = CASE id WHEN $1 THEN COALESCE(accepted_until, now() + interval '60 seconds')\n               ELSE '-infinity' END\n             WHERE \"grant\" = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8e120c8345d6d14e338494f7586bba08aa373ee45d8848881f5cd1fd8754e0db"
+}

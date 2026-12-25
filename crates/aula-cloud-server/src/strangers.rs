@@ -25,7 +25,7 @@ use std::collections::HashMap;
 
 use aula_cloud_contract::{Visibility, WatchPath};
 use aula_contract::{BuildVideo, HOST_FILE, MIX_FOLDER, PLAYER_FOLDER};
-use sqlx::SqliteConnection;
+use sqlx::PgConnection;
 
 use crate::answer::Failure;
 use crate::pages::view::{Passed, Project};
@@ -54,7 +54,7 @@ pub struct OpenedSite {
 /// transaction that publishes the version calls it, so each published video has a key, and it never changes. A key
 /// opens nothing while the project is private.
 pub async fn make_keys(
-    database: &mut SqliteConnection,
+    database: &mut PgConnection,
     project: &ProjectId,
     end: &End,
 ) -> Result<(), Failure> {
@@ -62,9 +62,9 @@ pub async fn make_keys(
     for video in videos {
         let key = secret::<16>()?;
         sqlx::query!(
-            "INSERT INTO video_keys (project, video, key) VALUES (?, ?, ?)
+            "INSERT INTO video_keys (project, video, key) VALUES ($1, $2, $3)
              ON CONFLICT (project, video) DO NOTHING",
-            project,
+            project.key(),
             video,
             key,
         )
@@ -80,7 +80,8 @@ impl Server {
         &self,
         project: &ProjectId,
     ) -> Result<HashMap<String, WatchPath>, Failure> {
-        let rows = sqlx::query!("SELECT video, key FROM video_keys WHERE project = ?", project);
+        let rows =
+            sqlx::query!("SELECT video, key FROM video_keys WHERE project = $1", project.key());
         let rows = rows.fetch_all(&self.database).await?.into_iter();
         Ok(rows.map(|row| (row.video, WatchPath { key: row.key })).collect())
     }
@@ -143,10 +144,10 @@ impl Server {
         let was_published = sqlx::query_scalar!(
             r#"SELECT EXISTS (
                  SELECT 1 FROM builds
-                 WHERE site = ? AND project = ? AND branch = 'main' AND state = 'passed'
-               ) AS "published: bool""#,
+                 WHERE site = $1 AND project = $2 AND branch = 'main' AND state = 'passed'
+               ) AS "published!""#,
             id,
-            project.id,
+            project.id.key(),
         );
         if !was_published.fetch_one(&self.database).await? {
             return Ok(None);

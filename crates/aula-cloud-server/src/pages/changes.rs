@@ -112,7 +112,7 @@ impl Server {
     pub async fn said_in(&self, site: &str) -> Result<Option<Said>, Failure> {
         // A publish shares the site of its draft. The two results are the same.
         let build = sqlx::query_scalar!(
-            r#"SELECT id AS "id: BuildId" FROM builds WHERE site = ? AND state = 'passed' LIMIT 1"#,
+            r#"SELECT id AS "id: BuildId" FROM builds WHERE site = $1 AND state = 'passed' LIMIT 1"#,
             site
         )
         .fetch_optional(&self.database)

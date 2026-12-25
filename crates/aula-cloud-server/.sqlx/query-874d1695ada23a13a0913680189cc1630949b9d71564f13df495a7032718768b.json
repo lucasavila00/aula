@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO oauth_tokens (id, \"grant\", expires_at) VALUES ($1, $2, now() + make_interval(secs => $3::BIGINT))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "874d1695ada23a13a0913680189cc1630949b9d71564f13df495a7032718768b"
+}

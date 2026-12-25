@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO fixes (project, branch, comment)\n         SELECT $1, $2, id FROM comments\n           WHERE id = $3 AND project = $1 AND archived_at IS NULL ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b004b9c08f101946ff302d2e7e3463e492a5697825315f36d74ad29bb2cc626b"
+}

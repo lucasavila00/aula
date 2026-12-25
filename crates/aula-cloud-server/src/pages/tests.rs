@@ -16,6 +16,7 @@ use tower::ServiceExt as _;
 use url::Url;
 
 use crate::activity::Actor;
+use crate::database::tests::{Databases, password};
 use crate::pages::view::Project;
 use crate::people::PersonId;
 use crate::projects::{Address, Owner, ProjectId, Unarchived};
@@ -36,6 +37,7 @@ use strangers::files_of;
 pub struct Install {
     pub server: Arc<Server>,
     folder: TempDir,
+    _databases: Databases,
 }
 
 const ANA: &str = "ana@example.com";
@@ -54,6 +56,7 @@ impl Install {
     /// An install whose settings `change` changed.
     pub async fn with(change: impl FnOnce(&mut Settings)) -> Self {
         let folder = tempfile::tempdir().unwrap();
+        let databases = Databases::new().await;
         let origin = |url: &str| Origin {
             url: url.to_owned(),
             host: url.strip_prefix("http://").unwrap().to_owned(),
@@ -78,7 +81,8 @@ impl Install {
             client_id: "aula".to_owned(),
             client_secret: "secret".to_owned(),
             forced_admin: ANA.to_owned(),
-            database: data.join("aula-cloud.sqlite"),
+            database: databases.url("054"),
+            database_password: password(),
             repositories: data.join("repositories"),
             data,
             builds,
@@ -94,7 +98,7 @@ impl Install {
         };
         change(&mut settings);
         let server = Server::open(settings, web_app).await.unwrap();
-        let install = Self { server, folder };
+        let install = Self { server, folder, _databases: databases };
         install.sign_in("ana").await;
         install
     }
@@ -111,7 +115,7 @@ impl Install {
             "INSERT INTO people (id, subject, email)
                VALUES ('{name}', '{name}', '{name}@example.com') ON CONFLICT DO NOTHING;
              INSERT INTO sign_ins (person, upstream, confirmed_at, cookie)
-               VALUES ('{name}', '', 9000000000, '{id}');"
+               VALUES ('{name}', '', '2255-01-01', '{id}');"
         );
         let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
         rows.execute(&self.server.database).await.unwrap();
@@ -124,12 +128,13 @@ impl Install {
             let rows = format!(
                 r#"INSERT INTO people (id, subject, email)
                      VALUES ('{name}', '{name}', '{name}@example.com') ON CONFLICT DO NOTHING;
-                   INSERT INTO sign_ins (id, person, upstream, confirmed_at)
-                     VALUES ({sign_in}, '{name}', '', 9000000000);
+                   INSERT INTO sign_ins (id, person, upstream, confirmed_at) OVERRIDING SYSTEM VALUE
+                     VALUES ({sign_in}, '{name}', '', '2255-01-01');
                    INSERT INTO oauth_grants (id, client, redirect_uri, scope, code_challenge, code, code_used, code_ends)
-                     VALUES ({sign_in}, 'chat', '', '', '', '{name}', 1, 0);
+                     VALUES ({sign_in}, 'chat', '', '', '', '{name}', TRUE, 'epoch');
+                   ALTER TABLE sign_ins ALTER id RESTART WITH 4;
                    INSERT INTO oauth_tokens (id, "grant", expires_at)
-                     VALUES ('{id}', {sign_in}, 9000000000);"#
+                     VALUES ('{id}', {sign_in}, '2255-01-01');"#
             );
             let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
             rows.execute(&self.server.database).await.unwrap();
@@ -193,14 +198,13 @@ impl Install {
         let id = BuildId::of(&project, commit, 1);
         sqlx::query(
             r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at)
-               VALUES (?, ?, ?, ?, 1, 'passed', ?, 'ana', 'mcp', ?, ?)"#,
+               VALUES ($1, $2, $3, $4, 1, 'passed', $5, 'ana', 'mcp', $6::TIMESTAMPTZ, $6::TIMESTAMPTZ)"#,
         )
         .bind(&id)
-        .bind(&project)
+        .bind(project.key())
         .bind(branch)
         .bind(commit)
         .bind(site)
-        .bind(at)
         .bind(at)
         .execute(&self.server.database)
         .await
@@ -639,7 +643,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let build = |id: &str| format!("/projects/finance/builds/{id}/1");
     for code_mode in [false, true] {
         if code_mode {
-            install.sql("UPDATE people SET code_mode = 1").await;
+            install.sql("UPDATE people SET code_mode = TRUE").await;
         }
         let below = |regular| if code_mode { &builds } else { regular };
         for (path, up) in [
@@ -895,12 +899,12 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
 
     // A server that stops after git moved main: the next start gives main its build and closes the comment.
     install
-        .sql("DELETE FROM builds WHERE rowid = (SELECT MAX(rowid) FROM builds WHERE branch = 'main')")
+        .sql("DELETE FROM builds WHERE id = (SELECT id FROM builds WHERE branch = 'main' ORDER BY created_at DESC LIMIT 1)")
         .await;
     install.sql("UPDATE comments SET closed_at = NULL, closed_in = NULL").await;
     install.server.follow_lost().await.unwrap();
     let closed: Vec<(String, Option<String>)> =
-        sqlx::query_as("SELECT id, closed_by FROM comments WHERE closed_in = ?")
+        sqlx::query_as("SELECT id, closed_by FROM comments WHERE closed_in = $1")
             .bind(&main)
             .fetch_all(&install.server.database)
             .await
@@ -1771,7 +1775,7 @@ async fn the_addresses_of_a_project() {
     // Back to the first address: no new row, and the other one stays.
     assert_eq!(rename("money-course", "finance", "/").await, (SEE, json!("/")));
     let rows: Vec<(String, bool)> = sqlx::query_as(
-        "SELECT address, main FROM project_addresses WHERE project = ? ORDER BY address",
+        "SELECT address, main FROM project_addresses WHERE project = $1 ORDER BY address",
     )
     .bind(finance.as_str())
     .fetch_all(&install.server.database)
@@ -1930,9 +1934,7 @@ async fn the_health_of_the_server() {
     for host in ["10.1.2.3:8787", "app.test", "media.test"] {
         assert_eq!(health(host).await, StatusCode::OK);
     }
-    // The volume `data` is gone.
-    let data = &install.server.settings.data;
-    fs::rename(data, install.folder.path().join("gone")).unwrap();
+    install.server.database.close().await;
     assert_eq!(health("10.1.2.3:8787").await, StatusCode::SERVICE_UNAVAILABLE);
 }
 

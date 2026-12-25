@@ -1,11 +1,11 @@
 {
-  "db_name": "SQLite",
+  "db_name": "PostgreSQL",
   "query": "SELECT id AS \"id: BuildId\", site AS \"site!\" FROM builds WHERE state = 'passed'",
   "describe": {
     "columns": [
       {
-        "name": "id: BuildId",
         "ordinal": 0,
+        "name": "id: BuildId",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -15,8 +15,8 @@
         }
       },
       {
-        "name": "site!",
         "ordinal": 1,
+        "name": "site!",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -27,7 +27,7 @@
       }
     ],
     "parameters": {
-      "Right": 0
+      "Left": []
     },
     "nullable": [
       false,
