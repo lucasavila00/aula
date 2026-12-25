@@ -60,7 +60,7 @@ const MONEY_ABOVE: Told = [
 export const moneyAbove: Comment = commentOf(MONEY_ABOVE);
 
 /** The comment that lost its sentence: the draft says “and no bank's limit rises”. */
-export const whichLimit: Comment = {
+const whichLimit: Comment = {
   ...commentOf([
     "5e0b92d6",
     CLARA,
@@ -210,15 +210,15 @@ export const longEmail: readonly VideoComment[] = [
 /** Ten comments of a draft, on three videos: the draft closes eight of them. */
 export const tenOfDraft = (link: string): readonly DraftComment[] => {
   const titles = [VIDEO_TITLE, "What Is a Bond?", "How a Central Bank Sets a Rate"];
-  return [...AFTER_VERSION_3, ...MORE].slice(0, 10).map((told, at): DraftComment => {
+  return [...AFTER_VERSION_3, ...MORE].slice(0, 10).map((told, index): DraftComment => {
     const comment = commentOf(told);
-    const closes = at < 8;
-    const video = closes ? Math.floor(at / 3) : at - 7;
+    const closes = index < 8;
+    const video = closes ? Math.floor(index / 3) : index - 7;
     const place = `${link}?at=${comment.chapter}.${String(told[3][1])}`;
     const says: DraftSays =
-      at % 3 === 2
+      index % 3 === 2
         ? { kind: "gone" }
-        : at % 3 === 1 || !closes
+        : index % 3 === 1 || !closes
           ? { kind: "changed", text: `Now, slowly: ${comment.sentence}`, link: place }
           : { kind: "same", link: place };
     return { ...comment, video: `video-${String(video)}`, title: titles[video] ?? VIDEO_TITLE, closes, says };
