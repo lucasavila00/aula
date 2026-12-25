@@ -193,7 +193,9 @@ function ErrorRows({
   errors,
   lines,
   onLine,
-}: Pick<Parameters<typeof Annotations>[0], "capabilities" | "build" | "codeMode" | "errors" | "lines" | "onLine">) {
+}: Pick<Parameters<typeof Annotations>[0], "build" | "codeMode" | "errors" | "lines" | "onLine"> & {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+}) {
   return (
     <ul className={ROWS}>
       {errors.map((finding, at) => (

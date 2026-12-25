@@ -90,8 +90,7 @@ import {
   shortTime,
   videoChangesLine,
 } from "./page-texts.ts";
-import { Annotations } from "./annotations.tsx";
-import { DraftErrors } from "./annotations.tsx";
+import { Annotations, DraftErrors } from "./annotations.tsx";
 import { BuildReport } from "./build-report.tsx";
 import { DoneBy, Person } from "./done-by.tsx";
 import { BranchBuilds, BuildsList, BuildTime, QueueAndBuilds } from "./builds-table.tsx";
@@ -850,19 +849,20 @@ function NoBuildBanner({
 
 /** What code mode adds to the head of a draft and of a version: the state of the newest build of its commit, the commit
  * and the branch. */
-const gitFacts = ({
-  capabilities,
-  address,
-  build,
-  commit,
-  branch,
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly address: string;
-  readonly build: BuildRow | null | undefined;
-  readonly commit: string;
-  readonly branch: string;
-}) => [
+const gitFacts = (
+  capabilities: Capabilities<CloudInertiaCapability>,
+  {
+    address,
+    build,
+    commit,
+    branch,
+  }: {
+    readonly address: string;
+    readonly build: BuildRow | null | undefined;
+    readonly commit: string;
+    readonly branch: string;
+  },
+) => [
   {
     id: "state",
     fact: <BuildState capabilities={capabilities} address={address} build={build} place={build?.place} link />,
@@ -1212,8 +1212,7 @@ export function Branch({
             <FactsLine
               facts={[
                 ...(bar.codeMode
-                  ? gitFacts({
-                      capabilities,
+                  ? gitFacts(capabilities, {
                       address,
                       build: builds.find((build) => build.commit === commit),
                       commit,
@@ -2551,7 +2550,7 @@ export function Version({
           <FactsLine
             facts={[
               ...(bar.codeMode
-                ? gitFacts({ capabilities, address, build: builds[0], commit: version.commit, branch: "main" })
+                ? gitFacts(capabilities, { address, build: builds[0], commit: version.commit, branch: "main" })
                 : []),
               { id: "author", fact: `${version.publishedBy} published it` },
               {
