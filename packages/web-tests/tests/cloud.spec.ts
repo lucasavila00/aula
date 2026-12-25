@@ -1904,7 +1904,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const commit = "e".repeat(40);
     const at = new Date().toISOString();
     await local.run(
-      `INSERT INTO builds (id, project, branch, "commit", n, state, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('${financeId}@${commit}/1', '${financeId}', 'waiting-draft', '${commit}', 1, 'accepted', NULL, NULL, NULL, '${at}', NULL, NULL)`,
+      `INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at) VALUES ('${financeId}@${commit}/1', '${financeId}', 'waiting-draft', '${commit}', 1, 'accepted', '${await personId("alice@example.com")}', 'mcp', '${at}')`,
     );
     const link = `${APP}/r/finance/@${commit}/two-columns/`;
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
@@ -2103,7 +2103,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
     await expect(page.getByRole("region", { name: "Steps" })).toHaveCount(0);
     await expect(page.locator("dl")).toHaveText(/^Failed step\s*aula build$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Build of broken");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Failed Build of broken");
     await expect(page.getByRole("main")).not.toContainText(brokenCommit.slice(0, 7));
     // The page of a draft shows its name, its author and its time: no branch and no commit.
     await page.goto(`${APP}/projects/finance/drafts/maria/two-columns`);
@@ -2347,7 +2347,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step("builds list the builds, and the History tab lists the versions with who published them", async () => {
     const broken = commits["broken"] ?? "";
     await page.goto(`${APP}/builds`);
-    await expect(page.getByRole("columnheader")).toHaveText(["State", "Project", "Branch", "Commit", "Time"]);
+    await expect(page.getByRole("columnheader")).toHaveText(["State", "Build", "Project", "Branch", "Started"]);
     const passedRow = page
       .getByRole("row")
       .filter({ hasText: base.slice(0, 7) })
@@ -2357,9 +2357,18 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(passedRow).toContainText("maria/two-columns");
     await expect(linkOf(passedRow, "Passed")).toHaveAttribute("href", `/projects/finance/builds/${base}/1`);
     await expect(linkOf(passedRow, base.slice(0, 7))).toHaveAttribute("href", `/projects/finance/commit/${base}`);
+    await expect(linkOf(passedRow, "maria/two-columns")).toHaveAttribute(
+      "href",
+      "/projects/finance/drafts/maria/two-columns",
+    );
+    await expect(passedRow).toContainText("'s agent");
     const failedRow = page.getByRole("row").filter({ hasText: broken.slice(0, 7) });
     await expect(failedRow).toContainText("Failed");
-    await expect(failedRow).not.toContainText("aula build");
+    // The subject of the commit opens the build too.
+    await expect(failedRow.locator(`a[href="/projects/finance/builds/${broken}/1"]`)).toHaveText([
+      "Failed",
+      gitOk(work, "log", "-1", "--format=%s", broken).trim(),
+    ]);
     // The build of a published version has the branch main and the link of the version.
     const publishedRow = page.getByRole("row").filter({ hasText: "finance" }).filter({ hasText: "version 1" });
     await expect(linkOf(publishedRow, "Passed")).toHaveAttribute(
@@ -2507,7 +2516,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // disabled. A request with no session goes to the sign-in page.
       const at = new Date().toISOString();
       await local.run(
-        `INSERT INTO builds (id, project, branch, "commit", n, state, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('${financeId}@${carol}/3', '${financeId}', 'carol/columns', '${carol}', 3, 'accepted', NULL, NULL, NULL, '${at}', NULL, NULL)`,
+        `INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at) VALUES ('${financeId}@${carol}/3', '${financeId}', 'carol/columns', '${carol}', 3, 'accepted', '${await personId("alice@example.com")}', 'web', '${at}')`,
       );
       for (const buildState of ["accepted", "running"]) {
         await local.run(`UPDATE builds SET state = '${buildState}' WHERE id = '${financeId}@${carol}/3'`);
@@ -3814,9 +3823,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // Fill the database up to buildsPerPersonPerHour with builds of alice in the last hour, in a repository
       // that git does not have: a restart of the server with low limits stops the builds that run.
       const now = new Date().toISOString();
-      await local.run(`INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, created_at, queued_at)
+      await local.run(`INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at, queued_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(limit)})
-       SELECT 'limits-fill@' || i || '/1', 'limits-fill', 'main', 'fill' || i, 1, 'passed', '${alice}', '${now}', '${now}' FROM k`);
+       SELECT 'limits-fill@' || i || '/1', 'limits-fill', 'main', 'fill' || i, 1, 'passed', '${alice}', 'mcp', '${now}', '${now}' FROM k`);
       const reached = `Build limit reached: ${String(limit)} builds in one hour (buildsPerPersonPerHour) for ${email}.`;
       // A new push over the limit is refused. From the commit of portuguese: under the limit, its
       // build runs and fails at once.

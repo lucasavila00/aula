@@ -19,6 +19,7 @@ use chrono::{DateTime, SecondsFormat, Utc};
 
 use super::drafts::state_of;
 use super::projects::head_of;
+use crate::activity::platform;
 use crate::answer::Failure;
 use crate::projects::{Address, Closed, ProjectId, ProjectRow, Unarchived};
 use crate::records::{Build, current};
@@ -264,6 +265,9 @@ impl View {
             site: build.site.clone(),
             error: build.error.clone(),
             warning_count: build.warnings,
+            person: build.person.clone(),
+            platform: platform(&build.platform),
+            milliseconds: milliseconds_of(build),
             created_at: build.created_at.clone(),
             queued_at: build.queued_at.clone(),
             ended_at: build.ended_at.clone(),
@@ -271,6 +275,14 @@ impl View {
             version: version.map(|version| version.number),
         }
     }
+}
+
+/// How long a build ran, or runs until now.
+fn milliseconds_of(build: &Build) -> Option<i64> {
+    let time = |time: &String| DateTime::parse_from_rfc3339(time).ok().map(|at| at.to_utc());
+    let start = build.started_at.as_ref().and_then(time)?;
+    let end = build.ended_at.as_ref().map_or_else(|| Some(Utc::now()), time)?;
+    Some((end - start).num_milliseconds())
 }
 
 /// What a build that is not ended does.

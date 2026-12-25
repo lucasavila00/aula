@@ -779,8 +779,8 @@ impl Finance {
         let from = BuildId::of(&ProjectId::of(self.project.clone()), &self.main, 1);
         let build = BuildId::of(&id, &self.main, 1);
         sqlx::query(
-            r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, created_at, ended_at)
-               SELECT ?, ?, branch, "commit", n, state, site, created_at, ended_at FROM builds WHERE id = ?"#,
+            r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at)
+               SELECT ?, ?, branch, "commit", n, state, site, pushed_by, platform, created_at, ended_at FROM builds WHERE id = ?"#,
         )
         .bind(&build)
         .bind(&id)
