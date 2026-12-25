@@ -9,7 +9,7 @@ use std::fmt;
 
 use aula_cloud_contract::{
     ClosedComment, ClosedComments, Comment, CommentAnswer, CommentPlace, DraftComment, DraftSays,
-    OpenComment, VideoParagraph,
+    DraftState, OpenComment, VideoParagraph,
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::{Action, Actor, OnVideo, platform, record};
@@ -93,6 +93,40 @@ macro_rules! comments {
             $($value),+
         )
     };
+}
+
+/// What a person can write on a video.
+pub enum Takes {
+    /// A comment: it is the published video.
+    Comment,
+    /// A thread: it is a video of an open draft.
+    Thread,
+    /// Nothing, and why.
+    Nothing(&'static str),
+}
+
+impl Takes {
+    /// Whether a person can write on the video.
+    pub const fn writes(&self) -> bool {
+        !matches!(self, Self::Nothing(_))
+    }
+}
+
+/// What a person can write on a video of `draft`, or on a published video with no `draft`.
+pub fn takes(project: &Project, draft: Option<&DraftRow>) -> Takes {
+    if project.archived.is_some() {
+        return Takes::Nothing("the project is archived: nobody writes on it");
+    }
+    match draft.map(DraftRow::state) {
+        None => Takes::Comment,
+        Some(DraftState::Open) => Takes::Thread,
+        Some(DraftState::Published) => {
+            Takes::Nothing("the draft is published: nobody writes on it")
+        }
+        Some(DraftState::Closed) => {
+            Takes::Nothing("the draft is closed: nobody writes on it. A push opens the draft again")
+        }
+    }
 }
 
 /// The text of a comment, of a message on a draft, or of the close of a comment: not empty, and 10,000 characters or

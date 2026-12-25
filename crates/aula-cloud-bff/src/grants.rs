@@ -32,10 +32,7 @@ struct Claims {
 
 /// What a person can do with a site.
 pub enum Access {
-    Open {
-        /// The project of the site is archived: the player takes no comment.
-        archived: bool,
-    },
+    Open,
     Denied,
     /// The issuer is down.
     Unavailable,
@@ -72,7 +69,7 @@ pub async fn access(
             if archived && !reader(&person).reads_archived() {
                 Access::Denied
             } else {
-                Access::Open { archived }
+                Access::Open
             }
         }
         Renewed::Ended => Access::Denied,

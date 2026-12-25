@@ -394,7 +394,7 @@ The page needs no special header.
 
 `prebuilt.videos` has, for each video ID, the `player` of [`mix.json`](#the-mix-step) as the CLI wrote it. The host adds `mixFolder`. The player requests each file by the name that `player` and [the times](#the-times-of-a-video) give.
 
-The file is a [`HostData`](../../crates/aula-contract/src/lib.rs), serde JSON. Its `comment` says if the page around the player takes a comment. On aula-cloud, it is false on the [link for anyone](public-urls.md#video-links).
+The file is a [`HostData`](../../crates/aula-contract/src/lib.rs), serde JSON.
 
 A URL in the host data is absolute, or relative to the URL of `aula-host.json`.
 
@@ -424,6 +424,7 @@ A player in a frame and the page that shows it send messages with `postMessage`.
 | `aula-narrator`     | Each player      | The page that shows it      | The voice that the player has now.                                                |
 | `aula-go`           | The web app      | The full player             | Move to the start of a paragraph. The player does not start and does not stop.    |
 | `aula-mode` | The web app | The full player | The page is in light or dark mode. |
+| `aula-takes-comment` | The web app | The full player | The page takes a comment on the video. The web app sends it when the frame loads. |
 
 A message of a player is a [`PlayerMessage`](../../crates/aula-contract/src/lib.rs). A message to a player is a `PageMessage` of the same file. `postMessage` sends the JavaScript object that the serde JSON gives, not its text.
 
@@ -439,7 +440,7 @@ A message has the paragraph and no time: the time of a paragraph depends on the 
 
 No sender waits for an answer. For a missing file, the player shows its error by itself.
 
-A player shows the comment button only when the video has a paragraph. The full player also needs `comment` in its [host data](#the-host-data-aula-hostjson), and the lite player needs `comment` in its [start data](#the-lite-start-data-the-aula-lite-element). With no `comment`, the lite player also does not send `aula-paused` and `aula-narrator`. The end of the video is not a pause.
+A player shows the comment button only when the video has a paragraph. The full player also needs the message `aula-takes-comment`, and the lite player needs `comment` in its [start data](#the-lite-start-data-the-aula-lite-element). With no `comment`, the lite player also does not send `aula-paused` and `aula-narrator`. The end of the video is not a pause.
 
 On the embed page, `comment` is false, and the page around the player needs no message.
 
@@ -464,6 +465,8 @@ The receiver ignores a message that fails one of these checks:
 | `aula-narrator` | It shows the times of that voice. For a voice that has no times, it shows the chapter. | The same. It also gives the voice to the agent with each time. |
 | `aula-paused` | Nothing. | It tells the agent the place, with the words from the answer of `watch`. It ignores a paragraph that is not there. |
 | Another type | Nothing.                                                                                                                         | Nothing.                                                                                                                                                                                                 |
+
+The web app sends `aula-takes-comment` for the published video and for a video of an open draft. It sends none for a published or closed draft, for an archived project, and on the [link for anyone](public-urls.md#video-links).
 
 For `aula-go`, the full player shows the video at the start of the paragraph. If the video does not have the paragraph, or the player does not have the video yet, it does not move.
 

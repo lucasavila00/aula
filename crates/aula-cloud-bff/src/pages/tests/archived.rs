@@ -153,6 +153,7 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     assert_eq!(json!([props["bar"]["archived"], props["project"]["share"]]), json!([true, null]));
     let (_, props) = install.page(video).await;
     assert_eq!(json!([props["bar"]["archived"], props["share"]]), json!([true, null]));
+    assert_eq!(props["takesComment"], json!(false));
     let (_, props) = install.page("/projects/finance/builds").await;
     assert_eq!(props["builds"]["total"], json!(2));
     let (_, props) = install.page(&format!("/projects/finance/commit/{}", finance.draft)).await;
@@ -212,16 +213,9 @@ async fn a_key_of_a_video_stops_when_the_person_cannot_read_the_project() {
     level("admin").await;
     let frame = install.frame("bruno").await;
     let card = install.card("bruno").await;
-    let host = |site: &str| format!("{}/aula-host.json", site.split("/bonds/").next().unwrap());
-    let comment = async |url: String, person: &str| {
-        let answer = install.plays(&url.replace("//aula-host", "/aula-host"), person).await;
-        assert_eq!(answer.status, StatusCode::OK, "{url}: {answer:?}");
-        serde_json::from_str::<Value>(&answer.body).unwrap()["comment"].take()
-    };
     let video = |card: &str| format!("{card}bonds/site-01234567.json");
     assert_eq!(install.plays(&frame, "bruno").await.status, StatusCode::OK);
     assert_eq!(install.plays(&video(&card), "nobody").await.status, StatusCode::OK);
-    assert_eq!(comment(host(&frame), "bruno").await, json!(true));
     install.archive().await;
 
     // The setting is off: the page plays nothing, and the chat plays the video.
@@ -232,13 +226,10 @@ async fn a_key_of_a_video_stops_when_the_person_cannot_read_the_project() {
     assert_eq!(install.plays(&video(&card), "nobody").await.status, StatusCode::OK);
     let new_card = install.card("bruno").await;
     assert_eq!(install.plays(&video(&new_card), "nobody").await.status, StatusCode::OK);
-    // Nobody comments on it.
-    assert_eq!(comment(format!("{card}aula-host.json"), "nobody").await, json!(false));
 
     // The setting is on.
     install.sql("UPDATE people SET show_archived = TRUE WHERE id = 'bruno'").await;
     assert_eq!(install.plays(&frame, "bruno").await.status, StatusCode::OK);
-    assert_eq!(comment(host(&frame), "bruno").await, json!(false));
 
     // Bruno is no admin now. His keys are not at their end, and the next request is closed.
     level("write").await;

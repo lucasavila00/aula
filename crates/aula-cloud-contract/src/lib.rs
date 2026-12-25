@@ -1273,6 +1273,8 @@ data! {
         pub comments: Vec<DraftComment>,
         /// All the threads of the draft, the oldest first. An open one stops Publish.
         pub threads: Vec<Thread>,
+        /// Whether a person can write on the draft: it is open, and its project is not archived.
+        pub takes_comment: bool,
         /// Why nobody can publish the draft now: Publish is disabled then. Null: a person can publish it.
         pub not_publishable: Option<String>,
         /// Which action was refused, and why: "Publish refused: …", or null.
@@ -1506,6 +1508,8 @@ data! {
         pub link: String,
         /// The threads of the draft of the page, the oldest first. None without a draft.
         pub threads: Vec<Thread>,
+        /// Whether a person can write on the video: a comment on a published video, or a thread on an open draft.
+        pub takes_comment: bool,
     }
     /// A link for the dialog **Share**: that of a published video, or that of the page of a listed project or of its
     /// playlist.

@@ -14,7 +14,7 @@ use serde_json::Value;
 use url::Url;
 
 use crate::answer::Failure;
-use crate::comments::paragraphs_of;
+use crate::comments::{Takes, paragraphs_of, takes};
 use crate::grants::card_url;
 use crate::pages::changes::{base_of, commit_of, version_at};
 use crate::pages::video::VideoAt;
@@ -111,19 +111,19 @@ pub async fn watch(
     Ok(Ok(Told { text, data: serde_json::to_value(Watched::Ready { player, start, paragraphs })? }))
 }
 
-/// Whether an agent can write a comment on the video of a card: it is the published video, or a video of an open
-/// draft. An archived project takes none.
+/// Whether the player of a card has the comment button.
 async fn takes_comment(server: &Server, linked: &Linked) -> sqlx::Result<bool> {
     let Linked { at: VideoAt { project, commit, .. }, branch, .. } = linked;
-    if project.archived.is_some() {
-        return Ok(false);
-    }
-    if commit.is_none() {
-        return Ok(true);
-    }
-    let Some(branch) = branch else { return Ok(false) };
-    let draft = server.store.draft(&project.id, branch).await?;
-    Ok(draft.is_some_and(|draft| draft.is_open()))
+    let draft = match branch {
+        Some(branch) if commit.is_some() => server.store.draft(&project.id, branch).await?,
+        _ => None,
+    };
+    Ok(match takes(project, draft.as_ref()) {
+        // The tool write_comment takes only the link of the published video, not that of a commit.
+        Takes::Comment => commit.is_none(),
+        Takes::Thread => true,
+        Takes::Nothing(_) => false,
+    })
 }
 
 /// Reads a link, or says why it is not one of a video. A link whose build runs or failed, or that has no build, is one:
