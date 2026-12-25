@@ -141,7 +141,9 @@ impl Install {
         sqlx::query(person).bind(ANA).execute(&server.database).await.unwrap();
         // The program of this checkout is in no release.
         let kept = server.install.programs.join(format!("aula-{}", support::version()));
-        std::os::unix::fs::symlink(support::aula(), kept).unwrap();
+        if !kept.exists() {
+            std::os::unix::fs::symlink(support::aula(), kept).unwrap();
+        }
         let app = router(&server).unwrap();
         (server, tokio::spawn(async move { axum::serve(listener, app).await }))
     }
