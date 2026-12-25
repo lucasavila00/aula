@@ -12,7 +12,7 @@ const HASH = "0123456789abcdef0123456789abcdef01234567";
 
 const data: TopBarProps["data"] = {
   home: "/",
-  up: { project: null, href: "/" },
+  up: { project: null, href: "/", level: null },
   draft: null,
   user: "alice@acme.test",
   level: "admin",

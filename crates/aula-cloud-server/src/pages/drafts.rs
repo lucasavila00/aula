@@ -1,16 +1,19 @@
 //! The drafts of a project and their commits: the list, the page of a draft, the diff of a video of
 //! it, the history of a branch, and the page of a commit.
 
+use std::io;
+
 use aula_cloud_contract::{
     BranchPath, BranchProps, BranchRow, BranchVideo, BranchVideoPath, BranchesProps, Check,
     CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, DiffFromKind,
-    ProjectPath, TopBarDraft, VideoDiffProps,
+    ProjectPath, TopBarDraft, TopBarLevel, VideoDiffProps,
 };
 use aula_git_server::{Commit, CommitId, DraftState, Version};
 use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
 use super::changes::base_of;
+use super::history::history_href;
 use super::view::{
     Project, View, drafts_href, head as titled, info, iso_time, links_of, missing, project_href,
     reading, relative_time, squashed_of, subject_and_body,
@@ -51,6 +54,32 @@ pub fn draft_of(project: &Project, branch: &str) -> Option<TopBarDraft> {
     let head = project.refs.branch(branch).filter(|_| branch != "main")?;
     let state = state_of(project, branch, head);
     Some(TopBarDraft { state, href: draft_href(&project.address, branch) })
+}
+
+/// The level above the pages of the branch `branch` with the name `name`: its draft, or History for `main`.
+pub fn level_of(project: &Project, branch: &str, name: &str) -> TopBarLevel {
+    let address = &project.address;
+    match branch {
+        "main" => TopBarLevel { title: "History".to_owned(), href: history_href(address) },
+        _ => TopBarLevel { title: name.to_owned(), href: draft_href(address, branch) },
+    }
+}
+
+/// The branch of a commit with no build: `main` for a version, the draft that a version published, or else a
+/// draft that has the commit. `None`: no branch has it.
+fn branch_with(
+    project: &Project,
+    versions: &[Version],
+    commit: &CommitId,
+) -> io::Result<Option<String>> {
+    if versions.iter().any(|version| version.commit == *commit) {
+        return Ok(Some("main".to_owned()));
+    }
+    let has = |version: &&Version| version.squashed.iter().any(|one| one.commit == *commit);
+    if let Some(version) = versions.iter().find(has) {
+        return Ok(Some(version.draft.clone()));
+    }
+    reading(|| project.branch_with(commit))
 }
 
 /// Whether the page of `commit` offers Retry: its newest build is ended, or it has none and is the head of a branch.
@@ -254,7 +283,7 @@ pub async fn commits_page(
         _ => format!("Commits of {name}"),
     };
     Ok(CommitsProps {
-        bar: view.bar_in_project(&project, project_href(&project.address)),
+        bar: view.bar_in_level(&project, level_of(&project, &path.branch, &name)),
         head: titled(&[&title, &project.name]),
         name,
         address: project.address.to_string(),
@@ -311,17 +340,18 @@ pub async fn commit(
     let builds = server.builds_of(&project.id, id.as_str()).await?;
     let passed = server.passed(current(&builds))?;
     let said = server.said_of(current(&builds))?;
-    let branch = newest(&builds).map(|build| build.branch.clone());
-    let name = match &branch {
-        Some(branch) => Some(server.branch_name(&project.id, branch).await?),
-        None => None,
+    let branch = match newest(&builds) {
+        Some(build) => build.branch.clone(),
+        None => branch_with(&project, &versions, &id)?
+            .ok_or_else(|| missing("no commit at this link"))?,
     };
+    let name = server.branch_name(&project.id, &branch).await?;
     let base = base_of(&project, &versions, &id)?;
     let changes = server.changes(&project, &base, said.as_ref(), id.as_str(), |_| None).await?;
     let videos = passed.iter().flat_map(|passed| &passed.site.videos);
     let row = row_of(&commit, &versions, server.check(&builds)?);
     Ok(CommitProps {
-        bar: view.bar_in_project(&project, project_href(&project.address)),
+        bar: view.bar_in_level(&project, level_of(&project, &branch, &name)),
         head: titled(&[&row.subject, &project.name]),
         name,
         branch,
