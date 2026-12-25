@@ -26,7 +26,7 @@ use crate::answer::Failure;
 use crate::grants::{card_url, frame_url};
 use crate::pages::tests::ana;
 use crate::pages::view::Project;
-use crate::projects::{Address, ProjectId, ProjectRow, Unarchived};
+use crate::projects::{Address, Owner, ProjectId, ProjectRow, Unarchived};
 use crate::records::BuildId;
 use crate::server::{Server, router};
 use crate::settings::{Limits, Origin, Settings, Sources};
@@ -243,7 +243,7 @@ impl Install {
 
     /// The project, also after a change of its main address.
     async fn row(&self) -> Unarchived<ProjectRow> {
-        self.server.unarchived("finance").await.unwrap().ok().unwrap()
+        self.server.owner("finance").await.unwrap().and_then(Owner::open).unwrap()
     }
 
     /// The id of the project.
@@ -262,7 +262,7 @@ impl Install {
 
     /// Retries the newest build of a commit of the project.
     async fn retry(&self, commit: &str) -> Result<BuildId, String> {
-        let next = retry(&self.server, &self.row().await, commit, Actor::web(&ana())).await;
+        let next = retry(&self.server, &self.project().await, commit, Actor::web(&ana())).await;
         next.unwrap().map_err(Refused::why)
     }
 

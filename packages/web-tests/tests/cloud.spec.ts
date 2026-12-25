@@ -3543,8 +3543,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       commit: firstWeek,
       base: "none",
     });
-    expect(refusedPublish.status).toBe(403);
-    expect(await refusedPublish.text()).toContain("the project onboarding is archived");
+    expect(refusedPublish.status).toBe(404);
+    expect(await refusedPublish.text()).toContain("there is no project onboarding");
 
     // A push is refused, and a new repository of the name is refused too.
     gitOk(onboarding, "switch", "first-week");
