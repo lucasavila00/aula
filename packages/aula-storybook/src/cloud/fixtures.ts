@@ -226,7 +226,7 @@ const mockRepos: Record<string, MockRepoFixture> = {
     commits: [
       {
         message: "Initial commit",
-        author: { name: "Avery Author", email: "avery@acme.test" },
+        author: { name: "avery@acme.test", email: "avery@acme.test" },
         files: {
           "README.md": "# demo-videos\n",
           "src/format.ts": "export const formatTitle = (title: string): string => title;\n",
@@ -234,7 +234,7 @@ const mockRepos: Record<string, MockRepoFixture> = {
       },
       {
         message: "Add the page of a video",
-        author: { name: "Maya Chen", email: OTHER_AUTHOR },
+        author: { name: OTHER_AUTHOR, email: OTHER_AUTHOR },
         files: repoFiles(false),
       },
     ],
@@ -244,7 +244,7 @@ const mockRepos: Record<string, MockRepoFixture> = {
         commits: [
           {
             message: "Add the docs page and its screenshots",
-            author: { name: "Maya Chen", email: OTHER_AUTHOR },
+            author: { name: OTHER_AUTHOR, email: OTHER_AUTHOR },
             files: {
               ...repoFiles(false),
               "docs/notes.md": "# Notes\n\nHow to review a video.\n",
@@ -259,12 +259,12 @@ const mockRepos: Record<string, MockRepoFixture> = {
     commits: [
       {
         message: "Initial commit of the long repository",
-        author: { name: "Avery Long-Name Author", email: "avery@acme.test" },
+        author: { name: LONG_AUTHOR, email: LONG_AUTHOR },
         files: repoFiles(true),
       },
       {
         message: "Add the long documentation path",
-        author: { name: "Maya Chen", email: OTHER_AUTHOR },
+        author: { name: OTHER_AUTHOR, email: OTHER_AUTHOR },
         files: repoFiles(true),
       },
     ],
@@ -274,7 +274,7 @@ const mockRepos: Record<string, MockRepoFixture> = {
         commits: [
           {
             message: "Add the very long branch's documentation change",
-            author: { name: "Maya Chen", email: OTHER_AUTHOR },
+            author: { name: OTHER_AUTHOR, email: OTHER_AUTHOR },
             files: repoFiles(true),
           },
         ],
