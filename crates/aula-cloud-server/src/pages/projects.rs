@@ -14,7 +14,7 @@ use axum::http::{HeaderMap, StatusCode};
 
 use super::listed::{home_page, project_page};
 use super::playlist::{playlist_href, playlists, share_of_page};
-use super::view::{Passed, View, head, project_href};
+use super::view::{Passed, View, head, project_href, published_videos};
 use super::{Visitor, WebApp};
 use crate::answer::Failure;
 use crate::comments::{ClosedOf, ClosedPage};
@@ -165,17 +165,19 @@ async fn series_of(
         None => HashMap::new(),
     };
     let has_pages = !playlists(&site.site).is_empty();
-    let series = site.series().map(|(series, videos)| Series {
-        title: series.title.clone(),
-        link: has_pages.then(|| playlist_href(&project.address, None, &series.id)),
-        videos: server
-            .videos(&project.address, videos, None)
-            .into_iter()
-            .map(|video| PublishedVideo {
-                lost_comments: lost.get(&video.video).copied().unwrap_or_default(),
-                video,
-            })
-            .collect(),
-    });
-    Ok(Published { kind: kind_of(&site.site), series: series.collect() })
+    let links = server.links_of(&project.id).await?;
+    let mut shown = Vec::new();
+    for (series, videos) in site.series() {
+        let videos = published_videos(&project.address, videos, &links)?.into_iter();
+        let videos = videos.map(|video| PublishedVideo {
+            lost_comments: lost.get(&video.video).copied().unwrap_or_default(),
+            video,
+        });
+        shown.push(Series {
+            title: series.title.clone(),
+            link: has_pages.then(|| playlist_href(&project.address, None, &series.id)),
+            videos: videos.collect(),
+        });
+    }
+    Ok(Published { kind: kind_of(&site.site), series: shown })
 }

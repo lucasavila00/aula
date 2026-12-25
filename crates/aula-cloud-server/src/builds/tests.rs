@@ -968,7 +968,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
         page["props"]["refused"],
         "Publish refused: the build of the draft has not ended: publish the draft when its build passes"
     );
-    let link = format!("{app}/r/finance/@{commit}/one/");
+    let link = format!("{app}/projects/finance/commit/{commit}/videos/one");
     let Renewed::Signed(chat) = server.renew(CHAT).await.unwrap() else { panic!("no sign-in") };
     let loading = crate::card::watch(server, &chat, &link).await.unwrap().ok().unwrap();
     assert_eq!(loading.data, json!({ "state": "loading" }));
@@ -990,7 +990,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
 
     // Publish starts no build: the commit of main has the site of the draft. It makes the keys of the videos.
     let project = install.project().await;
-    assert!(server.links_of(&project.id).await.unwrap().is_empty());
+    assert!(server.links_of(&project.id).await.unwrap().link("one").is_err());
     assert_eq!(install.act("draft/publish", draft.clone()).await, (SEE, json!(DRAFT)));
     // The person published, and their agent pushed. The build of a publish did not run.
     let builds = install.props("/builds").await["builds"].take();
@@ -1001,7 +1001,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(row(0), json!(["main", ANA, "web", true]));
     assert_eq!(row(1), json!(["draft", ANA, "mcp", false]));
     let project = install.project().await;
-    assert!(server.links_of(&project.id).await.unwrap().contains_key("one"));
+    let published = server.links_of(&project.id).await.unwrap().link("one").unwrap();
     let main = install.main().await;
     let of =
         async |commit: &str| server.store.builds_of(&project.id, commit).await.unwrap().remove(0);
@@ -1013,7 +1013,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let why = "Publish refused: the draft is published as version 1";
     assert_eq!(page["props"]["refused"], why);
     assert_eq!(comment(&link).await, json!(false));
-    assert_eq!(comment(&format!("{app}/r/finance/one/")).await, json!(true));
+    assert_eq!(comment(&published).await, json!(true));
 
     // A crash after git moved main: the next start gives main its version and its build.
     install.sql("DELETE FROM versions; DELETE FROM builds WHERE branch = 'main'").await;
@@ -1058,7 +1058,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(view["_meta"]["ui"]["csp"], csp);
 
     // The cards of the draft and of the published video.
-    let links = json!({ "links": [link, format!("{app}/r/finance/one/")] });
+    let links = json!({ "links": [link, published] });
     let (_, shown) = install.tool("show", links).await;
     let cards = &shown["structuredContent"]["cards"];
     assert_eq!((&cards[0]["kind"], &cards[1]["kind"]), (&json!("commit"), &json!("main")));
@@ -1088,8 +1088,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(install.get(&wrong, &[("range", "bytes=0-9")]).await.0, StatusCode::FORBIDDEN);
     let player = install.get(&part("/player"), &[]).await;
     assert_eq!((player.0, &*player.2), (StatusCode::OK, LITE));
-    let none = json!({ "links": [format!("{app}/r/finance/two/")] });
-    let (_, refused) = install.tool("show", none).await;
+    let two = format!("{app}/projects/finance/commit/{main}/videos/two");
+    let (_, refused) = install.tool("show", json!({ "links": [two] })).await;
     assert_eq!(refused["isError"], true);
     let text = refused["content"][0]["text"].as_str().unwrap();
     assert!(text.ends_with(&format!("the build of {main} has no video two")), "{text}");
@@ -1191,7 +1191,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     install.sql(REPAIRED).await;
     let main = install.main().await;
     assert_eq!((builds(&main).await, install.activity().await), (0, activity.clone()));
-    assert!(server.links_of(&project).await.unwrap().is_empty());
+    assert!(server.links_of(&project).await.unwrap().link("one").is_err());
     not_built(&install.props("/projects/finance/history/1").await);
     let retry = json!({ "build": format!("finance@{main}/1") });
     // The build of the draft is not there: its Retry comes first.
@@ -1211,7 +1211,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert_eq!(builds(&main).await, 1);
     activity.push(row("ana", "mcp", "buildRetried"));
     assert_eq!(install.activity().await, activity);
-    assert!(server.links_of(&project).await.unwrap().contains_key("one"));
+    assert!(server.links_of(&project).await.unwrap().link("one").is_ok());
     assert_eq!(install.props("/projects/finance/history/1").await["check"]["state"], "passed");
 
     // With no click, the start makes the two builds. The persons are those of git.
@@ -1255,7 +1255,9 @@ async fn new_names_are_a_reset_and_the_old_names_have_the_old_videos() {
     let app = install.server.settings.app.url.clone();
     let person = [("cookie", "aula-session=ana")];
     let page = async |path: &str| install.get(&format!("{app}{path}"), &person).await;
-    for path in ["/", "/projects/finance", "/projects/finance/drafts/draft", "/r/finance/one/"] {
+    let links = install.server.links_of(&install.finance().await).await.unwrap();
+    let video = links.href("one").unwrap();
+    for path in ["/", "/projects/finance", "/projects/finance/drafts/draft", &video] {
         assert_eq!(page(path).await.0, StatusCode::OK, "{path}");
     }
     let build = install.server.store.build(&id).await.unwrap().unwrap();
@@ -1298,14 +1300,14 @@ async fn git_and_the_tools_take_an_old_address() {
 
     // Each text of a tool has the main address, also for a link and a build with the old one.
     let (_, listed) = install.tool("list", json!({})).await;
-    let link = format!("{app}/r/finance/@{commit}/one/");
+    let link = format!("{app}/projects/finance/commit/{commit}/videos/one");
     let (_, shown) = install.tool("show", json!({ "links": [link] })).await;
     let retry = json!({ "build": format!("finance@{commit}/1") });
     let (_, warned) = install.tool("warnings", retry.clone()).await;
     let (_, retried) = install.tool("retry", retry).await;
     for (answer, part) in [
         (listed, format!("(money@{commit}/1)")),
-        (shown, format!("{app}/r/money/@{commit}/one/")),
+        (shown, format!("{app}/projects/money/commit/{commit}/videos/one")),
         (warned, format!("money@{commit}/1")),
         (retried, format!("(money@{commit}/2)")),
     ] {

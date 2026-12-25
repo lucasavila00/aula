@@ -225,7 +225,7 @@ impl Finance {
         closed.extend([
             "/projects/other".to_owned(),
             "/r/other/bonds/".to_owned(),
-            format!("/r/finance/@{draft}/bonds/"),
+            format!("/projects/finance/commit/{draft}/videos/bonds"),
             format!("/stills/finance/{PICTURE}"),
             "/stills/finance/none".to_owned(),
         ]);
@@ -714,7 +714,7 @@ async fn a_key_stays_and_opens_only_a_published_video_of_a_public_project() {
     let (_, props) = install.page("/r/finance/bonds/").await;
     let share = json!({ "link": "http://app.test/r/finance/bonds/", "embed": null, "visibility": "private" });
     assert_eq!(props["share"], share);
-    let commit = format!("/r/finance/@{}/bonds/", finance.main);
+    let commit = format!("/projects/finance/commit/{}/videos/bonds", finance.main);
     assert_eq!(install.page(&commit).await.1["share"], json!(null));
 
     finance.set("public-unlisted").await;

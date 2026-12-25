@@ -527,7 +527,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["current"]["videos"][0]["chapters"][0]["start"], 2.5);
     assert_eq!(props["current"]["videos"][0]["chapters"][1]["start"], 7.0);
     assert_eq!(props["changes"]["videos"][0]["seconds"], 11.5);
-    let link = format!("http://app.test/r/finance/@{second}/bonds/");
+    let link = format!("http://app.test/projects/finance/commit/{second}/videos/bonds");
     assert_eq!(props["current"]["videos"][0]["chapters"][1]["link"], format!("{link}?at=two"));
     let info = json!({
         "aula": "1.9.0", "voices": [{ "videos": ["Bonds"], "narrator": "nova", "others": ["dora"] }],
@@ -598,7 +598,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["title"], "Bonds");
     let frame = props["frame"].as_str().unwrap();
     assert_eq!(frame, format!("http://app.test/s/{}/bonds/", &main[..8]));
-    let one = install.page(&format!("/r/finance/@{second}/bonds/")).await.1["frame"].take();
+    let one = install.page(&format!("/projects/finance/commit/{second}/videos/bonds")).await.1["frame"].take();
     let texts = [
         ("one", "?chapterNumber=1"),
         ("two", "?chapterNumber=2"),
@@ -612,7 +612,7 @@ async fn a_project_with_a_version_and_a_draft() {
         ("", ""),
     ];
     for (text, at) in texts {
-        let (_, props) = install.page(&format!("/r/finance/@{second}/bonds/?at={text}")).await;
+        let (_, props) = install.page(&format!("/projects/finance/commit/{second}/videos/bonds?at={text}")).await;
         let started = props["frame"].as_str().unwrap().strip_prefix(one.as_str().unwrap());
         assert_eq!(started, Some(at), "{text}");
     }
@@ -621,7 +621,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let playlist =
         |href: &str| json!({ "title": "Money", "href": href, "position": 1, "count": 1 });
     assert_eq!(props["playlist"], playlist("/projects/finance/playlists/money"));
-    let (_, props) = install.page(&format!("/r/finance/@{second}/bonds/")).await;
+    let (_, props) = install.page(&format!("/projects/finance/commit/{second}/videos/bonds")).await;
     let of_commit = format!("/projects/finance/commit/{second}/playlists/money");
     assert_eq!(props["playlist"], playlist(&of_commit));
     let draft = json!({ "state": "open", "href": "/projects/finance/drafts/ana/more-bonds" });
@@ -803,7 +803,7 @@ async fn the_page_of_a_draft_compares_the_sentence_of_each_comment() {
     assert_eq!(comments().await, [json!(["Same", "Bonds", true, null])]);
     let chapters = json!([chapter("one", "Hello."), chapter("two", "It is 110.")]);
     install.passed("ana/fix", &fix, day, chapters).await;
-    let link = |at: &str| format!("http://app.test/r/finance/@{fix}/bonds/?at={at}");
+    let link = |at: &str| format!("http://app.test/projects/finance/commit/{fix}/videos/bonds?at={at}");
     assert_eq!(
         comments().await,
         [
@@ -817,7 +817,7 @@ async fn the_page_of_a_draft_compares_the_sentence_of_each_comment() {
     // The draft closes none now. The page of its video has them all: the first one is not on the page of the draft.
     let none = json!({ "address": "finance", "branch": "ana/fix", "comments": [] });
     install.tool("fixes", none).await;
-    let (_, page) = install.page(&format!("/r/finance/@{fix}/bonds/")).await;
+    let (_, page) = install.page(&format!("/projects/finance/commit/{fix}/videos/bonds")).await;
     let of_video = page["draftComments"].as_array().unwrap().iter();
     let of_video: Vec<_> =
         of_video.map(|one| json!([one["text"], one["closes"], one["says"]["kind"]])).collect();
@@ -954,7 +954,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     assert_eq!((&gone["seconds"], &gone["link"]), (&json!(3), &Value::Null));
     // The video of the draft looks for the sentences in its own text.
     let of_video = async || {
-        let (_, page) = install.page(&format!("/r/finance/@{fix}/bonds/")).await;
+        let (_, page) = install.page(&format!("/projects/finance/commit/{fix}/videos/bonds")).await;
         assert_eq!(page["comments"], json!([]));
         let comments = page["draftComments"].as_array().unwrap().iter();
         let facts = comments.map(|one| json!([one["id"], one["closes"], one["says"]["kind"]]));
@@ -1044,7 +1044,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     };
     let of_person = json!({ "kind": "person", "person": ANA, "text": why });
     let of_version = json!({ "kind": "version", "number": 2 });
-    let draft_link = format!("/r/finance/@{fix}/bonds/");
+    let draft_link = format!("/projects/finance/commit/{fix}/videos/bonds");
     for link in ["/r/finance/bonds/", &draft_link] {
         let (_, page) = install.page(link).await;
         assert_eq!(page["closed"], json!({ "count": 2, "page": null }));
@@ -1293,7 +1293,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     );
 
     // From the video of the draft, the answer and each refusal go to the page of the video.
-    let video = format!("/r/finance/@{head}/bonds/?at=one.1");
+    let video = format!("/projects/finance/commit/{head}/videos/bonds?at=one.1");
     assert_eq!(install.page(&video).await.1["draft"], "ana/homework");
     let from_video = async |text: &str| {
         let body =
@@ -2226,7 +2226,7 @@ async fn each_page_has_a_title() {
             &format!("/projects/finance/builds/{commit}/1"),
             "Build of Two bonds · Finance course · aula-cloud",
         ),
-        (&format!("/r/finance/@{commit}/bonds/"), "Bonds · Finance course · aula-cloud"),
+        (&format!("/projects/finance/commit/{commit}/videos/bonds"), "Bonds · Finance course · aula-cloud"),
     ];
     for (path, title) in titles {
         let html = String::from_utf8(install.get(path).await.1).unwrap();

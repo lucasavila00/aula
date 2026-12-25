@@ -260,7 +260,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     let build = format!("finance@{}/1", finance.draft);
     let links = [
         format!("http://app.test{VIDEO}"),
-        format!("http://app.test/r/finance/@{}/bonds/", finance.draft),
+        format!("http://app.test/projects/finance/commit/{}/videos/bonds", finance.draft),
     ];
     let with = |more: Value| {
         let mut body = on_draft.clone();
