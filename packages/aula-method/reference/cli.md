@@ -83,7 +83,7 @@ finance/
 - An open move (a `show` with no function) is a hold. It is not a finding.
 - The core has only error rules. The style warnings come from the rules of the theme (`method` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
 - `--json` gives one JSON object with `findings` and `notes`, also when an error stops the check. Assert on `code`, never on `message`.
-- The predicted times of the sentences are kept in the `aula-times/` folder of the asset cache. If an entry does not parse, delete that folder.
+- The predicted times of the sentences are kept in the folder `aula-times/<version>/` of the asset cache. Each version of aula reads only its own times.
 
 ## timeline
 

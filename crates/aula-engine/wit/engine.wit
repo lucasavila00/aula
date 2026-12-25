@@ -2269,11 +2269,12 @@ interface tts {
   /// Writes a speech at the name `hash` in the cache folder `cache`, atomically, and gives it as
   /// `kept-speech` gives it.
   keep-speech: func(cache: string, hash: string, speech: sentence-speech) -> result<sentence-speech, diagnostic>;
-  /// The predicted time at the name `hash` in the cache folder `cache`, or none when it is not there.
+  /// The predicted time that aula `version` has at the name `hash` in the cache folder `cache`, or none when it
+  /// is not there.
   /// A file that does not parse is the error `read <file> failed: …`.
-  kept-time: func(cache: string, hash: string) -> result<option<sentence-time>, diagnostic>;
-  /// Writes a predicted time at the name `hash` in the cache folder `cache`, atomically.
-  keep-time: func(cache: string, hash: string, time: sentence-time) -> result<_, diagnostic>;
+  kept-time: func(cache: string, version: string, hash: string) -> result<option<sentence-time>, diagnostic>;
+  /// Writes a predicted time of aula `version` at the name `hash` in the cache folder `cache`, atomically.
+  keep-time: func(cache: string, version: string, hash: string, time: sentence-time) -> result<_, diagnostic>;
   /// The samples of the speech `wav` of a voice service (a WAV file of 16-bit PCM or 32-bit float),
   /// mono, at the rate of the voices (24,000 a second). Another file is an error.
   speech-wav: func(wav: list<u8>) -> result<list<f32>, diagnostic>;

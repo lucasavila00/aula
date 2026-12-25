@@ -215,11 +215,20 @@ impl Guest for Component {
     ) -> Result<SentenceSpeech, Diagnostic> {
         run(|| crate::stored::keep_speech(&cache, &hash, &speech))
     }
-    fn kept_time(cache: String, hash: String) -> Result<Option<SentenceTime>, Diagnostic> {
-        run(|| crate::stored::kept_time(&cache, &hash))
+    fn kept_time(
+        cache: String,
+        version: String,
+        hash: String,
+    ) -> Result<Option<SentenceTime>, Diagnostic> {
+        run(|| crate::stored::kept_time(&cache, &version, &hash))
     }
-    fn keep_time(cache: String, hash: String, time: SentenceTime) -> Result<(), Diagnostic> {
-        run(|| crate::stored::keep_time(&cache, &hash, time))
+    fn keep_time(
+        cache: String,
+        version: String,
+        hash: String,
+        time: SentenceTime,
+    ) -> Result<(), Diagnostic> {
+        run(|| crate::stored::keep_time(&cache, &version, &hash, time))
     }
     fn speech_wav(wav: Vec<u8>) -> Result<Vec<f32>, Diagnostic> {
         run(|| crate::stored::speech_wav(&wav))

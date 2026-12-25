@@ -300,21 +300,23 @@ export async function keptSpeech(
 }
 
 /** The predicted time of `sentence` in `language` in the cache `cache`
- * (`<cache>/aula-times/<name>.json`): the kept file, or the time of `make`, which it then keeps. It is the
+ * (`<cache>/aula-times/<version>/<name>.json`): the kept file, or the time of `make`, which it then keeps.
+ * `version` is that of aula: each version reads only its own times. It is the
  * time of the default voice of the language for each voice, so its name is the one of the speech of that
  * voice. */
 export async function keptTime(
   capabilities: KeptCapabilities,
   cache: string,
+  version: string,
   language: NarrationLanguage,
   sentence: Sentence,
   make: () => Promise<SentenceTime>,
 ): Promise<SentenceTime> {
   const { site, tts } = await getEngineMemoized(capabilities);
   const hash = tts.speechHash(site.defaultVoice(language), language, sentence);
-  const kept = tts.keptTime(cache, hash);
+  const kept = tts.keptTime(cache, version, hash);
   if (kept != null) return kept;
   const made = await make();
-  tts.keepTime(cache, hash, made);
+  tts.keepTime(cache, version, hash, made);
   return made;
 }
