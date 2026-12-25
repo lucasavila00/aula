@@ -459,6 +459,9 @@ impl GuestMobject for MobjectRes {
     fn children(&self) -> Vec<Handle> {
         self.m().children().into_iter().map(wrap).collect()
     }
+    fn children_version(&self) -> f64 {
+        self.m().children_version() as f64
+    }
     fn add(&self, m: Borrow<'_>) -> Result<(), Diagnostic> {
         let child = of(&m);
         aula_mobject::limits::group_depth(self.m().class_name(), [&child])
@@ -472,6 +475,9 @@ impl GuestMobject for MobjectRes {
     }
     fn family(&self) -> Vec<Handle> {
         self.m().family().into_iter().map(wrap).collect()
+    }
+    fn family_version(&self) -> f64 {
+        self.m().family_version() as f64
     }
     fn has_points(&self) -> bool {
         self.m().has_points()

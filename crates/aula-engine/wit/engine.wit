@@ -208,9 +208,14 @@ interface engine {
   /// One node of the picture tree, shared: handles of one node point at the same node.
   resource mobject {
     children: func() -> list<mobject>;
+    /// The version of `children`: another number after each change of the list. The caller keeps the
+    /// list, and reads it again only when the version is another one: a list makes one handle for each child.
+    children-version: func() -> f64;
     add: func(m: borrow<mobject>) -> result<_, diagnostic>;
     remove: func(m: borrow<mobject>) -> result<_, diagnostic>;
     family: func() -> list<mobject>;
+    /// The version of `family`, as `children-version`.
+    family-version: func() -> f64;
     has-points: func() -> bool;
     id: func() -> u32;
     copy: func() -> mobject;
