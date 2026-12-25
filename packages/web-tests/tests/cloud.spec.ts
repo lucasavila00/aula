@@ -2900,27 +2900,30 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect((await readStill(still.replace(stillHash, wrongHash), `aula-session=${session}`)).status).toBe(404);
     expect((await readStill(still, "")).status).toBe(302);
 
-    // Rename in the menu of the project changes its name on the page that shows it. Its address stays.
-    await page.getByRole("button", { name: "More about Safety training" }).click();
-    await page.getByRole("menuitem", { name: "Rename" }).click();
-    const rename = page.getByRole("dialog", { name: "Rename Safety training" });
-    // On a desktop the dialog is a box, not a sheet as wide as the window.
-    expect((await rename.boundingBox())?.width).toBeLessThan(500);
-    await rename.getByRole("textbox", { name: "Name" }).fill("Safety 2027");
+    // The tab Settings changes the name of the project. Its address stays.
+    await section("Safety training").getByRole("link", { name: "Safety training", exact: true }).click();
+    await page.getByRole("tab", { name: "Settings", exact: true }).click();
+    await page.waitForURL(`${APP}/projects/safety/settings`);
+    const general = page.getByRole("region", { name: "General" });
+    const save = general.getByRole("button", { name: "Save" });
+    await expect(save).toBeDisabled();
+    await general.getByRole("textbox", { name: "Name" }).fill("Safety 2027");
     // An address of another project: the message is at the field, and nothing changes.
-    const newAddress = rename.getByRole("textbox", { name: "Address" });
+    const newAddress = general.getByRole("textbox", { name: "Address" });
     await expect(newAddress).toHaveValue("safety");
-    await expect(rename).toContainText(`${new URL(APP).host}/projects/safety`);
-    await expect(rename).toContainText("Old links and clones continue to work.");
+    await expect(general).toContainText(`${new URL(APP).host}/projects/safety`);
+    await expect(general).toContainText("Old links and clones continue to work.");
     await newAddress.fill("finance");
-    await rename.getByRole("button", { name: "Rename" }).click();
+    await save.click();
     await expect(newAddress).toHaveAccessibleDescription("Another project has this address. Change it.");
     await expect(newAddress).toBeFocused();
     await newAddress.fill("safety");
-    await rename.getByRole("button", { name: "Rename" }).click();
-    await expect(rename).toBeHidden();
+    await save.click();
+    await expect(general.getByRole("status")).toHaveText("Saved.");
+    await expect(save).toBeDisabled();
+    await expect(page.getByRole("heading", { level: 1, name: "Safety 2027", exact: true })).toBeVisible();
+    await page.goto(`${APP}/`);
     await expect(section("Safety training")).toHaveCount(0);
-    expect(page.url()).toBe(`${APP}/`);
     await expect(section("Safety 2027").getByRole("link", { name: "Safety 2027", exact: true })).toHaveAttribute(
       "href",
       "/projects/safety",
@@ -3371,14 +3374,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("a person changes the address of a project, and the old links and clones work", async () => {
     await page.goto(`${APP}/projects/onboarding`);
-    await page.getByRole("button", { name: "More about onboarding" }).click();
-    await page.getByRole("menuitem", { name: "Rename" }).click();
-    const rename = page.getByRole("dialog", { name: "Rename onboarding" });
-    await rename.getByRole("textbox", { name: "Address" }).fill("first steps");
-    await rename.getByRole("button", { name: "Rename" }).click();
-    await page.waitForURL(`${APP}/projects/first-steps`);
-    await expect(rename).toBeHidden();
+    await page.getByRole("tab", { name: "Settings", exact: true }).click();
+    await page.getByRole("textbox", { name: "Address" }).fill("first steps");
+    await page.getByRole("button", { name: "Save" }).click();
+    await page.waitForURL(`${APP}/projects/first-steps/settings`);
+    await expect(page.getByRole("region", { name: "General" }).getByRole("status")).toHaveText("Saved.");
     await expect(page.getByRole("heading", { level: 1, name: "onboarding", exact: true })).toBeVisible();
+    // Back skips the settings at the old address.
+    await page.goBack();
+    await expect(page.getByRole("tab", { name: "Videos", exact: true })).toHaveAttribute("aria-selected", "true");
 
     // A page and a video link of the old address open at the new one, with the path and the query.
     await page.goto(`${APP}/projects/onboarding/history/1`);
@@ -3414,11 +3418,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("the web app archives a project", async () => {
-    await page.goto(`${APP}/`);
+    await page.goto(`${APP}/projects/onboarding/settings`);
     // Archive with the name hides the repository from the pages and the MCP tools, refuses its
     // links, pushes and publishes, and refuses a new repository with its name.
-    await page.getByRole("button", { name: "More about onboarding" }).click();
-    await page.getByRole("menuitem", { name: "Archive" }).click();
+    await page.getByRole("button", { name: "Archive project" }).click();
     const archiveDialog = page.getByRole("alertdialog");
     await archiveDialog.getByRole("textbox").fill("onboarding");
     // The danger button ends its gradient on aula's error red (#2218).
@@ -3506,13 +3509,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step("an admin makes a project public, and a person with no sign-in watches a video by its link", async () => {
     await page.goto(`${APP}/projects/finance`);
     const name = await page.getByRole("heading", { level: 1 }).innerText();
-    /** Sets **Visibility** to `value`, and closes the dialog. */
+    /** Sets **Visibility** to `value`. */
     const setVisibility = async (value: "Private" | "Public, unlisted" | "Public, listed"): Promise<void> => {
-      await page.goto(`${APP}/projects/finance`);
-      await page.getByRole("button", { name: `More about ${name}` }).click();
-      await page.getByRole("menuitem", { name: "Settings" }).click();
-      const dialog = page.getByRole("dialog", { name: `Settings of ${name}` });
-      const select = dialog.getByRole("combobox", { name: "Visibility" });
+      await page.goto(`${APP}/projects/finance/settings`);
+      const select = page.getByRole("combobox", { name: "Visibility" });
       await select.click();
       await page.getByRole("option", { name: value, exact: true }).click();
       if (value !== "Private") {
@@ -3525,10 +3525,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         await expect(asks).toBeHidden();
       }
       await expect(select).toHaveText(value);
-      await page.keyboard.press("Escape");
-      await expect(dialog).toBeHidden();
     };
     await setVisibility("Public, unlisted");
+    await page.goto(`${APP}/projects/finance`);
     await expect(page.getByText("Public, unlisted", { exact: true })).toBeVisible();
     await page.goto(published("two-columns"));
     await page.getByRole("button", { name: "Share", exact: true }).click();
@@ -3655,11 +3654,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(levelOf(bobPage, "bob@example.com")).toHaveText("Write");
     await expect(levelOf(bobPage, "bob@example.com")).toBeDisabled();
     await expect(levelOf(bobPage, "alice@example.com")).toBeDisabled();
-    await bobPage.goto(`${APP}/`);
-    const archive = bobPage.getByRole("menuitem", { name: "Archive" });
-    await bobPage.getByRole("button", { name: "More about First tries" }).click();
-    await expect(archive).toHaveAttribute("aria-disabled", "true");
-    await expect(archive).toContainText("Only an admin can archive a project.");
+    await bobPage.goto(`${APP}/projects/first-tries/settings`);
+    const archive = bobPage.getByRole("button", { name: "Archive project" });
+    await expect(archive).toBeDisabled();
+    await expect(archive).toHaveAccessibleDescription(/Only an admin changes this\.$/);
+    await expect(bobPage.getByRole("combobox", { name: "Visibility" })).toBeDisabled();
     const setLevel = (as: string, person: string, level: string) =>
       actionAs(as, "/actions/people/level", "POST", { person, level });
     const refusedArchive = async () => {
@@ -3685,13 +3684,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(levelOf(page, "bob@example.com")).toHaveText("Admin");
 
     // The browser of Bob archives a project with no new sign-in.
-    await bobPage.goto(`${APP}/`);
-    await bobPage.getByRole("button", { name: "More about First tries" }).click();
+    await bobPage.goto(`${APP}/projects/first-tries/settings`);
     await archive.click();
     const dialog = bobPage.getByRole("alertdialog");
     await dialog.getByRole("textbox").fill("First tries");
     await dialog.getByRole("button", { name: "Archive project" }).click();
-    await expect(bobPage.getByRole("button", { name: "More about First tries" })).toHaveCount(0);
+    await bobPage.waitForURL(`${APP}/`);
+    await expect(bobPage.getByRole("listitem", { name: "Project First tries", exact: true })).toHaveCount(0);
 
     await levelOf(page, "bob@example.com").click();
     await page.getByRole("option", { name: "Write", exact: true }).click();

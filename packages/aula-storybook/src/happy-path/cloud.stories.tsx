@@ -11,6 +11,7 @@ import {
   Playlist as PlaylistPage,
   History as HistoryPage,
   Project as ProjectPage,
+  ProjectSettings as SettingsPage,
   Version as VersionPage,
   Videos,
 } from "../../../aula-cloud-client/src/pages.tsx";
@@ -31,6 +32,7 @@ import {
   playlist,
   project,
   published,
+  settings,
   version,
   video,
 } from "./data.ts";
@@ -69,6 +71,7 @@ export const Overview: Story = {
         NewComment,
         History,
         Version,
+        Settings,
         Activity,
         People,
         VideoCard,
@@ -155,6 +158,10 @@ export const History = {
 export const Version = {
   name: "Version",
   render: () => <PageStory component={VersionPage} name="Version" props={{ ...version, ...bag }} />,
+} satisfies Story;
+export const Settings = {
+  name: "Settings",
+  render: () => <PageStory component={SettingsPage} name="ProjectSettings" props={{ ...settings, ...bag }} />,
 } satisfies Story;
 export const Activity = {
   name: "Activity",

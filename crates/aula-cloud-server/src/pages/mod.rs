@@ -107,6 +107,7 @@ pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
         HISTORY: page_handler(history::history),
         VERSION: page_handler(history::version),
         VERSION_VIDEO: page_handler(history::video),
+        PROJECT_SETTINGS: page_handler(projects::settings),
         TREE_ROOT: page_handler(code::root),
         TREE: page_handler(code::folder),
         BLOB: page_handler(code::file),
