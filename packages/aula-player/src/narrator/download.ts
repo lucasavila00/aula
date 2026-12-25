@@ -1,13 +1,12 @@
-// The downloads of the narrator's files, with their progress: the bytes that arrived and the
-// length of the file. The weight file of aula-voice reports both to the page's splash; the files of
-// a Phonon voice (#934) report them to the indicator of the load of the voice.
+// The downloads of the hosted files: the weight file of the live voice, whose progress (the bytes that arrived and the
+// length of the file) goes to the page's splash, the text models and the stems.
 
 import type { Capabilities } from "@beff/diy";
 import type { Either, PinnedFile } from "aula-engine";
-import type { ClockCapability, HttpCapability } from "aula-engine/capability";
+import type { HttpCapability } from "aula-engine/capability";
 
 import { assetResponse, keepAsset } from "../asset-cache.ts";
-import type { PageAssetsCapability, PageCapability } from "../capabilities.ts";
+import type { PageAssetsCapability } from "../capabilities.ts";
 
 /** The bytes of `response`'s body. `progress` gets the bytes that arrived, and `total`, at most once
  * in `every` milliseconds by `now`, and once at the end. `total` is the length of the pinned file
@@ -63,41 +62,25 @@ export async function namedByUrl<R>(url: string, running: Promise<R>): Promise<R
   }
 }
 
-/** Bytes for the workers: shared on an isolated page, else a buffer to copy for each worker that
- * asks. */
-export function share(
-  capabilities: Capabilities<PageCapability>,
-  bytes: Uint8Array<ArrayBuffer>,
-): ArrayBuffer | SharedArrayBuffer {
-  if (!capabilities.page.isolated) return bytes.buffer;
-  const shared = new Uint8Array(new SharedArrayBuffer(bytes.byteLength));
-  shared.set(bytes);
-  return shared.buffer;
-}
-
-/** The hosted file `file` (a file of a Phonon voice or a stem) for the workers: the copy in the
+/** The hosted file `file` (a text model or a stem) for the workers: the copy in the
  * page's Cache Storage, or a download from `url` (its hosted file in the site list) that is
- * checked and then kept (src/asset-cache.ts). `progress` gets the bytes that arrived. The page's
+ * checked and then kept (src/asset-cache.ts). The page's
  * pool asks for each file one time (its `shared` values are lazies of its scope), and keeps a
  * failure. There is no retry. Its Left is what failed: the file's URL and the cause
  * (`<url>: HTTP 404`). */
 export async function hostedFile(
-  capabilities: Capabilities<ClockCapability | HttpCapability | PageAssetsCapability | PageCapability>,
+  capabilities: Capabilities<HttpCapability | PageAssetsCapability>,
   file: PinnedFile,
   url: string,
-  progress: (received: number) => void,
-): Promise<Either<string, ArrayBuffer | SharedArrayBuffer>> {
+): Promise<Either<string, ArrayBuffer>> {
   const store = capabilities.assets.cache;
   const response = await namedByUrl(
     url,
     assetResponse(store, url, (at) => capabilities.http(at)),
   );
   if (!response.ok) return { _tag: "Left", left: `${url}: HTTP ${String(response.status)}` };
-  const bytes = await namedByUrl(
-    url,
-    readWithProgress(response, file.bytes, progress, () => capabilities.clock.now(), 100),
-  );
+  const bytes = new Uint8Array(await namedByUrl(url, response.arrayBuffer()));
   const checked = await keepAsset(store, url, bytes, file.sha256);
   if (checked._tag === "Left") return { _tag: "Left", left: `${file.name}: ${checked.left}` };
-  return { _tag: "Right", right: share(capabilities, bytes) };
+  return { _tag: "Right", right: bytes.buffer };
 }

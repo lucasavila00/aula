@@ -129,9 +129,6 @@ importers:
       path-browserify:
         specifier: ^1.0.1
         version: 1.0.1
-      phonon-tts:
-        specifier: 0.8.5
-        version: 0.8.5
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -304,9 +301,6 @@ importers:
       core-js-compat:
         specifier: ^3.51.0
         version: 3.51.0
-      phonon-tts:
-        specifier: 0.8.5
-        version: 0.8.5
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -496,9 +490,6 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
-      phonon-tts:
-        specifier: 0.8.5
-        version: 0.8.5
 
   packages/dev-scripts:
     dependencies:
@@ -535,9 +526,6 @@ importers:
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2
-      phonon-tts:
-        specifier: 0.8.5
-        version: 0.8.5
 
   packages/tts-tests:
     dependencies:
@@ -4802,9 +4790,6 @@ packages:
 
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
-
-  phonon-tts@0.8.5:
-    resolution: {integrity: sha512-CVaDZ27WhNtFdJic26274Ni2ZYP4p+lREWiQsqdJxgd5nDo42SPV+v5nAuBTCUKowNXWboroez4d54UO/lu/uA==}
 
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
@@ -9379,8 +9364,6 @@ snapshots:
   path-type@4.0.0: {}
 
   pathe@2.0.3: {}
-
-  phonon-tts@0.8.5: {}
 
   picocolors@1.1.1: {}
 

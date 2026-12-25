@@ -1,4 +1,4 @@
-// The speech of a voice that gives no word times (ADR 03): the Phonon voices, local and on aula-cloud.
+// The speech of a voice that gives no word times (ADR 03): the voices of the speech server of aula-cloud.
 // aula-voice speaks the same sentence (the reference), and the engine (`warpedSpeech`) maps the start of
 // each word of the reference to the audio of the voice.
 

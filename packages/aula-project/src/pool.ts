@@ -169,11 +169,6 @@ export const browserSize = (cpus: number | undefined | null, deviceMemory?: numb
     ),
   );
 
-/** The Phonon workers of the page for `cpus`: at most 2 (#1517), otherwise `cpus` less 4, at least 1.
- * The first worker runs the thread build (3 threads, `phonon-runtime.ts`); each other worker runs
- * one thread. */
-export const phononWorkers = (cpus: number): number => Math.min(2, Math.max(1, cpus - 4));
-
 /** The error of a task that puts another task on the pool: a task never waits for another task. */
 function taskInTask(task: { readonly module: string; readonly name: string }): AulaError {
   return new AulaError({
@@ -189,8 +184,7 @@ function taskInTask(task: { readonly module: string; readonly name: string }): A
 /** The objects in `value` that a `postMessage` moves in place of a copy: each `ArrayBuffer`
  * (also the whole buffer of a typed array that covers it), and each `MessagePort`,
  * `OffscreenCanvas` and `ImageBitmap` (by constructor name, where this thread has the class).
- * A sender does not use them after it posts the message. A `SharedArrayBuffer` is not moved:
- * every worker reads the same one. The transport posts them as its `Transferable[]`. */
+ * A sender does not use them after it posts the message. The transport posts them as its `Transferable[]`. */
 export function transferables(value: unknown): object[] {
   const found = new Set<object>();
   const seen = new Set<object>();

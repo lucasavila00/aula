@@ -43,8 +43,3 @@ export const OFFLINE_SITE = here("site/offline");
 /** The project of `OFFLINE_SITE` with its final sounds in the site: `aula build --copy-cdn --prebuilt`
  * (prebuilt.spec.ts). */
 export const PREBUILT_SITE = here("site/prebuilt");
-
-/** The site of the fixtures served with no isolation headers, as a static host serves it
- * (isolation.spec.ts, voices-site.spec.ts): its page registers the isolation service worker, or
- * shows the error screen when it cannot be isolated (#1315). */
-export const ISOLATION_SITE = "http://127.0.0.1:8770/";

@@ -6,16 +6,13 @@ use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
     BundleRead, BundledContent, BundledFile, DownloadFailure, Formulas, Guest, HostedFile,
-    LiveVoices, NamedFile, PinnedFile, PlayerPageData, PlayerPageOptions,
+    NamedFile, PageWeights, PinnedFile, PlayerPageData, PlayerPageOptions,
 };
 use aula_site::catalog;
 
-fn live(voices: LiveVoices) -> aula_site::LiveVoices {
-    let PinnedFile { host, name, bytes, sha256 } = voices.weights;
-    aula_site::LiveVoices {
-        weights: aula_site::PageWeights { url: voices.weights_url, host, name, bytes, sha256 },
-        voices: voices.voices,
-    }
+fn weights(file: PageWeights) -> aula_site::PageWeights {
+    let PageWeights { url, host, name, bytes, sha256 } = file;
+    aula_site::PageWeights { url, host, name, bytes, sha256 }
 }
 
 fn pinned(file: PinnedFile) -> aula_site::PinnedFile {
@@ -43,7 +40,7 @@ fn hosted(file: aula_site::HostedFile) -> HostedFile {
 
 impl Guest for Component {
     fn player_page(template: String, options: PlayerPageOptions) -> Result<String, Diagnostic> {
-        let PlayerPageData { list, language, live: voices } = options.data;
+        let PlayerPageData { list, language, live } = options.data;
         let page = aula_site::PlayerPage {
             title: options.title,
             video: options.video.map(|video| (video, aula_site::View::Video)),
@@ -52,7 +49,7 @@ impl Guest for Component {
             data: aula_site::PlayerPageData {
                 list,
                 language: language.into(),
-                live: voices.map(live),
+                live: live.map(weights),
                 prebuilt: None,
             },
         };
@@ -105,10 +102,6 @@ impl Guest for Component {
             .collect())
     }
 
-    fn isolation_headers() -> Vec<(String, String)> {
-        aula_site::isolation_headers()
-    }
-
     fn catalog() -> String {
         serde_json::to_string(&aula_site::narration_catalog()).expect("the catalog is JSON")
     }
@@ -117,16 +110,7 @@ impl Guest for Component {
         catalog::default_voice(language.into()).to_string()
     }
 
-    fn voice_files(
-        voice: String,
-        language: NarrationLanguage,
-    ) -> Result<Vec<PinnedFile>, Diagnostic> {
-        let files = catalog::voice_files(&voice, language.into())
-            .map_err(|error| crate::convert::diagnostic(&error))?;
-        Ok(files.into_iter().map(wit_pinned).collect())
-    }
-
-    fn run_notice(voice: String, video: Option<String>) -> Option<String> {
-        catalog::run_notice(&voice, video.as_deref())
+    fn voice_files(language: NarrationLanguage) -> Vec<PinnedFile> {
+        catalog::voice_files(language.into()).into_iter().map(wit_pinned).collect()
     }
 }

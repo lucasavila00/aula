@@ -7,8 +7,7 @@ import { press } from "../controls.ts";
 
 // The settings menu of the player keeps each row on one line (#1026), on the site of
 // the fixtures. The narrator is a fake that answers at once, so CI
-// downloads no model. The page opens on its first video, whose project recommends no voice: the
-// player uses the default aula voice, George. The
+// downloads no model. The
 // values of the rows come from a kept setting: the values, their names and their tooltips are
 // tested with no browser (src/ui/ of aula-player, #1049). Only the layout needs a browser.
 
@@ -19,8 +18,8 @@ const WIDTHS = [
   { name: "a desktop width", viewport: { width: 1280, height: 800 } },
 ];
 
-/** The Narrator row of the open settings menu `menu`. */
-const narrator = (menu: Locator): Locator => menu.getByRole("menuitem", { name: /^Narrator/ });
+/** The Captions row of the open settings menu `menu`: it has the longest value of the menu. */
+const captions = (menu: Locator): Locator => menu.getByRole("menuitem", { name: /^Captions/ });
 
 /** Waits for the splash to go: the player is ready. */
 const ready = async (page: Page): Promise<void> => {
@@ -74,13 +73,13 @@ const oneLine = async (page: Page, menu: Locator, panel: "main" | "advanced"): P
 };
 
 /** At each width, each row of the settings menu and of its Advanced submenu is one line, with the
- * value `value` in the Narrator row. */
+ * value `value` in the Captions row. */
 const eachWidth = async (page: Page, value: string): Promise<void> => {
   for (const { name, viewport } of WIDTHS) {
-    await test.step(`at ${name}, each row of the settings menu is one line, with "${value}" in the Narrator row`, async () => {
+    await test.step(`at ${name}, each row of the settings menu is one line, with "${value}" in the Captions row`, async () => {
       await page.setViewportSize(viewport);
       const menu = await openMenu(page);
-      await expect(narrator(menu).locator(".value")).toHaveText(value);
+      await expect(captions(menu).locator(".value")).toHaveText(value);
       await oneLine(page, menu, "main");
       await page.keyboard.press("Escape");
       await oneLine(page, await openAdvanced(page), "advanced");
@@ -109,43 +108,31 @@ test.afterAll(async () => {
   await page.close();
 });
 
-// One page for each value of the Narrator row: "Use initial", then a kept voice with the
-// longest name, Elodie-Rose. The style of a narrow menu stays on the page: the ellipsis is last on
+// One page for each value of the Captions row: the video's, then the longest one that a viewer keeps. The style of a narrow menu stays on the page: the ellipsis is last on
 // the first page, and the reload takes the style away.
 test("each row of the settings menu is one line at each width, and a value too long for its row ends with an ellipsis", async () => {
   await ready(page);
-  // "Use initial": "Auto · <name>".
-  await eachWidth(page, "Auto · George");
-  await test.step("the name of each voice in the dialog of the voices is one line; its description can wrap", async () => {
-    const menu = await openMenu(page);
-    await narrator(menu).click();
-    await expect(page.getByRole("dialog", { name: "Narrator" })).toBeVisible();
-    for (const [text, single] of await lines(page, ".voices-list .voice-name"))
-      expect(single, `"${text}" is one line`).toBe(true);
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: "Narrator" })).toBeHidden();
-  });
+  await eachWidth(page, "Auto · On · Medium");
   await test.step("a value too long for its row ends with an ellipsis, and the name of the row has its full text", async () => {
-    // A menu narrower than its rows: the value of the Narrator row does not fit.
+    // A menu narrower than its rows: the value of the Captions row does not fit.
     await page.addStyleTag({ content: ".settings-menu { max-width: 150px !important; min-width: 0 !important; }" });
     const menu = await openMenu(page);
-    const row = narrator(menu);
+    const row = captions(menu);
     const value = row.locator(".value");
-    await expect(value).toHaveText("Auto · George");
+    await expect(value).toHaveText("Auto · On · Medium");
     expect(
       await value.evaluate((element) => ({
         cut: element.scrollWidth > element.clientWidth,
         overflow: getComputedStyle(element).textOverflow,
       })),
     ).toEqual({ cut: true, overflow: "ellipsis" });
-    await expect(row).toHaveAccessibleName("Narrator: Auto · George");
+    await expect(row).toHaveAccessibleName("Captions: Auto · On · Medium");
     await oneLine(page, menu, "main");
   });
-  // A kept voice: its name.
-  await page.evaluate(() => localStorage.setItem("aula.narrator", '{"narrator":"phonon/elodie-rose"}'));
+  await page.evaluate(() => localStorage.setItem("aula.captions", '{"on":true,"size":"large"}'));
   await page.reload();
   await ready(page);
-  await eachWidth(page, "Elodie-Rose");
+  await eachWidth(page, "On · Large");
 });
 
 // The note at the top of a submenu (#1266): it is the accessible description of the row that
@@ -294,16 +281,18 @@ test("a dialog opens with the focus in it, and gives the focus back to the setti
   await page.goto("/bank-funding-and-solvency/");
   await ready(page);
   const settings = page.getByRole("button", { name: "Settings" });
-  const voices = page.getByRole("dialog", { name: "Narrator" });
-  await test.step("the dialog of the voices, with the keyboard: the focus is on the current voice", async () => {
+  const info = page.getByRole("dialog", { name: "Info" });
+  await test.step("the Info dialog, with the keyboard", async () => {
     await settings.focus();
     await page.keyboard.press("Enter");
-    await page.keyboard.press("ArrowDown");
-    await expect(narrator(page.getByRole("menu", { name: "Settings" }))).toBeFocused();
+    // Info is the last row.
+    await page.keyboard.press("ArrowUp");
+    await expect(page.getByRole("menuitem", { name: "Info" })).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(voices.locator("[aria-current=true]")).toBeFocused();
+    await expect(info).toBeVisible();
+    expect(await info.evaluate((dialog) => dialog.contains(document.activeElement))).toBe(true);
     await page.keyboard.press("Escape");
-    await expect(voices).toBeHidden();
+    await expect(info).toBeHidden();
     await expect(settings).toBeFocused();
   });
   await test.step("the Info dialog in full screen", async () => {
@@ -311,7 +300,6 @@ test("a dialog opens with the focus in it, and gives the focus back to the setti
     await expect.poll(() => page.evaluate(() => document.fullscreenElement != null)).toBe(true);
     const menu = await openMenu(page);
     await menu.getByRole("menuitem", { name: "Info" }).click();
-    const info = page.getByRole("dialog", { name: "Info" });
     await expect(info).toBeVisible();
     expect(await info.evaluate((dialog) => document.fullscreenElement?.contains(dialog))).toBe(true);
     // Escape out of full screen is a key of the browser, and Playwright sends keys to the page: the

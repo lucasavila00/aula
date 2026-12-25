@@ -13,7 +13,7 @@ import {
   type VideoTimes,
 } from "aula-engine/contract";
 
-import { partOf, plainHeaders, siteServer } from "./site-server.ts";
+import { partOf, fileHeaders, siteServer } from "./site-server.ts";
 import { HOSTED_METADATA, HOSTED_MIX, HOSTED_SITE } from "./sites.ts";
 
 /** The video of the server. */
@@ -25,7 +25,7 @@ export type Has = (path: string) => boolean;
 /** The headers of a file: the card reads it from an opaque origin, and the web
  * app shows a page in a frame. */
 const mediaHeaders = (file: string) => ({
-  ...plainHeaders(file),
+  ...fileHeaders(file),
   "Access-Control-Allow-Origin": "*",
   "Cross-Origin-Resource-Policy": "cross-origin",
 });

@@ -17,9 +17,6 @@ describe("the waits and the seek bar in Portuguese (#1459)", () => {
 
   test("the loading indicator says the step in Portuguese", () => {
     expect(waitText({ kind: "build" }, PORTUGUESE)).toBe("Montando o vídeo…");
-    expect(waitText({ kind: "voice", name: "Maeve", received: 1, total: 4 }, PORTUGUESE)).toBe(
-      "Carregando a voz Maeve… 25%",
-    );
     expect(waitText({ kind: "draw", chapter: 0 }, PORTUGUESE)).toBe("Desenhando a capa do título…");
     expect(waitText({ kind: "draw", chapter: 2 }, PORTUGUESE)).toBe("Desenhando o capítulo 2…");
     // English, passed explicitly, is exactly as before.

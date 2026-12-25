@@ -93,13 +93,6 @@ export async function listCues(
 /** `sentence` with the lists of the engine's type. */
 const mutable = ({ words, plain }: SpeechKey["sentence"]): Sentence => ({ words: [...words], plain });
 
-/** The speech of `key` by the engine. The narrator of the CLI keeps it in the `aula-speech/` folder of the
- * asset cache, and speaks only a sentence that is not there. */
-const engineSpeech = (
-  capabilities: Capabilities<NarratorCapability>,
-  { voice, language, sentence }: SpeechKey,
-): Promise<SentenceSpeech> => capabilities.narrator.of(voice, language).speak(mutable(sentence));
-
 /** Calls `make`, which speaks a sentence and stores its speech, for each of `missing`: `atOnce` at the same time. The engine
  * speaks in this thread, so for it more than one at a time gives no speed, and a group of sentences ends at one moment.
  * When `stopping` is true, it starts no other sentence. It gives how many it made. */
@@ -125,8 +118,9 @@ async function speakEach(
   return done;
 }
 
-/** Makes the speech that the site of `listed` needs, each sentence one time. The narrator of the CLI keeps it
- * (`engineSpeech`). */
+/** Makes the speech that the site of `listed` needs, each sentence one time: `aula build --prebuilt` has only the
+ * live voice. The narrator of the CLI keeps it in the `aula-speech/` folder of the asset cache, and speaks only a
+ * sentence that is not there. */
 export async function narrateSite(
   capabilities: Capabilities<AssetsCapability | LogCapability | NarratorCapability | RunStorageCapability>,
   { language, picks, cues }: Listed,
@@ -139,7 +133,7 @@ export async function narrateSite(
     tts.siteSpeech(language, voices, said),
     1,
     () => false,
-    ({ key }) => engineSpeech(capabilities, key),
+    ({ key }) => capabilities.narrator.of(language).speak(mutable(key.sentence)),
   );
 }
 
@@ -161,7 +155,6 @@ export async function narrate(
     );
   const missing = parsed.data;
   const { site, tts } = await getEngineMemoized(capabilities);
-  const catalog = await getCatalogMemoized(capabilities);
   const hashes = new Set<string>();
   for (const { hash, key } of missing) {
     if (tts.speechHash(key.voice, key.language, mutable(key.sentence)) !== hash)
@@ -185,21 +178,16 @@ export async function narrate(
       );
       return tts.speechWav(new Uint8Array(await spoken.arrayBuffer()));
     };
-  /** The speech of `key`, as the catalogue says that a host makes it. */
+  /** True when the engine speaks for `key`: its voice is the live voice of the language. */
+  const live = ({ voice, language }: SpeechKey): boolean => voice === site.defaultVoice(language);
+  /** The speech of `key`. The speech server gives a sound with no word times: they come from the speech of the live
+   * voice. */
   const speak = (key: SpeechKey): Promise<SentenceSpeech> => {
-    const { voice, language, sentence } = key;
-    switch (catalogVoice(catalog, voice).cloud) {
-      case "engine":
-        return engineSpeech(capabilities, key);
-      case "server": {
-        const reference = capabilities.narrator.of(site.defaultVoice(language), language);
-        return warpedSpeech(capabilities, mutable(sentence), sound(voice), reference);
-      }
-      default:
-        return fault(`aula narrate cannot make the speech of ${voice}`, "name a voice whose speech the host makes");
-    }
+    const narrator = capabilities.narrator.of(key.language);
+    const sentence = mutable(key.sentence);
+    return live(key) ? narrator.speak(sentence) : warpedSpeech(capabilities, sentence, sound(key.voice), narrator);
   };
-  const byEngine = missing.every(({ key }) => catalogVoice(catalog, key.voice).cloud === "engine");
+  const byEngine = missing.every(({ key }) => live(key));
   // The host keeps the speech while this command runs: a file with the name of a hash is complete.
   const made = await speakEach(
     capabilities,

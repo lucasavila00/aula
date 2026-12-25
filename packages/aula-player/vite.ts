@@ -16,14 +16,12 @@ import { type HtmlTagDescriptor, type Manifest, type Plugin, type UserConfig } f
 import { buildTag } from "./src/build-tag.ts";
 import { versionScript, voiceScript } from "./early.ts";
 import { CARD_STYLE, cardMarkup } from "./src/splash/card-markup.ts";
-import { byLanguage, splashScript } from "./src/splash/markup.ts";
+import { splashScript } from "./src/splash/markup.ts";
 import { SKELETONS, skeletonMarkup, skeletonStyle } from "./src/splash/skeleton.ts";
-import { faviconHref, getEngine, PAGE_DATA_ID, PAGE_STYLE, VIDEO_PAGE_MARK } from "aula-engine";
+import { faviconHref, PAGE_DATA_ID, PAGE_STYLE, VIDEO_PAGE_MARK } from "aula-engine";
 import { PLAYER_FOLDER } from "aula-engine/contract";
 import { nameFiles, reactCompiler } from "aula-engine/web";
 import { KUMO_BODY } from "aula-ui/kumo";
-import { videoRun } from "@beff/aula";
-import { pageEngine } from "aula-engine/test";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
@@ -134,10 +132,7 @@ function splash(): Plugin {
               {
                 tag: "script",
                 attrs: { "data-aula-voice": true },
-                children: voiceScript(
-                  ISOLATION,
-                  byLanguage((strings) => strings.app.isolationError),
-                ),
+                children: voiceScript(),
                 injectTo: "head-prepend" as const,
               },
             ]),
@@ -187,25 +182,6 @@ const kumoBody: Plugin = {
   transformIndexHtml: (html) => html.replace("%KUMO_BODY%", () => KUMO_BODY),
 };
 
-/** The default WebAssembly file of each build of `phonon-tts` (#934): its `init` loads
- * `phonon_tts_bg.wasm` (no SIMD) when it gets no module. The app always gives the SIMD file
- * (the page compiles it, src/pool/phonon-wasm.ts), so the default is never loaded. Vite emits each file that a
- * `new URL(…, import.meta.url)` names: the plugin removes that one name, so the build and the
- * CLI package do not carry two files of 5 MB that no page loads. A new runtime without the name
- * stops the build. */
-function phononSimdOnly(): Plugin {
-  const DEFAULT = "new URL('phonon_tts_bg.wasm', import.meta.url)";
-  return {
-    name: "aula-phonon-simd-only",
-    enforce: "pre",
-    transform(code, id) {
-      if (!/phonon-tts\/wasm(-threads)?\/phonon_tts\.js$/.test(id)) return null;
-      if (!code.includes(DEFAULT)) this.error(`${id} has no default WebAssembly file: check the plugin`);
-      return code.replace(DEFAULT, `(() => { throw new Error("aula gives phonon-tts its SIMD file"); })()`);
-    },
-  };
-}
-
 /** Puts `playerFile` (src/player-file.ts) in place of Vite's preload helper, which Vite puts around
  * each `import()` of a chunk. The helper needs a `window` when the import fails, and the workers have
  * none. `files` has the chunk (`resolveDependencies` of `appBuild`), from the URL `importer`. */
@@ -243,24 +219,6 @@ function polyfills(): Plugin {
   };
 }
 
-/** The name of the service worker of cross-origin isolation while Rollup writes the chunks. The
- * page and the manifest name it: `npmFolder` replaces it with `isolation-<hash>.js`. */
-const ISOLATION = "isolation.js";
-
-/** The service worker of cross-origin isolation (src/isolation/isolation-worker.ts), at the root of
- * the output, so its scope is the whole site (#933). It is an entry chunk with no import and no export: a classic script. Its headers come from the engine
- * (`isolationHeaders` of its `site` interface) at build time, as the constant
- * `AULA_ISOLATION_HEADERS` (`appBuild`). */
-function isolationWorker(): Plugin {
-  return {
-    name: "aula-isolation-worker",
-    apply: "build",
-    buildStart() {
-      this.emitFile({ type: "chunk", id: here("src/isolation/isolation-worker.ts"), fileName: ISOLATION });
-    },
-  };
-}
-
 /** The pages of the build: the player full (the page of a site, src/main.ts) and the player lite
  * (the page of the card of aula-cloud, src/main-lite.ts). */
 const PAGES = ["index.html", "lite.html"];
@@ -274,19 +232,14 @@ const LICENSES = "third-party-licenses.md";
 /** The folder of the notices of the third-party code and data (`thirdPartyNotices`). */
 const NOTICES = "third-party-licenses";
 
-/** The modules that only a dynamic page loads, by their keys in the manifest: the engine and the voices on the
- * page, the worker with the build, the packages that the code of a video imports, and the service worker of isolation. */
+/** The modules that only a dynamic page loads, by their keys in the manifest: the engine and the live voice on the
+ * page, the worker with the build, and the packages that the code of a video imports. */
 const DYNAMIC_MODULES = [
   "src/narrator/live-voices.ts",
   "src/pool/pool-worker.ts",
-  "src/pool/pool-worker-main.ts",
   "../aula/src/index.ts",
   "../aula-method/src/index.ts",
-  "src/isolation/isolation-worker.ts",
 ];
-
-/** The notice of the third-party code of the Phonon runtime (`thirdPartyNotices`). */
-const PHONON_NOTICE = "phonon-tts-THIRD_PARTY_LICENSES.md";
 
 /** The files of the build that only a dynamic page loads, from its manifest: the files that a
  * page reaches only through `DYNAMIC_MODULES`. */
@@ -337,12 +290,11 @@ const hostPage = (index: string): string =>
     .replace("{{aula:title}}", "aula")
     .replace('<html lang="{{aula:lang}}">', `<html ${VIDEO_PAGE_MARK} lang="en">`);
 
-/** Names the files of `assets/` (`nameFiles`) and puts the player in `aula-npm/`. The page template (`index.html`) and the service worker of
- * isolation stay at the root: the worker controls only the pages below its own folder. The
+/** Names the files of `assets/` (`nameFiles`) and puts the player in `aula-npm/`. The page template (`index.html`) stays at the root. The
  * root page names the files of `aula-npm/`.
  *
- * Then no file of the player changes, so the page of a host (`hostPage`), the player lite, the licenses and the worker
- * get the hash of their bytes in their names. The page and the manifest name the worker, and `PLAYER_FILES`
+ * Then no file of the player changes, so the page of a host (`hostPage`), the player lite and the licenses
+ * get the hash of their bytes in their names. `PLAYER_FILES`
  * names the two pages, the list of the provided modules and the files that only a dynamic page loads. */
 function npmFolder(): Plugin {
   return {
@@ -365,7 +317,7 @@ function npmFolder(): Plugin {
         slots,
       );
       const provided = `assets/${names.get(basename(list.fileName)) ?? this.error("the list has no name")}`;
-      const keep = new Set(["index.html", ISOLATION, basename(PLAYER_FOLDER)]);
+      const keep = new Set(["index.html", basename(PLAYER_FOLDER)]);
       const npm = join(output.dir, PLAYER_FOLDER);
       await fs.mkdir(npm, { recursive: true });
       for (const name of await fs.readdir(output.dir)) {
@@ -376,25 +328,14 @@ function npmFolder(): Plugin {
       const full = await hashName(npm, "full.html");
       const lite = await hashName(npm, "lite.html");
       await hashName(npm, LICENSES);
-      const notices = new Map<string, string>();
-      for (const name of await fs.readdir(join(npm, NOTICES)))
-        notices.set(name, await hashName(join(npm, NOTICES), name));
-      const isolation = await hashName(output.dir, ISOLATION);
+      for (const name of await fs.readdir(join(npm, NOTICES))) await hashName(join(npm, NOTICES), name);
       for (const name of ["index.html", MANIFEST]) {
         const file = join(output.dir, name);
         const text = await fs.readFile(file, "utf8");
-        if (!text.includes(ISOLATION)) this.error(`${name} does not name ${ISOLATION}`);
-        await fs.writeFile(
-          file,
-          text.replaceAll(ISOLATION, isolation).replaceAll("./assets/", `./${PLAYER_FOLDER}assets/`),
-        );
+        await fs.writeFile(file, text.replaceAll("./assets/", `./${PLAYER_FOLDER}assets/`));
       }
       const manifest: Manifest = JSON.parse(await fs.readFile(join(output.dir, MANIFEST), "utf8"));
-      const notice = notices.get(PHONON_NOTICE) ?? this.error(`the build has no ${PHONON_NOTICE}`);
-      const dynamic = [
-        ...dynamicFiles(manifest).map((file) => (file === isolation ? file : `${PLAYER_FOLDER}${file}`)),
-        `${PLAYER_FOLDER}${NOTICES}/${notice}`,
-      ];
+      const dynamic = dynamicFiles(manifest).map((file) => `${PLAYER_FOLDER}${file}`);
       await fs.writeFile(join(output.dir, PLAYER_FILES), JSON.stringify({ full, lite, provided, dynamic }));
     },
   };
@@ -426,8 +367,7 @@ function providedModules(): Plugin {
 
 /** The notices of the third-party code and data in the wasm and data files that the page copies
  * (#1603), next to `LICENSES` (the packages that the build inlines), in the folder `NOTICES`: the
- * engine component (Skia PathOps, the fonts), the Rust crates of the wasm and the Phonon runtime's own
- * third-party code. Each name has a hash (`npmFolder`). */
+ * engine component (Skia PathOps, the fonts) and the Rust crates of the wasm. Each name has a hash (`npmFolder`). */
 function thirdPartyNotices(): Plugin {
   const notices: Record<string, string> = {
     "aula-voice-g2p-NOTICE.txt": here("../../crates/aula-voice-g2p/NOTICE"),
@@ -435,7 +375,6 @@ function thirdPartyNotices(): Plugin {
     "fonts-OFL-NunitoSans.txt": here("../../crates/aula-mobject/fonts/OFL.txt"),
     "fonts-OFL-JetBrainsMono.txt": here("../../crates/aula-mobject/fonts/OFL-JetBrainsMono.txt"),
     "fonts-OFL-NotoSans.txt": here("../../crates/aula-mobject/fonts/OFL-NotoSans.txt"),
-    [PHONON_NOTICE]: here("node_modules/phonon-tts/THIRD_PARTY_LICENSES.md"),
     // The Rust crates of the engine wasm (aula-engine/scripts/rust-licenses.ts).
     "rust-crates-LICENSES.txt": here("../aula-engine/src/generated/rust-crates-LICENSES.txt"),
   };
@@ -460,20 +399,14 @@ function thirdPartyNotices(): Plugin {
  *
  * Each chunk and asset is in `assets/`, with a hash of its content in its name (`nameFiles`). The
  * code gets the names of the entry chunks that it loads by URL, and of the list of the provided
- * modules, as constants (`AULA_FILE_*`). The page of a host, the player lite, the licenses and the service worker of
- * isolation have one too (`npmFolder`). Thus a browser that has an old copy of a file in its cache
+ * modules, as constants (`AULA_FILE_*`). The page of a host, the player lite and the licenses have one too (`npmFolder`). Thus a browser that has an old copy of a file in its cache
  * never mixes it with the files of a new build (#504). The build copies the one Tailwind CSS file of the repository (#2156). The React
  * part of the page (src/pages/, #1281) goes through the React Compiler (Babel, before Oxc strips
  * the types and makes the JSX calls of the automatic runtime). The base is `./`: each page of a site
  * has a `<base href>` at the site root, so the build works at each path. The site has a page for
  * each video, and no other path (`appType: "mpa"`): `vite preview` answers an unknown path with
  * 404, as a static host does. */
-export async function appBuild(options: { root: string; outDir: string }): Promise<UserConfig> {
-  // The headers of an isolated page, from the engine: the service worker adds them to each
-  // response of a static site.
-  const bag = await pageEngine();
-  await using _run = await videoRun(bag);
-  const isolationHeaders = getEngine(bag).site.isolationHeaders();
+export function appBuild(options: { root: string; outDir: string }): UserConfig {
   return {
     root: options.root,
     base: "./",
@@ -485,9 +418,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),
       // The version of aula that the page plays: it plays a video bundle of this version only.
       "import.meta.env.AULA_VERSION": JSON.stringify(aulaPackageVersion()),
-      AULA_ISOLATION_HEADERS: JSON.stringify(isolationHeaders),
       AULA_FILE_POOL_WORKER: JSON.stringify(`./${fileSlot("pool-worker")}`),
-      AULA_FILE_POOL_WORKER_MAIN: JSON.stringify(`./${fileSlot("pool-worker-main")}`),
       AULA_FILE_SAVED_WORKER: JSON.stringify(`./${fileSlot("saved-worker")}`),
       AULA_FILE_PROVIDED: JSON.stringify(`./${fileSlot(PROVIDED)}`),
     },
@@ -499,19 +430,16 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       kumoBody,
       polyfills(),
       importHelper(),
-      isolationWorker(),
-      phononSimdOnly(),
       providedModules(),
       npmFolder(),
       thirdPartyNotices(),
     ],
     oxc: { jsx: { runtime: "automatic", importSource: "react" } },
-    // The thread build's helper workers (rayon's `workerHelpers.js`) import the runtime again.
-    worker: { format: "es", plugins: () => [polyfills(), phononSimdOnly()] },
+    worker: { format: "es", plugins: () => [polyfills()] },
     build: {
       outDir: options.outDir,
       emptyOutDir: true,
-      // The syntax of each bundle (the page, the workers, the worklet, the service worker) is
+      // The syntax of each bundle (the page, the workers, the worklet) is
       // lowered to the supported browsers (#1051).
       target: [...BROWSER_TARGETS],
       chunkSizeWarningLimit: 4096,
@@ -535,7 +463,6 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
           aula: here("../aula/src/index.ts"),
           "aula-method": here("../aula-method/src/index.ts"),
           "pool-worker": here("src/pool/pool-worker.ts"),
-          "pool-worker-main": here("src/pool/pool-worker-main.ts"),
           "saved-worker": here("src/saved/saved-worker.ts"),
         },
         preserveEntrySignatures: "exports-only",

@@ -7,7 +7,7 @@
 
 import { parseJson, settled } from "aula-engine/errors";
 
-import { RELOAD_MARK } from "./isolation/register.ts";
+import { RELOAD_MARK } from "./reload-mark.ts";
 import { siteKey } from "./site-key.ts";
 
 /** What the version check uses of the page: the page passes `window`. */

@@ -7,8 +7,8 @@ import { siteServer } from "../site-server.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // The page's download of aula-voice's weight file (#1530): one try, with no retry and no fallback.
-// A real HTTP server of the test serves the site of the fixtures (`aula build --copy-cdn`, with
-// the headers of isolation), and breaks the answer for the weight file in `aula-cdn/`: a body
+// A real HTTP server of the test serves the site of the fixtures (`aula build --copy-cdn`),
+// and breaks the answer for the weight file in `aula-cdn/`: a body
 // with another SHA-256, or a connection that closes in the middle of the body. Each stops the app
 // with the error screen, which names the URL of the file, and the page keeps no copy.
 
@@ -27,7 +27,6 @@ async function brokenSite(weights: (response: ServerResponse) => void) {
 const WEIGHT_HEADERS = {
   "Content-Type": "application/octet-stream",
   "Content-Length": String(ENGLISH_WEIGHTS.bytes),
-  "Cross-Origin-Resource-Policy": "same-origin",
 };
 
 /** The error screen of `page`, with `message` in it. */

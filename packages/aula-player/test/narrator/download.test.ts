@@ -6,7 +6,7 @@ import { Capabilities } from "@beff/diy";
 import type { PinnedFile } from "aula-engine";
 import type { ClockCapability, HttpCapability } from "aula-engine/capability";
 
-import type { PageAssetsCapability, PageCapability } from "../../src/capabilities.ts";
+import type { PageAssetsCapability } from "../../src/capabilities.ts";
 import { hostedFile, readWithProgress } from "../../src/narrator/download.ts";
 
 /** A response that sends `chunks`, with `headers`. */
@@ -89,12 +89,11 @@ const unused = (): never => {
 };
 
 /** The downloads of the Phonon files from the URLs whose answers are `answers` (404 for
- * another URL), in a page that is not isolated, with SubtleCrypto and no Cache Storage. It records
+ * another URL), in a page with SubtleCrypto and no Cache Storage. It records
  * each URL asked and each progress report. */
 function host(answers: Map<string, () => Response>) {
   const asked: string[] = [];
-  const progress: [string, number][] = [];
-  const capabilities = Capabilities.create<ClockCapability | HttpCapability | PageAssetsCapability | PageCapability>({
+  const capabilities = Capabilities.create<ClockCapability | HttpCapability | PageAssetsCapability>({
     assets: {
       wasm: unused,
       hosted: unused,
@@ -108,42 +107,23 @@ function host(answers: Map<string, () => Response>) {
       return Promise.resolve(answers.get(url)?.() ?? new Response(null, { status: 404 }));
     },
     clock: { now: () => 0, wall: unused, after: unused },
-    page: {
-      frame: unused,
-      holdWake: unused,
-      copy: unused,
-      reload: unused,
-      events: null,
-      webApp: null,
-      card: null,
-      mode: { ofHost: false, watch: unused },
-      onServer: unused,
-      onError: unused,
-      blobUrl: unused,
-      channel: unused,
-      userAgent: "test",
-      isolated: false,
-      player: "full",
-    },
   });
-  const files = (file: PinnedFile, url: string) =>
-    hostedFile(capabilities, file, url, (received) => progress.push([file.name, received]));
-  return { files, asked, progress };
+  const files = (file: PinnedFile, url: string) => hostedFile(capabilities, file, url);
+  return { files, asked };
 }
 
-test("a Phonon file downloads, is checked, and reports its progress", async () => {
+test("a hosted file downloads and is checked", async () => {
   const file = pinned("voice.bin", [1, 2, 3]);
-  const { files, asked, progress } = host(
+  const { files, asked } = host(
     new Map([["https://host.test/abc/voice.bin", () => new Response(new Uint8Array([1, 2, 3]))]]),
   );
   const got = await files(file, URL_OF);
   if (got._tag === "Left") throw new Error(got.left);
   expect([...new Uint8Array(got.right)]).toEqual([1, 2, 3]);
   expect(asked).toEqual(["https://host.test/abc/voice.bin"]);
-  expect(progress.at(-1)).toEqual(["voice.bin", 3]);
 });
 
-test("a Phonon file that the host does not have: the error names the file's URL and the HTTP status", async () => {
+test("a hosted file that the host does not have: the error names the file's URL and the HTTP status", async () => {
   const file = pinned("voice.bin", [1]);
   const { files } = host(new Map());
   expect(await files(file, URL_OF)).toEqual({

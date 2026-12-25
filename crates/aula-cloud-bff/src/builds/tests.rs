@@ -717,7 +717,7 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_build_that_does_not_run_or_pass_says_why() {
     let mut install = Install::new(2).await;
-    install.narrator("phonon/debora");
+    install.narrator("aula/dora-pt");
     install.sign_in().await;
     install.occupy().await;
     let commit = install.push().await;
@@ -737,7 +737,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     assert_eq!(not_publishable().await, why);
     let result = install.result(&id).await.unwrap();
     let error = aula_cloud_build::text(result.end.errors());
-    let expected = "the video one has the prebuilt voice phonon/debora, but aula-cloud does not make this voice\n  fix: name only these voices";
+    let expected = r#"theme.narration.narrator: "aula/dora-pt" cannot speak a en video"#;
     assert!(error.contains(expected), "{error}");
     let none = "finance@0 has no build, and only the newest commit of a draft or of main gets one";
     assert_eq!(install.retry("0").await.unwrap_err(), none);
@@ -763,7 +763,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let texts: Vec<_> = lines.iter().filter_map(|line| line.text.as_deref()).collect();
     let start = ["the build has a place to run", &format!("commit {commit} One")];
     assert!(texts.windows(2).any(|two| two == start), "{texts:?}");
-    assert!(texts.iter().any(|text| text.contains("phonon/debora")), "{texts:?}");
+    assert!(texts.iter().any(|text| text.contains("aula/dora-pt")), "{texts:?}");
     let last = lines.last().unwrap();
     assert_eq!(last.level, Some(aula_cloud_contract::LogLevel::Error));
     assert!(last.text.as_deref().unwrap().contains("the server stopped"));

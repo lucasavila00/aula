@@ -46,7 +46,7 @@
 // no drawing, or the end of the video.
 // Playback starts, and starts again after a seek, when `BUFFER` (2) seconds after the position
 // are ready (or the rest of the video, when less is left). The narrator can be slower than
-// playback (a Phonon voice on a slow CPU), and a chapter can be late: while it plays, playback
+// playback (on a slow CPU), and a chapter can be late: while it plays, playback
 // holds at the position when fewer than `BUFFER` seconds after it are ready (#1022). The hold is
 // the state `waiting`, with the loading indicator and its reason, and the sound falls to 0 in a
 // few milliseconds before the ready part ends: it never plays up to a gap. It plays again by the
@@ -80,13 +80,12 @@
 // While the viewer wants playback and the sound waits for the ready part (a click on a chapter
 // that is not built, or a late cue: a hold), the state is `waiting`: after `DELAY`, the page shows a
 // loading indicator. The indicator names the first step that blocks the sound (`waitAt`): the build
-// of the video (no timeline yet), the load of a voice (the page tells it: `voice`), the stems of
+// of the video (no timeline yet), the stems of
 // the music, the drawing of a chapter, or the speech of the cues that the start needs. A build
 // that fails shows its error there.
 //
-// A pick of a voice in the menu is one wait at the position (`expect`): the sound of the old voice
-// stops at once, and no chapter is ready until the build's state has the new voice. The indicator
-// names the download of the voice and its start (`voice`), then the drawing and the speech. Then
+// A pick of a prebuilt voice in the menu is one wait at the position (`expect`): the sound of the old voice
+// stops at once, and no chapter is ready until the build's state has the new voice. Then
 // playback goes on by the rule of every start: when `BUFFER` seconds after the position are ready.
 // The build makes the video by the same rule (`readyParts`), so it never stops while the player
 // waits. A state of the build that stops with less than `BUFFER` seconds ready after its place is a
@@ -135,7 +134,7 @@ import {
 import type { UiStrings } from "./ui-catalog/index.ts";
 import type { Paragraph } from "aula-engine/contract";
 import { captionAt, type RunStorageCapability } from "aula-engine";
-import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import type { HttpCapability, LogCapability } from "aula-engine/capability";
 
 import type {
   AudioCapability,
@@ -144,19 +143,16 @@ import type {
   PageAssetsCapability,
   PageCapability,
   PageNarratorCapability,
-  SettingsCapability,
   ThreadCapability,
 } from "./capabilities.ts";
 import { getBuildClientMemoized } from "./build/page-build.ts";
 import { chapterSounds, feed } from "./feed.ts";
-import type { VoiceLoad } from "./narrator/voice-load.ts";
 import {
   awake,
   BUFFER,
   type Event,
   type Facts,
   IDLE,
-  type Look,
   next,
   position as positionOf,
   type Progress,
@@ -166,7 +162,6 @@ import {
   wants,
 } from "./playback.ts";
 import type { ShapedCaptions } from "./render/protocol.ts";
-import { WATCH, type Watch, slowIn, watch } from "./slow-voice.ts";
 import { chapterAt, makingAt, placeAt, paragraphAt, type Start, startSecond } from "./timeline.ts";
 import type { FromProcessor } from "./worklet.ts";
 
@@ -178,7 +173,6 @@ const same = (a: TimelineChapter, b: TimelineChapter | undefined | null): boolea
  * build of the videos (`getBuildClientMemoized`). */
 type PlayerCapabilities = Capabilities<
   | AudioCapability
-  | ClockCapability
   | DocumentCapability
   | FilesCapability
   | HttpCapability
@@ -187,7 +181,6 @@ type PlayerCapabilities = Capabilities<
   | PageCapability
   | PageNarratorCapability
   | RunStorageCapability
-  | SettingsCapability
   | ThreadCapability
 >;
 
@@ -221,9 +214,6 @@ export interface View {
   /** The build of the video `name` is at `state`: the page names its voice in the Info dialog, and
    * shows its theme and its notice. */
   watched(name: string, state: BuildState): void;
-  /** The default voice of the catalog, or null before the page reads it and when the video does not
-   * offer that voice. */
-  defaultVoice?: (() => string | null | undefined) | null | undefined;
 }
 
 /** A chapter in the transcript: its title, its start in video seconds, and its caption blocks
@@ -278,9 +268,6 @@ export interface Moment {
   loading: boolean;
   /** What the player waits for while `waiting`, else null: the indicator names it. */
   wait: WaitReason | null | undefined;
-  /** The voice that is too slow on this device (slow-voice.ts) while the indicator shows a wait
-   * for its speech, else null: the button "Use aula-voice" shows under the indicator. */
-  slow: string | null | undefined;
   /** The error of the build while playback waits on it (the state `failed`), else null: the
    * indicator shows it in place of a wait. */
   error: string | null | undefined;
@@ -345,8 +332,7 @@ interface Video {
   /** The voice that the viewer picked while the build's state has another one (`Player.expect`),
    * else null. Until the build's state has it, no chapter is ready: they have the old voice. */
   expected: string | null | undefined;
-  /** The build's `speeches`: for each chapter that is not drawn, the cues that have their speech,
-   * for a voice whose clock is its speech. */
+  /** The build's `speeches`: for each chapter that is not drawn, the cues that have their speech. */
   speeches: (Progress | null | undefined)[];
   /** The build's `paragraphs`: the text of each paragraph of each chapter (#1283). */
   paragraphs: string[][];
@@ -399,21 +385,15 @@ export interface Player {
   /** Starts the sound clock: call it inside a click. A video that plays later, out of a click,
    * then has its sound. */
   unlock(): void;
-  /** The load of a voice that the page does now, or null: a wait names it. */
-  voice(load: VoiceLoad | null | undefined): void;
-  /** The viewer picked a voice, and the video is spoken with `voice` from now (null: with the
-   * voice of the build, after a pick that stopped). Until the build's state has that voice, the
-   * player waits at the position: the sound of the old voice stops at once. */
-  expect(voice: string | null | undefined): void;
+  /** The viewer picked a prebuilt voice, and the video plays `voice` from now. Until the build's state has that
+   * voice, the player waits at the position: the sound of the old voice stops at once. */
+  expect(voice: string): void;
   /** The video plays at `speed` from now (#1151), 1 at the start: the build mixes the sound at it.
    * Until the build's state has that speed, the player waits at the position: the sound at the old
    * speed stops at once. */
   speed(speed: number): void;
   /** Advances to this animation frame: shows its picture; null before a video is chosen. */
   tick(): Moment | null | undefined;
-  /** The page is visible or hidden (`visibilitychange`): call it at the start too. A wait for
-   * speech in a hidden page does not count for the button of a slow voice (slow-voice.ts). */
-  visible(visible: boolean): void;
 }
 
 /** Where the ready part from video second `from` ends (`readyEnd` on the ready parts). */
@@ -440,15 +420,11 @@ function needed(current: Video, from: number): Progress {
 }
 
 /** What a wait at video second `from` waits for: the first step that blocks the sound. The build
- * first (no timeline), then the load of the voice (`voice`) and the stems of the music, which the
+ * first (no timeline), then the stems of the music, which the
  * drawings and the sounds need, then the end of the ready part: a chapter with no drawing or no
  * sound, or a cue with no sound. */
-function waitAt(current: Video, from: number, voice: VoiceLoad | null | undefined): WaitReason {
+function waitAt(current: Video, from: number): WaitReason {
   if (current.chapters.length === 0) return { kind: "build" };
-  if (voice)
-    return voice.step === "start"
-      ? { kind: "start", name: voice.name }
-      : { kind: "voice", name: voice.name, received: voice.received, total: voice.total };
   if (current.stems) return { kind: "music", ...current.stems };
   // The ready part ends where the first step blocks it: in the chapter there.
   const end = readyAt(current, from);
@@ -487,12 +463,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
   /** The last command to the worklet, and the segments of its clock since that command. */
   let command = 0;
   let segments: Segment[] = [];
-  /** The load of a voice that the page does now (`voice`). */
-  let voiceLoad: VoiceLoad | null | undefined = null;
   /** The speed of the player (`speed`). */
   let speed = 1;
-  /** The detector of a slow voice (slow-voice.ts). */
-  let watching: Watch = WATCH;
 
   /** The position of the sound at audio time `time`: from the last segment before it. Before the
    * first segment of the last command (on its way to the worklet), the position of the state. */
@@ -523,7 +495,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
       failed: current.error != null,
       stems: current.stems,
       ready: (from) => readyAt(current, from),
-      wait: (at) => waitAt(current, at, voiceLoad),
+      wait: (at) => waitAt(current, at),
     };
   };
 
@@ -565,21 +537,10 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     void capabilities.audio.resume();
   };
 
-  /** The voice of `current` while the indicator `show` waits for its speech and the video waited
-   * too long for speech (slow-voice.ts); else null. aula-voice is the voice that the button gives. */
-  const slowAt = (current: Video, show: Look): string | null | undefined => {
-    const { voice } = current;
-    const default_voice = view.defaultVoice?.();
-    if (voice == null || default_voice == null || voice === default_voice || voiceLoad != null) return null;
-    return show.loading && show.wait?.kind === "speak" && slowIn(watching, current.name) ? voice : null;
-  };
-
   /** Sends `event` to the state, then runs the effects of the change. */
   const dispatch = (current: Video, event: Event): void => {
     const old = state;
     state = next(old, event);
-    // The waits for speech of this video count for the button of a slow voice.
-    watching = watch(watching, { type: "step", video: current.name, state, now: capabilities.audio.now() });
     // The asked start counts until the sound plays.
     if (state.kind === "playing") current.start = null;
     // The sound follows the state: it stops when playback stops, and it plays from the position of
@@ -782,7 +743,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
 
   return {
     choose: (name, wanted, start) => {
-      const pending = video?.expected;
       const current: Video = {
         name,
         start,
@@ -796,9 +756,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
         stems: null,
         voice: null,
         speed: null,
-        // A pick of a voice whose files still load goes on in the next video: its chapters with
-        // the voice before the pick are not ready either.
-        expected: pending,
+        expected: null,
         speeches: [],
         paragraphs: [],
         markdown: "",
@@ -842,13 +800,10 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     plays: () => wants(state),
     place: () => placeAt(video?.chapters ?? [], position()),
     unlock: wake,
-    voice: (load) => {
-      voiceLoad = load;
-    },
     expect: (voice) => {
       if (!video) return;
       const current = video;
-      current.expected = voice == null || voice === current.voice ? null : voice;
+      current.expected = voice === current.voice ? null : voice;
       refresh(current, speed);
       dispatch(current, { type: "voice", facts: facts(current) });
       sync(current);
@@ -884,20 +839,14 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
         playback: show.playback,
         caption,
         waiting: show.waiting,
-        // The load of a voice shows also while the player is paused: a pick in the menu pauses
-        // the video while the files of its voice download.
-        loading: show.loading || voiceLoad != null,
-        wait: voiceLoad && !show.loading ? waitAt(current, now, voiceLoad) : show.wait,
-        slow: slowAt(current, show),
+        loading: show.loading,
+        wait: show.wait,
         error: show.failed ? current.error : null,
         chapter: chapterAt(current.chapters, now),
         ready: current.parts,
         readyEnd: readyAt(current, now),
-        making: part ? { ...part, wait: waitAt(current, part.start, voiceLoad) } : null,
+        making: part ? { ...part, wait: waitAt(current, part.start) } : null,
       };
-    },
-    visible: (visible) => {
-      watching = watch(watching, { type: "visible", visible, now: capabilities.audio.now() });
     },
   };
 }

@@ -66,7 +66,7 @@
 //   stopped, and it keeps its place in the limit.
 // - The kept part: from `BEHIND_SECONDS` before the position to `KEEP_SECONDS` after it. Each other
 //   chapter loses its drawing and the mixed sounds of its cues. The build keeps the speech of each
-//   sentence that it got, for the open video and voice, and the length of the chapter:
+//   sentence that it got, for the open video, and the length of the chapter:
 //   speech is slow to make and small (#1106). A seek back draws the chapter at once from them, and
 //   asks the narrator for nothing.
 //
@@ -82,7 +82,7 @@
 //
 // The build keeps the speech of each sentence of the chosen video by its name (`speechHash` of the
 // engine). The name of a speech has the voice, the language and the text, and nothing that a viewer can set
-// (docs/adr/59-speech-is-one-sentence.md). After a new setting of the voice, the pauses or the
+// (docs/adr/59-speech-is-one-sentence.md). After a new setting of the pauses or the
 // mix, it runs the loop again from the player's position. It draws the chapters of the kept part again, and
 // the narrator gets a request only for a sentence with no speech: none after a new pause. A drawing whose
 // hash matches the published one is not published again. After a pass, the build drops the names that the
@@ -110,7 +110,7 @@ import {
   videoMarkdown,
 } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
-import { catalogVoice, type NarrationLanguage, type ResolvedMusic, type Track } from "@beff/aula";
+import { type NarrationLanguage, type ResolvedMusic, type Track } from "@beff/aula";
 import {
   type ChapterMixer,
   chapterMixer,
@@ -121,7 +121,7 @@ import {
   type StemFile,
   stemSamples,
 } from "aula-music";
-import { cueSentences, effectiveVoice, type Speech, timeChapter, type VoiceChoice } from "aula-voice";
+import { cueSentences, type Speech, timeChapter } from "aula-voice";
 
 import { building, errorsOf, type Facts, IDLE, type Loop, type LoopEvent, next } from "./build-loop.ts";
 
@@ -251,7 +251,7 @@ interface Drawing {
   /** The mixer of the chapter, in the engine: none while the stems of the music load, and none
    * when it is stale. */
   mixer?: ChapterMixer | undefined | null;
-  /** True for a drawing of a voice that no longer speaks the video (`hold`). */
+  /** True for a drawing on the pauses or the mix before a change (`hold`). */
   stale: boolean;
 }
 
@@ -289,8 +289,7 @@ class Build {
    * (`limit`). */
   playing = false;
   /** The requests of the voice that ended: the seconds from each request to its speech, and the
-   * seconds of speech that they gave. `spent / spoken` is the work for one second of speech. They
-   * start again at a change of the voice. */
+   * seconds of speech that they gave. `spent / spoken` is the work for one second of speech. */
   totals = { spent: 0, spoken: 0 };
   constructor(name: string, soundRate: number | null | undefined, speed: number) {
     this.name = name;
@@ -301,17 +300,15 @@ class Build {
   loop: Loop = IDLE;
   /** The loaded project of this build: null before the first load. */
   project: LocalVideo | null | undefined = null;
-  /** The voice that speaks the video (`VoiceLike.effective`), set at each load. */
+  /** The live voice of the language, set at each load. */
   voice: string = "";
-  /** The samples a second of the voices, set at each load. */
+  /** The samples a second of the voice, set at each load. */
   speechRate = 1;
   /** The language of the loaded video (#1429): the repository's `aula.json` language. */
   language(): NarrationLanguage {
     if (this.project == null) return fault("the language of a video that has not loaded", "report it");
     return this.project.language;
   }
-  /** The workers of the voice (`VoiceLike.workers`), set at each load. */
-  workers = 1;
   /** The fields of the project's theme for the player's settings, set at each load: null before
    * the first load. */
   theme: PlayerTheme | null | undefined = null;
@@ -322,7 +319,7 @@ class Build {
   mix: MusicMix | null | undefined = null;
   titles: string[] = [];
   script: NarrationScript = [];
-  /** The cues of the script with the names of their speech by the voice, set at each load. */
+  /** The cues of the script with the names of their speech, set at each load. */
   said: Said[][] = [];
   /** The engine's estimate of each chapter, from its text. */
   estimates: Narration[] = [];
@@ -569,8 +566,8 @@ class Build {
 
   /** The most requests to the narrator that the build has in work now: the fewest workers that
    * make each due in time (`workersNeeded`), up to the workers of the voice. */
-  limit(capabilities: Capabilities<RunStorageCapability>): number {
-    return workersNeeded(this.dues(capabilities), this.workers);
+  limit(capabilities: Capabilities<RunStorageCapability | VoiceCapability>): number {
+    return workersNeeded(this.dues(capabilities), capabilities.voice.workers);
   }
 
   /** True when chapter `index` plays: it is drawn with the voice of the build, and each of its
@@ -584,7 +581,7 @@ class Build {
   /** The next thing to make: the drawing of a chapter of the kept part whose cues all have their
    * clock, then, under the limit of the phase (`limit`), the speech of the nearest sentence with none;
    * null when no step can start now. */
-  next(capabilities: Capabilities<RunStorageCapability>): Step | null | undefined {
+  next(capabilities: Capabilities<RunStorageCapability | VoiceCapability>): Step | null | undefined {
     const window = this.window(capabilities);
     const kept = this.keptPart(capabilities);
     // A chapter of the window, or a chapter of the kept part that has a drawing from an earlier
@@ -604,7 +601,7 @@ class Build {
   }
 
   /** What the events of the loop know of this build. */
-  facts(capabilities: Capabilities<RunStorageCapability>): Facts {
+  facts(capabilities: Capabilities<RunStorageCapability | VoiceCapability>): Facts {
     return { step: this.next(capabilities) != null, speaking: this.speaking.size > 0 };
   }
 
@@ -633,7 +630,7 @@ class Build {
       this.script[index] ?? [],
       speeches.map(({ samples, ...clock }) => ({ ...clock, samples: samples.length })),
     );
-    const drawn = project.render(index, narration, this.voice);
+    const drawn = project.render(index, narration);
     if (drawn._tag === "Left") return drawn;
     const { scene, timeline, background, warnings } = drawn.right;
     this.drawn[index] = true;
@@ -777,7 +774,7 @@ class Build {
     });
   }
 
-  /** Drops the speech that the script and the voice no longer have. */
+  /** Drops the speech that the script no longer has. */
   forget(): void {
     const live = new Set(this.said.flat().flatMap(({ sentences }) => sentences.map(({ name }) => name)));
     for (const name of this.kept.keys()) if (!live.has(name)) this.kept.delete(name);
@@ -848,8 +845,7 @@ async function hostedStems(
   return { _tag: "Right", right: stems };
 }
 
-/** The build over the listed projects of the page's files (`listedRepository`), with the player's
- * setting of the voice `voices` at the start, and the stems of the music from aula's hosted
+/** The build over the listed projects of the page's files (`listedRepository`), with the stems of the music from aula's hosted
  * files. A new load makes new lazies, then closes the ones of the load before (ADR 17). */
 export function localVideos(
   capabilities: Capabilities<
@@ -862,12 +858,10 @@ export function localVideos(
     | VoiceCapability
     | RepositoryCapability
   >,
-  voices: VoiceChoice,
 ): ReturnType<typeof videoBuild> {
   let scope: ReturnType<typeof Lazy.scope> | null | undefined = null;
   return videoBuild(
     capabilities,
-    voices,
     async () => {
       const lazies = Lazy.scope();
       const before = scope;
@@ -879,22 +873,16 @@ export function localVideos(
   );
 }
 
-/** The build over the projects that `loadProjects` loads, with the player's setting of the voice
- * `voices` at the start, and the stems of the music that `loadStems` loads. It mixes the sound of
- * each chapter at the rate of the player's sound (`rate`): the chapters have no sound before it. */
+/** The build over the projects that `loadProjects` loads, with the stems of the music that `loadStems`
+ * loads. The live voice of the language speaks (`VoiceLike`), whatever the narrator of the video. The build mixes the sound of each chapter at the rate of the player's sound (`rate`): the chapters have no sound before it. */
 export function videoBuild(
   capabilities: BuildCapabilities,
-  voices: VoiceChoice,
   loadProjects: LoadProjects,
   loadStems: LoadStems,
 ): {
   build: BuildLike;
   /** The projects: the stills and the slides read them. */
   projects(): Promise<ListedRepository>;
-  /** The player's setting of the voice is now `value`, with the player at `place` of its
-   * timeline: the build speaks and draws the chapters with the voice that it chooses for the
-   * project, without resolving the entry again. */
-  voices(value: VoiceChoice, place: Place): void;
   /** The rate of the player's sound, in samples per second: the player gives it at its first play,
    * when it makes its audio context. A page makes no audio context before a click: the build
    * mixes no sound before. Another rate after it is an error. */
@@ -903,8 +891,7 @@ export function videoBuild(
    * at it (`BuildState.speed`). A new speed mixes each kept chapter again. */
   speed(value: number): void;
   /** The player's pauses and mix (#1115), with the player at `place` of its timeline: aula's mix
-   * and the pauses of the video at the start. A new tuning makes the video again from that place,
-   * as a new voice does: the sound stops at once, the script gets the new pauses, and the music the
+   * and the pauses of the video at the start. A new tuning makes the video again from that place: the sound stops at once, the script gets the new pauses, and the music the
    * new mix. */
   tune(value: Tuning, place: Place): void;
   /** Stops the build after its request in progress, for good: an error stopped the app. */
@@ -926,8 +913,6 @@ export function videoBuild(
   let playing = false;
   /** True after `stop`: no build runs again. */
   let stopped = false;
-  /** The player's setting of the voice now. */
-  let choice = voices;
   /** The projects, loaded one time. */
   let loaded: Promise<ListedRepository> | null | undefined = null;
   const getProjects = (): Promise<ListedRepository> => (loaded ??= loadProjects());
@@ -1014,38 +999,25 @@ export function videoBuild(
     }
     const [project, script] = result.right;
     build.project = project;
-    const voice = effectiveVoice(project.narrator, choice);
     const engine = await getEngineMemoized(capabilities);
-    build.theme = {
-      ...playerTheme(project),
-      notice: engine.site.runNotice(voice, project.notice),
-    };
+    build.theme = playerTheme(project);
     const catalog = engine.catalog;
     const mix = tuning.mix ?? catalog.mix;
     const tuned = JSON.stringify({ pauses: tuning.pauses, mix });
-    // Another voice, or other pauses or another mix: the old sound stops at once, and the player
+    // Other pauses or another mix: the old sound stops at once, and the player
     // waits for the new one. The old drawings keep their picture until the chapters are drawn
     // again.
-    if (voice !== build.voice || tuned !== build.tuned) build.hold(build.drawings.map((_, index) => index));
-    if (voice !== build.voice) build.totals = { spent: 0, spoken: 0 };
-    build.voice = voice;
-    if (voices.liveVoices != null && !voices.liveVoices.includes(voice)) {
-      send(build, {
-        type: "failed",
-        errors: [error(`This player does not offer ${voice}. Choose another narrator.`, { code: "voice-unavailable" })],
-      });
-      return;
-    }
+    if (tuned !== build.tuned) build.hold(build.drawings.map((_, index) => index));
+    build.voice = engine.site.defaultVoice(project.language);
     build.speechRate = catalog.sampleRate;
     build.tuned = tuned;
     build.mix = mix;
-    build.workers = Math.max(1, capabilities.voice.workers(catalogVoice(catalog, voice).family));
     build.titles = project.titles;
     build.script = script;
     build.said = script.map((cues) =>
       cues.map((cue) => ({
         sentences: cueSentences(capabilities, cue).map((sentence) => ({
-          name: engine.tts.speechHash(voice, project.language, sentence),
+          name: engine.tts.speechHash(build.voice, project.language, sentence),
           sentence,
         })),
         pause: cue.sentencePause,
@@ -1114,21 +1086,17 @@ export function videoBuild(
       send(build, { type: "stepped", facts: build.facts(capabilities) });
       return;
     }
-    const { voice } = build;
     const { name } = made;
-    // The build keeps the speech until the video or the voice changes, also when the sentence is no
+    // The build keeps the speech until the video changes, also when the sentence is no
     // longer in the kept part: a seek back needs it (#1106).
     const asked = capabilities.clock.now();
     const speaking = capabilities.voice
-      .speak(made.sentence, build.language(), voice)
+      .speak(made.sentence, build.language())
       .then((said) => {
-        if (said == null) return;
         build.kept.set(name, said);
-        // The work for one second of speech of this voice (`Build.dues`).
-        if (voice === build.voice) {
-          build.totals.spent += (capabilities.clock.now() - asked) / 1000;
-          build.totals.spoken += said.samples.length / build.speechRate;
-        }
+        // The work for one second of speech (`Build.dues`).
+        build.totals.spent += (capabilities.clock.now() - asked) / 1000;
+        build.totals.spoken += said.samples.length / build.speechRate;
         // The player counts the sentences of the chapter that have their speech (`speeches`).
         if (current === build) build.changed(capabilities);
       })
@@ -1190,14 +1158,6 @@ export function videoBuild(
 
   return {
     projects: getProjects,
-    voices: (value, place) => {
-      choice = value;
-      const build = current;
-      if (stopped || !build) return;
-      build.place = place;
-      // The same loaded project and script: only the voice and the notice change.
-      send(build, { type: "refresh" });
-    },
     stop: () => {
       stopped = true;
       if (!current) return;

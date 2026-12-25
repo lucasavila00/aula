@@ -126,7 +126,6 @@ type Resolved = Pick<LoadedRepository, "root" | "title" | "description" | "playl
   projects: LocalVideo[];
   bundle: RepositoryBundle;
   inputs: readonly string[];
-  bundled: "all" | readonly string[];
   /** The `cloud` of the repository's `aula.json`: the aula-cloud install of the hosted files. */
   cloud: string | null | undefined;
   /** The `language` of the repository's `aula.json`. */
@@ -246,8 +245,6 @@ async function siteFiles(
       file: project.file,
     };
   });
-  // A site with copies of the hosted files has only the voices of `bundle.voices`.
-  const bundled = options.copyCdn && resolved.bundled !== "all" ? resolved.bundled : null;
   // The files that the scenes import. A file of a package out of the folder
   // (`node_modules/<name>/…`) is read where the tree finds the package.
   const media = new Map(
@@ -271,7 +268,6 @@ async function siteFiles(
     {
       base: options.base,
       code,
-      bundled,
       localAssets: options.copyCdn,
       cloud: resolved.cloud,
       host: options.host,
@@ -342,10 +338,7 @@ async function narrateAndMix(
   drawn: ReadonlyMap<string, VideoDraws>,
 ): Promise<MixedFiles & { folder: string }> {
   await narrateSite(capabilities, listed);
-  const kept: SpeechOf = (voice, language) => {
-    const narrator = capabilities.narrator.of(voice, language);
-    return (sentence) => narrator.speak(sentence);
-  };
+  const kept: SpeechOf = (_voice, language) => (sentence) => capabilities.narrator.of(language).speak(sentence);
   const thumbnailOf: ThumbnailOf = ({ id }) => Promise.resolve(drawnOf(drawn, id).thumbnail);
   return { ...(await mixSite(capabilities, projects, kept, thumbnailOf, folder)), folder };
 }

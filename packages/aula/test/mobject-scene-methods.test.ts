@@ -39,7 +39,7 @@ async function runMove(move: (s: m.Scene) => void): Promise<SceneFile> {
     }),
   );
   const narration = estimateNarration(tested, narrationScript(tested, project, [])[0] ?? [], "en");
-  const render = renderChapter(project, 0, { voice: "aula/george", narration });
+  const render = renderChapter(project, 0, { narration });
   if (!render.ok || render.value == null) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
   return render.value.scene;
 }

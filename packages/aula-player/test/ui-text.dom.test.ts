@@ -11,7 +11,7 @@ import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import { pageData } from "../src/page-data.ts";
 import { uiStrings } from "../src/ui-catalog/index.ts";
 
-import type { VideoTheme } from "../src/settings.ts";
+import { VIDEO, type VideoTheme } from "../src/settings.ts";
 
 const PORTUGUESE = uiStrings("pt-BR");
 const ENGLISH = uiStrings("en");
@@ -36,7 +36,7 @@ test("the language of the page's data picks the text: pt-BR gets Portuguese, en 
   };
   const base = {
     list: "site-ab.json",
-    live: { weights: { ...weights, bytes: 3, sha256: "sha" }, voices: ["aula/george"] },
+    live: { ...weights, bytes: 3, sha256: "sha" },
     host: { kind: "static", version: "ab" },
   };
   expect(pageData(documentOf(JSON.stringify({ ...base, language: "pt-BR" })))).toMatchObject({ language: "pt-BR" });
@@ -52,13 +52,17 @@ test("a pt-BR page: Portuguese controls, settings, side column and view labels",
   open = await openPage("intro/", {}, undefined, [], "pt-BR");
   const page = open.page;
   const theme: VideoTheme = {
-    narrator: "aula/dora-pt",
     language: "pt-BR",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
   };
   shown(() => {
     page.send({ type: "video", name: "intro", theme });
+    page.send({
+      type: "offer narrators",
+      offered: { initial: "aula/dora-pt", prebuilt: ["aula/dora-pt", "aula/george"] },
+      narrator: VIDEO,
+    });
     page.videos(COURSE);
     page.pick("intro");
     page.chapters(

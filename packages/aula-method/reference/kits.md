@@ -233,7 +233,6 @@ A notice is a short text on every frame that says who can see the video: `theme.
 - The text is in a band at the bottom of the frame. Every video reserves the band, with or without a notice. The [safe area](./chapters.md#safe-area) ends above the band.
 - `toEdge` and `toCorner` take the top of the band as the bottom edge.
 - `notice-overlap` warns at content in the band.
-- A non-commercial voice puts its notice before the notice of the video (`run-notice` of the engine). `false` removes only the notice of the video. The notice of the video is its theme field; no option replaces or removes the notice of the voice.
 
 ## Lexicon
 

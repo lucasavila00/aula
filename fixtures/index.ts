@@ -24,7 +24,7 @@ import videoLexicon from "./video-lexicon/index.ts";
 import twoColumns from "./two-columns/index.ts";
 import twoColumnsDraft from "./two-columns-draft/index.ts";
 import twoColumnsShort from "./two-columns-short/index.ts";
-import voicePhonon from "./voice-phonon/index.ts";
+import serverVoice from "./server-voice/index.ts";
 
 // The fixtures and the test fixtures: every video, in these playlists, in this order. A folder that
 // this library does not import is not in it.
@@ -63,8 +63,8 @@ export default AulaLibrary({
     AulaPlaylist({
       id: "text-and-voice",
       title: "Text and voice",
-      description: "The fonts and the lexicon of a video, and a Phonon voice.",
-      videos: [videoFonts, videoLexicon, voicePhonon],
+      description: "The fonts and the lexicon of a video, and a voice of the speech server.",
+      videos: [videoFonts, videoLexicon, serverVoice],
     }),
     AulaPlaylist({
       id: "m",

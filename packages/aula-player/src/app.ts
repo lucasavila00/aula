@@ -36,8 +36,8 @@ import type { LoadReact } from "./shell.ts";
 import type { Paragraph } from "aula-engine/contract";
 import { bugReport } from "./report.ts";
 import type { Place, Router } from "./route.ts";
-import { getPoolMemoized, getVoiceLoadsMemoized } from "./pool/page-pool.ts";
-import { liveVoices, tellCard } from "./narrator/live.ts";
+import { getPoolMemoized } from "./pool/page-pool.ts";
+import { tellCard } from "./narrator/live.ts";
 import { createPlayer } from "./player.ts";
 import type { Start } from "./timeline.ts";
 import { playerEvents } from "./player-events.ts";
@@ -47,7 +47,7 @@ import { getSlidesMemoized } from "./slides.ts";
 import { getStillsMemoized } from "./stills.ts";
 import { poolRenderer } from "./render/client.ts";
 import { readSettings } from "./settings.ts";
-import { opensPart, prebuiltVoice, setting, tuning, type UiState, voiceChoice } from "./ui/state.ts";
+import { opensPart, prebuiltVoice, setting, tuning, type UiState } from "./ui/state.ts";
 import { Page } from "./view.ts";
 import {
   type RepositoryEffect,
@@ -89,8 +89,6 @@ const NO_VIDEOS: Listing = { root: "playlist", title: "", description: null, pla
  * its view. */
 export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: LoadReact): App {
   const strings: UiStrings = uiStrings(site.language);
-  /** The voices that the browser speaks: none on a prebuilt page. */
-  const voices = site.narration.mode === "dynamic" ? site.narration.voices : [];
   const splash = getSplashMemoized(capabilities);
   // The loading screen stays: the app's markup goes beside it.
   capabilities.document.body.insertAdjacentHTML("afterbegin", markup(strings));
@@ -106,25 +104,17 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   let firstPlays = false;
   let firstAt: Start | null | undefined = null;
   const current = () => (state.kind === "open" ? capabilities.files.files() : null);
-  // The UI (src/ui/) does the effects of the voice setting through the app: the downloads of a
-  // pick, the player's wait for the new voice, and the build with the new setting.
+  // The UI (src/ui/) does the effects of the settings through the app: for a pick of a prebuilt voice, the player's
+  // wait for the new voice, and the video with it.
   const page = new Page(
     capabilities.document,
     {
       settings: capabilities.settings,
-      prepare: async (voice, signal) => (await liveVoices(capabilities)).prepareVoice(capabilities, voice, signal),
-      cancelLoad: () => {
-        getVoiceLoadsMemoized(capabilities).cancel();
-      },
       expect: (voice) => {
         player.expect(voice);
       },
-      useVoice: (choice) => {
-        built.voices(choice, player.place());
-      },
-      // The load of a picked voice failed (#1315): the error screen, as a worker crash.
-      crash: (message) => {
-        send({ type: "crashed", crash: { message, place: null, stack: [] } });
+      useVoice: (voice) => {
+        built.voice(voice, player.place());
       },
       useSpeed: (speed) => {
         playAt(speed);
@@ -137,8 +127,6 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
     () => poolRenderer(capabilities),
     strings,
     site.language,
-    voices,
-    null,
     capabilities.page.player,
     capabilities.page.mode,
   );
@@ -146,13 +134,9 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   // The kept settings (#1024), read once before the first build.
   page.send({
     type: "kept",
-    settings: readSettings(capabilities.settings, voices),
+    settings: readSettings(capabilities.settings, []),
   });
-  // The player shows the load of a voice that is not aula-voice.
-  getVoiceLoadsMemoized(capabilities).show((load) => {
-    player.voice(load);
-  });
-  // The build starts now, with the kept setting of the voice.
+  // The build starts now.
   const built = getBuildClientMemoized(capabilities);
   // The build mixes the sound at the rate of the audio context (#1110): it gets the rate when the
   // page makes the context, on its first use.
@@ -204,7 +188,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
             tag,
             commit,
             url: capabilities.document.URL,
-            voice: `${page.voiceInUse.state ?? "none yet"} (setting: ${voiceChoice(page.ui.state).picked ?? "initial"})`,
+            voice: page.voiceInUse.state ?? "none yet",
             browser: site.browser,
             crash: first,
             later,
@@ -221,13 +205,13 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
         show(effect.listing);
         return;
       case "choose":
-        // A page whose browser speaks reads aula-voice's weight file now. A failed download goes up to
+        // A page whose browser speaks reads the weight file of the live voice now. A failed download goes up to
         // the page's handler. A prebuilt page downloads no voice.
         if (site.narration.mode === "prebuilt") {
           const offered = offeredNarrators(site.narration.prebuilt, effect.name);
           const { narrator } = readSettings(capabilities.settings, offered.prebuilt);
-          page.send({ type: "offer narrators", ...offered, narrator });
-          built.voices(voiceChoice(page.ui.state), player.place());
+          page.send({ type: "offer narrators", offered, narrator });
+          built.voice(setting(page.ui.state, "narrator"), player.place());
         } else void capabilities.assets.hosted(site.narration.weights);
         page.pick(effect.name);
         player.choose(effect.name, effect.play || firstPlays, firstAt);
@@ -292,12 +276,6 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   page.onFail = () => {
     void checkVideo();
   };
-  // A page that is not cross-origin isolated after its one isolation reload (#1315): the same
-  // error screen as each other crash, before the list comes or a video plays. There is no
-  // fallback voice.
-  if (site.isolationFailed) {
-    send({ type: "crashed", crash: { message: strings.app.isolationError, place: null, stack: [] } });
-  }
   const { webApp, card } = capabilities.page;
   const around = webApp ?? card;
   if (around != null) {
@@ -333,12 +311,6 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   // before the click.
   capabilities.document.addEventListener("click", () => {
     player.unlock();
-  });
-  // A wait for speech in a hidden page does not count for the button of a slow voice: the state
-  // of the document at the start first.
-  player.visible(capabilities.document.visibilityState === "visible");
-  capabilities.document.addEventListener("visibilitychange", () => {
-    player.visible(capabilities.document.visibilityState === "visible");
   });
   // Left, Right, Home and End walk the slides while they show (slides.ts).
   capabilities.document.addEventListener("keydown", (event) => {
@@ -434,10 +406,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
         send({ type: "chose", name });
         void push(name);
       };
-      if (!site.isolationFailed) {
-        page.listing(true);
-        void list();
-      }
+      page.listing(true);
+      void list();
     },
   };
 }

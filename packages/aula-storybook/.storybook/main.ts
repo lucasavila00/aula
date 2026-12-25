@@ -7,9 +7,7 @@ const config: StorybookConfig = {
   // The two happy paths are first in the sidebar.
   storySorts: [{ order: ["aula-cloud happy path", "Player happy path"] }],
   framework: { name: "@storybook/react-vite", options: {} },
-  // The pages of the lists are of a site whose browser speaks (build-player-site.ts): they need a page that is
-  // cross-origin isolated, also in a frame. The dev server sends the two headers.
-  core: { disableTelemetry: true, crossOriginIsolated: true },
+  core: { disableTelemetry: true },
   // The real player and the videos of the happy path stories (build-player-site.ts).
   staticDirs: [{ from: "../player-site", to: "/player-site" }],
 };

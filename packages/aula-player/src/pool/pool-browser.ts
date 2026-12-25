@@ -7,8 +7,7 @@
 // - Shared values: a worker asks the page for a value by its name (`shared`) on its first use, for
 //   example the compiled modules of the engine (`getEngineModulesMemoized` of aula-engine) or the
 //   weight file of the narrator. The page makes each value once and posts it to each worker that
-//   asks. A `WebAssembly.Module` and a `SharedArrayBuffer` go with no copy; an `ArrayBuffer` is
-//   copied for each worker (a page that is not cross-origin isolated has no `SharedArrayBuffer`).
+//   asks. A `WebAssembly.Module` goes with no copy; an `ArrayBuffer` is copied for each worker.
 //   The values are lazies of the pool's own scope (ADR 17): the pool closes it after its workers.
 // - A worker with an error that no code handled (an `error` event, or a rejection) is stopped: its
 //   task fails with the error, and the next task starts a new worker. `crashed` gets its crash (the
@@ -21,7 +20,6 @@
 // - `run` in a worker of the pool throws `task-in-task`: a task never waits for another task.
 
 import type { Capabilities } from "@beff/diy";
-import type { PhononCapability } from "aula-voice";
 import { Lazy } from "aula-engine";
 import type { HttpCapability } from "aula-engine/capability";
 import { createPool, type Pool, type WorkerMessage } from "aula-project";
@@ -31,9 +29,9 @@ import type { BuildTaskIo } from "../build/build-task.ts";
 import type { FromWorker, ToWorker } from "./messages.ts";
 import { transferables } from "./transfer.ts";
 
-/** What a task of the player may use: the engine, MathJax, the sampler, the runtime of Phonon and the
+/** What a task of the player may use: the engine, MathJax, the sampler and the
  * build's capabilities of its worker, or the network in the worker of a prebuilt page. It has no pool. */
-export type BrowserTaskCapabilities = Capabilities<BuildTaskIo | HttpCapability | PhononCapability>;
+export type BrowserTaskCapabilities = Capabilities<BuildTaskIo | HttpCapability>;
 
 /** True in a worker of the pool (`markWorker`): `run` throws `task-in-task`. */
 let inWorker = false;
@@ -61,8 +59,7 @@ export interface BrowserPoolOptions {
   size: number;
   /** The values that a worker can ask for, by name: each is made once, on the first question. */
   shared: Readonly<Record<string, () => Promise<unknown>>>;
-  /** A value that `shared` does not list, by its name (the file of a voice, whose pins the page
-   * reads in the site list); undefined when there is none. */
+  /** A value that `shared` does not list, by its name (a hosted file); undefined when there is none. */
   unlisted?: ((name: string) => (() => Promise<unknown>) | undefined | null) | null | undefined;
   /** A worker stopped with an error that no code handled: its crash. */
   crashed(crash: Crash): void;
@@ -95,7 +92,7 @@ export function browserPool(options: BrowserPoolOptions): Pool {
           });
         };
         const post = (message: ToWorker): void => {
-          // A shared value goes to each worker that asks: it is copied (or shared), never moved.
+          // A shared value goes to each worker that asks: it is copied, never moved.
           if (!ended) worker.postMessage(message, message.kind === "shared" ? [] : transferables(message));
         };
         worker.addEventListener("message", (event) => {

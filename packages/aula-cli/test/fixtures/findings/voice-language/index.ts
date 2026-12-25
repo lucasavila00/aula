@@ -8,6 +8,6 @@ export default AulaVideo({
   id: "voice-language",
   music: false,
   title: say`Wrong language`,
-  theme: { ...theme, narration: { narrator: "phonon/debora" } },
+  theme: { ...theme, narration: { narrator: "aula/dora-pt" } },
   chapters: [],
 });

@@ -1,11 +1,10 @@
 import { createHash } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
-import { CATALOG, ENGLISH_G2P, ENGLISH_WEIGHTS, siteUrl } from "../hosts.ts";
+import { ENGLISH_G2P, ENGLISH_WEIGHTS, siteUrl } from "../hosts.ts";
 import { hostedFileName } from "../../aula-player/src/pool/voice-files.ts";
-import { PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
-import { catalogVoice, memoryStorage, type Sentence } from "aula-engine";
-import { voiceNarrator } from "aula-voice";
+import { memoryStorage, type Sentence } from "aula-engine";
+import { liveNarrator } from "aula-voice";
 import { voiceBag } from "../../dev-scripts/assets.ts";
 import { playerChunk } from "../site-names.ts";
 import { serveHarness } from "../pool-harness/serve.ts";
@@ -23,19 +22,11 @@ declare global {
         url: string,
         task: "die" | "dieWithCause",
       ): Promise<{ died: string; next: number; workers: number; crashes: string[] }>;
-      phonon(
+      speech(
         url: string,
         files: Record<string, string>,
-        voice: string,
         sentence: Sentence,
-      ): Promise<{
-        single: Hashed;
-        second: Hashed;
-        threaded: Hashed;
-        isolated: boolean;
-        workers: number;
-        compiles: Record<string, number>;
-      }>;
+      ): Promise<{ speeches: Hashed[]; workers: number; compiles: Record<string, number> }>;
     };
   }
 }
@@ -53,10 +44,10 @@ const appWorker = (): string => `/${playerChunk("pool-worker")}`;
 const TEXT = "The same sentence, in Node and in the browser.";
 const SENTENCE = { words: TEXT.split(" "), plain: TEXT };
 
-/** The same sentence in this process, with `voice`. */
-async function nodeSpeech(voice: "aula/george" | "phonon/maeve"): Promise<Hashed> {
+/** The same sentence in this process. */
+async function nodeSpeech(): Promise<Hashed> {
   await using runStorage = memoryStorage();
-  const speech = await voiceNarrator(voiceBag(runStorage), voice, "en").speak(SENTENCE);
+  const speech = await liveNarrator(voiceBag(runStorage), "en").speak(SENTENCE);
   const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
   return {
     sha256: createHash("sha256").update(bytes).digest("hex"),
@@ -65,48 +56,28 @@ async function nodeSpeech(voice: "aula/george" | "phonon/maeve"): Promise<Hashed
   };
 }
 
-test("a sentence of Phonon gives the same bytes in Node, and with the one-thread and the thread build in a Web Worker", async ({
+test("a sentence of the live voice gives the same bytes in Node and in two Web Workers, and the page compiles each WebAssembly file one time", async ({
   page,
 }) => {
   test.setTimeout(5 * 60_000);
   await serveHarness(page);
   await page.goto("/pool-harness/index.html");
   await waitForPage(page, () => "poolHarness" in window, undefined);
-  const voice = "phonon/maeve";
   const files = Object.fromEntries(
-    [ENGLISH_WEIGHTS, ...ENGLISH_G2P, ...catalogVoice(CATALOG, voice).files].map((file) => [
-      hostedFileName(file),
-      `/${siteUrl(file)}`,
-    ]),
+    [ENGLISH_WEIGHTS, ...ENGLISH_G2P].map((file) => [hostedFileName(file), `/${siteUrl(file)}`]),
   );
-  // Each request for a WebAssembly file of Phonon, by the page or by a worker.
-  const wasm: string[] = [];
-  page.on("request", (request) => {
-    const { pathname } = new URL(request.url());
-    if (/phonon_tts[\w-]*\.wasm$/.test(pathname)) wasm.push(pathname);
-  });
   const [inNode, inBrowser] = await Promise.all([
-    nodeSpeech(voice),
-    page.evaluate(async (given) => window.poolHarness.phonon(given.url, given.files, given.voice, given.sentence), {
+    nodeSpeech(),
+    page.evaluate(async (given) => window.poolHarness.speech(given.url, given.files, given.sentence), {
       url: appWorker(),
       files,
-      voice,
       sentence: SENTENCE,
     }),
   ]);
-  expect(inBrowser.isolated).toBe(true);
   expect(inNode.count).toBeGreaterThan(24_000);
-  expect(inBrowser.single).toEqual(inNode);
-  expect(inBrowser.second).toEqual(inNode);
-  expect(inBrowser.threaded).toEqual(inNode);
-  // Three workers: the page compiles each build one time, and each worker uses the posted module.
-  // No worker fetches a WebAssembly file of Phonon.
-  expect(inBrowser.workers).toBe(3);
-  expect(inBrowser.compiles).toEqual({ [PHONON_WASM.one]: 1, [PHONON_WASM.threads]: 1 });
-  expect(wasm.toSorted()).toEqual([
-    "/pool-harness/phonon/wasm-threads/phonon_tts_simd_bg.wasm",
-    "/pool-harness/phonon/wasm/phonon_tts_simd_bg.wasm",
-  ]);
+  expect(inBrowser.speeches).toEqual([inNode, inNode]);
+  expect(inBrowser.workers).toBe(2);
+  expect(new Set(Object.values(inBrowser.compiles))).toEqual(new Set([1]));
 });
 
 test("a task in a browser worker that puts a task on the pool gets task-in-task", async ({ page }) => {

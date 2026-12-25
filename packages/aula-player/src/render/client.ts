@@ -11,17 +11,34 @@
 import type { Capabilities } from "@beff/diy";
 import { once, type RunStorageCapability, type SceneFile } from "aula-engine";
 
-import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import type { HttpCapability, LogCapability } from "aula-engine/capability";
 
-import type { FilesCapability, PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
+import type {
+  DocumentCapability,
+  FilesCapability,
+  PageAssetsCapability,
+  PageCapability,
+  ThreadCapability,
+} from "../capabilities.ts";
 import { getPoolMemoized } from "../pool/page-pool.ts";
 import { browserTask } from "../pool/tasks.ts";
 import { transferables } from "../pool/transfer.ts";
 import type { Rendered, RenderScene, TextureMade, ToRender, ToSlide } from "./protocol.ts";
 
-/** What the render client uses: the worker pool of the page. */
+/** What the worker pool of the page uses. */
 type PoolCapabilities = Capabilities<
-  | ClockCapability
+  | DocumentCapability
+  | FilesCapability
+  | HttpCapability
+  | LogCapability
+  | PageAssetsCapability
+  | RunStorageCapability
+  | ThreadCapability
+>;
+
+/** What the render client uses: the worker pool, and the channels of the page. */
+type RenderCapabilities = Capabilities<
+  | DocumentCapability
   | FilesCapability
   | HttpCapability
   | LogCapability
@@ -48,7 +65,7 @@ export const getSlidesChannelMemoized = (
 /** The render worker gets its end of the build-to-render port one time: the `slidePort` task
  * installs its listener on the render affinity worker, the same worker every slide task runs on,
  * and messages the build worker sent before then wait in the port itself. */
-const getSlidePortMemoized = (capabilities: PoolCapabilities): Promise<void> =>
+const getSlidePortMemoized = (capabilities: RenderCapabilities): Promise<void> =>
   once(capabilities, "slide-port", () =>
     getPoolMemoized(capabilities).run(
       SLIDE_PORT,
@@ -124,7 +141,7 @@ export function renderClient(
 
 /** The render task on the worker pool. The scene bytes of the player go on a port of their own
  * (protocol.ts `RenderScene`): its task, the first of the render worker, gives the worker its end. */
-export function poolRenderer(capabilities: PoolCapabilities): RenderLike {
+export function poolRenderer(capabilities: RenderCapabilities): RenderLike {
   const pool = getPoolMemoized(capabilities);
   const scenes = capabilities.page.channel();
   void pool.run(SCENE_PORT, { port: scenes.port2 }, { affinity: "render" });
@@ -152,7 +169,7 @@ export function paintThumbnail(capabilities: PoolCapabilities, scene: SceneFile)
  * on the slides page's canvas, with the sampler module of the render task. The first slide task
  * also gives that worker its end of the build-to-render port (#1324), queued before this task on
  * the same worker. */
-export function paintSlide(capabilities: PoolCapabilities, message: ToSlide): Promise<{ frame: number }> {
+export function paintSlide(capabilities: RenderCapabilities, message: ToSlide): Promise<{ frame: number }> {
   void getSlidePortMemoized(capabilities);
   return getPoolMemoized(capabilities).run(SLIDE, message, { affinity: "render" });
 }

@@ -1,12 +1,5 @@
 {
   "entry": "./index.ts",
   "theme": "./theme.ts",
-  "language": "en",
-  "bundle": {
-    "voices": [
-      "phonon/maeve",
-      "phonon/hugh",
-      "phonon/elodie-rose"
-    ]
-  }
+  "language": "en"
 }

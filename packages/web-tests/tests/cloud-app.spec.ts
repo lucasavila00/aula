@@ -37,7 +37,7 @@ import {
   VIDEO,
 } from "../hosted-media.ts";
 import { FULL_PLAYER, playerChunk, PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
-import { plainHeaders, sendFile, siteServer } from "../site-server.ts";
+import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 
 // The web app and the card of aula-cloud when a file is missing (ADR 43). The server here is only
 // the Inertia protocol, the files of the web app, with the pages of the
@@ -145,11 +145,11 @@ async function appServer(
       return true;
     }
     if (path.startsWith("/app/")) {
-      sendFile(response, join(CLIENT, has(path) ? `dist${path}` : "none"), plainHeaders);
+      sendFile(response, join(CLIENT, has(path) ? `dist${path}` : "none"));
       return true;
     }
     const html = (content: string): true => {
-      response.writeHead(200, plainHeaders("index.html"));
+      response.writeHead(200, fileHeaders("index.html"));
       response.end(`<!doctype html><html>${content}</html>`);
       return true;
     };
@@ -193,7 +193,7 @@ async function appServer(
     });
     return true;
   };
-  return siteServer(join(CLIENT, "dist"), answer, plainHeaders);
+  return siteServer(join(CLIENT, "dist"), answer);
 }
 
 /** The message of a player whose file did not load. */
@@ -1132,9 +1132,7 @@ test("the card: a video plays its saved scenes and sounds, and its player asks f
     .toEqual([...PREBUILT_PLAYER, ...files, `${VIDEO}/page.json`, `${VIDEO}/site.json`].toSorted());
 });
 
-test("the full player plays the saved scenes and sounds with no isolation headers, and asks for no other file", async ({
-  page,
-}) => {
+test("the full player plays the saved scenes and sounds, and asks for no other file", async ({ page }) => {
   const asked: string[] = [];
   let appUrl = "";
   await using media = await mediaServer(
@@ -1158,7 +1156,6 @@ test("the full player plays the saved scenes and sounds with no isolation header
   await press(main.locator(".play"), player);
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(player.getByRole("alert")).toBeHidden();
-  expect(await player.locator("html").evaluate(() => crossOriginIsolated)).toBe(false);
   // React comes after the first picture.
   await expect
     .poll(() => withNoHash(asked))

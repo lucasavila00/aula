@@ -23,8 +23,6 @@ export interface Ui {
 export function createUi(dom: UiDom, edge: UiEdge, state: UiState): Ui {
   const writes = new Writes();
   const store = createStore(state);
-  /** The download of the pick that loads: an effect `cancel load` stops it. */
-  let download: AbortController | null | undefined = null;
   /** Does `effect` of the state that shows through `edge`. */
   const run = (effect: UiEffect): void => {
     const shown = store.state;
@@ -53,26 +51,8 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState): Ui {
       case "expect":
         edge.expect(effect.voice);
         return;
-      case "prepare": {
-        const { id } = effect;
-        download = new AbortController();
-        void edge.prepare(effect.voice, download.signal).then((result) => {
-          ui.send(
-            result._tag === "Right" ? { type: "prepared", id } : { type: "prepare failed", id, message: result.left },
-          );
-        });
-        return;
-      }
-      case "cancel load":
-        download?.abort();
-        download = null;
-        edge.cancelLoad();
-        return;
       case "use voice":
-        edge.useVoice(effect.choice);
-        return;
-      case "crash":
-        edge.crash(effect.message);
+        edge.useVoice(effect.voice);
         return;
       case "toast timer":
         edge.after(effect.ms, () => {

@@ -135,7 +135,6 @@ function setup(options: {
     | undefined;
   /** The workers of the voice: 1 by default, so the requests come one at a time. */
   workers?: number | null | undefined;
-  liveVoices?: readonly string[] | null | undefined;
   initial?: string | null | undefined;
   /** The rate of the player's sound: 24 kHz by default; null: the player gives none. */
   soundRate?: number | null | undefined;
@@ -223,10 +222,6 @@ function setup(options: {
   const work = { now: 0, most: 0, at: [] as number[] };
   /** The count of the loads of the repository's projects. */
   const loads = { count: 0 };
-  /** The calls of the narrator, with their voice. */
-  const voices: string[] = [];
-  /** The player's setting: the voice that it forces, or null to use the initial voice. */
-  const setting: { picked: string | null | undefined } = { picked: null };
   /** The fake clock of the build, in milliseconds: a test moves it. */
   const time = { ms: 0 };
   /** The time of the clock at each request, by its text. */
@@ -237,9 +232,8 @@ function setup(options: {
     ...tested,
     clock: fakeClock(() => time.ms),
     voice: {
-      workers: () => options.workers ?? 1,
-      speak: async ({ words, plain: text }, _language, voice) => {
-        voices.push(`speak ${voice}`);
+      workers: options.workers ?? 1,
+      speak: async ({ words, plain: text }) => {
         events.push(`speak ${text}`);
         asked.push(text);
         started.set(text, time.ms);
@@ -257,7 +251,6 @@ function setup(options: {
       },
     },
   });
-  // Each load resolves the videos for the player's setting, as the page's load does (#1461).
   /** The stems of the music: each load is an event. */
   const loadStems: LoadStems = (files, loaded) => {
     events.push(`music ${files.map((f) => f.name).join(" ")}`);
@@ -266,7 +259,6 @@ function setup(options: {
   };
   const built = videoBuild(
     capabilities,
-    { picked: null, liveVoices: options.liveVoices },
     () => {
       loads.count++;
       return Promise.resolve(listedOf(projects));
@@ -290,8 +282,6 @@ function setup(options: {
     published,
     history,
     events,
-    voices,
-    setting,
     rendered,
     asked,
     spoken,
@@ -385,9 +375,9 @@ const estimate = (i: number): number => {
 const START = [...(SCRIPT[0] ?? []), ...(SCRIPT[1] ?? []), ...(SCRIPT[2] ?? [])].map((c) => c.text);
 
 describe("the app's build", () => {
-  test("each cue goes to the narrator with the voice that the page picks for the narrator of the project's theme", async () => {
+  test("the state has the fields of the theme and the live voice", async () => {
     await using _run = await videoRun(await pageEngine());
-    const { watch, voices, state } = setup({});
+    const { watch, state } = setup({});
     watch("demo");
     await settle();
     // The state gives the player the fields of the theme for the video's value of its settings.
@@ -397,82 +387,32 @@ describe("the app's build", () => {
       language: "en",
       captions: { on: true, size: "medium", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-      notice: undefined,
+      notice: null,
     });
-    expect(voices.filter((call) => call.startsWith("speak ")).length).toBeGreaterThan(0);
-    expect(new Set(voices)).toEqual(new Set(["speak aula/george"]));
+    expect(state("demo").voice).toBe("aula/george");
   });
 
-  test("a narrator that the player does not offer fails without running a voice and the viewer can recover", async () => {
+  test("the live voice speaks a video whose narrator is a voice of the speech server", async () => {
     await using _run = await videoRun(await pageEngine());
-    const { watch, voices, built, state } = setup({ initial: "phonon/maeve", liveVoices: ["aula/george"] });
+    const { watch, spoken, state } = setup({ initial: "phonon/zoey" });
     watch("demo");
     await settle();
-    expect(state("demo").errors).toMatchObject([{ code: "voice-unavailable" }]);
-    expect(voices).toEqual([]);
-    built.voices({ picked: "aula/george" }, { chapter: 0, seconds: 0 });
-    await settle();
-    expect(voices).toContain("speak aula/george");
+    expect(state("demo").errors).toEqual([]);
+    expect(state("demo").voice).toBe("aula/george");
+    expect(spoken).toHaveLength(START.length);
   });
 
-  test("after a change of the voice, each cue of the window is spoken again with the new voice, without resolving the entry again", async () => {
+  test("the state counts the cues of each chapter that is not drawn that have their speech", async () => {
     await using _run = await videoRun(await pageEngine());
-    const { watch, voices, built, loads } = setup({});
+    const { watch, state, hold, release } = setup({});
+    hold("A two.");
     watch("demo");
     await settle();
-    voices.length = 0;
-    built.voices({ picked: "phonon/maeve" }, { chapter: 0, seconds: 0 });
+    // Chapter 1 waits for the held cue: its clock is its speech.
+    expect(state("demo").speeches.slice(0, 2)).toEqual([null, { done: 2, total: 3 }]);
+    release("A two.");
     await settle();
-    // The key of a cue has its voice: no speech of aula-voice stands for the new voice.
-    expect(voices.filter((call) => call === "speak phonon/maeve")).toHaveLength(START.length);
-    expect(voices.filter((call) => call.endsWith(" aula/george"))).toEqual([]);
-    // The projects of the repository stay: the build resolves the entry no more for a new voice.
-    expect(loads.count).toBe(1);
-  });
-
-  test.each(["aula/george", "phonon/maeve"] as const)(
-    "with %s, the state counts the cues of each chapter that is not drawn that have their speech",
-    async (voice) => {
-      await using _run = await videoRun(await pageEngine());
-      const { watch, built, state, hold, release } = setup({});
-      built.voices({ picked: voice }, { chapter: 0, seconds: 0 });
-      hold("A two.");
-      watch("demo");
-      await settle();
-      // Chapter 1 waits for the held cue: its clock is its speech.
-      expect(state("demo").speeches.slice(0, 2)).toEqual([null, { done: 2, total: 3 }]);
-      release("A two.");
-      await settle();
-      expect(state("demo").speeches[1]).toBeNull();
-    },
-  );
-
-  test("after a change of the voice, the drawings of the old voice keep their picture with no sound until the new voice draws them", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const { watch, built, state, hold, release } = setup({});
-    watch("demo");
-    await settle();
-    const before = state("demo").chapters[0];
-    expect(before?.sound).toBeDefined();
-    hold("Title.");
-    built.voices({ picked: "phonon/maeve" }, { chapter: 0, seconds: 0 });
-    await settle();
-    // The new voice has no clock of the title yet: chapter 0 shows the picture of the old voice,
-    // with no sound and no spoken cue.
-    const held = state("demo").chapters[0];
-    expect(held?.stale).toBe(true);
-    expect(held?.scene).toBe(before?.scene);
-    expect(held?.sound).toBeUndefined();
-    expect(held?.cues.every((c) => !c.spoken)).toBe(true);
-    // Back to the old voice before the new one spoke: the chapter is drawn again, with its sound.
-    built.voices({ picked: null }, { chapter: 0, seconds: 0 });
-    await settle();
-    release("Title.");
-    await settle();
-    const after = state("demo").chapters[0];
-    expect(after?.stale).toBe(false);
-    expect(after?.sound).toBeDefined();
-    expect(after?.cues.every((c) => c.spoken)).toBe(true);
+    expect(state("demo").speeches[1]).toBeNull();
   });
 
   test("the script is read once, the first request is the first speech, and each chapter reads its files just before its drawing", async () => {
@@ -839,10 +779,9 @@ describe("the app's build", () => {
         clock: fakeClock(() => 0),
         voice: {
           speak: () => Promise.reject(new Error("no voice")),
-          workers: () => 1,
+          workers: 1,
         },
       }),
-      { picked: null },
       () => Promise.resolve(listedOf([])),
       () => Promise.reject(new Error("no music")),
     );

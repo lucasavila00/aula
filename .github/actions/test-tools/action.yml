@@ -1,7 +1,7 @@
 name: Set up the test tools
 description: >
   The files and programs that the Vitest tests use: aula's asset cache (aula-voice's weight
-  files, raw model and ONNX export, the Phonon files and the stems of aula-ost, which the tests
+  files, raw model and ONNX export, and the stems of aula-ost, which the tests
   download through the product on a miss), and ffmpeg and ffprobe, from the Actions cache.
 
 runs:

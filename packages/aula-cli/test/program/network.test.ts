@@ -165,15 +165,8 @@ test("narrate writes the cues of a list", { tags: ["program"], timeout: 120_000 
   const args = await made.narrate("aula/george", "phonon/maeve");
   const narrated = await made.run(args, made.kept, {});
   expect([narrated.code, narrated.files.size]).toEqual([0, 2]);
-  // aula speaks its own voice, and the narration service speaks the other one.
+  // aula speaks the live voice of the language, and the speech server speaks the other one.
   expect(made.server.taken()).toEqual([expect.stringMatching(/^POST \/speech\?voice=phonon%2Fmaeve text\/plain/)]);
-  // No host makes the speech of this voice.
-  const refused = await made.run(await made.narrate("phonon/debora"), made.kept, {});
-  expect(refused).toMatchObject({ code: 1, files: new Map() });
-  expect(refused.stderr).toMatch(
-    /aula narrate cannot make the speech of phonon\/debora\nfix: name a voice whose speech the host makes/,
-  );
-  expect(made.server.taken()).toEqual([]);
 });
 
 test("check says why a download failed", { tags: ["program"], timeout: 120_000 }, async () => {
@@ -192,7 +185,7 @@ test("check says why a download failed", { tags: ["program"], timeout: 120_000 }
   expect(await failed()).toMatch(/ECONNREFUSED/);
 });
 
-test("narrate gives the error of the narration service", { tags: ["program"], timeout: 120_000 }, async () => {
+test("narrate gives the error of the speech server", { tags: ["program"], timeout: 120_000 }, async () => {
   await using made = await online();
   const args = await made.narrate("phonon/maeve");
   made.server.mode = "down";

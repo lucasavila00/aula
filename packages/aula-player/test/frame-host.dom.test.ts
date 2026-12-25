@@ -54,8 +54,7 @@ test("the messages before the origin is known count, and a message of another or
 test("the player has a voice for the page only when it is a prebuilt voice", () => {
   const { state } = reduce(started("en"), {
     type: "offer narrators",
-    prebuilt: ["aula/george", "phonon/zoey"],
-    initial: "aula/george",
+    offered: { prebuilt: ["aula/george", "phonon/zoey"], initial: "aula/george" },
     narrator: { _tag: "video" },
   });
   const having = (settings: Partial<typeof state.settings>) => ({

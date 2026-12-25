@@ -1,6 +1,6 @@
 # ADR 03: Voices and word times
 
-Each language has a default aula voice in the [registry](../../crates/aula-site/src/voices.rs). A voice has one stable id, `<family>/<speaker>`, no matter [who speaks it](../contracts/voices.md). The id stays when the weights change: a person then adds 1 to the [cache number](59-speech-is-one-sentence.md#the-cache-number) of the voice. The [asset host](38-asset-host.md) keeps the pinned files available to released players. See [ADR 22](22-the-narrator-is-a-late-decision.md) for narrator selection.
+Each language has one voice that aula itself speaks: its default voice in the [registry](../../crates/aula-site/src/voices.rs). The speech server of an install speaks each other voice. A voice has one stable id, `<family>/<speaker>`, no matter [who speaks it](../contracts/voices.md). The id stays when the weights change: a person then adds 1 to the [cache number](59-speech-is-one-sentence.md#the-cache-number) of the voice. The [asset host](38-asset-host.md) keeps the pinned files available to released players. See [ADR 22](22-the-narrator-is-a-late-decision.md) for narrator selection.
 
 ## Timing
 

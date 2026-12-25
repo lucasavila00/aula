@@ -4,12 +4,11 @@ import type { Offered } from "../host-data.ts";
 // render (render.ts) shows a state, and the loop (ui.ts) runs the effects through the edge
 // (edge.ts). No field of the state is read back from the DOM.
 
-import type { NarrationCatalog, NarrationLanguage, Voice } from "@beff/aula";
-import { catalogLanguage, catalogVoice } from "aula-engine";
+import type { NarrationCatalog, NarrationLanguage } from "@beff/aula";
+import { catalogVoice } from "aula-engine";
 import type { InstrumentName, MusicMix } from "aula-music";
-import { effectiveVoice, type VoiceChoice } from "aula-voice";
 import type { Pauses, Tuning } from "aula-project";
-import { fill, uiStrings } from "../ui-catalog/index.ts";
+import { uiStrings } from "../ui-catalog/index.ts";
 
 import type { CaptionColors, CaptionSize } from "aula-engine";
 import type { PlayerPage } from "../capabilities.ts";
@@ -100,26 +99,22 @@ export interface UiState {
   };
   /** The choice of each setting of the player (#1158): the video's value, or the viewer's value.
    * The captions are shown or not, with their size; the speed is that of the player (#1151); the
-   * narrator is the voice (#934). */
+   * narrator is the prebuilt voice (#934). */
   settings: Choices;
   /** The video's value of each setting, from the theme of the video that the build said last
    * (`videoValues`); the mode's is the mode of the browser or of the host (src/page-mode.ts). */
   videoValues: SettingValues;
-  /** The language of the narration of the current video (#1429), from its theme: the voices
-   * dialog shows the voices of this language, and a picked voice of another language does not
-   * speak it. */
+  /** The language of the narration of the current video (#1429), from its theme: the dialog of the
+   * voices groups the voices by its locales. */
   language: NarrationLanguage;
-  /** The voices offered for this video: `prebuilt`, or the live voices of a dynamic page. */
-  voices: readonly string[];
-  /** The initial narrator of the current video on a prebuilt page. Null on a dynamic page. */
-  hostNarrator: string | null | undefined;
+  /** The voices of the current video on a prebuilt page. Null on a dynamic page, where the browser speaks with
+   * the one voice of the language. */
+  offered: Offered | null | undefined;
   /** The host has the setting of the mode (aula-cloud): the menu has no Appearance row. */
   hostMode: boolean;
-  /** The prebuilt voices of the current video. Null: the browser speaks. */
-  prebuilt?: Offered["prebuilt"] | null | undefined;
   /** The player of the page. */
   page: PlayerPage;
-  /** The engine's catalog, from the site list: the names, the groups and the files of the voices.
+  /** The engine's catalog, from the site list: the names and the groups of the voices.
    * Null before the app reads the site list. */
   catalog: NarrationCatalog | null | undefined;
   /** The dialog of the voices shows. */
@@ -132,13 +127,9 @@ export interface UiState {
   /** The video that the build watches, and the fields of its theme that give the video's value of
    * a setting: null before the build loads it. */
   video: { name: string; theme: VideoTheme | null | undefined } | null | undefined;
-  /** The pick of a voice whose files download (`prepare`): its id, the voice that loads, and the
-   * choice that it gives when its files are here. */
-  picking: { id: number; voice: string; picked: Choice<string> } | null | undefined;
   /** The toast: its id, and its text. */
   toast: { id: number; text: string } | null | undefined;
-  /** The last id of a pick or a toast: the result of an old pick, or the end of an old toast,
-   * changes nothing. */
+  /** The last id of a toast: the end of an old toast changes nothing. */
   ids: number;
   /** The controls over the picture. */
   controls: Controls;
@@ -376,25 +367,18 @@ export type UiEvent =
   | { type: "info click" }
   /** Escape, "Close" or the backdrop closed the Info dialog. */
   | { type: "info closed" }
-  /** "Cancel" of the load of a voice. */
-  | { type: "cancel click" }
-  /** "Use aula-voice" under the loading indicator, while the player waits for a voice that is too
-   * slow on this device (slow-voice.ts). */
-  | { type: "slow click" }
   // The app.
   /** The mode of the browser or of the host (src/page-mode.ts), at the start and at each change. */
   | { type: "scheme"; mode: Mode }
+  /** The prebuilt voices of the video that opens, and the kept choice of one of them. */
+  | { type: "offer narrators"; offered: Offered; narrator: Choice<string> }
   /** The kept settings, read one time at the start. */
-  | ({ type: "offer narrators"; narrator: Choice<string> } & Offered)
   | { type: "kept"; settings: Choices }
   /** The engine's catalog, from the site list. */
   | { type: "catalog"; catalog: NarrationCatalog }
   /** The build watches the video `name`, with the fields `theme` of its theme (null before the
    * build loads it). */
   | { type: "video"; name: string; theme: VideoTheme | null | undefined }
-  /** The files of the pick `id` are here, or did not load. */
-  | { type: "prepared"; id: number }
-  | { type: "prepare failed"; id: number; message: string }
   /** The time of the toast `id` ended. */
   | { type: "toast expired"; id: number }
   // The controls over the picture (#1039). `at` is the time of the event.
@@ -450,17 +434,10 @@ export type UiEffect =
   | { kind: "volume" }
   /** Go into full screen, or out of it. */
   | { kind: "fullscreen" }
-  /** The player waits for the first sound of `voice` at its place (`Player.expect`); null: it
-   * waits no more. */
-  | { kind: "expect"; voice: string | null | undefined }
-  /** Download the files of `voice`: the result is the event `prepared` or `prepare failed`. */
-  | { kind: "prepare"; id: number; voice: string }
-  /** Stop the download of a pick, and the indicator of the load of a voice. */
-  | { kind: "cancel load" }
-  /** The build makes the video again with `choice`, from the place that plays. */
-  | { kind: "use voice"; choice: VoiceChoice }
-  /** The load of a voice failed: the app stops, and the error screen shows `message` (#1315). */
-  | { kind: "crash"; message: string }
+  /** The player waits for the first sound of the prebuilt voice `voice` at its place (`Player.expect`). */
+  | { kind: "expect"; voice: string }
+  /** The video plays the prebuilt voice `voice`, from the place that plays. */
+  | { kind: "use voice"; voice: string }
   /** The toast `id` hides after `ms`. */
   | { kind: "toast timer"; id: number; ms: number }
   /** The player plays or pauses. */
@@ -482,10 +459,8 @@ export interface Step {
  * its default, the menu closed, and no voice to pick. */
 export function start(
   language: NarrationLanguage,
-  voices: readonly string[],
   page: PlayerPage,
   catalog: NarrationCatalog | null | undefined,
-  hostNarrator: string | null | undefined,
   hostMode: boolean,
 ): UiState {
   return {
@@ -501,10 +476,9 @@ export function start(
       mix: VIDEO,
       mode: VIDEO,
     },
-    videoValues: videoValues(null, SETTINGS_DEFAULTS.mode, catalog, hostNarrator, language),
+    videoValues: videoValues(null, SETTINGS_DEFAULTS.mode, catalog, null),
     language,
-    voices,
-    hostNarrator,
+    offered: null,
     hostMode,
     page,
     catalog,
@@ -512,7 +486,6 @@ export function start(
     info: false,
     context: null,
     video: null,
-    picking: null,
     toast: null,
     ids: 0,
     controls: {
@@ -556,22 +529,10 @@ export const setting = <K extends SettingName>(state: UiState, name: K): Setting
 /** The mode of the page (#1214): the mode of the host, else the mode setting (Auto: the browser's mode). */
 export const pageMode = (state: UiState): Mode => (state.hostMode ? state.videoValues.mode : setting(state, "mode"));
 
-/** The player's setting of the voice for the build, with the narrator `narrator` on a page whose
- * host narrated with `hostNarrator`: the video's value is "Use initial", which is
- * `hostNarrator`, or null (the initial narrator) when the host narrated none. */
-export const choiceOf = (narrator: Choice<string>, hostNarrator: string | null | undefined): VoiceChoice => ({
-  picked: narrator._tag === "video" ? hostNarrator : narrator.value,
-});
-
-/** The player's setting of the voice in `state`, as the build takes it. */
-export const voiceChoice = (state: UiState): VoiceChoice => choiceOf(state.settings.narrator, state.hostNarrator);
-
 /** The voice of the viewer in `state` on a prebuilt page: the host knows its times (ADR 57). Null on each other page, and
  * before the page has the voices of the video. */
-export function prebuiltVoice(state: UiState): string | null | undefined {
-  const voice = effectiveVoice(state.videoValues.narrator, choiceOf(state.settings.narrator, state.hostNarrator));
-  return state.prebuilt?.includes(voice) === true ? voice : null;
-}
+export const prebuiltVoice = (state: UiState): string | null | undefined =>
+  state.offered == null ? null : setting(state, "narrator");
 
 /** The player's pauses and mix in `state`, as the build takes them (#1115): the video's pauses
  * are null, so the build uses the pauses of the theme of each video. */
@@ -580,12 +541,12 @@ export const tuning = (state: UiState): Tuning => {
   return { pauses: pauses._tag === "video" ? null : pauses.value, mix: setting(state, "mix") };
 };
 
-/** True when the row `item` of the menu shows: the Narrator row when the player offers a voice (of
- * prebuilt voices, two or more), the Pauses and the Music mix rows when the page makes the sound (a prebuilt page plays
+/** True when the row `item` of the menu shows: the Narrator row when the video has two or
+ * more prebuilt voices, the Pauses and the Music mix rows when the page makes the sound (a prebuilt page plays
  * final sounds), the Appearance row when the host does not set the mode. */
 export function rowShown(state: UiState, item: ItemId): boolean {
-  if (item === "narrator") return state.voices.length > (state.prebuilt == null ? 0 : 1);
-  if (item === "pauses" || item === "mix") return state.prebuilt == null;
+  if (item === "narrator") return state.offered != null && state.offered.prebuilt.length > 1;
+  if (item === "pauses" || item === "mix") return state.offered == null;
   return item !== "mode" || !state.hostMode;
 }
 
@@ -957,99 +918,22 @@ type ControlsEventType =
   | "article click"
   | "lock failed";
 
-/** The voice `id` of the catalog of `state`. The app reads the catalog with the list of the videos,
- * before a video plays or the viewer picks a voice. */
-function voiceOf(state: Pick<UiState, "catalog">, id: string): Voice {
-  if (state.catalog == null) throw new Error(`the page has no catalog of the voices: no voice ${id}`);
-  return catalogVoice(state.catalog, id);
-}
-
-/** The default voice of the language of `state`: the voice that a cancel or the slow-voice
- * button picks. The catalog comes with the list of the videos. */
-export function defaultVoice(state: UiState): string {
-  if (state.catalog == null) throw new Error("the page has no catalog of the voices");
-  return catalogLanguage(state.catalog, state.language).defaultVoice;
-}
-
-/** The name of the voice `id` (`voiceOf`). */
-export const voiceName = (state: Pick<UiState, "catalog">, id: string): string => voiceOf(state, id).name;
-
 /** The name of the voice `id` in the menu and in the dialog of the voices: none before the app
- * has the catalog. */
+ * has the catalog, which comes with the list of the videos. */
 export const shownName = (state: Pick<UiState, "catalog">, id: string): string =>
-  state.catalog == null ? "" : voiceName(state, id);
+  state.catalog == null ? "" : catalogVoice(state.catalog, id).name;
 
-/** The setting is `picked` now: the browser keeps it, and the build uses it. */
-const choose = (state: UiState, picked: Choice<string>): Step => {
-  const next = { ...withChoice(state, "narrator", picked), picking: null };
-  return {
-    state: next,
-    effects: [
-      { kind: "keep", setting: "narrator" },
-      { kind: "use voice", choice: voiceChoice(next) },
-    ],
-  };
-};
-
-/** The viewer chose `picked` for the video. From the pick to the first sound of the new voice, the
- * player waits once, at its place. The setting changes at once for aula-voice and a prebuilt voice; a live Phonon voice first
- * downloads its files (`prepare`), and the setting changes when they are here. A newer pick stops
- * the download of the one before. */
+/** The viewer chose the prebuilt voice `picked` for the video: the browser keeps it, and the video plays it. From the
+ * pick to the first sound of the new voice, the player waits once, at its place. */
 function pick(state: UiState, picked: Choice<string>): Step {
-  const before: UiEffect[] = state.picking ? [{ kind: "cancel load" }] : [];
-  const voice = effectiveVoice(state.videoValues.narrator, choiceOf(picked, state.hostNarrator));
-  before.push({ kind: "expect", voice });
-  if (state.prebuilt?.includes(voice) === true || voiceOf(state, voice).family !== "phonon") {
-    const chosen = choose(state, picked);
-    return { state: chosen.state, effects: [...before, ...chosen.effects] };
-  }
-  const id = state.ids + 1;
-  return {
-    state: { ...state, ids: id, picking: { id, voice, picked } },
-    effects: [...before, { kind: "prepare", id, voice }],
-  };
-}
-
-/** The viewer's "Cancel" of the load of a voice. A pick stops, and the voice that played stays. The
- * load of the voice of the video (its first cue) makes the choice aula-voice: the browser keeps no
- * setting, so a reload is back on "Use initial". */
-function cancel(state: UiState): Step {
-  if (state.picking)
-    return {
-      state: { ...state, picking: null },
-      effects: [{ kind: "cancel load" }, { kind: "expect", voice: null }],
-    };
-  const voice = defaultVoice(state);
-  const next = withChoice(state, "narrator", viewer(voice));
+  const next = withChoice(state, "narrator", picked);
+  const voice = setting(next, "narrator");
   return {
     state: next,
-    effects: [{ kind: "cancel load" }, { kind: "expect", voice }, { kind: "use voice", choice: voiceChoice(next) }],
-  };
-}
-
-/** The kept settings, as they are: the sound takes the kept volume. A kept voice is never deleted
- * because of a load failure (#1315): its key stays, and the voice it names is the voice of the next build. */
-function kept(state: UiState, event: Extract<UiEvent, { type: "kept" }>): Step {
-  return { state: { ...state, settings: event.settings }, effects: [{ kind: "volume" }] };
-}
-
-/** The download of the files of the pick `id` failed: the app stops, and the error screen shows
- * what failed, as a worker crash does (#1315). It does not keep the voice that played. The result
- * of an old pick changes nothing. ("Cancel" of a load is the viewer's choice, and stays.) */
-function failed(state: UiState, id: number, message: string): Step {
-  if (state.picking?.id !== id) return same(state);
-  return {
-    state: { ...state, picking: null },
     effects: [
-      { kind: "cancel load" },
-      { kind: "expect", voice: null },
-      {
-        kind: "crash",
-        message: fill(uiStrings(state.language).toast.voiceDidNotLoad, {
-          name: voiceName(state, state.picking.voice),
-          message,
-        }),
-      },
+      { kind: "expect", voice },
+      { kind: "keep", setting: "narrator" },
+      { kind: "use voice", voice },
     ],
   };
 }
@@ -1100,70 +984,35 @@ export function reduce(state: UiState, event: UiEvent): Step {
       return same({ ...state, info: false });
     case "voice click":
       return pick({ ...state, dialog: false }, event.picked == null ? VIDEO : viewer(event.picked));
-    case "slow click":
-      // The pick of aula-voice in the dialog: the setting is kept, and the build speaks again from
-      // the place that plays.
-      return pick(state, viewer(defaultVoice(state)));
-    case "cancel click":
-      return cancel(state);
-    case "offer narrators": {
-      const next = {
+    case "offer narrators":
+      return same({
         ...state,
-        prebuilt: event.prebuilt,
-        voices: event.prebuilt,
-        hostNarrator: event.initial,
+        offered: event.offered,
         settings: { ...state.settings, narrator: event.narrator },
-        videoValues: { ...state.videoValues, narrator: event.initial },
-      };
-      if (rowShown(next, "narrator")) return same(next);
-      // The video has one voice: a pick on the video before does not go on here.
-      return {
-        state: { ...next, picking: null },
-        effects: [{ kind: "cancel load" }, { kind: "expect", voice: null }],
-      };
-    }
+        videoValues: { ...state.videoValues, narrator: event.offered.initial },
+      });
     case "kept":
-      return kept(state, event);
+      // The sound takes the kept volume.
+      return { state: { ...state, settings: event.settings }, effects: [{ kind: "volume" }] };
     case "catalog":
       return same({
         ...state,
         catalog: event.catalog,
-        videoValues: {
-          ...state.videoValues,
-          narrator:
-            state.video?.theme == null
-              ? (state.hostNarrator ?? catalogLanguage(event.catalog, state.language).defaultVoice)
-              : state.videoValues.narrator,
-          mix: event.catalog.mix,
-        },
+        videoValues: { ...state.videoValues, mix: event.catalog.mix },
       });
     case "scheme":
       return same({ ...state, videoValues: { ...state.videoValues, mode: event.mode } });
-    case "video": {
+    case "video":
       // A video that the build has not loaded keeps the video's values of the last one.
-      const language = event.theme?.language ?? state.language;
-      const initial = event.theme?.narrator;
-      const unavailable =
-        state.page === "full" &&
-        state.settings.narrator._tag === "video" &&
-        state.hostNarrator == null &&
-        initial != null &&
-        !state.voices.includes(initial);
       return same({
         ...state,
-        dialog: state.dialog || unavailable,
-        language,
+        language: event.theme?.language ?? state.language,
         videoValues:
           event.theme == null
             ? state.videoValues
-            : videoValues(event.theme, state.videoValues.mode, state.catalog, state.hostNarrator, language),
+            : videoValues(event.theme, state.videoValues.mode, state.catalog, state.offered?.initial),
         video: { name: event.name, theme: event.theme },
       });
-    }
-    case "prepared":
-      return state.picking?.id === event.id ? choose(state, state.picking.picked) : same(state);
-    case "prepare failed":
-      return failed(state, event.id, event.message);
     case "toast expired":
       return same(state.toast?.id === event.id ? { ...state, toast: null } : state);
     case "browser":

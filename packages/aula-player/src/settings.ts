@@ -7,7 +7,7 @@
 // the video's value. The app reads each key once, before the
 // first build, and writes it when the viewer changes the setting: a pick keeps a key, and the reset
 // ("Auto: the video's value") removes it. A kept value that is not valid here (bad JSON, a shape
-// that its Beff parser rejects, or a voice id that is not a voice of the page or of the video) is
+// that its Beff parser rejects, or a voice id that is not a prebuilt voice of the video) is
 // ignored: the setting is the video's value, and the key stays, so a video that has the voice still
 // finds its value. An error of the storage goes up: nothing here catches it.
 
@@ -16,7 +16,7 @@ import type { MusicMix } from "aula-music";
 import type { Pauses } from "aula-project";
 import { uiStrings } from "./ui-catalog/index.ts";
 
-import { type CaptionColors, type CaptionSize, catalogLanguage, parseJson } from "aula-engine";
+import { type CaptionColors, type CaptionSize, parseJson } from "aula-engine";
 import { type KeptCaptions, type KeptVolume, Parsers } from "./parsers.ts";
 
 /** The browser's storage of the settings: the page's `localStorage`. */
@@ -36,7 +36,7 @@ export interface Setting<T> {
   key: string;
   /** The kept shape of the viewer's value `value`. */
   keep(value: T): unknown;
-  /** The viewer's value of a kept value on a page whose voices are `voices` (`PageData.voices`),
+  /** The viewer's value of a kept value on a page whose video has the prebuilt voices `voices`,
    * or not valid here. */
   parse(value: unknown, voices: readonly string[]): { success: true; data: T } | { success: false };
 }
@@ -80,9 +80,8 @@ export type MenuSetting = Exclude<SettingName, "volume">;
 export type Choices = { [K in SettingName]: Choice<SettingValues[K]> };
 
 /** The fields of the theme of a video that give the video's value of a setting
- * (`theme.narration.narrator`, `theme.captions`, and the pauses of `theme.narration`). */
+ * (`theme.captions` and the pauses of `theme.narration`). */
 export interface VideoTheme {
-  narrator: string;
   /** The language of the narration of the video (#1429), when the theme gives it. */
   language?: NarrationLanguage | null | undefined;
   captions: Theme["captions"];
@@ -120,8 +119,8 @@ const times =
  * shape gets a new key. A value that this player cannot parse is ignored and kept: its key changes
  * only when the viewer changes that setting.
  *
- * - `aula.narrator`: `{ "narrator": "phonon/hugh" }` (#1040). The id of a voice
- *   that is not a voice of the page (`PageData.voices`) or of the video (`offeredNarrators`), for
+ * - `aula.narrator`: `{ "narrator": "phonon/hugh" }` (#1040): a voice of a prebuilt page. The id of a voice
+ *   that is not a prebuilt voice of the video (`offeredNarrators`), for
  *   example a voice of the site of another language, is not valid here: the video uses its
  *   initial voice.
  * - `aula.captions`: `{ "on": false, "size": "large" }`.
@@ -380,32 +379,26 @@ const NO_MIX: MusicMix = {
   duckReleaseSeconds: 0,
 };
 
-/** The video's value of each setting: the field of `theme`, the default voice of the language
- * (`narrator`) and the catalog's `mix`, or the default of the setting (the captions, and each
- * setting before the build loads the video). The narrator is `hostNarrator`, the initial voice
- * that the host names for this video, when it has one. The mode's is `scheme`, the browser's mode
+/** The video's value of each setting: the field of `theme` and the catalog's `mix`, or the default of the
+ * setting (the captions, and each setting before the build loads the video). The narrator is `initial`, the
+ * initial prebuilt voice of this video ("" on a dynamic page). The mode's is `scheme`, the browser's mode
  * (Auto). */
 export const videoValues = (
   theme: VideoTheme | null | undefined,
   scheme: Mode,
   catalog: NarrationCatalog | null | undefined,
-  hostNarrator: string | null | undefined,
-  language?: NarrationLanguage | null | undefined,
-): SettingValues => {
-  const selected = language ?? theme?.language ?? "en";
-  return {
-    narrator:
-      hostNarrator ?? theme?.narrator ?? (catalog == null ? "" : catalogLanguage(catalog, selected).defaultVoice),
-    captions: theme ? { on: theme.captions.on, size: theme.captions.size } : SETTINGS_DEFAULTS.captions,
-    captionColors: theme?.captions.colors ?? SETTINGS_DEFAULTS.captionColors,
-    captionWords: SETTINGS_DEFAULTS.captionWords,
-    speed: SETTINGS_DEFAULTS.speed,
-    volume: SETTINGS_DEFAULTS.volume,
-    pauses: theme?.pauses ?? SETTINGS_DEFAULTS.pauses,
-    mix: catalog?.mix ?? NO_MIX,
-    mode: scheme,
-  };
-};
+  initial: string | null | undefined,
+): SettingValues => ({
+  narrator: initial ?? "",
+  captions: theme ? { on: theme.captions.on, size: theme.captions.size } : SETTINGS_DEFAULTS.captions,
+  captionColors: theme?.captions.colors ?? SETTINGS_DEFAULTS.captionColors,
+  captionWords: SETTINGS_DEFAULTS.captionWords,
+  speed: SETTINGS_DEFAULTS.speed,
+  volume: SETTINGS_DEFAULTS.volume,
+  pauses: theme?.pauses ?? SETTINGS_DEFAULTS.pauses,
+  mix: catalog?.mix ?? NO_MIX,
+  mode: scheme,
+});
 
 /** The value of a setting with the choice `choice`, where the video's value is `video`. */
 export const valueOf = <T>(choice: Choice<T>, video: T): T => (choice._tag === "video" ? video : choice.value);
@@ -417,7 +410,7 @@ function json(text: string): unknown {
   return parsed._tag === "Left" ? undefined : parsed.right;
 }
 
-/** The kept choice of `setting` on a page whose voices are `voices`: the video's value when it has
+/** The kept choice of `setting` of a video with the prebuilt voices `voices`: the video's value when it has
  * no key, or when its kept value is not valid here (and then its key stays). */
 export function readSetting<T>(store: SettingStore, setting: Setting<T>, voices: readonly string[]): Choice<T> {
   const text = store.getItem(setting.key);
@@ -426,7 +419,7 @@ export function readSetting<T>(store: SettingStore, setting: Setting<T>, voices:
   return parsed.success ? viewer(parsed.data) : VIDEO;
 }
 
-/** The kept choice of each setting on a page whose voices are `voices`. */
+/** The kept choice of each setting, for a video with the prebuilt voices `voices`. */
 export const readSettings = (store: SettingStore, voices: readonly string[]): Choices => ({
   narrator: readSetting(store, SETTINGS.narrator, voices),
   captions: readSetting(store, SETTINGS.captions, voices),

@@ -119,13 +119,12 @@ The host writes a list to `missing.json` (`Vec<MissingSpeech>`, serde JSON) with
 aula narrate missing.json out --narrator-url http://narration
 ```
 
-The CLI checks every requested hash. The field `cloud` of the voice in the [catalogue](voices.md#who-speaks-a-voice) gives what it does then:
+The CLI checks every requested hash. The [catalogue](voices.md#who-speaks-a-voice) gives what it does then:
 
-| `cloud` | What the CLI does |
+| Voice | What the CLI does |
 | --- | --- |
-| `engine` | It speaks the sentence itself. |
-| `server` | It asks the host for the speech of each sentence, and adds the word times. |
-| None | It stops with the error `aula narrate cannot make the speech of <id>`. |
+| The live voice of the language | It speaks the sentence itself. |
+| Each other voice | It asks the host for the speech of each sentence, and adds the word times. |
 
 For the speech of a sentence, the CLI sends its UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. The voice ID is URL-encoded, with its slash. The CLI sends each sentence of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its `plain`. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
 
@@ -241,7 +240,7 @@ The host runs this command in the repository to make the MP4 of a video. It need
 aula export <file.mp4> --video <id> --host-url http://export
 ```
 
-The narrator is the initial narrator of the video. `--voice <id>` gives another one. The host serves two addresses at the base URL of `--host-url`:
+The narrator is the initial narrator of the video. The host serves two addresses at the base URL of `--host-url`:
 
 | Request                       | Answer of the host                                                                                                 |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -296,7 +295,7 @@ A player is [dynamic or prebuilt](../adr/64-a-player-is-dynamic-or-prebuilt.md).
 
 On a prebuilt page, a video with one prebuilt voice always plays with it, and the settings menu has no **Narrator** row.
 
-The player takes the name and the description of each voice from the catalogue of its site. On a prebuilt page, both players fetch [the times](#the-times-of-a-video) of the video by the chosen voice, and then the scenes and the final sounds in parts, from `mixFolder` followed by the name. A page paints the saved scenes: it loads no engine, no MathJax and no code of the video. The times give the length of the video, so the seek bar is correct before any audio loads. The player changes the sound only to the sample rate of the device and to the speed. The settings have no pauses and no music mix. A dynamic page starts with the initial narrator in the video theme. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
+The player takes the name and the description of each voice from the catalogue of its site. On a prebuilt page, both players fetch [the times](#the-times-of-a-video) of the video by the chosen voice, and then the scenes and the final sounds in parts, from `mixFolder` followed by the name. A page paints the saved scenes: it loads no engine, no MathJax and no code of the video. The times give the length of the video, so the seek bar is correct before any audio loads. The player changes the sound only to the sample rate of the device and to the speed. The settings have no pauses and no music mix. A dynamic page speaks with the live voice of the language, and its settings menu has no **Narrator** row. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
 
 In a dynamic site, the manifest of each video (`aula-bundle-<hash>.json`) has `code`: what the page needs to run the code of the video. A prebuilt site has no `code` in its manifest.
 
@@ -389,7 +388,7 @@ The web app of aula-cloud makes this start from the `?at=` of a [video link](pub
 
 The page of each player has the start tag `<head>` exactly, with no attribute: the host writes its elements after this text.
 
-The page needs no special header: a prebuilt player needs no cross-origin isolation. A dynamic player needs it, and [a site of `aula build`](../../packages/aula-method/reference/site.md#cross-origin-isolation) gets it with a service worker.
+The page needs no special header.
 
 ### The host data: `aula-host.json`
 

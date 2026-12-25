@@ -42,7 +42,7 @@ async function run(move: (s: m.Scene, log: (line: string) => void) => void): Pro
     }),
   );
   const narration = estimateNarration(tested, narrationScript(tested, project, [])[0] ?? [], "en");
-  const drawn = renderChapter(project, 0, { voice: "aula/george", narration });
+  const drawn = renderChapter(project, 0, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message)).toEqual([]);
   return lines;
 }
