@@ -32,7 +32,7 @@
     "n": 1,
     "state": "passed",
     "warningCount": 0,
-    "errors": null
+    "errors": []
   },
   "retryable": true,
   "version": {

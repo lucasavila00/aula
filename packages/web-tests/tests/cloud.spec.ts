@@ -2184,7 +2184,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "href",
       "/projects/finance/drafts/bob/columns",
     );
-    await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Changes of the code" })).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Builds" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Open video", exact: true })).toHaveAttribute(
       "href",
@@ -2246,7 +2246,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // the menu open: the code diff is there, and the document did not load again.
     const loaded = loads;
     await codeMode.click();
-    await expect(page.getByRole("region", { name: "Code diff" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Changes of the code" })).toBeVisible();
     await expect(codeMode).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("region", { name: "Builds", exact: true })).toBeVisible();
@@ -2585,8 +2585,24 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The commit page lists both builds, newest first, and passed builds can be retried.
       await page.goto(`${APP}/projects/finance/commit/${carol}`);
       const builds = page.getByRole("region", { name: "Builds" });
-      await expect(builds.getByRole("listitem")).toHaveText([/Passed.*Attempt 2/, /Stopped.*Attempt 1/]);
+      await expect(builds.getByRole("row")).toHaveText([/Passed.*Attempt 2/, /Stopped.*Attempt 1/]);
+      await expect(builds.getByRole("row").last()).toContainText(stoppedError);
       await expect(builds.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
+      // The state in the head opens the newest build, and a row opens its own build. The parent is a commit too.
+      const content = page.getByRole("main");
+      await content.getByRole("link", { name: "Passed", exact: true }).first().click();
+      await page.waitForURL(`${APP}/projects/finance/builds/${carol}/2`);
+      await page.goBack();
+      await builds.getByRole("link", { name: "Attempt 1", exact: true }).click();
+      await page.waitForURL(`${APP}/projects/finance/builds/${carol}/1`);
+      await content.getByRole("link", { name: carol.slice(0, 7), exact: true }).click();
+      await page.waitForURL(`${APP}/projects/finance/commit/${carol}`);
+      const parent = gitOk(work, "rev-parse", `${carol}^`).trim();
+      await content
+        .getByRole("link", { name: parent.slice(0, 7), exact: true })
+        .first()
+        .click();
+      await page.waitForURL(`${APP}/projects/finance/commit/${parent}`);
     },
   );
 
@@ -3945,7 +3961,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         "href",
         `/projects/finance/builds/${refusedCommit}/1`,
       );
-      await expect(limitError).toContainText(reached);
+      await expect(page.getByRole("region", { name: "Builds" })).toContainText(reached);
       // A retry counts as a build of its person for buildsPerPersonPerHour: over the limit, it is
       // refused too.
       const refusedRetry = await tool(bearer, "retry", { build: `finance@${refusedCommit}/1` });

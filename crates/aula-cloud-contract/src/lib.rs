@@ -869,10 +869,19 @@ data! {
     pub struct CommitDetail {
         #[serde(flatten)]
         pub commit: CommitRow,
+        /// The id of its first parent. Null: it is the first commit of the repository.
+        pub parent: Option<String>,
         pub videos: Vec<VideoLink>,
-        pub builds: Vec<BuildRow>,
+        pub builds: Vec<CommitBuild>,
     }
-    /// One commit of the draft that a version squashed: its id and its subject.
+    /// A build on the page of its commit. Its row has the first error.
+    pub struct CommitBuild {
+        #[serde(flatten)]
+        pub build: BuildRow,
+        /// The errors that [`BuildDetail`] has.
+        pub errors: Vec<Finding>,
+    }
+    /// The id and the subject of a commit: one that a version squashed, or the newest one of a draft.
     pub struct Squashed {
         pub commit: String,
         pub subject: String,
@@ -1241,7 +1250,7 @@ data! {
         /// Null when no build has videos to show.
         pub info: Option<Info>,
     }
-    /// The history of a branch of a project, newest first: its first commits.
+    /// The commits of a branch of a project, newest first: the first ones.
     pub struct CommitsProps {
         pub bar: TopBarData,
         pub head: PageHead,
@@ -1253,8 +1262,8 @@ data! {
         /// The branch of git: the id of the draft, or `main`.
         pub branch: String,
         pub commits: Vec<CommitRow>,
-        /// Whether the branch has older commits.
-        pub has_more: bool,
+        /// The number of all the commits of the branch.
+        pub total: usize,
     }
     /// The page of one commit.
     pub struct CommitProps {
@@ -1266,6 +1275,8 @@ data! {
         /// The branch of the commit: that of its newest build, when it has one.
         pub branch: String,
         pub commit: CommitDetail,
+        /// The newest commit of the draft, when this one is older.
+        pub newest: Option<Squashed>,
         /// Null until the build passes.
         pub changes: Option<Changes>,
         pub base: Base,
