@@ -9,7 +9,6 @@ import type { BuildRow } from "./generated/contract.ts";
 import { MoreMenu } from "./more-menu.tsx";
 
 interface ActiveBuild {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly build: Pick<BuildRow, "address" | "commit" | "n" | "place">;
   /** A build of an archived project does not restart. */
   readonly archived: boolean;
@@ -20,13 +19,10 @@ interface ActiveBuild {
 }
 
 /** What a person can do with the build. The first one of the queue is at the top already. */
-function useBuildActions({
-  capabilities,
-  build: { address, commit, n, place },
-  archived,
-  back,
-  afterRestart,
-}: ActiveBuild) {
+function useBuildActions(
+  capabilities: Capabilities<CloudInertiaCapability>,
+  { build: { address, commit, n, place }, archived, back, afterRestart }: ActiveBuild,
+) {
   const move = useAction(capabilities, "/actions/build/move-to-top");
   const restart = useAction(capabilities, "/actions/build/restart");
   const stop = useAction(capabilities, "/actions/build/stop");
@@ -56,8 +52,11 @@ function useBuildActions({
 }
 
 /** The buttons on the page of the build. */
-export function BuildButtons(props: ActiveBuild) {
-  const actions = useBuildActions(props);
+export function BuildButtons({
+  capabilities,
+  ...build
+}: ActiveBuild & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  const actions = useBuildActions(capabilities, build);
   return actions.map(({ name, Icon, pending, run }) => (
     <Button
       key={name}
@@ -74,8 +73,12 @@ export function BuildButtons(props: ActiveBuild) {
 }
 
 /** The menu of the build in the queue. `name` is what the build is called there. */
-export function BuildMenu({ name, ...props }: ActiveBuild & { readonly name: string }) {
-  const actions = useBuildActions(props);
+export function BuildMenu({
+  capabilities,
+  name,
+  ...build
+}: ActiveBuild & { readonly capabilities: Capabilities<CloudInertiaCapability>; readonly name: string }) {
+  const actions = useBuildActions(capabilities, build);
   return (
     <MoreMenu name={name}>
       {actions.map(({ name: action, Icon, pending, run }) => (
