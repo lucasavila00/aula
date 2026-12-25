@@ -46,6 +46,10 @@ export interface AulaVideoFields {
    * the video: its URL (`/<id>/`), its line in `aula check` and its `--video` name. aula never
    * makes or changes an id. */
   id: string;
+  /** The end of the link of the published video on aula-cloud (`/v/<linkId>`): 22 random characters. Do not write or
+   * change one by hand: `aula check` gives a new one, ready to copy. With a new `linkId`, the old link opens nothing.
+   * Each video needs its own, so a copy of a video takes a new one. Required when `aula.json` has `cloud`. */
+  linkId?: string | null | undefined;
   /** The project title: the title card (chapter 0), spoken first. A ``say`…` ``, like each text
    * that the narrator speaks. aula derives nothing from it. The title card shows the written
    * text, and the narrator speaks the reading of each `pronounce`. */
@@ -123,6 +127,7 @@ export interface AulaVideo extends Required<Omit<AulaVideoFields, "theme" | "tit
 /** The fields that a video has. */
 const VIDEO_KEYS: readonly (keyof AulaVideoFields)[] = [
   "id",
+  "linkId",
   "title",
   "storyboard",
   "theme",
@@ -151,6 +156,7 @@ export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaV
   }
   return {
     storyboard: "",
+    linkId: null,
     ...fields,
     _tag: "AulaVideo",
     theme: fields.theme ?? {},

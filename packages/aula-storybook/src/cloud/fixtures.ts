@@ -723,6 +723,7 @@ export const branchEmptyWriter: BranchProps = {
   takesComment: true,
   comments: [],
   notPublishable: null,
+  newLinks: [],
   refused: null,
 };
 const branchTypicalWriter: BranchProps = {
@@ -743,6 +744,7 @@ const branchTypicalWriter: BranchProps = {
   takesComment: true,
   comments: [],
   notPublishable: null,
+  newLinks: [],
   refused: null,
 };
 export const branchLongNames: BranchProps = {
@@ -774,6 +776,7 @@ export const branchLongNames: BranchProps = {
   takesComment: true,
   comments: [],
   notPublishable: null,
+  newLinks: [],
   refused: null,
 };
 export const branchPublishRefused: BranchProps = {
@@ -794,6 +797,7 @@ export const branchPublishRefused: BranchProps = {
   takesComment: true,
   comments: [],
   notPublishable: null,
+  newLinks: [],
   refused: "Publish refused: main moved: merge main into the draft, then review the new diff",
 };
 
@@ -1024,6 +1028,12 @@ const noChanges: Changes = {
 };
 
 export const branchChanges: BranchProps = { ...branchTypicalWriter, changes: scriptChanges };
+/** Publish changes the link of a video. */
+export const branchNewLink: BranchProps = {
+  ...branchChanges,
+  ...page(inDrafts("demo-videos"), { codeMode: false }),
+  newLinks: ["Compound interest"],
+};
 export const branchClosed: BranchProps = {
   ...branchChanges,
   ...page(inDrafts("demo-videos"), { codeMode: false }),
@@ -1625,6 +1635,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   takesComment: true,
   comments: [],
   notPublishable: null,
+  newLinks: [],
   refused: null,
 });
 export const designMain: BranchProps = liquidityDraft(1, false);

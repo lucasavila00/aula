@@ -352,6 +352,24 @@ const writeLock = (repository: string, registry: string) =>
     timeout: 180_000,
   });
 
+/** The `linkId` of the video `video` in the repository `name`. */
+const linkIdOf = (name: string, video: string): string =>
+  createHash("sha256").update(`${name}/${video}`).digest().subarray(0, 16).toString("base64url");
+
+/** The link of the published video `video` of the repository `name`. */
+const publishedOf = (name: string, video: string): string => `${APP}/v/${linkIdOf(name, video)}`;
+
+/** The link of the published video `video` of the project "finance". */
+const published = (video: string): string => publishedOf("finance", video);
+
+/** Writes the `linkId` of the video `video` of the repository `name` in its module, on the line of its `id`. */
+async function writeLinkId(repository: string, name: string, video: string): Promise<void> {
+  const module = join(repository, video, "index.ts");
+  const id = `id: "${video}",`;
+  const text = await readFile(module, "utf8");
+  await writeFile(module, text.replace(id, `${id} linkId: "${linkIdOf(name, video)}",`));
+}
+
 /** A repository `name` in `folder` of the videos of the fixtures two-columns and two-columns-short,
  * with the entry `entry` and the voice `VOICE`, and its package-lock.json, whose aula and CLI are those
  * of this checkout, from the npm registry of `cloud` (their integrity in the lock file pins them): what Claude
@@ -360,6 +378,7 @@ async function testRepository(folder: string, cloud: Cloud, name: string, entry:
   const repository = join(folder, `${name}-repository`);
   for (const video of ["two-columns", "two-columns-short"]) {
     await copiedFixture(video, join(repository, video), join(repository, "shared/example-kit"));
+    await writeLinkId(repository, name, video);
   }
   // aula-cloud builds only a repository that sets cloud.
   await writeFile(
@@ -695,7 +714,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "The author is not checked",
       // The two forms of a link.
       `${APP}/projects/<address>/commit/<commit>/videos/<video>`,
-      `${APP}/v/<key>`,
+      `${APP}/v/<link id>`,
     ]) {
       expect(instructions).toContain(phrase);
     }
@@ -756,15 +775,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   const work = join(temp.path, "finance");
   const main = () => git(work, "ls-remote", "origin", "refs/heads/main").output.split("\t")[0] ?? "";
   const commits: Record<string, string> = {};
-  /** The key of each published video, by the address of its project and its id. */
-  const keys: Record<string, string> = {};
-  /** The link of the published video `video` of the project `address`. */
-  const publishedOf = (address: string, video: string) => {
-    const key = keys[`${address}/${video}`];
-    if (key == null) throw new Error(`the video ${video} of ${address} has no key`);
-    return `${APP}/v/${key}`;
-  };
-  const published = (video: string) => publishedOf("finance", video);
   /** A branch of `from` with `change` applied, committed and pushed: its commit. */
   const branch = async (name: string, from: string, change: () => Promise<void>) => {
     gitOk(work, "switch", "-c", name, from);
@@ -1245,6 +1255,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // fixtures, and an empty asset cache: the CLI must download the voice weights.
       const root = join(temp.path, "cloud-root");
       await copiedFixture("two-columns", join(root, "two-columns"), join(root, "shared/example-kit"));
+      await writeLinkId(root, "cloud-root", "two-columns");
       await symlink(join(ROOT, "fixtures/node_modules"), join(root, "node_modules"));
       await writeFile(
         join(root, "package.json"),
@@ -1706,8 +1717,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "the draft moved: review its new changes, then publish it",
     );
     expect(main()).toBe("");
-    // A video that is not published has no key.
-    expect(await local.rows("SELECT key FROM video_keys")).toEqual([]);
+    // A project owns a link only from the publish.
+    expect(await local.rows("SELECT link_id FROM link_ids")).toEqual([]);
 
     expect(await publishAs(session, { ...draft, branch: "broken", commit: commits["broken"] ?? "" })).toContain(
       "the build of the draft failed",
@@ -1789,10 +1800,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // The first version of finance.
     expect(await publishAs(session, draft)).toBeNull();
-    const videoKeys = await local.rows(
-      "SELECT address, video, key FROM video_keys JOIN project_addresses USING (project)",
-    );
-    for (const { address, video, key } of videoKeys) keys[`${String(address)}/${String(video)}`] = String(key);
     const first = mainVersion(work);
     expect(first.message.split("\n")[0]).toBe("two columns");
     expect(first.parents).toEqual([]);
@@ -3222,6 +3229,30 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(gitOk(work, "ls-remote", "origin", "refs/heads/erin/two")).toBe("");
     },
   );
+
+  await step("the page of a build shows a line of its log while the build runs", async () => {
+    gitOk(work, "switch", "-c", "frank/log", base);
+    const entry = await readFile(join(work, "index.ts"), "utf8");
+    // It prints a line, then works for a time.
+    const code =
+      'console.log("<b>a line of the code</b>");\nfor (const end = Date.now() + 8000; Date.now() < end; );\n';
+    await writeFile(join(work, "index.ts"), `${entry}\n${code}`);
+    gitOk(work, "commit", "-am", "a slow entry");
+    gitOk(work, "push", "origin", "frank/log");
+    await page.goto(`${APP}/projects/finance/builds/${gitOk(work, "rev-parse", "HEAD")}/1`);
+    const steps = page.getByRole("region", { name: "Steps" });
+    await expect(steps.getByText("<b>a line of the code</b>", { exact: true })).toBeVisible({ timeout: 180_000 });
+    await expect(steps.getByRole("button", { name: /^aula build running/ })).toBeVisible();
+    await expect(page.getByRole("status")).toHaveText(/^Running/);
+    // The build ends: the page has the last lines, and no step runs.
+    await expect(page.getByRole("status")).toHaveText(/^Passed/, { timeout: 180_000 });
+    await steps.getByRole("button", { name: /^aula mix passed/ }).click();
+    await expect(steps).toContainText(/aula mix: \d+ files/);
+    await page.goto(`${APP}/projects/finance/drafts/frank/log`);
+    await page.getByRole("button", { name: /^More about/ }).click();
+    await page.getByRole("menuitem", { name: "Close" }).click();
+    await page.waitForURL(`${APP}/projects/finance/drafts`);
+  });
 
   await step("a draft and a version in code mode show their commit, code changes, commits and builds", async () => {
     const bob = commits["bob/columns"] ?? "";

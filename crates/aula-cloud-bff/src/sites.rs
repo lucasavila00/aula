@@ -19,6 +19,8 @@ pub struct Site {
 #[derive(Clone)]
 pub struct SiteVideo {
     pub id: String,
+    /// The end of its link when it is published (`pages/video.rs`).
+    pub link_id: String,
     pub title: String,
     pub description: Option<String>,
     pub chapters: i64,
@@ -75,7 +77,7 @@ impl Server {
         };
         let videos = sqlx::query_as!(
             SiteVideo,
-            "SELECT video AS id, title, description, chapters, seconds, page, picture, narrator, voices, aula
+            "SELECT video AS id, link_id, title, description, chapters, seconds, page, picture, narrator, voices, aula
              FROM site_videos WHERE site = $1 ORDER BY place",
             id,
         );

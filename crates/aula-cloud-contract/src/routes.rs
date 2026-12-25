@@ -39,8 +39,8 @@ pub enum Right {
 pub enum Credential {
     /// The cookie of a sign-in in the web app.
     Session,
-    /// The key of a published video, in the path.
-    Key,
+    /// The link id of a published video, in the path.
+    LinkId,
     /// The token of a card, in the path.
     CardToken,
     /// The access token of an MCP client.
@@ -67,10 +67,10 @@ pub mod who {
     pub struct Person;
     /// A person with this right.
     pub struct Admin(pub Right);
-    /// A person, or anyone when the `{key}` opens its video with no sign-in (ADR 25). The handler gets a person, or a
+    /// A person, or anyone when the `{linkId}` opens its video with no sign-in (ADR 25). The handler gets a person, or a
     /// stranger with the video. Each other request with no sign-in goes to the sign-in: the answer is the same for a
-    /// private video and for a key of no video.
-    pub struct Key;
+    /// private video and for a link id of no video.
+    pub struct LinkId;
     /// The handler checks this credential, and gives the refusal of its protocol.
     pub struct Own(pub Credential);
 }
@@ -83,7 +83,7 @@ pub enum Who {
     Listed,
     Person,
     Admin(Right),
-    Key,
+    LinkId,
     Own(Credential),
 }
 
@@ -200,7 +200,7 @@ pub trait Guards:
     + Lets<who::Listed>
     + Lets<who::Person>
     + Lets<who::Admin>
-    + Lets<who::Key>
+    + Lets<who::LinkId>
     + Lets<who::Own>
 {
 }
@@ -230,7 +230,7 @@ routes! {
         ACTIVITY: "/activity" ((), ()) -> ActivityProps, Person;
         PEOPLE: "/people" ((), ()) -> PeopleProps, Person;
         COMMIT_VIDEO: "/projects/{address}/commit/{commit}/videos/{video}" (CommitVideoPath, VideoQuery) -> VideoProps, Person;
-        WATCH: "/v/{key}" (WatchPath, VideoQuery) -> VideoProps, Key;
+        WATCH: "/v/{linkId}" (WatchPath, VideoQuery) -> VideoProps, LinkId;
     }
 
     // An action takes only a request of a page of the app origin, with a JSON body.
@@ -284,9 +284,9 @@ routes! {
         MCP: ANY, "/mcp" (()), Own(Credential::Bearer), 1 << 20;
         // The rest of the path is of git: `aula-git-server` reads it, and makes the link of a project.
         GIT: ANY, "/git/{...path}" (FilePath), Own(Credential::GitToken), STREAM;
-        EMBED: &[GET, HEAD], "/embed/{key}" (WatchPath), Own(Credential::Key), NO_BODY;
-        // The answer to OPTIONS is the same for each key.
-        WATCH_FILE: &[GET, HEAD, OPTIONS], "/v/{key}/{site}/{...path}" (KeyFilePath), Own(Credential::Key), NO_BODY;
+        EMBED: &[GET, HEAD], "/embed/{linkId}" (WatchPath), Own(Credential::LinkId), NO_BODY;
+        // The answer to OPTIONS is the same for each link id.
+        WATCH_FILE: &[GET, HEAD, OPTIONS], "/v/{linkId}/{site}/{...path}" (LinkFilePath), Own(Credential::LinkId), NO_BODY;
         PLAYER_FILE: &[GET, HEAD], "/aula-npm/{version}/{...path}" (PlayerPath), Anyone, NO_BODY;
         SITE_FILE: &[GET, HEAD], "/s/{site}/{...path}" (SiteFilePath), Own(Credential::Session), NO_BODY;
         CARD_FILE: &[GET, HEAD, OPTIONS], "/card/{token}/s/{site}/{...path}" (CardFilePath), Own(Credential::CardToken), NO_BODY;
@@ -307,10 +307,11 @@ pub struct StillPath {
     pub hash: String,
 }
 
-/// The path of a file of a site, for anyone with the key of one of its videos.
+/// The path of a file of a site, for anyone with the link id of one of its videos.
 #[derive(Deserialize, Serialize)]
-pub struct KeyFilePath {
-    pub key: String,
+#[serde(rename_all = "camelCase")]
+pub struct LinkFilePath {
+    pub link_id: String,
     /// The id of the site.
     pub site: String,
     pub path: String,

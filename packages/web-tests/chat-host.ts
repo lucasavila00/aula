@@ -179,7 +179,7 @@ export async function showInChat(page: Page, shown: ChatView) {
     new URL(route.request().url()).pathname === "/host.js"
       ? route.fulfill({ contentType: "text/javascript", body: code })
       : route.fulfill({
-          contentType: "text/html",
+          contentType: "text/html; charset=utf-8",
           body: `<!doctype html><html><body style="margin:0"><script id="chat" type="application/json">${JSON.stringify(data).replaceAll("<", "\\u003c")}</script><script type="module" src="/host.js"></script></body></html>`,
         }),
   );

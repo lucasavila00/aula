@@ -37,6 +37,7 @@ import {
   branchChangesCodeMode,
   branchChangesWholeAndRemoved,
   branchNoChange,
+  branchNewLink,
   branchPublishRefused,
   designCodeMode,
   designMain,
@@ -107,6 +108,8 @@ export const InfoOpen: Story = {
 export const Closed: Story = { args: branchClosed };
 export const Empty: Story = { args: branchEmptyWriter, play: showVideos };
 export const LongNames: Story = { args: branchLongNames, play: showVideos };
+/** Publish changes the link of a video. */
+export const NewLink: Story = { args: branchNewLink };
 export const PublishRefused: Story = { args: branchPublishRefused, play: showVideos };
 export const Changes: Story = { args: branchChanges };
 export const FirstVersion: Story = { args: branchFirstVersion };

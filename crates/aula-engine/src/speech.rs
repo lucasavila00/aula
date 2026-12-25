@@ -4,18 +4,19 @@
 //! the frames of each token. A sentence that is too long for one call is an error. The frames give each
 //! phoneme its samples, and the sounds of each word read alone are aligned to them
 //! (`aula_voice_tts::align_words`). A word starts at a sample: the frames of its first sound times the hop
-//! of the model. `aula_script::pace` cuts the audio to its sound and its margins. The equalizer of the voice
-//! (`aula_voice_tts::Engine::equalize`) is the last step: it does not change the cut or the times of the words.
+//! of the model. The sound of the sentence is from the start of its first sound token to 0.1 s after the end of
+//! its last one, and `aula_script::pace` cuts the audio to that sound and its margins. The equalizer of the voice
+//! (`aula_voice_tts::Engine::equalize`) is the last step.
 //!
-//! The predicted clock (`time`) is the same path up to the lengths of the tokens: no sound. A
-//! voice that reads text has no durations, so it gets its word starts from the speech of
-//! aula-voice (`warped`). The engine keeps the readings of a run: a text is read once for each language and
+//! The predicted clock (`time`) is the same path up to the lengths of the tokens, with no audio: it gives the
+//! samples of the speech and of each of its words. A voice that reads text has no durations: its sound is
+//! found by its level, and its word starts come from the speech of aula-voice (`warped`). The engine keeps the readings of a run: a text is read once for each language and
 //! lexicon.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use aula_script::pace::{SentenceClock, SentenceSound, cut_sentence};
+use aula_script::pace::{SentenceClock, SentenceSound, cut_sentence, sound_by_level};
 use aula_script::sentences::Sentence;
 use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES};
 use aula_voice_tts::{Phone, align_words};
@@ -27,6 +28,11 @@ use crate::lexicon::{FrontEnd, Project};
 
 /// Samples a second of the speech.
 const RATE: f64 = aula_voice_tts::SAMPLE_RATE as f64;
+
+/// The samples that the sound of a sentence has after its last sound token: 0.1 s. The audio of a token can go
+/// on after the end of the token: the longest one that we measured, a nasal end of Portuguese, goes on for 0.28 s,
+/// and the margin of the cut (`aula_script::pace::TRAIL_MARGIN`) keeps only 0.2 s.
+const AFTER_LAST_TOKEN: i64 = aula_voice_tts::SAMPLE_RATE as i64 / 10;
 
 /// The speech of a sentence: its samples, with its margins, and the start of each of its words.
 #[derive(Debug, PartialEq)]
@@ -184,13 +190,14 @@ fn phones(known: &[char], durations: &[u32], hop: i64) -> Vec<Phone> {
         .collect()
 }
 
-/// The sample where each of `words` starts in the speech whose phonemes are `phones`: the sounds
-/// of each word read alone, aligned to the spoken sounds.
-fn word_starts(
+/// The sound of the speech whose phonemes are `phones`, and the sample where each of `words` starts in it. The
+/// sound is from the start of the first spoken sound to [`AFTER_LAST_TOKEN`] after the end of the last one, and
+/// the words are the sounds of each word read alone, aligned to the spoken sounds.
+fn sound_and_words(
     reader: &mut dyn Reader,
     words: &[String],
     phones: &[Phone],
-) -> Result<Vec<i64>, Diagnostic> {
+) -> Result<(SentenceSound, Vec<i64>), Diagnostic> {
     let read: Vec<Vec<char>> = reader
         .alone(words)?
         .iter()
@@ -198,7 +205,7 @@ fn word_starts(
         .collect();
     let spoken: Vec<Phone> =
         phones.iter().copied().filter(|p| tokens::is_sound(p.phoneme)).collect();
-    if spoken.is_empty() {
+    let (Some(first), Some(last)) = (spoken.first(), spoken.last()) else {
         let text = words.join(" ");
         let message = if read.iter().any(|w| !w.is_empty()) {
             format!("the narrator gave no phoneme timings for {text:?}")
@@ -206,13 +213,9 @@ fn word_starts(
             format!("Nothing to say: {text:?} has no spoken sounds")
         };
         return Err(err_code(message, None, "speech-no-sound"));
-    }
-    Ok(align_words(&spoken, &read).into_iter().map(|s| s.start).collect())
-}
-
-/// The error of a sentence with no sound.
-fn no_sound(message: String) -> Diagnostic {
-    err_code(message, None, "speech-no-sound")
+    };
+    let sound = SentenceSound { start: first.start, end: last.end + AFTER_LAST_TOKEN };
+    Ok((sound, align_words(&spoken, &read).into_iter().map(|s| s.start).collect()))
 }
 
 /// The speech of `sentence` with `voice`.
@@ -226,16 +229,15 @@ pub(crate) fn speak(
         Err(no) => return Ok(Err(no)),
     };
     let (audio, durations) = voice.speak(&padded(&read.ids))?;
-    let words =
-        word_starts(reader, &sentence.words, &phones(&read.known, &durations, voice.hop()))?;
-    let (mut samples, sound) = cut_sentence(&audio, &sentence.plain, RATE).map_err(no_sound)?;
+    let timed = phones(&read.known, &durations, voice.hop());
+    let (sound, words) = sound_and_words(reader, &sentence.words, &timed)?;
+    let mut samples = cut_sentence(&audio, sound, RATE);
     voice.equalize(&mut samples);
     Ok(Ok(Speech { samples, words: sound.clock(&words, RATE).words }))
 }
 
 /// The clock of `sentence` from the lengths of the tokens alone, and the number of words that the
-/// voice speaks: the sound of a sentence is from the start of its first sound token to the end of its last
-/// one.
+/// voice speaks: the samples and the words of [`speak`].
 pub(crate) fn time(
     voice: &mut dyn Voice,
     reader: &mut dyn Reader,
@@ -246,11 +248,8 @@ pub(crate) fn time(
         Err(no) => return Ok(Err(no)),
     };
     let timed = phones(&read.known, &voice.durations(&padded(&read.ids))?, voice.hop());
-    let words = word_starts(reader, &sentence.words, &timed)?;
-    let mut sounds = timed.iter().filter(|p| tokens::is_sound(p.phoneme));
-    let start = sounds.next().map_or(0, |first| first.start);
-    let end = timed.iter().rfind(|p| tokens::is_sound(p.phoneme)).map_or(0, |last| last.end);
-    let clock = SentenceSound { start, end }.clock(&words, RATE);
+    let (sound, words) = sound_and_words(reader, &sentence.words, &timed)?;
+    let clock = sound.clock(&words, RATE);
     Ok(Ok((clock, tokens::spoken_words(&read.phonemes))))
 }
 
@@ -258,7 +257,9 @@ pub(crate) fn time(
 /// word is the sample of the start of that word in `reference` (the speech of aula-voice of the same
 /// sentence) on the warp of the two sounds. The first word starts at the first sound of both.
 pub(crate) fn warped(audio: &[f32], text: &str, reference: &Speech) -> Result<Speech, Diagnostic> {
-    let (samples, sound) = cut_sentence(audio, text, RATE).map_err(no_sound)?;
+    let sound = sound_by_level(audio, text, RATE)
+        .map_err(|message| err_code(message, None, "speech-no-sound"))?;
+    let samples = cut_sentence(audio, sound, RATE);
     let length = reference.samples.len() as i64;
     let marks: Vec<u32> = reference.words.iter().map(|&w| w.clamp(0, length) as u32).collect();
     let first = sound.clock(&[sound.start], RATE).words;
@@ -296,13 +297,16 @@ mod tests {
         }
     }
 
-    /// A voice that gives each token `frames` frames of 1,200 samples (a multiple of the 10 ms of
-    /// the level scan), loud for a sound and silent for any other token. Its equalizer makes the
-    /// speech too quiet for the cut. It counts its calls.
+    /// A voice that gives each token `frames` frames of 1,200 samples: a sound token is quieter than the sound
+    /// that `sound_by_level` finds, and any other token is silent. Its equalizer makes the speech two times
+    /// louder. It counts its calls.
     struct Tones {
         frames: u32,
         calls: usize,
     }
+
+    /// The level of a sound of [`Tones`].
+    const QUIET: f32 = 1.0 / 256.0;
 
     impl Voice for Tones {
         fn hop(&self) -> i64 {
@@ -319,9 +323,9 @@ mod tests {
                     if !sound {
                         0.0
                     } else if i % 2 == 0 {
-                        0.5
+                        QUIET
                     } else {
-                        -0.5
+                        -QUIET
                     }
                 }));
             }
@@ -331,7 +335,7 @@ mod tests {
             Ok(vec![self.frames; ids.len()])
         }
         fn equalize(&self, samples: &mut [f32]) {
-            samples.iter_mut().for_each(|sample| *sample *= 0.001);
+            samples.iter_mut().for_each(|sample| *sample *= 2.0);
         }
     }
 
@@ -349,7 +353,7 @@ mod tests {
         assert_eq!(speech.samples.len() as i64, clock.samples);
         assert_eq!(spoken, 2);
         // The equalizer is after the cut.
-        assert_eq!(speech.samples.iter().copied().fold(0.0, f32::max), 0.5 * 0.001);
+        assert_eq!(speech.samples.iter().copied().fold(0.0, f32::max), QUIET * 2.0);
         // A word starts at a sample of the grid of its frames: "Hi" at its first sound, after the
         // lead margin, and "you" after "hi" and the space: three tokens of two frames.
         let lead = (aula_script::pace::LEAD_MARGIN * RATE) as i64;

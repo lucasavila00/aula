@@ -483,9 +483,6 @@ export interface RenderOptions extends ReadOptions {
   /** Draw no frames: only the clock (the waits and the narration on the clock of the
    * picture). */
   lint?: boolean | undefined | null;
-  /** Leave out the linear keys of the scene that the sampler interpolates to within a small
-   * error (default `true`). Only the test of that rule turns it off. */
-  prune?: boolean | undefined | null;
   /** Record every look and every key, and no description of an animation (default `false`).
    * Only the tests that compare the frames against this recording turn it on. */
   oracle?: boolean | undefined | null;
@@ -537,7 +534,6 @@ export function renderChapter(
     notice,
     lint: options.lint ?? false,
     weigh: !drawOnly && options.lint !== true,
-    prune: options.prune ?? true,
     oracle: options.oracle ?? false,
     count: project.chapters.length + 1,
   };

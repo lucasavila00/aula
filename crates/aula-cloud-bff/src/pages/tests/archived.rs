@@ -8,8 +8,8 @@ const DRAFT: &str = "ana/more-bonds";
 const ARCHIVED: &str = "the project finance is archived";
 const NO_PROJECT: &str = "there is no project finance";
 const NO_VIDEO: &str = "is not a link of a video of this app";
-/// The key of no video.
-const NO_KEY: &str = "AAAAAAAAAAAAAAAAAAAAAA";
+/// The link id of no video.
+const NO_LINK_ID: &str = "AAAAAAAAAAAAAAAAAAAAAA";
 const NO_FRAME: &str = "sign in to watch this video\n";
 const NO_CARD: &str = "this card link is not valid or has expired\n";
 
@@ -53,11 +53,11 @@ impl Install {
         let why = if input.to_string().contains("/v/") { NO_VIDEO } else { NO_PROJECT };
         assert!(text_of(&refused).contains(why), "{tool}: {refused}");
         let video = self.video("finance", "bonds").await;
-        let key = video.strip_prefix("/v/").unwrap();
-        let none = serde_json::from_str(&input.to_string().replace(key, NO_KEY)).unwrap();
+        let link_id = video.strip_prefix("/v/").unwrap();
+        let none = serde_json::from_str(&input.to_string().replace(link_id, NO_LINK_ID)).unwrap();
         let missing = self.tool_of("bruno", tool, no_address(&none)).await;
         assert_eq!(missing["isError"], true, "{tool}");
-        let missing = text_of(&missing).replace("missing", "finance").replace(NO_KEY, key);
+        let missing = text_of(&missing).replace("missing", "finance").replace(NO_LINK_ID, link_id);
         assert_eq!(text_of(&refused), missing, "{tool}");
     }
 
@@ -118,7 +118,7 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
             }
         }
         let gone = install.sees(person, video).await;
-        assert_eq!(gone, install.sees(person, &format!("/v/{NO_KEY}")).await);
+        assert_eq!(gone, install.sees(person, &format!("/v/{NO_LINK_ID}")).await);
         assert_eq!(gone.status, StatusCode::NOT_FOUND, "{gone:?}");
         let (_, home) = install.page_of(person, "/").await;
         assert_eq!(home["projects"].as_array().unwrap().len(), 1);

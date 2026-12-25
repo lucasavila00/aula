@@ -4,7 +4,7 @@
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import type { BuildCue, MissingSpeech, PrebuiltVideo, SpeechKey } from "aula-engine/contract";
+import type { BuildCue, BuildVideo, MissingSpeech, SpeechKey } from "aula-engine/contract";
 import { Parsers } from "aula-engine/parsers";
 import {
   type AssetsCapability,
@@ -47,8 +47,8 @@ export interface Listed {
   /** The cache number of each voice that needs audio. */
   cacheNumbers: Record<string, number>;
   cues: BuildCue[];
-  /** The voices of each video, by its id. */
-  picks: Map<string, Pick<PrebuiltVideo, "narrator" | "prebuiltVoices">>;
+  /** The link id and the voices of each video, by its id. */
+  picks: Map<string, Pick<BuildVideo, "linkId" | "narrator" | "prebuiltVoices">>;
 }
 
 /** The answer of the narration service to `what`, or the error of a failed request. */
@@ -78,8 +78,8 @@ export async function listCues(
   const cues: Listed["cues"] = [];
   const picks: Listed["picks"] = new Map();
   for (const project of projects) {
-    const { id, narrator, prebuiltVoices } = project;
-    picks.set(id, { narrator, prebuiltVoices: [...prebuiltVoices] });
+    const { id, linkId, narrator, prebuiltVoices } = project;
+    picks.set(id, { linkId, narrator, prebuiltVoices: [...prebuiltVoices] });
     for (const voice of prebuiltVoices) cacheNumbers[voice] = catalogVoice(catalog, voice).cache;
     const read = project.script();
     if (read._tag === "Left") throw new Problems(read.left);

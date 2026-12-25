@@ -47,35 +47,35 @@ The list is [in pages](52-a-long-list-is-in-pages.md). The action that shows ano
 
 No MCP tool changes it: an agent cannot open data to anyone. The server asks its database with each request, so a change works at the next one.
 
-### The key
+### The link id
 
-The link of a published video is `<app>/v/<key>`, for each visibility and for each person. So a person shares the link before or after a change of the visibility, and it always works for those who can watch. [Who can open what](../contracts/public-urls.md#who-can-open-what) has the table.
+The link of a published video is `<app>/v/<link id>`, for each visibility and for each person. So a person shares the link before or after a change of the visibility, and it always works for those who can watch. [Who can open what](../contracts/public-urls.md#who-can-open-what) has the table.
 
-The key has 128 random bits, and each video of a project has its own. The key stays the same after a new version, a new address, and private and public again. A video with a new id has a new key. The transaction that publishes a version makes the keys of its new videos, also in a private project. A request of a stranger makes no key.
+The link id is the `linkId` of the video in its code: 128 random bits. [ADR 66](66-the-link-of-a-video-is-in-its-code.md) has its rules. The link stays the same after a new version, a new address, and private and public again.
 
-In an unlisted project, a person with one key does not learn that another video exists. So the link has no address of the project, and the page has no link to the project or to a playlist. The links with an address need a sign-in.
+In an unlisted project, a person with one link does not learn that another video exists. So the link has no address of the project, and the page has no link to the project or to a playlist. The links with an address need a sign-in.
 
-A signed-in person gets the page of the app at the same link, with the comments and the project. A person with no sign-in at a key that opens nothing gets the sign-in, and then the page or the `404` page. The sign-in is the same for a private video and for a key that does not exist, so it does not say that a video exists.
+A signed-in person gets the page of the app at the same link, with the comments and the project. A person with no sign-in at a link that opens nothing gets the sign-in, and then the page or the `404` page. The sign-in is the same for a private video and for a link that does not exist, so it does not say that a video exists.
 
-### What a key opens
+### What a link id opens
 
-This is what a key opens with no sign-in:
+This is what a link id opens with no sign-in:
 
 | What | Limit |
 | --- | --- |
-| The page `<app>/v/<key>` | The title, the description and the player of the video in the published version |
-| The page `<app>/embed/<key>` | The player of the same video, for a page of another site |
-| The files `<app>/v/<key>/<site id>/…` | The folder of the video, its page, its sounds and its host data |
+| The page `<app>/v/<link id>` | The title, the description and the player of the video in the published version |
+| The page `<app>/embed/<link id>` | The player of the same video, for a page of another site |
+| The files `<app>/v/<link id>/<site id>/…` | The folder of the video, its page, its sounds and its host data |
 
 - [`strangers.rs`](../../crates/aula-cloud-bff/src/strangers.rs) decides it: `Server::opens` for the two pages and `Server::opens_file` for a file. [The table of the routes](../../crates/aula-cloud-contract/src/routes.rs) says who can ask for each path: a new path is closed when its row says `Person`.
 - A file opens only when the row of this video in `site_videos` has its path. The server opens no file of the video to decide.
 - `aula build` writes a site list for each video, because the site list of the repository names all videos.
 - Each site can show the embed page, so [its header has a sandbox](../contracts/public-urls.md#the-player-in-a-page-of-another-site) with an opaque origin. A page of another site then gets no access to the cookies and the storage of the app.
-- A page of any site can read the files of a key, with `Access-Control-Allow-Origin: *`. A person with the key can read them too, so this opens no more.
-- The id of the site is in the URL of a file, so a person who watches during a publish continues in the same version. The id opens nothing with no key.
-- An unknown key, a private project, an archived project and a video that is not in the published version get the same answer: the sign-in at `<app>/v/<key>`, and `404` for the embed page and for a file.
-- The page with no sign-in has no comment, thread, draft, commit or person. A request with a key writes nothing and starts no build.
-- Each page and file that a key opens has `X-Robots-Tag: noindex`. Only the page `<app>/v/<key>` of a listed project does not.
+- A page of any site can read the files of a link id, with `Access-Control-Allow-Origin: *`. A person with the link can read them too, so this opens no more.
+- The id of the site is in the URL of a file, so a person who watches during a publish continues in the same version. The id opens nothing with no link id.
+- An unknown link id, a private project, an archived project and a video that is not in the published version get the same answer: the sign-in at `<app>/v/<link id>`, and `404` for the embed page and for a file.
+- The page with no sign-in has no comment, thread, draft, commit or person. A request with a link id writes nothing and starts no build.
+- Each page and file that a link id opens has `X-Robots-Tag: noindex`. Only the page `<app>/v/<link id>` of a listed project does not.
 
 ### What a listed project opens
 
@@ -83,7 +83,7 @@ This is what a key opens with no sign-in:
 | --- | --- |
 | The page `<app>/projects/<address>` | The name of the project, and its playlists with the picture, the title, the description and the length of each published video |
 | The page `<app>/projects/<address>/playlists/<playlist>` | The same for one playlist |
-| The page `<app>/v/<key>` | Also the playlist of the video, and the next video |
+| The page `<app>/v/<link id>` | Also the playlist of the video, and the next video |
 | The pictures `<app>/stills/<address>/…` | Those of the published version |
 
 - `Server::listed` decides it. A person with no sign-in gets pages with their own data types, which have no draft, comment, commit, build, activity or person. A signed-in person gets the pages of the app.

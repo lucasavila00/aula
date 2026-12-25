@@ -8,7 +8,7 @@ People share some links of aula-cloud, and other programs keep some of its paths
 
 | URL | Who keeps it |
 | --- | --- |
-| `<app>/v/<key>`, `<app>/embed/<key>` | People, and the pages of other sites: the link of a [published video](#video-links) and [its player in a page](#the-player-in-a-page-of-another-site) |
+| `<app>/v/<link id>`, `<app>/embed/<link id>` | People, and the pages of other sites: the link of a [published video](#video-links) and [its player in a page](#the-player-in-a-page-of-another-site) |
 | `P/commit/<commit>/videos/<video>` | People: the link of the [video of a commit](#app-pages) |
 | `P/playlists/<playlist>`, `P/commit/<commit>/playlists/<playlist>` | People: the link of a [playlist](#app-pages) |
 | `P` | People: the link of a [project](#app-pages) |
@@ -32,7 +32,7 @@ People share some links of aula-cloud, and other programs keep some of its paths
 | `<site id>`      | The id of the site of a build (`docs/contracts/stored-data.md`).                                           | `k3j…`                                        |
 | `<path>`         | A path in a site, from its root.                                                                           | `first-week/`                                 |
 | `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters.                               | `0a7f…`                                       |
-| `<key>` of a video link | The key of a published video ([Video links](#video-links)).                                                 | `3q2-7wAAECk0NTY3ODkxMg`                      |
+| `<link id>`      | The `linkId` of a published video, from its code ([Video links](#video-links)).                            | `3q2-7wAAECk0NTY3ODkxMg`                      |
 | `<aula version>` | The version of the aula of a video.                                                                        | `0.46.0`                                      |
 | `<key>`          | The key of a CDN file (`docs/contracts/cdn.md`).                                                           | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<token>`        | A signed token that the MCP tool `watch` makes for one site. It works while the MCP client is signed in.   |                                               |
@@ -81,14 +81,21 @@ For example, `/projects/finance/drafts/maria/two-columns` opens a draft.
 
 ## Video links
 
-A published video has one link, `<app>/v/<key>`. It is the same for each visibility of the project, and it opens the current published `main`.
+A published video has one link, `<app>/v/<link id>`. It is the same for each visibility of the project, and it opens the current published `main`.
 
 | URL                 | What it opens                                                        |
 | ------------------- | -------------------------------------------------------------------- |
-| `<app>/v/<key>`     | The page of a published video                                        |
-| `<app>/embed/<key>` | The player of the same video, for a page of another site             |
+| `<app>/v/<link id>`     | The page of a published video                                        |
+| `<app>/embed/<link id>` | The player of the same video, for a page of another site             |
 
-`<key>` is 22 characters of base64url: 128 random bits. Each video of a project has one key, and it never changes. [ADR 25](../adr/25-cloud-visibility.md#the-key) has the reasons.
+`<link id>` is the `linkId` of the `AulaVideo`: 22 characters of base64url, which are 128 random bits. [ADR 66](../adr/66-the-link-of-a-video-is-in-its-code.md) has the reasons.
+
+| Rule | Value |
+| --- | --- |
+| Another `id`, title or folder of the video | The link stays the same. |
+| Another `linkId` | The new link opens the video. The old link opens nothing. |
+| The published version does not have the video | The link opens nothing. |
+| One project | The first project that publishes a `linkId` owns it forever. No other project can publish it. |
 
 The video of a commit is a [page of the app](#app-pages): `P/commit/<commit>/videos/<video>`.
 
@@ -98,18 +105,18 @@ A project is private, unlisted or listed ([ADR 25](../adr/25-cloud-visibility.md
 
 | Link | A person who is signed in | No sign-in, private | No sign-in, unlisted | No sign-in, listed |
 | --- | --- | --- | --- | --- |
-| `/v/<key>` | The page of the app: the player, the comments, and the project in the top bar | The sign-in | The title, the description and the player. Nothing of the project or of another video. | The same, with the playlist and the next video. A search engine can find it. |
-| `/embed/<key>` | The same as with no sign-in | `404` | The player | The player |
+| `/v/<link id>` | The page of the app: the player, the comments, and the project in the top bar | The sign-in | The title, the description and the player. Nothing of the project or of another video. | The same, with the playlist and the next video. A search engine can find it. |
+| `/embed/<link id>` | The same as with no sign-in | `404` | The player | The player |
 | `P`, `P/playlists/<playlist>` | The page of the app | The sign-in | The sign-in | The published videos |
 | Each other page of a project | The page of the app | The sign-in | The sign-in | The sign-in |
 
 - With no sign-in, a link that does not exist gives the same sign-in as a private one. The answer does not say which it is.
 - For a signed-in person, a link that does not exist gives the `404` page. A link of an archived project gives it too, when the person [cannot read the project](../adr/25-cloud-visibility.md#who-reads-an-archived-project).
-- With no sign-in, a key opens nothing when the project is archived, or when the published version does not have the video. The answer is then the same as for a private project.
+- With no sign-in, a link opens nothing when the project is archived, or when the published version does not have the video. The answer is then the same as for a private project.
 
 ### The player in a page of another site
 
-`<app>/embed/<key>` is the [lite player](build-play.md#what-the-player-needs-of-its-page) with the video of the key, for an `<iframe>` in a page of another site. It fills the frame, and has no comment button. The page is of the version that is published when it loads. **Share** gives the code:
+`<app>/embed/<link id>` is the [lite player](build-play.md#what-the-player-needs-of-its-page) with the video of the link id, for an `<iframe>` in a page of another site. It fills the frame, and has no comment button. The page is of the version that is published when it loads. **Share** gives the code:
 
 ```html
 <iframe src="https://videos.example.com/embed/3q2-7wAAECk0NTY3ODkxMg" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay *; fullscreen *" allowfullscreen title="Bonds"></iframe>
@@ -122,7 +129,7 @@ A project is private, unlisted or listed ([ADR 25](../adr/25-cloud-visibility.md
 | `Cache-Control` | `no-store` | A new version has another page. |
 | `X-Robots-Tag` | `noindex` | |
 
-The `*` of each `allow` is necessary: with no `*`, a permission is only for the origin of the URL, and the page has another one. A key that opens nothing gives `404`: a sign-in does not work in a frame of another site.
+The `*` of each `allow` is necessary: with no `*`, a permission is only for the origin of the URL, and the page has another one. A link id that opens nothing gives `404`: a sign-in does not work in a frame of another site.
 
 ### The place in a link: `?at=`
 
@@ -151,7 +158,7 @@ The access of a signed-in person stops when the person signs out in that browser
 | `<app>/s/<site id>/aula-host.json`      | The host data of the site (`HostData`, `docs/contracts/build-play.md`).                               | A person who is signed in.          |
 | `<app>/s/<site id>/aula-mix/<hash>`     | The final sound of one chapter, or the times of one video, by one voice.                              | A person who is signed in.          |
 | `<app>/card/<token>/s/<site id>/<path>` | The same site files for the card of `watch`, with no page. No cookie is sent or needed.               | Anyone with the token, while the MCP client is signed in. |
-| `<app>/v/<key>/<site id>/<path>`        | The page and the files of one video of the site, for the pages `<app>/v/<key>` and `<app>/embed/<key>`. | Anyone with the key.              |
+| `<app>/v/<link id>/<site id>/<path>`        | The page and the files of one video of the site, for the pages `<app>/v/<link id>` and `<app>/embed/<link id>`. | Anyone with the link.             |
 
 A card token is valid only for the site that it names. Each answer of the card route has `Access-Control-Allow-Origin: *`, because the frame of the card has an opaque origin.
 
@@ -167,9 +174,9 @@ A build gives only pictures, clips, JSON and the files of `aula mix` ([ADR 25](.
 
 The page of a video is not a file of a build. It has `Content-Security-Policy: frame-ancestors 'self'` and `Cache-Control: no-store`.
 
-### What a key opens
+### What a link id opens
 
-A key opens only these paths of a site. The site is the one of a published version that has the video. Each other path gives `404`. A file has `Access-Control-Allow-Origin: *`, because the player of [`<app>/embed/<key>`](#the-player-in-a-page-of-another-site) has an opaque origin. The answer to `OPTIONS` allows the header `range`, and is the same for each key. Each answer has `X-Robots-Tag: noindex`, and a shared cache can keep a file with a hash in its name.
+A link id opens only these paths of a site. The site is the one of a published version that has the video. Each other path gives `404`. A file has `Access-Control-Allow-Origin: *`, because the player of [`<app>/embed/<link id>`](#the-player-in-a-page-of-another-site) has an opaque origin. The answer to `OPTIONS` allows the header `range`, and is the same for each link id. Each answer has `X-Robots-Tag: noindex`, and a shared cache can keep a file with a hash in its name.
 
 | Path | What it gives |
 | --- | --- |

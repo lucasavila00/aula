@@ -102,6 +102,6 @@ One program can end its work first: `aula narrate` gets `SIGTERM` when the calle
 
 ### Work on this crate
 
-`pnpm test cloud-build` runs the tests. They start `target/aula`: run `pnpm build:aula` first.
+`pnpm test rust-cloud` runs the tests. They start `target/aula`: run `pnpm build:aula` first.
 
 <!-- cargo-rdme end -->

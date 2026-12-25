@@ -536,6 +536,10 @@ pub struct BuildPlaylist {
 pub struct BuildVideo {
     /// Its id.
     pub id: String,
+    /// Its link id: `linkId` of its `AulaVideo`. `null`: it has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub link_id: Option<String>,
     /// Its title.
     pub title: String,
     /// The first paragraph of its description.
