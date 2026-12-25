@@ -355,7 +355,7 @@ const updatersOf = new WeakMap<object, UpdaterEntry[]>();
 
 /** The children of `m` become `list`, in order (Manim `m.submobjects = list`). */
 function setSubmobjects(m: Mobject, list: readonly Mobject[]): void {
-  for (const c of raw(m).children()) raw(m).remove(c);
+  for (const c of listOf(m, "children")) raw(m).remove(raw(c));
   for (const c of list) raw(m).add(raw(c));
 }
 
@@ -508,8 +508,32 @@ function wrapListed(handle: RawMobject): Mobject {
   return wrap(handle);
 }
 
-/** The wrappers that the make function of the `alwaysRedraw` that runs made, or undefined. */
-let redrawing: Mobject[] | undefined | null;
+/** A list of the engine that a Mobject keeps, and its version in the engine. */
+interface KeptList {
+  version: number;
+  items: readonly Mobject[];
+}
+
+/** The last lists of each Mobject. */
+const kept = { children: new WeakMap<Mobject, KeptList>(), family: new WeakMap<Mobject, KeptList>() };
+
+/** The children or the family of `m`. A list from the engine makes a handle for each item, so a
+ * Mobject keeps the list until the engine gives another version of it: a read in a loop costs one
+ * call. Do not change the list, and give a chapter a copy. */
+function listOf(m: Mobject, name: keyof typeof kept): readonly Mobject[] {
+  const handle = raw(m);
+  const version = name === "children" ? handle.childrenVersion() : handle.familyVersion();
+  const known = kept[name].get(m);
+  if (known?.version === version) return known.items;
+  const items = handle[name]().map(wrapListed);
+  kept[name].set(m, { version, items });
+  redrawing?.read.push(m);
+  return items;
+}
+
+/** What the make function of the `alwaysRedraw` that runs did, or undefined: the wrappers that it
+ * made, and the Mobjects whose lists it read from the engine. */
+let redrawing: { made: Mobject[]; read: Mobject[] } | undefined | null;
 
 /** Runs `make` (the make function of `alwaysRedraw`), hands its result to the engine, and frees
  * each wrapper that `make` made: it leaves `wrappers`, and its handle is dropped. A chapter
@@ -519,12 +543,15 @@ let redrawing: Mobject[] | undefined | null;
 function redraw(make: () => Mobject): void {
   const outer = redrawing;
   const made: Mobject[] = [];
-  redrawing = made;
+  const read: Mobject[] = [];
+  redrawing = { made, read };
   try {
     engine().redrawn(raw(make()));
   } finally {
     redrawing = outer;
     const wrappers = state().wrappers;
+    // A list that `make` read can have wrappers that it made.
+    for (const m of read) for (const lists of Object.values(kept)) lists.delete(m);
     for (const m of made) {
       if (wrappers.get(m[ID])?.deref() === m) wrappers.delete(m[ID]);
       m[RUN] = REDRAWN;
@@ -636,7 +663,7 @@ export class Mobject {
     const self = new Proxy(this, indexing);
     current.wrappers.set(this[ID], new WeakRef(self));
     collected.register(self, { state: new WeakRef(current), id: this[ID] });
-    redrawing?.push(self);
+    redrawing?.made.push(self);
     // oxlint-disable-next-line no-constructor-return -- the Proxy gives `group[i]`; it is the one wrapper of the node
     return self;
   }
@@ -644,7 +671,7 @@ export class Mobject {
   // tree
   /** The children (Manim `submobjects`). */
   get submobjects(): Mobject[] {
-    return raw(this).children().map(wrapListed);
+    return [...listOf(this, "children")];
   }
   /** The number of items of `split()` (Manim `len(mob)`). */
   get length(): number {
@@ -665,7 +692,7 @@ export class Mobject {
   /** This node and every descendant, depth first. `recurse` has no effect, as in Manim. */
   // oxlint-disable-next-line no-unused-vars -- Manim's parameter, which has no effect in Manim either
   getFamily(_recurse = true): Mobject[] {
-    return raw(this).family().map(wrapListed);
+    return [...listOf(this, "family")];
   }
   /** The family members that have points of their own (Manim `family_members_with_points`). */
   familyMembersWithPoints(): Mobject[] {
@@ -695,7 +722,7 @@ export class Mobject {
   }
   /** `[this]` if it has points of its own, then the children (Manim `split`). */
   split(): Mobject[] {
-    return [...(this.hasPoints() ? [this] : []), ...this.submobjects];
+    return [...(this.hasPoints() ? [this] : []), ...listOf(this, "children")];
   }
   /** The group class of this mobject: `m.VGroup` (Manim `get_group_class`). */
   getGroupClass(): typeof VGroup {
