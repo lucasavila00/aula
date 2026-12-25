@@ -4,12 +4,12 @@
 //! Publish and Close can be refused because the page is old: the page of the draft then says why.
 
 use aula_cloud_contract::{
-    ArchiveProject, BranchPath, BuildPath, CloseComment, CloseDraft, CommitVideoPath,
-    CreateProject, MoveBuildToTop, ProjectErrors, ProjectPath, PublishDraft, RenameDraft,
-    RenameProject, RestartBuild, RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility,
-    ShowActivity, ShowBuilds, ShowClosedComments, ShowCommits, ShowPeople, ShowProjects,
-    ShowWarnings, StartThread, StopBuild, TextErrors, ThreadChange, VideoPath, VideoQuery,
-    WriteComment, WriteMessage, is_page,
+    ArchiveProject, BranchPath, BuildPath, COMMIT_VIDEO, CloseComment, CloseDraft, CreateProject,
+    MoveBuildToTop, ProjectErrors, ProjectPath, PublishDraft, RenameDraft, RenameProject,
+    RestartBuild, RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity,
+    ShowBuilds, ShowClosedComments, ShowCommits, ShowPeople, ShowProjects, ShowWarnings,
+    StartThread, StopBuild, TextErrors, ThreadChange, VideoQuery, WATCH, WriteComment,
+    WriteMessage, is_page,
 };
 use aula_cloud_s2s_contract::{CommitId, NoBuild};
 use aula_cloud_store::activity::Actor;
@@ -302,18 +302,13 @@ pub async fn show_closed_comments(
         return Ok(page_at(&aula_cloud_contract::PROJECT, &path, &(), &page));
     };
     let query = VideoQuery { at: None };
-    let asked = VideoAt::read(&link).ok_or_else(no_video)?;
-    let page = video_page(&view, &asked, &query, shown).await?;
-    let VideoAt { address, commit, video } = asked;
-    Ok(match commit {
-        Some(commit) => page_at(
-            &aula_cloud_contract::COMMIT_VIDEO,
-            &CommitVideoPath { address, commit: commit.to_string(), video },
-            &query,
-            &page,
-        ),
-        None => page_at(&aula_cloud_contract::VIDEO, &VideoPath { address, video }, &query, &page),
-    })
+    let asked = VideoAt::read(&view.server, &link, view.person.in_web_app()).await?;
+    let page = video_page(&view, &asked.ok_or_else(no_video)?, &query, shown).await?;
+    if let Some(path) = WATCH.read(&link) {
+        return Ok(page_at(&WATCH, &path, &query, &page));
+    }
+    let path = COMMIT_VIDEO.read(&link).ok_or_else(no_video)?;
+    Ok(page_at(&COMMIT_VIDEO, &path, &query, &page))
 }
 
 /// The history of a branch, with more commits than the page shows.

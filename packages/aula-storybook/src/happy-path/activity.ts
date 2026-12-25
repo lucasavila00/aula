@@ -1,7 +1,19 @@
 // The page Activity of the happy path: what the team and its agents did from 17 to 22 December, in three projects and one that Ana archived.
 import type { ActivityProps, ActivityRow } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
-import { ADDRESS, ANA, BEN, BRANCH, CLARA, DIEGO, DRAFT, PROJECT_NAME, VIDEO, VIDEO_TITLE } from "./team.ts";
+import {
+  ADDRESS,
+  ANA,
+  BEN,
+  BRANCH,
+  CLARA,
+  DIEGO,
+  DRAFT,
+  PROJECT_NAME,
+  VIDEO,
+  VIDEO_TITLE,
+  videoLinkOf,
+} from "./team.ts";
 import { homePage } from "./data.ts";
 
 type Bar = Pick<ActivityProps, "bar">;
@@ -36,7 +48,7 @@ const draftOf = (name: string, branch: string, project: Named): Named => ({
 });
 const videoOf = (title: string, id: string): Named => ({
   name: `the video ${title} in ${PROJECT_NAME}`,
-  href: `/r/${ADDRESS}/${id}/`,
+  href: videoLinkOf(ADDRESS, id),
 });
 const THE_DRAFT = draftOf(DRAFT, BRANCH, EXPLAINERS);
 const DATES = draftOf("Show the date of each event", "clara-event-dates-1221", EXPLAINERS);

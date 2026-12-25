@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT k.video, a.address AS \"address: Address\"\n               FROM video_keys k JOIN project_addresses a ON a.project = k.project AND a.main\n               WHERE k.key = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "video",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "video_keys",
+            "name": "video"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "address: Address",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_addresses",
+            "name": "address"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "ca741dabbc02ee403b02a0d4ae12adb29077d9c247c8174e9a26d69532c781e9"
+}

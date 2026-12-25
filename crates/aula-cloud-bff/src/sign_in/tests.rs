@@ -531,7 +531,7 @@ async fn only_a_sign_in_that_the_server_started_asks_the_issuer() {
 
     let done = open(server, &url, &login.cookies).await;
     let link = done.location.unwrap();
-    assert_eq!((link.path(), link.query()), ("/r/finance/bonds/", Some("at=loans.2")));
+    assert_eq!((link.path(), link.query()), ("/v/3q2-7wAAECk0NTY3ODkxMg", Some("at=loans.2")));
     assert_eq!(*issuer.asked.lock().unwrap(), 1);
 }
 

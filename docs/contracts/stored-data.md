@@ -73,7 +73,7 @@ One row for each project. The list of the projects comes from this table.
 
 ### `video_keys`
 
-The key of the [link for anyone](public-urls.md#video-links) of each published video. The transaction that publishes a version makes the rows of its new videos. A key opens nothing while the project is private. A row never changes and is never deleted.
+The key of the [link](public-urls.md#video-links) of each published video. The transaction that publishes a version makes the rows of its new videos. While the project is private, a key opens its video only for a person who is signed in. A row never changes and is never deleted.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |

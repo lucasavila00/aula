@@ -5,10 +5,9 @@ use std::io;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildRow, BuildState, COMMIT_VIDEO, Check, CommitVideoPath, Info, InfoVoices, LOGIN, MCP,
-    PageHead, ProjectHead, ProjectPath, STILL, Squashed, StillPath, TabChapter, TabVideo,
-    TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, VIDEO, Video,
-    VideoLink, VideoPath, VideoQuery,
+    BuildRow, BuildState, Check, Info, InfoVoices, LOGIN, MCP, PageHead, ProjectHead, ProjectPath,
+    STILL, Squashed, StillPath, TabChapter, TabVideo, TabVideos, TopBarAbout, TopBarCommit,
+    TopBarData, TopBarLevel, TopBarUp, Video, VideoLink,
 };
 use aula_cloud_s2s_contract::Version;
 use aula_cloud_store::activity::platform;
@@ -22,6 +21,8 @@ use chrono::{DateTime, Utc};
 
 use super::drafts::draft_href;
 use super::projects::head_of;
+use super::video::Links;
+use crate::answer::Failure;
 use crate::builds::errors;
 use crate::projects::Closed;
 use crate::server::Server;
@@ -290,31 +291,20 @@ impl Server {
         }))
     }
 
-    /// The link of a video: of a commit, or of `main` when `commit` is `None`.
-    pub fn video_link(&self, address: &Address, commit: Option<&str>, video: &str) -> String {
-        format!("{}{}", self.settings.app_url.url, video_href(address, commit, video))
-    }
-
     /// The link of the page of a draft.
     pub fn draft_link(&self, address: &Address, branch: &str) -> String {
         format!("{}{}", self.settings.app_url.url, draft_href(address, branch))
     }
 
-    /// `videos` of a site of the project at `address`, with the links of its commit, or of `main` when `commit`
-    /// is `None`.
-    pub fn videos<'a>(
+    /// `videos` of the site of a commit of the project at `address`, with the links of the commit.
+    pub fn commit_videos<'a>(
         &self,
         address: &Address,
         videos: impl IntoIterator<Item = &'a SiteVideo>,
-        commit: Option<&str>,
+        commit: &str,
     ) -> Vec<Video> {
-        let video = |video: &SiteVideo| Video {
-            video: video.id.clone(),
-            title: video.title.clone(),
-            description: video.description.clone(),
-            chapters: video.chapters,
-            link: self.video_link(address, commit, &video.id),
-            still: still_url(address, video),
+        let video = |video: &SiteVideo| {
+            video_of(address, video, self.commit_link(address, commit, &video.id))
         };
         videos.into_iter().map(video).collect()
     }
@@ -329,7 +319,7 @@ impl Server {
         let Passed { build, site, .. } = passed;
         let videos = said.snapshot.videos.iter().map(|video| {
             let known = site.video(&video.id).ok_or_else(|| no_video(build, &video.id))?;
-            let link = self.video_link(address, Some(&build.commit), &video.id);
+            let link = self.commit_link(address, &build.commit, &video.id);
             let starts = said.video(&video.id).ok_or_else(|| no_video(build, &video.id))?.starts();
             let chapters = video.chapters.iter().zip(&starts.chapters).map(|(chapter, start)| {
                 let link = video_at(&link, &chapter.id, None);
@@ -378,15 +368,25 @@ pub fn still_url(address: &Address, video: &SiteVideo) -> String {
     STILL.href(&StillPath { address: address.to_string(), hash: video.picture.clone() })
 }
 
-/// The path of the page of a video: of a commit, or of `main` when `commit` is `None`.
-pub fn video_href(address: &Address, commit: Option<&str>, video: &str) -> String {
-    let (address, video, query) = (address.to_string(), video.to_owned(), VideoQuery { at: None });
-    match commit {
-        Some(commit) => {
-            let commit = commit.to_owned();
-            COMMIT_VIDEO.href(&CommitVideoPath { address, commit, video }, &query)
-        }
-        None => VIDEO.href(&VideoPath { address, video }, &query),
+/// `videos` of the published site of the project at `address`, with their links.
+pub fn published_videos<'a>(
+    address: &Address,
+    videos: impl IntoIterator<Item = &'a SiteVideo>,
+    links: &Links,
+) -> Result<Vec<Video>, Failure> {
+    let video = |video: &SiteVideo| Ok(video_of(address, video, links.link(&video.id)?));
+    videos.into_iter().map(video).collect()
+}
+
+/// The video `video` of a site of the project at `address`, for a page that has its link.
+fn video_of(address: &Address, video: &SiteVideo, link: String) -> Video {
+    Video {
+        video: video.id.clone(),
+        title: video.title.clone(),
+        description: video.description.clone(),
+        chapters: video.chapters,
+        link,
+        still: still_url(address, video),
     }
 }
 

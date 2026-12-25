@@ -21,7 +21,6 @@ pub mod projects;
 pub mod tests;
 pub mod video;
 pub mod view;
-pub mod watch;
 
 use std::sync::Arc;
 

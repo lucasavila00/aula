@@ -433,13 +433,6 @@ pub struct BuildPath {
     pub n: f64,
 }
 
-/// A video of the published version.
-#[derive(Deserialize, Serialize, TS)]
-pub struct VideoPath {
-    pub address: String,
-    pub video: String,
-}
-
 /// A video of the build of a commit.
 #[derive(Deserialize, Serialize, TS)]
 pub struct CommitVideoPath {
@@ -448,7 +441,7 @@ pub struct CommitVideoPath {
     pub video: String,
 }
 
-/// The key of a published video of a public project.
+/// The key of a published video.
 #[derive(Deserialize, Serialize, TS)]
 pub struct WatchPath {
     pub key: String,
@@ -1515,8 +1508,7 @@ data! {
     /// A link for the dialog **Share**: that of a published video, or that of the page of a listed project or of its
     /// playlist.
     pub struct Share {
-        /// For a video, `/v/<key>` when its project is public, or else the link of the app. It always plays the
-        /// published version of now.
+        /// For a video, `/v/<key>`: the same for each visibility. It always plays the published version of now.
         pub link: String,
         /// The code of an `<iframe>` with the player of the video, for a page of another site. Null when the project is
         /// private, and for a page of a project or of a playlist.
@@ -1530,8 +1522,8 @@ data! {
         pub title: String,
         pub description: Option<String>,
     }
-    /// The page of a published video of a public project, for anyone with its link. It is the same for a person who
-    /// is signed in. Only for a listed project, it names its playlist and the next video.
+    /// The page of a published video of a public project, for a person with no sign-in who has its link. Only for a
+    /// listed project, it names its playlist and the next video.
     pub struct WatchProps {
         /// The bar of a person with no sign-in.
         pub bar: TopBarData,
