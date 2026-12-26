@@ -19,12 +19,29 @@ The speech of a sentence is its sound, with 0.15 s before it and 0.2 s after it.
 
 | Voice | The sound of the sentence |
 | --- | --- |
-| A voice of aula | From 25 ms after the start of its first token to 25 ms after the end of its last one |
-| A voice of the speech server | From the first to the last 10 ms of its audio above -40 dBFS |
+| Each voice, with its audio | From the first 10 ms of its audio above -40 dBFS to the last 10 ms above -50 dBFS |
+| A voice of aula, with no audio | From 25 ms after the start of its first token to 25 ms after the end of its last one |
 
-A voice of aula decides the length of each token before it makes the audio. So the length of a sentence and the time of each word are known with no audio, and they are those of the audio, to the sample. `aula check` uses them.
+The level at the end is lower, because the last sound of a word fades: a person hears it after it is below -40 dBFS.
 
-The tokens of a sound are its phoneme, the stress marks before it and the tilde after it: the voice gives a part of the sound to each of them. A word starts at the first token of its first sound. The 25 ms are 2 frames of the model: the voice starts the first token before its sound, and the last sound goes on after its token.
+## The two clocks
+
+What a person watches has its times from the audio. What only checks a video has its times from the predicted lengths, because that is fast.
+
+| Command | The times come from |
+| --- | --- |
+| `aula build`, `aula export`, `aula narrate`, `aula mix` and the live player | The audio of each sentence |
+| `aula check`, `aula timeline`, `aula preview`, and the check in `aula build` and `aula export` | The predicted lengths of the tokens, with no audio |
+
+A voice of aula decides the length of each token before it makes the audio, but the sound does not start and end exactly where the lengths say. In 67 sentences, the start of the sound differs by at most 0.05 s, and the length of a sentence by at most 0.17 s. So a finding can say 2 s where the video has 2.1 s. Each clock always gives the same result for the same source: `aula check` and `aula build` have the same findings.
+
+In the audio, the first word of a sentence starts where the sound starts. A word inside a sentence has no silence before it, so its level does not show its start. It has its predicted place after the first word.
+
+No code compares the two clocks or uses one for the other. The cache keeps them apart: `aula-speech/` has the speech with its times, and `aula-times/` has the predicted times.
+
+## The tokens of a sound
+
+The tokens of a sound are its phoneme, the stress marks before it and the tilde after it: the voice gives a part of the sound to each of them. A predicted word starts at the first token of its first sound. The 25 ms are 2 frames of the model: the voice starts the first token before its sound, and the last sound goes on after its token.
 
 ## The cache number
 

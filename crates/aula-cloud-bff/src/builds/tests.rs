@@ -705,7 +705,8 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     assert!(files.contains_key(&format!("aula-mix/{times}")));
     let times = install.server.store.bucket.text(&format!("files/{times}")).await.unwrap();
     let times: Value = serde_json::from_str(&times).unwrap();
-    // The times are those of the drawn chapters, and the prediction is exact.
+    // The times are those of the drawn chapters. The times of the check are predicted: each sentence of the audio is
+    // at most about 0.17 s longer or shorter, and this video has few sentences.
     let seconds = |of: &Value| of.as_f64().unwrap();
     let predicted = seconds(&video["titleSeconds"]) + seconds(&video["chapters"][0]["seconds"]);
     let starts = &starts[GEORGE];
@@ -715,7 +716,7 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     let [chapter, said, end] =
         [&starts["chapters"][0], &starts["paragraphs"][0][0], &starts["end"]].map(seconds);
     assert!(0.0 < chapter && chapter < said && said < end, "{starts}");
-    assert!((end - predicted).abs() < 1e-9, "{starts}, not {predicted}");
+    assert!((end - predicted).abs() < 0.5, "{starts}, not {predicted}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

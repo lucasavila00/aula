@@ -2184,7 +2184,7 @@ interface tts {
   record cue-speech { samples: list<f32>, sample-rate: f64, seconds: f64, words: list<u32>, sentences: list<u32> }
   /// Why a sentence has no speech: no phonemes, or phonemes with no sound.
   enum no-speech { no-phonemes, no-spoken }
-  /// The predicted clock of one sentence, as the clock of its speech, the number of words that the
+  /// The predicted clock of one sentence, near the clock of its speech, the number of words that the
   /// narrator speaks, and the words that the G2P guesses (`unknown` or `unsure`), for the notes of
   /// `aula check`.
   record spoken-time { samples: u32, words: list<u32>, spoken: u32, guesses: list<unclear-word> }
@@ -2263,11 +2263,12 @@ interface tts {
     durations: func(tokens: list<u32>, options: speak-options) -> result<list<u32>, diagnostic>;
     encode: func(tokens: list<u32>, options: speak-options) -> result<encoding, diagnostic>;
     /// The speech of a sentence: phonemized with the G2P of the language, spoken in one call of at most
-    /// 250 phonemes, its words timed from the frames of their tokens, and cut to its sound and its
-    /// margins. The equalizer of the voice is the last step. Each word starts at a sample.
+    /// 250 phonemes, and cut to its sound and its margins. The level of the audio gives the sound: the first
+    /// word starts there, and the frames of the tokens give the place of each other word after it. The
+    /// equalizer of the voice is the last step. Each word starts at a sample.
     speak-sentence: func(sentence: sentence, language: narration-language) -> result<result<sentence-speech, no-speech>, diagnostic>;
-    /// The same with the duration predictor only: no sound. The sound of a sentence is from its
-    /// first sound token to its last one.
+    /// The clock with the duration predictor only: no sound. The sound of a sentence is from its
+    /// first sound token to its last one. It is near the clock of `speak-sentence`, and not equal to it.
     time-sentence: func(sentence: sentence, language: narration-language) -> result<sentence-time, diagnostic>;
   }
 
