@@ -81,9 +81,10 @@
 //!
 //! ## The limits
 //!
-//! The sandbox of aula ends a run over 4 GB of memory or 15 minutes. The runner has no limit of its own. It looks
-//! every 5 seconds, and the program can get more memory between two looks. So give the container of the server more memory than the builds that run at the
-//! same time can have: the system can stop the server when its container is full. There is no limit of the disk.
+//! The sandbox of aula ends a run over 4 GB of memory or 15 minutes. The runner has no limit of its own. aula looks
+//! every 5 seconds, and the program can get more memory between two looks. So give the container of the server more
+//! memory than the builds that run at the same time can have: the system can stop the server when its container is
+//! full. There is no limit of the disk.
 //!
 //! `aula narrate` runs no code of a video, and it has no limit.
 //!
