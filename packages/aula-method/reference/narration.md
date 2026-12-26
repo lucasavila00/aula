@@ -105,14 +105,14 @@ heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
 Put the words with one reading in the whole video in `theme.narration.lexicon`. A kit and a playlist give theirs in their theme parts. The video's word replaces the same word of a playlist or kit.
 
 ```ts
-theme: m.mergeTheme(theme, {
+theme: {
   narration: {
     lexicon: {
       aula: { say: "owlah" },
       GB: { say: "Great Britain" },
     },
   },
-}),
+},
 ```
 
 - It applies to every `say`, the title and the headings.

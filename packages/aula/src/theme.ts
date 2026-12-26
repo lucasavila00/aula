@@ -262,10 +262,9 @@ const component: FieldCheck = (at, value) => {
 
 const notice: FieldCheck = (at, value) => {
   if (value === false) return;
-  const usage = 'notice: "Confidential — do not share", notice: { text: "…" }, or notice: false for no notice';
-  const text = isObject(value) && Object.keys(value).length === 1 ? Reflect.get(value, "text") : value;
-  if (typeof text !== "string") fault(`${at} must be a string, { text: string } or false`, usage);
-  if (text.trim() === "" || /[\r\n]/.test(text)) fault(`${at}: the text must be one line that is not empty`, usage);
+  const usage = 'notice: "Confidential — do not share", or notice: false for no notice';
+  if (typeof value !== "string") fault(`${at} must be a string or false`, usage);
+  if (value.trim() === "" || /[\r\n]/.test(value)) fault(`${at}: the text must be one line that is not empty`, usage);
 };
 
 /** A narrator is a voice id: a theme is checked where it is written, with no run. The
@@ -546,8 +545,8 @@ function addFonts(earlier: readonly FontFile[] | undefined | null, later: readon
  * reading, and for one rule id the parts are applied in order. A later rule replaces the rule and
  * its settings. A later setting changes the severity and lays its options over the options before
  * them and the defaults of the rule. The rules stay in the order in which their ids first appear.
- * With `m.theme` first, the result is a complete theme. A video with a kit and no playlist:
- * `theme: m.mergeTheme(kit.theme, { narration: { narrator: "phonon/maeve" } })`. */
+ * With `m.theme` first, the result is a complete theme. Its place is the
+ * `theme.ts` of a repository: `export default m.mergeTheme(method, theme)`, with the theme of a kit. */
 export function mergeTheme(base: Theme, ...parts: readonly ThemePart[]): Theme;
 export function mergeTheme(...parts: readonly ThemePart[]): ThemePart;
 export function mergeTheme(...parts: readonly (Theme | ThemePart)[]): Theme | ThemePart {

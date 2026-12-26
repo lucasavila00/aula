@@ -193,12 +193,13 @@ The theme of a video is these parts, in order. For each field, the nearest part 
 
 1. `m.theme`.
 2. The theme module of the repository's `aula.json`.
-3. The `theme` of each playlist, from the repository down.
-4. The `theme` of the video.
+3. The `theme` of the library.
+4. The `theme` of the playlist.
+5. The `theme` of the video.
 
 Three fields add up: `picture.fonts`, `narration.lexicon` and `rules`. For one font face or word, the nearest part wins; for one rule id, the parts are applied in order ([Editorial rules](#editorial-rules)).
 
-- Lay parts over each other with `m.mergeTheme(...parts)`.
+- The theme module lays `method`, the kit and the values of the repository over each other with `m.mergeTheme`. A playlist and a video give a plain part, and aula lays it over.
 - An unknown field or a wrong value is an error at the call.
 - Give one meaning to each colour in all videos. Write the meanings in the doc comment of the palette.
 
@@ -214,17 +215,18 @@ The repository theme is the default export of the theme module that `aula.json` 
 // theme.ts
 import { m } from "@beff/aula";
 import { method } from "@beff/aula-method";
+import { theme } from "./shared/my-kit/index.ts";
 
-export default m.mergeTheme(method, { music: { track: "major-125" } });
+export default m.mergeTheme(method, theme, { music: { track: "major-125" } });
 ```
 
-- `theme` is the relative path of a module, and its default export is the theme part. It can be a module of the kit: `"./shared/my-kit/theme.ts"`. A module that is not there, or that has no default export, is `bad-entry`.
+- `theme` is the relative path of a module, and its default export is the theme part. A module that is not there, or that has no default export, is `bad-entry`.
 - `m.theme` has the look, and is fixed: a release does not change its style. `export default {}` uses only the core.
 - `method` has the rules, and can change them in a release.
 
 ## The notice
 
-A notice is a short text on every frame that says who can see the video: `theme.picture.notice`. It merges as the other fields. `false` in a video removes the notice of its playlist.
+A notice is a short text on every frame that says who can see the video: `theme.picture.notice`. It is a string. It merges as the other fields. `false` in a video removes the notice of its playlist.
 
 - The text is in a band at the bottom of the frame. Every video reserves the band, with or without a notice. The [safe area](./chapters.md#safe-area) ends above the band.
 - `toEdge` and `toCorner` take the top of the band as the bottom edge.

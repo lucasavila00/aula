@@ -1,11 +1,9 @@
 import { AulaVideo, say } from "@beff/aula";
-import { theme } from "example-kit";
 
 export default AulaVideo({
   id: "from-request-to-video",
   music: { seed: "from-request-to-video" },
   title: say`From Request to Video`,
-  theme,
   storyboard: `How a request in plain words becomes a narrated video: the person, the agent, the five steps with their checks, the voice as the clock, and the watch. The viewer hears about aula for the first time. Every claim about aula comes from a file of this repository.
 
 One small video goes through all steps: a person asks for a video about the Moon. Its facts come from one page of NASA (notes/from-request-to-video/nasa-moon-phases.md): the Moon orbits the Earth, and the Sun always lights one half of it.
