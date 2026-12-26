@@ -1,8 +1,6 @@
-// LaTeX to glyph paths for m.MathTex and m.Tex. MathJax lives in `tex-mathjax.ts`, a chunk of its own.
-// `MathTex` and `Tex` are sync, so a formula cannot await a load: `getTexMemoized(capabilities)` loads
-// it before the chapter code that draws one, and `getTex(capabilities)` gives it to the formula. In Node,
-// `videoRun` loads it when the run opens. The player loads it only for a video whose bundle says that it
-// has a formula.
+// LaTeX to glyph paths for m.MathTex and m.Tex. MathJax lives in `tex-mathjax.ts`. The first formula of a run loads
+// it, with the capability `tex`: a video with no formula does not need it. `MathTex` and `Tex` are sync, so the load
+// is sync too.
 import type { Capabilities, Capability } from "@beff/diy";
 
 import { fault } from "./errors.ts";
@@ -25,47 +23,27 @@ export interface TexClient {
   ): Glyph[][];
 }
 
-/** The load of MathJax for a run: a new client on each call (`getTexMemoized` calls it one time). */
-export type TexCapability = Capability<"tex", (capabilities: Capabilities<RunStorageCapability>) => Promise<TexClient>>;
+/** Loads MathJax and makes a new client of it: the `texClient` of `tex-mathjax.ts` (`aula-engine/mathjax`). */
+export type TexCapability = Capability<"tex", () => MathjaxClient>;
 
-/** The client of `mathjax`: the engine of each call shapes the text parts, and its errors are
- * AulaErrors. */
-function texClientOf(capabilities: Capabilities<RunStorageCapability>, mathjax: MathjaxClient): TexClient {
-  return {
-    texGlyphs: (name, parts, separators, fontSize) =>
-      mathjax.texGlyphs(
-        {
-          fontsId: () => getEngine(capabilities).engine.fontsId(),
-          shapeText: (text, face) => getEngine(capabilities).engine.shapeText(text, face),
-          fault,
-        },
-        name,
-        parts,
-        separators,
-        fontSize,
-      ),
-  };
-}
-
-/** Loads MathJax with a dynamic import, and makes a new client of it. */
-export async function importTex(capabilities: Capabilities<RunStorageCapability>): Promise<TexClient> {
-  return texClientOf(capabilities, (await import("./tex-mathjax.ts")).texClient());
-}
-
-/** The MathJax client of the run: it loads one time, on the first call. */
-export function getTexMemoized(capabilities: Capabilities<RunStorageCapability | TexCapability>): Promise<TexClient> {
-  return once(capabilities, "tex", async () => {
-    const client = await capabilities.tex(capabilities);
-    capabilities.runStorage.set("tex:loaded", client);
-    return client;
+/** The MathJax client of the run: it loads one time, on the first call. The engine of each call shapes the text parts,
+ * and its errors are AulaErrors. */
+export function getTexMemoized(capabilities: Capabilities<RunStorageCapability | TexCapability>): TexClient {
+  return once(capabilities, "tex", () => {
+    const mathjax = capabilities.tex();
+    return {
+      texGlyphs: (name, parts, separators, fontSize) =>
+        mathjax.texGlyphs(
+          {
+            fontsId: () => getEngine(capabilities).engine.fontsId(),
+            shapeText: (text, face) => getEngine(capabilities).engine.shapeText(text, face),
+            fault,
+          },
+          name,
+          parts,
+          separators,
+          fontSize,
+        ),
+    };
   });
-}
-
-/** The MathJax client that `getTexMemoized(capabilities)` loaded into the bag. Without that load, it is a
- * fault. */
-export function getTex(capabilities: Capabilities<RunStorageCapability>): TexClient {
-  return (
-    capabilities.runStorage.get<TexClient>("tex:loaded") ??
-    fault("MathJax is not loaded", "call getTexMemoized(capabilities) first")
-  );
 }
