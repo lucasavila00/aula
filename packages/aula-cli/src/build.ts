@@ -35,7 +35,6 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
   type SceneFile,
-  type Sentence,
 } from "aula-engine";
 import { type BundleCapability, firstParagraph, type LoadedRepository, type LocalVideo } from "aula-project";
 import type { SiteBuilt, SiteContent, SiteFiles, SiteHost, SiteSource, SiteSourceVideo } from "aula-engine/site";
@@ -60,11 +59,10 @@ import { Parsers, type PlayerFiles } from "./parsers.ts";
 import { tempFolder } from "./temp.ts";
 import { resolveRepositoryProjects } from "./repository-load.ts";
 
-/** The saved files of a site: its sentences, whether the browser speaks them (else their final sounds are in files:
- * `--prebuilt`), and the folder that gets the files. */
+/** The saved files of a site: the sentences whose final sounds are in files (`--prebuilt`; null: the browser speaks
+ * them), and the folder that gets the files. */
 interface SaveInputs {
-  listed: Listed;
-  live: boolean;
+  listed: Listed | null | undefined;
   folder: string;
 }
 
@@ -270,21 +268,20 @@ function filesOf(
   return { files, built };
 }
 
-/** The saved files of `projects`, in `folder`. The live voice speaks each sentence one time: to measure it when the browser
- * speaks (`live`), else for the final sounds. The check drew each thumbnail (`drawn`). */
+/** The saved files of `projects`, in `folder`. The live voice speaks each sentence one time: for the final sounds, or, when
+ * the browser speaks (`listed` is null), to measure it. The check drew each thumbnail (`drawn`). */
 async function saveFiles(
   capabilities: Capabilities<
     AssetsCapability | FsCapability | LogCapability | NarratorCapability | RunStorageCapability
   >,
-  { listed, live, folder }: SaveInputs,
+  { listed, folder }: SaveInputs,
   projects: readonly LocalVideo[],
   drawn: ReadonlyMap<string, SceneFile>,
 ): Promise<SavedFiles & { folder: string }> {
-  await narrateSite(capabilities, listed, live);
-  const kept: SpeechOf = (_voice, language) => (sentence) => capabilities.narrator.of(language).speak(sentence);
-  const measure = (language: NarrationLanguage) => (sentence: Sentence) =>
-    capabilities.narrator.of(language).measure(sentence);
-  const voices = live ? browserSpeech(capabilities, measure) : soundFiles(capabilities, kept);
+  if (listed != null) await narrateSite(capabilities, listed);
+  const { narrator } = capabilities;
+  const kept: SpeechOf = (_voice, language) => (sentence) => narrator.of(language).speak(sentence);
+  const voices = listed == null ? browserSpeech(capabilities) : soundFiles(capabilities, kept);
   const thumbnailOf: ThumbnailOf = ({ id }) => Promise.resolve(thumbnailScene(drawn, id));
   return { ...(await saveSite(capabilities, projects, voices, thumbnailOf, folder)), folder };
 }
@@ -320,7 +317,7 @@ async function writeSite(
     copyCdn,
     host: options.host ?? { tag: "static-host" },
     saved: save && (await saveFiles(capabilities, save, resolved.projects, drawn)),
-    live: save?.live === true,
+    live: save != null && save.listed == null,
   });
   const ready = new Map(
     await Promise.all(
@@ -463,11 +460,11 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   const resolved = await resolveRepositoryProjects(capabilities, "build", options.folder);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const { language, projects } = resolved.right;
-  const listed = await listCues(capabilities, language, projects);
+  const listed = options.prebuilt || forServer != null ? await listCues(capabilities, language, projects) : null;
   const built = await writeSite(capabilities, {
     ...options,
     resolved: resolved.right,
-    save: forServer == null ? { listed, live: !options.prebuilt, folder: path.join(work.path, "saved") } : null,
+    save: forServer == null ? { listed, folder: path.join(work.path, "saved") } : null,
     drawn,
     insideRepository: forServer != null,
     host: forServer == null ? null : { tag: "cloud", val: HOST_FILE },
@@ -484,7 +481,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
     }
   }
 
-  if (forServer != null) {
+  if (forServer != null && listed != null) {
     const snapshot = readSnapshot(checked.snapshot ?? fault("no snapshot of the check", "report it"));
     const { cacheNumbers, cues, picks } = listed;
     const metadata: BuildMetadata = {

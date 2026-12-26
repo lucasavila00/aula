@@ -68,23 +68,7 @@ test("a video plays with the real voice in a frame of a page of another origin, 
   await plays(page.frameLocator("iframe"));
 });
 
-test("a video with no formula plays with no MathJax", async ({ page }) => {
-  await fakeVoice(page, quietVoice, 20);
-  const requests: string[] = [];
-  page.on("request", (request) => {
-    requests.push(new URL(request.url()).pathname);
-  });
-  // No video of its playlist has a formula, in a chapter or in a thumbnail.
-  await page.goto("/counter/");
-  await press(page.locator("main button.play"));
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await twiceSpeed(page);
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
-  await expect(page.getByRole("alert")).toBeHidden();
-  expect(requests.filter((p) => /tex-mathjax/i.test(p))).toEqual([]);
-});
-
-test("a video with m.MathTex loads MathJax and plays to its end", async ({ page }) => {
+test("a video with m.MathTex plays to its end with no MathJax: the formula is in its saved scene", async ({ page }) => {
   await fakeVoice(page, quietVoice, 20);
   const requests: string[] = [];
   page.on("request", (request) => {
@@ -99,5 +83,5 @@ test("a video with m.MathTex loads MathJax and plays to its end", async ({ page 
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   await expect(page.locator(".stage > canvas[data-index]")).toBeAttached();
-  expect(requests.some((p) => /tex-mathjax/i.test(p))).toBe(true);
+  expect(requests.filter((p) => /mathjax/i.test(p))).toEqual([]);
 });

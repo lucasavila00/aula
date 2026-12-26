@@ -572,7 +572,7 @@ pub extern "C" fn saved_speech(chapter: u32, cue: u32, index: u32) -> i32 {
         let bytes = std::mem::take(&mut s.staged);
         let samples: Vec<f32> =
             bytes.as_chunks().0.iter().map(|n| f32::from_le_bytes(*n)).collect();
-        let done = saved(s, |video| video.speech(Sentence { chapter, cue, index }, &samples));
+        let done = saved(s, |video| video.speech(Sentence { chapter, cue, index }, samples));
         status(s, done)
     })
 }

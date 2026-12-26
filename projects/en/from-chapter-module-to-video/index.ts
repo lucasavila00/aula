@@ -10,11 +10,11 @@ export default AulaVideo({
 
 Recurring objects:
 - The timeline column: a chapter's items as a vertical stack of tiles, in time order. A paragraph item is a thin grey bar, a say item is a teal tile with short teal lines for its words, a show item is an amber tile. A show tile has a socket at its right; a move function is an amber plug in the socket. An empty socket is an open move.
-- The engine: one violet box. It is the same box in every chapter, also inside the browser.
+- The engine: one violet box. It is the same box in every chapter. The voice, which is a part of the engine, is a smaller violet box inside the browser.
 - The time line: a horizontal line with ticks. A green segment is spoken audio, a gap is silence, a short white tick is the start of a word.
 - Code panels: m.Code excerpts of the real files, a few lines each.
 
-Colours: teal is text (say words and notes), amber is code that runs (move functions, callbacks), violet is the engine, green is narration audio, blue is a host of the engine (the aula program, the browser), red is an error. Grey is structure.
+Colours: teal is text (say words and notes), amber is code that runs (move functions, callbacks), violet is the engine, green is narration audio, blue is a program that uses parts of the engine (the aula program, the browser), red is an error. Grey is structure.
 
 The spoken numbers are exact: one second between two sentences, one second of narration wait, one picture each half second, sixty frames each second.`,
   thumbnail: () => import("./thumbnail.ts"),
@@ -25,6 +25,6 @@ The spoken numbers are exact: one second between two sentences, one second of na
     () => import("./drawing-on-the-clock.ts"),
     () => import("./check-then-look.ts"),
     () => import("./typescript-over-webassembly.ts"),
-    () => import("./the-same-engine-in-a-browser.ts"),
+    () => import("./the-saved-scenes-in-a-browser.ts"),
   ],
 });

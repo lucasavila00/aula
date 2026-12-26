@@ -5,7 +5,6 @@ import { expect, test } from "@playwright/test";
 
 import { hostPage, plays } from "../host-page.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
-import { fixtureManifest } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // The built page (packages/aula-cli/web/site/) as a host of players uses it: the host serves the
@@ -15,7 +14,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 
 const PLAYER = fileURLToPath(new URL("../../aula-cli/web/site/", import.meta.url));
 /** The videos of the list, each with the path of its bundle on the host. */
-const BUNDLES: Readonly<Record<string, string>> = { "two-columns": "/b/k3j9/", "two-columns-short": "/b/p8x2/" };
+const BUNDLES: Readonly<Record<string, string>> = { "two-columns": "/b/k3j9/", "embed-clip": "/b/p8x2/" };
 const LIST = "/v/k3j9/site.json";
 
 test("a host fills the built page with a list of two bundles at other paths, and both play", async ({ page }) => {
@@ -51,10 +50,11 @@ test("a host fills the built page with a list of two bundles at other paths, and
     }
     return true;
   });
-  for (const [id, at] of Object.entries(BUNDLES)) {
+  for (const id of Object.keys(BUNDLES)) {
     await page.goto(`${host.url}${base.slice(1)}${id}/`);
     await plays(page);
-    expect(asked).toContain(`${at}${(await fixtureManifest(id)).name}`);
   }
-  expect(asked.filter((path) => path.startsWith("/two-columns"))).toEqual([]);
+  // A bundle has only the clips of its video.
+  await expect.poll(() => asked.some((path) => path.startsWith("/b/p8x2/media/")), { timeout: 60_000 }).toBe(true);
+  expect(asked.filter((path) => Object.keys(BUNDLES).some((id) => path.startsWith(`/${id}/`)))).toEqual([]);
 });

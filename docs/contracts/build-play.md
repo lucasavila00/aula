@@ -204,6 +204,7 @@ A plain `aula build` puts no sound in the site. It speaks each sentence to measu
 | --- | --- |
 | `pieces` | The parts of the speech of the cue, and the place of each one in the chapter, in samples |
 | `gap` | The silence after each sentence, in samples |
+| `loudness` | The loudness of the speech of the cue, in LUFS, or -70 for less. The level of the music under the cue comes from it |
 | `sentences` | For each sentence: `samples`, the length of its speech. `sound`, where the sound starts and ends in the audio of the voice. `tokens`, what the voice reads. `frames`, the length of each token |
 
 The page makes no text, no token and no time from them: it makes only the samples.

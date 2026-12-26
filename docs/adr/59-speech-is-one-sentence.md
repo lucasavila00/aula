@@ -39,7 +39,7 @@ In the audio, the first word of a sentence starts where the sound starts. A word
 
 No code compares the two clocks or uses one for the other. The cache keeps them apart: `aula-speech/` has the speech with its times, and `aula-times/` has the predicted times.
 
-A plain `aula build` speaks each sentence one time, measures it and drops the audio. `aula-measured/` of the cache keeps the result: the tokens, their lengths, the place of the sound in the audio and the time of each word. The browser speaks the same tokens to the same lengths, and cuts the audio at the same place.
+A plain `aula build` speaks each sentence one time, measures it and drops the audio. `aula-measured/` of the cache keeps the result for each cue: its loudness, the time of each word, and for each sentence the tokens, their lengths and the place of the sound in the audio. The browser speaks the same tokens to the same lengths, and cuts the audio at the same place.
 
 ## The tokens of a sound
 

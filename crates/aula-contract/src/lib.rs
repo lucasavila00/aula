@@ -267,7 +267,7 @@ pub struct ChapterTimes {
 }
 
 /// The sound of a chapter.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum ChapterSound {
     /// The file of the final sound, by a prebuilt voice.
@@ -286,12 +286,14 @@ pub enum ChapterSound {
 }
 
 /// The speech of a cue that the browser speaks.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct SpokenCue {
     /// The places of its speech in the chapter, in order: a picture that needs more time parts it.
     pub pieces: Vec<SpeechPiece>,
     /// The samples of silence between two sentences.
     pub gap: u32,
+    /// The loudness of its speech, in LUFS: the level of the music under it comes from it. -70 for less.
+    pub loudness: f64,
     /// Its sentences.
     pub sentences: Vec<SpeechSentence>,
 }

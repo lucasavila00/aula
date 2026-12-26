@@ -3,36 +3,35 @@
 //! of each sentence, says which sentence to speak next, and gives the speech and the music of a part of the video. The
 //! result is the mix of `aula export` ([`crate::mix`]).
 //!
-//! - With no music, a part is there when the sentences in it are spoken.
-//! - With music, the level of the music under a cue comes from the loudness of the whole cue, and moves from the level
-//!   under the cue before it. So a part is there when each cue from the start of its chapter to the end of the part is
-//!   spoken, and after a seek the voice starts at the start of the chapter.
-//! - The music of a chapter goes on for [`crate::music::TAIL`] seconds in the next one. After a seek the chapter before
-//!   the position is not spoken: its music is not in the part.
+//! A part is there when the sentences in it are spoken: also after a seek, and also with music. The level of the music
+//! under a cue comes from the loudness of the whole cue, and the build measured it. So the player needs no sentence for
+//! the music.
 //!
 //! At another speed only the speech is faster. The music is that of the timeline at the speed
 //! ([`crate::music::Chapter::at_speed`]).
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
-use crate::loudness::loudness;
 use crate::music::{Bed, Chapter, RATE, SpanKind, Voice, spans};
 use crate::resample::Resampler;
 use crate::timeline::{Piece, sound_start};
 
 /// A cue: the title, a heading or a paragraph.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Cue {
     /// The places of its speech in the chapter.
     pub pieces: Vec<Piece>,
     /// The samples of silence between two sentences.
     pub gap: usize,
+    /// The loudness of its speech ([`crate::loudness`]).
+    pub loudness: f64,
     /// The samples of the speech of each sentence.
     pub sentences: Vec<usize>,
 }
 
 /// A chapter.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Script {
     /// Its samples.
     pub samples: usize,
@@ -53,17 +52,6 @@ pub struct Sentence {
     pub index: usize,
 }
 
-/// The speech of a cue.
-#[derive(Clone, Debug)]
-struct Speech {
-    /// The samples of its sentences with the silence between them: 0 for a sentence that is not spoken.
-    samples: Vec<f32>,
-    /// Whether each sentence is spoken.
-    spoken: Vec<bool>,
-    /// Its loudness, when each sentence is spoken.
-    loudness: Option<f64>,
-}
-
 /// The music of a video.
 #[derive(Clone, Debug)]
 enum Music {
@@ -81,8 +69,8 @@ pub struct Spoken {
     chapters: Vec<Script>,
     /// The sample of the video where each chapter starts.
     starts: Vec<usize>,
-    /// The speech of each cue of each chapter.
-    speeches: Vec<Vec<Speech>>,
+    /// The speech of each sentence that is spoken and near the player.
+    speeches: BTreeMap<Sentence, Vec<f32>>,
     music: Music,
 }
 
@@ -95,13 +83,6 @@ impl Cue {
             Some(own)
         })
     }
-
-    /// The sample of the chapter after the sample `sample` of the speech.
-    fn after(&self, sample: usize) -> usize {
-        let has = |one: &&Piece| sample < (one.from + one.samples) as usize;
-        let piece = self.pieces.iter().find(has).or(self.pieces.last());
-        piece.map_or(0, |one| (one.at + sample as i64 - one.from) as usize + 1)
-    }
 }
 
 impl Spoken {
@@ -110,26 +91,21 @@ impl Spoken {
     pub fn new(chapters: Vec<Script>, music: bool) -> Result<Spoken, String> {
         let mut at = 0;
         let mut starts = Vec::new();
-        let mut speeches = Vec::new();
         for (index, chapter) in chapters.iter().enumerate() {
             starts.push(at);
             at += chapter.samples;
-            let speech = |cue: &Cue| {
+            for cue in &chapter.cues {
                 let samples = cue.places().last().map_or(0, |place| place.end);
                 let placed: i64 = cue.pieces.iter().map(|piece| piece.samples).sum();
-                (placed == samples as i64).then(|| Speech {
-                    samples: vec![0.0; samples],
-                    spoken: vec![false; cue.sentences.len()],
-                    loudness: None,
-                })
-            };
-            let own = chapter.cues.iter().map(speech).collect::<Option<Vec<_>>>();
-            speeches.push(own.ok_or_else(|| {
-                format!("the sentences of chapter {index} do not have the samples of their places")
-            })?);
+                if placed != samples as i64 {
+                    return Err(format!(
+                        "the sentences of chapter {index} do not have the samples of their places"
+                    ));
+                }
+            }
         }
         let music = if music { Music::Loading } else { Music::None };
-        Ok(Spoken { chapters, starts, speeches, music })
+        Ok(Spoken { chapters, starts, speeches: BTreeMap::new(), music })
     }
 
     /// Takes the stems of the music.
@@ -137,117 +113,87 @@ impl Spoken {
         self.music = Music::Bed(bed);
     }
 
-    /// The first sentence to speak for a player at sample `at` of the video: the first one that is not spoken from the
-    /// position to the end of the video, then from its start.
-    pub fn next(&self, at: usize) -> Option<Sentence> {
-        let chapter = self.starts.partition_point(|&start| start <= at).max(1) - 1;
-        let start = at - self.starts.get(chapter)?;
-        let from = match self.music {
-            Music::None => self.sentences(chapter).find(|&(_, end)| end > start),
-            _ => self.sentences(chapter).next(),
-        };
-        // After the last sentence of the chapter, the next chapter is first.
-        let from = from.map_or((chapter + 1, 0, 0), |(one, _)| (one.chapter, one.cue, one.index));
-        let missing = |one: &Sentence| !self.speeches[one.chapter][one.cue].spoken[one.index];
-        let all = (0..self.chapters.len()).flat_map(|chapter| self.sentences(chapter));
-        let mut all = all.map(|(one, _)| one).filter(missing);
-        let first = all.next();
-        let after = |one: &Sentence| (one.chapter, one.cue, one.index) >= from;
-        first.filter(after).or_else(|| all.find(after)).or(first)
-    }
-
-    /// The sentences of the chapter `chapter`, each with the sample of the chapter after its last one.
-    fn sentences(&self, chapter: usize) -> impl Iterator<Item = (Sentence, usize)> {
-        self.chapters[chapter].cues.iter().enumerate().flat_map(move |(cue, own)| {
-            let one = move |(index, place): (usize, Range<usize>)| {
-                (Sentence { chapter, cue, index }, own.after(place.end.max(1) - 1))
-            };
-            own.places().enumerate().map(one)
-        })
-    }
-
-    /// Takes the speech `samples` of the sentence `one`. An error when it does not have the samples of its place.
-    pub fn put(&mut self, one: Sentence, samples: &[f32]) -> Result<(), String> {
-        let place = self.chapters.get(one.chapter).and_then(|own| own.cues.get(one.cue));
-        let place = place.and_then(|cue| cue.places().nth(one.index));
-        let place = place.ok_or("the video has no such sentence")?;
-        if place.len() != samples.len() {
-            return Err(format!(
-                "the speech of a sentence has {} samples, and its place {}",
-                samples.len(),
-                place.len()
-            ));
-        }
-        let speech = &mut self.speeches[one.chapter][one.cue];
-        speech.samples[place].copy_from_slice(samples);
-        speech.spoken[one.index] = true;
-        if speech.spoken.iter().all(|&spoken| spoken) {
-            speech.loudness = Some(loudness(&speech.samples));
-        }
-        Ok(())
-    }
-
-    /// True when each sentence of the chapter `chapter` is spoken.
-    pub fn complete(&self, chapter: usize) -> bool {
-        self.speeches[chapter].iter().all(|cue| cue.loudness.is_some())
-    }
-
-    /// The pieces of the speech in the samples `from` to `to` of the video: each cue, the samples of its speech, and
-    /// the sample of the video where they go.
-    fn pieces(
+    /// The parts of the sentences in the samples `from` to `to` of the video, in order: the sentence, the samples of its
+    /// speech, and the sample of the video where they go.
+    fn sentences(
         &self,
         from: isize,
         to: isize,
-    ) -> impl Iterator<Item = (&Cue, &Speech, Range<usize>, isize)> {
-        let chapters = self.starts.iter().zip(&self.chapters).zip(&self.speeches);
-        let near = move |&((&start, chapter), _): &((&usize, &Script), _)| {
+    ) -> impl Iterator<Item = (Sentence, Range<usize>, isize)> {
+        let chapters = self.starts.iter().zip(&self.chapters).enumerate();
+        let near = move |&(_, (&start, chapter)): &(usize, (&usize, &Script))| {
             (start as isize) < to && (start + chapter.samples) as isize > from
         };
-        chapters.filter(near).flat_map(move |((&start, chapter), speeches)| {
-            chapter.cues.iter().zip(speeches).flat_map(move |(cue, speech)| {
-                cue.pieces.iter().filter_map(move |piece| {
-                    let at = start as isize + piece.at as isize;
-                    let first = from.max(at);
-                    let end = to.min(at + piece.samples as isize);
-                    let own = |sample: isize| (sample - at) as usize + piece.from as usize;
-                    (first < end).then(|| (cue, speech, own(first)..own(end), first))
+        chapters.filter(near).flat_map(move |(chapter, (&start, own))| {
+            own.cues.iter().enumerate().flat_map(move |(cue, own)| {
+                own.pieces.iter().flat_map(move |piece| {
+                    // The sample of the video of sample 0 of the speech of the cue, as this piece places it.
+                    let zero = start as isize + (piece.at - piece.from) as isize;
+                    let first = from.max(zero + piece.from as isize) - zero;
+                    let end = to.min(zero + (piece.from + piece.samples) as isize) - zero;
+                    own.places().enumerate().filter_map(move |(index, place)| {
+                        let (begin, after) = (place.start as isize, place.end as isize);
+                        let (first, end) = (first.max(begin), end.min(after));
+                        let samples = || (first - begin) as usize..(end - begin) as usize;
+                        (first < end)
+                            .then(|| (Sentence { chapter, cue, index }, samples(), zero + first))
+                    })
                 })
             })
         })
     }
 
-    /// True when each sentence in the samples `from` to `to` of the video is spoken.
-    pub fn has(&self, from: isize, to: isize) -> bool {
-        self.pieces(from, to).all(|(cue, speech, own, _)| {
-            let mut places = cue.places().zip(&speech.spoken);
-            places
-                .all(|(place, &spoken)| spoken || place.end <= own.start || place.start >= own.end)
-        })
+    /// The first sentence in the samples `from` to `to` of the video that is not spoken.
+    pub fn next(&self, from: isize, to: isize) -> Option<Sentence> {
+        self.sentences(from, to).map(|(one, ..)| one).find(|one| !self.speeches.contains_key(one))
     }
 
-    /// The speech in the samples `from` to `to` of the video.
+    /// Drops the speech of each sentence with no sample from `from` to `to` of the video.
+    pub fn keep(&mut self, from: isize, to: isize) {
+        let near: BTreeSet<Sentence> = self.sentences(from, to).map(|(one, ..)| one).collect();
+        self.speeches.retain(|one, _| near.contains(one));
+    }
+
+    /// Takes the speech `samples` of the sentence `one`. An error when it does not have the samples of its place.
+    pub fn put(&mut self, one: Sentence, samples: Vec<f32>) -> Result<(), String> {
+        let cue = self.chapters.get(one.chapter).and_then(|own| own.cues.get(one.cue));
+        let place = *cue
+            .and_then(|cue| cue.sentences.get(one.index))
+            .ok_or("the video has no such sentence")?;
+        if place != samples.len() {
+            return Err(format!(
+                "the speech of a sentence has {} samples, and its place {place}",
+                samples.len(),
+            ));
+        }
+        self.speeches.insert(one, samples);
+        Ok(())
+    }
+
+    /// The speech in the samples `from` to `to` of the video: silence for a sentence that is not spoken.
     pub fn speech(&self, from: isize, to: isize) -> Vec<f32> {
         let mut out = vec![0.0; (to - from) as usize];
-        for (_, speech, own, at) in self.pieces(from, to) {
+        for (one, own, at) in self.sentences(from, to) {
             let at = (at - from) as usize;
-            out[at..at + own.len()].copy_from_slice(&speech.samples[own]);
+            if let Some(speech) = self.speeches.get(&one) {
+                out[at..at + own.len()].copy_from_slice(&speech[own]);
+            }
         }
         out
     }
 
     /// Adds the music to `out`, the samples from `start` of the sound of a player at `rate` samples a second and at
-    /// `speed`. `resampler` is that of the player. None when the stems or a cue that the music needs is not there: then
-    /// `out` does not change. Else true when the music of the chapter before is in it, or not in this part.
+    /// `speed`. `resampler` is that of the player. False when the stems are not there: then `out` does not change.
     pub fn music(
         &self,
         out: &mut [f32],
         start: usize,
         (rate, speed): (u32, f64),
         resampler: Option<&Resampler>,
-    ) -> Option<bool> {
+    ) -> bool {
         let bed = match &self.music {
-            Music::None => return Some(true),
-            Music::Loading => return None,
+            Music::None => return true,
+            Music::Loading => return false,
             Music::Bed(bed) => bed,
         };
         let end = start + out.len();
@@ -255,8 +201,6 @@ impl Spoken {
             Some(&start) => sound_start(start as i64, RATE, rate.into(), speed) as usize,
             None => usize::MAX,
         };
-        let mut parts = Vec::new();
-        let mut whole = true;
         for index in 0..self.chapters.len() {
             let first = begin(index);
             if first >= end {
@@ -275,35 +219,25 @@ impl Spoken {
                 None => (from as isize, (from + count) as isize),
             };
             let reads = reads.0.max(0) as usize..(reads.1 as usize).min(samples);
-            if reads.end > self.known(index, speed) {
-                if first + from < begin(index + 1) {
-                    return None;
-                }
-                whole = false;
-                continue;
-            }
             let at = reads.start as isize;
             let music = bed.part(&chapter, reads);
             let music = match resampler {
                 Some(one) => one.resample(&music, at, from, count),
                 None => music,
             };
-            parts.push((first + from - start, music));
-        }
-        for (at, music) in parts {
-            for (sum, sample) in out[at..].iter_mut().zip(music) {
+            for (sum, sample) in out[first + from - start..].iter_mut().zip(music) {
                 *sum += sample;
             }
         }
-        Some(whole)
+        true
     }
 
-    /// The chapter `index` for the music, with the cues that are spoken.
+    /// The chapter `index` for the music.
     fn chapter(&self, index: usize) -> Chapter {
         let chapter = &self.chapters[index];
-        let voices = chapter.cues.iter().zip(&self.speeches[index]).map_while(|(cue, speech)| {
-            let at = cue.pieces.first().map_or(0, |piece| piece.at) as u32;
-            speech.loudness.map(|loudness| Voice { at, loudness })
+        let voices = chapter.cues.iter().map(|cue| Voice {
+            at: cue.pieces.first().map_or(0, |piece| piece.at) as u32,
+            loudness: cue.loudness,
         });
         Chapter {
             sample_rate: RATE,
@@ -317,21 +251,6 @@ impl Spoken {
             voices: voices.collect(),
         }
     }
-
-    /// The samples of the music of the chapter `index` at `speed` whose level is known: to the start of the first cue that
-    /// is not spoken.
-    fn known(&self, index: usize, speed: f64) -> usize {
-        let mut cues = self.chapters[index].cues.iter().zip(&self.speeches[index]).enumerate();
-        match cues.find(|(_, (_, speech))| speech.loudness.is_none()) {
-            // The level at the start of a chapter is that of its first cue.
-            Some((0, _)) => 0,
-            Some((_, (cue, _))) => {
-                let at = cue.pieces.first().map_or(0, |piece| piece.at);
-                (at as f64 / speed).round() as usize
-            }
-            None => usize::MAX,
-        }
-    }
 }
 
 #[cfg(test)]
@@ -339,6 +258,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
+    use crate::loudness::loudness;
     use crate::mix::{ChapterMix, Part, Sound, join};
     use crate::music::{Ducks, Mix, TRACKS};
     use crate::saved::SavedVideo;
@@ -370,18 +290,31 @@ mod tests {
         let cue = |pieces: &[(i64, i64, i64)], sentences: &[usize]| Cue {
             pieces: pieces.iter().map(|&(from, at, samples)| Piece { from, at, samples }).collect(),
             gap: 2_400,
+            loudness: 0.0,
             sentences: sentences.to_vec(),
         };
-        let chapter = |samples: usize| Script {
-            samples,
-            cues: vec![
-                cue(&[(0, 4_800, 24_000)], &[24_000]),
-                cue(&[(0, 40_000, 60_000), (60_000, 130_000, 44_800)], &[30_000, 40_000, 30_000]),
-                cue(&[(0, 420_000, 50_000)], &[50_000]),
-            ],
-            clips: vec![(200_000, 230_000)],
+        let chapter = |(index, samples): (usize, usize)| {
+            let mut own = Script {
+                samples,
+                cues: vec![
+                    cue(&[(0, 4_800, 24_000)], &[24_000]),
+                    cue(
+                        &[(0, 40_000, 60_000), (60_000, 130_000, 44_800)],
+                        &[30_000, 40_000, 30_000],
+                    ),
+                    cue(&[(0, samples as i64 - 60_000, 50_000)], &[50_000]),
+                ],
+                clips: vec![(200_000, 230_000)],
+            };
+            for (number, cue) in own.cues.iter_mut().enumerate() {
+                let speeches = cue.sentences.iter().enumerate().map(|(place, &samples)| {
+                    speech(Sentence { chapter: index, cue: number, index: place }, samples)
+                });
+                cue.loudness = loudness(&speeches.collect::<Vec<_>>().join(&*vec![0.0; cue.gap]));
+            }
+            own
         };
-        vec![chapter(480_000), chapter(500_800), chapter(700_000)]
+        [480_000, 500_800, 700_000].into_iter().enumerate().map(chapter).collect()
     }
 
     fn bed(mix: Mix) -> Bed {
@@ -399,7 +332,7 @@ mod tests {
             }
             let Some(one) = video.next() else { break };
             let samples = script[one.chapter].cues[one.cue].sentences[one.index];
-            video.speech(one, &speech(one, samples)).unwrap();
+            video.speech(one, speech(one, samples)).unwrap();
             asked.push(one);
         }
         out.retain(|index, _| video.pieces().contains(index));
@@ -409,9 +342,9 @@ mod tests {
     /// The mix of `aula export` of the video.
     fn exported(bed: Option<&Bed>, rate: u32) -> Vec<f32> {
         let mut spoken = Spoken::new(script(), false).unwrap();
-        while let Some(one) = spoken.next(0) {
+        while let Some(one) = spoken.next(0, isize::MAX) {
             let samples = script()[one.chapter].cues[one.cue].sentences[one.index];
-            spoken.put(one, &speech(one, samples)).unwrap();
+            spoken.put(one, speech(one, samples)).unwrap();
         }
         let mixes = (0..3).map(|index| {
             let (chapter, length) = (spoken.chapter(index), spoken.chapters[index].samples);
@@ -450,10 +383,10 @@ mod tests {
                 video.bed(bed.clone());
             }
             let asked = play(&mut video, &mut out);
-            assert!(asked.is_sorted() && asked.len() == 15);
-            // The player keeps 60 seconds after its position.
+            // The voice speaks 60 seconds from the position. The video is 70 seconds.
+            assert!(asked.is_sorted() && asked.len() == 14);
             video.place(30.0);
-            play(&mut video, &mut out);
+            assert_eq!(play(&mut video, &mut out).len(), 1);
             near(&out.into_values().flatten().collect::<Vec<_>>(), &exported(bed.as_ref(), rate));
         }
     }
@@ -479,9 +412,9 @@ mod tests {
         let bed = bed(Mix::DEFAULT);
         let mut want = voice.clone();
         let mut spoken = Spoken::new(script(), false).unwrap();
-        while let Some(one) = spoken.next(0) {
+        while let Some(one) = spoken.next(0, isize::MAX) {
             let samples = script()[one.chapter].cues[one.cue].sentences[one.index];
-            spoken.put(one, &speech(one, samples)).unwrap();
+            spoken.put(one, speech(one, samples)).unwrap();
         }
         let gain = aula_kernels::decibels(crate::mix::GAIN_DB) as f32;
         for index in 0..3 {
@@ -502,25 +435,40 @@ mod tests {
         // 6 seconds: in the second piece of the paragraph of three sentences.
         video.place(6.0);
         assert_eq!(video.next(), one(0, 1, 2));
-        // After the last sentence of a chapter, the next chapter is first. After the video, its start.
+        // After the last sentence of a chapter, the next chapter is first.
         video.place(19.9);
         assert_eq!(video.next(), one(1, 0, 0));
-        video.place(1e9);
-        assert_eq!(video.next(), one(0, 0, 0));
-        // With music, the level under a cue comes from the cues before it.
+        // With music too. The voice speaks nothing after the last sentence of the video.
         let mut video = SavedVideo::spoken(script(), true, &[]).unwrap();
         video.rate(24_000).unwrap();
-        video.place(26.0);
-        assert_eq!(video.next(), one(1, 0, 0));
-        video.speech(one(1, 0, 0).unwrap(), &speech(one(1, 0, 0).unwrap(), 24_000)).unwrap();
+        video.place(1e9);
+        assert_eq!(video.next(), None);
+        video.place(27.0);
+        assert_eq!(video.next(), one(1, 1, 2));
+        let samples = speech(one(1, 1, 2).unwrap(), 30_000);
+        video.speech(one(1, 1, 2).unwrap(), samples).unwrap();
         // No sound before the stems.
         assert_eq!(video.make().unwrap(), None);
-        assert!(video.speech(one(1, 0, 0).unwrap(), &[0.0; 9]).is_err());
-        assert!(video.speech(one(3, 0, 0).unwrap(), &[0.0; 9]).is_err());
+        video.bed(bed(Mix::DEFAULT));
+        assert!(video.make().unwrap().is_some());
+        assert!(video.speech(one(1, 0, 0).unwrap(), vec![0.0; 9]).is_err());
+        assert!(video.speech(one(3, 0, 0).unwrap(), vec![0.0; 9]).is_err());
     }
 
     #[test]
-    fn a_seek_back_gives_the_next_chapter_the_music_of_the_chapter_before_it() {
+    fn the_speech_far_from_the_position_goes_away() {
+        let one = |chapter| Sentence { chapter, cue: 0, index: 0 };
+        let mut spoken = Spoken::new(script(), false).unwrap();
+        for chapter in 0..2 {
+            spoken.put(one(chapter), speech(one(chapter), 24_000)).unwrap();
+        }
+        spoken.keep(480_000, 1_000_000);
+        assert_eq!(spoken.next(480_000, 520_000), None);
+        assert_eq!(spoken.next(0, 520_000), Some(one(0)));
+    }
+
+    #[test]
+    fn after_a_seek_the_sound_is_that_of_the_export() {
         let bed = bed(Mix::DEFAULT);
         let mut video = SavedVideo::spoken(script(), true, &[]).unwrap();
         video.rate(24_000).unwrap();

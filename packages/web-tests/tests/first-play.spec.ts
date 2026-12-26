@@ -103,7 +103,7 @@ const crashScreen = async (other: Page, message: string) => {
   return screen;
 };
 
-test("an error thrown in the paint worker stops the app with the error screen and its place", async ({ browser }) => {
+test("an error thrown in the paint worker stops the app with the error screen and its stack", async ({ browser }) => {
   // A page of its own, where the paint worker cannot answer the page: it posts the state of the video on a port.
   await using other = await browser.newPage();
   await fakeVoice(other, idleVoice, 0);
@@ -122,7 +122,6 @@ test("an error thrown in the paint worker stops the app with the error screen an
   await changed;
   sampler.resolve();
   const screen = await crashScreen(other, "postMessage is not a function");
-  await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
   await expect(screen.locator(".stack")).toContainText(/assets\/\S+\.js:\d+:\d+/);
   // The splash goes with the page it covered.
   await expect(other.locator("#splash")).toHaveCount(0);

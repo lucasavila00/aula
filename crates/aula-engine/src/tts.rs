@@ -12,9 +12,9 @@ use aula_voice_tts::{Engine, G2p, Options, SAMPLE_RATE};
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::LexiconEntry;
 use crate::bindings::exports::aula::engine::tts::{
-    CueSpeech, CueTime, CueTiming, Encoding, Guest, GuestTtsModel, MeasuredCue, MeasuredSentence,
-    MissingSpeech, NoSpeech, Sentence, SentenceSpeech, SentenceTime, SpeakOptions, SpokenTime,
-    TimedSpeech, TokenBatch, TtsModel, TtsOutput,
+    CueSpeech, CueTime, CueTiming, Encoding, Guest, GuestTtsModel, MeasuredCue, MissingSpeech,
+    NoSpeech, Sentence, SentenceSpeech, SentenceTime, SpeakOptions, SpokenTime, TimedSpeech,
+    TokenBatch, TtsModel, TtsOutput,
 };
 use crate::lexicon::FrontEnd;
 use crate::speech::{self, Readings};
@@ -148,18 +148,6 @@ impl Guest for Component {
             guesses,
         })
     }
-    fn join_measured(sentences: Vec<MeasuredSentence>, pause: f64) -> MeasuredCue {
-        let clocks: Vec<_> =
-            sentences.iter().map(|s| clock(s.speech.samples as usize, &s.words)).collect();
-        let clock = pace::pace_cue(&clocks, pause, RATE);
-        MeasuredCue {
-            samples: clock.samples as u32,
-            sample_rate: RATE,
-            words: places(clock.words),
-            sentences: places(clock.sentences),
-            gap: pace::sentence_gap(pause, RATE) as u32,
-        }
-    }
     fn warped_speech(
         audio: Vec<f32>,
         text: String,
@@ -189,6 +177,14 @@ impl Guest for Component {
         let sentence =
             aula_contract::SpokenSentence { plain: sentence.plain, words: sentence.words };
         run(|| crate::stored::hash(&voice, language, sentence))
+    }
+    fn cue_hash(
+        voice: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
+        sentences: Vec<Sentence>,
+        pause: f64,
+    ) -> Result<String, Diagnostic> {
+        run(|| crate::stored::cue_hash(&voice, language, sentences, pause))
     }
     fn site_speech(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
@@ -228,15 +224,11 @@ impl Guest for Component {
     ) -> Result<(), Diagnostic> {
         run(|| crate::stored::keep_time(&cache, &version, &hash, time))
     }
-    fn kept_measured(cache: String, hash: String) -> Result<Option<MeasuredSentence>, Diagnostic> {
+    fn kept_measured(cache: String, hash: String) -> Result<Option<MeasuredCue>, Diagnostic> {
         run(|| crate::stored::kept_measured(&cache, &hash))
     }
-    fn keep_measured(
-        cache: String,
-        hash: String,
-        sentence: MeasuredSentence,
-    ) -> Result<(), Diagnostic> {
-        run(|| crate::stored::keep_measured(&cache, &hash, sentence))
+    fn keep_measured(cache: String, hash: String, cue: MeasuredCue) -> Result<(), Diagnostic> {
+        run(|| crate::stored::keep_measured(&cache, &hash, cue))
     }
     fn speech_wav(wav: Vec<u8>) -> Result<Vec<f32>, Diagnostic> {
         run(|| crate::stored::speech_wav(&wav))
@@ -296,27 +288,45 @@ impl GuestTtsModel for TtsModelRes {
             Ok(spoken.map(Into::into).map_err(no_speech))
         })
     }
-    fn measure_sentence(
+    fn measure_cue(
         &self,
-        text: Sentence,
+        sentences: Vec<Sentence>,
+        pause: f64,
         language: crate::bindings::aula::engine::types::NarrationLanguage,
-    ) -> Result<Result<MeasuredSentence, NoSpeech>, Diagnostic> {
+    ) -> Result<Result<MeasuredCue, NoSpeech>, Diagnostic> {
         run(|| {
             let mut engine = self.0.borrow_mut();
             let front_end = FrontEnd::of(language.into());
             let mut model = Model::of(&mut engine, front_end)?;
             let mut reader = Readings::new(Vec::new(), front_end);
-            let measured = speech::measure(&mut model, &mut reader, &sentence(text))?;
-            let silent = |speech: speech::SilentSpeech| MeasuredSentence {
-                words: speech.clock.words.into_iter().map(|word| word as u32).collect(),
-                speech: TimedSpeech {
-                    samples: speech.clock.samples as u32,
-                    sound: (speech.sound.start as u32, speech.sound.end as u32),
-                    tokens: speech.tokens,
-                    frames: speech.frames,
-                },
-            };
-            Ok(measured.map(silent).map_err(no_speech))
+            let (mut clocks, mut sounds, mut speech) = (vec![], vec![], vec![]);
+            for text in sentences {
+                let one = match speech::measure(&mut model, &mut reader, &sentence(text))? {
+                    Ok(one) => one,
+                    Err(no) => return Ok(Err(no_speech(no))),
+                };
+                let samples = one.speech.samples.len() as u32;
+                speech.push(TimedSpeech {
+                    samples,
+                    sound: (one.sound.start as u32, one.sound.end as u32),
+                    tokens: one.tokens,
+                    frames: one.frames,
+                });
+                clocks.push(SentenceClock { samples: samples.into(), words: one.speech.words });
+                sounds.push(one.speech.samples);
+            }
+            let clock = pace::pace_cue(&clocks, pause, RATE);
+            let samples = pace::join_sentences(&sounds, pause, RATE);
+            Ok(Ok(MeasuredCue {
+                samples: clock.samples as u32,
+                sample_rate: RATE,
+                words: places(clock.words),
+                sentences: places(clock.sentences),
+                gap: pace::sentence_gap(pause, RATE) as u32,
+                // JSON has no infinity: silence is the level of the gate.
+                loudness: aula_stage::loudness::loudness(&samples).max(-70.0),
+                speech,
+            }))
         })
     }
     fn time_sentence(

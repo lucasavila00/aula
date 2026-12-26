@@ -36,7 +36,9 @@ async function newNames(change: Change): Promise<[string, string][]> {
       readFileSync(join(PAGES_SITE, new URL(url).pathname, url.endsWith("/") ? "index.html" : ""), "utf8"),
     ),
   );
+  const times = new RegExp(`"${VIDEO}":\\{[^]*?"times":\\{"[^"]+":"([\\da-f]{64})"`).exec(html)?.[1] ?? "";
   return [
+    [times, "f".repeat(64)],
     [list, "site-ffffffff.json"],
     [manifest.split("/").at(-1) ?? "", "aula-bundle-ffffffff.json"],
   ];
@@ -207,10 +209,10 @@ test(
   "a new version of a video: a file of it that the page needs loads the page again, and the video plays",
   { tag: "@chromium" },
   async ({ page }) => {
-    // The new version comes between the page and the manifest of its video.
-    let manifests = 0;
+    // The new version comes between the page and the times of its video.
+    let files = 0;
     await using site = await versions("video", noFile, (path, deploy) => {
-      if (path.includes("aula-bundle-") && manifests++ === 0) deploy();
+      if (path.includes("/aula-mix/") && files++ === 0) deploy();
     });
     const loads = countLoads(page);
     await page.goto(`${site.url}${VIDEO}/`);
@@ -269,9 +271,7 @@ test(
     const loads = countLoads(page);
     await page.goto(`${site.url}${VIDEO}/`);
     const alert = page.getByRole("alert");
-    await expect(alert.locator(".message")).toContainText(
-      `${site.url}${playerChunk("paint-worker")} did not load\ncaused by: `,
-    );
+    await expect(alert.locator(".message")).toHaveText(`${site.url}${playerChunk("paint-worker")} did not load`);
     await expect(alert).not.toContainText("window");
     expect(loads()).toBe(1);
   },

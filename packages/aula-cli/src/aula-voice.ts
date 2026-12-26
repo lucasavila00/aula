@@ -38,8 +38,10 @@ export function keptNarrators(capabilities: NarratingCapabilities, cache: string
     of: (language) => ({
       speak: (sentence) =>
         keptSpeech(capabilities, cache, language, sentence, async () => (await ready(language)).speak(sentence)),
-      measure: (sentence) =>
-        keptMeasured(capabilities, cache, language, sentence, async () => (await ready(language)).measure(sentence)),
+      measure: (sentences, pause) =>
+        keptMeasured(capabilities, cache, language, sentences, pause, async () =>
+          (await ready(language)).measure(sentences, pause),
+        ),
       predict: async (sentence) =>
         keptTime(capabilities, cache, await getVersionMemoized(capabilities), language, sentence, async () =>
           (await ready(language)).predict(sentence),

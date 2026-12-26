@@ -136,7 +136,7 @@ export type { Assets, AssetsCapability, EngineFiles, EngineFilesCapability, File
 export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
 export type {
   CueSpeech,
-  MeasuredSentence,
+  MeasuredCue,
   Sentence,
   SentenceSpeech,
   SentenceTime,

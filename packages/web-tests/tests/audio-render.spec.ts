@@ -89,14 +89,14 @@ test("the player's processor plays the mix as it is, at the browser's default ra
         });
         record.port.start();
         const seconds = mix.length / context.sampleRate;
-        const chapters = [{ index: 0, start: 0, from: 0, samples: Float32Array.from(mix) }];
+        const pieces = [{ index: 0, start: 0, samples: Float32Array.from(mix) }];
         const audio = {
           kind: "audio",
           generation: 1,
           rate: context.sampleRate,
           speed: 1,
           shift: 0,
-          chapters,
+          pieces,
           drop: [],
           limit: seconds,
         };

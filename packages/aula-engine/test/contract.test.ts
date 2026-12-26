@@ -6,7 +6,7 @@ import { readHostData, readLiteStart, readPageMessage, readPlayerMessage } from 
 
 const host = {
   app: "https://videos.example",
-  prebuilt: {
+  saved: {
     videos: {},
     mixFolder: "aula-mix/",
   },
@@ -32,7 +32,7 @@ test("a field and a message that this version does not know do nothing", () => {
 });
 
 test("a record that is not of its type is refused in one line, with the first error", () => {
-  expect(readHostData({ ...host, prebuilt: { videos: "x" } })).toEqual({
+  expect(readHostData({ ...host, saved: { videos: "x" } })).toEqual({
     refused: expect.stringMatching(/^the host data \(aula-host\.json\) is not of the contract: \S[^\n]*$/),
   });
   expect(readLiteStart({ site: "https://videos.example/" })).toEqual({

@@ -12,7 +12,7 @@
 
 import type { AudioLike } from "./capabilities.ts";
 import type { HeardPiece } from "./saved/state.ts";
-import type { Piece } from "./worklet.ts";
+import type { SentPiece } from "./worklet.ts";
 
 /** The feed of the processor. */
 export interface Feed {
@@ -31,7 +31,7 @@ export interface Feed {
 }
 
 /** A copy of a piece, which goes to the processor. */
-const copy = ({ index, start, samples }: HeardPiece): Piece => ({ index, start, samples: samples.slice() });
+const copy = ({ index, start, samples }: HeardPiece): SentPiece => ({ index, start, samples: samples.slice() });
 
 export function feed(audio: AudioLike): Feed {
   let generation = 0;

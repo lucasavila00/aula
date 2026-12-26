@@ -44,8 +44,6 @@ use crate::timeline::spans;
 pub const CLOCK: Clock = Clock { rate: RATE, fps: FPS };
 /// The blocks of the stretch in a piece: about a quarter of a second of sound.
 const BLOCKS: usize = 16;
-/// A piece that starts fewer seconds after the position is not made again: the player can have it in its sound.
-const AGAIN: f64 = 3.0;
 
 /// The samples of the file of a chapter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,18 +87,9 @@ struct Output {
     resampled: usize,
     /// The centers of the first frame of each piece that is made, and of the frame after it.
     pieces: BTreeMap<usize, (isize, isize)>,
-    /// The pieces that do not have the music of the chapter before, which was not spoken then, by the index of their
-    /// chapter.
-    partial: BTreeMap<usize, usize>,
 }
 
 impl Output {
-    /// Drops the pieces that are made.
-    fn clear(&mut self) {
-        self.pieces.clear();
-        self.partial.clear();
-    }
-
     /// The samples of a piece.
     fn piece(&self) -> usize {
         self.stretch.span(BLOCKS)
@@ -277,18 +266,25 @@ impl SavedVideo {
             spoken.bed(bed);
         }
         if let Some(output) = &mut self.output {
-            output.clear();
+            output.pieces.clear();
         }
     }
 
-    /// The sentence that the voice speaks next: None when each one is spoken, or when the sound is in files.
+    /// The sentence that the voice speaks next: the first one that the pieces to [`AHEAD`] need. None when each of them is
+    /// spoken, or when the sound is in files.
     pub fn next(&self) -> Option<Sentence> {
         let Source::Spoken(spoken) = &self.source else { return None };
-        spoken.next(CLOCK.samples(self.at) as usize)
+        let mut need = (CLOCK.samples(self.at) as isize, CLOCK.samples(self.at + AHEAD) as isize);
+        if let Some(output) = &self.output {
+            let first = output.next(self.at)?;
+            let last = output.index(self.at + AHEAD).min(output.count() - 1);
+            need = (output.needs(first).0, output.needs(last.max(first)).1);
+        }
+        spoken.next(need.0, need.1)
     }
 
     /// Takes the speech `samples` of the sentence `one` ([`Spoken::put`]).
-    pub fn speech(&mut self, one: Sentence, samples: &[f32]) -> Result<(), String> {
+    pub fn speech(&mut self, one: Sentence, samples: Vec<f32>) -> Result<(), String> {
         match &mut self.source {
             Source::Spoken(spoken) => spoken.put(one, samples),
             Source::Files(_) => Err("the sound of the video is in files".to_owned()),
@@ -301,8 +297,8 @@ impl SavedVideo {
             if f64::from(rate) == RATE { None } else { Some(Resampler::new(RATE as u32, rate)?) };
         let resampled = resampler.as_ref().map_or(self.length, |one| one.length(self.length));
         let stretch = Stretch::new(rate, self.speed)?;
-        let (pieces, partial) = (BTreeMap::new(), BTreeMap::new());
-        self.output = Some(Output { rate, resampler, stretch, resampled, pieces, partial });
+        let pieces = BTreeMap::new();
+        self.output = Some(Output { rate, resampler, stretch, resampled, pieces });
         Ok(())
     }
 
@@ -311,7 +307,7 @@ impl SavedVideo {
     pub fn speed(&mut self, speed: f64) -> Result<(), String> {
         if let Some(output) = &mut self.output {
             output.stretch = Stretch::new(output.rate, speed)?;
-            output.clear();
+            output.pieces.clear();
         }
         self.speed = speed;
         Ok(())
@@ -323,17 +319,12 @@ impl SavedVideo {
         let at = at.min(second(self.length.saturating_sub(1)));
         self.at = at;
         self.loader.place(at);
-        if let Some(Output { rate, stretch, pieces, partial, .. }) = &mut self.output {
+        if let Source::Spoken(spoken) = &mut self.source {
+            let sample = |second: f64| CLOCK.samples(second) as isize;
+            spoken.keep(sample(at - BEHIND), sample(at + 2.0 * AHEAD));
+        }
+        if let Some(Output { rate, stretch, pieces, .. }) = &mut self.output {
             let piece = stretch.span(BLOCKS) as f64 * stretch.speed() / f64::from(*rate);
-            // A piece that the player does not play now gets the music of the chapter before, when that is spoken.
-            partial.retain(|index, chapter| {
-                let Source::Spoken(spoken) = &self.source else { return false };
-                let again = *index as f64 * piece > at + AGAIN && spoken.complete(*chapter - 1);
-                if again {
-                    pieces.remove(index);
-                }
-                !again && pieces.contains_key(index)
-            });
             pieces.retain(|&index, _| {
                 (index + 1) as f64 * piece > at - BEHIND && index as f64 * piece < at + AHEAD
             });
@@ -388,7 +379,7 @@ impl SavedVideo {
                 files.read(&self.loader, &self.starts, from, to)?;
                 files.joined(&self.starts, self.length, from, to)
             }
-            Source::Spoken(spoken) if spoken.has(from, to) => spoken.speech(from, to),
+            Source::Spoken(spoken) if spoken.next(from, to).is_none() => spoken.speech(from, to),
             Source::Spoken(_) => return Ok(None),
         };
         let Some(output) = &self.output else { return Ok(None) };
@@ -409,21 +400,15 @@ impl SavedVideo {
         };
         let start = index * output.piece();
         samples.truncate(output.stretch.length(output.resampled) - start);
-        let mut whole = true;
         if let Source::Spoken(spoken) = &self.source {
             let player = (output.rate, output.stretch.speed());
-            let music = spoken.music(&mut samples, start, player, output.resampler.as_ref());
-            let Some(music) = music else { return Ok(None) };
-            whole = music;
+            if !spoken.music(&mut samples, start, player, output.resampler.as_ref()) {
+                return Ok(None);
+            }
             let gain = decibels(GAIN_DB) as f32;
             samples.iter_mut().for_each(|sample| *sample *= gain);
         }
         let Some(output) = &mut self.output else { return Ok(None) };
-        if !whole {
-            let at = output.second(index);
-            let chapter = self.starts.partition_point(|&start| second(start) <= at).max(2) - 1;
-            output.partial.insert(index, chapter);
-        }
         if output.pieces.get(&(index + 1)).is_some_and(|&(next, _)| next != end) {
             output.pieces.remove(&(index + 1));
         }

@@ -42,8 +42,8 @@ The final sound is Opus, and one Rust library encodes and decodes it: [`opus-pur
 
 | What | Rule |
 | --- | --- |
-| The unit | One sentence. The build saved its length and its place, so each one has its sound with no need of the others. |
-| The order | The next sentence is the first one with no sound from the position. The scenes and the stems of the music load at the same time as the voice speaks. |
+| The unit | One sentence. The build saved its length, its place and the loudness of its cue, so each one has its sound, with the music, with no need of the others. |
+| The order | The next sentence is the first one with no sound, from the position to 60 seconds after it. The scenes and the stems of the music load at the same time as the voice speaks. |
 | A seek | The voice ends its sentence, and then takes the first missing one at the new place. |
 | The start | The 2 s rule. A chapter is ready up to its first missing sentence, not only as a whole. |
 | Another mix or speed | The player mixes again from the sentences that it has. It speaks nothing again. |

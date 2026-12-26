@@ -239,25 +239,23 @@ fn heard(audio: &[f32], text: &str) -> Result<SentenceSound, Diagnostic> {
     sound_by_level(audio, text, RATE).map_err(|message| err_code(message, None, "speech-no-sound"))
 }
 
-/// The audio of a sentence, and what is measured in it.
-struct Measured {
-    /// The audio of the model call.
-    audio: Vec<f32>,
-    /// Where the sound is in the audio.
-    sound: SentenceSound,
-    /// The clock of the speech.
-    clock: SentenceClock,
+/// The speech of a sentence, and what a voice needs to speak it again to the same samples.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Measured {
+    pub(crate) speech: Speech,
+    /// Where its sound is in the audio of the model call.
+    pub(crate) sound: SentenceSound,
     /// The tokens of the model call, with the pads.
-    tokens: Vec<u32>,
+    pub(crate) tokens: Vec<u32>,
     /// The frames of each token.
-    frames: Vec<u32>,
+    pub(crate) frames: Vec<u32>,
 }
 
-/// The audio of `sentence` with `voice`. Its sound is found by its level. The first word starts at the start of
+/// The speech of `sentence` with `voice`. Its sound is found by its level. The first word starts at the start of
 /// that sound. A word inside the sentence has no silence before it, so a level does not find it: it keeps its
 /// predicted place in the audio. It does not move with the start of the sentence: on 451 new sentences, the error of
 /// that start says nothing about the error of the words after it.
-fn measured(
+pub(crate) fn measure(
     voice: &mut dyn Voice,
     reader: &mut dyn Reader,
     sentence: &Sentence,
@@ -276,51 +274,19 @@ fn measured(
         .into_iter()
         .map(|word| if word < predicted.start { sound.start } else { word })
         .collect();
-    Ok(Ok(Measured { audio, sound, clock: sound.clock(&words, RATE), tokens, frames }))
+    let mut samples = cut_sentence(&audio, sound, RATE);
+    voice.equalize(&mut samples);
+    let speech = Speech { samples, words: sound.clock(&words, RATE).words };
+    Ok(Ok(Measured { speech, sound, tokens, frames }))
 }
 
-/// The speech of `sentence` with `voice`: its audio, cut to its sound and its margins.
+/// The speech of `sentence` with `voice` ([`measure`]).
 pub(crate) fn speak(
     voice: &mut dyn Voice,
     reader: &mut dyn Reader,
     sentence: &Sentence,
 ) -> Result<Result<Speech, NoSpeech>, Diagnostic> {
-    let measured = match measured(voice, reader, sentence)? {
-        Ok(measured) => measured,
-        Err(no) => return Ok(Err(no)),
-    };
-    let mut samples = cut_sentence(&measured.audio, measured.sound, RATE);
-    voice.equalize(&mut samples);
-    Ok(Ok(Speech { samples, words: measured.clock.words }))
-}
-
-/// The speech of [`speak`] with no samples.
-#[derive(Debug, PartialEq)]
-pub(crate) struct SilentSpeech {
-    /// Where the sound is in the audio of the model call.
-    pub(crate) sound: SentenceSound,
-    /// The samples and the words of the speech.
-    pub(crate) clock: SentenceClock,
-    /// The tokens of the model call, with the pads.
-    pub(crate) tokens: Vec<u32>,
-    /// The frames of each token.
-    pub(crate) frames: Vec<u32>,
-}
-
-/// What a voice needs to speak `sentence` again to the same samples: it speaks one time, and drops the audio.
-pub(crate) fn measure(
-    voice: &mut dyn Voice,
-    reader: &mut dyn Reader,
-    sentence: &Sentence,
-) -> Result<Result<SilentSpeech, NoSpeech>, Diagnostic> {
-    Ok(measured(voice, reader, sentence)?.map(
-        |Measured { sound, clock, tokens, frames, .. }| SilentSpeech {
-            sound,
-            clock,
-            tokens,
-            frames,
-        },
-    ))
+    Ok(measure(voice, reader, sentence)?.map(|measured| measured.speech))
 }
 
 /// The clock of `sentence` from the lengths of the tokens alone, and the number of words that the
@@ -450,14 +416,13 @@ mod tests {
         // The sound is six tokens, measured. The predicted one has the same length here: its two edges are equal.
         assert_eq!(speech.samples.len() as i64, lead + 6 * 2 * 1200 + trail);
         assert_eq!(clock.samples, speech.samples.len() as i64);
-        // The measured speech is that speech: the sound is LATE samples behind its place in the frames.
-        let silent = measure(&mut voice, &mut Letters, &sentence).unwrap().unwrap();
+        // The sound is LATE samples behind its place in the frames.
+        let measured = measure(&mut voice, &mut Letters, &sentence).unwrap().unwrap();
         let start = LATE as i64 + 2 * 1200;
-        assert_eq!(silent.sound, SentenceSound { start, end: start + 6 * 2 * 1200 });
-        assert_eq!(silent.clock.samples, speech.samples.len() as i64);
-        assert_eq!(silent.clock.words, speech.words);
+        assert_eq!(measured.sound, SentenceSound { start, end: start + 6 * 2 * 1200 });
+        assert_eq!(measured.speech, speech);
         // The pads, "hi you" and the period.
-        assert_eq!((silent.tokens.len(), silent.frames), (9, vec![2; 9]));
+        assert_eq!((measured.tokens.len(), measured.frames), (9, vec![2; 9]));
     }
 
     #[test]

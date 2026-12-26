@@ -50,6 +50,7 @@ fn cue(cue: &SpokenCue) -> Cue {
     Cue {
         pieces: cue.pieces.iter().map(piece).collect(),
         gap: cue.gap as usize,
+        loudness: cue.loudness,
         sentences: cue.sentences.iter().map(|one| one.samples as usize).collect(),
     }
 }

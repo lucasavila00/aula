@@ -118,27 +118,22 @@ async function speakEach(
   return done;
 }
 
-/** Speaks the sentences of the site of `listed`, each one time, with the live voice: a site of `aula build` has no other
- * one. With `live`, the browser speaks, and the narrator only measures its speech (`aula-measured/` of the asset cache).
- * Else it keeps the speech (`aula-speech/`). It speaks only a sentence that is not in the cache. */
+/** Makes the speech that the site of `listed` needs, each sentence one time: `aula build --prebuilt` has only the
+ * live voice. The narrator of the CLI keeps it in the `aula-speech/` folder of the asset cache, and speaks only a
+ * sentence that is not there. */
 export async function narrateSite(
   capabilities: Capabilities<AssetsCapability | LogCapability | NarratorCapability | RunStorageCapability>,
   { language, picks, cues }: Listed,
-  live: boolean,
 ): Promise<void> {
-  const { site, tts } = await getEngineMemoized(capabilities);
-  const voices = [...picks].map(([video, { prebuiltVoices }]): [string, string[]] => [
-    video,
-    live ? [site.defaultVoice(language)] : [...prebuiltVoices],
-  ]);
-  const narrator = capabilities.narrator.of(language);
+  const { tts } = await getEngineMemoized(capabilities);
+  const voices = [...picks].map(([video, { prebuiltVoices }]): [string, string[]] => [video, [...prebuiltVoices]]);
   const said = cues.map(({ video, sentences }): [string, Sentence[]] => [video, sentences.map(mutable)]);
   await speakEach(
     capabilities,
     tts.siteSpeech(language, voices, said),
     1,
     () => false,
-    ({ key }) => (live ? narrator.measure(mutable(key.sentence)) : narrator.speak(mutable(key.sentence))),
+    ({ key }) => capabilities.narrator.of(language).speak(mutable(key.sentence)),
   );
 }
 

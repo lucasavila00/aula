@@ -949,7 +949,7 @@ test("a current page does not load again", { tag: "@chromium" }, async ({ browse
   expect(documents).toHaveLength(1);
 });
 
-test("one held load: the skeleton paints before any script, the voice downloads from the HTML, the side column shows from the site list before a picture, and each worker starts from the script that the page names", async ({
+test("one held load: the skeleton paints before any script, the voice downloads from the HTML, the side column shows after the first picture, and each worker starts from the script that the page names", async ({
   browser,
 }) => {
   await using other = await browser.newPage();
@@ -997,9 +997,9 @@ test("one held load: the skeleton paints before any script, the voice downloads 
   // The voice download starts from the HTML, before the scripts.
   await expect.poll(() => weights.length, { timeout: 30_000 }).toBe(1);
 
-  // The scripts run: the side column shows the title from the site list while the wasm files are held.
+  // The scripts run: the player is under the skeleton while the wasm files are held.
   scripts.release();
-  await expect(other.locator(".video-title")).toHaveText("A Long Music Video");
+  await expect(other.locator("main")).toHaveCount(1);
   await expect(splash).not.toHaveAttribute("data-state", "done");
   wasmGate.release();
 
@@ -1007,6 +1007,7 @@ test("one held load: the skeleton paints before any script, the voice downloads 
   await expect(other.locator(".stage > canvas[data-index]:not([hidden])")).toHaveCount(1, { timeout: 60_000 });
   await expect(splash).toHaveAttribute("data-state", "done");
   await expect(splash).toBeHidden();
+  await expect(other.locator(".video-title")).toHaveText("A Long Music Video");
   // One worker paints and one speaks, each from the script of this build.
   await expect.poll(() => scriptsOfWorkers.length, { timeout: 60_000 }).toBe(2);
   expect(scriptsOfWorkers.toSorted()).toEqual([`/${playerChunk("paint-worker")}`, `/${playerChunk("voice-worker")}`]);

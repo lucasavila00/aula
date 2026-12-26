@@ -312,11 +312,15 @@ export interface Player {
 /** Where the ready part from video second `from` ends (`readyEnd` on the ready parts). */
 const readyAt = (current: Video, from: number): number => readyEnd(current.parts, from);
 
-/** What a wait at video second `from` waits for: the first step that blocks the sound, in the chapter where the ready part
- * ends. */
+/** The seconds of a piece of the sound at speed 1 (crates/aula-stage/src/saved.rs). */
+const PIECE = 0.24;
+
+/** What a wait at video second `from` waits for: the first step that blocks the sound, in the chapter of the first missing
+ * sound. A piece of the sound can go over the start of a chapter: it waits for the first sentence of that chapter, not
+ * for the silence before it. */
 function waitAt(current: Video, from: number): WaitReason {
   if (current.chapters.length === 0) return { kind: "video" };
-  const chapter = chapterAt(current.chapters, readyAt(current, from));
+  const chapter = chapterAt(current.chapters, readyAt(current, from) + PIECE * (current.speed ?? 1));
   const loaded = current.loaded[chapter];
   // A scene of the voice before a change shows, and the scene of the new voice loads.
   const picture = loaded == null || loaded.stale || current.expected != null;

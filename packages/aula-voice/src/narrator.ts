@@ -10,7 +10,7 @@ import {
   type Either,
   type EngineClient,
   fault,
-  type MeasuredSentence,
+  type MeasuredCue,
   once,
   type RunStorageCapability,
   type Sentence,
@@ -24,9 +24,9 @@ import {
 export interface Narrator {
   /** The audio and the word times of `sentence`. A sentence with nothing to say is an error. */
   speak(sentence: Sentence): Promise<SentenceSpeech>;
-  /** The speech of `sentence` with no samples, measured in its audio: what the voice of the browser needs to speak the same. A
-   * sentence with nothing to say is an error. */
-  measure(sentence: Sentence): Promise<MeasuredSentence>;
+  /** The cue of `sentences` with `pause` seconds between them, measured in its audio, with no samples: what the voice of the
+   * browser needs to speak the same. A sentence with nothing to say is an error. */
+  measure(sentences: readonly Sentence[], pause: number): Promise<MeasuredCue>;
   /** The predicted time of `sentence` (#1362): the word times and the length from the duration predictor
    * alone, with no sound. `aula check`, `aula timeline` and `aula preview` time every cue with it, whatever
    * the narrator of the video (#1384). It has the G2P of the sentence for the notes of `aula check`. */
@@ -55,8 +55,10 @@ export interface Narrators {
 }
 
 /** The error of a sentence with nothing to say. */
-const silent = (sentence: Sentence): never => {
-  throw new Error(`Nothing to say: ${JSON.stringify(sentence.plain)} has no spoken sounds`);
+const silent = (...sentences: readonly Sentence[]): never => {
+  throw new Error(
+    `Nothing to say: ${JSON.stringify(sentences.map(({ plain }) => plain).join(" "))} has no spoken sounds`,
+  );
 };
 
 /** The narrator of `language` in this thread: its live voice (`voice-files` of the engine). The model loads
@@ -78,9 +80,9 @@ export function liveNarrator(
       const spoken = (await loaded()).speakSentence(sentence, language);
       return spoken.tag === "ok" ? spoken.val : silent(sentence);
     },
-    measure: async (sentence) => {
-      const measured = (await loaded()).measureSentence(sentence, language);
-      return measured.tag === "ok" ? measured.val : silent(sentence);
+    measure: async (sentences, pause) => {
+      const measured = (await loaded()).measureCue([...sentences], pause, language);
+      return measured.tag === "ok" ? measured.val : silent(...sentences);
     },
     predict: async (sentence) => (await loaded()).timeSentence(sentence, language),
   };

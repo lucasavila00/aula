@@ -4,11 +4,11 @@
 //
 // The module of the sampler decides (crates/aula-stage/src/loader.rs and saved.rs): which requests to start and to stop
 // at a position, which sentence to speak next, what to keep, and the samples of the player from the loaded and the spoken
-// parts, at its rate and its speed. This file only does the requests. The bytes of an answer go to the module as they come, so the sound starts before the end of the
-// first answer. A scene and a picture are whole files.
+// parts, at its rate and its speed. This file only does the requests. The bytes of an answer go to the module as they
+// come, so the sound starts before the end of the first answer. A scene and a picture are whole files.
 //
-// The voice speaks one sentence at a time, and the module gives the next one only then: a seek waits for one sentence at
-// most.
+// The voice speaks the sentences to 60 seconds after the position, one at a time, and the module gives the next one only
+// then: a seek waits for one sentence at most.
 //
 // The sound comes in pieces of about a quarter of a second. The loader makes some, tells it, and waits for a timer,
 // so the worker takes the messages of the page and paints between.
@@ -156,7 +156,8 @@ export function videoLoader(
       collect();
       if (!more) making = false;
       if (news) {
-        news = false;
+        // The page now knows that the loader makes pieces: it must know the end too, also when no piece comes after.
+        news = more;
         changed();
       }
       if (more) await new Promise<void>((resolve) => void capabilities.clock.after(0, resolve));

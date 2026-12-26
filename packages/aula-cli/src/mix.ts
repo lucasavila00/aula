@@ -43,7 +43,7 @@ import {
 import { chapterMixer, type LoadedBed, loadMusicBed, musicStems, pickBed } from "aula-music";
 import { type BundleCapability, type LocalVideo, paragraphsOf, slideTextFrame } from "aula-project";
 import type { SiteCapability } from "aula-project/program";
-import { cueSentences, narratedChapter, type Narrator, timeChapter } from "aula-voice";
+import { cueSentences, narratedChapter, type Narrator, type NarratorCapability, timeChapter } from "aula-voice";
 import type { FsCapability } from "aula-voice/program";
 
 import type { RepositoryModulesCapability, TypeCheckCapability } from "./capabilities.ts";
@@ -142,13 +142,14 @@ export const soundFiles =
     };
   };
 
-/** The voice of the browser: `measure` gives the measured speech of a sentence. */
+/** The voice of the browser: the narrator measures each cue. */
 export const browserSpeech =
-  (capabilities: SoundCapabilities, measure: (language: NarrationLanguage) => Narrator["measure"]): SiteVoices =>
+  (capabilities: SoundCapabilities & Capabilities<NarratorCapability>): SiteVoices =>
   async (project) => {
-    const { site, tts } = await getEngineMemoized(capabilities);
+    const { site } = await getEngineMemoized(capabilities);
     const { language, music } = project;
     const voice = site.defaultVoice(language);
+    const narrator = capabilities.narrator.of(language);
     return {
       ids: [voice],
       narrator: voice,
@@ -156,21 +157,18 @@ export const browserSpeech =
         music === false ? null : { track: music.track, stems: pickBed(capabilities, music.track, music.seed).files },
       chapter: async (_voice, index, cues) => {
         const measured = await Promise.all(
-          cues.map(async (cue) => {
-            const sentences = await Promise.all(cueSentences(capabilities, cue).map(measure(language)));
-            return { sentences, clock: tts.joinMeasured(sentences, cue.sentencePause) };
-          }),
+          cues.map((cue) => narrator.measure(cueSentences(capabilities, cue), cue.sentencePause)),
         );
-        const clocks = measured.map(({ clock }) => clock);
-        const drawn = project.render(index, timeChapter(capabilities, cues, clocks));
+        const drawn = project.render(index, timeChapter(capabilities, cues, measured));
         if (drawn._tag === "Left") throw new Problems(drawn.left);
         const { scene, timeline } = drawn.right;
-        const spoken = measured.map(({ sentences, clock: { gap } }, at): SpokenCue => {
+        const spoken = measured.map(({ gap, loudness, speech }, at): SpokenCue => {
           const { pieces } = timeline.cues[at] ?? fault("no cue in the timeline of the chapter");
           return {
             pieces: pieces.map(({ from, at: place, samples }) => ({ from, at: place, samples })),
             gap,
-            sentences: sentences.map(({ speech: { samples, sound, tokens, frames } }) => ({
+            loudness,
+            sentences: speech.map(({ samples, sound, tokens, frames }) => ({
               samples,
               sound,
               tokens: [...tokens],

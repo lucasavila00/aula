@@ -4,7 +4,7 @@
 // Its one handler: an error that no code of the worker handled goes to the page as `crash`, and the page stops the worker.
 
 import type { Capabilities, Capability } from "@beff/diy";
-import { crashOf } from "aula-ui/crash";
+import { crashOf, placeText } from "aula-ui/crash";
 
 import type { FromWorker, ToWorker } from "./calls.ts";
 import { transferables } from "./transfer.ts";
@@ -30,7 +30,8 @@ export function serveWorker<C extends Capability<string, unknown>>(
   };
   scope.addEventListener("error", (event) => {
     event.preventDefault();
-    post({ kind: "crash", crash: crashOf(event.error ?? new Error(event.message), null) });
+    const place = placeText(event.filename, event.lineno, event.colno);
+    post({ kind: "crash", crash: crashOf(event.error ?? new Error(event.message), place) });
   });
   scope.addEventListener("unhandledrejection", (event) => {
     event.preventDefault();

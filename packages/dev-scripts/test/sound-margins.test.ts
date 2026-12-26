@@ -155,11 +155,13 @@ test.for(["en", "pt-BR", "es"] as const)(
       const speech = await narrator.speak(sentence);
       const time = await narrator.predict(sentence);
       // What the build saves for the browser is the clock of the speech.
-      const measured = await narrator.measure(sentence);
-      expect([measured.speech.samples, ...measured.words]).toEqual([speech.samples.length, ...speech.words]);
+      const { speech: silent, words } = await narrator.measure([sentence], 0);
+      expect([...words]).toEqual([...speech.words]);
       // The browser speaks it to the same samples: a move that the build placed on a word is on this word.
-      const { sound, tokens, frames } = measured.speech;
-      expect(hash(browser.speak(Uint32Array.from([...sound, ...tokens, ...frames])))).toBe(hash(speech.samples));
+      const spoken = silent.map(({ sound, tokens, frames }) =>
+        hash(browser.speak(Uint32Array.from([...sound, ...tokens, ...frames]))),
+      );
+      expect(spoken).toEqual([hash(speech.samples)]);
       if (time.tag !== "time") throw new Error(`no time of ${plain}`);
       // The voice does not end a sentence exactly where its lengths say: the largest difference that we measured in
       // 67 sentences of the three languages is 0.17 s. A word inside a sentence has the same place in the audio in

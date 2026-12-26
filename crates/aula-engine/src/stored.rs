@@ -12,11 +12,12 @@ use aula_contract::{
 };
 use aula_diagnostic as d;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 use crate::bindings::aula::engine::types::{Diagnostic, NarrationLanguage};
 use crate::bindings::exports::aula::engine::engine::{UnclearKind, UnclearWord};
 use crate::bindings::exports::aula::engine::tts::{
-    MeasuredSentence, MissingSpeech, NoSpeech, Sentence, SentenceSpeech, SentenceTime,
+    MeasuredCue, MissingSpeech, NoSpeech, Sentence, SentenceSpeech, SentenceTime,
     SpeechKey as WitKey, SpokenTime, TimedSpeech,
 };
 use crate::speech::Speech;
@@ -24,7 +25,7 @@ use crate::speech::Speech;
 /// The folder of the predicted times in the cache. It has one folder for each version of aula, which only that
 /// version reads: two versions on one computer can have two forms of the file.
 const TIMES_FOLDER: &str = "aula-times/";
-/// The folder of the measured sentences in the cache.
+/// The folder of the measured cues in the cache.
 const MEASURED_FOLDER: &str = "aula-measured/";
 /// The value of a sample of 1 in a stored speech.
 const FULL: f32 = 32_767.0;
@@ -230,38 +231,67 @@ pub(crate) fn keep_time(
     write(&time_file(cache, version, hash), &bytes)
 }
 
-/// The content of the file of a measured sentence.
+/// The content of the file of a measured cue ([`MeasuredCue`]).
 #[derive(Serialize, Deserialize)]
 struct KeptMeasured {
-    speech: SpeechSentence,
+    samples: u32,
     words: Vec<u32>,
+    sentences: Vec<u32>,
+    gap: u32,
+    loudness: f64,
+    speech: Vec<SpeechSentence>,
+}
+
+/// The name of a cue in the cache of the measured cues: of the names of the speech of its sentences, and of the pause.
+pub(crate) fn cue_hash(
+    voice: &str,
+    language: NarrationLanguage,
+    sentences: Vec<Sentence>,
+    pause: f64,
+) -> Result<String, Diagnostic> {
+    let name = |Sentence { words, plain }| hash(voice, language, SpokenSentence { plain, words });
+    let names = sentences.into_iter().map(name).collect::<Result<Vec<_>, _>>()?;
+    Ok(format!("{:x}", Sha256::digest(format!("{} {pause}", names.join(" ")))))
 }
 
 fn measured_file(cache: &str, hash: &str) -> PathBuf {
     Path::new(cache).join(MEASURED_FOLDER).join(format!("{hash}.json"))
 }
 
-/// The measured sentence of the name `hash` in the cache `cache`, or none when it is not there.
-pub(crate) fn kept_measured(
-    cache: &str,
-    hash: &str,
-) -> Result<Option<MeasuredSentence>, Diagnostic> {
+/// The measured cue of the name `hash` in the cache `cache`, or none when it is not there.
+pub(crate) fn kept_measured(cache: &str, hash: &str) -> Result<Option<MeasuredCue>, Diagnostic> {
     kept(&measured_file(cache, hash), |bytes| {
-        let KeptMeasured { speech, words } =
+        let KeptMeasured { samples, words, sentences, gap, loudness, speech } =
             serde_json::from_slice(bytes).map_err(|error| failure(error.to_string()))?;
-        let SpeechSentence { samples, sound, tokens, frames } = speech;
-        Ok(MeasuredSentence { speech: TimedSpeech { samples, sound, tokens, frames }, words })
+        let sentence = |SpeechSentence { samples, sound, tokens, frames }| TimedSpeech {
+            samples,
+            sound,
+            tokens,
+            frames,
+        };
+        Ok(MeasuredCue {
+            samples,
+            sample_rate: aula_site::catalog::SAMPLE_RATE.into(),
+            words,
+            sentences,
+            gap,
+            loudness,
+            speech: speech.into_iter().map(sentence).collect(),
+        })
     })
 }
 
-/// Writes the measured sentence of the name `hash` in the cache `cache`.
-pub(crate) fn keep_measured(
-    cache: &str,
-    hash: &str,
-    MeasuredSentence { speech, words }: MeasuredSentence,
-) -> Result<(), Diagnostic> {
-    let TimedSpeech { samples, sound, tokens, frames } = speech;
-    let kept = KeptMeasured { speech: SpeechSentence { samples, sound, tokens, frames }, words };
+/// Writes the measured cue of the name `hash` in the cache `cache`.
+pub(crate) fn keep_measured(cache: &str, hash: &str, cue: MeasuredCue) -> Result<(), Diagnostic> {
+    let MeasuredCue { samples, words, sentences, gap, loudness, speech, .. } = cue;
+    let sentence = |TimedSpeech { samples, sound, tokens, frames }| SpeechSentence {
+        samples,
+        sound,
+        tokens,
+        frames,
+    };
+    let speech = speech.into_iter().map(sentence).collect();
+    let kept = KeptMeasured { samples, words, sentences, gap, loudness, speech };
     let bytes = serde_json::to_vec(&kept).map_err(|error| failure(error.to_string()))?;
     write(&measured_file(cache, hash), &bytes)
 }

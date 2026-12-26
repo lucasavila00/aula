@@ -97,7 +97,7 @@ export default AulaChapter({
           s.play(m.FadeIn(engine.group, { shift: m.LEFT }), m.FadeIn(ts.group, { shift: m.RIGHT }));
         },
       ),
-      say`The jco tool turns the component into a JavaScript module. The aula program and the browser both load this module.`,
+      say`The jco tool turns the component into a JavaScript module. The aula program loads this module.`,
       show`a thin grey layer labelled jco grows along the left face of the wall, and an arrow from the TypeScript box connects to it``25%`(
         (s) => {
           s.play(m.GrowFromEdge(jco, m.DOWN), m.FadeIn(jcoName));

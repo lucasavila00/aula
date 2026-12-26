@@ -44,7 +44,7 @@ const NEAR = 4096;
 export const PROCESSOR = "aula-player";
 
 /** A piece of the sound of the video: its first sample is at sample `start` of the video. */
-export interface Piece {
+export interface SentPiece {
   index: number;
   start: number;
   samples: Float32Array<ArrayBuffer>;
@@ -63,7 +63,7 @@ export type ToProcessor =
       rate: number;
       speed: number;
       shift: number;
-      pieces: Piece[];
+      pieces: SentPiece[];
       drop: number[];
       limit: number;
     }
@@ -92,7 +92,7 @@ interface Port {
 }
 
 /** A piece in the processor. A dropped piece stays while its samples can play under the position. */
-interface Part extends Piece {
+interface Part extends SentPiece {
   dropped: boolean;
 }
 
@@ -132,7 +132,7 @@ class Timeline {
   }
 
   /** Takes `piece`, in the place of the one of its index. */
-  put(piece: Piece): void {
+  put(piece: SentPiece): void {
     this.parts.set(piece.index, { ...piece, dropped: false });
     this.near = null;
   }
