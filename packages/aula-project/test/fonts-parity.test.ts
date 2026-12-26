@@ -64,7 +64,7 @@ const BUILT_IN = {
 function exportScenes(project: ResolvedVideo, disk: Host, narrations: readonly Narration[]): Uint8Array[] {
   return narrations.map((narration, index) => {
     const drawn = renderChapter(project, index, { host: disk, narration });
-    if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
+    if (drawn.value?.scene == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
     return drawn.value.scene.bytes;
   });
 }

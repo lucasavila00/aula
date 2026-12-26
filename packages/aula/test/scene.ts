@@ -97,7 +97,7 @@ export async function sceneOf(
   const narration = estimateNarration(engine, project, [read.value], 1);
   const scene = (oracle: boolean): SceneFile => {
     const run = renderChapter(project, 1, { narration, oracle, ...(host == null ? {} : { host }) });
-    if (run.value == null) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));
+    if (run.value?.scene == null) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));
     return run.value.scene;
   };
   const module = await getSamplerMemoized(engine);

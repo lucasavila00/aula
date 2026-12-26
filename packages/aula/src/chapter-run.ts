@@ -455,6 +455,8 @@ export interface RenderOptions extends ReadOptions {
   oracle?: boolean | undefined | null;
   /** Only draw (default `false`): no rule of the theme runs, and nothing measures the scene. */
   drawOnly?: boolean | undefined | null;
+  /** Give the scene (default `true`). `aula check` reads no scene. */
+  scene?: boolean | undefined | null;
 }
 
 /** `project` with no rule of its theme. */
@@ -501,6 +503,7 @@ export function renderChapter(
     lint: options.lint ?? false,
     weigh: !drawOnly && options.lint !== true,
     oracle: options.oracle ?? false,
+    scene: options.scene ?? true,
     count: project.chapters.length + 1,
   };
   if (index === 0) {

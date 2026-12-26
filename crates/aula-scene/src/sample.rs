@@ -706,8 +706,8 @@ fn picture(scene: &SceneView, layer: &LayerRef, t: f64, view: Affine, out: &mut 
 /// is never shown larger than `width × reach[i][0]` by `height × reach[i][1]` pixels of the
 /// frame. A picture that never shows has `[0, 0]`. It reads the picture layers only, at each
 /// 1/60 second. Between two of these moments a picture can be larger by a part of one step: a texture
-/// needs no more.
-pub fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
+/// needs no more. The scene has the result ([`PictureRef::reach`](crate::binary::PictureRef::reach)).
+pub(crate) fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
     let mut reach = vec![[0.0f64; 2]; scene.pictures()];
     let mut clocks = vec![(0, 0.0); scene.clocks()];
     let (mut commands, mut geometry, mut loops) = (Vec::new(), Vec::new(), Vec::new());

@@ -34,7 +34,7 @@ import type {
   PageCapability,
   ThreadCapability,
 } from "../src/capabilities.ts";
-import { type Clip, createPlayer, type View } from "../src/player.ts";
+import { type ChapterClip, type Clip, createPlayer, type View } from "../src/player.ts";
 import { renderClient } from "../src/render/client.ts";
 import { type ContextLike, fitOf, paint, type PathLike } from "../src/render/paint.ts";
 import { THUMBNAIL, type ToRender } from "../src/render/protocol.ts";
@@ -232,6 +232,7 @@ function setup(real?: Parts | null | undefined) {
   const frames: number[] = [];
   const cameras: number[] = [];
   const clips: (Clip | null | undefined)[] = [];
+  const loadedClips: (readonly ChapterClip[])[] = [];
   const loads: number[] = [];
   /** The messages of the chapters, as the paint worker gets them. */
   const added: Extract<ToRender, { kind: "add" }>[] = [];
@@ -379,7 +380,8 @@ function setup(real?: Parts | null | undefined) {
     },
   });
   const view: View = {
-    add: (index, { scene }, captions) => {
+    add: (index, { scene }, captions, ofChapter) => {
+      loadedClips.push(ofChapter);
       // The message to the paint worker, as the worker gets it: the post moves the buffers.
       const message: Extract<ToRender, { kind: "add" }> = { kind: "add", index, id: scene, captions };
       added.push(structuredClone(message, { transfer: transferables(message) }));
@@ -447,6 +449,7 @@ function setup(real?: Parts | null | undefined) {
     added,
     removed,
     clips,
+    loadedClips,
     wake,
     bars,
     transcripts,
@@ -536,7 +539,16 @@ function redCanvas() {
   const keep = (path: Path, style: unknown): void => {
     if (style === "rgb(255 0 0)") red.push(...path.points.map(([x, y]) => a * x + c * y + e));
   };
+  /** The path that the painter draws on the context itself. */
+  let own = new Path();
   const context: ContextLike<Path, null> = {
+    moveTo: (x, y) => {
+      own.moveTo(x, y);
+    },
+    bezierCurveTo: (...points) => {
+      own.bezierCurveTo(...points);
+    },
+    closePath: () => undefined,
     setTransform: (...at) => {
       [a, , c, , e] = at;
     },
@@ -551,11 +563,13 @@ function redCanvas() {
     miterLimit: 10,
     fillRect: () => undefined,
     clearRect: () => undefined,
-    fill: (path) => keep(path, context.fillStyle),
-    stroke: (path) => keep(path, context.strokeStyle),
+    fill: (path: Path | CanvasFillRule) => keep(typeof path === "string" ? own : path, context.fillStyle),
+    stroke: (path?: Path | null | undefined) => keep(path ?? own, context.strokeStyle),
     save: () => undefined,
     restore: () => undefined,
-    beginPath: () => undefined,
+    beginPath: () => {
+      own = new Path();
+    },
     rect: () => undefined,
     clip: () => undefined,
     drawImage: () => undefined,
@@ -757,15 +771,17 @@ describe("the player", () => {
 
   test("a clip of an embed item shows over the picture while the position is in its time, and plays with the clock", async () => {
     await using _run = await videoRun(await pageEngine());
-    const { player, publish, clips, audio } = setup();
+    const { player, publish, clips, loadedClips, audio } = setup();
     player.choose("a", true);
     publish([8], [{ ...done(8), clips: [{ at: 2, seconds: 3, path: "clips/a.mp4" }] }]);
+    // The page gets the clip with the chapter, before it shows.
+    expect(loadedClips).toEqual([[expect.objectContaining({ path: "clips/a.mp4", kind: "video" })]]);
     audio.advance(1);
     player.tick(0, 0);
     expect(clips.at(-1)).toBeNull();
     audio.advance(2);
     player.tick(0, 0);
-    expect(clips.at(-1)).toMatchObject({ path: "clips/a.mp4", kind: "video", playing: true });
+    expect(clips.at(-1)).toMatchObject({ chapter: 0, place: 0, playing: true });
     expect(clips.at(-1)?.offset).toBeCloseTo(1);
     // A pause holds the clip at its frame.
     player.pause();

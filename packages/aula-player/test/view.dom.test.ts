@@ -431,23 +431,33 @@ test("another voice gives other times to the same text: the rows stay, and the f
   expect(clicked).toEqual([]);
 });
 
+/** Loads chapter 1 with a video clip for each of `paths`. */
+const loadClips = (...paths: string[]): void => {
+  page.add(
+    1,
+    { scene: 1, width: 854, height: 480, background: "#000000" },
+    { outlines: new Int32Array(), blocks: [] },
+    paths.map((path) => ({ kind: "video", path })),
+  );
+};
+
+/** The first clip of chapter 1 at offset 0, paused, unless `changes` say otherwise. */
+const aClip = (changes: Partial<Clip>): Clip => ({
+  chapter: 1,
+  place: 0,
+  offset: 0,
+  playing: false,
+  speed: 1,
+  ...changes,
+});
+
 /** A moment at `now` of a video of 70 s whose caption is the second block. */
 
 test("a clip stops above the notice band (#1319), with or without a notice: its picture is in a box of 95% of the height of the picture", () => {
-  const clip = {
-    kind: "video",
-    path: "clips/a.mp4",
-    background: "#000000",
-    offset: 0,
-    playing: false,
-    speed: 1,
-  } as const;
-  for (const [notice, key] of [
-    [null, "plain"],
-    ["Confidential — do not share", "noticed"],
-  ] as const) {
+  for (const notice of [null, "Confidential — do not share"]) {
     page.notice(notice);
-    page.embed({ ...clip, key });
+    loadClips("clips/a.mp4");
+    page.embed(aClip({}));
     const box = page.stage.querySelector(".embed")?.firstElementChild;
     expect(box?.tagName).toBe("DIV");
     expect(box?.getAttribute("style")).toContain("* 0.95)");
@@ -464,15 +474,8 @@ test("clear empties the stage, the chapters and the indicator of the video befor
   shown(() => {
     page.render(waiting({ kind: "picture", chapter: 2 }, 2));
   });
-  page.embed({
-    key: "a",
-    kind: "video",
-    path: "clips/a.mp4",
-    background: "#000000",
-    offset: 0,
-    playing: false,
-    speed: 1,
-  });
+  loadClips("clips/a.mp4");
+  page.embed(aClip({}));
   expect(page.stage.querySelector(".embed")).not.toBeNull();
   shown(() => {
     page.clear();
@@ -496,18 +499,6 @@ const flushClip = async (): Promise<void> => {
 /** The URL of a clip file of the tests: `url`, or none. */
 const clipUrl = (url: string | null | undefined): Promise<Either<unknown, string | null | undefined>> =>
   Promise.resolve({ _tag: "Right", right: url });
-
-/** A video clip of `clips/a.mp4` at offset 0, paused, unless `changes` say otherwise. */
-const aClip = (changes: Partial<Clip>): Clip => ({
-  key: "a",
-  kind: "video",
-  path: "clips/a.mp4",
-  background: "#000000",
-  offset: 0,
-  playing: false,
-  speed: 1,
-  ...changes,
-});
 
 /** An error with the `name` a browser gives a rejected `play()`. */
 const namedError = (name: string, message: string): Error => Object.assign(new Error(message), { name });
@@ -546,16 +537,35 @@ const stubMedia = (media: HTMLMediaElement): { paused: boolean; currentTime: num
 /** The error the side column shows, or null. */
 const shownError = (): string | null | undefined => page.side.state.error;
 
+test("the clips of a chapter load with it, hidden; the one of the position shows, and they go with the chapter", async () => {
+  page.clipUrls((path) => clipUrl(`blob:${path}`));
+  loadClips("clips/a.mp4", "clips/b.mp4");
+  await flushClip();
+  const clips = [...page.stage.querySelectorAll<HTMLElement>(".embed")];
+  expect(clips.map((clip) => clip.querySelector("video")?.src)).toEqual(["blob:clips/a.mp4", "blob:clips/b.mp4"]);
+  const hidden = (): boolean[] => clips.map((clip) => clip.hidden === true);
+  expect(hidden()).toEqual([true, true]);
+  page.embed(aClip({ place: 1 }));
+  expect(hidden()).toEqual([true, false]);
+  page.embed(aClip({}));
+  expect(hidden()).toEqual([false, true]);
+  page.embed(null);
+  expect(hidden()).toEqual([true, true]);
+  page.remove(1);
+  expect(page.stage.querySelector(".embed")).toBeNull();
+});
+
 test("a clip whose file is missing shows an error naming its path, never a silent poster", async () => {
   page.clipUrls(() => clipUrl(null));
+  loadClips("clips/missing.mp4");
   shown(() => {
-    page.embed(aClip({ path: "clips/missing.mp4" }));
+    page.embed(aClip({}));
   });
   await flushClip();
   expect(shownError()).toBe("The embed clip clips/missing.mp4 could not be played: no file was found at that path");
   // The same clip again on the next frame shows nothing new, and the error is the visible one.
   shown(() => {
-    page.embed(aClip({ path: "clips/missing.mp4" }));
+    page.embed(aClip({}));
   });
   expect(query(".error").hidden).toBe(false);
   expect(query(".error").textContent).toContain("clips/missing.mp4");
@@ -563,6 +573,7 @@ test("a clip whose file is missing shows an error naming its path, never a silen
 
 test("a clip whose play() keeps rejecting surfaces once with its reason, and embed asks play() no more for it", async () => {
   page.clipUrls(() => clipUrl("blob:clip"));
+  loadClips("clips/a.mp4");
   shown(() => {
     page.embed(aClip({ playing: true }));
   });
@@ -602,6 +613,7 @@ test("a clip whose play() keeps rejecting surfaces once with its reason, and emb
 
 test("a play() aborted by our own pause or seek shows no error, and the next playing frame asks again", async () => {
   page.clipUrls(() => clipUrl("blob:clip"));
+  loadClips("clips/a.mp4");
   shown(() => {
     page.embed(aClip({ playing: true }));
   });
@@ -666,6 +678,7 @@ test("a play() aborted by our own pause or seek shows no error, and the next pla
 
 test("a media error event surfaces once, naming the clip, and embed asks play() no more for it", async () => {
   page.clipUrls(() => clipUrl("blob:clip"));
+  loadClips("clips/a.mp4");
   shown(() => {
     page.embed(aClip({}));
   });

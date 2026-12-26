@@ -153,16 +153,14 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
   /** The bitmap worker has a job. */
   let making = false;
   const gate = screenGate(capabilities);
-  const paintStage = stagePainter(LIMITS.surfacePixels);
+  let paintStage: ReturnType<typeof stagePainter> | null | undefined = null;
   /** The scratch canvas of the slides (paint.ts). */
   const scratch = hiddenCanvas();
 
-  /** What the painter makes and computes, with the sampler module `module`. */
-  const toolsOf = (module: SamplerModule): Tools<Path2D, Image> => ({
-    newPath: () => new Path2D(),
-    pick: (...args) => module.pick(...args),
-    scratch,
-  });
+  /** What the painter makes and computes, with the one sampler module of this worker: made one time. */
+  let kept: Tools<Path2D, Image> | null | undefined = null;
+  const toolsOf = (module: SamplerModule): Tools<Path2D, Image> =>
+    (kept ??= { newPath: () => new Path2D(), pick: module.pick.bind(module), scratch });
 
   /** Paints the wanted frame, when it is not the one on the canvas. */
   function draw(tools: Tools<Path2D, Image>): void {
@@ -181,7 +179,8 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
     // In whole pixels, so the letters stay sharp.
     const lift = Math.round((captionWanted?.lift ?? 0) * canvas.height);
     const caption = over?.index === chapter.index ? { image: over.image, top: over.top - lift } : null;
-    paintStage(context, chapter.sampler.frame(seconds, camera), chapter, fit, tools, caption);
+    paintStage ??= stagePainter(LIMITS.surfacePixels, tools, hiddenCanvas);
+    paintStage(context, chapter.sampler.frame(seconds, camera), chapter, fit, caption);
     if (times.length >= 100_000) times.splice(0, 50_000);
     times.push(capabilities.clock.now() - start);
   }

@@ -364,12 +364,12 @@ export function localProject(
     thumbnail: (module) => thumbnailScene(definition, module, host),
     render: (index, narration) => {
       const run = Engine.renderChapter(definition, index, { host, narration, drawOnly: true });
-      if (!run.ok || run.value == null) return { _tag: "Left", left: run.diagnostics };
-      const { scene, timeline, diagnostics } = run.value;
+      if (!run.ok || run.value?.scene == null) return { _tag: "Left", left: run.diagnostics };
+      const { timeline, diagnostics } = run.value;
       return {
         _tag: "Right",
         right: {
-          scene,
+          scene: run.value.scene,
           timeline,
           warnings: diagnostics,
         },

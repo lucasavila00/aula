@@ -11,6 +11,7 @@ import {
   type Diagnostic,
   type DrawnTimeline,
   engineCues,
+  fault,
   getEngine,
   type Host,
   type MediaSource,
@@ -64,17 +65,18 @@ function drawn(
   const { ok, value, diagnostics } = renderChapter(project, chapter, {
     host: keeps === "files" ? recordingHost(host, media) : host,
     narration: timeChapter(capabilities, engineCues(cues), times, sampleRate),
+    scene: keeps !== "timeline",
   });
   if (!ok || value == null) return { value: { diagnostics } };
   const { timeline, pace, scene } = value;
   if (keeps === "scene") {
-    return { value: { diagnostics, timeline, scene: { bytes: scene.bytes, pictures: scene.pictures } } };
+    const made = scene ?? fault(`no scene of chapter ${String(chapter)}`);
+    return { value: { diagnostics, timeline, scene: { bytes: made.bytes, pictures: made.pictures } } };
   }
   const { samples, frames, narration, moves, clips } = timeline;
   const checked = { sampleRate: timeline.sampleRate, samples, frames, narration, moves: [...moves], clips };
-  const files =
-    keeps === "files" ? [scene.bytes, ...[...media.values()].map((file) => new Uint8Array(file.read()))] : [];
-  return { value: { diagnostics, timeline: checked, pace }, bytes: files };
+  const files = [...media.values()].map((file) => new Uint8Array(file.read()));
+  return { value: { diagnostics, timeline: checked, pace }, bytes: scene == null ? [] : [scene.bytes, ...files] };
 }
 
 /** Does `step` on its chapter of `project`, whose other chapters need no load. */

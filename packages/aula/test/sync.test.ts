@@ -125,7 +125,7 @@ async function twoPlays(item: (move: (s: m.Scene) => void) => TimelineItem, runT
     item(move),
     say`They stay.`,
   ]);
-  if (drawn.run.value == null) throw new Error("the chapter did not draw");
+  if (drawn.run.value?.scene == null) throw new Error("the chapter did not draw");
   const ends = partEnds(drawn.run.value.scene);
   return { ...drawn, ends, start, say: 6 };
 }

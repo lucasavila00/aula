@@ -25,7 +25,8 @@
 // A clip of an `embed` item plays over the picture of its chapter, while the position is in the
 // clip's time (the silence of the cue sound, where the wait of the narration is). The player
 // gives the page the clip and its offset on each animation frame, and the page plays the clip
-// to that offset.
+// to that offset. The page gets the clips of a chapter with its scene, so it downloads them before they show. The
+// player does not wait for a clip.
 //
 // The picture of a loaded chapter shows at once, also when it is paused or when no sound is ready.
 // On every animation frame the view asks the paint worker for the picture of the chapter at the
@@ -138,21 +139,26 @@ type PlayerCapabilities = Capabilities<AudioCapability | VideosIo>;
 
 /** What the player shows: the pictures and the chapters. */
 export interface View {
-  /** Adds chapter `index`'s scene (its number) and its size, hidden, with its captions:
-   * the paint worker draws them. */
-  add(index: number, chapter: Pick<LoadedChapter, "scene" | "width" | "height">, captions: ShapedCaptions): void;
+  /** Adds chapter `index`, hidden, in place of the one that is there: its scene (its number) and its size, with its captions, which the
+   * paint worker draws, and the clips of its `embed` items, which the browser loads now. */
+  add(
+    index: number,
+    chapter: Pick<LoadedChapter, "scene" | "width" | "height" | "background">,
+    captions: ShapedCaptions,
+    clips: readonly ChapterClip[],
+  ): void;
   /** Calls `listener` with the number of each scene of `add` when it is prepared: the paint worker has the bitmaps of its
    * pictures. */
   onPrepared(listener: (scene: number) => void): void;
   /** Adds the scene of the thumbnail (its number), hidden: `show` shows it as the chapter `THUMBNAIL`. */
   thumbnail(scene: number): void;
-  /** Removes chapter `index`'s scene, if loaded. */
+  /** Removes chapter `index`'s scene and its clips, if loaded. */
   remove(index: number): void;
   /** Shows chapter `index` at second `seconds` of the chapter with the camera at its second
    * `camera`, or no picture (null). At speed `k` the camera second is `seconds / k` (#1247): the
    * camera keeps its 1× pace. */
   show(index: number | null | undefined, seconds: number, camera: number): void;
-  /** Shows the clip of an `embed` item over the picture, or no clip (null). The player calls it at
+  /** Shows a clip of `add` over the picture, or no clip (null). The player calls it at
    * each animation frame: the page follows the clip to `offset`. */
   embed(clip: Clip | null | undefined): void;
   /** Removes every picture, chapter and error. */
@@ -186,15 +192,14 @@ export interface CaptionPlace {
   word: number;
 }
 
+/** The clip of an `embed` item of a chapter: its file, and the picture that shows with a sound. */
+export type ChapterClip = Pick<PlayedVideo["chapters"][number]["clips"][number], "path" | "image" | "kind">;
+
 /** The clip of an `embed` item that the page shows at one animation frame. */
 export interface Clip {
-  /** The same for each frame of one embed. */
-  key: string;
-  path: string;
-  image?: string | null | undefined;
-  kind: "video" | "sound";
-  /** The background of the theme, around the clip. */
-  background: string;
+  /** Its chapter, and its place in the clips of the chapter. */
+  chapter: number;
+  place: number;
   /** Seconds from the start of the clip. */
   offset: number;
   /** True while the clock runs: the clip plays. Else it holds the frame at `offset`. */
@@ -535,15 +540,13 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     }
     const timed = current.video.chapters[index];
     const seconds = Math.max(now - (timed?.start.seconds ?? 0), 0);
-    const embed = timed?.clips.find((clip) => clip.start.seconds <= now && now < clip.end.seconds);
+    const place = timed?.clips.findIndex((clip) => clip.start.seconds <= now && now < clip.end.seconds) ?? -1;
+    const embed = timed?.clips[place];
     view.embed(
       embed
         ? {
-            key: `${String(index)}:${String(embed.start.sample)}:${embed.path}`,
-            path: embed.path,
-            ...(embed.image == null ? {} : { image: embed.image }),
-            kind: embed.kind,
-            background: chapter.background,
+            chapter: index,
+            place,
             offset: now - embed.start.seconds,
             playing: running,
             speed: clipRate,
@@ -569,7 +572,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       const blocks = (chapters[index]?.captions ?? []).map((block) => block.shape);
       // The outlines are of the whole video, and the message of a chapter moves its buffers to the paint worker: each
       // chapter gets a copy.
-      view.add(index, chapter, { outlines: outlines.slice(), blocks });
+      view.add(index, chapter, { outlines: outlines.slice(), blocks }, chapters[index]?.clips ?? []);
     }
     current.loaded[index] = chapter;
   };

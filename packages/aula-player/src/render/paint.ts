@@ -4,8 +4,12 @@
 //
 // A path whose id is not 0 is an outline of the scene, and it is the same on each frame that shows
 // that outline, which the transform of the command places: the painter makes its Path2D one time
-// and keeps it. A path between two outlines (id 0) is new on each frame. The colours of the commands are kept as CSS strings, so a frame of a scene that
-// played before makes no new string.
+// and keeps it. A path between two outlines (id 0) is new on each frame: the painter draws it on the context, with no
+// Path2D. The colours of the commands are kept as CSS strings, so a frame of a scene that played before makes no new
+// string.
+//
+// The painter makes no new object for each frame, because a garbage collection stops the video: it keeps its records of
+// the pictures (`Placed`), and writes the next frame in them.
 //
 // A picture is a texture with a mip chain (crates/aula-texture, #896), which the render worker
 // made before playback. The painter takes the level of the draw from the same Rust code as the
@@ -27,7 +31,7 @@ export interface PathLike {
 }
 
 /** The part of a Canvas 2D context that the painter uses. */
-export interface ContextLike<P extends PathLike, I> {
+export interface ContextLike<P extends PathLike, I> extends PathLike {
   setTransform(a: number, b: number, c: number, d: number, e: number, f: number): void;
   fillStyle: unknown;
   strokeStyle: unknown;
@@ -40,7 +44,9 @@ export interface ContextLike<P extends PathLike, I> {
   imageSmoothingQuality: ImageSmoothingQuality;
   fillRect(x: number, y: number, w: number, h: number): void;
   clearRect(x: number, y: number, w: number, h: number): void;
+  fill(rule: CanvasFillRule): void;
   fill(path: P, rule: CanvasFillRule): void;
+  stroke(): void;
   stroke(path: P): void;
   save(): void;
   restore(): void;
@@ -177,144 +183,195 @@ function outline(words: Uint32Array, floats: Float32Array, at: number, path: Pat
   }
 }
 
-/** A picture of a frame on the canvas: its texture, its size in its own pixels, its transform (its pixels to the
- * canvas's), its larger level, and the share of the next one. */
-interface PlacedPicture<I> {
-  texture: PaintTexture<I>;
-  own: { width: number; height: number };
-  at: [number, number, number, number, number, number];
+/** A picture of a frame on the canvas. It has only numbers, so a record that stays holds no texture. */
+interface Placed {
+  /** The word of its command, and its index in the scene. */
+  word: number;
+  picture: number;
+  /** Its transform: its own pixels to the pixels of the canvas. */
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  e: number;
+  f: number;
+  /** Its larger level, and the share of the next one. */
   level: number;
   share: number;
-}
-
-/** A blend of two levels of a picture: its box on the canvas in whole pixels, and the place of that box on the scratch
- * canvas. */
-interface Blend<I> extends PlacedPicture<I> {
-  larger: I;
-  smaller: I;
-  box: { x: number; y: number; width: number; height: number };
+  /** A blend of two levels: its box on the canvas in whole pixels, and the place of that box on the scratch canvas. */
+  boxX: number;
+  boxY: number;
+  boxWidth: number;
+  boxHeight: number;
   x: number;
   y: number;
 }
 
-/** The picture of the command at word `i` of `frame`, or null when its texture is not made. */
-function placed<P extends PathLike, I>(
+const newPlaced = (): Placed => ({
+  word: 0,
+  picture: 0,
+  a: 0,
+  b: 0,
+  c: 0,
+  d: 0,
+  e: 0,
+  f: 0,
+  level: 0,
+  share: 0,
+  boxX: 0,
+  boxY: 0,
+  boxWidth: 0,
+  boxHeight: 0,
+  x: 0,
+  y: 0,
+});
+
+/** The records of `paint`, which every frame uses again: a picture that shows one level, and the pictures that are
+ * blended on the scratch canvas now, in the order of their commands. */
+const single = newPlaced();
+const blends: Placed[] = [];
+
+/** Puts in `into` the picture of the command at word `i` of `frame`. False: its texture is not made. */
+function place<P extends PathLike, I>(
+  into: Placed,
   frame: FrameCommands,
   i: number,
   scene: PaintedScene<P, I>,
-  { scale, x, y }: Fit,
+  fit: Fit,
   tools: Tools<P, I>,
-): PlacedPicture<I> | null | undefined {
-  const index = frame.words[i + 1] ?? 0;
-  const texture = scene.textures[index];
-  const own = scene.info.pictures[index];
-  if (texture == null || own == null) return null;
-  const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = frame.floats.subarray(i + 2, i + 8);
-  const at: PlacedPicture<I>["at"] = [scale * a, scale * b, scale * c, scale * d, scale * e + x, scale * f + y];
-  const [ta, tb, tc, td] = at;
-  const lod = tools.pick(texture.width, texture.height, own.width, own.height, ta, tb, tc, td, texture.levels.length);
-  const level = Math.floor(lod);
-  return { texture, own, at, level, share: lod - level };
+): boolean {
+  const { floats } = frame;
+  const { scale } = fit;
+  const picture = frame.words[i + 1] ?? 0;
+  const texture = scene.textures[picture];
+  const own = scene.info.pictures[picture];
+  if (texture == null || own == null) return false;
+  into.word = i;
+  into.picture = picture;
+  into.a = scale * (floats[i + 2] ?? 0);
+  into.b = scale * (floats[i + 3] ?? 0);
+  into.c = scale * (floats[i + 4] ?? 0);
+  into.d = scale * (floats[i + 5] ?? 0);
+  into.e = scale * (floats[i + 6] ?? 0) + fit.x;
+  into.f = scale * (floats[i + 7] ?? 0) + fit.y;
+  const { width, height, levels } = texture;
+  const lod = tools.pick(width, height, own.width, own.height, into.a, into.b, into.c, into.d, levels.length);
+  into.level = Math.floor(lod);
+  into.share = lod - into.level;
+  return true;
 }
 
-/** The blend of `picture` with its box at the corner of the scratch canvas, or null when it needs none: it shows one
- * level, or nothing of it is on the canvas. */
-function blendOf<I>(picture: PlacedPicture<I>, fit: Fit): Blend<I> | null | undefined {
-  const larger = picture.texture.levels[picture.level];
-  const smaller = picture.texture.levels[picture.level + 1];
-  if (picture.share === 0 || larger == null || smaller == null) return null;
-  const { width: w, height: h } = picture.own;
-  const [a, b, c, d, e, f] = picture.at;
-  const xs = [e, a * w + e, c * h + e, a * w + c * h + e];
-  const ys = [f, b * w + f, d * h + f, b * w + d * h + f];
-  const x = Math.max(0, Math.floor(Math.min(...xs)));
-  const y = Math.max(0, Math.floor(Math.min(...ys)));
-  const width = Math.min(fit.width, Math.ceil(Math.max(...xs))) - x;
-  const height = Math.min(fit.height, Math.ceil(Math.max(...ys))) - y;
-  if (width <= 0 || height <= 0) return null;
-  return { ...picture, larger, smaller, box: { x, y, width, height }, x: 0, y: 0 };
+/** Puts in `into` its box on the canvas. False: it needs no blend, because it shows one level, or nothing of it is on
+ * the canvas. */
+function box<P extends PathLike, I>(into: Placed, scene: PaintedScene<P, I>, fit: Fit): boolean {
+  const own = scene.info.pictures[into.picture];
+  const smaller = scene.textures[into.picture]?.levels[into.level + 1];
+  if (into.share === 0 || own == null || smaller == null) return false;
+  const { width: w, height: h } = own;
+  const { a, b, c, d, e, f } = into;
+  into.boxX = Math.max(0, Math.floor(Math.min(e, a * w + e, c * h + e, a * w + c * h + e)));
+  into.boxY = Math.max(0, Math.floor(Math.min(f, b * w + f, d * h + f, b * w + d * h + f)));
+  into.boxWidth = Math.min(fit.width, Math.ceil(Math.max(e, a * w + e, c * h + e, a * w + c * h + e))) - into.boxX;
+  into.boxHeight = Math.min(fit.height, Math.ceil(Math.max(f, b * w + f, d * h + f, b * w + d * h + f))) - into.boxY;
+  return into.boxWidth > 0 && into.boxHeight > 0;
 }
 
-/** Draws one level of `blend` in its box on the scratch canvas `context`. The box is the clip: a picture that is
+/** Draws the level `level` of `blend` in its box on the scratch canvas `context`. The box is the clip: a picture that is
  * partly outside the canvas does not draw on the box next to it. */
-function drawLevel<P extends PathLike, I>(context: ContextLike<P, I>, blend: Blend<I>, level: I): void {
-  const { x, y, box, own } = blend;
-  const [a, b, c, d, e, f] = blend.at;
+function drawLevel<P extends PathLike, I>(
+  context: ContextLike<P, I>,
+  scene: PaintedScene<P, I>,
+  blend: Placed,
+  level: number,
+): void {
+  const own = scene.info.pictures[blend.picture];
+  const image = scene.textures[blend.picture]?.levels[level];
+  if (own == null || image == null) return;
+  const { x, y, boxX, boxY } = blend;
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.beginPath();
-  context.rect(x, y, box.width, box.height);
+  context.rect(x, y, blend.boxWidth, blend.boxHeight);
   context.clip();
-  context.setTransform(a, b, c, d, e + x - box.x, f + y - box.y);
-  context.drawImage(level, 0, 0, own.width, own.height);
+  context.setTransform(blend.a, blend.b, blend.c, blend.d, blend.e + x - boxX, blend.f + y - boxY);
+  context.drawImage(image, 0, 0, own.width, own.height);
   context.restore();
 }
 
 /** Blends on the scratch canvas the pictures of `frame` from the command at word `first`, side by side in rows, until
- * the next one has no room. Gives the blend of each, by the word of its command. The scratch canvas has the size of the
- * canvas, so the first one always has room. */
+ * the next one has no room. Puts them in `blends`, and gives how many. The scratch canvas has the size of the canvas, so
+ * the first one always has room. */
 function blendFrom<P extends PathLike, I>(
   frame: FrameCommands,
   first: number,
   scene: PaintedScene<P, I>,
   fit: Fit,
   tools: Tools<P, I>,
-): Map<number, Blend<I>> {
-  const blends = new Map<number, Blend<I>>();
+): number {
   const end = frame.commands + frame.length;
-  let [x, y, row] = [0, 0, 0];
+  let count = 0;
+  let x = 0;
+  let y = 0;
+  let row = 0;
   for (let i = first; i < end; i += wordsOf(frame.words[i])) {
     if (frame.words[i] !== OP.PICTURE) continue;
-    const picture = placed(frame, i, scene, fit, tools);
-    const blend = picture == null ? null : blendOf(picture, fit);
-    if (blend == null) continue;
-    if (x + blend.box.width > fit.width) {
+    const blend = (blends[count] ??= newPlaced());
+    if (!place(blend, frame, i, scene, fit, tools) || !box(blend, scene, fit)) continue;
+    if (x + blend.boxWidth > fit.width) {
       x = 0;
       y += row;
       row = 0;
     }
-    if (y + blend.box.height > fit.height) break;
-    blends.set(i, { ...blend, x, y });
-    x += blend.box.width;
-    row = Math.max(row, blend.box.height);
+    if (y + blend.boxHeight > fit.height) break;
+    blend.x = x;
+    blend.y = y;
+    count += 1;
+    x += blend.boxWidth;
+    row = Math.max(row, blend.boxHeight);
   }
   const { context } = tools.scratch(fit.width, fit.height);
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.globalCompositeOperation = "source-over";
   context.clearRect(0, 0, fit.width, fit.height);
   context.imageSmoothingQuality = "low";
-  for (const blend of blends.values()) {
+  for (let k = 0; k < count; k++) {
+    const blend = blends[k];
+    if (blend == null) continue;
     context.globalAlpha = 1 - blend.share;
-    drawLevel(context, blend, blend.larger);
+    drawLevel(context, scene, blend, blend.level);
   }
   context.globalCompositeOperation = "lighter";
-  for (const blend of blends.values()) {
+  for (let k = 0; k < count; k++) {
+    const blend = blends[k];
+    if (blend == null) continue;
     context.globalAlpha = blend.share;
-    drawLevel(context, blend, blend.smaller);
+    drawLevel(context, scene, blend, blend.level + 1);
   }
-  return blends;
+  return count;
 }
 
 /** Draws the one level that `picture` shows. */
-function drawOne<P extends PathLike, I>(context: ContextLike<P, I>, picture: PlacedPicture<I>, opacity: number): void {
-  const level = picture.texture.levels[picture.level];
-  if (level == null) return;
-  context.setTransform(...picture.at);
+function drawOne<P extends PathLike, I>(
+  context: ContextLike<P, I>,
+  scene: PaintedScene<P, I>,
+  picture: Placed,
+  opacity: number,
+): void {
+  const own = scene.info.pictures[picture.picture];
+  const image = scene.textures[picture.picture]?.levels[picture.level];
+  if (own == null || image == null) return;
+  context.setTransform(picture.a, picture.b, picture.c, picture.d, picture.e, picture.f);
   context.globalAlpha = opacity;
   context.imageSmoothingQuality = "low";
-  context.drawImage(level, 0, 0, picture.own.width, picture.own.height);
+  context.drawImage(image, 0, 0, own.width, own.height);
 }
 
 /** Copies the box of `blend` from the scratch canvas `image` to its place. */
-function drawBlend<P extends PathLike, I>(
-  context: ContextLike<P, I>,
-  { x, y, box }: Blend<I>,
-  image: I,
-  opacity: number,
-): void {
+function drawBlend<P extends PathLike, I>(context: ContextLike<P, I>, blend: Placed, image: I, opacity: number): void {
+  const { boxWidth, boxHeight } = blend;
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.globalAlpha = opacity;
-  context.drawImage(image, x, y, box.width, box.height, box.x, box.y, box.width, box.height);
+  context.drawImage(image, blend.x, blend.y, boxWidth, boxHeight, blend.boxX, blend.boxY, boxWidth, boxHeight);
 }
 
 /** The words of a command `op`. */
@@ -360,6 +417,23 @@ export function clearBars<P extends PathLike, I>(context: ContextLike<P, I>, fit
   }
 }
 
+/** The Path2D of the outline `id` of `scene`, at word `at` of its words. */
+function keptPath<P extends PathLike, I>(
+  frame: FrameCommands,
+  id: number,
+  at: number,
+  scene: PaintedScene<P, I>,
+  tools: Tools<P, I>,
+): P {
+  let path = scene.paths.get(id);
+  if (path == null) {
+    path = tools.newPath();
+    outline(frame.words, frame.floats, frame.scene + at, path);
+    scene.paths.set(id, path);
+  }
+  return path;
+}
+
 /** Paints `frame` of `scene` on `context` at `fit`, with `tools`. */
 export function paint<P extends PathLike, I>(
   context: ContextLike<P, I>,
@@ -368,40 +442,12 @@ export function paint<P extends PathLike, I>(
   fit: Fit,
   tools: Tools<P, I>,
 ): void {
-  const { newPath } = tools;
   const { words, floats } = frame;
   const end = frame.commands + frame.length;
   const { scale, x: dx, y: dy } = fit;
-  /** The path of the command at word `i`: a kept key of the scene, or a new path between keys. */
-  const pathAt = (i: number): P => {
-    const id = words[i + 1] ?? 0;
-    const at = words[i + 2] ?? 0;
-    if (id === 0) {
-      const path = newPath();
-      outline(words, floats, frame.geometry + at, path);
-      return path;
-    }
-    let path = scene.paths.get(id);
-    if (path == null) {
-      path = newPath();
-      outline(words, floats, frame.scene + at, path);
-      scene.paths.set(id, path);
-    }
-    return path;
-  };
-  /** Sets the transform at word `t`, after the fit. */
-  const transform = (t: number): void => {
-    context.setTransform(
-      scale * (floats[t] ?? 0),
-      scale * (floats[t + 1] ?? 0),
-      scale * (floats[t + 2] ?? 0),
-      scale * (floats[t + 3] ?? 0),
-      scale * (floats[t + 4] ?? 0) + dx,
-      scale * (floats[t + 5] ?? 0) + dy,
-    );
-  };
-  /** The pictures that are blended on the scratch canvas now. */
-  let blends = new Map<number, Blend<I>>();
+  /** How many of `blends` are on the scratch canvas, and the next one to draw. */
+  let blended = 0;
+  let next = 0;
   let i = frame.commands;
   while (i < end) {
     const op = words[i];
@@ -412,13 +458,27 @@ export function paint<P extends PathLike, I>(
       context.fillRect(0, 0, fit.width, fit.height);
       i += OP_WORDS.CLEAR;
     } else if (op === OP.FILL || op === OP.STROKE) {
-      const path = pathAt(i);
-      transform(i + 3);
+      const id = words[i + 1] ?? 0;
+      const at = words[i + 2] ?? 0;
+      context.setTransform(
+        scale * (floats[i + 3] ?? 0),
+        scale * (floats[i + 4] ?? 0),
+        scale * (floats[i + 5] ?? 0),
+        scale * (floats[i + 6] ?? 0),
+        scale * (floats[i + 7] ?? 0) + dx,
+        scale * (floats[i + 8] ?? 0) + dy,
+      );
+      const path = id === 0 ? null : keptPath(frame, id, at, scene, tools);
+      if (path == null) {
+        context.beginPath();
+        outline(words, floats, frame.geometry + at, context);
+      }
       const style = color(floats[i + 9] ?? 0, floats[i + 10] ?? 0, floats[i + 11] ?? 0);
       context.globalAlpha = floats[i + 12] ?? 1;
       if (op === OP.FILL) {
         context.fillStyle = style;
-        context.fill(path, "nonzero");
+        if (path == null) context.fill("nonzero");
+        else context.fill(path, "nonzero");
         i += OP_WORDS.FILL;
       } else {
         const ends = words[i + 14] ?? 0;
@@ -427,20 +487,25 @@ export function paint<P extends PathLike, I>(
         context.lineCap = CAPS[(ends & 0xff) - 1] ?? "butt";
         context.lineJoin = JOINS[(ends >> 8) - 1] ?? "miter";
         context.miterLimit = 10;
-        context.stroke(path);
+        if (path == null) context.stroke();
+        else context.stroke(path);
         i += OP_WORDS.STROKE;
       }
     } else if (op === OP.PICTURE) {
       const opacity = floats[i + 8] ?? 1;
-      let blend = blends.get(i);
-      if (blend == null) {
-        const picture = placed(frame, i, scene, fit, tools);
-        if (picture != null && blendOf(picture, fit) != null) {
-          blends = blendFrom(frame, i, scene, fit, tools);
-          blend = blends.get(i);
-        } else if (picture != null) drawOne(context, picture, opacity);
+      if (next === blended || blends[next]?.word !== i) {
+        if (place(single, frame, i, scene, fit, tools)) {
+          if (box(single, scene, fit)) {
+            blended = blendFrom(frame, i, scene, fit, tools);
+            next = 0;
+          } else drawOne(context, scene, single, opacity);
+        }
       }
-      if (blend != null) drawBlend(context, blend, tools.scratch(fit.width, fit.height).image, opacity);
+      const blend = next < blended ? blends[next] : null;
+      if (blend?.word === i) {
+        drawBlend(context, blend, tools.scratch(fit.width, fit.height).image, opacity);
+        next += 1;
+      }
       i += OP_WORDS.PICTURE;
     } else {
       throw new Error(`the sampler gave the unknown op ${String(op)}`);

@@ -867,6 +867,14 @@ impl Recording {
 
     /// The bytes of [`Recording::scene`], and its pictures: the bytes have only their hashes.
     pub fn scene_file(&self, background: [f64; 3]) -> (Vec<u8>, Vec<Picture>) {
+        let (mut bytes, pictures) = self.scene_without_reach(background);
+        crate::binary::save_reach(&mut bytes);
+        (bytes, pictures)
+    }
+
+    /// [`Recording::scene_file`] with zeros for the largest scale of each picture: the search of the scale takes time, and
+    /// a check does not read it.
+    pub(crate) fn scene_without_reach(&self, background: [f64; 3]) -> (Vec<u8>, Vec<Picture>) {
         let (layers, pictures, pool) = self.layers();
         let head = crate::binary::Head {
             width: PIXEL_WIDTH,
@@ -949,12 +957,15 @@ mod tests {
         assert_eq!(s.pictures[0].file.bytes, [1, 2, 3]);
         // The scene has the name of the file, and not the file.
         let bytes = s.to_bytes();
-        let picture = crate::SceneView::new(&bytes).unwrap().picture(0);
+        let view = crate::SceneView::new(&bytes).unwrap();
+        let picture = view.picture(0);
         assert_eq!((picture.width, picture.height), (200, 100));
         assert_eq!(
             picture.name(),
             "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81"
         );
+        assert_eq!([picture.reach], *crate::sample::picture_reach(&view));
+        assert!(picture.reach[0] > 0.0 && picture.reach[1] > 0.0, "{:?}", picture.reach);
         let Content::Picture(p) = &s.layers[0].content else { panic!("a picture layer") };
         assert_eq!(p.picture, 0);
         // One outline, at two places.
