@@ -1,8 +1,7 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
+import { chapterFile, contactSheet, longWords, ruler } from "example-kit/chapter-video";
 import { code, comeOut, magnifier, mark, robot, words } from "example-kit/request-video";
-
-import { chapterFile, contactSheet, longWords, ruler } from "./assets.ts";
 
 const RULES = "../../packages/aula-method/RULES.md";
 const NARR = "../../packages/aula-method/reference/narration.md";

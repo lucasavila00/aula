@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./example-kit/index.ts",
+    "./chapter-video": "./example-kit/chapter-video/assets.ts",
     "./request-video": "./example-kit/request-video/index.ts"
   },
   "scripts": {

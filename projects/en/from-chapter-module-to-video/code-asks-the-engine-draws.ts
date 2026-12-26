@@ -1,8 +1,7 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
+import { chapterFile, engine, enter, scene, tag, turn, forward } from "example-kit/chapter-video";
 import { comeOut, goAround, panel } from "example-kit/request-video";
-
-import { chapterFile, engine, enter, scene, tag, turn, forward } from "./assets.ts";
 
 const ENGINE = "../../packages/aula/src/engine.ts";
 const WIT = "../../crates/aula-engine/wit/engine.wit";
