@@ -4185,20 +4185,23 @@ export class Camera {
   /** Moves the camera frame to `mobjects` (one, or a list), as close as shows all of them (Manim
    * `auto_zoom`). It returns the animation of the frame, which more calls can follow; with
    * `animate: false`, it moves the frame now and returns the frame. */
-  autoZoom(mobjects: Mobjects, opts?: AutoZoomOptions & { animate?: true | null | undefined }): CameraFrameAnimation;
+  autoZoom(
+    mobjects: Mobjects,
+    opts?: (AutoZoomOptions & { animate?: true | null | undefined }) | null | undefined,
+  ): CameraFrameAnimation;
   autoZoom(mobjects: Mobjects, opts: AutoZoomOptions & { animate: false }): CameraFrame;
   autoZoom(
     items: Mobjects,
-    opts: AutoZoomOptions & { animate?: boolean | null | undefined } = {},
+    opts?: (AutoZoomOptions & { animate?: boolean | null | undefined }) | null | undefined,
   ): CameraFrameAnimation | CameraFrame {
     const frame = mobjectOf(this.frame);
     const [centre, width] = engine().autoZoom(
       raw(frame),
       mobjects([items]),
-      opts.margin ?? 0,
-      opts.onlyMobjectsInFrame ?? false,
+      opts?.margin ?? 0,
+      opts?.onlyMobjectsInFrame ?? false,
     );
-    if (opts.animate ?? true) return frame.animate.moveTo(centre).set({ width });
+    if (opts?.animate ?? true) return frame.animate.moveTo(centre).set({ width });
     return frame.moveTo(centre).set({ width });
   }
 }

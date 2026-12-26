@@ -35,11 +35,13 @@ function viewOf(stage: Stage, o: TextFact | RegionFact): string {
   return [...low, ...high].map(units).join(" ");
 }
 
+const samePoint = (p: readonly number[], q: readonly number[]): boolean =>
+  p.every((x, i) => Math.abs(x - (q[i] ?? x)) < 1e-6);
+
 /** Whether the camera shows another part of the scene than the full picture. */
 function cameraMoved(stage: Stage): boolean {
   const [a, b] = [stage.camera.frame, stage.frame];
-  const near = (p: readonly number[], q: readonly number[]) => p.every((x, i) => Math.abs(x - (q[i] ?? x)) < 1e-6);
-  return !near(a.low, b.low) || !near(a.high, b.high);
+  return !samePoint(a.low, b.low) || !samePoint(a.high, b.high);
 }
 
 /** The hint of a text that is at a bad place only for the camera. */
@@ -93,7 +95,7 @@ export const layoutBrief: Rule<{ seenOpacity: number }> = {
 
 /** `layout-tiny`: a text smaller than `minFontSize` on the screen is not readable in the export. */
 export const layoutTiny: Rule<{ minFontSize: number; seenOpacity: number }> = {
-  summary: "A text is smaller than the minimum font size.",
+  summary: "A text is smaller on the screen than the minimum font size.",
   options: { minFontSize: 28, seenOpacity: 0.2 },
   create({ minFontSize, seenOpacity }) {
     const report = once();
@@ -136,7 +138,7 @@ interface Placement {
   where: "frame" | "notice" | "caption";
   key: string;
   message: string;
-  hint?: string | undefined;
+  hint?: string | null | undefined;
 }
 
 const isText = (o: TextFact | RegionFact): o is TextFact => "text" in o;

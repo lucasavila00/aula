@@ -94,7 +94,18 @@ The storyboard is the `metaphor` and the `camera` of each chapter, the `storyboa
    Transform only a shape into a shape. The letters of a text are not readable during a transform, and an `m.Image` does not change its form.
    For example, when a chapter needs a time axis, lift one block out of the stack onto the axis.
 7. **It can be built.** The kit or `m` can draw it, and a viewer can read it on a phone: each text is large enough to read. A picture that needs smaller text has too much text: show fewer words, or show a part of the object larger. [check: `layout-tiny`, `layout-glyph`, `picture-too-large`]
-8. **A camera mode for each chapter.** The `camera` of the chapter is a slow pulse of the whole picture. Choose it from the picture of the metaphor: `"breathe"` for one picture in the centre (the usual choice), `"drift"` for a wide picture or one that reads from left to right, `"off"` for a picture to read in detail (code, a table) or a chapter whose own motion runs all the time. Choose again for each chapter: do not copy one mode onto every chapter. No mode moves content of the safe area (Pictures 11) out of the frame. Refer to [Camera modes](reference/chapters.md#camera-modes). [core: chapter-no-camera, chapter-bad-camera]
+8. **A camera mode for each chapter.** The `camera` of the chapter is a slow pulse of the whole picture. Choose it from the picture of the metaphor: `"breathe"` for one picture in the centre (the usual choice), `"drift"` for a wide picture or one that reads from left to right, `"off"` for a picture to read in detail (code, a table) or a chapter whose own motion runs all the time. Choose again for each chapter: do not copy one mode onto every chapter. No mode moves content of the safe area (Pictures 11) out of the frame. The ambient motion continues during a camera move (Storyboards 9) and after it: write nothing for it. Refer to [Camera modes](reference/chapters.md#camera-modes). [core: chapter-no-camera, chapter-bad-camera]
+9. **Show where to look.** When a picture has many parts, the viewer must find the part that the `say` is about. Show the full picture first. Then write the way in the note of the `show`.
+
+   | The `say` is about | Way | The note says | The code |
+   | --- | --- | --- | --- |
+   | A part that is too small to read, and the viewer needs only this part | **The camera goes close.** | "the camera goes close to the valve" | `s.camera.autoZoom([valve])` |
+
+   - End it. When the narration goes to the next part, the camera goes there. When the narration goes back to the full picture, the camera goes back (`m.Restore`).
+   - A camera move takes a small share of its `say`: give its `show` a short timing, or the camera moves during all the words.
+   - Do not move the camera in each move, or on a picture with one part.
+
+   Refer to [The camera](reference/chapters.md#the-camera) for the code. [core: camera-frame-shape]
 
 ## Pictures
 

@@ -445,19 +445,34 @@ const goClose = (width: number) => (s: m.Scene) => {
   s.play(s.camera.frame.animate.moveTo(small).set({ width }));
 };
 
+/** A chapter whose camera goes far from a title, in two steps. */
+const goFar = (s: m.Scene) => {
+  const title = label("title", 40);
+  s.play(m.FadeIn(title));
+  s.play(s.camera.frame.animate.scale(2));
+  s.play(s.camera.frame.animate.scale(2));
+};
+
+/** A chapter whose camera goes close, so that its edge cuts a text and another text is at its bottom. */
+const cutting = (s: m.Scene) => {
+  const square = m.Square({ sideLength: 1 }).moveTo([-1.5, 1.4]);
+  const cut = label("a long text on the left", 40);
+  const bottom = label("low", 40).moveTo([2, -1.8]);
+  s.play(m.FadeIn(square), m.FadeIn(cut), m.FadeIn(bottom));
+  // The edge of the view goes through the square and the first text; the second text is at its bottom.
+  s.play(s.camera.frame.animate.moveTo([2, 0]).scale(0.5));
+  // A thing in screen space is at the same place in each view.
+  s.addFixedInFrameMobjects(label("logo", 40).moveTo([-5, 3]));
+  s.play(m.Restore(s.camera.frame));
+};
+
 test("a text has the size and the place that the camera shows", async () => {
   await using _run = await videoRun(await pageEngine());
   // The full picture shows the text too small. The close one shows it two times larger, and the title,
   // which is fully outside, is no finding.
   expect(await findings(goClose(7), {})).toEqual(['warning layout-tiny: tiny text (14): "small"']);
   // A far camera makes the title too small also: a text has one finding for each view.
-  const far = (s: m.Scene) => {
-    const title = label("title", 40);
-    s.play(m.FadeIn(title));
-    s.play(s.camera.frame.animate.scale(2));
-    s.play(s.camera.frame.animate.scale(2));
-  };
-  expect(await findings(far, {})).toEqual([
+  expect(await findings(goFar, {})).toEqual([
     'warning layout-tiny: tiny text (20): "title"',
     'warning layout-tiny: tiny text (10): "title"',
   ]);
@@ -465,18 +480,7 @@ test("a text has the size and the place that the camera shows", async () => {
 
 test("a close camera that cuts a text or puts it in the notice band", async () => {
   await using _run = await videoRun(await pageEngine());
-  const move = (s: m.Scene) => {
-    const box = m.Square({ sideLength: 1 }).moveTo([-1.5, 1.4]);
-    const cut = label("a long text on the left", 40);
-    const low = label("low", 40).moveTo([2, -1.8]);
-    s.play(m.FadeIn(box), m.FadeIn(cut), m.FadeIn(low));
-    // The edge of the view goes through the square and the first text; the second text is at its bottom.
-    s.play(s.camera.frame.animate.moveTo([2, 0]).scale(0.5));
-    // A thing in screen space is at the same place in each view.
-    s.addFixedInFrameMobjects(label("logo", 40).moveTo([-5, 3]));
-    s.play(m.Restore(s.camera.frame));
-  };
-  expect(await findings(move, {})).toEqual([
+  expect(await findings(cutting, {})).toEqual([
     'warning layout-frame: cut by the edge of what the camera shows: "a long text on the left"',
     'warning notice-overlap: in the notice band: "low"',
   ]);

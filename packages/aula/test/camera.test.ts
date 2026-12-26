@@ -98,10 +98,11 @@ test("each way to move the camera frame is on the screen as the plays drew it", 
   }
 });
 
+const wide = () => m.Rectangle({ width: 4, height: 1 }).moveTo([3, 1]);
+const high = () => m.Rectangle({ width: 1, height: 2 }).moveTo([-5, 2]);
+
 test("autoZoom shows all of the objects, and the camera is the same one in each move", async () => {
   await using _run = await videoRun(await pageEngine());
-  const wide = () => m.Rectangle({ width: 4, height: 1 }).moveTo([3, 1]);
-  const high = () => m.Rectangle({ width: 1, height: 2 }).moveTo([-5, 2]);
   const full = [0, 0, 14.222];
   const { views, errors } = await checked(
     (s) => {
@@ -122,15 +123,16 @@ test("autoZoom shows all of the objects, and the camera is the same one in each 
   expect(views).toEqual([[3, 1, 4], [-5, 2, 5.333], [-5, 2, 3.556], [-0.25, 1.75, 10.5], [-0.25, 1.75, 10.5], full]);
 });
 
+// @ts-expect-error the camera frame has no `stretch`.
+const stretched = (s: m.Scene) => s.play(s.camera.frame.animate.stretch(2, 0));
+// @ts-expect-error the camera frame has no `add`.
+const added = (s: m.Scene) => void s.camera.frame.add(m.Dot());
+
 test("the errors of the camera say what to call", async () => {
   await using _run = await videoRun(await pageEngine());
   const shape = ["camera-frame-shape", "use moveTo, scale or set({ width })"];
   const child = ["camera-frame-child", "use s.addFixedInFrameMobjects"];
   const size = ["bad-argument", "give the objects that the camera must show, and a margin of 0 or more"];
-  // @ts-expect-error the camera frame has no `stretch`.
-  const stretched = (s: m.Scene) => s.play(s.camera.frame.animate.stretch(2, 0));
-  // @ts-expect-error the camera frame has no `add`.
-  const added = (s: m.Scene) => void s.camera.frame.add(m.Dot());
   expect((await checked(stretched)).errors).toEqual([shape]);
   expect((await checked(added)).errors).toEqual([child]);
   expect((await checked((s) => s.play(s.camera.autoZoom([])))).errors).toEqual([size]);
@@ -141,11 +143,11 @@ test("the camera frame is only set: a read is a type error", async () => {
   const { errors } = await checked((s) => {
     const { frame } = s.camera;
     // @ts-expect-error a read of the width: `scale(0.5)` replaces `frame.width / 2`.
-    void frame.width;
+    expect(frame.width).toBeDefined();
     // @ts-expect-error a read of the centre.
-    void frame.getCenter();
+    expect(frame.getCenter()).toBeDefined();
     // @ts-expect-error a copy is an object that can be read.
-    void frame.copy();
+    expect(frame.copy()).toBeDefined();
     // @ts-expect-error `nextTo` reads the frame.
     const label = m.Dot().nextTo(frame, m.UP);
     // @ts-expect-error `moveTo` reads the frame.
