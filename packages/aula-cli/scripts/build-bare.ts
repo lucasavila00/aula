@@ -18,7 +18,8 @@
 // import another part of Node for a function that the entry does not use: the bundler drops the function
 // and the import. An import of Node that stays stops this script.
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { isAscii } from "node:buffer";
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -50,7 +51,8 @@ const NO_NODE: Plugin = {
 };
 
 /** Writes the module of the commands to `outfile`, with all that it imports in one file. Gives the absolute paths of the
- * files that it inlines. */
+ * files that it inlines. The file has only ASCII characters, and the others are escapes: V8 then reads its text in the
+ * memory of the program, with no copy (crates/aula-runtime/src/modules.rs). */
 export async function bundleBare(outfile: string): Promise<string[]> {
   const input = join(PACKAGE, "entry.ts");
   const entry: Plugin = {
@@ -64,11 +66,19 @@ export async function bundleBare(outfile: string): Promise<string[]> {
     resolve: { mainFields: ["module", "main"] },
     transform: { target: "es2024" },
     plugins: [NO_NODE, entry],
-    output: { file: outfile, format: "esm", codeSplitting: false },
+    output: {
+      file: outfile,
+      format: "esm",
+      codeSplitting: false,
+      charset: "ascii",
+      // A comment has no escape.
+      comments: { jsdoc: false },
+    },
   });
   const [{ imports, dynamicImports, moduleIds }] = output;
   const kept = [...imports, ...dynamicImports];
   if (kept.length > 0) throw new Error(`the commands import ${kept.join(", ")}`);
+  if (!isAscii(readFileSync(outfile))) throw new Error(`${outfile} has a character that is not ASCII`);
   return moduleIds;
 }
 

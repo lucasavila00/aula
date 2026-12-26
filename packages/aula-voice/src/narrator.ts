@@ -1,22 +1,9 @@
-// The live narrator, with no platform in it: aula-voice on aula's engine (crates/aula-voice-tts), one voice
-// for each language. It loads on its first sentence from the weight file of `assets.hosted`. Only the tests use it. The
-// commands run the same model in native code (`aula-voice.ts` of the CLI), whose samples are near these ones, not equal.
+// What a narrator is. The narrators of the commands are in `aula-voice.ts` of the CLI: they run aula-voice
+// (crates/aula-voice-tts) in native code.
 
 import type { NarrationLanguage } from "@beff/aula";
-import type { Capabilities, Capability } from "@beff/diy";
-import {
-  type AssetsCapability,
-  type Either,
-  type EngineClient,
-  fault,
-  type MeasuredCue,
-  once,
-  type RunStorageCapability,
-  type Sentence,
-  type SentenceSpeech,
-  type SentenceTime,
-  textEngine,
-} from "aula-engine";
+import type { Capability } from "@beff/diy";
+import type { Either, MeasuredCue, Sentence, SentenceSpeech, SentenceTime } from "aula-engine";
 
 /** A narrator: the speech of one sentence, and its predicted time. A narrator gets no pause: the engine puts
  * the pauses between the sentences of a cue (`cueSpeech`). */
@@ -60,27 +47,3 @@ export interface Narrators {
 /** The error of a sentence that a narrator cannot speak. */
 export const nothingToSay = (sentence: Sentence): Error =>
   new Error(`Nothing to say: ${JSON.stringify(sentence.plain)} has no spoken sounds`);
-
-/** The narrator of `language` in this thread: its live voice (`voice-files` of the engine). The model loads
- * on the first sentence, one time for each thread. */
-export function liveNarrator(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  language: NarrationLanguage,
-): Narrator {
-  const loaded = (): Promise<ReturnType<EngineClient["tts"]["TtsModel"]["load"]>> =>
-    once(capabilities, `live-voice:${language}`, async () => {
-      const client = await textEngine(capabilities, language);
-      const file = client.site.voiceFiles(language)[0] ?? fault(`no weight file for ${language}`, "report it");
-      const weights = await capabilities.assets.hosted(file);
-      if (weights._tag === "Left") throw new Error(weights.left);
-      return client.tts.TtsModel.load(weights.right);
-    });
-  return {
-    speak: async (sentence) => {
-      const spoken = (await loaded()).speakSentence(sentence, language);
-      if (spoken.tag === "ok") return spoken.val;
-      throw nothingToSay(sentence);
-    },
-    predict: async (sentence) => (await loaded()).timeSentence(sentence, language),
-  };
-}

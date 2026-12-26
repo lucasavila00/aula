@@ -139,7 +139,11 @@ fn pixmap(level: aula_texture::Level) -> Pixmap {
 mod tests {
     use std::rc::Rc;
 
-    use aula_scene::scene::{Content, Key, Layer, Picture, PictureLayer, Scene};
+    use aula_mobject::rate::Named;
+    use aula_scene::scene::{
+        Clock, Content, Kind, Layer, Outline, Path, Picture, PictureLayer, Place, Placed, Scene,
+        Segment, TIME, Timing,
+    };
     use vello_cpu::Pixmap;
 
     use crate::player::Player;
@@ -155,8 +159,36 @@ mod tests {
         p.into_png().expect("encodes")
     }
 
-    fn one<T>(value: T) -> Vec<Key<T>> {
-        vec![Key { time: 0.0, hold: true, value }]
+    /// The rectangle of a picture of `w`×`h` pixels, from its top right corner.
+    fn rectangle(w: f32, h: f32) -> Outline {
+        let corners = [[0.0, 0.0], [-w, 0.0], [-w, h], [0.0, h], [0.0, 0.0]];
+        let sides = corners.windows(2).flat_map(|c| [c[0], c[1], c[1]]);
+        vec![Path { closed: true, points: std::iter::once(corners[0]).chain(sides).collect() }]
+    }
+
+    /// White with `opacity`, and no stroke.
+    fn faded(opacity: f32) -> [f32; 9] {
+        [1.0, 1.0, 1.0, opacity, 0.0, 0.0, 0.0, 0.0, 0.0]
+    }
+
+    /// A clock from 0 to 1 between two frames.
+    fn clock(from: f64, to: f64) -> Clock {
+        let span = to - from;
+        Clock { parent: TIME, a: 1.0 / span, b: from / span, rate: Named::Linear.id() }
+    }
+
+    /// A segment from frame `from` that moves outline 0 between two places on clock `clock`.
+    fn transform(from: f64, ends: [Place; 2], opacity: [f32; 2], clock: u32) -> Segment {
+        Segment {
+            from,
+            kind: Kind::Transform {
+                outline: 0,
+                centre: [100.0, 100.0],
+                ends,
+                paint: opacity.map(faded),
+                timing: Timing { clock, a: 1.0, b: 0.0, rate: Named::Linear.id() },
+            },
+        }
     }
 
     /// A scene of `size`×`size` pixels, black, with one picture of `bytes` (`w`×`h` pixels) at
@@ -195,7 +227,7 @@ mod tests {
             frames: 10,
             background: [0.0; 3],
             camera: vec![],
-            outlines: vec![],
+            outlines: vec![rectangle(own.0 as f32 * scale, own.1 as f32 * scale)],
             clocks: vec![],
             rates: vec![],
             pictures: vec![Picture::of(Rc::new(file))],
@@ -206,10 +238,16 @@ mod tests {
                 notice: false,
                 content: Content::Picture(PictureLayer {
                     picture: 0,
-                    opacity: one(opacity),
-                    position: one(position),
-                    rotation: one(0.0),
-                    scale: one([scale, scale]),
+                    segments: vec![Segment {
+                        from: f64::NEG_INFINITY,
+                        kind: Kind::Hold {
+                            outline: Placed {
+                                outline: 0,
+                                at: [position[0] + own.0 as f32 * scale, position[1]],
+                            },
+                            paint: faded(opacity),
+                        },
+                    }],
                 }),
             }],
         }
@@ -254,7 +292,7 @@ mod tests {
         assert!(close, "{pixel:?} is not near {rgb:?}");
     }
 
-    fn recorded(rotate: bool) -> Player {
+    fn recorded(change: impl Fn(&aula_mobject::Mob)) -> Player {
         let pic = aula_mobject::shapes::image(aula_mobject::ImageFile {
             path: "a.png".into(),
             mime: "image/png".into(),
@@ -262,9 +300,7 @@ mod tests {
             height: 2,
             bytes: png(),
         });
-        if rotate {
-            pic.rotate(std::f64::consts::FRAC_PI_2);
-        }
+        change(&pic);
         let mut recording = aula_scene::Recording::default();
         recording.frame(std::slice::from_ref(&pic));
         Player::of(&recording.scene([0.0, 0.0, 0.0])).expect("loads")
@@ -272,7 +308,7 @@ mod tests {
 
     #[test]
     fn a_recorded_picture_keeps_its_orientation() {
-        let frame = recorded(false).frame(0).to_vec();
+        let frame = recorded(|_| {}).frame(0).to_vec();
         let [tl, tr, bl, br] = quarters(&frame);
         near(tl, [255, 0, 0]);
         near(tr, [0, 255, 0]);
@@ -282,11 +318,27 @@ mod tests {
 
     #[test]
     fn a_rotated_recorded_picture_turns_counterclockwise() {
-        let frame = recorded(true).frame(0).to_vec();
+        let turn = |pic: &aula_mobject::Mob| {
+            pic.rotate(std::f64::consts::FRAC_PI_2);
+        };
+        let frame = recorded(turn).frame(0).to_vec();
         let [tl, tr, bl, _] = quarters(&frame);
         near(tl, [0, 255, 0]);
         near(tr, [128, 128, 128]);
         near(bl, [255, 0, 0]);
+    }
+
+    #[test]
+    fn a_sheared_picture_is_on_the_corners_of_its_rectangle() {
+        // Each point moves right by its height: the top right corner is 60 pixels farther right,
+        // and the bottom left corner 60 pixels farther left.
+        let shear = |pic: &aula_mobject::Mob| {
+            pic.apply_points(|p| [p[0] + p[1], p[1]]);
+        };
+        let frame = recorded(shear).frame(0).to_vec();
+        near(pixel(&frame, 854, 427 + 90, 240 - 50), [0, 255, 0]);
+        near(pixel(&frame, 854, 427 - 90, 240 + 50), [0, 0, 255]);
+        assert_eq!(pixel(&frame, 854, 427 - 50, 240 - 50), [0, 0, 0, 255]);
     }
 
     /// The SVG fixture of `m.Image`: 80×40, a linear gradient from #7b2ff7 to #00d4ff across, and
@@ -357,10 +409,6 @@ mod tests {
         assert!(error.starts_with("picture 0: the SVG file does not parse as SVG"), "{error}");
     }
 
-    fn key<T>(time: f64, value: T) -> Key<T> {
-        Key { time, hold: false, value }
-    }
-
     /// A scene of 200×200 pixels with the picture `bytes` (`own` pixels) for 100 frames: it
     /// moves, turns, fades in and zooms from scale 0.5 at frame 0 to `most` at frame 60, then
     /// back to 1 at frame 99.
@@ -372,14 +420,24 @@ mod tests {
             height: own.1,
             bytes: bytes.to_vec(),
         };
+        let place = |position: [f32; 2], scale: f32, degrees: f32| Place {
+            position,
+            scale: [scale; 2],
+            angle: degrees.to_radians(),
+        };
+        let (start, middle, end) = (
+            place([50.0, 10.0], 0.5, 0.0),
+            place([180.0, 30.0], most, 54.0),
+            place([140.0, 40.0], 1.0, 90.0),
+        );
         Scene {
             width: 200,
             height: 200,
             frames: 100,
             background: [0.0; 3],
             camera: vec![],
-            outlines: vec![],
-            clocks: vec![],
+            outlines: vec![rectangle(own.0 as f32, own.1 as f32)],
+            clocks: vec![clock(0.0, 60.0), clock(60.0, 99.0)],
             rates: vec![],
             pictures: vec![Picture::of(Rc::new(file))],
             layers: vec![Layer {
@@ -389,13 +447,9 @@ mod tests {
                 notice: false,
                 content: Content::Picture(PictureLayer {
                     picture: 0,
-                    opacity: vec![key(0.0, 0.0), key(30.0, 1.0)],
-                    position: vec![key(0.0, [10.0, 10.0]), key(99.0, [60.0, 40.0])],
-                    rotation: vec![key(0.0, 0.0), key(99.0, 90.0)],
-                    scale: vec![
-                        key(0.0, [0.5, 0.5]),
-                        key(60.0, [most, most]),
-                        key(99.0, [1.0, 1.0]),
+                    segments: vec![
+                        transform(f64::NEG_INFINITY, [start, middle], [0.0, 1.0], 0),
+                        transform(60.0, [middle, end], [1.0, 1.0], 1),
                     ],
                 }),
             }],
@@ -412,14 +466,16 @@ mod tests {
             height: 128,
             bytes: bytes.to_vec(),
         };
+        let place =
+            |scale: f32| Place { position: [128.0 * scale, 0.0], scale: [scale; 2], angle: 0.0 };
         Scene {
             width: 128,
             height: 128,
             frames: 100,
             background: [0.0; 3],
             camera: vec![],
-            outlines: vec![],
-            clocks: vec![],
+            outlines: vec![rectangle(128.0, 128.0)],
+            clocks: vec![clock(0.0, 99.0)],
             rates: vec![],
             pictures: vec![Picture::of(Rc::new(file))],
             layers: vec![Layer {
@@ -429,10 +485,12 @@ mod tests {
                 notice: false,
                 content: Content::Picture(PictureLayer {
                     picture: 0,
-                    opacity: one(1.0),
-                    position: one([0.0, 0.0]),
-                    rotation: one(0.0),
-                    scale: vec![key(0.0, [1.0, 1.0]), key(99.0, [0.125, 0.125])],
+                    segments: vec![transform(
+                        f64::NEG_INFINITY,
+                        [place(1.0), place(0.125)],
+                        [1.0, 1.0],
+                        0,
+                    )],
                 }),
             }],
         }

@@ -64,6 +64,9 @@
 //! The program for macOS has no bytecode: Linux builds it, and cannot start its V8. It compiles the JavaScript at each
 //! start.
 //!
+//! Each isolate loads the JavaScript. The text has only ASCII characters (`packages/aula-cli/scripts/build-bare.ts`), so
+//! V8 reads it in the memory of the program, with no copy for each isolate.
+//!
 //! V8 compiles the WebAssembly of the engine one time at each start, for all the isolates of the command.
 //!
 //! ## Limits

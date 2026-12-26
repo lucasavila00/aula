@@ -23,7 +23,7 @@ import { diskFiles } from "aula-engine/test";
 import { assetCache, type FsCapability, hostedBytes } from "aula-voice/program";
 
 /** aula's asset cache: the CLI and the tests keep the pinned files here. */
-export const ASSETS = assetCache(process.env, os.homedir());
+const ASSETS = assetCache(process.env, os.homedir());
 
 /** What a test that narrates uses. */
 export type VoiceBag = Capabilities<

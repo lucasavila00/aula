@@ -92,7 +92,7 @@ The weight file `aula-voice-<hash>.avw` (AVW2, 26 MB) of each aula voice, with i
 | `aula/dora-pt` | pt-BR | `aula-voice-pt-br` | `v0.0.4-pt-br` |
 | `aula/dora-es` | es | `aula-voice-es-419` | `v0.0.5-es-419` |
 
-To make it again: give `model.safetensors` and `config.json` of the release to `weight-file` of the engine (the float32 AVW2 file), then in aula-voice run `uv run --frozen python -m aula_voice.avw2 IN OUT` (`src/aula_voice/avw2.py`).
+To make it again: give `model.safetensors` and `config.json` of the release to `weight_file` of `crates/aula-voice-tts` (the float32 AVW2 file), then in aula-voice run `uv run --frozen python -m aula_voice.avw2 IN OUT` (`src/aula_voice/avw2.py`).
 
 #### The music stems (`aula-ost/stems/`)
 
