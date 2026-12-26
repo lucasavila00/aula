@@ -108,9 +108,19 @@ pub enum G2p {
     AulaEs,
 }
 
-/// The value of [`G2P`] for each neural G2P.
-const G2PS: &[(&str, G2p)] =
-    &[("aula-en", G2p::AulaEn), ("aula-pt", G2p::AulaPt), ("aula-es", G2p::AulaEs)];
+/// Each neural G2P.
+const G2PS: [G2p; 3] = [G2p::AulaEn, G2p::AulaPt, G2p::AulaEs];
+
+impl G2p {
+    /// Its name: the value of `g2p` in the settings of a model.
+    pub fn name(self) -> &'static str {
+        match self {
+            G2p::AulaEn => "aula-en",
+            G2p::AulaPt => "aula-pt",
+            G2p::AulaEs => "aula-es",
+        }
+    }
+}
 
 /// The keys of `student_config` that do not change the engine's output: training settings, and settings that the weight file has in another form
 /// (`voiced_vowels` is the vowel table, `n_fft` is the window of the labels, not of the head).
@@ -177,9 +187,10 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
         return Err(Error::new(message));
     }
     let got = settings.get(G2P);
-    let g2p = G2PS.iter().find(|(name, _)| got.is_some_and(|got| Setting::Text(name).matches(got)));
-    let g2p = g2p.map(|(_, g2p)| *g2p).ok_or_else(|| {
-        let names: Vec<String> = G2PS.iter().map(|(name, _)| format!("{name:?}")).collect();
+    let g2p =
+        G2PS.into_iter().find(|g2p| got.is_some_and(|got| Setting::Text(g2p.name()).matches(got)));
+    let g2p = g2p.ok_or_else(|| {
+        let names: Vec<String> = G2PS.iter().map(|g2p| format!("{:?}", g2p.name())).collect();
         let got = got.map_or_else(|| format!("no {G2P}"), |got| format!("{G2P} {got}"));
         Error::new(format!(
             "the model's config.json has {got}; the engine has {}",

@@ -13,7 +13,9 @@
 //! Both give the same durations; the audio of the two builds is within 1e-5 of the peak (SNR above
 //! 100 dB) on the random weights of the tests.
 
-use crate::config::{G2p, Settings};
+use std::sync::Arc;
+
+use crate::config::Settings;
 use crate::model::{HOP, Model, Scratch};
 use crate::weights::{CHANNELS, Weights};
 
@@ -74,7 +76,9 @@ pub struct Encoding {
 }
 
 /// An engine: one model and its work space. It keeps no state between calls except the work space
-/// (it grows to the longest input, then stays), so every call gives the same bytes for the same input.
+/// (it grows to the longest input, then stays), so every call gives the same bytes for the same input. The work space of a
+/// sentence of 15 seconds is about 60 MB, and the weights are 40 MB: [`Engine::another`] shares the weights, for a
+/// thread of its own.
 ///
 /// ```no_run
 /// use aula_voice_tts::{Engine, Options};
@@ -85,9 +89,14 @@ pub struct Encoding {
 /// assert_eq!(speech.audio.len(), speech.durations.iter().sum::<u32>() as usize * engine.hop());
 /// ```
 pub struct Engine {
+    voice: Arc<Voice>,
+    scratch: Scratch,
+}
+
+/// What does not change after the load.
+struct Voice {
     settings: Settings,
     model: Model,
-    scratch: Scratch,
 }
 
 /// The checked input of a call.
@@ -103,33 +112,52 @@ impl Engine {
     /// the names and shapes of its tensors, its size and its values.
     pub fn new(weight_file: &[u8]) -> Result<Engine, Error> {
         let weights = Weights::read(weight_file)?;
-        let mut scratch = Scratch::default();
-        // The duration path is sized for the longest token list. The matrix product is sized
-        // for the longest frame list, because attention scores have one column per frame.
-        scratch.prepare(MAX_TOKENS, MAX_FRAMES);
-        Ok(Engine { settings: weights.settings.clone(), model: Model::new(weights), scratch })
+        let voice = Voice { settings: weights.settings.clone(), model: Model::new(weights) };
+        Ok(Engine { voice: Arc::new(voice), scratch: Scratch::default() })
     }
 
-    /// The G2P whose phonemes the model reads: `g2p` of its config.json.
-    pub fn g2p(&self) -> G2p {
-        self.settings.g2p
+    /// An engine with the same weights in memory and a work space of its own.
+    pub fn another(&self) -> Engine {
+        Engine { voice: Arc::clone(&self.voice), scratch: Scratch::default() }
     }
 
-    /// Samples a frame: 300.
+    /// An error when the model does not read the phonemes of the G2P with the name `writes` (`G2p::name`).
+    pub fn check_g2p(&self, writes: &str) -> Result<(), Error> {
+        let reads = self.voice.settings.g2p.name();
+        if reads == writes {
+            return Ok(());
+        }
+        Err(Error::new(format!(
+            "the model of the voice reads the phonemes of {reads}, and the text has those of {writes}"
+        )))
+    }
+
+    /// Samples a frame: [`HOP`].
     pub fn hop(&self) -> usize {
         HOP
     }
 
     /// The bytes that the engine holds: the weights and the work space.
     pub fn memory_bytes(&self) -> usize {
-        self.model.weight_bytes() + self.scratch.bytes()
+        self.weight_bytes() + self.work_bytes()
+    }
+
+    /// The bytes of the weights, which the engines of [`Engine::another`] share.
+    pub fn weight_bytes(&self) -> usize {
+        self.voice.model.weight_bytes()
+    }
+
+    /// The bytes of the work space of this engine.
+    pub fn work_bytes(&self) -> usize {
+        self.scratch.bytes()
     }
 
     /// Chooses the inverse DFT: a matrix product, as ONNX Runtime does (`true`), or an FFT
     /// (`false`, the default). For tests.
     #[doc(hidden)]
     pub fn set_parity(&mut self, parity: bool) {
-        self.model.set_parity(parity);
+        let voice = Arc::get_mut(&mut self.voice).expect("the only engine of its weights");
+        voice.model.set_parity(parity);
     }
 
     fn check<'a>(&self, ids: &[u32], o: &Options<'a>) -> Result<Call<'a>, Error> {
@@ -142,17 +170,17 @@ impl Engine {
                 ids.len()
             )));
         }
-        let vocab = self.model.vocab;
+        let vocab = self.voice.model.vocab;
         if let Some((i, id)) = ids.iter().enumerate().find(|&(_, &id)| id as usize >= vocab) {
             return Err(Error::new(format!(
                 "token id {id} (at {i}) is out of range: the ids are below {vocab}"
             )));
         }
         let voice = o.voice.unwrap_or(0) as usize;
-        if voice >= self.model.voices {
+        if voice >= self.voice.model.voices {
             return Err(Error::new(format!(
                 "no voice {voice}: the voices are below {}",
-                self.model.voices
+                self.voice.model.voices
             )));
         }
         if let Some(d) = o.durations {
@@ -169,12 +197,12 @@ impl Engine {
     /// those before.
     pub fn durations<'a>(&'a mut self, ids: &[u32], o: &Options<'a>) -> Result<&'a [u32], Error> {
         let call = self.check(ids, o)?;
-        self.model.encode(ids, call.voice, &mut self.scratch);
+        self.voice.model.encode(ids, call.voice, &mut self.scratch);
         if let Some(given) = call.given {
             return Ok(given);
         }
         let n = ids.len();
-        let model = &self.model;
+        let model = &self.voice.model;
         let scratch = &mut self.scratch;
         model.durations(&scratch.logits[..n], &mut scratch.duration_out[..n]);
         Ok(&scratch.duration_out[..n])
@@ -183,12 +211,12 @@ impl Engine {
     /// The audio and the frames of each token, before the equalizer of the voice ([`Engine::equalize`]).
     pub fn speak(&mut self, ids: &[u32], o: &Options) -> Result<Speech, Error> {
         let call = self.check(ids, o)?;
-        self.model.encode(ids, call.voice, &mut self.scratch);
+        self.voice.model.encode(ids, call.voice, &mut self.scratch);
         let n = ids.len();
         let durations = if let Some(given) = call.given {
             given.to_vec()
         } else {
-            let model = &self.model;
+            let model = &self.voice.model;
             let scratch = &mut self.scratch;
             model.durations(&scratch.logits[..n], &mut scratch.duration_out[..n]);
             scratch.duration_out[..n].to_vec()
@@ -197,7 +225,7 @@ impl Engine {
         if frames == 0 {
             return Err(Error::new("the utterance has no frames"));
         }
-        let audio = self.model.audio(ids, &durations, call.voice, &mut self.scratch);
+        let audio = self.voice.model.audio(ids, &durations, call.voice, &mut self.scratch);
         Ok(Speech { audio, durations })
     }
 
@@ -205,7 +233,7 @@ impl Engine {
     /// sentence. It is the last step of a sentence, after the cut to its sound. It does not change the length of a
     /// sentence or the times of its words. A model with no equalizer changes no sample.
     pub fn equalize(&self, samples: &mut [f32]) {
-        if let Some(eq) = &self.settings.eq {
+        if let Some(eq) = &self.voice.settings.eq {
             eq.apply(samples);
         }
     }
@@ -214,14 +242,14 @@ impl Engine {
     /// each frame, the log magnitude, the phase and the log magnitude of the noise of each bin. For
     /// tests: its levels do not depend on the phase, and those of the audio do.
     pub fn spectrum(&self, speech: &Speech) -> Vec<f32> {
-        self.model.trunk(speech.audio.len() / HOP, &self.scratch).to_vec()
+        self.voice.model.trunk(speech.audio.len() / HOP, &self.scratch).to_vec()
     }
 
     /// The encoder output and the duration logits, for tests that compare the engine with ONNX
     /// Runtime stage by stage.
     pub fn encode(&mut self, ids: &[u32], o: &Options) -> Result<Encoding, Error> {
         let call = self.check(ids, o)?;
-        self.model.encode(ids, call.voice, &mut self.scratch);
+        self.voice.model.encode(ids, call.voice, &mut self.scratch);
         Ok(Encoding {
             encoder: self.scratch.hidden[..ids.len() * CHANNELS].to_vec(),
             logits: self.scratch.logits[..ids.len()].to_vec(),

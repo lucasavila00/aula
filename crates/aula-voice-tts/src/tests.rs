@@ -1,7 +1,9 @@
 //! Tests of the whole engine with random weights (no model files, so they run in CI). The random
 //! weight files and the input of the golden hashes are those of packages/tts-tests (src/fixtures.ts and
 //! test/adversarial.test.ts), so the golden hashes here are the hashes of the WebAssembly build
-//! there: the native build and the WebAssembly build give the same bytes.
+//! there: the portable kernels and the WebAssembly build give the same bytes.
+
+use aula_kernels::portable;
 
 use crate::weights::synthetic_weight_file;
 use crate::{Engine, Options};
@@ -101,7 +103,7 @@ fn sha256_of_abc() {
 
 #[test]
 fn golden_hashes() {
-    let out = engine().speak(&IDS, &Options::default()).unwrap();
+    let out = portable(|| engine().speak(&IDS, &Options::default())).unwrap();
     assert_eq!(sha256(out.durations.iter().copied()), GOLDEN.0, "durations");
     assert_eq!(sha256(out.audio.iter().map(|x| x.to_bits())), GOLDEN.1, "audio");
 }
@@ -110,7 +112,7 @@ fn golden_hashes() {
 #[test]
 fn the_equalizer_of_a_model_filters_the_speech() {
     use crate::weights::{STUDENT_CONFIG, synthetic_weight_file_with};
-    let speech = engine().speak(&IDS, &Options::default()).unwrap().audio;
+    let speech = portable(|| engine().speak(&IDS, &Options::default())).unwrap().audio;
     let equalized = |eq: &str| {
         let settings = STUDENT_CONFIG.replacen('{', &format!("{{{eq}"), 1);
         let engine = Engine::new(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
@@ -132,17 +134,45 @@ fn optimized_against_parity() {
     e.set_parity(true);
     let b = e.speak(&IDS, &Options::default()).unwrap();
     assert_eq!(a.durations, b.durations);
+    let (snr, max) = distance(&a.audio, &b.audio);
+    assert!(snr >= 100.0 && max <= 1e-5, "SNR {snr:.1} dB, max {max:e}");
+}
+
+/// The SNR of `ours` against `reference` in decibels, and its largest error, relative to the peak.
+fn distance(ours: &[f32], reference: &[f32]) -> (f64, f32) {
+    assert_eq!(ours.len(), reference.len());
     let (mut error, mut signal, mut max, mut peak) = (0.0f64, 0.0f64, 0.0f32, 0.0f32);
-    for (x, y) in a.audio.iter().zip(&b.audio) {
+    for (x, y) in ours.iter().zip(reference) {
         error += ((x - y) as f64).powi(2);
         signal += (*y as f64).powi(2);
         max = max.max((x - y).abs());
         peak = peak.max(y.abs());
     }
-    let snr = 10.0 * (signal / error.max(1e-300)).log10();
-    // The largest error, relative to the peak.
-    let max = max / peak;
-    assert!(snr >= 100.0 && max <= 1e-5, "SNR {snr:.1} dB, max {max:e}");
+    (10.0 * (signal / error.max(1e-300)).log10(), max / peak)
+}
+
+/// Engines on threads of their own, with the same weights in memory, give the speech of one engine: that of the portable
+/// kernels, but for the last bits.
+#[test]
+fn engines_with_shared_weights_speak_at_the_same_time() {
+    let ids: Vec<u32> = (0..160).map(|i| 1 + (i * 7) % 60).collect();
+    let first = engine();
+    let exact = portable(|| first.another().speak(&ids, &Options::default())).unwrap();
+    let all: Vec<_> = std::thread::scope(|scope| {
+        let threads: Vec<_> = (0..3)
+            .map(|_| {
+                let mut engine = first.another();
+                let ids = &ids;
+                scope.spawn(move || engine.speak(ids, &Options::default()).unwrap())
+            })
+            .collect();
+        threads.into_iter().map(|thread| thread.join().unwrap()).collect()
+    });
+    for speech in all {
+        assert_eq!(speech.durations, exact.durations);
+        let (snr, _) = distance(&speech.audio, &exact.audio);
+        assert!(snr >= 30.0, "SNR {snr:.1} dB");
+    }
 }
 
 #[test]

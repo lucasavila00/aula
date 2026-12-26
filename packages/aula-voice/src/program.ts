@@ -217,7 +217,7 @@ export async function hostedBytes(
   return { _tag: "Left", left: message };
 }
 
-/** The pinned file `pinned` in the asset cache `cache`, kept in `runStorage`: a file at its place
+/** The path of the pinned file `pinned` in the asset cache `cache`, kept in `runStorage`: a file at its place
  * is there with no read (it got its place only after its SHA-256 was checked), and a missing file
  * is downloaded. A Left is the file that could not be had. */
 function getVoiceFileMemoized(
@@ -225,18 +225,34 @@ function getVoiceFileMemoized(
   cache: string,
   cloud: string | null | undefined,
   pinned: PinnedFile,
-): Promise<Either<VoiceDownload, void>> {
+): Promise<Either<VoiceDownload, string>> {
   return once(
     capabilities,
     `voiceFile:${JSON.stringify([cache, cloud, pinned.sha256])}`,
-    async (): Promise<Either<VoiceDownload, void>> => {
+    async (): Promise<Either<VoiceDownload, string>> => {
       const [file] = await placed(capabilities, [pinned], cloud);
       const hosted = file ?? fault(`no place of ${pinned.name}`);
-      if (capabilities.fs.existsSync(cachedAsset(cache, hosted))) return { _tag: "Right", right: undefined };
+      const kept = cachedAsset(cache, hosted);
+      if (capabilities.fs.existsSync(kept)) return { _tag: "Right", right: kept };
       const got = await hostedFile(capabilities, cache, hosted);
-      return got._tag === "Right" ? { _tag: "Right", right: undefined } : got;
+      return got._tag === "Right" ? { _tag: "Right", right: kept } : got;
     },
   );
+}
+
+/** The path of the pinned file `file` in the asset cache `cache`, where a missing file is downloaded (from its host,
+ * or from the aula-cloud install `cloud`): for the native code, which reads the file itself. A file that cannot be had is a
+ * Left that names the URL and the reason. */
+export async function hostedPath(
+  capabilities: Capabilities<AssetsCapability | FsCapability | HttpCapability | RunStorageCapability>,
+  cache: string,
+  cloud: string | null | undefined,
+  file: PinnedFile,
+): Promise<Either<string, string>> {
+  const got = await getVoiceFileMemoized(capabilities, cache, cloud, file);
+  if (got._tag === "Right") return got;
+  const { site } = await getEngineMemoized(capabilities);
+  return { _tag: "Left", left: site.downloadError(got.left.url, got.left.reason).message };
 }
 
 /** The check of the files of the live voice of `language` in the asset cache `cache`, downloaded from

@@ -8,9 +8,9 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use aula_build::{Folders, Limits, RunError};
+use aula_build::{Folders, Limits, Program, RunError};
 use runs::{LIMITS, MEMORY, run_with, text_in};
-use support::Output;
+use support::{Output, host};
 
 fn folders(roots: &[&Path]) -> Folders {
     Folders::open(roots).expect("the folders open")
@@ -168,4 +168,28 @@ fn an_isolate_has_no_more_than_the_run() {
         assert_eq!(parts[part], refused, "{output}");
     }
     assert_eq!(parts[7..], ["undefined", "false", "false", "kept"], "{output}");
+}
+
+/// The sentences that run at the same time follow the cores and the memory limit. Another isolate runs one.
+#[test]
+fn the_voice_has_the_threads_that_the_memory_holds() {
+    let main = "
+        export const serve = (_, host) => () => ({ value: host.voice.atOnce });
+        export async function run(args, host) {
+            const { value } = await host.isolates.run(host.isolates.add(null), null);
+            host.stdout([host.voice.atOnce, value].join());
+            return 0;
+        }";
+    let at_once = |cores: u32, memory: usize| {
+        let modules = [("main.js".to_owned(), main.to_owned().into())].into();
+        let limits = Limits::Run { memory, time: Duration::from_secs(10) };
+        let (mut host, output) = host(folders(&[]));
+        host.cores = cores;
+        let ran = Program { modules: &modules, entry: "main.js", limits }.run(&[], host);
+        assert_eq!(ran, Ok(0));
+        output.stdout.take()
+    };
+    assert_eq!(at_once(64, 4 << 30), "12,1");
+    assert_eq!(at_once(4, 4 << 30), "4,1");
+    assert_eq!(at_once(64, 512 << 20), "1,1");
 }

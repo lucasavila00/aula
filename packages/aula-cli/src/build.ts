@@ -46,6 +46,7 @@ import type {
   EnvCapability,
   HostedFilesCapability,
   IsolatesCapability,
+  NativeVoiceCapability,
   RepositoryModulesCapability,
   TypeCheckCapability,
 } from "./capabilities.ts";
@@ -272,7 +273,7 @@ function filesOf(
  * the browser speaks (`listed` is null), to measure it. The check drew each thumbnail (`drawn`). */
 async function saveFiles(
   capabilities: Capabilities<
-    AssetsCapability | FsCapability | LogCapability | NarratorCapability | RunStorageCapability
+    AssetsCapability | FsCapability | LogCapability | NarratorCapability | NativeVoiceCapability | RunStorageCapability
   >,
   { listed, folder }: SaveInputs,
   projects: readonly LocalVideo[],
@@ -295,6 +296,7 @@ async function writeSite(
     | HostedFilesCapability
     | LogCapability
     | NarratorCapability
+    | NativeVoiceCapability
     | SiteCapability
   >,
   options: BuildArguments,
@@ -371,6 +373,7 @@ type BuildCapabilities = Capabilities<
   | IsolatesCapability
   | LogCapability
   | NarratorCapability
+  | NativeVoiceCapability
   | BundleCapability
   | RepositoryModulesCapability
   | RunStorageCapability

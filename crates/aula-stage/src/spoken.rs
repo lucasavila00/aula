@@ -1,7 +1,7 @@
 //! The sound of a video whose sentences the browser speaks while it plays. The scenes and the times of the video are
 //! saved ([`crate::saved`]), so the place of each sentence is known before it is spoken. A [`Spoken`] keeps the speech
-//! of each sentence, says which sentence to speak next, and gives the speech and the music of a part of the video. The
-//! result is the mix of `aula export` ([`crate::mix`]).
+//! of each sentence, says which sentence to speak next, and gives the speech and the music of a part of the video. For
+//! the same speech, the result is the mix of `aula export` ([`crate::mix`]).
 //!
 //! A part is there when the sentences in it are spoken: also after a seek, and also with music. The level of the music
 //! under a cue comes from the loudness of the whole cue, and the build measured it. So the player needs no sentence for

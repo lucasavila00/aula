@@ -111,6 +111,20 @@ interface files {
   write-atomic: func(path: string, bytes: list<u8>) -> result<_, string>;
 }
 
+/// The neural G2P of a host that reads text itself: the `aula` program runs the model in native code. The engine calls it
+/// only for a language of `engine.host-g2p`.
+interface g2p {
+  use types.{narration-language};
+
+  /// Why the phonemes of a word can be wrong: the word is not in the training of the model, or the model is not sure.
+  enum doubt { new-word, unsure }
+  /// A word whose phonemes can be wrong, as the cleaned text has it.
+  record guess { word: string, phonemes: string, doubt: doubt }
+  /// The phonemes of a text, and each use of a word whose phonemes can be wrong, in the order of the text.
+  record g2p-reading { phonemes: string, guesses: list<guess> }
+  read: func(language: narration-language, text: string) -> result<g2p-reading, string>;
+}
+
 interface engine {
   use types.{point, color, diagnostic, location, frame, note, chapter-text, embed-kind, narration-language};
 
@@ -2067,9 +2081,11 @@ interface engine {
   /// (crates/aula-voice-g2p). An error for a sentence that is too long for it.
   phonemize: func(text: string, lexicon: list<lexicon-entry>) -> result<string, diagnostic>;
   /// The model file of the neural G2P of `language`, as the host downloads it from the asset host
-  /// (`text-models` of the catalog). The engine keeps it for the process. Without this call, the G2P
+  /// (`text-models` of the catalog). The engine keeps it for the process. Without this call or `host-g2p`, the G2P
   /// functions of the language fail.
   load-g2p: func(language: narration-language, model: list<u8>) -> result<_, diagnostic>;
+  /// The host reads the text of `language` with the import `g2p`, and its model writes the symbols `symbols`.
+  host-g2p: func(language: narration-language, symbols: list<string>) -> result<_, diagnostic>;
   /// The problems of the title, at `place` (the line of its `say`), with the project lexicon
   /// `lexicon`: the problems that a `say` item with the same parts gives in `language`, the
   /// language of the narration.
@@ -2190,6 +2206,8 @@ interface tts {
   /// first sample of its sound in the audio of the model call and the sample after its last one, the tokens of the call,
   /// with the pads, and the frames of each token.
   record timed-speech { samples: u32, sound: tuple<u32, u32>, tokens: list<u32>, frames: list<u32> }
+  /// A sentence that a model spoke: its speech, and the `sound`, the `tokens` and the `frames` of a `timed-speech`.
+  record measured-sentence { speech: sentence-speech, sound: tuple<u32, u32>, tokens: list<u32>, frames: list<u32> }
   /// The speech of a cue with no samples, measured in its audio: its clock (`spoken-cue`), the samples a second, the samples
   /// of silence between two sentences, its loudness in LUFS (-70 for less), and what the voice of the browser needs to
   /// speak each sentence.
@@ -2203,6 +2221,8 @@ interface tts {
   /// sound of a sentence to the first sound of the next (`script-cue.sentence-pause`). No other
   /// function puts a pause in speech.
   join-speech: func(sentences: list<sentence-speech>, pause: f64) -> cue-speech;
+  /// The measured cue of the speech of each of its sentences, with the pauses of `join-speech`.
+  join-measured: func(sentences: list<measured-sentence>, pause: f64) -> measured-cue;
   /// The predicted time of a cue from the time of each of its sentences, with the pauses of
   /// `join-speech`.
   join-times: func(times: list<sentence-time>, pause: f64) -> cue-time;
@@ -2245,6 +2265,22 @@ interface tts {
   /// mono, at the rate of the voices (24,000 a second). Another file is an error.
   speech-wav: func(wav: list<u8>) -> result<list<f32>, diagnostic>;
 
+  /// What a model gets for one sentence: the token ids of its call, with the pads, and the name of the G2P that wrote
+  /// them (`aula-en`), which the model must read.
+  record voice-call { tokens: list<u32>, g2p: string }
+  /// What a model gives for a `voice-call`: the samples of the speech, cut to its sound with its margins and equalized,
+  /// the first sample of that sound and the one after it in all the audio of the model, and the frames of each token.
+  record voice-answer { samples: list<f32>, sound: tuple<u32, u32>, frames: list<u32> }
+  /// The three functions of a host that runs the model itself: the `aula` program runs it in native code. The
+  /// tests have `tts-model`, which does the same steps in one call.
+  ///
+  /// The model call of a sentence of at most 250 phonemes, phonemized with the G2P of the language.
+  voice-call-of: func(sentence: sentence, language: narration-language) -> result<result<voice-call, no-speech>, diagnostic>;
+  /// The speech of a sentence from what the model said: `tts-model.speak-sentence` of the same sentence.
+  place-speech: func(sentence: sentence, language: narration-language, answer: voice-answer) -> result<result<sentence-speech, no-speech>, diagnostic>;
+  /// The predicted time of a sentence from the frames of each token of its call: `tts-model.time-sentence`.
+  place-time: func(sentence: sentence, language: narration-language, frames: list<u32>) -> result<sentence-time, diagnostic>;
+
   /// One model, loaded from its weight file.
   resource tts-model {
     /// Reads a weight file (`weight-file`). A bad file is an error.
@@ -2266,9 +2302,6 @@ interface tts {
     /// word starts there, and the frames of the tokens give the place of each other word in the audio. The
     /// equalizer of the voice is the last step. Each word starts at a sample.
     speak-sentence: func(sentence: sentence, language: narration-language) -> result<result<sentence-speech, no-speech>, diagnostic>;
-    /// The cue of `sentences`, with the pauses of `join-speech`: it speaks each sentence as `speak-sentence` does,
-    /// measures the speech and gives no samples. The voice of the browser makes the same samples from it.
-    measure-cue: func(sentences: list<sentence>, pause: f64, language: narration-language) -> result<result<measured-cue, no-speech>, diagnostic>;
     /// The clock with the duration predictor only: no sound. The sound of a sentence is from its
     /// first sound token to its last one. It is near the clock of `speak-sentence`, and not equal to it.
     time-sentence: func(sentence: sentence, language: narration-language) -> result<sentence-time, diagnostic>;
@@ -2453,6 +2486,7 @@ interface site {
 
 world aula {
   import files;
+  import g2p;
   import host;
   export engine;
   export tts;

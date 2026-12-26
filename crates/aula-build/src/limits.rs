@@ -31,7 +31,7 @@ pub struct Own {
     deadline: Option<(Instant, RunError)>,
     /// The limit that the code went over.
     over: Arc<OnceLock<RunError>>,
-    /// The bytes that all the isolates of the run hold.
+    /// The bytes that all the isolates of the run hold, and those of native code (`hold_native`).
     held: Arc<AtomicUsize>,
     /// Another thread sets it to end the code of the isolate.
     pub stop: Arc<AtomicBool>,
@@ -58,6 +58,12 @@ impl Own {
             let _ = self.over.set(error.clone());
         }
         self.over.get().is_some() || self.stop.load(Ordering::Relaxed)
+    }
+
+    /// Counts the memory of native code that grew from `before` to `now` bytes. The isolates of the run share it.
+    pub fn hold_native(&self, before: usize, now: usize) {
+        self.held.fetch_add(now, Ordering::Relaxed);
+        self.held.fetch_sub(before, Ordering::Relaxed);
     }
 
     /// The time at which the run must end.

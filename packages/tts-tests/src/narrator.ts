@@ -30,7 +30,7 @@ export function options(c: Call): Parameters<Model["speak"]>[1] {
 /** SHA-256 of the output of the optimized build on the fixed inputs of test/adversarial.test.ts.
  * Any change of an output byte changes them. If a change of the engine is meant to change the
  * output, check it against ONNX Runtime first (scripts/compare.ts), then write the new hashes here.
- * crates/aula-voice-tts has the same hashes (its native build gives the same bytes). */
+ * crates/aula-voice-tts has the same hashes (its portable kernels give the same bytes). */
 export const GOLDEN: Readonly<{ durations: string; audio: string }> = {
   durations: "53f8cd5b50011bedb4a756b2d01cd886a16d8a0abf55dc57b0ba8dfd5c3b872c",
   audio: "ecb3a58b15879d09a2ae060dd4e2e7e753d8882e2abbb0b3970ef5a31dbf2bd4",

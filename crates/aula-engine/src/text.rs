@@ -6,7 +6,8 @@ use std::collections::HashMap;
 use aula_script::narration;
 use aula_script::storyboard;
 
-use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Note};
+use crate::bindings::aula::engine::g2p as host;
+use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, NarrationLanguage, Note};
 use crate::bindings::exports::aula::engine::engine::{
     CueKind, ItemClip, ItemKind, LexiconEntry, Narration, SayPart, ScriptCue, SpokenCue,
     TimelineEntry, UnclearKind, UnclearWord,
@@ -18,7 +19,7 @@ fn texts(t: Vec<ChapterText>) -> Vec<aula_stage::ChapterText> {
 
 use crate::lexicon::FrontEnd;
 use crate::speech::{self, Readings};
-use aula_voice_g2p::neural::{Doubt, NeuralG2p, Reading, clean, has_words};
+use aula_voice_g2p::neural::{Doubt, Guess, NeuralG2p, Reading, clean, has_words};
 use aula_voice_g2p::spoken::{self, Sure};
 use aula_voice_tts::tokens::MAX_CALL_PHONEMES;
 
@@ -470,22 +471,67 @@ pub(crate) fn words(text: &str) -> Vec<String> {
     aula_stage::words(text).into_iter().map(str::to_string).collect()
 }
 
+/// Where a neural G2P runs.
+enum G2p {
+    /// Here: the tests give its model file with `load-g2p`.
+    Own(Box<NeuralG2p>),
+    /// In the host, which said so with `host-g2p`.
+    Host(NarrationLanguage),
+}
+
+impl G2p {
+    fn read(&mut self, text: &str) -> Result<Reading, String> {
+        let language = match self {
+            G2p::Own(g2p) => return g2p.read(text),
+            G2p::Host(language) => *language,
+        };
+        let host::G2pReading { phonemes, guesses } = host::read(language, text)?;
+        let guesses = guesses.into_iter().map(|guess| Guess {
+            word: guess.word,
+            phonemes: guess.phonemes,
+            doubt: match guess.doubt {
+                host::Doubt::NewWord => Doubt::New,
+                host::Doubt::Unsure => Doubt::Unsure,
+            },
+        });
+        Ok(Reading { phonemes, guesses: guesses.collect() })
+    }
+}
+
 thread_local! {
-    /// The neural G2P of each language whose `load-g2p` has run: the host downloads its model file.
-    static G2P: RefCell<HashMap<FrontEnd, NeuralG2p>> = RefCell::new(HashMap::new());
+    /// The neural G2P of each language whose `load-g2p` or `host-g2p` has run.
+    static G2P: RefCell<HashMap<FrontEnd, G2p>> = RefCell::new(HashMap::new());
 }
 
 /// The neural G2P of `front_end` from its model file: the host downloads it and gives it here once.
-/// A symbol that a reading cannot use ([`FrontEnd::symbols`]) is an error.
 pub(crate) fn load_g2p(front_end: FrontEnd, model: &[u8]) -> Result<(), Diagnostic> {
-    let fail = |e: String| crate::convert::err_code(e, None, "g2p-load-error");
+    let g2p = NeuralG2p::new(front_end.language(), model).map_err(load_error)?;
+    check_symbols(front_end, g2p.symbols())?;
+    G2P.with(|g| g.borrow_mut().insert(front_end, G2p::Own(Box::new(g2p))));
+    Ok(())
+}
+
+/// The neural G2P of `language` runs in the host, and writes `symbols`.
+pub(crate) fn host_g2p(language: NarrationLanguage, symbols: &[String]) -> Result<(), Diagnostic> {
+    let front_end = FrontEnd::of(language.into());
+    check_symbols(front_end, symbols)?;
+    G2P.with(|g| g.borrow_mut().insert(front_end, G2p::Host(language)));
+    Ok(())
+}
+
+fn load_error(message: String) -> Diagnostic {
+    crate::convert::err_code(message, None, "g2p-load-error")
+}
+
+/// A symbol that a reading cannot use ([`FrontEnd::symbols`]) is an error.
+fn check_symbols(front_end: FrontEnd, writes: &[String]) -> Result<(), Diagnostic> {
     let symbols = front_end.symbols();
-    let g2p = NeuralG2p::new(front_end.language(), model).map_err(fail)?;
-    let other: String = g2p.symbols().iter().map(|s| symbols.other(s)).collect();
+    let other: String = writes.iter().map(|s| symbols.other(s)).collect();
     if !other.is_empty() {
-        return Err(fail(format!("the G2P model writes other symbols than the engine: {other:?}")));
+        return Err(load_error(format!(
+            "the G2P model writes other symbols than the engine: {other:?}"
+        )));
     }
-    G2P.with(|g| g.borrow_mut().insert(front_end, g2p));
     Ok(())
 }
 

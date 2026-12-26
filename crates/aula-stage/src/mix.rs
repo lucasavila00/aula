@@ -1,5 +1,5 @@
 //! The mixer of `aula export` and of the saved sound: the final audio of a chapter and of a video, at the rate of the
-//! narration. The live page mixes with [`crate::spoken`], which gives the same samples.
+//! narration. The live page mixes with [`crate::spoken`], which gives the same samples for the same speech.
 //!
 //! The audio of a chapter is its music ([`crate::music::Bed::chapter`]), or silence when the
 //! project has no music, with the sound of each cue added at its place. The level of the music

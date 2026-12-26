@@ -1,8 +1,8 @@
-// The files of a host as the `files` import of the engine: the small files that the engine reads and
-// writes itself.
-import type { EngineFiles } from "aula-engine";
+// What a host gives to the imports of the engine: `files`, the small files that the engine reads and writes itself, and
+// `g2p`, the neural G2P in native code.
+import type { EngineFiles, NativeG2p } from "aula-engine";
 
-import type { HostFs } from "./host.ts";
+import type { Host, HostFs } from "./host.ts";
 
 /** Throws the error of a WIT `result`: jco catches an `Error` with its `payload` as the error text. */
 function err(error: unknown): never {
@@ -26,3 +26,6 @@ export const engineFiles = (fs: HostFs): EngineFiles => ({
   read: answered((path) => (fs.stat(path) == null ? null : fs.readFile(path))),
   writeAtomic: answered((path, bytes) => fs.keep(path, bytes)),
 });
+
+/** The `g2p` import on the native G2P of `voice`. */
+export const engineG2p = (voice: Host["voice"]): Pick<NativeG2p, "read"> => ({ read: answered(voice.readG2p) });

@@ -6,8 +6,9 @@ The voice of a live player as a small core WebAssembly module, with no component
 worker of the web app loads it and speaks one sentence at a time.
 
 `aula build` saves the tokens of each sentence, the length of each token, and where the sound starts and ends. So
-this module reads no text and guesses no word, and it samples no length: the speech has exactly the samples that
-the times of the video have for it. It is the speech that `aula mix` makes of the same sentence.
+this module reads no text and guesses no word, and it samples no length: the speech has exactly as many
+samples as the times of the video have for it. The build measured it with the same model in native code, whose sound is
+near this one, not equal (`packages/tts-tests/test/native.test.ts` has the limits).
 
 The exports, in the order of use:
 

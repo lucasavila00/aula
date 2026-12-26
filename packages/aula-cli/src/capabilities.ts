@@ -5,7 +5,7 @@
 
 import type { Capability } from "@beff/diy";
 
-import type { Diagnostic, HostedFile } from "aula-engine";
+import type { Diagnostic, HostedFile, VoiceAnswer } from "aula-engine";
 import type { Clip, Pictures, Ran, TypesBundle, TypesInput } from "aula-engine/site";
 import type { ImportMap } from "aula-project";
 import type { LoadModule } from "aula-project/program";
@@ -69,6 +69,30 @@ export type FfmpegCapability = Capability<"ffmpeg", Ffmpeg>;
  * cache: the first call downloads each missing file and checks its SHA-256. `aula build
  * --copy-cdn` copies them into the site. */
 export type HostedFilesCapability = Capability<"hostedFiles", (files: readonly HostedFile[]) => Promise<Uint8Array[]>>;
+
+/** What the voice model gets for a sentence (`voiceCallOf` of the engine). */
+export interface NativeCall {
+  /** The path of the weight file of the voice. */
+  readonly file: string;
+  readonly tokens: readonly number[];
+  /** The G2P that wrote `tokens`: a model for another one is an error. */
+  readonly g2p: string;
+  /** The text of the sentence, for the message of an error. */
+  readonly text: string;
+}
+
+/** The voice model in native code. Calls run at the same time, as far as the cores hold them. */
+export interface NativeVoice {
+  /** The most calls that run at the same time: what the cores and the memory hold. */
+  readonly atOnce: number;
+  /** The speech of a sentence (`VoiceAnswer` of the engine), with `frames` as an array. */
+  readonly speak: (
+    call: NativeCall,
+  ) => Promise<Pick<VoiceAnswer, "samples" | "sound"> & { readonly frames: readonly number[] }>;
+  /** The frames of each token, with no sound. */
+  readonly durations: (call: NativeCall) => Promise<readonly number[]>;
+}
+export type NativeVoiceCapability = Capability<"nativeVoice", NativeVoice>;
 
 /** The environment variables, and the system's temporary folder (the work files of one command). */
 interface EnvLike {

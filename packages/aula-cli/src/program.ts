@@ -38,6 +38,7 @@ import type {
   FfmpegCapability,
   HostedFilesCapability,
   IsolatesCapability,
+  NativeVoiceCapability,
   RepositoryModulesCapability,
   StoppingCapability,
   TypeCheckCapability,
@@ -65,6 +66,7 @@ type CommandCapability =
   | IsolatesCapability
   | LogCapability
   | NarratorCapability
+  | NativeVoiceCapability
   | BundleCapability
   | RepositoryModulesCapability
   | RunStorageCapability
@@ -181,6 +183,7 @@ export async function startCommand(
     | HttpCapability
     | LogCapability
     | NarratorCapability
+    | NativeVoiceCapability
     | RunStorageCapability
     | SiteCapability
     | StoppingCapability
