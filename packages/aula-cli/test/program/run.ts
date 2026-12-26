@@ -129,11 +129,17 @@ export async function aula(
     out,
     input,
     env,
-    program = AULA,
-  }: { cwd: string; out: string; input: string; env: Readonly<Record<string, string>>; program?: string },
+    program,
+  }: {
+    cwd: string;
+    out: string;
+    input: string;
+    env: Readonly<Record<string, string>>;
+    program?: string | null | undefined;
+  },
 ): Promise<Ran> {
   await fs.mkdir(out);
-  const child = spawn(program, args, { cwd, env: { ...process.env, ...env } });
+  const child = spawn(program ?? AULA, args, { cwd, env: { ...process.env, ...env } });
   child.stdin.on("error", () => undefined);
   child.stdin.end(input);
   const [stdout, stderr, [code]] = await Promise.all([

@@ -15,11 +15,13 @@ async function daemonFolder() {
   await fs.mkdir(temp.at("run"), { mode: 0o700 });
   const env = { ...NO_PROGRAMS, XDG_RUNTIME_DIR: temp.at("run") };
   let last = 0;
-  const run = (cwd: string, args: readonly string[], input = "", program = AULA): Promise<Ran> =>
-    aula(args, { cwd, out: temp.at(`out-${String(++last)}`), input, env, program });
-  /** The process id of the daemon. */
-  const pid = async (program?: string): Promise<number> => {
-    const { stdout } = await run(temp.at("."), ["daemon", "status"], "", program);
+  /** Runs the program file `program`. */
+  const runOf = (program: string, cwd: string, args: readonly string[]): Promise<Ran> =>
+    aula(args, { cwd, out: temp.at(`out-${String(++last)}`), input: "", env, program });
+  const run = (cwd: string, args: readonly string[]): Promise<Ran> => runOf(AULA, cwd, args);
+  /** The process id of the daemon of `program`. */
+  const pid = async (program: string): Promise<number> => {
+    const { stdout } = await runOf(program, temp.at("."), ["daemon", "status"]);
     return Number(/^pid (\d+)$/m.exec(stdout)?.[1]);
   };
   /** The files of the daemons whose names end with `end`. */
@@ -32,6 +34,7 @@ async function daemonFolder() {
     at: temp.at,
     env,
     run,
+    runOf,
     pid,
     filesOf,
     repository: (name: string) => repositoryIn(temp.at(name), "good"),
@@ -111,7 +114,7 @@ test("the commands of all projects share one daemon", LIMITS, async () => {
   const folders = await Promise.all(["one", "two"].map((name) => daemon.repository(name)));
   const program = await programIn(daemon.at("copy"));
   const ran = await Promise.all(
-    folders.flatMap((cwd) => [AULA, AULA, AULA, program].map((of) => daemon.run(cwd, ["check"], "", of))),
+    folders.flatMap((cwd) => [AULA, AULA, AULA, program].map((of) => daemon.runOf(of, cwd, ["check"]))),
   );
   for (const one of ran) expect(one).toEqual({ ...ran[0], code: 0 });
   const logs = await daemon.filesOf(".log");
@@ -124,11 +127,11 @@ test("a replaced program file gets a new daemon", LIMITS, async () => {
   await using daemon = await daemonFolder();
   const cwd = await daemon.repository("repository");
   const program = await programIn(daemon.at("copy"));
-  expect((await daemon.run(cwd, ["check"], "", program)).code).toBe(0);
+  expect((await daemon.runOf(program, cwd, ["check"])).code).toBe(0);
   const first = await daemon.pid(program);
   await fs.copyFile(AULA, `${program}-new`);
   await fs.rename(`${program}-new`, program);
-  expect((await daemon.run(cwd, ["check"], "", program)).code).toBe(0);
+  expect((await daemon.runOf(program, cwd, ["check"])).code).toBe(0);
   expect(await daemon.pid(program)).not.toBe(first);
 });
 
@@ -136,7 +139,7 @@ test("a killed daemon is replaced, and its log stays", LIMITS, async () => {
   await using daemon = await daemonFolder();
   const cwd = await daemon.repository("repository");
   expect((await daemon.run(cwd, ["check"])).code).toBe(0);
-  const first = await daemon.pid();
+  const first = await daemon.pid(AULA);
   const [socket = ""] = await daemon.filesOf(".sock");
   const client = net.connect(socket);
   await new Promise((resolve) => client.once("connect", resolve));
@@ -144,7 +147,7 @@ test("a killed daemon is replaced, and its log stays", LIMITS, async () => {
   process.kill(first, "SIGKILL");
   await closed;
   expect((await daemon.run(cwd, ["check"])).code).toBe(0);
-  expect(await daemon.pid()).not.toBe(first);
+  expect(await daemon.pid(AULA)).not.toBe(first);
   const [old = ""] = await daemon.filesOf(".log.old");
   expect(await fs.readFile(old, "utf8")).toContain(` started: pid ${String(first)},`);
 });
@@ -218,7 +221,12 @@ test("draw gets its stdin", LIMITS, async () => {
   const pictures: ReturnType<typeof decodePng>[] = [];
   for (const level of ["none", "process"]) {
     const file = daemon.at(`${level}.png`);
-    const drawn = await daemon.run(cwd, ["draw", file, "--isolation", level], code);
+    const drawn = await aula(["draw", file, "--isolation", level], {
+      cwd,
+      out: daemon.at("out"),
+      input: code,
+      env: daemon.env,
+    });
     expect(said(drawn)).toBe(`${file}\nexit 0\n`);
     pictures.push(decodePng(await fs.readFile(file)));
   }
