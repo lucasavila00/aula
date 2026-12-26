@@ -266,7 +266,7 @@ const play = (s: m.Scene, animation: Parameters<m.Scene["play"]>[0]): void => {
   s.play(animation);
 };
 
-/** A line that code draws again on each frame. */
+/** A line that code draws again. */
 const again = (points: number) => (s: m.Scene) => {
   const t = m.ValueTracker(0);
   s.add(m.alwaysRedraw(() => zigzag(points, t.getValue())));
@@ -275,9 +275,9 @@ const again = (points: number) => (s: m.Scene) => {
 
 test.each([
   [
-    "code draws the shape again on each frame",
-    "the scene keeps an outline of 149 curves on 171 frames",
-    "a move that the engine can describe",
+    "code draws the shape again",
+    "code draws an outline of 149 curves again, and the scene keeps \\d+ shapes of it",
+    "xRange: [0, 6, 0.05]",
     again(150),
   ],
   [
@@ -323,7 +323,7 @@ test("a scene of more than 1 MB after gzip is an error", async () => {
     severity: "error",
     code: "limit-scene",
     message: expect.stringMatching(
-      /^the scene of this chapter takes \d \d+ KB after gzip, and the limit is 1 000 KB\. The objects of this line take \d \d+ KB: the scene keeps an outline of 999 curves on 171 frames$/,
+      /^the scene of this chapter takes \d \d+ KB after gzip, and the limit is 1 000 KB\. The objects of this line take \d \d+ KB: code draws an outline of 999 curves again, and the scene keeps \d+ shapes of it$/,
     ),
     location: { line: played },
   });

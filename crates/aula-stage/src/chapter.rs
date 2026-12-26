@@ -63,8 +63,8 @@
 //! frames ([`FrameSink::retime`]): the factor is never above 1, and a part that would stretch
 //! is an engine bug at the move.
 //!
-//! **A move has one clock.** The updaters run on the tape, after the animations of each frame,
-//! and they get no time. [`Chapter::time`] in a move is the start of the move plus the Manim
+//! **A move has one clock.** The updaters run on the tape, after the animations of each step
+//! ([`STEPS`] for each frame), and they get no time. [`Chapter::time`] in a move is the start of the move plus the Manim
 //! seconds played.
 //!
 //! **The last picture of a chapter fades out.** The last 0.5 seconds of each chapter
