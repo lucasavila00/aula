@@ -10,7 +10,7 @@ use std::time::Duration;
 
 /// The time between two looks for a file that another process gave back. Only one process of the computer looks: the first
 /// one of the queue. A file that this process gives back ends the wait at once.
-const LOOK: Duration = Duration::from_millis(5);
+const LOOK: Duration = Duration::from_millis(50);
 
 /// The lock files of one kind of work. A program that this process starts does not get them.
 #[derive(Debug)]
