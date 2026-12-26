@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 
 import { expect } from "@playwright/test";
 import { goldenServer } from "../hosted-media.ts";
-import { test } from "../test.ts";
+import { test, waitForPage } from "../test.ts";
 
 // The golden frames of the web player (#925): the frames of
 // packages/dev-scripts/test/fixtures/golden-frames/frames.json, shown by the player of the fixtures
@@ -83,6 +83,35 @@ window.pixels = async (base64) => {
   return [...context.getImageData(0, 0, canvas.width, canvas.height).data];
 };`;
 
+/** The page side: keeps the last frame that the paint worker painted, as `window.paintedFrame`. The marks of the page say
+ * which frame it asked for. A slow worker paints it later, and the canvas shows the frame before until then. */
+function watchPaints(): void {
+  /** The frames that the page asked for, by the id of the call (aula-player's workers/calls.ts). */
+  const asked = new Map<number, { index: number | null | undefined; seconds: number }>();
+  const watch = (worker: Worker): Worker => {
+    const post = worker.postMessage.bind(worker);
+    worker.postMessage = (message, transfer?: Transferable[] | StructuredSerializeOptions | null | undefined): void => {
+      if (message.kind === "call" && message.name === "take" && message.arg.kind === "show")
+        asked.set(message.id, { index: message.arg.index, seconds: message.arg.seconds });
+      if (Array.isArray(transfer)) post(message, transfer);
+      else post(message, transfer ?? {});
+    };
+    worker.addEventListener("message", ({ data }) => {
+      const frame = data.kind === "result" ? asked.get(data.id) : null;
+      if (frame != null) Reflect.set(window, "paintedFrame", frame);
+    });
+    return worker;
+  };
+  Object.defineProperty(window, "Worker", {
+    value: new Proxy(Worker, {
+      construct: (real, args: ConstructorParameters<typeof Worker>): object => {
+        const worker = new real(...args);
+        return args[1]?.name === "aula-paint" ? watch(worker) : worker;
+      },
+    }),
+  });
+}
+
 /** The pixels of the PNG file `png`, decoded by the browser. */
 const pixels = (page: Page, png: Buffer): Promise<number[]> =>
   page.evaluate<number[]>(`window.pixels(${JSON.stringify(png.toString("base64"))})`);
@@ -147,6 +176,15 @@ async function showFrame(page: Page, chapter: number, frame: number): Promise<vo
   await expect(main).toHaveAttribute("data-working", "false", { timeout: 2 * 60_000 });
   expect(await seekFrame(page, chapter, frame)).toBeGreaterThan(0);
   await done();
+  await waitForPage(
+    page,
+    ({ index, seconds }) => {
+      const painted = Reflect.get(window, "paintedFrame");
+      return painted?.index === index && Math.abs(painted.seconds - seconds) < 1 / 120;
+    },
+    { index: chapter, seconds: frame / 60 },
+    { timeout: 60_000 },
+  );
 }
 
 test.use({ deviceScaleFactor: 1, viewport: { width: 1280, height: 720 } });
@@ -165,6 +203,7 @@ for (const [example, frames] of EXAMPLES) {
     test.beforeAll(async ({ browser }) => {
       page = await browser.newPage();
       await page.addInitScript(PAGE);
+      await page.addInitScript(watchPaints);
       server = await goldenServer([example]);
       await page.goto(`${server.url}${example}/`);
       await page.addStyleTag({ content: STAGE });

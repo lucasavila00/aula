@@ -165,9 +165,10 @@ export function videoLoader(
     }
   };
 
-  /** Speaks the sentences that the module gives, one at a time. */
+  /** Speaks the sentences that the module gives, one at a time. With no sentence to speak, it does no work: the player
+   * calls it for each second that it plays, and the page must see no start and no end of a work (#837). */
   const speak = async (): Promise<void> => {
-    if (voice == null || speaking) return;
+    if (voice == null || speaking || video.next() == null) return;
     speaking = true;
     await voice.ready;
     for (let next = closed ? null : video.next(); next != null; next = video.next()) {
@@ -193,6 +194,8 @@ export function videoLoader(
     if (!stems || mix == null) return;
     video.music(mix);
     pieces.clear();
+    // The load of the stems ended: it can be the end of the work with no new piece.
+    news = true;
     work();
   };
 
