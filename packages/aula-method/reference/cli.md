@@ -107,7 +107,7 @@ finance/
 - `thumbnail` writes `<out>/thumbnail.png`, the thumbnail of the video. With no target, it is written too.
 - The stills show the safe area (blue dashed line) and the top of the caption band (amber dashed line). `--no-guides` removes them.
 
-Open each contact sheet with your image tool. Refer to the picture review of [REVIEW.md](../REVIEW.md#the-picture-review).
+Open each contact sheet with your image tool. After a correction, open only the sheets that [What costs context](../METHOD.md#what-costs-context) names. Refer to the picture review of [REVIEW.md](../REVIEW.md#the-picture-review).
 
 ## draw
 

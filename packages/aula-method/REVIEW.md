@@ -7,7 +7,7 @@ The aula method has two reviews, and each one is the check of an asset (refer to
 - The reviewer reads in a context that did not make the asset. An agent that made an asset reads what it meant, not what is there (refer to [When a new agent pays off](METHOD.md#when-a-new-agent-pays-off)).
 - The reviewer edits nothing. It reads, and it gives a verdict.
 - The reviewer does not open the chapter modules: the text and the pictures must work as the commands print them.
-- The reviewer reads only these: this file, RULES.md, the project guide and the extra rubric items of the project, the sources, the last line of `aula check`, and the command output or the preview folder. When the check runs again after a fix, it also reads the earlier findings. Its brief does not tell it what to find.
+- The reviewer reads only these: this file, RULES.md, the project guide and the extra rubric items of the project, the sources, the last line of `aula check`, and the command output or the preview folder. When the check runs again after a fix, it also reads the earlier findings and the preview folder of the last review. Its brief does not tell it what to find.
 - The rules that RULES.md tags [check] and [core] are the work of aula: `aula timeline` prints each of their findings under its item. These rules passed when the count line has no warnings. The reviewer does not check them again.
 
 ## Blocking and polish
@@ -75,5 +75,5 @@ The check of the animation of one chapter. Review the chapter as soon as its ani
 3. **Compare.** Run `aula timeline <chapter>` (the line, second, words and note of each move, and the findings under it) and read RULES.md. For each move: Does the picture agree with its note? Is something crowded, unreadable, a slide, a leftover, or not the metaphor? Does the picture obey its own arithmetic (Pictures 5)? Is each label inside or next to the object that it names (Pictures 4)? Is the content inside the blue dashed line of the safe area, and clear of the docked heading (Pictures 11)? Is each text, and the object that the note of the move is about, above the amber dashed line of the caption band (Pictures 12)? On the motion sheets, does the camera mode fit the picture (Storyboards 8)? A wrong mode is polish: give the change of the `camera`. Does each recurring object, symbol and colour keep the look and the meaning that the `storyboard` header gives it (Storyboards 5)? The header makes the chapters agree, so no review of the whole video follows.
 4. **Verdict:** `PASS` (no blocking finding) or `FAIL`, with the sound-off sentences and the findings, each blocking or polish.
 
-When the check runs again after a fix, review the full chapter again, because a fix can break another move, write the sound-off sentences again, and say for each earlier finding if it is fixed.
+When the check runs again after a fix, open all still sheets, and the motion sheets that changed since the last review ([What costs context](METHOD.md#what-costs-context)). Write the sound-off sentences again, and say for each earlier finding if it is fixed.
 
