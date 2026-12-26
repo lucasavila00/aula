@@ -210,7 +210,7 @@ test("the scene of a loop has formulas only", async () => {
     s.play(m.Rotate(car, m.PI / 3));
     s.play(m.FadeOut(car));
   });
-  expect(kinds).not.toContain("RAW");
+  expect(kinds).not.toContain("KEYS");
   expect(error).toBeLessThan(0.01);
 });
 
@@ -662,5 +662,5 @@ test("the last picture fades while its loops continue", async () => {
   );
   const last = frames.slice(-20).flatMap((f) => f.filter((s) => s.color === RED).map((s) => s.at.join()));
   expect(new Set(last).size).toBe(20);
-  expect(kinds).not.toContain(KIND.RAW);
+  expect(kinds).not.toContain(KIND.KEYS);
 });

@@ -298,6 +298,27 @@ pub trait Animation {
     fn declared(&self) -> bool {
         false
     }
+    /// After `begin`: the speed curve of all that the animation changes, when it has one: what it
+    /// changes at a time depends only on the value of this curve. The keys of a shape that code
+    /// draws again in the play can then be on this curve. None for an animation whose objects
+    /// have more than one curve or start at other times.
+    fn curve(&self) -> Option<Rate> {
+        None
+    }
+}
+
+/// The speed curve of `count` members that follow `rate` ([`Animation::curve`]): with a lag, two
+/// members have two.
+pub(crate) fn one_curve(rate: &Rate, count: usize, lag_ratio: f64) -> Option<Rate> {
+    (lag_ratio == 0.0 || count < 2).then(|| rate.clone())
+}
+
+/// The speed curve that all of `anims` have ([`Animation::curve`]), if they have one. The caller
+/// knows that they have the same length.
+pub fn shared_curve(anims: &[Anim]) -> Option<Rate> {
+    let first = anims.first()?.0.curve()?;
+    let same = anims[1..].iter().all(|a| a.0.curve().is_some_and(|rate| rate.same(&first)));
+    same.then_some(first)
 }
 
 /// Manim's default run time of an animation, in seconds.
@@ -705,6 +726,9 @@ impl Animation for Morph {
     fn set_suspend_updating(&mut self, suspend: bool) {
         self.suspend = suspend;
     }
+    fn curve(&self) -> Option<Rate> {
+        one_curve(&self.rate, self.moving.len(), self.lag_ratio)
+    }
     fn declared(&self) -> bool {
         self.declared
     }
@@ -968,6 +992,9 @@ impl Animation for Partial {
     fn set_remover(&mut self) {
         self.remover = true;
     }
+    fn curve(&self) -> Option<Rate> {
+        one_curve(&self.rate, self.members.len(), self.lag_ratio)
+    }
     fn declared(&self) -> bool {
         self.declared
     }
@@ -1109,6 +1136,12 @@ impl Animation for Group {
     }
     fn depth(&self) -> usize {
         self.depth
+    }
+    fn curve(&self) -> Option<Rate> {
+        let timings = timings(&self.anims, self.lag_ratio);
+        let together = timings.iter().all(|timing| *timing == timings[0]);
+        let linear = matches!(self.rate, Rate::Named(Named::Linear));
+        if together && linear { shared_curve(&self.anims) } else { None }
     }
     fn declared(&self) -> bool {
         self.declared

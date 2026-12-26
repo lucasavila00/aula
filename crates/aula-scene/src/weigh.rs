@@ -11,7 +11,7 @@ use flate2::{Compression, write::GzEncoder};
 
 use crate::binary::layer_bytes;
 use crate::record::Recording;
-use crate::scene::{Kind, Layer, Segment};
+use crate::scene::{Kind, Segment};
 
 /// The most bytes of the scene of a chapter after gzip: a viewer downloads it before the chapter
 /// plays.
@@ -83,23 +83,22 @@ impl Weight {
     }
 }
 
-const DECLARED_MOVE: &str = "animate it with a move that the engine can describe, as m.Transform(curve, end) or curve.animate: the scene then keeps a start and an end, not each frame";
-const FEWER_POINTS: &str =
-    "draw fewer points: the frame is 854 pixels wide, and more points than pixels do not show";
-const ONE_GROUP: &str = "move the objects with one animation of their group, as group.animate.shift(…): the scene then keeps a start and an end, not each frame";
+const DRAWN_AGAIN: &str = "draw a curve with a larger step, as `xRange: [0, 6, 0.05]`, or animate the object with a move that the engine can describe, as m.Transform(curve, end) or curve.animate: the scene then keeps a start and an end";
+const FEWER_POINTS: &str = "draw fewer points: the frame is 854 pixels wide, and more points than pixels do not show. For a curve, give a larger step, as `xRange: [0, 6, 0.05]`";
+const ONE_GROUP: &str = "move the objects with one animation of their group, as group.animate.shift(…): the scene then keeps a start and an end";
 
 /// What the objects of one line put in the scene, by its cause.
 #[derive(Default)]
 struct Line {
-    /// The outlines that code drew again on a frame.
+    /// The outlines of the key shapes of the objects that code draws again.
     again: Vec<u8>,
     /// The other outlines.
     once: Vec<u8>,
     /// The segments and the keys.
     moves: Vec<u8>,
     objects: usize,
-    /// The most frames on which an object was drawn again, and the most curves of its outline.
-    frames: usize,
+    /// The most key shapes of an object, and the most curves of its outline.
+    shapes: usize,
     curves_again: usize,
     /// The objects that show on one frame only: code made them again on each frame.
     flashes: usize,
@@ -111,13 +110,12 @@ impl Line {
         let [again, once, moves] = [&self.again, &self.once, &self.moves]
             .map(|b| if b.is_empty() { 0 } else { gzip(b).len() });
         let (cause, fix) = if again >= once && again >= moves {
-            let frames = self.frames.max(self.flashes);
             let cause = format!(
-                "the scene keeps an outline of {} on {}",
+                "code draws an outline of {} again, and the scene keeps {} of it",
                 count(self.curves_again, "curve"),
-                count(frames, "frame")
+                count(self.shapes.max(self.flashes), "shape")
             );
-            (cause, DECLARED_MOVE)
+            (cause, DRAWN_AGAIN)
         } else if once >= moves {
             let cause = format!(
                 "the outlines of {} have {}",
@@ -136,24 +134,13 @@ impl Line {
     }
 }
 
-/// The outlines of segment `s`.
-fn outlines(s: &Segment) -> Vec<u32> {
+/// Whether code drew the shape of segment `s` again: it has more than one outline, or the object was
+/// new on its one frame (`flash`).
+fn drawn_again(s: &Segment, flash: bool) -> bool {
     match &s.kind {
-        Kind::Hold { outline, .. }
-        | Kind::Partial { outline, .. }
-        | Kind::BorderFill { outline, .. } => vec![outline.outline],
-        Kind::Transform { outline, .. } => vec![*outline],
-        Kind::Morph { ends, .. } => ends.iter().map(|p| p.outline).collect(),
-        Kind::Along { outline, route, .. } => vec![outline.outline, route.outline],
-        Kind::Raw(raw) => raw.outlines.iter().map(|p| p.outline).collect(),
-    }
-}
-
-/// Whether code drew the shape of segment `s` of `layer` again: the recorder saw more than one
-/// outline, or the object was new on its one frame.
-fn drawn_again(layer: &Layer, s: &Segment) -> bool {
-    match &s.kind {
-        Kind::Raw(raw) => raw.outlines.len() > 1 || layer.stop - layer.start == 1,
+        Kind::Keys { keys, .. } => {
+            flash || keys.iter().any(|k| k.outline.outline != keys[0].outline.outline)
+        }
         _ => false,
     }
 }
@@ -162,33 +149,34 @@ impl Recording {
     /// The size of the scene of the recording, with `background` behind everything.
     pub fn weigh(&self, background: [f64; 3]) -> Weight {
         let bytes = gzip(&self.scene_bytes(background)).len();
-        let (layers, _, pool) = self.layers();
+        let (mut layers, _, pool) = self.layers();
         let mut lines: BTreeMap<u32, Line> = BTreeMap::new();
         // An outline is in the scene one time: the first object that has it pays for it.
         let mut paid = vec![false; pool.len()];
-        for (layer, leaf, ..) in &layers {
+        for (layer, leaf) in &mut layers {
             let line = lines.entry(self.place_of[leaf]).or_default();
             line.objects += 1;
             layer_bytes(layer, &mut line.moves);
-            for s in layer.content.segments() {
-                let again = drawn_again(layer, s);
-                let mut frames = 0;
-                for id in outlines(s) {
-                    if std::mem::replace(&mut paid[id as usize], true) {
+            let flash = layer.stop - layer.start == 1;
+            for s in layer.content.segments_mut() {
+                let again = drawn_again(s, flash);
+                let mut shapes = 0;
+                for id in s.kind.outlines_mut() {
+                    if std::mem::replace(&mut paid[*id as usize], true) {
                         continue;
                     }
-                    let (words, curves) = pool.words_of(id);
+                    let (words, curves) = pool.words_of(*id);
                     let to = if again { &mut line.again } else { &mut line.once };
                     to.extend(words.iter().flat_map(|w| w.to_le_bytes()));
                     if again {
-                        frames += 1;
+                        shapes += 1;
                         line.curves_again = line.curves_again.max(curves);
                     } else {
                         line.curves_once += curves;
                     }
                 }
-                line.frames = line.frames.max(frames);
-                line.flashes += usize::from(again && layer.stop - layer.start == 1);
+                line.shapes = line.shapes.max(shapes);
+                line.flashes += usize::from(again && flash);
             }
         }
         let mut lines: Vec<LineWeight> = lines

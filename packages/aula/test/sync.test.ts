@@ -29,7 +29,7 @@ import {
   stackHost,
   videoText,
 } from "aula-engine";
-import { KIND, LAYER, SLOT } from "./scene.ts";
+import { KIND, LAYER } from "./scene.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { narrationScript, pageEngine } from "aula-engine/test";
 
@@ -404,10 +404,10 @@ test("an updater that becomes a group of the same shape moves its dot during a m
   // `become` keeps the dot of the holder (#901 step 5): one layer (not one for each frame), whose
   // place moves through the move.
   const { layers } = readScene(tested, run.value?.scene ?? { bytes: new Uint8Array(), pictures: [] });
-  const dots = layers.filter((l) => (l.flags & LAYER.CHROME) === 0 && l.segments.some((s) => s.kind === KIND.RAW));
+  const dots = layers.filter((l) => (l.flags & LAYER.CHROME) === 0 && l.segments.some((s) => s.kind === KIND.KEYS));
   expect(dots).toHaveLength(1);
   const end = Math.max(...layers.map((l) => l.stop));
   expect(dots[0]?.stop).toBe(end);
-  const places = dots[0]?.segments.flatMap((s) => s.tracks[SLOT.POSITION] ?? []) ?? [];
-  expect(places.length).toBeGreaterThan(1);
+  const places = dots[0]?.segments.flatMap((s) => s.keys.map((key) => key.x)) ?? [];
+  expect(new Set(places).size).toBeGreaterThan(1);
 });

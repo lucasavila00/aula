@@ -62,7 +62,7 @@ fn label(content: &str, size: f64) -> Mob {
 
 struct Count(Rc<RefCell<usize>>);
 impl FrameSink for Count {
-    fn frame(&mut self, _: &[Mob], _: Option<i64>) {
+    fn frame(&mut self, _: &[Mob], _: Option<f64>) {
         *self.0.borrow_mut() += 1;
     }
 }
@@ -70,7 +70,7 @@ impl FrameSink for Count {
 /// The output times of the tape frames of each move.
 struct Tape(Rc<RefCell<Vec<Vec<f64>>>>);
 impl FrameSink for Tape {
-    fn frame(&mut self, _: &[Mob], _: Option<i64>) {}
+    fn frame(&mut self, _: &[Mob], _: Option<f64>) {}
     fn retime(&mut self, times: &[f64]) {
         self.0.borrow_mut().push(times.to_vec());
     }

@@ -1350,11 +1350,8 @@ fn chapter_fingerprint(chapter: &SnapshotChapter) -> String {
 /// The words of a paint in the data of a segment.
 const PAINT_WORDS: u32 = (size_of::<aula_scene::scene::Paint>() / size_of::<f32>()) as u32;
 
-/// The words of a value of each track of a `raw` segment ([`binary::slot`]).
-const VALUES: [u32; binary::TRACKS] = [3, 2, 2, 3, 1, 3, 1, 1, 2];
-
-/// Adds the picture of a scene to `hash`, without the times that come from the narration. A `raw`
-/// segment has one key for each frame that changes it, so only the last value of each of its tracks
+/// Adds the picture of a scene to `hash`, without the times that come from the narration. The
+/// number of the keys of a `keys` segment comes from the length of its play, so only its last shape
 /// counts.
 fn hash_picture_scene(hash: &mut Sha256, scene: &[u8]) {
     let Ok(view) = SceneView::new(scene) else {
@@ -1387,6 +1384,12 @@ fn hash_picture_scene(hash: &mut Sha256, scene: &[u8]) {
             hash_u32(hash, segment.kind);
             hash_u32(hash, segment.clock);
             hash_u32(hash, segment.rate);
+            if segment.kind == binary::kind::KEYS {
+                let last = view.key(segment.data, view.word(segment.data) - 1);
+                words(hash, last.outline, 3);
+                words(hash, last.paint, PAINT_WORDS);
+                continue;
+            }
             // The data of an animation ends with its paints: two when it changes its paint.
             if let Some(paint) = binary::kind::paint_at(segment.kind) {
                 let paints = match segment.kind {
@@ -1394,15 +1397,6 @@ fn hash_picture_scene(hash: &mut Sha256, scene: &[u8]) {
                     _ => 1,
                 };
                 words(hash, segment.data, paint + paints * PAINT_WORDS);
-                continue;
-            }
-            let (flags, tracks) = view.tracks(segment.data);
-            hash_u32(hash, flags);
-            for (track, count) in tracks.iter().zip(VALUES) {
-                hash_bool(hash, track.count > 0);
-                if track.count > 0 {
-                    words(hash, view.key(track.first + track.count - 1).value, count);
-                }
             }
         }
     }

@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use aula_mobject::Mob;
 use aula_mobject::geometry::js_number;
+use aula_mobject::rate::Rate;
 use aula_scene::{Recorder, Recording};
 use aula_stage::{Chapter, Options, Play, Trace};
 use serde_json::{Value as Json, json};
@@ -32,7 +33,15 @@ struct Sinks {
 }
 
 impl aula_stage::FrameSink for Sinks {
-    fn frame(&mut self, mobjects: &[Mob], at: Option<i64>) {
+    fn steps(&mut self, count: usize, curve: Option<Rate>) {
+        Recorder(self.recording.clone()).steps(count, curve);
+    }
+
+    fn played(&mut self) {
+        Recorder(self.recording.clone()).played();
+    }
+
+    fn frame(&mut self, mobjects: &[Mob], at: Option<f64>) {
         Recorder(self.recording.clone()).frame(mobjects, at);
         self.trace.borrow_mut().frame(mobjects, at);
     }
@@ -161,7 +170,7 @@ impl GuestChapter for ChapterRes {
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         let narration = crate::convert::narration(narration);
         let recording =
-            Rc::new(RefCell::new(if oracle { Recording::oracle() } else { Recording::new(true) }));
+            Rc::new(RefCell::new(if oracle { Recording::oracle() } else { Recording::default() }));
         let options = Options { lint };
         let sink = Box::new(Recorder(recording.clone()));
         let chapter = Chapter::new(
@@ -180,7 +189,7 @@ impl GuestChapter for ChapterRes {
     }
 
     fn scene() -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
-        let recording = Rc::new(RefCell::new(Recording::new(false)));
+        let recording = Rc::new(RefCell::new(Recording::default()));
         let trace = Rc::new(RefCell::new(Trace::default()));
         let sink = Box::new(Sinks { recording: recording.clone(), trace: trace.clone() });
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {

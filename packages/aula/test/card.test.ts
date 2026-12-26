@@ -93,10 +93,10 @@ async function frames(played: Card): Promise<{ seen: Seen[]; stored: number }> {
   expect(drawn.diagnostics.filter((d) => d.severity === "error" && d.code !== "slide-empty")).toEqual([]);
   if (drawn.value == null) throw new Error("the chapter did not draw");
   const segments = readScene(tested, drawn.value.scene).layers.flatMap((layer) => layer.segments);
-  return { seen, stored: segments.filter((s) => s.kind === KIND.RAW).length };
+  return { seen, stored: segments.filter((s) => s.kind === KIND.KEYS).length };
 }
 
-test("the number keeps its gap while a long heading docks, and the scene stores no frame of it", async () => {
+test("the number keeps its gap while a long heading docks, and the scene has no key shape of it", async () => {
   await using _run = await videoRun(await pageEngine());
   const { seen, stored } = await frames(card);
   expect(stored).toBe(0);

@@ -1,5 +1,5 @@
 // The numbers of the scene format that the tests read (#1650, #1864), from the engine's generated
-// constants: the tracks of a `RAW` segment, the flags of a layer and the kinds of its segments.
+// constants: the flags of a layer and the kinds of its segments.
 // `sceneOf` gives what the scene of some plays has, and how far its picture is from the plays.
 import * as engineConstants from "aula-engine";
 import {
@@ -25,7 +25,7 @@ import {
 } from "../src/index.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 
-export const { SLOT, LAYER, KIND } = engineConstants;
+export const { LAYER, KIND } = engineConstants;
 const { OP, OP_WORDS } = engineConstants;
 
 /** The points of the outline at word `at` of `words`/`floats`. */
@@ -68,7 +68,7 @@ const timeline = () => [paragraph({}, {}), say`A shape moves.`, show`nothing``50
 
 /** What the engine stores for the plays of `move`, which draw alone on the screen: `kinds` has each kind of segment
  * of the scene one time, and `error` is the largest distance, in pixels, between a point of a frame of the scene and
- * the same point of a recording that stores each frame. A shape with stored frames has the kind `RAW`. */
+ * the same point of a recording that stores each step. A shape that code draws again has the kind `KEYS`. */
 export async function sceneOf(
   move: (s: m.Scene) => void,
   host?: Host | null | undefined,
