@@ -15,7 +15,7 @@ export default AulaChapter({
   heading: say`A run with no voice`,
   metaphor:
     "the chapter file at the left, and the picture that its code makes at the right, with a white box around each word.",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => {
     const file = chapterFile(4.2).moveTo([-5, 0.65]);
     const shown = panel(6.8, "finished", 0.35).moveTo([2.6, 1]);

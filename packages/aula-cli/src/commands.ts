@@ -494,7 +494,7 @@ export async function checkRepository(
 
 /** `aula timeline`: the one text view of a video, for the agent that makes it: the storyboard
  * header, then each chapter (all when none is given; `<chapter>:<line>` gives only the items of the
- * paragraph of that line) with its metaphor, its camera mode and each of its items (paragraph,
+ * paragraph of that line) with its metaphor, its ambient motion and each of its items (paragraph,
  * `say`, move and `embed`) with its line, its second on the narrator's clock and its note, each
  * finding of `aula check` under its item, the notes, the pace of each chapter and of the video, and
  * the count line of `check`. With `json`, the model, as one JSON object. False when its chapters

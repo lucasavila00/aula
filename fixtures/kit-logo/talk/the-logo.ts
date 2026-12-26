@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "the-logo-of-a-kit",
   heading: say`The logo of a kit`,
   metaphor: "a stamp that each card carries.",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => {
     const line = m.Text("The kit gives the logo and the font.", { fontSize: 30 });
     return [

@@ -47,14 +47,15 @@ pub struct CheckedTimeline {
 
 /// One chapter of a check, as its runs give it.
 #[derive(Clone, Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct CheckedChapter {
     /// The name of the chapter.
     pub name: String,
     /// Its text: none when it did not load. Its open moves are counted.
     #[ts(optional = nullable, type = "WrittenChapter | null")]
     pub text: Option<ChapterText>,
-    /// Its camera mode.
-    pub camera: String,
+    /// Its ambient motion.
+    pub ambient_motion: String,
     /// What its passes gave.
     pub findings: ChapterFindings,
     /// The timeline of its timed run, or none.
@@ -166,8 +167,8 @@ pub struct ChapterCheck {
     pub file: String,
     /// Its metaphor.
     pub metaphor: String,
-    /// Its camera mode.
-    pub camera: String,
+    /// Its ambient motion.
+    pub ambient_motion: String,
     /// Its start in the video in seconds: none when the check does not time each chapter.
     pub start: Option<f64>,
     /// Its length in seconds.

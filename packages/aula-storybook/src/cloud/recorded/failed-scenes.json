@@ -55,7 +55,7 @@
     },
     {
       "chapterNumber": 3,
-      "fix": "move it into the safe area: the frame less the margin of the camera modes on each side, and clear of the docked heading by the same margin (see Safe area in the Chapters page)",
+      "fix": "move it into the safe area: the frame less the margin of the ambient motion on each side, and clear of the docked heading by the same margin (see Safe area in the Chapters page)",
       "message": "out of the safe area: \"lower\" (x 6.22 to 7.18, y 0.36 to 0.64); move it 0.22 left",
       "rule": "layout-frame",
       "video": "central-bank"
@@ -372,7 +372,7 @@
     {
       "ms": 13809,
       "step": "aula build",
-      "text": "       fix: move it into the safe area: the frame less the margin of the camera modes on each side, and clear of the docked heading by the same margin (see Safe area in the Chapters page)"
+      "text": "       fix: move it into the safe area: the frame less the margin of the ambient motion on each side, and clear of the docked heading by the same margin (see Safe area in the Chapters page)"
     },
     {
       "ms": 13809,

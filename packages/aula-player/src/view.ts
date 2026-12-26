@@ -243,7 +243,7 @@ export class Page implements View {
   /** The chapter and the second shown last. */
   private shown: number | null | undefined = null;
   private seconds = -1;
-  private camera = -1;
+  private ambientSeconds = -1;
 
   /** The clip of the `embed` item that shows now. */
   private clip: ShownClip | null | undefined = null;
@@ -571,13 +571,13 @@ export class Page implements View {
     if (this.shown === index) this.shown = null;
   }
 
-  show(index: number | null | undefined, seconds: number, camera: number): void {
+  show(index: number | null | undefined, seconds: number, ambientSeconds: number): void {
     if (this.box.hidden) return;
     const shown = index != null && this.loaded.has(index) ? index : null;
-    // The paint worker paints the scene at exactly this second, with the camera at its second
-    // (#1247): the camera is drawn as at 1×.
+    // The paint worker paints the scene at exactly this second, with the ambient motion at its second
+    // (#1247): the ambient motion is drawn as at 1×.
     const at = shown == null ? 0 : seconds;
-    const view = shown == null ? 0 : camera;
+    const view = shown == null ? 0 : ambientSeconds;
     if (shown !== this.shown) {
       this.canvas.hidden = shown == null;
       if (shown == null) delete this.canvas.dataset["index"];
@@ -587,11 +587,11 @@ export class Page implements View {
     }
     // A picture that the worker did not take is asked again at the next animation frame.
     if (
-      (at !== this.seconds || view !== this.camera) &&
-      this.renderer?.show({ kind: "show", index: shown, seconds: at, camera: view }) !== false
+      (at !== this.seconds || view !== this.ambientSeconds) &&
+      this.renderer?.show({ kind: "show", index: shown, seconds: at, ambientSeconds: view }) !== false
     ) {
       this.seconds = at;
-      this.camera = view;
+      this.ambientSeconds = view;
     }
     if (shown != null) this.onSettled();
   }

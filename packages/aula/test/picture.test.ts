@@ -88,7 +88,13 @@ async function check(given: string): Promise<string[]> {
       s.play(m.FadeIn(m.Image(fileAsset(given))));
     }),
   ];
-  const chapter = AulaChapter({ id: "pictures", heading: say`Pictures`, metaphor: "a frame", camera: "off", timeline });
+  const chapter = AulaChapter({
+    id: "pictures",
+    heading: say`Pictures`,
+    metaphor: "a frame",
+    ambientMotion: "off",
+    timeline,
+  });
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -131,7 +137,7 @@ async function sized(scale: number): Promise<string[]> {
     id: "pictures",
     heading: say`Pictures`,
     metaphor: "a frame",
-    camera: "breathe",
+    ambientMotion: "breathe",
     timeline,
   });
   const project = await resolvedVideo(
@@ -181,10 +187,10 @@ describe("aula check", () => {
     ]);
   });
 
-  test("the facts of a picture give the pixels of each side in the export, with the most zoom of the camera", async () => {
+  test("the facts of a picture give the pixels of each side in the export, with the most zoom of the ambient motion", async () => {
     await using _run = await videoRun(await pageEngine());
     // 2 units high and 4 wide: 360 pixels across in the 720p export (60.05 a unit), times 1.02 for
-    // the most zoom of the camera. The rule picture-too-large of @beff/aula-method reads them.
+    // the most zoom of the ambient motion. The rule picture-too-large of @beff/aula-method reads them.
     expect(await sized(30)).toEqual(["pictures/logo.svg: 11025×5512"]);
   });
 

@@ -31,12 +31,12 @@ async function played(move: (s: m.Scene) => void, look: () => string) {
   // The look after the move, in the run: the engine frees the objects of a run when it ends.
   let after = "";
   const card = (s: m.Scene): void => {
-    const camera = m.Dot().addUpdater(() => {
+    const probe = m.Dot().addUpdater(() => {
       seen.push(look());
     });
-    s.add(camera);
+    s.add(probe);
     move(s);
-    s.remove(camera);
+    s.remove(probe);
     after = look();
   };
   const project = await resolvedVideo(

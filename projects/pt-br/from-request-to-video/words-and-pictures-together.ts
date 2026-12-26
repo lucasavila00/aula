@@ -14,7 +14,7 @@ export default AulaChapter({
   id: "words-and-pictures-together",
   heading: say`Palavras e imagens juntas`,
   metaphor: "o storyboard: um quadro com um esboço dentro e a sua frase embaixo, que depois vira uma fileira de três.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const moves = wordsAndPicturesTogether(SENTENCE);
     return [

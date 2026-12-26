@@ -59,7 +59,9 @@ async function run(
       music: false,
       title: say`Clock`,
       theme,
-      chapters: [lazy(AulaChapter({ id: "clock", heading: say`Clock`, metaphor: "a clock", camera: "off", timeline }))],
+      chapters: [
+        lazy(AulaChapter({ id: "clock", heading: say`Clock`, metaphor: "a clock", ambientMotion: "off", timeline })),
+      ],
     }),
     { ...EN, language: language ?? "en" },
   );

@@ -317,7 +317,7 @@ pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVid
             heading: text.map_or(String::new(), |t| t.heading.clone()),
             file: text.and_then(|t| t.place.as_ref()).map_or(String::new(), |p| p.file.clone()),
             metaphor: text.map_or(String::new(), |t| t.metaphor.clone()),
-            camera: c.camera.clone(),
+            ambient_motion: c.ambient_motion.clone(),
             start: whole.as_ref().map(|v| v.chapters[i + 1].start.seconds),
             seconds: c.timeline.as_ref().map(chapter_seconds),
             findings: vec![],

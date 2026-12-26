@@ -45,7 +45,7 @@ export default AulaChapter({
   id: "two-painters-one-scene",
   heading: say`Two painters, one scene`,
   metaphor: "one scene between two brushes: one brush is in the aula program, and one is in the browser.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const start = 0.9;
     const kept = scene(2.4, start).moveTo([-5.4, 1.4]);

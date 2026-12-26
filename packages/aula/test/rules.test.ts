@@ -40,7 +40,7 @@ async function video(
     id: "rules",
     heading: say`Rules`,
     metaphor: "a sheet",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => [
       paragraph({ topic: "a label" }, {}),
       say`A label fades in.`,
@@ -223,7 +223,7 @@ function severityVideo(severity: "off" | "warn" | "error"): ReturnType<typeof Au
           id: "rules",
           heading: say`Rules`,
           metaphor: "a sheet",
-          camera: "off",
+          ambientMotion: "off",
           timeline: offChapter,
         }),
       ),

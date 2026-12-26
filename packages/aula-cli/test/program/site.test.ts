@@ -25,7 +25,7 @@ export default AulaChapter({
   id: "logo",
   heading: say\`A logo\`,
   metaphor: "a logo",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [
     paragraph({}, {}),
     say\`This is a logo.\`,
@@ -185,7 +185,7 @@ export default AulaChapter({
   id: "one",
   heading: say\`One\`,
   metaphor: "a square",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => (console.log("#timeline"), 0) || [
     paragraph({}, {}),
     say\`Vello draws a square.\`,

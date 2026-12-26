@@ -15,7 +15,7 @@ export default AulaChapter({
   heading: say`Words and pictures together`,
   metaphor:
     "the storyboard: one frame with a sketch in it and its sentence under it, which then becomes a row of three.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const moves = wordsAndPicturesTogether(SENTENCE);
     return [

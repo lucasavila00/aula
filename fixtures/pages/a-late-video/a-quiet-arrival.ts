@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "a-quiet-arrival",
   heading: say`A quiet arrival`,
   metaphor: "a quiet arrival at the start of the day.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const squares = [-3, -1.8, -0.6, 0.6, 1.8, 3].map((x, i) =>
       m

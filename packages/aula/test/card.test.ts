@@ -64,7 +64,7 @@ async function frames(played: Card): Promise<{ seen: Seen[]; stored: number }> {
       id: `chapter-${String(i + 1)}`,
       heading,
       metaphor: "a sheet",
-      camera: "off",
+      ambientMotion: "off",
       timeline: () => [
         paragraph({}, {}),
         say`A line ends there, and it then restarts.`,

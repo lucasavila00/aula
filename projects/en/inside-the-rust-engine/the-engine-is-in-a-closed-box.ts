@@ -25,7 +25,7 @@ export default AulaChapter({
   id: "the-engine-is-in-a-closed-box",
   heading: say`The engine is in a closed box`,
   metaphor: "a thick wall around the engine, with one door.",
-  camera: "breathe",
+  ambientMotion: "breathe",
   timeline: () => {
     const y = 0.6;
     const ready = scene(2.8).moveTo([-3.4, y]);

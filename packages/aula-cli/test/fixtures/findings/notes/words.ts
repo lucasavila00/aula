@@ -5,7 +5,7 @@ export default AulaChapter({
   // The project lexicon decides the word of the heading.
   heading: say`Words of Lottie`,
   metaphor: "a square",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [
     paragraph({}, {}),
     // An unknown word (two uses), an ambiguous word, a sign that no rule reads, and a word of the video lexicon.

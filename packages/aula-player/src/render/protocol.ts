@@ -34,9 +34,9 @@ export type ToRender =
   | { kind: "add"; index: number; id: number; captions: ShapedCaptions }
   /** Chapter `index` is gone. */
   | { kind: "remove"; index: number }
-  /** Shows chapter `index` at its second `seconds`, with the camera at its second `camera`
+  /** Shows chapter `index` at its second `seconds`, with the ambient motion at its second `ambientSeconds`
    * (#1247: `seconds / speed`), or no picture (null). The worker paints that exact time. */
-  | { kind: "show"; index: number | null | undefined; seconds: number; camera: number }
+  | { kind: "show"; index: number | null | undefined; seconds: number; ambientSeconds: number }
   /** The caption over the frame: block `block` of chapter `index` (null: no caption), in `size`
    * and `colors`, with the word of index `mark` as the spoken word (none: no mark). The worker
    * makes its picture (`caption` of the sampler) from the shape that came with the scene,
@@ -69,7 +69,7 @@ export type ToSlide =
       kind: "show";
       key: string;
       seconds: number;
-      camera: number;
+      ambientSeconds: number;
       chrome: boolean;
       textSeconds: number | null | undefined;
     };

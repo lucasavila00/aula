@@ -7,7 +7,7 @@ export default AulaChapter({
   id: "fields",
   heading: say`Fields`,
   metaphor: "a swirl drawn as arrows and as lines.",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => {
     const arrows = m.ArrowVectorField(swirl, { xRange: [-2, 2, 0.5], yRange: [-1.5, 1.5, 0.5] }).moveTo([-3.6, -0.6]);
     const lines = m

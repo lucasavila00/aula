@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "item-in-a-move",
   heading: say`Item in a move`,
   metaphor: "a sheet",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [
     paragraph({}, {}),
     say`Words.`,

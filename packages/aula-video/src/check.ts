@@ -196,7 +196,7 @@ export function checkedChapter(
   return {
     name: chapterNames(project)[index] ?? "",
     ...(text == null ? {} : { text }),
-    camera: project.chapters[index - 1]?.camera ?? "off",
+    ambientMotion: project.chapters[index - 1]?.ambientMotion ?? "off",
     findings: {
       ...(checked.chapters.get(index) ?? NO_FINDINGS),
       ...(timing == null ? {} : { timing }),

@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "decided",
   heading: say`Decided`,
   metaphor: "a text",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [
     paragraph({}, {}),
     // `pronounce` decides the two words, so they have no note here.

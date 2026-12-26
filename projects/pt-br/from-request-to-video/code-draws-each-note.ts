@@ -11,7 +11,7 @@ export default AulaChapter({
   id: "code-draws-each-note",
   heading: say`O código desenha cada nota`,
   metaphor: "o painel: o código transforma o esboço branco dentro dele numa imagem pronta que se move.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const moves = codeDrawsEachNote();
     return [

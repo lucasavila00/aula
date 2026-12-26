@@ -26,7 +26,7 @@ export default AulaChapter({
   id: "the-page-plays-the-scenes",
   heading: say`The page plays the scenes`,
   metaphor: "the site: a folder that takes the scenes in, and the laptop that plays them.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const site = folder(3.6).moveTo([0, 0.3]);
     site.back.setZIndex(0);

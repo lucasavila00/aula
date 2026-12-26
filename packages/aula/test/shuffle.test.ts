@@ -51,7 +51,7 @@ test("shuffle gives the same order in each run of a chapter", async () => {
             id: "shuffle",
             heading: say`Shuffle`,
             metaphor: "a deck",
-            camera: "off",
+            ambientMotion: "off",
             timeline: () => [
               paragraph({}, {}),
               say`Eight squares change their order.`,

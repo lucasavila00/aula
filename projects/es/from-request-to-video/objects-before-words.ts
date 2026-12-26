@@ -11,7 +11,7 @@ export default AulaChapter({
   heading: say`Los objetos antes que las palabras`,
   metaphor:
     "la Luna: un boceto en el plan se convierte en un dibujo terminado, y la página muestra si el dibujo es verdadero.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const moves = objectsBeforeWords();
     return [

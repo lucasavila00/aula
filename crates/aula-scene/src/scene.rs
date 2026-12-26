@@ -4,7 +4,7 @@
 //! The scene is in the pixels of the engine's frame (854 × 480, y down). It has:
 //!
 //! - its length, and the colour of the frame behind everything;
-//! - the camera keys (each eases to the next with the ease of its key), which move each layer
+//! - the ambient motion keys (each eases to the next with the ease of its key), which move each layer
 //!   that is not chrome;
 //! - the layers, from bottom to top. A layer is one leaf on screen: it shows when
 //!   `start <= time < stop`. A layer has its segments in time order ([`Segment`]). A
@@ -334,7 +334,7 @@ pub struct Layer {
     pub start: f64,
     /// It shows to just before this time.
     pub stop: f64,
-    /// The chrome (the card and the docked heading): the camera does not move it.
+    /// The chrome (the card and the docked heading): the ambient motion does not move it.
     pub chrome: bool,
     /// The notice of the video: chrome too, and every frame draws it, also without the chrome
     /// (#1344).
@@ -367,11 +367,11 @@ impl Picture {
     }
 }
 
-/// A key of the camera: at the time `at`, the anchor (the centre of the frame) goes to
+/// A key of the ambient motion: at the time `at`, the anchor (the centre of the frame) goes to
 /// `position` and the content is scaled by `scale`; it eases to the next key on the cubic
-/// Bézier `ease` ([`aula_stage::camera::ease`]).
+/// Bézier `ease` ([`aula_stage::ambient_motion::ease`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct CameraKey {
+pub struct AmbientMotionKey {
     /// The time.
     pub at: f64,
     /// Where the centre of the frame goes, in pixels.
@@ -411,8 +411,8 @@ pub struct Scene {
     pub seconds: f64,
     /// The colour behind everything: red, green, blue, 0 to 1.
     pub background: [f32; 3],
-    /// The keys of the camera; none: no camera.
-    pub camera: Vec<CameraKey>,
+    /// The keys of the ambient motion; none: no ambient motion.
+    pub ambient_motion: Vec<AmbientMotionKey>,
     /// The layers, from bottom to top.
     pub layers: Vec<Layer>,
     /// The outline pool: each outline of the chapter one time, relative to its first point.
@@ -789,12 +789,12 @@ impl Recording {
         }
     }
 
-    /// The keys of the camera, in pixels.
-    fn camera_keys(&self) -> Vec<CameraKey> {
+    /// The keys of the ambient motion, in pixels.
+    fn ambient_motion_keys(&self) -> Vec<AmbientMotionKey> {
         let (cx, cy) = (PIXEL_WIDTH as f64 / 2.0, PIXEL_HEIGHT as f64 / 2.0);
-        self.camera
+        self.ambient_motion
             .iter()
-            .map(|k| CameraKey {
+            .map(|k| AmbientMotionKey {
                 at: k.frame as f64 / FPS,
                 position: [r4(cx + k.view.shift[0] * SCALE), r4(cy - k.view.shift[1] * SCALE)],
                 scale: r4((1.0 + k.view.zoom) * 100.0) / 100.0,
@@ -851,7 +851,7 @@ impl Recording {
             height: PIXEL_HEIGHT,
             seconds: self.end.max(1) as f64 / FPS,
             background: background.map(|c| c as f32),
-            camera: self.camera_keys(),
+            ambient_motion: self.ambient_motion_keys(),
             layers: layers.into_iter().map(|(layer, _)| in_seconds(layer)).collect(),
             outlines: (0..pool.len() as u32).map(|k| pool.outline(k)).collect(),
             clocks: self.scene_clocks(),
@@ -891,7 +891,7 @@ impl Recording {
         };
         let bytes = crate::binary::bytes_of(
             &head,
-            &self.camera_keys(),
+            &self.ambient_motion_keys(),
             // Each layer is freed when it is written.
             layers.into_iter().map(|(layer, _)| in_seconds(layer)),
             &pools,

@@ -19,7 +19,7 @@ test("check and timeline give each finding at its line", { tags: ["program"], ti
   await expect(await run("check")).toMatchFileSnapshot("__snapshots__/check.txt");
   await expect(await run("check", "--json")).toMatchFileSnapshot("__snapshots__/check-json.txt");
   const timelines: string[] = [];
-  for (const id of ["unloaded", "camera", "held-picture"]) timelines.push(await run("timeline", "--video", id));
+  for (const id of ["unloaded", "ambient-motion", "held-picture"]) timelines.push(await run("timeline", "--video", id));
   await expect(timelines.join("\n")).toMatchFileSnapshot("__snapshots__/timeline.txt");
 });
 
@@ -206,7 +206,7 @@ test(
       name.ts
         12:25 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
       no-metaphor.ts
-        2:28 error[TS2741]: Property 'metaphor' is missing in type '{ id: string; heading: SayTimelineItem; camera: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
+        2:28 error[TS2741]: Property 'metaphor' is missing in type '{ id: string; heading: SayTimelineItem; ambientMotion: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
       option.ts
         12:34 error[TS2561]: Object literal may only specify known properties, but 'sideLenght' does not exist in type 'Omit<RectangleOptions, "height" | "width"> & { sideLength?: number | null | undefined; }'. Did you mean to write 'sideLength'?
       exit 1
@@ -218,7 +218,7 @@ test(
       "name.ts
         12:25 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
       no-metaphor.ts
-        2:28 error[TS2741]: Property 'metaphor' is missing in type '{ id: string; heading: SayTimelineItem; camera: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
+        2:28 error[TS2741]: Property 'metaphor' is missing in type '{ id: string; heading: SayTimelineItem; ambientMotion: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
       option.ts
         12:34 error[TS2561]: Object literal may only specify known properties, but 'sideLenght' does not exist in type 'Omit<RectangleOptions, "height" | "width"> & { sideLength?: number | null | undefined; }'. Did you mean to write 'sideLength'?
       exit 1

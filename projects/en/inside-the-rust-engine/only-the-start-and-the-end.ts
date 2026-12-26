@@ -13,7 +13,7 @@ export default AulaChapter({
   id: "only-the-start-and-the-end",
   heading: say`Only the start and the end`,
   metaphor: "the outline of the Moon between two forms: a full circle at the left, and a crescent at the right.",
-  camera: "breathe",
+  ambientMotion: "breathe",
   timeline: () => {
     const height = 2.5;
     const [left, right, y] = [-5.4, 5.4, 0.6];

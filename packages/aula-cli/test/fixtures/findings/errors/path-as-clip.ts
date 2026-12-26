@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "path-as-clip",
   heading: say`Path as a clip`,
   metaphor: "a sheet",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [
     paragraph({}, {}),
     say`Words.`,

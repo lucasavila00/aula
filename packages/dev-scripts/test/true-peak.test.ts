@@ -47,7 +47,7 @@ test(
       id: "sound-of-the-language",
       heading: say`O som da língua`,
       metaphor: "a voz que lê cada palavra na sua língua.",
-      camera: "off",
+      ambientMotion: "off",
       timeline: () => [
         paragraph(),
         say`A narração lê cada palavra com a voz da sua língua.`,

@@ -3657,7 +3657,7 @@ export interface Untimed {
   (timing: TemplateStringsArray): OpenMove;
 }
 
-/** A camera mode: how the picture of a chapter moves while the chapter plays. Each mode is a
+/** An ambient motion: how the picture of a chapter moves while the chapter plays. Each one is a
  * slow pulse with a fixed period, from rest at the start of the chapter. It depends only on the
  * time since the start of the chapter, not on its length, its moves or its holds. It moves the
  * content; the chrome (the card and the docked heading) does not move.
@@ -3666,7 +3666,7 @@ export interface Untimed {
  * - `"drift"`: the content moves 0.11 units to the right, back, to the left and back, in 128
  *   seconds.
  * - `"off"`: no motion. */
-export type CameraMode = "breathe" | "drift" | "off";
+export type AmbientMotion = "breathe" | "drift" | "off";
 
 /** The fields of `AulaChapter`: one chapter of a project. */
 export interface AulaChapterFields {
@@ -3679,12 +3679,12 @@ export interface AulaChapterFields {
   heading: SayTimelineItem;
   /** The one recurring picture that the chapter is built on. */
   metaphor: string;
-  /** How the camera moves the picture while the chapter plays. Each chapter chooses one: `"off"` is a
-   * choice too. The camera moves the content (not the chrome) slowly:
+  /** How the picture moves slowly while the chapter plays. Each chapter chooses one: `"off"` is a
+   * choice too. The ambient motion moves the content (not the chrome) slowly:
    * - `"breathe"`: scale 1 → 1.02 → 1 in 48 s. One picture in the centre. The usual choice.
    * - `"drift"`: ±0.11 units side to side in 128 s. A wide picture, or one that reads left to right.
    * - `"off"`: no motion. Code, a table, or a chapter with its own continuous motion. */
-  camera: CameraMode;
+  ambientMotion: AmbientMotion;
   /** Makes the objects of the chapter and returns its items in time order. aula calls it for
    * each run, and it must return the same items each time. */
   timeline: () => TimelineItem[];
@@ -3706,9 +3706,9 @@ export interface AulaChapter extends Readonly<Omit<AulaChapterFields, "heading">
 }
 
 /** The fields that a chapter has. */
-const CHAPTER_KEYS: readonly (keyof AulaChapterFields)[] = ["id", "heading", "metaphor", "camera", "timeline"];
+const CHAPTER_KEYS: readonly (keyof AulaChapterFields)[] = ["id", "heading", "metaphor", "ambientMotion", "timeline"];
 
-/** `export default AulaChapter({ heading, metaphor, camera, timeline: () => [ … ] })`: one chapter.
+/** `export default AulaChapter({ heading, metaphor, ambientMotion, timeline: () => [ … ] })`: one chapter.
  * Makes no engine call. */
 export function AulaChapter(fields: AulaChapterFields): AulaChapter {
   const call = new Error("AulaChapter");
@@ -4092,7 +4092,7 @@ export interface Heading {
   readonly end: number;
   /** Makes `mobjects` the chrome of the chapter: the card and the docked heading. `s.fadeAll`,
    * `s.clear` and `s.getTopLevelMobjects()` leave the chrome, and the reading
-   * checks skip it. The overlap checks see it as ordinary text. The camera of the camera mode does
+   * checks skip it. The overlap checks see it as ordinary text. The ambient motion does
    * not move it. Each call replaces the list. */
   chrome(...mobjects: Mobject[]): void;
 }
@@ -4401,11 +4401,12 @@ function write(
 ): Diagnostic[] {
   using _chapterSlot = placed(slot);
   const problems: Diagnostic[] = [];
-  // A chapter of plain JavaScript can leave out `camera`, or give another value: the engine
-  // says so, with the list of the modes.
-  const camera: unknown = chapter.camera;
-  const cameraText = camera == null || typeof camera === "string" ? camera : JSON.stringify(camera);
-  handle.header(placeIn(chapter.headingCall, slot), [...chapter.headingParts], chapter.metaphor, cameraText);
+  // A chapter of plain JavaScript can leave out `ambientMotion`, or give another value: the engine
+  // says so, with the list of the ambient motions.
+  const ambientMotion: unknown = chapter.ambientMotion;
+  const ambientMotionText =
+    ambientMotion == null || typeof ambientMotion === "string" ? ambientMotion : JSON.stringify(ambientMotion);
+  handle.header(placeIn(chapter.headingCall, slot), [...chapter.headingParts], chapter.metaphor, ambientMotionText);
   card?.();
   let paragraphs = 0;
   for (const r of items) {

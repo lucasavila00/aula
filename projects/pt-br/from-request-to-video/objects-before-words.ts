@@ -10,7 +10,7 @@ export default AulaChapter({
   id: "objects-before-words",
   heading: say`Os objetos antes das palavras`,
   metaphor: "a Lua: um esboço no plano vira um desenho pronto, e a página mostra se o desenho é verdadeiro.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const moves = objectsBeforeWords();
     return [

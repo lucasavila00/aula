@@ -131,15 +131,15 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
   const chapters = new Map<number, Loaded>();
   let canvas: OffscreenCanvas | null | undefined = null;
   let context: OffscreenCanvasRenderingContext2D | null | undefined = null;
-  /** What shows now (a chapter, its second and the second of its camera), and what was painted last
+  /** What shows now (a chapter, its second and the second of its ambient motion), and what was painted last
    * (so a picture is not painted two times). */
-  let wanted: { index: number | null | undefined; seconds: number; camera: number } = {
+  let wanted: { index: number | null | undefined; seconds: number; ambientSeconds: number } = {
     index: null,
     seconds: 0,
-    camera: 0,
+    ambientSeconds: 0,
   };
   let painted:
-    | { index: number | null | undefined; seconds: number; camera: number; chapter: Loaded | null | undefined }
+    | { index: number | null | undefined; seconds: number; ambientSeconds: number; chapter: Loaded | null | undefined }
     | null
     | undefined = null;
   /** The caption that the page asks for, the picture of it with its place on the canvas, and the key of what that
@@ -166,9 +166,15 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
   function draw(tools: Tools<Path2D, Image>): void {
     if (!context || !canvas) return;
     const chapter = wanted.index == null ? null : chapters.get(wanted.index);
-    const { seconds, camera } = wanted;
-    if (painted && painted.chapter === chapter && painted.seconds === seconds && painted.camera === camera) return;
-    painted = { index: wanted.index, seconds, camera, chapter };
+    const { seconds, ambientSeconds } = wanted;
+    if (
+      painted &&
+      painted.chapter === chapter &&
+      painted.seconds === seconds &&
+      painted.ambientSeconds === ambientSeconds
+    )
+      return;
+    painted = { index: wanted.index, seconds, ambientSeconds, chapter };
     if (!chapter) {
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, canvas.width, canvas.height);
@@ -180,7 +186,7 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
     const lift = Math.round((captionWanted?.lift ?? 0) * canvas.height);
     const caption = over?.index === chapter.index ? { image: over.image, top: over.top - lift } : null;
     paintStage ??= stagePainter(LIMITS.surfacePixels, tools, hiddenCanvas);
-    paintStage(context, chapter.sampler.frame(seconds, camera), chapter, fit, caption);
+    paintStage(context, chapter.sampler.frame(seconds, ambientSeconds), chapter, fit, caption);
     if (times.length >= 100_000) times.splice(0, 50_000);
     times.push(capabilities.clock.now() - start);
   }
@@ -375,7 +381,7 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
       case "show":
         // The page asks for one picture at a time (client.ts): when the worker needs more than one refresh of the
         // screen, the page asks less often, and the picture follows the audio clock.
-        wanted = { index: message.index, seconds: message.seconds, camera: message.camera };
+        wanted = { index: message.index, seconds: message.seconds, ambientSeconds: message.ambientSeconds };
         draw(tools);
         return null;
       case "caption":
@@ -383,7 +389,7 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
         break;
       case "clear":
         for (const index of chapters.keys()) drop(index);
-        wanted = { index: null, seconds: 0, camera: 0 };
+        wanted = { index: null, seconds: 0, ambientSeconds: 0 };
         break;
     }
     // A change of the canvas, of the chapters or of the caption: paint the wanted frame again. The caption keeps its CSS
@@ -408,7 +414,7 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
   // blobs, and with the text scene over the picture in the sampler's frame (`slide`). A
   // chapter's sampler loads when navigation needs it and is freed when another chapter's
   // comes; there is no sampler per slide. The page asks for the frames of a move between
-  // slides along the chapter's own timeline (the existing engine/camera path, scrubbed like
+  // slides along the chapter's own timeline (the existing ambient motion, scrubbed like
   // the player at a speed), and for the settled frame when it lands; across chapters it cuts,
   // as the video cuts to a chapter card.
   //
@@ -490,7 +496,7 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
       slideContext,
       slidePicture.sampler.slide(
         message.seconds,
-        message.camera,
+        message.ambientSeconds,
         message.chrome,
         message.textSeconds == null ? null : slideText?.sampler,
         message.textSeconds ?? 0,

@@ -119,7 +119,7 @@ fn model() -> CheckedVideo {
             heading: "Double the side".into(),
             file: "a.ts".into(),
             metaphor: "a square".into(),
-            camera: "off".into(),
+            ambient_motion: "off".into(),
             start: Some(4.9),
             seconds: Some(75.25),
             findings: vec![],
@@ -145,7 +145,7 @@ A square doubles.
 
 ## 01-a
 Metaphor: a square
-Camera: off
+Ambient motion: off
 Double the side (75.3 s, starts at 4.9 s)  a.ts
     4    0.0s paragraph
         sources: a, b
@@ -253,7 +253,7 @@ fn chapter_with_moves(moves: Vec<Move>) -> CheckedChapter {
             metaphor: String::new(),
             paragraphs: vec![paragraph],
         }),
-        camera: "off".into(),
+        ambient_motion: "off".into(),
         findings: ChapterFindings {
             read: vec![],
             rules: vec![],
@@ -548,7 +548,7 @@ fn the_end_of_a_preview_orders_its_chapters_and_stops_on_an_error() {
         chapter: CheckedChapter {
             name: name.into(),
             text: None,
-            camera: "off".into(),
+            ambient_motion: "off".into(),
             findings,
             timeline: None,
             pace: None,
@@ -647,7 +647,7 @@ fn chapter_of(
     CheckedChapter {
         name: name.into(),
         text: Some(text),
-        camera: "drift".into(),
+        ambient_motion: "drift".into(),
         findings: ChapterFindings { order: Some(found.to_vec()), ..ChapterFindings::default() },
         timeline: None,
         pace,
@@ -685,7 +685,7 @@ fn the_view_of_a_chapter_has_its_items_with_their_lines_and_notes() {
     assert!(text.contains(
         "## 01-a
 Metaphor: a sentence of bars
-Camera: drift
+Ambient motion: drift
 The teacher  chapter.ts
    10       - paragraph
         mechanism: the sentence splits into sounds
@@ -792,7 +792,7 @@ fn the_json_has_the_pace_of_each_chapter_and_of_the_video() {
     let chapter = |name| chapter_of(name, sample_text(), &[], Some(pace()));
     let video = check(vec![chapter("01-a"), chapter("02-b")], vec![]);
     let json: serde_json::Value = serde_json::from_str(&timeline_json(&video)).unwrap();
-    assert_eq!(json["chapters"][1]["camera"], "drift");
+    assert_eq!(json["chapters"][1]["ambientMotion"], "drift");
     assert_eq!(json["chapters"][1]["pace"]["longestParagraph"]["place"]["line"], 4);
     // The sums of the chapters.
     assert_eq!(json["video"]["words"], 300);

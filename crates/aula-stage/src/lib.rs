@@ -22,7 +22,7 @@
 //!
 //! A change to the recorder or the sampler: run `packages/dev-scripts/test/oracle-frames.test.ts`.
 
-pub mod camera;
+pub mod ambient_motion;
 pub mod chapter;
 pub mod clock;
 pub mod facts;

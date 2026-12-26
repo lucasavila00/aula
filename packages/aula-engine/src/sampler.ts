@@ -248,29 +248,29 @@ export class SceneSampler implements Disposable {
     };
   }
 
-  /** The commands of the picture at exactly `seconds` of the chapter, with the camera at its second
-   * `camera`: `seconds` at 1×, `seconds / speed` in the player at a speed, so the camera keeps its 1×
+  /** The commands of the picture at exactly `seconds` of the chapter, with the ambient motion at its second
+   * `ambientSeconds`: `seconds` at 1×, `seconds / speed` in the player at a speed, so the ambient motion keeps its 1×
    * pace. A time after the end gives the end. */
-  frame(seconds: number, camera: number): FrameCommands {
-    return this.#sample(seconds, camera, false);
+  frame(seconds: number, ambientSeconds: number): FrameCommands {
+    return this.#sample(seconds, ambientSeconds, false);
   }
 
   /** Like `frame`, without the chrome (the card and the docked heading): the stills of an
    * article are the picture of a paragraph alone, so the web app paints them with
    * this. The player keeps `frame`. The notice of a video with one shows. */
-  frameWithoutChrome(seconds: number, camera: number): FrameCommands {
-    return this.#sample(seconds, camera, true);
+  frameWithoutChrome(seconds: number, ambientSeconds: number): FrameCommands {
+    return this.#sample(seconds, ambientSeconds, true);
   }
 
   /** A slide: like `frame` (with the chrome when `chrome`) scaled into the
    * frame's top part, a solid band across its bottom third, and the scene of
-   * the texts `text` at `textSeconds` in the band — the paragraph text with no shadow in the same frame, at the camera
+   * the texts `text` at `textSeconds` in the band — the paragraph text with no shadow in the same frame, at the ambient motion
    * taken farther from rest for the text ([`TEXT_DEPTH`] of the sampler: parallax). The text
    * scene centres its text; the sampler moves it into the band. With `text` null, the frame
    * of this scene alone, unscaled and without a band. */
   slide(
     seconds: number,
-    camera: number,
+    ambientSeconds: number,
     chrome: boolean,
     text: SceneSampler | null | undefined,
     textSeconds: number,
@@ -278,7 +278,7 @@ export class SceneSampler implements Disposable {
     const e = this.#exports;
     const f = this.#frame;
     const handle = text == null ? 0xffffffff : text.#handle;
-    f.length = e.slide(this.#handle, handle, textSeconds, seconds, camera, chrome ? 1 : 0);
+    f.length = e.slide(this.#handle, handle, textSeconds, seconds, ambientSeconds, chrome ? 1 : 0);
     const buffer = e.memory.buffer;
     if (f.words.buffer !== buffer) {
       f.words = new Uint32Array(buffer);
@@ -292,12 +292,12 @@ export class SceneSampler implements Disposable {
   }
 
   /** The commands of the picture at `seconds`, without the chrome when `withoutChrome`. */
-  #sample(seconds: number, camera: number, withoutChrome: boolean): FrameCommands {
+  #sample(seconds: number, ambientSeconds: number, withoutChrome: boolean): FrameCommands {
     const e = this.#exports;
     const f = this.#frame;
     f.length = withoutChrome
-      ? e.frame_without_chrome(this.#handle, seconds, camera)
-      : e.frame(this.#handle, seconds, camera);
+      ? e.frame_without_chrome(this.#handle, seconds, ambientSeconds)
+      : e.frame(this.#handle, seconds, ambientSeconds);
     const buffer = e.memory.buffer;
     if (f.words.buffer !== buffer) {
       f.words = new Uint32Array(buffer);
