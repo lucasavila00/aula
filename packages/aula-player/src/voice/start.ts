@@ -3,7 +3,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import { fault, once, type RunStorageCapability } from "aula-engine";
-import type { PageWeights } from "aula-engine/site";
+import type { HostedFile } from "aula-engine/site";
 
 import { checkedFile } from "../asset-cache.ts";
 import type { PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
@@ -19,7 +19,7 @@ export const getVoiceChannelMemoized = (
  * started at the first byte of the HTML. */
 export const getVoiceStartedMemoized = (
   capabilities: Capabilities<PageAssetsCapability | PageCapability | RunStorageCapability | ThreadCapability>,
-  file: PageWeights,
+  file: HostedFile,
 ): Promise<void> =>
   once(capabilities, "voice", async () => {
     const { cache, voice } = capabilities.assets;

@@ -14,9 +14,9 @@ const page = (baseURI: string, text: string | null | undefined) => {
 
 /** The weight file of the page's data at `url`. */
 const weightsAt = (url: string) => ({
+  path: "0123/aula-voice.avw",
   url,
-  host: "https://voice.example.com/",
-  name: "aula-voice.avw",
+  key: "aula-voice.avw",
   bytes: 3,
   sha256: "0123",
 });

@@ -5,18 +5,18 @@ use crate::Component;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
-    BundledContent, BundledFile, DownloadFailure, Guest, HostedFile, NamedFile, PageWeights,
-    PinnedFile, PlayerPageData, PlayerPageOptions,
+    BundledContent, BundledFile, DownloadFailure, Guest, HostedFile, NamedFile, PinnedFile,
+    PlayerPageData, PlayerPageOptions,
 };
 use aula_site::catalog;
 
-fn weights(file: PageWeights) -> aula_site::PageWeights {
-    let PageWeights { url, host, name, bytes, sha256 } = file;
-    aula_site::PageWeights { url, host, name, bytes, sha256 }
+fn live_file(file: HostedFile) -> aula_site::HostedFile {
+    let HostedFile { path, url, key, bytes, sha256 } = file;
+    aula_site::HostedFile { path, url, key, bytes, sha256 }
 }
 
-fn pinned(file: PinnedFile) -> aula_site::PinnedFile {
-    aula_site::PinnedFile {
+fn pinned(file: PinnedFile) -> aula_contract::PinnedFile {
+    aula_contract::PinnedFile {
         host: file.host,
         name: file.name,
         bytes: file.bytes,
@@ -24,7 +24,7 @@ fn pinned(file: PinnedFile) -> aula_site::PinnedFile {
     }
 }
 
-fn wit_pinned(file: aula_site::PinnedFile) -> PinnedFile {
+fn wit_pinned(file: aula_contract::PinnedFile) -> PinnedFile {
     PinnedFile { host: file.host, name: file.name, bytes: file.bytes, sha256: file.sha256 }
 }
 
@@ -53,7 +53,7 @@ impl Guest for Component {
             data: aula_site::PlayerPageData {
                 list,
                 language: language.into(),
-                live: live.map(weights),
+                live: live.map(live_file),
                 saved,
             },
         };

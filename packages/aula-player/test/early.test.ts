@@ -74,9 +74,9 @@ async function fetchedUrl(script: string, data: Record<string, unknown>): Promis
 
 /** The weight file of the page's data at `url`. */
 const weightsAt = (url: string) => ({
+  path: "ensha/aula-voice.avw",
   url,
-  host: "https://en.example/voice/",
-  name: "aula-voice.avw",
+  key: "aula-voice.avw",
   bytes: 3,
   sha256: "ensha",
 });

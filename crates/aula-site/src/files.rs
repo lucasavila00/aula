@@ -7,7 +7,7 @@
 //! (`{{aula:data}}`, the JSON of the page's data element). The page carries the text of each
 //! language, and shows the text of its `lang`: no host gives a string. Another slot is an error.
 
-use aula_contract::{MIX_FOLDER, SavedSite, SiteMix};
+use aula_contract::{MIX_FOLDER, PinnedFile, SavedSite, SiteMix};
 use aula_diagnostic::Diagnostic;
 use aula_stage::markdown;
 use serde::{Deserialize, Serialize};
@@ -19,7 +19,7 @@ use crate::catalog::{self, NarrationLanguage};
 use crate::code::{hashed_name, sha256, with_hash};
 use crate::out::list_name;
 use crate::site_list::{SiteList, SiteListPlaylist, SiteListVideo, narration_catalog};
-use crate::{HostedFile, PinnedFile, SiteOptions, encode_component, hosted_file, site_paths};
+use crate::{HostedFile, SiteOptions, encode_component, hosted_file, site_paths};
 
 /// Where a copied file comes from: a file of the built page, or a file of the repository (an imported
 /// file of a scene).
@@ -472,21 +472,6 @@ pub enum PageHost {
     },
 }
 
-/// The weight file of the live voice of the language of a page.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
-pub struct PageWeights {
-    /// Its URL, from the site root or absolute: the early script of the page downloads it.
-    pub url: String,
-    /// The base URL of its CDN folder on its host.
-    pub host: String,
-    /// Its name on the host.
-    pub name: String,
-    /// Its size in bytes.
-    pub bytes: u32,
-    /// Its SHA-256, in hex.
-    pub sha256: String,
-}
-
 /// The data of a page, in the data element of its HTML: the page reads it before its site list.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct PageData {
@@ -497,7 +482,7 @@ pub struct PageData {
     /// The weight file of the voice that the browser speaks. None: the page is prebuilt, and it only plays files.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
-    pub live: Option<PageWeights>,
+    pub live: Option<HostedFile>,
     /// The program that serves the site.
     pub host: PageHost,
 }
@@ -510,7 +495,7 @@ pub struct PlayerPageData {
     /// The language of the page.
     pub language: NarrationLanguage,
     /// The weight file of the voice that the browser speaks. None: the page is prebuilt.
-    pub live: Option<PageWeights>,
+    pub live: Option<HostedFile>,
     /// The files of the videos.
     pub saved: SavedSite,
 }
@@ -780,17 +765,8 @@ pub fn site_files(
             cloud: options.cloud.clone(),
         },
     );
-    let live = weights.map(|weights| PageWeights {
-        // Where the page loads it from: `hosted` has it, in the order of `paths.hosted`.
-        url: hosted
-            .iter()
-            .zip(&paths.hosted)
-            .find(|(file, _)| file.sha256 == weights.sha256)
-            .map_or_else(String::new, |(_, at)| at.url.clone()),
-        host: weights.host,
-        name: weights.name,
-        bytes: weights.bytes,
-        sha256: weights.sha256,
+    let live = weights.and_then(|weights| {
+        paths.hosted.iter().find(|file| file.sha256 == weights.sha256).cloned()
     });
     let mut files: Vec<SiteFile> = page_files
         .iter()
@@ -1162,11 +1138,11 @@ mod tests {
         "    <p><span lang=\"en\">Loading aula…</span></p></body>\n</html>\n",
     );
 
-    fn live() -> PageWeights {
-        PageWeights {
+    fn live() -> HostedFile {
+        HostedFile {
+            path: "ab/w".into(),
             url: "https://host.example/w".into(),
-            host: "https://host.example/".into(),
-            name: "w".into(),
+            key: "w".into(),
             bytes: 3,
             sha256: "ab".into(),
         }
@@ -1414,7 +1390,7 @@ mod tests {
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-<hash>.json\",",
-                "\"language\":\"en\",\"live\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice-george/\",\"name\":\"aula-voice-<hash>.avw\",\"bytes\":25951920,\"sha256\":\"<sha256>\"},\"host\":{\"kind\":\"static\",\"version\":\"<sha256>\",",
+                "\"language\":\"en\",\"live\":{\"path\":\"<sha256>/aula-voice-<hash>.avw\",\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"key\":\"aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"bytes\":25951920,\"sha256\":\"<sha256>\"},\"host\":{\"kind\":\"static\",\"version\":\"<sha256>\",",
                 "\"saved\":{\"videos\":{\"start-here\":{\"narrator\":\"aula/george\"}},\"mixFolder\":\"aula-mix/\"}}}</script>\n",
                 "    <script data-aula-host=\"static\">check()</script>\n",
                 "    <script data-aula-voice>speak()</script>\n",

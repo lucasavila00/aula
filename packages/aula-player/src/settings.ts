@@ -16,6 +16,7 @@ import type { MusicMix } from "aula-music";
 import { uiStrings } from "./ui-catalog/index.ts";
 
 import { type CaptionColors, type CaptionSize, parseJson } from "aula-engine";
+import type { PageMode } from "aula-engine/contract";
 import { type KeptCaptions, type KeptVolume, Parsers } from "./parsers.ts";
 
 /** The browser's storage of the settings: the page's `localStorage`. */
@@ -49,9 +50,6 @@ export type Speed = (typeof SPEEDS)[number];
 /** True when `speed` is one of the speeds of the player. */
 const isSpeed = (speed: number): speed is Speed => SPEEDS.some((known) => known === speed);
 
-/** A mode of the page: light or dark. */
-export type Mode = "light" | "dark";
-
 /** The value of each setting. */
 export interface SettingValues {
   narrator: string;
@@ -65,7 +63,7 @@ export interface SettingValues {
   mix: MusicMix;
   /** The mode of the page (#1214). Its "video's value" is the browser's (`prefers-color-scheme`):
    * Auto. */
-  mode: Mode;
+  mode: PageMode;
 }
 
 /** The name of a setting. */
@@ -184,7 +182,7 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
   mix: {
     key: "aula.mix",
     keep: (mix) => mix,
-    parse: times(Parsers.KeptMix),
+    parse: times(Parsers.BedMix),
   },
   mode: {
     key: MODE_KEY,
@@ -346,7 +344,7 @@ export const MENU_OPTIONS = {
   colors: readonly [MenuGroup<CaptionColors>];
   words: readonly [MenuGroup<boolean>];
   speed: readonly [MenuGroup<Speed>];
-  mode: readonly [MenuGroup<Mode>];
+  mode: readonly [MenuGroup<PageMode>];
 };
 
 /** The place of the mix before the page reads the catalog: no setting reads it, and the catalog's
@@ -367,7 +365,7 @@ const NO_MIX: MusicMix = {
  * (Auto). */
 export const videoValues = (
   theme: VideoTheme | null | undefined,
-  scheme: Mode,
+  scheme: PageMode,
   catalog: NarrationCatalog | null | undefined,
   initial: string | null | undefined,
 ): SettingValues => ({

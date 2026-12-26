@@ -234,16 +234,7 @@ export function videosHost(
     const [picture, texts] = await Promise.all([read(scene), slideTexts == null ? null : read(slideTexts)]);
     const bytes: SlideChapterBytes = { key, scene: picture, texts };
     sendSlides(bytes);
-    const shown = {
-      key,
-      cardFrame,
-      frames: paragraphs.map(({ still }) => still),
-      windows: paragraphs.map(({ window }) => window),
-      alts: paragraphs.map(({ alt }) => alt),
-      embeds: paragraphs.map(({ embed }) => embed),
-      textFrames: paragraphs.map(({ textFrame }) => textFrame),
-    };
-    post({ kind: "slided", id, slides: shown }, []);
+    post({ kind: "slided", id, slides: { key, cardFrame, paragraphs } }, []);
   };
 
   /** The stills of a chapter for the article. A chapter with no paragraph has none. */
@@ -254,8 +245,7 @@ export function videosHost(
       return;
     }
     const picture = await read(scene);
-    const [frames, alts] = [paragraphs.map(({ still }) => still), paragraphs.map(({ alt }) => alt)];
-    post({ kind: "stilled", id, stills: { scene: picture, frames, alts } }, transferables(picture));
+    post({ kind: "stilled", id, stills: { scene: picture, paragraphs } }, transferables(picture));
   };
 
   const thumbnail = async (id: number, name: string): Promise<void> => {

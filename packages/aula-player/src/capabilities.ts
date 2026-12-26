@@ -11,7 +11,7 @@ import type { NarrationLanguage } from "@beff/aula";
 import type { Assets, Either, Listing, NarrationCatalog, RunStorageCapability } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
 import type { SavedSite } from "aula-engine/contract";
-import type { PageWeights } from "aula-engine/site";
+import type { HostedFile } from "aula-engine/site";
 import type { Crash } from "aula-ui/crash";
 import type { AssetStore } from "./asset-cache.ts";
 import type { Card, WebApp } from "./frame-host.ts";
@@ -178,7 +178,7 @@ export interface Site {
   /** The voices and the saved files of each video. */
   saved: SavedSite;
   /** The weight file of the voice of the page. Null: the browser does not speak, and each sound is a file. */
-  weights: PageWeights | null | undefined;
+  weights: HostedFile | null | undefined;
   /** The browser, for the bug report. */
   browser: string;
 }

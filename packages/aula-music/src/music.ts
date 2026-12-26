@@ -42,9 +42,6 @@ import {
 /** The music bed of the engine. */
 type Music = ReturnType<typeof getEngine>["music"];
 
-/** A file of the stem library: its host, its name, its size and its SHA-256. */
-export type StemFile = PinnedFile;
-
 /** The name of an instrument of the library. */
 export type InstrumentName = keyof BedMix["ducksDb"];
 
@@ -81,7 +78,7 @@ export function stemSamples(
 /** The samples of the stem files `files` (`assets.hosted`), checked as stems of the library. */
 export async function musicStems(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  files: readonly StemFile[],
+  files: readonly PinnedFile[],
 ): Promise<Int16Array[]> {
   const got = await Promise.all(files.map((file) => capabilities.assets.hosted(file)));
   const bytes: Uint8Array[] = [];

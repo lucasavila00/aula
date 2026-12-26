@@ -7,6 +7,7 @@
 import { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
 import { memoryStorage, PAGE_DATA_ID, type SceneFile } from "aula-engine";
+import type { ParagraphTimes } from "aula-engine/contract";
 
 import type { FilesLike, PageCapabilities, PageIo } from "../../src/capabilities.ts";
 import type { ToSlide } from "../../src/render/protocol.ts";
@@ -207,3 +208,14 @@ export function fakePageBag(given: FakePage): PageCapabilities {
     },
   });
 }
+
+/** A paragraph of a chapter with the fields `given`. */
+export const paragraphTimes = (given: Partial<ParagraphTimes>): ParagraphTimes => ({
+  text: "",
+  still: 0,
+  window: [0, 0],
+  alt: "",
+  embed: false,
+  textFrame: 0,
+  ...given,
+});
