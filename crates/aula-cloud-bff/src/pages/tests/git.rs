@@ -1,5 +1,7 @@
 //! Git through the app, and the app with no git + build server, or with one that has other calls.
 
+use aula_cloud_s2s_contract::Log;
+
 use super::*;
 
 const AGAIN: &str = "Try again after 30 seconds.";
@@ -96,12 +98,14 @@ async fn only_a_frontend_server_with_the_same_calls_and_database_gets_an_answer(
     let next = web_app(install.folder.path(), "1.11.0");
     let mut next = Server::open(settings(access, git.url.clone()), next).await.unwrap();
     // The server of another version, with the same calls.
-    let id = install.id("finance").await;
-    assert!(next.git.log(&id, "main", 0, None).await.is_ok());
+    let repository = install.id("finance").await.repository().clone();
+    let main =
+        || Log { repository: repository.clone(), at: "main".to_owned(), offset: 0, limit: None };
+    assert!(next.git.call(main()).await.is_ok());
     Arc::get_mut(&mut next).unwrap().git.contract = "other".to_owned();
     refused(&self::asks(&next, REFS, &[&install.token().await]).await, AGAIN);
     // The log of the two servers has this error.
-    let error = next.git.log(&id, "main", 0, None).await.unwrap_err().to_string();
+    let error = next.git.call(main()).await.unwrap_err().to_string();
     let says = format!(
         "aula-cloud-bff has the s2s contract other and aula-cloud-git-build has the s2s contract {}",
         git.contract

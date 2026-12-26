@@ -4,6 +4,7 @@ use aula_cloud_contract::{
     DiffFrom, DiffFromKind, HistoryProps, ProjectPath, VersionPath, VersionProps, VersionVideoPath,
     VideoDiffProps,
 };
+use aula_cloud_s2s_contract::VersionCommits;
 use aula_cloud_store::projects::Address;
 use aula_cloud_store::records::{VersionRow, current};
 use aula_inertia::{Reply, Request};
@@ -106,7 +107,9 @@ pub async fn version(
     let said = app.server.said(&project.id, version.source.as_str()).await?;
     let changes = app.server.changes(&project, &base, said.as_ref(), commit, href).await?;
     let code_changes = view.code_changes_from(&request, &project, &base, &version.source).await?;
-    let squashed = app.server.git.version_commits(&project.id, &version.commit).await?;
+    let repository = project.id.repository().clone();
+    let squashed =
+        app.server.git.call(VersionCommits { repository, commit: version.commit.clone() }).await?;
     let (commits, _) = view.squashed_commits(&project, &versions, &squashed).await?;
     let is_newest = versions.first().is_some_and(|newest| newest.number == version.number);
     let listed = builds.iter().map(|build| listed(&project, build));

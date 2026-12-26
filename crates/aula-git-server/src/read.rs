@@ -8,9 +8,8 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::{fs, io};
 
-use aula_cloud_s2s_contract::{
-    Commit, CommitId, Entry, EntryType, RepositoryId, Signature, Squashed, Version,
-};
+use aula_cloud_contract::{CodeEntryKind, Squashed};
+use aula_cloud_s2s_contract::{Commit, CommitId, Entry, RepositoryId, Signature, Version};
 use gix::object::Kind;
 use gix::object::tree::EntryKind;
 use gix::objs::{CommitRef, TreeRef};
@@ -211,11 +210,11 @@ impl Repository {
         let entries = tree.entries;
         let entries = entries.iter().map(|entry| {
             let kind = match entry.mode.kind() {
-                EntryKind::Tree => EntryType::Tree,
-                EntryKind::Blob => EntryType::Blob,
-                EntryKind::BlobExecutable => EntryType::Exec,
-                EntryKind::Link => EntryType::Symlink,
-                EntryKind::Commit => EntryType::Gitlink,
+                EntryKind::Tree => CodeEntryKind::Tree,
+                EntryKind::Blob => CodeEntryKind::Blob,
+                EntryKind::BlobExecutable => CodeEntryKind::Exec,
+                EntryKind::Link => CodeEntryKind::Symlink,
+                EntryKind::Commit => CodeEntryKind::Gitlink,
             };
             Entry { name: entry.filename.to_string(), id: entry.oid.to_string(), kind }
         });

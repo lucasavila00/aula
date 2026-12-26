@@ -5,8 +5,8 @@
 
 use std::io;
 
-use aula_cloud_contract::CodeChanges;
-use aula_cloud_s2s_contract::{Commit, CommitId, Entry, EntryType, Squashed, Version};
+use aula_cloud_contract::{CodeEntryKind, Squashed};
+use aula_cloud_s2s_contract::{CommitId, Entry, Version};
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::time_of;
@@ -42,7 +42,7 @@ impl ProjectGit {
     }
 
     /// Reads the repository of a project.
-    fn read<T>(
+    pub(crate) fn read<T>(
         &self,
         project: &ProjectId,
         read: impl FnOnce(&Repository) -> io::Result<T>,
@@ -80,35 +80,6 @@ impl ProjectGit {
                 commit: commit.id,
             }))
         })
-    }
-
-    /// The first commit of the draft `branch` that no other branch has.
-    pub(crate) async fn first_new(
-        &self,
-        project: &ProjectId,
-        branch: &str,
-    ) -> Result<Option<Commit>, Failure> {
-        self.read(project, |git| git.first_new(branch))
-    }
-
-    /// The commits of a branch or of a commit id, newest first: at most `limit`, after `offset` commits.
-    pub(crate) async fn log(
-        &self,
-        project: &ProjectId,
-        at: &str,
-        offset: usize,
-        limit: usize,
-    ) -> Result<Vec<Commit>, Failure> {
-        self.read(project, |git| git.log(at, offset, limit))
-    }
-
-    /// The commit `id`.
-    pub(crate) async fn commit(
-        &self,
-        project: &ProjectId,
-        id: &CommitId,
-    ) -> Result<Option<Commit>, Failure> {
-        self.read(project, |git| git.commit(id))
     }
 
     /// The versions with their commits, newest first.
@@ -169,15 +140,6 @@ impl ProjectGit {
         })
     }
 
-    /// The entries of the folder `id`. The id of a commit gives its root folder.
-    pub(crate) async fn tree(
-        &self,
-        project: &ProjectId,
-        id: &str,
-    ) -> Result<Option<Vec<Entry>>, Failure> {
-        self.read(project, |git| git.tree(id))
-    }
-
     /// The path of each file of a commit.
     pub(crate) async fn paths(
         &self,
@@ -189,25 +151,6 @@ impl ProjectGit {
             let there = add_paths(git, commit.as_str(), "", &mut paths)?;
             Ok(there.then_some(paths))
         })
-    }
-
-    /// The changes of the files from the commit `base` to the commit `head`.
-    pub(crate) async fn changes(
-        &self,
-        project: &ProjectId,
-        base: Option<&CommitId>,
-        head: &CommitId,
-    ) -> Result<CodeChanges, Failure> {
-        self.read(project, |git| git.changes(base, head))
-    }
-
-    /// The bytes of the file with the object `id`.
-    pub(crate) async fn file(
-        &self,
-        project: &ProjectId,
-        id: &str,
-    ) -> Result<Option<Vec<u8>>, Failure> {
-        self.read(project, |git| git.blob(id))
     }
 
     /// Makes the repository of a project, with no commit.
@@ -253,13 +196,14 @@ fn add_paths(
     paths: &mut Vec<String>,
 ) -> io::Result<bool> {
     let Some(mut entries) = git.tree(tree)? else { return Ok(false) };
-    entries.sort_by_cached_key(|entry| (entry.kind != EntryType::Tree, entry.name.to_lowercase()));
+    entries
+        .sort_by_cached_key(|entry| (entry.kind != CodeEntryKind::Tree, entry.name.to_lowercase()));
     for Entry { name, id, kind, .. } in entries {
         match kind {
-            EntryType::Tree => {
+            CodeEntryKind::Tree => {
                 add_paths(git, &id, &format!("{folder}{name}/"), paths)?;
             }
-            EntryType::Gitlink => {}
+            CodeEntryKind::Gitlink => {}
             _ => paths.push(format!("{folder}{name}")),
         }
     }

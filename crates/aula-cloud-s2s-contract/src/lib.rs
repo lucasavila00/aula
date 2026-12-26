@@ -22,14 +22,15 @@ mod ids;
 
 use std::fmt;
 
+pub use aula_cloud_contract::CommitId;
 pub use calls::{
     Base, BranchOf, BuildHead, Call, ChangesOf, CloseDraft, Log, MakeRepository, NoBuild,
     OneCommit, Paths, Publish, READ_FILE, ReadFile, SquashedBy, Tree, VersionCommits,
 };
 pub use contract::contract;
 pub use exchange::{Exchange, Service, Step};
-pub use git::{Commit, Entry, EntryType, Signature, Squashed, Version, text_of};
-pub use ids::{CommitId, RepositoryId, is_name};
+pub use git::{Commit, Entry, Signature, Version, text_of};
+pub use ids::{RepositoryId, is_name};
 
 /// The header with the `contract()` of the server that asks.
 pub const CONTRACT: &str = "aula-s2s-contract";

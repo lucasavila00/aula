@@ -98,7 +98,7 @@ impl GitBuild {
             .execute(&mut *change)
             .await?;
         } else {
-            let first = self.git.first_new(project, branch).await?;
+            let first = self.git.read(project, |git| git.first_new(branch))?;
             let name = first.as_ref().and_then(|first| first.message.lines().next());
             let name = name.map(str::trim).filter(|name| !name.is_empty()).unwrap_or(branch);
             sqlx::query!(

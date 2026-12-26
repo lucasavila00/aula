@@ -34,9 +34,11 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+mod commit_id;
 mod routes;
 mod typescript;
 
+pub use commit_id::CommitId;
 pub use routes::*;
 pub use typescript::typescript;
 
@@ -84,6 +86,19 @@ impl Base {
         match self {
             Self::Version { commit, .. } => Some(commit),
             Self::First | Self::None => None,
+        }
+    }
+}
+
+impl CodeEntryKind {
+    /// Its mode, as git writes it.
+    pub fn mode(self) -> &'static str {
+        match self {
+            Self::Tree => "40000",
+            Self::Blob => "100644",
+            Self::Exec => "100755",
+            Self::Symlink => "120000",
+            Self::Gitlink => "160000",
         }
     }
 }
@@ -1010,9 +1025,10 @@ data! {
         /// The errors that [`BuildDetail`] has.
         pub errors: Vec<Finding>,
     }
-    /// The id and the subject of the newest commit of a draft.
+    /// A commit of a draft: its id and the first line of its message.
+    #[derive(Debug, PartialEq, Eq, Deserialize)]
     pub struct Squashed {
-        pub commit: String,
+        pub commit: CommitId,
         pub subject: String,
     }
     /// A published version: the number of the commit of main (1 is the first), its title, the draft and
@@ -1516,6 +1532,7 @@ data! {
         pub kind: CodeEntryKind,
     }
     /// What an entry of a folder is: a folder, a file, a program, a symbolic link, or a commit of another repository.
+    #[derive(Copy, Debug, PartialEq, Eq, Deserialize)]
     pub enum CodeEntryKind { Tree, Blob, Exec, Symlink, Gitlink }
     /// What is at the path of a file.
     #[serde(tag = "kind")]

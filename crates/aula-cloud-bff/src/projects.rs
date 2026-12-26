@@ -13,6 +13,7 @@
 //! [`Server::archived_site`] is the check of the files of a video.
 
 use aula_cloud_contract::Visibility;
+use aula_cloud_s2s_contract::MakeRepository;
 use aula_cloud_store::activity::{Action, Actor, record};
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived};
@@ -128,7 +129,7 @@ impl Server {
         if added.rows_affected() == 0 {
             return Ok(false);
         }
-        self.git.create(&id).await?;
+        self.git.call(MakeRepository { repository: id.repository().clone() }).await?;
         let action = Action::ProjectCreated { project: id.key().to_owned(), name: name.to_owned() };
         record(&mut change, by, &action).await?;
         change.commit().await?;

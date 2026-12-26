@@ -38,10 +38,11 @@ pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
             server.git.create(&id(repository)).await
         }))
         .merge(on(|server, Log { repository, at, offset, limit }| async move {
-            server.git.log(&id(repository), &at, offset, limit.unwrap_or(usize::MAX)).await
+            let limit = limit.unwrap_or(usize::MAX);
+            server.git.read(&id(repository), |git| git.log(&at, offset, limit))
         }))
         .merge(on(|server, OneCommit { repository, commit }| async move {
-            server.git.commit(&id(repository), &commit).await
+            server.git.read(&id(repository), |git| git.commit(&commit))
         }))
         .merge(on(|server, Base { repository, commit }| async move {
             server.git.base(&id(repository), &commit).await
@@ -56,13 +57,13 @@ pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
             server.git.branch_of(&id(repository), &commit).await
         }))
         .merge(on(|server, Tree { repository, id: tree }| async move {
-            server.git.tree(&id(repository), &tree).await
+            server.git.read(&id(repository), |git| git.tree(&tree))
         }))
         .merge(on(|server, Paths { repository, commit }| async move {
             server.git.paths(&id(repository), &commit).await
         }))
         .merge(on(|server, ChangesOf { repository, base, head }| async move {
-            server.git.changes(&id(repository), base.as_ref(), &head).await
+            server.git.read(&id(repository), |git| git.changes(base.as_ref(), &head))
         }))
         .merge(on(|server, publish: Publish| async move { server.publish(publish).await }))
         .merge(on(|server, close: CloseDraft| async move {
@@ -104,7 +105,7 @@ where
 }
 
 async fn file(State(server): Server, Json(call): Json<ReadFile>) -> Response {
-    match server.git.file(&id(call.repository), &call.id).await {
+    match server.git.read(&id(call.repository), |git| git.blob(&call.id)) {
         Ok(Some(bytes)) => bytes.into_response(),
         Ok(None) => (StatusCode::NOT_FOUND, "there is no such file").into_response(),
         Err(failure) => failed(READ_FILE, &causes(&*failure)),

@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io;
 use std::time::Duration;
 
-use aula_cloud_contract::{ChangedFile, CodeChanges, FileDiff, FileStatus};
-use aula_cloud_s2s_contract::{CommitId, EntryType, text_of};
+use aula_cloud_contract::{ChangedFile, CodeChanges, CodeEntryKind, FileDiff, FileStatus};
+use aula_cloud_s2s_contract::{CommitId, text_of};
 use similar::{ChangeTag, TextDiff};
 
 use crate::read::Repository;
@@ -24,7 +24,7 @@ type Files = BTreeMap<String, File>;
 
 struct File {
     id: String,
-    kind: EntryType,
+    kind: CodeEntryKind,
 }
 
 /// One change: the path and the file before it, and after it.
@@ -101,7 +101,7 @@ impl Repository {
             let path = format!("{folder}{name}");
             let is_tree = |file: &Option<File>| {
                 file.as_ref()
-                    .filter(|file| file.kind == EntryType::Tree)
+                    .filter(|file| file.kind == CodeEntryKind::Tree)
                     .map(|file| file.id.clone())
             };
             let (old_tree, new_tree) = (is_tree(&old), is_tree(&new));
@@ -109,7 +109,7 @@ impl Repository {
                 let files = [&mut *old_files, &mut *new_files];
                 self.compare(old_tree.as_deref(), new_tree.as_deref(), &format!("{path}/"), files)?;
             }
-            let file = |file: Option<File>| file.filter(|file| file.kind != EntryType::Tree);
+            let file = |file: Option<File>| file.filter(|file| file.kind != CodeEntryKind::Tree);
             old_files.extend(file(old).map(|file| (path.clone(), file)));
             new_files.extend(file(new).map(|file| (path, file)));
         }
@@ -120,7 +120,7 @@ impl Repository {
     fn diff(&self, change: &Change, left: &mut usize) -> io::Result<FileDiff> {
         let sides = [&change.old, &change.new];
         let files = || sides.iter().filter_map(|side| side.as_ref().map(|(_, file)| file));
-        if files().any(|file| file.kind == EntryType::Gitlink) {
+        if files().any(|file| file.kind == CodeEntryKind::Gitlink) {
             return Ok(FileDiff::Binary);
         }
         let read = |side: &Option<(String, File)>| -> io::Result<Vec<u8>> {
