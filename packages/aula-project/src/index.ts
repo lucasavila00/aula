@@ -18,4 +18,4 @@ export {
   REPOSITORY_ENTRY,
   bundledRepositoryHost,
 } from "./loaded-repository.ts";
-export type { DeclaredModules, LoadedRepository, LoadFile, LocalVideo, StdinCode } from "./loaded-repository.ts";
+export type { LoadedRepository, LoadFile, LocalVideo, StdinCode } from "./loaded-repository.ts";

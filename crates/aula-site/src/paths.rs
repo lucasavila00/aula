@@ -1,4 +1,4 @@
-//! The one path arithmetic for the paths of a repository (`repository::plan`, and `part-findings` of
+//! The one path arithmetic for the paths of a repository (`repository::declared`, and `part-findings` of
 //! the engine): absolute POSIX paths as `/a/b/c`, with `.` and `..` resolved. The shell reads and writes
 //! the files; the rules that name them stay here.
 

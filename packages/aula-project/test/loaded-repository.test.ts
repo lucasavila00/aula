@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
+import type { DeclaredRepository } from "aula-engine/site";
 import type { FsCapability } from "aula-voice/program";
 import { describe, expect, test } from "vitest";
 
@@ -23,13 +24,7 @@ import {
 } from "@beff/aula";
 import { host } from "../src/program.ts";
 
-import {
-  declaredModulesOf,
-  loadBuiltVideos,
-  loadProject,
-  localProject,
-  bundledRepositoryHost,
-} from "../src/loaded-repository.ts";
+import { loadBuiltVideos, loadProject, localProject, bundledRepositoryHost } from "../src/loaded-repository.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
@@ -38,19 +33,23 @@ const tested = await pageEngine();
 /** The engine as a capability. */
 const engineCapabilities = await pageEngine();
 
-/** The record of the repository's `aula.json` that a bundle exports (`__aulaJson`). */
-const record = {
-  file: "aula.json",
+/** The repository of the bundle. */
+const declared: DeclaredRepository = {
   entry: "./main.ts",
   theme: "./theme.ts",
-  entryPath: "main.ts",
-  themePath: "theme.ts",
   language: "en",
   warningsAreErrors: false,
+  cloud: null,
+  folder: "/repository",
+  treeRoot: "/repository",
+  file: "aula.json",
+  entryPath: "main.ts",
+  themePath: "theme.ts",
+  entryName: "main.ts",
 };
 
 /** The exports of a bundle of a repository whose entry module exports `value`. */
-const rooted = (value: unknown) => ({ default: value, __aulaJson: record, __aulaTheme: {} });
+const rooted = (value: unknown) => ({ default: value, __aulaTheme: {} });
 
 describe("loadBuiltVideos", () => {
   test("loads the entry file of a built RepositoryBundle without invoking any bundler", async () => {
@@ -60,6 +59,7 @@ describe("loadBuiltVideos", () => {
     const loaded = await loadBuiltVideos(
       engineCapabilities,
       bundle,
+      declared,
       bundledRepositoryHost(() => []),
       (file) => {
         seen.push(file);
@@ -100,79 +100,6 @@ describe("loadBuiltVideos", () => {
     expect(loaded.right.videos.map((v) => ({ id: v.id, playlist: v.playlist, title: v.title }))).toEqual([
       { id: "intro", playlist: "basics", title: "Intro" },
     ]);
-  });
-});
-
-describe("declaredModulesOf", () => {
-  test("a bundle with no __aulaJson throws, and the record is read as written", async () => {
-    await using _run = await videoRun(await pageEngine());
-    expect(() => declaredModulesOf({ default: [] })).toThrow("the bundle's __aulaJson does not have its format:");
-    expect(declaredModulesOf({ __aulaJson: record })).toEqual({
-      file: "aula.json",
-      entryWritten: "./main.ts",
-      themeWritten: "./theme.ts",
-      entryPath: "main.ts",
-      themePath: "theme.ts",
-      language: "en",
-      warningsAreErrors: false,
-    });
-    expect(declaredModulesOf({ __aulaJson: { ...record, language: "pt-BR" } })).toEqual({
-      file: "aula.json",
-      entryWritten: "./main.ts",
-      themeWritten: "./theme.ts",
-      entryPath: "main.ts",
-      themePath: "theme.ts",
-      language: "pt-BR",
-      warningsAreErrors: false,
-    });
-  });
-
-  test("a record that does not parse throws, naming __aulaJson and each failure", async () => {
-    await using _run = await videoRun(await pageEngine());
-    expect(() => declaredModulesOf({ __aulaJson: { ...record, entryPath: 3 } })).toThrow(
-      "the bundle's __aulaJson does not have its format: (entryPath) expected string, received: 3",
-    );
-    expect(() => declaredModulesOf({ __aulaJson: { entry: "./main.ts" } })).toThrow(
-      "the bundle's __aulaJson does not have its format:",
-    );
-    expect(() => declaredModulesOf({ __aulaJson: { entry: "./main.ts" } })).toThrow(
-      "(file) expected string, received: undefined",
-    );
-    expect(() => declaredModulesOf({ __aulaJson: { entry: "./main.ts" } })).toThrow(
-      '(language) expected one of "en", "es", "pt-BR"..., received: undefined',
-    );
-    expect(() => declaredModulesOf({ __aulaJson: { ...record, language: "en-GB" } })).toThrow(
-      '(language) expected one of "en", "es", "pt-BR"..., received: "en-GB"',
-    );
-    expect(() => declaredModulesOf({ __aulaJson: "aula.json" })).toThrow(
-      'the bundle\'s __aulaJson does not have its format: expected object, received: "aula.json"',
-    );
-  });
-
-  test("loadBuiltVideos throws the bundle's __aulaJson fault", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const bundle = { entry: "course-abc.js" };
-    await expect(
-      loadBuiltVideos(
-        engineCapabilities,
-        bundle,
-        bundledRepositoryHost(() => []),
-        () =>
-          Promise.resolve({
-            url: "blob:bundle",
-            exports: {
-              default: AulaVideo({
-                thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-                id: "intro",
-                music: false,
-                title: say`Intro`,
-                chapters: [],
-              }),
-              __aulaJson: { ...record, themePath: 3 },
-            },
-          }),
-      ),
-    ).rejects.toThrow("the bundle's __aulaJson does not have its format: (themePath) expected string, received: 3");
   });
 });
 

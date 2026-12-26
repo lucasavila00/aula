@@ -6,11 +6,9 @@ import type { Capability } from "@beff/diy";
 
 import type { Diagnostic, Either } from "aula-engine";
 import type {
-  AulaJson,
+  DeclaredRepository,
   LinkedVideo,
   NarrationLanguage,
-  RepositoryInput,
-  RepositoryPlan,
   SiteFiles,
   SiteFilesOptions,
   SiteRemoval,
@@ -20,9 +18,9 @@ import type {
 
 /** The functions. Left is the diagnostic of the problem. */
 export interface Site {
-  /** The `aula.json` `shown` from its text: null when the file cannot be read. */
-  readonly aulaJson: (shown: string, text: string | null | undefined) => Either<Diagnostic, AulaJson>;
-  readonly planRepository: (input: RepositoryInput) => RepositoryPlan;
+  /** The repository that the `aula.json` of `folder` (absolute) declares, or null when the folder has none: there is no
+   * search of its parents. The errors name the paths from `cwd`, the working directory. */
+  readonly repository: (cwd: string, folder: string) => Either<Diagnostic, DeclaredRepository | null | undefined>;
   /** `voice-not-live`: the error of the first of `voices` that the engine does not speak, for `aula export`
    * and `aula build --prebuilt`. Null when it speaks each one. */
   readonly notLive: (voices: readonly string[], language: NarrationLanguage) => Diagnostic | null | undefined;
