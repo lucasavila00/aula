@@ -18,8 +18,8 @@ pub(crate) fn drawn_timeline(chapter: &Chapter) -> DrawnTimeline {
     let text = chapter.text();
     DrawnTimeline {
         card_frame: card_frame(title, &timeline) as u32,
-        stills: stills(title, text, &timeline),
-        paragraphs: paragraphs(text, &timeline),
+        stills: stills(title, text, &timeline, chapter.full_frames()),
+        paragraphs: paragraphs(text, &timeline, chapter.full_frames()),
         ..timeline_record(timeline)
     }
 }
@@ -36,9 +36,10 @@ fn card_frame(title: bool, timeline: &ChapterTimeline) -> i64 {
 }
 
 /// The review stills of a chapter. A move's still is its end state: the last frame before the
-/// next move of the chapter starts, or the last frame of the chapter. Each `embed` item that
+/// next move of the chapter starts, or the last frame of the chapter before its last picture fades
+/// (`full` frames: [`Chapter::full_frames`]). Each `embed` item that
 /// plays gets one at the first frame of its clip. The title card gets one at its card frame.
-fn stills(title: bool, text: &ChapterText, timeline: &ChapterTimeline) -> Vec<Still> {
+fn stills(title: bool, text: &ChapterText, timeline: &ChapterTimeline, full: i64) -> Vec<Still> {
     let frames = timeline.frames;
     if title {
         return vec![Still {
@@ -58,7 +59,7 @@ fn stills(title: bool, text: &ChapterText, timeline: &ChapterTimeline) -> Vec<St
         .zip(&timeline.moves)
         .collect();
     let of_moves = moves.iter().enumerate().map(|(i, &((cue, m), &start))| {
-        let next = moves.get(i + 1).map_or(frames, |&(_, &s)| s);
+        let next = moves.get(i + 1).map_or(full, |&(_, &s)| s);
         Still {
             name: format!("L{:04}", m.place.line),
             cue: cue as u32,
@@ -94,7 +95,8 @@ fn stills(title: bool, text: &ChapterText, timeline: &ChapterTimeline) -> Vec<St
 
 /// The view of each paragraph of a chapter. A paragraph past the narrated ones has the window
 /// and the still of the last narrated one; with none narrated, the whole chapter and frame 0.
-fn paragraphs(text: &ChapterText, timeline: &ChapterTimeline) -> Vec<ParagraphView> {
+/// The last picture fades after `full` frames.
+fn paragraphs(text: &ChapterText, timeline: &ChapterTimeline, full: i64) -> Vec<ParagraphView> {
     let cues = paragraph_frames(&timeline.narration, text);
     text.paragraphs
         .iter()
@@ -102,9 +104,10 @@ fn paragraphs(text: &ChapterText, timeline: &ChapterTimeline) -> Vec<ParagraphVi
         .map(|(at, p)| {
             let (window, still) = match (at + 1).min(cues.len()) {
                 0 => ((0, timeline.frames), 0),
-                cue => {
-                    (window(text, &cues, cue, timeline), still_frame(text, &cues, cue, timeline))
-                }
+                cue => (
+                    window(text, &cues, cue, timeline),
+                    still_frame(text, &cues, cue, timeline, full),
+                ),
             };
             ParagraphView {
                 window: (window.0 as u32, window.1 as u32),
@@ -142,9 +145,16 @@ fn window(text: &ChapterText, cues: &[i64], cue: usize, timeline: &ChapterTimeli
 /// starts. The window ends at the start of the next paragraph (its cue, or its first move when
 /// a lead starts that move before the cue), and the frame is also before that first move even
 /// when the window ends later: a still that shows the first frames of the next move does not
-/// show this paragraph. The last paragraph's still is the last frame of the chapter.
-fn still_frame(text: &ChapterText, cues: &[i64], cue: usize, timeline: &ChapterTimeline) -> i64 {
-    let (_, to) = window(text, cues, cue, timeline);
+/// show this paragraph. The last paragraph's still is the last frame of the chapter before its
+/// picture fades (`full` frames).
+fn still_frame(
+    text: &ChapterText,
+    cues: &[i64],
+    cue: usize,
+    timeline: &ChapterTimeline,
+    full: i64,
+) -> i64 {
+    let to = window(text, cues, cue, timeline).1.min(full);
     let last = match first_move(text, cue, timeline) {
         Some(next) => (to - 1).min(next - 1),
         None => to - 1,
@@ -212,7 +222,7 @@ mod tests {
     #[test]
     fn the_title_card_has_one_still_and_its_card_at_60_percent() {
         let tl = timeline(100, vec![cue(0, 90)], vec![], vec![]);
-        let s = stills(true, &ChapterText::default(), &tl);
+        let s = stills(true, &ChapterText::default(), &tl, tl.frames);
         assert_eq!(s.len(), 1);
         assert_eq!(
             (s[0].name.as_str(), s[0].cue, s[0].frame, s[0].note.as_str()),
@@ -237,7 +247,7 @@ mod tests {
             vec![70, 250],
             vec![],
         );
-        let p = paragraphs(&t, &tl);
+        let p = paragraphs(&t, &tl, tl.frames);
         // Paragraph 1 ends at the cue of paragraph 2, which has no move.
         assert_eq!((p[0].window, p[0].still), ((60, 160), 159));
         // Paragraph 2 ends at the lead of the move of paragraph 3 (250, before its cue at 260).
@@ -250,11 +260,11 @@ mod tests {
     fn a_paragraph_past_the_narrated_ones_has_the_view_of_the_last_one() {
         let t = text(vec![paragraph(4, vec![show(5, "a")]), paragraph(8, vec![show(9, "b")])]);
         let tl = timeline(200, vec![cue(0, 50), cue(60, 150)], vec![70], vec![]);
-        let p = paragraphs(&t, &tl);
+        let p = paragraphs(&t, &tl, tl.frames);
         assert_eq!((p[1].window, p[1].still), (p[0].window, p[0].still));
         assert_eq!((p[0].window, p[0].still), ((60, 200), 199));
         // With none narrated: the whole chapter and frame 0.
-        let none = paragraphs(&t, &timeline(200, vec![cue(0, 50)], vec![], vec![]));
+        let none = paragraphs(&t, &timeline(200, vec![cue(0, 50)], vec![], vec![]), 200);
         assert_eq!((none[0].window, none[0].still), ((0, 200), 0));
     }
 
@@ -282,11 +292,11 @@ mod tests {
         };
         let t = text(vec![p]);
         let tl = timeline(300, vec![cue(0, 50), cue(60, 290)], vec![], vec![clip]);
-        let s = stills(false, &t, &tl);
+        let s = stills(false, &t, &tl, tl.frames);
         assert_eq!((s[0].name.as_str(), s[0].cue, s[0].frame), ("E0007", 1, 299));
         assert_eq!(s[0].note, "embed: the demo plays");
         // 2.25 s is a tie: it goes up, as JavaScript's toFixed does.
         assert_eq!(s[0].embed.as_ref().map(|e| e.length.as_str()), Some("2.3 s"));
-        assert!(paragraphs(&t, &tl)[0].has_embed);
+        assert!(paragraphs(&t, &tl, tl.frames)[0].has_embed);
     }
 }

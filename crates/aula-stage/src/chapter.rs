@@ -76,6 +76,11 @@
 //! of it is an error, and the runner makes a read of it from the move code an error
 //! ([`Chapter::closed`]). Outside a move, all updaters run together on the real clock.
 //!
+//! **The last picture of a chapter fades out.** The last [`LAST_FADE`] seconds of each chapter
+//! but the last one of the video are a fade to the background. A last move that ends in these
+//! seconds makes the narration wait, so the full picture always shows before the fade
+//! ([`Chapter::full_frames`]).
+//!
 //! Every item takes its place in the chapter file (the JS binding passes the line and
 //! column of the call), so errors name it. A rule that the chapter breaks stops it with a
 //! [`Diagnostic`]; a text rule that does not stop it is recorded in [`Chapter::problems`], so
@@ -87,9 +92,10 @@ use std::collections::{HashMap, HashSet};
 
 use aula_diagnostic::Diagnostic;
 
-use aula_mobject::anim::fade_out;
+use aula_mobject::anim::{fade_in, fade_out};
 use aula_mobject::motion::TrackerTape;
-use aula_mobject::{Anim, Clock as UpdaterClock, Color, Mob, Stage};
+use aula_mobject::shapes::rectangle;
+use aula_mobject::{Anim, Clock as UpdaterClock, Color, FRAME_HEIGHT, FRAME_WIDTH, Mob, Stage};
 
 use crate::camera::CameraMode;
 use crate::clock::Clock;
@@ -103,6 +109,9 @@ use crate::text::{
 
 /// The least seconds of one part of a move: below it, the narration waits.
 pub const MIN_PART: f64 = 0.5;
+/// The seconds of the fade of the last picture of a chapter: the end of the silence at the end of
+/// the chapter.
+const LAST_FADE: f64 = 0.5;
 /// The Manim length of a fade of the canvas in a move, and of a wait with no seconds.
 const PART_SECONDS: f64 = 1.0;
 /// The fix of a change of an object on the real clock in a move.
@@ -1784,6 +1793,44 @@ impl Chapter {
         self.camera
     }
 
+    /// The frames of the fade of the last picture ([`LAST_FADE`]): none in the last chapter of the
+    /// video, which keeps its picture.
+    fn fade_frames(&self) -> i64 {
+        if self.chapter + 1 < self.chapter_count { self.clock.frames(LAST_FADE) } else { 0 }
+    }
+
+    /// The frames of the chapter before the fade of its last picture (the render pass, after
+    /// [`Chapter::finish`]): the last of them shows the full last picture.
+    pub fn full_frames(&self) -> i64 {
+        self.frame - self.fade_frames()
+    }
+
+    /// Fades the picture to the background: a sheet of its colour comes in over everything but
+    /// the notice of the video. The sheet is chrome: the camera does not move it.
+    fn fade_picture(&mut self) {
+        if self.fade_frames() == 0 {
+            return;
+        }
+        let top = self
+            .stage
+            .mobjects()
+            .iter()
+            .flat_map(Mob::family)
+            .map(|m| m.z_index())
+            .fold(0.0, f64::max);
+        let sheet = rectangle(FRAME_WIDTH, FRAME_HEIGHT)
+            .set_fill(self.background, 1.0)
+            .set_stroke(self.background, 0.0, 0.0)
+            .set_z_index(top, true);
+        self.stage.add(&sheet);
+        for notice in &self.notice {
+            self.stage.add(&notice.set_z_index(top, true));
+        }
+        self.chrome.push(sheet.clone());
+        self.renew_chrome();
+        self.play_now(vec![fade_in(&sheet)].run_time(LAST_FADE), None);
+    }
+
     /// Pads to the chapter end and runs the final checks. An error when the chapter
     /// overran its narration. Call it last in every chapter.
     pub fn finish(&mut self) -> Result<(), Diagnostic> {
@@ -1813,12 +1860,15 @@ impl Chapter {
             Pass::Text => {}
             Pass::Order => {}
             Pass::Render => {
-                // The last move ends after the narration: the narration waits at its end.
-                let end = self.chapter_frames + self.delay;
-                if self.frame > end {
-                    self.narration_waits(self.narration.end_frame, self.frame - end);
+                // The last move ends after the narration, or in the fade of the last picture:
+                // the narration waits at its end.
+                let full = self.chapter_frames - self.fade_frames();
+                if self.frame > full + self.delay {
+                    let late = self.frame - full - self.delay;
+                    self.narration_waits(self.narration.end_frame, late);
                 }
-                self.wait_frames(self.chapter_frames + self.delay - self.frame);
+                self.wait_frames(full + self.delay - self.frame);
+                self.fade_picture();
                 self.pace = self.measure_pace();
                 let keys = crate::camera::keys(self.camera, self.frame, self.clock.fps);
                 if !self.lint
