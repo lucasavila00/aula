@@ -52,12 +52,6 @@ impl Own {
         Self { stop: Arc::default(), ..self.clone() }
     }
 
-    /// Those of code next to this one or after it, with an end of its own: the guard of the run, and the run when it
-    /// starts again. The memory and the end of the time are those of the run.
-    pub fn apart(&self) -> Self {
-        Self { over: Arc::default(), ..self.of_others() }
-    }
-
     /// Whether the code must end: the run is over one of its limits, or another thread stops the code.
     pub fn ended(&self) -> bool {
         if let Some((_, error)) = self.deadline.as_ref().filter(|(end, _)| Instant::now() >= *end) {

@@ -22,7 +22,7 @@ export interface RunLog extends Disposable {
 export type ProgressReader = "terminal" | "server" | "none";
 
 /** Empties the line of a terminal that has the progress. */
-export const CLEAR_LINE = "\r\x1b[2K";
+const CLEAR_LINE = "\r\x1b[2K";
 
 /** The time with no line before `log.working` prints one, in milliseconds. */
 const QUIET_MS = 5000;

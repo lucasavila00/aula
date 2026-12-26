@@ -24,6 +24,8 @@ pub struct TestHost {
     output: Output,
     pub variables: BTreeMap<String, String>,
     /// The program that is ffmpeg.
+    /// The program `tsc`: that of aula.
+    pub tsc: PathBuf,
     pub ffmpeg: Option<&'static str>,
 }
 
@@ -35,6 +37,7 @@ pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
             files: Arc::new(files),
             output: output.clone(),
             variables: [("NAME".to_owned(), "é".to_owned())].into(),
+            tsc: tsc(),
             ffmpeg: None,
         },
         output,
@@ -89,7 +92,7 @@ impl Host for TestHost {
         self.ffmpeg.map(Command::new).ok_or_else(|| io::ErrorKind::PermissionDenied.into())
     }
     fn tsc(&self) -> io::Result<PathBuf> {
-        Ok(tsc())
+        Ok(self.tsc.clone())
     }
     fn may_fetch(&self) -> MayFetch {
         Arc::new(|url| !url.contains("refused"))

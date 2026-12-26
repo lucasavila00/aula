@@ -1,15 +1,16 @@
 //! The check of the types of a repository (ADR 51), with the native TypeScript. The types of a file are correct before
-//! the code of the file has an effect:
+//! its code runs:
 //!
 //! | When | The files whose errors count |
 //! | --- | --- |
-//! | The bundle is made | The entry, the theme, and the files that they import with a statement |
+//! | The videos load | The entry, the theme, and the files that they import with a statement |
 //! | A lazy part loads | Its module, and the files that it imports with a statement |
 //!
 //! TypeScript reads the other files too, for the types of an `import()`. An error at the `import()` of a module that
 //! no code loaded waits until a code loads it.
 
 mod client;
+pub mod questions;
 mod reader;
 
 use std::collections::{HashMap, HashSet};
@@ -29,7 +30,7 @@ use crate::imports::{How, Place, Written, imports_of};
 use client::Client;
 use reader::Reader;
 
-pub use client::Tsc;
+use client::Tsc;
 
 /// The codes of TypeScript for an import with no file, and for one with no types.
 const NO_MODULE: u32 = 2307;

@@ -6,13 +6,14 @@ use std::time::Instant;
 
 use v8::script_compiler::CompileOptions;
 
-use crate::guard::Gate;
+use crate::host::Failure;
 use crate::isolates::Isolates;
 use crate::jobs::Jobs;
 use crate::limits::{Own, Watch};
 use crate::modules::{self, Modules};
 use crate::outside::Outside;
 use crate::platform::Arrival;
+use crate::types::questions::Questions;
 use crate::wasm::Compiled;
 use crate::{Files, Host, Limits, Program, RunError, host, platform, web};
 
@@ -22,20 +23,27 @@ pub struct Timer {
     pub args: Vec<v8::Global<v8::Value>>,
 }
 
+/// A text for stdout, or for stderr with `message`.
+pub struct Printed {
+    pub message: bool,
+    pub text: String,
+}
+
 /// What the callbacks of an isolate use: V8 keeps it in a slot of the isolate.
 pub struct State {
     pub start: Instant,
     /// The address of the isolate.
     pub address: usize,
     pub own: Own,
-    pub gate: Gate,
-    /// What the guard of the first run of the same code found.
-    pub found: Option<String>,
+    /// The check of the types of the videos, from `types.start` on.
+    pub types: Option<Questions>,
     pub host: Box<dyn Host>,
     pub files: Arc<dyn Files>,
     pub jobs: Jobs,
     /// The other isolates of the run. `None` in one of them: it starts no isolate.
     pub isolates: Option<Isolates>,
+    /// What the code of another isolate wrote: the run takes it.
+    pub printed: Vec<Printed>,
     pub compiled: Compiled,
     pub outside: Outside,
     pub modules: Modules,
@@ -51,6 +59,16 @@ pub struct State {
 impl State {
     pub fn of(isolate: &mut v8::Isolate) -> &mut Self {
         isolate.get_slot_mut().expect("the isolate of a run has its state")
+    }
+
+    /// Writes `text` to the output, or to the messages with `message`.
+    pub fn say(&mut self, text: &str, message: bool) -> Result<(), Failure> {
+        if self.isolates.is_none() {
+            self.printed.push(Printed { message, text: text.to_owned() });
+            return Ok(());
+        }
+        let written = if message { self.host.stderr(text) } else { self.host.stdout(text) };
+        written.map_err(|error| Failure::of_file(&error, "write"))
     }
 }
 
@@ -69,21 +87,11 @@ macro_rules! thrown {
     };
 }
 
-/// What a run of code in an isolate leaves.
-pub struct Ended<T> {
-    pub made: Result<T, RunError>,
-    host: Box<dyn Host>,
-    files: Arc<dyn Files>,
-    gate: Gate,
-}
-
 /// What starts the code of an isolate.
 pub struct Start {
     pub start: Instant,
     pub host: Box<dyn Host>,
     pub modules: Modules,
-    pub gate: Gate,
-    pub found: Option<String>,
     pub isolates: Option<Isolates>,
     pub compiled: Compiled,
 }
@@ -93,11 +101,11 @@ pub fn in_isolate<T>(
     own: &Own,
     start: Start,
     code: impl FnOnce(&mut v8::PinScope<'_, '_>) -> Result<T, String>,
-) -> Ended<T> {
+) -> Result<T, RunError> {
     platform::start();
     let _watch;
     let address;
-    let (made, State { host, files, gate, .. }) = {
+    let made = {
         let params = v8::CreateParams::default().allow_atomics_wait(false);
         let params = match own.limits {
             Limits::Machine { memory } => params.heap_limits_from_system_memory(memory, 0),
@@ -111,16 +119,16 @@ pub fn in_isolate<T>(
         isolate.set_host_initialize_import_meta_object_callback(modules::fill_import_meta);
         isolate.set_promise_reject_callback(keep_rejection);
         isolate.add_message_listener(keep_uncaught);
-        let Start { start, host, modules, gate, found, isolates, compiled } = start;
+        let Start { start, host, modules, isolates, compiled } = start;
         isolate.set_slot(State {
             start,
             address,
             own: own.clone(),
-            gate,
-            found,
+            types: None,
             files: host.files(),
             jobs: Jobs::new(host.env().cores),
             isolates,
+            printed: Vec::new(),
             compiled,
             outside: Outside::new(address),
             host,
@@ -137,46 +145,36 @@ pub fn in_isolate<T>(
             web::install(scope);
             code(scope)
         };
-        (made, isolate.remove_slot::<State>().expect("the isolate of a run has its state"))
+        // What works for the run ends before the address of the isolate is free.
+        drop(isolate.remove_slot::<State>());
+        made
     };
     platform::forget(address);
-    let made = made.map_err(|error| own.over().unwrap_or(RunError::Code(error)));
-    Ended { made, host, files, gate }
+    made.map_err(|error| own.over().unwrap_or(RunError::Code(error)))
 }
 
 pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Result<i32, RunError> {
     let start = Instant::now();
-    let mut own = Own::new(program.limits);
-    let mut host = host;
-    let mut found = None;
+    let own = Own::new(program.limits);
     let compiled = Compiled::default();
-    loop {
-        let first = Start {
-            start,
-            modules: Modules::new(program.modules),
-            gate: Gate::default(),
-            found,
-            isolates: Some(Isolates::new(program, &*host, start, &own, &compiled)),
-            compiled: compiled.clone(),
-            host,
-        };
-        let mut ended = in_isolate(&own, first, |scope| {
-            v8::tc_scope!(let tc, scope);
-            let args: Vec<v8::Local<'_, v8::Value>> =
-                args.iter().map(|arg| string(tc, arg).into()).collect();
-            let args = v8::Array::new_with_elements(tc, &args).into();
-            let host = host::object(tc).into();
-            let code = call(tc, program.entry, "run", [args, host])?;
-            v8::Local::<v8::Int32>::try_from(code)
-                .map(|code| code.value())
-                .map_err(|_| format!("run of {} gave no exit code", program.entry))
-        });
-        match ended.gate.end(ended.made, &own, &mut *ended.host, &*ended.files) {
-            Ok(made) => return made,
-            // The code ended at any place, so what it left is not used again.
-            Err(what) => (found, host, own) = (Some(what), ended.host, own.apart()),
-        }
-    }
+    let first = Start {
+        start,
+        modules: Modules::new(program.modules),
+        isolates: Some(Isolates::new(program, &*host, start, &own, &compiled)),
+        compiled,
+        host,
+    };
+    in_isolate(&own, first, |scope| {
+        v8::tc_scope!(let tc, scope);
+        let args: Vec<v8::Local<'_, v8::Value>> =
+            args.iter().map(|arg| string(tc, arg).into()).collect();
+        let args = v8::Array::new_with_elements(tc, &args).into();
+        let host = host::object(tc).into();
+        let code = call(tc, program.entry, "run", [args, host])?;
+        v8::Local::<v8::Int32>::try_from(code)
+            .map(|code| code.value())
+            .map_err(|_| format!("run of {} gave no exit code", program.entry))
+    })
 }
 
 /// Compiles a module with the text `text`, and each function in it.
@@ -251,7 +249,9 @@ fn settle<'s>(
     let (address, own) = (*address, own.clone());
     loop {
         scope.perform_microtask_checkpoint();
-        State::of(scope).gate.ask_loading();
+        if let Some(types) = &mut State::of(scope).types {
+            types.ask_loading();
+        }
         if own.ended() {
             return Err(String::new());
         }
@@ -271,8 +271,11 @@ fn settle<'s>(
             return Err(error);
         }
         // Asked before the look at the tasks: work that ends between the two is a task.
-        let State { jobs, isolates, outside, .. } = State::of(scope);
-        let working = jobs.any() || isolates.as_ref().is_some_and(Isolates::any) || outside.any();
+        let State { jobs, isolates, outside, types, .. } = State::of(scope);
+        let working = jobs.any()
+            || isolates.as_ref().is_some_and(Isolates::any)
+            || outside.any()
+            || types.as_ref().is_some_and(Questions::any);
         let working = working || scope.has_pending_background_tasks();
         let timer = State::of(scope).timers.keys().next().copied();
         let until = match timer {

@@ -19,12 +19,11 @@ use std::time::Instant;
 
 use aula_install::StepResult;
 
-use crate::guard::{self, Gate, Held};
 use crate::host::{Args, Failure, Return, Scope, set};
 use crate::jobs::{self, Threads, Waiting, text_of_panic};
 use crate::limits::Own;
 use crate::modules::Modules;
-use crate::run::{Start, State, call, ended, in_isolate, string, text_of};
+use crate::run::{Printed, Start, State, call, ended, in_isolate, string, text_of};
 use crate::wasm::Compiled;
 use crate::web::throw_type;
 use crate::{Env, Files, Host, Limits, MayFetch, Module, Program, RunError, host, platform};
@@ -41,10 +40,10 @@ struct Task {
     task: Vec<u8>,
 }
 
-/// What a task gave, and what the isolate wrote in it: the run writes it.
+/// What a task gave, and what the isolate wrote in it.
 struct Answer {
     value: Vec<u8>,
-    held: Vec<Held>,
+    printed: Vec<Printed>,
 }
 
 /// What each thread needs.
@@ -222,8 +221,6 @@ fn serve(
         start: source.start,
         host: Box::new(Worker { env: source.env.clone(), files: Arc::clone(&source.files) }),
         modules: Modules::new(&source.modules),
-        gate: Gate::of_other(),
-        found: None,
         isolates: None,
         compiled: source.compiled.clone(),
     };
@@ -235,7 +232,7 @@ fn serve(
         let function = v8::Local::<v8::Function>::try_from(function)
             .map_err(|_| format!("serve of {} gave no function", source.entry))?;
         // The code of the run loads the same modules, and has their output.
-        State::of(scope).gate.held();
+        State::of(scope).printed.clear();
         let mut now = task;
         loop {
             open.set(Some(now.0));
@@ -249,8 +246,8 @@ fn serve(
             let Some(value) = value.and_then(|value| copy(tc, value)) else {
                 return Err(tc.exception().map_or_else(String::new, |error| text_of(tc, error)));
             };
-            let held = State::of(tc).gate.held();
-            answer(Ok(Answer { value, held }));
+            let printed = std::mem::take(&mut State::of(tc).printed);
+            answer(Ok(Answer { value, printed }));
             if last {
                 return Ok(None);
             }
@@ -261,7 +258,6 @@ fn serve(
             }
         }
     })
-    .made
 }
 
 /// The value of `copied`, or the text of the error.
@@ -284,20 +280,12 @@ fn finish(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Answer, Fail
     };
     grow(scope);
     let promise = v8::Local::new(scope, promise);
-    let value = result.and_then(|Answer { value, held }| {
+    let value = result.and_then(|Answer { value, printed: texts }| {
         let answer = v8::Object::new(scope);
         let value = read(scope, &value)?;
         set(scope, answer, "value", value);
         let mut printed: Vec<v8::Local<'_, v8::Value>> = Vec::new();
-        for one in held {
-            let (message, text) = match one {
-                Held::Stdout(text) => (false, text),
-                Held::Stderr(text) => (true, text),
-                Held::File(path, bytes) => {
-                    guard::keep(State::of(scope), path, bytes)?;
-                    continue;
-                }
-            };
+        for Printed { message, text } in texts {
             let one = v8::Object::new(scope);
             set(scope, one, "message", v8::Boolean::new(scope, message).into());
             set(scope, one, "text", string(scope, &text).into());
@@ -312,8 +300,8 @@ fn finish(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Answer, Fail
     };
 }
 
-/// The host of the other isolates: they read the files of the run. Their gate (`Gate::of_other`) keeps their output and
-/// the files that they keep for the run, and refuses each other change.
+/// The host of the other isolates: they read the files of the run. `State::say` has their output, and `only_first` refuses
+/// their changes.
 struct Worker {
     env: Env,
     files: Arc<dyn Files>,

@@ -150,8 +150,8 @@ interface PreparedRepository {
 /** The bundles of the repositories of one run, kept in `runStorage`. */
 class RepositoryCache implements AsyncDisposable {
   readonly entries = new Map<string, Promise<Either<Diagnostic[], PreparedRepository>>>();
-  /** Whether the check of the types started: one time in a run. */
-  typed = false;
+  /** The type errors of the videos (`TypeCheck.start`): one check in a run. */
+  typeErrors: Promise<readonly Diagnostic[]> | null = null;
 
   async [Symbol.asyncDispose](): Promise<void> {
     const entries = [...this.entries.values()];
@@ -244,16 +244,16 @@ export async function loadCopy(
   return { videos: loaded.right.videos, host };
 }
 
-/** Gives the bundle to the check of the types of the run. */
-function checkTypes(
+/** Checks the types of the entry of the bundle. It ends when they are correct. */
+async function checkTypes(
   capabilities: Capabilities<LogCapability | TypeCheckCapability>,
   { bundle: { broken, found, files }, files: { folder } }: PreparedRepository,
-): void {
+): Promise<void> {
   capabilities.log.progress?.("checking the types");
   const parts = files.flatMap(({ path: file, module }): [string, string][] =>
     module == null ? [] : [[pathToFileURL(fileAt(folder, file)).href, module]],
   );
-  capabilities.typeCheck.bundled({ broken, found, parts });
+  await capabilities.typeCheck.bundled({ broken, found, parts });
 }
 
 /** The bundle of the repository of `folder`: one time in the run for its declared modules, with its
@@ -332,79 +332,84 @@ export async function withRepository<T>(
         ? d
         : { ...d, location: { ...d.location, file: host.name(d.location.file) ?? d.location.file } },
     );
-  const { found } = capabilities.typeCheck;
-  if (found != null) return { _tag: "Left", left: shown(found) };
   const cache = getRepositoryCacheMemoized(capabilities);
-  const checksTypes = CHECKS_TYPES[options.command] && !cache.typed;
+  const checksTypes = CHECKS_TYPES[options.command] && cache.typeErrors == null;
   if (checksTypes) {
-    cache.typed = true;
     const { folder: from, entry, text } = declaredEntry(modules);
-    capabilities.typeCheck.start({ root: treeRoot, folder: from, entry, text });
+    cache.typeErrors = capabilities.typeCheck.start({ root: treeRoot, folder: from, entry, text });
   }
-  const preparedRepository = await getPreparedRepository(capabilities, folder, treeRoot, modules);
-  if (preparedRepository.result._tag === "Left") {
-    return { _tag: "Left", left: shown(preparedRepository.result.left) };
-  }
-  const prepared = preparedRepository.result.right;
-  if (checksTypes) checkTypes(capabilities, prepared);
-  const { bundle } = prepared;
-  capabilities.log.progress?.("loading the videos");
-  const loaded = await loadBuiltVideos(capabilities, bundle, host, prepared.load, options.rules);
-  if (loaded._tag === "Left") {
-    cache.entries.delete(preparedRepository.key);
-    await prepared.close();
-    return loaded;
-  }
-  // The script of a video comes from the text of its chapters, which needs the text data of its language.
-  await textEngine(capabilities, declared.language);
-  const ids = planned(capabilities, () =>
-    engine.engine.runVideos(
-      {
-        command: options.command,
-        entry: plan.entryName,
-        playlist: loaded.right.root !== "video",
-        ...(options.only == null ? {} : { only: options.only }),
-        one: options.one ?? false,
-      },
-      loaded.right.videos.map((video) => video.id),
-    ),
-  );
-  const listed = ids.map(
-    (id) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
-  );
-  if (options.prebuilt === true) {
-    const problems = listed.flatMap((video) => {
-      const { narrator, prebuiltVoices } = video.theme.narration;
-      return capabilities.site.notLive(prebuiltVoices ?? [narrator], declared.language) ?? [];
-    });
-    if (problems.length > 0) return { _tag: "Left", left: problems };
-  }
-  await using lazies = Lazy.scope();
-  const project = lazies.keyed(async (id: string): Promise<Either<Diagnostic[], LocalVideo>> => {
-    return await loadProject(
-      capabilities,
-      listed.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
-      host,
-    );
+  const typeErrors = async (errors: Promise<readonly Diagnostic[]>): Promise<Either<Diagnostic[], T>> => ({
+    _tag: "Left",
+    left: shown(await errors),
   });
-  return await task({
-    repository,
-    treeRoot,
-    declared,
-    bundle,
-    loaded: loaded.right,
-    ids,
-    project,
-    host,
-    copy: {
+  const load = async (): Promise<Either<Diagnostic[], T>> => {
+    const preparedRepository = await getPreparedRepository(capabilities, folder, treeRoot, modules);
+    if (preparedRepository.result._tag === "Left") {
+      return { _tag: "Left", left: shown(preparedRepository.result.left) };
+    }
+    const prepared = preparedRepository.result.right;
+    if (checksTypes) await checkTypes(capabilities, prepared);
+    const { bundle } = prepared;
+    capabilities.log.progress?.("loading the videos");
+    const loaded = await loadBuiltVideos(capabilities, bundle, host, prepared.load, options.rules);
+    if (loaded._tag === "Left") {
+      cache.entries.delete(preparedRepository.key);
+      await prepared.close();
+      return loaded;
+    }
+    // The script of a video comes from the text of its chapters, which needs the text data of its language.
+    await textEngine(capabilities, declared.language);
+    const ids = planned(capabilities, () =>
+      engine.engine.runVideos(
+        {
+          command: options.command,
+          entry: plan.entryName,
+          playlist: loaded.right.root !== "video",
+          ...(options.only == null ? {} : { only: options.only }),
+          one: options.one ?? false,
+        },
+        loaded.right.videos.map((video) => video.id),
+      ),
+    );
+    const listed = ids.map(
+      (id) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
+    );
+    if (options.prebuilt === true) {
+      const problems = listed.flatMap((video) => {
+        const { narrator, prebuiltVoices } = video.theme.narration;
+        return capabilities.site.notLive(prebuiltVoices ?? [narrator], declared.language) ?? [];
+      });
+      if (problems.length > 0) return { _tag: "Left", left: problems };
+    }
+    await using lazies = Lazy.scope();
+    const project = lazies.keyed(async (id: string): Promise<Either<Diagnostic[], LocalVideo>> => {
+      return await loadProject(
+        capabilities,
+        listed.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
+        host,
+      );
+    });
+    return await task({
       repository,
       treeRoot,
-      folder: declared.folder,
-      language: declared.language,
-      rules: options.rules,
-      bundle: { ...prepared.files, entry: bundle.entry },
-    },
-  });
+      declared,
+      bundle,
+      loaded: loaded.right,
+      ids,
+      project,
+      host,
+      copy: {
+        repository,
+        treeRoot,
+        folder: declared.folder,
+        language: declared.language,
+        rules: options.rules,
+        bundle: { ...prepared.files, entry: bundle.entry },
+      },
+    });
+  };
+  // A type error leaves `load` at its `import()`: the code of the module does not run.
+  return await (cache.typeErrors == null ? load() : Promise.race([typeErrors(cache.typeErrors), load()]));
 }
 
 /** The one video of a run of an open repository, as the engine's `run-videos` picked it when the
