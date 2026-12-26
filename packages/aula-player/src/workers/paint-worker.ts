@@ -20,7 +20,7 @@ const bitmaps = Promise.withResolvers<MakeBitmaps>();
 
 /** The functions of this worker. */
 const FUNCTIONS = {
-  link: (_capabilities: Capabilities<never>, port: MessagePort): void => {
+  link: (_capabilities: Capabilities<PaintIo>, port: MessagePort): void => {
     bitmaps.resolve(bitmapsAt(port));
   },
   open: saved.open,

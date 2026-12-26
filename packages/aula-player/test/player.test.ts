@@ -146,10 +146,10 @@ function setup(real?: Parts | null | undefined) {
   const seeks: Place[] = [];
   /** The scenes that the paint worker has with no bitmaps, and what the player does when they are prepared. */
   const unprepared: number[] = [];
-  let onPrepared: (scene: number) => void = () => undefined;
+  let onPrepared: ((scene: number) => void) | null | undefined = null;
   /** The paint worker has the bitmaps of each scene. */
   const prepare = (): void => {
-    for (const scene of unprepared.splice(0)) onPrepared(scene);
+    for (const scene of unprepared.splice(0)) onPrepared?.(scene);
   };
   /** The videos' next state: the length of each chapter, and each chapter whose scene is loaded (null: not loaded). */
   const publish = (lengths: number[], parts: (Part | null | undefined)[], told?: Told | null | undefined): void => {

@@ -104,6 +104,9 @@ export function placeState(moment: Pick<Moment, "ready" | "making">, at: number,
 
 /** The name of chapter `index` in the marks of the canvas. */
 const sceneName = (index: number): string => (index === THUMBNAIL ? "thumbnail" : String(index));
+/** Chapters with the number of the scene of each ("0:1 1:4"). */
+const sceneNames = (chapters: readonly (readonly [number, number])[]): string =>
+  chapters.map(([index, id]) => `${sceneName(index)}:${String(id)}`).join(" ");
 
 /** True when the caption block `b` is the block `old`: the same times, lines and words. */
 const sameBlock = (b: PlayedCaption, old: PlayedCaption | undefined | null): boolean =>
@@ -508,11 +511,9 @@ export class Page implements View {
    * thumbnail has the name "thumbnail" in place of an index. The web
    * tests read these marks, and `data-textures-ready` (in `startRenderer`). */
   private mark(): void {
-    const names = (chapters: readonly (readonly [number, number])[]): string =>
-      chapters.map(([index, id]) => `${sceneName(index)}:${String(id)}`).join(" ");
     const loaded = [...this.loaded];
-    this.canvas.dataset["scenes"] = names(loaded);
-    this.canvas.dataset["prepared"] = names(loaded.filter(([, id]) => this.prepared.has(id)));
+    this.canvas.dataset["scenes"] = sceneNames(loaded);
+    this.canvas.dataset["prepared"] = sceneNames(loaded.filter(([, id]) => this.prepared.has(id)));
   }
 
   /** Posts `message` to the paint worker, if there is one. */
