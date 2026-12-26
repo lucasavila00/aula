@@ -151,7 +151,7 @@ interface PreparedRepository {
 class RepositoryCache implements AsyncDisposable {
   readonly entries = new Map<string, Promise<Either<Diagnostic[], PreparedRepository>>>();
   /** The type errors of the videos (`TypeCheck.start`): one check in a run. */
-  typeErrors: Promise<readonly Diagnostic[]> | null = null;
+  typeErrors: Promise<readonly Diagnostic[]> | null | undefined = null;
 
   async [Symbol.asyncDispose](): Promise<void> {
     const entries = [...this.entries.values()];
