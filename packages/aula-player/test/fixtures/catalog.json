@@ -2,24 +2,17 @@
   "languages": [
     {
       "language": "en",
-      "locales": [
-        "en-GB",
-        "en-US"
-      ],
+      "locales": ["en-GB", "en-US"],
       "defaultVoice": "aula/george"
     },
     {
       "language": "pt-BR",
-      "locales": [
-        "pt-BR"
-      ],
+      "locales": ["pt-BR"],
       "defaultVoice": "aula/dora-pt"
     },
     {
       "language": "es",
-      "locales": [
-        "es-419"
-      ],
+      "locales": ["es-419"],
       "defaultVoice": "aula/dora-es"
     }
   ],

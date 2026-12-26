@@ -117,7 +117,7 @@ test("the still of each paragraph (#1265): below its text, in the element of its
     "notes of 1.0",
   ]);
   expect(paragraphs.every((one) => one.querySelector("img")?.getAttribute("src")?.startsWith("still:"))).toBe(true);
-  expect(open.stilled).toEqual(["intro/0", "intro/1"]);
+  expect(open.stilled).toEqual(["intro/0.0", "intro/0.1", "intro/1.0"]);
 });
 
 test("the notice of the video (#1319, #1345) is in the title block, under the title, and at the top of the article, before its first heading, on the screen and in a print; a video with none has no such line", async () => {

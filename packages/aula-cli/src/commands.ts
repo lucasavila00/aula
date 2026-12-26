@@ -20,7 +20,6 @@ import { Capabilities } from "@beff/diy";
 import { type LazyVideo, resolveChapters, noticeText, type ResolvedVideo } from "@beff/aula";
 import {
   chapterNames,
-  definedAt,
   type CheckLines,
   Problems,
   type DrawnTimeline,
@@ -404,7 +403,7 @@ export async function checkRepository(
       // Two videos of the repository can have one `linkId`, so the check of one video reads all of them.
       const links = capabilities.site.linkIds(
         listed.map((video) => {
-          const { file, line, col } = definedAt(video, built.host);
+          const { file, line, col } = built.places.get(video.id) ?? fault(`no place of the video ${video.id}`);
           return { id: video.id, linkId: video.linkId, place: { file, line, col } };
         }),
         built.declared.cloud != null,
@@ -423,6 +422,8 @@ export async function checkRepository(
       // It gives the function that reports the check: the reports are in the order of the playlist.
       const checkOne = async (video: LazyVideo, index: number): Promise<() => void> => {
         const chapterLoad = await chapters(video.id);
+        // The title card loads no chapter: then no import asked for the types.
+        await capabilities.typeCheck.checked();
         if (chapterLoad._tag === "Left") return failedVideo(index, video, chapterLoad.left);
         try {
           const own = parts?.get(video.id);

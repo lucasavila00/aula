@@ -2,7 +2,7 @@
 // that scripts/build-bare.ts lists. This type is the contract with the host.
 
 import type { Diagnostic, Highlight, ModuleGraph } from "aula-engine";
-import type { ModulesInput, TypesInput } from "aula-engine/site";
+import type { ModulesInput, TypesInput, TypesVideos } from "aula-engine/site";
 import type { Site } from "aula-project/program";
 
 import type { CheckVersion, Drawing, Ffmpeg, HostedPath, NativeVoice } from "../capabilities.ts";
@@ -65,10 +65,13 @@ export interface Host {
   /** The check of the types of the videos (ADR 51): a run has one. */
   readonly types: {
     /** Starts it for the open repository: a promise of the type errors, which has no value while the types are
-     * correct. From then on, an `import()` or an `importModule` of a module of the repository asks for its errors and those
-     * of the files that it imports, and runs its code when they are correct. After a type error, neither of the two goes
-     * on. */
+     * correct. From then on, an `import()` of a lazy part asks for the errors of the entry, of the part and of the files
+     * that they import, and runs the code of the part when they are correct. After a type error it does not go on. */
     readonly start: (input: TypesInput) => Promise<readonly Diagnostic[]>;
+    /** Gives it the videos, after the code of the entry ran. */
+    readonly use: (videos: TypesVideos) => void;
+    /** A promise that has its value when the types of all that loaded are correct, also when no part loaded. */
+    readonly checked: () => Promise<void>;
   };
   /** Installs this version of aula in `folder` (`aula install`): the lines to print, and an error for each
    * step that failed. With `dryRun`, it changes nothing and gives what it would do. A host that does not

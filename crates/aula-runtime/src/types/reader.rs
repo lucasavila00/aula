@@ -37,6 +37,10 @@ impl Reader {
         Self { files, language, written, folder, linked: Vec::new(), kinds: HashMap::new() }
     }
 
+    pub fn language(&self) -> &Path {
+        &self.language
+    }
+
     /// Whether the check reads `path`, by the rule of an import (ADR 58): a file in the folder of `aula.json`, or of a
     /// package. The `package.json` above the folder says which modules the files are.
     fn may(&self, path: &Path) -> bool {
@@ -88,7 +92,7 @@ impl Reader {
     }
 
     /// The path of `path` with no link in it.
-    fn real(&mut self, path: &Path) -> PathBuf {
+    pub fn real(&mut self, path: &Path) -> PathBuf {
         if self.kind(path).is_none() || !self.may(path) {
             return path.to_owned();
         }
