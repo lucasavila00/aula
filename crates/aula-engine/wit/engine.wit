@@ -82,7 +82,7 @@ interface host {
 
   /// Each call runs the JS function `id`. When it threw, the host keeps the error, the engine
   /// finishes its step, and the host throws the error from the export that the chapter called.
-  call-updater: func(id: u32, dt: f64);
+  call-updater: func(id: u32);
   call-alpha: func(id: u32, alpha: f64);
   /// The JS make function of `always-redraw`: it hands its Mobject back through `redrawn`.
   call-redraw: func(id: u32);
@@ -310,15 +310,13 @@ interface engine {
     become-copy-of: func(other: borrow<mobject>) -> result<_, diagnostic>;
     text: func() -> string;
     font-size: func() -> f64;
-    /// Runs JS function `f` (dt) on every frame; with `call-now`, once now with dt 0. With
-    /// `real`, on the real clock: in a move, it runs on the final frames of the move after the
-    /// move ends, with real seconds. Else on the clock of the move.
-    add-updater: func(f: u32, call-now: bool, real: bool) -> result<_, diagnostic>;
+    /// Runs JS function `f` on each step of each play and wait, after the animations.
+    add-updater: func(f: u32) -> result<_, diagnostic>;
     /// Removes the node's own updaters that `add-updater` added with JS function `f`.
     remove-updater: func(f: u32);
     /// The updaters of the family, or of the node only (Manim's `recursive`).
     clear-updaters: func(recursive: bool);
-    update: func(dt: f64, recursive: bool) -> result<_, diagnostic>;
+    update: func(recursive: bool) -> result<_, diagnostic>;
     suspend-updating: func(recursive: bool);
     resume-updating: func(recursive: bool) -> result<_, diagnostic>;
     /// A copy kept as the node's target (Manim `generate_target`).
@@ -1105,18 +1103,8 @@ interface engine {
   banner-expand: func(banner: borrow<mobject>, m: borrow<mobject>, anim: borrow<mobject>, shapes: borrow<mobject>, square: borrow<mobject>, scale-factor: f64, run-time: f64, direction: expand-direction) -> result<animation, diagnostic>;
   /// Manim's `SpiralIn` of the banner's shapes, with `run-time`.
   banner-spiral-in: func(shapes: borrow<mobject>, run-time: f64) -> result<animation, diagnostic>;
-  /// The phase of one step of `AnimatedBoundary` at `total-time` and `cycle-rate`: its time
-  /// remainder within one second.
-  animated-boundary-alpha: func(total-time: f64, cycle-rate: f64) -> f64;
-  /// One step of the outline copies of `AnimatedBoundary`: with `back-and-forth`, the two
-  /// copies of `vmobject` draw and fade in `colors`, `max-stroke-width` wide; `draw` and
-  /// `fade` are the rate functions at the time of this step. Gives the new total time.
-  animated-boundary-update: func(total-time: f64, cycle-rate: f64, dt: f64, back-and-forth: bool, colors: list<color>, max-stroke-width: f64, draw: f64, fade: f64, growing: borrow<mobject>, fading: borrow<mobject>, vmobject: borrow<mobject>) -> result<f64, diagnostic>;
-  /// The next points and time of a `TracedPath`.
-  record traced-path-state { points: list<point>, time: option<f64> }
-  /// The next points and time of `TracedPath`: a cubic from the last point to `p`, and with
-  /// `dissipating-time` the time after `dt`, dropping the oldest curve after that time.
-  traced-path-update: func(points: list<point>, p: point, dissipating-time: option<f64>, time: option<f64>, dt: f64) -> traced-path-state;
+  /// The next points of `TracedPath`: a cubic from the last point to `p`.
+  traced-path-update: func(points: list<point>, p: point) -> list<point>;
   /// The points of a field range: `[min, max]` or `[min, max, step]` (the step is 0.5).
   record field-range { lo: f64, hi: f64, step: option<f64> }
   /// The points of `x` and `y` field ranges: the frame by default, the step 0.5, and the end
@@ -1134,28 +1122,8 @@ interface engine {
   /// The order in which `StreamLines.create` draws `count` lines: the indices shuffled from
   /// the last one down, dropping `floor(random * (i + 1))` steps with `randoms`.
   stream-lines-order: func(count: u32, randoms: list<f64>) -> list<u32>;
-  /// The start time of one stream line: `random * virtual-time * (-1 with warm-up else 1)`.
-  stream-line-start-time: func(random: f64, virtual-time: f64, warm-up: bool) -> f64;
-  /// The progress of a stream line at `time`: `time / (duration / flow-speed)`, clamped to
-  /// 0..1.
-  stream-lines-flow-ratio: func(time: f64, duration: f64, flow-speed: f64) -> f64;
-  /// The part of a passing flash at `alpha`: its lower and upper proportions.
-  passing-flash-bounds: func(alpha: f64, time-width: f64) -> point;
-  /// The time of one step of a stream line: `time + dt * flow-speed`, wrapped into
-  /// `0..virtual-time`.
-  stream-lines-advance: func(time: f64, dt: f64, flow-speed: f64, virtual-time: f64) -> f64;
-  /// The run time of the drawing part of `StreamLines.endAnimation`.
-  stream-lines-end-settings: func(virtual-time: f64, flow-speed: f64, time-width: f64) -> f64;
-  /// The run times of the first parts of a stream line's end animation: when it waits
-  /// (`t0 <= 0`) and when it finishes the flow (`t0 > 0`), each at least 1e-3.
-  stream-lines-end-times: func(t0: f64, virtual-time: f64, flow-speed: f64) -> tuple<f64, f64>;
-  /// The time of a stream line in the ending flow at progress `alpha`.
-  stream-lines-end-time: func(t0: f64, alpha: f64, virtual-time: f64) -> f64;
-  /// The progress of the flash of a stream line at `time`: `min(time / (duration / flow-speed), 1)`.
-  stream-lines-end-ratio: func(time: f64, duration: f64, flow-speed: f64) -> f64;
-  /// One line of `StreamLines`: its anchors, the centre used for its colour, and the seconds
-  /// that its agent moved.
-  record stream-line { anchors: list<point>, middle: point, duration: f64 }
+  /// One line of `StreamLines`: its anchors and the centre used for its colour.
+  record stream-line { anchors: list<point>, middle: point }
   /// The lines of `StreamLines`: agents start near each grid point of `x-range` × `y-range`
   /// and move with JS function `field-func` for `virtual-time`, in steps of `dt`. `n-repeats`
   /// defaults to 1, `dt` to 0.05, `virtual-time` to 3, `max-anchors-per-line` to 100 and
@@ -1382,9 +1350,6 @@ interface engine {
     remove-foreground: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
     /// Manim `Scene.replace(old, new)`: an error when `old` is not on the stage.
     replace: func(old: borrow<mobject>, new: borrow<mobject>) -> result<_, diagnostic>;
-    /// A scene updater: JS function `f` (dt), called through `call-updater` on every frame.
-    add-updater: func(f: u32) -> result<_, diagnostic>;
-    remove-updater: func(f: u32) -> result<_, diagnostic>;
     time: func() -> result<f64, diagnostic>;
     /// The hook of the chapter card (render pass): the seconds from the chapter start where the
     /// speech of cue 0 (the heading, or the project title on the title card) starts and ends,
@@ -1425,9 +1390,6 @@ interface engine {
     timed-moves: func() -> list<timed-move>;
     /// Each paragraph on the narrator's clock, in order (render pass, after `finish`).
     timed-paragraphs: func() -> list<timed-paragraph>;
-    /// In a move, the ids of the objects on the real clock on the stage and of their members:
-    /// the move does not read or change them. Empty outside a move.
-    closed: func() -> list<u32>;
     /// The timeline of the chapter (render pass, after `finish`).
     timeline: func() -> drawn-timeline;
     /// The pace of the chapter on the narrator's clock (render pass, after `finish`): none for

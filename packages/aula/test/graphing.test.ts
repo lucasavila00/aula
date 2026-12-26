@@ -250,15 +250,12 @@ test("ArrowVectorField: arrows and colours of a field", async () => {
   `);
 });
 
-test("VectorField: nudge and movement", async () => {
+test("VectorField: nudge", async () => {
   await using _run = await videoRun(await pageEngine());
   const field = m.VectorField(() => [1, 0]);
   const dot = m.Dot();
   field.nudge(dot, 2, 4);
-  field.add(m.Dot([0, 1])).startSubmobjectMovement(2);
-  field.update(0.5);
-  field.stopSubmobjectMovement();
-  field.update(0.5);
+  field.add(m.Dot([0, 1])).nudgeSubmobjects();
   expect({ dot: rp(dot.getCenter()), sub: rp(field.submobjects[0]?.getCenter() ?? [0, 0]) }).toMatchInlineSnapshot(`
     {
       "dot": [
@@ -273,7 +270,7 @@ test("VectorField: nudge and movement", async () => {
   `);
 });
 
-test("StreamLines: lines, flow and its end", async () => {
+test("StreamLines: the lines", async () => {
   await using _run = await videoRun(await pageEngine());
   const lines = m.StreamLines(([x, y]) => [-y, x], {
     xRange: [-1, 1, 1],
@@ -282,25 +279,9 @@ test("StreamLines: lines, flow and its end", async () => {
     color: m.BLUE,
   });
   const full = lines.streamLines.map((l) => l.getPoints().length);
-  lines.startAnimation({ warmUp: false, flowSpeed: 1 });
-  lines.update(0.1);
-  const flowing = lines.streamLines.map((l) => l.getPoints().length);
-  const end = lines.endAnimation();
-  expect({ count: lines.streamLines.length, full, flowing, end: end instanceof m.Animation }).toMatchInlineSnapshot(`
+  expect({ count: lines.streamLines.length, full }).toMatchInlineSnapshot(`
     {
       "count": 9,
-      "end": true,
-      "flowing": [
-        28,
-        12,
-        28,
-        28,
-        28,
-        28,
-        28,
-        28,
-        28,
-      ],
       "full": [
         84,
         84,
@@ -314,9 +295,6 @@ test("StreamLines: lines, flow and its end", async () => {
       ],
     }
   `);
-  expect(() => lines.endAnimation()).toThrowErrorMatchingInlineSnapshot(
-    `[AulaError: endAnimation: the stream lines do not flow]`,
-  );
 });
 
 // Manim's camera draws each point as a square of `strokeWidth` pixels of the frame: 4 of the 854

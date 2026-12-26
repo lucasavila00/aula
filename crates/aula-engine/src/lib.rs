@@ -50,7 +50,7 @@ use bindings::exports::aula::engine::engine::{
     GuestAnimation, HighlightedCode, HostName, InputSampleType, LayoutOptions, MarkedText,
     Mismatches, PackageParts, PolarLabel, PolarPlaneSettings, Rate, RateName, RiemannRectangle,
     RiemannSamples, SecantSettings, StreamLine as StreamLineRecord, StyleOptions, TableGridOptions,
-    TextSettings, TracedPathState,
+    TextSettings,
 };
 
 /// The component.
@@ -2488,57 +2488,11 @@ impl Guest for Component {
             run_time,
         )))
     }
-    fn animated_boundary_alpha(total_time: f64, cycle_rate: f64) -> f64 {
-        aula_mobject::effects::animated_boundary_alpha(total_time, cycle_rate)
-    }
-    fn animated_boundary_update(
-        total_time: f64,
-        cycle_rate: f64,
-        dt: f64,
-        back_and_forth: bool,
-        colors: Vec<String>,
-        max_stroke_width: f64,
-        draw: f64,
-        fade: f64,
-        growing: mobject::Borrow<'_>,
-        fading: mobject::Borrow<'_>,
-        vmobject: mobject::Borrow<'_>,
-    ) -> Result<f64, Diagnostic> {
-        let l = "AnimatedBoundary";
-        let colors = colors
-            .iter()
-            .enumerate()
-            .map(|(i, c)| color(l, &format!("colors[{i}]"), c))
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(aula_mobject::effects::animated_boundary_update(
-            total_time,
-            cycle_rate,
-            dt,
-            back_and_forth,
-            &colors,
-            max_stroke_width,
-            draw,
-            fade,
-            &mobject::of(&growing),
-            &mobject::of(&fading),
-            &mobject::of(&vmobject),
-        ))
-    }
-    fn traced_path_update(
-        points_: Vec<(f64, f64)>,
-        p: (f64, f64),
-        dissipating_time: Option<f64>,
-        time: Option<f64>,
-        dt: f64,
-    ) -> TracedPathState {
-        let (points, time) = aula_mobject::effects::traced_path_update(
-            &raw_points(&points_),
-            [p.0, p.1],
-            dissipating_time,
-            time,
-            dt,
-        );
-        TracedPathState { points: points.into_iter().map(point).collect(), time }
+    fn traced_path_update(points_: Vec<(f64, f64)>, p: (f64, f64)) -> Vec<(f64, f64)> {
+        aula_mobject::effects::traced_path_update(&raw_points(&points_), [p.0, p.1])
+            .into_iter()
+            .map(point)
+            .collect()
     }
     fn field_ranges(x: Option<FieldRange>, y: Option<FieldRange>) -> (Vec<f64>, Vec<f64>) {
         let range = |r: Option<FieldRange>| r.map(|r| (r.lo, r.hi, r.step));
@@ -2586,31 +2540,6 @@ impl Guest for Component {
     fn stream_lines_order(count: u32, randoms: Vec<f64>) -> Vec<u32> {
         aula_mobject::motion::stream_lines_order(count as usize, &randoms)
     }
-    fn stream_line_start_time(random: f64, virtual_time: f64, warm_up: bool) -> f64 {
-        aula_mobject::motion::stream_line_start_time(random, virtual_time, warm_up)
-    }
-    fn stream_lines_flow_ratio(time: f64, duration: f64, flow_speed: f64) -> f64 {
-        aula_mobject::motion::stream_lines_flow_ratio(time, duration, flow_speed)
-    }
-    fn passing_flash_bounds(alpha: f64, time_width: f64) -> (f64, f64) {
-        let (lo, hi) = aula_mobject::motion::passing_flash_bounds(alpha, time_width);
-        (lo, hi)
-    }
-    fn stream_lines_advance(time: f64, dt: f64, flow_speed: f64, virtual_time: f64) -> f64 {
-        aula_mobject::motion::stream_lines_advance(time, dt, flow_speed, virtual_time)
-    }
-    fn stream_lines_end_settings(virtual_time: f64, flow_speed: f64, time_width: f64) -> f64 {
-        aula_mobject::motion::stream_lines_end_settings(virtual_time, flow_speed, time_width)
-    }
-    fn stream_lines_end_times(t0: f64, virtual_time: f64, flow_speed: f64) -> (f64, f64) {
-        aula_mobject::motion::stream_lines_end_times(t0, virtual_time, flow_speed)
-    }
-    fn stream_lines_end_time(t0: f64, alpha: f64, virtual_time: f64) -> f64 {
-        aula_mobject::motion::stream_lines_end_time(t0, alpha, virtual_time)
-    }
-    fn stream_lines_end_ratio(time: f64, duration: f64, flow_speed: f64) -> f64 {
-        aula_mobject::motion::stream_lines_end_ratio(time, duration, flow_speed)
-    }
     fn stream_lines(
         field_func: u32,
         x_range: Option<FieldRange>,
@@ -2646,7 +2575,6 @@ impl Guest for Component {
                 .map(|l| StreamLineRecord {
                     anchors: l.anchors.into_iter().map(point).collect(),
                     middle: point(l.middle),
-                    duration: l.duration,
                 })
                 .collect();
             Ok((records, virtual_time))

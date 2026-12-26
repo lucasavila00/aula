@@ -3,7 +3,6 @@
 //! read these facts are in `@beff/aula-method`, with their tests.
 
 use std::cell::RefCell;
-use std::collections::HashSet;
 use std::rc::Rc;
 
 use aula_mobject::anim::{fade_in, fade_out};
@@ -63,7 +62,7 @@ fn label(content: &str, size: f64) -> Mob {
 
 struct Count(Rc<RefCell<usize>>);
 impl FrameSink for Count {
-    fn frame(&mut self, _: &[Mob], _: Option<i64>, _: &HashSet<usize>) {
+    fn frame(&mut self, _: &[Mob], _: Option<i64>) {
         *self.0.borrow_mut() += 1;
     }
 }
@@ -71,7 +70,7 @@ impl FrameSink for Count {
 /// The output times of the tape frames of each move.
 struct Tape(Rc<RefCell<Vec<Vec<f64>>>>);
 impl FrameSink for Tape {
-    fn frame(&mut self, _: &[Mob], _: Option<i64>, _: &HashSet<usize>) {}
+    fn frame(&mut self, _: &[Mob], _: Option<i64>) {}
     fn retime(&mut self, times: &[f64]) {
         self.0.borrow_mut().push(times.to_vec());
     }
@@ -546,208 +545,4 @@ fn the_card_hooks_give_the_heading_cue_and_keep_the_chrome() {
     assert_eq!(s.mobjects(), vec![other]);
     s.clear_stage();
     assert!(s.mobjects().is_empty());
-}
-
-/// The x of the centre of the leaf `id` at each output frame: from the frames at a whole
-/// output frame and from the looks on the real clock after each move.
-struct Track(usize, Rc<RefCell<Vec<(i64, f64)>>>);
-impl FrameSink for Track {
-    fn frame(&mut self, mobjects: &[Mob], at: Option<i64>, _: &HashSet<usize>) {
-        if let Some(at) = at {
-            self.real(at, &mobjects.iter().flat_map(Mob::family).collect::<Vec<_>>());
-        }
-    }
-    fn real(&mut self, at: i64, leaves: &[Mob]) {
-        if let Some(m) = leaves.iter().find(|m| m.id() == self.0) {
-            self.1.borrow_mut().push((at, m.get_center()[0]));
-        }
-    }
-}
-
-#[test]
-fn an_updater_on_the_real_clock_keeps_its_speed_in_the_move_and_the_hold() {
-    use aula_mobject::Clock;
-    // A dot that moves 1 unit a second on the real clock, and a move of all of the say in three
-    // parts, compressed on its tape.
-    let dot = aula_mobject::shapes::dot([0.0, 0.0], 0.1, WHITE);
-    let track = Rc::new(RefCell::new(vec![]));
-    let body = |s: &mut Chapter| {
-        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
-        s.paragraph(&here!(), vec![]).unwrap();
-        s.say(&here!(), "A line ends there.").unwrap();
-        s.show(&here!(), "labels appear while the dot runs", Some("100%")).unwrap();
-        for k in 0..3 {
-            s.play(&here!(), fade_in(&label(&format!("label {k}"), 21.0))).unwrap();
-        }
-        s.say(&here!(), "It then restarts.").unwrap();
-        s.finish().unwrap();
-    };
-    let options = Options { lint: false };
-    let sink = Box::new(Track(dot.id(), track.clone()));
-    let mut s = Chapter::new(&meta(), 1, 2, BLACK, options, Some(sink));
-    dot.add_keyed_updater(1, false, Clock::Real, |m, dt| {
-        m.shift([dt, 0.0]);
-    });
-    s.add(&dot);
-    body(&mut s);
-    let track = track.borrow();
-    // One position for each output frame, in order: the move (frames 130 to 354) comes from the
-    // looks on the real clock.
-    let frames: Vec<i64> = track.iter().map(|p| p.0).collect();
-    assert_eq!(frames, (0..600).collect::<Vec<_>>());
-    for w in track.windows(2) {
-        let speed = (w[1].1 - w[0].1) * 60.0;
-        assert!((speed - 1.0).abs() < 1e-9, "frame {}: {speed} units a second", w[1].0);
-    }
-}
-
-#[test]
-fn real_clock_updater_reads_animated_value_tracker_at_each_frame_of_a_move() {
-    use aula_mobject::Clock;
-    use aula_mobject::motion::ValueTracker;
-    use aula_mobject::rate::linear;
-    let rate = ValueTracker::new(1.0);
-    let dot = aula_mobject::shapes::dot([0.0, 0.0], 0.1, WHITE);
-    let track = Rc::new(RefCell::new(vec![]));
-    let seen = Rc::new(RefCell::new(vec![]));
-    let sink = Box::new(Track(dot.id(), track.clone()));
-    let mut s = Chapter::new(&meta(), 1, 2, BLACK, Options { lint: false }, Some(sink));
-    let rate_read = rate.clone();
-    let seen_write = seen.clone();
-    dot.add_keyed_updater(1, false, Clock::Real, move |m, dt| {
-        let r = rate_read.get_value();
-        seen_write.borrow_mut().push(r);
-        m.shift([r * dt, 0.0]);
-    });
-    s.add(&dot);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
-    s.paragraph(&here!(), vec![]).unwrap();
-    s.say(&here!(), "A line ends there.").unwrap();
-    s.show(&here!(), "rate ramps up", Some("25%")).unwrap();
-    s.play(&here!(), rate.animate_to(4.0).rate(linear)).unwrap();
-    s.say(&here!(), "It then restarts.").unwrap();
-    s.finish().unwrap();
-
-    // Move runs on frames 130..186 (56 frames); before it rate is 1, after it rate is 4.
-    let seen = seen.borrow();
-    assert!((seen[129] - 1.0).abs() < 1e-9, "before move: {}", seen[129]);
-    let expected_first = 1.0 + 3.0 / 56.0;
-    assert!(
-        (seen[130] - expected_first).abs() < 0.02,
-        "first frame of move read rate {} instead of ~{expected_first:.4}",
-        seen[130]
-    );
-    let expected_mid = 1.0 + 3.0 * 28.0 / 56.0;
-    assert!(
-        (seen[157] - expected_mid).abs() < 0.02,
-        "mid frame of move read rate {} instead of ~{expected_mid:.4}",
-        seen[157]
-    );
-    assert!((seen[185] - 4.0).abs() < 1e-9, "last frame of move: {}", seen[185]);
-    assert!((seen[186] - 4.0).abs() < 1e-9, "hold after move: {}", seen[186]);
-    // Keeps flowing at rate 4 through the hold and through the next say with no show.
-    let track = track.borrow();
-    for w in track[186..].windows(2) {
-        let speed = (w[1].1 - w[0].1) * 60.0;
-        assert!((speed - 4.0).abs() < 1e-9, "frame {}: {speed}", w[1].0);
-    }
-}
-
-#[test]
-fn real_clock_updater_tracks_multi_part_compressed_move_and_manual_sets() {
-    use aula_mobject::Clock;
-    use aula_mobject::motion::ValueTracker;
-    use aula_mobject::rate::linear;
-    let rate = ValueTracker::new(1.0);
-    // Owned and mutated solely by the real-clock updater: must keep accumulating across moves.
-    let phase = ValueTracker::new(0.0);
-    let dot = aula_mobject::shapes::dot([0.0, 0.0], 0.1, WHITE);
-    let track = Rc::new(RefCell::new(vec![]));
-    let seen = Rc::new(RefCell::new(vec![]));
-    let sink = Box::new(Track(dot.id(), track.clone()));
-    let mut s = Chapter::new(&meta(), 1, 2, BLACK, Options { lint: false }, Some(sink));
-    let (rate_r, phase_rw, seen_w) = (rate.clone(), phase.clone(), seen.clone());
-    dot.add_keyed_updater(1, false, Clock::Real, move |m, dt| {
-        let r = rate_r.get_value();
-        seen_w.borrow_mut().push(r);
-        phase_rw.set_value(phase_rw.get_value() + r * dt);
-        m.move_to([phase_rw.get_value(), 0.0]);
-    });
-    s.add(&dot);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
-    s.paragraph(&here!(), vec![]).unwrap();
-    s.say(&here!(), "A line ends there.").unwrap();
-    // 100% move: 225 frames (130..355) split across 3 equal parts (75, 75, 75 frames),
-    // compressed from longer tapes (225, 113, 75).
-    s.show(&here!(), "rate ramps, jumps, drains, waits", Some("100%")).unwrap();
-    s.play(&here!(), rate.animate_to(4.0).rate(linear)).unwrap();
-    rate.set_value(2.0);
-    s.play(&here!(), rate.animate_to(0.0).rate(linear)).unwrap();
-    s.hold(&here!(), Some(1.0)).unwrap();
-    rate.set_value(0.5);
-    s.say(&here!(), "It then restarts.").unwrap();
-    s.finish().unwrap();
-
-    let seen = seen.borrow();
-    // Part 0 (frames 130..205, 75 frames): ramps smoothly 1.0 -> 4.0.
-    assert!((seen[130] - (1.0 + 3.0 / 75.0)).abs() < 0.02, "part 0 start: {}", seen[130]);
-    assert!((seen[204] - 4.0).abs() < 1e-9, "part 0 end: {}", seen[204]);
-    // Part 1 (frames 205..280, 75 frames): discontinuous jump to 2.0, then ramps 2.0 -> 0.0.
-    assert!((seen[205] - (2.0 - 2.0 / 75.0)).abs() < 0.02, "part 1 start: {}", seen[205]);
-    assert!(seen[279].abs() < 1e-9, "part 1 end: {}", seen[279]);
-    // Part 2 (frames 280..355, 75 frames): wait holds rate at 0.0.
-    for (i, &r) in seen[280..355].iter().enumerate() {
-        assert!(r.abs() < 1e-9, "part 2 frame {i}: {r}");
-    }
-    // After the move, `rate.set_value(0.5)` took effect for the hold and next say.
-    assert!((rate.get_value() - 0.5).abs() < 1e-9);
-    assert!((seen[355] - 0.5).abs() < 1e-9, "post-move hold: {}", seen[355]);
-    // `phase` accumulated monotonically without ever resetting.
-    let track = track.borrow();
-    assert!(track.windows(2).all(|w| w[1].1 >= w[0].1 - 1e-12));
-    assert!((phase.get_value() - track.last().unwrap().1).abs() < 1e-9);
-}
-
-#[test]
-fn real_clock_updater_reads_tracker_ramped_in_later_part_after_other_animation() {
-    use aula_mobject::Clock;
-    use aula_mobject::anim::create;
-    use aula_mobject::motion::ValueTracker;
-    use aula_mobject::rate::linear;
-    use aula_mobject::shapes::circle;
-    let opacity = ValueTracker::new(1.0);
-    let rate = ValueTracker::new(4.0);
-    let dot = aula_mobject::shapes::dot([0.0, 0.0], 0.1, WHITE);
-    let seen = Rc::new(RefCell::new(vec![]));
-    let sink = Box::new(Count(Rc::new(RefCell::new(0))));
-    let mut s = Chapter::new(&meta(), 1, 2, BLACK, Options { lint: false }, Some(sink));
-    let (op_r, rate_r, seen_w) = (opacity.clone(), rate.clone(), seen.clone());
-    dot.add_keyed_updater(1, false, Clock::Real, move |m, dt| {
-        let op = op_r.get_value();
-        let r = rate_r.get_value();
-        seen_w.borrow_mut().push((r, op));
-        m.shift([r * dt, 0.0]);
-        let _ = op;
-    });
-    s.add(&dot);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
-    s.paragraph(&here!(), vec![]).unwrap();
-    s.say(&here!(), "A line ends there.").unwrap();
-    // Stream already at rate 4 / opacity 1. This move creates a circle, then fades opacity.
-    s.show(&here!(), "valve closes and stream fades", Some("25%")).unwrap();
-    let valve = circle(1.0);
-    s.play(&here!(), create(&valve)).unwrap();
-    s.play(&here!(), opacity.animate_to(0.0).rate(linear)).unwrap();
-    s.say(&here!(), "It then restarts.").unwrap();
-    s.finish().unwrap();
-
-    let seen = seen.borrow();
-    let ramping: Vec<f64> =
-        seen.iter().map(|(_, op)| *op).filter(|op| *op > 0.05 && *op < 0.95).collect();
-    assert!(
-        ramping.len() > 10,
-        "expected intermediate opacities while another object animates first; got {} intermediates from {} samples",
-        ramping.len(),
-        seen.len(),
-    );
 }

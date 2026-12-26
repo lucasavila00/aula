@@ -15,13 +15,13 @@ A chapter and a kit import one namespace, `m`, from `@beff/aula`. `m.<ManimName>
 - Two animations of one play that change the same object: the later wins, and `aula check` warns. Chain the methods on one `.animate`.
 - An object that faded out but is still a part of a group comes back when the group moves. Take it out of the group: `group.remove(old).add(new)`.
 - `animate({ pathArc })` turns the object on its way when the same move changes its size. `m.MoveAlongPath` does not turn it.
-- The objects that the function of `alwaysRedraw` makes live for one frame. Do not keep them.
+- The objects that the function of `alwaysRedraw` makes live for one step. Do not keep them.
 - Shuffles, random colours and graph layouts use a fixed seed: each build is the same.
 
 ## Run times
 
 - In a move, run times are Manim lengths: the engine scales them to the timing of the `show` ([How long a move takes](./chapters.md#how-long-a-move-takes)). Outside a move (a card), they are seconds.
-- An updater with `dt` runs on the real clock in a move, unless it has `{ clock: "move" }` ([Updaters in a move](./chapters.md#updaters-in-a-move)).
+- A loop is not a part of a move. The `runTime` of its animation is real seconds ([A loop](./chapters.md#a-loop)).
 - `s.play(..., { runTime })` sets the run time of every animation of the play. Without it, the play is as long as its longest animation.
 - A `runTime` on a group stretches the whole group. The parts keep their proportions.
 - A rate function is any `(t) => number`. An animation calls it with `t` only: for Manim's extra arguments, write `(t) => m.smooth(t, 4)`.
@@ -193,6 +193,8 @@ s.play(m.Transform(curve, curveAt(1)));
 - `VDict` and `Graph` use `get(key)` for `[key]`. `printFamily` returns the text.
 - `Graph` layouts are computed by aula, not networkx: the positions differ from Manim. `"planar"` is an error.
 - `plot` takes no `discontinuities`: use `m.ParametricFunction`.
+- An updater gets the object and no `dt`: `addUpdater((object) => …)`. So there is no `alwaysShift`, `alwaysRotate`, `turnAnimationIntoUpdater`, `cycleAnimation`, `AnimatedBoundary`, `TracedPath(dissipatingTime)`, `StreamLines.startAnimation`, nudge updater of a `VectorField`, `ChangeSpeed.addUpdater` or `s.addUpdater`.
+- For Manim's `cycle_animation`, and for each motion that an updater with `dt` made, use `m.Loop(animation)`. It is not in Manim ([Motion that repeats or follows](./chapters.md#motion-that-repeats-or-follows)).
 - `getUpdaters` gives only what `addUpdater` added. A copy has no updaters.
 - The parameter `function` is `func`, and `var` is the value: JavaScript reserves the words.
 - `left()`, `right()`, `top()`, `bottom()` and `bounds()` give the edges as numbers. They are not in Manim.

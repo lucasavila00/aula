@@ -252,8 +252,7 @@ const RUN = Symbol("aula.mobjectRun");
 const ANIMATION = Symbol("aula.animation");
 
 /** The state of the engine client of the open run: its run, its engine chapters, the wrappers
- * of its nodes by id, and the objects on the real clock in a move. It is made with the client
- * and dropped with it, so a node id is looked up only in the state of its own client. */
+ * of its nodes by id. It is made with the client and dropped with it, so a node id is looked up only in the state of its own client. */
 interface RunState {
   /** The run: one pass of one chapter. It ends at `closeRun`, which frees its objects. */
   run: number;
@@ -262,9 +261,6 @@ interface RunState {
   /** The one wrapper of each live node, by `id()`. A live wrapper holds its node, so the id of
    * a live wrapper is not used by another node. */
   wrappers: Map<number, WeakRef<Mobject>>;
-  /** In a move, from its first part: the ids of the objects on the real clock and of their
-   * members (`Chapter.closed`). The move code does not read or change them. */
-  closed: ReadonlySet<number>;
 }
 
 /** The state of each engine client of the process, by its client. */
@@ -275,7 +271,7 @@ function state(): RunState {
   const client = currentEngine();
   let found = states.get(client);
   if (found == null) {
-    found = { run: 0, chapters: [], wrappers: new Map(), closed: new Set() };
+    found = { run: 0, chapters: [], wrappers: new Map() };
     states.set(client, found);
   }
   return found;
@@ -341,12 +337,18 @@ function mobjects(items: readonly Mobjects[]): RawMobject[] {
   return items.flatMap((v) => (v instanceof Mobject ? [raw(v)] : mobjects(v)));
 }
 
-/** An updater of a node: the function, its callback id, and whether it runs on the real
- * clock. */
+/** An updater of a node: the function and its callback id. */
 interface UpdaterEntry {
-  f: (m: Mobject, dt: number) => void;
+  f: (m: Mobject) => void;
   id: number;
-  real: boolean;
+}
+
+/** The options of `addUpdater`. */
+export interface AddUpdaterOptions {
+  /** The place of the new updater among the updaters of the mobject. By default, the last. */
+  index?: number | null | undefined;
+  /** Also calls the updater one time now. */
+  callUpdater?: boolean | null | undefined;
 }
 
 /** The updaters that `addUpdater` gave each node, in order (Manim `updaters`). */
@@ -565,13 +567,6 @@ const INDEX = /^-?\d+$/;
 /** `group[i]`: child `i` (negative from the end), or undefined. */
 const indexing: ProxyHandler<Mobject> = {
   get(target, key, receiver) {
-    const closed = state().closed;
-    if (closed.size > 0 && typeof key === "string" && closed.has(target[ID])) {
-      fault(
-        `${key}: this object runs on the real clock, so a move cannot read or change it after its first part`,
-        "Animate a ValueTracker that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`.",
-      );
-    }
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the receiver is the Proxy of this Mobject
     if (typeof key === "string" && INDEX.test(key)) return (receiver as Mobject).split().at(Number(key));
     const value: unknown = Reflect.get(target, key, receiver);
@@ -2165,56 +2160,46 @@ export class Mobject {
   }
 
   // updaters
-  /** Runs `updateFunction(m, dt)` on every frame while on stage; with `callUpdater`, once now
-   * with dt 0. `index` puts it at that place among the updaters of this node.
-   *
-   * An updater that takes `dt` runs on the real clock: in a move, it runs after the move with
-   * real seconds, so its speed is the same in the move and after it. Its object is then closed
-   * in the move: from the first part of the move, the move code does not read or change it.
-   * With `clock: "move"`, it runs on the clock of the move: with the Manim seconds of each
-   * part, together with the animations. An updater with no `dt` runs on the clock of the move. */
-  addUpdater(
-    updateFunction: (m: this, dt: number) => void,
-    opts: {
-      index?: number | null | undefined;
-      callUpdater?: boolean | null | undefined;
-      clock?: "move" | null | undefined;
-    } = {},
-  ): this {
+  /** Keeps the mobject in step with other objects: calls `updateFunction(mobject)` after the
+   * animations, on each step of each play, while the mobject is on the stage (Manim
+   * `add_updater`). There is no `dt`: for a motion that repeats, use `m.Loop`; for a motion that
+   * ends, use `s.play`. Do not count the calls: the number of steps in a second is not fixed.
+   * With `callUpdater`, it is also called one time now. `index` puts it at that place among the
+   * updaters of this mobject. */
+  addUpdater(updateFunction: (mobject: this) => void, options: AddUpdaterOptions = {}): this {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the updater is called with this node
-    const f = updateFunction as (m: Mobject, dt: number) => void;
+    const f = updateFunction as (m: Mobject) => void;
     const list = updatersOf.get(this) ?? [];
     const entry = {
       f,
-      id: register((dt: number) => {
-        f(this, dt);
+      id: register(() => {
+        f(this);
       }),
-      real: f.length >= 2 && opts.clock !== "move",
     };
-    if (opts.index == null || opts.index >= list.length) {
-      raw(this).addUpdater(entry.id, false, entry.real);
+    if (options.index == null || options.index >= list.length) {
+      raw(this).addUpdater(entry.id);
       list.push(entry);
     } else {
       // The engine appends: add the updaters again in their new order, with new callback ids
       // (removing an updater frees its id).
       for (const e of list) raw(this).removeUpdater(e.id);
-      list.splice(opts.index, 0, entry);
+      list.splice(options.index, 0, entry);
       for (const e of list) {
         if (e !== entry) {
           const g = e.f;
-          e.id = register((dt: number) => {
-            g(this, dt);
+          e.id = register(() => {
+            g(this);
           });
         }
-        raw(this).addUpdater(e.id, false, e.real);
+        raw(this).addUpdater(e.id);
       }
     }
     updatersOf.set(this, list);
-    if (opts.callUpdater === true) f(this, 0);
+    if (options.callUpdater === true) f(this);
     return this;
   }
   /** Removes `updateFunction` from the updaters of this node (Manim `remove_updater`). */
-  removeUpdater(updateFunction: (m: this, dt: number) => void): this {
+  removeUpdater(updateFunction: (mobject: this) => void): this {
     const list = updatersOf.get(this) ?? [];
     for (const e of list) if (e.f === updateFunction) raw(this).removeUpdater(e.id);
     updatersOf.set(
@@ -2231,21 +2216,12 @@ export class Mobject {
     return this;
   }
   /** The updaters of this node, in order (Manim `get_updaters`). */
-  getUpdaters(): ((m: Mobject, dt: number) => void)[] {
+  getUpdaters(): ((m: Mobject) => void)[] {
     return (updatersOf.get(this) ?? []).map((e) => e.f);
   }
   /** The updaters of the family (Manim `get_family_updaters`). */
-  getFamilyUpdaters(): ((m: Mobject, dt: number) => void)[] {
+  getFamilyUpdaters(): ((m: Mobject) => void)[] {
     return this.getFamily().flatMap((m) => m.getUpdaters());
-  }
-  /** The updaters of this node that take `dt`: functions of two parameters (Manim
-   * `get_time_based_updaters`). */
-  getTimeBasedUpdaters(): ((m: Mobject, dt: number) => void)[] {
-    return this.getUpdaters().filter((f) => f.length >= 2);
-  }
-  /** True when an updater of this node takes `dt` (Manim `has_time_based_updater`). */
-  hasTimeBasedUpdater(): boolean {
-    return this.getTimeBasedUpdaters().length > 0;
   }
   /** The updaters of this node become those of `mobject` (Manim `match_updaters`). */
   matchUpdaters(mobject: Mobject): this {
@@ -2254,8 +2230,8 @@ export class Mobject {
     return this;
   }
   /** Runs the updaters of the family, or of this node only (Manim `update`). */
-  update(dt = 0, opts: { recursive?: boolean | null | undefined } = {}): this {
-    raw(this).update(dt, opts.recursive ?? true);
+  update(opts: { recursive?: boolean | null | undefined } = {}): this {
+    raw(this).update(opts.recursive ?? true);
     return this;
   }
   /** Pauses the updaters of the family, or of this node only (Manim `suspend_updating`). */
@@ -2268,7 +2244,7 @@ export class Mobject {
     raw(this).resumeUpdating(opts.recursive ?? true);
     return this;
   }
-  /** `mob.always.nextTo(other, m.UP)` adds an updater that calls the method on every frame,
+  /** `mob.always.nextTo(other, m.UP)` adds an updater that calls the method on every step,
    * and calls it now (Manim `always`). The methods chain: each adds its own updater. */
   get always(): UpdaterBuilder {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a Proxy has the type of its target; the trap makes it a builder
@@ -2494,8 +2470,8 @@ export class Animation {
     return familiesZipped(this.getAllMobjects());
   }
   /** Runs the updaters of the other mobjects of the animation (Manim `update_mobjects`). */
-  updateMobjects(dt: number): void {
-    for (const m of this.getAllMobjectsToUpdate()) m.update(dt);
+  updateMobjects(): void {
+    for (const m of this.getAllMobjectsToUpdate()) m.update();
   }
   /** `getAllMobjects()` without the animated mobject (Manim `get_all_mobjects_to_update`). */
   getAllMobjectsToUpdate(): Mobject[] {
@@ -2763,7 +2739,8 @@ export interface TrackerMethods {
  * options first, as `mob.animate`. */
 export type TrackerBuilder = TrackerMethods & ((opts: AnimationOptions) => TrackerMethods);
 
-/** A number that animations change and updaters read. */
+/** A number that an animation changes (`tracker.animate.setValue(3)`) and that the functions of
+ * `alwaysRedraw` and `addUpdater` read (`tracker.getValue()`). */
 export class ValueTrackerObject {
   readonly #raw: RawTracker;
 
@@ -3590,8 +3567,9 @@ export function Integer(number = 0, opts: DecimalNumberOptions = {}): IntegerMob
   return numberStyle(new IntegerMobject(engine().decimalNumber(number, numberSettings("Integer", opts, 0))), opts);
 }
 
-/** Rebuilt by `func` on every frame (Manim `always_redraw`). The objects that `func` makes live
- * for one frame: the engine frees them after it took the result. */
+/** A mobject that `func` makes again on each step of each play (Manim `always_redraw`): an
+ * arrow between two objects that move, a curve of a `ValueTracker`. The objects that `func`
+ * makes live for one step: do not keep them. */
 export function alwaysRedraw(func: () => Mobject): Mobject {
   const id = register(() => {
     redraw(func);
@@ -3854,13 +3832,12 @@ export function checkUnique(
 let moving = false;
 
 /** A move (or the card) runs until the scope ends (`using`). At its end, also after an error, no
- * move runs and no object is closed. */
+ * move runs. */
 function inMove(): Disposable {
   moving = true;
   return {
     [Symbol.dispose]: () => {
       moving = false;
-      state().closed = new Set();
     },
   };
 }
@@ -4116,8 +4093,6 @@ export class Scene {
   /** The place of every call, when the scene is not a chapter's (the card). */
   readonly #at: Location | undefined | null;
   readonly #warnings: Diagnostic[] = [];
-  /** The scene updaters and their callback ids (Manim `Scene.updaters`). */
-  readonly #updaters: { func: (dt: number) => void; id: number }[] = [];
   /** The rules of the order pass: their `play` hooks after each animation. */
   readonly #rules: OrderRules | undefined | null;
 
@@ -4149,12 +4124,6 @@ export class Scene {
     return this.#at ?? placeIn(new Error("place"), this.#slot);
   }
 
-  /** A part of a move starts: from now on, the move code does not read or change the objects
-   * on the real clock. */
-  #part(): void {
-    state().closed = new Set(this.#raw.closed());
-  }
-
   /** Plays animations together (Manim `self.play`) until the longest ends. `rateFunc` and
    * `lagRatio` replace the values of every animation, as in Manim. In a move, the play is one
    * part of the move, and `runTime` (or its longest animation) is its Manim length: the parts
@@ -4184,7 +4153,6 @@ export class Scene {
       if (o?.lagRatio != null) a.setLagRatio(o.lagRatio);
     }
     const list = animations("s.play", items);
-    this.#part();
     this.#raw.play(at, list, o?.runTime);
     this.#rules?.play(at);
   }
@@ -4210,16 +4178,14 @@ export class Scene {
   }
   /** Holds the picture (Manim `self.wait`) for `duration` seconds, 1 by default. In a move, it is
    * one part of the move, and `duration` is its Manim length. `frozenFrame` has no effect: the
-   * updaters run on every frame. */
+   * updaters run on every step. */
   wait(duration?: number | null | undefined, _opts: { frozenFrame?: boolean | null | undefined } = {}): void {
     const at = this.#place();
-    this.#part();
     this.#raw.wait(at, duration);
   }
   /** `wait(duration)` (Manim `pause`). */
   pause(duration?: number | null | undefined): void {
     const at = this.#place();
-    this.#part();
     this.#raw.wait(at, duration);
   }
   /** The objects on the stage, without the docked heading, that no other object on the stage
@@ -4238,31 +4204,8 @@ export class Scene {
     return keys.map((k): unknown => Reflect.get(this, k));
   }
   /** Runs the updaters of the objects on the stage now (Manim `update_mobjects`). */
-  updateMobjects(dt: number): void {
-    for (const m of this.#raw.mobjects()) wrapListed(m).update(dt);
-  }
-  /** Runs the scene updaters now (Manim `update_self`). */
-  updateSelf(dt: number): void {
-    for (const u of this.#updaters.slice()) u.func(dt);
-  }
-  /** True when a scene updater or an updater that takes `dt` is on the stage (Manim
-   * `should_update_mobjects`). */
-  shouldUpdateMobjects(): boolean {
-    return this.#updaters.length > 0 || this.getMobjectFamilyMembers().some((m) => m.hasTimeBasedUpdater());
-  }
-  /** Runs `func(dt)` on every frame, after the updaters of the objects (Manim
-   * `Scene.add_updater`). */
-  addUpdater(func: (dt: number) => void): void {
-    const id = register((dt: number) => {
-      func(dt);
-    });
-    this.#updaters.push({ func, id });
-    this.#raw.addUpdater(id);
-  }
-  /** Removes the scene updater `func` (Manim `Scene.remove_updater`). */
-  removeUpdater(func: (dt: number) => void): void {
-    for (const u of this.#updaters.filter((x) => x.func === func)) this.#raw.removeUpdater(u.id);
-    this.#updaters.splice(0, this.#updaters.length, ...this.#updaters.filter((x) => x.func !== func));
+  updateMobjects(): void {
+    for (const m of this.#raw.mobjects()) wrapListed(m).update();
   }
   /** `newMobject` takes the place of `oldMobject` on the stage, or inside the object that holds
    * it (Manim `replace`). `oldMobject` that is not on the stage is an error. */
@@ -4296,7 +4239,6 @@ export class Scene {
   fadeAll(opts: { keep?: Mobjects | null | undefined } = {}): void {
     const at = this.#place();
     const keep = mobjects([opts.keep ?? []]);
-    this.#part();
     this.#raw.fadeAll(at, keep);
     this.#rules?.play(at);
   }

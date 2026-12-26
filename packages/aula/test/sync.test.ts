@@ -279,105 +279,18 @@ async function first(move: (s: m.Scene) => void): Promise<string | null | undefi
   return checkChapter(project, 1, {}).diagnostics[0]?.message;
 }
 
-/** A dot that runs on the real clock: its updater takes dt. */
-const runner = () => m.Dot().addUpdater((d, dt) => d.shift([dt, 0]));
-
-test("a move does not read an object on the real clock after its first part", async () => {
+test("a move reads and fades an object that has an updater", async () => {
   await using _opened = await videoRun(await pageEngine());
-  // Before the first part, the move reads it: the move starts now on both clocks.
   expect(
     await first((s) => {
-      const dot = runner();
+      const x = m.ValueTracker(0);
+      const dot = m.Dot().addUpdater((d) => d.setX(x.getValue()));
       s.add(dot);
-      dot.getCenter();
-      s.play(m.FadeIn(m.Square()));
+      s.play(x.animate.setValue(1));
+      expect(dot.getX()).toBe(1);
+      s.play(m.FadeOut(dot), m.FadeIn(m.Square()));
     }),
   ).toBeUndefined();
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "sync",
-      music: false,
-      title: say`Sync`,
-      theme,
-      chapters: [
-        lazy(
-          AulaChapter({
-            id: "sync",
-            heading: say`Sync`,
-            metaphor: "a clock",
-            camera: "off",
-            timeline: () => {
-              const dot = runner();
-              return [
-                paragraph({}, {}),
-                say`A square.`,
-                show`a square, and the dot runs``25%`((s) => {
-                  s.add(dot);
-                  s.play(m.FadeIn(m.Square()));
-                  dot.getCenter();
-                }),
-              ];
-            },
-          }),
-        ),
-      ],
-    }),
-  );
-  const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 9;
-  const closedFix =
-    "Animate a ValueTracker that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`.";
-  const found = checkChapter(project, 1, {}).diagnostics[0];
-  expect([found?.message, found?.hint, found?.location?.line]).toEqual([
-    "getCenter: this object runs on the real clock, so a move cannot read or change it after its first part",
-    closedFix,
-    line,
-  ]);
-  // On the clock of the move, it is not closed.
-  expect(
-    await first((s) => {
-      const dot = m.Dot().addUpdater((d, dt) => d.shift([dt, 0]), { clock: "move" });
-      s.add(dot);
-      s.play(m.FadeIn(m.Square()));
-      dot.getCenter();
-    }),
-  ).toBeUndefined();
-  // An animation of it in a move is an error of the engine, with the same fix.
-  const fadeProject = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "sync",
-      music: false,
-      title: say`Sync`,
-      theme,
-      chapters: [
-        lazy(
-          AulaChapter({
-            id: "sync",
-            heading: say`Sync`,
-            metaphor: "a clock",
-            camera: "off",
-            timeline: () => {
-              const dot = runner();
-              return [
-                paragraph({}, {}),
-                say`A square.`,
-                show`the dot fades``25%`((s) => {
-                  s.add(dot);
-                  s.play(m.FadeOut(dot));
-                }),
-              ];
-            },
-          }),
-        ),
-      ],
-    }),
-  );
-  const faded = checkChapter(fadeProject, 1, {}).diagnostics[0];
-  expect([faded?.message, faded?.hint]).toEqual([
-    "s.play: this changes an object on the real clock in a move",
-    closedFix,
-  ]);
 });
 
 test("a runTime of a play and the seconds of a wait in a move are numbers above 0", async () => {
@@ -431,134 +344,6 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
   expect([found?.message, found?.location?.line]).toEqual(["s.play: runTime must be a number above 0", line]);
 });
 
-test("ambient real-clock stream flows through holds and reads animated ValueTrackers per frame", async () => {
-  await using _opened = await videoRun(await pageEngine());
-  const seenRates: number[] = [];
-  const seenOpacities: number[] = [];
-  const seenPhases: number[] = [];
-  const { project, run } = await draw(() => {
-    let rate: m.ValueTracker;
-    let opacity: m.ValueTracker;
-    let stream: m.Mobject;
-    return [
-      paragraph({}, {}),
-      say`A stream starts slow and speeds up cleanly while the narrator speaks.`,
-      show`stream appears and accelerates``25%`((s) => {
-        rate = m.ValueTracker(1);
-        opacity = m.ValueTracker(1);
-        const phase = m.ValueTracker(0);
-        const dots = Array.from({ length: 4 }, () => m.Dot(m.ORIGIN, { radius: 0.08, color: m.YELLOW }));
-        stream = m.VGroup(...dots).addUpdater(
-          (_, dt) => {
-            const r = rate.getValue();
-            const op = opacity.getValue();
-            phase.incrementValue(r * dt);
-            seenRates.push(r);
-            seenOpacities.push(op);
-            seenPhases.push(phase.getValue());
-            dots.forEach((d, i) => {
-              const t = (phase.getValue() + i / dots.length) % 1;
-              d.moveTo([-2 + 4 * t, 0]);
-              d.setFill(undefined, { opacity: op });
-            });
-          },
-          { callUpdater: true },
-        );
-        s.add(stream);
-        s.play(rate.animate({ rateFunc: m.linear }).setValue(4));
-      }),
-      say`Now the narration continues with no show row at all so the stream must keep flowing.`,
-      say`Finally the stream fades out cleanly before the next picture arrives.`,
-      show`stream fades out and leaves``25%`((s) => {
-        s.play(opacity.animate({ rateFunc: m.linear }).setValue(0));
-        s.remove(stream);
-        s.add(m.Dot());
-      }),
-    ];
-  });
-
-  expect(run.diagnostics).toEqual([]);
-  expect(run.value).toBeDefined();
-
-  // First sample is from `callUpdater: true` (dt = 0) before the first move runs.
-  // Subsequent frames include:
-  // 1) 25% move accelerating rate 1 -> 4 (must ramp across intermediate values, not jump to 4)
-  // 2) 75% hold + entire second say with no show (rate stays 4 and phase keeps advancing)
-  // 3) 25% fade-out move ramping opacity 1 -> 0 (intermediate opacities, then stops after removal)
-  const rampingRates = seenRates.filter((r) => r > 1.1 && r < 3.9);
-  expect(rampingRates.length).toBeGreaterThan(10);
-  const rampingOpacities = seenOpacities.filter((op) => op > 0.05 && op < 0.95);
-  expect(rampingOpacities.length).toBeGreaterThan(10);
-  // Stream flows at rate 4 through the hold and no-show say before fading out.
-  const steadyCount = seenRates.filter((r) => Math.abs(r - 4) < 1e-9).length;
-  expect(steadyCount).toBeGreaterThan(FPS * 3);
-  // Phase increases on every frame after the initial callUpdater (dt = 0) sample.
-  for (let i = 1; i < seenPhases.length; i++) {
-    expect(seenPhases[i]).toBeGreaterThan(seenPhases[i - 1] ?? 0);
-  }
-  // After `s.remove(stream)`, the updater stopped running (no extra frames after opacity hits 0).
-  const lastOpacity = seenOpacities.at(-1);
-  expect(lastOpacity).toBeCloseTo(0, 6);
-  expect(checkChapter(project, 1, {}).diagnostics).toEqual([]);
-});
-
-test("ambient real-clock stream fades while another object animates in the same move", async () => {
-  await using _opened = await videoRun(await pageEngine());
-  const seenRates: number[] = [];
-  const seenOpacities: number[] = [];
-  const { project, run } = await draw(() => {
-    let rate: m.ValueTracker;
-    let opacity: m.ValueTracker;
-    let stream: m.Mobject;
-    return [
-      paragraph({}, {}),
-      say`A stream starts slow and speeds up cleanly while the narrator speaks.`,
-      show`stream appears and accelerates``25%`((s) => {
-        rate = m.ValueTracker(1);
-        opacity = m.ValueTracker(1);
-        const phase = m.ValueTracker(0);
-        const dots = Array.from({ length: 4 }, () => m.Dot(m.ORIGIN, { radius: 0.08, color: m.YELLOW }));
-        stream = m.VGroup(...dots).addUpdater(
-          (_, dt) => {
-            const r = rate.getValue();
-            const op = opacity.getValue();
-            phase.incrementValue(r * dt);
-            seenRates.push(r);
-            seenOpacities.push(op);
-            dots.forEach((d, i) => {
-              const t = (phase.getValue() + i / dots.length) % 1;
-              d.moveTo([-2 + 4 * t, 0]);
-              d.setFill(undefined, { opacity: op });
-            });
-          },
-          { callUpdater: true },
-        );
-        s.add(stream);
-        s.play(rate.animate({ rateFunc: m.linear }).setValue(4));
-      }),
-      say`Now the narration continues with no show row at all so the stream must keep flowing.`,
-      say`Finally the valve closes and the stream fades out cleanly before the next picture arrives.`,
-      show`valve closes and stream fades``25%`((s) => {
-        s.play(m.Create(m.Circle()));
-        s.play(rate.animate({ rateFunc: m.linear }).setValue(0), opacity.animate({ rateFunc: m.linear }).setValue(0));
-        s.remove(stream);
-      }),
-    ];
-  });
-
-  expect(run.diagnostics).toEqual([]);
-  expect(run.value).toBeDefined();
-  const rampingRates = seenRates.filter((r) => r > 1.1 && r < 3.9);
-  expect(rampingRates.length).toBeGreaterThan(10);
-  const firstFour = seenRates.findIndex((r) => Math.abs(r - 4) < 1e-9);
-  const afterFour = firstFour >= 0 ? seenRates.slice(firstFour) : seenRates;
-  const rampingDown = afterFour.filter((r) => r > 0.05 && r < 3.95);
-  expect(rampingDown.length).toBeGreaterThan(10);
-  const rampingOpacities = seenOpacities.filter((op) => op > 0.05 && op < 0.95);
-  expect(rampingOpacities.length).toBeGreaterThan(10);
-  expect(checkChapter(project, 1, {}).diagnostics).toEqual([]);
-});
-
 test("a rope with alwaysRedraw fades in the second part of a move with no diagnostics", async () => {
   await using _opened = await videoRun(await pageEngine());
   const { project, run } = await draw(() => {
@@ -602,25 +387,24 @@ test("an object that the make function of alwaysRedraw made is freed after its f
   ]);
 });
 
-test("a real-clock updater that becomes a group of the same shape moves its dot during a move", async () => {
+test("an updater that becomes a group of the same shape moves its dot during a move", async () => {
   await using _opened = await videoRun(await pageEngine());
   const { run } = await draw(() => [
     paragraph({}, {}),
-    say`A redrawn real clock group moves across the whole move without freezing.`,
+    say`A redrawn group moves across the whole move without freezing.`,
     show`fade in a label while holder redraws``25%`((s) => {
-      let tick = 0;
-      const holder = m.VGroup(m.Dot(m.ORIGIN, { radius: 0.1, color: m.YELLOW })).addUpdater((g, dt) => {
-        tick += dt;
-        g.become(m.VGroup(m.Dot(m.ORIGIN, { radius: 0.1, color: m.YELLOW }).moveTo([tick, 0])));
+      const x = m.ValueTracker(0);
+      const holder = m.VGroup(m.Dot(m.ORIGIN, { radius: 0.1, color: m.YELLOW })).addUpdater((g) => {
+        g.become(m.VGroup(m.Dot(m.ORIGIN, { radius: 0.1, color: m.YELLOW }).moveTo([x.getValue(), 0])));
       });
       s.add(holder);
-      s.play(m.FadeIn(m.Text("label")));
+      s.play(m.FadeIn(m.Text("label")), x.animate.setValue(1));
     }),
   ]);
 
   expect(run.diagnostics).toEqual([]);
   // `become` keeps the dot of the holder (#901 step 5): one layer (not one for each frame), whose
-  // place moves through the move and the hold (not frozen for the move).
+  // place moves through the move.
   const { layers } = readScene(tested, run.value?.scene ?? { bytes: new Uint8Array(), pictures: [] });
   const dots = layers.filter((l) => (l.flags & LAYER.CHROME) === 0 && l.segments.some((s) => s.kind === KIND.RAW));
   expect(dots).toHaveLength(1);

@@ -386,7 +386,7 @@ test("ScreenRectangle, trackers, Variable, numbers and the debug helpers", async
   const z = m.ComplexValueTracker([1, 2]).incrementValue([1, 1]);
   const v = m.Variable(1.5, "x");
   v.tracker.setValue(3);
-  v.value.update(0);
+  v.value.update();
   const t = m.ValueTracker(0).interpolate(m.ValueTracker(2), m.ValueTracker(4), 0.25);
   const n = m.DecimalNumber(1, { fillOpacity: 0.5 }).incrementValue(2);
   expect({

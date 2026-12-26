@@ -1200,7 +1200,6 @@ fn between(
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
-    use std::collections::HashSet;
     use std::rc::Rc;
 
     use aula_mobject::anim::Stage;
@@ -1448,7 +1447,7 @@ mod tests {
         let ids: Vec<usize> = bar.family().iter().map(|m| m.id()).collect();
         sink.chrome(&ids);
         for at in 0..10 {
-            sink.frame(&[bar.clone(), box_.clone()], Some(at), &HashSet::new());
+            sink.frame(&[bar.clone(), box_.clone()], Some(at));
         }
         let mut s = sampler(&recording.borrow());
         let whole = fills(s.frame(5, 5.0));
@@ -1472,7 +1471,7 @@ mod tests {
         sink.chrome(&strip.family().iter().map(|m| m.id()).collect::<Vec<_>>());
         sink.notice(&strip.family().iter().map(|m| m.id()).collect::<Vec<_>>());
         for at in 0..10 {
-            sink.frame(&[bar.clone(), strip.clone(), box_.clone()], Some(at), &HashSet::new());
+            sink.frame(&[bar.clone(), strip.clone(), box_.clone()], Some(at));
         }
         let mut s = sampler(&recording.borrow());
         let whole = fills(s.frame(5, 5.0));
@@ -1500,7 +1499,7 @@ mod tests {
         let mut sink = Recorder(recording.clone());
         let red = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
         for at in 0..120 {
-            sink.frame(std::slice::from_ref(&red), Some(at), &HashSet::new());
+            sink.frame(std::slice::from_ref(&red), Some(at));
         }
         let away = View { zoom: 0.5, shift: [1.0, 0.0] };
         sink.camera(&[
@@ -1551,7 +1550,7 @@ mod tests {
         // same point of the frame, so their travels differ only by the depth (and the fit).
         let red = rectangle(1.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
         for at in 0..120 {
-            sink.frame(std::slice::from_ref(&red), Some(at), &HashSet::new());
+            sink.frame(std::slice::from_ref(&red), Some(at));
         }
         sink.camera(&[
             Key { frame: 30, view: View::default(), ease: EASE },
@@ -1612,7 +1611,7 @@ mod tests {
         let mut sink = Recorder(recording.clone());
         let red = rectangle(1.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
         for at in 0..120 {
-            sink.frame(std::slice::from_ref(&red), Some(at), &HashSet::new());
+            sink.frame(std::slice::from_ref(&red), Some(at));
         }
         sink.camera(&[
             Key { frame: 30, view: View::default(), ease: EASE },
@@ -1714,7 +1713,7 @@ mod tests {
         let mut sink = Recorder(recording.clone());
         let box_ = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
         for at in 0..120 {
-            sink.frame(std::slice::from_ref(&box_), Some(at), &HashSet::new());
+            sink.frame(std::slice::from_ref(&box_), Some(at));
         }
         let away = View { zoom: 0.5, shift: [1.0, 0.0] };
         sink.camera(&[
@@ -1747,7 +1746,7 @@ mod tests {
         let turning = crate::looped(turn, 0.0).unwrap();
         let mut r = Recording::default();
         for k in 0..30 {
-            r.record(std::slice::from_ref(&turning), Some(k), &HashSet::new());
+            r.record(std::slice::from_ref(&turning), Some(k));
         }
         let bytes = r.scene([0.0; 3]).to_bytes();
         let scene = SceneView::new(&bytes).unwrap();
@@ -2158,10 +2157,8 @@ mod tests {
             c.add(&m);
             let pusher = circle(0.1).set_fill(Color::hex("#FFFFFF"), 1.0).shift([3.0, 3.0]);
             let target = m.clone();
-            pusher.add_updater(move |_, dt| {
-                if dt > 0.0 {
-                    target.shift([0.0, 0.02]);
-                }
+            pusher.add_updater(move |_| {
+                target.shift([0.0, 0.02]);
             });
             c.add(&pusher);
             play(c, transform(&m, &circle(0.5).set_fill(Color::hex("#0000FF"), 1.0)), 1.0);
@@ -2179,11 +2176,12 @@ mod tests {
         let (mut lines, mut kept) = both(|c| {
             for k in 0..12 {
                 let dot = circle(0.05).set_fill(Color::hex("#FFFFFF"), 1.0).shift([-6.0, 0.0]);
-                let speed = std::cell::Cell::new(0.0);
                 let gain = 0.3 + 0.07 * k as f64;
-                dot.add_updater(move |m, dt| {
-                    speed.set(speed.get() + gain * dt);
-                    m.shift([speed.get() * dt, 0.0]);
+                // The updater runs one time when it is added: it is then at speed 0.
+                let speed = std::cell::Cell::new(-gain / 60.0);
+                dot.add_updater(move |m| {
+                    speed.set(speed.get() + gain / 60.0);
+                    m.shift([speed.get() / 60.0, 0.0]);
                 });
                 c.add(&dot);
             }

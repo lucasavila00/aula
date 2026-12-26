@@ -494,7 +494,6 @@ fn draw<'a>(
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
-    use std::collections::HashSet;
     use std::f64::consts::FRAC_PI_2;
     use std::rc::Rc;
 
@@ -523,7 +522,7 @@ mod tests {
         let ids: Vec<usize> = bar.family().iter().map(|m| m.id()).collect();
         sink.chrome(&ids);
         for at in 0..120 {
-            sink.frame(&[bar.clone(), box_.clone()], Some(at), &HashSet::new());
+            sink.frame(&[bar.clone(), box_.clone()], Some(at));
         }
         if !keys.is_empty() {
             sink.camera(keys);

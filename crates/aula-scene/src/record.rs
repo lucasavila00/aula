@@ -36,9 +36,7 @@
 //! grid. The recording that keeps every look ([`Recording::oracle`]) keeps the time of a hold
 //! key of a shape, so a test sees the frames of a compressed move. A property keeps one key for each output frame at most, and a second one only
 //! where a hold needs it. A linear key that lies within a small error of the line between
-//! its kept neighbours is left out ([`crate::keys`]). The leaves of an
-//! object on the real clock ([`aula_mobject::Clock::Real`]) keep their place and their look on the
-//! tape; the engine gives their looks at whole frames after the move ([`FrameSink::real`]).
+//! its kept neighbours is left out ([`crate::keys`]).
 //!
 //! **Declarations.** An animation that the engine can describe declares the segments of its
 //! leaves when it begins ([`FrameSink::declare`]). The recorder keeps no look of a declared leaf
@@ -129,34 +127,17 @@ pub(crate) fn near(a: Pt, b: Pt) -> bool {
     (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6
 }
 
+/// The look of `m`, or none when it draws nothing.
 pub(crate) fn look(m: &Mob, pool: &mut Pool) -> Option<Look> {
-    look_of(m, false, pool)
-}
-
-/// The look of a leaf on the real clock: as [`look`], but a leaf that draws nothing now keeps
-/// its paths, with no fill and no stroke. Its layer stays, so the looks after its move
-/// continue it.
-pub(crate) fn held_look(m: &Mob, pool: &mut Pool) -> Look {
-    look_of(m, true, pool).unwrap_or_else(|| Look {
-        paths: vec![],
-        fill: [0.0; 4],
-        stroke: [0.0; 5],
-        ends: [cap(m.node().style.cap), join(m.node().style.joint)],
-        image: m.image_file(),
-    })
-}
-
-/// The look of `m`; with `hidden`, also when it draws nothing (with no fill and no stroke).
-pub(crate) fn look_of(m: &Mob, hidden: bool, pool: &mut Pool) -> Option<Look> {
     let n = m.node();
-    if n.path.is_empty() && !hidden {
+    if n.path.is_empty() {
         return None;
     }
     let s = n.style;
     let image = m.image_file();
     let fill = s.fill_opacity > 0.0;
     let stroke = image.is_none() && s.stroke_width > 0.0 && s.stroke_opacity > 0.0;
-    if !fill && !stroke && !hidden {
+    if !fill && !stroke {
         return None;
     }
     let mut paths = pool.paths();
@@ -625,8 +606,6 @@ pub struct Recording {
     pub(crate) spans: Vec<Span>,
     /// Open span of each leaf on screen at the last frame.
     pub(crate) open: HashMap<usize, usize>,
-    /// The spans of each leaf that are not written, in order.
-    pub(crate) of_leaf: HashMap<usize, Vec<usize>>,
     /// The spans that are closed and not written yet ([`Recording::flush`]).
     pub(crate) closed: Vec<usize>,
     /// The picture files of the written layers, in the order of their writing: a written
@@ -639,10 +618,8 @@ pub struct Recording {
     pub(crate) taping: bool,
     /// Spans from bottom to top: a list linked by `next` and `prev` ([`Recording::order`]).
     pub(crate) order: Order,
-    /// The place of each open span in the drawing order of the last frame; valid unless
-    /// `rank_valid` is false ([`Recording::real`] adds spans in other places).
+    /// The place of each open span in the drawing order of the last frame.
     pub(crate) rank: Vec<usize>,
-    pub(crate) rank_valid: bool,
     /// The serial numbers of the top-level objects of the stage at the last walk.
     pub(crate) tops: Vec<usize>,
     /// The serial numbers of every member of the stage at the last walk.
@@ -654,14 +631,11 @@ pub struct Recording {
     pub(crate) drain: u64,
     /// The stage was walked at least once.
     pub(crate) walked: bool,
-    /// The next frame reads every leaf: the last one held leaves on the real clock, or
-    /// [`Recording::real`] gave looks.
+    /// The next frame reads every leaf: a play that declared ended ([`Recording::played`]).
     pub(crate) dirty: bool,
     /// The recorded frames where the recording did not look at the leaves that were not
     /// written: their spans did not see them ([`Span::see`]).
     pub(crate) lazy: Vec<u32>,
-    /// Leaves held on the real clock on the current move's tape, or opened by [`Self::real`].
-    pub(crate) move_held: HashSet<usize>,
     /// The leaves of the chrome (the card and the docked heading): the camera does not move
     /// them.
     pub(crate) chrome: HashSet<usize>,
@@ -805,11 +779,6 @@ impl Order {
     pub(crate) fn iter(&self) -> impl Iterator<Item = usize> + '_ {
         std::iter::successors(self.head, |&s| Some(self.next[s]).filter(|&n| n != NIL))
     }
-
-    /// The spans from top to bottom.
-    fn iter_back(&self) -> impl Iterator<Item = usize> + '_ {
-        std::iter::successors(self.tail, |&s| Some(self.prev[s]).filter(|&p| p != NIL))
-    }
 }
 
 /// One leaf drawn on a frame: its node, its new look (none when it did not change: its span
@@ -841,7 +810,7 @@ impl Recording {
 
     /// Records a frame of the stage at the next whole output frame.
     pub fn frame(&mut self, mobjects: &[Mob]) {
-        self.record(mobjects, Some(self.end), &HashSet::new());
+        self.record(mobjects, Some(self.end));
     }
 
     /// The output frame where recorded frame `f` shows first: its time rounded up.
@@ -850,16 +819,14 @@ impl Recording {
     }
 
     /// Records a frame of the stage at output frame `at`, or on the tape of a move (`None`).
-    /// The leaves in `held` (on the real clock) keep their place, and their look does not
-    /// change.
     ///
     /// The recording reads only the nodes written since the last frame
     /// ([`aula_mobject::take_written`]): a node that is not written looks as it did. It walks the
     /// stage only when the list of the stage or the children of a node changed, or a written
     /// leaf starts or stops to draw or changes its place in the drawing order. It reads every
-    /// leaf on the first frame, when another reader took written nodes, after a frame that held
-    /// leaves or after [`Recording::real`], and when it keeps every look.
-    pub(crate) fn record(&mut self, mobjects: &[Mob], at: Option<usize>, held: &HashSet<usize>) {
+    /// leaf on the first frame, when another reader took written nodes, after a play that
+    /// declared ([`Recording::played`]), and when it keeps every look.
+    pub(crate) fn record(&mut self, mobjects: &[Mob], at: Option<usize>) {
         let (written, fresh) = if self.every {
             (Vec::new(), false)
         } else {
@@ -872,22 +839,19 @@ impl Recording {
         self.times.push(at.map_or(f64::NAN, |at| at as f64));
         if let Some(at) = at {
             self.end = self.end.max(at + 1);
-            self.move_held.clear();
             self.tape_start = f + 1;
         } else {
-            self.move_held.extend(held.iter().copied());
             self.taping = true;
         }
         if self.stopped {
             return;
         }
         let structure = aula_mobject::structure();
-        let all = !fresh || self.dirty || !held.is_empty();
+        let all = !fresh || std::mem::take(&mut self.dirty);
         let same = !all
             && structure == self.structure
             && self.tops.len() == mobjects.len()
             && self.tops.iter().zip(mobjects).all(|(&id, m)| id == m.id());
-        self.dirty = !held.is_empty();
         self.structure = structure;
         let kept = match same.then(|| self.calm(f, &written)).flatten() {
             Some(kept) => kept,
@@ -895,7 +859,7 @@ impl Recording {
                 self.tops.clear();
                 self.tops.extend(mobjects.iter().map(Mob::id));
                 let written: HashSet<usize> = written.iter().map(Mob::id).collect();
-                match self.walk(f, mobjects, held, &written, all) {
+                match self.walk(f, mobjects, &written, all) {
                     Some(kept) => kept,
                     None => return,
                 }
@@ -932,7 +896,7 @@ impl Recording {
         let mut walk = false;
         for m in written {
             let id = m.id();
-            if self.drawn_by_declaration(m, f, false) {
+            if self.drawn_by_declaration(m, f) {
                 match self.open.get(&id) {
                     Some(&s) => {
                         self.bind(id, s, f);
@@ -989,7 +953,6 @@ impl Recording {
         &mut self,
         f: usize,
         mobjects: &[Mob],
-        held: &HashSet<usize>,
         written: &HashSet<usize>,
         all: bool,
     ) -> Option<(usize, usize)> {
@@ -1004,7 +967,7 @@ impl Recording {
                     continue;
                 }
                 self.run_of(&m, f);
-                let declared = self.drawn_by_declaration(&m, f, held.contains(&id));
+                let declared = self.drawn_by_declaration(&m, f);
                 let open = self.open.get(&id).map(|&s| &self.spans[s]);
                 if let Some(span) = open.filter(|_| declared || (!all && !written.contains(&id))) {
                     let (z, ends) = (span.z, span.first().ends);
@@ -1013,8 +976,6 @@ impl Recording {
                 }
                 let l = if declared {
                     self.active.get(&id).map(|a| a.look.clone())
-                } else if held.contains(&id) {
-                    Some(held_look(&m, &mut self.pool))
                 } else {
                     look(&m, &mut self.pool)
                 };
@@ -1071,13 +1032,6 @@ impl Recording {
         staying.clear();
         staying.extend(drawn.iter().map(|d| d.0.id()).filter(|id| self.open.contains_key(id)));
         if staying.len() > 1 {
-            if !self.rank_valid {
-                self.rank.resize(self.spans.len(), 0);
-                for (i, span) in self.order.iter().enumerate() {
-                    self.rank[span] = i;
-                }
-                self.rank_valid = true;
-            }
             let ranks = &mut self.scratch.ranks;
             ranks.clear();
             ranks.extend(staying.iter().map(|id| self.rank[self.open[id]]));
@@ -1099,10 +1053,6 @@ impl Recording {
         for (rank, (m, l, z, _)) in drawn.drain(..).enumerate() {
             let id = m.id();
             let span = match self.open.get(&id) {
-                Some(&s) if held.contains(&id) => {
-                    l.into_iter().for_each(|l| self.pool.give(l));
-                    s
-                }
                 Some(&s) => {
                     if let Some(l) = l {
                         let kept = self.spans[s].see(f, l, self.every, &self.lazy, &mut self.pool);
@@ -1128,7 +1078,6 @@ impl Recording {
                     self.spans.push(Span { run, ..Span::new(id, f, z, l) });
                     self.first_shown(id);
                     self.open.insert(id, s);
-                    self.of_leaf.entry(id).or_default().push(s);
                     // Above the leaf drawn just before it on this frame.
                     self.order.insert(previous, s);
                     s
@@ -1142,20 +1091,19 @@ impl Recording {
             previous = Some(span);
         }
         self.scratch.drawn = drawn;
-        self.rank_valid = true;
         Some((fresh, fresh_bytes))
     }
 
     /// The run of `m` when it is a loop: the one that it has since it came onto the stage, or a new
     /// one from recorded frame `f`.
-    fn run_of(&mut self, m: &Mob, f: usize) -> Option<usize> {
-        if let Some(&run) = self.loops.get(&m.id()) {
-            return Some(run);
+    fn run_of(&mut self, m: &Mob, f: usize) {
+        if self.loops.contains_key(&m.id()) {
+            return;
         }
-        let run = self.start_round(&*m.loop_body()?, f);
+        let Some(body) = m.loop_body() else { return };
+        let run = self.start_round(&body, f);
         self.runs.push(run);
         self.loops.insert(m.id(), self.runs.len() - 1);
-        Some(self.runs.len() - 1)
     }
 
     /// Leaf `id` shows: when it is the first time, the call that runs showed it.
@@ -1169,13 +1117,12 @@ impl Recording {
     }
 
     /// Whether a declared animation draws leaf `m` at recorded frame `f`: no one wrote the leaf
-    /// since the declaration, or the animation wrote it last. When another writer wrote it, or
-    /// the leaf is `held` on the real clock, the animation stops to draw it: the recording
-    /// keeps its looks from `f`.
-    fn drawn_by_declaration(&mut self, m: &Mob, f: usize, held: bool) -> bool {
+    /// since the declaration, or the animation wrote it last. When another writer wrote it, the
+    /// animation stops to draw it: the recording keeps its looks from `f`.
+    fn drawn_by_declaration(&mut self, m: &Mob, f: usize) -> bool {
         let id = m.id();
         let Some(a) = self.active.get(&id) else { return false };
-        if !held && (m.writes() == a.writes || m.owner() == a.token) {
+        if m.writes() == a.writes || m.owner() == a.token {
             return true;
         }
         let a = self.active.remove(&id).expect("an active leaf");
@@ -1327,88 +1274,13 @@ impl Recording {
         }
     }
 
-    /// The looks of `leaves` (on the real clock) at whole output frame `at`, after the retime
-    /// of their move. A leaf that is not on screen at `at` is skipped, and children added or
-    /// replaced by a real-clock updater during the move open and close their spans at `at`.
-    pub(crate) fn real(&mut self, at: usize, leaves: &[Mob]) {
-        let f = self.times.len();
-        self.times.push(at as f64);
-        self.end = self.end.max(at + 1);
-        if self.stopped || (leaves.is_empty() && self.move_held.is_empty()) {
-            return;
-        }
-        self.dirty = true;
-        self.rank_valid = false;
-        let present: HashSet<usize> = leaves.iter().map(Mob::id).collect();
-        for &id in &self.move_held {
-            if present.contains(&id) {
-                continue;
-            }
-            let Some(spans) = self.of_leaf.get(&id) else { continue };
-            let open_id = self.open.get(&id).copied();
-            let covers = |s: usize| {
-                let span = &self.spans[s];
-                let open = open_id == Some(s);
-                self.shown(span.start) <= at && (open || self.shown(span.end) > at)
-            };
-            if let Some(s) = spans.iter().copied().rev().find(|&s| covers(s)) {
-                self.spans[s].end = f;
-                self.closed.push(s);
-                if open_id == Some(s) {
-                    self.open.remove(&id);
-                }
-            }
-        }
-        let mut previous: Option<usize> = None;
-        for m in leaves {
-            let id = m.id();
-            let open_id = self.open.get(&id).copied();
-            let existing = self.of_leaf.get(&id).and_then(|spans| {
-                spans.iter().copied().rev().find(|&s| {
-                    let span = &self.spans[s];
-                    let open = open_id == Some(s);
-                    self.shown(span.start) <= at && (open || self.shown(span.end) > at)
-                })
-            });
-            if let Some(s) = existing {
-                let held = held_look(m, &mut self.pool);
-                if m.z_index() == self.spans[s].z && held.ends == self.spans[s].first().ends {
-                    self.spans[s].see(f, held, self.every, &self.lazy, &mut self.pool);
-                    previous = Some(s);
-                    continue;
-                }
-                self.spans[s].end = f;
-                self.closed.push(s);
-                if open_id == Some(s) {
-                    self.open.remove(&id);
-                }
-                self.pool.give(held);
-            }
-            let Some(l) = look(m, &mut self.pool) else { continue };
-            let z = m.z_index();
-            let s = self.spans.len();
-            let run = self.run_of(m, f);
-            self.spans.push(Span { run, ..Span::new(id, f, z, l) });
-            self.first_shown(id);
-            self.open.insert(id, s);
-            self.of_leaf.entry(id).or_default().push(s);
-            self.move_held.insert(id);
-            let after = previous
-                .filter(|&p| self.spans[p].z == z)
-                .or_else(|| self.order.iter_back().find(|&o| o != s && self.spans[o].z <= z));
-            self.order.insert(after, s);
-            previous = Some(s);
-        }
-    }
-
     /// Output frames recorded.
     pub fn frames(&self) -> usize {
         self.end
     }
 
-    /// Writes the layer of each closed span whose frames have their final times and whose leaf
-    /// is not held on the real clock of a move ([`Recording::real`] can still change it), and
-    /// frees its looks.
+    /// Writes the layer of each closed span whose frames have their final times, and frees its
+    /// looks.
     pub(crate) fn flush(&mut self) {
         let mut closed = std::mem::take(&mut self.closed);
         // In the order of the spans: the outlines of the scene have the same numbers on each run.
@@ -1421,8 +1293,7 @@ impl Recording {
             let ready = self.open.get(&span.leaf) != Some(&s)
                 && !self.active.contains_key(&span.leaf)
                 && !self.times[span.start].is_nan()
-                && !self.times[span.end].is_nan()
-                && !self.move_held.contains(&span.leaf);
+                && !self.times[span.end].is_nan();
             if ready {
                 self.write(s);
             }
@@ -1475,13 +1346,6 @@ impl Recording {
             ends,
             image: None,
         });
-        let leaf = span.leaf;
-        if let Some(spans) = self.of_leaf.get_mut(&leaf) {
-            spans.retain(|&k| k != s);
-            if spans.is_empty() {
-                self.of_leaf.remove(&leaf);
-            }
-        }
     }
 }
 
@@ -1537,16 +1401,12 @@ impl FrameSink for Recorder {
     fn played(&mut self) {
         self.0.borrow_mut().played();
     }
-    fn frame(&mut self, mobjects: &[Mob], at: Option<i64>, held: &HashSet<usize>) {
-        self.0.borrow_mut().record(mobjects, at.map(|at| at as usize), held);
+    fn frame(&mut self, mobjects: &[Mob], at: Option<i64>) {
+        self.0.borrow_mut().record(mobjects, at.map(|at| at as usize));
     }
 
     fn retime(&mut self, times: &[f64]) {
         self.0.borrow_mut().retime(times);
-    }
-
-    fn real(&mut self, at: i64, leaves: &[Mob]) {
-        self.0.borrow_mut().real(at as usize, leaves);
     }
 
     fn chrome(&mut self, leaves: &[usize]) {

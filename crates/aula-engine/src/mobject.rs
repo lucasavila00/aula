@@ -959,14 +959,10 @@ impl GuestMobject for MobjectRes {
     fn font_size(&self) -> f64 {
         self.m().font_size()
     }
-    fn add_updater(&self, f: u32, call_now: bool, real: bool) -> Result<(), Diagnostic> {
+    fn add_updater(&self, f: u32) -> Result<(), Diagnostic> {
         let cb = Callback(f);
-        let updater = move |_: &Mob, dt: f64| {
-            in_function(|| host::call_updater(cb.id(), dt));
-        };
         run(|| {
-            let clock = if real { aula_mobject::Clock::Real } else { aula_mobject::Clock::Move };
-            self.m().add_keyed_updater(f, call_now, clock, updater);
+            self.m().add_keyed_updater(f, move |_| in_function(|| host::call_updater(cb.id())));
             Ok(())
         })
     }
@@ -976,10 +972,9 @@ impl GuestMobject for MobjectRes {
     fn clear_updaters(&self, recursive: bool) {
         self.m().clear_updaters_of(recursive);
     }
-    fn update(&self, dt: f64, recursive: bool) -> Result<(), Diagnostic> {
-        let dt = num(label!("update"), "dt", dt)?;
+    fn update(&self, recursive: bool) -> Result<(), Diagnostic> {
         run(|| {
-            self.m().update_of(dt, recursive);
+            self.m().update_of(recursive);
             Ok(())
         })
     }

@@ -2,7 +2,6 @@
 //! and `EMBED_TAIL` frames, as a wait of the narration; the picture holds the same frames.
 
 use std::cell::RefCell;
-use std::collections::HashSet;
 use std::rc::Rc;
 
 use aula_mobject::Mob;
@@ -47,7 +46,7 @@ fn narration() -> Narration {
 
 struct Count(Rc<RefCell<usize>>);
 impl FrameSink for Count {
-    fn frame(&mut self, _: &[Mob], _: Option<i64>, _: &HashSet<usize>) {
+    fn frame(&mut self, _: &[Mob], _: Option<i64>) {
         *self.0.borrow_mut() += 1;
     }
 }
