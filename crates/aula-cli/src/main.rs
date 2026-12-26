@@ -85,7 +85,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::{env, process, thread};
 
 use aula_install::StepResult;
-use aula_runtime::{Disk, Env, Files, Host, Limits, MayFetch, Program};
+use aula_runtime::{Disk, Env, Files, Host, Limits, MayFetch, Program, RunStop};
 use rustix::process::{getpriority_process, setpriority_process};
 use signal_hook::consts::SIGTERM;
 use signal_hook::flag;
@@ -229,7 +229,13 @@ fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
         Some(server) => server.limits(),
         None => Limits::Machine { memory: most_memory() },
     };
-    let program = Program { modules: &release::modules()?, entry: ENTRY, limits };
+    let program = Program {
+        modules: &release::modules()?,
+        entry: ENTRY,
+        limits,
+        kept: Arc::default(),
+        stop: RunStop::default(),
+    };
     Ok(program.run(args, Terminal { env, server, files, stopping: None })?)
 }
 
