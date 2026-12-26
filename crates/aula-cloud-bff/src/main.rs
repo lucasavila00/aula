@@ -25,7 +25,7 @@
 //! A release publishes the images: [the install page](../../docs/cloud/install.md) is for the person who
 //! runs them.
 //!
-//! `example/aula-cloud-bff.jsonc` has each setting. aula-cloud supports only English for now: the server does
+//! `crates/aula-cloud-store/example/aula-cloud.jsonc` has each setting: the two servers read the same file. aula-cloud supports only English for now: the server does
 //! not start with another `videoLanguage`. `appUrl` is the one origin of the install: the web app, the videos,
 //! MCP and git. A proxy in front of the server must keep the `Host` header.
 //!

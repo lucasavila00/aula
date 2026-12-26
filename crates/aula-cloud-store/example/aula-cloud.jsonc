@@ -1,13 +1,12 @@
-// The settings of the git + build server, at /etc/aula-cloud/aula-cloud-git-build.jsonc of its container.
-// `appUrl`, `videoLanguage`, `databaseUrl` and `s3` must be those of the frontend server.
+// The settings of an install of aula-cloud. The two servers read this file, at /etc/aula-cloud/aula-cloud.jsonc of their
+// containers.
 {
-  // The URL of the app: a push shows the page of its draft, and a build gets the files of aula's CDN there.
+  // The URL of the app: its host name reaches the frontend server.
   "appUrl": "https://videos.example.com",
   // The language of the repositories that the app builds. aula-cloud supports only English for now.
   "videoLanguage": "en",
-  // The database: Postgres 18. Its password is the environment variable DATABASE_PASSWORD. The server makes a
-  // database that is not there, when the user can make one. The two servers have the same one: they find each other's
-  // rows and token there.
+  // The database: Postgres 18. Its password is the environment variable DATABASE_PASSWORD. The servers make a
+  // database that is not there, when the user can make one. They find each other's rows and token there.
   "databaseUrl": "postgres://aula@postgres/aula-cloud-054",
   // The S3 bucket of the files that the viewers load. It must be there. Its access key is in the environment variables
   // AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY. A build can make its files again: it needs no backup.
@@ -16,16 +15,30 @@
     "region": "eu-central-1",
     "bucketName": "aula-cloud",
   },
+
+  // For the frontend server.
+  "oidcIssuerUrl": "https://keycloak.example.com/realms/videos",
+  // The client of the app at the issuer. Its secret is the environment variable OIDC_CLIENT_SECRET.
+  "oidcClientId": "aula-cloud",
+  // The git + build server. Only the frontend server reaches it.
+  "gitBuildUrl": "http://aula-cloud-git-build:8080",
+
+  // For the git + build server.
   // The two volumes. `dataFolder` has the git repositories: back it up together with the database.
   // `buildsFolder` has the speech and the programs that a build can make again: it needs no backup.
   "dataFolder": "/data",
   // The folder of the git repositories, in `dataFolder`. To start with no data, write a new name here and a new name of a
-  // database in the settings of the two servers. The old data stays.
+  // database in `databaseUrl`. The old data stays.
   "repositoriesFolderName": "repositories-054",
   "buildsFolder": "/builds",
   // The speech server: it speaks each voice that is not of aula. https://github.com/lucasavila00/phonon-native-en is one.
   "speechServerUrl": "http://phonon-native-en:8080",
+
   "limits": {
+    // The write tokens of git that the tool remote gives one person in one hour.
+    "gitTokensPerPersonPerHour": 30,
+    // The MCP tool calls of one person in one hour.
+    "mcpToolCallsPerPersonPerHour": 600,
     // The builds that one person starts in one hour, retries too.
     "buildsPerPersonPerHour": 30,
     // The builds that run at the same time. Each one can use 4 GiB of memory.

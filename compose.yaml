@@ -74,7 +74,7 @@ services:
       AWS_ACCESS_KEY_ID: aula
       AWS_SECRET_ACCESS_KEY: the-password-of-the-tests
       FORCED_ADMIN_EMAIL: alice@example.com
-    configs: [{ source: bff, target: /etc/aula-cloud/aula-cloud-bff.jsonc }]
+    configs: &settings [{ source: aula-cloud, target: /etc/aula-cloud/aula-cloud.jsonc }]
     stop_grace_period: 30s
 
   aula-cloud-git-build:
@@ -85,7 +85,7 @@ services:
       DATABASE_PASSWORD: the-password-of-the-tests
       AWS_ACCESS_KEY_ID: aula
       AWS_SECRET_ACCESS_KEY: the-password-of-the-tests
-    configs: [{ source: git-build, target: /etc/aula-cloud/aula-cloud-git-build.jsonc }]
+    configs: *settings
     volumes: ["data:/data", "builds:/builds"]
     # A narration ends its sentences in 20 seconds. The default is 10 seconds.
     stop_grace_period: 30s
@@ -97,32 +97,27 @@ services:
     volumes: ["voices:/voices"]
 
 configs:
-  # crates/aula-cloud-bff/example/aula-cloud-bff.jsonc and
-  # crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc say what each setting is.
-  bff:
+  # crates/aula-cloud-store/example/aula-cloud.jsonc says what each setting is.
+  aula-cloud:
     content: |
       {
         "appUrl": "http://localhost:8787",
+        "videoLanguage": "en",
+        "databaseUrl": "postgres://aula@postgres/aula-cloud",
+        "s3": { "endpointUrl": "http://s3:7070", "region": "us-east-1", "bucketName": "aula-cloud" },
         "oidcIssuerUrl": "http://127.0.0.1:8082/realms/aula",
         "oidcClientId": "aula-cloud",
-        "videoLanguage": "en",
         "gitBuildUrl": "http://127.0.0.1:8080",
-        "databaseUrl": "postgres://aula@postgres/aula-cloud",
-        "s3": { "endpointUrl": "http://s3:7070", "region": "us-east-1", "bucketName": "aula-cloud" },
-        "limits": { "gitTokensPerPersonPerHour": 30, "mcpToolCallsPerPersonPerHour": 600 },
-      }
-  git-build:
-    content: |
-      {
-        "appUrl": "http://localhost:8787",
-        "videoLanguage": "en",
-        "databaseUrl": "postgres://aula@postgres/aula-cloud",
-        "s3": { "endpointUrl": "http://s3:7070", "region": "us-east-1", "bucketName": "aula-cloud" },
         "dataFolder": "/data",
         "repositoriesFolderName": "repositories",
         "buildsFolder": "/builds",
         "speechServerUrl": "http://127.0.0.1:8081",
-        "limits": { "buildsPerPersonPerHour": 30, "buildsAtOnce": 2 },
+        "limits": {
+          "gitTokensPerPersonPerHour": 30,
+          "mcpToolCallsPerPersonPerHour": 600,
+          "buildsPerPersonPerHour": 30,
+          "buildsAtOnce": 2,
+        },
       }
 
 volumes:

@@ -9,8 +9,8 @@
 //! # Run it
 //!
 //! `aula-cloud-git-build <settings file>`, with the password of the database in `DATABASE_PASSWORD`, and the access key
-//! of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. `example/aula-cloud-git-build.jsonc` has each
-//! setting. It listens on the port 8080. It ships only as a Docker image: `pnpm build:cloud-images`.
+//! of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. `crates/aula-cloud-store/example/aula-cloud.jsonc`
+//! has each setting: the two servers read the same file. It listens on the port 8080. It ships only as a Docker image: `pnpm build:cloud-images`.
 //!
 //! # The two volumes
 //!
@@ -155,7 +155,10 @@ impl GitBuild {
 }
 
 /// Shows the limits of the settings to the frontend server: it starts builds too, and shows the places of the queue.
-async fn write_limits(store: &Store, limits: settings::Limits) -> sqlx::Result<()> {
+async fn write_limits(
+    store: &Store,
+    limits: aula_cloud_store::settings::Limits,
+) -> sqlx::Result<()> {
     sqlx::query!(
         "UPDATE s2s SET builds_per_person_per_hour = $1, builds_at_once = $2",
         i64::from(limits.builds_per_person_per_hour.get()),

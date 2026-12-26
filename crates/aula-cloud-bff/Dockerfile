@@ -9,4 +9,4 @@ COPY licenses /opt/aula-cloud/licenses
 LABEL org.opencontainers.image.source=https://github.com/lucasavila00/aula
 USER 1000:1000
 EXPOSE 8787
-ENTRYPOINT ["/sbin/tini", "--", "/opt/aula-cloud/aula-cloud-bff", "/etc/aula-cloud/aula-cloud-bff.jsonc"]
+ENTRYPOINT ["/sbin/tini", "--", "/opt/aula-cloud/aula-cloud-bff", "/etc/aula-cloud/aula-cloud.jsonc"]

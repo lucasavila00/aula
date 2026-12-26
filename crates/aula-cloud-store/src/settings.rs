@@ -1,12 +1,13 @@
-//! What the settings files of the two servers have in common: the origin of the app, the database and the bucket.
+//! The settings file of an install, which the two servers read, and the secrets of the database and the bucket.
 
 use std::fmt::Display;
 use std::fs;
-use std::path::Path;
+use std::num::NonZeroU32;
+use std::path::{Path, PathBuf};
 
 use aula_site::catalog::NarrationLanguage;
 use jsonc_parser::ParseOptions;
-use serde::de::DeserializeOwned;
+use serde::Deserialize;
 use url::Url;
 
 use crate::Failure;
@@ -16,7 +17,78 @@ const PASSWORD: &str = "DATABASE_PASSWORD";
 const S3_KEY: &str = "AWS_ACCESS_KEY_ID";
 const S3_SECRET: &str = "AWS_SECRET_ACCESS_KEY";
 
+/// The settings file of an install. The two servers read it. `example/aula-cloud.jsonc` has each field.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct File {
+    /// The app: the web app, the videos, MCP and git.
+    pub app_url: Origin,
+    /// The language of the repositories that the app builds.
+    pub video_language: NarrationLanguage,
+    /// The Postgres database, with no password.
+    pub database_url: Url,
+    /// The bucket of the files that the viewers load.
+    pub s3: Place,
+    /// For the frontend server: the OIDC issuer of the sign-in.
+    pub oidc_issuer_url: String,
+    /// For the frontend server: the client of the app at the issuer.
+    pub oidc_client_id: String,
+    /// For the frontend server: the git + build server.
+    pub git_build_url: Url,
+    /// For the git + build server: the volume of the git repositories.
+    pub data_folder: PathBuf,
+    /// For the git + build server: the name of the folder of the git repositories, in `data_folder`.
+    pub repositories_folder_name: String,
+    /// For the git + build server: the volume of what only the builds use, and can make again.
+    pub builds_folder: PathBuf,
+    /// For the git + build server: the speech server.
+    pub speech_server_url: Url,
+    /// The limits of the install.
+    pub limits: Limits,
+    /// The origin of aula's CDN. Only the tests give one.
+    pub cdn_url: Option<Url>,
+    /// npm's registry. Only the tests give one.
+    pub npm_registry_url: Option<Url>,
+}
+
+/// The limits of an install.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Limits {
+    /// The write tokens of git that the tool `remote` gives one person in one hour.
+    pub git_tokens_per_person_per_hour: NonZeroU32,
+    /// The MCP tool calls of one person in one hour.
+    pub mcp_tool_calls_per_person_per_hour: NonZeroU32,
+    /// The builds that one person starts in one hour.
+    pub builds_per_person_per_hour: NonZeroU32,
+    /// The builds that run at the same time. The next one waits.
+    pub builds_at_once: NonZeroU32,
+}
+
+impl File {
+    /// The settings file at `path`.
+    ///
+    /// # Errors
+    ///
+    /// It cannot be read, a setting is wrong or missing, or its language is not English.
+    pub fn read(path: &Path) -> Result<Self, Failure> {
+        let text = fs::read_to_string(path).map_err(|error| wrong(path, error))?;
+        let file: Self = jsonc_parser::parse_to_serde_value(&text, &ParseOptions::default())
+            .map_err(|error| wrong(path, error))?;
+        if file.video_language != NarrationLanguage::En {
+            let reason = format!(
+                "videoLanguage is \"{}\", but aula-cloud supports only English for now: set \"videoLanguage\": \"en\"",
+                file.video_language.tag()
+            );
+            return Err(wrong(path, reason));
+        }
+        Ok(file)
+    }
+}
+
 /// The origin of an install.
+#[derive(Deserialize)]
+#[serde(try_from = "Url")]
 pub struct Origin {
     /// For example `https://videos.example.com`.
     pub url: String,
@@ -26,19 +98,18 @@ pub struct Origin {
     pub host: String,
 }
 
-impl Origin {
-    /// The origin of `url`.
-    ///
-    /// # Errors
-    ///
-    /// `url` is not an http or https URL.
-    pub fn of(url: &Url) -> Result<Self, Failure> {
+impl TryFrom<Url> for Origin {
+    type Error = Failure;
+
+    fn try_from(url: Url) -> Result<Self, Failure> {
         let origin = url.origin().ascii_serialization();
         let host = origin.strip_prefix("https://").or_else(|| origin.strip_prefix("http://"));
         let host = host.ok_or_else(|| format!("{url} is not an http or https URL"))?.to_owned();
         Ok(Self { root: Url::parse(&origin)?, url: origin, host })
     }
+}
 
+impl Origin {
     /// Whether browsers reach it with TLS.
     pub fn secure(&self) -> bool {
         self.url.starts_with("https:")
@@ -93,33 +164,6 @@ pub fn necessary(
 ) -> Result<String, Failure> {
     let value = variable(name).filter(|value| !value.is_empty());
     Ok(value.ok_or_else(|| format!("the environment variable {name} is not set"))?)
-}
-
-/// The settings file at `path`.
-///
-/// # Errors
-///
-/// It cannot be read, or it is not a `T`.
-pub fn read<T: DeserializeOwned>(path: &Path) -> Result<T, Failure> {
-    let text = fs::read_to_string(path).map_err(|error| wrong(path, error))?;
-    jsonc_parser::parse_to_serde_value(&text, &ParseOptions::default())
-        .map_err(|error| wrong(path, error))
-}
-
-/// Refuses each `videoLanguage` of the settings but English.
-///
-/// # Errors
-///
-/// It is another one.
-pub fn check_language(path: &Path, language: NarrationLanguage) -> Result<(), Failure> {
-    if language == NarrationLanguage::En {
-        return Ok(());
-    }
-    let reason = format!(
-        "videoLanguage is \"{}\", but aula-cloud supports only English for now: set \"videoLanguage\": \"en\"",
-        language.tag()
-    );
-    Err(wrong(path, reason))
 }
 
 /// The error of a setting of the file at `path`.
