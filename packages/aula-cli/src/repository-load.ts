@@ -21,9 +21,14 @@ import {
   partFindings,
   repositoryFacts,
   declaredEntry,
+  drawingEntry,
+  drawingScene,
   noAulaJson,
   SOURCE_PREFIX,
+  STDIN,
   type DeclaredModules,
+  type RepositoryEntry,
+  type StdinCode,
   type BundleCapability,
   loadBuiltVideos,
   type LoadedRepository,
@@ -58,6 +63,7 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
   type SceneFile,
+  wrongArgument,
 } from "aula-engine";
 
 import type { RepositoryModulesCapability, TypeCheckCapability } from "./capabilities.ts";
@@ -173,10 +179,9 @@ async function prepareRepository(
     BundleCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability
   >,
   treeRoot: string,
-  modules: DeclaredModules,
+  entry: RepositoryEntry,
   key: string,
 ): Promise<Either<Diagnostic[], PreparedRepository>> {
-  const entry = declaredEntry(modules);
   const bundled = await bundleRepository(capabilities, path.resolve(treeRoot), entry);
   if (bundled._tag === "Left") return bundled;
   const scratch = await tempFolder(capabilities, path.join(capabilities.repositoryModules.folder, "aula-repository-"));
@@ -256,7 +261,7 @@ async function checkTypes(
   await capabilities.typeCheck.bundled({ broken, found, parts });
 }
 
-/** The bundle of the repository of `folder`: one time in the run for its declared modules, with its
+/** The bundle of the repository of `folder`: one time in the run for its entry module, with its
  * files written to a scratch folder and mapped back through their source maps. */
 async function getPreparedRepository(
   capabilities: Capabilities<
@@ -264,43 +269,58 @@ async function getPreparedRepository(
   >,
   folder: string,
   treeRoot: string,
-  modules: DeclaredModules,
+  entry: RepositoryEntry,
 ): Promise<{ key: string; result: Either<Diagnostic[], PreparedRepository> }> {
-  const key = `${path.resolve(folder)}|${path.resolve(treeRoot)}|${JSON.stringify(modules)}`;
+  const key = `${path.resolve(folder)}|${path.resolve(treeRoot)}|${JSON.stringify(entry)}`;
   const cache = getRepositoryCacheMemoized(capabilities);
   const existing = cache.entries.get(key);
   if (existing != null) return { key, result: await existing };
-  const promise = prepareRepository(capabilities, treeRoot, modules, key);
+  const promise = prepareRepository(capabilities, treeRoot, entry, key);
   cache.entries.set(key, promise);
   return { key, result: await promise };
 }
 
-/** Runs `task` on the repository `folder` (absolute), with its files named from `repository` (the working
- * directory), its listed videos and their host. Gives Left with `no-aula-json` when the repository has
+/** What `withBundle` uses. */
+type BundleCapabilities =
+  | AssetsCapability
+  | BundleCapability
+  | FsCapability
+  | LogCapability
+  | RepositoryModulesCapability
+  | RunStorageCapability
+  | SiteCapability
+  | TypeCheckCapability;
+
+/** A repository whose bundle is made and is on the disk: no code of it ran. */
+interface OpenBundle {
+  declared: DeclaredRepository;
+  /** The folder of the tree of the bundle. */
+  treeRoot: string;
+  /** The display path of the entry module that `aula.json` names. */
+  entryName: string;
+  host: Host;
+  prepared: PreparedRepository;
+}
+
+/** Runs `task` on the bundle of the repository `folder` (absolute), with its files named from `repository` (the working
+ * directory). `entryOf` gives the entry module of the bundle from the modules that `aula.json` declares and the root of the
+ * tree. Gives Left with `no-aula-json` when the repository has
  * no `aula.json`, `bad-entry` naming its `aula.json` when a declared entry or theme module does
- * not exist or is not in the folder of `aula.json`, and the errors of the bundle. The bundle is built one time in the run. */
-export async function withRepository<T>(
-  capabilities: Capabilities<
-    | AssetsCapability
-    | BundleCapability
-    | FsCapability
-    | LogCapability
-    | RepositoryModulesCapability
-    | RunStorageCapability
-    | SiteCapability
-    | TypeCheckCapability
-  >,
+ * not exist or is not in the folder of `aula.json`, and the errors of the bundle and of the types. The bundle is built one
+ * time in the run. */
+async function withBundle<T>(
+  capabilities: Capabilities<BundleCapabilities>,
   repository: string,
   folder: string,
-  options: RepositoryLoadOptions,
-  task: (built: BuiltRepository) => Promise<Either<Diagnostic[], T>>,
+  options: { readonly folderLabel?: string | null | undefined; readonly checksTypes: boolean },
+  entryOf: (modules: DeclaredModules, treeRoot: string) => RepositoryEntry,
+  task: (open: OpenBundle) => Promise<Either<Diagnostic[], T>>,
 ): Promise<Either<Diagnostic[], T>> {
   const declared = await declaredRepository(capabilities, repository, folder);
   if (declared == null) {
     const label = options.folderLabel ?? (path.relative(repository, folder) || ".");
     return { _tag: "Left", left: [noAulaJson(label)] };
   }
-  const engine = await getEngineMemoized(capabilities);
   const shownFile = path.relative(repository, declared.file) || declared.file;
   const plan = capabilities.site.planRepository({
     shown: shownFile,
@@ -325,6 +345,7 @@ export async function withRepository<T>(
     language: declared.language,
     warningsAreErrors: declared.warningsAreErrors,
   };
+  const entry = entryOf(modules, treeRoot);
   const host = await builtHost(capabilities, repository, declared.folder, treeRoot);
   const shown = (left: readonly Diagnostic[]): Diagnostic[] =>
     left.map((d) =>
@@ -333,27 +354,74 @@ export async function withRepository<T>(
         : { ...d, location: { ...d.location, file: host.name(d.location.file) ?? d.location.file } },
     );
   const cache = getRepositoryCacheMemoized(capabilities);
-  const checksTypes = CHECKS_TYPES[options.command] && cache.typeErrors == null;
-  if (checksTypes) {
-    const { folder: from, entry, text } = declaredEntry(modules);
-    cache.typeErrors = capabilities.typeCheck.start({ root: treeRoot, folder: from, entry, text });
-  }
+  const checksTypes = options.checksTypes && cache.typeErrors == null;
+  if (checksTypes) cache.typeErrors = capabilities.typeCheck.start({ root: treeRoot, ...entry });
   const typeErrors = async (errors: Promise<readonly Diagnostic[]>): Promise<Either<Diagnostic[], T>> => ({
     _tag: "Left",
     left: shown(await errors),
   });
   const load = async (): Promise<Either<Diagnostic[], T>> => {
-    const preparedRepository = await getPreparedRepository(capabilities, folder, treeRoot, modules);
+    const preparedRepository = await getPreparedRepository(capabilities, folder, treeRoot, entry);
     if (preparedRepository.result._tag === "Left") {
       return { _tag: "Left", left: shown(preparedRepository.result.left) };
     }
     const prepared = preparedRepository.result.right;
     if (checksTypes) await checkTypes(capabilities, prepared);
+    return await task({ declared, treeRoot, entryName: plan.entryName, host, prepared });
+  };
+  // A type error leaves `load` at its `import()`: the code of the module does not run.
+  return await (cache.typeErrors == null ? load() : Promise.race([typeErrors(cache.typeErrors), load()]));
+}
+
+/** Runs `task` on the scene of the object that the code `text` gives (`drawingScene`): a module in the folder
+ * `repository` (the working directory) of the repository `folder`. Gives Left as `withBundle` does, and with the errors of
+ * the code. It loads no video. */
+export async function loadDrawing(
+  capabilities: Capabilities<BundleCapabilities>,
+  repository: string,
+  folder: string,
+  text: string,
+): Promise<Either<Diagnostic[], SceneFile>> {
+  let code: StdinCode | null | undefined;
+  return await withBundle(
+    capabilities,
+    repository,
+    folder,
+    { checksTypes: true },
+    (modules, treeRoot) => {
+      const at = path.relative(treeRoot, path.join(repository, STDIN)).split(path.sep).join("/");
+      if (at.startsWith("../"))
+        throw wrongArgument(
+          `the current folder is not in ${folder}, the folder of --repository`,
+          "run aula draw in the folder of aula.json: a path in the code starts at the current folder",
+        );
+      code = { path: at, text };
+      return drawingEntry(modules, code);
+    },
+    async ({ host, prepared: { bundle, load } }) =>
+      drawingScene(capabilities, bundle, code ?? fault("no code of the drawing", "report it"), host, load),
+  );
+}
+
+/** Runs `task` on the repository `folder` (absolute), with its files named from `repository` (the working
+ * directory), its listed videos and their host. Gives Left as `withBundle` does, and with the errors of the videos. */
+export async function withRepository<T>(
+  capabilities: Capabilities<BundleCapabilities>,
+  repository: string,
+  folder: string,
+  options: RepositoryLoadOptions,
+  task: (built: BuiltRepository) => Promise<Either<Diagnostic[], T>>,
+): Promise<Either<Diagnostic[], T>> {
+  const engine = await getEngineMemoized(capabilities);
+  const { folderLabel, command } = options;
+  const bundled = { folderLabel, checksTypes: CHECKS_TYPES[command] };
+  return await withBundle(capabilities, repository, folder, bundled, declaredEntry, async (open) => {
+    const { declared, treeRoot, entryName, host, prepared } = open;
     const { bundle } = prepared;
     capabilities.log.progress?.("loading the videos");
     const loaded = await loadBuiltVideos(capabilities, bundle, host, prepared.load, options.rules);
     if (loaded._tag === "Left") {
-      cache.entries.delete(preparedRepository.key);
+      getRepositoryCacheMemoized(capabilities).entries.delete(prepared.key);
       await prepared.close();
       return loaded;
     }
@@ -363,7 +431,7 @@ export async function withRepository<T>(
       engine.engine.runVideos(
         {
           command: options.command,
-          entry: plan.entryName,
+          entry: entryName,
           playlist: loaded.right.root !== "video",
           ...(options.only == null ? {} : { only: options.only }),
           one: options.one ?? false,
@@ -407,9 +475,7 @@ export async function withRepository<T>(
         bundle: { ...prepared.files, entry: bundle.entry },
       },
     });
-  };
-  // A type error leaves `load` at its `import()`: the code of the module does not run.
-  return await (cache.typeErrors == null ? load() : Promise.race([typeErrors(cache.typeErrors), load()]));
+  });
 }
 
 /** The one video of a run of an open repository, as the engine's `run-videos` picked it when the

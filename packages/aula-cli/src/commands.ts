@@ -44,6 +44,7 @@ import {
   type RunStorageCapability,
   getEngineMemoized,
   type SceneFile,
+  wrongArgument,
 } from "aula-engine";
 import { playlistChecks } from "aula-music";
 import { type NarratedChapter, projectNarrator, type NarratorCapability } from "aula-voice";
@@ -73,6 +74,7 @@ import type {
   FfmpegCapability,
   IsolatesCapability,
   RepositoryModulesCapability,
+  StdinCapability,
   TypeCheckCapability,
 } from "./capabilities.ts";
 import { chapterIsolates, type ChapterPrint } from "./chapter-isolates.ts";
@@ -83,7 +85,7 @@ import { narrate } from "./narrate.ts";
 import { musicBed } from "./mix.ts";
 import { tempFolder } from "./temp.ts";
 import { cliVersion } from "./package.ts";
-import { repositoryPartsOf, repositoryRuleFindings, withRepository } from "./repository-load.ts";
+import { loadDrawing, repositoryPartsOf, repositoryRuleFindings, withRepository } from "./repository-load.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw = AssetsCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RunStorageCapability;
@@ -182,7 +184,7 @@ type Drawn =
 
 /** Writes the scene file `file`, and the files of its pictures in the same folder, each with its
  * name: the renderer reads them there. */
-export async function writeScene(
+async function writeScene(
   capabilities: Capabilities<FsCapability>,
   file: string,
   { bytes, pictures }: SceneFile,
@@ -191,6 +193,19 @@ export async function writeScene(
   for (const picture of pictures) {
     await capabilities.fs.writeFile(path.join(path.dirname(file), picture.name), picture.bytes);
   }
+}
+
+/** Writes the first frame of `scene`, a thumbnail or a drawing, into the PNG file `file`. Its scene file goes into the
+ * folder `work`. */
+export async function writeFirstFrame(
+  capabilities: Capabilities<DrawCapability | FsCapability>,
+  scene: SceneFile,
+  work: string,
+  file: string,
+): Promise<void> {
+  const at = path.join(work, "first-frame.scene");
+  await writeScene(capabilities, at, scene);
+  await capabilities.fs.writeFile(file, await capabilities.draw.firstFrame(at));
 }
 
 /** Draws chapter `index` against its `narration`, and writes its scene file to `file`. An
@@ -684,10 +699,38 @@ async function thumbnailFile(
   const engine = await getEngineMemoized(capabilities);
   const file = engine.engine.previewThumbnailFile(out);
   await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
-  const scene = path.join(work, "thumbnail.scene");
-  await writeScene(capabilities, scene, drawn.right);
-  await capabilities.fs.writeFile(file, await capabilities.draw.firstFrame(scene));
+  await writeFirstFrame(capabilities, drawn.right, work, file);
   return { _tag: "Right", right: file };
+}
+
+/** `aula draw`: writes the picture of the object that the code on stdin gives into the PNG file `out` (absolute), as a
+ * thumbnail is drawn, and prints its path. `cwd` is the folder of the code, and `folder` has the `aula.json`. */
+export async function draw(
+  capabilities: Capabilities<
+    | Draw
+    | BundleCapability
+    | DrawCapability
+    | RepositoryModulesCapability
+    | SiteCapability
+    | StdinCapability
+    | TypeCheckCapability
+  >,
+  cwd: string,
+  folder: string,
+  out: string,
+): Promise<void> {
+  if (!out.endsWith(".png")) throw wrongArgument("the picture path must end with .png", `the path is ${out}`);
+  const code = capabilities.stdin();
+  if (code.trim() === "")
+    throw wrongArgument(
+      "there is no code on stdin",
+      "give the code of a module: aula draw scale.png < sketch.ts, or <<'EOF' and the lines of the code",
+    );
+  const drawn = await loadDrawing(capabilities, cwd, folder, code);
+  if (drawn._tag === "Left") throw new Problems(drawn.left);
+  await capabilities.fs.mkdir(path.dirname(out), { recursive: true });
+  await withWork(capabilities, (work) => writeFirstFrame(capabilities, drawn.right, work, out));
+  capabilities.log.out(out);
 }
 
 /** `aula preview <out> thumbnail`: draws the thumbnail of the video into

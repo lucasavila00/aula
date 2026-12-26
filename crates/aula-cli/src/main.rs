@@ -120,6 +120,13 @@ impl Host for Terminal {
     fn stderr(&mut self, text: &str) -> io::Result<()> {
         write(io::stderr().lock(), text)
     }
+    fn stdin(&mut self) -> io::Result<String> {
+        if self.server.is_some() {
+            return Err(server::refused("a build on a server reads no stdin"));
+        }
+        let stdin = io::stdin();
+        if stdin.is_terminal() { Ok(String::new()) } else { io::read_to_string(stdin) }
+    }
     fn install(&mut self, folder: &str, version: &str, dry_run: bool) -> io::Result<StepResult> {
         if self.server.is_some() {
             return Err(server::refused("a build on a server does not install aula"));

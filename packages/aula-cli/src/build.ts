@@ -52,7 +52,7 @@ import type {
 } from "./capabilities.ts";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/program";
-import { type CheckFinding, checkRepository, loadFindings, writeScene } from "./commands.ts";
+import { type CheckFinding, checkRepository, loadFindings, writeFirstFrame } from "./commands.ts";
 import { getCloud } from "./cloud.ts";
 import { listCues, type Listed, narrateSite } from "./cloud-narration.ts";
 import { browserSpeech, type SavedFiles, saveSite, soundFiles, type SpeechOf, type ThumbnailOf } from "./mix.ts";
@@ -478,9 +478,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
     await capabilities.fs.mkdir(thumbnails, { recursive: true });
     for (const video of built.videos) {
       const file = path.join(thumbnails, `${video.id}.png`);
-      const scene = path.join(work.path, `${video.id}.scene`);
-      await writeScene(capabilities, scene, thumbnailScene(drawn, video.id));
-      await capabilities.fs.writeFile(file, await capabilities.draw.firstFrame(scene));
+      await writeFirstFrame(capabilities, thumbnailScene(drawn, video.id), work.path, file);
       thumbnailPaths.set(video.id, file);
     }
   }

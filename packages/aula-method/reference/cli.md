@@ -20,6 +20,7 @@ When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build
 | Errors, open moves, timing warnings | `aula check` |
 | The text, the moves in order, each finding at its item | `aula timeline` |
 | The pictures | `aula preview` |
+| One icon or one component alone, before a chapter uses it | `aula draw` |
 | The narration and the whole video, with sound | the person, on the page of `aula build` or in the MP4 of `aula export` |
 
 Do not use `export` for your own checks. It is the slowest command, and it shows nothing new.
@@ -108,6 +109,31 @@ finance/
 
 Open each contact sheet with your image tool. Refer to the picture review of [REVIEW.md](../REVIEW.md#the-picture-review).
 
+## draw
+
+It draws one object, from code on stdin, into one PNG file:
+
+```sh
+npx aula draw /tmp/scale.png <<'EOF'
+import { m } from "@beff/aula";
+import { balanceScale } from "./bikes/parts.ts";
+import bicycle from "./bikes/bicycle.svg";
+
+export default () =>
+  m.VGroup(m.Image(bicycle, { height: 3 }), balanceScale(0), balanceScale(0.35)).arrange(m.RIGHT);
+EOF
+```
+
+- The code is a module. Its default export is a function that gives one object: `m.VGroup(a, b)` for more.
+- The code can import the files of the videos and the kit. A path starts at the current folder.
+- The picture is a full frame with the theme of the repository (`theme` of `aula.json`), so each object has its real size. The part of a theme that a video or a playlist adds is not in it.
+- It needs no script and no narration, and it loads no video. It checks the types of the code. An error names the file `<stdin>.ts`, with the line of the code.
+- It prints the path of the picture. It writes no other file, and does not change the code of the video.
+- `<<'EOF'`, with the quotes, keeps each backtick and each `$` of the code. A file works too: `aula draw scale.png < sketch.ts`.
+- With no default export, with a default export that is not a function, or with a function that gives no object of `m`, the error is `drawing-invalid`.
+
+Open the picture with your image tool.
+
 ## export
 
 - Export when the person asks for a file, or as the watch gate when the person cannot open an address of your machine (Claude chat, a cloud session). Then export again after each change.
@@ -193,7 +219,7 @@ A code that is not in this list is a rule of the theme. The rules of the method 
 | Engine limits | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `limit-scene`, `limit-memory`, `sentence-too-long` |
 | Slides | `slide-empty` |
 | Narration | `empty-title`, `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-empty`, `pronounce-error`, `lexicon-reading`, `lexicon-shape`, `lexicon-key`, `lexicon-empty-reading`, `g2p-read-error` |
-| Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `thumbnail-missing`, `thumbnail-invalid`, `chapter-static-import`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-outside`, `import-kind`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
+| Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `thumbnail-missing`, `thumbnail-invalid`, `drawing-invalid`, `chapter-static-import`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-outside`, `import-kind`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
 | Commands | `wrong-argument`, `show-open-move`, `bundle-error`, `not-listed`, `version-mismatch` |
 
 These codes are bugs of aula, not of the video. Report them with the chapter line: `engine-error`, `engine-part-tape`, `engine-stopped`, `paragraph-no-cue`, `narration-speech-mismatch`, `narration-error`, `g2p-not-loaded`, `g2p-load-error`, `tts-error`, `tts-g2p`, `warp-error`, `music-error`, `music-load`, `task-in-task`.

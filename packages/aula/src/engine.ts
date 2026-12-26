@@ -3040,7 +3040,7 @@ export function Image(file: Asset, opts: ImageOptions = {}): Mobject {
   if (placing == null) {
     fault(
       `m.Image(${JSON.stringify(isAsset(file) ? file.file : file)}): called outside a chapter`,
-      "make the picture in the timeline, in a move, in a card or in the function of the thumbnail, not at the top of a module",
+      "make the picture in the timeline, in a move, in a card, or in the function of a thumbnail or of aula draw, not at the top of a module",
     );
   }
   const found = placing.asset(file, used, "m.Image");
