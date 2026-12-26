@@ -105,7 +105,7 @@ test("a notice is a text, { text } or false; a video takes the notice of its pla
     id: "own",
     music: false,
     title: say`Own`,
-    theme: { picture: { notice: { text: "Draft" } } },
+    theme: { picture: { notice: "Draft" } },
     chapters,
   });
   const open = AulaVideo({
@@ -127,7 +127,7 @@ test("a notice is a text, { text } or false; a video takes the notice of its pla
     "Draft",
     undefined,
   ]);
-  for (const notice of ["", "two\nlines", 3, { text: "" }, { words: "x" }, true]) {
+  for (const notice of ["", "two\nlines", 3, { text: "Draft" }, { words: "x" }, true]) {
     expect(() =>
       AulaVideo({
         thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

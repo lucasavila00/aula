@@ -49,7 +49,7 @@ import { type ChapterAnswer, type ChapterCall, type ChapterStart, serveChapters 
 import { getCloud } from "../cloud.ts";
 import { cliVersion } from "../package.ts";
 import { printInstall, runCommand, runLine, startCommand, withErrors } from "../program.ts";
-import { runLog, type RunLog } from "../run-log.ts";
+import { type ProgressReader, runLog, type RunLog } from "../run-log.ts";
 import { repositoryOf } from "../run.ts";
 import { engineFiles } from "./engine-files.ts";
 import { hostHttp } from "./host-http.ts";
@@ -117,10 +117,16 @@ async function stopped(ended: Promise<void>): Promise<never> {
   throw new Error("the command ended");
 }
 
+/** Who reads the progress of `aula <args>`. A server runs `narrate`, `mix` and `build --for-server`
+ * (docs/contracts/build-play.md). */
+function readerOf([command, ...given]: readonly string[], terminal: boolean): ProgressReader {
+  const forServer = command === "build" && given.includes("--for-server");
+  if (command === "narrate" || command === "mix" || forServer) return "server";
+  return terminal ? "terminal" : "none";
+}
+
 /** The output of a run, for its reader. */
-function outputOf({ env, stdout, stderr }: Host): RunLog {
-  // `AULA_SERVER`: docs/contracts/build-play.md.
-  const reader = env.variables["AULA_SERVER"] != null ? "server" : env.terminal ? "terminal" : "none";
+function outputOf({ stdout, stderr }: Host, reader: ProgressReader): RunLog {
   return runLog(stdout, stderr, reader, () => performance.now());
 }
 
@@ -205,7 +211,7 @@ export async function serve(
   host: Host,
   provided: Provided,
 ): Promise<(call: ChapterCall) => Promise<ChapterAnswer>> {
-  const capabilities = bagOf(host, provided, outputOf(host).log, memoryStorage());
+  const capabilities = bagOf(host, provided, outputOf(host, start.working ? "server" : "none").log, memoryStorage());
   await videoRun(capabilities);
   return await serveChapters(capabilities, start);
 }
@@ -213,7 +219,7 @@ export async function serve(
 /** Runs `aula <args>` on `host`: the exit code. */
 export async function run(args: readonly string[], host: Host, provided: Provided): Promise<number> {
   const { cwd } = host.env;
-  using output = outputOf(host);
+  using output = outputOf(host, readerOf(args, host.env.terminal));
   await using runStorage = memoryStorage();
   const capabilities = bagOf(host, provided, output.log, runStorage);
   const start = async (command: CommandName, given: Args): Promise<number> => {

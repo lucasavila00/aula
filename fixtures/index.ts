@@ -1,5 +1,4 @@
-import { AulaLibrary, AulaPlaylist, m } from "@beff/aula";
-import { theme } from "example-kit";
+import { AulaLibrary, AulaPlaylist } from "@beff/aula";
 import { theme as logoTheme } from "./shared/logo-kit/card.ts";
 import bankFunding from "./bank-funding-and-solvency/index.ts";
 import counter from "./counter/index.ts";
@@ -82,7 +81,7 @@ export default AulaLibrary({
       id: "kit-logo",
       title: "Kit logo",
       description: "The look of two kits: one video takes it, and one sets its own card.",
-      theme: m.mergeTheme(theme, logoTheme),
+      theme: logoTheme,
       videos: [ownLogo, talk],
     }),
     AulaPlaylist({

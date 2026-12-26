@@ -100,7 +100,7 @@ export default AulaVideo({
   id: "inside-the-rust-engine",
   title: say`Inside the Rust Engine`,
   music: { seed: "inside-the-rust-engine" },
-  theme: m.mergeTheme(theme, { picture: { bodyFont: "Inter" } }),
+  theme: { picture: { bodyFont: "Inter" } },
   thumbnail: () => import("./thumbnail.ts"),
   chapters: [() => import("./a-tree-of-shared-nodes.ts"), () => import("./whole-frames.ts")],
 });
@@ -119,6 +119,7 @@ export default AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.pictu
   - Never change it: the old link then opens nothing. It stays the same with a new `id`, title or folder.
   - When you copy a video or a repository, take a new one for each copy: remove the `linkId` and run `aula check`.
 - `music` is required: `{ seed }` or `false`.
+- `theme` is optional: only what this video changes. The look of the kit comes from the repository ([Themes](./kits.md#themes)).
 - `chapters` lists the chapter modules in order, each as `() => import("./chapter.ts")`. Do not import a chapter module with an `import` statement: the page then loads it to list the videos (`chapter-static-import`).
 - `thumbnail` is required: `() => import("./thumbnail.ts")`, the picture of the video in the lists of the site. The module exports `AulaThumbnail((theme) => m.Mobject)` as its default. It imports only what it draws, never a chapter: move the shapes that both use to a module of their own. aula puts the one mobject (`m.VGroup` for more) on `theme.picture.background` in the 16:9 frame and draws one frame in the browser. It gets no scene: no `play`, no `wait`, no narration. Do not write the title in it. `aula check` runs it with the whole video, not with one chapter.
 - `title` and `heading` are a ``say`…` ``, not a string.
@@ -142,7 +143,7 @@ The font files are in `theme.picture.fonts`: `{ family, file, weight?, style? }`
 
 `AulaPlaylist({ id, title, description?, videos, theme? })` lists its videos, in order. `AulaLibrary({ id, title, description?, playlists, theme? })` lists its playlists, in order ([The order of the videos](./site.md#the-order-of-the-videos)).
 
-The theme of a video is `m.theme`, then the theme of the repository's `aula.json`, then the library, then the playlist, then the video. For each field, the nearest part wins. The font files, the lexicon and the rules add up ([Themes](./kits.md#themes)).
+The parts of a theme and their order: [Themes](./kits.md#themes).
 
 ## Limits
 

@@ -27,6 +27,7 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
   type SceneFile,
+  videoText,
 } from "aula-engine";
 import { withProjectFonts } from "@beff/aula";
 import type { DeclaredRepository, RepositoryBundle } from "aula-engine/site";
@@ -366,7 +367,7 @@ export function localProject(
   let slideLayout: { size: number; lines: Map<string, string[]> } | undefined | null;
   const readText = (): ReturnType<LocalVideo["text"]> => {
     const read = reads();
-    return read._tag === "Left" ? read : { _tag: "Right", right: Engine.videoText(definition, read.right, host) };
+    return read._tag === "Left" ? read : { _tag: "Right", right: videoText(definition, read.right, host) };
   };
   /** The text, after its first use. */
   let made: ReturnType<LocalVideo["text"]> | null | undefined;

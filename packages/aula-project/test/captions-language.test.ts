@@ -15,12 +15,13 @@ import {
   type TexCapability,
   type Sentence,
   type SentenceSpeech,
+  videoText,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/program";
 import { loadFixture } from "./bundled-repository.ts";
-import { renderChapter, videoRun, videoText } from "@beff/aula";
+import { renderChapter, videoRun } from "@beff/aula";
 import { texts } from "aula-video";
 import { narrateScript } from "aula-voice";
 import { narrationScript, pageEngine } from "aula-engine/test";

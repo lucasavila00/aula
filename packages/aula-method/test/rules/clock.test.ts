@@ -19,9 +19,8 @@ import {
   type TimedParagraph,
   AulaThumbnail,
   videoRun,
-  videoText,
 } from "@beff/aula";
-import { chapterNarration, type Diagnostic, type ScriptCue, stackHost } from "aula-engine";
+import { chapterNarration, type Diagnostic, type ScriptCue, stackHost, videoText } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { fastChapter, heldPictureSpeech, longParagraph } from "../../src/rules/clock.ts";

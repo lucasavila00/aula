@@ -21,7 +21,7 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { renderChapter, videoRun, videoText } from "@beff/aula";
+import { renderChapter, videoRun } from "@beff/aula";
 import {
   type AssetsCapability,
   type HighlightCapability,
@@ -30,6 +30,7 @@ import {
   type SentenceSpeech,
   type TexCapability,
   type SceneFile,
+  videoText,
 } from "aula-engine";
 import { cueSpeech, narratedChapter } from "aula-voice";
 import { texts } from "aula-video";

@@ -8,6 +8,7 @@ The program that starts the isolates chooses the files, the same for each isolat
 | Program | Files | Value |
 | --- | --- | --- |
 | The `aula` command, and the background process that runs it ([ADR 67](67-one-aula-process-stays-open.md)) | All the files of the disk that the person can read or write | `Disk`, with the umask of the command |
+| The same with `--isolation sandbox` | Only the current folder, the asset cache and a new temporary folder | `Folders` |
 | The `aula` command that a server starts ([`AULA_SERVER`](../contracts/build-play.md#the-variable-aula_server)) | Only the folders that the server gives | `Folders` |
 
 ## The CLI

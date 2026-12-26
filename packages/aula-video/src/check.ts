@@ -5,7 +5,7 @@
 // `check`, `timeline` and `preview` time the cues only on the predicted clock (#1362, #1384,
 // `clockPredicted`): the duration predictor of aula-voice alone, whatever the voice of the run.
 
-import { checkFonts, checkLexicon, checkNarrator, type ResolvedVideo, videoText } from "@beff/aula";
+import { checkFonts, checkLexicon, checkNarrator, type ResolvedVideo } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
@@ -28,6 +28,7 @@ import {
   type OrderChecked,
   type DrawnTimeline,
   type Pace,
+  videoText,
 } from "aula-engine";
 
 import { cueSentences, type Narrator, type NarratorCapability, projectNarrator, timeChapter } from "aula-voice";

@@ -11,7 +11,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { renderChapter, videoRun, videoText } from "@beff/aula";
+import { renderChapter, videoRun } from "@beff/aula";
 import {
   Lazy,
   getEngine,
@@ -19,6 +19,7 @@ import {
   type AssetsCapability,
   type HighlightCapability,
   type RunStorageCapability,
+  videoText,
 } from "aula-engine";
 import { expect, test } from "vitest";
 

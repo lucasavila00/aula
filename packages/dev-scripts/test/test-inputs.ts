@@ -11,10 +11,9 @@ import {
   type ResolvedVideo,
   type VideoInputs,
   videoRun,
-  videoText,
 } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
-import { chapterNarration, type RunStorageCapability, stackHost } from "aula-engine";
+import { chapterNarration, type RunStorageCapability, stackHost, videoText } from "aula-engine";
 import type { NarratedChapter } from "aula-voice";
 import { narrationScript, pageEngine } from "aula-engine/test";
 

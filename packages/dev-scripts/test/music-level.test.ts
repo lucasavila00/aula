@@ -18,7 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { TRACKS, videoRun, videoText } from "@beff/aula";
+import { TRACKS, videoRun } from "@beff/aula";
 import {
   type DrawnTimeline,
   Lazy,
@@ -27,6 +27,7 @@ import {
   type AssetsCapability,
   type HighlightCapability,
   type RunStorageCapability,
+  videoText,
 } from "aula-engine";
 import { expect, test } from "vitest";
 

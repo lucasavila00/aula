@@ -168,7 +168,7 @@ const rankOf = (commit: string): number =>
 /** The part of `sample` for the commit that has the sample: a person can add drafts to it, and publish them. It
  * is the first commit with a link of each video, in the order `main`, the draft of this script, another draft. */
 function commitOf(sample: string): string {
-  const commits = sample.split(/\n(?= {2}\S.*@[0-9a-f]{40}: )/).slice(1);
+  const commits = sample.split(/\n(?= {2}\S.*@[0-9a-f]{40}[,:] )/).slice(1);
   const sorted = commits.toSorted((a, b) => rankOf(a) - rankOf(b));
   return sorted.find((commit) => VIDEOS.every(({ id }) => linkOf(commit, id) != null)) ?? sorted[0] ?? sample;
 }
@@ -185,20 +185,18 @@ function writeSample(folder: string): void {
     readFileSync(path.join(ROOT, "packages/aula/package.json"), "utf8"),
   );
   const write = (file: string, text: string) => writeFileSync(path.join(folder, file), text);
-  // The fixture has the look of the example kit. The sample has the look of aula.
   const fixture = path.join(ROOT, "fixtures/first-video");
-  const video = readFileSync(path.join(fixture, "index.ts"), "utf8").replace(
-    'import { theme } from "example-kit";\n',
-    "",
-  );
+  const video = readFileSync(path.join(fixture, "index.ts"), "utf8");
   for (const { id, linkId, title, voice } of VIDEOS) {
     cpSync(fixture, path.join(folder, id), { recursive: true });
     write(
       `${id}/index.ts`,
       video
-        .replace('id: "first-video"', `id: "${id}",\n  linkId: "${linkId}"`)
-        .replace("say`First Video`", `say\`${title}\``)
-        .replace("  theme,\n", `  theme: { narration: { narrator: "${voice}", prebuiltVoices: ["${voice}"] } },\n`),
+        .replace(
+          'id: "first-video"',
+          `id: "${id}",\n  linkId: "${linkId}",\n  theme: { narration: { narrator: "${voice}", prebuiltVoices: ["${voice}"] } }`,
+        )
+        .replace("say`First Video`", `say\`${title}\``),
     );
   }
   write(
@@ -253,11 +251,11 @@ let sample = await sampleOf(access);
 // A repository of one line has no commit: an earlier run stopped before its push.
 if (sample == null || !sample.includes("\n")) {
   console.log("Making the sample.");
-  pushSample(await tool(access, "remote", { repository: REPOSITORY, ...(sample == null ? { name: "Sample" } : {}) }));
+  pushSample(await tool(access, "remote", { address: REPOSITORY, ...(sample == null ? { name: "Sample" } : {}) }));
   sample = await sampleOf(access);
 }
 let commit = commitOf(sample ?? "");
-while (/@[0-9a-f]{40}: (?:building|not built)/.test(commit)) {
+while (/@[0-9a-f]{40}[^:]*: (?:building|not built)/.test(commit)) {
   console.log(/building: .*/.exec(commit)?.[0] ?? "building");
   await setTimeout(5000);
   commit = commitOf((await sampleOf(access)) ?? "");

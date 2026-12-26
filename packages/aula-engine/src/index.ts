@@ -235,7 +235,8 @@ export {
   timeline,
   videoMarkdown,
   videoPace,
+  videoText,
 } from "./text.ts";
-export type { NarrationScript } from "./text.ts";
+export type { NarratedVideo, NarrationScript } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
 export { catalogLanguage, catalogVoice } from "./voices.ts";

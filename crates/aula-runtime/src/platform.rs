@@ -1,12 +1,8 @@
-//! V8 in this process: its start, the work that other threads give to the thread of an isolate (the end
-//! of an asynchronous WebAssembly compilation, the result of a job, the answer of a server), and the size of the WebAssembly memories, which is in no
-//! statistic of V8.
+//! V8 in this process: its start, and the work that other threads give to the thread of an isolate (the end of an
+//! asynchronous WebAssembly compilation, the result of a job, the answer of a server).
 
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::c_void;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard, Once, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -22,22 +18,6 @@ pub enum Arrival {
 static ARRIVALS: Mutex<Option<HashMap<usize, Vec<(Instant, Arrival)>>>> = Mutex::new(None);
 /// Work arrived.
 static ARRIVED: Condvar = Condvar::new();
-
-/// The bytes of the WebAssembly memories of one isolate.
-pub type Memories = Arc<AtomicUsize>;
-
-/// The memories that V8 reserved, by their address: the count of their isolate, and their bytes now.
-static RESERVED: Mutex<Option<HashMap<usize, (Memories, usize)>>> = Mutex::new(None);
-
-thread_local! {
-    /// The count of the isolate that runs on this thread.
-    static COUNT: RefCell<Option<Memories>> = const { RefCell::new(None) };
-}
-
-/// Counts the memories that this thread makes from now on in `count`; with `None`, in no count.
-pub fn count_memories(count: Option<Memories>) {
-    COUNT.set(count);
-}
 
 /// Starts V8, one time for the process.
 pub fn start() {
@@ -55,10 +35,6 @@ pub fn start() {
 
 fn arrivals() -> MutexGuard<'static, Option<HashMap<usize, Vec<(Instant, Arrival)>>>> {
     ARRIVALS.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-fn reserved() -> MutexGuard<'static, Option<HashMap<usize, (Memories, usize)>>> {
-    RESERVED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The work of `isolate` that can run now. With none, it waits for some until `until`, or with no end.
@@ -114,44 +90,6 @@ impl Tasks {
 }
 
 impl v8::PlatformImpl for Tasks {
-    // V8 reserves the address space of a WebAssembly memory with no access, on the thread of its
-    // isolate. Then it gives access to the bytes that the memory has, from its start, and again when
-    // the memory grows. A resizable `ArrayBuffer` does the same: it counts here and in the heap
-    // statistics of V8. V8 permits no panic in these functions.
-    fn wrap_page_allocator(&self) -> bool {
-        true
-    }
-    fn on_pages_allocated(&self, at: *mut c_void, _: usize, permissions: v8::PagePermission) {
-        if at.is_null() || permissions != v8::PagePermission::NoAccess {
-            return;
-        }
-        let count = COUNT.try_with(|count| count.try_borrow().ok().and_then(|count| count.clone()));
-        if let Ok(Some(count)) = count {
-            reserved().get_or_insert_default().insert(at as usize, (count, 0));
-        }
-    }
-    fn on_set_permissions(
-        &self,
-        at: *mut c_void,
-        length: usize,
-        permissions: v8::PagePermission,
-    ) -> bool {
-        if permissions == v8::PagePermission::ReadWrite
-            && let Some((count, bytes)) =
-                reserved().as_mut().and_then(|all| all.get_mut(&(at as usize)))
-        {
-            count.fetch_add(length.saturating_sub(*bytes), Ordering::Relaxed);
-            *bytes = length.max(*bytes);
-        }
-        true
-    }
-    fn on_free_pages(&self, at: *mut c_void, _: usize) {
-        if let Some((count, bytes)) = reserved().as_mut().and_then(|all| all.remove(&(at as usize)))
-        {
-            count.fetch_sub(bytes, Ordering::Relaxed);
-        }
-    }
-
     fn post_task(&self, isolate: *mut c_void, task: v8::Task) {
         Self::add(isolate, task, 0.0);
     }

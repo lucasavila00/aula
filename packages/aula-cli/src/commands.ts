@@ -17,7 +17,7 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 
-import { type LazyVideo, resolveChapters, noticeText, type ResolvedVideo, videoText } from "@beff/aula";
+import { type LazyVideo, resolveChapters, noticeText, type ResolvedVideo } from "@beff/aula";
 import {
   chapterNames,
   definedAt,
@@ -44,6 +44,7 @@ import {
   getEngineMemoized,
   type SceneFile,
   wrongArgument,
+  videoText,
 } from "aula-engine";
 import { playlistChecks } from "aula-music";
 import { type NarratedChapter, projectNarrator, projectScript, type NarratorCapability } from "aula-voice";

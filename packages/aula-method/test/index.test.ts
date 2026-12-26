@@ -15,9 +15,8 @@ import {
   type Rule,
   AulaThumbnail,
   videoRun,
-  videoText,
 } from "@beff/aula";
-import { estimateNarration, stackFrames } from "aula-engine";
+import { estimateNarration, stackFrames, videoText } from "aula-engine";
 
 import { method, paragraph } from "../src/index.ts";
 import { rules } from "../src/rules/index.ts";

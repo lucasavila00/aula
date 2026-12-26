@@ -12,7 +12,7 @@
 //
 // `pnpm test` runs it with the narration tests.
 
-import { getEngine, fault, Lazy, type ScriptCue, stackFrames } from "aula-engine";
+import { getEngine, fault, Lazy, type ScriptCue, stackFrames, videoText } from "aula-engine";
 import { BrowserVoice } from "aula-engine/browser-voice";
 import {
   AulaChapter,
@@ -25,7 +25,6 @@ import {
   say,
   show,
   videoRun,
-  videoText,
 } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 import { expect, test } from "vitest";

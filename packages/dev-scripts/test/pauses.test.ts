@@ -8,8 +8,8 @@
 
 import path from "node:path";
 
-import { Lazy, stackFrames } from "aula-engine";
-import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun, videoText } from "@beff/aula";
+import { Lazy, stackFrames, videoText } from "aula-engine";
+import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, readChapter, say, videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
 import { narrateScript } from "aula-voice";

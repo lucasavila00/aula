@@ -13,10 +13,9 @@ import {
   say,
   show,
   videoRun,
-  videoText,
 } from "../src/index.ts";
 import type { TimelineItem } from "../src/index.ts";
-import { chapterNarration, stackHost } from "aula-engine";
+import { chapterNarration, stackHost, videoText } from "aula-engine";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { narrationScript, pageEngine } from "aula-engine/test";
 

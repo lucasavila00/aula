@@ -18,7 +18,7 @@
 //! let program = aula_runtime::Program {
 //!     modules: &modules,
 //!     entry: "main.js",
-//!     limits: aula_runtime::Limits::Run { memory: 2 << 30, time: Duration::from_secs(60) },
+//!     memory: 16 << 30,
 //!     step: Duration::from_secs(10),
 //!     kept: Arc::new(aula_runtime::Kept::new(8)),
 //!     stop: aula_runtime::RunStop::default(),
@@ -108,8 +108,7 @@
 //! promise gives `value`, and in `printed` what the isolate wrote in the call. After an error, and after a call that
 //! gives `last: true`, the next call gets a new isolate.
 //!
-//! The number of isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. The memory
-//! limit of a `Run` bounds it too. Each isolate after the first one starts only when 1 GB and the memory of an isolate
+//! The number of isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. Each isolate after the first one starts only when 1 GB and the memory of an isolate
 //! (384 MB) are free at that moment: other runs and programs use the same memory. The `host` of
 //! an isolate reads the files of the run and has `fs.keep`. Its output goes to the run with the result of the
 //! call. Each other change, a request and a program are an error. It has no `types` and no `isolates`. The end of the
@@ -121,7 +120,7 @@
 //! here, on threads: the functions give a promise, and the code goes on while they draw. They read and
 //! write the files of `fs`, and no other file.
 //!
-//! The number of threads follows `Env::cores` and `Host::free_memory`, and the memory limit of a `Run` bounds it: a
+//! The number of threads follows `Env::cores` and `Host::free_memory`: a
 //! thread for each 256 MB, after 1 GB that stays free. When the run ends, a job stops
 //! at its next picture, and the jobs that wait do not start.
 //!
@@ -191,12 +190,10 @@
 //!
 //! ## The limits
 //!
-//! | `Limits` | For | Memory | Time |
-//! | --- | --- | --- | --- |
-//! | `Machine` | A person who runs their own code | The JavaScript heap of each isolate has the limit of Node on that machine. The array buffers and the WebAssembly memories have none. | No limit |
-//! | `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories of all the isolates together, and the models of `voice` with their work spaces | `time`, since the start of the run |
-//!
-//! With each of the two, a step has the time `Program::step`. It ends a run whose code has a loop with no end.
+//! | Limit | Value |
+//! | --- | --- |
+//! | The JavaScript heap of each isolate | That of Node on a computer with the memory `Program::memory` |
+//! | The time of one step | `Program::step`. It ends a run whose code has a loop with no end. |
 //!
 //! | Isolate | A step |
 //! | --- | --- |
@@ -206,18 +203,15 @@
 //! The time in which a step waits for native code (`draw`, `voice`), for a person or for another program does not count.
 //!
 //! A run that goes over a limit in one of its isolates ends with an error, and the runtime continues. The limits are for code
-//! that has a defect. They are not a wall against code that attacks the runtime:
+//! that has a defect. They do not stop code that attacks the runtime:
 //!
-//! - The runtime looks at the limits of `Run` each 10 ms, and only between two steps of the code. One call
-//!   of a built-in function on a very large value can go over them before it ends.
+//! - The array buffers, the WebAssembly memories and the memory of native code have no limit, as in Node.
+//! - The whole run has no time limit.
 //! - V8 stops the process, and not only the isolate, when code asks for an array over its largest size
 //!   (`split("")` on a text of 268 million characters). Node does the same.
-//! - A `SharedArrayBuffer` is not counted, and the memory of the threads that draw, of the bundler, of `tsc` and of ffmpeg is not.
-//! - The body of an answer is counted only when the code has it.
-//! - A picture that a thread draws at the end of the time is drawn first.
 //!
-//! So a server that builds code of other people runs each build in its own process, with a memory limit
-//! of the system, and kills the process at the deadline.
+//! So code that a person does not trust runs in a process of its own, and another process looks at its memory and its time:
+//! `watch` of [`aula-daemon`](../aula-daemon).
 //!
 //! ## Several runs in one process
 //!
@@ -302,8 +296,9 @@ pub struct Program<'a> {
     pub modules: &'a BTreeMap<String, Module>,
     /// The name of the module that exports `run`, and `serve` for the other isolates of a run.
     pub entry: &'a str,
-    /// The limits of a run.
-    pub limits: Limits,
+    /// The memory of the computer in bytes. The JavaScript heap of each isolate has the limit that Node has on such a
+    /// computer.
+    pub memory: u64,
     /// The most time of one step: what the code of `run` does from one wait to the next one, or what an isolate of
     /// `isolates` does for one call. The time in which a step waits, for example for a sentence, does not count.
     pub step: Duration,
@@ -338,33 +333,6 @@ impl From<String> for Module {
 /// The source has a syntax error.
 pub fn compile(text: &str) -> Result<Vec<u8>, RunError> {
     run::compile(text)
-}
-
-/// The limits of a run.
-#[derive(Clone, Copy, Debug)]
-pub enum Limits {
-    /// The JavaScript heap that Node has on a machine with `memory` bytes, and no other limit.
-    Machine {
-        /// The memory of the machine in bytes.
-        memory: u64,
-    },
-    /// The most that a run can use.
-    Run {
-        /// The most memory in bytes.
-        memory: usize,
-        /// The most time.
-        time: Duration,
-    },
-}
-
-impl Limits {
-    /// The part of `free` bytes that a run can use: no more than its limit.
-    fn free_of(self, free: u64) -> u64 {
-        match self {
-            Self::Machine { .. } => free,
-            Self::Run { memory, .. } => free.min(memory as u64),
-        }
-    }
 }
 
 impl Program<'_> {
@@ -441,9 +409,9 @@ pub trait Host {
 /// The free memory of the machine now, in bytes.
 pub type FreeMemory = Arc<dyn Fn() -> u64 + Send + Sync>;
 
-/// Whether the code can send a request to a URL, which has its scheme and its host in lower case. It is
-/// asked for the URL of each redirect too.
-pub type MayFetch = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+/// Permits a request to a URL, which has its scheme and its host in lower case, or gives the reason why not. It is asked
+/// for the URL of each redirect too.
+pub type MayFetch = Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
 
 /// The environment of a run.
 #[derive(Clone, Debug, Default)]
@@ -469,10 +437,8 @@ pub struct Env {
 pub enum RunError {
     /// The code threw an error: its message and its stack.
     Code(String),
-    /// The run used more memory than its limit, in bytes.
+    /// The JavaScript heap of an isolate was full, at this limit in bytes.
     Memory(usize),
-    /// The run took more time than its limit.
-    Time(Duration),
     /// A step took more time than `Program::step`.
     Step(Duration),
     /// Another thread stopped the run (`RunStop::stop`).
@@ -484,9 +450,8 @@ impl fmt::Display for RunError {
         match self {
             Self::Code(error) => f.write_str(error),
             Self::Memory(limit) => {
-                write!(f, "the run used more than its {} MB of memory", limit >> 20)
+                write!(f, "error: the code used more than {} MB of JavaScript memory", limit >> 20)
             }
-            Self::Time(limit) => write!(f, "the run took more than its {limit:?}"),
             Self::Step(limit) => write!(
                 f,
                 "error: a chapter ran for {} s and did not end\n  \

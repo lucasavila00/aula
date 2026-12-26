@@ -27,7 +27,6 @@ import { type Theme, theme as defaultTheme } from "./theme.ts";
 import {
   runUserCode,
   badReadings,
-  lexiconEntries,
   catalogLanguage,
   assetName,
   type AssetPlace,
@@ -45,7 +44,6 @@ import {
   type Diagnostic,
   type Location,
   type ChapterText,
-  type VideoText,
   type Narration,
   type FontDefaults,
   type LoadedFont,
@@ -356,30 +354,6 @@ export function checkLexicon(
   return badReadings(project.theme.narration.lexicon).map(({ message, hint }) =>
     error(message, { code: "lexicon-shape", location, hint }),
   );
-}
-
-/** The place of the project title: the line of its `say`, or of the `AulaVideo` call. */
-function titlePlace(project: Pick<ResolvedVideo, "titleCall" | "call">, host: Host): Location {
-  const at = definedAt(project, host);
-  const frame = host.frames(project.titleCall).find((f) => f.file === at.file) ?? at;
-  return { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
-}
-
-/** The written text of `project`, whose chapters have the texts `chapters`: what the narrator makes the narration
- * script from. */
-export function videoText(
-  project: Pick<ResolvedVideo, "titleParts" | "titleCall" | "call" | "theme">,
-  chapters: readonly ChapterText[],
-  host: Host,
-): VideoText {
-  const { lexicon, paragraphPauseSeconds, sentencePauseSeconds } = project.theme.narration;
-  return {
-    title: { place: titlePlace(project, host), parts: [...project.titleParts] },
-    lexicon: { place: placeOf(project, host), entries: lexiconEntries(lexicon) },
-    paragraphPauseSeconds,
-    sentencePauseSeconds,
-    chapters: [...chapters],
-  };
 }
 
 /** Check the resolved narrator settings once per video, without loading a voice. */

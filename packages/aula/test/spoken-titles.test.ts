@@ -16,10 +16,9 @@ import {
   show,
   AulaThumbnail,
   videoRun,
-  videoText,
 } from "../src/index.ts";
 import type { Card } from "../src/engine.ts";
-import { diagnosticOf, runUserCode, scriptMarkdown, stackFrames } from "aula-engine";
+import { diagnosticOf, runUserCode, scriptMarkdown, stackFrames, videoText } from "aula-engine";
 import { type ThemePart } from "../src/index.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";

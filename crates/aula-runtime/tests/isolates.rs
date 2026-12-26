@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use std::{fs, io, thread};
 
-use aula_runtime::{Files, Folders, Kept, Kind, Limits, Module, Program, RunError};
-use runs::{LIMITS, MEMORY, run_with, text_in};
+use aula_runtime::{Files, Folders, Kept, Kind, Module, Program, RunError};
+use runs::{run_with, text_in};
 use support::{Output, host, program};
 
 fn folders(roots: &[&Path]) -> Folders {
@@ -21,7 +21,7 @@ fn folders(roots: &[&Path]) -> Folders {
 
 /// A run whose function `serve` gives `task`, a function of the calls, and whose `run` has the body `run`. There, `go(value)`
 /// gives a call to an isolate.
-fn run(serve: &str, run: &str, limits: Limits) -> Result<(i32, Output), RunError> {
+fn run(serve: &str, run: &str) -> Result<(i32, Output), RunError> {
     let main = format!(
         "export async function serve(start, host) {{ {serve} }}
          export async function run(args, host) {{
@@ -31,12 +31,12 @@ fn run(serve: &str, run: &str, limits: Limits) -> Result<(i32, Output), RunError
              return 0;
          }}"
     );
-    run_with(&main, &[], limits, folders(&[]))
+    run_with(&main, &[], folders(&[]))
 }
 
 /// The output of a run with the limits of the tests.
 fn output(serve: &str, body: &str) -> String {
-    run(serve, body, LIMITS).expect("the run ends").1.stdout.take()
+    run(serve, body).expect("the run ends").1.stdout.take()
 }
 
 /// Each result is that of its call, with a copy of its value and the output of that call. The isolates have the module
@@ -98,35 +98,16 @@ fn the_isolates_end_with_the_run() {
     let start = Instant::now();
     let endless = "return () => { for (;;); }";
     assert_eq!(output(endless, "void go(1); void go(2); host.stdout('end');"), "end");
-    let failed = run(endless, "void go(1); void go(2); throw new Error('stop')", LIMITS);
+    let failed = run(endless, "void go(1); void go(2); throw new Error('stop')");
     assert!(matches!(failed, Err(RunError::Code(error)) if error.starts_with("Error: stop")));
     assert!(start.elapsed() < Duration::from_secs(5));
 }
 
-/// The limits are for all the isolates of a run together.
+/// An isolate whose JavaScript heap is full ends the run.
 #[test]
-fn a_limit_ends_all_the_isolates() {
-    // No isolate is over the limit alone.
-    let hold = format!(
-        "const all = [];
-         for (let i = 0; i < {}; i++) {{ all.push(new Uint8Array(1e6).fill(1)); await null; }}
-         for (;;) await new Promise((done) => setTimeout(done, 1));",
-        MEMORY / 1_600_000
-    );
-    let ran =
-        run(&format!("return async () => {{ {hold} }}"), &format!("void go(1); {hold}"), LIMITS);
-    assert_eq!(ran.map(|(code, _)| code), Err(RunError::Memory(MEMORY)));
-
-    let four = "await Promise.all([1, 2, 3, 4].map(go));";
-    let time = Duration::from_millis(500);
-    let limits = Limits::Run { memory: MEMORY, time };
-    let ran = run("return () => { for (;;); }", four, limits).map(|(code, _)| code);
-    assert_eq!(ran, Err(RunError::Time(time)));
-
-    // A run of a person has the limit of the JavaScript heap: an isolate over it ends the run.
-    let limits = Limits::Machine { memory: 256 << 20 };
+fn a_full_heap_ends_all_the_isolates() {
     let full = "return () => { const all = []; for (;;) all.push({ all }); }";
-    let ran = run(full, "await go(1).catch(() => host.stdout('caught'));", limits);
+    let ran = run(full, "await go(1).catch(() => host.stdout('caught'));");
     assert!(matches!(ran, Err(RunError::Memory(_))), "{ran:?}");
 }
 
@@ -158,7 +139,7 @@ fn an_isolate_has_no_more_than_the_run() {
          }}",
         folder.display()
     );
-    let ran = run_with(&main, &[], LIMITS, folders(&[&folder]));
+    let ran = run_with(&main, &[], folders(&[&folder]));
     let (_, output) = ran.expect("the run ends");
     fs::remove_dir_all(&folder).expect("the folder goes");
     let refused = "only the first isolate of a run does this";
@@ -173,7 +154,7 @@ fn an_isolate_has_no_more_than_the_run() {
     assert_eq!(parts[7..], ["undefined", "false", "false", "kept"], "{output}");
 }
 
-/// The sentences that run at the same time follow the cores and the memory limit. Another isolate runs one.
+/// The sentences that run at the same time follow the cores and the free memory. Another isolate runs one.
 #[test]
 fn the_voice_has_the_threads_that_the_memory_holds() {
     let main = "
@@ -183,12 +164,12 @@ fn the_voice_has_the_threads_that_the_memory_holds() {
             host.stdout([host.voice.atOnce, value].join());
             return 0;
         }";
-    let at_once = |cores: u32, memory: usize| {
+    let at_once = |cores: u32, free: u64| {
         let modules = [("main.js".to_owned(), main.to_owned().into())].into();
-        let limits = Limits::Run { memory, time: Duration::from_secs(10) };
         let (mut host, output) = host(folders(&[]));
         host.cores = cores;
-        let ran = program(&modules, limits).run(&[], host);
+        host.free = Arc::new(move || free);
+        let ran = program(&modules).run(&[], host);
         assert_eq!(ran, Ok(0));
         output.stdout.take()
     };
@@ -261,7 +242,7 @@ fn a_step_with_no_end_ends_its_run() {
     let kept = Arc::new(Kept::new(1));
     let ran = |task: &str| {
         let modules = one_step(task);
-        let program = Program { kept: Arc::clone(&kept), step: STEP, ..program(&modules, LIMITS) };
+        let program = Program { kept: Arc::clone(&kept), step: STEP, ..program(&modules) };
         program.run(&[], host(folders(&[])).0)
     };
     assert_eq!(ran("() => { for (;;); }"), Err(RunError::Step(STEP)));
@@ -272,7 +253,7 @@ fn a_step_with_no_end_ends_its_run() {
             return 0;
         }";
     let modules = [("main.js".to_owned(), chapter.to_owned().into())].into();
-    let program = Program { step: STEP, ..program(&modules, LIMITS) };
+    let program = Program { step: STEP, ..program(&modules) };
     assert_eq!(program.run(&[], host(folders(&[])).0), Err(RunError::Step(STEP)));
     assert_eq!(ran("() => ({ value: 7 })"), Ok(7));
 }
@@ -288,7 +269,7 @@ fn a_step_that_waits_for_a_job_is_not_a_loop() {
         thread::sleep(STEP * 2);
         send.send(()).expect("the job waits");
     });
-    let program = Program { step: STEP, ..program(&modules, LIMITS) };
+    let program = Program { step: STEP, ..program(&modules) };
     // The empty file is no scene.
     assert_eq!(program.run(&[], host(Held(Mutex::new(held))).0), Ok(2));
     job.join().expect("no panic");
@@ -314,7 +295,6 @@ fn with_little_free_memory_one_isolate_does_all_the_calls() {
     let (mut host, output) = host(folders(&[]));
     let run = thread::current().id();
     host.free = Arc::new(move || if thread::current().id() == run { 5 << 32 } else { 0 });
-    let limits = Limits::Machine { memory: 1 << 30 };
-    assert_eq!(program(&modules, limits).run(&[], host), Ok(0));
+    assert_eq!(program(&modules).run(&[], host), Ok(0));
     assert_eq!(output.stdout.take(), "1,2,3,4");
 }

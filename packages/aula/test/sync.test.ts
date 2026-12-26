@@ -14,7 +14,6 @@ import {
   show,
   AulaThumbnail,
   videoRun,
-  videoText,
 } from "../src/index.ts";
 import type { ChapterRun, TimelineItem } from "../src/engine.ts";
 import type { Rule } from "../src/rules.ts";
@@ -28,6 +27,7 @@ import {
   type TimedMove,
   type SceneFile,
   stackHost,
+  videoText,
 } from "aula-engine";
 import { KIND, LAYER, SLOT } from "./scene.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";

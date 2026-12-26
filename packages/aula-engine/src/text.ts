@@ -5,10 +5,12 @@
 import type { Capabilities } from "@beff/diy";
 
 import { fault } from "./errors.ts";
+import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import { getEngine } from "./load.ts";
+import { definedAt, type Host, type StackFrame } from "./run.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
-import type { ChapterText } from "./generated/interfaces/aula-engine-types.js";
-import type { Script } from "./generated/narration.ts";
+import type { ChapterText, SayPart } from "./generated/interfaces/aula-engine-types.js";
+import type { Script, VideoText } from "./generated/narration.ts";
 import type { NarrationLanguage } from "./generated/site.ts";
 import type {
   Narration,
@@ -44,6 +46,39 @@ export function videoMarkdown(
 /** The narration script of a video (`voice.script` of the program makes it): the cues of each chapter, the title card first. More than one step reads the same
  * value, so nothing changes it. */
 export type NarrationScript = readonly (readonly Readonly<ScriptCue>[])[];
+
+/** The fields of a video (`ResolvedVideo` of `@beff/aula`) that the narrator reads. */
+export interface NarratedVideo {
+  readonly titleParts: readonly SayPart[];
+  /** The `say` of the title. */
+  readonly titleCall: Error;
+  /** The `AulaVideo` call. */
+  readonly call: Error;
+  readonly theme: {
+    readonly narration: {
+      readonly lexicon: Lexicon;
+      readonly paragraphPauseSeconds: number;
+      readonly sentencePauseSeconds: number;
+    };
+  };
+}
+
+/** The written text of `video`, whose chapters have the texts `chapters`: what the narrator makes the narration
+ * script from. */
+export function videoText(video: NarratedVideo, chapters: readonly ChapterText[], host: Host): VideoText {
+  const { lexicon, paragraphPauseSeconds, sentencePauseSeconds } = video.theme.narration;
+  const call = definedAt(video, host);
+  // The line of the `say` of the title, or of the `AulaVideo` call.
+  const title = host.frames(video.titleCall).find((frame) => frame.file === call.file) ?? call;
+  const place = ({ file, line, col }: StackFrame) => ({ file: host.name(file) ?? file, line, col });
+  return {
+    title: { place: place(title), parts: [...video.titleParts] },
+    lexicon: { place: place(call), entries: lexiconEntries(lexicon) },
+    paragraphPauseSeconds,
+    sentencePauseSeconds,
+    chapters: [...chapters],
+  };
+}
 
 /** The cues of a script of the program, in the form of the engine. */
 export const scriptCues = ({ cues }: Pick<Script, "cues">): ScriptCue[][] =>

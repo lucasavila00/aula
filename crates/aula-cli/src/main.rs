@@ -8,7 +8,7 @@
 //! | Path | Files |
 //! | --- | --- |
 //! | `/dev/null/aula/…` | The files of the release, from the memory of the program. No disk can have a file at such a path. |
-//! | Each other path | The disk, or the folders of a build on a server |
+//! | Each other path | The disk, or the folders of the sandbox |
 //!
 //! `aula install` starts the package manager and makes links, which JavaScript cannot do here: `src/install.rs`
 //! does its steps.
@@ -33,7 +33,8 @@
 //! | --- | --- |
 //! | `aula --commit` | It prints the hash of the commit that the program is made from. |
 //! | `aula --host <function>` | It reads the arguments of the function of `host` as a JSON array on stdin, and prints its answer as JSON. The functions are `highlight` and `voice.script`: the tests that run in Node use them. |
-//! | `--isolation <none or process>` | On a command that runs the code of a video: the process that runs it (below). The default is `none`. |
+//! | `--isolation <none, process or sandbox>` | On a command that runs the code of a video: the process that runs it (below). The default is `none`. |
+//! | `--cloud <origin>` | The aula-cloud install of the hosted files, in place of the `cloud` of `aula.json`. |
 //! | `aula daemon run <socket>` | It is the daemon ([`aula-daemon`](../aula-daemon)): a process that stays open and runs the commands of its clients. Its stdin is the socket at the path `<socket>`, on which it listens. |
 //! | `aula daemon run --once` | It is a daemon for one command. The messages are on its stdin and its stdout, and it ends with the command. |
 //! | `aula daemon status` | It shows the daemon of this build of the program. |
@@ -54,6 +55,9 @@
 //! | --- | --- | --- |
 //! | `SharedDaemon` | `--isolation none`, the default | A socket. The command starts the daemon when none runs (`src/daemon.rs`). |
 //! | `OwnDaemon` | `--isolation process`, and `AULA_SERVER` | The stdin and the stdout of `aula daemon run --once`, a child of the command. It makes no socket, because the sandbox of an agent can forbid them. |
+//!
+//! `--isolation sandbox` uses `OwnDaemon` too. The command gets only the files and the addresses of `Permissions` (`aula-daemon`), and the command
+//! ends the daemon when it goes over its memory or its time (`src/sandbox.rs`).
 //!
 //! ## The time zone and the language
 //!
@@ -91,7 +95,7 @@
 //!
 //! ## Limits
 //!
-//! `AULA_SERVER` gives the limits of a build on a server. A person runs their own code, so a command has no time limit. The code of a chapter that runs for 60 s with no end stops the command. The JavaScript heap has the limit that
+//! Only `--isolation sandbox` has a limit of the memory and of the time of a command. The code of a chapter that runs for 60 s with no end stops the command. The JavaScript heap has the limit that
 //! Node has on the same machine (4 GB with 16 GB of memory or more). The array buffers and the
 //! WebAssembly memories have no limit, as in Node.
 //!
@@ -114,6 +118,7 @@ mod daemon;
 mod install;
 mod isolation;
 mod release;
+mod sandbox;
 
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -126,7 +131,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use std::{env, process};
 
-use aula_daemon::{Server, files_and_limits, machine};
+use aula_daemon::{Permissions, Server, machine};
 use aula_runtime::{
     Disk, Env, Files, FreeMemory, Host, Kept, MayFetch, Program, RunStop, StepResult,
 };
@@ -135,7 +140,7 @@ use signal_hook::consts::SIGTERM;
 use signal_hook::flag;
 
 use client::{OwnDaemon, SharedDaemon};
-use isolation::RunsIn;
+use isolation::{Options, RunsIn};
 use release::{ENTRY, Release};
 
 /// The allocator of the program. The one of musl gives each large block back to the system, and gets it again at the next
@@ -253,25 +258,31 @@ fn only_with_a_video() -> io::Error {
     io::Error::new(ErrorKind::Unsupported, "only a command that runs the code of a video has this")
 }
 
-/// Runs `aula <args>`, which runs no code of a video: the exit code.
-fn here(args: &[String]) -> Result<i32, Box<dyn Error>> {
+/// Runs `aula <args>`, which runs no code of a video: the exit code. `cloud` is the origin of `--cloud`.
+fn here(args: &[String], cloud: Option<String>) -> Result<i32, Box<dyn Error>> {
     lower_priority()?;
     let mut env = environment()?;
     fix_time_zone_and_language();
     let server = Server::of(&env.variables)?;
-    env.cloud = server.as_ref().map(|server| server.cloud.clone());
-    let (files, limits) = files_and_limits(server.as_ref(), &env, Disk::default())?;
+    env.cloud = server.as_ref().map(|server| server.cloud.clone()).or(cloud);
+    let permissions = server.map(Server::permissions);
+    let files = match &permissions {
+        Some(_) => Permissions::files(&env)?,
+        None => Arc::new(Disk::default()),
+    };
     let program = Program {
         modules: &release::modules()?,
         entry: ENTRY,
-        limits,
+        memory: machine::most_memory(),
         step: STEP,
         kept: Arc::new(Kept::new(env.cores)),
         stop: RunStop::default(),
     };
     let files = Arc::new(Release(files));
-    let may_fetch =
-        server.map_or_else(|| Arc::new(|_: &str| true) as MayFetch, |server| server.may_fetch());
+    let may_fetch = match &permissions {
+        Some(permissions) => permissions.may_fetch(),
+        None => Arc::new(|_: &str| Ok(())),
+    };
     Ok(program.run(args, Terminal { env, files, may_fetch, stopping: None })?)
 }
 
@@ -291,10 +302,12 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
     if args.first().is_some_and(|first| first == "daemon") {
         return daemon::command(&args[1..]);
     }
-    match isolation::take(&mut args, &variables())? {
-        RunsIn::SharedDaemon => client::run(args, &SharedDaemon::new()?),
-        RunsIn::OwnDaemon => client::run(args, &OwnDaemon),
-        RunsIn::ThisProcess => here(&args),
+    let Options { runs_in, cloud } = isolation::take(&mut args, &variables())?;
+    match runs_in {
+        RunsIn::SharedDaemon => client::run(args, cloud, &SharedDaemon::new()?),
+        RunsIn::OwnDaemon => client::run(args, cloud, &OwnDaemon),
+        RunsIn::Sandbox => sandbox::run(args, cloud),
+        RunsIn::ThisProcess => here(&args, cloud),
     }
 }
 
