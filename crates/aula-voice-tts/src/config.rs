@@ -112,7 +112,7 @@ pub enum G2p {
 const G2PS: [G2p; 3] = [G2p::AulaEn, G2p::AulaPt, G2p::AulaEs];
 
 impl G2p {
-    /// Its name: the value of [`G2P`].
+    /// Its name: the value of `g2p` in the settings of a model.
     pub fn name(self) -> &'static str {
         match self {
             G2p::AulaEn => "aula-en",

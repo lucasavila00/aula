@@ -121,7 +121,7 @@ impl Engine {
         Engine { voice: Arc::clone(&self.voice), scratch: Scratch::default() }
     }
 
-    /// An error when the model does not read the phonemes of the G2P with the name `writes` ([`G2p::name`]).
+    /// An error when the model does not read the phonemes of the G2P with the name `writes` (`G2p::name`).
     pub fn check_g2p(&self, writes: &str) -> Result<(), Error> {
         let reads = self.voice.settings.g2p.name();
         if reads == writes {
