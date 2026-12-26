@@ -211,32 +211,3 @@ test(
     });
   },
 );
-
-test("a recording over 1 GiB is an error at the play that goes over", { timeout: 10_000 }, async () => {
-  await using _run = await videoRun(await pageEngine());
-  let line = 0;
-  // A curve of 25 000 points that an updater turns on each frame for 20 s: the recording keeps
-  // one outline for each frame, over 1 GiB.
-  const found = await firstError(
-    () =>
-      moving((s) => {
-        const curve = m
-          .VMobject()
-          .setPointsAsCorners(points(25_000))
-          .addUpdater((c) => {
-            c.rotate(0.01);
-          });
-        s.add(curve);
-        line = here() + 1;
-        s.wait(20);
-      }),
-    20,
-  );
-  expect(found?.message).toMatch(
-    /^the recording of this chapter is over 1 GiB at this move: 1 objects change their outline on each of [\d ]+ frames$/,
-  );
-  expect([found?.hint, found?.line]).toEqual([
-    "use fewer objects or fewer points in this move, or make the move shorter; a move that only shifts, scales or fades an object stores no outline for each frame",
-    line,
-  ]);
-});

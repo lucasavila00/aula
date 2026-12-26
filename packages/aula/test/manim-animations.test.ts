@@ -206,6 +206,7 @@ test("movement, rotation, numbers and updater animations end where Manim CE ends
     log(`MaintainPositionRelativeTo: ${at(follower.getCenter())}`);
     const seen: string[] = [];
     s.play(m.UpdateFromFunc(dot, () => seen.push("f"), { runTime: 0.5 }));
+    // 120 steps in half a second, the start and the end.
     log(`UpdateFromFunc calls: ${String(seen.length)}`);
     s.play(m.Wiggle(bar, { scaleValue: 2, nWiggles: 2 }));
     log(`Wiggle settles: ${at(bar.getCenter())}`);
@@ -221,7 +222,7 @@ test("movement, rotation, numbers and updater animations end where Manim CE ends
       "ComplexHomotopy z + t: [1.00, 1.00]",
       "PhaseFlow [1, 0] for 2: [3.00, 1.00]",
       "MaintainPositionRelativeTo: [1.00, 1.00]",
-      "UpdateFromFunc calls: 32",
+      "UpdateFromFunc calls: 122",
       "Wiggle settles: [-0.10, 0.10]",
     ]
   `);
