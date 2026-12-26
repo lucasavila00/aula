@@ -1,8 +1,8 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
-import { comeOut, goAround, goInto, panel } from "example-kit/request-video";
+import { comeOut, goAround, panel } from "example-kit/request-video";
 
-import { chapterFile, engine, scene, tag, turn, forward } from "./assets.ts";
+import { chapterFile, engine, enter, scene, tag, turn, forward } from "./assets.ts";
 
 const ENGINE = "../../packages/aula/src/engine.ts";
 const WIT = "../../crates/aula-engine/wit/engine.wit";
@@ -49,7 +49,7 @@ export default AulaChapter({
           s.play(m.FadeIn(machine), { runTime: 0.7 });
           const order = instruction(0);
           s.play(order.animate.scale(1.7).moveTo([-2, 0.9]), { runTime: 0.6 });
-          s.play(goInto(order, gearsAt), { runTime: 0.7 });
+          s.play(enter(order, [0.75, 0.9], gearsAt));
           s.play(turn(machine), { runTime: 1 });
         },
       ),
@@ -60,7 +60,7 @@ export default AulaChapter({
         (s) => {
           const order = instruction(1);
           s.play(order.animate.scale(1.7).moveTo([-2, 0.9]), { runTime: 0.6 });
-          s.play(goInto(order, gearsAt), { runTime: 0.7 });
+          s.play(enter(order, [0.75, 0.9], gearsAt));
           s.play(turn(machine), m.FadeIn(kept, { scale: 0.4 }), { runTime: 1.3 });
         },
       ),
@@ -78,7 +78,7 @@ export default AulaChapter({
           const order = instruction(2);
           const sent = label.copy();
           s.play(order.animate.scale(1.7).moveTo([-2, 0.9]), { runTime: 0.7 });
-          s.play(goInto(order, gearsAt), goInto(sent, gearsAt), { runTime: 0.9 });
+          s.play(enter(order, [0.75, 0.9], gearsAt), enter(sent, [1.15, -0.3], gearsAt));
         },
       ),
       say`The engine finds the Moon, and moves it along its path.`,
