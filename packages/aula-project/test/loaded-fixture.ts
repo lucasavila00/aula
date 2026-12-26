@@ -72,8 +72,7 @@ export async function loadFixtures(
   const load = async (): Promise<unknown> => {
     const [entry, theme] = await Promise.all(
       [json.entry, json.theme].map(
-        (at): Promise<{ readonly default: unknown }> =>
-          import(pathToFileURL(path.join(repository, at)).href),
+        (at): Promise<{ readonly default: unknown }> => import(pathToFileURL(path.join(repository, at)).href),
       ),
     );
     return { default: entry?.default, __aulaTheme: theme?.default };
