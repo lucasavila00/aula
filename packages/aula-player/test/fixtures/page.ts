@@ -171,6 +171,8 @@ export function pageShell(
   });
   const view = document.defaultView;
   if (view == null) throw new Error("the document has no window");
+  // happy-dom has no `ResizeObserverEntry`: this one gives no size in device pixels, as in Safari.
+  Object.defineProperty(view, "ResizeObserverEntry", { configurable: true, value: { prototype: {} } });
   const page = new Page(
     document,
     given ?? outside,

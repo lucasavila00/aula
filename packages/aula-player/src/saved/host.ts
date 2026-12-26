@@ -265,9 +265,9 @@ export function videosHost(
   };
 
   /** The thumbnail of a video. Its scene is kept: a box that comes back into view asks again. */
-  const thumbnail = async (id: number, name: string): Promise<void> => {
+  const thumbnail = async ({ id, name, size }: Extract<ToVideos, { kind: "thumbnail" }>): Promise<void> => {
     const scene = await once(capabilities, `thumbnail:${name}`, () => read(videoOf(name).thumbnail));
-    const picture = await paintThumbnail(capabilities, scene);
+    const picture = await paintThumbnail(capabilities, scene, size);
     post({ kind: "thumbnailed", id, picture }, [picture]);
   };
 
@@ -313,7 +313,7 @@ export function videosHost(
         void slides(message);
         return;
       case "thumbnail":
-        void thumbnail(message.id, message.name);
+        void thumbnail(message);
         return;
       case "mix":
         mix = message.mix;

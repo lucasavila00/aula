@@ -6,13 +6,15 @@
 //
 // The thumbnails of the lists of the site take the same path: the worker paints a bitmap that moves to the page,
 // with no PNG to make and decode, for the box's canvas. A box asks when it comes near the
-// view, and the worker makes them in their order, `THUMBNAILS_IN_FLIGHT` at a time. A box that leaves before its turn
+// view, with its size in the pixels of the screen, so the browser does not scale the bitmap; it asks again when that size
+// changes. The worker makes them in their order, `THUMBNAILS_IN_FLIGHT` at a time. A box that leaves before its turn
 // leaves the queue. The worker keeps the scene of each one; the page has its bitmap only while its box is near the view:
 // a box that comes back asks again.
 
 import type { Capabilities } from "@beff/diy";
 import { once } from "aula-engine";
 
+import type { StillSize } from "./render/still.ts";
 import { getVideosMemoized, type VideosIo } from "./saved/page-videos.ts";
 
 /** What the stills use: the videos of the page. */
@@ -38,9 +40,8 @@ export interface Stills {
    * of the video `name`; null when the chapter has none. The same request gives the same
    * promise. */
   still(name: string, chapter: number, paragraph: number): Promise<StillImage | null | undefined>;
-  /** The thumbnail of the video `name`: a bitmap of its own, from one scene for the same
-   * request. */
-  thumbnail(name: string): ThumbnailAsk;
+  /** The thumbnail of the video `name`, of `size` pixels: a bitmap of its own. */
+  thumbnail(name: string, size: StillSize): ThumbnailAsk;
 }
 
 /** The stills of the articles, made on their first use. A picture is a URL of a blob for an `img` (`page.blobUrl`), once it is
@@ -91,7 +92,7 @@ const THUMBNAILS_IN_FLIGHT = 8;
 
 /** The thumbnails, in the order of the asks, `THUMBNAILS_IN_FLIGHT` at a time. Each ask has its own bitmap, closed when
  * its box leaves the view. */
-function thumbnailQueue(capabilities: StillsCapabilities): (name: string) => ThumbnailAsk {
+function thumbnailQueue(capabilities: StillsCapabilities): Stills["thumbnail"] {
   /** The asks that wait for their turn. */
   const queue: (() => Promise<void>)[] = [];
   let inFlight = 0;
@@ -105,10 +106,10 @@ function thumbnailQueue(capabilities: StillsCapabilities): (name: string) => Thu
       next();
     });
   };
-  return (name) => {
+  return (name, size) => {
     const { promise: image, resolve } = Promise.withResolvers<ImageBitmap>();
     const start = async (): Promise<void> => {
-      resolve(await getVideosMemoized(capabilities).thumbnail(name));
+      resolve(await getVideosMemoized(capabilities).thumbnail(name, size));
     };
     queue.push(start);
     next();

@@ -5,6 +5,7 @@
 import type { ParagraphTimes } from "aula-engine/contract";
 import type { MusicMix } from "aula-music";
 
+import type { StillSize } from "../render/still.ts";
 import type { HeardPiece, Place, VideoState } from "./state.ts";
 
 /** Page to paint worker. */
@@ -28,8 +29,8 @@ export type ToVideos =
    * scene in the render task (`slideChapterKey`), which gets the scene and the scene of the texts
    * under it (#1324): the page carries no bytes of a chapter. */
   | { kind: "slides"; id: number; name: string; chapter: number; key: string }
-  /** The thumbnail of video `name` (ADR 16): it comes back with `thumbnailed` and this `id`. */
-  | { kind: "thumbnail"; id: number; name: string };
+  /** The thumbnail of video `name` (ADR 16), of `size` pixels: it comes back with `thumbnailed` and this `id`. */
+  | { kind: "thumbnail"; id: number; name: string; size: StillSize };
 
 /** The still of a paragraph for the article: a PNG, and its alt text (the notes of its `show` items, or empty). */
 export interface ParagraphStill {
