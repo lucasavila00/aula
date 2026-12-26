@@ -97,8 +97,12 @@ impl Own {
     }
 }
 
-/// The time that an isolate used for its step: all that it does while it holds one place. The first isolate of a run has
-/// no steps, and its clock never starts.
+/// The time that an isolate used for its step.
+///
+/// | Isolate | A step |
+/// | --- | --- |
+/// | The first one of a run | What its code does from one wait for other work to the next one |
+/// | Each other one | All that it does while it holds one place |
 #[derive(Default)]
 pub struct StepClock(Mutex<Option<Used>>);
 
@@ -125,7 +129,7 @@ impl StepClock {
         *self.used() = None;
     }
 
-    /// The step waits for a job. A job can wait a long time for its place, and the code of the step does nothing then.
+    /// The step waits for a job, for a person or for another program: its code does nothing then.
     pub fn pause(&self) {
         if let Some(Used { before, since }) = &mut *self.used() {
             *before += since.take().map_or(Duration::ZERO, |since| since.elapsed());

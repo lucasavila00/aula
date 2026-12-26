@@ -261,6 +261,15 @@ fn a_step_with_no_end_ends_its_run() {
         program.run(&[], host(folders(&[])).0)
     };
     assert_eq!(ran("() => { for (;;); }"), Err(RunError::Step(STEP)));
+    // A module that the code of the run loads, as a chapter: the first isolate runs it.
+    let chapter = "
+        export async function run(args, host) {
+            await host.importModule('file:///made/chapter.js', () => 'for (;;) {}');
+            return 0;
+        }";
+    let modules = [("main.js".to_owned(), chapter.to_owned().into())].into();
+    let program = Program { step: STEP, ..program(&modules, LIMITS) };
+    assert_eq!(program.run(&[], host(folders(&[])).0), Err(RunError::Step(STEP)));
     assert_eq!(ran("() => ({ value: 7 })"), Ok(7));
 }
 
