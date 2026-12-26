@@ -33,6 +33,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 use std::io::{self, Read};
 
+use aula_diagnostic::Diagnostic;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
@@ -508,6 +509,14 @@ impl Finding {
     /// A finding that has only a text.
     pub fn text(message: impl Into<String>) -> Self {
         Self { message: message.into(), ..Self::default() }
+    }
+}
+
+impl From<Diagnostic> for Finding {
+    fn from(problem: Diagnostic) -> Self {
+        let Diagnostic { message, code, hint, chapter, location, .. } = problem;
+        let (file, line) = location.map(|place| (place.file, place.line)).unzip();
+        Self { video: None, chapter_number: chapter, message, fix: hint, rule: code, file, line }
     }
 }
 
