@@ -1102,7 +1102,7 @@ test("the web app ignores the message of a player from another window and from a
 async function openChat(
   page: Page,
   media: string,
-  watch: () => Watched | object | Promise<never>,
+  watch: () => Watched | object | Promise<object>,
   holdsMessages?: boolean | null | undefined,
 ) {
   let watches = 0;
@@ -1190,6 +1190,41 @@ test("the card: while the chat asks the person, it says so; a refused call shows
   await expect(card.getByText("The card did not get the video. Press Full player.")).toBeVisible();
   await expect(card.getByText("The person refused the tool")).toBeVisible();
   await expect(card.getByRole("link", { name: "Full player" })).toBeVisible();
+});
+
+test("the card: while the build runs, it asks only when the person can see the page, and it stops after a refusal", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.clock.install();
+  let refuses = false;
+  const { card, watches } = await openChat(page, "http://127.0.0.1/", async () => {
+    if (refuses) throw new Error("The person refused the tool");
+    return { state: "loading" };
+  });
+  const hide = (hidden: boolean) =>
+    card.locator("html").evaluate((html, value) => {
+      Object.defineProperty(html.ownerDocument, "hidden", { value, configurable: true });
+      if (!value) html.ownerDocument.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await expect(card.getByText("Loading…", { exact: true })).toBeVisible();
+  await expect.poll(watches).toBe(1);
+  await hide(true);
+  await page.clock.runFor(20_000);
+  expect(watches()).toBe(1);
+  await hide(false);
+  await expect.poll(watches).toBe(2);
+  refuses = true;
+  // The answer comes to the card before its next timer starts.
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(5000);
+      return card.getByText("The person refused the tool").isVisible();
+    })
+    .toBe(true);
+  const asked = watches();
+  await page.clock.runFor(20_000);
+  expect(watches()).toBe(asked);
 });
 
 test("the card: a video plays its saved scenes and sounds, and its player asks for no other file", async ({ page }) => {

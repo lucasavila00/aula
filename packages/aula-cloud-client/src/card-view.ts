@@ -113,6 +113,15 @@ const stateText = (state: CardVideoState): string => (state === "loading" ? "Loa
 /** How long the box says Loading… before it says that the chat can ask the person. */
 const ASKS_MS = 3000;
 
+/** The time from the answer that a build runs to the next question. */
+const BUILDS_MS = 5000;
+
+/** Calls `run` now, or when the person sees the page again. */
+function whenVisible(run: () => void): void {
+  if (document.hidden) document.addEventListener("visibilitychange", run, { once: true });
+  else run();
+}
+
 /** The box of the player: it asks for the player when the card opens. It has the player in a frame of scripts only (never
  * `allow-same-origin`: the video's code runs in an opaque origin), Loading… or Error while the
  * build of the link runs or failed, or the refusal of the video. A chat can ask the person before it lets the card
@@ -158,8 +167,8 @@ function playerBox(card: Card, actions: CardActions, comment: (heard: Heard) => 
       if ("state" in answer) {
         showStatus(answer.state, stateText(answer.state));
         // A build of the link ends in about a minute: ask again until it turns into the video or
-        // an error. The card stops when the host removes it.
-        if (answer.state === "loading" && box.isConnected) window.setTimeout(attempt, 2000);
+        // an error, or until a refusal. The card stops when the host removes it.
+        if (answer.state === "loading" && box.isConnected) window.setTimeout(whenVisible, BUILDS_MS, attempt);
         return;
       }
       const frame = document.createElement("iframe");

@@ -35,6 +35,12 @@ const BUSY =
 /** The classes of the loading indicator box of the stage and of the slides frame. */
 const WAITS =
   "waits absolute left-1/2 top-1/2 z-2 flex w-max max-w-[92%] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-aula-2 pointer-events-none";
+/** Before the first play, the dark area behind the control bar is under the large play button, not over it: in a small
+ * box (the card of a chat) the two are at the same place. A click there plays, as on each part of the picture. */
+const START_SCRIM =
+  "group-data-[center=start]/player:bg-[linear-gradient(transparent_calc(100%_-_6.5rem),var(--aula-scrim)_calc(100%_-_5rem))]";
+const START_CONTROLS =
+  "group-data-[center=start]/player:pointer-events-none group-data-[center=start]/player:bg-none group-data-[center=start]/player:*:pointer-events-auto";
 /** The markup of the player, with the strings of its repository (#1459). */
 export function markup(strings: UiStrings): string {
   const controls = strings.controls;
@@ -49,7 +55,7 @@ export function markup(strings: UiStrings): string {
             <p class="toast ${BUSY}" role="alert"></p>
           </div>
         </div>
-        <div class="center absolute inset-0 z-4 m-auto hidden size-fit items-center justify-center gap-aula-6 [transition:opacity_150ms] group-data-[center=start]/player:flex group-data-[center=start]/player:size-full group-data-[center=start]/player:animate-late group-data-[center=controls]/player:group-data-[input=touch]/player:flex group-data-[loading]/player:invisible group-data-[controls=hidden]/player:pointer-events-none group-data-[controls=hidden]/player:opacity-0 motion-reduce:[transition:none]">
+        <div class="center absolute inset-0 z-4 m-auto hidden size-fit items-center justify-center gap-aula-6 [transition:opacity_150ms] group-data-[center=start]/player:flex group-data-[center=start]/player:size-full ${START_SCRIM} group-data-[center=start]/player:animate-late group-data-[center=controls]/player:group-data-[input=touch]/player:flex group-data-[loading]/player:invisible group-data-[controls=hidden]/player:pointer-events-none group-data-[controls=hidden]/player:opacity-0 motion-reduce:[transition:none]">
           <button class="back10 ${CENTER_BUTTON} group-data-[center=start]/player:hidden" aria-label="${controls.back10}" disabled>
             ${iconHtml("back10", "size-7 fill-current")}
           </button>
@@ -61,7 +67,7 @@ export function markup(strings: UiStrings): string {
             ${iconHtml("forward10", "size-7 fill-current")}
           </button>
         </div>
-        <div class="controls ${CONTROLS}">
+        <div class="controls ${CONTROLS} ${START_CONTROLS}">
           <span class="track ${TRACK}">
             <input class="seek m-0 h-full w-full cursor-pointer touch-none appearance-none bg-transparent accent-fg [&::-webkit-slider-thumb]:h-(--aula-seek-head) [&::-webkit-slider-thumb]:w-(--aula-seek-head) [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:bg-transparent [&::-moz-range-thumb]:h-(--aula-seek-head) [&::-moz-range-thumb]:w-(--aula-seek-head) [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-transparent [&::-moz-range-track]:bg-transparent" type="range" aria-label="${controls.seek}" min="0" max="0" step="any" value="0" disabled />
             <span class="bar ${TRACK_BAR}" aria-hidden="true"><span class="ready absolute inset-0"></span><span class="making absolute inset-0 bg-[repeating-linear-gradient(-45deg,var(--aula-ready)_0_4px,transparent_4px_8px)] bg-[length:11.32px_100%] animate-making motion-reduce:animate-none [&:not([data-span])]:invisible [&:not([data-span])]:animate-none"></span><span class="played absolute inset-0 origin-left bg-fg [transform:scaleX(0)] will-change-transform"></span><span class="ticks absolute inset-0"></span></span>
