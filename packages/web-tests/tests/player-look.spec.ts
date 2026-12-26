@@ -418,6 +418,39 @@ async function captionLook(
   };
 }
 
+/** The number of shapes that the paint worker fills for each of 5 pictures, one after the other, from second `from`. */
+async function shapesOfPictures(target: Page, from: number): Promise<number[]> {
+  const worker = target.workers().find((one) => one.url().includes("paint-worker"));
+  if (worker == null) throw new Error("the page has no paint worker");
+  await worker.evaluate(() => {
+    if (Reflect.has(self, "filled")) return;
+    Reflect.set(self, "filled", 0);
+    const context = OffscreenCanvasRenderingContext2D.prototype;
+    const fill = Reflect.get(context, "fill");
+    context.fill = function count(this: OffscreenCanvasRenderingContext2D, ...args: unknown[]) {
+      Reflect.set(self, "filled", Number(Reflect.get(self, "filled")) + 1);
+      Reflect.apply(fill, this, args);
+    };
+  });
+  const filled = async (): Promise<number> => worker.evaluate(() => Number(Reflect.get(self, "filled")));
+  const counts: number[] = [];
+  for (let i = 1; i <= 5; i++) {
+    await settled(target);
+    const before = await filled();
+    await target.locator(".seek").evaluate(
+      (seek: HTMLInputElement, to) => {
+        seek.value = String(to);
+        seek.dispatchEvent(new Event("change", { bubbles: true }));
+      },
+      from + i / 60,
+    );
+    await expect.poll(filled).toBeGreaterThan(before);
+    await settled(target);
+    counts.push((await filled()) - before);
+  }
+  return counts;
+}
+
 test("the captions are drawn on the picture 8 % of it above its bottom edge, above the bar while the controls show, and white by default; the settings menu makes them yellow", async () => {
   test.setTimeout(3 * 60_000);
   // A desktop player: the caption has the fixed CSS size of a 1080-pixel-high player.
@@ -445,6 +478,18 @@ test("the captions are drawn on the picture 8 % of it above its bottom edge, abo
     await expect
       .poll(async () => captionLook(page, await settled(page), off), poll)
       .toMatchObject({ half: "lower", raised: true, aboveBar: true, color: "rgb(255, 255, 255)" });
+  });
+  await test.step("a new picture in the same word draws no letter of the caption again (#3344)", async () => {
+    const from = Number(await page.locator(".seek").inputValue());
+    const withCaption = await shapesOfPictures(page, from);
+    await captions.click();
+    await expect(text).toHaveText("");
+    const without = await shapesOfPictures(page, from);
+    await captions.click();
+    await expect(text).toHaveText(/\S/u);
+    // The caption is drawn again only where one of the pictures comes to a new word.
+    const letters = withCaption.map((count, i) => count - (without[i] ?? 0));
+    expect(letters.filter((count) => count === 0).length).toBeGreaterThanOrEqual(3);
   });
   await test.step("Caption colours: Yellow on dark makes it yellow; there is no Caption position row (#1356)", async () => {
     // The caption rows are in the Advanced submenu of the settings menu.

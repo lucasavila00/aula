@@ -326,6 +326,22 @@ function wordsOf(op: number | null | undefined): number {
   throw new Error(`the sampler gave the unknown op ${String(op)}`);
 }
 
+/** The rows of the canvas of the first shape of `frame`, in whole pixels. */
+export function rowsOf(frame: FrameCommands, { scale, y }: Fit): { top: number; height: number } {
+  const { words, floats, commands } = frame;
+  const [, b = 0, , d = 0, , f = 0] = floats.subarray(commands + 3, commands + 9);
+  const ys: number[] = [];
+  const take = (...points: number[]): void => {
+    for (let i = 0; i < points.length; i += 2) {
+      ys.push(scale * (b * (points[i] ?? 0) + d * (points[i + 1] ?? 0) + f) + y);
+    }
+  };
+  const at = frame.geometry + (words[commands + 2] ?? 0);
+  outline(words, floats, at, { moveTo: take, bezierCurveTo: take, closePath: () => undefined });
+  const top = Math.floor(Math.min(...ys));
+  return { top, height: Math.ceil(Math.max(...ys)) - top };
+}
+
 /** Clears the bars that `fit` leaves beside, or above and below, the picture: the canvas is
  * transparent there, and the dark box of the player shows. A bar is in whole pixels, so the edge of
  * a picture that fills the canvas stays. */
