@@ -18,6 +18,7 @@
 //! | `PlayerMessage` | The player in a frame | The page of the host |
 //! | `PageMessage` | The page of the host | The player in a frame |
 //! | `AulaPlayer` | The npm package `@beff/aula-cli` | The host |
+//! | `aula_json::AulaJson` | The author of a repository | The CLI and the host |
 //!
 //! # Change a record
 //!
@@ -25,6 +26,8 @@
 //! 2. Run `pnpm install`. `cargo check` and `pnpm check:static` then give an error for each place that does
 //!    not agree with the change.
 //! 3. If the behaviour changes, correct `docs/contracts/build-play.md`. It does not copy the types.
+
+pub mod aula_json;
 
 use std::collections::{BTreeMap, HashSet};
 use std::fmt;
@@ -708,6 +711,9 @@ pub enum NarrationLanguage {
 }
 
 impl NarrationLanguage {
+    /// Each language.
+    pub(crate) const ALL: [Self; 3] = [Self::En, Self::PtBr, Self::Es];
+
     /// Its tag, as the JSON has it: `en`, `pt-BR` or `es`.
     pub const fn tag(self) -> &'static str {
         match self {

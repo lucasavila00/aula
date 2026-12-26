@@ -55,6 +55,8 @@ export interface Host {
     /** Whether stderr is a terminal. */
     readonly terminal: boolean;
     readonly variables: Readonly<Record<string, string>>;
+    /** The address of the server that builds. */
+    readonly cloud?: string | null | undefined;
   };
   /** Writes the exact text: it adds no newline. */
   readonly stdout: (text: string) => void;

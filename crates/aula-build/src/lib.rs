@@ -384,6 +384,8 @@ pub struct Env {
     pub terminal: bool,
     /// The environment variables.
     pub variables: BTreeMap<String, String>,
+    /// The address of the server that builds: the hosted files come from it, and not from the `cloud` of `aula.json`.
+    pub cloud: Option<String>,
 }
 
 /// Why a run gave no exit code.

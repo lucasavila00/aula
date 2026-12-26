@@ -120,7 +120,7 @@ function outputOf({ env, stdout, stderr }: Host): RunLog {
 
 /** The bag of an isolate on `host`. */
 function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage): Capabilities<HostCapability> {
-  const { home, temp, variables } = host.env;
+  const { cloud, home, temp, variables } = host.env;
   const fs = hostFs(host.fs, randomName);
   const http = hostHttp(host);
   const cache = assetCache(variables, home);
@@ -185,7 +185,7 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
         return { [Symbol.dispose]: () => clearTimeout(timeout) };
       },
     },
-    env: { variables, temp },
+    env: { variables, temp, cloud },
     narrator: {
       of: (language) => getNarratorsMemoized().of(language),
       files: (language) => getNarratorsMemoized().files(language),

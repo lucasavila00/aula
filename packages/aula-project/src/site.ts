@@ -6,7 +6,7 @@ import type { Capability } from "@beff/diy";
 
 import type { Diagnostic, Either } from "aula-engine";
 import type {
-  AulaJsonFields,
+  AulaJson,
   LinkedVideo,
   NarrationLanguage,
   RepositoryInput,
@@ -21,7 +21,7 @@ import type {
 /** The functions. Left is the diagnostic of the problem. */
 export interface Site {
   /** The `aula.json` `shown` from its text: null when the file cannot be read. */
-  readonly aulaJson: (shown: string, text: string | null | undefined) => Either<Diagnostic, AulaJsonFields>;
+  readonly aulaJson: (shown: string, text: string | null | undefined) => Either<Diagnostic, AulaJson>;
   readonly planRepository: (input: RepositoryInput) => RepositoryPlan;
   /** `voice-not-live`: the error of the first of `voices` that the engine does not speak, for `aula export`
    * and `aula build --prebuilt`. Null when it speaks each one. */

@@ -19,13 +19,13 @@ import {
 import { type MeasuringNarrator, type Narrators, nothingToSay } from "aula-voice";
 import { checkVoiceFiles, type FsCapability, hostedPath, keptMeasured, keptSpeech, keptTime } from "aula-voice/program";
 
-import type { NativeCall, NativeVoiceCapability } from "./capabilities.ts";
+import type { EnvCapability, NativeCall, NativeVoiceCapability } from "./capabilities.ts";
 import { getCloud } from "./cloud.ts";
 import { cliVersion } from "./package.ts";
 
 /** What the narrators of the CLI use. */
 type NarratingCapabilities = Capabilities<
-  AssetsCapability | FsCapability | HttpCapability | NativeVoiceCapability | RunStorageCapability
+  AssetsCapability | EnvCapability | FsCapability | HttpCapability | NativeVoiceCapability | RunStorageCapability
 >;
 
 /** The version of aula, read one time in a run: each sentence asks for it. */

@@ -534,9 +534,6 @@ interface ResolvedRepository {
   playlists: LoadedRepository["playlists"];
   projects: LocalVideo[];
   bundle: RepositoryBundle;
-  /** `cloud` of the root's aula.json: the aula-cloud install that the page loads the hosted files
-   * from. */
-  cloud: string | null | undefined;
 }
 
 /** The videos of the entry module of `repository`, with their chapters: for
@@ -587,7 +584,6 @@ export async function resolveRepositoryProjects(
       playlists,
       projects,
       bundle,
-      cloud: declared.cloud,
     },
   };
 }

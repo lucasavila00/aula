@@ -62,8 +62,7 @@ pub async fn build(
     let args = ["build", SITE, "--for-server", METADATA, "--thumbnails"].map(OsStr::new);
     let args = args.into_iter().chain([thumbnails.as_os_str()]);
     let name = Step::AulaBuild.name();
-    let origin = &install.app;
-    let run = Run { name, program, folder: repository, temp: &temp, cache: &cache, origin };
+    let run = Run { name, program, folder: repository, temp: &temp, cache: &cache, speech: None };
     run.aula(install, &[work], args, pending(), say).await?;
     let from = repository.to_owned();
     let metadata = work.blocking(move || {
@@ -105,7 +104,7 @@ pub async fn narrate(
         speech.as_str().as_ref(),
     ];
     let name = "aula narrate";
-    let run = Run { name, program, folder: &out, temp: &out, cache: &cache, origin: speech };
+    let run = Run { name, program, folder: &out, temp: &out, cache: &cache, speech: Some(speech) };
     run.aula(install, &[work, folder], args, stop, say).await?;
     let names: Vec<_> = missing.iter().map(|one| one.hash.clone()).collect();
     let made = folder.blocking(move || {
@@ -147,7 +146,7 @@ pub async fn mix(
     let args = ["mix".as_ref(), from.as_os_str(), out.as_os_str()];
     let folder = &work.path().join(REPOSITORY);
     let name = Step::AulaMix.name();
-    let run = Run { name, program, folder, temp: &temp, cache: &cache, origin: &install.app };
+    let run = Run { name, program, folder, temp: &temp, cache: &cache, speech: None };
     run.aula(install, &[work], args, pending(), say).await?;
     let voices = site.metadata.videos.iter();
     let voices = voices.map(|video| (video.id.clone(), video.prebuilt_voices.clone())).collect();
@@ -260,8 +259,8 @@ struct Run<'a> {
     folder: &'a Path,
     temp: &'a Path,
     cache: &'a Path,
-    /// The one server that the code can send a request to.
-    origin: &'a Url,
+    /// The speech service. The program can send a request only to it and to the web app.
+    speech: Option<&'a Url>,
 }
 
 impl Run<'_> {
@@ -277,8 +276,12 @@ impl Run<'_> {
     ) -> Result<(), Failure> {
         let failed = |error: &dyn Display| Failure::failed(error.to_string());
         let limits = install.limits;
+        let origin = |url: &Url| url.origin().ascii_serialization();
+        let cloud = origin(&install.app);
+        let origins: Vec<_> = [cloud.clone()].into_iter().chain(self.speech.map(origin)).collect();
         let server = json!({
-            "origins": [self.origin.origin().ascii_serialization()],
+            "cloud": cloud,
+            "origins": origins,
             "memory": limits.memory,
             "seconds": limits.time.as_secs(),
         });

@@ -6,6 +6,8 @@ When `aula.json` sets `cloud`, each page of a video loads the CDN files (the voi
 
 This is so for each page whose browser speaks: the site that `aula build` writes. A [prebuilt page](64-a-player-is-dynamic-or-prebuilt.md) loads no CDN file. With no `cloud`, the files come from aula's CDN.
 
+When an install builds a commit, it uses its own address in place of the `cloud` of the commit. An old commit then builds after a change of the host name of the install.
+
 ## Why
 
 A company that runs an install needs to allow only the install in its network. The repository and its sites do not use another host.

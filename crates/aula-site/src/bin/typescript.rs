@@ -2,7 +2,7 @@
 //! (packages/aula-engine/scripts/engine-build.ts) writes it as `src/generated/site.ts` of
 //! packages/aula-engine.
 
-use aula_site::aula_json::AulaJsonFields;
+use aula_contract::aula_json::AulaJson;
 use aula_site::bundle::{BundleInput, RepositoryBundle, TypesBundle, TypesInput};
 use aula_site::link_id::LinkedVideo;
 use aula_site::render::{Clip, Pictures, Ran};
@@ -17,7 +17,7 @@ fn main() {
     let mut file = File::default();
     file.add::<BundleManifest>();
     file.add::<PageData>();
-    file.add::<AulaJsonFields>();
+    file.add::<AulaJson>();
     file.add::<LinkedVideo>();
     file.add::<RepositoryInput>();
     file.add::<RepositoryPlan>();

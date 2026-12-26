@@ -226,6 +226,7 @@ dependencies = [
 name = "aula-build"
 version = "0.1.0"
 dependencies = [
+ "aula-contract",
  "aula-diagnostic",
  "aula-install",
  "aula-media",
@@ -430,10 +431,12 @@ dependencies = [
 name = "aula-contract"
 version = "0.1.0"
 dependencies = [
+ "aula-diagnostic",
  "aula-typescript",
  "schemars 1.2.3",
  "serde",
  "serde_json",
+ "serde_path_to_error",
  "sha2 0.10.9",
  "ts-rs",
 ]
