@@ -12,11 +12,7 @@ import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { ChangedFile, CodeChanges, CodeCommit, CodeLocation, CodeProps } from "./generated/contract.ts";
 import { ArtifactsProvider } from "./kumo/artifacts/artifacts-context.tsx";
 import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
-import type {
-  ArtifactsCommit,
-  ArtifactsDiffFile,
-  ArtifactsFile,
-} from "./kumo/artifacts/artifacts-types.ts";
+import type { ArtifactsCommit, ArtifactsDiffFile, ArtifactsFile } from "./kumo/artifacts/artifacts-types.ts";
 import {
   ArtifactsDiffBrowser,
   ArtifactsLayout,
@@ -33,7 +29,15 @@ function diffFile({ path, oldPath, status, oldMode, newMode, diff }: ChangedFile
   if (diff.kind !== "text")
     return { ...file, kind: diff.kind === "binary" ? "binary" : "too_large", additions: 0, deletions: 0, patch: "" };
   const { kind, additions, deletions, patch } = diff;
-  return { ...file, kind, additions, deletions, patch, oldFile: { contents: diff.old }, newFile: { contents: diff.new } };
+  return {
+    ...file,
+    kind,
+    additions,
+    deletions,
+    patch,
+    oldFile: { contents: diff.old },
+    newFile: { contents: diff.new },
+  };
 }
 
 /** The changed files, and their counts, as the block takes them. */
@@ -89,6 +93,24 @@ function fileOf({ location, tree, file }: CodeData, path: string): ArtifactsFile
 
 const noRef = ({ ref, repo }: CodeLocation): Error => refusal("REF_NOT_FOUND", `Ref "${ref}" not found in "${repo}"`);
 
+/** The props of the page after an action. */
+async function after(post: (options: PostOptions) => Promise<void>, only: keyof CodeProps): Promise<CodeProps> {
+  let props: CodeProps | null | undefined;
+  await post({
+    only: [only],
+    preserveScroll: true,
+    preserveState: true,
+    // The block shows the error, with a button to try again.
+    onHttpException: () => false,
+    onNetworkError: () => false,
+    onSuccess: (page) => {
+      props = cloudApp.decl.components.Code.parse(page.props);
+    },
+  });
+  if (props == null) throw new Error("The server did not answer.");
+  return props;
+}
+
 /** The functions that the block reads the data with. `link` is that of the page. */
 function loadersOf(
   capabilities: Capabilities<CloudInertiaCapability>,
@@ -96,23 +118,6 @@ function loadersOf(
   data: CodeData,
 ): Omit<ArtifactsLoaders, "repos"> {
   const { location, branches, tree } = data;
-  /** The props of the page after an action. */
-  const after = async (post: (options: PostOptions) => Promise<void>, only: keyof CodeProps): Promise<CodeProps> => {
-    let props: CodeProps | null | undefined;
-    await post({
-      only: [only],
-      preserveScroll: true,
-      preserveState: true,
-      // The block shows the error, with a button to try again.
-      onHttpException: () => false,
-      onNetworkError: () => false,
-      onSuccess: (page) => {
-        props = cloudApp.decl.components.Code.parse(page.props);
-      },
-    });
-    if (props == null) throw new Error("The server did not answer.");
-    return props;
-  };
   const commit = async ({ hash }: { readonly hash: string }) => {
     const post = (options: PostOptions) =>
       capabilities.inertia.post("/actions/code/commit", { link, commit: hash }, options);

@@ -474,7 +474,17 @@ const darkPages: StoryDraft = {
     },
   ],
 };
-const DRAFTS: readonly StoryDraft[] = [firstVideos, equityVideo, bondPrice, rateLabel, newAula, pictures, fullName, darkPages, insuredLine];
+const DRAFTS: readonly StoryDraft[] = [
+  firstVideos,
+  equityVideo,
+  bondPrice,
+  rateLabel,
+  newAula,
+  pictures,
+  fullName,
+  darkPages,
+  insuredLine,
+];
 
 /** The files of version 3 that a draft changes. */
 const FILES: Files = {

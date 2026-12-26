@@ -38,16 +38,16 @@ type Post = typeof storyCapabilities.inertia.post;
 export const doneWith =
   (props: object): Post =>
   async (_action, _body, options) => {
-  options?.onSuccess?.({
-    component: "",
-    props: { errors: {}, ...props },
-    url: "/",
-    version: null,
-    rescuedProps: [],
-    flash: {},
-    rememberedState: {},
-  });
-};
+    options?.onSuccess?.({
+      component: "",
+      props: { errors: {}, ...props },
+      url: "/",
+      version: null,
+      rescuedProps: [],
+      flash: {},
+      rememberedState: {},
+    });
+  };
 /** An action that the server did: the page has what it gives already. */
 export const done = doneWith({});
 

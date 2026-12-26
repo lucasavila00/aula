@@ -1270,7 +1270,9 @@ export function Branch({
                 codeMode={bar.codeMode}
                 base={base}
               />
-              {bar.codeMode && <CodeChanges capabilities={capabilities} address={address} base={base} changes={codeChanges} />}
+              {bar.codeMode && (
+                <CodeChanges capabilities={capabilities} address={address} base={base} changes={codeChanges} />
+              )}
             </>
           )}
         </div>
@@ -1296,11 +1298,7 @@ export function Code({
       {location == null ? (
         <Empty title="Nothing is published yet" description="The code shows when you publish a draft." />
       ) : (
-        <CodeBrowser
-          capabilities={capabilities}
-          address={project.address}
-          data={{ location, branches, tree, file }}
-        />
+        <CodeBrowser capabilities={capabilities} address={project.address} data={{ location, branches, tree, file }} />
       )}
     </ProjectShell>
   );
