@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
+use aula_contract::NarrationLanguage;
 use aula_script::pace::speech_by_level;
 use aula_voice_g2p::neural::{Doubt, NeuralG2p};
 use aula_voice_g2p::spoken::Language;
@@ -26,21 +27,10 @@ struct All {
     own: Own,
     /// By the path of the file.
     voices: Kept<String, Engine>,
-    g2ps: Kept<Spoken, NeuralG2p>,
+    g2ps: Kept<NarrationLanguage, NeuralG2p>,
 }
 
 type Kept<K, M> = Mutex<HashMap<K, Arc<OnceLock<Result<Pool<M>, Failure>>>>>;
-
-/// A narration language, by its name in the engine.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq)]
-enum Spoken {
-    #[serde(rename = "en")]
-    English,
-    #[serde(rename = "pt-BR")]
-    Portuguese,
-    #[serde(rename = "es")]
-    Spanish,
-}
 
 /// A model with its work space.
 trait Model: Sized {
@@ -181,7 +171,7 @@ impl Models {
 
     fn g2p<T>(
         &self,
-        language: Spoken,
+        language: NarrationLanguage,
         load: impl FnOnce() -> Result<NeuralG2p, Failure>,
         work: impl FnOnce(&mut NeuralG2p) -> Result<T, Failure>,
     ) -> Result<T, Failure> {
@@ -224,7 +214,7 @@ pub fn durations(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
 }
 
 /// The language of the first argument. `None`: V8 has the exception.
-fn language(scope: Scope<'_, '_, '_>, args: &Args<'_>) -> Option<Spoken> {
+fn language(scope: Scope<'_, '_, '_>, args: &Args<'_>) -> Option<NarrationLanguage> {
     json(scope, args, "voice: the language")
 }
 
@@ -237,9 +227,9 @@ pub fn load_g2p(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let (models, files) = (models.clone(), Arc::clone(files));
     jobs::start(scope, given, move |_| {
         let language = match spoken {
-            Spoken::English => Language::English,
-            Spoken::Portuguese => Language::Portuguese,
-            Spoken::Spanish => Language::Spanish,
+            NarrationLanguage::En => Language::English,
+            NarrationLanguage::PtBr => Language::Portuguese,
+            NarrationLanguage::Es => Language::Spanish,
         };
         let load = || Ok(NeuralG2p::new(language, &read(&*files, &file)?)?);
         models.g2p(spoken, load, |g2p| {

@@ -355,9 +355,10 @@ pub struct RetryBuild {
     pub back: Option<String>,
 }
 
-/// Stops a build that waits or runs. A build that ended stays as it is.
+/// Stops a build that waits or runs, or puts a build that waits at the top of the queue. Each other build stays as it
+/// is.
 #[derive(Deserialize, TS)]
-pub struct StopBuild {
+pub struct BuildAction {
     pub address: String,
     pub commit: String,
     pub n: f64,
@@ -373,16 +374,6 @@ pub struct RestartBuild {
     pub n: f64,
     /// The page to show while the new build runs. `null`: the page of the new build.
     pub back: Option<String>,
-}
-
-/// Puts a build that waits at the top of the queue. A build that does not wait stays as it is.
-#[derive(Deserialize, TS)]
-pub struct MoveBuildToTop {
-    pub address: String,
-    pub commit: String,
-    pub n: f64,
-    /// The page to show again.
-    pub back: String,
 }
 
 /// Turns code mode on or off.

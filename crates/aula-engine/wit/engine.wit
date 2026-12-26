@@ -962,15 +962,6 @@ interface engine {
   }
   /// The ranges and lengths of a bar chart from its values and options (Manim `BarChart`).
   bar-chart-layout: func(values: list<f64>, y-length: option<f64>, y-range: option<list<f64>>, x-length: option<f64>) -> result<bar-chart-layout-info, diagnostic>;
-  /// The stroke and fill options of a shape (Manim's `StyleOptions`).
-  record shape-style-options {
-    color: option<color>,
-    fill-color: option<color>,
-    fill-opacity: option<f64>,
-    stroke-color: option<color>,
-    stroke-width: option<f64>,
-    stroke-opacity: option<f64>,
-  }
   /// The options of the grid of a table (Manim's `arrange_in_grid` keyword arguments).
   /// `cell-alignment` defaults to the origin.
   record table-grid-options {
@@ -984,7 +975,7 @@ interface engine {
   /// and returns the table's group, its elements, its entries without labels, its horizontal
   /// lines and its vertical lines, and its horizontal and vertical buffs. `h-buff` defaults to
   /// 1.3, `v-buff` to 0.8, `include-outer-lines` to false and `include-inner-lines` to true.
-  table: func(mob-table: list<borrow<mobject>>, row-lengths: list<u32>, original-row-lengths: list<u32>, without-labels: list<borrow<mobject>>, h-buff: option<f64>, v-buff: option<f64>, grid: table-grid-options, include-outer-lines: option<bool>, include-inner-lines: option<bool>, line-style: shape-style-options) -> result<tuple<mobject, mobject, mobject, mobject, mobject, f64, f64>, diagnostic>;
+  table: func(mob-table: list<borrow<mobject>>, row-lengths: list<u32>, original-row-lengths: list<u32>, without-labels: list<borrow<mobject>>, h-buff: option<f64>, v-buff: option<f64>, grid: table-grid-options, include-outer-lines: option<bool>, include-inner-lines: option<bool>, line-style: style-options) -> result<tuple<mobject, mobject, mobject, mobject, mobject, f64, f64>, diagnostic>;
   /// The four corners of the cell at `pos` (`[row, column]`, from 1), with half of the table's
   /// buffs around the entries (Manim `Table.get_cell`).
   table-cell: func(cells: list<borrow<mobject>>, row-lengths: list<u32>, pos: tuple<f64, f64>, h-buff: f64, v-buff: f64) -> result<list<point>, diagnostic>;
