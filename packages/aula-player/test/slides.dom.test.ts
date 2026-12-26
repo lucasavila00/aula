@@ -55,8 +55,6 @@ function fakeShow(held: number[]) {
       },
     },
     render: {
-      stills: unused,
-      thumbnail: unused,
       slide: (message) => {
         if (message.kind === "show") painted.push(message);
         return Promise.resolve({ frame: message.kind === "show" ? message.frame : -1 });

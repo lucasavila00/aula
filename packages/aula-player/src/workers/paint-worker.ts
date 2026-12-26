@@ -17,11 +17,8 @@ import { workerClock, workerHttp, workerScope } from "./worker-scope.ts";
 /** The functions of this worker. */
 const FUNCTIONS = {
   open: saved.open,
-  scenePort: render.scenePort,
   slide: render.slide,
-  stills: render.stills,
   take: render.take,
-  thumbnail: render.thumbnail,
 };
 export type PaintFunctions = typeof FUNCTIONS;
 

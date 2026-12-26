@@ -128,15 +128,11 @@ export function pageShell(
       stills: (name, chapter) => {
         stilled.push(`${name}/${String(chapter)}`);
         const paragraphs = loaded[name]?.paragraphs[chapter + 1] ?? [];
-        const scene = { bytes: new Uint8Array(0), pictures: [] };
-        return Promise.resolve({
-          scene,
-          paragraphs: paragraphs.map((text, p) =>
-            paragraphTimes({ text, still: p, alt: `notes of ${String(chapter)}.${String(p)}` }),
-          ),
-        });
+        return Promise.resolve(
+          paragraphs.map((_, p) => ({ picture: new Blob(), alt: `notes of ${String(chapter)}.${String(p)}` })),
+        );
       },
-      thumbnail: () => Promise.resolve({ bytes: new Uint8Array(0), pictures: [] }),
+      thumbnail: () => Promise.resolve({ width: 640, height: 360, close: () => undefined }),
       slides: async (name, chapter, key) => {
         slid.asked.push(`${name}/${String(chapter)}`);
         const gate = gates.get(chapter);
@@ -158,8 +154,6 @@ export function pageShell(
       },
     },
     render: {
-      stills: (_scene, frames) => Promise.resolve(frames.map((frame) => new Blob([String(frame)]))),
-      thumbnail: () => Promise.resolve({ width: 640, height: 360, close: () => undefined }),
       slide: (message) => {
         if (message.kind === "show") slid.shown.push(message);
         return Promise.resolve({ frame: message.kind === "show" ? message.frame : -1 });

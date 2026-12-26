@@ -4,7 +4,7 @@ import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
 import { videoRun } from "@beff/aula";
-import { type CaptionBlock, memoryStorage, type RunStorageCapability, type SceneFile } from "aula-engine";
+import { type CaptionBlock, memoryStorage, type RunStorageCapability } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
 
 import type {
@@ -18,7 +18,7 @@ import type {
 import { type Clip, createPlayer, type View } from "../src/player.ts";
 import type { FromVideos, ToVideos } from "../src/saved/protocol.ts";
 import { statePost } from "../src/saved/state-post.ts";
-import type { HeardPiece, LoadedChapter, Place, VideoState } from "../src/saved/state.ts";
+import type { HeardPiece, Place, VideoState } from "../src/saved/state.ts";
 import { FADE, type FromProcessor, type ToProcessor, Transport } from "../src/worklet.ts";
 import { dataDocument, syncChannel, unused } from "./fixtures/page-bag.ts";
 
@@ -109,9 +109,7 @@ function setup() {
   const states = statePost((message: FromVideos) => {
     port?.postMessage(message, []);
   });
-  /** The chapters and the pieces of the videos: one that did not change is the same object. */
-  const loadedChapters = new Map<string, LoadedChapter>();
-  const scenes = new Map<string, SceneFile>();
+  /** The pieces of the videos: one that did not change is the same object. */
   const pieces = new Map<string, HeardPiece>();
   const seeks: Place[] = [];
   /** The videos' next state: the length of each chapter, and each chapter whose scene is loaded (null: not loaded). */
@@ -146,17 +144,13 @@ function setup() {
     };
     const chapters = parts.map((part, i) => {
       if (part == null) return null;
-      const scene = kept(scenes, `${String(i)}:${String(part.picture)}`, () => ({
-        bytes: new Uint8Array(1),
-        pictures: [],
-      }));
-      return kept(loadedChapters, JSON.stringify([i, part.picture, part.stale ?? false]), () => ({
-        scene,
+      return {
+        scene: i * 100 + part.picture,
         width: 854,
         height: 480,
         background: "#000000",
         stale: part.stale ?? false,
-      }));
+      };
     });
     /** The end of the sound that is made in the chapter at video second `at`, from its start. */
     const made = (at: number): number => {

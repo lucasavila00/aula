@@ -20,7 +20,6 @@ import {
   narrationScript,
   type SceneInfo,
   stackFrames,
-  copyScene,
   getSamplerMemoized,
   type SceneFile,
 } from "aula-engine";
@@ -140,7 +139,7 @@ async function photoScenes(): Promise<{ good: SceneFile; bad: SceneFile }> {
   });
   const good = drawn.value?.scene;
   if (good == null) throw new Error("chapter 1 did not draw");
-  const bad = copyScene(good);
+  const bad = structuredClone(good);
   const picture = bad.pictures[0];
   if (picture == null) throw new Error("the scene has no picture");
   picture.bytes.fill(0, 8);

@@ -5,13 +5,12 @@
 //
 // The engine gives the times of the heading cue and keeps the chrome (the hooks of `Heading`);
 // all the layout and the motion are here, with the same API as a chapter (`m`).
-import { FadeIn, Transform, UpdateFromAlphaFunc } from "./animations.ts";
+import { FadeIn, Succession, Transform, Wait } from "./animations.ts";
 import {
   DOWN,
   firstHalf,
-  linear,
   RIGHT,
-  smooth,
+  rushFrom,
   Text,
   UL,
   UP,
@@ -31,11 +30,6 @@ export const NUMBER_GAP = 0.3;
 
 /** The widest heading of a card: a longer one shrinks to this width. */
 const CARD_WIDTH = 12.5;
-
-/** Held, then smooth progress over the second half of an animation. */
-function secondHalf(t: number): number {
-  return smooth(Math.max(2 * t - 1, 0));
-}
 
 /** `n` with two digits: `03`. */
 function twoDigits(n: number): string {
@@ -85,6 +79,17 @@ function hide(part: Mobject): Animation {
   return part.animate({ rateFunc: firstHalf }).setOpacity(0);
 }
 
+/** `number` (docked, after `small`) moves from the middle of the way to its place while the heading
+ * `title` docks to `small`, and fades in: it is hidden for the first half of the play. `rushFrom` is
+ * the second half of `smooth`, the rate of the heading, so the number keeps its gap after the
+ * heading on each frame. */
+function followHeading(number: Mobject, title: Mobject, small: Mobject): Animation {
+  const docked = number.copy();
+  const [from, to] = [title.getRight(), small.getRight()];
+  number.shift([(from[0] - to[0]) / 2, (from[1] - to[1]) / 2]).setOpacity(0);
+  return Succession(Wait(), Transform(number, docked, { rateFunc: rushFrom }));
+}
+
 /** The default card: the big heading fades in on the first word of the heading cue. 0.3 seconds
  * after the cue ends, the heading docks (0.7 seconds): the kicker and the rule fade out in the
  * first half, and the number fades in during the second half. On each frame the number is
@@ -103,23 +108,12 @@ export function card(s: Scene, heading: Heading): void {
   const small = dockedHeading(heading.title, number, theme);
   const title = member(big, 0);
   const tag = member(small, 1);
-  const docked = tag.copy();
   heading.chrome(big, tag);
   s.play(
     Transform(title, member(small, 0)),
     hide(member(big, 1)),
     hide(member(big, 2)),
-    // After the transform, so it reads the heading of the same frame.
-    UpdateFromAlphaFunc(
-      tag,
-      (t, alpha) => {
-        if (number === "") return;
-        t.become(docked);
-        t.setOpacity(secondHalf(alpha));
-        t.nextTo(title, RIGHT, { buff: NUMBER_GAP });
-      },
-      { rateFunc: linear },
-    ),
+    ...(number === "" ? [] : [followHeading(tag, title, member(small, 0))]),
     { runTime: 0.7 },
   );
 }

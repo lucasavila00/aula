@@ -18,9 +18,10 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { estimateNarration, narrationScript } from "aula-engine";
+import { estimateNarration, narrationScript, readScene } from "aula-engine";
 
 import { card, chapterCard, dockedHeading, NUMBER_GAP } from "../src/card.ts";
+import { KIND } from "./scene.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -38,8 +39,9 @@ interface Seen {
 
 /** Draws chapter 3 of 4, with the heading `LONG`, with the card `played`. On each frame, a
  * scene updater measures the gap from the end of the heading to the number. The chrome of the
- * card gives the two objects: the card (its heading first) and the number. */
-async function frames(played: Card): Promise<Seen[]> {
+ * card gives the two objects: the card (its heading first) and the number. `stored` is the number of
+ * the segments of the scene that keep the look of a shape on each frame. */
+async function frames(played: Card): Promise<{ seen: Seen[]; stored: number }> {
   const seen: Seen[] = [];
   const watched: Card = (s, heading) => {
     let chrome: m.Mobject[] = [];
@@ -88,12 +90,15 @@ async function frames(played: Card): Promise<Seen[]> {
   const narration = estimateNarration(tested, narrationScript(tested, project, texts)[3] ?? [], "en");
   const drawn = renderChapter(project, 3, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error" && d.code !== "slide-empty")).toEqual([]);
-  return seen;
+  if (drawn.value == null) throw new Error("the chapter did not draw");
+  const segments = readScene(tested, drawn.value.scene).layers.flatMap((layer) => layer.segments);
+  return { seen, stored: segments.filter((s) => s.kind === KIND.RAW).length };
 }
 
-test("the number keeps its gap on each frame while a long heading docks", async () => {
+test("the number keeps its gap while a long heading docks, and the scene stores no frame of it", async () => {
   await using _run = await videoRun(await pageEngine());
-  const seen = await frames(card);
+  const { seen, stored } = await frames(card);
+  expect(stored).toBe(0);
   // The frames of the dock, where the number fades in.
   const docking = seen.filter((f) => f.opacity < 0.999);
   expect(docking.length).toBeGreaterThanOrEqual(3);
@@ -125,6 +130,6 @@ const defect: Card = (s: m.Scene, heading: Heading) => {
 
 test("the test sees a number that fades in at its docked place (the defect of #333)", async () => {
   await using _run = await videoRun(await pageEngine());
-  const gaps = (await frames(defect)).map((f) => f.gap);
+  const gaps = (await frames(defect)).seen.map((f) => f.gap);
   expect(Math.min(...gaps)).toBeLessThan(NUMBER_GAP - 0.05);
 });

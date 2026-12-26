@@ -6,12 +6,12 @@
 
 import { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
-import { memoryStorage, PAGE_DATA_ID, type SceneFile } from "aula-engine";
+import { memoryStorage, PAGE_DATA_ID } from "aula-engine";
 import type { ParagraphTimes } from "aula-engine/contract";
 
 import type { FilesLike, PageCapabilities, PageIo } from "../../src/capabilities.ts";
 import type { ToSlide } from "../../src/render/protocol.ts";
-import type { ChapterSlidesMeta, ChapterStills, FromVideos, ToVideos } from "../../src/saved/protocol.ts";
+import type { ChapterSlidesMeta, FromVideos, ParagraphStill, ToVideos } from "../../src/saved/protocol.ts";
 import type { FromWorker, ToWorker } from "../../src/workers/calls.ts";
 
 /** A part of the page that a test does not use. */
@@ -39,15 +39,13 @@ export function syncChannel(): MessageChannel {
 
 /** The answers of the fake videos to the views. */
 interface FakeVideos {
-  stills(name: string, chapter: number): Promise<ChapterStills | null | undefined>;
-  thumbnail(name: string): Promise<SceneFile>;
+  stills(name: string, chapter: number): Promise<readonly ParagraphStill[]>;
+  thumbnail(name: string): Promise<ImageBitmap>;
   slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta>;
 }
 
 /** The answers of the fake paint worker to the calls of the views. */
 interface FakeRender {
-  stills(scene: SceneFile, frames: number[]): Promise<Blob[]>;
-  thumbnail(scene: SceneFile): Promise<ImageBitmap>;
   slide(message: ToSlide): Promise<{ frame: number }>;
 }
 
@@ -64,8 +62,8 @@ function answerVideos(port: MessagePort, videos: FakeVideos): void {
         post({ kind: "stilled", id: message.id, stills });
       });
     else if (message.kind === "thumbnail")
-      void videos.thumbnail(message.name).then((scene) => {
-        post({ kind: "thumbnailed", id: message.id, scene });
+      void videos.thumbnail(message.name).then((picture) => {
+        post({ kind: "thumbnailed", id: message.id, picture });
       });
     else if (message.kind === "slides")
       void videos.slides(message.name, message.chapter, message.key).then((slides) => {
@@ -78,17 +76,7 @@ function answerVideos(port: MessagePort, videos: FakeVideos): void {
  * `open` does nothing; the render tasks are `render`'s. */
 function runCall(render: FakeRender, name: string, arg: unknown): Promise<unknown> {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page writes the argument of each call in the same run
-  const given = arg as { scene: SceneFile; frames: number[] } & ToSlide;
-  switch (name) {
-    case "stills":
-      return render.stills(given.scene, given.frames);
-    case "thumbnail":
-      return render.thumbnail(given.scene);
-    case "slide":
-      return render.slide(given);
-    default:
-      return Promise.resolve(undefined);
-  }
+  return name === "slide" ? render.slide(arg as ToSlide) : Promise.resolve(undefined);
 }
 
 /** A paint worker that runs each call with `render`: it listens at once. */

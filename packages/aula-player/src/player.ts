@@ -134,7 +134,7 @@ type PlayerCapabilities = Capabilities<AudioCapability | VideosIo>;
 
 /** What the player shows: the pictures and the chapters. */
 export interface View {
-  /** Adds chapter `index`'s scene (the bytes of aula-engine) and its size, hidden, with its captions:
+  /** Adds chapter `index`'s scene (its number) and its size, hidden, with its captions:
    * the paint worker draws them. */
   add(index: number, chapter: Pick<LoadedChapter, "scene" | "width" | "height">, captions: ShapedCaptions): void;
   /** Removes chapter `index`'s scene, if loaded. */

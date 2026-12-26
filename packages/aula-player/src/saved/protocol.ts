@@ -2,11 +2,10 @@
 // The page has the DOM, the settings and Web Audio. Both sides are aula's code, in the same run: the messages are read as
 // their types.
 
-import type { SceneFile } from "aula-engine";
 import type { ParagraphTimes } from "aula-engine/contract";
 import type { MusicMix } from "aula-music";
 
-import type { HeardPiece, LoadedChapter, Place, VideoState } from "./state.ts";
+import type { HeardPiece, Place, VideoState } from "./state.ts";
 
 /** Page to paint worker. */
 export type ToVideos =
@@ -32,10 +31,10 @@ export type ToVideos =
   /** The thumbnail of video `name` (ADR 16): it comes back with `thumbnailed` and this `id`. */
   | { kind: "thumbnail"; id: number; name: string };
 
-/** What the article needs to paint the stills of a chapter: its scene and its paragraphs. */
-export interface ChapterStills {
-  scene: SceneFile;
-  paragraphs: readonly ParagraphTimes[];
+/** The still of a paragraph for the article: a PNG, and its alt text (the notes of its `show` items, or empty). */
+export interface ParagraphStill {
+  picture: Blob;
+  alt: string;
 }
 
 /** The key of timeline chapter `chapter` of video `name` (#1324): the
@@ -53,31 +52,22 @@ export interface ChapterSlidesMeta {
   paragraphs: readonly ParagraphTimes[];
 }
 
-/** The state of the video without its chapters and its pieces: they come apart, only when they change. */
-type StateMessage = Omit<VideoState, "chapters" | "pieces">;
-
-/** A new state of a chapter as it goes to the page. */
-export interface ChapterMessage extends Omit<LoadedChapter, "scene"> {
-  /** A new scene (transferred); null: the page keeps the scene that it has. */
-  scene: SceneFile | null | undefined;
-}
+/** The state of the video without its pieces: they come apart, only when they change. */
+type StateMessage = Omit<VideoState, "pieces">;
 
 /** Paint worker to page. */
 export type FromVideos =
-  /** The new state of watch `watch`: its `count` chapters, and each chapter that
-   * changed by its index (undefined: not loaded). Each scene and each piece goes one time, transferred. */
+  /** The new state of watch `watch`. Each piece goes one time, transferred. */
   | {
       kind: "state";
       watch: number;
       state: StateMessage;
-      count: number;
       /** The pieces of the sound, in order: a new one (transferred), or the index of one that the page has. */
       pieces: (HeardPiece | number)[];
-      chapters: [number, ChapterMessage | undefined | null][];
     }
-  /** The stills of the request `id` (transferred): null when the chapter has no paragraph. */
-  | { kind: "stilled"; id: number; stills: ChapterStills | null | undefined }
+  /** The still of each paragraph of the request `id`: none when the chapter has no paragraph. */
+  | { kind: "stilled"; id: number; stills: readonly ParagraphStill[] }
   /** The slides of the request `id`: only what the page shows (`ChapterSlidesMeta`). */
   | { kind: "slided"; id: number; slides: ChapterSlidesMeta }
-  /** The scene of the thumbnail of the request `id` (transferred). */
-  | { kind: "thumbnailed"; id: number; scene: SceneFile };
+  /** The thumbnail of the request `id` (transferred). */
+  | { kind: "thumbnailed"; id: number; picture: ImageBitmap };
