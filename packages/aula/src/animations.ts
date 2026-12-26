@@ -45,7 +45,7 @@ import {
   wrap,
   wrong,
 } from "./engine.ts";
-import { BLUE_B, BLUE_D, BLUE_E, GREY, GREY_BROWN } from "./generated/colors-palette.ts";
+import { GREY } from "./generated/colors-palette.ts";
 import { Circle, Dot, Line, Rectangle } from "./geometry.ts";
 import { squishRateFunc, wiggle } from "./rates.ts";
 import { interpolate } from "./utils.ts";
@@ -1758,18 +1758,10 @@ export function Broadcast(
 
 // --- speed ----------------------------------------------------------------------------
 
-/** The `dt` of the updaters of `ChangeSpeed.addUpdater` while a ChangeSpeed plays. */
-let speedDt: number | undefined | null;
-
 /** Manim `ChangeSpeed`: plays `anim` at the speeds of `speedinfo`. */
 export class ChangeSpeedAnimation extends Animation {
   anim: Animation | undefined | null;
   speedinfo: [number, number][] = [];
-  /** The updaters of `addUpdater` get the changed `dt` while it plays. */
-  affectsSpeedUpdaters = true;
-  /** The run time of `anim` at speed 1. */
-  animRunTime = 1;
-  #t = 0;
   /** The run time of `anim` at speed 1, as a fraction (Manim `get_scaled_total_time`). */
   getScaledTotalTime(): number {
     return engine().changeSpeedTotalTime(this.speedinfo);
@@ -1778,33 +1770,21 @@ export class ChangeSpeedAnimation extends Animation {
   setup(anim: Animation): Animation {
     return anim;
   }
-  /** Adds an updater to `mobject` (Manim's class method `ChangeSpeed.add_updater`). While a
-   * ChangeSpeed with `affectsSpeedUpdaters` plays, its `dt` follows the changed speed. */
-  addUpdater(mobject: Mobject, updateFunction: (m: Mobject, dt: number) => void, callUpdater = false): void {
-    mobject.addUpdater((m, dt) => updateFunction(m, speedDt ?? dt), { callUpdater, clock: "move" });
-  }
   override begin(): void {
     this.anim?.begin();
   }
   override interpolate(alpha: number): void {
-    const t = this.#warp(alpha);
-    if (this.affectsSpeedUpdaters) speedDt = (t - this.#t) * this.animRunTime;
-    this.#t = t;
-    this.anim?.interpolate(t);
+    // The progress of `anim` at progress `alpha` of this animation.
+    this.anim?.interpolate(engine().changeSpeedWarp(this.speedinfo, this.rateFunc(alpha)));
   }
-  override updateMobjects(dt: number): void {
-    this.anim?.updateMobjects(dt);
+  override updateMobjects(): void {
+    this.anim?.updateMobjects();
   }
   override finish(): void {
-    speedDt = undefined;
     this.anim?.finish();
   }
   override cleanUpFromScene(scene: Scene): void {
     this.anim?.cleanUpFromScene(scene);
-  }
-  /** The progress of `anim` at progress `t` of this animation. */
-  #warp(alpha: number): number {
-    return engine().changeSpeedWarp(this.speedinfo, this.rateFunc(alpha));
   }
 }
 
@@ -1813,10 +1793,8 @@ export class ChangeSpeedAnimation extends Animation {
 export function ChangeSpeed(
   anim: Animation,
   speedinfo: Readonly<Record<number, number>>,
-  opts: AnimationOptions & { affectsSpeedUpdaters?: boolean | null | undefined } = {},
+  opts: AnimationOptions = {},
 ): ChangeSpeedAnimation {
-  const { affectsSpeedUpdaters: givenAffectsSpeedUpdaters, ...rest } = opts;
-  const affectsSpeedUpdaters = givenAffectsSpeedUpdaters ?? true;
   const info = new Map(Object.entries(speedinfo).map(([k, v]) => [Number(k), v]));
   if (!info.has(0)) info.set(0, 1);
   if (!info.has(1)) info.set(1, [...info.entries()].toSorted((a, b) => a[0] - b[0]).at(-1)?.[1] ?? 1);
@@ -1825,13 +1803,11 @@ export function ChangeSpeed(
   const a = new ChangeSpeedAnimation(anim.mobject, {
     rateFunc: anim.rateFunc,
     suspendMobjectUpdating: false,
-    ...rest,
+    ...opts,
     runTime: 1,
   });
   a.anim = anim;
   a.speedinfo = sorted;
-  a.affectsSpeedUpdaters = affectsSpeedUpdaters;
-  a.animRunTime = runTime;
   anim.setRateFunc(linear);
   a.setRunTime(a.getScaledTotalTime() * runTime);
   return a;
@@ -2074,7 +2050,7 @@ export function TransformMatchingShapes(
 export function assertIsMobjectMethod(method: unknown): asserts method is BoundMethod {
   checkMethod("assertIsMobjectMethod", method);
 }
-/** Calls the given method with `...args` on its Mobject on every frame (Manim `always`):
+/** Calls the given method with `...args` on its Mobject on every step (Manim `always`):
  * `m.always(label.nextTo, dot, m.UP)`. Returns the Mobject. */
 export function always(method: (...args: never[]) => unknown, ...args: unknown[]): Mobject {
   checkMethod("always", method);
@@ -2084,7 +2060,7 @@ export function always(method: (...args: never[]) => unknown, ...args: unknown[]
     Reflect.apply(f, m, args);
   });
 }
-/** Calls the given method with `...argGenerators.map((g) => g())` on its Mobject on every frame (Manim
+/** Calls the given method with `...argGenerators.map((g) => g())` on its Mobject on every step (Manim
  * `f_always`). Returns the Mobject. */
 export function fAlways(method: (...args: never[]) => unknown, ...argGenerators: (() => unknown)[]): Mobject {
   checkMethod("fAlways", method);
@@ -2098,65 +2074,6 @@ export function fAlways(method: (...args: never[]) => unknown, ...argGenerators:
     );
   });
 }
-/** Moves the mobject by `rate` units a second in `direction` (Manim `always_shift`). */
-export function alwaysShift(mobject: Mobject, direction: Point = RIGHT, rate = 0.1): Mobject {
-  const n = norm(direction);
-  const unit: Point = n === 0 ? ORIGIN : [direction[0] / n, direction[1] / n];
-  return mobject.addUpdater((m, dt) => m.shift(mul(unit, dt * rate)));
-}
-/** Turns the mobject by `rate` radians a second (Manim `always_rotate`; 20°). */
-export function alwaysRotate(
-  mobject: Mobject,
-  rate = 20 * DEGREES,
-  opts: { aboutPoint?: Point | null | undefined } = {},
-): Mobject {
-  return mobject.addUpdater((m, dt) => m.rotate(dt * rate, opts));
-}
-/** Plays `animation` in an updater of its mobject, from now, after `delay` seconds (Manim
- * `turn_animation_into_updater`). With `cycle`, it starts again at its end. Returns the mobject. */
-export function turnAnimationIntoUpdater(
-  animation: Animation,
-  opts: { cycle?: boolean | null | undefined; delay?: number | null | undefined } = {},
-): Mobject {
-  const { cycle: givenCycle, delay: givenDelay } = opts;
-  const cycle = givenCycle ?? false;
-  const delay = givenDelay ?? 0;
-  const mobject = animation.mobject;
-  if (mobject == null) {
-    return wrong("turnAnimationIntoUpdater", "the animation has no mobject", "give an animation of one mobject");
-  }
-  animation.suspendMobjectUpdating = false;
-  animation.begin();
-  let total = -delay;
-  const update = (m: Mobject, dt: number): void => {
-    if (total >= 0) {
-      const runTime = animation.getRunTime();
-      if (runTime <= 0) {
-        animation.interpolate(1);
-        animation.updateMobjects(dt);
-        animation.finish();
-        m.removeUpdater(update);
-        return;
-      }
-      const ratio = total / runTime;
-      const alpha = cycle ? ratio % 1 : Math.min(1, Math.max(0, ratio));
-      if (!cycle && alpha >= 1) {
-        animation.finish();
-        m.removeUpdater(update);
-        return;
-      }
-      animation.interpolate(alpha);
-      animation.updateMobjects(dt);
-    }
-    total += dt;
-  };
-  return mobject.addUpdater(update);
-}
-/** `turnAnimationIntoUpdater` with `cycle` (Manim `cycle_animation`). */
-export function cycleAnimation(animation: Animation, opts: { delay?: number | null | undefined } = {}): Mobject {
-  return turnAnimationIntoUpdater(animation, { ...opts, cycle: true });
-}
-
 /** Manim `UpdateFromFunc` and `UpdateFromAlphaFunc`. */
 export class UpdateFromFuncAnimation extends Animation {
   updateFunction: (m: Mobject, alpha: number) => void = () => undefined;
@@ -2169,7 +2086,8 @@ export class UpdateFromFuncAnimation extends Animation {
   }
 }
 
-/** Calls `updateFunction(mobject)` on every frame of the animation (Manim `UpdateFromFunc`). */
+/** Calls `updateFunction(mobject)` on each step of this animation only (Manim `UpdateFromFunc`).
+ * It stops after its `runTime`. To follow an object in each later play, use `addUpdater`. */
 export function UpdateFromFunc(
   mobject: Mobject,
   updateFunction: (m: Mobject) => void,
@@ -2181,7 +2099,7 @@ export function UpdateFromFunc(
   };
   return a;
 }
-/** Calls `updateFunction(mobject, alpha)` on every frame, with the progress after the rate
+/** Calls `updateFunction(mobject, alpha)` on each step, with the progress after the rate
  * function (Manim `UpdateFromAlphaFunc`). */
 export function UpdateFromAlphaFunc(
   mobject: Mobject,
@@ -2214,123 +2132,32 @@ export function MaintainPositionRelativeTo(
 
 // --- changing mobjects ----------------------------------------------------------------
 
-/** Manim `AnimatedBoundary`: two copies of the outline of a mobject that draw and fade in
- * turn, in `colors`. */
-export class AnimatedBoundaryMobject extends Mobject {
-  vmobject: Mobject | undefined | null;
-  colors: Color[] = [];
-  maxStrokeWidth = 3;
-  cycleRate = 0.5;
-  backAndForth = true;
-  drawRateFunc: RateFunc = smooth;
-  fadeRateFunc: RateFunc = smooth;
-  totalTime = 0;
-  /** Draws and fades the two copies at the time after `dt` more seconds (Manim
-   * `update_boundary_copies`). */
-  updateBoundaryCopies(dt: number): void {
-    const [growing, fading] = this.submobjects;
-    const vmobject = this.vmobject;
-    if (growing == null || fading == null || vmobject == null || this.colors.length === 0) return;
-    const alpha = engine().animatedBoundaryAlpha(this.totalTime, this.cycleRate);
-    const draw = this.drawRateFunc(alpha);
-    const fade = this.fadeRateFunc(alpha);
-    this.totalTime = engine().animatedBoundaryUpdate(
-      this.totalTime,
-      this.cycleRate,
-      dt,
-      this.backAndForth,
-      this.colors,
-      this.maxStrokeWidth,
-      draw,
-      fade,
-      raw(growing),
-      raw(fading),
-      raw(vmobject),
-    );
-  }
-  /** Each family member of `mob1` takes the part from `a` to `b` of the member of `mob2`
-   * (Manim `full_family_become_partial`). */
-  fullFamilyBecomePartial(mob1: Mobject, mob2: Mobject, a: number, b: number): this {
-    const f1 = withPoints(mob1);
-    const f2 = withPoints(mob2);
-    f1.forEach((m, i) => {
-      const other = f2[i];
-      if (other != null) becomePartial(m, other, a, b);
-    });
-    return this;
-  }
-}
-
-/** The outline of `vmobject`, drawn again and again in the colours of `colors` (Manim
- * `AnimatedBoundary`). Add it to the scene; its updater runs it. */
-export function AnimatedBoundary(
-  vmobject: Mobject,
-  opts: {
-    colors?: readonly Color[] | null | undefined;
-    maxStrokeWidth?: number | null | undefined;
-    cycleRate?: number | null | undefined;
-    backAndForth?: boolean | null | undefined;
-    drawRateFunc?: RateFunc | null | undefined;
-    fadeRateFunc?: RateFunc | null | undefined;
-  } = {},
-): AnimatedBoundaryMobject {
-  const copies = [0, 1].map(() => vmobject.copy().setStroke({ width: 0 }).setFill({ opacity: 0 }));
-  const b = new AnimatedBoundaryMobject(raw(VGroup(copies)).copy());
-  b.vmobject = vmobject;
-  b.colors = [...(opts.colors ?? [BLUE_D, BLUE_B, BLUE_E, GREY_BROWN])];
-  b.maxStrokeWidth = opts.maxStrokeWidth ?? 3;
-  b.cycleRate = opts.cycleRate ?? 0.5;
-  b.backAndForth = opts.backAndForth ?? true;
-  b.drawRateFunc = opts.drawRateFunc ?? smooth;
-  b.fadeRateFunc = opts.fadeRateFunc ?? smooth;
-  // It follows `vmobject`, which the move changes: the move clock.
-  return b.addUpdater(
-    (m, dt) => {
-      m.updateBoundaryCopies(dt);
-    },
-    { clock: "move" },
-  );
-}
-
 /** Manim `TracedPath`: a path that follows a point. */
 export class TracedPathMobject extends Mobject {
   tracedPointFunc: () => Point = () => ORIGIN;
-  dissipatingTime: number | undefined | null;
-  time: number | undefined | null;
   /** Adds the point of `tracedPointFunc` to the path (Manim `update_path`). */
-  // oxlint-disable-next-line no-unused-vars -- Manim's signature: the updater passes the path itself
-  updatePath(_mob: Mobject, dt: number): void {
-    const p = this.tracedPointFunc();
-    const next = engine().tracedPathUpdate(this.getPoints(), p, this.dissipatingTime, this.time, dt);
-    if (next.time != null) this.time = next.time;
-    this.setPoints(next.points);
+  updatePath(): void {
+    this.setPoints(engine().tracedPathUpdate(this.getPoints(), this.tracedPointFunc()));
   }
 }
 
-/** A line that follows the point that `tracedPointFunc` gives on every frame (Manim
- * `TracedPath`). With `dissipatingTime`, the oldest part goes after that many seconds. */
+/** A line that follows the point that `tracedPointFunc` gives on every step (Manim
+ * `TracedPath`). */
 export function TracedPath(
   tracedPointFunc: () => Point,
   opts: {
     strokeWidth?: number | null | undefined;
     strokeColor?: Color | null | undefined;
-    dissipatingTime?: number | null | undefined;
   } = {},
 ): TracedPathMobject {
-  const { strokeWidth: givenStrokeWidth, strokeColor: givenStrokeColor, dissipatingTime } = opts;
+  const { strokeWidth: givenStrokeWidth, strokeColor: givenStrokeColor } = opts;
   const strokeWidth = givenStrokeWidth ?? 2;
   const strokeColor = givenStrokeColor ?? ink();
   const start = Line(tracedPointFunc(), tracedPointFunc()).setStroke(strokeColor, { width: strokeWidth });
   const path = new TracedPathMobject(raw(start).copy());
   path.setPoints([]);
   path.tracedPointFunc = tracedPointFunc;
-  path.dissipatingTime = dissipatingTime;
-  path.time = dissipatingTime == null ? undefined : 1;
-  // It follows a point that the move changes: the move clock.
-  return path.addUpdater(
-    (m, dt) => {
-      m.updatePath(m, dt);
-    },
-    { clock: "move" },
-  );
+  return path.addUpdater((m) => {
+    m.updatePath();
+  });
 }

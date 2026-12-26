@@ -8,8 +8,6 @@
 //! ([`Recording::start_round`]): the clocks of its animations get the clock of the loop as their
 //! parent. A round has no observed looks: a segment that is not a formula is an error.
 
-use std::collections::HashSet;
-
 use aula_mobject::anim::{Anim, Stage};
 use aula_mobject::limits::Breach;
 use aula_mobject::looping::{LoopBody, Saved, loop_of, no_formula, take_breach};
@@ -68,7 +66,6 @@ fn play(anim: &mut Anim, steps: usize) -> (Recording, Vec<Mob>, Option<(P, P)>) 
     stage.outbox.run_on(None);
     let mut bounds = None;
     let mut objects = Vec::new();
-    let none = HashSet::new();
     for step in 0..=steps {
         anim.0.interpolate(step as f64 / steps as f64, &mut stage);
         let (clocks, segments) = stage.outbox.take();
@@ -78,7 +75,7 @@ fn play(anim: &mut Anim, steps: usize) -> (Recording, Vec<Mob>, Option<(P, P)>) 
         }
         // Recorded frame `k` shows the progress `(k + 1) / steps`, as in a play.
         match step.checked_sub(1) {
-            Some(frame) => recording.record(stage.mobjects(), Some(frame), &none),
+            Some(frame) => recording.record(stage.mobjects(), Some(frame)),
             None => objects = stage.mobjects().iter().map(Mob::copy).collect(),
         }
     }

@@ -1,8 +1,8 @@
 //! More Manim animations and live values: [`rotate`], [`rotating`], [`move_along_path`], [`fade_transform`],
 //! [`fade_transform_pieces`], [`fade_out_to`], [`ValueTracker`] and [`always_redraw`].
-//! Updaters themselves are on [`Mob`] (`add_updater`); the engine runs them on every frame.
+//! Updaters themselves are on [`Mob`] (`add_updater`); the engine runs them on each step.
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -373,135 +373,6 @@ pub fn fade_out_to(mob: &Mob, point: P) -> Anim {
 
 // --- ValueTracker --------------------------------------------------------------------
 
-/// One `ValueTracker` written during a move's tape.
-struct TrackedValue {
-    cell: Rc<Cell<f64>>,
-    samples: Vec<f64>,
-    final_value: f64,
-}
-
-#[derive(Default)]
-struct TrackerLog {
-    frames: usize,
-    by_ptr: HashMap<usize, usize>,
-    entries: Vec<TrackedValue>,
-}
-
-impl TrackerLog {
-    fn touch(&mut self, cell: &Rc<Cell<f64>>, old: f64) {
-        let key = Rc::as_ptr(cell) as usize;
-        if let std::collections::hash_map::Entry::Vacant(slot) = self.by_ptr.entry(key) {
-            let idx = self.entries.len();
-            slot.insert(idx);
-            self.entries.push(TrackedValue {
-                cell: cell.clone(),
-                samples: vec![old; self.frames],
-                final_value: 0.0,
-            });
-        }
-    }
-}
-
-thread_local! {
-    static TRACKER_TAPE: RefCell<Vec<Rc<RefCell<TrackerLog>>>> = const { RefCell::new(Vec::new()) };
-}
-
-fn write_tracker(cell: &Rc<Cell<f64>>, value: f64) {
-    let old = cell.get();
-    cell.set(value);
-    TRACKER_TAPE.with(|stack| {
-        if let Some(tape) = stack.borrow().last() {
-            tape.borrow_mut().touch(cell, old);
-        }
-    });
-}
-
-/// Records every [`ValueTracker`] changed while a move runs on its tape, then replays their
-/// values at each output frame while real-clock updaters run and restores the end-of-move
-/// values afterwards.
-pub struct TrackerTape {
-    log: Rc<RefCell<TrackerLog>>,
-    active: bool,
-}
-
-impl TrackerTape {
-    /// Starts recording `ValueTracker` writes on the current thread until [`Self::finish`] or drop.
-    pub fn start() -> TrackerTape {
-        let log = Rc::new(RefCell::new(TrackerLog::default()));
-        TRACKER_TAPE.with(|stack| stack.borrow_mut().push(log.clone()));
-        TrackerTape { log, active: true }
-    }
-
-    /// Samples every recorded tracker at the end of the current tape frame.
-    pub fn sample(&self) {
-        let mut log = self.log.borrow_mut();
-        for e in &mut log.entries {
-            e.samples.push(e.cell.get());
-        }
-        log.frames += 1;
-    }
-
-    /// Stops recording and captures each recorded tracker's end-of-move value.
-    pub fn finish(&mut self) {
-        self.detach();
-        let mut log = self.log.borrow_mut();
-        for e in &mut log.entries {
-            e.final_value = e.cell.get();
-        }
-    }
-
-    /// Sets every recorded tracker to its value at output frame `at` along `times`, where
-    /// `shown` is the tape frame at or before `at`.
-    pub fn apply(&self, at: f64, times: &[f64], shown: usize) {
-        let log = self.log.borrow();
-        if log.entries.is_empty() || times.is_empty() {
-            return;
-        }
-        let next = times
-            .get(shown + 1)
-            .filter(|&&t1| times[shown] < at && at < t1)
-            .map(|&t1| (shown + 1, (at - times[shown]) / (t1 - times[shown])));
-        for e in &log.entries {
-            let Some(&v0) = e.samples.get(shown) else { continue };
-            let value = match next {
-                Some((j, u)) => match e.samples.get(j) {
-                    Some(&v1) => v0 + (v1 - v0) * u,
-                    None => v0,
-                },
-                None => v0,
-            };
-            e.cell.set(value);
-        }
-    }
-
-    /// Restores every recorded tracker to its end-of-move value.
-    pub fn restore(&self) {
-        let log = self.log.borrow();
-        for e in &log.entries {
-            e.cell.set(e.final_value);
-        }
-    }
-
-    fn detach(&mut self) {
-        if !self.active {
-            return;
-        }
-        self.active = false;
-        TRACKER_TAPE.with(|stack| {
-            let mut stack = stack.borrow_mut();
-            if let Some(pos) = stack.iter().rposition(|t| Rc::ptr_eq(t, &self.log)) {
-                stack.remove(pos);
-            }
-        });
-    }
-}
-
-impl Drop for TrackerTape {
-    fn drop(&mut self) {
-        self.detach();
-    }
-}
-
 /// Manim `ValueTracker`: a number that animations change and updaters read. It is not
 /// drawn and not on stage. Clones share the value.
 #[derive(Clone, Debug)]
@@ -518,7 +389,7 @@ impl ValueTracker {
     }
     /// Sets the value now.
     pub fn set_value(&self, value: f64) {
-        write_tracker(&self.0, value);
+        self.0.set(value);
     }
     /// Manim `tracker.animate.set_value(value)`.
     pub fn animate_to(&self, value: f64) -> Anim {
@@ -547,10 +418,10 @@ impl Animation for Track {
         self.from = self.cell.get();
     }
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
-        write_tracker(&self.cell, self.from + (self.to - self.from) * self.rate.at(alpha));
+        self.cell.set(self.from + (self.to - self.from) * self.rate.at(alpha));
     }
     fn finish(&mut self, _stage: &mut Stage) {
-        write_tracker(&self.cell, self.to);
+        self.cell.set(self.to);
     }
     fn mobject(&self) -> Option<Mob> {
         None
@@ -564,12 +435,12 @@ impl Animation for Track {
     fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
 }
 
-/// Manim `always_redraw(make)`: an object rebuilt by `make` on every frame.
+/// Manim `always_redraw(make)`: an object rebuilt by `make` on each step of each play.
 pub fn always_redraw(make: impl Fn() -> Mob + 'static) -> Mob {
     let m = make();
     let holder = Mob::group([]);
     holder.become_copy_of(&m);
-    holder.add_updater(move |h, _| {
+    holder.add_updater(move |h| {
         h.become_copy_of(&make());
     });
     holder
@@ -679,55 +550,6 @@ pub fn stream_lines_lag(lag_ratio: Option<f64>, time: f64, count: f64) -> f64 {
     lag_ratio.unwrap_or(time / 2.0 / js_max(1.0, count))
 }
 
-/// The start time of one stream line: `random * virtual_time * (-1 with warm_up else 1)`.
-pub fn stream_line_start_time(random: f64, virtual_time: f64, warm_up: bool) -> f64 {
-    random * virtual_time * if warm_up { -1.0 } else { 1.0 }
-}
-
-/// The progress of a stream line at `time`: `time / (duration / flow_speed)`, clamped to 0..1.
-pub fn stream_lines_flow_ratio(time: f64, duration: f64, flow_speed: f64) -> f64 {
-    let run_time = duration / flow_speed;
-    js_min(js_max(time / run_time, 0.0), 1.0)
-}
-
-/// The part of a passing flash at `alpha`: its lower and upper proportions.
-pub fn passing_flash_bounds(alpha: f64, time_width: f64) -> (f64, f64) {
-    let upper = alpha * (1.0 + time_width);
-    (js_max(upper - time_width, 0.0), js_min(upper, 1.0))
-}
-
-/// The time of one step of a stream line: `time + dt * flow_speed`, wrapped into `0..virtual_time`.
-pub fn stream_lines_advance(time: f64, dt: f64, flow_speed: f64, virtual_time: f64) -> f64 {
-    let mut time = time + dt * flow_speed;
-    if time >= virtual_time {
-        time -= virtual_time;
-    }
-    time
-}
-
-/// The run time of the drawing part of `StreamLines.endAnimation`.
-pub fn stream_lines_end_settings(virtual_time: f64, flow_speed: f64, time_width: f64) -> f64 {
-    let max_run_time = virtual_time / flow_speed;
-    (max_run_time / (1.0 + time_width)) * crate::rate::ease_out_sine(0.001) * 1000.0
-}
-
-/// The run times of the first parts of a stream line's end animation: when it waits (`t0 <= 0`)
-/// and when it finishes the flow (`t0 > 0`), each at least 1e-3.
-pub fn stream_lines_end_times(t0: f64, virtual_time: f64, flow_speed: f64) -> (f64, f64) {
-    let max_run_time = virtual_time / flow_speed;
-    (js_max(-t0 / flow_speed, 1e-3), js_max(max_run_time - t0 / flow_speed, 1e-3))
-}
-
-/// The time of a stream line in the ending flow at progress `alpha`.
-pub fn stream_lines_end_time(t0: f64, alpha: f64, virtual_time: f64) -> f64 {
-    t0 + alpha * (virtual_time - t0)
-}
-
-/// The progress of the flash of a stream line at `time`: `min(time / (duration / flow_speed), 1)`.
-pub fn stream_lines_end_ratio(time: f64, duration: f64, flow_speed: f64) -> f64 {
-    js_min(time / (duration / flow_speed), 1.0)
-}
-
 /// The order in which `StreamLines.create` draws `count` lines: the indices shuffled from the
 /// last one down, dropping `Math.floor(random * (i + 1))` steps with `randoms`.
 pub fn stream_lines_order(count: usize, randoms: &[f64]) -> Vec<u32> {
@@ -740,15 +562,12 @@ pub fn stream_lines_order(count: usize, randoms: &[f64]) -> Vec<u32> {
     order.into_iter().map(|i| i as u32).collect()
 }
 
-/// One line of `StreamLines`: its anchors, the centre used for its colour, and the seconds that
-/// its agent moved.
+/// One line of `StreamLines`: its anchors and the centre used for its colour.
 pub struct StreamLine {
     /// The anchors of the line, before smoothing.
     pub anchors: Vec<P>,
     /// The middle anchor, for the colour of the field.
     pub middle: P,
-    /// The seconds that the agent moved.
-    pub duration: f64,
 }
 
 /// The lines of `StreamLines`: agents start near each grid point of `x_range` × `y_range` and
@@ -794,19 +613,14 @@ pub fn stream_lines(
                 let (r1, r2) = (random.next(), random.next());
                 let start = [x - noise / 2.0 + noise * r1, y - noise / 2.0 + noise * r2];
                 let mut points = vec![start];
-                let mut steps = max_steps;
-                for k in 0..max_steps {
+                for _ in 0..max_steps {
                     let last = *points.last().unwrap_or(&start);
                     let v = func(last);
                     let next = [last[0] + v[0] * dt, last[1] + v[1] * dt];
                     if outside(next) {
-                        steps = k;
                         break;
                     }
                     points.push(next);
-                }
-                if steps == 0 {
-                    continue;
                 }
                 let every = js_max(1.0, (points.len() as f64 / max_anchors_per_line).floor());
                 let every =
@@ -821,7 +635,7 @@ pub fn stream_lines(
                     continue;
                 }
                 let middle = anchors.get(anchors.len() / 2).copied().unwrap_or(start);
-                out.push(StreamLine { anchors, middle, duration: steps as f64 * dt });
+                out.push(StreamLine { anchors, middle });
             }
         }
         repeat += 1.0;
@@ -851,7 +665,7 @@ mod tests {
             move || line([0.0, 0.0], [1.0, t.get_value()])
         });
         play(t.animate_to(1.0), &mut stage, 3);
-        drawn.update_of(0.1, true);
+        drawn.update_of(true);
         assert!((drawn.top() - 1.0).abs() < 1e-9);
 
         let (a, b) = (rectangle(1.0, 1.0), rectangle(2.0, 2.0).shift([3.0, 0.0]));

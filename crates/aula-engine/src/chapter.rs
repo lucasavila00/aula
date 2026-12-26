@@ -18,7 +18,7 @@ use crate::bindings::exports::aula::engine::engine::{
 };
 use crate::convert::{diagnostic, engine_kind, place, wit_stage, wit_text};
 use crate::mobject::{Handle, of, wrap};
-use crate::{Callback, color, num, run, take_all};
+use crate::{color, num, run, take_all};
 
 /// One chapter being built.
 pub(crate) struct ChapterRes {
@@ -84,14 +84,9 @@ struct Sinks {
 }
 
 impl aula_stage::FrameSink for Sinks {
-    fn frame(
-        &mut self,
-        mobjects: &[Mob],
-        at: Option<i64>,
-        held: &std::collections::HashSet<usize>,
-    ) {
-        Recorder(self.recording.clone()).frame(mobjects, at, held);
-        self.trace.borrow_mut().frame(mobjects, at, held);
+    fn frame(&mut self, mobjects: &[Mob], at: Option<i64>) {
+        Recorder(self.recording.clone()).frame(mobjects, at);
+        self.trace.borrow_mut().frame(mobjects, at);
     }
 
     fn over(&mut self) -> Option<aula_mobject::limits::Breach> {
@@ -331,10 +326,6 @@ impl GuestChapter for ChapterRes {
         })
     }
 
-    fn closed(&self) -> Vec<u32> {
-        self.inner.borrow().closed().into_iter().map(|id| id as u32).collect()
-    }
-
     fn remove(&self, m: MobjectBorrow<'_>) -> Result<(), Diagnostic> {
         let m = of(&m);
         self.step("remove", |s| {
@@ -393,22 +384,6 @@ impl GuestChapter for ChapterRes {
                 "chapter-replace-not-on-stage",
             ))
         }
-    }
-
-    fn add_updater(&self, f: u32) -> Result<(), Diagnostic> {
-        let cb = Callback(f);
-        let updater = move |dt: f64| {
-            crate::mobject::in_function(|| {
-                crate::bindings::aula::engine::host::call_updater(cb.id(), dt);
-            });
-        };
-        self.inner("addUpdater")?.add_updater(f, std::rc::Rc::new(updater));
-        Ok(())
-    }
-
-    fn remove_updater(&self, f: u32) -> Result<(), Diagnostic> {
-        self.inner("removeUpdater")?.remove_updater(f);
-        Ok(())
     }
 
     fn time(&self) -> Result<f64, Diagnostic> {

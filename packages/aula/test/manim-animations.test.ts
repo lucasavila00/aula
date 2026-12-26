@@ -296,7 +296,7 @@ test("creation and text animations show the parts as in Manim CE", async () => {
   `);
 });
 
-test("updaters: always, fAlways, alwaysShift, alwaysRotate, turnAnimationIntoUpdater and TracedPath", async () => {
+test("updaters: always, fAlways and TracedPath", async () => {
   await using _opened = await videoRun(await pageEngine());
   const lines = await run((s, log) => {
     const dot = m.Dot();
@@ -311,62 +311,19 @@ test("updaters: always, fAlways, alwaysShift, alwaysRotate, turnAnimationIntoUpd
     s.play(dot.animate.moveTo([2, 0]), value.animate.setValue(5));
     log(`always(label.nextTo, dot, UP): above ${String(label.bottom() > dot.top())}, x ${fix(label.getX())}`);
     log(`fAlways(n.setValue, …): ${n.getValue().toFixed(2)}`);
-    const mover = m.Dot();
-    s.add(m.alwaysShift(mover, m.RIGHT, 1));
-    s.wait(1);
-    log(`alwaysShift 1 a second, 1 second: ${fix(mover.getX())}`);
-    mover.clearUpdaters();
-    const turner = m.Line([0, 0], [1, 0]);
-    s.add(m.alwaysRotate(turner, m.PI / 2, { aboutPoint: m.ORIGIN }));
-    s.wait(1);
-    log(`alwaysRotate π/2 a second: angle ${fix(turner.getAngle())}`);
-    turner.clearUpdaters();
-    const box = m.Square({ sideLength: 1 });
-    s.add(m.turnAnimationIntoUpdater(box.animate.shift(m.RIGHT)));
-    s.wait(2);
-    log(`turnAnimationIntoUpdater: ${at(box.getCenter())}, updaters ${String(box.getFamilyUpdaters().length > 0)}`);
     const spot = m.Dot();
     const trail = m.TracedPath(() => spot.getCenter());
     s.add(trail, spot);
     s.play(spot.animate.shift(m.RIGHT));
     log(`TracedPath ends at the dot: ${at(trail.getEnd())}`);
-    const ring = m.AnimatedBoundary(m.Circle());
-    s.add(ring);
-    s.wait(1);
-    log(`AnimatedBoundary has its two copies: ${String(ring.submobjects.length)}`);
   });
   expect(lines).toMatchInlineSnapshot(`
     [
       "always(label.nextTo, dot, UP): above true, x 2.00",
       "fAlways(n.setValue, …): 5.00",
-      "alwaysShift 1 a second, 1 second: 1.00",
-      "alwaysRotate π/2 a second: angle 1.57",
-      "turnAnimationIntoUpdater: [1.00, 0.00], updaters false",
       "TracedPath ends at the dot: [1.00, 0.00]",
-      "AnimatedBoundary has its two copies: 2",
     ]
   `);
-});
-
-test("cycleAnimation wraps to the start on the frame where the cycle ends, as in Manim CE (#330)", async () => {
-  await using _opened = await videoRun(await pageEngine());
-  const xs: number[] = [];
-  renderScene((s) => {
-    const square = m.Square({ sideLength: 1, color: m.WHITE });
-    // oxlint-disable-next-line typescript/unbound-method -- Manim's ApplyMethod takes a method of a Mobject
-    m.cycleAnimation(m.ApplyMethod(square.shift, m.RIGHT));
-    s.add(square);
-    const record = (): void => {
-      xs.push(square.getPoints()[0]?.[0] ?? Number.NaN);
-    };
-    s.addUpdater(record);
-    s.wait(2);
-    s.removeUpdater(record);
-  }, {});
-  const frames = xs.slice(59, 62).map((x) => x.toFixed(4));
-  // Manim CE 0.22.1 (at 60 fps): 0.5 + smooth(59/60) = 1.4987794292203243, then 0.5 (the corner
-  // before the shift), then 0.5 + smooth(1/60) = 0.5012205707796759.
-  expect(`frames 59 to 61: ${frames.join(" ")}`).toBe("frames 59 to 61: 1.4988 0.5000 0.5012");
 });
 
 test("Animation options and members: name, remover, introducer, rate functions, run time", async () => {

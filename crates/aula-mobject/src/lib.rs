@@ -35,8 +35,7 @@ pub use anim::{Anim, Animation, Stage};
 pub use color::Color;
 pub use geometry::{P, Vec2Ext};
 pub use mobject::{
-    CapStyle, Clock, ImageFile, JointType, Kind, Mob, Style, close_run, drains, structure,
-    take_written,
+    CapStyle, ImageFile, JointType, Kind, Mob, Style, close_run, drains, structure, take_written,
 };
 pub use path::{Path, Subpath};
 

@@ -359,14 +359,14 @@ test("colours: setColor of the node only, gradients, fadeTo, getColor, interpola
   `);
 });
 
-test("updaters: index, getUpdaters, time-based updaters, matchUpdaters, recursive and always", async () => {
+test("updaters: index, getUpdaters, matchUpdaters, recursive and always", async () => {
   await using _run = await videoRun(await pageEngine());
   const calls: string[] = [];
   const first = () => {
     calls.push("first");
   };
-  const second = (_m: m.Mobject, dt: number) => {
-    calls.push(`second ${String(dt)}`);
+  const second = () => {
+    calls.push("second");
   };
   const parent = m.Square();
   const child = m.Circle();
@@ -376,8 +376,8 @@ test("updaters: index, getUpdaters, time-based updaters, matchUpdaters, recursiv
   child.addUpdater(() => {
     calls.push("child");
   });
-  parent.update(1, { recursive: false });
-  parent.update(2);
+  parent.update({ recursive: false });
+  parent.update();
   const copy = m.Dot().matchUpdaters(parent);
   const target = m.Dot([3, 3]);
   const follower = m.Dot();
@@ -388,17 +388,15 @@ test("updaters: index, getUpdaters, time-based updaters, matchUpdaters, recursiv
     calls,
     own: parent.getUpdaters().length,
     family: parent.getFamilyUpdaters().length,
-    timeBased: parent.getTimeBasedUpdaters().length,
-    hasTimeBased: [parent.hasTimeBasedUpdater(), child.hasTimeBasedUpdater()],
     copied: copy.getUpdaters().length,
     follower: round(follower.getCenter()),
   }).toMatchInlineSnapshot(`
     {
       "calls": [
         "first",
-        "second 1",
+        "second",
         "first",
-        "second 2",
+        "second",
         "child",
       ],
       "copied": 2,
@@ -407,12 +405,7 @@ test("updaters: index, getUpdaters, time-based updaters, matchUpdaters, recursiv
         4,
         3,
       ],
-      "hasTimeBased": [
-        true,
-        false,
-      ],
       "own": 2,
-      "timeBased": 1,
     }
   `);
   parent.clearUpdaters({ recursive: false });
@@ -502,7 +495,7 @@ test("setZIndex draws a higher index on top, also when it was added first", asyn
   `);
 });
 
-test("the scene: foreground, replace, clear, top-level mobjects and updaters", async () => {
+test("the scene: foreground, replace, clear, top-level mobjects and the clock", async () => {
   await using _run = await videoRun(await pageEngine());
   const seen: Record<string, unknown> = {};
   await runMove((s) => {
@@ -517,16 +510,10 @@ test("the scene: foreground, replace, clear, top-level mobjects and updaters", a
     const d = m.Dot();
     s.replace(c, d);
     seen.replaced = s.getTopLevelMobjects().map((x) => (x === d ? "d" : name(x)));
-    let time = 0;
-    const tick = (dt: number) => {
-      time += dt;
-    };
-    s.addUpdater(tick);
-    seen.should = s.shouldUpdateMobjects();
+    const start = s.time;
     s.wait(0.4);
-    s.removeUpdater(tick);
     s.pause(0.2);
-    seen.time = Number(time.toFixed(3));
+    seen.time = Number((s.time - start).toFixed(3));
     seen.family = s.getMobjectFamilyMembers().length;
     s.clear();
     seen.cleared = s.getTopLevelMobjects().length;
@@ -553,8 +540,7 @@ test("the scene: foreground, replace, clear, top-level mobjects and updaters", a
         "a",
         "b",
       ],
-      "should": true,
-      "time": 0.4,
+      "time": 0.6,
     }
   `);
 });

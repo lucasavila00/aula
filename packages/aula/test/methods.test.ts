@@ -8,11 +8,11 @@ import { pageEngine } from "aula-engine/test";
 
 const round = (p: readonly number[]) => p.map((x) => Number(x.toFixed(3)));
 
-const right = (d: m.Mobject, dt: number) => {
-  d.shift([dt, 0]);
+const right = (d: m.Mobject) => {
+  d.shift([1, 0]);
 };
-const up = (d: m.Mobject, dt: number) => {
-  d.shift([0, dt]);
+const up = (d: m.Mobject) => {
+  d.shift([0, 1]);
 };
 
 test("TransformFromCopy leaves the source; MoveToTarget and Restore", async () => {
@@ -109,9 +109,9 @@ test("removeUpdater removes one updater", async () => {
   await using _run = await videoRun(await pageEngine());
   const dot = m.Dot();
   dot.addUpdater(right).addUpdater(up);
-  dot.update(1);
+  dot.update();
   dot.removeUpdater(right);
-  dot.update(1);
+  dot.update();
   expect(round(dot.getCenter())).toMatchInlineSnapshot(`
     [
       1,
@@ -214,7 +214,7 @@ test("DecimalNumber and Integer", async () => {
   const tracker = m.ValueTracker(0);
   const live = m.DecimalNumber().addUpdater((d) => d.setValue(tracker.getValue()));
   tracker.setValue(7.25);
-  live.update(0);
+  live.update();
   expect(live.text()).toMatchInlineSnapshot(`"7.25"`);
 });
 

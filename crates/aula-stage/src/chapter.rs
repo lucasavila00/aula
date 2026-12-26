@@ -63,18 +63,9 @@
 //! frames ([`FrameSink::retime`]): the factor is never above 1, and a part that would stretch
 //! is an engine bug at the move.
 //!
-//! **Two clocks.** An updater with no `dt`, and an updater on the move clock
-//! ([`aula_mobject::Clock::Move`]), runs on the tape: it gets the Manim seconds of its part
-//! (`m_i` over the tape frames of the part), and [`Chapter::time`] in a move is the start of
-//! the move plus the Manim seconds played. An updater on the real clock
-//! ([`aula_mobject::Clock::Real`]) does not run on the tape. When the move ends, it runs on the
-//! final frames of the move with real seconds (`step`), so its speed is the same in the move
-//! and in the hold after it; any `ValueTracker` written after the first part starts is replayed
-//! at each output frame along the compressed tape in every part of the move (also when the move
-//! animates other objects) and restored afterwards, and the sink records the looks of its object
-//! at whole frames ([`FrameSink::real`]). Its object is closed in the move: an animation or a fade
-//! of it is an error, and the runner makes a read of it from the move code an error
-//! ([`Chapter::closed`]). Outside a move, all updaters run together on the real clock.
+//! **A move has one clock.** The updaters run on the tape, after the animations of each frame,
+//! and they get no time. [`Chapter::time`] in a move is the start of the move plus the Manim
+//! seconds played.
 //!
 //! **The last picture of a chapter fades out.** The last 0.5 seconds of each chapter
 //! but the last one of the video are a fade to the background. A last move that ends in these
@@ -93,9 +84,8 @@ use std::collections::{HashMap, HashSet};
 use aula_diagnostic::Diagnostic;
 
 use aula_mobject::anim::{fade_in, fade_out};
-use aula_mobject::motion::TrackerTape;
 use aula_mobject::shapes::rectangle;
-use aula_mobject::{Anim, Clock as UpdaterClock, Color, FRAME_HEIGHT, FRAME_WIDTH, Mob, Stage};
+use aula_mobject::{Anim, Color, FRAME_HEIGHT, FRAME_WIDTH, Mob, Stage};
 
 use crate::camera::CameraMode;
 use crate::clock::Clock;
@@ -114,8 +104,6 @@ pub const MIN_PART: f64 = 0.5;
 const LAST_FADE: f64 = 0.5;
 /// The Manim length of a fade of the canvas in a move, and of a wait with no seconds.
 const PART_SECONDS: f64 = 1.0;
-/// The fix of a change of an object on the real clock in a move.
-const CLOSED_HINT: &str = "Animate a ValueTracker that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`.";
 /// The fix of a move with no timing or a wrong one.
 const TIMING_HINT: &str =
     "add a share of the say (`25%`) or seconds (`3s`) after the note; see How long a move takes";
@@ -181,15 +169,11 @@ pub struct Header<'a> {
 pub trait FrameSink {
     /// Called once for each frame with the stage's top-level objects: at output frame `at`,
     /// or on the tape of a move (`None`), whose time [`FrameSink::retime`] gives when the move
-    /// ends. The leaves in `held` (by id) are on the real clock: they keep their place and their
-    /// look on the tape, and [`FrameSink::real`] gives their looks.
-    fn frame(&mut self, mobjects: &[Mob], at: Option<i64>, held: &HashSet<usize>);
+    /// ends.
+    fn frame(&mut self, mobjects: &[Mob], at: Option<i64>);
     /// The move ends: the output times (in frames, not always whole) of its tape frames, the
     /// last `times.len()` frames.
     fn retime(&mut self, _times: &[f64]) {}
-    /// After [`FrameSink::retime`], the leaves on the real clock at whole output frame `at` of
-    /// the move.
-    fn real(&mut self, _at: i64, _leaves: &[Mob]) {}
     /// The leaves (by id) of the chrome: the card and the docked heading. The camera of the
     /// chapter does not move them. Each call adds to the leaves before.
     fn chrome(&mut self, _leaves: &[usize]) {}
@@ -311,12 +295,6 @@ struct Moving {
     manim: f64,
     /// The Manim seconds played so far: the move clock.
     seconds: f64,
-    /// The tape frames recorded so far.
-    tape: usize,
-    /// The objects on the real clock on the stage, from each tape frame where they changed.
-    real: Vec<(usize, Vec<Mob>)>,
-    /// The `ValueTracker` values recorded on the tape, replayed while real-clock updaters run.
-    trackers: Option<TrackerTape>,
 }
 
 /// One part of a move on the tape.
@@ -324,7 +302,7 @@ struct TapePart {
     /// Its frames on the tape.
     tape: i64,
     /// Its Manim length in seconds: the run time of a play, the seconds of a wait, 1 for a
-    /// fade. The split of the move and the updaters on the move clock use it.
+    /// fade. The split of the move uses it.
     manim: f64,
     /// True for a play ([`TimedMove::at_floor`]).
     play: bool,
@@ -529,27 +507,10 @@ pub struct Chapter {
     pace: Option<Pace>,
     /// The clips that played, in order.
     played: Vec<Played>,
-    /// The scene's own updaters (Manim `Scene.add_updater`), each with its key: they run on
-    /// every frame after the updaters of the objects.
-    updaters: Vec<(u32, SceneUpdater)>,
     /// A Manim `construct`: no narration, no chrome. [`Chapter::finish`] does not pad.
     scene: bool,
     /// The camera mode of the chapter (`off` until the header gives one).
     camera: &'static CameraMode,
-}
-
-/// A function of the seconds since the last frame (Manim's scene updater).
-pub type SceneUpdater = std::rc::Rc<dyn Fn(f64)>;
-
-/// The time that the updaters get before frame `k` of a play or a wait: the difference of
-/// the frame times `(k + 1) / fps` and `k / fps`, each `i * (1 / fps)`, as Manim's clock
-/// (`np.arange(0, run_time, 1 / fps)` and `dt = t - last_t`). The steps of a run add up to its
-/// time. A sum of `1 / fps` drifts: 60 steps of `1 / 60` are 1.0000000000000013 (and 15 steps
-/// of `1 / 15` are 0.9999999999999999), so an updater that wraps at 1 second (`cycleAnimation`)
-/// would miss the wrap on that frame.
-fn step(k: i64, fps: f64) -> f64 {
-    let frame = 1.0 / fps;
-    (k + 1) as f64 * frame - k as f64 * frame
 }
 
 /// The first two animations (counted from 1) whose objects share a member, as a group and
@@ -576,7 +537,6 @@ impl Chapter {
     fn blank(chapter: usize, chapter_count: usize, background: Color) -> Chapter {
         Chapter {
             stage: Stage::default(),
-            updaters: vec![],
             cues: vec![],
             clock: Clock { rate: 1.0, fps: 1.0 },
             chapter_frames: 0,
@@ -669,16 +629,6 @@ impl Chapter {
     /// check reads the backdrop from it.
     pub fn order_pass(chapter: usize, chapter_count: usize, background: Color) -> Chapter {
         Chapter { pass: Pass::Order, ..Chapter::blank(chapter, chapter_count, background) }
-    }
-
-    /// In a move, the ids of the objects on the real clock on the stage and of all their
-    /// members: the move code does not read or change them (the runner checks it before each
-    /// part). Empty outside a move.
-    pub fn closed(&self) -> Vec<usize> {
-        if self.moving.is_none() {
-            return vec![];
-        }
-        self.stage.on_real_clock().iter().flat_map(Mob::family).map(|m| m.id()).collect()
     }
 
     /// Each wait of the narration (the render pass): the audio sample where the narration
@@ -1151,9 +1101,6 @@ impl Chapter {
             parts: vec![],
             manim: 0.0,
             seconds: 0.0,
-            tape: 0,
-            real: vec![],
-            trackers: None,
         });
         Ok(())
     }
@@ -1165,11 +1112,6 @@ impl Chapter {
         let least = self.clock.frames(MIN_PART);
         let render = self.pass == Pass::Render;
         let Some(moving) = self.moving.as_mut() else { return Part::Free };
-        // Start recording tracker writes once the first part begins (before that, both clocks
-        // are at `moving.start`, so setup calls like `callUpdater: true` stay out of the tape).
-        if render && moving.trackers.is_none() {
-            moving.trackers = Some(TrackerTape::start());
-        }
         moving.manim += manim;
         let tape = if render { tape(moving.frames, manim, moving.manim, least) } else { 0 };
         moving.parts.push(TapePart { tape, manim, play });
@@ -1177,15 +1119,11 @@ impl Chapter {
     }
 
     /// Ends the move that runs, if any. The render pass splits its length into its parts, and
-    /// compresses the tape of each part to its final frames. Then the updaters on the real
-    /// clock run on these frames. An engine bug when a part is longer than its tape.
+    /// compresses the tape of each part to its final frames. An engine bug when a part is longer than its tape.
     fn end_move(&mut self) -> Result<(), Diagnostic> {
-        let Some(mut moving) = self.moving.take() else { return Ok(()) };
+        let Some(moving) = self.moving.take() else { return Ok(()) };
         if self.pass != Pass::Render {
             return Ok(());
-        }
-        if let Some(trackers) = moving.trackers.as_mut() {
-            trackers.finish();
         }
         let least = self.clock.frames(MIN_PART);
         let manims: Vec<f64> = moving.parts.iter().map(|p| p.manim).collect();
@@ -1206,59 +1144,13 @@ impl Chapter {
             narration_waits: 0.0,
         });
         let at = moving.start + finals.iter().sum::<i64>();
-        let drawing = !self.lint && self.sink.is_some();
-        if drawing && let Some(sink) = self.sink.as_mut() {
+        if !self.lint
+            && let Some(sink) = self.sink.as_mut()
+        {
             sink.retime(&times);
-        }
-        for o in moving.start..at {
-            // The tape frame on show at output frame `o`.
-            let shown = times.partition_point(|&t| t <= o as f64).saturating_sub(1);
-            // Replay animated trackers on every output frame of every part, also when no
-            // real-clock object is on stage yet for this tape frame.
-            if let Some(trackers) = moving.trackers.as_ref() {
-                trackers.apply(o as f64, &times, shown);
-            }
-            let Some((_, real)) = moving.real.iter().rev().find(|(from, _)| *from <= shown) else {
-                continue;
-            };
-            let dt = step(o - moving.start, self.clock.fps);
-            for m in real {
-                m.update_clock(dt, false, Some(UpdaterClock::Real));
-            }
-            if drawing && let Some(sink) = self.sink.as_mut() {
-                let leaves: Vec<Mob> = real.iter().flat_map(Mob::family).collect();
-                sink.real(o, &leaves);
-            }
-        }
-        if let Some(trackers) = moving.trackers.as_ref() {
-            trackers.restore();
-        }
-        if drawing {
             self.frames_drawn += (at - moving.start) as usize;
         }
         self.frame = at;
-        Ok(())
-    }
-
-    /// In a move: an error at `place` when `call` changes an object on the real clock (the
-    /// family of one of `mobs`).
-    fn closed_check(&self, call: &str, place: &Place, mobs: &[Mob]) -> Result<(), Diagnostic> {
-        if self.moving.is_none() {
-            return Ok(());
-        }
-        let closed: HashSet<usize> = self.closed().into_iter().collect();
-        if closed.is_empty() {
-            return Ok(());
-        }
-        if mobs.iter().flat_map(Mob::family).any(|m| closed.contains(&m.id())) {
-            return Err(Diagnostic::error(format!(
-                "{call}: this changes an object on the real clock in a move"
-            ))
-            .code("real-clock-change")
-            .at(place.clone())
-            .related("the move", self.moving.as_ref().map(|m| m.place.clone()).unwrap_or_default())
-            .hint(CLOSED_HINT));
-        }
         Ok(())
     }
 
@@ -1339,39 +1231,24 @@ impl Chapter {
         }
     }
 
-    /// Draws one frame: frame `k` of `frames` of a play or a wait. Outside a move, the
-    /// updaters get [`step`] `k`. On the `tape` of a move, only the updaters on the move clock
-    /// run, and they get their share of the Manim seconds of the part.
+    /// Draws one frame: frame `k` of `frames` of a play or a wait, on the `tape` of a move or at
+    /// the next output frame.
     fn advance(&mut self, k: i64, frames: i64, tape: bool) {
         let drawing = !self.lint && self.sink.is_some();
         let Some(moving) = self.moving.as_mut().filter(|_| tape) else {
-            let dt = step(k, self.clock.fps);
-            self.stage.update(dt);
-            self.update_self(dt);
+            self.stage.update();
             if drawing && let Some(sink) = self.sink.as_mut() {
-                sink.frame(self.stage.mobjects(), Some(self.frame), &HashSet::new());
+                sink.frame(self.stage.mobjects(), Some(self.frame));
                 self.frames_drawn += 1;
             }
             self.frame += 1;
             return;
         };
         let manim = moving.parts.last().map_or(0.0, |p| p.manim);
-        let dt = manim * ((k + 1) as f64 / frames as f64 - k as f64 / frames as f64);
-        moving.seconds += dt;
-        self.stage.update_clock(dt, Some(UpdaterClock::Move));
-        self.update_self(dt);
-        let real = self.stage.on_real_clock();
-        let Some(moving) = self.moving.as_mut() else { return };
-        if moving.real.last().is_none_or(|(_, last)| *last != real) {
-            moving.real.push((moving.tape, real.clone()));
-        }
-        if let Some(trackers) = moving.trackers.as_ref() {
-            trackers.sample();
-        }
-        moving.tape += 1;
+        moving.seconds += manim * ((k + 1) as f64 / frames as f64 - k as f64 / frames as f64);
+        self.stage.update();
         if drawing && let Some(sink) = self.sink.as_mut() {
-            let held: HashSet<usize> = real.iter().flat_map(Mob::family).map(|m| m.id()).collect();
-            sink.frame(self.stage.mobjects(), None, &held);
+            sink.frame(self.stage.mobjects(), None);
         }
     }
 
@@ -1470,24 +1347,6 @@ impl Chapter {
         self.stage.replace(old, new)
     }
 
-    /// Adds a scene updater with `key` (Manim `Scene.add_updater`).
-    pub fn add_updater(&mut self, key: u32, f: SceneUpdater) {
-        self.updaters.push((key, f));
-    }
-
-    /// Removes the scene updaters with `key` (Manim `Scene.remove_updater`).
-    pub fn remove_updater(&mut self, key: u32) {
-        self.updaters.retain(|(k, _)| *k != key);
-    }
-
-    /// Runs the scene updaters (Manim `Scene.update_self`).
-    pub fn update_self(&self, dt: f64) {
-        let updaters: Vec<SceneUpdater> = self.updaters.iter().map(|(_, f)| f.clone()).collect();
-        for f in updaters {
-            f(dt);
-        }
-    }
-
     /// Plays animations together until the longest ends. In a move, the play is one part
     /// of the move, of its Manim length: the longest animation lasts the part, and the others
     /// keep their length in proportion. Outside a move (the card), each animation has its run
@@ -1501,8 +1360,6 @@ impl Chapter {
                 .at(place)
                 .hint("write the seconds of the play in Manim, as { runTime: 2 }, or no runTime"));
         }
-        let targets: Vec<Mob> = play.anims.iter().filter_map(|a| a.0.mobject()).collect();
-        self.closed_check("s.play", &place, &targets)?;
         // The Manim length of the play: its run time, or the longest run time of its animations.
         let natural = play.anims.iter().map(|a| a.length()).fold(0.0, f64::max);
         let longest = if natural > 0.0 { natural } else { aula_mobject::anim::RUN_TIME };
@@ -1577,11 +1434,8 @@ impl Chapter {
             }
             Pass::Order => {
                 self.settle(anims);
-                // The updaters see the end of the play once. In a move, the updaters on the
-                // real clock do not run: they run after the move, as in the render pass.
-                let clock = self.moving.as_ref().map(|_| UpdaterClock::Move);
-                self.stage.update_clock(0.0, clock);
-                self.update_self(0.0);
+                // The updaters see the end of the play once.
+                self.stage.update();
                 self.note_shown();
                 return;
             }
@@ -1632,7 +1486,6 @@ impl Chapter {
             && !(declaring
                 && anims.iter().all(|a| a.0.declared())
                 && aula_mobject::mobject::updaters_alive() == 0
-                && self.updaters.is_empty()
                 && !self.stage.outbox.moves_a_route()
                 && shared_object(&anims).is_none());
         self.send_declared();
@@ -1712,16 +1565,6 @@ impl Chapter {
     /// outside a move).
     pub fn clear(&mut self, place: &Place, keep: &[&Mob]) -> Result<(), Diagnostic> {
         let place = self.here(place);
-        let kept: Vec<usize> = keep
-            .iter()
-            .copied()
-            .chain(self.chrome.iter())
-            .flat_map(Mob::family)
-            .map(|m| m.id())
-            .collect();
-        let leaving: Vec<Mob> =
-            self.stage.mobjects().iter().filter(|m| !kept.contains(&m.id())).cloned().collect();
-        self.closed_check("s.fadeAll", &place, &leaving)?;
         self.shared = None;
         let part = self.next_part(PART_SECONDS, false);
         self.renew_chrome();
@@ -1929,7 +1772,7 @@ fn latex_in(text: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{FPS, compress, latex_in, split, step, tape};
+    use super::{compress, latex_in, split, tape};
 
     /// The tapes and the final frames of a move of `frames` frames with these Manim lengths, at
     /// 8 frames a part at least.
@@ -1987,18 +1830,6 @@ mod tests {
         assert_eq!(compress(10, &[8, 4], &[8, 5]), Err((4, 5)));
         let times = compress(10, &[4, 2], &[2, 2]).unwrap();
         assert_eq!(times, [9.5, 10.0, 10.5, 11.0, 12.0, 13.0]);
-    }
-
-    #[test]
-    fn frame_steps_add_up_to_the_time_as_in_manim() {
-        // #330: Manim's `turn_animation_into_updater` sums the steps; at 60 fps it reaches
-        // 1.0 on frame 60 and wraps a cycle there.
-        let mut total = 0.0;
-        for k in 0..FPS as i64 {
-            total += step(k, FPS);
-        }
-        assert_eq!(total, 1.0);
-        assert_eq!(total % 1.0, 0.0);
     }
 
     #[test]

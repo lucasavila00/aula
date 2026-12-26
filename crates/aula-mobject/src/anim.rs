@@ -218,27 +218,14 @@ impl Stage {
         self.ids.get_mut().valid = false;
     }
 
-    /// Runs the updaters of every object on stage (Manim `update_mobjects(dt)`).
-    pub fn update(&self, dt: f64) {
-        self.update_clock(dt, None);
-    }
-
-    /// [`Stage::update`] with only the updaters on `clock` (all of them with `None`).
-    pub fn update_clock(&self, dt: f64, clock: Option<crate::Clock>) {
+    /// Runs the updaters of every object on stage (Manim `update_mobjects`).
+    pub fn update(&self) {
         if crate::mobject::updaters_alive() == 0 {
             return;
         }
         for m in self.mobjects.clone() {
-            m.update_clock(dt, true, clock);
+            m.update_of(true);
         }
-    }
-
-    /// The nodes on stage that have an updater on the real clock, in drawing order.
-    pub fn on_real_clock(&self) -> Vec<Mob> {
-        if crate::mobject::updaters_alive() == 0 {
-            return Vec::new();
-        }
-        self.family().into_iter().filter(Mob::on_real_clock).collect()
     }
 
     /// Every object on stage and all their members.

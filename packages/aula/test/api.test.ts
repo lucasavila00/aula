@@ -39,7 +39,7 @@ test("animate, updaters and trackers", async () => {
   expect(slide).toBeInstanceOf(m.Animation);
   expect(grow).toBeInstanceOf(m.Animation);
   level.setValue(1);
-  bar.update(0);
+  bar.update();
   expect(bar.height).toBeCloseTo(1.1, 6);
 });
 

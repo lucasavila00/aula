@@ -37,21 +37,22 @@ interface Seen {
   opacity: number;
 }
 
-/** Draws chapter 3 of 4, with the heading `LONG`, with the card `played`. On each frame, a
- * scene updater measures the gap from the end of the heading to the number. The chrome of the
+/** Draws chapter 3 of 4, with the heading `LONG`, with the card `played`. On each frame, an
+ * updater measures the gap from the end of the heading to the number. The chrome of the
  * card gives the two objects: the card (its heading first) and the number. `stored` is the number of
  * the segments of the scene that keep the look of a shape on each frame. */
 async function frames(played: Card): Promise<{ seen: Seen[]; stored: number }> {
   const seen: Seen[] = [];
   const watched: Card = (s, heading) => {
     let chrome: m.Mobject[] = [];
-    s.addUpdater(() => {
+    const watch = m.VGroup().addUpdater(() => {
       const [big, number] = chrome;
       const title = big?.submobjects[0];
       if (title == null || number == null) return;
       const opacity = number.getFamily().at(-1)?.getFillOpacity() ?? 0;
       if (opacity > 0) seen.push({ gap: number.getLeft()[0] - title.getRight()[0], opacity });
     });
+    s.add(watch);
     const chromeOf = (...mobjects: m.Mobject[]): void => {
       chrome = mobjects;
       heading.chrome(...mobjects);

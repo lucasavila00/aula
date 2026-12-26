@@ -694,72 +694,8 @@ pub fn banner_spiral_in(shapes: &Mob, run_time: f64) -> Anim {
     }))
 }
 
-/// The shape of one outline copy of `AnimatedBoundary` at its `total_time`: its two point
-/// members take the part from `a` to `b` of the same member of `vmobject`.
-fn full_family_become_partial(mob1: &Mob, mob2: &Mob, a: f64, b: f64) {
-    let f1 = mob1.family().into_iter().filter(|m| m.has_points());
-    let f2: Vec<Mob> = mob2.family().into_iter().filter(|m| m.has_points()).collect();
-    for (m, other) in f1.zip(f2) {
-        let points = other.points();
-        if let Some(part) = crate::anim::become_partial_points(&points, a, b) {
-            let _ = m.set_points(&part);
-        }
-    }
-}
-
-/// The phase of one step of `AnimatedBoundary` at `total_time` and `cycle_rate`: its time
-/// remainder within one second.
-pub fn animated_boundary_alpha(total_time: f64, cycle_rate: f64) -> f64 {
-    (total_time * cycle_rate) % 1.0
-}
-
-/// One step of the outline copies of `AnimatedBoundary`: with `back_and_forth`, the two
-/// copies of `vmobject` draw and fade in `colors`, `max_stroke_width` wide; `draw` and `fade`
-/// are the rate functions at the time of this step. Gives the new total time.
-pub fn animated_boundary_update(
-    total_time: f64,
-    cycle_rate: f64,
-    dt: f64,
-    back_and_forth: bool,
-    colors: &[Color],
-    max_stroke_width: f64,
-    draw: f64,
-    fade: f64,
-    growing: &Mob,
-    fading: &Mob,
-    vmobject: &Mob,
-) -> f64 {
-    let time = total_time * cycle_rate;
-    let n = colors.len();
-    if n == 0 {
-        return total_time + dt;
-    }
-    let index = (((time % n as f64).floor()) as isize).rem_euclid(n as isize) as usize;
-    let bounds =
-        if back_and_forth && (time.floor() % 2.0) == 1.0 { (1.0 - draw, 1.0) } else { (0.0, draw) };
-    full_family_become_partial(growing, vmobject, bounds.0, bounds.1);
-    growing.set_stroke_parts(Some(colors[index]), Some(max_stroke_width), None);
-    if time >= 1.0 {
-        full_family_become_partial(fading, vmobject, 0.0, 1.0);
-        let previous = if index == 0 { n - 1 } else { index - 1 };
-        fading.set_stroke_parts(
-            Some(colors[previous]),
-            Some((1.0 - fade) * max_stroke_width),
-            None,
-        );
-    }
-    total_time + dt
-}
-
-/// The next points and time of a `TracedPath`: a cubic from the last point to `p`, and with
-/// `dissipating_time` the time after `dt`, dropping the oldest curve after that time.
-pub fn traced_path_update(
-    points: &[P],
-    p: P,
-    dissipating_time: Option<f64>,
-    time: Option<f64>,
-    dt: f64,
-) -> (Vec<P>, Option<f64>) {
+/// The next points of a `TracedPath`: a cubic from the last point to `p`.
+pub fn traced_path_update(points: &[P], p: P) -> Vec<P> {
     let last = points.last().copied().unwrap_or(p);
     let mix = |a: f64, b: f64, t: f64| a + (b - a) * t;
     let curve = [
@@ -770,15 +706,7 @@ pub fn traced_path_update(
     ];
     let mut next = points.to_vec();
     next.extend(curve);
-    let mut next_time = time;
-    if let (Some(dissipating), Some(t)) = (dissipating_time, time) {
-        let t = t + dt;
-        next_time = Some(t);
-        if t - 1.0 > dissipating {
-            next = next.into_iter().skip(4).collect();
-        }
-    }
-    (next, next_time)
+    next
 }
 
 /// The centres of the point squares of `points` (16 points for each square, four curves each).

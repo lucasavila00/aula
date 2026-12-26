@@ -5,20 +5,16 @@ import { engine, register, seededRandom } from "./run-engine.ts";
 import {
   type Animation,
   type AnimationOptions,
-  type RateFunc,
   Mobject,
   polyline,
   add,
-  easeOutSine,
-  linear,
   mul,
   norm,
   raw,
-  wrong,
   YELLOW,
 } from "./engine.ts";
 import { type Color, type Point, type Mobject as RawMobject } from "aula-engine";
-import { AnimationGroup, Create, Succession, UpdateFromAlphaFunc } from "./animations.ts";
+import { AnimationGroup, Create } from "./animations.ts";
 import { BLUE_E, GREEN, RED } from "./generated/colors-palette.ts";
 import { type ParsableManimColor, colorToRgb, rgbToColor } from "./colors.ts";
 
@@ -89,7 +85,6 @@ export class VectorFieldMobject extends Mobject {
       colors: colors.map((c) => rgbToColor(colorToRgb(c))),
     };
   }
-  #movement: ((m: Mobject, dt: number) => void) | undefined | null;
 
   /** The field (Manim `func`). */
   get func(): VectorFunction {
@@ -147,27 +142,6 @@ export class VectorFieldMobject extends Mobject {
   /** Nudges each submobject (Manim `nudge_submobjects`). */
   nudgeSubmobjects(dt = 1, substeps = 1, pointwise = false): this {
     for (const mob of this.submobjects) this.nudge(mob, dt, substeps, pointwise);
-    return this;
-  }
-  /** An updater that moves a mobject along the field at `speed` (Manim `get_nudge_updater`). */
-  getNudgeUpdater(speed = 1, pointwise = false): (mob: Mobject, dt: number) => void {
-    return (mob, dt) => {
-      this.nudge(mob, dt * speed, 1, pointwise);
-    };
-  }
-  /** Moves the submobjects along the field on every frame (Manim `start_submobject_movement`). */
-  startSubmobjectMovement(speed = 1, pointwise = false): this {
-    this.stopSubmobjectMovement();
-    const updater = (_m: Mobject, dt: number): void => {
-      this.nudgeSubmobjects(dt * speed, 1, pointwise);
-    };
-    this.#movement = updater;
-    return this.addUpdater(updater);
-  }
-  /** Stops the movement of `startSubmobjectMovement` (Manim `stop_submobject_movement`). */
-  stopSubmobjectMovement(): this {
-    if (this.#movement != null) this.removeUpdater(this.#movement);
-    this.#movement = undefined;
     return this;
   }
   /** A function from values to `[r, g, b, a]` colours of the gradient of `colors` from `start`
@@ -282,52 +256,25 @@ export interface StreamLinesOptions extends VectorFieldOptions {
   opacity?: number | null | undefined;
 }
 
-/** One stream line and its state. */
-interface Line {
-  mob: Mobject;
-  /** The full path. */
-  points: Point[];
-  /** The time of the agent (Manim `duration`). */
-  duration: number;
-  /** The time of its flow (Manim `time`). */
-  time: number;
-}
-
-/** The flow of `startAnimation`. */
-interface Flow {
-  updater: (m: Mobject, dt: number) => void;
-  flowSpeed: number;
-  timeWidth: number;
-  rateFunc: RateFunc;
-}
-
 /** The traces of agents in a field: Manim's `StreamLines`. Its submobjects are the lines. */
 export class StreamLinesMobject extends VectorFieldMobject {
   virtualTime = 3;
-  #lines: Line[] = [];
-  #flow: Flow | undefined | null;
+  #lines: Mobject[] = [];
   #random = seededRandom(0);
 
   /** The lines (Manim `stream_lines`). */
   get streamLines(): Mobject[] {
-    return this.#lines.map((l) => l.mob);
-  }
-  /** The speed of the flow of `startAnimation` (Manim `flow_speed`). */
-  get flowSpeed(): number | undefined | null {
-    return this.#flow?.flowSpeed;
+    return [...this.#lines];
   }
   override copy(): StreamLinesMobject {
     const c = this.copyField(new StreamLinesMobject(raw(this).copy(), this.func, {}));
     c.virtualTime = this.virtualTime;
-    c.#lines = c.submobjects.map((mob, i) => {
-      const own = this.#lines[i];
-      return { mob, points: mob.getPoints(), duration: own?.duration ?? 0, time: 0 };
-    });
+    c.#lines = [...c.submobjects];
     return c;
   }
   /** Adds a line, for the constructor. */
-  addLine(mob: Mobject, duration: number): void {
-    this.#lines.push({ mob, points: mob.getPoints(), duration, time: 0 });
+  addLine(mob: Mobject): void {
+    this.#lines.push(mob);
     this.add(mob);
   }
   /** Each line is drawn, in random order (Manim `create`). `runTime` is the time of each line
@@ -342,86 +289,8 @@ export class StreamLinesMobject extends VectorFieldMobject {
     const lag = engine().streamLinesLag(lagRatio, time, this.submobjects.length);
     const randoms = Float64Array.from(this.#lines.slice(1), () => this.#random());
     const order = Array.from(engine().streamLinesOrder(this.#lines.length, randoms));
-    const animations = order.map((i) => Create(this.#lines[i]?.mob ?? this, { ...opts, runTime: time }));
+    const animations = order.map((i) => Create(this.#lines[i] ?? this, { ...opts, runTime: time }));
     return AnimationGroup(...animations, { lagRatio: lag });
-  }
-  /** Makes the lines flow on every frame, with a passing flash of `timeWidth` along each line
-   * (Manim `start_animation`). With `warmUp` the lines start one by one. */
-  startAnimation(
-    opts: {
-      warmUp?: boolean | null | undefined;
-      flowSpeed?: number | null | undefined;
-      timeWidth?: number | null | undefined;
-      rateFunc?: RateFunc | null | undefined;
-    } = {},
-  ): this {
-    const { warmUp: warmUpValue, flowSpeed: flowSpeedValue, timeWidth: timeWidthValue, rateFunc: rateFuncValue } = opts;
-    const warmUp = warmUpValue ?? true;
-    const flowSpeed = flowSpeedValue ?? 1;
-    const timeWidth = timeWidthValue ?? 0.3;
-    const rateFunc = rateFuncValue ?? linear;
-    if (this.#flow != null) this.removeUpdater(this.#flow.updater);
-    for (const line of this.#lines) {
-      line.time = engine().streamLineStartTime(this.#random(), this.virtualTime, warmUp);
-    }
-    const show = (line: Line, time: number): void => {
-      const ratio = engine().streamLinesFlowRatio(time, line.duration, flowSpeed);
-      const alpha = rateFunc(ratio);
-      const [lo, hi] = engine().passingFlashBounds(alpha, timeWidth);
-      line.mob.setPoints(engine().pathPart(line.points, lo, hi));
-    };
-    const updater = (_m: Mobject, dt: number): void => {
-      for (const line of this.#lines) {
-        line.time = engine().streamLinesAdvance(line.time, dt, flowSpeed, this.virtualTime);
-        show(line, line.time);
-      }
-    };
-    for (const line of this.#lines) show(line, line.time);
-    this.#flow = { updater, flowSpeed, timeWidth, rateFunc };
-    return this.addUpdater(updater);
-  }
-  /** Ends the flow smoothly: each line finishes its flash, then is drawn whole (Manim
-   * `end_animation`). Call `startAnimation` first. */
-  endAnimation(): Animation {
-    const flow = this.#flow;
-    if (flow == null) {
-      return wrong("endAnimation", "the stream lines do not flow", "call startAnimation() first");
-    }
-    this.removeUpdater(flow.updater);
-    this.#flow = undefined;
-    const creationRunTime = engine().streamLinesEndSettings(this.virtualTime, flow.flowSpeed, flow.timeWidth);
-    const animations = this.#lines.map((line) => {
-      const draw = UpdateFromAlphaFunc(
-        line.mob,
-        (mob, alpha) => {
-          mob.setPoints(engine().pathPart(line.points, 0, alpha)).setStroke({ opacity: 1 });
-        },
-        { runTime: creationRunTime, rateFunc: easeOutSine },
-      );
-      const t0 = line.time;
-      const [firstRunTime, flowRunTime] = engine().streamLinesEndTimes(t0, this.virtualTime, flow.flowSpeed);
-      const first =
-        t0 <= 0
-          ? UpdateFromAlphaFunc(
-              line.mob,
-              (mob, alpha) => {
-                if (alpha === 0) mob.setStroke({ opacity: 0 });
-              },
-              { runTime: firstRunTime, rateFunc: linear },
-            )
-          : UpdateFromAlphaFunc(
-              line.mob,
-              (mob, alpha) => {
-                const time = engine().streamLinesEndTime(t0, alpha, this.virtualTime);
-                const flashAlpha = flow.rateFunc(engine().streamLinesEndRatio(time, line.duration, flow.flowSpeed));
-                const [lo, hi] = engine().passingFlashBounds(flashAlpha, flow.timeWidth);
-                mob.setPoints(engine().pathPart(line.points, lo, hi));
-              },
-              { runTime: flowRunTime, rateFunc: linear },
-            );
-      return Succession(first, draw);
-    });
-    return AnimationGroup(...animations);
   }
 }
 
@@ -459,7 +328,7 @@ export function StreamLines(func: VectorFunction, opts: StreamLinesOptions = {})
   for (const line of lines) {
     const mob = polyline(line.anchors).setPointsSmoothly(line.anchors);
     mob.setStroke(s.posToColor(line.middle), { width: strokeWidth, opacity });
-    s.addLine(mob, line.duration);
+    s.addLine(mob);
   }
   return s;
 }

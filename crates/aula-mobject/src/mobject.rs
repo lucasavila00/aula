@@ -198,7 +198,7 @@ pub struct Node {
     pub(crate) kind: Kind,
     /// The Manim class it stands for ("Rectangle", "VGroup", ...), for audit messages.
     pub(crate) name: &'static str,
-    /// Functions run on every frame with the frame time (Manim updaters), each with an
+    /// Functions run on each step of each play and wait (Manim updaters), each with an
     /// optional key for [`Mob::remove_updater`] and its [`Clock`]. Not copied by [`Mob::copy`].
     pub(crate) updaters: Vec<Hook>,
     /// Updaters paused while an animation plays the node (Manim `suspend_updating`).
@@ -260,13 +260,12 @@ pub(crate) struct Content {
 pub(crate) struct Hook {
     pub(crate) key: Option<u32>,
     pub(crate) f: Updater,
-    pub(crate) clock: Clock,
 }
 
 impl Hook {
-    fn new(key: Option<u32>, f: Updater, clock: Clock) -> Hook {
+    fn new(key: Option<u32>, f: Updater) -> Hook {
         HOOKS.with(|h| h.set(h.get() + 1));
-        Hook { key, f, clock }
+        Hook { key, f }
     }
 }
 
@@ -393,21 +392,8 @@ pub fn close_run() {
     }
 }
 
-/// A per-frame function of a node and the seconds since the last frame (Manim's
-/// `add_updater` with `dt`; ignore the time for a plain updater).
-pub(crate) type Updater = Rc<dyn Fn(&Mob, f64)>;
-
-/// The clock of an updater in a move. A move runs once, on a tape that is compressed to its
-/// length when it ends (`aula-stage`'s `chapter`). Outside a move, the two clocks are one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Clock {
-    /// The clock of the move: the updater runs on the tape, between the frames of the
-    /// animations, with the Manim seconds of each part. An updater with no `dt`.
-    Move,
-    /// The clock of the video: the updater runs when the move ends, on its final frames, with
-    /// real seconds. Its node is closed in the move: the move code does not read or change it.
-    Real,
-}
+/// A function of a node that keeps it in step with others (Manim's `add_updater`, with no `dt`).
+pub(crate) type Updater = Rc<dyn Fn(&Mob)>;
 
 /// A shared handle to a node. See the module documentation.
 #[derive(Clone)]
@@ -1179,30 +1165,18 @@ impl Mob {
 impl Mob {
     // --- updaters -------------------------------------------------------------
 
-    /// Adds a per-frame updater and runs it once now (Manim `add_updater` with
-    /// `call_updater=True`). The engine runs the updaters of everything on stage on every
-    /// frame.
-    pub fn add_updater(&self, f: impl Fn(&Mob, f64) + 'static) -> Mob {
+    /// Adds an updater and runs it once now (Manim `add_updater` with `call_updater=True`). The
+    /// engine runs the updaters of everything on stage on each step of each play and wait.
+    pub fn add_updater(&self, f: impl Fn(&Mob) + 'static) -> Mob {
         let f: Updater = Rc::new(f);
-        self.node_mut().updaters.push(Hook::new(None, f.clone(), Clock::Move));
-        f(self, 0.0);
+        self.node_mut().updaters.push(Hook::new(None, f.clone()));
+        f(self);
         self.clone()
     }
 
-    /// Adds a per-frame updater with `key`, which [`Mob::remove_updater`] removes, on `clock`;
-    /// with `call_now`, runs it once now with dt 0.
-    pub fn add_keyed_updater(
-        &self,
-        key: u32,
-        call_now: bool,
-        clock: Clock,
-        f: impl Fn(&Mob, f64) + 'static,
-    ) -> Mob {
-        let f: Updater = Rc::new(f);
-        self.node_mut().updaters.push(Hook::new(Some(key), f.clone(), clock));
-        if call_now {
-            f(self, 0.0);
-        }
+    /// Adds an updater with `key`, which [`Mob::remove_updater`] removes. It does not run now.
+    pub fn add_keyed_updater(&self, key: u32, f: impl Fn(&Mob) + 'static) -> Mob {
+        self.node_mut().updaters.push(Hook::new(Some(key), Rc::new(f)));
         self.clone()
     }
 
@@ -1223,36 +1197,20 @@ impl Mob {
     }
 
     /// Runs the updaters of the node, then, with `recursive`, of its children (Manim
-    /// `update(dt, recursive)`); a suspended node skips itself and its children.
-    pub fn update_of(&self, dt: f64, recursive: bool) {
-        self.update_clock(dt, recursive, None);
-    }
-
-    /// [`Mob::update_of`] with only the updaters on `clock` (all of them with `None`).
-    pub fn update_clock(&self, dt: f64, recursive: bool, clock: Option<Clock>) {
+    /// `update(recursive)`); a suspended node skips itself and its children.
+    pub fn update_of(&self, recursive: bool) {
         if self.node().updating_suspended {
             return;
         }
-        let updaters: Vec<Updater> = self
-            .node()
-            .updaters
-            .iter()
-            .filter(|u| clock.is_none_or(|c| c == u.clock))
-            .map(|u| u.f.clone())
-            .collect();
+        let updaters: Vec<Updater> = self.node().updaters.iter().map(|u| u.f.clone()).collect();
         for f in updaters {
-            f(self, dt);
+            f(self);
         }
         if recursive {
             for c in self.children() {
-                c.update_clock(dt, true, clock);
+                c.update_of(true);
             }
         }
-    }
-
-    /// True when the node itself has an updater on the real clock ([`Clock::Real`]).
-    pub fn on_real_clock(&self) -> bool {
-        self.node().updaters.iter().any(|u| u.clock == Clock::Real)
     }
 
     /// Pauses the updaters of the family (Manim `suspend_updating`).
@@ -1280,7 +1238,7 @@ impl Mob {
         for m in members {
             m.node_mut().updating_suspended = false;
         }
-        self.update_of(0.0, recursive);
+        self.update_of(recursive);
     }
 
     /// Becomes a copy of `other`: points, styles, children and kind (Manim
@@ -1916,14 +1874,15 @@ mod tests {
     #[test]
     fn updaters_run_unless_suspended() {
         let r = rectangle(1.0, 1.0);
-        r.add_updater(|m, dt| {
-            m.shift([dt, 0.0]);
+        // It runs one time when it is added.
+        r.add_updater(|m| {
+            m.shift([0.5, 0.0]);
         });
-        r.update_of(0.5, true);
-        assert!((r.x() - 0.5).abs() < 1e-9);
+        r.update_of(true);
+        assert!((r.x() - 1.0).abs() < 1e-9);
         r.suspend_updating();
-        r.update_of(0.5, true);
-        assert!((r.x() - 0.5).abs() < 1e-9);
+        r.update_of(true);
+        assert!((r.x() - 1.0).abs() < 1e-9);
         assert_eq!(r.copy().node().updaters.len(), 0);
     }
 
