@@ -3,7 +3,7 @@ import { paragraph } from "@beff/aula-method";
 import { chapterFile, engine, scene, turn } from "example-kit/chapter-video";
 import { code, comeOut, goAround, goInto, GREY, mark, panel, person } from "example-kit/request-video";
 
-import { closedBox, passList } from "./assets.ts";
+import { closedBox, passList, pendulum } from "./assets.ts";
 
 const WIT = "../../crates/aula-engine/wit/engine.wit";
 const ENGINE = "../../crates/aula-engine/src/lib.rs";
@@ -12,14 +12,13 @@ const PLAN = "https://github.com/lucasavila00/aula/issues/3283";
 const SANDBOX = "../../docs/adr/67-one-aula-process-stays-open.md";
 
 /** An engine in its box, with a picture in its window. */
-function boxed(width: number, at: m.Point) {
+function boxed(width: number, at: m.Point, held: { picture: m.Mobject }) {
   const box = closedBox(width, width * 0.68);
   const machine = engine(width * 0.76).moveTo([-width * 0.03, 0]);
-  const held = panel(width * 0.4, "finished", 0.9);
   held.picture.moveTo(machine.window.getCenter());
   const all = m.VGroup(box, machine, held.picture).moveTo(at);
   const door: m.Point = [box.right() - 0.1, at[1]];
-  return { all, box, machine, held, door };
+  return { all, box, machine, door };
 }
 
 export default AulaChapter({
@@ -32,15 +31,18 @@ export default AulaChapter({
     const ready = scene(2.8).moveTo([-3.4, y]);
     const file = chapterFile(3.2).moveTo([0.9, y]);
     const author = person(2.6).moveTo([4.8, y]);
-    const { box, machine, held, door } = boxed(6.2, [-3.6, y]);
+    const held = panel(6.2 * 0.4, "finished", 0.9);
+    const { box, machine, door } = boxed(6.2, [-3.6, y], held);
     const gearsAt = machine.gears[0]?.getCenter() ?? m.ORIGIN;
     const list = passList(1.5, code(0.42), scene(0.55)).moveTo([0.75, 2.2]);
     const result = scene(1.5).moveTo([1.1, 0.35]);
     const order = (i: number) => (file.shows[i] ?? file).copy();
     // The outer side of the wall, under the door.
     const wall: m.Point = [box.right() + 0.42, -0.95];
-    const first = boxed(5.4, [-3.5, y]);
-    const second = boxed(5.4, [3.5, y]);
+    const same = panel(5.4 * 0.4, "finished", 0.9);
+    const first = boxed(5.4, [-3.5, y], same);
+    const other = pendulum(1.25);
+    const second = boxed(5.4, [3.5, y], { picture: other });
     const cross = mark(false, 1).moveTo(first.machine.window.getCenter());
 
     return [
@@ -67,7 +69,7 @@ export default AulaChapter({
       ),
 
       paragraph`a list says what can go through the door, and nothing else can.`({ sources: [WIT, ENGINE] }),
-      say`The box has one door, and a list of all that can go through it.`,
+      say`The box has one door, and a list of what can go through it.`,
       show`the person fades out, and the file goes to the right; a white list with a code tile and a scene on it comes out of the door and stands above it``80%`(
         (s) => {
           s.play(m.FadeOut(author), file.animate.moveTo([4.9, y]), { runTime: 0.8 });
@@ -103,7 +105,7 @@ export default AulaChapter({
 
       paragraph`an error in one engine does not stop the work on the other projects.`({ sources: [ENGINE, DAEMON] }),
       say`aula can work on many projects at the same time, each with its own engine.`,
-      show`the file, the list and the scene fade out; the box becomes smaller, and a second box with its engine comes out of it to the right; the gears of both turn``100%`(
+      show`the file, the list and the scene fade out; the box becomes smaller, and a second box with its engine comes out of it to the right, with a pendulum in its window; the gears of both turn``100%`(
         (s) => {
           s.play(m.FadeOut(file, list, result), { runTime: 0.6 });
           const all = m.VGroup(box, machine, held.picture);
@@ -115,23 +117,21 @@ export default AulaChapter({
         },
       ),
       say`When one engine has an error, the work on the other projects goes on.`,
-      show`a red cross comes up on the left engine, and its gears and its picture become grey and stop; the gears of the right engine turn, and the Moon in its window goes around the Earth``100%`(
+      show`a red cross comes up on the left engine, and its gears and its picture become grey and stop; the gears of the right engine turn, and the pendulum in its window swings, to the end of the chapter``50%`(
         (s) => {
-          s.play(
-            turn(first.machine),
-            turn(second.machine),
-            goAround(first.held, 0.9, 1.6),
-            goAround(second.held, 0.9, 1.6),
-            { runTime: 1 },
-          );
+          // The right engine works until the chapter ends.
+          second.machine.gears.forEach((gear, i) => {
+            s.replace(gear, m.Loop(m.Rotating(gear, { angle: i === 0 ? m.TAU : -m.TAU, runTime: 3.5 })));
+          });
+          s.replace(other.moves, m.Loop(other.swing()));
+          s.play(turn(first.machine), goAround(same, 0.9, 1.6), { runTime: 1 });
           s.play(
             m.FadeIn(cross, { scale: 0.3 }),
-            m.FadeOut(first.held.picture),
+            m.FadeOut(same.picture),
             ...first.machine.gears.map((gear) => gear.animate.setOpacity(0.25)),
             first.machine.submobjects[0]?.animate.setStroke(GREY) ?? m.Wait(1),
             { runTime: 0.6 },
           );
-          s.play(turn(second.machine, 2.6), goAround(second.held, 2.5, m.TAU), { runTime: 2.6 });
         },
       ),
     ];

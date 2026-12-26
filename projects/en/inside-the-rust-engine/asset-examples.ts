@@ -6,7 +6,7 @@
 //   pnpm aula draw /tmp/objects.png --repository .. < asset-examples.ts
 import { m } from "@beff/aula";
 import { engine, scene } from "example-kit/chapter-video";
-import { code, mark, moon } from "example-kit/request-video";
+import { code, mark } from "example-kit/request-video";
 
 import {
   brush,
@@ -14,11 +14,13 @@ import {
   curve,
   description,
   film,
+  fullMoon,
   label,
   leaf,
   measured,
   outline,
   passList,
+  pendulum,
   pixels,
   shapes,
   START,
@@ -41,7 +43,7 @@ function boxed(name: "Earth" | "Moon", passed: boolean): m.Mobject {
 export default () => {
   const inBox = m.VGroup(closedBox(2.4, 1.7), engine(1.8));
   return m.VGroup(
-    row(2.75, tree(0.72), leaf("moon", 1.3), outline(1.5, 1), outline(1.5, 0), curve(2)),
+    row(2.75, tree(0.72), leaf("moon", 1.3), fullMoon(1.5), outline(1.5, 1), outline(1.5, 0), curve(2)),
     row(0.95, boxed("Earth", true), boxed("Moon", false), film(6.8, 6, START, 1)),
     row(
       -0.75,
@@ -54,13 +56,12 @@ export default () => {
     row(
       -2.9,
       tree(0.42),
-      description(1.6, "once"),
       passList(1.4, code(0.4), scene(0.5)),
       brush(1.2),
       brush(0.6),
       shapes(2, 0.9),
       pixels(2.4),
-      moon(0.4),
+      pendulum(1),
     ),
   );
 };

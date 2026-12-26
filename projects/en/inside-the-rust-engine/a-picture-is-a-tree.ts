@@ -35,15 +35,16 @@ export default AulaChapter({
     const leaves = [sun, orbit, earth, moon];
     const [toSun, toBranch, ...ofBranch] = kept.lines;
     const moonAt = moon.getCenter();
-    const forward = 1.8;
+    const forward = 1.35;
     // Between the tree and the panel.
-    const middle: m.Point = [0.2, 0.6];
+    const middle: m.Point = [0.24, 0.6];
+    const large = moon.copy().setZIndex(3);
     const ring = m
       .Circle({ radius: (1.1 * 0.56 * forward) / 2 })
       .moveTo(middle)
       .setStroke(INK, { width: 6 })
       .setZIndex(4);
-    const moonPicture = moon.submobjects[1] ?? moon;
+    const moonPicture = large.submobjects[1] ?? large;
     const branch = m.VGroup(...ofBranch, kept.branch, orbit, earth, moon);
     const thing = m.VGroup(shown.orbit, shown.earth, shown.moon);
     const step = 0.45;
@@ -93,21 +94,21 @@ export default AulaChapter({
         },
       ),
       say`Each leaf is one thing, with its own outline and its own colours.`,
-      show`the leaf of the Moon comes out of the tree to the right, large; its colours go, its round outline draws itself in white, and then the colours of the Moon fill it again``90%`(
+      show`a copy of the leaf of the Moon comes out of it to the right, larger; its colours go, its round outline draws itself in white, and then the colours of the Moon fill it again``90%`(
         (s) => {
-          moon.setZIndex(3);
-          s.play(moon.animate.scale(forward).moveTo(middle), { runTime: 0.8 });
+          s.add(large);
+          s.play(large.animate.scale(forward).moveTo(middle), { runTime: 0.8 });
           s.play(moonPicture.animate.setOpacity(0), { runTime: 0.5 });
           s.play(m.Create(ring), { runTime: 0.9 });
           s.play(moonPicture.animate.setOpacity(1), { runTime: 0.8 });
         },
       ),
       say`A branch holds the things that belong together.`,
-      show`the leaf goes back to its place; the branch and its three lines, to the orbit, the Earth and the Moon, become white``70%`(
+      show`the copy goes back into its leaf; the branch and its three lines, to the orbit, the Earth and the Moon, become white``70%`(
         (s) => {
           s.play(m.FadeOut(ring), { runTime: 0.5 });
-          s.play(moon.animate.scale(1 / forward).moveTo(moonAt), { runTime: 0.7 });
-          moon.setZIndex(0);
+          s.play(large.animate.scale(1 / forward).moveTo(moonAt), { runTime: 0.7 });
+          s.remove(large);
           s.play(kept.branch.animate.setFill(INK), ...ofBranch.map((line) => line.animate.setStroke(INK)), {
             runTime: 0.7,
           });
@@ -159,10 +160,10 @@ export default AulaChapter({
         },
       ),
       say`The Moon comes last, so it covers a part of its orbit.`,
-      show`the white frame stays at the leaf of the Moon, and the Moon in the panel grows and goes back to its size, over the line of the orbit``70%`(
+      show`the white frame stays at the leaf of the Moon, and the Moon in the panel goes a little along its orbit and back; the line of the orbit goes under it and comes out again``70%`(
         (s) => {
-          s.play(shown.moon.animate.scale(1.7), { runTime: 0.8 });
-          s.play(shown.moon.animate.scale(1 / 1.7), { runTime: 0.8 });
+          s.play(goAround(shown, start, 0.7), { runTime: 1 });
+          s.play(goAround(shown, start + 0.7, -0.7), { runTime: 1 });
         },
       ),
     ];

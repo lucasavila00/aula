@@ -1,9 +1,9 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
 import { enter } from "example-kit/chapter-video";
-import { code, comeOut, GREY, INK, moon } from "example-kit/request-video";
+import { code, comeOut, GREY, INK } from "example-kit/request-video";
 
-import { asTimeGoes, curve, outline } from "./assets.ts";
+import { asTimeGoes, curve, fullMoon, outline } from "./assets.ts";
 
 const ANIM = "../../crates/aula-mobject/src/anim.rs";
 const DECLARE = "../../crates/aula-mobject/src/declare.rs";
@@ -19,7 +19,7 @@ export default AulaChapter({
     const [left, right, y] = [-5.4, 5.4, 0.6];
     const start = outline(height, 1).shift([left, y]);
     const end = outline(height, 0).shift([right, y]);
-    const first = moon(height).moveTo([left, y]);
+    const first = fullMoon(height).moveTo([left, y]);
     const order = code(0.8).moveTo([0, 2.4]);
     const between = [0.75, 0.5, 0.25].map((round) =>
       outline(height, round)
@@ -54,7 +54,7 @@ export default AulaChapter({
         sources: [ANIM],
       }),
       say`Now the code asks the engine to turn a full Moon into a crescent.`,
-      show`the Moon fades in at the left, large, and becomes a round outline; a code tile comes in from above and goes into it, and a crescent outline comes out of the circle to the right``90%`(
+      show`a full Moon fades in at the left, large and yellow, and becomes its round outline; a code tile comes in from above and goes into it, and a crescent outline comes out of the circle to the right``90%`(
         (s) => {
           start.line.setStroke(GREY);
           end.line.setStroke(GREY);
@@ -72,11 +72,9 @@ export default AulaChapter({
         },
       ),
       say`The engine makes every picture between them.`,
-      show`three grey outlines come up between the two, one after the other, each one nearer to the crescent``80%`(
+      show`three grey outlines fade in between the two, one after the other, each one nearer to the crescent``80%`(
         (s) => {
-          s.play(
-            m.LaggedStart(...between.map((one, i) => comeOut(one, between[i - 1] ?? start.line)), { lagRatio: 0.6 }),
-          );
+          s.play(m.LaggedStart(...between.map((one) => m.FadeIn(one)), { lagRatio: 0.6 }));
         },
       ),
 

@@ -8,6 +8,7 @@ import { earth, GREY, INK, INSIDE, moon, panel, type Panel, sun } from "example-
 import brushSvg from "./pictures/brush.svg";
 import labelEarthSvg from "./pictures/label-earth.svg";
 import labelMoonSvg from "./pictures/label-moon.svg";
+import moonFullSvg from "./pictures/moon-full.svg";
 
 /** Red: a finding or an error, always with a cross. */
 export const WRONG = "#E4635D";
@@ -73,6 +74,9 @@ export function tree(size: number): m.Mobject & {
   const group = m.VGroup(...lines, root, branch, ...THINGS.map((thing) => leaves[thing]));
   return Object.assign(group.center(), { root, branch, leaves, lines });
 }
+
+/** The full Moon: the whole disc is lit. `height` is the height of the disc, so it fits an `outline` of that height. */
+export const fullMoon = (height: number): m.Mobject => m.Image(moonFullSvg, { height: (height * 200) / 184 });
 
 /** The outline of the Moon as the engine has it: a line through points. `round` is 1 for the round Moon and 0 for the
  * crescent, and a number between them is an outline between the two. All of them have the same points in the same order,
@@ -153,8 +157,37 @@ export type Movement = "once" | "again" | "change" | "each";
 export const START = 0.35;
 export const TURN = 3.6;
 
+/** The way that only the code knows: one round, with many small turns. It gives how far the Moon is from the Earth, as a
+ * part of the radius of the orbit, at `share` of the round. */
+export const wave = (share: number): number => 1 + 0.2 * Math.sin(share * m.TAU * 6);
+
+/** The picture of another project: a pendulum on a beam, at the left end of its swing. `swing` is one swing of `moves`,
+ * to the right and back. */
+export function pendulum(height: number): m.Mobject & { moves: m.Mobject; swing: () => m.Animation } {
+  const [top, long, side] = [height / 2, height * 0.8, 0.5];
+  const beam = m.Line([-height * 0.4, top], [height * 0.4, top]).setStroke(GREY, { width: 6 });
+  const at: m.Point = [-long * Math.sin(side), top - long * Math.cos(side)];
+  const rod = m.Line([0, top], at).setStroke(GREY, { width: 4 });
+  const bob = m
+    .Circle({ radius: height * 0.13 })
+    .moveTo(at)
+    .setStroke({ width: 0 })
+    .setFill(INK, { opacity: 1 });
+  const moves = m.VGroup(rod, bob);
+  return Object.assign(m.VGroup(beam, moves), {
+    moves,
+    swing: () =>
+      m.Rotate(moves, 2 * side, {
+        aboutPoint: beam.getCenter(),
+        runTime: 1.6,
+        rateFunc: (t: number) => (1 - Math.cos(t * m.TAU)) / 2,
+      }),
+  });
+}
+
 /** A movement in a scene: a violet card. It has the thing, where it goes, the curve and, below the curve, the amber bar
- * of its start and its length. For `again` the path is a ring. `each` has the thing again and again, and nothing else. */
+ * of its start and its length. For `again` the path is a ring. `each` has many small orbits, with the Moon further
+ * on each one, and nothing else. */
 export function description(
   width: number,
   movement: Movement,
@@ -181,9 +214,18 @@ export function description(
     m.Line([width * 0.23, -width * 0.12], [width * 0.23, -width * 0.07]).setStroke(INK, { width: Math.max(3, width) }),
   );
   if (movement === "each") {
-    const all = m
-      .VGroup(...Array.from({ length: 60 }, () => moon(width * 0.062)))
-      .arrangeInGrid({ rows: 6, cols: 10, buff: width * 0.026 });
+    const [cols, rows, step, r] = [8, 5, width * 0.115, width * 0.034];
+    const all = m.VGroup(
+      ...Array.from({ length: cols * rows }, (_, k) => {
+        const [x, y] = [((k % cols) - (cols - 1) / 2) * step, ((rows - 1) / 2 - Math.floor(k / cols)) * step];
+        const share = k / (cols * rows - 1);
+        const [far, angle] = [r * wave(share), START + TURN + share * m.TAU];
+        return m.VGroup(
+          m.Circle({ radius: r }).moveTo([x, y]).setStroke(GREY, { width: 2 }),
+          moon(width * 0.036).moveTo([x + far * Math.cos(angle), y + far * Math.sin(angle)]),
+        );
+      }),
+    );
     return Object.assign(m.VGroup(card, all), { card, thing: all, path: all, speed, lasts, looks: all.submobjects });
   }
   const stroke = Math.max(3, width * 1.2);

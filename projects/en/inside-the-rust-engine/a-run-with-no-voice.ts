@@ -41,7 +41,20 @@ export default AulaChapter({
         m.DashedLine([x, name.bottom() - 0.06], [x, bottom], { dashLength: 0.08 }),
       ].map((guide) => guide.setStroke(GREY, { width: 3 }));
     });
-    const tool = ruler(1.7).moveTo([earthName.getCenter()[0], earthName.bottom() - 0.2]);
+    // The ruler stands at the left of a name, so it covers nothing. Between the two names it goes past the Moon.
+    const atEarth: m.Point = [earthName.left() - 0.3, earthName.getCenter()[1] - 0.05];
+    const atMoon: m.Point = [moonName.left() - 0.28, moonName.getCenter()[1] - 0.25];
+    const tool = ruler(0.95)
+      .rotate(m.PI / 2)
+      .moveTo(atEarth);
+    const way = (...points: m.Point[]) => m.VMobject().setPointsAsCorners(points);
+    // Up between the Sun and the Moon, then to the left over the ray of the Sun and under the name, and up.
+    const gap = (shown.sun.right() + moonAt[0] - shown.moon.width / 2) / 2;
+    const between: m.Point[] = [
+      [gap, atEarth[1]],
+      [gap, atMoon[1] - 0.62],
+      [atMoon[0], atMoon[1] - 0.62],
+    ];
     const third = file.shows[2] ?? file;
 
     return [
@@ -87,15 +100,15 @@ export default AulaChapter({
         sources: [RULES, LAYOUT, FACTS],
       }),
       say`The rules of the video read these measures.`,
-      show`the dashed lines fade out; a ruler comes in below the first name, and goes over the two boxes, one after the other``90%`(
+      show`the dashed lines fade out; a ruler comes in at the left of the name Earth, and then goes to the left side of the name Moon``90%`(
         (s) => {
-          s.play(m.FadeOut(...guides), m.FadeIn(tool, { shift: [0, 0.4] }), { runTime: 0.6 });
-          s.play(tool.animate.moveTo([moonName.getCenter()[0], moonName.bottom() - 0.2]), { runTime: 0.9 });
+          s.play(m.FadeOut(...guides), m.FadeIn(tool), { runTime: 0.6 });
+          s.play(m.MoveAlongPath(tool, way(atEarth, ...between, atMoon)), { runTime: 1.1 });
           s.play(m.Wait(0.3));
         },
       ),
       say`Now one name lies over the other, so a rule reports it.`,
-      show`the third code tile comes forward, and the name Moon is at once over the name Earth; the ruler goes there, and a red dashed box with a cross comes up around the two names``90%`(
+      show`the third code tile comes forward, and the name Moon is at once over the name Earth; the ruler goes back to the left side of them, and a red dashed box with a cross comes up around the two names``90%`(
         (s) => {
           s.play(forward(third, 1.3), forward(file.shows[1] ?? file, 1 / 1.3), { runTime: 0.5 });
           const by: m.Point = [
@@ -105,7 +118,7 @@ export default AulaChapter({
           moonName.shift(by);
           boxes[1]?.shift(by);
           s.play(m.Wait(0.5));
-          s.play(tool.animate.moveTo([earthName.getCenter()[0] + 0.2, earthName.bottom() - 0.25]), { runTime: 0.6 });
+          s.play(m.MoveAlongPath(tool, way(atMoon, ...between.toReversed(), atEarth)), { runTime: 0.8 });
           const finding = measured(m.VGroup(earthName, moonName), false);
           const cross = mark(false, 0.5).moveTo([finding.right() + 0.12, finding.top() + 0.12]);
           s.play(m.FadeOut(...boxes), m.FadeIn(finding), m.FadeIn(cross, { scale: 0.3 }), { runTime: 0.6 });

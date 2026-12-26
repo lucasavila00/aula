@@ -3,7 +3,7 @@ import { paragraph } from "@beff/aula-method";
 import { chapterFile, reader, scene } from "example-kit/chapter-video";
 import { code, comeOut, goAround, goInto, INK, panel, time, voice } from "example-kit/request-video";
 
-import { asTimeGoes, description, film, START, TURN } from "./assets.ts";
+import { asTimeGoes, description, film, START, TURN, wave } from "./assets.ts";
 
 const CHAPTER = "../../crates/aula-stage/src/chapter.rs";
 const CLOCK = "../../crates/aula-stage/src/clock.rs";
@@ -53,7 +53,7 @@ export default AulaChapter({
       m.VMobject().setPointsSmoothly(
         Array.from({ length: 73 }, (_, k): m.Point => {
           const share = k / 72;
-          const far = r * (1 + 0.2 * Math.sin(share * m.TAU * 6));
+          const far = r * wave(share);
           const angle = first + share * m.TAU;
           return [cx + far * Math.cos(angle), cy + far * Math.sin(angle)];
         }),
@@ -61,7 +61,7 @@ export default AulaChapter({
 
     return [
       paragraph`a video is a row of still pictures, the frames.`({ sources: [CHAPTER, CLOCK] }),
-      say`Then the code runs again, with the voice and the time.`,
+      say`When the mistakes are corrected, the code runs again, with the voice and the time.`,
       show`the chapter file, the panel and the bars of the voice fade in; a white line goes along the bars, and the Moon goes along its orbit with it``100%`(
         (s) => {
           s.play(m.FadeIn(file, running, sound, line), { runTime: 0.6 });
@@ -93,15 +93,14 @@ export default AulaChapter({
         s.play(eye.animate.moveTo(six.frames[5]?.getCenter() ?? m.ORIGIN), { runTime: 1.4 });
       }),
       say`aula makes many of them for each second.`,
-      show`the six panels become smaller at the left end of the row, and many more small panels come up, one after the other, until the row is as wide as before``90%`(
+      show`the white frame fades out; the six panels become smaller at the left end of the row, and many more small panels come up, one after the other, until the row is as wide as before``90%`(
         (s) => {
           const all = [running, ...six.frames.slice(1)];
           const scale = (row.frames[0]?.width ?? 1) / (six.frames[1]?.width ?? 1);
-          s.play(
-            m.FadeOut(eye),
-            ...all.map((frame, i) => frame.animate.scale(scale).moveTo(row.frames[i]?.getCenter() ?? m.ORIGIN)),
-            { runTime: 0.7 },
-          );
+          s.play(m.FadeOut(eye), { runTime: 0.3 });
+          s.play(...all.map((frame, i) => frame.animate.scale(scale).moveTo(row.frames[i]?.getCenter() ?? m.ORIGIN)), {
+            runTime: 0.7,
+          });
           s.remove(...all);
           s.add(...row.frames.slice(0, 6));
           s.play(m.LaggedStart(...row.frames.slice(6).map((frame) => m.FadeIn(frame)), { lagRatio: 0.4 }), {
@@ -201,7 +200,7 @@ export default AulaChapter({
         },
       ),
       say`The engine has no description for it, so it keeps how the Moon looks at many moments.`,
-      show`a large empty card comes out of the panel; the Moon goes on in small turns, and many small Moons fill the card, one after the other``100%`(
+      show`a large empty card comes out of the panel; the Moon goes on in small turns, and many small orbits fill the card, one after the other, with the Moon further on each one``100%`(
         (s) => {
           s.play(comeOut(each.card, shown), { runTime: 0.7 });
           s.play(
@@ -212,10 +211,14 @@ export default AulaChapter({
         },
       ),
       say`This makes the scene larger.`,
-      show`the large card goes into the scene sheet, and the sheet grows``90%`((s) => {
-        s.play(goInto(each, kept), { runTime: 0.7 });
-        s.play(kept.animate.scale(2.1).moveTo([4.6, 0.6]), { runTime: 0.8 });
-      }),
+      show`the scene sheet comes back to its size from before, and the large card goes into it; then the sheet grows and stays larger``90%`(
+        (s) => {
+          const place: m.Point = [4.8, 0.6];
+          s.play(kept.animate.scale(1 / 0.45).moveTo(place), goInto(each, place), { runTime: 0.8 });
+          s.play(m.Wait(0.2));
+          s.play(kept.animate.scale(1.35), { runTime: 0.9 });
+        },
+      ),
     ];
   },
 });

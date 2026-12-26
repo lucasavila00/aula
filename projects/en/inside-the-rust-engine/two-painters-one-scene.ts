@@ -50,6 +50,8 @@ export default AulaChapter({
     const start = 0.9;
     const kept = scene(2.4, start).moveTo([-5.4, 1.4]);
     const card = description(3, "once").moveTo([-5.3, -0.7]);
+    // The moment when the Moon of the movement is at `start`: the dot on the curve stops there.
+    const now = Array.from({ length: 101 }, (_, k) => k / 100).find((t) => m.smooth(t) * TURN >= start - START) ?? 1;
     const dot = m.Dot(card.speed.line.getStart(), { radius: 0.08, color: INK });
     const at: m.Point = [1.2, 0.8];
     const wide = 6.4;
@@ -110,7 +112,8 @@ export default AulaChapter({
     );
     const toBranch = branches.lines[1];
     const saved = description(3.8, "once").moveTo([-0.1, 0.8]);
-    const painted = [0, 0.45, 0.9, 1.35].map((more) => pixels(4, START + TURN + more).moveTo([4.3, 0.8]));
+    // The frames of the saved movement: slow, fast, and slow again.
+    const painted = Array.from({ length: 10 }, (_, k) => pixels(4, START + TURN * m.smooth(k / 9)).moveTo([4.3, 0.8]));
 
     return [
       paragraph`a scene has no pixels: a painter makes them, from the shapes of one frame.`({
@@ -128,7 +131,7 @@ export default AulaChapter({
       show`a white dot goes along the curve of the card, and stops; the Sun, the orbit, the Earth and the Moon come out of the sheet as white outlines, each to its place in the empty panel``90%`(
         (s) => {
           s.play(m.FadeIn(dot), { runTime: 0.3 });
-          s.play(m.MoveAlongPath(dot, card.speed.line, { rateFunc: (t) => asTimeGoes(t * 0.45) }), { runTime: 0.8 });
+          s.play(m.MoveAlongPath(dot, card.speed.line, { rateFunc: (t) => asTimeGoes(t * now) }), { runTime: 0.8 });
           s.play(m.LaggedStart(...lines.submobjects.map((one) => comeOut(one, kept)), { lagRatio: 0.35 }), {
             runTime: 1.8,
           });
@@ -275,37 +278,34 @@ export default AulaChapter({
           const [x, high] = branches.branch.getCenter();
           const longer = m.Line([x + 0.3, high], branches.root.getCenter()).setStroke(INK, { width: 4 });
           const things = m.VGroup(whole.orbit, whole.earth, whole.moon);
-          s.play(moving.animate.shift([0.3, 0]), m.Transform(toBranch, longer), things.animate.shift([-0.3, 0]), {
+          s.play(moving.animate.shift([0.3, 0]), m.Transform(toBranch, longer), things.animate.shift([0.3, 0]), {
             runTime: 0.6,
           });
-          s.play(moving.animate.shift([-0.3, 0]), m.Transform(toBranch, before), things.animate.shift([0.3, 0]), {
+          s.play(moving.animate.shift([-0.3, 0]), m.Transform(toBranch, before), things.animate.shift([-0.3, 0]), {
             runTime: 0.6,
           });
         },
       ),
       say`It makes every picture between the start and the end, and saves one description of the movement.`,
-      show`the Moon in the panel goes along its orbit; then the card with the Moon, its path and its curve comes out of the panel to the centre``90%`(
+      show`the Moon in the panel goes along its orbit; then the card with the Moon, its path and its curve comes out of the panel to the centre, and the Moon goes back to its start``90%`(
         (s) => {
           s.play(goAround(whole, START, TURN), { runTime: 2 });
-          s.play(comeOut(saved, whole), { runTime: 0.9 });
+          s.play(comeOut(saved, whole), goAround(whole, START + TURN, -TURN), { runTime: 0.9 });
         },
       ),
       say`Then a painter draws every frame for you.`,
-      show`the brush comes out of the card and goes over the panel, and the panel becomes pixels; in each next picture of pixels, the Moon is further on its orbit``100%`(
+      show`the brush comes out of the card and goes over the panel, and the panel becomes pixels; in each next picture of pixels, the Moon is further on the same path``100%`(
         (s) => {
           const last = brush(0.8)
             .moveTo(tipAt(tool, [saved.right(), 0.8]))
             .setZIndex(5);
           const [one, ...next] = painted;
           s.play(comeOut(last, saved), { runTime: 0.4 });
-          if (one != null) s.play(...paint(one, last), { runTime: 1.4 });
-          let old = one;
-          for (const more of next) {
-            if (old != null) s.remove(old);
-            s.add(more);
-            old = more;
-            s.play(m.Wait(0.5));
-          }
+          if (one != null) s.play(...paint(one, last), { runTime: 1.3 });
+          // Each picture covers the one before it, all in one move.
+          s.play(m.LaggedStart(...next.map((more) => m.FadeIn(more, { runTime: 0.1 })), { lagRatio: 2 }), {
+            runTime: 2,
+          });
         },
       ),
     ];
