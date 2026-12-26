@@ -78,6 +78,14 @@ fn code_once(bar: &TopBarData, from: Option<&str>, to: &str) -> Option<Once> {
     bar.code_mode.then(|| Once { prop: "codeChanges", key: code_key(from, to) })
 }
 
+impl<T> Page<T> {
+    /// The same page of the list, with the items that `items` makes from its items.
+    pub fn map<U>(self, items: impl FnOnce(Vec<T>) -> Vec<U>) -> Page<U> {
+        let Self { items: old, total, start, size, previous_cursor, next_cursor } = self;
+        Page { items: items(old), total, start, size, previous_cursor, next_cursor }
+    }
+}
+
 impl Base {
     /// The commit of the version.
     pub fn commit(&self) -> Option<&str> {

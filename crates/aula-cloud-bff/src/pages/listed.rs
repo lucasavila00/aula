@@ -30,16 +30,12 @@ pub async fn home_page(
     let shown = page(cursor, PROJECTS_OF_PAGE, listed.len(), |range| listed.drain(range).collect());
     let shown: Page<(Project, Site)> =
         shown.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
-    let mut items = Vec::new();
-    for (project, site) in &shown.items {
-        items.push(listed_project(project, Some(site)));
-    }
-    let Page { total, start, size, previous_cursor, next_cursor, .. } = shown;
     let head = PageHead {
         title: "aula-cloud".to_owned(),
         description: Some("Narrated videos that anyone can watch.".to_owned()),
     };
-    let projects = Page { items, total, start, size, previous_cursor, next_cursor };
+    let project = |(project, site): &(Project, Site)| listed_project(project, Some(site));
+    let projects = shown.map(|listed| listed.iter().map(project).collect());
     Ok(ListedHomeProps { bar: bar_of_stranger(server), head, projects })
 }
 

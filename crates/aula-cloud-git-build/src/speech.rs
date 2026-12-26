@@ -31,8 +31,7 @@ pub fn check(metadata: &BuildBuilt, language: NarrationLanguage) -> Result<(), F
             return Err(Finding { video: Some(id.clone()), ..Finding::text(message) });
         }
         if let Some(error) = catalog::not_on_cloud(id, &video.prebuilt_voices, language) {
-            let (fix, rule) = (error.hint, error.code);
-            return Err(Finding { fix, rule, ..Finding::text(error.message) });
+            return Err(error.into());
         }
     }
     Ok(())

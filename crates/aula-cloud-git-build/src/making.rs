@@ -13,7 +13,7 @@ use aula_cloud_store::new_build::Order;
 use aula_cloud_store::random_bytes;
 use aula_cloud_store::stored::End;
 use aula_contract::{BuildBuilt, BuildVideo, Finding, MissingSpeech, SPEECH_FOLDER};
-use aula_diagnostic::{Diagnostic, plural};
+use aula_diagnostic::plural;
 use aula_site::link_id::{self, LinkedVideo};
 
 use crate::files::Files;
@@ -176,10 +176,7 @@ fn check_links(metadata: &BuildBuilt) -> Result<(), Failure> {
     let findings: Vec<_> = videos
         .into_iter()
         .zip(problems)
-        .filter_map(|(video, problem)| {
-            let Diagnostic { message, hint: fix, code: rule, .. } = problem?;
-            Some(Finding { video: Some(video.id), fix, rule, ..Finding::text(message) })
-        })
+        .filter_map(|(video, problem)| Some(Finding { video: Some(video.id), ..problem?.into() }))
         .collect();
     if findings.is_empty() { Ok(()) } else { Err(Failure::check(findings)) }
 }
