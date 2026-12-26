@@ -522,7 +522,7 @@ impl G2p {
             G2p::Own(g2p) => return g2p.read(text),
             G2p::Host(language) => *language,
         };
-        let host::Reading { phonemes, guesses } = host::read(language, text)?;
+        let host::G2pReading { phonemes, guesses } = host::read(language, text)?;
         let guesses = guesses.into_iter().map(|guess| Guess {
             word: guess.word,
             phonemes: guess.phonemes,

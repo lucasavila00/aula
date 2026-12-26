@@ -6,7 +6,7 @@
 import type { Capability } from "@beff/diy";
 
 import type { Either } from "./errors.ts";
-import type { Reading } from "./generated/interfaces/aula-engine-g2p.js";
+import type { G2pReading } from "./generated/interfaces/aula-engine-g2p.js";
 import type { NarrationLanguage, PinnedFile } from "./generated/site.ts";
 import type { CoreModule } from "./load.ts";
 
@@ -43,7 +43,7 @@ export interface NativeG2p {
   /** Gets the model file `file` of `language` ready: the symbols that the model writes. A Left says why there is no file. */
   load(language: NarrationLanguage, file: PinnedFile): Promise<Either<string, readonly string[]>>;
   /** The phonemes of `text`, after `load` of the language. */
-  read(language: NarrationLanguage, text: string): Reading;
+  read(language: NarrationLanguage, text: string): G2pReading;
 }
 export type NativeG2pCapability = Capability<"nativeG2p", NativeG2p>;
 

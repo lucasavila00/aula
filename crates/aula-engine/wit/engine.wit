@@ -121,8 +121,8 @@ interface g2p {
   /// A word whose phonemes can be wrong, as the cleaned text has it.
   record guess { word: string, phonemes: string, doubt: doubt }
   /// The phonemes of a text, and each use of a word whose phonemes can be wrong, in the order of the text.
-  record reading { phonemes: string, guesses: list<guess> }
-  read: func(language: narration-language, text: string) -> result<reading, string>;
+  record g2p-reading { phonemes: string, guesses: list<guess> }
+  read: func(language: narration-language, text: string) -> result<g2p-reading, string>;
 }
 
 interface engine {
