@@ -114,39 +114,28 @@ test("the landing page draws each thumbnail one time, with no picture file", asy
   await expect(landing.locator(".thumbnail img")).toHaveCount(0);
 });
 
-// The browser does not scale the canvas of a thumbnail: a scaled canvas breaks the thin lines of the picture.
+// The browser does not scale the canvas of a thumbnail: a scaled canvas breaks the thin lines of the picture. The
+// browser starts with the ratio of its screen: with the ratio of a Playwright context, it gives the size of an element in
+// the pixels of a screen with the ratio 1.
 for (const ratio of [1, 2])
-  test(`each pixel of a thumbnail is one pixel of a screen with ${String(ratio)} pixels for each CSS pixel, also after a change of the width of the page`, async ({
-    browser,
+  test(`each pixel of a thumbnail is one pixel of a screen with ${String(ratio)} pixels for each CSS pixel, also after its box gets smaller`, async ({
+    playwright,
+    baseURL,
   }) => {
-    await using context = await browser.newContext({
-      deviceScaleFactor: ratio,
-      viewport: { width: 1280, height: 720 },
+    await using browser = await playwright.chromium.launch({
+      args: [`--force-device-scale-factor=${String(ratio)}`],
     });
-    await using page = await context.newPage();
-    await fakeVoice(page, quietVoice, 50);
-    await page.goto("basics/");
-    const picture = page.locator(".playlist-page .thumbnail canvas").first();
-    await expect(picture).toBeVisible({ timeout: 30_000 });
-    /** The width of the picture and of its box, in device pixels. */
-    const widths = () =>
-      picture.evaluate((canvas: HTMLCanvasElement) => ({
-        picture: canvas.width,
-        box: Math.round((canvas.parentElement?.getBoundingClientRect().width ?? 0) * window.devicePixelRatio),
-      }));
-    const same = async (): Promise<number> => {
-      await expect
-        .poll(async () => {
-          const now = await widths();
-          return now.picture - now.box;
-        })
-        .toBe(0);
-      return (await widths()).box;
-    };
-    const wide = await same();
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect.poll(async () => (await widths()).box).not.toBe(wide);
-    await same();
+    await using page = await browser.newPage({ deviceScaleFactor: ratio });
+    await page.goto(`${baseURL ?? ""}basics/`);
+    expect(await page.evaluate(() => window.devicePixelRatio)).toBe(ratio);
+    const box = page.locator(".playlist-page .thumbnail").first();
+    const width = () => box.locator("canvas").evaluate((canvas: HTMLCanvasElement) => canvas.width);
+    const css = await box.evaluate((element) => element.getBoundingClientRect().width);
+    await expect.poll(width, { timeout: 30_000 }).toBe(css * ratio);
+    await box.evaluate((element: HTMLElement) => {
+      element.style.width = "101px";
+    });
+    await expect.poll(width).toBe(101 * ratio);
   });
 
 test("the landing page and the page of a playlist draw every thumbnail from its saved scene, and ask for no other saved file", async ({
