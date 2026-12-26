@@ -5,7 +5,7 @@ export default AulaChapter({
   id: "equity-as-a-formula",
   heading: say`Equity as a formula`,
   metaphor: "the balance sheet as one line of algebra.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const COLORS = {
       "\\text{assets}": kit.ASSET,

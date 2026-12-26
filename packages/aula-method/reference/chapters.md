@@ -13,7 +13,7 @@ export default AulaChapter({
   id: "double-the-side",
   heading: say`Double the side`,
   metaphor: "a square tiled with unit squares.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const first = tile([-0.5, 0.5]);
     const area = m.Text("area 1", { fontSize: 36 }).moveTo([0, -1.6]);
@@ -71,19 +71,18 @@ Each chapter must give `camera`: there is no default. The camera moves the conte
 
 | Mode | Motion | Use it for |
 | --- | --- | --- |
-| `"push-in"` | Scale 1 → 1.04 → 1 in 48 s. | One picture in the centre, with room at the edges. The usual choice. |
-| `"drift"` | ±0.11 units side to side in 64 s. | A wide picture, low or high in the frame, or one that reads left to right. |
-| `"breathe"` | Scale 1 → 1.02 → 1 in 32 s. | A picture that fills more of the frame. |
+| `"breathe"` | Scale 1 → 1.02 → 1 in 48 s. | One picture in the centre. The usual choice. |
+| `"drift"` | ±0.11 units side to side in 128 s. | A wide picture, low or high in the frame, or one that reads left to right. |
 | `"off"` | None. | Code, a table, or a chapter with its own continuous motion. |
 
-Mix the modes across chapters.
+Choose the mode again for each chapter, from its picture.
 
 ### Safe area
 
-Keep the content in the safe area: x from −6.83 to 6.83, y from −3.84 to 3.84, and clear of the docked heading (top left, above about y 3.3) by 0.15 units. No camera mode can then move it out of the frame. The frame is about 14.2 × 8 units, origin at the centre.
+Keep the content in the safe area: x from −6.97 to 6.97, y from −3.92 to 3.92, and clear of the docked heading (top left, above about y 3.3) by 0.08 units below it and 0.14 units beside it. No camera mode can then move it out of the frame. The frame is about 14.2 × 8 units, origin at the centre.
 
 - `aula check` warns on content outside it (`layout-frame`).
-- The notice band at the bottom of the frame is always reserved, with or without a [notice](./kits.md#the-notice): the safe area ends at y −3.45 (`notice-overlap`). `toEdge(m.DOWN)` and `toCorner` stop above it.
+- The notice band at the bottom of the frame is always reserved, with or without a [notice](./kits.md#the-notice): the safe area ends at y −3.52 (`notice-overlap`). `toEdge(m.DOWN)` and `toCorner` stop above it.
 - `aula preview` draws the safe area (blue) and the caption band (amber).
 
 ### Caption band

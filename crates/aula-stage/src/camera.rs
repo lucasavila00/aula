@@ -57,7 +57,7 @@ pub struct CameraMode {
     pub name: &'static str,
     /// How the camera moves.
     pub shape: Shape,
-    /// The scale at the most of the motion, above 1: `0.04` is 4 % larger.
+    /// The scale at the most of the motion, above 1: `0.02` is 2 % larger.
     pub zoom: f64,
     /// The shift of the content at the most of the motion, in frame units (x to the right, y
     /// up). A sway goes to this side and to the other side.
@@ -68,34 +68,25 @@ pub struct CameraMode {
 
 /// The camera modes. Tune the values here: each command draws and checks with them.
 ///
-/// The speeds are those of a slow documentary push-in (#782, #854). Each mode moves the content,
-/// on average, at most 0.0115 units a second: a pan moves every point, a zoom
-/// moves the edges most. Each half of a period is one slow move of 16 s or more, so the camera turns back at most once in 16 s, with no speed at the turn. The periods
-/// (32 s or more, 0.03 Hz or less) are far below the 0.2 to 0.4 Hz where an oscillating zoom
+/// A viewer must not see the camera move (#782, #854, #3221). Each mode moves the content,
+/// on average, at most 0.0058 units a second: a pan moves every point, a zoom
+/// moves the edges most. Each half of a period is one slow move of 24 s or more, so the camera turns back at most once in 24 s, with no speed at the turn. The periods
+/// (48 s or more, 0.021 Hz or less) are far below the 0.2 to 0.4 Hz where an oscillating zoom
 /// makes viewers sick. The amplitudes set the safe area ([`safe_area`]).
-pub const MODES: [CameraMode; 4] = [
-    // A slow push-in and back: 1.00, 1.04, 1.00 in 48 s (24 s in, 24 s out). At most 0.26 % a
-    // second: 2.5 px a second at the left and right edges of a 1080p frame.
-    CameraMode {
-        name: "push-in",
-        shape: Shape::Pulse,
-        zoom: 0.04,
-        shift: [0.0, 0.0],
-        period: 48.0,
-    },
-    // A slow move from side to side: 0, +0.11, 0, -0.11, 0 units in 64 s (0.11 units is about 1 %
-    // of the width of the frame). At most 0.0108 units a second: 1.46 px a second at 1080p, for
-    // every point of the content.
-    CameraMode { name: "drift", shape: Shape::Sway, zoom: 0.0, shift: [0.11, 0.0], period: 64.0 },
-    // A smaller push-in: 1.00, 1.02, 1.00 in 32 s (16 s in, 16 s out). At most 0.2 % a second:
-    // 1.9 px a second at the left and right edges of a 1080p frame.
+pub const MODES: [CameraMode; 3] = [
+    // A slow zoom in and back: 1.00, 1.02, 1.00 in 48 s (24 s in, 24 s out). At most 0.13 % a
+    // second: 1.25 px a second at the left and right edges of a 1080p frame.
     CameraMode {
         name: "breathe",
         shape: Shape::Pulse,
         zoom: 0.02,
         shift: [0.0, 0.0],
-        period: 32.0,
+        period: 48.0,
     },
+    // A slow move from side to side: 0, +0.11, 0, -0.11, 0 units in 128 s (0.11 units is about 1 %
+    // of the width of the frame). At most 0.0054 units a second: 0.73 px a second at 1080p, for
+    // every point of the content.
+    CameraMode { name: "drift", shape: Shape::Sway, zoom: 0.0, shift: [0.11, 0.0], period: 128.0 },
     // No motion: the frames of a chapter with no camera.
     CameraMode { name: "off", shape: Shape::Still, zoom: 0.0, shift: [0.0, 0.0], period: 1.0 },
 ];
@@ -120,10 +111,10 @@ impl CameraMode {
 
     /// The mode with no motion.
     pub fn off() -> &'static CameraMode {
-        &MODES[3]
+        &MODES[2]
     }
 
-    /// The names of the modes, as a list for a message: `push-in`, `drift`, ….
+    /// The names of the modes, as a list for a message: `breathe`, `drift`, ….
     pub fn names() -> String {
         MODES.iter().map(|m| format!("`{}`", m.name)).collect::<Vec<_>>().join(", ")
     }
@@ -303,7 +294,7 @@ impl SafeArea {
 
 /// The views to which a mode moves the camera, whatever the shape of its curve: the exact curve
 /// ([`pulse`]) and the curve that a player draws from the keys ([`keys`], [`view_at`]), at each
-/// quarter of a frame of two minutes at 60 fps (many full cycles of each mode, so both sides of a
+/// quarter of a frame of two minutes at 60 fps (full cycles of a pulse, and both sides of a
 /// sway), and the view of each key and of each most.
 fn reach(mode: &CameraMode) -> Vec<View> {
     let fps = 60.0;
@@ -354,11 +345,11 @@ mod tests {
 
     /// The most mean speed of the content, in frame units a second (#854): the mean, over the
     /// points of the safe area, of the speed at which the camera that a player draws moves them.
-    /// It is the speed of `push-in` (0.011 units a second on its exact curve, a little more on
-    /// the Bézier keys that a player draws): 1.5 px a second at 1080p, about 1.5 arcmin a second
-    /// at 3 picture heights, at the lower threshold of motion. A pan moves every point at its
+    /// It is a little more than the speed of `drift` (0.0054 units a second on its exact curve):
+    /// 0.78 px a second at 1080p, about 0.8 arcmin a second at 3 picture heights, below the lower
+    /// threshold of motion. A pan moves every point at its
     /// speed; a zoom moves the edges most and the centre not at all.
-    const MOST_SPEED: f64 = 0.0115;
+    const MOST_SPEED: f64 = 0.0058;
 
     fn mode(name: &str) -> &'static CameraMode {
         CameraMode::named(name).unwrap()
@@ -441,7 +432,7 @@ mod tests {
 
     #[test]
     fn the_camera_repeats_each_period() {
-        let end = (200.0 * FPS) as i64;
+        let end = (300.0 * FPS) as i64;
         for m in moving() {
             let keys = keys(m, end, FPS);
             let period = m.period * FPS;
@@ -483,13 +474,11 @@ mod tests {
     #[test]
     fn the_values_of_the_modes() {
         let at = |name: &str, seconds: f64| pulse(mode(name), seconds);
-        assert!((at("push-in", 24.0).zoom - 0.04).abs() < 1e-12);
-        assert!(at("push-in", 48.0).zoom.abs() < 1e-12);
-        assert!((at("breathe", 16.0).zoom - 0.02).abs() < 1e-12);
-        assert!(at("breathe", 32.0).zoom.abs() < 1e-12);
+        assert!((at("breathe", 24.0).zoom - 0.02).abs() < 1e-12);
+        assert!(at("breathe", 48.0).zoom.abs() < 1e-12);
         let start = mode("drift").start();
         assert!((at("drift", start).shift[0] - 0.11).abs() < 1e-12);
-        assert!((at("drift", start + 32.0).shift[0] + 0.11).abs() < 1e-12);
+        assert!((at("drift", start + 64.0).shift[0] + 0.11).abs() < 1e-12);
         assert_eq!(mode("drift").most().len(), 2);
     }
 
@@ -525,16 +514,16 @@ mod tests {
 
     /// One speed limit for every mode, on the content (#854): the mean speed of the points of
     /// the safe area is at most [`MOST_SPEED`], for a pan and for a zoom. Each mode turns back at
-    /// most once in 16 s.
+    /// most once in 24 s.
     #[test]
     fn the_content_moves_slowly() {
         for m in &MODES {
             let speed = content_speed(m);
             assert!(speed <= MOST_SPEED, "{}: {speed} units a second", m.name);
-            assert!(m.shape == Shape::Still || m.period / 2.0 >= 16.0, "{}", m.name);
+            assert!(m.shape == Shape::Still || m.period / 2.0 >= 24.0, "{}", m.name);
         }
-        // The drift of #782 (0.25 units to each side) moves the content too fast.
-        let old = CameraMode { shift: [0.25, 0.0], ..*mode("drift") };
+        // A drift with a cycle of 64 s moves the content too fast.
+        let old = CameraMode { period: 64.0, ..*mode("drift") };
         assert!(content_speed(&old) > MOST_SPEED);
     }
 
@@ -546,10 +535,10 @@ mod tests {
     }
 
     /// The views that a player draws for each mode, at each quarter of a frame of a chapter of
-    /// 20 s and of 90 s.
+    /// 20 s and of 120 s (both sides of a sway).
     fn every_view(m: &CameraMode) -> Vec<View> {
         let mut all = vec![];
-        for seconds in [20.0, 90.0] {
+        for seconds in [20.0, 120.0] {
             let end = (seconds * FPS) as i64;
             let keys = keys(m, end, FPS);
             all.extend((0..=end * 4).map(|q| view_at(&keys, q as f64 / 4.0)));

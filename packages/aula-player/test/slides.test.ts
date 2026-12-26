@@ -96,7 +96,7 @@ test("the text scene of a slide has the words and no shadow", async () => {
 const LONGEST =
   "It could also take tax out of every payment. Rick's example was a bill he already pays under today's system: Zoom, fifteen thousand six hundred and fifty-four pesos. On top came four thousand four hundred and fifteen pesos of tax on spending in dollars, and five thousand one hundred and fifty-one of income-tax withholding. About sixty-one percent more.";
 
-test("the text of a slide is centred, fits the band's inner box, and keeps its margin at a push-in's most", async () => {
+test("the text of a slide is centred, fits the band's inner box, and keeps its margin at the camera's most zoom", async () => {
   await using _run = await videoRun(tested);
   const short = "A gold dot appears at the centre.";
   // One size for the video, from its short and its longest paragraph together.
@@ -113,14 +113,14 @@ test("the text of a slide is centred, fits the band's inner box, and keeps its m
       expect(f.lo[1]).toBeGreaterThanOrEqual(240 - 2.2 * 60.05);
       expect(f.hi[1]).toBeLessThanOrEqual(240 + 2.2 * 60.05);
     }
-    // The whole block fits the box (the longest paragraph still fits the band), and at a
-    // push-in's most (the text grows by 12 %, `TEXT_DEPTH` × the camera's 4 %) it
+    // The whole block fits the box (the longest paragraph still fits the band), and at the
+    // camera's most zoom (the text grows by 6 %, `TEXT_DEPTH` × the camera's 2 %) it
     // keeps at least 1 unit (60.05 px here) at each side of the 854 px frame.
     const width = Math.max(...ink.map((f) => f.hi[0])) - Math.min(...ink.map((f) => f.lo[0]));
     const height = Math.max(...ink.map((f) => f.hi[1])) - Math.min(...ink.map((f) => f.lo[1]));
     expect(width).toBeLessThanOrEqual(10.8 * 60.05 + 1);
     expect(height).toBeLessThanOrEqual(2.2 * 60.05 + 1);
-    expect((854 - width * 1.12) / 2).toBeGreaterThanOrEqual(60.05 - 1);
+    expect((854 - width * 1.06) / 2).toBeGreaterThanOrEqual(60.05 - 1);
   }
 });
 

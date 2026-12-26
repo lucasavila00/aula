@@ -75,7 +75,7 @@ export default AulaChapter({
   heading: say`Read without running`,
   metaphor:
     "the timeline column slides into the violet engine box: the strings go in, the function plugs stay outside, and the chapter text comes out as a stack of teal blocks.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const column = timelineColumn(["paragraph", "say", "show", "paragraph", "say", "show"], {
       width: 2.0,

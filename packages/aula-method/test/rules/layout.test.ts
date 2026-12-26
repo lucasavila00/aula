@@ -23,7 +23,7 @@ async function findings(
   options: {
     picture?: m.ThemePart["picture"] | null | undefined;
     rules?: m.ThemePart["rules"] | null | undefined;
-    camera?: "off" | "push-in" | "drift" | "breathe" | null | undefined;
+    camera?: "off" | "breathe" | "drift" | null | undefined;
   },
 ): Promise<string[]> {
   const chapter = AulaChapter({
@@ -278,7 +278,7 @@ test("two animations of one play that change one object; two members of one grou
 
 /** The edge of the safe area on the right, to 0.01 units: the frame less the margin of the
  * camera modes. */
-const safeRight = m.FRAME_WIDTH / 2 - 0.27;
+const safeRight = m.FRAME_WIDTH / 2 - 0.14;
 
 /** A label whose right edge is `past` units past the right edge of the safe area, at height `y`. */
 function atEdge(past: number, y: number): m.Mobject {
@@ -288,7 +288,7 @@ function atEdge(past: number, y: number): m.Mobject {
 
 test("content out of the safe area is a finding in every camera mode, and the mode does not change the findings (#775)", async () => {
   await using _run = await videoRun(await pageEngine());
-  for (const camera of ["push-in", "drift", "breathe", "off"] as const) {
+  for (const camera of ["breathe", "drift", "off"] as const) {
     expect(await shown(() => [atEdge(0.02, 0)], { camera })).toEqual([
       'warning layout-frame: out of the safe area: "edge"',
     ]);

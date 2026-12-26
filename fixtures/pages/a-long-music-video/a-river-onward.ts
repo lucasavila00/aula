@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "a-river-onward",
   heading: say`A river onward`,
   metaphor: "a river carrying water onward past the fields.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const squares = [-3, -1.8, -0.6, 0.6, 1.8, 3].map((x, i) =>
       m

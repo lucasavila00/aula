@@ -363,7 +363,7 @@
         "col": 12
       },
       "stack": [],
-      "hint": "give the chapter a camera mode, one of `push-in`, `drift`, `breathe`, `off`: AulaChapter({ heading, metaphor, camera: \"push-in\", timeline }); see Camera modes in the Chapters page",
+      "hint": "give the chapter a camera mode, one of `breathe`, `drift`, `off`: AulaChapter({ heading, metaphor, camera: \"breathe\", timeline }); see Camera modes in the Chapters page",
       "related": []
     }
   ],

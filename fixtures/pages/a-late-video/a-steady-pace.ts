@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "a-steady-pace",
   heading: say`A steady pace`,
   metaphor: "a steady pace through the middle of the work.",
-  camera: "push-in",
+  camera: "breathe",
   timeline: () => {
     const squares = [-3, -1.8, -0.6, 0.6, 1.8, 3].map((x, i) =>
       m

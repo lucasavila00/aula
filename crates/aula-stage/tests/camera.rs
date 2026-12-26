@@ -32,7 +32,7 @@ fn the_facts_of_the_stage_do_not_depend_on_the_mode() {
     };
     let off = facts("off");
     assert_eq!(off.0, aula_stage::camera::safe_area().margin);
-    for camera in ["push-in", "drift", "breathe"] {
+    for camera in ["breathe", "drift"] {
         assert_eq!(facts(camera), off, "{camera}");
     }
 }
@@ -100,7 +100,7 @@ fn render(chapter: usize, camera: &str) -> (Vec<aula_stage::camera::Key>, i64) {
 #[test]
 fn the_camera_pulses_with_the_keys_of_its_mode_for_the_whole_chapter() {
     use aula_stage::camera::{CameraMode, View, keys as mode_keys};
-    for name in ["push-in", "drift", "breathe"] {
+    for name in ["breathe", "drift"] {
         let (keys, frames) = render(1, name);
         // The keys of the mode for the length of the chapter: the moves add no key.
         assert_eq!(keys, mode_keys(CameraMode::named(name).unwrap(), frames, 60.0), "{name}");
