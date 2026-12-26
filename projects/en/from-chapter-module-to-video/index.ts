@@ -1,11 +1,9 @@
 import { AulaVideo, say } from "@beff/aula";
-import { theme } from "example-kit";
 
 export default AulaVideo({
   id: "from-chapter-module-to-video",
   music: { seed: "from-chapter-module-to-video" },
   title: say`From Chapter Module to Video`,
-  theme,
   storyboard: `How aula's TypeScript side turns a chapter module into a narrated video. Every claim comes from a file of this repository; each paragraph names its files in \`sources\`.
 
 Recurring objects:

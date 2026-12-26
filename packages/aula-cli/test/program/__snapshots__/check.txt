@@ -72,19 +72,19 @@ held-picture/held.ts
   13:5 warning[test-clock]: the move runs 1.1 s, 1.0 s in Manim
 held-picture: 0 errors, 3 warnings, 0 open moves, 0 notes
 voice-language/index.ts
-  6:16 error[voice-language]: AulaVideo: theme.narration.narrator: "aula/dora-pt" cannot speak a en video
+  5:16 error[voice-language]: AulaVideo: theme.narration.narrator: "aula/dora-pt" cannot speak a en video
        fix: give a voice of en: "aula/george", "phonon/zoey", "phonon/juniper", "phonon/everly", "phonon/harper", "phonon/hadley", "phonon/delia", "phonon/easton", "phonon/micah", "phonon/trevor", "phonon/russell", "phonon/preston", "phonon/miles", "phonon/maeve", "phonon/freya", "phonon/pippa", "phonon/elodie-rose", "phonon/imogen", "phonon/lottie", "phonon/alfie", "phonon/hugh", "phonon/edwin", "phonon/spencer", "phonon/toby", "phonon/teddy", "phonon/bryony"
 voice-language: 1 error, 0 warnings, 0 open moves, 0 notes
 bad-font/index.ts
-  6:16 error[font-file]: fonts: "bad-font/notes.ttf" is not a font file: aula reads TTF and OTF files
+  5:16 error[font-file]: fonts: "bad-font/notes.ttf" is not a font file: aula reads TTF and OTF files
        fix: give each face of a family one TTF or OTF file: fonts: [{ family, file, weight, style }]
 bad-font: 1 error, 0 warnings, 0 open moves, 0 notes
 bad-title/index.ts
-  9:10 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
-  9:10 error[pronounce-empty]: pronounce: the reading of "GB" has no spoken words
+  8:10 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
+  8:10 error[pronounce-empty]: pronounce: the reading of "GB" has no spoken words
 bad-title: 2 errors, 0 warnings, 0 open moves, 0 notes
 bad-lexicon/index.ts
-  4:16 error[lexicon-key]: lexicon: the key "two words" is not one word
+  3:16 error[lexicon-key]: lexicon: the key "two words" is not one word
        fix: write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`
 bad-lexicon/thumbnail.ts
   4:16 error[thumbnail-invalid]: the thumbnail does not give a mobject: its module gives no AulaThumbnail, or its function no mobject

@@ -185,20 +185,18 @@ function writeSample(folder: string): void {
     readFileSync(path.join(ROOT, "packages/aula/package.json"), "utf8"),
   );
   const write = (file: string, text: string) => writeFileSync(path.join(folder, file), text);
-  // The fixture has the look of the example kit. The sample has the look of aula.
   const fixture = path.join(ROOT, "fixtures/first-video");
-  const video = readFileSync(path.join(fixture, "index.ts"), "utf8").replace(
-    'import { theme } from "example-kit";\n',
-    "",
-  );
+  const video = readFileSync(path.join(fixture, "index.ts"), "utf8");
   for (const { id, linkId, title, voice } of VIDEOS) {
     cpSync(fixture, path.join(folder, id), { recursive: true });
     write(
       `${id}/index.ts`,
       video
-        .replace('id: "first-video"', `id: "${id}",\n  linkId: "${linkId}"`)
-        .replace("say`First Video`", `say\`${title}\``)
-        .replace("  theme,\n", `  theme: { narration: { narrator: "${voice}", prebuiltVoices: ["${voice}"] } },\n`),
+        .replace(
+          'id: "first-video"',
+          `id: "${id}",\n  linkId: "${linkId}",\n  theme: { narration: { narrator: "${voice}", prebuiltVoices: ["${voice}"] } }`,
+        )
+        .replace("say`First Video`", `say\`${title}\``),
     );
   }
   write(

@@ -6,9 +6,9 @@
 // video (#1157, #1433) is `m.theme`, then the repository's theme, then the part of its library and of
 // its playlist, then its own part. Its narrator is the initial voice (ADR 22), and
 // its notice is only the one its author wrote: the voice that speaks and its notice are chosen at
-// the narration step (`renderChapter`, the build, `aula export`). The warnings-are-errors mode
-// (#1409) resolves the same way: the video's value, else its playlist's. A change of any input
-// resolves again: no derived value is kept and patched.
+// the narration step (`renderChapter`, the build, `aula export`). Only `aula.json` gives
+// the warnings-are-errors mode (#1409). A change of any input resolves again: no derived value is
+// kept and patched.
 // Apart from `engine.ts`: the default theme holds the default card, which is made of the classes
 // of the engine.
 import {

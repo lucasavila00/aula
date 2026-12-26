@@ -1,13 +1,11 @@
 // Chapters whose timeline is wrong, one way each: aula runs no move of the video.
 import { AulaVideo, say } from "@beff/aula";
-import { theme } from "../shared/theme.ts";
 
 export default AulaVideo({
   thumbnail: () => import("./thumbnail.ts"),
   id: "errors",
   music: false,
   title: say`Errors`,
-  theme,
   chapters: [
     () => import("./say-first.ts"),
     () => import("./empty-paragraph.ts"),

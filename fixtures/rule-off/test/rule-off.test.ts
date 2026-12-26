@@ -12,7 +12,6 @@ import {
   type ResolvedVideo,
 } from "@beff/aula";
 import { estimateNarration, narrationScript } from "aula-engine";
-import { theme } from "example-kit";
 
 import ruleOff from "../index.ts";
 import chapter from "../one.ts";
@@ -44,7 +43,6 @@ test("a video turns off slow-move of the repository theme with its rules; the sa
       id: "rule-on",
       music: false,
       title: say`Rule on`,
-      theme,
       chapters: [lazy(chapter)],
     }),
   );
