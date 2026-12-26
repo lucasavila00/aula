@@ -152,7 +152,7 @@ export interface FakePage {
 const FILES: FilesLike = {
   catalog: unused,
   listing: unused,
-  manifestUrl: unused,
+  listUrl: "https://host.example/site/site-0123abcd.json",
   media: unused,
   hosted: unused,
   saved: () => Promise.resolve({ videos: {}, mixFolder: "aula-mix/" }),

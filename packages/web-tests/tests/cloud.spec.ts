@@ -49,7 +49,7 @@ import { expectPlayingVoice, press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "../hosts.ts";
 import { plays } from "../host-page.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
-import { fixtureSiteList, manifestUrl } from "../site-names.ts";
+import { fixtureSiteList, listUrl } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // aula-cloud end to end, as a company runs it (../cloud-setup.ts): the Docker images of the servers, with the
@@ -266,11 +266,11 @@ async function sitePage(
   return { frame, page: `${site}${page}`, get };
 }
 
-/** The title of the video at `link`, from its bundle, with the signed-in `session`. */
+/** The title of the video at `link`, from its site list, with the signed-in `session`. */
 async function title(link: string, session: string): Promise<string> {
   const { page, get } = await sitePage(link, session);
-  const manifest: unknown = JSON.parse(await get(await manifestUrl(page, get)));
-  return String(Reflect.get(Object(manifest), "title"));
+  const list: SiteList = JSON.parse(await get(await listUrl(page, get)));
+  return list.title;
 }
 
 /** The files of the repository in git, in the work tree of a clone. */
@@ -1380,7 +1380,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const videoPage = `${APP}/s/${id}/two-columns/`;
     const headers = { Cookie: `aula-session=${session}` };
     const start = startOf(await (await fetch(videoPage, { headers })).text());
-    const path = await manifestUrl(`${start.site}${start.page}`, async (url) => (await fetch(url, { headers })).text());
+    const path = await listUrl(`${start.site}${start.page}`, async (url) => (await fetch(url, { headers })).text());
     const ranged = await fetch(path, { headers: { ...headers, Range: "bytes=0-99" } });
     expect(ranged.status).toBe(206);
     const full = Buffer.from(await (await fetch(path, { headers })).arrayBuffer());
@@ -1597,10 +1597,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const shared = await openFile(new URL(asset, player).href);
       expect(shared.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
       await shared.body?.cancel();
-      const manifest = await manifestUrl(card, async (url) => (await openFile(url)).text());
-      const manifestName = manifest.slice(`${root}two-columns/`.length);
-      const bundle: unknown = await (await openFile(manifest)).json();
-      expect(Reflect.get(Object(bundle), "title")).toBe("Two Columns");
+      const list = await listUrl(card, async (url) => (await openFile(url)).text());
+      const listName = list.slice(`${root}two-columns/`.length);
+      const listed: unknown = await (await openFile(list)).json();
+      expect(Reflect.get(Object(listed), "title")).toBe("Two Columns");
       expect(await (await openFile(`${APP}/card/${token}/s/${site}/aula-host.json`)).json()).toEqual(HOST_DATA);
       expect(sound).toMatch(/^[0-9a-f]{64}$/);
       expect(
@@ -1638,15 +1638,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const otherSite = signedToken({ ...good, site: "nosuchlinkxx" });
       const otherSignIn = signedToken({ ...good, sign_in: 1_000_000 });
       for (const bad of [changed, otherSite, otherSignIn]) {
-        const answer = await fetch(`${APP}/card/${bad}/s/${site}/two-columns/${manifestName}`, {
+        const answer = await fetch(`${APP}/card/${bad}/s/${site}/two-columns/${listName}`, {
           headers: { Origin: "null" },
         });
         expect(answer.status).toBe(403);
       }
       // A token that the tests sign for this site works: the 403s above come from their claims.
-      expect((await fetch(`${APP}/card/${signedToken(good)}/s/${site}/two-columns/${manifestName}`)).status).toBe(200);
+      expect((await fetch(`${APP}/card/${signedToken(good)}/s/${site}/two-columns/${listName}`)).status).toBe(200);
       // /s/<id>/ needs the cookie of the sign-in.
-      expect((await fetch(`${APP}/s/${site}/two-columns/${manifestName}`)).status).toBe(403);
+      expect((await fetch(`${APP}/s/${site}/two-columns/${listName}`)).status).toBe(403);
       // watch refuses a link that is not a video of the app.
       const other = "https://example.com/v/3q2-7wAAECk0NTY3ODkxMg";
       const refused = await tool(bearer, "watch", { link: other });
@@ -4071,7 +4071,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // also for a site that does not exist.
       for (const path of [
         `/s/${site}/two-columns/`,
-        `/s/${site}/two-columns/aula-bundle-0a1b2c3d.json`,
+        `/s/${site}/two-columns/site-0a1b2c3d.json`,
         "/s/nosuchlinkxx/two-columns/",
       ]) {
         expect((await fetch(`${APP}${path}`)).status, path).toBe(403);

@@ -1,6 +1,6 @@
 [package]
 name = "aula-site"
-description = "The files of a site of aula: the list of its files, the HTML of each page, the page of each view of each video, the site list, the bundle of each video, and the one scheme of a hosted file (`<origin>/aula-cdn/<key>`)."
+description = "The files of a site of aula: the list of its files, the HTML of each page, the page of each view of each video, the site list, the media files of each video, and the one scheme of a hosted file (`<origin>/aula-cdn/<key>`)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

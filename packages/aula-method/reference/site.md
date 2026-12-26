@@ -94,15 +94,9 @@ A `<hash>` is of the content of its file: new content has a new name, and the co
 
 Files that name each other in a circle are an exception: the hash of each is of the content of all of them. New content in one gives each of them a new name.
 
-The bundle of a video has these files:
+The clips and the pictures of the `embed` items of a video are in `<video>/media/<path>-<hash>.<ext>`. `<path>` is the path in the repository. The site list gives the folder of each video (`bundle`) and the file of each path (`media`).
 
-| Path                                | What it has                                                                                                                                                |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<video>/aula-bundle-<hash>.json`   | The manifest of the video. The site list gives its name.                                                                                                   |
-| `<video>/media/<path>-<hash>.<ext>` | The clips and the pictures of the `embed` items. `<path>` is the path in the repository. The manifest gives the file of each path. |
-
-- A bundle folder has the same bytes at every URL. The site list gives the URL of each bundle folder, so a bundle can be at any path or on another host. A bundle on another host needs the CORS header.
-- The player reads only a manifest of its aula version. Another version is an error: make the site again with the same aula.
+A media file has the same bytes at every URL. The site list gives the URL of the folder of each video, so the folder can be at any path or on another host. A folder on another host needs the CORS header.
 
 ### A new version of a site
 

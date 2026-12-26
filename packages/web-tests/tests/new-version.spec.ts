@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 
 import { fakeVoice, quietVoice } from "../fake-voice.ts";
-import { manifestUrl, playerChunk } from "../site-names.ts";
+import { playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 import { PAGES_SITE } from "../sites.ts";
 import { openPlaylist, playlistItems, test, views } from "../test.ts";
@@ -21,7 +21,7 @@ const NEW_VERSION = "f".repeat(64);
 type Change = "player" | "video";
 
 /** The names that change in the new version, from the root of the site, with the new name of each. */
-async function newNames(change: Change): Promise<[string, string][]> {
+function newNames(change: Change): [string, string][] {
   const html = readFileSync(join(PAGES_SITE, "index.html"), "utf8");
   if (change === "player") {
     // Each script of the player, with the digits of its hash in the other order.
@@ -31,16 +31,10 @@ async function newNames(change: Change): Promise<[string, string][]> {
     });
   }
   const list = /"list":"([^"]+)"/.exec(html)?.[1] ?? "";
-  const manifest = await manifestUrl(`http://site/${VIDEO}/`, (url) =>
-    Promise.resolve(
-      readFileSync(join(PAGES_SITE, new URL(url).pathname, url.endsWith("/") ? "index.html" : ""), "utf8"),
-    ),
-  );
   const times = new RegExp(`"${VIDEO}":\\{[^]*?"times":\\{"[^"]+":"([\\da-f]{64})"`).exec(html)?.[1] ?? "";
   return [
     [times, "f".repeat(64)],
     [list, "site-ffffffff.json"],
-    [manifest.split("/").at(-1) ?? "", "aula-bundle-ffffffff.json"],
   ];
 }
 
@@ -52,7 +46,7 @@ async function versions(
   missing: (path: string) => boolean,
   at?: ((path: string, deploy: () => void) => void) | null | undefined,
 ) {
-  const names = await newNames(change);
+  const names = newNames(change);
   let deployed = false;
   const deploy = (): void => {
     deployed = true;

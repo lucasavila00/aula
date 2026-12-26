@@ -6,7 +6,7 @@
 // site has. This file reads the built page, the clips and what the repository gives, calls the crate once, and gives the
 // bytes of each file of the list:
 // - a text: a page (`player-page`: the built page with its slots filled), the site list
-//   (`site-<hash>.json`), the manifest of the bundle of a video (`<video>/aula-bundle-<hash>.json`) and `llms.txt`;
+//   (`site-<hash>.json`) and `llms.txt`;
 // - a copy: a file of the web app (packages/aula-player, built into web/site/, with the license
 //   texts of the packages that its build inlines and the notices of its wasm and data files), or
 //   a file of an `embed` of a video (`<video>/media/<path>-<hash>.<ext>`);
@@ -156,7 +156,7 @@ const thumbnailScene = (drawn: ReadonlyMap<string, SceneFile>, id: string): Scen
   drawn.get(id) ?? fault(`the check did not draw ${id}`, "report it");
 
 /** The files of the site of `folder` (ADR 04), as the site crate lists them: the page, a
- * page for each video, the site list (`site-<hash>.json`), the bundle of each video and, with the
+ * page for each video, the site list (`site-<hash>.json`), the media files of each video and, with the
  * hosted files in the site (`copyCdn`), their copies. */
 async function siteFiles(
   capabilities: Capabilities<
@@ -190,9 +190,6 @@ async function siteFiles(
       description: firstParagraph(project),
       chapters: project.chapterPlaces.length,
       notice: project.notice,
-      language: project.language,
-      narrator: project.narrator,
-      prebuiltVoices: project.prebuiltVoices,
       music: project.music === false ? null : [project.music.track, project.music.seed],
       clips: clips.right,
     };
@@ -208,7 +205,6 @@ async function siteFiles(
     ),
   );
   const player = await playerNames(capabilities);
-  const aula = await cliVersion(capabilities);
   const listed = capabilities.site.siteFiles(
     videos,
     source,
@@ -222,7 +218,6 @@ async function siteFiles(
       saved: options.saved && { files: options.saved.files, mix: options.saved.mix },
       live: options.live,
       liveFiles: player.live,
-      aula,
     },
     [...media],
   );

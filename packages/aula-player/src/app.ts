@@ -259,14 +259,12 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   capabilities.page.onError((crash) => {
     events.crashed(crash);
   });
-  /** A clip that does not load is an error in the player, and the browser does not say why. A new version of a video
-   * has a manifest with another name: when the manifest is not on the server, its files are not. */
+  /** A clip that does not load is an error in the player, and the browser does not say why. A new version of the site
+   * has a site list with another name: when the list is not on the server, its files are not. */
   const checkVideo = async (): Promise<void> => {
-    const video = openVideo();
-    const files = current();
-    if (capabilities.page.events == null || video == null || files == null) return;
-    const manifest = await files.manifestUrl(video);
-    if (!(await capabilities.page.onServer(manifest))) events.missing(manifest);
+    const list = current()?.listUrl;
+    if (capabilities.page.events == null || openVideo() == null || list == null) return;
+    if (!(await capabilities.page.onServer(list))) events.missing(list);
   };
   page.onFail = () => {
     void checkVideo();

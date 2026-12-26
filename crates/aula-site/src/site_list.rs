@@ -6,6 +6,7 @@
 use aula_contract::{BuildRoot, PinnedFile};
 use aula_stage::music::{Ducks, Mix};
 use serde::Serialize;
+use std::collections::BTreeMap;
 use ts_rs::TS;
 
 use crate::catalog::{self, Gender, NarrationLanguage, pinned_file};
@@ -23,10 +24,12 @@ pub struct SiteListVideo {
     pub description: Option<String>,
     /// Its chapter count, without the title card.
     pub chapters: u32,
-    /// The URL of the folder of its bundle from the site root: `<id>/`, the id percent-encoded.
+    /// The URL of its folder from the site root: `<id>/`, the id percent-encoded.
     pub bundle: String,
-    /// The name of the manifest of its bundle, in that folder.
-    pub manifest: String,
+    /// The file of each clip that the video plays and of its picture (`embed`), from that folder, by its path from the
+    /// repository.
+    #[ts(type = "Readonly<Record<string, string>>")]
+    pub media: BTreeMap<String, String>,
 }
 
 /// A playlist in the site list.
