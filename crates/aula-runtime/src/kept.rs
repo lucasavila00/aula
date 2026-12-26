@@ -1,10 +1,11 @@
 //! What the runs of a process share, and how another thread stops a run.
 
 use std::fmt;
+use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use crate::gate::Gate;
+use crate::gate::{Gate, Limit};
 use crate::voice::Models;
 use crate::wasm::Compiled;
 
@@ -23,17 +24,20 @@ pub struct Kept {
 }
 
 impl Kept {
-    /// For a computer with `cores` cores: `Env::cores` of the runs.
-    #[must_use]
-    pub fn new(cores: u32) -> Self {
-        let places = cores.max(1) as usize;
-        Self {
+    /// `steps` is the limit of the work in the other isolates of the runs, and `jobs` that of the work in native code. Each
+    /// one has as many places as the computer has cores.
+    ///
+    /// # Errors
+    ///
+    /// The system starts no thread.
+    pub fn new(steps: Limit, jobs: Limit) -> io::Result<Self> {
+        Ok(Self {
             compiled: Compiled::default(),
             models: Models::default(),
-            steps: Gate::new(places),
-            jobs: Gate::new(places),
+            steps: Gate::new(steps)?,
+            jobs: Gate::new(jobs)?,
             last_run: AtomicU64::new(0),
-        }
+        })
     }
 
     /// Frees the work spaces of the models. The next sentence makes one again. Call it when no run goes on.

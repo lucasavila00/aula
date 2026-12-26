@@ -1,13 +1,30 @@
-//! The places of a process for work that uses a core. Each piece of work of each run takes a place first, so the runs of
-//! a process together do no more at the same time than the computer has cores.
+//! The places for work that uses a core. Each piece of work of each run takes a place first, so the runs together do no
+//! more at the same time than the computer has cores.
 
 use std::collections::HashMap;
-use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::{io, process, thread};
 
-/// A number of places. The next free place goes to the run that has the fewest places. Of two such runs, it goes to the
-/// one that waits longer. So a run with one piece of work does not wait for all the work of a large run.
-pub struct Gate {
-    places: usize,
+use crate::slots::Slots;
+
+/// Who shares the places.
+#[derive(Debug)]
+pub enum Limit {
+    /// The runs of this process: it has this number of places.
+    Process(usize),
+    /// The runs of all processes that use the same lock files.
+    Computer(Slots),
+}
+
+/// A number of places. The next free place of the process goes to the run that has the fewest places. Of two such runs, it
+/// goes to the one that waits longer. So a run with one piece of work does not wait for all the work of a large run.
+///
+/// With `Limit::Computer`, a thread gets the lock files one by one, and only while a run waits. So each process has one
+/// place in the queue of the computer, and the processes take turns.
+pub struct Gate(Arc<Shared>);
+
+struct Shared {
+    limit: Limit,
     state: Mutex<State>,
     /// `state` changed, or a run ended.
     changed: Condvar,
@@ -20,6 +37,8 @@ struct State {
     /// Who waits, in the order of their arrival.
     waiting: Vec<Waiting>,
     last_ticket: u64,
+    /// The lock file that the thread took for those that wait.
+    spare: Option<usize>,
 }
 
 struct Waiting {
@@ -38,54 +57,113 @@ impl State {
 
 /// A place of a run. The drop gives it back.
 pub struct Place<'a> {
-    gate: &'a Gate,
+    shared: &'a Shared,
     run: u64,
+    /// Its lock file, with `Limit::Computer`.
+    slot: Option<usize>,
 }
 
 impl Gate {
-    pub fn new(places: usize) -> Self {
-        Self { places, state: Mutex::default(), changed: Condvar::new() }
-    }
-
-    fn state(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    /// # Errors
+    ///
+    /// The system starts no thread.
+    pub fn new(limit: Limit) -> io::Result<Self> {
+        let of_computer = matches!(limit, Limit::Computer(_));
+        let shared = Arc::new(Shared { limit, state: Mutex::default(), changed: Condvar::new() });
+        if of_computer {
+            let takes = Arc::clone(&shared);
+            thread::Builder::new().spawn(move || takes.take_slots())?;
+        }
+        Ok(Self(shared))
     }
 
     /// Waits for a place for the run `run`. `None`: the run ended. `ended` says so, and it changes only before a call of
     /// `wake`.
     pub fn enter(&self, run: u64, ended: impl Fn() -> bool) -> Option<Place<'_>> {
-        let mut state = self.state();
+        let shared = &*self.0;
+        let mut state = shared.state();
         state.last_ticket += 1;
         let ticket = state.last_ticket;
         state.waiting.push(Waiting { ticket, run });
+        // The thread of the lock files can wait for this one.
+        shared.changed.notify_all();
         let wait = |state: &mut State| {
-            let free = state.taken.values().sum::<usize>() < self.places;
+            let free = match shared.limit {
+                Limit::Process(places) => state.taken.values().sum::<usize>() < places,
+                Limit::Computer(_) => state.spare.is_some(),
+            };
             !ended() && !(free && state.next() == Some(ticket))
         };
         let mut state =
-            self.changed.wait_while(state, wait).unwrap_or_else(PoisonError::into_inner);
+            shared.changed.wait_while(state, wait).unwrap_or_else(PoisonError::into_inner);
         state.waiting.retain(|one| one.ticket != ticket);
         let place = (!ended()).then(|| {
             *state.taken.entry(run).or_default() += 1;
-            Place { gate: self, run }
+            Place { shared, run, slot: state.spare.take() }
         });
+        if state.waiting.is_empty() {
+            shared.give_back(state.spare.take());
+        }
         drop(state);
         // Another one is the next now.
-        self.changed.notify_all();
+        shared.changed.notify_all();
         place
     }
 
     /// Wakes those that wait: a run ended.
     pub fn wake(&self) {
         // With the lock, no one is between its look at `ended` and its wait.
-        drop(self.state());
-        self.changed.notify_all();
+        drop(self.0.state());
+        self.0.changed.notify_all();
     }
+}
+
+impl Shared {
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Takes a lock file each time that a run waits and none is spare. The process ends while this waits.
+    fn take_slots(&self) {
+        let Limit::Computer(slots) = &self.limit else { return };
+        loop {
+            let idle = |state: &mut State| state.waiting.is_empty() || state.spare.is_some();
+            let state = self.changed.wait_while(self.state(), idle);
+            drop(state.unwrap_or_else(PoisonError::into_inner));
+            let slot = or_end(slots.take());
+            let mut state = self.state();
+            if state.waiting.is_empty() {
+                // The run ended while this waited.
+                self.give_back(Some(slot));
+            } else {
+                state.spare = Some(slot);
+            }
+            drop(state);
+            self.changed.notify_all();
+        }
+    }
+
+    /// Gives a lock file back to the computer.
+    fn give_back(&self, slot: Option<usize>) {
+        if let (Limit::Computer(slots), Some(slot)) = (&self.limit, slot) {
+            or_end(slots.give_back(slot));
+        }
+    }
+}
+
+/// The value of `done`. An error of a lock file ends the process: nobody knows then which places are free. The system
+/// releases those of this process.
+fn or_end<T>(done: io::Result<T>) -> T {
+    done.unwrap_or_else(|error| {
+        eprintln!("aula cannot use its lock files: {error}");
+        process::exit(1)
+    })
 }
 
 impl Drop for Place<'_> {
     fn drop(&mut self) {
-        let mut state = self.gate.state();
+        self.shared.give_back(self.slot);
+        let mut state = self.shared.state();
         if let Some(taken) = state.taken.get_mut(&self.run) {
             *taken -= 1;
             if *taken == 0 {
@@ -93,63 +171,9 @@ impl Drop for Place<'_> {
             }
         }
         drop(state);
-        self.gate.changed.notify_all();
+        self.shared.changed.notify_all();
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::mpsc::channel;
-    use std::thread;
-
-    use super::*;
-
-    /// Waits until `count` threads wait for a place.
-    fn until_waiting(gate: &Gate, count: usize) {
-        while gate.state().waiting.len() < count {
-            thread::yield_now();
-        }
-    }
-
-    #[test]
-    fn the_run_with_the_fewest_places_is_next() {
-        let gate = Gate::new(2);
-        let first = gate.enter(1, || false).expect("a place");
-        let second = gate.enter(1, || false).expect("a place");
-        let (enters, entered) = channel();
-        thread::scope(|scope| {
-            for (waiting, run) in [1, 2].into_iter().enumerate() {
-                let (gate, enters) = (&gate, enters.clone());
-                scope.spawn(move || {
-                    let place = gate.enter(run, || false);
-                    enters.send(run).expect("the test reads");
-                    drop(place);
-                });
-                until_waiting(gate, waiting + 1);
-            }
-            assert!(entered.try_recv().is_err(), "there are two places");
-            // The run 1 waits longer, and it has one place.
-            drop(first);
-            assert_eq!(entered.recv(), Ok(2));
-            assert_eq!(entered.recv(), Ok(1));
-        });
-        drop(second);
-        assert!(gate.state().taken.is_empty());
-    }
-
-    #[test]
-    fn a_run_that_ended_does_not_wait() {
-        let gate = Gate::new(1);
-        let _place = gate.enter(1, || false).expect("a place");
-        let ended = AtomicBool::new(false);
-        thread::scope(|scope| {
-            let waits = scope.spawn(|| gate.enter(2, || ended.load(Ordering::Relaxed)).is_none());
-            until_waiting(&gate, 1);
-            ended.store(true, Ordering::Relaxed);
-            gate.wake();
-            assert!(waits.join().expect("no panic"));
-        });
-        assert!(gate.state().waiting.is_empty());
-    }
-}
+mod tests;

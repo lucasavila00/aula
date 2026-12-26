@@ -129,7 +129,7 @@ use std::{env, process};
 
 use aula_daemon::machine;
 use aula_runtime::{
-    Disk, Env, Files, FreeMemory, Host, Kept, MayFetch, Program, RunStop, StepResult,
+    Disk, Env, Files, FreeMemory, Host, Kept, Limit, MayFetch, Program, RunStop, StepResult,
 };
 use rustix::process::{getpriority_process, setpriority_process};
 use signal_hook::consts::SIGTERM;
@@ -259,12 +259,13 @@ fn here(args: &[String], cloud: Option<String>) -> Result<i32, Box<dyn Error>> {
     let mut env = environment()?;
     fix_time_zone_and_language();
     env.cloud = cloud;
+    let places = || Limit::Process(env.cores as usize);
     let program = Program {
         modules: &release::modules()?,
         entry: ENTRY,
         memory: machine::most_memory(),
         step: STEP,
-        kept: Arc::new(Kept::new(env.cores)),
+        kept: Arc::new(Kept::new(places(), places())?),
         stop: RunStop::default(),
     };
     let files = Arc::new(Release(Arc::new(Disk::default())));

@@ -32,3 +32,19 @@ A command (`aula check`, `timeline`, `preview`, `export` and `build`) runs in on
 7. **A step has 60 s.** One that takes longer has a loop with no end, and it would keep its core. It ends its command with an error. The time in which a step waits for native work does not count: with many commands, that wait can be long. The first isolate loads the code of each chapter, so it has the limit too: from one wait for other work to the next one, its code has 60 s.
 8. **An isolate starts only with free memory.** The memory is measured again before each start, because other commands use it too. With less than 1.4 GB free, the isolates that the command has do the steps. The first one always starts.
 9. **The runs of one process share the cores.** Together, their isolates do no more steps at the same time than the computer has cores, and the same is true for the native work (the pictures, the sentences, the bundle). The next free place goes to the run that has the fewest places, so a check of one chapter does not wait for all of a build with 30 chapters. A step waits for native work and keeps its place, so the two kinds of work have places of their own ([`gate.rs`](../../crates/aula-runtime/src/gate.rs)).
+10. **The background processes of one user share the cores too**, those of other builds of aula also. There is one lock file for each core ([below](#the-lock-files)).
+
+### The lock files
+
+They are in the folder of [the socket](67-one-aula-process-stays-open.md#the-socket). They are empty, and nobody removes them. The system releases the locks of a process that ends or is killed, so no place is lost ([`slots.rs`](../../crates/aula-runtime/src/slots.rs)).
+
+| File | What it is |
+| --- | --- |
+| `step-<n>.lock` | One for each core: a step of a chapter |
+| `job-<n>.lock` | One for each core: a piece of native work |
+| `step.queue`, `job.queue` | A process has its lock while it looks for a free place |
+| `step.next`, `job.next` | The process that waits for the queue has its lock. A process that comes back to the queue does not pass it |
+
+A process has one place in each queue, and asks for the next place when it got one. So the processes take turns: a check of one chapter does not wait for all of the builds of other processes. Rule 9 then gives the place to a run of the process.
+
+These do not take part, and use only rule 9: `aula narrate`, and a command with `--isolation process` or `sandbox`. Ctrl+Z stops such a process, and it would keep its places.

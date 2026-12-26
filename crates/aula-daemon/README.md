@@ -12,6 +12,7 @@ connections, and gives each command its environment, its output and its end.
 | Case | What the daemon does |
 | --- | --- |
 | A client sends a command | It runs the command on a thread of its own. The commands share one `Kept` of the runtime. |
+| The daemon of another build of aula works too | The two share the cores of the computer, by the lock files next to the socket (`Slots` of the runtime). |
 | The connection of a command closes | It stops the command. |
 | The code of a command throws, or a thread of it panics | That command ends with the error. The others go on. |
 | A client does not see the files that the daemon sees | It runs nothing, and says so. |
