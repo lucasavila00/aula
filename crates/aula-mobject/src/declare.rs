@@ -269,11 +269,15 @@ fn folds(path: &Path) -> impl Iterator<Item = bool> + '_ {
 
 /// Whether a leaf can go from path `a` to path `b` in one segment: the two have the same
 /// subpaths, curves and closed flags, the recorder draws them in the same form (each closed
-/// subpath folds its last point or not, in both), and the leaf is not a point cloud or a
-/// picture.
+/// subpath folds its last point or not, in both), and the leaf is not a point cloud. A picture is
+/// the rectangle that places it: its first subpath has the three corners that the painter reads.
 pub(crate) fn same_form(leaf: &Mob, a: &Path, b: &Path) -> bool {
-    if matches!(leaf.node().kind, NodeKind::Points | NodeKind::Image(_)) {
-        return false;
+    match leaf.node().kind {
+        NodeKind::Points => return false,
+        NodeKind::Image(_) if a.subpaths.first().is_none_or(|s| s.curves.len() < 2) => {
+            return false;
+        }
+        _ => {}
     }
     a.subpaths.len() == b.subpaths.len()
         && a.subpaths
@@ -283,8 +287,8 @@ pub(crate) fn same_form(leaf: &Mob, a: &Path, b: &Path) -> bool {
         && folds(a).eq(folds(b))
 }
 
-/// Whether the recorder can draw `leaf` from its path: it is not a point cloud or a picture,
-/// and it has a curve.
+/// Whether the recorder can draw a part of `leaf` from its path: it is not a point cloud or a
+/// picture (which has no part), and it has a curve.
 pub(crate) fn drawable(leaf: &Mob, path: &Path) -> bool {
     !matches!(leaf.node().kind, NodeKind::Points | NodeKind::Image(_))
         && path.subpaths.iter().any(|s| !s.curves.is_empty())

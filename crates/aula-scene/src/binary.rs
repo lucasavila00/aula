@@ -37,8 +37,8 @@
 //!
 //! A value of a track of numbers is its `f32` numbers. A value of the `outline` track is a
 //! placed outline; a value of the `morph` track is two words: the outline `k` (`u32`) and the
-//! share `w` (`f32`) of the way to outline `k + 1` ([`crate::scene::Morph`]). A picture layer has
-//! one `raw` segment with its position, scale, rotation and opacity.
+//! share `w` (`f32`) of the way to outline `k + 1` ([`crate::scene::Morph`]). The segments of a
+//! picture layer are those of the rectangle of the picture ([`crate::scene::PictureLayer`]).
 
 use crate::scene::{
     CameraKey, Clock, Content, Kind, Layer, Morph, Paint, Picture, Place, Placed, RawShape, Scene,
@@ -120,18 +120,14 @@ pub mod window {
 pub mod slot {
     /// The outlines of a shape: placed outlines, each one time (time 0, a hold).
     pub const OUTLINE: usize = 0;
-    /// The position of a shape or a picture.
+    /// The position of a shape.
     pub const POSITION: usize = 1;
-    /// The scale of a shape or a picture.
+    /// The scale of a shape.
     pub const SCALE: usize = 2;
-    /// The fill colour of a shape; the rotation of a picture.
+    /// The fill colour of a shape.
     pub const FILL_COLOR: usize = 3;
-    /// The rotation of a picture (degrees).
-    pub const ROTATION: usize = 3;
     /// The fill opacity of a shape; the opacity of a picture.
     pub const FILL_OPACITY: usize = 4;
-    /// The opacity of a picture.
-    pub const OPACITY: usize = 4;
     /// The stroke colour of a shape.
     pub const STROKE_COLOR: usize = 5;
     /// The stroke opacity of a shape.
@@ -374,23 +370,12 @@ pub(crate) fn layer_bytes(layer: &Layer, out: &mut Vec<u8>) {
 
 /// Writes the segments of a layer; its flags, and its cap and join or its picture.
 fn content(w: &mut Writer, content: &Content) -> (u32, u32) {
+    for seg in content.segments() {
+        segment(w, seg);
+    }
     match content {
-        Content::Shape(s) => {
-            for seg in &s.segments {
-                segment(w, seg);
-            }
-            (0, u32::from(s.cap) | u32::from(s.join) << 8)
-        }
-        Content::Picture(p) => {
-            let mut tracks = [[0u32; 2]; TRACKS];
-            tracks[slot::POSITION] = w.track(&p.position, floats);
-            tracks[slot::SCALE] = w.track(&p.scale, floats);
-            tracks[slot::ROTATION] = w.track(&p.rotation, float);
-            tracks[slot::OPACITY] = w.track(&p.opacity, float);
-            let at = w.raw(0, tracks);
-            w.segment(f64::NEG_INFINITY, kind::RAW, at, None);
-            (PICTURE, p.picture)
-        }
+        Content::Shape(s) => (0, u32::from(s.cap) | u32::from(s.join) << 8),
+        Content::Picture(p) => (PICTURE, p.picture),
     }
 }
 
