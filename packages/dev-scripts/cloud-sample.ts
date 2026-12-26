@@ -253,7 +253,7 @@ let sample = await sampleOf(access);
 // A repository of one line has no commit: an earlier run stopped before its push.
 if (sample == null || !sample.includes("\n")) {
   console.log("Making the sample.");
-  pushSample(await tool(access, "remote", { repository: REPOSITORY, ...(sample == null ? { name: "Sample" } : {}) }));
+  pushSample(await tool(access, "remote", { address: REPOSITORY, ...(sample == null ? { name: "Sample" } : {}) }));
   sample = await sampleOf(access);
 }
 let commit = commitOf(sample ?? "");
