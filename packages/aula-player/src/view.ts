@@ -23,6 +23,7 @@ import type { RenderLike } from "./render/client.ts";
 import type { ShapedCaptions, ToRender } from "./render/protocol.ts";
 import type { WaitReason } from "./playback.ts";
 import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
+import { watchRatio } from "./device-size.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
 import type { PageModeSource } from "./page-mode.ts";
 import type { ReactPart, SideState, Shell } from "./shell.ts";
@@ -505,18 +506,7 @@ export class Page implements View {
     new ResizeObserver(resize).observe(this.stage);
     // A change of the device pixel ratio (a zoom of the page, a move to another screen) is a
     // change of the backing size, with no change of the CSS size.
-    const watchRatio = (): void => {
-      const ratio = view?.devicePixelRatio ?? 1;
-      view?.matchMedia(`(resolution: ${String(ratio)}dppx)`).addEventListener(
-        "change",
-        () => {
-          resize();
-          watchRatio();
-        },
-        { once: true },
-      );
-    };
-    watchRatio();
+    if (view != null) watchRatio(view, resize);
     this.renderer = worker;
     // The worker draws the caption from its first message.
     this.drawnCaption = "";

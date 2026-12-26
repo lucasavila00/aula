@@ -112,11 +112,42 @@ test("the landing page draws each thumbnail one time, with no picture file", asy
   for (const id of firstScreen) expect(canvases[id], id).toBe(1);
   expect(blobs.count).toBe(0);
   await expect(landing.locator(".thumbnail img")).toHaveCount(0);
-  const sizes = await landing
-    .locator(".thumbnail canvas")
-    .evaluateAll((all) => all.map((canvas) => (canvas instanceof HTMLCanvasElement ? canvas.width : 0)));
-  expect(new Set(sizes)).toEqual(new Set([640]));
 });
+
+// The browser does not scale the canvas of a thumbnail: a scaled canvas breaks the thin lines of the picture.
+for (const ratio of [1, 2])
+  test(`each pixel of a thumbnail is one pixel of a screen with ${String(ratio)} pixels for each CSS pixel, also after a change of the width of the page`, async ({
+    browser,
+  }) => {
+    await using context = await browser.newContext({
+      deviceScaleFactor: ratio,
+      viewport: { width: 1280, height: 720 },
+    });
+    await using page = await context.newPage();
+    await fakeVoice(page, quietVoice, 50);
+    await page.goto("basics/");
+    const picture = page.locator(".playlist-page .thumbnail canvas").first();
+    await expect(picture).toBeVisible({ timeout: 30_000 });
+    /** The width of the picture and of its box, in device pixels. */
+    const widths = () =>
+      picture.evaluate((canvas: HTMLCanvasElement) => ({
+        picture: canvas.width,
+        box: Math.round((canvas.parentElement?.getBoundingClientRect().width ?? 0) * window.devicePixelRatio),
+      }));
+    const same = async (): Promise<number> => {
+      await expect
+        .poll(async () => {
+          const now = await widths();
+          return now.picture - now.box;
+        })
+        .toBe(0);
+      return (await widths()).box;
+    };
+    const wide = await same();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(async () => (await widths()).box).not.toBe(wide);
+    await same();
+  });
 
 test("the landing page and the page of a playlist draw every thumbnail from its saved scene, and ask for no other saved file", async ({
   page,
@@ -178,7 +209,6 @@ test("the page of a playlist: a link up to the page of all videos, its thumbnail
     await expect(thumbnails.first()).toHaveAttribute("data-video", "bank-funding-and-solvency");
     const picture = thumbnails.first().locator("canvas");
     await expect(picture).toBeVisible({ timeout: 30_000 });
-    expect(await picture.evaluate((canvas: HTMLCanvasElement) => canvas.width)).toBe(640);
   });
   await test.step("the list: a row for each video, with its number, its title and its count of chapters", async () => {
     const items = playlist.locator("ol.videos .item");

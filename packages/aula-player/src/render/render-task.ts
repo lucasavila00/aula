@@ -34,7 +34,7 @@ import {
 import type { ClockCapability } from "aula-engine/capability";
 
 import { clearBars, fitOf, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
-import { paintStills, STILL_SIZE, type StillSurface, THUMBNAIL_SIZE } from "./still.ts";
+import { paintStills, STILL_SIZE, type StillSize, type StillSurface } from "./still.ts";
 import {
   PAINT_TIMES,
   type Rendered,
@@ -103,12 +103,13 @@ export async function stills(
   return paintStills(await getSamplerMemoized(capabilities), scene, frames, STILL_SIZE, STILLS);
 }
 
-/** Paints the thumbnail scene `scene` (ADR 16): the bitmap of its one frame, at `THUMBNAIL_SIZE`. */
+/** Paints the thumbnail scene `scene` (ADR 16): the bitmap of its one frame, at `size`. */
 export async function thumbnail(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   scene: SceneFile,
+  size: StillSize,
 ): Promise<ImageBitmap> {
-  const [picture] = await paintStills(await getSamplerMemoized(capabilities), scene, [0], THUMBNAIL_SIZE, THUMBNAILS);
+  const [picture] = await paintStills(await getSamplerMemoized(capabilities), scene, [0], size, THUMBNAILS);
   if (picture == null) throw new Error("the thumbnail has no picture");
   return picture;
 }
