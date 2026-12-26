@@ -43,6 +43,7 @@ They are in the folder of [the socket](67-one-aula-process-stays-open.md#the-soc
 | `step-<n>.lock` | One for each core: a step of a chapter |
 | `job-<n>.lock` | One for each core: a piece of native work |
 | `step.queue`, `job.queue` | A process has its lock while it looks for a free place |
+| `step.next`, `job.next` | The process that waits for the queue has its lock. A process that comes back to the queue does not pass it |
 
 A process has one place in each queue, and asks for the next place when it got one. So the processes take turns: a check of one chapter does not wait for all of the builds of other processes. Rule 9 then gives the place to a run of the process.
 

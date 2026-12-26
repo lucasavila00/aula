@@ -15,6 +15,9 @@ const LOOK: Duration = Duration::from_millis(5);
 /// The lock files of one kind of work. A program that this process starts does not get them.
 #[derive(Debug)]
 pub struct Slots {
+    /// The process that waits for `queue` has its lock. So a process that leaves the queue and comes back does not pass the
+    /// one that waits: the system does not give the lock of a file in the order of the calls.
+    next: File,
     /// A process has its lock while it looks for a free file.
     queue: File,
     files: Vec<File>,
@@ -31,7 +34,7 @@ fn open(path: &Path) -> io::Result<File> {
 }
 
 impl Slots {
-    /// The files `<folder>/<kind>.queue` and `<folder>/<kind>-<n>.lock`, one for each of `cores`. All processes that give
+    /// The files `<folder>/<kind>.next`, `<folder>/<kind>.queue`, and `<folder>/<kind>-<n>.lock` for each of `cores`. All processes that give
     /// the same folder and kind share the places. Nobody removes the files.
     ///
     /// # Errors
@@ -41,6 +44,7 @@ impl Slots {
         let files = (0..cores.max(1)).map(|n| open(&folder.join(format!("{kind}-{n}.lock"))));
         let files = files.collect::<io::Result<Vec<_>>>()?;
         Ok(Self {
+            next: open(&folder.join(format!("{kind}.next")))?,
             queue: open(&folder.join(format!("{kind}.queue")))?,
             mine: Mutex::new(vec![false; files.len()]),
             files,
@@ -53,7 +57,9 @@ impl Slots {
 
     /// Waits in the queue, and then for the first free file: its number. Only one thread of a process calls it.
     pub(crate) fn take(&self) -> io::Result<usize> {
+        self.next.lock()?;
         self.queue.lock()?;
+        self.next.unlock()?;
         let slot = loop {
             if let Some(slot) = self.try_take()? {
                 break slot;

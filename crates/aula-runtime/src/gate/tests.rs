@@ -1,3 +1,4 @@
+use std::fs::File;
 use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -54,6 +55,17 @@ fn a_run_that_ended_does_not_wait() {
         assert!(waits.join().expect("no panic"));
     });
     assert!(gate.0.state().waiting.is_empty());
+}
+
+/// Waits until one process has the queue of the computer and another one is the next.
+fn until_next(folder: &Path) {
+    for name in ["step.queue", "step.next"] {
+        let file = File::options().append(true).open(folder.join(name)).expect("it is there");
+        while file.try_lock().is_ok() {
+            file.unlock().expect("the lock goes");
+            thread::yield_now();
+        }
+    }
 }
 
 /// The most time of a wait.
@@ -161,14 +173,15 @@ impl Drop for Computer {
 fn two_processes_share_the_places() {
     for killed in [false, true] {
         let mut computer = Computer::start(if killed { "killed" } else { "given" }, 2);
-        let gate = of_computer(&computer.folder);
+        let gate = &of_computer(&computer.folder);
         let gets = computer.gets.clone();
-        thread::scope(|scope| {
-            scope.spawn(|| {
+        // The scope has the computer: a panic ends the holder, and the thread gets its place.
+        thread::scope(move |scope| {
+            scope.spawn(move || {
                 let _place = gate.enter(1, || false).expect("a place");
                 gets.send(Got::Test).expect("the test reads");
             });
-            until_waiting(&gate, 1);
+            until_waiting(gate, 1);
             assert!(computer.got.try_recv().is_err(), "the holder has the two places");
             if killed {
                 computer.holder.kill().expect("the holder ends");
@@ -184,14 +197,14 @@ fn two_processes_share_the_places() {
 #[test]
 fn the_processes_take_turns() {
     let mut computer = Computer::start("turns", 6);
-    let gate = of_computer(&computer.folder);
+    let gate = &of_computer(&computer.folder);
     let gets = computer.gets.clone();
-    thread::scope(|scope| {
-        scope.spawn(|| {
+    thread::scope(move |scope| {
+        scope.spawn(move || {
             let _place = gate.enter(1, || false).expect("a place");
             gets.send(Got::Test).expect("the test reads");
         });
-        until_waiting(&gate, 1);
+        until_next(&computer.folder);
         let mut of_holder = 0;
         loop {
             computer.give();
