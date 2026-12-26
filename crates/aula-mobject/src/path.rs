@@ -2,7 +2,7 @@
 //! subpaths, each a start point and a run of `[handle, handle, anchor]` curves.
 //!
 //! Alignment (`Path::align`) gives two paths the same number of subpaths and curves,
-//! so that `Path::lerp` can morph one into the other (Manim's `align_points`).
+//! so that `Path::set_between` can morph one into the other (Manim's `align_points`).
 
 use crate::geometry::{P, Vec2Ext, choose, js_round, lerp_point, rotate_vector_about};
 
@@ -382,51 +382,25 @@ impl Path {
         Path { subpaths }
     }
 
-    /// The path between aligned paths `a` and `b` at `t`, each point placed by
-    /// `f(start, end, t)` (an arc instead of a straight line).
-    pub(crate) fn lerp_by(a: &Path, b: &Path, t: f64, f: impl Fn(P, P, f64) -> P) -> Path {
-        if t >= 1.0 {
-            return b.clone();
+    /// Becomes the path between aligned paths `a` and `b` at `t` (see [`Path::align`]), each point placed by
+    /// `f(start, end, t)`: a line, or an arc. It uses its memory again: a morph calls it on each step.
+    pub(crate) fn set_between(&mut self, a: &Path, b: &Path, t: f64, f: impl Fn(P, P, f64) -> P) {
+        self.subpaths.resize_with(a.subpaths.len().min(b.subpaths.len()), Subpath::default);
+        for (s, (x, y)) in self.subpaths.iter_mut().zip(a.subpaths.iter().zip(&b.subpaths)) {
+            if t >= 1.0 {
+                s.start = y.start;
+                s.curves.clone_from(&y.curves);
+                s.closed = y.closed;
+                continue;
+            }
+            s.start = f(x.start, y.start, t);
+            s.curves.clear();
+            let curves = x.curves.iter().zip(&y.curves);
+            s.curves.extend(
+                curves.map(|(p, q)| [f(p[0], q[0], t), f(p[1], q[1], t), f(p[2], q[2], t)]),
+            );
+            s.closed = x.closed && y.closed;
         }
-        let subpaths = a
-            .subpaths
-            .iter()
-            .zip(&b.subpaths)
-            .map(|(x, y)| Subpath {
-                start: f(x.start, y.start, t),
-                curves: x
-                    .curves
-                    .iter()
-                    .zip(&y.curves)
-                    .map(|(p, q)| [f(p[0], q[0], t), f(p[1], q[1], t), f(p[2], q[2], t)])
-                    .collect(),
-                closed: x.closed && y.closed,
-            })
-            .collect();
-        Path { subpaths }
-    }
-
-    /// The path between aligned paths `a` and `b` at `t` (see [`Path::align`]).
-    pub(crate) fn lerp(a: &Path, b: &Path, t: f64) -> Path {
-        if t >= 1.0 {
-            return b.clone();
-        }
-        let subpaths = a
-            .subpaths
-            .iter()
-            .zip(&b.subpaths)
-            .map(|(x, y)| Subpath {
-                start: x.start.lerp(y.start, t),
-                curves: x
-                    .curves
-                    .iter()
-                    .zip(&y.curves)
-                    .map(|(p, q)| [p[0].lerp(q[0], t), p[1].lerp(q[1], t), p[2].lerp(q[2], t)])
-                    .collect(),
-                closed: x.closed && y.closed,
-            })
-            .collect();
-        Path { subpaths }
     }
 
     /// The same path drawn the other way (Manim `reverse_direction`): the last point first.
@@ -638,7 +612,8 @@ mod tests {
         let mut b = Path::polyline(&[[0.0, 1.0], [1.0, 1.0], [2.0, 1.0], [3.0, 1.0]], false);
         Path::align(&mut a, &mut b, [0.0, 0.0], [0.0, 0.0]);
         assert_eq!(a.subpaths[0].curves.len(), 3);
-        let mid = Path::lerp(&a, &b, 0.5);
+        let mut mid = Path::default();
+        mid.set_between(&a, &b, 0.5, P::lerp);
         assert_eq!(mid.first_point(), Some([0.0, 0.5]));
         assert_eq!(mid.last_point(), Some([2.0, 0.5]));
     }

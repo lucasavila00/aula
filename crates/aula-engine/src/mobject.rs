@@ -567,7 +567,7 @@ impl GuestMobject for MobjectRes {
         let l = label!("putStartAndEndOn");
         let from = (pt(l, "start", start)?, pt(l, "end", end)?);
         let to = (pt(l, "start", to_start)?, pt(l, "end", to_end)?);
-        aula_mobject::shapes::put_ends_on(&self.m(), from, to);
+        aula_mobject::shapes::put_ends_on(self.m(), from, to);
         Ok(())
     }
     fn is_closed(&self) -> bool {

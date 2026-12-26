@@ -16,6 +16,7 @@ pub mod fonts;
 pub mod geometry;
 pub mod graph;
 pub mod graphing;
+pub mod ids;
 pub mod implicit;
 pub mod limits;
 pub mod looping;

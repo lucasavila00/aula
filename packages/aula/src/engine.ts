@@ -596,13 +596,18 @@ export interface BoundMethod {
   readonly [METHOD_FUNC]: (...args: never[]) => unknown;
 }
 
-/** The method `f` of `self`. Each read of `mob.shift` makes a new one: when the call follows, V8 makes no object, and
- * a kept one is slower. */
+/** A method while `bound` makes it. */
+type Bound = ((...args: never[]) => unknown) & { [METHOD_SELF]?: Mobject; [METHOD_FUNC]?: BoundMethod[typeof METHOD_FUNC] };
+
+/** The method `f` of `self`. Each read of `mob.shift` makes a new one: when the call follows, V8 removes the object
+ * and puts the method in its place. It does so with `bind` and an assignment for each property, and not with a function
+ * that calls `f` or with `Object.assign`. */
 function bound(self: Mobject, f: (...args: never[]) => unknown): BoundMethod {
-  return Object.assign((...args: never[]): unknown => Reflect.apply(f, self, args), {
-    [METHOD_SELF]: self,
-    [METHOD_FUNC]: f,
-  });
+  const method: Bound = f.bind(self);
+  method[METHOD_SELF] = self;
+  method[METHOD_FUNC] = f;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it has both properties now
+  return method as BoundMethod;
 }
 
 /** True when `a` and `b` are one function, or the same method of the same Mobject. */
