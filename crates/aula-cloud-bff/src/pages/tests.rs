@@ -331,7 +331,7 @@ impl Install {
         .bind(i64::try_from(count).unwrap())
         .bind(starts["nova"]["end"].as_f64())
         .bind(PICTURE)
-        .bind(json!({ "id": "bonds", "title": "Bonds", "head": "h", "titleSeconds": 2.5, "chapters": chapters }))
+        .bind(json!({ "id": "bonds", "title": "Bonds", "head": "h", "chapters": chapters }))
         .bind(&starts)
         .execute(&self.server.store.database)
         .await

@@ -5,7 +5,7 @@
 // the site, its media type, the HTML of each page (its title, its head and its language) and which hosted files the
 // site has. This file reads the built page, the clips and what the repository gives, calls the crate once, and gives the
 // bytes of each file of the list:
-// - a text: a page (`player-page`: the built page with its slots filled), the site list
+// - a text: a page (`player_page` of the site crate: the built page with its slots filled), the site list
 //   (`site-<hash>.json`) and `llms.txt`;
 // - a copy: a file of the web app (packages/aula-player, built into web/site/, with the license
 //   texts of the packages that its build inlines and the notices of its wasm and data files), or
