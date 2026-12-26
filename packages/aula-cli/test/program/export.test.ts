@@ -56,7 +56,7 @@ function likeness(video: string, second: number, still: string, crop: string): n
 
 /** The streams of an export at 30 frames each second. */
 const VIDEO = {
-  video: { codec_name: "h264", width: 1280, height: 720, r_frame_rate: "30/1", pix_fmt: "yuv420p", nb_frames: "320" },
+  video: { codec_name: "h264", width: 1280, height: 720, r_frame_rate: "30/1", pix_fmt: "yuv420p", nb_frames: "308" },
   audio: { codec_name: "aac", sample_rate: "48000", channels: 1 },
 };
 
@@ -98,7 +98,7 @@ test(
     const done = await made.export();
     expect({ ...done, files: [...done.files.keys()] }).toEqual({
       code: 0,
-      stdout: "one-frame-streak: 0 errors, 0 warnings, 0 open moves, 0 notes\n<out>/a.mp4: 10.7 s\n",
+      stdout: "one-frame-streak: 0 errors, 0 warnings, 0 open moves, 0 notes\n<out>/a.mp4: 10.3 s\n",
       stderr: "",
       files: ["a.mp4"],
     });
@@ -110,19 +110,19 @@ test(
     expect(loudest(video)).toBeGreaterThan(-12);
     expect(outputOf("ffmpeg", ["-v", "error", "-i", video, "-map", "0:s", "-f", "srt", "-"])).toMatchInlineSnapshot(`
       "1
-      00:00:00,150 --> 00:00:01,625
+      00:00:00,150 --> 00:00:01,525
       One Frame Streak.
 
       2
-      00:00:03,450 --> 00:00:04,662
+      00:00:03,350 --> 00:00:04,462
       A cup shrinks.
 
       3
-      00:00:05,962 --> 00:00:08,587
+      00:00:05,762 --> 00:00:08,287
       A cup appears and waits.
 
       4
-      00:00:08,587 --> 00:00:10,637
+      00:00:08,287 --> 00:00:10,237
       Then it shrinks to the upper right.
 
       "
