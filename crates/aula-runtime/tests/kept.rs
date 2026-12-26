@@ -15,7 +15,7 @@ fn no_files() -> Folders {
 }
 
 fn new_kept() -> Arc<Kept> {
-    Arc::new(Kept::new(4))
+    support::kept(4)
 }
 
 /// Runs `body` as the body of `run`, with `kept`: the text that it writes.
@@ -106,7 +106,7 @@ fn a_step_that_does_not_end_does_not_stop_another_run() {
         "const all = await Promise.all([1, 2, 3, 4].map(go));
          return all.reduce((sum, { value }) => sum + value, 0);",
     );
-    let kept = Arc::new(Kept::new(2));
+    let kept = support::kept(2);
     let stop = RunStop::default();
     let (wrote, written) = channel();
     thread::scope(|scope| {

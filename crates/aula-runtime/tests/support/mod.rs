@@ -12,11 +12,17 @@ use std::time::Duration;
 
 use aula_diagnostic::Diagnostic;
 use aula_runtime::{
-    Env, Files, FreeMemory, Host, Kept, MayFetch, Module, Program, RunStop, StepResult,
+    Env, Files, FreeMemory, Host, Kept, Limit, MayFetch, Module, Program, RunStop, StepResult,
 };
 
 /// The memory of the computer of the tests: the heap of an isolate is soon full.
 const MEMORY: u64 = 256 << 20;
+
+/// What a process with `places` places keeps.
+pub fn kept(places: usize) -> Arc<Kept> {
+    let kept = Kept::new(Limit::Process(places), Limit::Process(places));
+    Arc::new(kept.expect("it starts no thread"))
+}
 
 /// The program of `modules`, whose entry is `main.js`. It keeps nothing from another run.
 pub fn program(modules: &BTreeMap<String, Module>) -> Program<'_> {
@@ -25,7 +31,7 @@ pub fn program(modules: &BTreeMap<String, Module>) -> Program<'_> {
         entry: "main.js",
         memory: MEMORY,
         step: Duration::from_secs(10),
-        kept: Arc::new(Kept::new(4)),
+        kept: kept(4),
         stop: RunStop::default(),
     }
 }

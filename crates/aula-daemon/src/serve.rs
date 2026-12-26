@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use std::{process, thread};
 
 use aula_daemon_contract::{Answer, Place, Request, Run, Running, Status, read};
-use aula_runtime::{Kept, RunStop};
+use aula_runtime::{Kept, Limit, RunStop, Slots};
 
 use crate::commands::{Commands, Writer, answer};
 use crate::log::Log;
@@ -111,10 +111,15 @@ impl Daemon {
     ///
     /// # Errors
     ///
-    /// The program file or the socket is not there, or the system starts no thread.
+    /// The program file or the socket is not there, a lock file cannot be opened, or the system starts no thread.
     pub fn serve(self, listener: UnixListener, log: impl Write + Send + 'static) -> io::Result<()> {
+        let cores = machine::cores()?;
+        // The daemons of all builds of aula share the cores.
+        let folder = self.place.socket.parent().unwrap_or(Path::new("/"));
+        let steps = Limit::Computer(Slots::open(folder, "step", cores)?);
+        let jobs = Limit::Computer(Slots::open(folder, "job", cores)?);
         let shared = Arc::new(Shared {
-            kept: Arc::new(Kept::new(machine::cores()?)),
+            kept: Arc::new(Kept::new(steps, jobs)?),
             program: file_id(&self.commands.program)?,
             socket: file_id(&self.place.socket)?,
             daemon: self,

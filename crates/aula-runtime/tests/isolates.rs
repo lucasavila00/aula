@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use std::{fs, io, thread};
 
-use aula_runtime::{Files, Folders, Kept, Kind, Module, Program, RunError};
+use aula_runtime::{Files, Folders, Kind, Module, Program, RunError};
 use runs::{run_with, text_in};
 use support::{Output, host, program};
 
@@ -239,7 +239,7 @@ fn one_step(task: &str) -> BTreeMap<String, Module> {
 /// The step of one run ends with its time. The next run has the place of it.
 #[test]
 fn a_step_with_no_end_ends_its_run() {
-    let kept = Arc::new(Kept::new(1));
+    let kept = support::kept(1);
     let ran = |task: &str| {
         let modules = one_step(task);
         let program = Program { kept: Arc::clone(&kept), step: STEP, ..program(&modules) };
