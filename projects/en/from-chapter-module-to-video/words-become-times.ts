@@ -1,8 +1,9 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
+import { silence, sounds, speech } from "example-kit/chapter-video";
 import { INK, WORDS, comeOut, panel, sentence, speaker, time } from "example-kit/request-video";
 
-import { EXAMPLE, NEXT_STARTS, silence, sounds, speech } from "./assets.ts";
+import { EXAMPLE, NEXT_STARTS } from "./example.ts";
 
 const CH = "../../packages/aula-method/reference/chapters.md";
 const NARR = "../../packages/aula-method/reference/narration.md";
