@@ -16,7 +16,7 @@ const noChapters = (id: string, head: string): string => videoModule(id, { head,
 
 test(
   "the rules of the theme read the files, the modules and the imports of the repository",
-  { tags: ["program"], timeout: 60_000 },
+  { tags: ["program"], timeout: 30_000 },
   async () => {
     await using files = await writtenRepository({
       "aula.json": aulaJson({}),
@@ -105,7 +105,7 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
 
 test(
   "a repository with the theme of a kit gets the rules that the kit sets",
-  { tags: ["program"], timeout: 60_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     await using files = await writtenRepository({
       "aula.json": aulaJson({ theme: "./shared/a-kit/theme.ts" }),

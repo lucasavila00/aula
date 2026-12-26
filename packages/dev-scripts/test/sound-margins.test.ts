@@ -100,7 +100,7 @@ function cueOf(sentences: readonly string[]): ScriptCue {
 
 test.for(["en", "pt-BR", "es"] as const)(
   "%s: the predicted time is near the time of the audio, and the cut keeps the quiet sound around each sentence",
-  { tags: ["program"], timeout: 600_000 },
+  { tags: ["program"], timeout: 30_000 },
   async (language) => {
     await using _run = await videoRun(await pageEngine());
     const { tts } = getEngine(tested);
@@ -139,7 +139,7 @@ test.for(["en", "pt-BR", "es"] as const)(
 
 test(
   "a wait at the first word of a later sentence comes before the margin of that sentence",
-  { tags: ["program"], timeout: 600_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     await using _run = await videoRun(await pageEngine());
     // Two sentences with soft onsets: the wait placement is the same for every sentence.
@@ -220,7 +220,7 @@ function soundAfter(samples: Float32Array, from: number): number {
 
 test.for(["en", "pt-BR", "es"] as const)(
   "%s: a move starts 0.1 s before the viewer hears its word",
-  { tags: ["program"], timeout: 600_000 },
+  { tags: ["program"], timeout: 10_000 },
   async (language) => {
     await using _run = await videoRun(await pageEngine());
     await using _lazies = Lazy.scope();

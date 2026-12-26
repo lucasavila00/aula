@@ -49,7 +49,7 @@ const buildArgs = (out: string): string[] => [
   path.join(out, "thumbnails"),
 ];
 
-test("preview writes the pictures of each chapter", { tags: ["program"], timeout: 120_000 }, async () => {
+test("preview writes the pictures of each chapter", { tags: ["program"], timeout: 30_000 }, async () => {
   await using good = await repository("good");
   const drawn = await good.run(["preview", good.out], "");
   expect({ ...drawn, files: null }).toEqual({
@@ -133,7 +133,7 @@ async function pictures(theme: string) {
   };
 }
 
-test("preview draws the image of a thumbnail", { tags: ["program"], timeout: 60_000 }, async () => {
+test("preview draws the image of a thumbnail", { tags: ["program"], timeout: 10_000 }, async () => {
   await using files = await pictures("export default {};\n");
   const { cwd, out } = files;
   const preview = () => files.run(["preview", out, "thumbnail"], "");
@@ -154,7 +154,7 @@ test("preview draws the image of a thumbnail", { tags: ["program"], timeout: 60_
 
 test(
   "draw writes the picture of the object that the code on stdin gives",
-  { tags: ["program"], timeout: 60_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     await using files = await pictures('export default { picture: { background: "#204060" } };\n');
     const { cwd, out } = files;
@@ -235,7 +235,7 @@ test(
 // points over 6 s, then the same lines into 257 lines.
 test(
   "preview draws 301 lines that become a polyline of 600 points",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 30_000 },
   async () => {
     await using temp = await temporary();
     const out = temp.at("out");
@@ -250,7 +250,7 @@ test(
 // Each chapter of fixtures/m-gallery draws one area of `m` and has one still, and `stills/` has its picture.
 // After an intended change, run `pnpm aula preview <out> --video m-gallery --no-guides` in fixtures/ and
 // copy `<out>/<chapter>/stills/L*.png` to `m-gallery/stills/<chapter>.png`.
-test("preview draws the stills of m-gallery", { tags: ["program"], timeout: 300_000 }, async () => {
+test("preview draws the stills of m-gallery", { tags: ["program"], timeout: 30_000 }, async () => {
   await using temp = await temporary();
   const fixtures = path.join(ROOT, "fixtures");
   const out = temp.at("out");
@@ -278,7 +278,7 @@ test("preview draws the stills of m-gallery", { tags: ["program"], timeout: 300_
   expect(changed).toEqual([]);
 });
 
-test("build writes the site, its metadata and the thumbnails", { tags: ["program"], timeout: 120_000 }, async () => {
+test("build writes the site, its metadata and the thumbnails", { tags: ["program"], timeout: 30_000 }, async () => {
   await using good = await repository("good");
   const built = await good.run(buildArgs(good.out), "");
   expect([built.code, built.stderr]).toEqual([0, ""]);
@@ -360,7 +360,7 @@ export default { rules: { "test-pace": pace } };
 
 test(
   "a repository with an older aula gets the notice of the latest version",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 10_000 },
   async () => {
     await using good = await repository("good");
     const write = async (file: string, value: unknown): Promise<void> => {

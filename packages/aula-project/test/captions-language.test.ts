@@ -66,14 +66,14 @@ async function chapterLines(folder: string): Promise<string[][]> {
 
 // Before the verb `guarda`, and before the link `e` or `con`: by length alone, each would break
 // after the first place where both lines fit.
-test("the captions of a pt-BR video break at the grammatical boundaries", { timeout: 60_000 }, async () => {
+test("the captions of a pt-BR video break at the grammatical boundaries", { timeout: 10_000 }, async () => {
   await using _run = await videoRun(capabilities);
   const lines = await chapterLines("fixtures/language-pt-br");
   expect(lines).toContainEqual(["Em 2024, o coração da manhã", "guarda cada arquivo com carinho."]);
   expect(lines).toContainEqual(["O filho caminha pela terra", "e sonha com o ferro do carro."]);
 });
 
-test("the captions of an es video break at the grammatical boundaries", { timeout: 60_000 }, async () => {
+test("the captions of an es video break at the grammatical boundaries", { timeout: 10_000 }, async () => {
   await using _run = await videoRun(capabilities);
   const lines = await chapterLines("fixtures/language-es");
   expect(lines).toContainEqual(["En 2024, el corazón de la mañana", "guarda cada archivo con cariño."]);

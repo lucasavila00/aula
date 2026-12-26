@@ -15,7 +15,7 @@ const FINDINGS = path.join(ROOT, "packages/aula-cli/test/fixtures/findings");
 
 test(
   "a wrong repository or a wrong argument stops the command with its fix",
-  { tags: ["program"], timeout: 120_000 },
+  { tags: ["program"], timeout: 30_000 },
   async () => {
     await using wrong = await writtenRepository({
       "none/readme.txt": "",
@@ -63,7 +63,7 @@ test(
 
 test(
   "the snapshot of a build for a server tells the parts that a change touches",
-  { tags: ["program"], timeout: 180_000 },
+  { tags: ["program"], timeout: 30_000 },
   async () => {
     await using temp = await temporary();
     const cwd = temp.at("repository");
@@ -123,7 +123,7 @@ test(
   },
 );
 
-test("the times of the sentences stay in the asset cache", { tags: ["program"], timeout: 120_000 }, async () => {
+test("the times of the sentences stay in the asset cache", { tags: ["program"], timeout: 30_000 }, async () => {
   await using one = await writtenRepository({
     "aula.json": aulaJson({}),
     "theme.ts": NO_THEME,

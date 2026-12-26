@@ -53,7 +53,7 @@ const capabilities = Capabilities.create<
 
 test(
   "the mixed audio of a video has a true peak of -1 dBTP or lower",
-  { tags: ["program"], timeout: 1_800_000 },
+  { tags: ["program"], timeout: 30_000 },
   async () => {
     await using _run = await videoRun(await pageEngine());
     const MIX = getEngine(tested).catalog.mix;

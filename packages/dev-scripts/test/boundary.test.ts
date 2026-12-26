@@ -359,7 +359,7 @@ function entries(folder: string): string[] {
 }
 
 // One Node process requires each entry file: its module graph must not await at the top level.
-test("an import of a core package does no async work: no top-level await", { timeout: 60_000 }, () => {
+test("an import of a core package does no async work: no top-level await", { timeout: 10_000 }, () => {
   // A module worker adds its `message` listener when its imports are done. A top-level await
   // under them (the engine's WebAssembly, #384) holds the worker, and the worker loses the
   // first request. Node's require() of an ES module fails on a top-level await anywhere in its
