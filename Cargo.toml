@@ -9,7 +9,7 @@
 # aula-site (the paths of a site: its pages, its bundle and its hosted files).
 # aula-contract (the contract between aula and a host of its videos, in Rust and in TypeScript),
 # aula-typescript (writes Rust types and constants as a TypeScript file).
-# aula-highlight (syntax highlighting of m.Code),
+# aula-highlight (syntax highlighting of m.Code, in the aula program),
 # aula-kernels (the shared float kernels of the narrator and the neural G2P), aula-voice-g2p
 # (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
 # aula-browser-voice (that engine as a small core wasm module for the live player),
@@ -120,6 +120,7 @@ vello_cpu.opt-level = 3
 aho-corasick.opt-level = 3
 bincode.opt-level = 3
 fancy-regex.opt-level = 3
+onig_sys.opt-level = 3
 regex-automata.opt-level = 3
 rustybuzz.opt-level = 3
 syntect.opt-level = 3
@@ -146,9 +147,7 @@ opt-level = 1
 [profile.dev.package.aula-scene]
 opt-level = 1
 
-# The highlighter of m.Code runs on a few lines of code: build it for size, not speed.
-[profile.release.package.syntect]
-opt-level = "s"
+# The G2P has a few regular expressions: build their engine for size, not speed.
 [profile.release.package.fancy-regex]
 opt-level = "s"
 [profile.release.package.regex-automata]
@@ -156,8 +155,6 @@ opt-level = "s"
 [profile.release.package.regex-syntax]
 opt-level = "s"
 [profile.release.package.aho-corasick]
-opt-level = "s"
-[profile.release.package.bincode]
 opt-level = "s"
 # The decoder is in the first load of each page. Built for size, it has the same speed.
 [profile.release.package.opus-pure]

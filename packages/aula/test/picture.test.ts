@@ -19,7 +19,7 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
-import { kindsOf } from "./scene.ts";
+import { sceneOf } from "./scene.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -196,7 +196,7 @@ describe("aula check", () => {
 
 test("the scene stores no frame of a picture that fades, moves, turns, grows and flips", async () => {
   await using _run = await videoRun(await pageEngine());
-  const kinds = await kindsOf((s) => {
+  const { kinds, error } = await sceneOf((s) => {
     const logo = m.Image(fileAsset("pictures/logo.svg"));
     s.play(m.FadeIn(logo));
     s.play(logo.animate.shift([2, 1]).rotate(1));
@@ -206,4 +206,5 @@ test("the scene stores no frame of a picture that fades, moves, turns, grows and
     s.play(m.FadeOut(logo, { shift: [1, 0] }));
   }, host);
   expect(kinds.toSorted()).toEqual(["HOLD", "MORPH", "TRANSFORM"]);
+  expect(error).toBeLessThan(0.012);
 });

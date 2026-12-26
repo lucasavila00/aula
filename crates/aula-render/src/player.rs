@@ -281,7 +281,7 @@ impl Player {
     }
 
     /// Renders frame `frame` as a review still: the picture of [`Player::png`], with (when
-    /// `guides`) the safe area ([`aula_stage::camera::safe_area`]) drawn over it as a thin
+    /// `guides`) the safe area ([`aula_stage::camera::SAFE_AREA`]) drawn over it as a thin
     /// dashed line, with its bottom edge at the top of the notice band, always reserved, and the
     /// top of the caption band as a second amber dashed line. Without `guides` it is the frame as
     /// the player and the export show it.
@@ -318,7 +318,7 @@ const CAPTION_GUIDE: [f32; 4] = [1.0, 0.72, 0.2, 0.85];
 /// ([`aula_mobject::CAPTION_BAND`], y −2) as a second dashed horizontal line, from the left edge
 /// to the right edge of the safe-area guide, in amber.
 fn guide(context: &mut RenderContext, w: f64, h: f64) {
-    let [hx, hy] = aula_stage::camera::safe_area().half();
+    let [hx, hy] = aula_stage::camera::SAFE_AREA.half();
     let per_unit = w / aula_mobject::FRAME_WIDTH;
     let (left, right) = (w / 2.0 - hx * per_unit, w / 2.0 + hx * per_unit);
     let (top, bottom) =
@@ -564,7 +564,7 @@ mod tests {
         let at = |p: &vello_cpu::Pixmap, x: usize, y: usize| {
             p.data_as_u8_slice()[(y * w + x) * 4..(y * w + x) * 4 + 3].to_vec()
         };
-        let [hx, hy] = aula_stage::camera::safe_area().half();
+        let [hx, hy] = aula_stage::camera::SAFE_AREA.half();
         let per_unit = w as f64 / aula_mobject::FRAME_WIDTH;
         let left = (w as f64 / 2.0 - hx * per_unit).floor() as usize;
         let top = (h as f64 / 2.0 - hy * per_unit).floor() as usize;

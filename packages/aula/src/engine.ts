@@ -3138,19 +3138,21 @@ export class CodeMobject extends Mobject {
 /** A code block as a type: what Code returns. */
 export type Code = CodeMobject;
 
-/** Source code with syntax highlighting (Manim `Code`): `Code({ codeString, language })`. The
- * engine has the grammars of bat. A language with no grammar is an error at the call; no
+/** Source code with syntax highlighting (Manim `Code`): `Code({ codeString, language })`. It
+ * has the grammars of bat. A language with no grammar is an error at the call; no
  * language is plain text. */
 export function Code(opts: CodeOptions): CodeMobject {
-  const style = opts.formatterStyle ?? "dark";
   const bg = opts.backgroundConfig ?? {};
   const text = opts.paragraphConfig ?? {};
   const from = opts.lineNumbersFrom ?? 1;
   if (!Number.isSafeInteger(from)) wrong("Code", `lineNumbersFrom must be an integer; got ${String(from)}`);
-  const block = engine().code(opts.codeString, {
-    ...(opts.language == null ? {} : { language: opts.language }),
-    formatterStyle: style,
-    tabWidth: opts.tabWidth ?? 4,
+  const code = currentRun().capabilities.highlight({
+    code: engine().expandTabs(opts.codeString, opts.tabWidth ?? 4),
+    language: opts.language,
+    style: opts.formatterStyle ?? "dark",
+  });
+  if (code._tag === "Left") throw new AulaError(code.left);
+  const block = engine().code(code.right, {
     addLineNumbers: opts.addLineNumbers ?? true,
     lineNumbersFrom: BigInt(from),
     background: opts.background ?? "rectangle",

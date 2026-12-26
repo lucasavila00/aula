@@ -31,7 +31,7 @@ fn the_facts_of_the_stage_do_not_depend_on_the_mode() {
         (f.margin, f.safe_area, f.texts[0].object.bounds)
     };
     let off = facts("off");
-    assert_eq!(off.0, aula_stage::camera::safe_area().margin);
+    assert_eq!(off.0, aula_stage::camera::SAFE_AREA.margin);
     for camera in ["breathe", "drift"] {
         assert_eq!(facts(camera), off, "{camera}");
     }

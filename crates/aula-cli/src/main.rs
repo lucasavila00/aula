@@ -32,6 +32,7 @@
 //! | Arguments | What they do |
 //! | --- | --- |
 //! | `aula --commit` | It prints the hash of the commit that the program is made from. |
+//! | `aula --highlight` | It reads the argument of `host.highlight` as JSON on stdin, and prints its answer. The tests of `m.Code` that run in Node get their colours from it. |
 //! | `aula daemon run <socket>` | It is the daemon ([`aula-daemon`](../aula-daemon)): a process that stays open and runs the commands of its clients. Its stdin is the socket at the path `<socket>`, on which it listens. |
 //! | `aula daemon status` | It shows the daemon of this build of the program. |
 //! | `aula daemon stop` | It ends that daemon. |
@@ -240,6 +241,11 @@ fn environment() -> io::Result<Env> {
 fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
     if args == ["--commit"] {
         println!("{}", env!("AULA_COMMIT"));
+        return Ok(0);
+    }
+    if args == ["--highlight"] {
+        let source = serde_json::from_reader(io::stdin().lock())?;
+        println!("{}", serde_json::to_string(&aula_runtime::highlight(&source))?);
         return Ok(0);
     }
     if args.first().is_some_and(|first| first == "daemon") {

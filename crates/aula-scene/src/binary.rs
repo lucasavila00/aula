@@ -80,7 +80,7 @@ pub mod kind {
     pub const HOLD: u32 = 0;
     /// One outline, moved, scaled and turned.
     pub const TRANSFORM: u32 = 1;
-    /// Two outlines with the same structure.
+    /// Two outlines with the same paths and points.
     pub const MORPH: u32 = 2;
     /// The observed looks, as tracks.
     pub const RAW: u32 = 3;

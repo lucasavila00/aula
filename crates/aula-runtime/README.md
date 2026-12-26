@@ -46,6 +46,7 @@ import finds only the modules of the caller: any other import is an error that n
 | `draw` | Draws the frames of a scene to PNG files and videos, in native code |
 | `site` | The functions of `aula-site` that only a command uses: `aula.json`, the plan of a repository and the files of a site |
 | `bundle(repository)` | Bundles a repository, in native code |
+| `highlight(code)` | Gives the lines of source code with their colours, for `m.Code`. The process compiles each grammar one time. |
 | `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
 | `fetch(url, { method, headers, body })` | Sends a request to a URL that the caller permits |
 | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |

@@ -25,6 +25,7 @@ import { renderChapter, videoRun } from "@beff/aula";
 import {
   narrationScript,
   type AssetsCapability,
+  type HighlightCapability,
   type RunStorageCapability,
   type Sentence,
   type SentenceSpeech,
@@ -48,7 +49,9 @@ const tested = await pageEngine();
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const GOLDEN = fileURLToPath(new URL("fixtures/golden-frames/", import.meta.url));
 const RESULTS = path.join(ROOT, "test-results/golden-frames");
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+const capabilities = Capabilities.create<
+  AssetsCapability | FsCapability | HighlightCapability | RunStorageCapability | TexCapability
+>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });

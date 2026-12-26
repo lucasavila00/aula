@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 
 use aula_mobject::{Color, FRAME_HEIGHT, FRAME_WIDTH, Mob, P, PIXEL_HEIGHT, SCALE, Vec2Ext};
 
-use crate::camera::safe_area;
+use crate::camera::SAFE_AREA;
 use crate::chapter::Chapter;
 use crate::text::Place;
 
@@ -426,7 +426,7 @@ impl Chapter {
                 })
             })
             .collect();
-        let area = safe_area();
+        let area = SAFE_AREA;
         let half = area.half();
         let frame = [FRAME_WIDTH / 2.0, FRAME_HEIGHT / 2.0];
         let boxes: Vec<Bounds> = text_facts

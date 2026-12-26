@@ -8,10 +8,11 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
-# bat's syntaxes and themes for syntect, with the pure-Rust regex engine (fancy-regex): it
-# compiles to wasm32.
-syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-fancy", "dump-load"] }
-two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
+serde = { version = "1", features = ["derive"] }
+# bat's syntaxes and themes for syntect, with Oniguruma, the regex engine of bat. It is a C library that the build compiles.
+# An engine in pure Rust (regex-fancy) takes about 17 times longer to compile a grammar.
+syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-onig", "dump-load"] }
+two-face = { version = "0.5", default-features = false, features = ["syntect-onig"] }
 
 [lints]
 workspace = true
