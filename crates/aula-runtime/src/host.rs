@@ -84,12 +84,13 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     let at_once = state.jobs.at_once(state.free_memory());
     let at_once = v8::Integer::new_from_unsigned(scope, at_once);
     set(scope, voice, "atOnce", at_once.into());
-    method(scope, voice, "speak", voice::speak);
-    method(scope, voice, "durations", voice::durations);
     method(scope, voice, "loadG2p", voice::load_g2p);
     method(scope, voice, "readG2p", voice::read_g2p);
     set(scope, host, "voice", voice.into());
     if State::of(scope).isolates.is_some() {
+        method(scope, voice, "speak", voice::speak);
+        method(scope, voice, "measure", voice::measure);
+        method(scope, voice, "predict", voice::predict);
         let types = v8::Object::new(scope);
         method(scope, types, "start", questions::start);
         method(scope, types, "bundled", questions::bundled);
@@ -345,7 +346,8 @@ fn keep(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     settled(scope, kept);
 }
 
-fn write_whole(files: &dyn Files, path: &Path, bytes: &[u8]) -> Result<(), Failure> {
+/// Writes the whole file `path`, and the folder that has it. Another process sees the whole file, or the one that was there.
+pub fn write_whole(files: &dyn Files, path: &Path, bytes: &[u8]) -> Result<(), Failure> {
     let failed = |call: &str, at: &Path| {
         let call = format!("{call} '{}'", at.display());
         move |error: io::Error| Failure::of_file(&error, &call)

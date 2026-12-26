@@ -18,6 +18,8 @@ use rustix::fs::Mode;
 use rustix::process::umask;
 
 const LONG: Duration = Duration::from_secs(3600);
+/// The most time of a wait for a line of the log or for a message.
+const SOON: Duration = Duration::from_secs(5);
 
 /// The first argument is the name of the function that runs.
 const COMMANDS: &str = "
@@ -92,6 +94,7 @@ impl Served {
 
     fn ask(&self, request: &Request) -> UnixStream {
         let mut client = UnixStream::connect(self.folder.join("s.sock")).expect("a connection");
+        client.set_read_timeout(Some(SOON)).expect("a limit");
         write(&mut client, request).expect("the request goes");
         client
     }
@@ -123,7 +126,7 @@ impl Served {
 
     /// Waits for a line of the log with the end `end`.
     fn logs(&self, end: &str) {
-        while !self.log.recv().expect("the daemon runs").ends_with(end) {}
+        while !self.log.recv_timeout(SOON).expect("the daemon runs").ends_with(end) {}
     }
 
     /// Asks the daemon to stop: the connection.
@@ -284,6 +287,7 @@ fn a_replaced_program_file_ends_the_daemon() {
 fn it_does_not_remove_the_socket_of_a_newer_daemon() {
     let daemon = Served::start("newer", LONG);
     let mut client = UnixStream::connect(daemon.folder.join("s.sock")).expect("a connection");
+    client.set_read_timeout(Some(SOON)).expect("a limit");
     let socket = daemon.folder.join("s.sock");
     // The daemon looked at its own socket before this line.
     daemon.logs(&format!("{}", daemon.folder.join("aula").display()));

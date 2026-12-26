@@ -107,13 +107,12 @@ async function predictedClock(
   capabilities: Capabilities<AssetsCapability | NarratorCapability | RunStorageCapability>,
   project: ResolvedVideo,
   host: Host,
-  work: ChapterWork,
   cues: readonly ScriptCue[][],
   drawn: readonly number[],
   working: Working,
 ): Promise<Clocked | null | undefined> {
   if (drawn.length === 0) return null;
-  return clockPredicted(capabilities, project, host, work, cues, drawn, working);
+  return clockPredicted(capabilities, project, host, cues, drawn, working);
 }
 
 /** The runs of chapters `drawn` on one clock, and the unclear words of each cue. */
@@ -204,7 +203,7 @@ async function checkTimelineOf(
     host,
     work,
     only,
-    (script) => predictedClock(capabilities, project, host, work, script, drawn, working),
+    (script) => predictedClock(capabilities, project, host, script, drawn, working),
     parts,
     working,
   );

@@ -22,7 +22,7 @@ use aula_stage::narration::Narration;
 use aula_stage::timeline::{Time, VideoChapter};
 
 use crate::caption_words::{Grammar, grammar};
-use crate::lexicon::FrontEnd;
+use aula_narration::lexicon::FrontEnd;
 
 /// The widest line of a caption block, in ems of the house font: about 42 characters.
 pub(crate) const LINE_EMS: f64 = 21.0;

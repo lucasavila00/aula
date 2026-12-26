@@ -51,7 +51,7 @@ It is for a repository that you do not trust. The code gets this:
 npx aula build site --repository repo --isolation sandbox
 ```
 
-The wall is V8, the JavaScript engine. It is no wall against a defect of V8.
+V8, the JavaScript engine, keeps the code inside. A defect of V8 can let it out.
 
 ### `--cloud <origin>`
 

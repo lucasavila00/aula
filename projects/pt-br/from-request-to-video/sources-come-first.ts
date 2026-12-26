@@ -1,211 +1,57 @@
-import { m, AulaChapter, say, show } from "@beff/aula";
-
+import { AulaChapter, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
+import { sourcesComeFirst } from "example-kit/request-video";
 
-import { kit } from "example-kit";
-
-import { NAMES } from "./names.ts";
-
-const { agent, chain, person, sourceStack, thread } = kit.request;
-const { TEXT, GREY } = kit.aula;
+import { PASSAGE } from "./texts.ts";
 
 const ASK = "../../packages/aula-homepage/docs/ask.html";
 const METHOD = "../../packages/aula-method/METHOD.md";
 const RULES = "../../packages/aula-method/RULES.md";
 const RESEARCH = "../../packages/aula-method/skills/aula-video-research/SKILL.md";
-
-const frameOf = (p: m.Mobject): m.Mobject => p.submobjects[0] ?? p;
-const rulesOf = (p: m.Mobject): m.Mobject[] => p.submobjects.slice(1);
+const MOON = "notes/from-request-to-video/national-geographic-fases-da-lua.md";
 
 export default AulaChapter({
   id: "sources-come-first",
   heading: say`As fontes vêm primeiro`,
-  metaphor:
-    "a pilha de fontes: um monte de páginas cinza que alimenta o primeiro bloco da cadeia, com cada parágrafo do roteiro pendurado numa página por um fio cinza fino.",
+  metaphor: "a página: os fatos saem dela como trechos, e um fio liga cada frase à página de onde ela vem.",
   camera: "drift",
   timeline: () => {
-    const Y = 0.35;
-    const PAGE_W = 0.75;
-    const AGENT_Y = -0.85;
-    const AGENT_X = 3.0;
-    // The chain, as the first chapter leaves it: it shrinks into a small row at the top.
-    const row = chain({ names: NAMES, center: [0, Y], made: 4 });
-    const SMALL = 0.65;
-    const TOP = 2.1;
-    // The stack of all the pages of the chapter: three grow from the Sources tile, four come from the person
-    // and two are short pages that the agent cuts.
-    const stack = sourceStack([-1.0, Y], 9, PAGE_W);
-    const pageAt = (i: number): m.Mobject => stack.pages[i] ?? stack.group;
-    const grown = [0, 1, 2].map(pageAt);
-    const given = [3, 4, 5, 6].map(pageAt);
-    const shorts = [7, 8].map(pageAt);
-    for (const p of shorts) p.scale(0.7);
-    const finals = [...grown, ...given].map((p) => p.getCenter());
-
-    const who = person([-5.5, Y]);
-    const robot = agent([AGENT_X + 5.2, AGENT_Y], 0.9);
-    // Two whole pages that the agent pulls in, with their lines apart so that the agent can cut them out.
-    const wholes = [0, 1].map((i) => sourceStack([AGENT_X + 6.4 + i * 1.3, 0.2], 1, PAGE_W).group);
-    const wholeFrames = wholes.map((w) => frameOf(w.submobjects[0] ?? w));
-    const cutLines = wholes.map((w) => {
-      const page = w.submobjects[0] ?? w;
-      const lines = rulesOf(page);
-      page.remove(...lines);
-      return lines;
-    });
-
-    // The three paragraph bars, each with teal word lines, and the sentence with no source.
-    const BAR_X = 5.1;
-    const barYs = [1.3, 0.7, 0.1];
-    const bars = barYs.map((y) =>
-      m.VGroup(
-        m.Line([BAR_X - 0.8, y], [BAR_X + 0.8, y]).setStroke(GREY, { width: 6 }),
-        m.Line([BAR_X - 0.7, y - 0.22], [BAR_X - 0.1, y - 0.22]).setStroke(TEXT, { width: 4 }),
-        m.Line([BAR_X - 0.7, y - 0.4], [BAR_X - 0.4, y - 0.4]).setStroke(TEXT, { width: 4 }),
-      ),
-    );
-    const threads = [8, 5, 1].map((pi, i) => thread([BAR_X - 0.8, barYs[i] ?? 0], pageAt(pi)));
-    const sentence = m.Line([BAR_X - 0.7, -0.7], [BAR_X + 0.5, -0.7]).setStroke(TEXT, { width: 4 });
-
-    // The four hooks in a column right of the stack, each with a grey paragraph bar under it.
-    const HOOK_X = 0.9;
-    const hookYs = [0.9, 0.2, -0.5, -1.2];
-    const hooks = hookYs.map((y) =>
-      m.VGroup(
-        m.Line([HOOK_X - 0.3, y], [HOOK_X - 0.1, y]).setStroke(GREY, { width: 3 }),
-        m.Circle({ radius: 0.1 }).setStroke(GREY, { width: 3 }).moveTo([HOOK_X, y]),
-      ),
-    );
-    const hookBars = hookYs.map((y) =>
-      m.Line([HOOK_X - 0.4, y - 0.3], [HOOK_X + 1.0, y - 0.3]).setStroke(GREY, { width: 6 }),
-    );
-    const hung = hookYs.slice(0, 3).map(() => sourceStack(pageAt(8).getCenter(), 1, 0.4).group);
-
+    const moves = sourcesComeFirst(PASSAGE);
     return [
-      paragraph`o roteiro afirma só o que as fontes dizem, e as fontes vêm da pessoa ou de uma etapa de pesquisa.`({
-        sources: [METHOD, ASK, RESEARCH],
-      }),
-      say`O roteiro afirma só o que as fontes dizem.`,
-      show`a cadeia encolhe numa fileira pequena no alto; o bloco Fontes cresce e vira uma pilha de páginas cinza à esquerda``30%`(
-        (s) => {
-          s.add(row.group);
-          s.wait();
-          s.play(row.group.animate.scale(SMALL).moveTo([0, TOP]));
-          const from = row.tiles[0]?.frame.getCenter() ?? [0, TOP];
-          grown.forEach((p) => p.scale(0.4).moveTo(from));
-          s.add(...grown);
-          // The pages lift out of the tile and fan out below it, then settle into the stack.
-          s.play(
-            m.LaggedStart(
-              ...grown.map((p, i) => p.animate.moveTo([from[0] + (i - 1) * 0.3, from[1] - 0.8]).scale(1.75)),
-              { lagRatio: 0.3 },
-            ),
-          );
-          s.play(
-            m.LaggedStart(...grown.map((p, i) => p.animate.moveTo(finals[i] ?? from).scale(1 / 0.7)), {
-              lagRatio: 0.3,
-            }),
-          );
-        },
+      paragraph`a pessoa dá as fontes, ou o agente as encontra.`({ sources: [ASK, RESEARCH] }),
+      say`A pessoa pode dar as fontes, como arquivos ou links.`,
+      show`a pessoa aparece à esquerda e o robô, à direita; uma página sai da pessoa e vai até o robô``70%`(
+        moves.givePage,
       ),
-      say`A pessoa pode dar as fontes: arquivos, uma pasta, links ou um texto.`,
-      show`a figura da pessoa aparece no canto esquerdo, e quatro páginas deslizam dela até a pilha``60%`((s) => {
-        s.play(m.FadeIn(who.group));
-        given.forEach((p, i) => p.moveTo([-4.5, Y]).shift([0, 0.02 * i]));
-        s.add(...given);
-        s.play(m.LaggedStart(...given.map((p, i) => p.animate.moveTo(finals[3 + i] ?? [0, 0])), { lagRatio: 0.35 }));
-      }),
-      say`Com apenas um assunto, o agente pesquisa primeiro e salva trechos literais na pasta de notas.`,
-      show`a figura do agente puxa duas páginas pela borda direita, recorta algumas linhas cinza de cada uma e as deixa na pilha como páginas curtas novas; o resto de cada página sai do quadro``100%`(
-        (s) => {
-          const left = m.mul(m.LEFT, 5.2);
-          s.add(robot.group, ...wholes, ...cutLines.flat());
-          s.play(
-            robot.group.animate.shift(left),
-            ...wholes.map((w) => w.animate.shift(left)),
-            ...cutLines.flat().map((l) => l.animate.shift(left)),
-          );
-          // The short pages appear under the lines, the lines fly onto them.
-          s.play(...shorts.map((p) => m.FadeIn(frameOf(p))));
-          s.remove(...cutLines.flat());
-          s.add(...cutLines.flat());
-          s.play(
-            m.LaggedStart(
-              ...cutLines.map((lines, i) =>
-                m.AnimationGroup(
-                  ...lines.map((l, j) =>
-                    l.animate.moveTo(rulesOf(shorts[i] ?? stack.group)[j]?.getCenter() ?? [0, 0]).scale(0.7),
-                  ),
-                ),
-              ),
-              { lagRatio: 0.5 },
-            ),
-          );
-          s.remove(...cutLines.flat());
-          s.add(...shorts.flatMap(rulesOf));
-          s.play(...wholeFrames.map((f) => f.animate.shift(m.mul(m.RIGHT, 5))));
-          s.remove(...wholes);
-        },
+      say`Ou ela dá só o assunto, e o agente procura as fontes.`,
+      show`o robô sai pela borda direita e volta com uma segunda página, que para ao lado da primeira``60%`(
+        moves.findPage,
       ),
 
-      paragraph`cada parágrafo nomeia a sua fonte, e uma frase sem fonte é removida.`({
-        sources: [METHOD, RULES],
+      paragraph`o agente salva trechos de uma fonte palavra por palavra, e cada fato do roteiro vem deles.`({
+        sources: [RESEARCH, METHOD, MOON],
       }),
-      say`Cada parágrafo do roteiro nomeia os arquivos de onde vem.`,
-      show`três barras cinza finas de parágrafo, cada uma com linhas curtas de palavras em verde-azulado, aparecem à direita, e um fio cinza fino liga cada barra a uma página da pilha``60%`(
-        (s) => {
-          s.play(m.LaggedStart(...bars.map((b) => m.FadeIn(b, { shift: m.mul(m.LEFT, 0.5) })), { lagRatio: 0.3 }));
-          s.play(m.LaggedStart(...threads.map((t) => m.Create(t)), { lagRatio: 0.3 }));
-        },
+      say`O agente copia os trechos que o vídeo pode usar, palavra por palavra.`,
+      show`a pessoa e a primeira página somem, e o robô fica menor na borda direita; a segunda página vai para a esquerda e cresce; uma linha de texto dela se destaca e sai para o centro como palavras brancas legíveis: O Sol sempre ilumina metade da Lua.``80%`(
+        moves.copyPassage,
       ),
-      say`Uma frase sem fonte não tem fio, então o agente a remove.`,
-      show`uma linha curta de frase em verde-azulado, sem fio, aparece sob as três barras, e o agente a empurra para fora do quadro``40%`(
-        (s) => {
-          s.play(m.FadeIn(sentence));
-          s.wait();
-          s.play(robot.group.animate.shift(m.mul(m.RIGHT, 0.9)));
-          s.play(robot.group.animate.shift(m.mul(m.RIGHT, 2.2)), sentence.animate.shift(m.mul(m.RIGHT, 2.2)));
-          s.play(sentence.animate.shift(m.mul(m.RIGHT, 2.5)));
-          s.remove(sentence);
-          s.play(robot.group.animate.shift(m.mul(m.LEFT, 3.1)));
-        },
+      say`Cada fato do roteiro vem de um trecho como este.`,
+      show`palavras verde-azuladas saem do trecho e param embaixo dele; um fio cinza fino liga essas palavras à página``50%`(
+        moves.writeFact,
       ),
-      say`Um vídeo só é tão correto quanto as suas fontes.`,
 
-      paragraph`a pesquisa para quando cada pergunta tem uma fonte, e uma pergunta sem fonte é uma lacuna que vai para a pessoa.`(
-        {
-          sources: [RESEARCH, ASK],
-        },
-      ),
-      say`A pesquisa para quando cada pergunta do vídeo tem uma fonte.`,
-      show`as barras e os fios saem; quatro ganchos cinza crescem em coluna a partir da borda da pilha, cada um com uma barra cinza fina de parágrafo embaixo, e uma página desliza da pilha para três deles``60%`(
-        (s) => {
-          s.play(m.FadeOut(m.VGroup(...bars, ...threads)));
-          // The hooks grow out of the right edge of the stack.
-          for (const h of hooks) h.shift([-0.9, 0]);
-          s.play(
-            m.LaggedStart(...hooks.map((h) => m.AnimationGroup(m.FadeIn(h), h.animate.shift([0.9, 0]))), {
-              lagRatio: 0.25,
-            }),
-          );
-          s.play(m.LaggedStart(...hookBars.map((b) => m.FadeIn(b)), { lagRatio: 0.25 }));
-          s.add(...hung);
-          s.play(
-            m.LaggedStart(...hung.map((h, i) => h.animate.moveTo([HOOK_X + 0.2, hookYs[i] ?? 0])), { lagRatio: 0.4 }),
-          );
-        },
-      ),
-      say`Uma pergunta sem fonte é uma lacuna, então o roteiro a deixa de fora.`,
-      show`a barra sob o gancho vazio some da coluna, e o gancho continua vazio``40%`((s) => {
-        s.play(m.FadeOut(hookBars[3] ?? stack.group));
+      paragraph`uma frase sem fonte é removida, e o agente não adivinha.`({
+        sources: [RULES, ASK, RESEARCH],
       }),
-      say`O agente lista cada lacuna para a pessoa.`,
-      show`o gancho vazio atravessa o quadro até a figura da pessoa``40%`((s) => {
-        const hook = hooks[3] ?? stack.group;
-        // Under the stack, then across to the person.
-        s.play(hook.animate.moveTo([-1.0, -1.3]), { runTime: 1.2 });
-        s.play(hook.animate.moveTo([-3.4, 0.2]).scale(7).setStroke(kit.aula.GREY, { width: 9 }), { runTime: 1.2 });
-      }),
+      say`O agente remove qualquer frase que não tenha fonte.`,
+      show`uma segunda linha de palavras verde-azuladas sai do robô, sem fio até a página; o robô a empurra para baixo e para fora do quadro``70%`(
+        moves.removeSentence,
+      ),
+      say`Quando nenhuma fonte responde a uma pergunta, o agente avisa a pessoa.`,
+      show`o trecho e as palavras verde-azuladas somem, a página encolhe e vai para o centro, e a pessoa volta à esquerda; um balão com a Terra dentro sai do robô, passa por cima da página, onde nenhuma linha se destaca, e segue até a pessoa``80%`(
+        moves.askThePerson,
+      ),
+      say`Ele não inventa uma resposta.`,
     ];
   },
 });

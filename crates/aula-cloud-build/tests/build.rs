@@ -15,11 +15,13 @@ use aula_cloud_build::{Event, Failure, Step, Work, client, download, mix, narrat
 use aula_contract::Finding;
 use serde_json::json;
 use support::{
-    Server, Shared, assets, by_hand, processes, serve, tarball, until, version, video, write,
+    BUILT, SOON, Server, Shared, assets, by_hand, processes, serve, tarball, until, version, video,
+    write,
 };
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpListener;
+use tokio::time::timeout;
 use url::Url;
 
 /// The bytes of each file below `folder`.
@@ -404,7 +406,7 @@ async fn a_build_over_a_limit_ends() {
         "const all = []; for (;;) all.push(new Uint8Array(new SharedArrayBuffer(1e7)).fill(1));";
     for (code, memory, seconds, expected) in [
         (forever, 2 << 30, 3, "the run took more than its 3s"),
-        (shared, 700 << 20, 60, "the run used more than its 700 MB of memory"),
+        (shared, 700 << 20, 10, "the run used more than its 700 MB of memory"),
     ] {
         let mut server = Server::start().await;
         server.keep_program();
@@ -414,7 +416,7 @@ async fn a_build_over_a_limit_ends() {
         let start = Instant::now();
         let errors = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();
         assert_eq!(errors, Failure::failed(expected));
-        assert!(start.elapsed() < Duration::from_secs(30));
+        assert!(start.elapsed() < BUILT);
     }
 }
 
@@ -424,21 +426,26 @@ async fn a_line_comes_while_the_code_runs() {
     server.keep_program();
     // The first line waits for the check of the types. The code works longer than the check, and then prints again. The
     // bundler removes a loop with no effect, so this one counts.
-    let code = "console.log(\"before\"); let count = 0; const end = Date.now() + 5000;
+    let code = "console.log(\"before\"); let count = 0; const end = Date.now() + 3000;
 while (Date.now() < end) count++;
 console.log(count); console.log(\"after\");";
     server.files.insert("index.ts".into(), video(code));
-    let (mut before, mut after) = (None, None);
+    let (says, mut lines) = tokio::sync::mpsc::unbounded_channel();
     let commit = server.commit(|_| ());
-    let built = server.build_with(&commit, "work", |event| match event {
-        Event::Line("before") => _ = before.get_or_insert_with(Instant::now),
-        Event::Line("after") => _ = after.get_or_insert_with(Instant::now),
-        _ => {}
+    let built = server.build_with(&commit, "work", |event| {
+        if let Event::Line(line @ ("before" | "after")) = event {
+            says.send((line.to_owned(), Instant::now())).unwrap();
+        }
     });
-    let built = built.await.result;
-    assert!(built.is_ok(), "{built:?}");
+    let two = async { [lines.recv().await.unwrap(), lines.recv().await.unwrap()] };
+    // The build runs the code more than one time: the test ends after the first one.
+    let [(first, before), (second, after)] = tokio::select! {
+        two = timeout(BUILT, two) => two.expect("the two lines"),
+        built = built => panic!("the build ended first: {:?}", built.result),
+    };
+    assert_eq!([first, second], ["before", "after"]);
     // The two lines come together when a line waits for the end of the code.
-    assert!(after.unwrap() - before.unwrap() > Duration::from_secs(1));
+    assert!(after - before > Duration::from_millis(500));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -487,8 +494,11 @@ async fn no_process_of_a_build_stays() {
     let start = Instant::now();
     let errors = server.build(&commit, "work").await.result.unwrap_err().to_string();
     assert!(errors.contains("the program ended with exit status: 3"), "{errors}");
-    assert!(start.elapsed() < Duration::from_secs(30));
-    until(async || processes(&folder).is_empty() && !folder.exists()).await;
+    assert!(start.elapsed() < BUILT);
+    until(SOON, "the end of the processes", async || {
+        processes(&folder).is_empty() && !folder.exists()
+    })
+    .await;
 
     // The caller drops the build while the two processes run.
     leaves("sleep 300");
@@ -504,9 +514,12 @@ async fn no_process_of_a_build_stays() {
             server.build_with(&commit, "work", happens).await.result.is_ok()
         }
     });
-    starts.recv().await.unwrap();
-    until(async || processes(&folder).len() == 3).await;
+    timeout(BUILT, starts.recv()).await.expect("the program starts").unwrap();
+    until(SOON, "three processes", async || processes(&folder).len() == 3).await;
     built.abort();
     assert!(built.await.unwrap_err().is_cancelled());
-    until(async || processes(&folder).is_empty() && !folder.exists()).await;
+    until(SOON, "the end of the processes", async || {
+        processes(&folder).is_empty() && !folder.exists()
+    })
+    .await;
 }

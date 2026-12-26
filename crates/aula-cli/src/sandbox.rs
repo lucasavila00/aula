@@ -1,5 +1,5 @@
-//! `--isolation sandbox`: a command whose code the person does not trust. A daemon of its own runs it behind a wall
-//! (`Wall` of `aula-daemon`), and this process looks at the time and the memory of that daemon.
+//! `--isolation sandbox`: a command whose code the person does not trust. A daemon of its own gives it
+//! only some files and addresses (`Permissions` of `aula-daemon`), and this process looks at the time and the memory of that daemon.
 
 use std::collections::BTreeMap;
 use std::error::Error;

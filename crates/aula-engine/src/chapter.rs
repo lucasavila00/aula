@@ -4,6 +4,7 @@ use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
 
 use aula_mobject::Mob;
+use aula_narration::lexicon::{FrontEnd, Project};
 use aula_scene::{Recorder, Recording};
 use aula_stage::{Chapter, Options, Play, Trace};
 use serde_json::{Value as Json, json};
@@ -15,7 +16,6 @@ use crate::bindings::exports::aula::engine::engine::{
     StageFacts, TimedMove, TimedParagraph,
 };
 use crate::convert::{diagnostic, engine_kind, place, wit_stage, wit_text};
-use crate::lexicon::{FrontEnd, say_parts};
 use crate::mobject::{Handle, of, wrap};
 use crate::{Callback, color, num, run, take_all};
 
@@ -25,14 +25,14 @@ pub(crate) struct ChapterRes {
     recording: Rc<RefCell<Recording>>,
     trace: Rc<RefCell<Trace>>,
     /// The project lexicon (`theme.narration.lexicon`) that the pass borrows.
-    lexicon: Rc<crate::lexicon::Project>,
+    lexicon: Rc<Project>,
     /// The front end of the language of the narration.
     front_end: FrontEnd,
 }
 
 /// The project lexicon of a video, made one time for a run: each pass shares its words.
 pub(crate) struct LexiconRes {
-    project: Rc<crate::lexicon::Project>,
+    project: Rc<Project>,
     /// The problems of its entries: a code, a message and a hint.
     problems: Vec<(String, String, String)>,
 }
@@ -42,7 +42,8 @@ impl GuestProjectLexicon for LexiconRes {
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         entries: Vec<LexiconEntry>,
     ) -> crate::bindings::exports::aula::engine::engine::ProjectLexicon {
-        let (project, problems) = crate::lexicon::project(entries, FrontEnd::of(language.into()));
+        let (project, problems) =
+            crate::text::project_lexicon(entries, FrontEnd::of(language.into()));
         crate::bindings::exports::aula::engine::engine::ProjectLexicon::new(LexiconRes {
             project: Rc::new(project),
             problems,
@@ -51,7 +52,7 @@ impl GuestProjectLexicon for LexiconRes {
 
     fn written() -> crate::bindings::exports::aula::engine::engine::ProjectLexicon {
         crate::bindings::exports::aula::engine::engine::ProjectLexicon::new(LexiconRes {
-            project: Rc::new(crate::lexicon::Project::written()),
+            project: Rc::new(Project::written()),
             problems: Vec::new(),
         })
     }
@@ -71,7 +72,7 @@ impl GuestProjectLexicon for LexiconRes {
 }
 
 /// The words of the lexicon that a pass borrows, or none.
-fn words(lexicon: Option<ProjectLexiconBorrow<'_>>) -> Rc<crate::lexicon::Project> {
+fn words(lexicon: Option<ProjectLexiconBorrow<'_>>) -> Rc<Project> {
     lexicon.map(|l| l.get::<LexiconRes>().project.clone()).unwrap_or_default()
 }
 
@@ -267,7 +268,7 @@ impl GuestChapter for ChapterRes {
         metaphor: String,
         camera: Option<String>,
     ) -> Result<(), Diagnostic> {
-        let all = say_parts(heading, &self.lexicon, self.front_end)?;
+        let all = crate::text::say_parts(heading, &self.lexicon, self.front_end)?;
         self.step("header", |s| {
             s.header_parts(&place(&at), &all, &metaphor, camera.as_deref());
             Ok(())
@@ -286,7 +287,7 @@ impl GuestChapter for ChapterRes {
     }
 
     fn say(&self, at: Location, parts: Vec<SayPart>) -> Result<(), Diagnostic> {
-        let all = say_parts(parts, &self.lexicon, self.front_end)?;
+        let all = crate::text::say_parts(parts, &self.lexicon, self.front_end)?;
         self.step("say", |c| c.say_parts(&place(&at), &all))
     }
 

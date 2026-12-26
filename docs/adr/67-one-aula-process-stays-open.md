@@ -19,7 +19,7 @@
 | --- | --- |
 | `none` | The daemon that all commands share |
 | `process` | A daemon for this one command (`aula daemon run --once`), which ends with it |
-| `sandbox` | As `process`. The daemon gives the code a wall, and the command looks at its memory and its time. |
+| `sandbox` | As `process`. The command gets only some files and addresses, and the process that started the daemon looks at its memory and its time. |
 
 **There is one way to run such a command.** The `aula` command is always a client: it sends one message to a daemon, and prints the answers. The messages are the same bytes for each level ([`aula-daemon-contract`](../../crates/aula-daemon-contract)), and the same code runs the command ([`aula-daemon`](../../crates/aula-daemon)). Only the connection is different: a socket for `none`, and the stdin and the stdout of the daemon for `process` and `sandbox`.
 

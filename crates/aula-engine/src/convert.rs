@@ -613,3 +613,28 @@ impl From<aula_contract::NarrationLanguage>
         }
     }
 }
+
+/// The part of a `say` as `aula-narration` has it.
+pub(crate) fn say_part(part: w::SayPart) -> aula_narration::lexicon::SayPart {
+    let w::SayPart { text, say } = part;
+    aula_narration::lexicon::SayPart { text, say }
+}
+
+/// The entries of a project lexicon as `aula-narration` has them.
+pub(crate) fn entries(entries: Vec<w::LexiconEntry>) -> Vec<aula_narration::lexicon::LexiconEntry> {
+    let entry = |w::LexiconEntry { word, say }| aula_narration::lexicon::LexiconEntry { word, say };
+    entries.into_iter().map(entry).collect()
+}
+
+/// The WIT form of a word whose reading is not clear.
+pub(crate) fn unclear_word(word: aula_narration::text::UnclearWord) -> w::UnclearWord {
+    use aula_narration::text::UnclearKind;
+    let aula_narration::text::UnclearWord { word, kind, reading } = word;
+    let kind = match kind {
+        UnclearKind::Ambiguous => w::UnclearKind::Ambiguous,
+        UnclearKind::Unknown => w::UnclearKind::Unknown,
+        UnclearKind::Unsure => w::UnclearKind::Unsure,
+        UnclearKind::Unread => w::UnclearKind::Unread,
+    };
+    w::UnclearWord { word, kind, reading }
+}

@@ -26,7 +26,7 @@
 //!
 //! | Part | What it does |
 //! | --- | --- |
-//! | `Wall` | The files, the addresses and the memory that the host gives a command with `Run::sandbox` |
+//! | `Permissions` | The files, the addresses and the memory that the host gives a command with `Run::sandbox` |
 //! | `watch` | It ends the process of a command that goes over its memory or its time. The process that started it calls it. |
 //!
 //! Only a daemon for one command takes `Run::sandbox`: its memory is the memory of that command.
@@ -52,15 +52,15 @@
 mod commands;
 mod log;
 pub mod machine;
+mod permissions;
 mod remote;
 mod serve;
 mod server;
 mod system;
-mod wall;
 mod watch;
 
 pub use commands::Commands;
+pub use permissions::Permissions;
 pub use serve::Daemon;
 pub use server::Server;
-pub use wall::Wall;
 pub use watch::{Limits, SANDBOX, watch};

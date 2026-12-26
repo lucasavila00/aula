@@ -8,7 +8,7 @@ const { AUDIO, CODE, ENGINE, GREY, HOST, INK, TEXT, arrow, box, code, label, tic
 
 const SCRIPT = "../../packages/aula-voice/src/script.ts";
 const AULA_VOICE = "../../packages/aula-voice/src/aula-voice.ts";
-const FRONT_END = "../../crates/aula-engine/src/speech.rs";
+const FRONT_END = "../../crates/aula-narration/src/speech.rs";
 const ALIGN = "../../crates/aula-voice-tts/src/align.rs";
 const MODEL_RS = "../../crates/aula-voice-tts/src/model.rs";
 const PAUSES = "../../docs/adr/59-speech-is-one-sentence.md";

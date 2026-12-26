@@ -8,7 +8,7 @@ import { catalogLanguage, catalogVoice } from "../src/voices.ts";
 import { getCatalogMemoized } from "../src/run-engine.ts";
 import { countingAssets } from "./fixtures/assets.ts";
 
-test("the catalog has the languages, the voices and the shared numbers", { timeout: 30_000 }, async () => {
+test("the catalog has the languages, the voices and the shared numbers", { timeout: 10_000 }, async () => {
   await using runStorage = memoryStorage();
   const bag = { assets: countingAssets(), runStorage };
   const catalog = await getCatalogMemoized(bag);
@@ -35,7 +35,7 @@ test("the catalog has the languages, the voices and the shared numbers", { timeo
   expect(() => catalogVoice(catalog, "nope")).toThrow("the catalog has no voice nope");
 });
 
-test("the files of the live voice of a language", { timeout: 30_000 }, async () => {
+test("the files of the live voice of a language", { timeout: 10_000 }, async () => {
   await using runStorage = memoryStorage();
   const bag = { assets: countingAssets(), runStorage };
   const catalog = await getCatalogMemoized(bag);

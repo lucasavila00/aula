@@ -19,7 +19,7 @@ pub enum RunsIn {
     SharedDaemon,
     /// `--isolation process`: in a daemon of its own.
     OwnDaemon,
-    /// `--isolation sandbox`: in a daemon of its own, behind a wall.
+    /// `--isolation sandbox`: in a daemon of its own, which gives it only some files and addresses.
     Sandbox,
     /// In the process of the command: it runs no code of a video.
     ThisProcess,

@@ -12,8 +12,8 @@ use rustix::fs::Mode;
 use rustix::process::umask;
 
 use crate::commands::{Commands, Writer, answer};
-use crate::wall::refused;
-use crate::{SANDBOX, Server, Wall, machine};
+use crate::permissions::refused;
+use crate::{Permissions, SANDBOX, Server, machine};
 
 /// The host of one command.
 pub struct Remote {
@@ -23,8 +23,8 @@ pub struct Remote {
     client: Writer,
     files: Arc<dyn Files>,
     tsc: PathBuf,
-    /// The wall of a command whose code the person does not trust.
-    wall: Option<Wall>,
+    /// Those of a command whose code the person does not trust.
+    permissions: Option<Permissions>,
 }
 
 /// The host of the command `run` of `client`, and the memory of its computer: all that the command has from its client is
@@ -32,11 +32,11 @@ pub struct Remote {
 pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, u64)> {
     let server = Server::of(&run.variables)?;
     let cloud = server.as_ref().map(|server| server.cloud.clone()).or(run.cloud);
-    let wall = if run.sandbox {
+    let permissions = if run.sandbox {
         let origin = cloud.clone().unwrap_or_else(|| aula_cdn::HOSTED_ORIGIN.to_owned());
-        Some(Wall { origins: vec![origin], memory: SANDBOX.memory })
+        Some(Permissions { origins: vec![origin], memory: SANDBOX.memory })
     } else {
-        server.map(Server::wall)
+        server.map(Server::permissions)
     };
     let env = Env {
         cwd: run.cwd,
@@ -47,12 +47,13 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
         variables: run.variables,
         cloud,
     };
-    let files: Arc<dyn Files> = match &wall {
-        Some(_) => Wall::files(&env)?,
+    let files: Arc<dyn Files> = match &permissions {
+        Some(_) => Permissions::files(&env)?,
         None => Arc::new(Disk { umask: run.umask }),
     };
     let computer = machine::most_memory();
-    let memory = wall.as_ref().map_or(computer, |wall| wall.memory.min(computer));
+    let memory =
+        permissions.as_ref().map_or(computer, |permissions| permissions.memory.min(computer));
     let remote = Remote {
         env,
         umask: run.umask,
@@ -60,7 +61,7 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
         client,
         files: (commands.files)(files),
         tsc: commands.program.with_file_name("typescript").join("tsc"),
-        wall,
+        permissions,
     };
     Ok((remote, memory))
 }
@@ -78,8 +79,8 @@ impl Host for Remote {
         self.env.clone()
     }
     fn free_memory(&self) -> FreeMemory {
-        match &self.wall {
-            Some(wall) => wall.free_memory(),
+        match &self.permissions {
+            Some(permissions) => permissions.free_memory(),
             None => Arc::new(machine::free_memory),
         }
     }
@@ -105,8 +106,8 @@ impl Host for Remote {
         Arc::clone(&self.files)
     }
     fn may_fetch(&self) -> MayFetch {
-        match &self.wall {
-            Some(wall) => wall.may_fetch(),
+        match &self.permissions {
+            Some(permissions) => permissions.may_fetch(),
             None => Arc::new(|_| Ok(())),
         }
     }
@@ -115,7 +116,7 @@ impl Host for Remote {
         reason = "a new process gets its umask only between its fork and its start"
     )]
     fn ffmpeg(&self) -> io::Result<Command> {
-        if self.wall.is_some() {
+        if self.permissions.is_some() {
             let why = "a command with --isolation sandbox starts no other program (ffmpeg)";
             return Err(refused(why));
         }

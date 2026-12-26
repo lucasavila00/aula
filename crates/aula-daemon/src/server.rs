@@ -1,11 +1,11 @@
-//! A build on a server (the variable `AULA_SERVER`): its code is of other people, so it gets a wall.
+//! A build on a server (the variable `AULA_SERVER`): its code is of other people, so it gets only some files and addresses.
 
 use std::collections::BTreeMap;
 use std::io;
 
 use serde::Deserialize;
 
-use crate::Wall;
+use crate::Permissions;
 
 /// The variable that a server sets.
 const VARIABLE: &str = "AULA_SERVER";
@@ -34,9 +34,9 @@ impl Server {
             .map_err(|error| io::Error::other(format!("{VARIABLE}: {error}")))
     }
 
-    /// The wall of its command.
+    /// The permissions of its command.
     #[must_use]
-    pub fn wall(self) -> Wall {
-        Wall { origins: self.origins, memory: self.memory }
+    pub fn permissions(self) -> Permissions {
+        Permissions { origins: self.origins, memory: self.memory }
     }
 }

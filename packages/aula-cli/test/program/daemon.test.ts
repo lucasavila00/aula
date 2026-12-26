@@ -210,7 +210,10 @@ test.for(["process", "sandbox"])("with --isolation %s, no process and no socket 
   await using daemon = await daemonFolder();
   const cwd = await endless(daemon.at("endless"));
   const args = ["check", "--isolation", level];
-  const running = await startAula(args, { cwd, env: daemon.env, text: "started\n" });
+  // A command that a signal ends leaves its temporary folder.
+  const env = { ...daemon.env, TMPDIR: daemon.at("tmp") };
+  await fs.mkdir(env.TMPDIR);
+  const running = await startAula(args, { cwd, env, text: "started\n" });
   // Only the command gets the signal. Its stdout and its stderr close when no process has them.
   running.child.kill("SIGKILL");
   await running.ended();

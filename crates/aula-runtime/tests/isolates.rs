@@ -188,7 +188,11 @@ fn unused<T>() -> io::Result<T> {
 
 impl Files for Held {
     fn read(&self, _: &Path) -> io::Result<Vec<u8>> {
-        self.0.lock().expect("no panic").recv().expect("the test sends");
+        self.0
+            .lock()
+            .expect("no panic")
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the test sends");
         Ok(Vec::new())
     }
     fn write(&self, _: &Path, _: &[u8]) -> io::Result<()> {

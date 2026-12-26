@@ -1,6 +1,6 @@
-// The speech and the predicted time of a cue from its sentences (docs/adr/59-speech-is-one-sentence.md).
+// The speech of a cue from its sentences (docs/adr/59-speech-is-one-sentence.md).
 // A voice makes one sentence; the engine puts the sentences of a cue one after the other, with the
-// pause of the cue between them (`joinSpeech`, `joinTimes`).
+// pause of the cue between them (`joinSpeech`).
 
 import type { Capabilities } from "@beff/diy";
 import {
@@ -27,9 +27,8 @@ export type Speech = CueSpeech;
 /** The clock of a cue with no audio. An estimate has no words. */
 export interface Timing {
   samples: number;
-  sampleRate: number;
-  words?: Uint32Array | null | undefined;
-  sentences?: Uint32Array | null | undefined;
+  words?: ArrayLike<number> | null | undefined;
+  sentences?: ArrayLike<number> | null | undefined;
   /** The number of words that the narrator speaks: a number is its words. */
   spoken?: number | null | undefined;
   /** The words that the G2P guesses, for the notes of `aula check`. */
@@ -48,16 +47,4 @@ export async function cueSpeech(
 ): Promise<Speech> {
   const sentences = await Promise.all(cueSentences(capabilities, cue).map(speak));
   return getEngine(capabilities).tts.joinSpeech(sentences, cue.sentencePause);
-}
-
-/** The predicted time of `cue`, or null when a sentence of it has nothing to say. `predict` gives the time
- * of each sentence. */
-export async function cueTime(
-  capabilities: Capabilities<RunStorageCapability>,
-  cue: PacedCue,
-  predict: Narrator["predict"],
-): Promise<Timing | null | undefined> {
-  const times = await Promise.all(cueSentences(capabilities, cue).map(predict));
-  const time = getEngine(capabilities).tts.joinTimes(times, cue.sentencePause);
-  return time.tag === "no-speech" ? null : time.val;
 }

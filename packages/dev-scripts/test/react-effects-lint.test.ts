@@ -123,7 +123,7 @@ function forHelp({ diagnostics }: Lint, help: string): Record<string, string[]> 
 
 test(
   "each React effect hook fails the lint in every package but dom-effects.ts, whatever override sets the restricted imports and properties",
-  { timeout: 60_000 },
+  { timeout: 10_000 },
   async () => {
     const each = [
       "eslint(no-restricted-imports): 'useEffect' import from 'react' is restricted.",
@@ -143,7 +143,7 @@ test(
 
 test(
   "each form of React context fails the lint in every package, dom-effects.ts too",
-  { timeout: 60_000 },
+  { timeout: 10_000 },
   async () => {
     const each = [
       "eslint(no-restricted-imports): 'createContext' import from 'react' is restricted.",
@@ -163,7 +163,7 @@ const COMPILED = new Set([...FILES, DOM_EFFECTS].filter((file) => file.startsWit
 
 test(
   "manual memoization fails the lint in every file of packages/, which the React Compiler compiles, and only there",
-  { timeout: 60_000 },
+  { timeout: 10_000 },
   async () => {
     const each = [
       "eslint(no-restricted-imports): 'memo' import from 'react' is restricted.",

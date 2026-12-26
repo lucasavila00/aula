@@ -60,7 +60,7 @@ the command ([`aula-daemon`](../aula-daemon)):
 | `SharedDaemon` | `--isolation none`, the default | A socket. The command starts the daemon when none runs (`src/daemon.rs`). |
 | `OwnDaemon` | `--isolation process`, and `AULA_SERVER` | The stdin and the stdout of `aula daemon run --once`, a child of the command. It makes no socket, because the sandbox of an agent can forbid them. |
 
-`--isolation sandbox` uses `OwnDaemon` too. The daemon gives the code a wall (`Wall` of `aula-daemon`), and the command
+`--isolation sandbox` uses `OwnDaemon` too. The command gets only the files and the addresses of `Permissions` (`aula-daemon`), and the command
 ends the daemon when it goes over its memory or its time (`src/sandbox.rs`).
 
 ### The time zone and the language

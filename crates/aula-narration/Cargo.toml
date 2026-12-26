@@ -1,0 +1,26 @@
+[package]
+name = "aula-narration"
+description = "The narration of a text in Rust: the readings of its words, the tokens of each sentence, the places of its words in the speech, and the bytes of a stored speech."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+aula-contract.workspace = true
+aula-diagnostic.workspace = true
+aula-media.workspace = true
+aula-script.workspace = true
+aula-site.workspace = true
+aula-stage.workspace = true
+aula-typescript.workspace = true
+aula-voice-g2p.workspace = true
+aula-voice-tts.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+sha2.workspace = true
+ts-rs = "12"
+
+[lints]
+workspace = true

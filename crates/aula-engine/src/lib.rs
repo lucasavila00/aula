@@ -13,16 +13,12 @@ mod check;
 mod command;
 mod convert;
 mod files;
-mod lexicon;
 mod mobject;
 mod music;
 mod parts;
 mod plan;
 mod scene;
-mod sentences;
 mod site;
-mod speech;
-mod stored;
 mod text;
 mod tts;
 mod update;
@@ -566,7 +562,7 @@ impl Guest for Component {
     ) -> bindings::exports::aula::engine::engine::TimedVideo {
         let chapters: Vec<_> = chapters.into_iter().map(convert::timed).collect();
         let video = aula_stage::timeline::video(&chapters, fps);
-        let front_end = crate::lexicon::FrontEnd::of(language.into());
+        let front_end = aula_narration::lexicon::FrontEnd::of(language.into());
         let mut outlines = aula_caption::Outlines::default();
         let captions = chapters
             .iter()
@@ -2693,7 +2689,7 @@ impl Guest for Component {
             lexicon,
             texts,
             pauses,
-            crate::lexicon::FrontEnd::of(language.into()),
+            aula_narration::lexicon::FrontEnd::of(language.into()),
         )
     }
     fn chapter_narration(
@@ -2707,7 +2703,7 @@ impl Guest for Component {
         language: bindings::aula::engine::types::NarrationLanguage,
         t: bindings::aula::engine::types::ChapterText,
     ) -> Vec<Diagnostic> {
-        text::check(t, crate::lexicon::FrontEnd::of(language.into()))
+        text::check(t, aula_narration::lexicon::FrontEnd::of(language.into()))
     }
     fn timeline(
         narration: Option<bindings::exports::aula::engine::engine::Narration>,
@@ -2732,7 +2728,7 @@ impl Guest for Component {
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,
     ) -> bindings::exports::aula::engine::engine::Narration {
-        text::estimate_narration(cues, crate::lexicon::FrontEnd::of(language.into()))
+        text::estimate_narration(cues, aula_narration::lexicon::FrontEnd::of(language.into()))
     }
     fn words(text: String) -> Vec<String> {
         text::words(&text)
@@ -2850,15 +2846,13 @@ impl Guest for Component {
         text: String,
         lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
     ) -> Result<String, Diagnostic> {
-        let british = crate::lexicon::FrontEnd::British;
-        let project = crate::lexicon::project(lexicon, british).0;
-        british.phonemize_words(&project.apply(&text))
+        text::phonemize(&text, lexicon)
     }
     fn load_g2p(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         model: Vec<u8>,
     ) -> Result<(), Diagnostic> {
-        text::load_g2p(crate::lexicon::FrontEnd::of(language.into()), &model)
+        text::load_g2p(aula_narration::lexicon::FrontEnd::of(language.into()), &model)
     }
     fn host_g2p(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
@@ -2876,21 +2870,21 @@ impl Guest for Component {
             crate::convert::place(&at),
             parts,
             lexicon,
-            crate::lexicon::FrontEnd::of(language.into()),
+            aula_narration::lexicon::FrontEnd::of(language.into()),
         )
     }
     fn unclear_words(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         words: Vec<String>,
     ) -> Result<Vec<bindings::exports::aula::engine::engine::UnclearWord>, Diagnostic> {
-        text::unclear_words(&words, crate::lexicon::FrontEnd::of(language.into()))
+        text::unclear_words(&words, aula_narration::lexicon::FrontEnd::of(language.into()))
     }
     fn unclear_words_from(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         words: Vec<String>,
         guesses: Vec<bindings::exports::aula::engine::engine::UnclearWord>,
     ) -> Vec<bindings::exports::aula::engine::engine::UnclearWord> {
-        let front_end = crate::lexicon::FrontEnd::of(language.into());
+        let front_end = aula_narration::lexicon::FrontEnd::of(language.into());
         text::unclear_words_from(&words, &guesses, front_end)
     }
     fn update_notice(

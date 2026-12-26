@@ -137,7 +137,7 @@ async function online() {
   };
 }
 
-test("the files of the voices come from the server of aula.json", { tags: ["program"], timeout: 120_000 }, async () => {
+test("the files of the voices come from the server of aula.json", { tags: ["program"], timeout: 30_000 }, async () => {
   await using made = await online();
   const { run, server, cold } = made;
   const checked = await run(["check"], cold, {});
@@ -153,7 +153,7 @@ test("the files of the voices come from the server of aula.json", { tags: ["prog
   expect(server.taken()).toEqual(requests.map((request) => request.replace("GET /", `GET ${PROXIED}/`)));
 });
 
-test("build --copy-cdn puts the files of the voices in the site", { tags: ["program"], timeout: 120_000 }, async () => {
+test("build --copy-cdn puts the files of the voices in the site", { tags: ["program"], timeout: 10_000 }, async () => {
   await using made = await online();
   const copied = await made.run(["build", made.site, "--copy-cdn"], made.cold, {});
   expect([copied.code, copied.stderr]).toEqual([0, ""]);
@@ -164,7 +164,7 @@ test("build --copy-cdn puts the files of the voices in the site", { tags: ["prog
   );
 });
 
-test("narrate writes the cues of a list", { tags: ["program"], timeout: 120_000 }, async () => {
+test("narrate writes the cues of a list", { tags: ["program"], timeout: 10_000 }, async () => {
   await using made = await online();
   // `narrate` has no repository: its downloads would come from aula's host. The cache has the files.
   const args = await made.narrate("aula/george", "phonon/maeve");
@@ -174,7 +174,7 @@ test("narrate writes the cues of a list", { tags: ["program"], timeout: 120_000 
   expect(made.server.taken()).toEqual([expect.stringMatching(/^POST \/speech\?voice=phonon%2Fmaeve text\/plain/)]);
 });
 
-test("check says why a download failed", { tags: ["program"], timeout: 120_000 }, async () => {
+test("check says why a download failed", { tags: ["program"], timeout: 10_000 }, async () => {
   await using made = await online();
   const { server } = made;
   const failed = async (): Promise<string> => {
@@ -190,7 +190,7 @@ test("check says why a download failed", { tags: ["program"], timeout: 120_000 }
   expect(await failed()).toMatch(/ECONNREFUSED/);
 });
 
-test("narrate gives the error of the speech server", { tags: ["program"], timeout: 120_000 }, async () => {
+test("narrate gives the error of the speech server", { tags: ["program"], timeout: 10_000 }, async () => {
   await using made = await online();
   const args = await made.narrate("phonon/maeve");
   made.server.mode = "down";

@@ -32,7 +32,14 @@ import {
   type Pace,
 } from "aula-engine";
 
-import { type NarratorCapability, projectNarrator, type Timing, timeChapter } from "aula-voice";
+import {
+  cueSentences,
+  type Narrator,
+  type NarratorCapability,
+  projectNarrator,
+  type Timing,
+  timeChapter,
+} from "aula-voice";
 
 import { type ChapterWork, inChapterOrder } from "./chapter-work.ts";
 
@@ -41,11 +48,10 @@ export type Working = ((line: string) => void) | null | undefined;
 
 /** The timings of the cues of chapters `only` (all when null) of `chapters`, by chapter, and the
  * cue-no-spoken finding of each cue with no spoken words, by chapter, in the order of the script.
- * The chapters are timed at the same time (`work`). */
+ * `narrator` times them at the same time. */
 async function timeCues(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  work: ChapterWork,
-  video: string,
+  narrator: Narrator,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
   working: Working,
@@ -55,8 +61,10 @@ async function timeCues(
   const count = wanted.reduce((sum, [, cues]) => sum + cues.length, 0);
   let done = 0;
   const times = await inChapterOrder(
-    wanted.map(async ([index, own]) => {
-      const time = await work.time(video, index, own);
+    wanted.map(async ([, own]) => {
+      const time = await inChapterOrder(
+        own.map((cue) => narrator.predict(cueSentences(capabilities, cue), cue.sentencePause)),
+      );
       done += own.length;
       working?.(`timed ${String(done)}/${String(count)} parts of the narration`);
       return time;
@@ -110,22 +118,21 @@ export async function clockPredicted(
   capabilities: Capabilities<AssetsCapability | NarratorCapability | RunStorageCapability>,
   project: ResolvedVideo,
   host: Host,
-  work: ChapterWork,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
   working: Working,
 ): Promise<Clocked> {
-  const { id, language } = project;
-  // The files of the voice, before the work needs them.
-  await projectNarrator(capabilities, project, host);
-  const { timings, unspoken } = await timeCues(capabilities, work, id, chapters, only, working);
+  const { language } = project;
+  const narrator = await projectNarrator(capabilities, project, host);
+  const { timings, unspoken } = await timeCues(capabilities, narrator, chapters, only, working);
+  const { sampleRate } = (await getEngineMemoized(capabilities)).catalog;
   const narrations = new Map<number, Narration>();
   const unclear: UnclearWord[][][] = chapters.map((cues) => cues.map(() => []));
   if (unspoken.size > 0) return { narrations, unclear, unspoken };
   for (const [index, cues] of chapters.entries()) {
     if (only != null && !only.includes(index)) continue;
     const chapterTimings = timings.get(index) ?? [];
-    narrations.set(index, timeChapter(capabilities, cues, chapterTimings));
+    narrations.set(index, timeChapter(capabilities, cues, chapterTimings, sampleRate));
     unclear[index] = cues.map((cue, i) => {
       const timing = chapterTimings[i];
       return timing == null ? [] : unclearFromTiming(capabilities, language, cue.words, timing);

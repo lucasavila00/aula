@@ -7,15 +7,15 @@ use aula_runtime::{Env, Files, Folders, FreeMemory, MayFetch};
 
 use crate::machine;
 
-/// The wall of one command. Without a wall, the code has the disk and all addresses.
-pub struct Wall {
+/// The command gets only these files and addresses, and plans for this memory. Without them, it has the disk and all addresses.
+pub struct Permissions {
     /// The origins that the code can send a request to, for example `https://videos.example.com`.
     pub origins: Vec<String>,
     /// The memory that the command plans for, in bytes. `watch` ends it when it uses more.
     pub memory: u64,
 }
 
-impl Wall {
+impl Permissions {
     /// The files that the code reaches: the current folder, the asset cache and the folder of the temporary files.
     ///
     /// # Errors
@@ -23,7 +23,9 @@ impl Wall {
     /// `AULA_CACHE` is not set, or a folder is not there.
     pub fn files(env: &Env) -> io::Result<Arc<dyn Files>> {
         let cache = env.variables.get("AULA_CACHE");
-        let cache = cache.ok_or_else(|| io::Error::other("the wall needs AULA_CACHE"))?;
+        let cache = cache.ok_or_else(|| {
+            io::Error::other("a command with --isolation sandbox needs AULA_CACHE")
+        })?;
         Ok(Arc::new(Folders::open([&env.cwd, cache, &env.temp])?))
     }
 
@@ -52,7 +54,7 @@ impl Wall {
     }
 }
 
-/// The error of what the wall does not permit.
+/// The error of what the permissions do not have.
 pub fn refused(why: &str) -> io::Error {
     io::Error::new(ErrorKind::PermissionDenied, why)
 }

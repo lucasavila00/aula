@@ -56,7 +56,7 @@
 //! | `SharedDaemon` | `--isolation none`, the default | A socket. The command starts the daemon when none runs (`src/daemon.rs`). |
 //! | `OwnDaemon` | `--isolation process`, and `AULA_SERVER` | The stdin and the stdout of `aula daemon run --once`, a child of the command. It makes no socket, because the sandbox of an agent can forbid them. |
 //!
-//! `--isolation sandbox` uses `OwnDaemon` too. The daemon gives the code a wall (`Wall` of `aula-daemon`), and the command
+//! `--isolation sandbox` uses `OwnDaemon` too. The command gets only the files and the addresses of `Permissions` (`aula-daemon`), and the command
 //! ends the daemon when it goes over its memory or its time (`src/sandbox.rs`).
 //!
 //! ## The time zone and the language
@@ -131,7 +131,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use std::{env, process};
 
-use aula_daemon::{Server, Wall, machine};
+use aula_daemon::{Permissions, Server, machine};
 use aula_runtime::{
     Disk, Env, Files, FreeMemory, Host, Kept, MayFetch, Program, RunStop, StepResult,
 };
@@ -265,9 +265,9 @@ fn here(args: &[String], cloud: Option<String>) -> Result<i32, Box<dyn Error>> {
     fix_time_zone_and_language();
     let server = Server::of(&env.variables)?;
     env.cloud = server.as_ref().map(|server| server.cloud.clone()).or(cloud);
-    let wall = server.map(Server::wall);
-    let files = match &wall {
-        Some(_) => Wall::files(&env)?,
+    let permissions = server.map(Server::permissions);
+    let files = match &permissions {
+        Some(_) => Permissions::files(&env)?,
         None => Arc::new(Disk::default()),
     };
     let program = Program {
@@ -279,8 +279,8 @@ fn here(args: &[String], cloud: Option<String>) -> Result<i32, Box<dyn Error>> {
         stop: RunStop::default(),
     };
     let files = Arc::new(Release(files));
-    let may_fetch = match &wall {
-        Some(wall) => wall.may_fetch(),
+    let may_fetch = match &permissions {
+        Some(permissions) => permissions.may_fetch(),
         None => Arc::new(|_: &str| Ok(())),
     };
     Ok(program.run(args, Terminal { env, files, may_fetch, stopping: None })?)

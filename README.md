@@ -8,7 +8,7 @@ Narrated explainer videos, made by your AI agent.
   <a href="https://lucasavila00.github.io/aula/en/from-request-to-video/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/player-dark.webp">
-      <img src="docs/player-light.webp" alt="The video From Request to Video in the aula player. A person and an agent stand before the sources, the script, the storyboard and the animation of a video. Under them are the captions, and at the right is the list of the chapters.">
+      <img src="docs/player-light.webp" alt="The video From Request to Video in the aula player. A person watches a video about the Moon on a laptop, and the agent that made it is at the right of the laptop. Under them are the captions, and beside the video is the list of the chapters.">
     </picture>
   </a>
 </p>

@@ -449,6 +449,7 @@ dependencies = [
  "aula-diagnostic",
  "aula-media",
  "aula-mobject",
+ "aula-narration",
  "aula-scene",
  "aula-script",
  "aula-site",
@@ -522,6 +523,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "aula-narration"
+version = "0.1.0"
+dependencies = [
+ "aula-contract",
+ "aula-diagnostic",
+ "aula-media",
+ "aula-script",
+ "aula-site",
+ "aula-stage",
+ "aula-typescript",
+ "aula-voice-g2p",
+ "aula-voice-tts",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "ts-rs",
+]
+
+[[package]]
 name = "aula-render"
 version = "0.1.0"
 dependencies = [
@@ -544,6 +564,7 @@ dependencies = [
  "aula-highlight",
  "aula-media",
  "aula-mobject",
+ "aula-narration",
  "aula-render",
  "aula-scene",
  "aula-script",

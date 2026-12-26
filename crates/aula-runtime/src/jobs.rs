@@ -3,10 +3,14 @@
 
 use std::any::Any;
 use std::collections::HashMap;
+use std::mem;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
+
+use aula_narration::speech::SentenceSpeech;
+use serde_json::json;
 
 use crate::ffmpeg::Stop;
 use crate::host::{Failure, set};
@@ -31,8 +35,10 @@ pub enum Done {
     Bytes(Vec<u8>),
     /// The value of a JSON text.
     Json(String),
-    /// The object of the JSON text `rest`, with a `Float32Array` as its `samples`.
-    Sound { samples: Vec<f32>, rest: String },
+    /// The `Right` with the speech of a sentence: its `samples` are a `Float32Array`.
+    Speech(SentenceSpeech),
+    /// Nothing yet: another piece of the same work gives the value (`start_all`).
+    Part,
 }
 
 /// The way of the work to the threads: each piece with its id.
@@ -190,15 +196,52 @@ pub fn text_of_panic(panic: &(dyn Any + Send)) -> String {
 /// Starts `job`, and gives its promise to `given`.
 pub fn start(
     scope: &mut v8::PinScope<'_, '_>,
-    mut given: v8::ReturnValue<'_>,
+    given: v8::ReturnValue<'_>,
     job: impl FnOnce(&Stop) -> Result<Done, Failure> + Send + 'static,
 ) {
+    begin(scope, given, vec![Box::new(job)]);
+}
+
+/// Starts each of `pieces` as a job of its own, and gives one promise to `given`: that of `join` with what the pieces gave,
+/// in their order. The last piece that ends does `join`. A piece that panics rejects the promise.
+pub fn start_all<T: Send + 'static, P: FnOnce() -> T + Send + 'static>(
+    scope: &mut v8::PinScope<'_, '_>,
+    given: v8::ReturnValue<'_>,
+    pieces: Vec<P>,
+    join: impl FnOnce(Vec<T>) -> Result<Done, Failure> + Send + 'static,
+) {
+    if pieces.is_empty() {
+        return start(scope, given, |_| join(Vec::new()));
+    }
+    let made: Vec<Option<T>> = pieces.iter().map(|_| None).collect();
+    let shared = Arc::new(Mutex::new((made, Some(join))));
+    let job = |(i, piece): (usize, P)| -> Work {
+        let shared = Arc::clone(&shared);
+        Box::new(move |_| {
+            let one = piece();
+            let mut all = shared.lock().unwrap_or_else(PoisonError::into_inner);
+            all.0[i] = Some(one);
+            if all.0.iter().any(Option::is_none) {
+                return Ok(Done::Part);
+            }
+            let made = mem::take(&mut all.0).into_iter().flatten().collect();
+            all.1.take().map_or(Ok(Done::Part), |join| join(made))
+        })
+    };
+    let work = pieces.into_iter().enumerate().map(job).collect();
+    begin(scope, given, work);
+}
+
+/// Gives the jobs `work` to the threads, with one promise for all of them.
+fn begin(scope: &mut v8::PinScope<'_, '_>, mut given: v8::ReturnValue<'_>, work: Vec<Work>) {
     let Some(promise) = v8::PromiseResolver::new(scope) else { return };
     given.set(promise.get_promise(scope).into());
     let promise = v8::Global::new(scope, promise);
     let state = State::of(scope);
     let free = state.free_memory();
-    state.jobs.threads.add(promise, Box::new(job));
+    for job in work {
+        state.jobs.threads.add(promise.clone(), job);
+    }
     state.jobs.grow(state.address, free);
 }
 
@@ -215,7 +258,8 @@ fn finish(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Done, Failur
             .map(Into::into)
             .ok_or_else(|| "there is no memory for the result".to_owned().into()),
         Ok(Done::Json(json)) => of_json(scope, &json),
-        Ok(Done::Sound { samples, rest }) => sound(scope, &samples, &rest),
+        Ok(Done::Speech(speech)) => speech_of(scope, &speech),
+        Ok(Done::Part) => return,
         Err(failure) => Err(failure),
     };
     match value {
@@ -232,16 +276,19 @@ fn of_json<'s>(
     value.ok_or_else(|| "the result is not JSON".to_owned().into())
 }
 
-/// The object of `Done::Sound`.
-fn sound<'s>(
+/// The value of `Done::Speech`.
+fn speech_of<'s>(
     scope: &v8::PinScope<'s, '_>,
-    samples: &[f32],
-    rest: &str,
+    speech: &SentenceSpeech,
 ) -> Result<v8::Local<'s, v8::Value>, Failure> {
-    let samples = floats(scope, samples).ok_or("there is no memory for the result".to_owned())?;
-    let value = of_json(scope, rest)?;
-    if let Ok(object) = value.try_cast() {
-        set(scope, object, "samples", samples.into());
+    let samples = floats(scope, &speech.samples);
+    let samples = samples.ok_or("there is no memory for the result".to_owned())?;
+    let right = of_json(scope, &json!({ "words": speech.words }).to_string())?;
+    if let Ok(right) = right.try_cast() {
+        set(scope, right, "samples", samples.into());
     }
-    Ok(value)
+    let either = v8::Object::new(scope);
+    set(scope, either, "_tag", string(scope, "Right").into());
+    set(scope, either, "right", right);
+    Ok(either.into())
 }

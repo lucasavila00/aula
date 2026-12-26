@@ -38,7 +38,7 @@ test("a number is read whole, with its currency after it", async () => {
   `);
 });
 
-// aula's pronunciation lexicon (crates/aula-engine/src/lexicon.rs). Each command
+// aula's pronunciation lexicon (crates/aula-narration/src/lexicon.rs). Each command
 // reads with this engine.
 const LEXICON: Record<string, string> = {
   stdout: "stˈændəd ˈaʊt",
