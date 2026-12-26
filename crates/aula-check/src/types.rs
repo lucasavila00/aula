@@ -158,6 +158,7 @@ pub struct VideoLength {
 
 /// A chapter of the model, with the findings and the notes that no item owns.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct ChapterCheck {
     /// The name of the chapter.
     pub name: String,
