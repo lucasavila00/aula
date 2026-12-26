@@ -235,8 +235,7 @@ mod tests {
             layers: vec![Layer {
                 start: 0.0,
                 stop: 10.0 / FPS,
-                chrome: false,
-                notice: false,
+                fixed_in_frame: false,
                 parent: None,
                 content: Content::Picture(PictureLayer {
                     picture: 0,
@@ -445,8 +444,7 @@ mod tests {
             layers: vec![Layer {
                 start: 0.0,
                 stop: 100.0 / FPS,
-                chrome: false,
-                notice: false,
+                fixed_in_frame: false,
                 parent: None,
                 content: Content::Picture(PictureLayer {
                     picture: 0,
@@ -484,8 +482,7 @@ mod tests {
             layers: vec![Layer {
                 start: 0.0,
                 stop: 100.0 / FPS,
-                chrome: false,
-                notice: false,
+                fixed_in_frame: false,
                 parent: None,
                 content: Content::Picture(PictureLayer {
                     picture: 0,

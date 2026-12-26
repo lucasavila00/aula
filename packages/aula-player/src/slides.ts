@@ -265,7 +265,6 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
         key: meta.key,
         seconds,
         camera: seconds,
-        chrome: paragraph == null && seconds === timeOf(dest),
         textSeconds,
       } satisfies ToSlide);
       shown = { slide: dest, seconds, key: meta.key, textSeconds };

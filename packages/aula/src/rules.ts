@@ -36,8 +36,8 @@ export type Notes = Readonly<Record<string, string | readonly string[]>>;
 
 /** What each fact of the stage has: the object (`id`, the same in every play of the chapter), its
  * Manim class (`kind`), the line of the call that first showed it (`place`), its box, and whether
- * it is chrome (the card, the docked heading and the notice). */
-export type ObjectFact = Pick<TextFact, "id" | "kind" | "place" | "box" | "chrome">;
+ * it is in screen space (`s.addFixedInFrameMobjects`, and the notice). */
+export type ObjectFact = Pick<TextFact, "id" | "kind" | "place" | "box" | "fixedInFrame">;
 
 /** The stage at the end of one animation of the order pass: after each `s.play` and each
  * `s.fadeAll`, the card's too. The engine measures it when a rule first reads it in the hook: read
@@ -51,14 +51,14 @@ export interface Stage {
   /** The frame, in scene units (14.2 by 8, y up). */
   readonly frame: Rect;
   /** The margin of the camera modes on each side of the frame: the safe area is the frame less it,
-   * so no camera mode moves a point of it out of the frame or onto the docked heading. */
+   * so no camera mode moves a point of it out of the frame. */
   readonly margin: readonly [number, number];
   readonly safeArea: Rect;
   /** The notice band at the bottom of the frame, always reserved with or without a notice. */
   readonly noticeBand: Rect;
   /** The bottom quarter of the frame, where the captions and the controls of a player show. */
   readonly captionBand: Rect;
-  /** Every text, the chrome too, in the order of the stage. A text narrower than 0.05 units is
+  /** Every text, also in screen space, in the order of the stage. A text narrower than 0.05 units is
    * empty, and is not here. */
   readonly texts: readonly TextFact[];
   /** Every painted region that is not a part of a text: a closed outline, a fill or a picture. */

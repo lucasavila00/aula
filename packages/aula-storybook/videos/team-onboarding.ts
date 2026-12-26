@@ -128,7 +128,7 @@ const padlock = () =>
 export const teamOnboarding = AulaPlaylist({
   id: "first-week",
   title: "Your first week",
-  theme: { picture: { background: PAPER, ink: INK, heading: INK, accent: RED, docked: "#616B76" } },
+  theme: { picture: { background: PAPER, ink: INK, heading: INK, accent: RED, noticeColor: "#616B76" } },
   videos: [
     storyVideo({ id: "first-day", title: say`Your First Day`, chapters: 3, picture: checklist }),
     storyVideo({ id: "plan-the-week", title: say`How We Plan the Week`, chapters: 2, picture: board }),

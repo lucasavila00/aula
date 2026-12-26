@@ -1,8 +1,7 @@
 // The stills of a chapter for its article (#1265), painted with the player's painter: the sampler
 // of `aula-engine` reads the scene at a time in seconds and `paint.ts` draws it on a canvas of
 // 1280×720, the size of the exported video, with the textures of its pictures made first as the
-// render task makes them. A still is the picture of its paragraph alone (#1284): the sampler
-// gives it without the chrome, so no docked heading (the title and its chapter number) is in it.
+// render task makes them. A still is the picture of the video at that time.
 // The render task (render-task.ts) runs it on its worker with OffscreenCanvas, so the page has
 // one sampler; the unit tests give a fake surface.
 
@@ -77,9 +76,8 @@ export async function paintStills<P extends PathLike, I, O>(
     const pictures = new Map(
       [...new Set(times)].map((at) => {
         const canvas = surface.makeCanvas(size.width, size.height);
-        // At 1× the camera has the time of the picture, as in the live video at speed 1. Without
-        // the chrome (#1284): no docked heading in a still.
-        paint(canvas.context, sampler.frameWithoutChrome(at, at), painted, fit, tools);
+        // At 1× the camera has the time of the picture, as in the live video at speed 1.
+        paint(canvas.context, sampler.frame(at, at), painted, fit, tools);
         return [at, canvas.picture()] as const;
       }),
     );

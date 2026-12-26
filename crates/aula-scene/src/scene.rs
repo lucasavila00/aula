@@ -5,7 +5,7 @@
 //!
 //! - its length, and the colour of the frame behind everything;
 //! - the camera keys (each eases to the next with the ease of its key), which move each layer
-//!   that is not chrome;
+//!   that is not in screen space;
 //! - the layers, from bottom to top. A layer is one leaf on screen: it shows when
 //!   `start <= time < stop`. A layer has its segments in time order ([`Segment`]). A
 //!   loop layer draws nothing: it places the layers that are in it ([`LoopLayer`]). A picture
@@ -334,11 +334,8 @@ pub struct Layer {
     pub start: f64,
     /// It shows to just before this time.
     pub stop: f64,
-    /// The chrome (the card and the docked heading): the camera does not move it.
-    pub chrome: bool,
-    /// The notice of the video: chrome too, and every frame draws it, also without the chrome
-    /// (#1344).
-    pub notice: bool,
+    /// On the frame: the camera does not move it.
+    pub fixed_in_frame: bool,
     /// The loop layer that it is in, by its place in [`Scene::layers`]; none for a layer of the
     /// frame. The two show at the same times.
     pub parent: Option<u32>,
@@ -728,8 +725,7 @@ impl Recording {
             let layer = Layer {
                 start: start as f64,
                 stop: stop as f64,
-                chrome: self.chrome.contains(&span.leaf),
-                notice: self.notice.contains(&span.leaf),
+                fixed_in_frame: self.fixed_in_frame.contains(&span.leaf),
                 parent: None,
                 content: self.content(span, end, &mut pictures),
             };
@@ -772,13 +768,12 @@ impl Recording {
     fn round_of(&self, span: &Span, layers: &mut Vec<(Layer, usize)>, pictures: &mut Vec<Picture>) {
         let Some(run) = span.run else { return };
         let at = layers.len() as u32 - 1;
-        let Layer { start, stop, chrome, notice, .. } = layers[at as usize].0;
+        let Layer { start, stop, fixed_in_frame, .. } = layers[at as usize].0;
         for layer in &self.runs[run].layers {
             let mut layer = Layer {
                 start,
                 stop,
-                chrome,
-                notice,
+                fixed_in_frame,
                 parent: Some(layer.parent.map_or(at, |p| at + 1 + p)),
                 content: layer.content.clone(),
             };

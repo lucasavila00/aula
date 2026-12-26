@@ -58,7 +58,7 @@ export type ToRender =
 
 /** A message from the page to the slide task (render-task.ts, #1262): the same sampler and
  * painter as the player, on the slides page's own canvas, one slide at a time. `show` paints
- * second `seconds` of the picture scene `key`, with the chrome when `chrome` (a chapter slide),
+ * second `seconds` of the picture scene `key`,
  * and second `textSeconds` of the scene of the texts of the chapter over it (null: no text). The page sends no chapter bytes: the
  * videos (src/saved/host.ts) give the scene and the scene of the texts under the same
  * keys (`SlideChapterBytes`, #1324). */
@@ -70,7 +70,6 @@ export type ToSlide =
       key: string;
       seconds: number;
       camera: number;
-      chrome: boolean;
       textSeconds: number | null | undefined;
     };
 

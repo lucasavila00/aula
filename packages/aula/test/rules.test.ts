@@ -68,7 +68,7 @@ const every: Rule = {
   options: {},
   create: () => ({
     play: (stage, report) =>
-      report({ message: `play ${stage.texts.map((t) => (t.chrome ? "chrome" : t.text)).join(" ")}` }),
+      report({ message: `play ${stage.texts.map((t) => (t.fixedInFrame ? "frame" : t.text)).join(" ")}` }),
     paragraph: (p, chapter, report) =>
       report({
         message: `paragraph ${String(p.index)} of chapter ${String(chapter.number)}: ${String(p.notes.topic)}`,
@@ -90,13 +90,13 @@ const lines = (
 
 test("aula check calls play after each animation, paragraph after its last move and chapter at its end", async () => {
   await using _run = await videoRun(await pageEngine());
-  // The card's plays come first: the heading and its number, then the move of the chapter.
+  // The card's plays come first, then the move of the chapter: the card is gone.
   const found = lines(checkChapter(await video({ "every-hook": every }), 1, {}).diagnostics);
   expect(found.filter((f) => !f.includes("play"))).toEqual([
     "warning every-hook 14: paragraph 0 of chapter 1: a label",
     "warning every-hook 10: chapter Rules",
   ]);
-  expect(found.at(-3)).toBe("warning every-hook 17: play chrome chrome chrome label");
+  expect(found.at(-3)).toBe("warning every-hook 17: play label");
 });
 
 test("the clock calls timedMove for each move and timedChapter for the chapter", async () => {
@@ -152,7 +152,8 @@ test("the options of a rule go to create", async () => {
     create: ({ least }) => ({
       play: (stage, report) => {
         for (const t of stage.texts)
-          if (t.fontSize < least && !t.chrome) report({ message: `${t.text} < ${String(least)}` });
+          // The card is before the first move.
+          if (stage.move > 0 && t.fontSize < least) report({ message: `${t.text} < ${String(least)}` });
       },
     }),
   };

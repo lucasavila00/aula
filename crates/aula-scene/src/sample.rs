@@ -51,7 +51,7 @@ use aula_mobject::rate::{Named, table_at};
 use aula_stage::chapter::FPS;
 
 use crate::binary::{
-    CHROME, LOOP, LayerRef, NO_LOOP, NOTICE, PICTURE, SceneView, SegmentRef, TIME, kind, window,
+    FIXED_IN_FRAME, LOOP, LayerRef, NO_LOOP, PICTURE, SceneView, SegmentRef, TIME, kind, window,
 };
 use crate::scene::{RATE_LOOP, RATE_TABLE};
 
@@ -317,22 +317,14 @@ impl Sampler {
     /// gives `seconds / s`, so the camera moves at its 1× pace in real time. A time before the scene
     /// is its start, and a time after it is its end.
     pub fn frame(&mut self, seconds: f64, camera: f64) -> Frame<'_> {
-        self.sample(seconds, camera, true)
-    }
-
-    /// Like [`Sampler::frame`], without the chrome: the card and the docked heading do not show.
-    /// The stills of an article (#1284) are the picture of a paragraph alone, so the web app
-    /// paints them with this; the player and the export keep `frame`. The notice of a video
-    /// with one shows (#1344): it is chrome, and a notice layer besides.
-    pub fn frame_without_chrome(&mut self, seconds: f64, camera: f64) -> Frame<'_> {
-        self.sample(seconds, camera, false)
+        self.sample(seconds, camera)
     }
 
     /// An owned copy of the frame at `seconds` of a text scene, with the words of its scene: the frame a
     /// slide paints over its picture ([`Sampler::frame_with_text`]). The camera is the
     /// identity (the picture's sampler gives the camera, at a depth).
     pub fn owned_text_frame(&mut self, seconds: f64) -> OwnedFrame {
-        let frame = self.sample(seconds, 0.0, true);
+        let frame = self.sample(seconds, 0.0);
         let (commands, geometry) = (frame.commands.to_vec(), frame.geometry.to_vec());
         let scene = SceneView::new(&self.bytes).expect("checked in `new`");
         let words = (0..scene.words() as u32).map(|i| scene.word(i)).collect();
@@ -347,17 +339,10 @@ impl Sampler {
     /// sized to the band's inner box; the translation below moves that centre to the band's
     /// centre. The text then takes the camera of `camera` at [`TEXT_DEPTH`]: the same existing
     /// camera path as the picture, taken farther from rest, so the text and the picture move
-    /// at different speeds in a camera move (parallax). With `chrome`, the card and the docked
-    /// heading are scaled with the picture; a paragraph slide asks without chrome, and the
-    /// notice of a video with one is scaled with the picture all the same (#1344). An empty
+    /// at different speeds in a camera move (parallax). The objects in screen space, such as the
+    /// notice, are scaled with the picture. An empty
     /// `text` gives this frame alone, unscaled and without a band.
-    pub fn frame_with_text(
-        &mut self,
-        seconds: f64,
-        camera: f64,
-        chrome: bool,
-        text: &OwnedFrame,
-    ) -> Frame<'_> {
+    pub fn frame_with_text(&mut self, seconds: f64, camera: f64, text: &OwnedFrame) -> Frame<'_> {
         let (cam, size) = {
             let scene = SceneView::new(&self.bytes).expect("checked in `new`");
             (
@@ -365,7 +350,7 @@ impl Sampler {
                 (f64::from(scene.width()), f64::from(scene.height())),
             )
         };
-        self.sample(seconds, camera, chrome);
+        self.sample(seconds, camera);
         if !(text.commands.len() <= 4 || text.words.is_empty()) {
             let (w, h) = size;
             self.fit_picture_to_top(w, h);
@@ -438,8 +423,8 @@ impl Sampler {
         copy_frame(text, m, &mut self.commands, &mut self.geometry);
     }
 
-    /// The commands of the picture at `seconds`, with the chrome when `chrome`.
-    fn sample(&mut self, seconds: f64, camera: f64, chrome: bool) -> Frame<'_> {
+    /// The commands of the picture at `seconds`.
+    fn sample(&mut self, seconds: f64, camera: f64) -> Frame<'_> {
         let scene = SceneView::new(&self.bytes).expect("checked in `new`");
         let t = moment(&scene, seconds);
         self.stamp = self.stamp.wrapping_add(1);
@@ -472,13 +457,10 @@ impl Sampler {
             if now < layer.start || now >= layer.stop {
                 continue;
             }
-            if !chrome && layer.flags & CHROME != 0 && layer.flags & NOTICE == 0 {
-                continue;
-            }
             if layer.flags & LOOP != 0 {
                 continue;
             }
-            let view = if layer.flags & (CHROME | NOTICE) != 0 { IDENTITY } else { camera };
+            let view = if layer.flags & FIXED_IN_FRAME != 0 { IDENTITY } else { camera };
             if layer.flags & PICTURE != 0 {
                 picture(&scene, &layer, t, view, &mut out);
             } else {
@@ -723,7 +705,7 @@ pub(crate) fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
             let t = layer.start + f64::from(k) / FPS;
             stamp += 1;
             let view =
-                if layer.flags & (CHROME | NOTICE) != 0 { IDENTITY } else { camera_at(scene, t) };
+                if layer.flags & FIXED_IN_FRAME != 0 { IDENTITY } else { camera_at(scene, t) };
             geometry.clear();
             loops.clear();
             let mut out = Out {
@@ -1306,62 +1288,9 @@ mod tests {
     }
 
     #[test]
-    fn a_frame_without_chrome_drops_the_chrome_and_keeps_the_content() {
-        let recording = Rc::new(RefCell::new(Recording::default()));
-        let mut sink = Recorder(recording.clone());
-        let bar = rectangle(3.0, 0.4).set_fill(Color::hex("#FFFFFF"), 1.0).shift([-5.0, 3.4]);
-        let box_ = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
-        let ids: Vec<usize> = bar.family().iter().map(|m| m.id()).collect();
-        sink.chrome(&ids);
-        for at in 0..10 {
-            sink.frame(&[bar.clone(), box_.clone()], Some(f64::from(at)));
-        }
-        let mut s = sampler(&recording.borrow());
-        let whole = fills(s.frame(at(5), at(5)));
-        assert_eq!(whole.len(), 2, "the chrome and the content");
-        assert!(whole.iter().any(|c| c.color == [1.0, 1.0, 1.0, 1.0]), "the chrome shows");
-        let still = fills(s.frame_without_chrome(at(5), at(5)));
-        assert_eq!(still.len(), 1, "only the content");
-        assert_eq!(still[0].color, [1.0, 0.0, 0.0, 1.0]);
-    }
-
-    #[test]
-    fn a_frame_without_chrome_keeps_the_notice() {
-        // The notice is chrome and a notice layer besides (#1344): the host names it with
-        // both calls, as the engine does.
-        let recording = Rc::new(RefCell::new(Recording::default()));
-        let mut sink = Recorder(recording.clone());
-        let bar = rectangle(3.0, 0.4).set_fill(Color::hex("#FFFFFF"), 1.0).shift([-5.0, 3.4]);
-        let strip = rectangle(3.0, 0.4).set_fill(Color::hex("#0000FF"), 1.0).shift([-5.0, -3.4]);
-        let box_ = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
-        sink.chrome(&bar.family().iter().map(|m| m.id()).collect::<Vec<_>>());
-        sink.chrome(&strip.family().iter().map(|m| m.id()).collect::<Vec<_>>());
-        sink.notice(&strip.family().iter().map(|m| m.id()).collect::<Vec<_>>());
-        for at in 0..10 {
-            sink.frame(&[bar.clone(), strip.clone(), box_.clone()], Some(f64::from(at)));
-        }
-        let mut s = sampler(&recording.borrow());
-        let whole = fills(s.frame(at(5), at(5)));
-        assert_eq!(whole.len(), 3, "the chrome, the notice and the content");
-        let still = fills(s.frame_without_chrome(at(5), at(5)));
-        assert_eq!(still.len(), 2, "the notice and the content, without the chrome");
-        assert!(still.iter().any(|c| c.color == [0.0, 0.0, 1.0, 1.0]), "the notice shows");
-        assert!(!still.iter().any(|c| c.color == [1.0, 1.0, 1.0, 1.0]), "the chrome does not");
-        // A paragraph slide (without the chrome) scales the notice with its picture.
-        let mut text_recording = Recording::default();
-        let green = rectangle(1.0, 1.0).set_fill(Color::hex("#00FF00"), 1.0);
-        text_recording.frame(std::slice::from_ref(&green));
-        let mut text = sampler(&text_recording);
-        let owned = text.owned_text_frame(0.0);
-        let slide = fills(s.frame_with_text(at(5), at(5), false, &owned));
-        assert!(slide.iter().any(|c| c.color == [0.0, 0.0, 1.0, 1.0]), "the notice in the slide");
-        assert!(!slide.iter().any(|c| c.color == [1.0, 1.0, 1.0, 1.0]), "no chrome in the slide");
-    }
-
-    #[test]
     fn a_slide_scales_its_picture_to_the_top_and_draws_its_text_at_a_nearer_depth() {
         use aula_stage::camera::{EASE, Key, View};
-        // The picture: a red box, with the camera of `the_camera_moves_the_content_and_not_the_chrome`.
+        // The picture: a red box, with the camera of `the_camera_moves_the_world_and_not_the_frame`.
         let recording = Rc::new(RefCell::new(Recording::default()));
         let mut sink = Recorder(recording.clone());
         let red = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
@@ -1381,7 +1310,7 @@ mod tests {
         text_recording.frame(std::slice::from_ref(&green));
         let mut text = sampler(&text_recording);
         let owned = text.owned_text_frame(0.0);
-        let frame = s.frame_with_text(at(75), at(75), false, &owned);
+        let frame = s.frame_with_text(at(75), at(75), &owned);
         let drawn = commands(frame);
         assert_eq!(
             drawn.len(),
@@ -1432,7 +1361,7 @@ mod tests {
         // The centre (the transform of the shape's own origin) and the scale of the picture
         // fill and of the text fill at rest (frame 30) and moved (frame 75).
         let at = |s: &mut Sampler, k: u32| {
-            let drawn = commands(s.frame_with_text(at(k), at(k), false, &owned));
+            let drawn = commands(s.frame_with_text(at(k), at(k), &owned));
             let centre = |c: &Command| [f64::from(c.transform[4]), f64::from(c.transform[5])];
             (
                 centre(&drawn[0]),
@@ -1491,7 +1420,7 @@ mod tests {
         let mut text = sampler(&text_recording);
         let owned = text.owned_text_frame(0.0);
         let h = f64::from(s.scene().height());
-        let frame = s.frame_with_text(at(75), at(75), false, &owned);
+        let frame = s.frame_with_text(at(75), at(75), &owned);
         let drawn = commands(frame);
         let green = drawn.iter().find(|c| c.color == [0.0, 1.0, 0.0, 1.0]).expect("the text");
         let top = h * (1.0 - SLIDE_BAND_SHARE);
@@ -1520,13 +1449,13 @@ mod tests {
         let mut s = sampler(&recording);
         let (w, h) = (f64::from(s.scene().width()), f64::from(s.scene().height()));
         let top = h * (1.0 - SLIDE_BAND_SHARE);
-        let plain = commands(s.frame_without_chrome(at(0), at(0)));
+        let plain = commands(s.frame(at(0), at(0)));
         let mut text_recording = Recording::default();
         let green = rectangle(1.0, 1.0).set_fill(Color::hex("#00FF00"), 1.0);
         text_recording.frame(std::slice::from_ref(&green));
         let mut text = sampler(&text_recording);
         let owned = text.owned_text_frame(0.0);
-        let frame = s.frame_with_text(at(0), at(0), false, &owned);
+        let frame = s.frame_with_text(at(0), at(0), &owned);
         let drawn = commands(frame);
         assert_eq!(drawn.len(), 5, "{drawn:?}");
         // The picture: its transform is the plain frame's transform under the fit into the
@@ -2252,8 +2181,7 @@ mod tests {
         let layer = |i: u32| Layer {
             start: at(i),
             stop: at(i + 10),
-            chrome: false,
-            notice: false,
+            fixed_in_frame: false,
             parent: None,
             content: Content::Shape(Shape {
                 segments: vec![Segment {

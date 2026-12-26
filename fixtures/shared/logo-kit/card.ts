@@ -9,19 +9,15 @@ import mono from "./fonts/NotoSansMono-Regular.ttf";
 /** The font of the kit: a file of its folder. */
 const fonts: FontFile[] = [{ family: "Logo Mono", file: mono }];
 
-/** The card of the kit: the logo under the title on the title card, and small in a corner of
- * each chapter card. `logo` replaces the logo of the kit. */
+/** The card of the kit: the logo under the title on the title card, and small in a corner of the
+ * frame in each chapter, where it stays. `logo` replaces the logo of the kit. */
 export const makeCard =
   (o: { logo?: Asset } = {}): m.Card =>
   (s, heading) => {
     const file = o.logo ?? LOGO;
-    const logo =
-      heading.chapter === 0
-        ? m.Image(file, { height: 0.55 }).toEdge(m.DOWN, { buff: 0.6 })
-        : m.Image(file, { height: 0.3 }).toCorner(m.DR, { buff: 0.3 });
-    s.add(logo);
-    // The logo stays chrome with the parts of the card: each call of `chrome` replaces the list.
-    m.card(s, { ...heading, chrome: (...items) => heading.chrome(logo, ...items) });
+    if (heading.chapter === 0) s.add(m.Image(file, { height: 0.55 }).toEdge(m.DOWN, { buff: 0.6 }));
+    else s.addFixedInFrameMobjects(m.Image(file, { height: 0.3 }).toCorner(m.DR, { buff: 0.3 }));
+    m.card(s, heading);
   };
 
 /** The part of a theme of the kit: its font for the body texts, and its card. */

@@ -5,7 +5,7 @@
 
 import type { NoOptions, Rect, RegionFact, Report, Rule, Stage, TextFact } from "@beff/aula";
 
-import { bottom, bx, type Bx, covers, grown, inside, moved, overlap, quote, top, within } from "./box.ts";
+import { bottom, bx, type Bx, covers, inside, moved, overlap, quote, top, within } from "./box.ts";
 
 /** The texts that the viewer sees: drawn above `seenOpacity`. */
 const shownTexts = (stage: Stage, seenOpacity: number): TextFact[] =>
@@ -30,7 +30,7 @@ const HINTS: Readonly<Record<string, string>> = {
   tiny: "make the font size larger",
   glyph: "use characters that the font has, or draw the symbol as a shape",
   frame:
-    "move it into the safe area: the frame less the margin of the camera modes on each side, and clear of the docked heading by the same margin (see Safe area in the Chapters page)",
+    "move it into the safe area: the frame less the margin of the camera modes on each side (see Safe area in the Chapters page)",
   notice:
     "move it up: the notice band takes the bottom of the frame, and the content stays above it by the margin of the camera modes (toEdge and toCorner take the top of the band as the bottom edge)",
   caption:
@@ -50,12 +50,14 @@ export const layoutBrief: Rule<{ seenOpacity: number }> = {
   options: { seenOpacity: 0.2 },
   create({ seenOpacity }) {
     const report = once();
-    /** Each text on screen (not the chrome): the move that showed it, and its last text (a
+    /** Each text that a move shows (not a text in screen space): the move that showed it, and its last text (a
      * number that counts is one text). */
     const since = new Map<number, { move: number; text: string }>();
     return {
       play(stage, out) {
-        const visible = shownTexts(stage, seenOpacity).filter((t) => !t.chrome);
+        // The card comes and goes before the first move.
+        if (stage.move === 0) return;
+        const visible = shownTexts(stage, seenOpacity).filter((t) => !t.fixedInFrame);
         const ids = new Set(visible.map((t) => t.id));
         for (const [id, { move, text }] of since) {
           if (ids.has(id)) continue;
@@ -107,7 +109,7 @@ export const layoutGlyph: Rule<{ seenOpacity: number }> = {
 };
 
 /** Where an object of the stage breaks the safe area: `"frame"` (content out of the safe area,
- * or chrome out of the frame), `"notice"` (content in the notice band) or `"caption"` (a text in
+ * or a text in screen space that is out of the frame), `"notice"` (content in the notice band) or `"caption"` (a text in
  * the caption band). The key is its content, or the id of a shape. */
 interface Placement {
   where: "frame" | "notice" | "caption";
@@ -121,7 +123,7 @@ const isText = (o: TextFact | RegionFact): o is TextFact => "text" in o;
 const named = (o: TextFact | RegionFact): string => (isText(o) ? quote(o.content) : `a ${o.kind}`);
 
 /** The placements of the texts and the regions of the stage, in the order of the stage: the
- * chrome texts out of the frame, then the content (the texts, then the regions). */
+ * texts in screen space that are out of the frame, then the content (the texts, then the regions). */
 function placements(stage: Stage, seenOpacity: number): Placement[] {
   const objects: (TextFact | RegionFact)[] = [...shownTexts(stage, seenOpacity), ...shownRegions(stage, seenOpacity)];
   const frameBox = bx(stage.frame);
@@ -129,13 +131,9 @@ function placements(stage: Stage, seenOpacity: number): Placement[] {
   const half: [number, number] = [stage.safeArea.high[0], stage.safeArea.high[1]];
   const noticeEdge = stage.noticeBand.high[1] + stage.margin[1];
   const captionEdge = stage.captionBand.high[1];
-  const chrome = objects.filter((o) => o.chrome);
-  const keepOff = chrome.map((o) => ({ name: named(o), box: grown(bx(o.box), stage.margin) }));
   /** What is wrong with content that has the box `b`: the kind of the finding and its first words. */
   const problem = (b: Bx, text: boolean): { where: Placement["where"]; what: string } | null | undefined => {
     if (bottom(b) < noticeEdge) return { where: "notice", what: "in the notice band" };
-    const near = keepOff.find((c) => overlap(b, c.box));
-    if (near != null) return { where: "frame", what: `too near the heading ${near.name}` };
     if (!within(b, half)) return { where: "frame", what: "out of the safe area" };
     if (text && bottom(b) < captionEdge) return { where: "caption", what: "in the caption band" };
     return null;
@@ -145,10 +143,7 @@ function placements(stage: Stage, seenOpacity: number): Placement[] {
   const correction = (b: Bx, text: boolean): string => {
     const dx = into(b.x - b.width / 2, b.x + b.width / 2, -half[0], half[0]);
     const lowest = text ? Math.max(noticeEdge, captionEdge) : noticeEdge;
-    let dy = into(bottom(b), top(b), lowest, half[1]);
-    // Down, clear of each part of the heading, from the highest one.
-    for (const c of keepOff.map((each) => each.box).toSorted((p, q) => bottom(q) - bottom(p)))
-      if (overlap(moved(b, dx, dy), c)) dy = -enough(top(b) - bottom(c));
+    const dy = into(bottom(b), top(b), lowest, half[1]);
     if (problem(moved(b, dx, dy), text) != null) return "make it smaller";
     const parts = [
       ...(dx === 0 ? [] : [`${Math.abs(dx).toFixed(2)} ${dx > 0 ? "right" : "left"}`]),
@@ -157,11 +152,11 @@ function placements(stage: Stage, seenOpacity: number): Placement[] {
     return `move it ${parts.join(" and ")}`;
   };
   const out: Placement[] = [];
-  for (const o of chrome) {
+  for (const o of objects.filter((each) => each.fixedInFrame)) {
     if (isText(o) && !within(bx(o.box), frame))
       out.push({ where: "frame", key: o.content, message: `off-frame: ${quote(o.content)}` });
   }
-  for (const o of objects.filter((each) => !each.chrome)) {
+  for (const o of objects.filter((each) => !each.fixedInFrame)) {
     const b = bx(o.box);
     if (!isText(o) && !overlap(b, frameBox)) continue;
     const found = problem(b, isText(o));
@@ -211,11 +206,11 @@ function placementRule(where: Placement["where"], summary: string): Rule<{ seenO
   };
 }
 
-/** `layout-frame`: content out of the safe area (the frame less the margin of the camera modes,
- * and clear of the docked heading by the margin), or chrome out of the frame. */
+/** `layout-frame`: content out of the safe area (the frame less the margin of the camera modes),
+ * or a text in screen space that is out of the frame. */
 export const layoutFrame: Rule<{ seenOpacity: number }> = placementRule(
   "frame",
-  "Content is outside the safe area, or chrome is outside the frame.",
+  "Content is outside the safe area, or a text in screen space is outside the frame.",
 );
 
 /** `notice-overlap`: content in the reserved notice band of the video, or nearer to it than the margin of

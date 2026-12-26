@@ -2,8 +2,8 @@
 //!
 //! A picture that does not move for more than a few seconds looks dead, so each chapter chooses
 //! a **camera mode** (`AulaChapter({ camera })`). The mode moves the content of the chapter
-//! with a camera: a scale about the centre of the frame, or a small shift. The chrome (the card
-//! and the docked heading) does not move.
+//! with a camera: a scale about the centre of the frame, or a small shift. An object on
+//! the frame ([`crate::Chapter::add_fixed_in_frame`]) does not move.
 //!
 //! Each mode is a **slow periodic pulse** with a fixed period and a fixed amplitude:
 //!
@@ -28,9 +28,8 @@
 //!
 //! The checks of `aula check` do not look at the camera. The content of every chapter, with each
 //! mode (`off` too), must stay in the **safe area** ([`SAFE_AREA`]): the frame less a margin on
-//! each side, and clear of the chrome (the docked heading) by the same margin. The margin is the
-//! smallest one for which no mode, at any frame, moves a point of the safe area out of the frame or
-//! onto the chrome. So the choice of a mode never changes the result of `check`. The margin is a
+//! each side. The margin is the smallest one for which no mode, at any frame, moves a point of the
+//! safe area out of the frame. So the choice of a mode never changes the result of `check`. The margin is a
 //! constant: after a change to [`MODES`] that needs another margin, a test fails and gives it.
 
 use std::f64::consts::PI;
@@ -556,37 +555,6 @@ mod tests {
                     let [x, y] = apply(&v, corner);
                     let tol = 1e-9;
                     assert!(x.abs() <= fw + tol && y.abs() <= fh + tol, "{}: {v:?}", m.name);
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn no_mode_moves_the_safe_area_onto_the_chrome() {
-        let [mx, my] = SAFE_AREA.margin;
-        let [w, h] = SAFE_AREA.half();
-        // Chrome boxes (left, bottom, right, top): a docked heading in the top left, a long one,
-        // and a box in the middle of the frame.
-        let chrome = [[-6.76, 3.3, -2.0, 3.65], [-6.76, 3.3, 5.0, 3.65], [-1.0, -1.0, 1.0, 1.0]];
-        let views: Vec<View> = MODES.iter().flat_map(every_view).collect();
-        for [l, b, r, t] in chrome {
-            // The points of the safe area at the margin from the box: its border grown by the
-            // margin, cut to the safe area.
-            let mut border = vec![];
-            for k in 0..=100 {
-                let a = k as f64 / 100.0;
-                let x = (l - mx) + a * (r - l + 2.0 * mx);
-                let y = (b - my) + a * (t - b + 2.0 * my);
-                border.extend([[x, b - my], [x, t + my], [l - mx, y], [r + mx, y]]);
-            }
-            border.retain(|p: &[f64; 2]| p[0].abs() <= w && p[1].abs() <= h);
-            assert!(!border.is_empty());
-            for v in &views {
-                for p in &border {
-                    let [x, y] = apply(v, *p);
-                    let tol = 1e-9;
-                    let inside = x > l + tol && x < r - tol && y > b + tol && y < t - tol;
-                    assert!(!inside, "{v:?} moves {p:?} onto the chrome");
                 }
             }
         }

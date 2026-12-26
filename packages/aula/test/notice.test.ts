@@ -194,10 +194,9 @@ function drawnScene(project: ResolvedVideo, index: number): SceneFile {
   return drawn.value.scene;
 }
 
-/** How many fills of `frame` have the docked colour of the theme: the notice is drawn in it,
- * and so is the docked heading — which a frame without the chrome leaves out. */
-function dockedFills(frame: FrameCommands): number {
-  const hex = m.theme.picture.docked;
+/** How many fills of `frame` have the colour of the notice. */
+function noticeFills(frame: FrameCommands): number {
+  const hex = m.theme.picture.noticeColor;
   const rgb = [0, 2, 4].map((at) => Number.parseInt(hex.slice(1 + at, 3 + at), 16) / 255);
   const { words, floats } = frame;
   let count = 0;
@@ -214,7 +213,7 @@ function dockedFills(frame: FrameCommands): number {
   return count;
 }
 
-test("the notice is on every frame (#1344): the title and chapter cards, a frame without the chrome (the article stills), a paragraph slide and a move frame; a video with no notice has none there", async () => {
+test("the notice is on every frame (#1344): the title and chapter cards, a paragraph slide and a move frame; a video with no notice has none there", async () => {
   await using _run = await videoRun(await pageEngine());
   const module = await getSamplerMemoized(await pageEngine());
   const text = renderScene((s) => {
@@ -228,38 +227,35 @@ test("the notice is on every frame (#1344): the title and chapter cards, a frame
     [noticed, true],
     [plain, false],
   ] as const) {
-    // The title card (chapter 0) and chapter 1: the notice is its own layer, with the chrome.
+    // The title card (chapter 0) and chapter 1: the notice is in screen space.
     for (const index of [0, 1]) {
       const scene = drawnScene(project, index);
-      const notices = readScene(tested, scene).layers.filter((layer) => (layer.flags & LAYER.NOTICE) !== 0);
+      const notices = readScene(tested, scene).layers.filter(
+        (layer) => layer.start === 0 && (layer.flags & LAYER.FIXED_IN_FRAME) !== 0,
+      );
       expect(notices.length > 0).toBe(present);
-      expect(notices.every((layer) => (layer.flags & LAYER.CHROME) !== 0)).toBe(true);
       using sampler = module.load(scene);
       const last = sampler.info.seconds - 1 / FPS;
-      // The frame with the chrome, and the frame without it (the article stills): the notice
-      // is in both, the docked heading only in the first — with no notice, neither is in the
-      // second.
-      expect(dockedFills(sampler.frame(last, last)) > 0).toBe(true);
-      expect(dockedFills(sampler.frameWithoutChrome(last, last)) > 0).toBe(present);
+      expect(noticeFills(sampler.frame(last, last)) > 0).toBe(present);
     }
-    // Chapter 1 as slides: a paragraph slide (without the chrome, with its text) and a frame
+    // Chapter 1 as slides: a paragraph slide (with its text) and a frame
     // of the move to it, halfway through the chapter — the notice is scaled with the picture
     // in both.
     const scene = drawnScene(project, 1);
     using sampler = module.load(scene);
     const last = sampler.info.seconds - 1 / FPS;
-    expect(dockedFills(sampler.slide(last, last, false, words, 0)) > 0).toBe(present);
+    expect(noticeFills(sampler.slide(last, last, words, 0)) > 0).toBe(present);
     const mid = last / 2;
-    expect(dockedFills(sampler.slide(mid, mid, false, words, 0)) > 0).toBe(present);
+    expect(noticeFills(sampler.slide(mid, mid, words, 0)) > 0).toBe(present);
   }
 });
 
-test("the notice is on the title card and on each chapter card, as chrome: a text over it is a pair of near texts", async () => {
+test("the notice is on the title card and on each chapter card, in screen space: a text over it is a pair of near texts", async () => {
   await using _run = await videoRun(await pageEngine());
   for (const index of [0, 1]) {
     const near = async (picture: NonNullable<m.ThemePart["picture"]>) =>
       stages(await video(() => m.Dot(), picture), index, (stage) => ({
-        notice: stage.texts.filter((t) => t.chrome && t.text.includes("Confidential")).length > 0,
+        notice: stage.texts.filter((t) => t.fixedInFrame && t.text.includes("Confidential")).length > 0,
         pairs: stage.textPairs(0.06).map(([a, b]) => [a.text, b.text].join(" / ")),
       })).at(-1);
     const noticed = await near({ notice: NOTICE, card: over });

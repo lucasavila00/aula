@@ -49,8 +49,8 @@ export interface Theme {
    * later rule replaces the rule and its settings, and a later setting changes its severity and
    * options. */
   rules: Readonly<Record<string, Rule>>;
-  /** What the engine draws: the frame, the chrome (the title card, the chapter cards and the
-   * docked heading) and the fonts of the texts. The same in the player and in the export. */
+  /** What the engine draws: the frame, the cards (the title card and the chapter cards), the notice
+   * and the fonts of the texts. The same in the player and in the export. */
   picture: {
     /** The colour of the frame. */
     background: Color;
@@ -60,20 +60,17 @@ export interface Theme {
     ink: Color;
     /** The big heading of the card. */
     heading: Color;
-    /** The kicker and the rule of the card, and the docked chapter number. */
+    /** The kicker of the card: "Chapter 2". */
     accent: Color;
-    /** The docked heading. */
-    docked: Color;
+    /** The notice. */
+    noticeColor: Color;
     /** The font size of the big heading. */
     headingSize: number;
     /** The font size of the kicker above it. */
     kickerSize: number;
-    /** The font size of the docked heading. */
-    dockedSize: number;
-    /** The font size of the docked chapter number. */
-    numberSize: number;
-    /** The font family of the heading role: the big heading of the cards, the docked heading, and
-     * each text with `role: "heading"`. A family of `fonts` or a built-in family: `"Nunito Sans"`
+    /** The font size of the notice. */
+    noticeSize: number;
+    /** The font family of the heading role: the big heading of the cards, and each text with `role: "heading"`. A family of `fonts` or a built-in family: `"Nunito Sans"`
      * (the house font) or `"JetBrains Mono"`. */
     headingFont: string;
     /** The weight of the heading role (a Pango name or 1 to 1000): the weight of a heading text
@@ -81,7 +78,7 @@ export interface Theme {
     headingWeight: Weight;
     /** The font family of the body role: the family of every text that gives no `font` and no
      * other role (each `m.Text`, `m.MarkupText`, `m.Paragraph`, `m.DecimalNumber`, the text parts
-     * of `m.Tex` and `m.MathTex`, the kicker and the docked chapter number). */
+     * of `m.Tex` and `m.MathTex`, the kicker and the notice). */
     bodyFont: string;
     /** The weight of the body role. */
     bodyWeight: Weight;
@@ -94,13 +91,13 @@ export interface Theme {
      * (`m.Text("…", { font: "Poppins", weight: m.BOLD })`), and the role fonts name families
      * too. Each file is an imported file: `import bold from "./fonts/Poppins-Bold.ttf"`. */
     fonts: readonly FontFile[];
-    /** The chapter card and the docked heading of each chapter and of the title card: the one
+    /** The card of each chapter and the title card: the one
      * component that aula calls. */
     card: Card;
     /** The notice of the video: a short text that says who can see it, such as
      * `"Confidential — do not share"`, or `false` for no notice (the default). It shows on every
      * frame, the title card too, in the notice band 0.4 units high at the bottom edge of the
-     * frame, in the `docked` colour at `numberSize`. Every video reserves the band, with or
+     * frame, in `noticeColor` at `noticeSize`. Every video reserves the band, with or
      * without a notice: the content stays above it, `toEdge` and `toCorner` take its top as the
      * bottom edge, and `aula check` warns at content in it (`notice-overlap`). A non-commercial
      * voice puts its notice before this one when it speaks the video (`run-notice`); `false`
@@ -173,11 +170,10 @@ export const theme: Theme = {
     ink: "#FFFFFF",
     heading: "#ECE7DC",
     accent: "#E9B04A",
-    docked: "#7E8A96",
+    noticeColor: "#7E8A96",
     headingSize: 52,
     kickerSize: 28,
-    dockedSize: 28,
-    numberSize: 28,
+    noticeSize: 28,
     headingFont: "Nunito Sans",
     headingWeight: 700,
     bodyFont: "Nunito Sans",
@@ -312,11 +308,10 @@ const checks: { readonly [G in ThemeGroup]: { readonly [F in keyof Theme[G]]-?: 
     ink: hexColor,
     heading: color,
     accent: color,
-    docked: color,
+    noticeColor: color,
     headingSize: fontSize,
     kickerSize: fontSize,
-    dockedSize: fontSize,
-    numberSize: fontSize,
+    noticeSize: fontSize,
     headingFont: family,
     headingWeight: weight,
     bodyFont: family,

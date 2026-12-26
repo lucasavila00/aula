@@ -34,11 +34,6 @@ export function within(b: Bx, half: readonly [number, number]): boolean {
   return Math.abs(b.x) + b.width / 2 <= half[0] && Math.abs(b.y) + b.height / 2 <= half[1];
 }
 
-/** `b` grown by `margin` on each side. */
-export function grown(b: Bx, margin: readonly [number, number]): Bx {
-  return { ...b, width: b.width + 2 * margin[0], height: b.height + 2 * margin[1] };
-}
-
 /** `p` and `q` share an area (touching edges do not). */
 export function overlap(p: Bx, q: Bx): boolean {
   const dx = (p.width + q.width) / 2 - Math.abs(p.x - q.x);

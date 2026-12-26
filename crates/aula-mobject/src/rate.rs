@@ -145,7 +145,6 @@ named! {
     Smootherstep => smootherstep,
     Smoothererstep => smoothererstep,
     RunningStart => running_start,
-    FirstHalf => first_half,
 }
 
 impl Named {
@@ -261,11 +260,6 @@ pub fn there_and_back_with_pause_ratio(t: f64, pause_ratio: f64) -> f64 {
     } else {
         smooth(a - a * t)
     }
-}
-
-/// [`smooth`] over the first half, then 1: the parts that leave the chapter card.
-pub fn first_half(t: f64) -> f64 {
-    smooth((2.0 * t).min(1.0))
 }
 
 /// Goes to the end, stays for the middle third, and comes back (`pause_ratio` 1/3).

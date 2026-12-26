@@ -33,7 +33,8 @@ export default AulaChapter({
 - The time zone of the code is UTC, and its language is `en-US`, on each computer.
 - Make every object in `timeline`, not at the module top: the engine frees the objects of a pass when it ends.
 - An object that a move makes and a later move uses: `let x: T;` before `return [`.
-- aula draws the cards and the docked heading (`m.card`). Keep the picture below the heading.
+- aula draws the card of the chapter (`m.card`): the title, while the narrator says it. The card fades out before the first word of the first paragraph, and the stage is then empty.
+- An object is in world space or in screen space. The camera moves world space. An object in screen space, such as a logo, stays at its place on the screen: `s.addFixedInFrameMobjects(logo)`. `s.fadeAll`, `s.clear` and the fade at the end of the chapter leave it.
 
 ## The calls
 
@@ -69,7 +70,7 @@ embed`a bell rings over a picture of the bell`(bell, { image: bellPicture }),
 
 ## Camera modes
 
-Each chapter must give `camera`: there is no default. The camera moves the content (not the chrome) slowly, on the time since the chapter start. A move cannot read or change it.
+Each chapter must give `camera`: there is no default. The camera moves world space (not the objects in screen space) slowly, on the time since the chapter start. A move cannot read or change it.
 
 | Mode | Motion | Use it for |
 | --- | --- | --- |
@@ -81,9 +82,9 @@ Choose the mode again for each chapter, from its picture.
 
 ### Safe area
 
-Keep the content in the safe area: x from −6.97 to 6.97, y from −3.92 to 3.92, and clear of the docked heading (top left, above about y 3.3) by 0.08 units below it and 0.14 units beside it. No camera mode can then move it out of the frame. The frame is about 14.2 × 8 units, origin at the centre.
+Keep the content in the safe area: x from −6.97 to 6.97, y from −3.92 to 3.92. No camera mode can then move it out of the frame. The frame is about 14.2 × 8 units, origin at the centre.
 
-- `aula check` warns on content outside it (`layout-frame`). The warning gives the box of the object and the move that corrects it, in scene units: `a Dot (x -1.59 to -1.37, y 3.07 to 3.29); move it 0.03 down`. The warnings of the notice band and of the caption band give them too.
+- `aula check` warns on content outside it (`layout-frame`). The warning gives the box of the object and the move that corrects it, in scene units: `a Dot (x -1.59 to -1.37, y 3.74 to 3.96); move it 0.04 down`. The warnings of the notice band and of the caption band give them too.
 - The notice band at the bottom of the frame is always reserved, with or without a [notice](./kits.md#the-notice): the safe area ends at y −3.52 (`notice-overlap`). `toEdge(m.DOWN)` and `toCorner` stop above it.
 - `aula preview` draws the safe area (blue) and the caption band (amber).
 
@@ -93,7 +94,7 @@ The bottom quarter of the frame (y from −4 to −2) holds the captions. Keep e
 
 ## The end of a chapter
 
-aula fades out the last picture of each chapter, with its docked heading, in the last 0.5 seconds of the silence after the last word. You write nothing for it, and there is no option. The last chapter of the video keeps its picture.
+aula fades out the last picture of each chapter in the last 0.5 seconds of the silence after the last word. You write nothing for it, and there is no option. The last chapter of the video keeps its picture.
 
 The slides, the article and the stills of `aula preview` show the full picture before the fade. Only the last motion still of a chapter can be in the fade: this is correct.
 

@@ -13,7 +13,7 @@ import { pageEngine } from "aula-engine/test";
 
 const theme: m.ThemePart = {
   rules,
-  picture: { background: "#000000", heading: "#FFFFFF", accent: "#FFFF00", docked: "#888888" },
+  picture: { background: "#000000", heading: "#FFFFFF", accent: "#FFFF00", noticeColor: "#888888" },
 };
 
 /** The findings of `aula check` on a chapter of one move that runs `move`, with the theme part
@@ -373,13 +373,6 @@ test.each<[what: string, words: string, move: RegExp, object: () => m.Mobject]>(
     "out of the safe area",
     /^[\d.]+ left and [\d.]+ down$/,
     () => put(note(), 7.0437, 3.9871),
-  ],
-  ["near the heading", 'too near the heading "Layout"', /^[\d.]+ down$/, () => put(dot(), -6.2, 3.2771)],
-  [
-    "near the heading and past an edge",
-    'too near the heading "',
-    /^[\d.]+ right and [\d.]+ down$/,
-    () => put(dot(), -7.0437, 3.2771),
   ],
   ["a shape in the notice band", "in the notice band", /^[\d.]+ up$/, () => put(dot(), 3, -3.5871)],
   [
