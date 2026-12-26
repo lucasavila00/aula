@@ -213,7 +213,7 @@ async function siteFiles(
     {
       base: options.base,
       localAssets: options.copyCdn,
-      cloud: await getCloud(capabilities),
+      cloud: getCloud(capabilities),
       host: options.host,
       saved: options.saved && { files: options.saved.files, mix: options.saved.mix },
       live: options.live,

@@ -26,7 +26,6 @@ import {
   noAulaJson,
   SOURCE_PREFIX,
   STDIN,
-  type DeclaredModules,
   type RepositoryEntry,
   type StdinCode,
   type BundleCapability,
@@ -36,15 +35,8 @@ import {
   loadProject,
   type LocalVideo,
 } from "aula-project";
-import {
-  type DeclaredRepository,
-  declaredRepository,
-  fileAt,
-  loadWritten,
-  type SiteCapability,
-  writtenBundle,
-} from "aula-project/program";
-import type { RepositoryBundle } from "aula-engine/site";
+import { fileAt, loadWritten, type SiteCapability, writtenBundle } from "aula-project/program";
+import type { DeclaredRepository, RepositoryBundle } from "aula-engine/site";
 import type { FsCapability } from "aula-voice/program";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import {
@@ -107,8 +99,6 @@ export interface RepositoryLoadOptions {
 export interface BuiltRepository {
   /** The working directory: the host names files from it. */
   repository: string;
-  /** The folder of the tree of the bundle. */
-  treeRoot: string;
   declared: DeclaredRepository;
   bundle: RepositoryBundle;
   loaded: LoadedRepository;
@@ -134,11 +124,7 @@ interface WrittenFiles {
 export interface RepositoryCopy {
   /** The working directory. */
   repository: string;
-  /** The folder of the tree of the bundle. */
-  treeRoot: string;
-  /** The folder of `aula.json`. */
-  folder: string;
-  language: NarrationLanguage;
+  declared: DeclaredRepository;
   /** Whether each theme keeps its `rules`. */
   rules: boolean;
   bundle: WrittenFiles & { entry: string };
@@ -223,12 +209,11 @@ function addSourceMaps(capabilities: Capabilities<RunStorageCapability>, { files
   }
 }
 
-/** The host of the repository `folder` (that of its `aula.json`), whose code runs from its bundle. */
+/** The host of the repository `declared`, whose code runs from its bundle. */
 async function builtHost(
   capabilities: Capabilities<FsCapability | RunStorageCapability>,
   repository: string,
-  folder: string,
-  treeRoot: string,
+  { folder, treeRoot }: DeclaredRepository,
 ): Promise<Host> {
   const frames = await bundleFrames(capabilities, getSourceMapsMemoized(capabilities).original);
   return repositoryHost(capabilities, repository, folder, { frames, treeRoot, glue: [fileURLToPath(import.meta.url)] });
@@ -240,12 +225,12 @@ export async function loadCopy(
   capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
   copy: RepositoryCopy,
 ): Promise<{ videos: readonly LazyVideo[]; host: Host }> {
-  const host = await builtHost(capabilities, copy.repository, copy.folder, copy.treeRoot);
+  const host = await builtHost(capabilities, copy.repository, copy.declared);
   addSourceMaps(capabilities, copy.bundle);
   const load = loadWritten(copy.bundle.folder, capabilities.repositoryModules.load);
-  const loaded = await loadBuiltVideos(capabilities, copy.bundle, host, load, copy.rules);
+  const loaded = await loadBuiltVideos(capabilities, copy.bundle, copy.declared, host, load, copy.rules);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
-  await textEngine(capabilities, copy.language);
+  await textEngine(capabilities, copy.declared.language);
   return { videos: loaded.right.videos, host };
 }
 
@@ -293,17 +278,12 @@ type BundleCapabilities =
 /** A repository whose bundle is made and is on the disk: no code of it ran. */
 interface OpenBundle {
   declared: DeclaredRepository;
-  /** The folder of the tree of the bundle. */
-  treeRoot: string;
-  /** The display path of the entry module that `aula.json` names. */
-  entryName: string;
   host: Host;
   prepared: PreparedRepository;
 }
 
 /** Runs `task` on the bundle of the repository `folder` (absolute), with its files named from `repository` (the working
- * directory). `entryOf` gives the entry module of the bundle from the modules that `aula.json` declares and the root of the
- * tree. Gives Left with `no-aula-json` when the repository has
+ * directory). `entryOf` gives the entry module of the bundle from the repository. Gives Left with `no-aula-json` when the repository has
  * no `aula.json`, `bad-entry` naming its `aula.json` when a declared entry or theme module does
  * not exist or is not in the folder of `aula.json`, and the errors of the bundle and of the types. The bundle is built one
  * time in the run. */
@@ -312,40 +292,19 @@ async function withBundle<T>(
   repository: string,
   folder: string,
   options: { readonly folderLabel?: string | null | undefined; readonly checksTypes: boolean },
-  entryOf: (modules: DeclaredModules, treeRoot: string) => RepositoryEntry,
+  entryOf: (declared: DeclaredRepository) => RepositoryEntry,
   task: (open: OpenBundle) => Promise<Either<Diagnostic[], T>>,
 ): Promise<Either<Diagnostic[], T>> {
-  const declared = await declaredRepository(capabilities, repository, folder);
+  const read = capabilities.site.repository(repository, folder);
+  if (read._tag === "Left") return { _tag: "Left", left: [read.left] };
+  const declared = read.right;
   if (declared == null) {
     const label = options.folderLabel ?? (path.relative(repository, folder) || ".");
     return { _tag: "Left", left: [noAulaJson(label)] };
   }
-  const shownFile = path.relative(repository, declared.file) || declared.file;
-  const plan = capabilities.site.planRepository({
-    shown: shownFile,
-    repository,
-    folder: declared.folder,
-    entry: declared.entry,
-    entryWritten: declared.entryWritten,
-    theme: declared.theme,
-    themeWritten: declared.themeWritten,
-    entryExists: capabilities.fs.existsSync(declared.entry),
-    themeExists: capabilities.fs.existsSync(declared.theme),
-  });
-  if (plan.problem != null) return { _tag: "Left", left: [plan.problem] };
-  const treeRoot = plan.treeRoot;
-  const rel = (at: string): string => path.relative(treeRoot, at).split(path.sep).join("/");
-  const modules: DeclaredModules = {
-    file: rel(declared.file),
-    entryWritten: declared.entryWritten,
-    themeWritten: declared.themeWritten,
-    entryPath: plan.entryPath,
-    themePath: plan.themePath,
-    language: declared.language,
-    warningsAreErrors: declared.warningsAreErrors,
-  };
-  const entry = entryOf(modules, treeRoot);
-  const host = await builtHost(capabilities, repository, declared.folder, treeRoot);
+  const { treeRoot } = declared;
+  const entry = entryOf(declared);
+  const host = await builtHost(capabilities, repository, declared);
   const shown = (left: readonly Diagnostic[]): Diagnostic[] =>
     left.map((d) =>
       d.location == null
@@ -366,7 +325,7 @@ async function withBundle<T>(
     }
     const prepared = preparedRepository.result.right;
     if (checksTypes) await checkTypes(capabilities, prepared);
-    return await task({ declared, treeRoot, entryName: plan.entryName, host, prepared });
+    return await task({ declared, host, prepared });
   };
   // A type error leaves `load` at its `import()`: the code of the module does not run.
   return await (cache.typeErrors == null ? load() : Promise.race([typeErrors(cache.typeErrors), load()]));
@@ -387,18 +346,18 @@ export async function loadDrawing(
     repository,
     folder,
     { checksTypes: true },
-    (modules, treeRoot) => {
-      const at = path.relative(treeRoot, path.join(repository, STDIN)).split(path.sep).join("/");
+    (declared) => {
+      const at = path.relative(declared.treeRoot, path.join(repository, STDIN)).split(path.sep).join("/");
       if (at.startsWith("../"))
         throw wrongArgument(
           `the current folder is not in ${folder}, the folder of --repository`,
           "run aula draw in the folder of aula.json: a path in the code starts at the current folder",
         );
       code = { path: at, text };
-      return drawingEntry(modules, code);
+      return drawingEntry(declared, code);
     },
-    async ({ host, prepared: { bundle, load } }) =>
-      drawingScene(capabilities, bundle, code ?? fault("no code of the drawing", "report it"), host, load),
+    async ({ declared, host, prepared: { bundle, load } }) =>
+      drawingScene(capabilities, bundle, declared, code ?? fault("no code of the drawing", "report it"), host, load),
   );
 }
 
@@ -415,10 +374,10 @@ export async function withRepository<T>(
   const { folderLabel, command } = options;
   const bundled = { folderLabel, checksTypes: CHECKS_TYPES[command] };
   return await withBundle(capabilities, repository, folder, bundled, declaredEntry, async (open) => {
-    const { declared, treeRoot, entryName, host, prepared } = open;
+    const { declared, host, prepared } = open;
     const { bundle } = prepared;
     capabilities.log.progress?.("loading the videos");
-    const loaded = await loadBuiltVideos(capabilities, bundle, host, prepared.load, options.rules);
+    const loaded = await loadBuiltVideos(capabilities, bundle, declared, host, prepared.load, options.rules);
     if (loaded._tag === "Left") {
       getRepositoryCacheMemoized(capabilities).entries.delete(prepared.key);
       await prepared.close();
@@ -430,7 +389,7 @@ export async function withRepository<T>(
       engine.engine.runVideos(
         {
           command: options.command,
-          entry: entryName,
+          entry: declared.entryName,
           playlist: loaded.right.root !== "video",
           ...(options.only == null ? {} : { only: options.only }),
           one: options.one ?? false,
@@ -458,7 +417,6 @@ export async function withRepository<T>(
     });
     return await task({
       repository,
-      treeRoot,
       declared,
       bundle,
       loaded: loaded.right,
@@ -467,9 +425,7 @@ export async function withRepository<T>(
       host,
       copy: {
         repository,
-        treeRoot,
-        folder: declared.folder,
-        language: declared.language,
+        declared,
         rules: options.rules,
         bundle: { ...prepared.files, entry: bundle.entry },
       },
@@ -523,7 +479,7 @@ export async function repositoryPartsOf(
         partFindingsOf.get(project.id) ?? [],
         module._tag === "Left" ? module.left : [],
         drawn?._tag === "Left" ? drawn.left : [],
-        built.treeRoot,
+        built.declared.treeRoot,
         built.repository,
         built.declared.folder,
       );
@@ -556,8 +512,7 @@ export async function repositoryRuleFindings(
   built: BuiltRepository,
   ids: readonly string[],
 ): Promise<Diagnostic[]> {
-  const { declared, treeRoot } = built;
-  const relative = (at: string): string => path.relative(treeRoot, at).split(path.sep).join("/");
+  const { declared } = built;
   return await repositoryFindings(rulesOf(built.loaded.videos), declared.language, async () => {
     const videos = await Promise.all(
       built.loaded.videos.map(async (video) => {
@@ -577,11 +532,11 @@ export async function repositoryRuleFindings(
       built.bundle,
       videos,
       {
-        entry: relative(declared.entry),
-        theme: relative(declared.theme),
+        entry: declared.entryPath,
+        theme: declared.themePath,
         singleVideo: built.loaded.root === "video",
-        root: relative(declared.folder),
-        treeRoot: path.resolve(treeRoot),
+        root: path.posix.relative(declared.treeRoot, declared.folder),
+        treeRoot: declared.treeRoot,
         cwd: path.resolve(built.repository),
       },
       await repositoryFiles(capabilities, declared.folder),

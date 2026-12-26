@@ -2,7 +2,6 @@
 // (`AulaVideo`) or a playlist (`AulaPlaylist`), in the order of `videos`. Each load imports the built
 // bundle with the caller's `LoadFile`, and runs the chapters on the engine.
 
-import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
 
 import * as Engine from "@beff/aula";
@@ -31,10 +30,9 @@ import {
   type SceneFile,
 } from "aula-engine";
 import { withProjectFonts } from "@beff/aula";
-import type { RepositoryBundle } from "aula-engine/site";
+import type { DeclaredRepository, RepositoryBundle } from "aula-engine/site";
 import { dirname, ENTRY_HINT, type RepositoryEntry } from "./bundle.ts";
 
-import { Parsers } from "./parsers.ts";
 import { slideTextScene } from "./slide-text.ts";
 import { placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 
@@ -137,34 +135,6 @@ export interface LoadedRepository {
   videos: Engine.LazyVideo[];
 }
 
-/** The `aula.json` a bundle was built from (#1435, #1433), as the synthetic bundle entry
- * exports it: the file's display path, the `entry` and `theme` fields as written, and the
- * display paths of both modules (from the root of the bundle). */
-export interface DeclaredModules {
-  file: string;
-  entryWritten: string;
-  themeWritten: string;
-  entryPath: string;
-  themePath: string;
-  /** The `language` field of `aula.json` (#1429, #1449, #1418). */
-  language: Engine.NarrationLanguage;
-  /** The `warningsAreErrors` field of `aula.json`, false when it has none. */
-  warningsAreErrors: boolean;
-}
-
-/** The declared modules of a bundled module's exports (`__aulaJson`). A bundle can come from an earlier
- * build or from a server, so a record that is missing or does not parse throws naming `__aulaJson` and each
- * failure: a missing field is never read as another value or another language. */
-export function declaredModulesOf(exports: unknown): DeclaredModules {
-  const value: unknown = propertyOf(exports, "__aulaJson");
-  const parsed = Parsers.BundledAulaJson.safeParse(value);
-  if (!parsed.success) {
-    return fault(`the bundle's __aulaJson does not have its format: ${printErrors(parsed.errors)}`, "report it");
-  }
-  const { entry, theme, ...rest } = parsed.data;
-  return { ...rest, entryWritten: entry, themeWritten: theme };
-}
-
 /** The synthetic entry module of the bundle of a repository (#1435). */
 export const REPOSITORY_ENTRY = "aula-entry.ts";
 
@@ -173,7 +143,7 @@ export const REPOSITORY_ENTRY = "aula-entry.ts";
  * and `loadBuiltVideos` applies the theme under the entry's parts. The synthetic entry stands
  * at the root of the tree. It reads each `default` from the namespace of its module: a module with no
  * default export gives undefined, which `entryVideos` reports. */
-export function declaredEntry(declared: DeclaredModules): RepositoryEntry {
+export function declaredEntry(declared: DeclaredRepository): RepositoryEntry {
   return syntheticEntry(declared, [
     `import * as entry from ${JSON.stringify(`./${declared.entryPath}`)};`,
     `export default entry.default;`,
@@ -189,18 +159,16 @@ export interface StdinCode {
 
 /** The synthetic entry module of `aula draw`: it exports the theme module that `declared` names, and its default export
  * imports the code on stdin, a lazy part. It imports no video. */
-export function drawingEntry(declared: DeclaredModules, { path, text }: StdinCode): RepositoryEntry {
+export function drawingEntry(declared: DeclaredRepository, { path, text }: StdinCode): RepositoryEntry {
   const code = `export default () => import(${JSON.stringify(`./${path}`)});`;
   return { ...syntheticEntry(declared, [code]), stdin: [path, text] };
 }
 
-/** The synthetic entry module with the lines `code`, and the theme and the `aula.json` of `declared`. */
-function syntheticEntry(declared: DeclaredModules, code: readonly string[]): RepositoryEntry {
-  const { entryWritten, themeWritten, ...rest } = declared;
+/** The synthetic entry module with the lines `code`, and the theme of `declared`. */
+function syntheticEntry(declared: DeclaredRepository, code: readonly string[]): RepositoryEntry {
   const text = [
     `import * as theme from ${JSON.stringify(`./${declared.themePath}`)};`,
     ...code,
-    `export const __aulaJson = ${JSON.stringify({ ...rest, entry: entryWritten, theme: themeWritten })};`,
     `export const __aulaTheme = theme.default;`,
     "",
   ].join("\n");
@@ -241,17 +209,18 @@ function themePartOf(
 }
 
 /** Loads the videos of an already-built `RepositoryBundle` without touching any bundler: gets the
- * engine (`getEngineMemoized(capabilities)`), then the videos of its entry file (`entryVideos`). With `rules`, the theme `rules` of each video
+ * engine (`getEngineMemoized(capabilities)`), then the videos of its entry file (`entryVideos`). `declared` is the repository of the bundle. With `rules`, the theme `rules` of each video
  * stays (`aula check`); without it, the site and the page check nothing. */
 export async function loadBuiltVideos(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   bundled: Pick<RepositoryBundle, "entry">,
+  declared: DeclaredRepository,
   host: Host,
   load: LoadFile,
   rules?: boolean | null | undefined,
 ): Promise<Either<Diagnostic[], LoadedRepository>> {
   await getEngineMemoized(capabilities);
-  const loaded = await entryVideos(capabilities, bundled, host, load);
+  const loaded = await entryVideos(capabilities, bundled, declared, host, load);
   if (loaded._tag === "Left") return loaded;
   const videos =
     rules === true
@@ -274,13 +243,13 @@ export async function loadEntry(
 }
 
 /** What the `aula.json` of a repository gives its videos (#1433, #1429): its theme part, its language and its
- * warnings-are-errors mode. `declared` comes from `exports`, the exports of the entry file. */
+ * warnings-are-errors mode. `exports` are the exports of the entry file. */
 export function videoInputs(
-  declared: DeclaredModules,
+  declared: DeclaredRepository,
   exports: unknown,
   host: Host,
 ): Either<Diagnostic[], Engine.VideoInputs> {
-  const { language, warningsAreErrors, themeWritten: written } = declared;
+  const { language, warningsAreErrors, theme: written } = declared;
   const file = host.name(declared.file) ?? declared.file;
   const module = host.name(declared.themePath) ?? declared.themePath;
   const part = themePartOf({ file, written, module }, propertyOf(exports, "__aulaTheme"));
@@ -294,6 +263,7 @@ export function videoInputs(
 export async function entryVideos(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   bundled: Pick<RepositoryBundle, "entry">,
+  declared: DeclaredRepository,
   host: Host,
   load: LoadFile,
 ): Promise<Either<Diagnostic[], LoadedRepository>> {
@@ -301,7 +271,6 @@ export async function entryVideos(
   const loaded = await loadEntry(capabilities, bundled, host, load);
   if (loaded._tag === "Left") return loaded;
   const exported = propertyOf(loaded.right, "default");
-  const declared = declaredModulesOf(loaded.right);
   const at = host.name(declared.entryPath) ?? declared.entryPath;
   const shownFile = host.name(declared.file) ?? declared.file;
   if (!Engine.isAulaVideo(exported) && !Engine.isAulaPlaylist(exported) && !Engine.isAulaLibrary(exported)) {

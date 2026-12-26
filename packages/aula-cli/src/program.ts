@@ -19,14 +19,7 @@ import {
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { BundleCapability } from "aula-project";
-import {
-  type FetchLatest,
-  getDeclaredRepositoryMemoized,
-  latestFile,
-  oneVersion,
-  refreshLatest,
-  type SiteCapability,
-} from "aula-project/program";
+import { type FetchLatest, latestFile, oneVersion, refreshLatest, type SiteCapability } from "aula-project/program";
 import { targetChapters } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/program";
@@ -120,11 +113,11 @@ export async function runLine(
 /** Starts the voice of the language that the `aula.json` of `folder` declares
  * (`Narrators.files`). */
 async function startVoice(
-  capabilities: Capabilities<FsCapability | NarratorCapability | RunStorageCapability | SiteCapability>,
+  capabilities: Capabilities<NarratorCapability | SiteCapability>,
   cwd: string,
   folder: string,
 ): Promise<void> {
-  const declared = await settled(getDeclaredRepositoryMemoized(capabilities, cwd, folder));
+  const declared = capabilities.site.repository(cwd, folder);
   if (declared._tag === "Left" || declared.right == null) return;
   await settled(capabilities.narrator.files(declared.right.language));
 }
@@ -204,7 +197,7 @@ export async function startCommand(
   // The hosted files of the command come from the aula-cloud install of its repository, when its
   // aula.json names one.
   const repository = repositoryOf(cwd, args);
-  await startCloud(capabilities, cwd, repository);
+  startCloud(capabilities, cwd, repository);
   // With no install, there is no cache file, and the command asks nothing.
   const latest = await latestFile(capabilities, repository);
   // The out-of-date notice is held before the command starts: it prints last, also after an error.
