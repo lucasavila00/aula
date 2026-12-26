@@ -1,4 +1,4 @@
-//! More Manim animations and live values: [`rotate`], [`move_along_path`], [`fade_transform`],
+//! More Manim animations and live values: [`rotate`], [`rotating`], [`move_along_path`], [`fade_transform`],
 //! [`fade_transform_pieces`], [`fade_out_to`], [`ValueTracker`] and [`always_redraw`].
 //! Updaters themselves are on [`Mob`] (`add_updater`); the engine runs them on every frame.
 
@@ -16,10 +16,23 @@ use crate::rate::{Named, Rate};
 
 // --- Rotate --------------------------------------------------------------------------
 
+/// The point that a rotation turns about.
+#[derive(Clone, Copy)]
+pub enum Pivot {
+    Point(P),
+    /// The critical point of the object in this direction, when the rotation begins
+    /// ([`Mob::critical`]).
+    Edge(P),
+}
+
 struct Rotation {
     mob: Mob,
     angle: f64,
+    pivot: Pivot,
+    /// The point of `pivot`, from `begin`.
     about: P,
+    suspend: bool,
+    remover: bool,
     /// Each member, its path at the start, and its token when the rotation declared it (or 0).
     start: Vec<(Mob, Path, u32)>,
     rate: Rate,
@@ -28,6 +41,13 @@ struct Rotation {
 
 impl Animation for Rotation {
     fn begin(&mut self, stage: &mut Stage) {
+        if self.suspend {
+            self.mob.suspend_updating();
+        }
+        self.about = match self.pivot {
+            Pivot::Point(p) => p,
+            Pivot::Edge(direction) => self.mob.critical(direction),
+        };
         let clock = stage.outbox.clock;
         self.declared = clock.is_some();
         // A leaf that is more than one time in the family turns the same way each time: one
@@ -80,6 +100,12 @@ impl Animation for Rotation {
     }
     fn finish(&mut self, stage: &mut Stage) {
         self.interpolate(1.0, stage);
+        if self.suspend {
+            self.mob.resume_updating();
+        }
+        if self.remover {
+            stage.remove(&self.mob);
+        }
     }
     fn mobject(&self) -> Option<Mob> {
         Some(self.mob.clone())
@@ -88,6 +114,12 @@ impl Animation for Rotation {
         self.rate = rate;
     }
     fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+    fn set_remover(&mut self) {
+        self.remover = true;
+    }
+    fn set_suspend_updating(&mut self, suspend: bool) {
+        self.suspend = suspend;
+    }
     fn declared(&self) -> bool {
         self.declared
     }
@@ -95,12 +127,24 @@ impl Animation for Rotation {
 
 /// Manim `Rotate(mob, angle, about_point=about)`: turns along the arc.
 pub fn rotate(mob: &Mob, angle: f64, about: P) -> Anim {
+    turn(mob, angle, Pivot::Point(about), Named::Smooth, false)
+}
+
+/// Manim `Rotating(mob, angle)`: turns about `pivot` at one speed. The updaters of `mob` pause.
+pub fn rotating(mob: &Mob, angle: f64, pivot: Pivot) -> Anim {
+    turn(mob, angle, pivot, Named::Linear, true)
+}
+
+fn turn(mob: &Mob, angle: f64, pivot: Pivot, rate: Named, suspend: bool) -> Anim {
     Anim::new(Box::new(Rotation {
         mob: mob.clone(),
         angle,
-        about,
+        pivot,
+        about: [0.0, 0.0],
+        suspend,
+        remover: false,
         start: vec![],
-        rate: Rate::Named(Named::Smooth),
+        rate: Rate::Named(rate),
         declared: false,
     }))
 }

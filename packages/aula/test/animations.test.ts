@@ -495,3 +495,16 @@ test("a MoveAlongPath follows a path that moves in the same play", async () => {
   });
   expect(error).toBeLessThan(0.01);
 });
+
+test("the scene stores no frame of a Rotating, which turns about the place of the object when it begins", async () => {
+  await using _opened = await videoRun(await pageEngine());
+  const { kinds, error } = await sceneOf((s) => {
+    const group = m.VGroup(m.Square(), m.Circle({ radius: 0.3, fillOpacity: 0.5 }).shift([2, 0]));
+    s.add(group);
+    s.play(m.Succession(group.animate.shift([1, 0]), m.Rotating(group, { aboutEdge: m.UR, runTime: 1 })));
+    s.play(m.Rotating(group, { aboutPoint: [1, 2], angle: -2, runTime: 1, rateFunc: m.smooth }));
+    expect(group.getCenter()[0]).not.toBeCloseTo(0);
+  });
+  expect(kinds.toSorted()).toEqual(["HOLD", "TRANSFORM"]);
+  expect(error).toBeLessThan(0.01);
+});
