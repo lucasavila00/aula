@@ -18,7 +18,7 @@ A video is a chain of four assets, each made from the one before it:
 | Sources | `notes/<video>/`, or the place that the project skill gives |
 | Script | the chapters, each `paragraph` and each `say` |
 | Storyboard | the `storyboard` header, each `metaphor` and `camera`, the note and the timing of each `show` |
-| Animation | the function of each `show`, and the kit functions of the recurring objects |
+| Animation | the function of each `show`, and the functions of the recurring objects (`assets.ts` and the kit) |
 
 The look (the theme, the initial voice, the music and the title, in the video module) is outside the chain. The theme of the method is `method` of `@beff/aula-method`, exported by the repository's `theme.ts` (named by its `aula.json`): it gives the rules of the method; the style values are in `m.theme`. Give the repository one when a new playlist or video has none. A repository can give `"warningsAreErrors": true` in its `aula.json` (refer to [Arguments](../../reference/cli.md#arguments)).
 
