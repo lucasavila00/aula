@@ -16,6 +16,7 @@ import {
   type RunStorage,
   type RunStorageCapability,
   type TexCapability,
+  texClientOf,
 } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
 import { texClient } from "aula-engine/mathjax";
@@ -47,7 +48,7 @@ export function voiceBag(runStorage: RunStorage): VoiceBag {
       ...diskFiles,
       hosted: (file) => hostedBytes(bag, ASSETS, null, file),
     },
-    tex: texClient,
+    tex: (capabilities) => texClientOf(capabilities, texClient()),
     fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
     http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
     log: {
