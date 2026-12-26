@@ -16,7 +16,7 @@ import {
   TRACKS,
 } from "aula-engine";
 import { card } from "./card.ts";
-import { type Card, type Notice, type Weight, weightNumber } from "./engine.ts";
+import { type Card, checkPause, type Notice, type Weight, weightNumber } from "./engine.ts";
 import type { Rule, RuleOptions, RuleSeverity, RuleSetting } from "./rules.ts";
 import type { FontFile } from "./video.ts";
 
@@ -116,7 +116,8 @@ export interface Theme {
      * Defaults to the initial narrator. */
     prebuiltVoices?: readonly string[] | null | undefined;
     /** Seconds from the last sound of a paragraph to the first sound of the next paragraph of
-     * the chapter: 0 or more. The pause is longer only when the narration waits for a move. */
+     * the chapter: 0 or more. The pause is longer only when the narration waits for a move. A
+     * paragraph can have its own `paragraphPauseSeconds` in place of this one. */
     paragraphPauseSeconds: number;
     /** Seconds from the last sound of a sentence to the first sound of the next sentence of the
      * paragraph: 0 or more. */
@@ -292,21 +293,6 @@ const track: FieldCheck = (at, value, call) => {
   );
 };
 
-const pause: FieldCheck = (at, value, call) => {
-  if (typeof value === "number" && Number.isFinite(value) && value >= 0) return;
-  throw new AulaError(
-    {
-      severity: "error",
-      code: "pause-invalid",
-      message: `${at} must be a number of seconds, 0 or more; it is ${typeof value === "number" ? String(value) : JSON.stringify(value)}`,
-      hint: "give a number such as 1.5, or leave it out for the value of the playlist or the default",
-      stack: [],
-      related: [],
-    },
-    call,
-  );
-};
-
 const lexicon: FieldCheck = (at, value) => {
   if (!isObject(value)) fault(`${at} must be an object of words`, 'lexicon: { GB: { say: "Great Britain" } }');
 };
@@ -349,8 +335,8 @@ const checks: { readonly [G in ThemeGroup]: { readonly [F in keyof Theme[G]]-?: 
         fault(`${at} must be a list of voice ids`, 'narration: { prebuiltVoices: ["phonon/zoey"] }');
       for (const [index, id] of value.entries()) narrator(`${at}[${index}]`, id, call);
     },
-    paragraphPauseSeconds: pause,
-    sentencePauseSeconds: pause,
+    paragraphPauseSeconds: checkPause,
+    sentencePauseSeconds: checkPause,
     lexicon,
   },
   captions: {

@@ -57,6 +57,9 @@ interface types {
     place: option<location>,
     /// The notes of the `paragraph` item, in order.
     notes: list<note>,
+    /// The seconds of silence after it (`paragraphPauseSeconds` of its `paragraph` item). None:
+    /// the pause between paragraphs of the theme.
+    pause: option<f64>,
     says: list<say>,
     moves: list<move>,
     embeds: list<embed>,
@@ -1383,7 +1386,8 @@ interface engine {
     /// Starts a paragraph with its notes and its lead: each of its moves starts `lead` seconds
     /// (0 or more) before the first word of its `say`, but never before the end of the move
     /// before it or before the frame that the chapter reached (the card). 0 is no lead.
-    paragraph: func(place: location, notes: list<note>, lead: f64) -> result<_, diagnostic>;
+    /// `pause` is its own pause (`paragraph-text.pause`).
+    paragraph: func(place: location, notes: list<note>, lead: f64, pause: option<f64>) -> result<_, diagnostic>;
     /// A say: its parts in order. A written word that is not one word, or a reading with no
     /// spoken words, is a problem of the chapter.
     say: func(place: location, parts: list<say-part>) -> result<_, diagnostic>;
@@ -1540,8 +1544,9 @@ interface engine {
   /// of each heading are the words of the `heading-spoken` of its chapter text.
   /// `paragraph-pause` and `sentence-pause` are the seconds between two paragraphs and between
   /// two sentences (`paragraphPauseSeconds` and `sentencePauseSeconds` of the theme of the
-  /// project). The rules that read a `say` follow `language`, the language of the narration: the
-  /// lexicon of the language and the plain text of a text voice.
+  /// project). A paragraph with its own pause (`paragraph-text.pause`) has it in place of
+  /// `paragraph-pause`. The rules that read a `say` follow `language`, the language of the
+  /// narration: the lexicon of the language and the plain text of a text voice.
   narration-script: func(language: narration-language, title: list<say-part>, lexicon: list<lexicon-entry>, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> result<list<list<script-cue>>, diagnostic>;
   /// The clock of the speech of one cue, in samples from its start: its length, the start of
   /// each word of the cue's `words` (none for a clock with no word times: an estimate), the start

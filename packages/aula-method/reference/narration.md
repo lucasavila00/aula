@@ -40,12 +40,19 @@ aula makes all the silence.
 | Pause | Value |
 | --- | --- |
 | Between sentences | `theme.narration.sentencePauseSeconds` (1.0) |
-| Between paragraphs | `theme.narration.paragraphPauseSeconds` (2.0) |
-| After the last paragraph of a chapter | The pause between paragraphs, and at least 2 seconds |
+| After each paragraph | `theme.narration.paragraphPauseSeconds` (2.0) |
+| After one paragraph, in place of the value of the theme | `paragraphPauseSeconds` of the paragraph |
+| After the last paragraph of a chapter | The pause of the paragraph, and at least 2 seconds |
 
 In the last 0.5 seconds of a chapter, its [last picture fades out](./chapters.md#the-end-of-a-chapter).
 
 A pause is longer only when the narration waits for a move.
+
+To give the viewer more time after one difficult paragraph, give that paragraph its own pause. Its last picture stays still in the pause.
+
+```ts
+paragraph`the bank owes more than it holds.`({ sources: [REPORT], paragraphPauseSeconds: 5 }),
+```
 
 ## The script
 

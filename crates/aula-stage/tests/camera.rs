@@ -85,7 +85,7 @@ fn render(chapter: usize, camera: &str) -> (Vec<aula_stage::camera::Key>, i64) {
     let mut s =
         Chapter::new(&narration(), chapter, 3, aula_mobject::color::BLACK, options, Some(sink));
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera });
-    s.paragraph_with_lead(&here!(), vec![], 0.5).unwrap();
+    s.paragraph_with_lead(&here!(), vec![], 0.5, None).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
     s.show(&here!(), "a label fades in", Some("25%")).unwrap();
     s.play(&here!(), fade_in(&label("one"))).unwrap();

@@ -156,6 +156,7 @@ mod tests {
         ParagraphText {
             place: Some(at()),
             notes: vec![],
+            pause: None,
             says: says.iter().map(|t| Say::plain(at(), t)).collect(),
             embeds: vec![],
             moves: moves

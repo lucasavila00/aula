@@ -13,6 +13,7 @@ import {
   AulaPlaylist,
   resolveChapters,
   m,
+  paragraph,
   resolveVideo,
   resolveVideos,
   say,
@@ -301,6 +302,8 @@ test("a pause that is below 0 or not a finite number is pause-invalid at the def
           theme: { narration: { paragraphPauseSeconds: value } },
           videos: [video("v", {})],
         }),
+      // @ts-expect-error a pause is a number.
+      () => paragraph({}, { paragraphPauseSeconds: value }),
     ];
     for (const make of makes) {
       const run = runUserCode(make);

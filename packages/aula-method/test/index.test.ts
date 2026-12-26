@@ -239,6 +239,41 @@ test("the method starts each move 0.1 s before its words", async () => {
   expect(methodStarts).toEqual([(core[0] ?? 0) - 6, (core[1] ?? 0) - 6]);
 });
 
+test("a paragraph with its own pause has it in place of the pause of the theme", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const line = say`A square with sides of one unit has an area of one.`;
+  const pausing = AulaChapter({
+    id: "two-squares",
+    heading: say`Two squares`,
+    metaphor: "a square tiled with unit squares",
+    camera: "off",
+    timeline: () => [
+      paragraph`the bank owes more than it holds.`({ sources: [], paragraphPauseSeconds: 5 }),
+      line,
+      paragraph`a square doubles its area`({ sources: [] }),
+      line,
+      paragraph`the last one`({ sources: [] }),
+      line,
+    ],
+  });
+  const project = await resolvedVideo(
+    AulaVideo({
+      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
+      id: "a-project",
+      music: false,
+      title: say`A project`,
+      theme: { ...theme, narration: { paragraphPauseSeconds: 3 } },
+      chapters: [lazy(pausing)],
+    }),
+  );
+  const host = { frames: (made: Error) => stackFrames(tested, made), name: (file: string) => file, exists: () => true };
+  const text = readChapter(project, 1, { host }).value;
+  if (text == null) throw new Error("the chapter did not read");
+  const cues = narrationScript(tested, project, [text])[1] ?? [];
+  // The heading, then each paragraph. The last cue of the video has no pause.
+  expect(cues.map((cue) => cue.pause)).toEqual([1.5, 5, 3, 0]);
+});
+
 /** The first diagnostic of reading a chapter with `timeline` (no errors: undefined). */
 const firstDiagnostic = async (timeline: () => TimelineItem[]) => {
   const bad = AulaChapter({

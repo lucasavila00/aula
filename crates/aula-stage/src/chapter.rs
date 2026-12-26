@@ -808,18 +808,19 @@ impl Chapter {
         place: &Place,
         notes: Vec<(String, Vec<String>)>,
     ) -> Result<(), Diagnostic> {
-        self.paragraph_with_lead(place, notes, 0.0)
+        self.paragraph_with_lead(place, notes, 0.0, None)
     }
 
-    /// Starts a paragraph (one narration cue) with its notes and its lead: each of its moves
-    /// starts `lead` seconds (0 or more, rounded to whole frames) before the first word of its
-    /// `say`, but never before the end of the move before it or before the frame that the
-    /// chapter reached. See the module documentation.
+    /// Starts a paragraph (one narration cue) with its notes, its lead and its own pause
+    /// ([`ParagraphText::pause`]): each of its moves starts `lead` seconds (0 or more,
+    /// rounded to whole frames) before the first word of its `say`, but never before the end of
+    /// the move before it or before the frame that the chapter reached. See the module documentation.
     pub fn paragraph_with_lead(
         &mut self,
         place: &Place,
         notes: Vec<(String, Vec<String>)>,
         lead: f64,
+        pause: Option<f64>,
     ) -> Result<(), Diagnostic> {
         self.end_move()?;
         // The paragraph before ends now: its last frame is its slide (#1262).
@@ -843,6 +844,7 @@ impl Chapter {
         self.written.paragraphs.push(ParagraphText {
             place: Some(place),
             notes,
+            pause,
             says: vec![],
             moves: vec![],
             embeds: vec![],

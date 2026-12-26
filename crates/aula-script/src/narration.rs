@@ -30,9 +30,9 @@ pub struct Line {
     pub kind: Kind,
     /// The chapter line of its `header` or `paragraph` item (`file:line`), none for the title.
     pub place: Option<String>,
-    /// Seconds of silence after it ([`TITLE_PAUSE`], [`HEADING_PAUSE`], or the pause between
-    /// paragraphs of [`Pauses`]), from its last sound to the first sound of the next cue. The last
-    /// cue of a chapter has at least [`CHAPTER_GAP`], and the last cue of the video has none. The
+    /// Seconds of silence after it ([`TITLE_PAUSE`], [`HEADING_PAUSE`], or the own pause of the
+    /// paragraph or the pause between paragraphs of [`Pauses`]), from its last sound to the first
+    /// sound of the next cue. The last cue of a chapter has at least [`CHAPTER_GAP`], and the last cue of the video has none. The
     /// margins of each speech ([`LEAD_MARGIN`], [`TRAIL_MARGIN`]) are part of the pause, so a
     /// pause shorter than the two margins is heard as the two margins.
     pub pause: f64,
@@ -113,7 +113,7 @@ fn with_stop(text: &str, spoken: &str) -> (String, String) {
 /// word and each word of the project lexicon in the inline form, as each `say` has. So the
 /// narrator reads a word in one way in all of the video. The words of the cue are the words of
 /// the spoken text ([`aula_stage::words`]): spoken word i is written word i. `pauses` sets the
-/// pause after each paragraph.
+/// pause after each paragraph with no pause of its own ([`aula_stage::ParagraphText::pause`]).
 pub fn script(
     title: &str,
     title_spoken: &str,
@@ -134,14 +134,22 @@ pub fn script(
         }
         chapters.push(lines);
     }
-    pace(&mut chapters, pauses);
+    pace(&mut chapters, texts, pauses);
     chapters
 }
 
-/// Sets the pauses of each cue of the script `chapters` from the pauses `pauses` of the theme or of the viewer.
-pub fn pace(chapters: &mut [Vec<Line>], pauses: Pauses) {
+/// Sets the pauses of each cue of the script `chapters` (the title card, then the cues of each of
+/// `texts`) from the pauses `pauses` of the theme and the own pause of each paragraph.
+fn pace(chapters: &mut [Vec<Line>], texts: &[ChapterText], pauses: Pauses) {
     for lines in chapters.iter_mut() {
         set_pauses(lines, pauses);
+    }
+    for (lines, text) in chapters[1..].iter_mut().zip(texts) {
+        for (line, paragraph) in lines[1..].iter_mut().zip(&text.paragraphs) {
+            line.pause = paragraph.pause.unwrap_or(line.pause);
+        }
+    }
+    for lines in chapters.iter_mut() {
         if let Some(last) = lines.last_mut() {
             last.pause = last.pause.max(CHAPTER_GAP);
         }
@@ -339,6 +347,7 @@ mod tests {
             paragraphs: vec![ParagraphText {
                 place: Some(at),
                 notes: vec![],
+                pause: None,
                 says,
                 moves: vec![],
                 embeds: vec![],
@@ -367,6 +376,7 @@ mod tests {
         let paragraph = || ParagraphText {
             place: Some(at.clone()),
             notes: vec![],
+            pause: None,
             says: vec![Say::plain(at.clone(), "Some words.")],
             moves: vec![],
             embeds: vec![],
@@ -412,6 +422,24 @@ mod tests {
         assert_eq!(pauses(&[2, 1], set), [vec![2.0], vec![1.5, 3.25, 3.25], vec![1.5, 0.0]]);
         let short = Pauses { paragraphs: 0.25, sentences: 0.0 };
         assert_eq!(pauses(&[2, 1], short), [vec![2.0], vec![1.5, 0.25, 2.0], vec![1.5, 0.0]]);
+    }
+
+    #[test]
+    fn a_paragraph_with_its_own_pause_does_not_have_the_pause_of_the_theme() {
+        use aula_stage::ParagraphText;
+        let paragraph = |&pause: &Option<f64>| ParagraphText { pause, ..Default::default() };
+        let chapter = |own: &[Option<f64>]| ChapterText {
+            paragraphs: own.iter().map(paragraph).collect(),
+            ..Default::default()
+        };
+        let texts = [chapter(&[Some(5.0), None, Some(0.0), Some(0.5)]), chapter(&[Some(5.0)])];
+        let set = Pauses { paragraphs: 3.0, sentences: 1.0 };
+        let made: Vec<Vec<f64>> = script("Title", "Title", &texts, set)
+            .iter()
+            .map(|c| c.iter().map(|l| l.pause).collect())
+            .collect();
+        // The end of a chapter has the gap at least, and the end of the video has no pause.
+        assert_eq!(made, [vec![2.0], vec![1.5, 5.0, 3.0, 0.0, 2.0], vec![1.5, 0.0]]);
     }
 
     #[test]
@@ -508,6 +536,7 @@ mod tests {
             paragraphs: vec![ParagraphText {
                 place: Some(at),
                 notes: vec![],
+                pause: None,
                 says,
                 moves: vec![],
                 embeds: vec![],
