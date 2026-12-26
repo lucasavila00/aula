@@ -536,6 +536,7 @@ dependencies = [
  "hyper",
  "nix",
  "oxc",
+ "rayon",
  "rcgen",
  "reqwest",
  "rolldown",
