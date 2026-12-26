@@ -148,9 +148,9 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
   /** The chapters with textures to make, in order. */
   const planning = new Set<Loaded>();
   const gate = screenGate(capabilities);
-  /** The scratch canvas of the blend of two levels: at the size of the blend that uses it. A canvas
-   * that only grew gave other pixels in WebKit: the same frame then had other pixels after a frame
-   * with a larger blend (the golden frame picture-zoom after picture-zoom-middle). */
+  /** The scratch canvas of the blends (paint.ts): at the size of the canvas that shows them. A canvas that only grew
+   * gave other pixels in WebKit: the same frame then had other pixels after a frame with a larger blend. So a larger
+   * one is not kept for a smaller canvas. */
   let scratch: Scratch<Path2D, Image> | null | undefined = null;
 
   function scratchOf(width: number, height: number): Scratch<Path2D, Image> {

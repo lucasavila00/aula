@@ -64,12 +64,14 @@ export async function paintStills<P extends PathLike, I, O>(
       }),
     );
     const painted: PaintedScene<P, I> = { info, paths: new Map(), textures };
+    let scratch: Scratch<P, I> | null | undefined = null;
     const tools: Tools<P, I> = {
       newPath: () => surface.newPath(),
       pick: (...args) => module.pick(...args),
       scratch: (width, height): Scratch<P, I> => {
-        const made = surface.makeCanvas(width, height);
-        return { context: made.context, image: made.image };
+        // Each still has the size of the others.
+        scratch ??= surface.makeCanvas(width, height);
+        return scratch;
       },
     };
     const pictures = new Map(

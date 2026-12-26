@@ -533,6 +533,11 @@ function redCanvas() {
     clearRect: () => undefined,
     fill: (path) => keep(path, context.fillStyle),
     stroke: (path) => keep(path, context.strokeStyle),
+    save: () => undefined,
+    restore: () => undefined,
+    beginPath: () => undefined,
+    rect: () => undefined,
+    clip: () => undefined,
     drawImage: () => undefined,
   };
   return {

@@ -46,6 +46,14 @@
     "pictures": 1
   },
   {
+    "name": "picture-overlap",
+    "example": "picture-overlap",
+    "chapter": 1,
+    "frame": 560,
+    "shows": "large SVG pictures that overlap, one turned and two partly outside the frame, each between two mip levels, with the breathe camera",
+    "pictures": 2
+  },
+  {
     "name": "camera",
     "example": "first-video",
     "chapter": 1,
