@@ -7,13 +7,15 @@ use std::collections::HashMap;
 use std::hash::Hash;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aula_contract::{NarrationLanguage, PinnedFile, SpokenSentence};
-use aula_diagnostic::Diagnostic;
-use aula_narration::cue::{MeasuredCue, measured, time};
+use aula_diagnostic::{Diagnostic, Location};
+use aula_narration::cue::{CueTime, MeasuredCue, measured, time};
 use aula_narration::lexicon::FrontEnd;
-use aula_narration::script::{Lexicon, Script, VideoText};
+use aula_narration::script::{Cue, Lexicon, Script, VideoText};
 use aula_narration::speech::{self, Said, SentenceTime, SpokenSpeech, g2p_name};
 use aula_narration::stored::{Cache, Stored};
 use aula_narration::text::{Reader, check_symbols};
@@ -26,9 +28,10 @@ use aula_voice_tts::{Engine, Options, SAMPLE_RATE};
 use serde::{Deserialize, Serialize};
 
 use crate::host::{Args, Either, Failure, Return, Scope, from_json, json, read, write_whole};
-use crate::hosted::{self, Failed, get_alone};
+use crate::hosted::{self, Failed, Got, get_alone};
 use crate::jobs::{self, Done, Work};
 use crate::kept::Kept;
+use crate::limits::{LOOK, Own};
 use crate::run::State;
 use crate::{Files, Host};
 
@@ -139,9 +142,9 @@ fn new_g2p(
 /// The first argument of the functions of `voice`: a language, which has one G2P and one live voice.
 #[derive(Deserialize)]
 pub(crate) struct VoiceCall {
-    language: NarrationLanguage,
+    pub language: NarrationLanguage,
     /// The origin of the aula-cloud install that has the model files.
-    cloud: Option<String>,
+    pub cloud: Option<String>,
 }
 
 impl VoiceCall {
@@ -163,7 +166,7 @@ impl VoiceCall {
 
 /// The live voice of a language, for a thread.
 #[derive(Clone)]
-struct Voice {
+pub struct Voice {
     language: NarrationLanguage,
     /// The paths of the model files of the G2P and of the voice.
     g2p: PathBuf,
@@ -185,8 +188,11 @@ impl Voice {
     /// The voice of the first argument of the function `name`. `None`: V8 has the exception.
     fn of(scope: Scope<'_, '_, '_>, args: &Args<'_>, name: &str) -> Option<(Self, VoiceCall)> {
         let call = json::<VoiceCall>(scope, args, name)?;
-        let State { hosted, version, kept, .. } = State::of(scope);
-        let voice = Self {
+        Some((Self::new(State::of(scope), &call), call))
+    }
+
+    fn new(State { hosted, version, kept, .. }: &State, call: &VoiceCall) -> Self {
+        Self {
             language: call.language,
             g2p: hosted.path(&call.g2p()),
             weights: hosted.path(&call.weights()),
@@ -194,8 +200,7 @@ impl Voice {
             version: Arc::clone(version),
             kept: Arc::clone(kept),
             files: Arc::clone(&hosted.files),
-        };
-        Some((voice, call))
+        }
     }
 
     fn cache(&self) -> Cache<'_> {
@@ -283,17 +288,6 @@ fn answer<T: Serialize>(result: Result<T, Diagnostic>) -> Result<Done, Failure> 
     serde_json::to_string(&Either::from(result)).map(Done::Json).map_err(|error| failed(&error))
 }
 
-/// The second argument of `measure` and `predict`, the sentences of a cue, and the third one, the pause between them.
-/// `None`: V8 has the exception.
-fn cue(
-    scope: Scope<'_, '_, '_>,
-    args: &Args<'_>,
-    name: &str,
-) -> Option<(Vec<SpokenSentence>, f64)> {
-    let sentences = from_json(scope, args.get(1), name)?;
-    Some((sentences, from_json(scope, args.get(2), name)?))
-}
-
 /// Does `work` when each of `models` is in the asset cache, and gives a promise of it to `given`.
 fn start(scope: Scope<'_, '_, '_>, given: Return<'_>, models: Vec<HostedFile>, work: Vec<Work>) {
     hosted::get(scope, given, models, |scope, promise, got| match got {
@@ -308,12 +302,22 @@ fn no_model(failed: &Failed) -> Diagnostic {
     error.hint("check the network, and try again")
 }
 
+/// The error of the weight file of the voice of `language`, which could not be had.
+fn no_voice(failed: &Failed, language: NarrationLanguage) -> Diagnostic {
+    let Failed { url, status, reason } = failed;
+    let message = format!("cannot download the voice of {}: {url}: {reason}", language.tag());
+    Diagnostic::error(message).code("voice-download").hint(match status {
+        None => "run the command again; if it fails again, report it",
+        Some(_) => "check the network, and run the command again",
+    })
+}
+
 /// `voice.files(call)`: a promise that ends when the weight file of the voice is in the asset cache, or gives why it is not.
 pub fn files(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(call) = json::<VoiceCall>(scope, &args, "voice.files") else { return };
-    hosted::get(scope, given, vec![call.weights()], |scope, promise, got| {
-        let got = serde_json::to_string(&Either::from(got)).map_err(|error| failed(&error));
-        jobs::resolve(scope, &promise, got.map(Done::Json));
+    hosted::get(scope, given, vec![call.weights()], move |scope, promise, got| {
+        let got = got.map_err(|failed| no_voice(&failed, call.language));
+        jobs::resolve(scope, &promise, answer(got));
     });
 }
 
@@ -340,7 +344,8 @@ pub fn speak(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
 /// same time. It is in the asset cache after the first call.
 pub fn measure(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some((voice, call)) = Voice::of(scope, &args, "voice.measure") else { return };
-    let Some((sentences, pause)) = cue(scope, &args, "voice.measure") else { return };
+    let Some(sentences) = from_json::<Vec<_>>(scope, args.get(1), "voice.measure") else { return };
+    let Some(pause) = from_json(scope, args.get(2), "voice.measure") else { return };
     let file = voice.cache().measured(&sentences, pause);
     let kept = file.and_then(|file| voice.kept::<MeasuredCue>(&file).map(|kept| (file, kept)));
     let work: Vec<Work> = match kept {
@@ -358,23 +363,6 @@ pub fn measure(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
         Ok((_, Some(kept))) => vec![Box::new(|_| answer(Ok(kept)))],
         Err(error) => vec![Box::new(|_| answer::<()>(Err(error)))],
     };
-    start(scope, given, vec![call.weights(), call.g2p()], work);
-}
-
-/// `voice.predict(call, sentences, pause)`: a promise of the predicted time of a cue, or of null when a sentence has nothing
-/// to say. The time of each sentence is in the asset cache after the first call.
-pub fn predict(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some((voice, call)) = Voice::of(scope, &args, "voice.predict") else { return };
-    let Some((sentences, pause)) = cue(scope, &args, "voice.predict") else { return };
-    let predict = |sentence: SpokenSentence| {
-        let voice = voice.clone();
-        move || voice.time(&sentence)
-    };
-    let pieces: Vec<_> = sentences.into_iter().map(predict).collect();
-    let work = jobs::split(pieces, move |times| {
-        let times = times.into_iter().collect::<Result<Vec<_>, _>>();
-        answer(times.map(|times| time(times, pause)))
-    });
     start(scope, given, vec![call.weights(), call.g2p()], work);
 }
 
@@ -400,6 +388,101 @@ pub fn script(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
         answer(parts.map(|parts| text.script(parts, lexicon, front_end)))
     });
     start(scope, given, vec![call.g2p()], work);
+}
+
+/// The voice of a run for a thread that is not that of an isolate.
+pub struct Narrator {
+    voice: Voice,
+    own: Own,
+    /// No one waits for the times.
+    stopped: AtomicBool,
+    g2p: Mutex<Receiver<Got>>,
+    weights: Mutex<Receiver<Got>>,
+}
+
+/// The error of work that the end of the run stopped.
+fn ended() -> Diagnostic {
+    Diagnostic::error("the run ended")
+}
+
+impl Narrator {
+    /// Starts to get the model files that are not there.
+    pub fn new(state: &mut State, call: &VoiceCall) -> Result<Self, Failure> {
+        Ok(Self {
+            voice: Voice::new(state, call),
+            own: state.own.clone(),
+            stopped: AtomicBool::new(false),
+            g2p: Mutex::new(hosted::begin(state, call.g2p())?),
+            weights: Mutex::new(hosted::begin(state, call.weights())?),
+        })
+    }
+
+    fn ended(&self) -> bool {
+        self.stopped.load(Ordering::Relaxed) || self.own.ended()
+    }
+
+    /// Ends the work of another thread: its value has no use.
+    pub fn stop(&self) {
+        self.stopped.store(true, Ordering::Relaxed);
+        self.voice.kept.jobs.wake();
+    }
+
+    /// Waits for a model file.
+    fn wait(&self, file: &Mutex<Receiver<Got>>) -> Result<Got, Diagnostic> {
+        let file = lock(file);
+        loop {
+            match file.recv_timeout(LOOK) {
+                Ok(got) => return Ok(got),
+                Err(RecvTimeoutError::Timeout) if !self.ended() => {}
+                Err(_) => return Err(ended()),
+            }
+        }
+    }
+
+    /// Does `pieces` at the same time, as far as the cores hold them.
+    fn at_once<T: Send>(
+        &self,
+        pieces: Vec<impl FnOnce() -> Result<T, Diagnostic> + Send>,
+    ) -> Result<Vec<T>, Diagnostic> {
+        let made = jobs::at_once(&self.voice.kept, self.own.run, || self.ended(), pieces);
+        made.ok_or_else(ended)?.into_iter().collect()
+    }
+
+    /// The narration script of `text`. The title and the chapters are read at the same time.
+    pub fn script(&self, text: &VideoText) -> Result<Script, Diagnostic> {
+        self.wait(&self.g2p)?.map_err(|failed| no_model(&failed))?;
+        let (lexicon, voice) = (Lexicon::default(), &self.voice);
+        let read = |part| {
+            let lexicon = &lexicon;
+            move || voice.reads(|reader| Ok(text.read(part, lexicon, reader)))
+        };
+        let parts = self.at_once((0..text.parts()).map(read).collect())?;
+        Ok(text.script(parts, &lexicon, FrontEnd::of(voice.language)))
+    }
+
+    /// The predicted time of each of `cues`: `None` for one with nothing to say. The times of the sentences are in the asset
+    /// cache after the first call. `place` is that of an error of the voice file. `done` gets the number of the cues that have
+    /// their time.
+    pub fn times(
+        &self,
+        cues: &[&Cue],
+        place: &Location,
+        done: impl Fn(usize) + Sync,
+    ) -> Result<Vec<Option<CueTime>>, Diagnostic> {
+        if cues.is_empty() {
+            return Ok(Vec::new());
+        }
+        let got = self.wait(&self.weights)?;
+        got.map_err(|failed| no_voice(&failed, self.voice.language).at(place.clone()))?;
+        let ends = AtomicUsize::new(0);
+        let time_of = |cue: &Cue| {
+            let sentences = cue.spoken_sentences()?.into_iter();
+            let times = sentences.map(|one| self.voice.time(&one)).collect::<Result<_, _>>()?;
+            done(ends.fetch_add(1, Ordering::Relaxed) + 1);
+            Ok(time(times, cue.sentence_pause))
+        };
+        self.at_once(cues.iter().map(|cue| || time_of(cue)).collect())
+    }
 }
 
 /// What `voice.script` gives, with no isolate.

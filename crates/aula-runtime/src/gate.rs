@@ -47,6 +47,11 @@ impl Gate {
         Self { places, state: Mutex::default(), changed: Condvar::new() }
     }
 
+    /// The number of places.
+    pub fn places(&self) -> usize {
+        self.places
+    }
+
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }

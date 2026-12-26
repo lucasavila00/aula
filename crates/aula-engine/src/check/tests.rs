@@ -324,30 +324,6 @@ fn the_length_of_a_video_needs_the_time_of_each_chapter() {
 }
 
 #[test]
-fn a_cue_with_no_spoken_words_is_an_error_at_its_line() {
-    let cue = |place: Option<&str>| ScriptCue {
-        text: "— !".into(),
-        words: vec![],
-        kind: CueKind::Paragraph,
-        place: place.map(Into::into),
-        pause: 0.0,
-        plain: vec![],
-        sentences: vec![],
-        sentence_pause: 0.0,
-    };
-    let d = cue_no_spoken(&cue(Some("videos/one.ts:12")), 2);
-    assert_eq!(d.message, "cannot narrate paragraph in chapter 2: \"— !\" has no spoken words");
-    assert_eq!(d.code.as_deref(), Some("cue-no-spoken"));
-    assert_eq!(d.hint.as_deref(), Some("give the paragraph words that the narrator can say"));
-    assert_eq!(
-        d.location.as_ref().map(|l| (l.file.as_str(), l.line, l.col)),
-        Some(("videos/one.ts", 12, 0))
-    );
-    assert!(cue_no_spoken(&cue(Some("12")), 2).location.is_none());
-    assert!(cue_no_spoken(&cue(None), 2).location.is_none());
-}
-
-#[test]
 fn each_use_of_a_file_takes_its_kinds() {
     assert!(check_file("m.Image", "pictures/a.PNG", Some(1)).is_ok());
     let kind = check_file("m.Image", "clips/a.mp4", Some(1)).unwrap_err();

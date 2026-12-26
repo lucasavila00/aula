@@ -3,6 +3,8 @@
 
 #[path = "support/project.rs"]
 mod project;
+#[path = "support/steps.rs"]
+mod steps;
 mod support;
 
 use std::collections::BTreeMap;
@@ -11,6 +13,7 @@ use std::path::Path;
 
 use aula_runtime::Folders;
 use serde_json::{Value, json};
+use steps::STEPS;
 use tempfile::TempDir;
 
 /// A repository in a new temporary folder, with files by their paths from it.
@@ -36,7 +39,8 @@ impl Repository {
     /// reaches only the root. In the other isolates, `serve` gives what `other` returns.
     fn run_with(&self, body: &str, other: &str) -> String {
         let main = format!(
-            r#"export const provided = {{ "@beff/aula": {{ m: "the m of aula" }} }};
+            r#"{STEPS}
+            export const provided = {{ "@beff/aula": {{ m: "the m of aula" }} }};
             const load = async (host) => (await host.project.load()).default;
             const shown = (error) => {{
                 const {{ code, message, location: at }} = error.diagnostic ?? {{ message: error.stack }};
@@ -49,7 +53,7 @@ impl Repository {
                 host.stdout(String(await (async () => {{ {body} }})()));
                 return 0;
             }}
-            export async function serve(start, host) {{
+            export async function serve(host) {{
                 return async () => ({{ value: await (async () => {{ {other} }})(), last: false }});
             }}"#,
             folder = self.root.path().join(self.folder),
@@ -171,7 +175,7 @@ fn the_isolates_run_the_same_text_and_have_their_own_modules() {
         "const next = await load(host);
         next();
         host.fs.writeFile({file:?}, new TextEncoder().encode('export const count = {{ now: 50 }};'));
-        const other = (await host.isolates.run(host.isolates.add(null), null)).value;
+        const other = (await goes(host)(null)).value;
         return `${{next()}} ${{other}}`;"
     );
     let ran = repository.run_with(&body, "return (await load(host))()");

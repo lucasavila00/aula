@@ -8,10 +8,13 @@
 
 use std::sync::OnceLock;
 
+use aula_contract::SpokenSentence;
 use aula_diagnostic::{Diagnostic, Location};
 use aula_script::narration::{self, Kind, Line, Pauses, Text, Texts};
+use aula_script::sentences::{Sentence, cue_sentences};
 use aula_voice_tts::tokens;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use ts_rs::TS;
 
 use crate::lexicon::{self, FrontEnd, LexiconEntry, Project, spoken_parts};
@@ -34,7 +37,7 @@ pub struct VideoText {
     /// The seconds of silence between two sentences of a cue.
     sentence_pause_seconds: f64,
     /// The text of each chapter.
-    chapters: Vec<ChapterText>,
+    pub chapters: Vec<ChapterText>,
 }
 
 /// A text with its place.
@@ -54,10 +57,10 @@ struct LexiconText {
     entries: Vec<LexiconEntry>,
 }
 
-/// The text of a chapter.
-#[derive(Clone, Debug, Deserialize, TS)]
+/// The text of a chapter. The default is that of a chapter that did not load.
+#[derive(Clone, Debug, Default, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-struct ChapterText {
+pub struct ChapterText {
     #[ts(optional = nullable, type = "Location | null")]
     place: Option<Location>,
     /// The parts of the heading, in order.
@@ -91,8 +94,20 @@ pub struct Script {
     pub unclear: Vec<Vec<Vec<UnclearWord>>>,
 }
 
+/// What a cue is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum CueKind {
+    /// The title of the video, on the title card.
+    Title,
+    /// The heading of a chapter.
+    Heading,
+    /// A paragraph.
+    Paragraph,
+}
+
 /// One cue of the script.
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Cue {
     /// The text as written.
@@ -100,8 +115,7 @@ pub struct Cue {
     /// The words that the narrator speaks: one for each word of `text`.
     pub words: Vec<String>,
     /// What it is.
-    #[ts(type = "\"title\" | \"heading\" | \"paragraph\"")]
-    pub kind: &'static str,
+    pub kind: CueKind,
     /// The line of its heading or paragraph.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
@@ -114,6 +128,37 @@ pub struct Cue {
     pub sentences: Vec<u32>,
     /// The seconds of silence between two sentences.
     pub sentence_pause: f64,
+}
+
+impl Cue {
+    /// Its sentences, as a voice gets them.
+    pub fn spoken_sentences(&self) -> Result<Vec<SpokenSentence>, Diagnostic> {
+        let sentences = cue_sentences(&self.words, &self.plain, &self.sentences)
+            .map_err(|message| Diagnostic::error(message).code("speech-sentences"))?;
+        let spoken = |Sentence { plain, words }| SpokenSentence { plain, words };
+        Ok(sentences.into_iter().map(spoken).collect())
+    }
+
+    /// The error of a cue of chapter `chapter` with no word that the narrator can say.
+    #[must_use]
+    pub fn no_spoken(&self, chapter: u32) -> Diagnostic {
+        let kind = match self.kind {
+            CueKind::Title => "title",
+            CueKind::Heading => "heading",
+            CueKind::Paragraph => "paragraph",
+        };
+        let place = self.place.as_deref().and_then(|place| {
+            let (file, line) = place.rsplit_once(':')?;
+            Some(Location::new(file, line.parse().ok()?, 0))
+        });
+        let text = json!(self.text);
+        Diagnostic::error(format!(
+            "cannot narrate {kind} in chapter {chapter}: {text} has no spoken words"
+        ))
+        .code("cue-no-spoken")
+        .at_opt(place)
+        .hint(format!("give the {kind} words that the narrator can say"))
+    }
 }
 
 /// The project lexicon of a script. The first part that reads a word makes it.
@@ -233,6 +278,12 @@ fn say(
 }
 
 impl VideoText {
+    /// The place of the video.
+    #[must_use]
+    pub fn place(&self) -> &Location {
+        &self.lexicon.place
+    }
+
     /// The number of parts: the title and each chapter.
     #[must_use]
     pub fn parts(&self) -> usize {
@@ -288,9 +339,9 @@ fn cue(line: Line, plain: &[String], front_end: FrontEnd) -> Cue {
         text: line.text,
         words: line.words,
         kind: match line.kind {
-            Kind::Title => "title",
-            Kind::Heading => "heading",
-            Kind::Paragraph => "paragraph",
+            Kind::Title => CueKind::Title,
+            Kind::Heading => CueKind::Heading,
+            Kind::Paragraph => CueKind::Paragraph,
         },
         place: line.place,
         pause: line.pause,

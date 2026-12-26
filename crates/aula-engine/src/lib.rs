@@ -2707,19 +2707,6 @@ impl Guest for Component {
     ) -> Vec<Diagnostic> {
         self::parts::part_findings(parts, module, scene, &tree_root, &host_repository, &folder)
     }
-    fn order_check(
-        video: Vec<Diagnostic>,
-        title_card: bindings::exports::aula::engine::engine::ChapterFindings,
-        chapters: Vec<bindings::exports::aula::engine::engine::CheckedChapter>,
-    ) -> bindings::exports::aula::engine::engine::OrderChecked {
-        check::order_check(video, title_card, chapters)
-    }
-    fn cue_no_spoken(
-        cue: bindings::exports::aula::engine::engine::ScriptCue,
-        chapter: u32,
-    ) -> Diagnostic {
-        check::cue_no_spoken(&cue, chapter)
-    }
     fn word_notes(
         script: Vec<Vec<bindings::exports::aula::engine::engine::ScriptCue>>,
         scope: Option<Vec<u32>>,

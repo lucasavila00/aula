@@ -316,7 +316,7 @@ fn code_of_run(
     let command = string(tc, &command);
     let command = v8::json::parse(tc, command).ok_or("a command is JSON")?;
     let host = host::object(tc).into();
-    let code = call(tc, exports, "run", [command, host])?;
+    let code = call(tc, exports, "run", &[command, host])?;
     let code = v8::Local::<v8::Int32>::try_from(code)
         .map(|code| code.value())
         .map_err(|_| format!("run of {} gave no exit code", program.entry))?;
@@ -372,14 +372,14 @@ pub fn call<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     exports: v8::Local<'s, v8::Object>,
     name: &str,
-    args: [v8::Local<'s, v8::Value>; 2],
+    args: &[v8::Local<'s, v8::Value>],
 ) -> Result<v8::Local<'s, v8::Value>, String> {
     let key = string(scope, name).into();
     let function = exports
         .get(scope, key)
         .and_then(|value| v8::Local::<v8::Function>::try_from(value).ok())
         .ok_or_else(|| format!("the program exports no function {name}"))?;
-    ended(scope, function, &args)
+    ended(scope, function, args)
 }
 
 /// The value of the call of `function` with `args`: the one of its promise when it gives a promise.
@@ -431,9 +431,9 @@ fn settle<'s>(
             return Err(error);
         }
         // Asked before the look at the tasks: work that ends between the two is a task.
-        let State { jobs, isolates, outside, .. } = State::of(scope);
+        let State { jobs, outside, .. } = State::of(scope);
         let job = jobs.any();
-        let working = job || isolates.as_ref().is_some_and(Isolates::any) || outside.any();
+        let working = job || outside.any();
         let working = working || scope.has_pending_background_tasks();
         let timer = State::of(scope).timers.keys().next().copied();
         let until = match timer {

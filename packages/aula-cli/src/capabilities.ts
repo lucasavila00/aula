@@ -6,7 +6,9 @@
 import type { Capability } from "@beff/diy";
 
 import type {
-  CueTime,
+  ChapterCheck,
+  ChapterDraws,
+  CheckedChapters,
   Diagnostic,
   Either,
   MeasuredCue,
@@ -18,9 +20,7 @@ import type {
 } from "aula-engine";
 import type { Clip, DeclaredRepository, Pictures, Ran, TypesVideos } from "aula-engine/site";
 import type { CommandName } from "aula-engine/command";
-import type { VoiceDownload } from "aula-voice";
-
-import type { ChapterAnswer, ChapterCall, ChapterStart } from "./chapter-isolates.ts";
+import type { ChapterDraw } from "aula-video";
 
 /** The project of a run, for its commands: the folder with its `aula.json`, its modules (ADR 16) and the check of its types (ADR 51). The
  * native code has it, one for all the isolates of the run. A path is from the root of the tree, which has the folder. */
@@ -31,6 +31,8 @@ export interface CommandProject {
    * The code of the project runs at the same time as the check, and what it prints or writes waits for the answer. A type
    * error ends the run. The program then runs again, with no code of the project: this call gives the errors. */
   readonly open: (folder: string, command: CommandName) => Either<Diagnostic[], DeclaredRepository>;
+  /** What the `aula.json` of the open project declares: another isolate of the run asks for it. */
+  readonly declared: () => DeclaredRepository;
   /** Gives the check of the types the videos, after the code of the entry ran: it does not check a video that the command
    * does not use. */
   readonly use: (videos: TypesVideos) => void;
@@ -61,16 +63,31 @@ export interface Project {
 }
 export type ProjectCapability = Capability<"project", Project>;
 
-/** Runs work on chapters in other isolates of the run: each one starts with `start`, which gives the function of the
- * calls. The calls run at the same time, as far as the cores and the memory hold them. `printed` is what the code of the
- * chapters wrote in the call, to stdout or to stderr (`message`). */
-export type IsolatesCapability = Capability<
-  "isolates",
-  (start: ChapterStart) => (call: ChapterCall) => Promise<{
-    readonly value: ChapterAnswer["value"];
-    readonly printed: readonly { readonly message: boolean; readonly text: string }[];
-  }>
->;
+/** What a work on chapters gave. */
+export interface ChaptersAnswer<T> {
+  readonly value: Either<Diagnostic[], T>;
+  /** The drawings, each what a step gave (`chapterStep` of aula-video). */
+  readonly drawn: readonly Either<Diagnostic[], ChapterDraw>[];
+  /** What the code of the chapters wrote, to stdout or to stderr (`message`), in the order of the steps and of the
+   * chapters. */
+  readonly printed: readonly { readonly message: boolean; readonly text: string }[];
+}
+
+/** The work on the chapters of a video. The program does it: the steps of the chapters (`chapterStep` of aula-video) in
+ * other isolates of the run, at the same time as far as the cores and the memory hold them, and the times of the
+ * narration. */
+export interface Chapters {
+  /** Reads chapters, and runs them in order with no clock. With no error, it then draws them on the predicted times of
+   * their narration (#1362, #1384: the duration predictor of the live voice alone, with no sound). `working` gets a line
+   * for each part that ended. */
+  readonly check: (
+    call: ChapterCheck,
+    working: ((line: string) => void) | null | undefined,
+  ) => Promise<ChaptersAnswer<CheckedChapters>>;
+  /** Draws chapters on a narration that the caller has. */
+  readonly draw: (call: ChapterDraws) => Promise<ChaptersAnswer<unknown>>;
+}
+export type ChaptersCapability = Capability<"chapters", Chapters>;
 
 /** Draws frames of a scene to pictures. */
 export interface Drawing {
@@ -110,7 +127,7 @@ export interface NativeVoice {
   /** The most sentences that run at the same time: what the cores and the memory hold. */
   readonly atOnce: number;
   /** Gets the weight file of the voice. A Left is why it cannot be had. */
-  readonly files: (call: VoiceCall) => Promise<Either<VoiceDownload, null | undefined>>;
+  readonly files: (call: VoiceCall) => Promise<Either<Diagnostic, null | undefined>>;
   /** The narration script of a video from its written text, with the problems of the text. */
   readonly script: (call: VoiceCall, text: VideoText) => Promise<Either<Diagnostic, Script>>;
   /** The speech of a sentence, in the asset cache after the first call. */
@@ -125,13 +142,6 @@ export interface NativeVoice {
     sentences: readonly Sentence[],
     pause: number,
   ) => Promise<Either<Diagnostic, MeasuredCue>>;
-  /** The predicted time of the cue of `sentences`, or null when a sentence has nothing to say. The asset cache has the
-   * time of each sentence after the first call. */
-  readonly predict: (
-    call: VoiceCall,
-    sentences: readonly Sentence[],
-    pause: number,
-  ) => Promise<Either<Diagnostic, CueTime | null | undefined>>;
 }
 export type NativeVoiceCapability = Capability<"nativeVoice", NativeVoice>;
 

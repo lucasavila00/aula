@@ -102,7 +102,7 @@ fn draw(
     let project = project::object(scope, false);
     set(scope, host, "project", project.into());
     host::add_own(scope, host);
-    let made = call(scope, exports, "drawing", [input, host.into()])?;
+    let made = call(scope, exports, "drawing", &[input, host.into()])?;
     let scene = scene_of(scope, made).ok_or("drawing gives a scene or its problems")?;
     Ok(scene.and_then(|(bytes, pictures)| first_frame(bytes, &pictures).map_err(failed)))
 }

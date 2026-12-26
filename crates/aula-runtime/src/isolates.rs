@@ -1,35 +1,31 @@
-//! The other isolates of a run: each one is on its own thread, and does work for the code of the run. The number of them
-//! follows the cores, the free memory and the work that waits, as that of the threads that draw (`jobs`). A run with a
+//! The other isolates of a run: each one is on its own thread, and does the steps of the chapters. The number of them
+//! follows the cores, the free memory and the steps that wait, as that of the threads that draw (`jobs`). A run with a
 //! memory limit has no more memory than that limit.
 //!
-//! The code of the run gives a value to start with, and then tasks. An isolate calls `serve(start, host)` of the same
-//! module as the run, which gives a function, and calls that function for each task. The values go from isolate to
-//! isolate as `structuredClone` copies them.
+//! An isolate calls `serve(host)` of the same module as the run, which gives a function, and calls that function for each
+//! step. A step is JSON. Its answer is JSON too, or a copy of V8 (`structuredClone`) for a drawing, which has the bytes of
+//! its scene.
 
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::io::{self, ErrorKind};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
-use std::thread;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::thread::{self, JoinHandle};
 use std::time::Instant;
 
 use crate::gate::Place;
-use crate::host::{Args, Failure, Return, Scope, set};
-use crate::jobs::{self, RESERVE, Threads, Waiting, text_of_panic};
+use crate::jobs::{RESERVE, text_of_panic};
 use crate::kept::Kept;
-use crate::limits::Own;
+use crate::limits::{LOOK, Own};
 use crate::modules::Modules;
-use crate::outside::Going;
 use crate::project::Project;
 use crate::run::{Printed, Start, State, call, ended, in_isolate, load, string, text_of};
-use crate::web::throw_type;
-use crate::{
-    Env, Files, FreeMemory, Host, MayFetch, Module, Program, RunError, StepResult, host, platform,
-};
+use crate::{Env, Files, FreeMemory, Host, MayFetch, Module, Program, RunError, StepResult, host};
 
 /// The memory that an isolate can use, in bytes: about 200 MB for the chapters of a video with large pictures.
 const ISOLATE_MEMORY: u64 = 384 << 20;
@@ -37,20 +33,46 @@ const ISOLATE_MEMORY: u64 = 384 << 20;
 /// The stack of a thread: more than V8 uses of it (1 MB).
 const STACK: usize = 4 << 20;
 
-/// A task, with the value that starts its isolate. Each one is a copy of V8.
+/// The form of the answer of a step.
+#[derive(Clone, Copy)]
+pub enum Form {
+    Json,
+    /// A copy of V8: `value_of` reads it.
+    Copy,
+}
+
+/// What a step gave, and what the isolate wrote in it.
+pub struct Answer {
+    pub value: Vec<u8>,
+    pub printed: Vec<Printed>,
+}
+
+/// The answer of a step, or the text of an error of its isolate.
+type Got = Result<Answer, String>;
+
 struct Task {
-    start: Arc<Vec<u8>>,
-    task: Vec<u8>,
+    step: String,
+    form: Form,
+    answer: Sender<Got>,
 }
 
-/// What a task gave, and what the isolate wrote in it.
-struct Answer {
-    value: Vec<u8>,
-    printed: Vec<Printed>,
+/// The steps that wait, and the isolates.
+#[derive(Default)]
+struct Work {
+    waiting: VecDeque<Task>,
+    /// The number of steps with no answer.
+    open: usize,
+    threads: Vec<JoinHandle<()>>,
+    /// The number of isolates that the run has now.
+    count: usize,
+    /// The memory for them, before the first one starts.
+    free: Option<u64>,
+    /// The run ended.
+    ended: bool,
 }
 
-/// What each thread needs.
-struct Source {
+/// What does the steps of a run.
+pub struct Pool {
     /// The start of the run.
     start: Instant,
     modules: BTreeMap<String, Module>,
@@ -59,23 +81,17 @@ struct Source {
     env: Env,
     files: Arc<dyn Files>,
     project: Arc<OnceLock<Arc<Project>>>,
-    own: Own,
-    kept: Arc<Kept>,
+    pub own: Own,
+    pub kept: Arc<Kept>,
     free: FreeMemory,
-    going: Going,
-    /// The number of isolates that the run has now.
-    count: Mutex<usize>,
+    work: Mutex<Work>,
+    /// `work` has a step more, or the run ended.
+    changed: Condvar,
 }
 
 /// The other isolates of a run. The drop ends their code, and waits for their threads. It does not wait when the run has a
 /// type error: an isolate that starts ends only after its start, and the person waits for the error.
-pub struct Isolates {
-    source: Arc<Source>,
-    threads: Threads<Task>,
-    starts: Vec<Arc<Vec<u8>>>,
-    /// The memory for them, before the first one starts.
-    free: Option<u64>,
-}
+pub struct Isolates(pub Arc<Pool>);
 
 impl Isolates {
     pub fn new(
@@ -85,43 +101,39 @@ impl Isolates {
         own: &Own,
         project: Arc<OnceLock<Arc<Project>>>,
     ) -> Self {
-        let env = host.env();
-        Self {
-            threads: Threads::new(env.cores, ISOLATE_MEMORY),
-            source: Arc::new(Source {
-                start,
-                modules: program.modules.clone(),
-                entry: program.entry.to_owned(),
-                version: program.version.into(),
-                env,
-                files: host.files(),
-                project,
-                own: own.of_others(),
-                kept: Arc::clone(&program.kept),
-                free: host.free_memory(),
-                going: Going::default(),
-                count: Mutex::default(),
-            }),
-            starts: Vec::new(),
-            free: None,
-        }
-    }
-
-    /// Whether a task has no result yet.
-    pub fn any(&self) -> bool {
-        self.threads.any()
+        Self(Arc::new(Pool {
+            start,
+            modules: program.modules.clone(),
+            entry: program.entry.to_owned(),
+            version: program.version.into(),
+            env: host.env(),
+            files: host.files(),
+            project,
+            own: own.of_others(),
+            kept: Arc::clone(&program.kept),
+            free: host.free_memory(),
+            work: Mutex::default(),
+            changed: Condvar::new(),
+        }))
     }
 }
 
 impl Drop for Isolates {
     fn drop(&mut self) {
-        self.source.own.stop.store(true, Ordering::Relaxed);
-        self.source.kept.steps.wake();
-        self.source.going.end();
-        if self.source.own.types.wrong() {
-            self.threads.leave();
-        } else {
-            self.threads.end();
+        let Self(pool) = self;
+        pool.own.stop.store(true, Ordering::Relaxed);
+        pool.kept.steps.wake();
+        let mut work = pool.work();
+        work.ended = true;
+        // Their answers do not come.
+        work.waiting.clear();
+        let threads = std::mem::take(&mut work.threads);
+        drop(work);
+        pool.changed.notify_all();
+        if !pool.own.types.wrong() {
+            for thread in threads {
+                let _ = thread.join();
+            }
         }
     }
 }
@@ -151,239 +163,190 @@ fn copy(scope: &v8::PinScope<'_, '_>, value: v8::Local<'_, v8::Value>) -> Option
 }
 
 /// The value of `copy`. `None`: V8 has the exception.
-fn value_of<'s>(scope: &v8::PinScope<'s, '_>, copy: &[u8]) -> Option<v8::Local<'s, v8::Value>> {
+pub fn value_of<'s>(scope: &v8::PinScope<'s, '_>, copy: &[u8]) -> Option<v8::Local<'s, v8::Value>> {
     let context = scope.get_current_context();
     let copy = v8::ValueDeserializer::new(scope, Box::new(Copies), copy);
     v8::ValueDeserializerHelper::read_header(&copy, context)?;
     copy.read_value(context)
 }
 
-/// `isolates.add(start)`: the number of a value that starts isolates.
-pub fn add(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
-    let Some(start) = copy(scope, args.get(0)) else { return };
-    let Some(isolates) = &mut State::of(scope).isolates else { return };
-    given.set_uint32(u32::try_from(isolates.starts.len()).unwrap_or(u32::MAX));
-    isolates.starts.push(Arc::new(start));
-}
+impl Pool {
+    fn work(&self) -> MutexGuard<'_, Work> {
+        self.work.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 
-/// `isolates.run(start, task)`: a promise of what the function of an isolate that started with the value `start` gives
-/// for `task`: `value`, and what the isolate wrote in the task, `printed`.
-pub fn run(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
-    let start = args.get(0).uint32_value(scope).map(|start| start as usize);
-    let Some(task) = copy(scope, args.get(1)) else { return };
-    let Some(promise) = v8::PromiseResolver::new(scope) else { return };
-    let kept = v8::Global::new(scope, promise);
-    let state = State::of(scope);
-    let free = state.free_memory();
-    let Some(isolates) = &mut state.isolates else { return };
-    let Some(start) = start.and_then(|start| isolates.starts.get(start)).cloned() else {
-        return throw_type(scope, "isolates.run: give a number of isolates.add");
-    };
-    // Before the first isolate: their memory is not free when the next one starts.
-    isolates.free.get_or_insert(free);
-    isolates.threads.add(kept, Task { start, task });
-    given.set(promise.get_promise(scope).into());
-    grow(scope);
-}
+    /// Looks at the free memory before the first isolate starts: their memory is not free when the next one starts.
+    pub fn measure(&self) {
+        self.work().free.get_or_insert_with(|| (self.free)());
+    }
 
-impl Source {
+    /// Gives `step` to an isolate. `answer` waits for what comes.
+    pub fn begin(self: &Arc<Self>, step: String, form: Form) -> Receiver<Got> {
+        let (answer, got) = channel();
+        let mut work = self.work();
+        if !work.ended {
+            work.open += 1;
+            work.waiting.push_back(Task { step, form, answer });
+            self.grow(&mut work);
+        }
+        drop(work);
+        self.changed.notify_one();
+        got
+    }
+
+    /// Waits for the answer of a step.
+    pub fn answer(&self, got: &Receiver<Got>) -> Got {
+        loop {
+            match got.recv_timeout(LOOK) {
+                Ok(answer) => return answer,
+                Err(RecvTimeoutError::Timeout) if !self.own.ended() => {}
+                Err(_) => return Err("the run ended".to_owned()),
+            }
+        }
+    }
+
+    /// Whether one more isolate can start now: the memory is free. The first one always starts.
+    fn room(&self, work: &Work) -> bool {
+        work.count == 0 || (self.free)() >= RESERVE + ISOLATE_MEMORY
+    }
+
+    /// Starts a thread for each step with none, as far as the cores and the memory hold them.
+    fn grow(self: &Arc<Self>, work: &mut Work) {
+        work.threads.retain(|thread| !thread.is_finished());
+        let hold = work.free.unwrap_or(0).saturating_sub(RESERVE) / ISOLATE_MEMORY;
+        let most = hold.min(self.env.cores.into()).max(1).min(work.open as u64);
+        while (work.threads.len() as u64) < most && self.room(work) {
+            let pool = Arc::clone(self);
+            let thread = thread::Builder::new().stack_size(STACK).spawn(move || pool.serves());
+            // As `thread::spawn`, which gives no stack size.
+            work.threads.push(thread.expect("the system starts a thread"));
+        }
+    }
+
+    /// The next step. `None`: the run ended.
+    fn next(&self) -> Option<Task> {
+        let work = self.work();
+        let wait = |work: &mut Work| work.waiting.is_empty() && !work.ended;
+        let mut work = self.changed.wait_while(work, wait).unwrap_or_else(PoisonError::into_inner);
+        work.waiting.pop_front()
+    }
+
     /// Waits for a place in which an isolate works. `None`: the run ended.
     fn place(&self) -> Option<Place<'_>> {
         self.kept.steps.enter(self.own.run, || self.own.ended())
     }
 
-    /// Calls `work` on the thread of the run at `run`. After the end of the run, it does nothing: another isolate can have
-    /// the address then.
-    fn call(&self, run: usize, work: impl FnOnce(&mut v8::PinScope<'_, '_>) + Send + 'static) {
-        self.going.hold(|| platform::post_call(run, work));
-    }
-
-    fn count(&self) -> MutexGuard<'_, usize> {
-        self.count.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// Whether one more isolate can start now, when the run has `count`: the memory is free. The first one always starts.
-    fn room(&self, count: usize) -> bool {
-        count == 0 || (self.free)() >= RESERVE + ISOLATE_MEMORY
-    }
-
     /// Counts one more isolate, when there is room for it.
     fn one_more(&self) -> bool {
-        let mut count = self.count();
-        let room = self.room(*count);
-        *count += usize::from(room);
+        let mut work = self.work();
+        let room = self.room(&work);
+        work.count += usize::from(room);
         room
     }
-}
 
-fn grow(scope: Scope<'_, '_, '_>) {
-    let State { address, isolates, .. } = State::of(scope);
-    let Some(Isolates { source, threads, free, .. }) = isolates else { return };
-    let address = *address;
-    let count = *source.count();
-    if !source.room(count) {
-        return;
+    /// Gives `got` to the one that waits for the step.
+    fn give(&self, answer: &Sender<Got>, got: Got) {
+        self.work().open -= 1;
+        // The run can end with no look at it.
+        let _ = answer.send(got);
     }
-    threads.grow(free.unwrap_or(0), |waiting| {
-        let source = Arc::clone(source);
-        let work = move || work(address, &source, &waiting);
-        let thread = thread::Builder::new().stack_size(STACK).spawn(work);
-        // As `thread::spawn`, which gives no stack size.
-        thread.expect("the system starts a thread")
-    });
-}
 
-/// One thread: does the tasks of `waiting` in an isolate until the run ends. After an error, and when the function says
-/// so, the next task gets a new isolate. With no memory for its isolate, the thread ends, and the isolates that the run
-/// has do its task.
-fn work(run: usize, source: &Source, waiting: &Waiting<Task>) {
-    let mut first = None;
-    while let Some(task) = first.take().or_else(|| jobs::next(waiting)) {
-        // An isolate starts in a place too.
-        let Some(place) = source.place() else { return };
-        // After the wait for the place: other runs can have the memory now.
-        if !source.one_more() {
-            let (id, task) = task;
-            return source.call(run, move |scope| again(scope, id, task));
-        }
-        // The task that has no answer yet.
-        let open = Cell::new(Some(task.0));
-        let answer = |result: Result<Answer, Failure>| {
-            if let Some(id) = open.take() {
-                source.call(run, move |scope| finish(scope, id, result));
+    /// One thread: does the steps in an isolate until the run ends. After an error, and when the function says so, the next
+    /// step gets a new isolate. With no memory for its isolate, the thread ends, and the isolates that the run has do its
+    /// step.
+    fn serves(&self) {
+        while let Some(task) = self.next() {
+            // An isolate starts in a place too.
+            let Some(place) = self.place() else { return };
+            // After the wait for the place: other runs can have the memory now.
+            if !self.one_more() {
+                self.work().waiting.push_front(task);
+                self.changed.notify_one();
+                return;
             }
-        };
-        let serve = || serve(source, waiting, place, task, &open, &answer);
-        let served = catch_unwind(AssertUnwindSafe(serve));
-        *source.count() -= 1;
-        let error = match served {
-            Ok(Ok(next)) => {
-                first = next;
-                continue;
+            // Who waits for the step that has no answer yet.
+            let open = Cell::new(None);
+            let served = catch_unwind(AssertUnwindSafe(|| self.serve(place, task, &open)));
+            self.work().count -= 1;
+            let error = match served {
+                Ok(Ok(())) => continue,
+                Ok(Err(error)) => error.to_string(),
+                Err(panic) => format!("a defect of aula: {}", text_of_panic(&*panic)),
+            };
+            if let Some(answer) = open.take() {
+                self.give(&answer, Err(error));
             }
-            Ok(Err(error)) => error.to_string(),
-            Err(panic) => format!("a defect of aula: {}", text_of_panic(&*panic)),
-        };
-        answer(Err(error.into()));
-        if source.own.ended() {
-            return;
+            if self.own.ended() {
+                return;
+            }
         }
     }
-}
 
-/// Does `task` in `place`, and the next ones, in one isolate. `open` has the task that runs, until `answer` gets its result. It gives a
-/// task that it took and that needs another isolate.
-fn serve<'a>(
-    source: &'a Source,
-    waiting: &Waiting<Task>,
-    place: Place<'a>,
-    task: (u32, Task),
-    open: &Cell<Option<u32>>,
-    answer: &dyn Fn(Result<Answer, Failure>),
-) -> Result<Option<(u32, Task)>, RunError> {
-    let start = Start {
-        start: source.start,
-        host: Box::new(Worker { env: source.env.clone(), files: Arc::clone(&source.files) }),
-        modules: Modules::new(&source.modules, &source.entry),
-        project: Arc::clone(&source.project),
-        isolates: None,
-        wrong: None,
-        kept: Arc::clone(&source.kept),
-        version: Arc::clone(&source.version),
-    };
-    let (next, _) = in_isolate(&source.own, start, |scope| {
-        let clock = Arc::clone(&State::of(scope).step);
-        clock.start();
-        let first = Arc::clone(&task.1.start);
-        let value = read(scope, &first)?;
-        let host = host::object(scope).into();
-        let exports = load(scope, &source.entry)?;
-        let function = call(scope, exports, "serve", [value, host])?;
-        let function = v8::Local::<v8::Function>::try_from(function)
-            .map_err(|_| format!("serve of {} gave no function", source.entry))?;
-        // The code of the run loads the same modules, and has their output.
-        State::of(scope).printed.clear();
-        let mut now = task;
-        let mut place = place;
-        loop {
-            open.set(Some(now.0));
-            v8::scope!(let scope, scope);
-            let task = read(scope, &now.1.task)?;
-            let made = ended(scope, function, &[task])?;
-            v8::tc_scope!(let tc, scope);
-            let made = made.to_object(tc).ok_or("a task gave no object")?;
-            let value = made.get(tc, string(tc, "value").into());
-            let last = made.get(tc, string(tc, "last").into()).is_some_and(|last| last.is_true());
-            let Some(value) = value.and_then(|value| copy(tc, value)) else {
-                return Err(tc.exception().map_or_else(String::new, |error| text_of(tc, error)));
-            };
-            let printed = std::mem::take(&mut State::of(tc).printed);
-            clock.stop();
-            answer(Ok(Answer { value, printed }));
-            drop(place);
-            if last {
-                return Ok(None);
-            }
-            match jobs::next(waiting) {
-                None => return Ok(None),
-                Some(next) if !Arc::ptr_eq(&next.1.start, &first) => return Ok(Some(next)),
-                Some(next) => now = next,
-            }
-            place = match source.place() {
-                Some(place) => place,
-                None => return Ok(None),
-            };
+    /// Does `task` in `place`, and the next ones, in one isolate. `open` has who waits for the step that runs.
+    fn serve<'a>(
+        &'a self,
+        place: Place<'a>,
+        task: Task,
+        open: &Cell<Option<Sender<Got>>>,
+    ) -> Result<(), RunError> {
+        let start = Start {
+            start: self.start,
+            host: Box::new(Worker { env: self.env.clone(), files: Arc::clone(&self.files) }),
+            modules: Modules::new(&self.modules, &self.entry),
+            project: Arc::clone(&self.project),
+            isolates: None,
+            wrong: None,
+            kept: Arc::clone(&self.kept),
+            version: Arc::clone(&self.version),
+        };
+        open.set(Some(task.answer.clone()));
+        let (served, _) = in_isolate(&self.own, start, |scope| {
+            let clock = Arc::clone(&State::of(scope).step);
             clock.start();
-        }
-    });
-    next
-}
-
-/// The value of `copied`, or the text of the error.
-fn read<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    copied: &[u8],
-) -> Result<v8::Local<'s, v8::Value>, String> {
-    value_of(scope, copied).ok_or_else(|| "a value of another isolate does not read".to_owned())
-}
-
-/// Gives the task `id` to the threads again.
-fn again(scope: Scope<'_, '_, '_>, id: u32, task: Task) {
-    if let Some(isolates) = &mut State::of(scope).isolates {
-        isolates.threads.again(id, task);
+            let host = host::object(scope).into();
+            let exports = load(scope, &self.entry)?;
+            let function = call(scope, exports, "serve", &[host])?;
+            let function = v8::Local::<v8::Function>::try_from(function)
+                .map_err(|_| format!("serve of {} gave no function", self.entry))?;
+            // The code of the run loads the same modules, and has their output.
+            State::of(scope).printed.clear();
+            let mut now = task;
+            let mut place = place;
+            loop {
+                open.set(Some(now.answer.clone()));
+                v8::scope!(let scope, scope);
+                let step = v8::json::parse(scope, string(scope, &now.step));
+                let made = ended(scope, function, &[step.ok_or("a step is JSON")?])?;
+                v8::tc_scope!(let tc, scope);
+                let made = made.to_object(tc).ok_or("a step gave no object")?;
+                let last = made.get(tc, string(tc, "last").into());
+                let last = last.is_some_and(|last| last.is_true());
+                let value =
+                    made.get(tc, string(tc, "value").into()).and_then(|value| match now.form {
+                        Form::Copy => copy(tc, value),
+                        Form::Json => v8::json::stringify(tc, value)
+                            .map(|text| text.to_rust_string_lossy(tc).into_bytes()),
+                    });
+                let Some(value) = value else {
+                    return Err(tc.exception().map_or_else(String::new, |e| text_of(tc, e)));
+                };
+                let printed = std::mem::take(&mut State::of(tc).printed);
+                clock.stop();
+                open.take();
+                self.give(&now.answer, Ok(Answer { value, printed }));
+                drop(place);
+                if last {
+                    return Ok(());
+                }
+                let Some(next) = self.next() else { return Ok(()) };
+                now = next;
+                let Some(next) = self.place() else { return Ok(()) };
+                place = next;
+                clock.start();
+            }
+        });
+        served
     }
-}
-
-/// Gives the `result` of the task `id` to its promise.
-fn finish(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Answer, Failure>) {
-    let State { isolates, own, .. } = State::of(scope);
-    // The run ends with its limit or its stop, and not with the error of the task.
-    if own.ended() {
-        return;
-    }
-    let Some(promise) = isolates.as_mut().and_then(|isolates| isolates.threads.take(id)) else {
-        return;
-    };
-    grow(scope);
-    let promise = v8::Local::new(scope, promise);
-    let value = result.and_then(|Answer { value, printed: texts }| {
-        let answer = v8::Object::new(scope);
-        let value = read(scope, &value)?;
-        set(scope, answer, "value", value);
-        let mut printed: Vec<v8::Local<'_, v8::Value>> = Vec::new();
-        for Printed { message, text } in texts {
-            let one = v8::Object::new(scope);
-            set(scope, one, "message", v8::Boolean::new(scope, message).into());
-            set(scope, one, "text", string(scope, &text).into());
-            printed.push(one.into());
-        }
-        set(scope, answer, "printed", v8::Array::new_with_elements(scope, &printed).into());
-        Ok(answer)
-    });
-    match value {
-        Ok(value) => promise.resolve(scope, value.into()),
-        Err(failure) => promise.reject(scope, failure.error(scope)),
-    };
 }
 
 /// The host of the other isolates: they read the files of the run. `State::say` has their output, and `may_change` refuses

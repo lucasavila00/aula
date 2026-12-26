@@ -5,7 +5,14 @@
 // (`DrawnTimeline.cues`). No code here copies a sample.
 
 import type { Capabilities } from "@beff/diy";
-import { chapterNarration, type Narration, type RunStorageCapability, type ScriptCue } from "aula-engine";
+import {
+  type ChapterDrawing,
+  chapterNarration,
+  type DrawKeeps,
+  type Narration,
+  type RunStorageCapability,
+  type ScriptCue,
+} from "aula-engine";
 
 import { cueSpeech, type Speech, type Timing } from "./cue.ts";
 import type { Narrator } from "./narrator.ts";
@@ -55,6 +62,24 @@ export function timeChapter(
     })),
     sampleRate,
   );
+}
+
+/** The drawing of a chapter on its narration, for the program (`chapters.draw`). */
+export function spokenDrawing(
+  cues: readonly ScriptCue[],
+  { speeches }: Pick<NarratedChapter, "speeches">,
+  keeps: DrawKeeps,
+): ChapterDrawing {
+  return {
+    cues: cues.map((cue) => ({ ...cue, sentences: [...cue.sentences] })),
+    times: speeches.map(({ samples, words, sentences }) => ({
+      samples: samples.length,
+      words: [...words],
+      sentences: [...sentences],
+      spoken: null,
+    })),
+    keeps,
+  };
 }
 
 /** Starts `make` for each item of `items` at once, and gives the results in the order of

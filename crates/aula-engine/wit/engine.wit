@@ -1945,15 +1945,6 @@ interface engine {
   /// (paths from `host-repository`), all names from the folder `folder` of `aula.json`. The
   /// thumbnail findings come before `parts`: the module's when they are there, else the scene's.
   part-findings: func(parts: list<diagnostic>, module: list<diagnostic>, scene: list<diagnostic>, tree-root: string, host-repository: string, folder: string) -> list<diagnostic>;
-  /// The findings of a check with no model (`aula preview`, whose drawing of a chapter is its
-  /// `timing`) and their counts: `video`, the title card, then each chapter of `chapters`, each
-  /// joined as `video-check` joins it.
-  order-check: func(video: list<diagnostic>, title-card: chapter-findings, chapters: list<checked-chapter>) -> order-checked;
-  /// The findings and the counts of `order-check`.
-  record order-checked { findings: list<diagnostic>, errors: u32, warnings: u32, open-moves: u32 }
-  /// The error `cue-no-spoken` of `cue` of chapter `chapter` (0 is the title card): its text has
-  /// no word that the narrator can say. At the line of the cue.
-  cue-no-spoken: func(cue: script-cue, chapter: u32) -> diagnostic;
   /// The notes of the words of `script` in `scope`, as `video-check` gives them. `unclear` is the unclear
   /// words of each cue.
   word-notes: func(

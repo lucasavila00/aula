@@ -1,11 +1,9 @@
 // The one model of a video: its chapters, their items, the findings on each item, the notes
 // and the pace. `aula check` and `aula timeline` read it (`aula preview` times its cues on the
-// same clock). It runs the order pass and times the chapters at the same time (`checkTimed`);
-// with no error, it records each one time: the seconds of the items, the pace, the timing warnings and the size
-// of the scenes come from that run. All three commands time the cues only with the
-// predicted clock (`predictedClock`): aula-voice's duration predictor alone, whatever the voice of
-// the run. No sound is made and no other voice runs. The engine joins what the runs give
-// (`video-check`) and writes its texts.
+// same clock). With no error in the order pass, each chapter is drawn one time (`checkChapters`): the seconds of the items,
+// the pace, the timing warnings and the size of the scenes come from that drawing. The three commands time the cues with
+// the duration predictor of aula-voice alone, whatever the voice of the run. No sound is made and no other voice runs.
+// The engine joins what the drawings give (`video-check`) and writes its texts.
 
 import type { Capabilities } from "@beff/diy";
 import { noticeText, type ResolvedVideo } from "@beff/aula";
@@ -18,27 +16,15 @@ import {
   type CheckedVideo,
   type CheckTarget,
   type DrawnTimeline,
-  type NarrationScript,
   type ScriptCue,
   type Diagnostic,
   planned,
   type RunStorageCapability,
 } from "aula-engine";
-import {
-  checkedChapter,
-  checkTimed,
-  type Clocked,
-  clockPredicted,
-  narrationAt,
-  NO_FINDINGS,
-  type Working,
-} from "./check.ts";
-import { type ChapterDraw, type ChapterWork, inChapterOrder } from "./chapter-work.ts";
+import { checkChapters, checkedChapter, type ChapterWork, NO_FINDINGS, type Working } from "./check.ts";
 
-import type { NarratorCapability } from "aula-voice";
-
-/** What the model of a video uses: aula's files, the values of the run and the narrators. */
-type TimelineCapabilities = Capabilities<AssetsCapability | NarratorCapability | RunStorageCapability>;
+/** What the model of a video uses: aula's files and the values of the run. */
+type TimelineCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
 
 /** The model of a video: what `aula timeline --json` prints. */
 export type VideoTimeline = CheckedVideo;
@@ -83,57 +69,11 @@ export interface VideoCheck {
   snapshot: SnapshotVideoData | null | undefined;
 }
 
-/** The runs of the chapters on one clock, and the cue-no-spoken finding of each cue with no spoken
- * words, by chapter: such a cue stops the clock, and then there are no runs. */
-interface Clock {
-  runs: Map<number, ChapterDraw>;
-  unspoken: ReadonlyMap<number, Diagnostic[]>;
-}
-
 /** The chapters that a check of `only` (all when null) draws on the clock. The length of the video needs them all, with
  * the title card (0). */
 function drawnChapters(project: ResolvedVideo, only: readonly number[] | null | undefined): number[] {
   if (only == null) return chapterNames(project).map((_, i) => i);
   return only.filter((i) => i > 0);
-}
-
-/** The predicted clock of a run (#1362, #1384): the cues on the clock of aula-voice's duration
- * predictor alone, whatever the voice of the run. No sound is made and no other voice runs, so
- * only aula-voice's weight file is needed. `check`, `timeline` and `preview` time the cues with
- * it, and the narrator of the theme is not read. Null when the check draws no chapter (`drawn`). */
-async function predictedClock(
-  capabilities: Capabilities<AssetsCapability | NarratorCapability | RunStorageCapability>,
-  project: ResolvedVideo,
-  host: Host,
-  cues: NarrationScript,
-  drawn: readonly number[],
-  working: Working,
-): Promise<Clocked | null | undefined> {
-  if (drawn.length === 0) return null;
-  return clockPredicted(capabilities, project, host, cues, drawn, working);
-}
-
-/** The runs of chapters `drawn` on one clock. */
-async function clockRuns(
-  project: ResolvedVideo,
-  work: ChapterWork,
-  drawn: readonly number[],
-  clocked: Clocked | null | undefined,
-  snapshot: boolean,
-  working: Working,
-): Promise<Clock> {
-  if (clocked == null) return { runs: new Map(), unspoken: new Map() };
-  const { narrations, unspoken } = clocked;
-  if (unspoken.size > 0) return { runs: new Map(), unspoken };
-  let done = 0;
-  const runs = drawn.map(async (index): Promise<[number, ChapterDraw]> => {
-    const narration = narrationAt(narrations, index);
-    const run = await work.draw(project.id, index, narration, snapshot ? "files" : "timeline");
-    done += 1;
-    working?.(`drew ${String(done)}/${String(drawn.length)} chapters`);
-    return [index, run];
-  });
-  return { runs: new Map(await inChapterOrder(runs)), unspoken };
 }
 
 /** The model of `project`, for the targets `given` (`<chapter>` or `<chapter>:<line>`; every
@@ -188,30 +128,20 @@ async function checkTimelineOf(
     engine.engine.runTargets(chapterNames(project), [...given]),
   );
   const only = wanted == null ? null : [...wanted];
-  const drawn = drawnChapters(project, only);
-  const {
-    checked,
-    cues,
-    unclear,
-    timed: clocked,
-  } = await checkTimed(
-    capabilities,
+  const checked = await checkChapters(
     project,
     host,
     work,
-    only,
-    (script) => predictedClock(capabilities, project, host, script, drawn, working),
+    { only, draws: drawnChapters(project, only), keeps: snapshot ? "files" : "timeline" },
     parts,
     working,
   );
-  const timed = clocked == null ? null : await clockRuns(project, work, drawn, clocked, snapshot, working);
-  const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
+  const { cues, unclear, drawn } = checked;
   const indexes = [...new Set(targets.map((t) => t.chapter).filter((i) => i > 0))];
   const chapters: CheckedChapter[] = indexes.map((index) => {
-    const run = timed?.runs.get(index);
+    const run = drawn.get(index);
     return checkedChapter(project, checked, index, {
       timing: run?.diagnostics ?? [],
-      unspoken: unspoken.get(index) ?? [],
       timeline: run?.timeline,
       pace: run?.pace,
     });
@@ -224,7 +154,7 @@ async function checkTimelineOf(
     if (line == null || text == null) return [{ chapter }];
     return [{ chapter, line, cue: planned(capabilities, () => engine.engine.paragraphCue(text, target.name, line)) }];
   });
-  const titleRun = timed?.runs.get(0);
+  const titleRun = drawn.get(0);
   const model = engine.engine.videoCheck(chapters, {
     name: project.id,
     title: project.title,
@@ -234,7 +164,6 @@ async function checkTimelineOf(
     titleCard: {
       ...(checked.chapters.get(0) ?? NO_FINDINGS),
       timing: titleRun?.diagnostics ?? [],
-      unspoken: unspoken.get(0) ?? [],
     },
     ...(titleRun?.timeline == null ? {} : { titleTimeline: titleRun.timeline }),
     targets: checkTargets,
@@ -248,7 +177,7 @@ async function checkTimelineOf(
   if (!snapshot || model.errors > 0) return { model, snapshot: null };
   const snapshotChapters: SnapshotChapterData[] = [];
   for (const index of indexes) {
-    const run = timed?.runs.get(index);
+    const run = drawn.get(index);
     if (run?.scene == null || run.files == null) return { model, snapshot: null };
     snapshotChapters.push({
       scene: run.scene.bytes,

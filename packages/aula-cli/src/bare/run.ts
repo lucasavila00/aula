@@ -3,13 +3,14 @@
 // import of Node.
 //
 // It is an entry: it makes the bag of the run from what the host gives, and runs the
-// same code (program.ts). `serve` is the entry of the other isolates of a run (chapter-isolates.ts).
+// same code (program.ts). `serve` is the entry of the other isolates of a run (chapter-steps.ts).
 
 import { videoRun } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
 
 import {
   type AssetsCapability,
+  type ChapterStep,
   type HighlightCapability,
   memoryStorage,
   once,
@@ -26,17 +27,17 @@ import type { NarratorCapability, Narrators } from "aula-voice";
 
 import { keptNarrators } from "../aula-voice.ts";
 import type {
+  ChaptersCapability,
   DrawCapability,
   EnvCapability,
   FfmpegCapability,
   HostedCapability,
-  IsolatesCapability,
   NativeVoiceCapability,
   CommandProjectCapability,
   ProjectCapability,
   StoppingCapability,
 } from "../capabilities.ts";
-import { type ChapterAnswer, type ChapterCall, type ChapterStart, serveChapters } from "../chapter-isolates.ts";
+import { chapterSteps, type StepAnswer } from "../chapter-steps.ts";
 import { getCloud } from "../cloud.ts";
 import { printInstall, runCommand, runNarrate, withErrors, withJson } from "../program.ts";
 import { type ProgressReader, runLog, type RunLog } from "../run-log.ts";
@@ -49,6 +50,7 @@ import { mathjax } from "./mathjax.ts";
 /** The capabilities of a run on a host. */
 type HostCapability =
   | AssetsCapability
+  | ChaptersCapability
   | ClockCapability
   | DrawCapability
   | EnvCapability
@@ -57,7 +59,6 @@ type HostCapability =
   | HighlightCapability
   | HostedCapability
   | HttpCapability
-  | IsolatesCapability
   | LogCapability
   | NarratorCapability
   | NativeVoiceCapability
@@ -127,20 +128,17 @@ function bagOf(host: Host, log: Log, runStorage: RunStorage): Capabilities<HostC
       of: (language) => getNarratorsMemoized().of(language),
       files: (language) => getNarratorsMemoized().files(language),
     },
-    isolates: (start) => {
-      const kept = host.isolates.add(start);
-      return (call) => host.isolates.run(kept, call);
-    },
+    chapters: host.chapters,
   });
   return capabilities;
 }
 
 /** Does the steps of chapters in another isolate of a run, on its `host`: the function that does one. The bag stays
  * open until the end of the isolate. */
-export async function serve(start: ChapterStart, host: Host): Promise<(call: ChapterCall) => Promise<ChapterAnswer>> {
-  const capabilities = bagOf(host, outputOf(host, start.working ? "server" : "none").log, memoryStorage());
+export async function serve(host: Host): Promise<(step: ChapterStep) => Promise<StepAnswer>> {
+  const capabilities = bagOf(host, outputOf(host, "none").log, memoryStorage());
   await videoRun(capabilities);
-  return await serveChapters(capabilities, start);
+  return await chapterSteps(capabilities);
 }
 
 /** Runs `command` on `host`: the exit code. */

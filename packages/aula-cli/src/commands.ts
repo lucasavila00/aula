@@ -24,7 +24,6 @@ import {
   Problems,
   type DrawnTimeline,
   type Sheet,
-  type Narration,
   type TimedVideo,
   fault,
   Lazy,
@@ -45,17 +44,22 @@ import {
   videoText,
 } from "aula-engine";
 import { playlistChecks } from "aula-music";
-import { type NarratedChapter, projectNarrator, projectScript, type NarratorCapability } from "aula-voice";
 import {
+  type NarratedChapter,
+  projectNarrator,
+  projectScript,
+  spokenDrawing,
+  type NarratorCapability,
+} from "aula-voice";
+import {
+  type ChapterDraw,
   type ChapterWork,
-  checkTimed,
+  checkChapters,
   checkedChapter,
-  clockPredicted,
   checkModel,
   checkVideo,
   exportAudio,
-  inChapterOrder,
-  narrationAt,
+  NO_TEXT,
   targetChapters,
   texts,
   type Checked,
@@ -67,14 +71,14 @@ import { thumbnailModule, thumbnailScene } from "aula-project";
 import type { SiteCapability, FsCapability } from "aula-project/program";
 import type { DeclaredRepository } from "aula-engine/site";
 import type {
+  ChaptersCapability,
   DrawCapability,
   EnvCapability,
   FfmpegCapability,
-  IsolatesCapability,
   CommandProjectCapability,
   ProjectCapability,
 } from "./capabilities.ts";
-import { chapterIsolates, type ChapterPrint } from "./chapter-isolates.ts";
+import { type ChapterPrint, chapterWork } from "./chapter-steps.ts";
 
 import { duration, ffmpeg, hasAudio, quiet, succeeded } from "./media.ts";
 import { narrate } from "./narrate.ts";
@@ -84,7 +88,7 @@ import { tempFolder } from "./temp.ts";
 import { repositoryPartsOf, repositoryRuleFindings, withRepository } from "./repository-load.ts";
 
 /** The capabilities of the commands that draw frames. */
-type Draw = AssetsCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RunStorageCapability;
+type Draw = AssetsCapability | EnvCapability | FsCapability | LogCapability | RunStorageCapability;
 
 /** One finding of the check of a repository: `finding` is in the metadata file of `aula build --for-server`. */
 export interface CheckFinding {
@@ -203,17 +207,9 @@ export async function writeFirstFrame(
   await capabilities.fs.writeFile(file, await capabilities.draw.firstFrame(at));
 }
 
-/** Draws chapter `index` against its `narration`, and writes its scene file to `file`. An
- * open move runs as a hold. The callers report the problems that stopped it, and go on. */
-async function drawChapter(
-  capabilities: Capabilities<FsCapability>,
-  work: ChapterWork,
-  project: ResolvedVideo,
-  index: number,
-  narration: Narration,
-  file: string,
-): Promise<Drawn> {
-  const drawn = await work.draw(project.id, index, narration, "scene");
+/** Writes the scene file of `drawn` to `file`. An open move runs as a hold. The callers report the problems that stopped
+ * the drawing, and go on. */
+async function writeDrawn(capabilities: Capabilities<FsCapability>, drawn: ChapterDraw, file: string): Promise<Drawn> {
   if (drawn.scene == null || drawn.timeline == null) return { ok: false, findings: drawn.diagnostics };
   await writeScene(capabilities, file, drawn.scene);
   return { ok: true, findings: drawn.diagnostics, timeline: drawn.timeline };
@@ -252,7 +248,7 @@ const onDisk = (capabilities: Capabilities<CommandProjectCapability>, sheets: re
  * chapter when none), with the cues timed only with aula-voice's durations (#1384). The narrator
  * of the theme is not read. */
 async function modelOf(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability | NarratorCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   project: ResolvedVideo,
   given: readonly string[],
   files: Host,
@@ -274,7 +270,7 @@ function showProgress(capabilities: Capabilities<LogCapability>, lines: CheckLin
 }
 
 /** What a check uses, besides the log. */
-type CheckCapability = AssetsCapability | NarratorCapability | RunStorageCapability;
+type CheckCapability = AssetsCapability | RunStorageCapability;
 
 /** `aula check`: every check, with no frames, on `project` (on its chapters `only`, when given):
  * the order pass, and with no error the timing on the predicted clock (#1362, #1384: the duration
@@ -321,12 +317,11 @@ async function checkProjectLines(
 export async function checkRepository(
   capabilities: Capabilities<
     | AssetsCapability
-    | NarratorCapability
+    | ChaptersCapability
     | FsCapability
     | RunStorageCapability
     | LogCapability
     | EnvCapability
-    | IsolatesCapability
     | CommandProjectCapability
     | ProjectCapability
     | SiteCapability
@@ -371,8 +366,7 @@ export async function checkRepository(
       const [first] = videos;
       const askedChapters = async () => (first == null ? null : targetChapters(capabilities, first, only, false));
       const targets = await settled(askedChapters());
-      const asked = targets._tag === "Right" ? targets.right : null;
-      using work = chapterIsolates(capabilities, built, asked);
+      using work = chapterWork(capabilities, built.ids);
       // The chapters of a video load one time, when its check starts (a keyed lazy, ADR 17).
       await using lazies = Lazy.scope();
       const chapters = lazies.keyed(async (id: string): Promise<Either<Error, ResolvedVideo>> => {
@@ -509,7 +503,7 @@ export async function checkRepository(
  * the count line of `check`. With `json`, the model, as one JSON object. False when its chapters
  * have an error. */
 export async function timeline(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability | LogCapability | NarratorCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | LogCapability>,
   project: ResolvedVideo,
   given: readonly string[],
   json: boolean,
@@ -576,35 +570,19 @@ export async function preview(
   const targets = planned(capabilities, () => engine.engine.previewTargets(names, [...given]));
   if (targets.thumbnailOnly) return previewThumbnail(capabilities, project, out, files);
   const only = targets.chapters == null ? null : [...targets.chapters];
-  const {
-    checked,
-    cues,
-    unclear,
-    timed: clocked,
-  } = await checkTimed(
-    capabilities,
-    project,
-    files,
-    work,
-    only,
-    async (script) => {
-      const timed = await clockPredicted(capabilities, project, files, script, only, null);
-      if (timed.unspoken.size > 0) throw new Problems([...timed.unspoken.values()].flat());
-      return timed;
-    },
-    // The thumbnail is drawn last, from its module (`previewThumbnail`).
-    [],
-    null,
-  );
+  const draws = only ?? names.map((_, index) => index);
+  // The thumbnail is drawn last, from its module (`previewThumbnail`).
+  const checked = await checkChapters(project, files, work, { only, draws, keeps: "scene" }, [], null);
+  const { cues, unclear } = checked;
+  work.print();
+  const unspoken = [...checked.chapters.values()].flatMap((chapter) => chapter.unspoken);
+  if (unspoken.length > 0) throw new Problems(unspoken);
   // Only an error of the chapters that it draws stops the preview (and then there is no clock).
-  if (clocked == null) {
-    work.print();
-    return endPreview(capabilities, project, checked, new Map(), [], 0);
-  }
-  const n = clocked.narrations;
+  if (!checked.timed) return endPreview(capabilities, project, checked, new Map(), [], 0);
   const scope = only == null ? undefined : Uint32Array.from(only);
   const notes = engine.engine.wordNotes(cues, scope, unclear);
-  const jobPlan = planned(capabilities, () => engine.engine.previewJobs(names, [...given], checked.texts));
+  const written = project.chapters.map((_, at) => checked.texts.get(at + 1) ?? NO_TEXT);
+  const jobPlan = planned(capabilities, () => engine.engine.previewJobs(names, [...given], written));
   const jobs = jobPlan.jobs.map((job) => ({
     ...job,
     out: path.join(out, job.folder),
@@ -614,16 +592,11 @@ export async function preview(
     const timing = new Map<number, Diagnostic[]>();
     for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
     const drawn: { job: (typeof jobs)[number]; scene: string; pages: Sheet[] }[] = [];
-    const chapters = await inChapterOrder(
-      jobs.map(async (job) => {
-        const scene = path.join(temporary, `${job.folder}.scene`);
-        const chapter = await drawChapter(capabilities, work, project, job.chapter, narrationAt(n, job.chapter), scene);
-        return { job, scene, chapter };
-      }),
-    );
-    work.print();
-    for (const { job, scene, chapter } of chapters) {
-      timing.set(job.chapter, [...(timing.get(job.chapter) ?? []), ...chapter.findings]);
+    for (const job of jobs) {
+      const scene = path.join(temporary, `${job.folder}.scene`);
+      const own = checked.drawn.get(job.chapter) ?? fault(`no drawing of chapter ${String(job.chapter)}`);
+      const chapter = await writeDrawn(capabilities, own, scene);
+      timing.set(job.chapter, chapter.findings);
       if (!chapter.ok) continue;
       // One job for each contact sheet, so that each thread that draws has work.
       const pages = onDisk(capabilities, engine.engine.previewPlan(chapter.timeline, job.cue));
@@ -641,7 +614,7 @@ export async function preview(
         ),
       ),
     );
-    const written = (await Promise.all(writes)).flat();
+    const sheets = (await Promise.all(writes)).flat();
     let thumbnail: string | null | undefined;
     if (jobPlan.thumbnail) {
       const made = await thumbnailFile(capabilities, project, temporary, out, files);
@@ -652,7 +625,7 @@ export async function preview(
       }
       thumbnail = made.right;
     }
-    return endPreview(capabilities, project, checked, timing, written, notes.length, thumbnail);
+    return endPreview(capabilities, project, checked, timing, sheets, notes.length, thumbnail);
   });
 }
 
@@ -720,7 +693,9 @@ async function previewThumbnail(
  * the initial narrator, which must be a live voice (`voice-not-live`). The engine's `exportPlan` gives
  * the files and the ffmpeg arguments; the file has the notice of the video in its `comment` and `copyright` tags. */
 export async function exportVideo(
-  capabilities: Capabilities<CommandProjectCapability | Draw | DrawCapability | FfmpegCapability | SiteCapability>,
+  capabilities: Capabilities<
+    CommandProjectCapability | Draw | DrawCapability | FfmpegCapability | NarratorCapability | SiteCapability
+  >,
   repository: string,
   project: ResolvedVideo,
   out: string,
@@ -757,13 +732,13 @@ export async function exportVideo(
     const problems: Diagnostic[] = [];
     const drawnLines: Parameters<typeof engine.engine.exportDrawnStop>[0] = [];
     let done = 0;
-    const chapters = await inChapterOrder(
-      names.map(async (_, index) => {
-        const narration = narrated[index]?.narration;
-        if (narration == null) throw new Error(`no narration of chapter ${String(index)}`);
-        return await drawChapter(capabilities, work, project, index, narration, scenes[index] ?? "");
-      }),
-    );
+    const drawings = await work.draw({
+      video: project.id,
+      chapters: narrated.map((chapter, index) => spokenDrawing(cues[index] ?? [], chapter, "scene")),
+    });
+    const chapters: Drawn[] = [];
+    for (const [index, drawing] of drawings.entries())
+      chapters.push(await writeDrawn(capabilities, drawing, scenes[index] ?? ""));
     work.print();
     for (const [index, chapter] of chapters.entries()) {
       if (chapter.ok) drawn[index] = chapter.timeline;

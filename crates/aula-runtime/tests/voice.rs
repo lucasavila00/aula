@@ -8,7 +8,7 @@ use std::{env, fs, process};
 
 use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_narration::cue::MeasuredCue;
-use aula_narration::speech::{SentenceSpeech, SentenceTime};
+use aula_narration::speech::SentenceSpeech;
 use aula_narration::stored::{Cache, Stored};
 use aula_runtime::Folders;
 use aula_site::catalog::voice_files;
@@ -19,7 +19,7 @@ fn keep(path: &Path, value: &impl Stored) {
     fs::write(path, value.to_bytes()).unwrap();
 }
 
-/// A kept speech, a kept time and a kept cue are read, and no model runs. Another pause is another file:
+/// A kept speech and a kept cue are read, and no model runs. Another pause is another file:
 /// then the model must speak, and its file is not a model.
 #[test]
 fn a_kept_sentence_is_not_made_again() {
@@ -30,8 +30,6 @@ fn a_kept_sentence_is_not_made_again() {
         &cache.speech(&sentence).unwrap(),
         &SentenceSpeech { samples: vec![0.0, 1.0], words: vec![1] },
     );
-    let time = SentenceTime::Spoken { samples: 9, words: vec![4], spoken: 1 };
-    keep(&cache.time(&sentence).unwrap(), &time);
     let measured = MeasuredCue {
         samples: 7,
         words: vec![3],
@@ -47,15 +45,13 @@ fn a_kept_sentence_is_not_made_again() {
         fs::write(place, "no model").unwrap();
     }
     let main = "export async function run(command, host) {
-         const { speak, measure, predict } = host.voice;
+         const { speak, measure } = host.voice;
          const call = { language: 'en' };
          const sentence = { words: ['Hi.'], plain: 'Hi.' };
-         const text = ({ right, left }) => right == null ? left?.message ?? 'null' : JSON.stringify(right);
+         const text = ({ right, left }) => right == null ? left.message : JSON.stringify(right);
          const speech = (await speak(call, sentence)).right;
          host.stdout([
              `${speech.samples.constructor.name} ${[...speech.samples]} ${speech.words}`,
-             text(await predict(call, [sentence, sentence], 0)),
-             text(await predict(call, [], 0)),
              text(await measure(call, [sentence], 0.5)),
              text(await measure(call, [sentence], 1)),
          ].join('\\n'));
@@ -71,8 +67,6 @@ fn a_kept_sentence_is_not_made_again() {
     let text = output.stdout.take();
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines[0], "Float32Array 0,1 1");
-    assert!(lines[1].contains(r#""spoken":2"#), "{text}");
-    assert_eq!(lines[2], "null");
-    assert_eq!(lines[3], serde_json::to_string(&measured).unwrap());
-    assert_eq!(lines[4], "the G2P model is truncated in its header");
+    assert_eq!(lines[1], serde_json::to_string(&measured).unwrap());
+    assert_eq!(lines[2], "the G2P model is truncated in its header");
 }

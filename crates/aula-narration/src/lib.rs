@@ -9,6 +9,7 @@
 //! | `script` | The narration script of a video from its written text, and the problems of the text |
 //! | `speech` | The speech and the predicted time of one sentence ([ADR 59](../../docs/adr/59-speech-is-one-sentence.md)) |
 //! | `unclear` | The words of a cue whose reading is not clear |
+//! | `chapters` | The steps of the work on a chapter: what each one takes and gives |
 //! | `cue` | The sentences of a cue one after the other, with their pauses |
 //! | `stored` | The name and the bytes of a stored speech, and the files of the asset cache |
 //! | `sentences` | The longest sentence for each voice |
@@ -22,6 +23,7 @@
 //!
 //! `src/bin/narration-types.rs` gives the types of the calls and of their answers to TypeScript.
 
+pub mod chapters;
 pub mod cue;
 pub mod lexicon;
 mod say;

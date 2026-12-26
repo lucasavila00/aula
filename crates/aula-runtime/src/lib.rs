@@ -136,26 +136,35 @@
 //! The code of a drawing gets `project` with only `load`, `name`, `place`, `mediaSize` and `readMedia`, and next to it `wasm`
 //! and `highlight`.
 //!
-//! ### `isolates`
+//! ### `chapters`
 //!
 //! ```js
-//! export const serve = (start, host) => (call) => ({ value: start + call });
+//! export const serve = (host) => (step) => ({ value: { _tag: "Right", right: text(step.video, step.chapter) } });
 //! export const run = async (command, host) => {
-//!   const start = host.isolates.add(100);
-//!   const all = await Promise.all([1, 2, 3].map((call) => host.isolates.run(start, call)));
+//!   const { value, drawn, printed } = await host.chapters.check(call, (line) => {});
 //!   …
 //! };
 //! ```
 //!
-//! An isolate runs on its own thread. It loads the same module as the run, calls `serve(start, host)`, and then calls the
-//! function that `serve` gives, for one call at a time. The values are copies, as those of `structuredClone`. The
-//! promise gives `value`, and in `printed` what the isolate wrote in the call. After an error, and after a call that
-//! gives `last: true`, the next call gets a new isolate.
+//! The native code does the work on the chapters of a video, on a thread for each call. `aula-narration` has the types
+//! (`chapters`).
+//!
+//! | The code calls | What it gets |
+//! | --- | --- |
+//! | `chapters.check(call, working)` | A promise of the check of chapters. The native code reads the chapters, makes the narration script, runs the chapters in order with no clock, predicts the times of the narration, and draws the chapters on them. After an error, it does not draw. `working` gets a line for each part that ended. |
+//! | `chapters.draw(call)` | A promise of the drawings of chapters on a narration that the caller has |
+//!
+//! `value` is an `Either`, `drawn` has the drawings, and `printed` has what the code of the chapters wrote.
+//!
+//! The code of a chapter runs in another isolate, on its own thread. The isolate loads the same module as the run, calls
+//! `serve(host)`, and then calls the function that `serve` gives, for one step at a time. A step is JSON. Its result has
+//! `value`: JSON, or a copy as that of `structuredClone` for a drawing. After an error, and after a step that gives
+//! `last: true`, the next step gets a new isolate.
 //!
 //! The number of isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. Each isolate after the first one starts only when 1 GB and the memory of an isolate
 //! (384 MB) are free at that moment: other runs and programs use the same memory. The `host` of
 //! an isolate reads the files of the run and changes none. Its output goes to the run with the result of the
-//! call. Each other change, a request and a program are an error. It has no `isolates`, and it cannot open a project. The end of the
+//! step. Each other change, a request and a program are an error. It has no `chapters`, and it cannot open a project. The end of the
 //! run ends each isolate.
 //!
 //! ### The version of aula
@@ -197,14 +206,13 @@
 //!
 //! | The code calls | What it gets |
 //! | --- | --- |
-//! | `voice.files(call)` | A promise that ends when the weight file of the voice is there. A `Left` has the URL, the HTTP status and the reason. |
+//! | `voice.files(call)` | A promise that ends when the weight file of the voice is there. A `Left` is the diagnostic of the download. |
 //! | `voice.script(call, text)` | A promise of the narration script of a video from its written text: the words of each cue with their readings, and the problems of the text |
 //! | `voice.speak(call, sentence)` | A promise of the samples of a sentence, and the sample where each word starts |
 //! | `voice.measure(call, sentences, pause)` | A promise of the times and the loudness of the speech of a cue, with no samples, and what the voice of the browser needs to speak it |
-//! | `voice.predict(call, sentences, pause)` | A promise of the times of a cue from the lengths of its tokens, with no sound: null when a sentence has nothing to say |
 //! | `voice.atOnce` | The number of sentences that run at the same time: the threads of `draw` |
 //!
-//! `speak`, `measure` and `predict` read a file of the asset cache when it is there, and write it when it is not: `aula-speech/`,
+//! `speak`, `measure` and the times of `chapters.check` read a file of the asset cache when it is there, and write it when it is not: `aula-speech/`,
 //! `aula-measured/` and `aula-times/`. The sentences of a cue run at the same time,
 //! and so do the chapters of a script. Only the first isolate of a run has these functions.
 //!
@@ -255,7 +263,7 @@
 //! | Isolate | A step |
 //! | --- | --- |
 //! | The one of `run` | What the code does from one wait for other work to the next one |
-//! | Each of the `isolates` | All that it does for one call, its start too |
+//! | Each other isolate | All that it does for one step of a chapter, its start too |
 //!
 //! The time in which a step waits for native code (`draw`, `voice`), for a person or for another program does not count.
 //!
@@ -291,6 +299,7 @@
 //! prebuilt library of V8 (40 MB) on the first build.
 
 mod alone;
+mod chapters;
 mod draw;
 mod drawing;
 mod ffmpeg;

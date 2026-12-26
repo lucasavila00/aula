@@ -55,7 +55,7 @@ import type {
   DrawCapability,
   EnvCapability,
   HostedCapability,
-  IsolatesCapability,
+  ChaptersCapability,
   NativeVoiceCapability,
   CommandProjectCapability,
   ProjectCapability,
@@ -375,7 +375,7 @@ type BuildCapabilities = Capabilities<
   | EnvCapability
   | FsCapability
   | HostedCapability
-  | IsolatesCapability
+  | ChaptersCapability
   | LogCapability
   | NarratorCapability
   | NativeVoiceCapability

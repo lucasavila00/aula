@@ -1,251 +1,129 @@
-// `check` of a project: what each of its passes gives and the text of each chapter. The order pass
-// needs no narration: each move belongs to its say, so its checks look at the pictures in the
-// order of the moves. The clock times the cues at the same time (`checkTimed`), and the CLI's
-// `check` command then records each chapter on it, as `timeline` and `preview` do.
-// `check`, `timeline` and `preview` time the cues only on the predicted clock (#1362, #1384,
-// `clockPredicted`): the duration predictor of aula-voice alone, whatever the voice of the run.
+// The check of the chapters of a video. The program reads each chapter, runs it in order with no clock, times the
+// narration and draws (`ChapterWork`). The order pass needs no narration: each move belongs to its say, so its checks look at
+// the pictures in the order of the moves. This file adds the findings of the video.
 
 import { checkFonts, checkLexicon, checkNarrator, type ResolvedVideo } from "@beff/aula";
-import type { Capabilities } from "@beff/diy";
 import {
-  type AssetsCapability,
-  type CueTime,
-  type Either,
-  getEngineMemoized,
-  type RunStorageCapability,
-  settled,
+  type ChapterCheck,
+  type ChapterDraws,
+  type ChapterFindings,
   chapterNames,
+  type ChapterText,
+  type CheckedChapter,
+  type CheckedChapters,
+  type Diagnostic,
+  type DrawKeeps,
+  type DrawnTimeline,
   type Host,
   isError,
-  type ChapterText,
-  type Narration,
-  type NarrationScript,
-  type ScriptCue,
-  type UnclearWord,
-  type Diagnostic,
-  type ChapterFindings,
-  type CheckedChapter,
-  type OrderChecked,
-  type DrawnTimeline,
   type Pace,
+  type ScriptCue,
+  scriptCues,
+  type UnclearWord,
   videoText,
 } from "aula-engine";
 
-import { cueSentences, type Narrator, type NarratorCapability, projectNarrator, timeChapter } from "aula-voice";
-
-import { type ChapterWork, inChapterOrder } from "./chapter-work.ts";
+import type { ChapterDraw } from "./chapter-work.ts";
 
 /** Gets a line for each part of a long check that ended. Null: no one reads it. */
 export type Working = ((line: string) => void) | null | undefined;
 
-/** The timings of the cues of chapters `only` (all when null) of `chapters`, by chapter, and the
- * cue-no-spoken finding of each cue with no spoken words, by chapter, in the order of the script.
- * `narrator` times them at the same time. */
-async function timeCues(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  narrator: Narrator,
-  chapters: NarrationScript,
-  only: readonly number[] | null | undefined,
-  working: Working,
-): Promise<{ timings: Map<number, CueTime[]>; unspoken: Map<number, Diagnostic[]> }> {
-  const engine = await getEngineMemoized(capabilities);
-  const wanted = [...chapters.entries()].filter(([index]) => only == null || only.includes(index));
-  const count = wanted.reduce((sum, [, cues]) => sum + cues.length, 0);
-  let done = 0;
-  const times = await inChapterOrder(
-    wanted.map(async ([, own]) => {
-      const time = await inChapterOrder(
-        own.map((cue) => narrator.predict(cueSentences(capabilities, cue), cue.sentencePause)),
-      );
-      done += own.length;
-      working?.(`timed ${String(done)}/${String(count)} parts of the narration`);
-      return time;
-    }),
-  );
-  const cues = wanted.flatMap(([index, own]) => own.map((cue) => ({ index, cue })));
-  const timed = times.flat();
-  const timings = new Map<number, CueTime[]>();
-  const unspoken = new Map<number, Diagnostic[]>();
-  for (const [i, { index, cue }] of cues.entries()) {
-    const time = timed[i];
-    if (time == null) {
-      unspoken.set(index, [...(unspoken.get(index) ?? []), engine.engine.cueNoSpoken(cue, index)]);
-      continue;
-    }
-    const list = timings.get(index) ?? [];
-    list.push(time);
-    timings.set(index, list);
-  }
-  return { timings, unspoken };
-}
-
-/** The result of the predicted clock. A cue with no spoken words stops the clock: `unspoken` has its
- * finding, by chapter, and there are no narrations. */
-export interface Clocked {
-  narrations: ReadonlyMap<number, Narration>;
-  unspoken: ReadonlyMap<number, Diagnostic[]>;
-}
-
-/** The narration of chapters `only` (all when null) of `chapters`, the narration script of `project`, on the predicted
- * clock (#1362, #1384): the cues are timed by aula-voice's duration predictor
- * alone, whatever the voice of the run, so `check` and `timeline` make no sound and run no other
- * voice. */
-export async function clockPredicted(
-  capabilities: Capabilities<AssetsCapability | NarratorCapability | RunStorageCapability>,
-  project: ResolvedVideo,
-  host: Host,
-  chapters: NarrationScript,
-  only: readonly number[] | null | undefined,
-  working: Working,
-): Promise<Clocked> {
-  const narrator = await projectNarrator(capabilities, project, host);
-  const { timings, unspoken } = await timeCues(capabilities, narrator, chapters, only, working);
-  const { sampleRate } = (await getEngineMemoized(capabilities)).catalog;
-  const narrations = new Map<number, Narration>();
-  if (unspoken.size > 0) return { narrations, unspoken };
-  for (const [index, cues] of chapters.entries()) {
-    if (only != null && !only.includes(index)) continue;
-    narrations.set(index, timeChapter(capabilities, cues, timings.get(index) ?? [], sampleRate));
-  }
-  return { narrations, unspoken };
-}
-
-/** The narration of chapter `index`. */
-export function narrationAt(narrations: ReadonlyMap<number, Narration>, index: number): Narration {
-  const narration = narrations.get(index);
-  if (narration == null) throw new Error(`no narration of chapter ${String(index)}`);
-  return narration;
+/** The work on the chapters of a video. It throws the errors of the video. */
+export interface ChapterWork {
+  /** Checks chapters, and draws them on the predicted times of their narration: `drawn` has the drawing of each chapter of
+   * `call.draws`, and is empty after an error. */
+  check(call: Omit<ChapterCheck, "cloud">, working: Working): Promise<CheckedChapters & { drawn: ChapterDraw[] }>;
+  /** Draws chapters on a narration that the caller has. */
+  draw(call: ChapterDraws): Promise<ChapterDraw[]>;
 }
 
 /** What the passes of `check` on one project gave, and the text of each chapter. The engine joins
- * the findings and counts them (`video-check`, `order-check`). */
+ * the findings and counts them (`video-check`, `preview-end`). */
 export interface Checked {
-  texts: ChapterText[];
+  /** The text of each checked chapter that loaded, by its index. */
+  texts: ReadonlyMap<number, ChapterText>;
   /** The findings of the video that no chapter gives: the fonts, the lexicon, the title and the
    * lazy parts. */
   video: Diagnostic[];
   /** What the passes of each checked chapter gave (0 is the title card), by its index. */
   chapters: ReadonlyMap<number, ChapterFindings>;
-  /** The indexes of the chapters that did not load. */
-  unloaded: ReadonlySet<number>;
-  /** True when a pass found an error: then there is no clock. */
-  failed: boolean;
+  /** The narration script of every chapter: only an empty heading for one that did not load or is not checked. */
+  cues: ScriptCue[][];
+  /** The words of each cue whose reading is not clear. */
+  unclear: UnclearWord[][][];
+  /** Whether the chapters have their times: with an error, they have none. */
+  timed: boolean;
+  /** The drawing of each drawn chapter, by its index. */
+  drawn: ReadonlyMap<number, ChapterDraw>;
 }
 
 /** The findings of a chapter with no pass. */
 export const NO_FINDINGS: ChapterFindings = { read: [], rules: [], timing: [], unspoken: [] };
 
-/** The narration script takes a text for each chapter: a chapter that did not load or is not
- * checked counts as empty, so each chapter keeps its index. */
-const EMPTY: ChapterText = {
-  heading: "",
-  headingParts: [],
-  metaphor: "",
-  paragraphs: [],
-};
+/** The text of a chapter that did not load or is not checked. */
+export const NO_TEXT: ChapterText = { heading: "", headingParts: [], metaphor: "", paragraphs: [] };
 
-/** The order pass and the clock of a project, at the same time (#1167). */
-export interface CheckedAndTimed<T> {
-  checked: Checked;
-  /** The narration script of every chapter (a chapter that did not load is empty). */
-  cues: ScriptCue[][];
-  /** The words of each cue whose reading is not clear. */
-  unclear: UnclearWord[][][];
-  /** The result of the clock, or null when the order pass has an error. */
-  timed: T | null | undefined;
+/** What `checkChapters` checks and draws. */
+interface CheckScope {
+  /** The chapters to check: all when null. The code of the other chapters does not run. */
+  only: readonly number[] | null | undefined;
+  /** The chapters to draw. */
+  draws: readonly number[];
+  keeps: DrawKeeps;
 }
 
-/** `check` on one project: reads chapters `only` (all when null; their text and text problems)
- * and makes the narration script, with the problems of each text: the code of the other chapters
- * does not run. With no error in chapters `only` (all when null), it gives the narration script to `time` (the clock of the cues) and, while the clock runs, runs their
- * moves in order with no clock (`checkChapter`), with the engine's checks and the rules of the
- * theme: their play, paragraph and chapter hooks run then, one time. The order pass needs no narration. With an error, the result of the clock is
- * dropped (a failed clock too: the error of the order pass is the one to report), and `timed` is
- * null. A chapter that does not load is an error finding and is not run. The findings are those
- * of chapters `only`; the engine joins and counts them. With every chapter, the findings of the
- * video have `parts` too: the diagnostics of the lazy parts (the thumbnail, and a
- * chapter that loads with the entry), which the caller runs (ADR 16). */
-export async function checkTimed<T>(
-  capabilities: Capabilities<NarratorCapability>,
+/** Checks chapters of `project`, with the engine's checks and the rules of the theme: their play, paragraph and chapter hooks
+ * run one time. With no error, it draws them on the predicted times of their narration. A chapter that does not load is an
+ * error finding, and does not stop the order pass of the others. The findings are those of the chapters of `scope`, and those
+ * of the video, with `parts` for a check of every chapter: the diagnostics of the lazy parts (the thumbnail, and a chapter
+ * that loads with the entry), which the caller runs (ADR 16). */
+export async function checkChapters(
   project: ResolvedVideo,
   host: Host,
   work: ChapterWork,
-  only: readonly number[] | null | undefined,
-  time: (cues: ScriptCue[][]) => Promise<T>,
+  { only, draws, keeps }: CheckScope,
   parts: readonly Diagnostic[],
   working: Working,
-): Promise<CheckedAndTimed<T>> {
-  // Only the chapters `only` are read: the code of another chapter does not run.
-  const inScope = project.chapters.map((_, i) => i + 1).filter((index) => only == null || only.includes(index));
-  const read = await inChapterOrder(inScope.map((index) => work.read(project.id, index)));
-  const reads = new Map(inScope.flatMap((index, at) => (read[at] == null ? [] : [[index, read[at]]])));
-  const unloaded = new Set<number>();
-  for (const [index, r] of reads) if (r.text == null) unloaded.add(index);
-  const all = project.chapters.map((_, i) => reads.get(i + 1)?.text ?? EMPTY);
-  const script = await capabilities.narrator.of(project.language).script(videoText(project, all, host));
-  const { cues, lexicon } = script;
-  const unclear = script.unclear.map((chapter) => chapter.map((words) => [...words]));
-  const [title = [], ...rules] = script.texts;
-  // What the read of each chapter gave, and what the narrator found in its text. The order pass keeps both.
-  const passes = new Map<number, ChapterFindings>();
-  for (const [index, { diagnostics }] of reads) {
-    passes.set(index, { ...NO_FINDINGS, read: diagnostics, rules: [...(rules[index - 1] ?? [])] });
-  }
-  const targets = (only ?? chapterNames(project).map((_, i) => i)).filter((i) => !unloaded.has(i));
-  let timing: Promise<Either<unknown, T>> | undefined | null;
-  // A chapter that did not load is not run: its error does not stop the order pass of the others.
-  const loaded = [...passes].filter(([index]) => !unloaded.has(index)).map(([, f]) => f);
-  if (!loaded.some((f) => [...f.read, ...f.rules].some(isError))) {
-    let done = 0;
-    const running = targets.map(async (index) => {
-      // The check runs the timeline again, on the text of the read: its diagnostics take the
-      // place of the read's.
-      const order = await work.order(project.id, index, reads.get(index)?.text);
-      done += 1;
-      working?.(`ran ${String(done)}/${String(targets.length)} chapters`);
-      return { index, order };
-    });
-    // The narrator never times a text with an error (a paragraph that is too long).
-    timing = settled(time(cues));
-    for (const { index, order } of await inChapterOrder(running)) {
-      passes.set(index, { ...(passes.get(index) ?? NO_FINDINGS), order });
-    }
-  }
-  // The lexicon, the title and the fonts are the project's: their problems are in each check, once.
-  // The lazy parts are checked with the whole video, not with a chapter alone: the caller ran them
-  // (`parts`, ADR 16).
-  const video = [
+): Promise<Checked> {
+  const own = [
     ...checkNarrator(project, { host }),
     ...checkFonts(project, { host }),
     ...checkLexicon(project, { host }),
-    ...lexicon,
-    ...title,
-    ...(only == null ? parts : []),
   ];
-  const failed = [...video, ...[...passes.values()].flatMap((f) => [...(f.order ?? f.read), ...f.rules])].some(isError);
-  const checked: Checked = { texts: all, video, chapters: passes, unloaded, failed };
-  if (timing == null || failed) return { checked, cues, unclear, timed: null };
-  const timed = await timing;
-  if (timed._tag === "Left") throw timed.left;
-  return { checked, cues, unclear, timed: timed.right };
-}
-
-/** The findings of `checked` (the passes of the checked chapters of `project`), with what the
- * drawing of each chapter found (`timing`, by its index), and their counts: `aula preview` prints
- * them. */
-export async function orderCheck(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  project: ResolvedVideo,
-  checked: Checked,
-  timing: ReadonlyMap<number, Diagnostic[]>,
-): Promise<OrderChecked> {
-  const engine = await getEngineMemoized(capabilities);
-  const chapters = [...checked.chapters.keys()]
-    .filter((index) => index > 0)
-    .toSorted((a, b) => a - b)
-    .map((index) => checkedChapter(project, checked, index, { timing: timing.get(index) ?? [] }));
-  const titleCard = { ...(checked.chapters.get(0) ?? NO_FINDINGS), timing: timing.get(0) ?? [] };
-  return engine.engine.orderCheck(checked.video, titleCard, chapters);
+  const lazy = only == null ? parts : [];
+  const { chapters, script, timed, drawn } = await work.check(
+    {
+      video: project.id,
+      language: project.language,
+      text: videoText(project, [], host),
+      count: project.chapters.length,
+      chapters: only ?? chapterNames(project).map((_, index) => index),
+      draws,
+      keeps,
+      failed: [...own, ...lazy].some(isError),
+    },
+    working,
+  );
+  return {
+    texts: new Map(chapters.flatMap(({ chapter, text }) => (text == null ? [] : [[chapter, text]]))),
+    video: [...own, ...script.lexicon, ...(script.texts[0] ?? []), ...lazy],
+    chapters: new Map(
+      chapters.map(({ chapter, read, rules, order, unspoken }) => [
+        chapter,
+        {
+          read: [...read],
+          rules: [...rules],
+          ...(order == null ? {} : { order: [...order] }),
+          timing: [],
+          unspoken: [...unspoken],
+        },
+      ]),
+    ),
+    cues: scriptCues(script),
+    unclear: script.unclear.map((chapter) => chapter.map((words) => [...words])),
+    timed,
+    drawn: new Map(draws.flatMap((chapter, at) => (drawn[at] == null ? [] : [[chapter, drawn[at]]]))),
+  };
 }
 
 /** Chapter `index` of `checked` for the engine, with what its timed run gave. */
@@ -260,8 +138,7 @@ export function checkedChapter(
     pace?: Pace | null | undefined;
   },
 ): CheckedChapter {
-  const read = checked.texts[index - 1];
-  const text = read != null && !checked.unloaded.has(index) ? read : undefined;
+  const text = checked.texts.get(index);
   const { timing, unspoken, timeline, pace } = run;
   return {
     name: chapterNames(project)[index] ?? "",
