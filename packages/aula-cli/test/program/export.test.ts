@@ -56,7 +56,7 @@ function likeness(video: string, second: number, still: string, crop: string): n
 
 /** The streams of an export at 30 frames each second. */
 const VIDEO = {
-  video: { codec_name: "h264", width: 1280, height: 720, r_frame_rate: "30/1", pix_fmt: "yuv420p", nb_frames: "303" },
+  video: { codec_name: "h264", width: 1280, height: 720, r_frame_rate: "30/1", pix_fmt: "yuv420p", nb_frames: "308" },
   audio: { codec_name: "aac", sample_rate: "48000", channels: 1 },
 };
 
@@ -98,32 +98,31 @@ test(
     const done = await made.export();
     expect({ ...done, files: [...done.files.keys()] }).toEqual({
       code: 0,
-      stdout: "one-frame-streak: 0 errors, 0 warnings, 0 open moves, 0 notes\n<out>/a.mp4: 10.1 s\n",
+      stdout: "one-frame-streak: 0 errors, 0 warnings, 0 open moves, 0 notes\n<out>/a.mp4: 10.3 s\n",
       stderr: "",
       files: ["a.mp4"],
     });
-    // `aula timeline` gives the length of the file. It times the cues on the predicted clock, and the
-    // voice can differ from it by a few frames: the title card and each pause are longer than that.
+    // `aula timeline` gives the length of the file, with no audio: the file ends with a whole frame.
     const { length }: { length: { seconds: number } } = JSON.parse((await made.run(["timeline", "--json"])).stdout);
-    expect(Math.abs(length.seconds - Number(VIDEO.video.nb_frames) / 30)).toBeLessThan(0.2);
+    expect(Math.ceil(length.seconds * 30)).toBe(Number(VIDEO.video.nb_frames));
     const video = await made.video(done);
     expect(streamsOf(video)).toMatchObject({ ...VIDEO, subtitle: { codec_name: "mov_text" } });
     expect(loudest(video)).toBeGreaterThan(-12);
     expect(outputOf("ffmpeg", ["-v", "error", "-i", video, "-map", "0:s", "-f", "srt", "-"])).toMatchInlineSnapshot(`
       "1
-      00:00:00,150 --> 00:00:01,480
+      00:00:00,150 --> 00:00:01,525
       One Frame Streak.
 
       2
-      00:00:03,283 --> 00:00:04,383
+      00:00:03,350 --> 00:00:04,462
       A cup shrinks.
 
       3
-      00:00:05,683 --> 00:00:08,173
+      00:00:05,762 --> 00:00:08,287
       A cup appears and waits.
 
       4
-      00:00:08,173 --> 00:00:10,083
+      00:00:08,287 --> 00:00:10,237
       Then it shrinks to the upper right.
 
       "
