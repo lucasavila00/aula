@@ -12,7 +12,7 @@
 
 So `aula check <chapter>` works while another agent writes another chapter or another video. A command with no chapter and no `--video` checks them all.
 
-The time of the check of one chapter does not depend on the number of chapters or videos of the project. `tsc` gets no file of the others.
+The time of the check of one chapter does not depend on the number of chapters of the project: `tsc` gets no file of the others. It grows a little with the number of videos, because the `index.ts` of the project imports each one.
 
 | Question | Answer |
 | --- | --- |

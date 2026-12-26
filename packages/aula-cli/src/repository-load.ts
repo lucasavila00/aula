@@ -42,10 +42,12 @@ import {
   type Host,
   planned,
   once,
+  settled,
   stackFrames,
   type AssetsCapability,
   type RunStorageCapability,
   type SceneFile,
+  type StackFrame,
   wrongArgument,
 } from "aula-engine";
 
@@ -92,6 +94,8 @@ export interface BuiltRepository {
   loaded: LoadedRepository;
   /** The ids of the videos of the run that loaded the repository (`run-videos`), in order. */
   ids: readonly string[];
+  /** The place of the `AulaVideo` call of each listed video, by id. */
+  places: ReadonlyMap<string, StackFrame>;
   /** The video of the run `id` with its chapters (`loadProject`): a keyed lazy (ADR 17), so a video's
    * chapters load once, and only when a step needs them. Left with its diagnostics when it does not
    * load. Throws the errors of its chapter modules. */
@@ -189,10 +193,11 @@ async function withModules<T>(
     ),
   });
   const work = async (): Promise<Either<Diagnostic[], T>> => {
-    const done = await task(declared, host);
+    const done = await settled(task(declared, host));
     // A type error of the entry is before the error of its code.
     await capabilities.typeCheck.checked();
-    return done;
+    if (done._tag === "Left") throw done.left;
+    return done.right;
   };
   // A type error leaves `task` at the import of a lazy part: the code of the part does not run.
   return await Promise.race([wrong(), work()]);
@@ -265,10 +270,10 @@ export async function withRepository<T>(
     const listed = ids.map(
       (id) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
     );
+    const places = new Map(loaded.right.videos.map((video) => [video.id, definedAt(video, host)]));
     if (checked.checksTypes) {
       const files = { used: new Set<string>(), unused: new Set<string>() };
-      for (const video of loaded.right.videos)
-        files[ids.includes(video.id) ? "used" : "unused"].add(definedAt(video, host).file);
+      for (const [id, { file }] of places) files[ids.includes(id) ? "used" : "unused"].add(file);
       capabilities.typeCheck.use({ used: [...files.used], unused: [...files.unused] });
     }
     if (options.prebuilt === true) {
@@ -291,6 +296,7 @@ export async function withRepository<T>(
       declared,
       loaded: loaded.right,
       ids,
+      places,
       project,
       host,
       copy: {
@@ -395,7 +401,7 @@ export async function repositoryRuleFindings(
           const { id, file, place, chapterPlaces } = project.right;
           return { id, file, place, chapterPlaces, checked: true };
         }
-        const at = definedAt(video, built.host);
+        const at = built.places.get(video.id) ?? fault(`no place of the video ${video.id}`);
         return {
           id: video.id,
           file: at.file,

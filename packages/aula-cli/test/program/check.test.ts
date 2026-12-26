@@ -313,6 +313,38 @@ test(
 );
 
 test(
+  "a type error of the entry is before the error of its code, and before a command of the title card",
+  { tags: ["program"], timeout: 10_000 },
+  async () => {
+    await using typed = await writtenRepository({
+      "aula.json": aulaJson({}),
+      "theme.ts": NO_THEME,
+      "index.ts": videoModule("one", { ...ONE_CHAPTER, head: 'import { m } from "@beff/aula";\nm.Sqare();' }),
+      "chapter.ts": CHAPTER,
+    });
+    expect(said(await typed.run(["check"]))).toMatchInlineSnapshot(`
+      "index.ts
+        2:3 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
+      exit 1
+      "
+    `);
+    // It throws nothing, and the title card loads no chapter.
+    await typed.write({
+      "index.ts": videoModule("one", { ...ONE_CHAPTER, head: 'export const side: number = "wrong";' }),
+    });
+    const wrong = await typed.run(["check", "0"]);
+    expect(said(wrong)).toMatchInlineSnapshot(`
+      "index.ts
+        1:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
+      exit 1
+      "
+    `);
+    for (const args of [["timeline", "0"], ["preview", typed.out, "0"]])
+      expect(await typed.run(args)).toEqual({ ...wrong, files: new Map() });
+  },
+);
+
+test(
   "the code of a chapter with a type error does not run, and the command saves nothing",
   { tags: ["program"], timeout: 10_000 },
   async () => {
