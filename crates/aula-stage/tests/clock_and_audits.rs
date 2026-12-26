@@ -421,8 +421,8 @@ fn the_frame_the_margin_and_the_bands() {
     let (facts, _) = facts_of(vec![label("label", 21.0)]);
     let half = [aula_mobject::FRAME_WIDTH / 2.0, aula_mobject::FRAME_HEIGHT / 2.0];
     assert_eq!(facts.frame.high, half);
-    assert_eq!(facts.margin, aula_stage::camera::safe_area().margin);
-    assert_eq!(facts.safe_area.high, aula_stage::camera::safe_area().half());
+    assert_eq!(facts.margin, aula_stage::camera::SAFE_AREA.margin);
+    assert_eq!(facts.safe_area.high, aula_stage::camera::SAFE_AREA.half());
     assert_eq!(
         facts.notice_band,
         aula_stage::Bounds {
