@@ -14,6 +14,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use aula_runtime::{Kept, Limit};
+
 let modules = BTreeMap::from([(
     "main.js".to_owned(),
     "export const run = async (args, host) => { host.stdout(args[0]); return 0; }".to_owned().into(),
@@ -23,7 +25,7 @@ let program = aula_runtime::Program {
     entry: "main.js",
     memory: 16 << 30,
     step: Duration::from_secs(10),
-    kept: Arc::new(aula_runtime::Kept::new(8)),
+    kept: Arc::new(Kept::new(Limit::Process(8), Limit::Process(8))?),
     stop: aula_runtime::RunStop::default(),
 };
 let exit_code = program.run(&["check".to_owned()], my_host)?;
@@ -219,7 +221,8 @@ So code that a person does not trust runs in a process of its own, and another p
 | Part of `Program` | What it does |
 | --- | --- |
 | `kept` | The process keeps the compiled WebAssembly modules and the weights of `voice` in it. The next run does not make them again. Each run has new isolates, so no value of its code is there in the next run. |
-| `kept`, for runs at the same time | The runs share the cores: together, they do no more steps in other isolates and no more jobs at the same time than `Kept::new` got cores. The next free place goes to the run that has the fewest places. |
+| `kept`, for runs at the same time | The runs share the cores: together, they do no more steps in other isolates and no more jobs at the same time than `Kept::new` got places. The next free place goes to the run that has the fewest places. |
+| `kept` with `Limit::Computer` | The processes that open the same `Slots` share the cores too: a lock file for each core, and one place in the queue for each process ([ADR 02](../../docs/adr/02-worker-pool.md)). |
 | `stop` | `RunStop::stop` ends the run from another thread, as a limit does: also the other isolates and the jobs. |
 
 ### Systems

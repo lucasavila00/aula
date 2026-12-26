@@ -9,6 +9,7 @@
 | Which commands? | `check`, `timeline`, `preview`, `draw`, `build`, `export` and `mix`. `install`, `narrate`, `--help` and `--version` run no code of a video: they run in the process of the command. |
 | How many daemons? | One for each build of the program and each user. All projects share it. |
 | When does it start and end? | The first command starts it. It ends after 10 minutes with no command, when its program file is replaced, or with `aula daemon stop`. |
+| What do the daemons of two builds share? | The cores of the computer, by [lock files](02-worker-pool.md#the-lock-files). |
 | What does it keep? | What aula made: the compiled engine and the voice models. Nothing that the code of a video made: each command runs that code in new isolates. |
 | What if it cannot start, or a command cannot reach it? | The command ends with an error that names `--isolation process`. It never chooses another way alone. |
 | What if it crashes? | Its commands end with an error and the last lines of its log. The next command starts a new one. A command never runs a second time. |
