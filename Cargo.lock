@@ -556,6 +556,7 @@ dependencies = [
 name = "aula-runtime"
 version = "0.1.0"
 dependencies = [
+ "aula-cdn",
  "aula-contract",
  "aula-diagnostic",
  "aula-highlight",

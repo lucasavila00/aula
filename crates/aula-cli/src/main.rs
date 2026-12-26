@@ -27,7 +27,7 @@
 //! | Arguments | What they do |
 //! | --- | --- |
 //! | `aula --commit` | It prints the hash of the commit that the program is made from. |
-//! | `aula --host <function>` | It reads the arguments of the function of `host` as a JSON array on stdin, and prints its answer as JSON. The functions are `highlight` and `voice.script`: the tests that run in Node use them. |
+//! | `aula --host <function>` | It reads the arguments of the function of `host` as a JSON array on stdin, and prints its answer as JSON. The functions are `highlight`, `hosted` and `voice.script`: the tests that run in Node use them. |
 //! | `--isolation <none, process or sandbox>` | On a command that runs the code of a video: the process that runs it (below). The default is `none`. |
 //! | `--cloud <origin>` | The aula-cloud install of the hosted files, in place of the `cloud` of `aula.json`. |
 //! | `aula daemon run <socket>` | It is the daemon ([`aula-daemon`](../aula-daemon)): a process that stays open and runs the commands of its clients. Its stdin is the socket at the path `<socket>`, on which it listens. |
@@ -207,6 +207,13 @@ struct Terminal {
     stopping: Option<Arc<AtomicBool>>,
 }
 
+impl Terminal {
+    fn new(cloud: Option<String>) -> io::Result<Self> {
+        let files = Arc::new(Release(Arc::new(Disk::default())));
+        Ok(Self { env: Env { cloud, ..environment()? }, files, stopping: None })
+    }
+}
+
 impl Host for Terminal {
     fn env(&self) -> Env {
         self.env.clone()
@@ -256,19 +263,18 @@ fn only_with_a_video() -> io::Error {
 /// Runs `aula <args>`, which runs no code of a video: the exit code. `cloud` is the origin of `--cloud`.
 fn here(args: &[String], cloud: Option<String>) -> Result<i32, Box<dyn Error>> {
     lower_priority()?;
-    let mut env = environment()?;
+    let host = Terminal::new(cloud)?;
     fix_time_zone_and_language();
-    env.cloud = cloud;
     let program = Program {
         modules: &release::modules()?,
         entry: ENTRY,
+        version: &release::version()?,
         memory: machine::most_memory(),
         step: STEP,
-        kept: Arc::new(Kept::new(env.cores)),
+        kept: Arc::new(Kept::new(host.env.cores)),
         stop: RunStop::default(),
     };
-    let files = Arc::new(Release(Arc::new(Disk::default())));
-    Ok(program.run(args, Terminal { env, files, stopping: None })?)
+    Ok(program.run(args, host)?)
 }
 
 /// Runs `aula <args>`: the exit code.
@@ -281,7 +287,7 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         && option == "--host"
     {
         let given = serde_json::from_reader(io::stdin().lock())?;
-        println!("{}", aula_runtime::host_call(&Disk::default(), name, given)?);
+        println!("{}", aula_runtime::host_call(Terminal::new(None)?, name, given)?);
         return Ok(0);
     }
     if args.first().is_some_and(|first| first == "daemon") {

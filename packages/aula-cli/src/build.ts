@@ -38,25 +38,23 @@ import {
 } from "aula-engine";
 import { type BundleCapability, firstParagraph, type LoadedRepository, type LocalVideo } from "aula-project";
 import type { SiteBuilt, SiteContent, SiteFiles, SiteHost, SiteSource, SiteSourceVideo } from "aula-engine/site";
-import { diskPath, type SiteCapability } from "aula-project/program";
+import { diskPath, type SiteCapability, type FsCapability } from "aula-project/program";
 import type { NarratorCapability } from "aula-voice";
 
 import type {
   DrawCapability,
   EnvCapability,
-  HostedFilesCapability,
+  HostedCapability,
   IsolatesCapability,
   NativeVoiceCapability,
   RepositoryModulesCapability,
   TypeCheckCapability,
 } from "./capabilities.ts";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
-import type { FsCapability } from "aula-voice/program";
 import { type CheckFinding, checkRepository, loadFindings, writeFirstFrame } from "./commands.ts";
 import { getCloud } from "./cloud.ts";
 import { listCues, type Listed, narrateSite } from "./cloud-narration.ts";
 import { browserSpeech, type SavedFiles, saveSite, soundFiles, type SpeechOf, type ThumbnailOf } from "./mix.ts";
-import { cliVersion, PACKAGE } from "./package.ts";
 import { Parsers, type PlayerFiles } from "./parsers.ts";
 import { tempFolder } from "./temp.ts";
 import { resolveRepositoryProjects } from "./repository-load.ts";
@@ -122,7 +120,7 @@ interface SiteBuildOptions {
 }
 
 /** The folder of the built page. */
-const PAGE = new URL("web/site/", PACKAGE);
+const PAGE = new URL("../web/site/", import.meta.url);
 const PAGE_FOLDER = fileURLToPath(PAGE);
 
 /** The files under `folder`, as paths from it with `/`: not hidden files, not `node_modules`. */
@@ -159,9 +157,7 @@ const thumbnailScene = (drawn: ReadonlyMap<string, SceneFile>, id: string): Scen
  * page for each video, the site list (`site-<hash>.json`), the media files of each video and, with the
  * hosted files in the site (`copyCdn`), their copies. */
 async function siteFiles(
-  capabilities: Capabilities<
-    EnvCapability | FsCapability | HostedFilesCapability | RunStorageCapability | SiteCapability
-  >,
+  capabilities: Capabilities<EnvCapability | FsCapability | HostedCapability | RunStorageCapability | SiteCapability>,
   folder: string,
   resolved: Resolved,
   options: SiteBuildOptions,
@@ -229,7 +225,7 @@ async function siteFiles(
  * is a file of the page (`page`) or of the repository (`media`, the bytes that gave its name), a
  * hosted file comes from its host through the asset cache, and a saved file is in the folder `saved`. */
 function filesOf(
-  capabilities: Capabilities<FsCapability | HostedFilesCapability>,
+  capabilities: Capabilities<EnvCapability | FsCapability | HostedCapability | RunStorageCapability>,
   { files: listed, built }: SiteFiles,
   page: ReadonlyMap<string, URL>,
   media: ReadonlyMap<string, Uint8Array>,
@@ -252,8 +248,9 @@ function filesOf(
     }
     const hosted = content.val;
     return async () => {
-      const [bytes] = await capabilities.hostedFiles([hosted]);
-      return bytes ?? fault(`no bytes of ${hosted.url}`);
+      const got = await capabilities.hosted({ sha256: hosted.sha256, cloud: getCloud(capabilities) });
+      if (got._tag === "Left") throw new Problems([got.left]);
+      return await capabilities.fs.readFile(got.right);
     };
   };
   const files: Map<string, SiteFileBytes> = new Map(
@@ -290,7 +287,7 @@ async function writeSite(
     | EnvCapability
     | RunStorageCapability
     | FsCapability
-    | HostedFilesCapability
+    | HostedCapability
     | LogCapability
     | NarratorCapability
     | NativeVoiceCapability
@@ -366,7 +363,7 @@ type BuildCapabilities = Capabilities<
   | DrawCapability
   | EnvCapability
   | FsCapability
-  | HostedFilesCapability
+  | HostedCapability
   | IsolatesCapability
   | LogCapability
   | NarratorCapability
@@ -416,7 +413,7 @@ async function writeMetadata(
  * `result: "failed"` and the command is still true. The check draws on the predicted lengths, and the
  * saved chapters are drawn on the times of the speech (ADR 59). */
 export async function runBuild(capabilities: BuildCapabilities, cwd: string, options: BuildOptions): Promise<boolean> {
-  const aula = await cliVersion(capabilities);
+  const aula = capabilities.env.version;
   const forServer = options.forServer;
   const thumbnails = options.thumbnails;
   await using work = await tempFolder(capabilities, path.join(capabilities.env.temp, "aula-site-"));

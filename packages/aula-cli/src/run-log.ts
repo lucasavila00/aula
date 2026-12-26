@@ -4,18 +4,13 @@
 // - progress (`log.progress`) replaces one line of a terminal at once. For a server that builds, each one is a line
 //   of stdout, so the server can show it while the command runs. Each other run has no progress;
 // - for that server only, `log.working` prints a line when the run printed none for 5 seconds;
-// - the error of the run goes to stderr at once (`log.err`);
-// - a notice is a line about aula itself, not about the work (aula is out of date, #1651). It is
-//   held, and goes to stderr after each other line of the run.
+// - the error of the run goes to stderr at once (`log.err`).
 
 import type { Log } from "aula-engine/capability";
 
-/** The output of one run. The commands get `log`. The dispose prints the held notices: the entry
- * point holds the value with `using`, so they are the last lines of the run, also after an error. */
+/** The output of one run. The commands get `log`. The dispose clears the progress line. */
 export interface RunLog extends Disposable {
   readonly log: Log;
-  /** Holds the line `line` for the end of the run. */
-  notice(line: string): void;
 }
 
 /** Who reads the progress of a run: a person at a terminal (stderr is one), a server that builds, or no one. */
@@ -35,7 +30,6 @@ export function runLog(
   now: () => number,
 ): RunLog {
   let printed = now();
-  const notices: string[] = [];
   let showing = false;
   const clear = (): void => {
     if (!showing) return;
@@ -78,10 +72,6 @@ export function runLog(
             }
           : null,
     },
-    notice: (line) => void notices.push(line),
-    [Symbol.dispose]: () => {
-      clear();
-      for (const line of notices.splice(0)) stderr(`${line}\n`);
-    },
+    [Symbol.dispose]: clear,
   };
 }

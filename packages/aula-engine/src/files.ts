@@ -25,19 +25,6 @@ export interface Assets {
 }
 export type AssetsCapability = Capability<"assets", Assets>;
 
-/** Throws the error of a WIT `result` of an import: jco catches an `Error` with its
- * `payload` as the error text (the type of an import gives the value, as its `read` does). */
-function err(reason: string): never {
-  throw Object.assign(new Error(reason), { payload: reason });
-}
-
-/** What the engine gets for its `files` import. The program gives it; the browser has none. */
-export interface EngineFiles {
-  read(path: string): Uint8Array | null | undefined;
-  writeAtomic(path: string, bytes: Uint8Array): void;
-}
-export type EngineFilesCapability = Capability<"engineFiles", EngineFiles>;
-
 /** Source code for `Highlight`. */
 export interface SourceCode {
   readonly code: string;
@@ -50,9 +37,3 @@ export interface SourceCode {
  * colours. A Left is the error of a language with no grammar. */
 export type Highlight = (source: SourceCode) => Either<Diagnostic, HighlightedCode>;
 export type HighlightCapability = Capability<"highlight", Highlight>;
-
-/** The `files` import of the browser: every call throws an error. */
-export const browserFiles: EngineFiles = {
-  read: () => err("no files in the browser"),
-  writeAtomic: () => err("no files in the browser"),
-};

@@ -25,8 +25,7 @@ import { expect, test } from "vitest";
 
 import { cueSpeech, narratedChapter, type Speech } from "aula-voice";
 import { loadMusicBed, pickBed, musicStems } from "aula-music";
-import { type FsCapability } from "aula-voice/program";
-import { sharedStorage, voiceBag } from "../assets.ts";
+import type { FsCapability } from "aula-project/program";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { exportAudio } from "../../aula-video/src/export.ts";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
@@ -61,7 +60,7 @@ test(
     const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures/language-pt-br"), "language-pt-br");
     const project = loaded.project;
     const hosted = loaded.host;
-    const script = await narrationScript(LANGUAGE, videoText(project, texts(project, hosted), hosted));
+    const script = narrationScript(LANGUAGE, videoText(project, texts(project, hosted), hosted));
     const speak = await programSpeech(tested, LANGUAGE, script.flat());
     const chapters = [];
     for (const [index, cues] of script.entries()) {
@@ -76,7 +75,7 @@ test(
       chapters.push({ timeline: drawn.value.timeline, speeches });
     }
     const files = pickBed(tested, TRACK, SEED).files;
-    const bed = loadMusicBed(tested, TRACK, await musicStems(voiceBag(sharedStorage), files), MIX);
+    const bed = loadMusicBed(tested, TRACK, await musicStems(tested, files), MIX);
     const { samples, sampleRate } = exportAudio(tested, bed, chapters);
     const peak = truePeak(samples);
     console.log(

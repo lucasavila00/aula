@@ -79,9 +79,7 @@ async function draw(timeline: () => TimelineItem[]) {
   );
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
-  const narration = narrate(
-    (await narrationScript("en", videoText(project, [read.value], stackHost(tested))))[1] ?? [],
-  );
+  const narration = narrate(narrationScript("en", videoText(project, [read.value], stackHost(tested)))[1] ?? []);
   return { project, narration, run: renderChapter(project, 1, { narration }), moves };
 }
 

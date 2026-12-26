@@ -269,7 +269,7 @@ test("a paragraph with its own pause has it in place of the pause of the theme",
   const host = { frames: (made: Error) => stackFrames(tested, made), name: (file: string) => file, exists: () => true };
   const text = readChapter(project, 1, { host }).value;
   if (text == null) throw new Error("the chapter did not read");
-  const cues = (await narrationScript("en", videoText(project, [text], host)))[1] ?? [];
+  const cues = narrationScript("en", videoText(project, [text], host))[1] ?? [];
   // The heading, then each paragraph. The last cue of the video has no pause.
   expect(cues.map((cue) => cue.pause)).toEqual([1.5, 5, 3, 0]);
 });

@@ -7,7 +7,7 @@ import path from "node:path";
 import * as consumers from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
-import { assetCache } from "aula-voice/program";
+import { ASSET_CACHE } from "aula-engine/test";
 
 import { copiedFixture } from "../copied-fixture.ts";
 import { AULA } from "../program.ts";
@@ -88,7 +88,7 @@ async function filesOf(folder: string): Promise<Map<string, Buffer>> {
 
 /** Makes the asset cache `folder` with the files of the cache of this machine, and with no speech and no times. */
 export async function newCache(folder: string): Promise<string> {
-  const kept = assetCache(process.env, os.homedir());
+  const kept = ASSET_CACHE;
   await fs.mkdir(folder);
   for (const name of await fs.readdir(kept))
     if (!["aula-speech", "aula-measured", "aula-times"].includes(name))

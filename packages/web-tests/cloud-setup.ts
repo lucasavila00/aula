@@ -19,7 +19,7 @@ import { once } from "node:events";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { copyFile, cp, mkdir, mkdtempDisposable, readFile, rename, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { text as textOf } from "node:stream/consumers";
@@ -27,6 +27,7 @@ import { fileURLToPath } from "node:url";
 
 import { type BrowserContext, expect, test as base } from "@playwright/test";
 
+import { ASSET_CACHE } from "aula-engine/test";
 import { AULA } from "../aula-cli/test/program.ts";
 
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -309,10 +310,10 @@ async function speechServer(): Promise<{
   calls: SpeechCall[];
   [Symbol.asyncDispose]: () => Promise<void>;
 }> {
-  await mkdir(ASSETS, { recursive: true });
+  await mkdir(ASSET_CACHE, { recursive: true });
   // The network and the user of this machine, as `installImages`.
   const user = `${String(process.getuid?.())}:${String(process.getgid?.())}`;
-  const options = ["--rm", "--network", "host", "--user", user, "-v", `${ASSETS}:/voices`];
+  const options = ["--rm", "--network", "host", "--user", user, "-v", `${ASSET_CACHE}:/voices`];
   const phonon = await started(
     "docker",
     ["run", ...options, imageOf("phonon-native-en"), "127.0.0.1:0", "/voices"],
@@ -646,9 +647,6 @@ export const LOW_LIMITS: InstallLimits = {
   mcpToolCallsPerPersonPerHour: 1,
 };
 
-/** aula's asset cache (`AULA_CACHE`, or ~/.cache/aula/assets): CI keeps it between runs. */
-const ASSETS = process.env["AULA_CACHE"] ?? join(homedir(), ".cache/aula/assets");
-
 /** The SHA-256 of each file of aula's host, by its path (the rows of `aula-cdn/hosted.tsv`). */
 const HOSTED_SHA256 = new Map(
   readFileSync(join(ROOT, "crates/aula-cdn/hosted.tsv"), "utf8")
@@ -664,7 +662,7 @@ const HOSTED_SHA256 = new Map(
 export function findHosted(path: string): string | null | undefined {
   const sha256 = path.startsWith("/aula-cdn/") ? HOSTED_SHA256.get(path) : null;
   if (sha256 == null) return null;
-  const folder = join(ASSETS, sha256);
+  const folder = join(ASSET_CACHE, sha256);
   const [name] = existsSync(folder) ? readdirSync(folder) : [];
   return name == null ? null : join(folder, name);
 }

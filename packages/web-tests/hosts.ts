@@ -18,13 +18,6 @@ import { texClient } from "aula-engine/mathjax";
 import { diskFiles, highlight } from "aula-engine/test";
 import { videoRun } from "../aula/src/run-engine.ts";
 
-/** Where a site with copies serves `file`, from the site root: `aula-cdn/<key>`. */
-async function siteUrlOf(capabilities: Capabilities<RunStorageCapability>, file: PinnedFile): Promise<string> {
-  const [hosted] = getEngine(capabilities).site.hostedFiles([file], null);
-  if (hosted == null) throw new Error(`no place for ${file.name}`);
-  return `aula-cdn/${hosted.key}`;
-}
-
 const bag = {
   runStorage: memoryStorage(),
   assets: {
@@ -49,7 +42,7 @@ if (englishWeights == null) throw new Error("the English default voice has no we
 export const ENGLISH_WEIGHTS = englishWeights;
 
 /** The path of aula-voice's weight file on a site, from the site root. */
-export const SITE_WEIGHTS = await siteUrlOf(bag, ENGLISH_WEIGHTS);
+export const SITE_WEIGHTS = `${englishWeights.host}${englishWeights.name}`.slice(HOSTED_ORIGIN.length + 1);
 
 /** The files of the English G2P. */
 const ENGLISH_G2P = CATALOG.textModels.filter((one) => one.language === "en").flatMap((one) => one.files);

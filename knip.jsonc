@@ -49,10 +49,6 @@
       // The parsers that Beff makes import it.
       "ignoreDependencies": ["@beff/client"],
     },
-    "packages/aula-project": {
-      // The parsers that Beff makes import it.
-      "ignoreDependencies": ["@beff/client"],
-    },
     "packages/aula-homepage": {
       // build.ts reads the stylesheet that the prepare script of aula-ui builds.
       "ignoreDependencies": ["aula-ui"],

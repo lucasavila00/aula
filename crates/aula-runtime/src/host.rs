@@ -18,7 +18,7 @@ use crate::modules::import_module;
 use crate::run::{State, string};
 use crate::types::questions;
 use crate::web::{IN_HEAP, bytes, method, number, throw_type};
-use crate::{Env, bundle, draw, highlight, isolates, outside, site, voice, wasm};
+use crate::{Env, bundle, draw, highlight, hosted, isolates, outside, site, update, voice, wasm};
 
 pub type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
 pub type Args<'s> = v8::FunctionCallbackArguments<'s>;
@@ -86,6 +86,9 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     set(scope, voice, "atOnce", at_once.into());
     set(scope, host, "voice", voice.into());
     if State::of(scope).isolates.is_some() {
+        method(scope, host, "checkVersion", update::check_version);
+        method(scope, host, "hosted", hosted::hosted);
+        method(scope, voice, "files", voice::files);
         method(scope, voice, "script", voice::script);
         method(scope, voice, "speak", voice::speak);
         method(scope, voice, "measure", voice::measure);
@@ -113,7 +116,6 @@ fn files<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
     method(scope, fs, "rm", rm);
     method(scope, fs, "rename", rename);
     method(scope, fs, "realpath", realpath);
-    method(scope, fs, "keep", keep);
     fs
 }
 
@@ -128,17 +130,14 @@ pub fn set(
 }
 
 fn env<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
-    let Env { cwd, home, temp, terminal, variables, cloud, .. } = State::of(scope).host.env();
+    let state = State::of(scope);
+    let version = state.version.to_string();
+    let Env { cwd, temp, terminal, cloud, .. } = state.host.env();
     let env = v8::Object::new(scope);
-    for (name, value) in [("cwd", cwd), ("home", home), ("temp", temp)] {
+    for (name, value) in [("cwd", cwd), ("temp", temp), ("version", version)] {
         set(scope, env, name, string(scope, &value).into());
     }
     set(scope, env, "terminal", v8::Boolean::new(scope, terminal).into());
-    let all = v8::Object::new(scope);
-    for (name, value) in variables {
-        set(scope, all, &name, string(scope, &value).into());
-    }
-    set(scope, env, "variables", all.into());
     if let Some(cloud) = cloud {
         set(scope, env, "cloud", string(scope, &cloud).into());
     }
@@ -268,13 +267,12 @@ fn stderr(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     }
 }
 
-/// `install(folder, version, dryRun)`: the lines and the errors.
+/// `install(folder, dryRun)`: the lines and the errors.
 fn install(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let (Some(folder), Some(version)) = (text(scope, &args, 0), text(scope, &args, 1)) else {
-        return;
-    };
-    let done =
-        State::of(scope).waits(|host| host.install(&folder, &version, args.get(2).is_true()));
+    let Some(folder) = text(scope, &args, 0) else { return };
+    let state = State::of(scope);
+    let version = Arc::clone(&state.version);
+    let done = state.waits(|host| host.install(&folder, &version, args.get(1).is_true()));
     if let Some(done) = give(scope, done, "install") {
         site::answer(scope, given, &done);
     }
@@ -331,18 +329,6 @@ pub fn only_first(scope: Scope<'_, '_, '_>) -> Option<()> {
     let first = State::of(scope).isolates.is_some();
     let refused = || "only the first isolate of a run does this".to_owned().into();
     settled(scope, first.then_some(()).ok_or_else(refused))
-}
-
-/// `keep(path, bytes)`: writes a whole file, and the folder that has it. Another process sees the whole file, or the one
-/// that was there. Each isolate of a run can do it.
-fn keep(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    let Some(path) = text(scope, &args, 0) else { return };
-    let Ok(file) = v8::Local::<v8::Uint8Array>::try_from(args.get(1)) else {
-        return throw_type(scope, "fs.keep: give a Uint8Array");
-    };
-    let file = file.get_contents(&mut [0; IN_HEAP]).to_vec();
-    let kept = write_whole(&*State::of(scope).files, Path::new(&path), &file);
-    settled(scope, kept);
 }
 
 /// Writes the whole file `path`, and the folder that has it. Another process sees the whole file, or the one that was there.

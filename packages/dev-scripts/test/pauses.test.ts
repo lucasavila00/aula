@@ -76,7 +76,7 @@ async function paragraphs() {
   if (read.value == null) throw new Error("the chapter did not read");
   // The two paragraph cues, without the heading: the pause after the first is the pause between
   // paragraphs.
-  return ((await narrationScript("en", videoText(project, [read.value], host)))[1] ?? []).slice(1);
+  return (narrationScript("en", videoText(project, [read.value], host))[1] ?? []).slice(1);
 }
 
 test("the pauses that the viewer hears are the set pauses", { tags: ["program"], timeout: 10_000 }, async () => {

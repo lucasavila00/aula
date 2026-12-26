@@ -23,9 +23,10 @@ import {
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
 import { cueSentences, type NarratorCapability, projectScript, warpedSpeech } from "aula-voice";
 import type { LocalVideo } from "aula-project";
-import { type FsCapability, writeAtomic } from "aula-voice/program";
+import type { FsCapability } from "aula-project/program";
 
 import type { NativeVoiceCapability, StoppingCapability } from "./capabilities.ts";
+import { tempFolder } from "./temp.ts";
 
 /** The sentences that the speech server of a host speaks at the same time for a build. */
 const AT_ONCE = 8;
@@ -197,7 +198,13 @@ export async function narrate(
     missing,
     byEngine ? capabilities.nativeVoice.atOnce : AT_ONCE,
     () => capabilities.stopping(),
-    async ({ hash, key }) => writeAtomic(capabilities, path.join(folder, hash), tts.speechBytes(await speak(key))),
+    async ({ hash, key }) => {
+      const speech = tts.speechBytes(await speak(key));
+      await using work = await tempFolder(capabilities, path.join(folder, `.${hash}.`));
+      const staged = path.join(work.path, hash);
+      await capabilities.fs.writeFile(staged, speech);
+      await capabilities.fs.rename(staged, path.join(folder, hash));
+    },
   );
   const of = made < missing.length ? ` of ${String(missing.length)}: the host stopped the command` : "";
   capabilities.log.out(`aula narrate: ${String(made)} ${made === 1 ? "sentence" : "sentences"}${of}`);

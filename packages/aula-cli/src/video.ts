@@ -10,7 +10,7 @@ import type { Capabilities } from "@beff/diy";
 
 import type { Host, MediaSource, RunStorageCapability } from "aula-engine";
 import { diskPath, host as diskHost } from "aula-project/program";
-import type { FsCapability } from "aula-voice/program";
+import type { FsCapability } from "aula-project/program";
 
 const SELF = new URL(import.meta.url).pathname;
 

@@ -1,9 +1,8 @@
-//! What the asset cache keeps of the voice. No test here reads a model: the files of the models are not there.
+//! What the asset cache keeps of the voice. The files of the models here are not models.
 
-#[path = "support/runs.rs"]
-mod runs;
 mod support;
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::{env, fs, process};
 
@@ -12,15 +11,16 @@ use aula_narration::cue::MeasuredCue;
 use aula_narration::speech::{SentenceSpeech, SentenceTime};
 use aula_narration::stored::{Cache, Stored};
 use aula_runtime::Folders;
-use runs::text_in;
+use aula_site::catalog::voice_files;
+use aula_site::text_models::text_model;
 
 fn keep(path: &Path, value: &impl Stored) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, value.to_bytes()).unwrap();
 }
 
-/// A kept speech, a kept time and a kept cue are read, and no model runs. Another version of aula, or another pause, is
-/// another file: then the model must speak, and its file is not there.
+/// A kept speech, a kept time and a kept cue are read, and no model runs. Another pause is another file:
+/// then the model must speak, and its file is not a model.
 #[test]
 fn a_kept_sentence_is_not_made_again() {
     let folder = env::temp_dir().join(format!("aula-runtime-voice-{}", process::id()));
@@ -41,31 +41,38 @@ fn a_kept_sentence_is_not_made_again() {
         speech: vec![],
     };
     keep(&cache.measured(std::slice::from_ref(&sentence), 0.5).unwrap(), &measured);
-    let body = format!(
-        "const {{ speak, measure, predict }} = host.voice;
-         const call = {{ language: 'en', voice: '/none/voice', g2p: '/none/g2p', cache: {:?}, version: '1.0.0' }};
-         const sentence = {{ words: ['Hi.'], plain: 'Hi.' }};
-         const text = ({{ right, left }}) => right == null ? left?.message ?? 'null' : JSON.stringify(right);
+    for model in [&text_model(NarrationLanguage::En)[0], &voice_files(NarrationLanguage::En)[0]] {
+        let place = folder.join(&model.sha256).join(&model.name);
+        fs::create_dir_all(place.parent().unwrap()).unwrap();
+        fs::write(place, "no model").unwrap();
+    }
+    let main = "export async function run(args, host) {
+         const { speak, measure, predict } = host.voice;
+         const call = { language: 'en' };
+         const sentence = { words: ['Hi.'], plain: 'Hi.' };
+         const text = ({ right, left }) => right == null ? left?.message ?? 'null' : JSON.stringify(right);
          const speech = (await speak(call, sentence)).right;
-         return [
-             `${{speech.samples.constructor.name}} ${{[...speech.samples]}} ${{speech.words}}`,
+         host.stdout([
+             `${speech.samples.constructor.name} ${[...speech.samples]} ${speech.words}`,
              text(await predict(call, [sentence, sentence], 0)),
-             text(await predict({{ ...call, version: '1.0.1' }}, [sentence], 0)),
              text(await predict(call, [], 0)),
              text(await measure(call, [sentence], 0.5)),
              text(await measure(call, [sentence], 1)),
-         ].join('\\n');",
-        folder,
-    );
+         ].join('\\n'));
+         return 0;
+    }";
     let files = Folders::open([folder.as_path()]).unwrap();
-    let text = text_in(&body, files);
+    let (mut host, output) = support::host(files);
+    host.variables.insert("AULA_CACHE".to_owned(), folder.to_string_lossy().into_owned());
+    let modules = BTreeMap::from([("main.js".to_owned(), main.to_owned().into())]);
+    let ran = support::program(&modules).run(&[], host);
     fs::remove_dir_all(&folder).unwrap();
-    let text = text.unwrap();
+    assert_eq!(ran, Ok(0));
+    let text = output.stdout.take();
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines[0], "Float32Array 0,1 1");
     assert!(lines[1].contains(r#""spoken":2"#), "{text}");
-    assert!(lines[2].contains("'/none/g2p'"), "{text}");
-    assert_eq!(lines[3], "null");
-    assert_eq!(lines[4], serde_json::to_string(&measured).unwrap());
-    assert!(lines[5].contains("'/none/g2p'"), "{text}");
+    assert_eq!(lines[2], "null");
+    assert_eq!(lines[3], serde_json::to_string(&measured).unwrap());
+    assert_eq!(lines[4], "the G2P model is truncated in its header");
 }

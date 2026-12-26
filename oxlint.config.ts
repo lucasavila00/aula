@@ -309,16 +309,13 @@ export default defineConfig({
           "packages/aula-cli/src/problems.ts",
           "packages/dev-scripts/test/manim-parity.ts#noPoints",
           "packages/aula-engine/src/user-code.ts",
-          "packages/aula-cli/src/bare/engine-files.ts",
           "packages/aula-cli/src/bare/host-fs.ts#hostFs",
           "packages/aula-engine/src/errors.ts",
           "packages/aula-engine/src/engine-errors.ts",
           "packages/aula-engine/src/lazy.ts",
           "packages/aula-engine/src/run-storage.ts",
           "packages/aula-player/src/splash/markup.ts",
-          "packages/aula-voice/src/program.ts",
           "packages/aula-project/src/program.ts",
-          "packages/aula-project/src/update.ts",
           "packages/aula-player/src/wake.ts",
           "packages/aula-player/src/fill-screen.ts",
           "packages/aula-player/src/view.ts#embed",
@@ -337,7 +334,6 @@ export default defineConfig({
           "packages/aula-cli/src/commands.ts",
           "packages/aula-cli/src/problems.ts",
           "packages/aula-project/test/repository.test.ts",
-          "packages/aula-project/test/versions.test.ts",
         ],
       },
     ],
@@ -352,14 +348,6 @@ export default defineConfig({
     // sets `no-restricted-imports` or `no-restricted-properties` replaces its setting, and carries
     // the manual memoization restriction too.
     REACT,
-    {
-      // The one Beff parser type whose field is `unknown`: #1466 requires the explicit
-      // `unknown | null | undefined`, which this rule calls redundant (parsers.ts only).
-      files: ["packages/aula-project/src/parsers.ts"],
-      rules: {
-        "typescript/no-redundant-type-constituents": "off",
-      },
-    },
     {
       files: [
         "packages/aula-player/src/**/*.ts",

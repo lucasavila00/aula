@@ -35,9 +35,8 @@ import {
   loadProject,
   type LocalVideo,
 } from "aula-project";
-import { fileAt, loadWritten, type SiteCapability, writtenBundle } from "aula-project/program";
+import { fileAt, loadWritten, type SiteCapability, writtenBundle, type FsCapability } from "aula-project/program";
 import type { DeclaredRepository, RepositoryBundle } from "aula-engine/site";
-import type { FsCapability } from "aula-voice/program";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import {
   definedAt,

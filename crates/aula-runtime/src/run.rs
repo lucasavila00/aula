@@ -7,6 +7,7 @@ use std::time::Instant;
 use v8::script_compiler::CompileOptions;
 
 use crate::host::Failure;
+use crate::hosted::Hosted;
 use crate::isolates::Isolates;
 use crate::jobs::Jobs;
 use crate::kept::Kept;
@@ -48,6 +49,11 @@ pub struct State {
     /// What the process keeps from one run to the next.
     pub kept: Arc<Kept>,
     pub outside: Outside,
+    pub hosted: Hosted,
+    /// The version of aula.
+    pub version: Arc<str>,
+    /// The last line of the run, for the messages.
+    pub notice: Option<String>,
     pub modules: Modules,
     /// The waiting timers, by their time and their id.
     pub timers: BTreeMap<(Instant, u32), Timer>,
@@ -111,6 +117,8 @@ pub struct Start {
     pub modules: Modules,
     pub isolates: Option<Isolates>,
     pub kept: Arc<Kept>,
+    /// The version of aula.
+    pub version: Arc<str>,
 }
 
 /// Calls `code` in a new isolate, on this thread.
@@ -135,7 +143,8 @@ pub fn in_isolate<T>(
         isolate.set_host_initialize_import_meta_object_callback(modules::fill_import_meta);
         isolate.set_promise_reject_callback(keep_rejection);
         isolate.add_message_listener(keep_uncaught);
-        let Start { start, host, modules, isolates, kept } = start;
+        let Start { start, host, modules, isolates, kept, version } = start;
+        let env = host.env();
         isolate.set_slot(State {
             start,
             address,
@@ -143,11 +152,14 @@ pub fn in_isolate<T>(
             step,
             types: None,
             files: host.files(),
-            jobs: Jobs::new(host.env().cores, own.run, Arc::clone(&kept)),
+            jobs: Jobs::new(env.cores, own.run, Arc::clone(&kept)),
             isolates,
             printed: Vec::new(),
             kept,
             outside: Outside::new(address),
+            hosted: Hosted::new(&env),
+            version,
+            notice: None,
             host,
             modules,
             timers: BTreeMap::new(),
@@ -184,6 +196,7 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
         modules: Modules::new(program.modules),
         isolates: Some(Isolates::new(program, &*host, start, &own)),
         kept: Arc::clone(&program.kept),
+        version: program.version.into(),
         host,
     };
     in_isolate(&own, first, |scope| {
@@ -194,9 +207,14 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
         let args = v8::Array::new_with_elements(tc, &args).into();
         let host = host::object(tc).into();
         let code = call(tc, program.entry, "run", [args, host])?;
-        v8::Local::<v8::Int32>::try_from(code)
+        let code = v8::Local::<v8::Int32>::try_from(code)
             .map(|code| code.value())
-            .map_err(|_| format!("run of {} gave no exit code", program.entry))
+            .map_err(|_| format!("run of {} gave no exit code", program.entry))?;
+        let state = State::of(tc);
+        if let Some(notice) = state.notice.take() {
+            state.say(&format!("{notice}\n"), true).map_err(|failure| failure.message)?;
+        }
+        Ok(code)
     })
 }
 

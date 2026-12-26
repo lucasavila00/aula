@@ -1,12 +1,9 @@
 // `aula-engine/test`: how the tests and the private tools of this repository load the engine.
 // `pageEngine()` is a bag with
 // the engine, MathJax, and the highlighter of the aula program. The files of this package come from the disk, and the hosted
-// files from aula's asset cache (`AULA_CACHE`, or `~/.cache/aula/assets`): a missing file is
-// downloaded into it.
+// files from aula's asset cache, through the aula program.
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -20,6 +17,7 @@ import type { Diagnostic, Script, ScriptCue, Sentence, VideoText } from "../src/
 import { getEngine, getEngineMemoized } from "../src/load.ts";
 import { memoryStorage, type RunStorageCapability } from "../src/run-storage.ts";
 import { scriptCues } from "../src/text.ts";
+import { catalogLanguage, catalogVoice } from "../src/voices.ts";
 import { texClient } from "../src/tex-mathjax.ts";
 import { type TexCapability, texClientOf } from "../src/tex.ts";
 
@@ -32,27 +30,8 @@ export const diskFiles: Pick<Assets, "wasm"> = {
   wasm: async (url) => WebAssembly.compile(await readFile(new URL(url.href))),
 };
 
-/** The path of the hosted file `file` in the asset cache. */
-async function hostedPath(file: PinnedFile): Promise<string> {
-  const [place] = (await getEngineMemoized(bag)).site.hostedFiles([file], null);
-  if (place == null) throw new Error(`no place of ${file.name}`);
-  const cached = path.join(process.env["AULA_CACHE"] ?? path.join(homedir(), ".cache/aula/assets"), place.path);
-  if (!existsSync(cached)) {
-    const answer = await fetch(place.url);
-    const bytes = new Uint8Array(await answer.arrayBuffer());
-    if (createHash("sha256").update(bytes).digest("hex") !== file.sha256)
-      throw new Error(`${place.url} does not have the pinned file (status ${answer.status})`);
-    await mkdir(path.dirname(cached), { recursive: true });
-    // Each test process writes its own file: the place has a complete file or none.
-    const part = `${cached}.${process.pid}`;
-    await writeFile(part, bytes);
-    await rename(part, cached);
-  }
-  return cached;
-}
-
-/** The bytes of the hosted file `file`, from the asset cache. */
-export const hostedFile = async (file: PinnedFile): Promise<Uint8Array> => readFile(await hostedPath(file));
+/** aula's asset cache. */
+export const ASSET_CACHE = process.env["AULA_CACHE"] ?? path.join(homedir(), ".cache/aula/assets");
 
 /** The program of this checkout, which `pnpm build:aula` makes. */
 const PROGRAM = path.join(import.meta.dirname, "../../../target/aula");
@@ -69,19 +48,36 @@ function hostCall(name: string, args: readonly unknown[]) {
   return JSON.parse(stdout);
 }
 
+/** The paths of the hosted files, by their SHA-256. */
+const paths = new Map<string, string>();
+
+/** The bytes of the hosted file `file`, from the asset cache: the program downloads a missing one into it. */
+export async function hostedFile({ sha256 }: PinnedFile): Promise<Uint8Array> {
+  let at = paths.get(sha256);
+  if (at == null) {
+    const answer: Either<Diagnostic, string> = hostCall("hosted", [{ sha256 }]);
+    if (answer._tag === "Left") throw new Problems([answer.left]);
+    at = answer.right;
+    paths.set(sha256, at);
+  }
+  return readFile(at);
+}
+
+/** The bytes of the weight file of the live voice of `language`. */
+export async function voiceWeights(language: NarrationLanguage): Promise<Uint8Array> {
+  const { catalog } = await getEngineMemoized(bag);
+  const [weights] = catalogVoice(catalog, catalogLanguage(catalog, language).defaultVoice).files;
+  if (weights == null) throw new Error(`the live voice of ${language} has no weight file`);
+  return hostedFile(weights);
+}
+
 /** The highlighter of the program. */
 export const highlight: Highlight = (source) => hostCall("highlight", [source]);
 
 /** The cues of the narration script of the written text `text` (`videoText`) in `language`, as the program makes them. A
  * problem of the text is an error. */
-export async function narrationScript(language: NarrationLanguage, text: VideoText): Promise<ScriptCue[][]> {
-  const { catalog } = await getEngineMemoized(bag);
-  const [model] = catalog.textModels.find((one) => one.language === language)?.files ?? [];
-  if (model == null) throw new Error(`no text model of ${language}`);
-  const answer: Either<Diagnostic, Script> = hostCall("voice.script", [
-    { language, g2p: await hostedPath(model) },
-    text,
-  ]);
+export function narrationScript(language: NarrationLanguage, text: VideoText): ScriptCue[][] {
+  const answer: Either<Diagnostic, Script> = hostCall("voice.script", [{ language }, text]);
   if (answer._tag === "Left") throw new Problems([answer.left]);
   const { lexicon, texts } = answer.right;
   const problems = [...lexicon, ...texts.flat()];

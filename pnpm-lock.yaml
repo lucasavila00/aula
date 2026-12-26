@@ -344,9 +344,6 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
-      '@beff/client':
-        specifier: ^1.0.1
-        version: 1.0.1
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39
@@ -503,6 +500,9 @@ importers:
       aula-music:
         specifier: workspace:*
         version: link:../aula-music
+      aula-project:
+        specifier: workspace:*
+        version: link:../aula-project
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui

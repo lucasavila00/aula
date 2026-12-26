@@ -1,13 +1,14 @@
-//! What goes on outside the isolate while its code runs: the requests that it sends. Each one gives its
-//! answer to the thread of the isolate.
+//! What goes on outside the isolate while its code runs: the requests of the code and of the runtime.
 
 use std::collections::HashMap;
+use std::future::Future;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use rustls::RootCertStore;
 use tokio::runtime::{self, Runtime};
 
 use crate::host::{Args, Failure, Return, Scope, only_first, set, settled, text};
+use crate::jobs::{self, Promise};
 use crate::network::{self, Client, Response, certificates};
 use crate::platform;
 use crate::proxy::Proxies;
@@ -19,17 +20,35 @@ use crate::{Files, Host};
 #[derive(Clone)]
 struct RunThread {
     isolate: usize,
-    /// Whether the run goes on. After it, a call does nothing.
-    runs: Arc<Mutex<bool>>,
+    going: Going,
+}
+
+/// Whether a run goes on.
+#[derive(Clone)]
+pub struct Going(Arc<Mutex<bool>>);
+
+impl Default for Going {
+    fn default() -> Self {
+        Self(Arc::new(Mutex::new(true)))
+    }
+}
+
+impl Going {
+    /// Does `work`, and the run ends only after it. `None`: the run ended before.
+    pub fn hold<T>(&self, work: impl FnOnce() -> T) -> Option<T> {
+        let going = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        going.then(work)
+    }
+
+    fn end(&self) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = false;
+    }
 }
 
 impl RunThread {
-    /// Calls `work` on the thread of the run.
+    /// Calls `work` on the thread of the run. After the run, it does nothing.
     fn call(&self, work: impl FnOnce(&mut v8::PinScope<'_, '_>) + Send + 'static) {
-        let runs = self.runs.lock().unwrap_or_else(PoisonError::into_inner);
-        if *runs {
-            platform::post_call(self.isolate, work);
-        }
+        self.going.hold(|| platform::post_call(self.isolate, work));
     }
 }
 
@@ -40,13 +59,13 @@ pub struct Outside {
     client: Option<Client>,
     last: u32,
     /// The promises that wait for something outside, by their id.
-    promises: HashMap<u32, v8::Global<v8::PromiseResolver>>,
+    promises: HashMap<u32, Promise>,
 }
 
 impl Outside {
     pub fn new(isolate: usize) -> Self {
         Self {
-            thread: RunThread { isolate, runs: Arc::new(Mutex::new(true)) },
+            thread: RunThread { isolate, going: Going::default() },
             runtime: None,
             client: None,
             last: 0,
@@ -59,28 +78,41 @@ impl Outside {
         !self.promises.is_empty()
     }
 
-    fn id(&mut self) -> u32 {
-        self.last += 1;
-        self.last
-    }
-
     /// The thread of the requests.
     fn runtime(&mut self) -> Result<&Runtime, Failure> {
         let made = match self.runtime.take() {
             Some(made) => made,
-            None => runtime::Builder::new_multi_thread()
-                .worker_threads(1)
-                .enable_all()
-                .build()
-                .map_err(|error| error.to_string())?,
+            None => new_runtime()?,
         };
         Ok(self.runtime.insert(made))
     }
+
+    /// The client of the requests.
+    pub fn client(&mut self, host: &mut dyn Host, files: &dyn Files) -> Result<Client, Failure> {
+        let client = match self.client.take() {
+            Some(client) => client,
+            None => new_client(host, files)?,
+        };
+        Ok(self.client.insert(client).clone())
+    }
+
+    /// Keeps a promise until something outside settles it: its id.
+    fn keep(&mut self, promise: Promise) -> u32 {
+        self.last += 1;
+        self.promises.insert(self.last, promise);
+        self.last
+    }
+}
+
+/// One thread for requests.
+pub fn new_runtime() -> Result<Runtime, Failure> {
+    let made = runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build();
+    made.map_err(|error| error.to_string().into())
 }
 
 impl Drop for Outside {
     fn drop(&mut self) {
-        *self.thread.runs.lock().unwrap_or_else(PoisonError::into_inner) = false;
+        self.thread.going.end();
         if let Some(runtime) = self.runtime.take() {
             // It ends the requests, and does not wait for the resolver of the system.
             runtime.shutdown_background();
@@ -88,29 +120,40 @@ impl Drop for Outside {
     }
 }
 
-/// Makes a promise and gives it to `given`: its id.
-fn promise(scope: &mut v8::PinScope<'_, '_>, given: &mut Return<'_>) -> Option<u32> {
-    let promise = v8::PromiseResolver::new(scope)?;
-    given.set(promise.get_promise(scope).into());
-    let promise = v8::Global::new(scope, promise);
+/// Starts `work` outside, and gives a promise of it to `given`. `then` settles the promise with what the work gave.
+pub fn wait<T: Send + 'static, F: Future<Output = T> + Send + 'static>(
+    scope: Scope<'_, '_, '_>,
+    given: Return<'_>,
+    work: impl FnOnce(Going) -> F,
+    then: impl FnOnce(&mut v8::PinScope<'_, '_>, Promise, T) + Send + 'static,
+) {
+    let runtime = State::of(scope).outside.runtime().map(|runtime| runtime.handle().clone());
+    let Some(runtime) = settled(scope, runtime) else { return };
+    let Some(promise) = jobs::promise(scope, given) else { return };
     let outside = &mut State::of(scope).outside;
-    let id = outside.id();
-    outside.promises.insert(id, promise);
-    Some(id)
+    let (id, thread) = (outside.keep(promise), outside.thread.clone());
+    let work = work(thread.going.clone());
+    runtime.spawn(async move {
+        let made = work.await;
+        thread.call(move |scope| {
+            if let Some(promise) = State::of(scope).outside.promises.remove(&id) {
+                then(scope, promise, made);
+            }
+        });
+    });
 }
 
-/// Settles the promise `id`.
-fn settle<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    id: u32,
-    result: Result<v8::Local<'s, v8::Value>, v8::Local<'s, v8::Value>>,
+/// Starts `work` with the client of the run. The run does not wait for it. Without a client, it does nothing.
+pub fn start<F: Future<Output = ()> + Send + 'static>(
+    scope: Scope<'_, '_, '_>,
+    work: impl FnOnce(Client, Going) -> F,
 ) {
-    let Some(promise) = State::of(scope).outside.promises.remove(&id) else { return };
-    let promise = v8::Local::new(scope, promise);
-    match result {
-        Ok(value) => promise.resolve(scope, value),
-        Err(error) => promise.reject(scope, error),
-    };
+    let State { host, files, outside, .. } = State::of(scope);
+    let Ok(client) = outside.client(&mut **host, &**files) else { return };
+    let going = outside.thread.going.clone();
+    if let Ok(runtime) = outside.runtime() {
+        runtime.spawn(work(client, going));
+    }
 }
 
 fn property<'s>(
@@ -142,7 +185,7 @@ fn headers(
 }
 
 /// `fetch(url, { method, headers, body })`: a promise of the answer.
-pub fn fetch(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
+pub fn fetch(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(url) = text(scope, &args, 0) else { return };
     let Ok(init) = v8::Local::<v8::Object>::try_from(args.get(1)) else {
         return throw_type(scope, "fetch: give the method, the headers and the body");
@@ -157,25 +200,14 @@ pub fn fetch(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     }
 
     let State { host, files, outside, .. } = State::of(scope);
-    let client = match outside.client.take() {
-        Some(client) => Ok(client),
-        None => new_client(&mut **host, &**files),
-    };
-    let started = client.and_then(|client| {
-        outside.client = Some(client.clone());
-        Ok((client, outside.runtime()?.handle().clone(), outside.thread.clone()))
-    });
-    let Some((client, runtime, thread)) = settled(scope, started) else { return };
-    let Some(id) = promise(scope, &mut given) else { return };
-    runtime.spawn(async move {
-        let result = client.fetch(request).await;
-        thread.call(move |scope| fetched(scope, id, result));
-    });
+    let client = outside.client(&mut **host, &**files);
+    let Some(client) = settled(scope, client) else { return };
+    wait(scope, given, |_| async move { client.fetch(request).await }, fetched);
 }
 
 /// The client of a run, with the proxies of its variables and the certificates of `NODE_EXTRA_CA_CERTS`. As
 /// Node, it warns about a file that it cannot use, and goes on.
-fn new_client(host: &mut dyn Host, files: &dyn Files) -> Result<Client, Failure> {
+pub fn new_client(host: &mut dyn Host, files: &dyn Files) -> Result<Client, Failure> {
     let mut extra = RootCertStore::empty();
     let variables = host.env().variables;
     let path = variables.get("NODE_EXTRA_CA_CERTS").filter(|path| !path.is_empty());
@@ -192,7 +224,7 @@ fn new_client(host: &mut dyn Host, files: &dyn Files) -> Result<Client, Failure>
     Client::new(host.may_fetch(), extra, Proxies::new(&variables)?)
 }
 
-fn fetched(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Response, Failure>) {
+fn fetched(scope: &mut v8::PinScope<'_, '_>, promise: Promise, result: Result<Response, Failure>) {
     let result = result.and_then(|Response { status, headers, body }| {
         let body = bytes(scope, &body).ok_or("there is no memory for the answer".to_owned())?;
         let all = v8::Object::new(scope);
@@ -205,13 +237,20 @@ fn fetched(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Response, F
         set(scope, response, "body", body.into());
         Ok(response.into())
     });
-    let result = result.map_err(|cause| {
+    let promise = v8::Local::new(scope, promise);
+    let error = |cause: Failure| {
         let error = v8::Exception::type_error(scope, string(scope, "fetch failed"));
         if let Ok(error) = error.try_cast() {
             let cause = cause.error(scope);
             set(scope, error, "cause", cause);
         }
         error
-    });
-    settle(scope, id, result);
+    };
+    match result {
+        Ok(value) => promise.resolve(scope, value),
+        Err(cause) => {
+            let error = error(cause);
+            promise.reject(scope, error)
+        }
+    };
 }

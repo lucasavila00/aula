@@ -101,16 +101,6 @@ interface host {
   report-panic: func(message: string);
 }
 
-/// The small files the engine reads and writes itself (#1755): kept cue times and the update
-/// check. Synchronous, because the engine calls them from a synchronous export. Big files (sites,
-/// scenes, WAV, downloads) stay in TypeScript. A link is not followed by `kind` (lstat).
-interface files {
-  /// The bytes of `path`, or none when there is no such file.
-  read: func(path: string) -> result<option<list<u8>>, string>;
-  /// Writes `bytes` to `path` atomically: a temporary sibling folder, then a rename into place.
-  write-atomic: func(path: string, bytes: list<u8>) -> result<_, string>;
-}
-
 interface engine {
   use types.{point, color, diagnostic, location, frame, note, chapter-text, say-part, embed-kind, narration-language};
 
@@ -1972,25 +1962,10 @@ interface engine {
   /// A command of the CLI: `COMMANDS` of packages/aula-cli/src/args.ts has the arguments of each.
   enum command-name { install, check, timeline, preview, draw, %export, narrate, mix, build }
 
-  // the update check of the CLI (#1755)
-  /// The line that says that aula is out of date: when the command `command` prints a notice,
-  /// the cache file `file` has a latest version higher than `installed`, the version of the
-  /// running CLI. Else nothing.
-  update-notice: func(command: command-name, file: string, installed: string) -> result<option<string>, diagnostic>;
-  /// True when the cache file `file` is missing, does not parse, or was checked more
-  /// than 24 hours before `now` (milliseconds since 1970).
-  update-due: func(file: string, now: f64) -> bool;
-  /// Writes the cache file `file` with the time `now` and the version `latest`, atomically.
-  keep-latest: func(file: string, now: f64, latest: string) -> result<_, diagnostic>;
-
   // the command line of the CLI
   /// True when `command` narrates: the CLI starts the voice of the language of its repository before it loads
   /// the repository.
   narrates: func(command: command-name) -> bool;
-  /// The `version-mismatch` diagnostic when `@beff/aula` (`aula`) or `@beff/aula-method`
-  /// (`method`) has another version than the running CLI `cli`; none when each installed
-  /// package has the CLI's version (a package that is not installed is not compared).
-  one-version: func(cli: string, aula: option<string>, method: option<string>) -> option<diagnostic>;
   /// A path in a package of `node_modules`: the package's name (`@scope/name` or `name`) and
   /// the path inside its folder, with `/`.
   record package-parts {
@@ -2165,20 +2140,8 @@ interface site {
     release-delay-seconds: f64,
     duck-release-seconds: f64,
   }
-  /// A hosted file where it is loaded from: `path` is `<sha256>/<name>` (its place in the asset
-  /// cache), `url` is `<origin>/aula-cdn/<key>`, and `key` is its key on aula's CDN
-  /// (`<prefix><name>`, ADR 38); aula-cloud serves it at `aula-cdn/<key>`.
-  record hosted-file { path: string, url: string, key: string, bytes: u32, sha256: string }
-  /// Each of `files` at `<origin>/aula-cdn/<key>`, where the origin is the `cloud` of the root's
-  /// `aula.json` when `cloud` is given, else the origin of aula's host.
-  hosted-files: func(files: list<pinned-file>, cloud: option<string>) -> list<hosted-file>;
   /// A view of a video: the player, the article or the slides.
   enum view-name { video, article, slides }
-  /// The message and hint of a failed download of `url`: `cannot download <file> from <url>:
-  /// <reason>`, where `<file>` is the last part of the URL path.
-  record download-failure { message: string, hint: string }
-  /// The message and hint of a failed download of `url` with the reason `reason`.
-  download-error: func(url: string, reason: string) -> download-failure;
   /// The origin of aula's host (`https://` and a host name, with no `/` at the end): every URL of
   /// a hosted file is this origin, or the `cloud` of `aula.json`, and a key of its manifest.
   hosted-origin: func() -> string;
@@ -2203,12 +2166,9 @@ interface site {
   catalog: func() -> string;
   /// The default voice of `language`: its live voice.
   default-voice: func(language: narration-language) -> string;
-  /// The files of the live voice of `language`.
-  voice-files: func(language: narration-language) -> list<pinned-file>;
 }
 
 world aula {
-  import files;
   import host;
   export engine;
   export tts;
