@@ -5,7 +5,6 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use aula_install::StepResult;
 use aula_site::bundle::BundleInput;
 use aula_site::render::{Clip, Pictures, Ran};
 use nix::errno::Errno;
@@ -260,32 +259,15 @@ fn stderr(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     }
 }
 
-/// `install(folder, version, dryRun)`: the lines, and the code, the message and the fix of each error.
-fn install(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
+/// `install(folder, version, dryRun)`: the lines and the errors.
+fn install(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let (Some(folder), Some(version)) = (text(scope, &args, 0), text(scope, &args, 1)) else {
         return;
     };
     let done = State::of(scope).host.install(&folder, &version, args.get(2).is_true());
-    let Some(StepResult { lines, failed }) = give(scope, done, "install") else { return };
-    let lines: Vec<v8::Local<'_, v8::Value>> =
-        lines.iter().map(|line| string(scope, line).into()).collect();
-    let failed: Vec<v8::Local<'_, v8::Value>> = failed
-        .into_iter()
-        .map(|one| {
-            let error = v8::Object::new(scope);
-            set(scope, error, "message", string(scope, &one.message).into());
-            for (name, value) in [("code", one.code), ("hint", one.hint)] {
-                if let Some(value) = value {
-                    set(scope, error, name, string(scope, &value).into());
-                }
-            }
-            error.into()
-        })
-        .collect();
-    let result = v8::Object::new(scope);
-    set(scope, result, "lines", v8::Array::new_with_elements(scope, &lines).into());
-    set(scope, result, "failed", v8::Array::new_with_elements(scope, &failed).into());
-    given.set(result.into());
+    if let Some(done) = give(scope, done, "install") {
+        site::answer(scope, given, &done);
+    }
 }
 
 fn stdin(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {

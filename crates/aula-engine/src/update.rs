@@ -77,7 +77,7 @@ pub(crate) fn notice(
     Ok(Some(format!(
         "aula {installed} is out of date: {} is the latest. Run {} and read the changelogs.",
         check.latest,
-        aula_install::INSTALL_COMMAND
+        aula_contract::INSTALL_COMMAND
     )))
 }
 

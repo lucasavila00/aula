@@ -1,80 +1,209 @@
-//! `aula install`: does the plan of `aula-install` on the disk, with the package manager on `PATH`.
+//! `aula install`: puts the packages of aula in a folder, with the package manager on `PATH`, writes the small files of a
+//! new folder, and links the skills of `@beff/aula-method`.
 
 use std::io::{self, ErrorKind};
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use aula_install::{
-    ApplyFailure, Effect, InstallStep, PathKind, Run, StepResult, install_packages, install_skills,
-    run_error, run_exit, run_missing, step_result,
-};
-use aula_runtime::{Disk, Files, Kind, error_text};
+use aula_contract::INSTALL_COMMAND;
+use aula_diagnostic::Diagnostic;
+use aula_runtime::{Disk, Files, Kind, StepResult, TSCONFIG, error_text};
 use nix::errno::Errno;
 
-/// Installs aula at `version` in `folder`: the lines and the errors of the steps. A step that fails does
-/// not stop the others. With `dry_run`, it changes nothing and gives what it would do.
+/// The package managers, by the name of their lockfile.
+const LOCKFILES: [(&str, &str); 5] = [
+    ("pnpm-lock.yaml", "pnpm"),
+    ("yarn.lock", "yarn"),
+    ("bun.lock", "bun"),
+    ("bun.lockb", "bun"),
+    ("package-lock.json", "npm"),
+];
+
+/// The folders that get a link to each skill.
+const SKILL_FOLDERS: [&str; 2] = [".claude/skills", ".agents/skills"];
+
+/// The folder of the skills, from the folder of the install.
+const SKILLS: &str = "node_modules/@beff/aula-method/skills";
+
+/// The `package.json` of a new folder. The package manager adds the dependencies.
+const PACKAGE_JSON: &str = "{\n  \"type\": \"module\"\n}\n";
+
+/// The `.gitignore` of a new folder.
+const GITIGNORE: &str = "node_modules/\n";
+
+/// Installs aula at `version` in `folder`, an absolute path: the lines and the errors of the steps. A step that fails
+/// does not stop the others. With `dry_run`, it changes nothing and gives what it would do.
 pub fn install(folder: &str, version: &str, dry_run: bool) -> StepResult {
-    let mut all = StepResult { lines: Vec::new(), failed: Vec::new() };
-    let mut run = |steps: Vec<InstallStep>| {
-        for step in steps {
-            let done = step_result(&step, apply(&step).as_ref());
-            all.lines.extend(done.lines);
-            all.failed.extend(done.failed);
-        }
-    };
-    run(install_packages(&Reads, folder, version, dry_run));
-    // The packages bring the skills: this plan reads them.
-    run(install_skills(&Reads, folder, dry_run));
-    all
+    let done = StepResult { lines: Vec::new(), failed: Vec::new() };
+    let mut install = Install { folder: Path::new(folder), dry_run, done };
+    // Before the package manager, which makes a `package.json` with no type.
+    install.new_file("package.json", PACKAGE_JSON);
+    install.packages(version);
+    install.new_file(".gitignore", GITIGNORE);
+    install.new_file("tsconfig.json", TSCONFIG);
+    // The packages bring the skills.
+    install.skills();
+    install.done
 }
 
-/// Does the effects of `step` in order, up to the first that fails.
-fn apply(step: &InstallStep) -> Option<ApplyFailure> {
-    let InstallStep::Apply(apply) = step else { return None };
-    (0..).zip(&apply.effects).find_map(|(effect, shown)| {
-        perform(&shown.effect).err().map(|reason| ApplyFailure { effect, reason })
-    })
+/// An install that runs.
+struct Install<'a> {
+    folder: &'a Path,
+    dry_run: bool,
+    done: StepResult,
 }
 
-/// Does `effect`. The error is the reason, in the words of Node.
-fn perform(effect: &Effect) -> Result<(), String> {
-    match effect {
-        Effect::Run(run) => start(run),
-        Effect::Write(file, text) => {
-            make_parent(file)?;
-            told(Disk.write(Path::new(file), text.as_bytes()), || format!("open '{file}'"))
+impl Install<'_> {
+    /// Does `work`, which `text` describes, and tells it. In a dry run, it only tells it. `hint` is for its error. True:
+    /// it did not fail.
+    fn step(
+        &mut self,
+        text: &str,
+        hint: String,
+        work: impl FnOnce() -> Result<(), String>,
+    ) -> bool {
+        if self.dry_run {
+            self.done.lines.push(format!("would {text}"));
+            return true;
         }
-        Effect::Remove(path) => {
-            told(Disk.remove_file(Path::new(path)), || format!("unlink '{path}'"))
+        match work() {
+            Ok(()) => self.done.lines.push(format!("done: {text}")),
+            Err(reason) => {
+                self.fail(format!("cannot {text}: {reason}"), hint);
+                return false;
+            }
         }
-        Effect::Link(at, target) => {
-            let from = make_parent(at)?;
-            let target = relative(from, Path::new(target));
-            told(symlink(&target, at), || format!("symlink '{}' -> '{at}'", target.display()))
+        true
+    }
+
+    fn fail(&mut self, message: String, hint: String) {
+        self.done.failed.push(Diagnostic::error(message).code("install-failed").hint(hint));
+    }
+
+    /// Writes `text` to the file `name` of the folder, when there is none.
+    fn new_file(&mut self, name: &str, text: &str) {
+        let file = self.folder.join(name);
+        if exists(&file) {
+            return;
+        }
+        let hint = format!("ask the person to allow writes to {}", self.folder.display());
+        self.step(&format!("write {name}"), hint, || {
+            make_parent(&file)?;
+            told(Disk.write(&file, text.as_bytes()), || format!("open '{}'", file.display()))
+        });
+    }
+
+    /// Adds the three packages at `version`.
+    fn packages(&mut self, version: &str) {
+        let folder = self.folder;
+        let (manager, verb, exact) = match package_manager(folder) {
+            "npm" => ("npm", "install", "--save-exact"),
+            "pnpm" => ("pnpm", "add", "--save-exact"),
+            other => (other, "add", "--exact"),
+        };
+        let packages =
+            ["aula", "aula-cli", "aula-method"].map(|name| format!("@beff/{name}@{version}"));
+        let args = [&[verb.to_owned(), exact.to_owned()][..], &packages].concat();
+        let text = format!("run {manager} {}", args.join(" "));
+        let hint = format!("fix it and run {INSTALL_COMMAND} again");
+        self.step(&text, hint, || start(manager, &args, folder));
+    }
+
+    /// Links each skill of the installed `@beff/aula-method`.
+    fn skills(&mut self) {
+        let skills = self.folder.join(SKILLS);
+        let listed = told(Disk.list(&skills), || format!("scandir '{}'", skills.display()));
+        let mut skills = match listed {
+            Ok(skills) => skills,
+            Err(_) if self.dry_run => {
+                let folders = SKILL_FOLDERS.join(" and ");
+                self.done.lines.push(format!(
+                    "would link each skill of {SKILLS} into {folders}, after the steps above"
+                ));
+                return;
+            }
+            Err(reason) => {
+                let hint = format!(
+                    "@beff/aula-method is not installed: fix the errors above and run {INSTALL_COMMAND} again"
+                );
+                return self.fail(format!("cannot read the skills in {SKILLS}: {reason}"), hint);
+            }
+        };
+        skills.retain(|(_, kind)| *kind == Kind::Folder);
+        skills.sort_by(|(a, _), (b, _)| a.cmp(b));
+        for (skill, _) in skills {
+            for folder in SKILL_FOLDERS {
+                self.link(folder, &skill);
+            }
+        }
+    }
+
+    /// Links the skill `skill` into `skill_folder`, in place of an older link.
+    fn link(&mut self, skill_folder: &str, skill: &str) {
+        let name = format!("{skill_folder}/{skill}");
+        let at = self.folder.join(&name);
+        let target = self.folder.join(SKILLS).join(skill);
+        let text = format!("link {name} to {SKILLS}/{skill}");
+        let found = Disk.stat(&at, false).ok().map(|(kind, _)| kind);
+        if let Some(kind @ (Kind::File | Kind::Folder)) = found {
+            let kind = if kind == Kind::File { "a file" } else { "a folder" };
+            let hint = format!("remove or rename {name}, then run {INSTALL_COMMAND} again");
+            return self.fail(format!("cannot {text}: {name} is {kind}, not a link"), hint);
+        }
+        let hint = format!(
+            "read the skill at {SKILLS}/{skill}/SKILL.md, or ask the person to allow writes to {skill_folder} and run {INSTALL_COMMAND} again"
+        );
+        let removed = found.is_none()
+            || self.step(&format!("remove {name}"), hint.clone(), || {
+                told(Disk.remove_file(&at), || format!("unlink '{}'", at.display()))
+            });
+        if removed {
+            self.step(&text, hint, || {
+                let target = relative(make_parent(&at)?, &target);
+                told(symlink(&target, &at), || {
+                    format!("symlink '{}' -> '{}'", target.display(), at.display())
+                })
+            });
         }
     }
 }
 
-/// Runs a command of the package manager, with its output on the output of this program.
-fn start(Run { command, args, cwd }: &Run) -> Result<(), String> {
-    let ended = Command::new(command).args(args).current_dir(cwd).stdin(Stdio::null()).status();
+/// The package manager of the first lockfile from `folder` upwards: npm when there is none.
+fn package_manager(folder: &Path) -> &'static str {
+    folder
+        .ancestors()
+        .find_map(|folder| LOCKFILES.into_iter().find(|(file, _)| exists(&folder.join(file))))
+        .map_or("npm", |(_, manager)| manager)
+}
+
+/// True when a file, a folder or a link is at `path`.
+fn exists(path: &Path) -> bool {
+    Disk.stat(path, false).is_ok()
+}
+
+/// Runs a command of the package manager in `folder`, with its output on the output of this program. The error is
+/// in the words of Node.
+fn start(command: &str, args: &[String], folder: &Path) -> Result<(), String> {
+    let ended = Command::new(command).args(args).current_dir(folder).stdin(Stdio::null()).status();
     match ended {
         Ok(status) if status.success() => Ok(()),
         // A signal gives no code.
-        Ok(status) => Err(run_exit(status.code().map_or(1, i32::cast_unsigned))),
-        Err(error) if error.kind() == ErrorKind::NotFound => Err(run_missing(command)),
+        Ok(status) => Err(format!("it stopped with exit code {}", status.code().unwrap_or(1))),
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            Err(format!("{command} is not on the PATH"))
+        }
         Err(error) => {
             let code = error.raw_os_error().map(Errno::from_raw);
             let why = code.map_or_else(|| error.to_string(), |code| format!("{code:?}"));
-            Err(run_error(command, &format!("spawn {command} {why}")))
+            Err(format!("cannot run {command}: spawn {command} {why}"))
         }
     }
 }
 
 /// Makes the folder of `path`, and gives it.
-fn make_parent(path: &str) -> Result<&Path, String> {
-    let parent = Path::new(path).parent().unwrap_or(Path::new("/"));
+fn make_parent(path: &Path) -> Result<&Path, String> {
+    let parent = path.parent().unwrap_or(Path::new("/"));
     told(Disk.make_folder(parent), || {
         // The first folder that is not there is the one that failed.
         let failed = parent.ancestors().take_while(|folder| !folder.exists()).last();
@@ -92,38 +221,4 @@ fn relative(from: &Path, to: &Path) -> PathBuf {
     let common = from.components().zip(to.components()).take_while(|(a, b)| a == b).count();
     let up = from.components().skip(common).map(|_| Path::new(".."));
     up.chain(to.components().skip(common).map(|part| Path::new(part.as_os_str()))).collect()
-}
-
-/// What the plan reads of the disk.
-struct Reads;
-
-/// The value of `result`: `None` when nothing is at the path.
-fn found<T>(result: io::Result<T>, call: impl Fn() -> String) -> Result<Option<T>, String> {
-    match result {
-        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
-            Ok(None)
-        }
-        result => told(result, call).map(Some),
-    }
-}
-
-impl aula_install::Files for Reads {
-    fn kind(&self, path: &str) -> Result<PathKind, String> {
-        let kind = found(Disk.stat(Path::new(path), false), || format!("lstat '{path}'"))?;
-        Ok(match kind {
-            Some((Kind::File, _)) => PathKind::File,
-            Some((Kind::Folder, _)) => PathKind::Folder,
-            Some((Kind::Link, _)) => PathKind::Link,
-            None => PathKind::Nothing,
-        })
-    }
-
-    fn list(&self, folder: &str) -> Result<Option<Vec<String>>, String> {
-        let entries = found(Disk.list(Path::new(folder)), || format!("scandir '{folder}'"))?;
-        Ok(entries.map(|entries| {
-            let mut names: Vec<String> = entries.into_iter().map(|(name, _)| name).collect();
-            names.sort();
-            names
-        }))
-    }
 }

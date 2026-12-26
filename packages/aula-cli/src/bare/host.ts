@@ -8,6 +8,7 @@ import type { Site } from "aula-project/program";
 
 import type { Drawing, Ffmpeg, NativeVoice } from "../capabilities.ts";
 import type { ChapterAnswer, ChapterCall, ChapterStart } from "../chapter-isolates.ts";
+import type { Installed } from "../program.ts";
 
 /** What is at a path. */
 interface Entry {
@@ -77,14 +78,7 @@ export interface Host {
   /** Installs aula at `version` in `folder` (`aula install`): the lines to print, and an error for each
    * step that failed. With `dryRun`, it changes nothing and gives what it would do. A host that does not
    * install throws. */
-  readonly install: (
-    folder: string,
-    version: string,
-    dryRun: boolean,
-  ) => {
-    readonly lines: readonly string[];
-    readonly failed: readonly Pick<Diagnostic, "code" | "message" | "hint">[];
-  };
+  readonly install: (folder: string, version: string, dryRun: boolean) => Installed;
   /** Whether the system asked the command to end (`SIGTERM`). From the first call, the signal does not kill the
    * process: the command ends its work. */
   readonly stopping: () => boolean;

@@ -12,7 +12,8 @@ name = "aula"
 path = "src/main.rs"
 
 [dependencies]
-aula-install.workspace = true
+aula-contract.workspace = true
+aula-diagnostic.workspace = true
 aula-runtime.workspace = true
 nix = { version = "0.32", default-features = false }
 rustix = { version = "1", features = ["process"] }

@@ -223,11 +223,8 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     // `install` puts the three aula packages at one version: it runs on any versions.
     if (command === "install") {
       const version = await cliVersion(capabilities);
-      const { lines: done, failed } = host.install(repositoryOf(cwd, given), version, given.flags.has("--dry-run"));
-      return printInstall(capabilities, {
-        lines: [...done],
-        failed: failed.map((one) => ({ severity: "error", stack: [], related: [], ...one })),
-      });
+      const installed = host.install(repositoryOf(cwd, given), version, given.flags.has("--dry-run"));
+      return printInstall(capabilities, installed);
     }
     return await startCommand(capabilities, cwd, command, given, {
       output,

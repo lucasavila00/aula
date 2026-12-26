@@ -125,7 +125,7 @@ exports[`install in a file in place of the skills 1`] = `
 /bin/mkdir: cannot create directory ‘node_modules/@beff/aula-method/skills’: Not a directory
 error[install-failed]: cannot run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>: it stopped with exit code 1
 fix: fix it and run npx -y @beff/aula-cli@latest install again
-error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: ENOENT: no such file or directory, scandir '<folder>/node_modules/@beff/aula-method/skills'
+error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: ENOTDIR: not a directory, scandir '<folder>/node_modules/@beff/aula-method/skills'
 fix: @beff/aula-method is not installed: fix the errors above and run npx -y @beff/aula-cli@latest install again
 ",
     "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>

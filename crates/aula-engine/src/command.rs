@@ -34,7 +34,7 @@ pub(crate) fn one_version(
         method.unwrap_or("not installed"),
     ))
     .code("version-mismatch")
-    .hint(format!("run {}", aula_install::INSTALL_COMMAND));
+    .hint(format!("run {}", aula_contract::INSTALL_COMMAND));
     Some(crate::convert::diagnostic(&error))
 }
 

@@ -254,7 +254,21 @@ pub use files::{Disk, Files, Folders, Kind};
 pub use host::error_text;
 pub use kept::{Kept, RunStop};
 
-use aula_install::StepResult;
+use aula_diagnostic::Diagnostic;
+use serde::Serialize;
+
+/// The `tsconfig.json` with which aula checks the types of the videos. `aula install` writes it in a new folder, for the
+/// editor.
+pub const TSCONFIG: &str = include_str!("video-tsconfig.json");
+
+/// What `aula install` did.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct StepResult {
+    /// The lines to print.
+    pub lines: Vec<String>,
+    /// The error of each step that failed, with its hint.
+    pub failed: Vec<Diagnostic>,
+}
 
 /// A program: its code, and what a run of it gets from the process.
 #[derive(Clone, Debug)]
