@@ -446,27 +446,20 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [silent, drawn] }
 async fn a_line_comes_while_the_code_runs() {
     let mut server = Server::start().await;
     server.keep_program();
-    // The first line waits for the check of the types. The code works longer than the check, and then prints again.
-    let code = "console.log(\"before\"); let count = 0; const end = Date.now() + 3000;
-while (Date.now() < end) count++;
-console.log(count); console.log(\"after\");";
-    server.files.insert("index.ts".into(), video(code));
+    // The code of the chapter never ends, so a line that waits for its end does not come.
+    let code = format!("console.log(\"before\");\nwhile (true);\n{}", server.files["chapter.ts"]);
+    server.files.insert("chapter.ts".into(), code);
     let (says, mut lines) = tokio::sync::mpsc::unbounded_channel();
     let commit = server.commit(|_| ());
     let built = server.build_with(&commit, "work", |event| {
-        if let Event::Line(line @ ("before" | "after")) = event {
-            says.send((line.to_owned(), Instant::now())).unwrap();
+        if let Event::Line("before") = event {
+            says.send(()).unwrap();
         }
     });
-    let two = async { [lines.recv().await.unwrap(), lines.recv().await.unwrap()] };
-    // The build runs the code more than one time: the test ends after the first one.
-    let [(first, before), (second, after)] = tokio::select! {
-        two = timeout(BUILT, two) => two.expect("the two lines"),
+    tokio::select! {
+        line = timeout(BUILT, lines.recv()) => line.expect("the line").unwrap(),
         built = built => panic!("the build ended first: {:?}", built.result),
-    };
-    assert_eq!([first, second], ["before", "after"]);
-    // The two lines come together when a line waits for the end of the code.
-    assert!(after - before > Duration::from_millis(500));
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
