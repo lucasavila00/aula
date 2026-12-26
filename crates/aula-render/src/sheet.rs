@@ -1,6 +1,7 @@
 //! Contact sheets: review stills tiled with their names.
 
 use aula_mobject::{PIXEL_HEIGHT, PIXEL_WIDTH, SCALE, UL};
+use aula_texture::Level;
 use vello_cpu::color::{AlphaColor, Srgb};
 use vello_cpu::kurbo::{BezPath, Rect};
 use vello_cpu::{Pixmap, RenderContext, Resources};
@@ -32,18 +33,28 @@ pub(crate) fn fill(ctx: &mut RenderContext, mob: &aula_mobject::Mob, offset: (f6
     }
 }
 
-/// One sheet that tiles `tiles` (name, picture) `cols`×`rows` with their names, the size of the
-/// first tile each, as a PNG file.
+/// One sheet that tiles `tiles` (name, picture) `cols`×`rows` with their names, as a PNG file. Each
+/// picture is made `width`×`height` pixels, at most its own size, with a box filter in linear light:
+/// a thin line stays visible.
 ///
 /// # Errors
 ///
 /// There is no tile, or the tiles do not fit.
-pub fn tile(tiles: &[(&str, &Pixmap)], cols: u32, rows: u32) -> Result<Vec<u8>, String> {
-    let Some(&(_, first)) = tiles.first() else { return Err("no stills".into()) };
+pub fn tile(
+    tiles: &[(&str, &Pixmap)],
+    (cols, rows): (u32, u32),
+    (width, height): (u32, u32),
+) -> Result<Vec<u8>, String> {
+    if tiles.is_empty() {
+        return Err("no stills".into());
+    }
     if tiles.len() > (cols * rows) as usize {
         return Err(format!("{} stills do not fit in {cols}×{rows}", tiles.len()));
     }
-    let (w, h) = (first.width() as usize, first.height() as usize);
+    let (w, h) = (width as usize, height as usize);
+    // The black strip of a name gets smaller as its picture does, so it covers no heading. The
+    // letters get smaller by less: on a small picture they are still readable.
+    let scale = f64::from(width) / f64::from(PIXEL_WIDTH);
     let (sw, sh) = (w * cols as usize, h * rows as usize);
     // The tiles, copied row by row onto black.
     let mut sheet = Pixmap::new(sw as u16, sh as u16);
@@ -51,17 +62,21 @@ pub fn tile(tiles: &[(&str, &Pixmap)], cols: u32, rows: u32) -> Result<Vec<u8>, 
     let mut labels = RenderContext::new(sw as u16, sh as u16);
     for (i, &(name, image)) in tiles.iter().enumerate() {
         let (x, y) = (i % cols as usize * w, i / cols as usize * h);
-        let (src, dst) = (image.data_as_u8_slice(), sheet.data_as_u8_slice_mut());
-        let iw = (image.width() as usize).min(w);
-        for row in 0..(image.height() as usize).min(h) {
-            let from = row * image.width() as usize * 4;
+        let image = Level::new(
+            u32::from(image.width()),
+            u32::from(image.height()),
+            image.data_as_u8_slice().to_vec(),
+        )
+        .resample(width, height);
+        let dst = sheet.data_as_u8_slice_mut();
+        for (row, pixels) in image.pixels.chunks(w * 4).enumerate() {
             let to = ((y + row) * sw + x) * 4;
-            dst[to..to + iw * 4].copy_from_slice(&src[from..from + iw * 4]);
+            dst[to..to + w * 4].copy_from_slice(pixels);
         }
         // The name in yellow on a black strip, top-left.
         let mob = aula_mobject::text::text_styled(
             name,
-            14.0,
+            14.0 * scale.sqrt(),
             aula_mobject::color::PURE_YELLOW,
             &aula_mobject::text::TextStyle::of(aula_mobject::text::FaceStyle {
                 font: Some(aula_mobject::text::HOUSE.to_string()),
@@ -69,9 +84,9 @@ pub fn tile(tiles: &[(&str, &Pixmap)], cols: u32, rows: u32) -> Result<Vec<u8>, 
             }),
         )
         .expect("a review picture: the house font, named")
-        .to_corner(UL, 0.08);
-        let right = PIXEL_WIDTH as f64 / 2.0 + mob.right() * SCALE + 4.0;
-        let bottom = PIXEL_HEIGHT as f64 / 2.0 - mob.bottom() * SCALE + 4.0;
+        .to_corner(UL, 0.08 * scale);
+        let right = PIXEL_WIDTH as f64 / 2.0 + mob.right() * SCALE + 4.0 * scale;
+        let bottom = PIXEL_HEIGHT as f64 / 2.0 - mob.bottom() * SCALE + 4.0 * scale;
         labels.set_paint(AlphaColor::<Srgb>::new([0.0, 0.0, 0.0, 1.0]));
         labels.fill_rect(&Rect::new(x as f64, y as f64, x as f64 + right, y as f64 + bottom));
         fill(&mut labels, &mob, (x as f64, y as f64));
@@ -118,7 +133,7 @@ mod tests {
             pictures.iter().map(|p| decode(&crate::encode::png(p.clone()))).collect();
         let sheet = |tiles: &[Pixmap]| {
             let tiles: Vec<(&str, &Pixmap)> = names.iter().copied().zip(tiles).collect();
-            decode(&tile(&tiles, 2, 2).unwrap())
+            decode(&tile(&tiles, (2, 2), (160, 90)).unwrap())
         };
         let (ours, theirs) = (sheet(&pictures), sheet(&decoded));
         assert_eq!((ours.width(), ours.height()), (320, 180));
@@ -134,7 +149,7 @@ mod tests {
     #[test]
     fn too_many_tiles_or_none_are_errors() {
         let one = tile_of(16, 9, 0);
-        assert!(tile(&[], 1, 1).is_err());
-        assert!(tile(&[("a", &one), ("b", &one)], 1, 1).is_err());
+        assert!(tile(&[], (1, 1), (16, 9)).is_err());
+        assert!(tile(&[("a", &one), ("b", &one)], (1, 1), (16, 9)).is_err());
     }
 }
