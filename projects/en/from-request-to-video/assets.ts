@@ -141,6 +141,35 @@ export function panel(width: number, look: Look = "finished", angle = 0.9): Pane
   });
 }
 
+/** The Moon of a panel goes `turn` radians around the Earth, from the angle `start`. It does not rotate, so its lit
+ * half stays at the side of the Sun. */
+export function goAround(
+  shown: Pick<Panel, "moon" | "orbit">,
+  start: number,
+  turn: number,
+  opts: { runTime?: number; rateFunc?: (t: number) => number } = {},
+): m.Animation {
+  const path = m.Arc({
+    radius: shown.orbit.width / 2,
+    startAngle: start,
+    angle: turn,
+    arcCenter: shown.orbit.getCenter(),
+  });
+  return m.MoveAlongPath(shown.moon, path, opts);
+}
+
+/** `object` comes out of `source` and goes to its own place. */
+export const comeOut = (object: m.Mobject, source: m.Mobject | m.Point, runTime = 1): m.Animation =>
+  m.FadeIn(object, { targetPosition: source, scale: 0.3, runTime });
+
+/** `object` goes into `target`, and is gone. */
+export const goInto = (object: m.Mobject, target: m.Mobject | m.Point, runTime = 1): m.Animation =>
+  m.FadeOut(object, { targetPosition: target, scale: 0.3, runTime });
+
+/** `animation` starts `seconds` after the start of its group. */
+export const after = (seconds: number, animation: m.Animation): m.Animation =>
+  seconds === 0 ? animation : m.Succession(m.Wait(seconds), animation);
+
 /** A laptop whose screen shows a panel: the place where the person watches. `width` is the width of the panel. */
 export function laptop(width: number): m.Mobject & { screen: Panel; body: m.Mobject } {
   const screen = panel(width);
@@ -175,12 +204,14 @@ export function plan(height: number): m.Mobject & { board: m.Mobject; things: m.
 }
 
 /** The three things of the example video, drawn and finished. */
-export function things(height: number): m.Mobject {
-  return m.VGroup(
-    sun(height * 0.6).moveTo([-height * 0.3, height * 0.2]),
+export function things(height: number): m.Mobject & { sun: m.Mobject } {
+  const theSun = sun(height * 0.6).moveTo([-height * 0.3, height * 0.2]);
+  const group = m.VGroup(
+    theSun,
     earth(height * 0.5).moveTo([height * 0.3, height * 0.22]),
     moon(height * 0.4).moveTo([height * 0.02, -height * 0.3]),
   );
+  return Object.assign(group, { sun: theSun });
 }
 
 /** One piece of the storyboard: the sketch of a picture, with its words under it. */
@@ -226,9 +257,18 @@ export const time = (height: number): m.Mobject =>
 
 const NAMES = ["Sources", "Plan", "Objects", "Script", "Animation"] as const;
 
-/** The five steps in a row, joined by arrows, each with its result and its name. */
-export function steps(): m.Mobject & { items: m.Mobject[]; names: m.Mobject[]; arrows: m.Mobject[] } {
-  const items = [page(1.5), plan(1.6), things(1.5), storyboard(1.9), panel(1.9)];
+/** The five steps in a row, joined by arrows, each with its result and its name. `drawnSun` is the Sun of the step
+ * Objects, and `screen` is the picture of the step Animation. */
+export function steps(): m.Mobject & {
+  items: m.Mobject[];
+  names: m.Mobject[];
+  arrows: m.Mobject[];
+  drawnSun: m.Mobject;
+  screen: Panel;
+} {
+  const drawn = things(1.5);
+  const screen = panel(1.9);
+  const items = [page(1.5), plan(1.6), drawn, storyboard(1.9), screen];
   const x = [-5.7, -3.2, -0.5, 2.3, 5.3];
   items.forEach((item, i) => item.moveTo([x[i] ?? 0, 0]));
   const names = NAMES.map((name, i) =>
@@ -238,5 +278,5 @@ export function steps(): m.Mobject & { items: m.Mobject[]; names: m.Mobject[]; a
     const from = (items[i]?.right() ?? 0) + 0.12;
     return m.Arrow([from, 0], [item.left() - 0.12, 0], { buff: 0, tipLength: 0.18, strokeWidth: 4 }).setColor(GREY);
   });
-  return Object.assign(m.VGroup(...items, ...names, ...arrows), { items, names, arrows });
+  return Object.assign(m.VGroup(...items, ...names, ...arrows), { items, names, arrows, drawnSun: drawn.sun, screen });
 }
