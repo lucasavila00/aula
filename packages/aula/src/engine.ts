@@ -278,7 +278,7 @@ function state(): RunState {
 }
 
 /** The wrapper of node `id`, or undefined. */
-function wrapperOf(wrappers: RunState["wrappers"], id: number): Mobject | undefined {
+function wrapperOf(wrappers: RunState["wrappers"], id: number): Mobject | undefined | null {
   const found = wrappers.get(id);
   return found instanceof WeakRef ? found.deref() : found;
 }
@@ -597,7 +597,10 @@ export interface BoundMethod {
 }
 
 /** A method while `bound` makes it. */
-type Bound = ((...args: never[]) => unknown) & { [METHOD_SELF]?: Mobject; [METHOD_FUNC]?: BoundMethod[typeof METHOD_FUNC] };
+type Bound = ((...args: never[]) => unknown) & {
+  [METHOD_SELF]?: Mobject | undefined | null;
+  [METHOD_FUNC]?: BoundMethod[typeof METHOD_FUNC] | undefined | null;
+};
 
 /** The method `f` of `self`. Each read of `mob.shift` makes a new one: when the call follows, V8 removes the object
  * and puts the method in its place. It does so with `bind` and an assignment for each property, and not with a function
