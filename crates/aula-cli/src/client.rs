@@ -4,7 +4,7 @@
 use std::error::Error;
 use std::io::{self, ErrorKind, IsTerminal, Read, Write};
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Child, Command};
 use std::{env, fs};
 
 use aula_daemon_contract::{Answer, Place, Request, Run, Stream, build_id, read, write};
@@ -29,6 +29,8 @@ pub trait Runner {
 pub struct Connection {
     to: Box<dyn Write>,
     from: Box<dyn Read>,
+    /// The process that ends with this connection.
+    process: Option<Child>,
 }
 
 /// Why a command did not get to its end.
@@ -48,10 +50,15 @@ pub fn run(args: Vec<String>, runner: &dyn Runner) -> Result<i32, Box<dyn Error>
     let mut failed = Failed::NotStarted;
     // The second time: the first process was at its end, and ran nothing.
     for _ in 0..2 {
-        let Connection { mut to, mut from } = runner.connect()?;
+        let Connection { mut to, mut from, process } = runner.connect()?;
         // A process at its end can close the connection first. The answers then say it.
         let _ = write(&mut to, &request);
-        match answers(&mut from)? {
+        let ended = answers(&mut from)?;
+        drop(to);
+        if let Some(mut process) = process {
+            process.wait()?;
+        }
+        match ended {
             Ok(code) => return Ok(code),
             Err(Failed::NotStarted) => {}
             Err(other) => {
@@ -170,7 +177,8 @@ impl Runner for SharedDaemon {
             }
             format!("error: aula cannot open its socket {}: {error}", self.place.socket.display())
         })?;
-        Ok(Connection { to: Box::new(stream.try_clone()?), from: Box::new(stream) })
+        let to = Box::new(stream.try_clone()?);
+        Ok(Connection { to, from: Box::new(stream), process: None })
     }
 
     fn error(&self, why: Failed) -> String {
@@ -191,14 +199,14 @@ impl Runner for OwnDaemon {
     fn connect(&self) -> Result<Connection, Box<dyn Error>> {
         let (its_stdin, to) = io::pipe()?;
         let (from, its_stdout) = io::pipe()?;
-        Command::new(daemon::program()?)
+        let process = Command::new(daemon::program()?)
             .args(["daemon", "run", "--once"])
             .env_clear()
             .env("RUST_BACKTRACE", "1")
             .stdin(its_stdin)
             .stdout(its_stdout)
             .spawn()?;
-        Ok(Connection { to: Box::new(to), from: Box::new(from) })
+        Ok(Connection { to: Box::new(to), from: Box::new(from), process: Some(process) })
     }
 
     fn error(&self, _: Failed) -> String {
