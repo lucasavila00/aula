@@ -30,7 +30,7 @@ A file has a fixed name only if something outside aula must know the name.
 | --- | --- |
 | The pages: `index.html` of a site, a playlist, a video, an article, slides and the public website | People open and share these addresses. |
 | `llms.txt` | Agents look for this name. |
-| `aula-host.json`, the pages and actions of the web app, `/api/`, `/mcp`, `/git/`, sign-in and OAuth | The server makes the answer for each request. They are not files. |
+| `aula-host.json`, the pages and actions of the web app, `/mcp`, `/git/`, sign-in and OAuth | The server makes the answer for each request. They are not files. |
 
 `aula-host.json` and the tokens of OAuth are `no-store`.
 

@@ -144,9 +144,6 @@ importers:
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39
-      '@cloudflare/artifacts':
-        specifier: 0.1.0
-        version: 0.1.0(react@19.3.1)
       '@cloudflare/kumo':
         specifier: 2.22.0
         version: 2.22.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
@@ -372,9 +369,6 @@ importers:
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39
-      '@cloudflare/artifacts':
-        specifier: 0.1.0
-        version: 0.1.0(react@19.3.1)
       '@cloudflare/kumo':
         specifier: 2.22.0
         version: 2.22.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
@@ -1077,15 +1071,6 @@ packages:
 
   '@changesets/write@0.4.0':
     resolution: {integrity: sha512-CdTLvIOPiCNuH71pyDu3rA+Q0n65cmAbXnwWH84rKGiFumFzkmHNT8KHTMEchcxN+Kl8I54xGUhJ7l3E7X396Q==}
-
-  '@cloudflare/artifacts@0.1.0':
-    resolution: {integrity: sha512-ISVATb5dOV8a9vbyjFWJWnWdvGbvn50xnUc2rSVJbYeIhngP4vs2kb705f9rHyIC5UI3UZuZw6bf3n+zg+Gd5A==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      react: ^18.0.0 || ^19.0.0
-    peerDependenciesMeta:
-      react:
-        optional: true
 
   '@cloudflare/kumo@2.22.0':
     resolution: {integrity: sha512-l84On85v+ngZgNYOR/AlICihwmJjg96eCSgvOY3oHXM/NDMqdafHpY7RBub/bxE0oPECkgrEOXvv7LCus15yrw==}
@@ -3799,9 +3784,6 @@ packages:
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
 
-  effect@4.2.1:
-    resolution: {integrity: sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw==}
-
   electron-to-chromium@1.5.502:
     resolution: {integrity: sha512-mqv/yBd8LSKEYWH0Nbn4LvRLsb6AKTo/0EaUYQDG8Jv+UF5e94eHNka+gpf8IBQbftXiYe3l/yEn9mBCcN4X5w==}
 
@@ -6236,12 +6218,6 @@ snapshots:
       human-id: 4.2.2
       prettier: 2.8.8
 
-  '@cloudflare/artifacts@0.1.0(react@19.3.1)':
-    dependencies:
-      effect: 4.2.1
-    optionalDependencies:
-      react: 19.3.1
-
   '@cloudflare/kumo@2.22.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
     dependencies:
       '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -8149,8 +8125,6 @@ snapshots:
       gopd: 1.2.0
 
   ee-first@1.1.1: {}
-
-  effect@4.2.1: {}
 
   electron-to-chromium@1.5.502: {}
 

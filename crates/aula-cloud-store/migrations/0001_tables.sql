@@ -17,7 +17,8 @@ CREATE TABLE people (
   -- Whether the web app shows the archived projects. It counts only for an admin.
   show_archived BOOLEAN NOT NULL DEFAULT FALSE,
   -- The first sign-in.
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK ((level_by IS NULL) = (level_at IS NULL))
 );
 
 -- A project has an id that never changes and one or more addresses.
@@ -34,7 +35,9 @@ CREATE TABLE projects (
     CHECK (visibility IN ('private', 'public-unlisted', 'public-listed')),
   -- The admin who set the visibility. NULL: nobody changed it.
   visibility_by TEXT REFERENCES people (id),
-  visibility_at TIMESTAMPTZ
+  visibility_at TIMESTAMPTZ,
+  CHECK ((archived_by IS NULL) = (archived_at IS NULL)),
+  CHECK ((visibility_by IS NULL) = (visibility_at IS NULL))
 );
 
 -- The link id of each video that was published: the end of its link /v/<link id>. The publish writes it, and a row never
@@ -61,7 +64,19 @@ CREATE TABLE activity (
   -- 'web': the person did it on a page. 'mcp': their agent did it with a tool, or pushed.
   platform TEXT NOT NULL CHECK (platform IN ('web', 'mcp')),
   -- The JSON of an `Action` of ../src/activity.rs.
-  action TEXT NOT NULL
+  action JSONB NOT NULL,
+  -- The project of the action. Each action has one.
+  project TEXT NOT NULL GENERATED ALWAYS AS (action ->> 'project') STORED REFERENCES projects (id)
+);
+
+-- The site of each build that passed. A row never changes. A publish shares the site of its draft.
+CREATE TABLE sites (
+  site TEXT PRIMARY KEY,
+  project TEXT NOT NULL REFERENCES projects (id),
+  -- The JSON of a `BuildSite`: what the root of the site is, and its playlists.
+  playlists JSONB NOT NULL,
+  -- For the references: a build and a video are of the project of their site.
+  UNIQUE (site, project)
 );
 
 CREATE TABLE builds (
@@ -72,8 +87,9 @@ CREATE TABLE builds (
   -- The first line of the message of the commit.
   subject TEXT NOT NULL,
   n BIGINT NOT NULL,
-  state TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'passed', 'failed', 'refused', 'stopped')),
   step TEXT,
+  -- A build that passed has a site, and no other build has one.
   site TEXT,
   error TEXT,
   pushed_by TEXT NOT NULL REFERENCES people (id),
@@ -98,7 +114,11 @@ CREATE TABLE builds (
   -- The time when the build went to the top of the queue. NULL: its place is by queued_at.
   moved_at TIMESTAMPTZ,
   -- The person who stopped the build. NULL: no person did.
-  stopped_by TEXT REFERENCES people (id)
+  stopped_by TEXT REFERENCES people (id),
+  CHECK ((state = 'passed') = (site IS NOT NULL)),
+  CHECK ((lock_token IS NULL) = (lock_until IS NULL)),
+  -- At the commit: the end of a build writes its row before the row of its site.
+  FOREIGN KEY (site, project) REFERENCES sites (site, project) DEFERRABLE INITIALLY DEFERRED
 );
 CREATE UNIQUE INDEX builds_commit_n ON builds (project, "commit", n);
 CREATE INDEX builds_project_created_at ON builds (project, created_at);
@@ -120,20 +140,12 @@ CREATE TABLE build_log (
   PRIMARY KEY (build, n)
 );
 
--- The site of each build that passed. A row never changes. A publish shares the site of its draft.
-CREATE TABLE sites (
-  site TEXT PRIMARY KEY,
-  project TEXT NOT NULL REFERENCES projects (id),
-  -- The JSON of a `BuildSite`: what the root of the site is, and its playlists.
-  playlists JSONB NOT NULL
-);
-
 -- The videos of the sites: what a viewer loads, and what each video says. A row never changes.
 CREATE TABLE site_videos (
-  site TEXT NOT NULL REFERENCES sites (site),
-  project TEXT NOT NULL REFERENCES projects (id),
+  site TEXT NOT NULL,
+  project TEXT NOT NULL,
   video TEXT NOT NULL,
-  -- `linkId` of its `AulaVideo`.
+  -- `linkId` of its `AulaVideo`. It is in `link_ids` only after a publish.
   link_id TEXT NOT NULL,
   -- The order of the videos in the site.
   place BIGINT NOT NULL,
@@ -162,7 +174,8 @@ CREATE TABLE site_videos (
   -- When its parts start: the JSON of a `Starts` of crates/aula-contract for each of its `voices`.
   starts JSON NOT NULL,
   PRIMARY KEY (site, video),
-  UNIQUE (site, link_id)
+  UNIQUE (site, link_id),
+  FOREIGN KEY (site, project) REFERENCES sites (site, project)
 );
 CREATE INDEX site_videos_project_picture ON site_videos (project, picture);
 
@@ -184,12 +197,13 @@ CREATE TABLE drafts (
   closed_at TIMESTAMPTZ,
   -- NULL also when the server stopped between the close in git and the row.
   closed_by TEXT REFERENCES people (id),
-  PRIMARY KEY (project, branch)
+  PRIMARY KEY (project, branch),
+  CHECK (closed_by IS NULL OR closed_at IS NOT NULL)
 );
 
 -- One row for each published version. A row never changes.
 CREATE TABLE versions (
-  project TEXT NOT NULL REFERENCES projects (id),
+  project TEXT NOT NULL,
   -- 1 is the first.
   number BIGINT NOT NULL,
   -- The commit of main.
@@ -202,7 +216,8 @@ CREATE TABLE versions (
   published_at TIMESTAMPTZ NOT NULL,
   PRIMARY KEY (project, number),
   UNIQUE (project, "commit"),
-  UNIQUE (project, draft)
+  UNIQUE (project, draft),
+  FOREIGN KEY (project, draft) REFERENCES drafts (project, branch)
 );
 
 -- The comments on the videos. An open comment has closed_at NULL.
@@ -228,28 +243,37 @@ CREATE TABLE comments (
   closed_in TEXT,
   closed_at TIMESTAMPTZ,
   -- NULL for a comment that is not archived. No list shows an archived comment.
-  archived_at TIMESTAMPTZ
+  archived_at TIMESTAMPTZ,
+  -- For the reference of `fixes`: a draft fixes only comments of its project.
+  UNIQUE (id, project),
+  FOREIGN KEY (project, closed_in) REFERENCES versions (project, "commit"),
+  -- A closed comment has a person or a version, and a person gives a text.
+  CHECK (num_nonnulls(closed_by, closed_in) = num_nonnulls(closed_at)),
+  CHECK ((closed_by IS NULL) = (closed_text IS NULL))
 );
 CREATE INDEX comments_open ON comments (project) WHERE closed_at IS NULL AND archived_at IS NULL;
 
 -- The comments that each draft fixes: its publish closes them.
 CREATE TABLE fixes (
-  project TEXT NOT NULL REFERENCES projects (id),
+  project TEXT NOT NULL,
   branch TEXT NOT NULL,
-  comment TEXT NOT NULL REFERENCES comments (id),
-  PRIMARY KEY (project, branch, comment)
+  comment TEXT NOT NULL,
+  PRIMARY KEY (project, branch, comment),
+  FOREIGN KEY (project, branch) REFERENCES drafts (project, branch),
+  FOREIGN KEY (comment, project) REFERENCES comments (id, project)
 );
 
 -- The threads of the drafts. An open thread stops the publish of its draft.
 CREATE TABLE draft_threads (
   -- A UUID.
   id TEXT PRIMARY KEY,
-  project TEXT NOT NULL REFERENCES projects (id),
+  project TEXT NOT NULL,
   branch TEXT NOT NULL,
   -- What its last message with `did` says. The same transaction writes the two.
   open BOOLEAN NOT NULL,
   -- NULL for a thread that is not archived. An archived thread is not open for anything.
-  archived_at TIMESTAMPTZ
+  archived_at TIMESTAMPTZ,
+  FOREIGN KEY (project, branch) REFERENCES drafts (project, branch)
 );
 CREATE INDEX draft_threads_draft ON draft_threads (project, branch);
 
@@ -283,7 +307,8 @@ INSERT INTO s2s DEFAULT VALUES;
 
 -- The starts of the hourly limits.
 CREATE TABLE starts (
-  kind TEXT NOT NULL,
+  -- 'tool': a call of a tool. 'token': a write token of the tool remote.
+  kind TEXT NOT NULL CHECK (kind IN ('tool', 'token')),
   person TEXT NOT NULL REFERENCES people (id),
   at TIMESTAMPTZ NOT NULL
 );
@@ -307,7 +332,8 @@ CREATE TABLE sign_ins (
   unknown_at TIMESTAMPTZ,
   unknown_down BOOLEAN,
   -- The SHA-256 of the cookie `aula-session`. NULL for an MCP client.
-  cookie TEXT UNIQUE
+  cookie TEXT UNIQUE,
+  CHECK ((unknown_at IS NULL) = (unknown_down IS NULL))
 );
 CREATE INDEX sign_ins_confirmed_at ON sign_ins (confirmed_at);
 

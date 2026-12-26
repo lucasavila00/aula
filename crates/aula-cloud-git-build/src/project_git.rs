@@ -5,7 +5,8 @@
 
 use std::io;
 
-use aula_cloud_s2s_contract::{Commit, CommitId, Entry, EntryType, FileOf, Squashed, Version};
+use aula_cloud_contract::CodeChanges;
+use aula_cloud_s2s_contract::{Commit, CommitId, Entry, EntryType, Squashed, Version};
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::time_of;
@@ -177,34 +178,36 @@ impl ProjectGit {
         self.read(project, |git| git.tree(id))
     }
 
-    /// The path of each file of the folder `tree`, or of the root folder of a branch or of a commit id `at`.
+    /// The path of each file of a commit.
     pub(crate) async fn paths(
         &self,
         project: &ProjectId,
-        tree: Option<&str>,
-        at: &str,
+        commit: &CommitId,
     ) -> Result<Option<Vec<String>>, Failure> {
         self.read(project, |git| {
-            let tree = match tree {
-                Some(tree) => Some(tree.to_owned()),
-                None => git.folder(at, "")?,
-            };
             let mut paths = Vec::new();
-            let there = tree.map_or(Ok(false), |tree| add_paths(git, &tree, "", &mut paths))?;
+            let there = add_paths(git, commit.as_str(), "", &mut paths)?;
             Ok(there.then_some(paths))
         })
     }
 
-    /// The bytes of a file.
+    /// The changes of the files from the commit `base` to the commit `head`.
+    pub(crate) async fn changes(
+        &self,
+        project: &ProjectId,
+        base: Option<&CommitId>,
+        head: &CommitId,
+    ) -> Result<CodeChanges, Failure> {
+        self.read(project, |git| git.changes(base, head))
+    }
+
+    /// The bytes of the file with the object `id`.
     pub(crate) async fn file(
         &self,
         project: &ProjectId,
-        file: &FileOf,
+        id: &str,
     ) -> Result<Option<Vec<u8>>, Failure> {
-        self.read(project, |git| match file {
-            FileOf::Object(id) => git.blob(id),
-            FileOf::Path { at, path } => git.file(at, path),
-        })
+        self.read(project, |git| git.blob(id))
     }
 
     /// Makes the repository of a project, with no commit.

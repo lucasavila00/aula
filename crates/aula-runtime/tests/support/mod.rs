@@ -8,9 +8,9 @@ use std::process::Command;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use aula_build::{Env, Files, Host, MayFetch};
 use aula_diagnostic::Diagnostic;
 use aula_install::StepResult;
+use aula_runtime::{Env, Files, Host, MayFetch};
 
 /// What the code wrote.
 #[derive(Clone, Debug, Default)]

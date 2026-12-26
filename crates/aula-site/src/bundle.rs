@@ -1,5 +1,5 @@
 //! The bundle of a repository, as the bundler of the `aula` program gives it, and the rules of an import.
-//! The bundler is in `aula-build`, which has V8. Its types are here, as those of `render`: `pnpm install`
+//! The bundler is in `aula-runtime`, which has V8. Its types are here, as those of `render`: `pnpm install`
 //! makes the TypeScript of this crate.
 //!
 //! Each path is from the root of the tree, `/`-separated, with no `/` at its start. The tree is the

@@ -94,8 +94,8 @@ export function skeletonMarkup(name: SkeletonName): string {
 /** The CSS of the skeletons, for a `<style>` in the head (after `PAGE_STYLE`, whose tokens it uses), with `layout`, the CSS
  * of their classes. The reset is in the layer `base`, as the one of the stylesheet: a class wins over it.
  *
- * At the end the skeleton goes away at once. On the page of a video, React shows the side column after the first picture:
- * so the shape of the side column stays until the column is there. */
+ * At the end (`data-state="done"`) the skeleton hides at once. On the page of a video, React shows the side column after
+ * the first picture: so the shape of the side column shows until React has rendered, and splash.ts removes the skeleton. */
 export const skeletonStyle = (layout: string): string =>
   `
 ${layout}
@@ -109,8 +109,8 @@ ${SCREEN_STYLE}
 #splash .splash-card{display:none;position:fixed;inset:0;height:max-content;margin:auto;width:calc(100% - 16px)}
 #splash[data-failed] .splash-card{display:block}
 #splash[data-failed] .splash-page,#splash[data-failed] .splash-spinner,#splash[data-failed] .splash-loading{display:none}
-#splash[data-state="done"]{display:none}
-#splash[data-state="done"][data-aula-screen="video"]:not(body:has(.side) *){display:block;background:none;pointer-events:none}
+#splash[data-state="done"]:not([data-aula-screen="video"]){display:none}
+#splash[data-state="done"]{background:none;pointer-events:none}
 #splash[data-state="done"] .splash-page{background:none}
 #splash[data-state="done"] .splash-picture{visibility:hidden}
 #splash[data-state="done"] .splash-loading{display:none}

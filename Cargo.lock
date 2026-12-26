@@ -223,44 +223,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "aula-build"
-version = "0.1.0"
-dependencies = [
- "aula-contract",
- "aula-diagnostic",
- "aula-install",
- "aula-media",
- "aula-mobject",
- "aula-render",
- "aula-scene",
- "aula-script",
- "aula-site",
- "aula-voice-g2p",
- "aula-voice-tts",
- "cap-std",
- "dns-lookup",
- "flate2",
- "getrandom 0.4.4",
- "hyper",
- "nix",
- "oxc",
- "rcgen",
- "reqwest",
- "rolldown",
- "rolldown_common",
- "rolldown_fs",
- "rolldown_resolver",
- "rustls",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tokio",
- "url",
- "v8",
- "webpki-roots",
-]
-
-[[package]]
 name = "aula-caption"
 version = "0.1.0"
 dependencies = [
@@ -280,8 +242,8 @@ dependencies = [
 name = "aula-cli"
 version = "0.1.0"
 dependencies = [
- "aula-build",
  "aula-install",
+ "aula-runtime",
  "nix",
  "rustix 1.1.6",
  "serde",
@@ -478,11 +440,13 @@ name = "aula-git-server"
 version = "0.1.0"
 dependencies = [
  "async-compression",
+ "aula-cloud-contract",
  "aula-cloud-s2s-contract",
  "axum",
  "futures-util",
  "gix",
  "libtest-mimic",
+ "similar",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -548,6 +512,44 @@ dependencies = [
  "jpeg-decoder",
  "png",
  "vello_cpu",
+]
+
+[[package]]
+name = "aula-runtime"
+version = "0.1.0"
+dependencies = [
+ "aula-contract",
+ "aula-diagnostic",
+ "aula-install",
+ "aula-media",
+ "aula-mobject",
+ "aula-render",
+ "aula-scene",
+ "aula-script",
+ "aula-site",
+ "aula-voice-g2p",
+ "aula-voice-tts",
+ "cap-std",
+ "dns-lookup",
+ "flate2",
+ "getrandom 0.4.4",
+ "hyper",
+ "nix",
+ "oxc",
+ "rcgen",
+ "reqwest",
+ "rolldown",
+ "rolldown_common",
+ "rolldown_fs",
+ "rolldown_resolver",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "url",
+ "v8",
+ "webpki-roots",
 ]
 
 [[package]]

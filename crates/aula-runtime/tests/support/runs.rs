@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use aula_build::{Files, Limits, Module, Program, RunError};
+use aula_runtime::{Files, Limits, Module, Program, RunError};
 
 use crate::support::{Output, host};
 

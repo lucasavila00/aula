@@ -105,11 +105,10 @@ impl Install {
         assert_eq!(answer.header("location"), Some("/login?next=%2F"), "{action}: {answer:?}");
     }
 
-    /// The answers of git, of its files and of the MCP server.
-    async fn others(&self) -> [Answer; 3] {
+    /// The answers of git and of the MCP server.
+    async fn others(&self) -> [Answer; 2] {
         let git = "/git/finance.git/info/refs?service=git-upload-pack";
-        let raw = "/api/artifacts/namespaces/default/repos/finance/raw/main/videos/index.ts";
-        [self.read(git).await, self.read(raw).await, self.stranger(Method::POST, "/mcp").await]
+        [self.read(git).await, self.stranger(Method::POST, "/mcp").await]
     }
 
     /// The number of the rows of each table.
@@ -225,6 +224,7 @@ impl Finance {
             format!("/projects/finance/commit/{draft}/videos/bonds"),
             format!("/stills/finance/{PICTURE}"),
             "/stills/finance/none".to_owned(),
+            "/projects/finance/raw/main/videos/index.ts".to_owned(),
         ]);
         closed
     }
@@ -634,7 +634,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     for action in actions().iter().filter(|action| *action != SHOW) {
         install.closed_action(action).await;
     }
-    // Git, its files, and the MCP server give what they give when the project is private.
+    // Git and the MCP server give what they give when the project is private.
     assert_eq!(closed, install.others().await);
     for answer in closed {
         assert!(
@@ -1054,17 +1054,23 @@ impl Finance {
         .execute(&install.server.store.database)
         .await
         .unwrap();
-        sqlx::query(
+        for copy in [
+            r#"INSERT INTO drafts (project, branch, name, head, subject, pushed_by, pushed_at, closed_at, closed_by)
+               SELECT $1, branch, name, head, subject, pushed_by, pushed_at, closed_at, closed_by
+               FROM drafts JOIN versions ON versions.project = drafts.project AND draft = branch
+               WHERE drafts.project = $2 AND "commit" = $3"#,
             r#"INSERT INTO versions (project, number, "commit", draft, source, title, published_by, published_at)
                SELECT $1, number, "commit", draft, source, title, published_by, published_at
                FROM versions WHERE project = $2 AND "commit" = $3"#,
-        )
-        .bind(id.key())
-        .bind(self.project.as_str())
-        .bind(&self.main)
-        .execute(&install.server.store.database)
-        .await
-        .unwrap();
+        ] {
+            sqlx::query(copy)
+                .bind(id.key())
+                .bind(self.project.as_str())
+                .bind(&self.main)
+                .execute(&install.server.store.database)
+                .await
+                .unwrap();
+        }
         let mut database = install.server.store.database.acquire().await.unwrap();
         take_link_ids(&mut database, &id, id.key()).await.unwrap().unwrap();
     }

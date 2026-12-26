@@ -115,6 +115,12 @@ pub async fn send_folders(
 fn read_folders(folder: &Path, metadata: &BuildBuilt) -> Result<(Folders, Sent), Unbuilt> {
     let refused =
         |why: String| Unbuilt::failed(format!("the site of aula build is refused: {why}"));
+    // The activity has the title of a video, and its column is JSONB, which refuses the character NUL.
+    let titles = metadata.videos.iter().map(|video| (&video.id, &video.title));
+    let said = metadata.snapshot.videos.iter().map(|video| (&video.id, &video.title));
+    if let Some((id, _)) = titles.chain(said).find(|(_, title)| title.contains('\0')) {
+        return Err(refused(format!("the title of the video {id} has the character NUL")));
+    }
     let (mut videos, mut sent) = (BTreeMap::new(), Sent::new());
     let (mut count, mut bytes) = (0, 0);
     let mut add = |path: PathBuf, kind: &str| {
@@ -327,5 +333,10 @@ mod tests {
             assert!(refused.contains(&format!("it has the file {path}, but")), "{refused}");
             fs::remove_file(root.join(&path)).unwrap();
         }
+        let mut metadata = metadata;
+        metadata.videos[0].title.push('\0');
+        let Err(refused) = read_folders(root, &metadata) else { panic!("a title with NUL") };
+        let refused = format!("{refused:?}");
+        assert!(refused.contains("the title of the video one has the character NUL"), "{refused}");
     }
 }

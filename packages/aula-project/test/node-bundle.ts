@@ -1,5 +1,5 @@
 // The bundle of a repository in Node, for the tests that only need its modules. The aula program makes the
-// real one in native code, which Node does not have: crates/aula-build/tests/bundle.rs has the tests of its rules.
+// real one in native code, which Node does not have: crates/aula-runtime/tests/bundle.rs has the tests of its rules.
 import path from "node:path";
 
 import { assetModule, isAssetFile } from "aula-engine";

@@ -103,7 +103,8 @@ One row for each action of a person or an agent in a project: a push, a publish,
 | `at` | `TIMESTAMPTZ` | No | The time of the action. |
 | `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool. A push is `mcp`: its token comes from the tool `remote`. |
-| `action` | `TEXT` | No | An [`Action`](../../crates/aula-cloud-store/src/activity.rs), serde JSON, with the names of the time of the action. |
+| `action` | `JSONB` | No | An [`Action`](../../crates/aula-cloud-store/src/activity.rs), serde JSON, with the names of the time of the action. |
+| `project` | `TEXT`, foreign key of `projects` | No | The project of the action. Postgres takes it from `action`: each action has one. |
 
 A kind and its fields never change and are never removed, because rows have them: an action that needs other data gets a new kind, such as `projectRenamedV2`.
 
@@ -121,7 +122,7 @@ One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39
 | `n` | `BIGINT` | No | `<n>` of the build id. |
 | `state` | `TEXT` | No | A `BuildState` (see [The build states](#the-build-states)). |
 | `step` | `TEXT` | Yes | What a running build does, for example `npm ci`, or did when it failed or stopped. |
-| `site` | `TEXT` | Yes | `<site id>` of a passed build. It is the link of the commit. |
+| `site` | `TEXT`, foreign key of `sites` with `project` | Yes | `<site id>` of a passed build. It is the link of the commit. It is null for each build that did not pass. |
 | `error` | `TEXT` | Yes | The first line of the first error of a build that did not pass. |
 | `warnings` | `BIGINT` | No | The number of the warnings of the check. `result` has their texts. |
 | `result` | `JSON` | Yes | [The result](#the-result-of-a-build) of an ended build. It is null while the build did not end. |
@@ -132,7 +133,7 @@ One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39
 | `started_at` | `TIMESTAMPTZ` | Yes | The time when the build got a place to run. |
 | `ended_at` | `TIMESTAMPTZ` | Yes | The time when the build ended. |
 | `lock_token` | `TEXT` | Yes | [The lock](../adr/39-cloud-build-states.md#the-lock) of a running build: a random token of the task that took it. An ended build keeps its last one. |
-| `lock_until` | `TIMESTAMPTZ` | Yes | The time when the lock expires. |
+| `lock_until` | `TIMESTAMPTZ` | Yes | The time when the lock expires. It is null when `lock_token` is null. |
 | `stalled` | `BIGINT` | No | How many builds before this one, for the same request, lost their lock: 0 or 1. |
 | `by_queue` | `BOOLEAN` | No | Whether the queue made the build, after a lost lock or a stop of the server. It does not count for the hourly limit. |
 | `moved_at` | `TIMESTAMPTZ` | Yes | The time when a person, or the server for a build that it made, put the build at the top of the queue. When it is null, `queued_at` gives the place. |
@@ -182,8 +183,8 @@ One row for each video of a site: what a viewer loads, and what the video says. 
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `site` | `TEXT`, foreign key of `sites` | No | `<site id>` |
-| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
+| `site` | `TEXT`, foreign key of `sites` with `project` | No | `<site id>` |
+| `project` | `TEXT` | No | `<project>` of the site. |
 | `video` | `TEXT` | No | `<video>` |
 | `place` | `BIGINT` | No | The place of the video in the site. The first is 0. |
 | `title` | `TEXT` | No | The title. |
@@ -199,7 +200,7 @@ One row for each video of a site: what a viewer loads, and what the video says. 
 | `files` | `JSONB` | No | The files of the video, by their path in the site: its folder, and its files in `aula-mix/`. |
 | `snapshot` | `JSON` | No | What the video says and shows: a [`SnapshotVideo`](../../crates/aula-contract/src/lib.rs). |
 | `starts` | `JSON` | No | When its parts start: a `Starts` of the same file for each voice of `voices`. |
-| `link_id` | `TEXT` | No | The `linkId` of the video in the code of the build. |
+| `link_id` | `TEXT` | No | The `linkId` of the video in the code of the build. It is not a foreign key of `link_ids`: only a publish makes that row. |
 
 The primary key is (`site`, `video`). (`site`, `link_id`) is unique. Index `site_videos_project_picture` on `project`, `picture`.
 
@@ -241,10 +242,10 @@ One row for each published version: a copy of the [repository](git.md) ([ADR 31]
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
+| `project` | `TEXT` | No | `<project>` |
 | `number` | `BIGINT` | No | The number of the version. The first is 1. |
 | `"commit"` | `TEXT` | No | The `<commit>` of `main`. |
-| `draft` | `TEXT` | No | The `<draft>` that it published. |
+| `draft` | `TEXT`, foreign key of `drafts` with `project` | No | The `<draft>` that it published. |
 | `source` | `TEXT` | No | The head of that draft: a `<commit>`. |
 | `title` | `TEXT` | No | The title of the version. |
 | `published_by` | `TEXT`, foreign key of `people` | No | The person who published it. A version whose publisher is in no row of `people` gets no row. |
@@ -275,7 +276,7 @@ One row for each comment on a video. A row is never deleted.
 | `created_at` | `TIMESTAMPTZ` | No | The time of the comment. |
 | `closed_by` | `TEXT`, foreign key of `people` | Yes | The person who closed it. It is null when a publish closed it. |
 | `closed_text` | `TEXT` | Yes | Why the person closed it: their answer to the comment, with the same rule as `text`. It is null when a publish closed it, because the draft is then the answer. |
-| `closed_in` | `TEXT` | Yes | The commit of `main` of the version that closed it. It is null when a person closed it. |
+| `closed_in` | `TEXT`, foreign key of `versions` with `project` | Yes | The commit of `main` of the version that closed it. It is null when a person closed it. |
 | `closed_at` | `TIMESTAMPTZ` | Yes | The time of the close. It is null while the comment is open. |
 | `archived_at` | `TIMESTAMPTZ` | Yes | The time when an agent took back the comment that it wrote ([ADR 55](../adr/55-an-agent-can-undo-only-its-own-action.md)). No page and no tool then shows the comment. It is null for each other comment. |
 
@@ -293,9 +294,9 @@ One row for each comment in the list of a draft. Only the MCP tool `fixes` chang
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
-| `branch` | `TEXT` | No | `<draft>` |
-| `comment` | `TEXT`, foreign key of `comments` | No | The id of the comment. |
+| `project` | `TEXT` | No | `<project>` |
+| `branch` | `TEXT`, foreign key of `drafts` with `project` | No | `<draft>` |
+| `comment` | `TEXT`, foreign key of `comments` with `project` | No | The id of the comment: one of the project. |
 
 The primary key is (`project`, `branch`, `comment`).
 
@@ -306,8 +307,8 @@ One row for each thread of a draft: what a person wrote about the draft, and the
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `id` | `TEXT`, primary key | No | A UUID. It never changes. Code mode shows its first 8 characters: `#3f2a91c4`. |
-| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
-| `branch` | `TEXT` | No | `<draft>` |
+| `project` | `TEXT` | No | `<project>` |
+| `branch` | `TEXT`, foreign key of `drafts` with `project` | No | `<draft>` |
 | `open` | `BOOLEAN` | No | `true`: the thread is open. `false`: it is closed. It is what the last message of the thread with a `did` says. |
 | `archived_at` | `TIMESTAMPTZ` | Yes | The time when an agent took back the thread that it wrote ([ADR 55](../adr/55-an-agent-can-undo-only-its-own-action.md)). The thread then stops no publish and takes no message. It is null for each other thread. |
 
@@ -366,7 +367,7 @@ One row for each browser and each MCP client that is signed in. [ADR 28](../adr/
 | `upstream` | `BYTEA` | No | The refresh token of the identity provider, encrypted with a key of `TOKEN_SIGNING_SECRET`. |
 | `confirmed_at` | `TIMESTAMPTZ` | No | The last time that the provider said that the person has access. |
 | `unknown_at` | `TIMESTAMPTZ` | Yes | The last time that the provider gave no yes and no refusal. aula-cloud does not ask it again for 5 seconds. |
-| `unknown_down` | `BOOLEAN` | Yes | `true`: the provider was down at `unknown_at`. `false`: it refused the app, or its answer was not valid. |
+| `unknown_down` | `BOOLEAN` | Yes | `true`: the provider was down at `unknown_at`. `false`: it refused the app, or its answer was not valid. It is null when `unknown_at` is null. |
 | `cookie` | `TEXT`, unique | Yes | The SHA-256 of the cookie of the browser, in hexadecimal. `NULL` for an MCP client. |
 
 ### The tokens

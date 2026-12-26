@@ -6,12 +6,14 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, Read as _, Write as _};
 use std::net::TcpStream;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::sync::{Arc, Barrier, Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
 
+use aula_cloud_contract::{FileDiff, FileStatus};
 use aula_cloud_s2s_contract::{CommitId, EMAIL, EntryType, PERSON, RepositoryId};
 use aula_git_server::{Head, Host, Publish, Published, Push, Repositories, router};
 use libtest_mimic::{Arguments, Trial};
@@ -1227,15 +1229,53 @@ fn the_pages_read_a_repository() {
         ];
         assert_eq!(entries(&commit.tree), root);
         assert_eq!(entries(&first), root);
-        let videos = repository.folder("ana/columns", "videos").unwrap().unwrap();
+        let id_of = |tree: &str, name: &str| {
+            let tree = repository.tree(tree).unwrap().unwrap();
+            tree.into_iter().find(|entry| entry.name == name).unwrap().id
+        };
+        let videos = id_of(&first, "videos");
         assert_eq!(entries(&videos).len(), 1);
-        assert_eq!(repository.folder("ana/columns", "a.txt").unwrap(), None);
-        let file = |path: &str| repository.file("main", path).unwrap();
-        assert_eq!(file("videos/index.ts").as_deref(), Some(&[0, 159, 146, 150][..]));
-        assert_eq!(file("link").as_deref(), Some(&b"videos/index.ts"[..]));
-        assert_eq!(file("videos"), None);
-        assert_eq!(file("videos/none"), None);
+        let file = |id: &str| repository.blob(id).unwrap();
+        let main = id_of(two.as_str(), "videos");
+        let bytes = file(&id_of(&main, "index.ts"));
+        assert_eq!(bytes.as_deref(), Some(&[0, 159, 146, 150][..]));
+        let link = file(&id_of(two.as_str(), "link"));
+        assert_eq!(link.as_deref(), Some(&b"videos/index.ts"[..]));
+        assert_eq!(file(&videos), None);
+        assert_eq!(repository.tree(&id_of(&first, "a.txt")).unwrap(), None);
     }
+
+    // The changes between two commits: a binary file that is now a folder, a new mode, and a file with no last newline.
+    let after = ana.0.join("videos/index.ts");
+    fs::remove_file(&after).unwrap();
+    fs::create_dir(&after).unwrap();
+    for n in 0..300 {
+        fs::write(after.join(format!("{n:03}.txt")), n.to_string()).unwrap();
+    }
+    fs::set_permissions(ana.0.join("a.txt"), fs::Permissions::from_mode(0o755)).unwrap();
+    let last = ana.draft("ana/fifth", &[]);
+    let changes = read().changes(Some(&id(&fourth)), &id(&last)).unwrap();
+    assert_eq!((changes.files.len(), changes.omitted), (300, 3));
+    let shown = |at: usize| {
+        let file = &changes.files[at];
+        let modes = (file.old_mode.as_deref(), file.new_mode.as_deref());
+        (&*file.path, file.status, modes)
+    };
+    let (old, exec) = (Some("100644"), Some("100755"));
+    assert_eq!(shown(0), ("a.txt", FileStatus::Modified, (old, exec)));
+    assert_eq!(shown(1), ("ana-fifth.txt", FileStatus::Added, (None, old)));
+    assert_eq!(shown(2), ("videos/index.ts", FileStatus::Deleted, (old, None)));
+    assert_eq!(shown(3), ("videos/index.ts/000.txt", FileStatus::Added, (None, old)));
+    assert_eq!(changes.files[2].diff, FileDiff::Binary);
+    let added = FileDiff::Text {
+        additions: 1,
+        deletions: 0,
+        patch: "@@ -0,0 +1 @@\n+0\n\\ No newline at end of file\n".to_owned(),
+        old: String::new(),
+        new: "0".to_owned(),
+    };
+    assert_eq!(changes.files[3].diff, added);
+    assert_eq!(read().changes(None, &id(&first)).unwrap().files.len(), 3);
 }
 
 fn a_commit_of_main_with_a_wrong_message() {

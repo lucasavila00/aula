@@ -1,6 +1,6 @@
 //! The calls with a JSON answer, and the one that gives a file.
 
-use aula_cloud_contract::Platform;
+use aula_cloud_contract::{CodeChanges, Platform};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -41,6 +41,7 @@ calls! {
     BranchOf: "/branch-of" => Option<String>,
     Tree: "/tree" => Option<Vec<Entry>>,
     Paths: "/paths" => Option<Vec<String>>,
+    ChangesOf: "/changes" => CodeChanges,
     Publish: "/publish" => Result<(), String>,
     CloseDraft: "/close-draft" => Result<(), String>,
     BuildHead: "/build-head" => Result<bool, NoBuild>,
@@ -122,15 +123,24 @@ pub struct Tree {
     pub id: String,
 }
 
-/// The path of each file of a folder.
+/// The path of each file of a commit.
 #[derive(Serialize, Deserialize, TS)]
 pub struct Paths {
     /// The repository.
     pub repository: RepositoryId,
-    /// The id of the folder. `None`: the root folder of `at`.
-    pub tree: Option<String>,
-    /// A branch or a commit id.
-    pub at: String,
+    /// The commit.
+    pub commit: CommitId,
+}
+
+/// The changes of the files between two commits.
+#[derive(Serialize, Deserialize, TS)]
+pub struct ChangesOf {
+    /// The repository.
+    pub repository: RepositoryId,
+    /// The commit before. `None`: each file is new.
+    pub base: Option<CommitId>,
+    /// The commit after.
+    pub head: CommitId,
 }
 
 /// Publishes a draft at its head, with the name of the draft: a new version with its rows. The answer says why not.
@@ -201,21 +211,6 @@ pub const READ_FILE: &str = "/file";
 pub struct ReadFile {
     /// The repository.
     pub repository: RepositoryId,
-    /// Which file.
-    pub file: FileOf,
-}
-
-/// The name of a file in a repository.
-#[derive(Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub enum FileOf {
     /// The id of its object.
-    Object(String),
-    /// Its path in a branch or in a commit id.
-    Path {
-        /// A branch or a commit id.
-        at: String,
-        /// The path.
-        path: String,
-    },
+    pub id: String,
 }

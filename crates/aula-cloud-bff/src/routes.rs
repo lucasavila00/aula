@@ -27,7 +27,7 @@ use crate::pages::{
 };
 use crate::server::{Server, health};
 use crate::strangers::Opened;
-use crate::{artifacts, cdn, git, mcp, media, oauth, session, web_app};
+use crate::{cdn, git, mcp, media, oauth, session, web_app};
 
 /// The routes of an install.
 pub struct Routes {
@@ -75,6 +75,8 @@ impl Routes {
             WRITE_MESSAGE: action_handler(actions::write_message),
             SHOW_CLOSED_COMMENTS: action_handler(actions::show_closed_comments),
             SHOW_COMMITS: action_handler(actions::show_commits),
+            SHOW_CODE_COMMITS: action_handler(actions::show_code_commits),
+            SHOW_CODE_COMMIT: action_handler(actions::show_code_commit),
             SHOW_BUILDS: action_handler(actions::show_builds),
             SHOW_WARNINGS: action_handler(actions::show_warnings),
             SHOW_ACTIVITY: action_handler(actions::show_activity),
@@ -93,7 +95,7 @@ impl Routes {
             APP_FILE: endpoint_handler(web_app::file),
             CDN_FILE: endpoint_handler(cdn::file),
             STILL: endpoint_handler(still),
-            ARTIFACTS: endpoint_handler(artifacts::answer),
+            RAW_CODE: endpoint_handler(code::raw),
             BUILD_LOG: endpoint_handler(build_log::lines),
             RAW_BUILD_LOG: endpoint_handler(build_log::raw),
             LOGIN: endpoint_handler(session::login),

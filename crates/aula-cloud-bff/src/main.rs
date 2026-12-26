@@ -81,7 +81,6 @@
 
 mod activity;
 mod answer;
-mod artifacts;
 mod builds;
 mod card;
 mod cdn;

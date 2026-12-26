@@ -248,6 +248,8 @@ routes! {
         WRITE_MESSAGE: "/actions/thread/write" (WriteMessage), Person;
         SHOW_CLOSED_COMMENTS: "/actions/comments/closed" (ShowClosedComments), Person;
         SHOW_COMMITS: "/actions/commits/show" (ShowCommits), Person;
+        SHOW_CODE_COMMITS: "/actions/code/commits" (ShowCodeCommits), Person;
+        SHOW_CODE_COMMIT: "/actions/code/commit" (ShowCodeCommit), Person;
         SHOW_BUILDS: "/actions/builds/show" (ShowBuilds), Person;
         SHOW_WARNINGS: "/actions/build/warnings" (ShowWarnings), Person;
         SHOW_ACTIVITY: "/actions/activity/show" (ShowActivity), Person;
@@ -269,7 +271,8 @@ routes! {
         APP_FILE: &[GET, HEAD], "/app/{...path}" (FilePath), Anyone, NO_BODY;
         CDN_FILE: &[GET, HEAD], "/aula-cdn/{...path}" (FilePath), Anyone, NO_BODY;
         STILL: &[GET, HEAD], "/stills/{address}/{hash}" (StillPath), Listed, NO_BODY;
-        ARTIFACTS: ANY, "/api/artifacts/{...path}" (FilePath), Own(Credential::Session), NO_BODY;
+        // The bytes of a file at a ref: a picture on the Code page, Download and View raw.
+        RAW_CODE: &[GET, HEAD], "/projects/{address}/raw/{...path}" (CodePath), Person, NO_BODY;
         // The lines that the page of the build asks for: after those that it has.
         BUILD_LOG: &[GET, HEAD], "/projects/{address}/builds/{commit}/{n}/log" (BuildPath), Person, NO_BODY;
         RAW_BUILD_LOG: &[GET, HEAD], "/projects/{address}/builds/{commit}/{n}/log.txt" (BuildPath), Person, NO_BODY;

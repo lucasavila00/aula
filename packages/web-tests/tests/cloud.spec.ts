@@ -1991,8 +1991,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("main")).toContainText("1 playlist · 2 videos");
     await expect(page.getByRole("heading", { name: "1. Connect Claude", exact: true })).toHaveCount(0);
     expect(loads).toBe(loaded);
-    // The reads of the git views need a session: a request with no session gets 401.
-    expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(401);
   });
 
   await step("a new person sees no Code tab, Builds tab or code diff until they turn on code mode", async () => {
@@ -2631,7 +2629,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByRole("main")).toContainText("alice@example.com stopped this build");
       await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
       await page.goto(`${APP}/projects/finance/commit/${carol}`);
-      await local.run("DELETE FROM activity WHERE action::JSON ->> 'kind' = 'buildStopped'");
+      await local.run("DELETE FROM activity WHERE action ->> 'kind' = 'buildStopped'");
       await local.run(`DELETE FROM builds WHERE id = '${financeId}@${carol}/3'`);
       await expect(retryOfCommit).toBeEnabled();
     },
@@ -3293,25 +3291,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     ).toBeVisible();
   });
 
-  await step("the Code tab shows the files and the commits in a browser with an ad blocker", async () => {
-    // EasyPrivacy has the rule `/log?ref=`, the URL of the library for the commits of a ref (#2477).
-    const blocked: string[] = [];
-    const tracker = /\/log\?ref=/;
-    await page.route(tracker, async (route) => {
-      blocked.push(route.request().url());
-      await route.abort("blockedbyclient");
-    });
+  await step("the Code tab shows the files and the commits", async () => {
     await page.goto(`${APP}/projects/finance`);
     await page.getByRole("tab", { name: "Code", exact: true }).click();
     await page.waitForURL((url) => url.pathname.startsWith("/projects/finance/tree"));
     await expect(page.getByRole("main").getByRole("link", { name: "aula.json", exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "Commits", exact: true }).click();
     await expect(page.getByRole("main").getByRole("link", { name: "two columns", exact: true }).first()).toBeVisible();
-    await page.unroute(tracker);
-    expect(blocked).toEqual([]);
-    // The route of the library is not a route of the app.
-    const log = await page.request.get(`${APP}/api/artifacts/namespaces/default/repos/finance/log?ref=main`);
-    expect(log.status()).toBe(404);
   });
 
   await step("an open comment on a draft stops Publish until a person closes it with a text", async () => {
@@ -3935,7 +3921,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await local.run("INSERT INTO projects (id, name) VALUES ('limits-fill', 'limits-fill')");
       await local.run(`INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at, queued_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(limit)})
-       SELECT 'limits-fill@' || i || '/1', 'limits-fill', 'main', 'fill' || i, '', 1, 'passed', '${alice}', 'mcp', '${now}', '${now}' FROM k`);
+       SELECT 'limits-fill@' || i || '/1', 'limits-fill', 'main', 'fill' || i, '', 1, 'failed', '${alice}', 'mcp', '${now}', '${now}' FROM k`);
       const reached = `Build limit reached: ${String(limit)} builds in one hour (buildsPerPersonPerHour) for ${email}.`;
       // A new push over the limit is refused. From the commit of portuguese: under the limit, its
       // build runs and fails at once.

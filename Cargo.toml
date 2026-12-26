@@ -13,7 +13,7 @@
 # aula-kernels (the shared float kernels of the narrator and the neural G2P), aula-voice-g2p
 # (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
 # aula-browser-voice (that engine as a small core wasm module for the live player),
-# aula-engine (the engine component), aula-build (the build host: V8 that runs the build of a release),
+# aula-engine (the engine component), aula-runtime (the runtime of the aula commands: V8 and the native code),
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
 # aula-git-server (the git server of aula-cloud, a native library), aula-cloud-build (the build runner of
 # aula-cloud: the packages, the program and the limits of one build),
@@ -35,7 +35,6 @@ license = "MIT"
 
 [workspace.dependencies]
 aula-bench = { path = "crates/aula-bench" }
-aula-build = { path = "crates/aula-build" }
 aula-caption = { path = "crates/aula-caption" }
 aula-cdn = { path = "crates/aula-cdn" }
 aula-cloud-build = { path = "crates/aula-cloud-build" }
@@ -56,6 +55,7 @@ aula-kernels = { path = "crates/aula-kernels" }
 aula-media = { path = "crates/aula-media" }
 aula-script = { path = "crates/aula-script" }
 aula-render = { path = "crates/aula-render" }
+aula-runtime = { path = "crates/aula-runtime" }
 aula-scene = { path = "crates/aula-scene" }
 aula-site = { path = "crates/aula-site" }
 aula-texture = { path = "crates/aula-texture" }

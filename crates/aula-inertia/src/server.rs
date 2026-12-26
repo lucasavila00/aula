@@ -14,7 +14,7 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 use url::{Position, Url};
 
-use crate::page::{Fields, NoFields, PageObject, Props, fields};
+use crate::page::{Fields, NoFields, Once, PageObject, Props, fields};
 use crate::path::{Action, Endpoint, Page, Params, READ, path_of};
 use crate::read::{needed, read_body, read_texts};
 use crate::reply::{Fault, Kind, Reply, away, redirect, shown};
@@ -134,6 +134,13 @@ impl Request {
 
     fn header(&self, name: &str) -> Option<&str> {
         self.headers.get(name)?.to_str().ok()
+    }
+
+    /// Whether the client has the value of a prop with this key ([`Props::once`]).
+    #[must_use]
+    pub fn keeps(&self, key: &str) -> bool {
+        let keys = self.header("x-inertia-except-once-props").filter(|_| self.is_visit());
+        keys.is_some_and(|keys| keys.split(',').any(|one| one == key))
     }
 
     fn is_visit(&self) -> bool {
@@ -493,8 +500,8 @@ pub async fn answer<A: App>(app: &A, request: &Request, reply: Reply) -> Result<
         }
         // Only an action gives it, and `fetch` makes its page.
         Kind::Again { .. } => return Err("only an action shows a page again".into()),
-        Kind::Page { component, props, url } => {
-            show(app, request, StatusCode::OK, component, props, &url)?
+        Kind::Page { component, props, once, url } => {
+            show(app, request, StatusCode::OK, component, (props, once), &url)?
         }
     };
     answer.headers_mut().extend(headers);
@@ -512,7 +519,7 @@ async fn failed<A: App>(
         return Ok((status, [(CONTENT_TYPE, TEXT)], message).into_response());
     }
     let props = fields(&app.error(request, status, message).await)?;
-    show(app, request, status, A::Error::COMPONENT, props, &request.page())
+    show(app, request, status, A::Error::COMPONENT, (props, None), &request.page())
 }
 
 /// The page as JSON for a visit, and in the HTML document for a first load.
@@ -521,7 +528,7 @@ fn show(
     request: &Request,
     status: StatusCode,
     component: &str,
-    mut props: Fields,
+    (mut props, mut once): (Fields, Option<Once>),
     url: &str,
 ) -> Result<Response, Fault> {
     // `errors` is always there, and first.
@@ -536,9 +543,17 @@ fn show(
         && let Some(asked) = request.header("x-inertia-partial-data")
     {
         props.0.retain(|(name, _)| name == "errors" || asked.split(',').any(|asked| asked == name));
+        // The client keeps its old value here, so it must not get the new key.
+        once = once.filter(|once| props.0.iter().any(|(name, _)| name == once.prop));
+    }
+    if let Some(once) = &once
+        && request.keeps(&once.key)
+    {
+        props.0.retain(|(name, _)| name != once.prop);
     }
     let version = app.version();
-    let page = PageObject { component, props, url, version, flash: NoFields {}, rescued_props: [] };
+    let page =
+        PageObject { component, props, url, version, flash: NoFields {}, rescued_props: [], once };
     let json = serde_json::to_string(&page)?;
     let vary = (VARY, HeaderValue::from_static("X-Inertia"));
     Ok(if request.is_visit() {

@@ -1611,9 +1611,9 @@ interface engine {
   /// One contact sheet: the file `file` in the folder `folder`, its tiles `cols` by `rows`.
   record sheet { folder: string, file: string, cols: u32, rows: u32, tiles: list<tile> }
   /// The pictures of `aula preview` of a chapter drawn on `timeline`, or of its paragraph of cue
-  /// `paragraph` (1 is the first): `stills/`, the still of each move and `embed`, 3 by 3, and
-  /// `motion/`, a still each half second, 4 by 4; each `cols × rows` tiles make one sheet
-  /// `sheet-NN.png`. A folder with no tiles has no sheet.
+  /// `paragraph` (1 is the first): `stills/`, the still of each move and `embed`, at most 3 by 3
+  /// on one sheet `sheet-NN.png`, and `motion/`, a still each half second, at most 4 by 4. A sheet
+  /// has only the columns and rows that its tiles fill. A folder with no tiles has no sheet.
   preview-plan: func(timeline: drawn-timeline, paragraph: option<u32>) -> list<sheet>;
   /// The findings of the drawing of one chapter of a preview: the chapter (0 is the title card)
   /// and the findings of its drawing.

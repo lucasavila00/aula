@@ -11,9 +11,9 @@ use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use aula_build::{Disk, Folders, Limits, Module, Program, RunError, compile};
 use aula_mobject::color::WHITE;
 use aula_mobject::shapes::square;
+use aula_runtime::{Disk, Folders, Limits, Module, Program, RunError, compile};
 use aula_scene::Recording;
 use runs::{LIMITS, MEMORY, run_with, run_with_ffmpeg, text_in};
 

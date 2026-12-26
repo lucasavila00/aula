@@ -1,6 +1,6 @@
 [package]
 name = "aula-render"
-description = "The renderer of aula, which the build host uses: the frames of a scene as PNG files or raw video frames with vello_cpu, and contact sheets."
+description = "The renderer of aula, which the runtime uses: the frames of a scene as PNG files or raw video frames with vello_cpu, and contact sheets."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

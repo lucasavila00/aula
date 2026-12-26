@@ -116,6 +116,8 @@ impl Examples<'_> {
             Name::WRITE_MESSAGE => action!(WRITE_MESSAGE),
             Name::SHOW_CLOSED_COMMENTS => action!(SHOW_CLOSED_COMMENTS),
             Name::SHOW_COMMITS => action!(SHOW_COMMITS),
+            Name::SHOW_CODE_COMMITS => action!(SHOW_CODE_COMMITS),
+            Name::SHOW_CODE_COMMIT => action!(SHOW_CODE_COMMIT),
             Name::SHOW_BUILDS => action!(SHOW_BUILDS),
             Name::SHOW_WARNINGS => action!(SHOW_WARNINGS),
             Name::SHOW_ACTIVITY => action!(SHOW_ACTIVITY),
@@ -133,11 +135,8 @@ impl Examples<'_> {
             Name::APP_FILE => endpoint!(APP_FILE, file("none.js")),
             Name::CDN_FILE => endpoint!(CDN_FILE, file("none/none.bin")),
             Name::STILL => endpoint!(STILL, StillPath { address, hash: PICTURE.to_owned() }),
-            Name::ARTIFACTS => {
-                endpoint!(
-                    ARTIFACTS,
-                    FilePath { path: format!("namespaces/default/repos/{address}") }
-                )
+            Name::RAW_CODE => {
+                endpoint!(RAW_CODE, CodePath { address, path: "main/videos/index.ts".to_owned() })
             }
             Name::BUILD_LOG => endpoint!(BUILD_LOG, BuildPath { address, commit, n: 1.0 }),
             Name::RAW_BUILD_LOG => {
@@ -212,8 +211,7 @@ fn expected(route: &Route, public: bool) -> [StatusCode; 3] {
         Who::Person => [SIGN_IN, passed, passed],
         Who::Admin(_) => [SIGN_IN, NO, passed],
         Who::Own(Credential::LinkId) => [open(public); 3],
-        Who::Own(Credential::Session) if route.name == Name::SITE_FILE => [NO, passed, passed],
-        Who::Own(Credential::Session) => [StatusCode::UNAUTHORIZED, passed, passed],
+        Who::Own(Credential::Session) => [NO, passed, passed],
         Who::Own(Credential::CardToken) => [NO; 3],
         Who::Own(Credential::Bearer) => [StatusCode::UNAUTHORIZED; 3],
         // Git reads the refusal in the body.
@@ -237,8 +235,7 @@ async fn each_row_says_who_can_ask() {
             if route.name == Name::GIT {
                 path += "?service=git-upload-pack";
             }
-            let get = route.methods.contains(&Method::GET);
-            let get = get || matches!(route.name, Name::ARTIFACTS | Name::GIT);
+            let get = route.methods.contains(&Method::GET) || route.name == Name::GIT;
             let method = if get { Method::GET } else { Method::POST };
             for (person, status) in PEOPLE_WHO_ASK.into_iter().zip(expected(route, public)) {
                 let answer = install.request_of(&method, &path, person).await;

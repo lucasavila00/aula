@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use aula_build::{Disk, Files, Folders, Limits, Program, RunError};
+use aula_runtime::{Disk, Files, Folders, Limits, Program, RunError};
 use support::TestHost;
 
 /// What a run gives: its result, and its stdout.

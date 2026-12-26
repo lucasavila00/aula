@@ -8,7 +8,6 @@ import { Version } from "../../../aula-cloud-client/src/pages.tsx";
 
 import { versionNotBuilt, versionPassed, versionRunning, versionStopped } from "./builds.ts";
 import { designVersion, versionNoChange, versionTypicalWriter, versionWholeAndRemoved } from "./fixtures.ts";
-import { http } from "../happy-path/data.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { realVersionFirst, realVersionLater } from "./real.ts";
 
@@ -29,10 +28,7 @@ export const DerivedLater: Story = { args: realVersionLater };
 export const Changes: Story = { args: versionTypicalWriter };
 export const WholeAndRemoved: Story = { args: versionWholeAndRemoved };
 export const NoChange: Story = { args: versionNoChange };
-export const Passed: Story = {
-  args: versionPassed,
-  render: (args) => <PageStory component={Version} name="Version" props={args} http={http} />,
-};
+export const Passed: Story = { args: versionPassed };
 export const Commits: Story = {
   args: versionPassed,
   play: async ({ canvas, userEvent }) => {

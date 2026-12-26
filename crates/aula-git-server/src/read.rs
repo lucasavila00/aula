@@ -228,33 +228,6 @@ impl Repository {
         Ok(object.map(|(_, data)| data))
     }
 
-    /// The folder at `path` of a branch or of a commit id: the id of its tree. An empty path is the
-    /// root.
-    pub fn folder(&self, at: &str, path: &str) -> io::Result<Option<String>> {
-        let entry = self.entry(at, path)?;
-        Ok(entry.filter(|(_, kind)| *kind == EntryType::Tree).map(|(id, _)| id))
-    }
-
-    /// The file at `path` of a branch or of a commit id. A symbolic link gives its text.
-    pub fn file(&self, at: &str, path: &str) -> io::Result<Option<Vec<u8>>> {
-        self.entry(at, path)?.map_or(Ok(None), |(id, _)| self.blob(&id))
-    }
-
-    fn entry(&self, at: &str, path: &str) -> io::Result<Option<(String, EntryType)>> {
-        let commit = self.resolve(at)?.map_or(Ok(None), |id| self.commit(&id))?;
-        let mut found = commit.map(|commit| (commit.tree, EntryType::Tree));
-        for name in path.split('/').filter(|name| !name.is_empty()) {
-            let Some((id, EntryType::Tree)) = found else { return Ok(None) };
-            found = self
-                .tree(&id)?
-                .unwrap_or_default()
-                .into_iter()
-                .find(|entry| entry.name == name)
-                .map(|entry| (entry.id, entry.kind));
-        }
-        Ok(found)
-    }
-
     /// The commit of a branch or of a commit id.
     fn resolve(&self, at: &str) -> io::Result<Option<CommitId>> {
         match CommitId::parse(at) {

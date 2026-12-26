@@ -139,10 +139,9 @@ pub fn git_settings(
 }
 
 /// `git_build` listens at a free port: its URL.
-pub async fn listens(git_build: &Arc<GitBuild>) -> (Url, JoinHandle<std::io::Result<()>>) {
+pub async fn listens(app: axum::Router) -> (Url, JoinHandle<std::io::Result<()>>) {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let url = Url::parse(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
-    let app = aula_cloud_git_build::router(git_build).unwrap();
     (url, tokio::spawn(async move { axum::serve(listener, app).await }))
 }
 
@@ -191,7 +190,7 @@ impl Install {
         let app = &fakes.install.app;
         let git = git_settings(&folder, app, hourly, names, port, database.clone(), &bucket.0);
         let git_build = GitBuild::open(git).await.unwrap();
-        let (url, git) = listens(&git_build).await;
+        let (url, git) = listens(aula_cloud_git_build::router(&git_build).unwrap()).await;
         let settings = Settings {
             app_url: origin(&format!("http://127.0.0.1:{port}")),
             oidc_issuer_url: "http://issuer.test".to_owned(),
@@ -356,7 +355,7 @@ impl Install {
 
     /// Each row of the activity of a draft or a build: the person, the platform and the kind.
     pub async fn activity(&self) -> Vec<(String, String, String)> {
-        let rows = "SELECT person, platform, action::JSON ->> 'kind' FROM activity
+        let rows = "SELECT person, platform, action ->> 'kind' FROM activity
                     WHERE action::JSON ->> 'kind' <> 'projectCreated' ORDER BY id";
         sqlx::query_as(rows).fetch_all(&self.server.store.database).await.unwrap()
     }
@@ -757,14 +756,14 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     assert_eq!(install.retry("0").await.unwrap_err(), none);
 
     // The lock of the build expires. A lost build of an archived project gets no next build.
-    install.sql("UPDATE projects SET archived_at = '2026-01-01'").await;
+    install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-01-01'").await;
     install
         .sql("UPDATE builds SET state = 'running', ended_at = NULL, lock_until = '2026-01-01'")
         .await;
     let (state, error) = install.ended(&id).await;
     assert_eq!(state, "Stopped");
     assert!(error.contains("the server stopped") && error.ends_with("Retry the build."), "{error}");
-    install.sql("UPDATE projects SET archived_at = NULL").await;
+    install.sql("UPDATE projects SET archived_by = NULL, archived_at = NULL").await;
     let why =
         "the build of the draft stopped: retry it, and publish the draft when its build passes";
     assert_eq!(not_publishable().await, why);
@@ -1276,12 +1275,12 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     install
         .sql(
             "DELETE FROM versions; DELETE FROM builds WHERE branch = 'main';
-             DELETE FROM activity WHERE action LIKE '%draftPublished%'",
+             DELETE FROM activity WHERE action ->> 'kind' = 'draftPublished'",
         )
         .await;
     let retry = json!({ "build": format!("finance@{main}/1") });
     // The build of the draft is not there: its Retry comes first.
-    install.sql("UPDATE builds SET state = 'stopped'").await;
+    install.sql("UPDATE builds SET state = 'stopped', site = NULL").await;
     let (_, refused) = install.tool("retry", retry.clone()).await;
     let first = "retry the build of the draft first";
     assert!(refused["isError"] == true && refused.to_string().contains(first), "{refused}");
@@ -1290,7 +1289,7 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     assert!(web.0 == StatusCode::CONFLICT && why.ends_with(first), "{why}");
     install.git_build.follow_git().await.unwrap();
     assert_eq!(builds(&main).await, 0);
-    install.sql("UPDATE builds SET state = 'passed'").await;
+    install.sql("UPDATE builds SET state = 'passed', site = (SELECT site FROM sites)").await;
     let (_, retried) = install.tool("retry", retry).await;
     assert_ne!(retried["isError"], true, "{retried}");
     activity.push(of_publish);
