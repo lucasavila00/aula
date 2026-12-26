@@ -120,6 +120,23 @@ test("removeUpdater removes one updater", async () => {
   `);
 });
 
+test("a method of an object stays bound to it", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const dot = m.Dot();
+  const { shift } = dot;
+  shift([1, 0]);
+  dot.addUpdater(dot.center);
+  dot.shift([2, 0]);
+  dot.removeUpdater(dot.center);
+  dot.update();
+  expect(round(dot.getCenter())).toEqual([2, 0]);
+
+  const own = m.Dot();
+  own.shift = () => own.moveTo([0, 5]);
+  own.shift([1, 0]);
+  expect(round(own.getCenter())).toEqual([0, 5]);
+});
+
 test("points, setPointsSmoothly, CubicBezier and addTip", async () => {
   await using _run = await videoRun(await pageEngine());
   const faded = m.Line([0, 0], [1, 0]).setStroke({ opacity: 0.3 });

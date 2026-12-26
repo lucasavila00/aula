@@ -11,7 +11,6 @@ use crate::geometry::{
 };
 use crate::mobject::{ImageFile, Kind, Mob, Style};
 use crate::path::{Path, Subpath, path_length, straight};
-use crate::svg::svg_points;
 
 fn shape(path: Path) -> Mob {
     Mob::new(Kind::Shape, path, Style::default())
@@ -857,17 +856,46 @@ pub fn box_around(mobjects: &[Mob], buff: P, corner_radius: f64) -> Vec<P> {
     boxm.points()
 }
 
-/// Manim's brace outline, an SVG path; `{0}` and `{1}` are the lengths of the straight parts.
-const BRACE_PATH: &str = "m0.01216 0c-0.01152 0-0.01216 6.103e-4 -0.01216 0.01311v0.007762c0.06776 0.122 0.1799 0.1455 \
-0.2307 0.1455h{0}c0.03046 3.899e-4 0.07964 0.00449 0.1246 0.02636 0.0537 0.02695 0.07418 \
-0.05816 0.08648 0.07769 0.001562 0.002538 0.004539 0.002563 0.01098 0.002563 0.006444-2e-8 \
-0.009421-2.47e-5 0.01098-0.002563 0.0123-0.01953 0.03278-0.05074 0.08648-0.07769 0.04491\
--0.02187 0.09409-0.02597 0.1246-0.02636h{0}c0.05077 0 0.1629-0.02346 0.2307-0.1455v-0.007762\
-c-1.78e-6 -0.0125-6.365e-4 -0.01311-0.01216-0.01311-0.006444-3.919e-8 -0.009348 2.448e-5 \
--0.01091 0.002563-0.0123 0.01953-0.03278 0.05074-0.08648 0.07769-0.04491 0.02187-0.09416 \
-0.02597-0.1246 0.02636h{1}c-0.04786 0-0.1502 0.02094-0.2185 0.1256-0.06833-0.1046-0.1706\
--0.1256-0.2185-0.1256h{1}c-0.03046-3.899e-4 -0.07972-0.004491-0.1246-0.02636-0.0537-0.02695 \
--0.07418-0.05816-0.08648-0.07769-0.001562-0.002538-0.004467-0.002563-0.01091-0.002563z";
+/// One side of the outline of a brace. Each point is relative to the end of the side before.
+enum BraceSide {
+    Curve([P; 3]),
+    /// A vertical line of this height.
+    Vertical(f64),
+    /// A straight part to the right (1) or to the left (-1). The width of the brace gives its length.
+    Straight(f64),
+}
+use BraceSide::{Curve, Straight, Vertical};
+
+/// The start of Manim's brace outline, with y down.
+const BRACE_START: P = [0.01216, 0.0];
+
+/// The sides of Manim's brace outline, from `BRACE_START`.
+const BRACE_SIDES: [BraceSide; 24] = [
+    Curve([[-0.01152, 0.0], [-0.01216, 6.103e-4], [-0.01216, 0.01311]]),
+    Vertical(0.007762),
+    Curve([[0.06776, 0.122], [0.1799, 0.1455], [0.2307, 0.1455]]),
+    Straight(1.0),
+    Curve([[0.03046, 3.899e-4], [0.07964, 0.00449], [0.1246, 0.02636]]),
+    Curve([[0.0537, 0.02695], [0.07418, 0.05816], [0.08648, 0.07769]]),
+    Curve([[0.001562, 0.002538], [0.004539, 0.002563], [0.01098, 0.002563]]),
+    Curve([[0.006444, -2e-8], [0.009421, -2.47e-5], [0.01098, -0.002563]]),
+    Curve([[0.0123, -0.01953], [0.03278, -0.05074], [0.08648, -0.07769]]),
+    Curve([[0.04491, -0.02187], [0.09409, -0.02597], [0.1246, -0.02636]]),
+    Straight(1.0),
+    Curve([[0.05077, 0.0], [0.1629, -0.02346], [0.2307, -0.1455]]),
+    Vertical(-0.007762),
+    Curve([[-1.78e-6, -0.0125], [-6.365e-4, -0.01311], [-0.01216, -0.01311]]),
+    Curve([[-0.006444, -3.919e-8], [-0.009348, 2.448e-5], [-0.01091, 0.002563]]),
+    Curve([[-0.0123, 0.01953], [-0.03278, 0.05074], [-0.08648, 0.07769]]),
+    Curve([[-0.04491, 0.02187], [-0.09416, 0.02597], [-0.1246, 0.02636]]),
+    Straight(-1.0),
+    Curve([[-0.04786, 0.0], [-0.1502, 0.02094], [-0.2185, 0.1256]]),
+    Curve([[-0.06833, -0.1046], [-0.1706, -0.1256], [-0.2185, -0.1256]]),
+    Straight(-1.0),
+    Curve([[-0.03046, -3.899e-4], [-0.07972, -0.004491], [-0.1246, -0.02636]]),
+    Curve([[-0.0537, -0.02695], [-0.07418, -0.05816], [-0.08648, -0.07769]]),
+    Curve([[-0.001562, -0.002538], [-0.004467, -0.002563], [-0.01091, -0.002563]]),
+];
 
 /// The width of the brace outline with no straight parts (Manim's `default_min_width`).
 const MIN_WIDTH: f64 = 0.90552;
@@ -885,8 +913,25 @@ pub fn brace(
     let left = turned.critical([-1.0, -1.0]);
     let target_width = turned.critical([1.0, -1.0])[0] - left[0];
     let linear = js_max(0.0, (target_width * sharpness - MIN_WIDTH) / 2.0);
-    let d = BRACE_PATH.replace("{0}", &js_number(linear)).replace("{1}", &js_number(-linear));
-    let points: Vec<P> = svg_points(&d)?.into_iter().flatten().map(|p| [p[0], -p[1]]).collect();
+    if !linear.is_finite() {
+        return Err("the brace is too wide".into());
+    }
+    let mut pen = BRACE_START;
+    let mut points: Vec<P> = Vec::with_capacity(4 * (BRACE_SIDES.len() + 1));
+    let mut side =
+        |from: P, [a, b, to]: [P; 3]| points.extend([from, a, b, to].map(|p| [p[0], -p[1]]));
+    for part in &BRACE_SIDES {
+        let curve = match *part {
+            Curve(c) => c.map(|p| pen.add(p)),
+            Vertical(y) => straight(pen, pen.add([0.0, y])),
+            Straight(way) => straight(pen, pen.add([way * linear, 0.0])),
+        };
+        side(pen, curve);
+        pen = curve[2];
+    }
+    if pen != BRACE_START {
+        side(pen, straight(pen, BRACE_START));
+    }
     let outline = polyline(&[[0.0, 0.0], [1.0, 0.0]]);
     if outline.set_points(&points).is_none() {
         return Err("the brace outline has bad points".into());
