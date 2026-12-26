@@ -243,6 +243,8 @@ name = "aula-cli"
 version = "0.1.0"
 dependencies = [
  "aula-contract",
+ "aula-daemon",
+ "aula-daemon-contract",
  "aula-diagnostic",
  "aula-runtime",
  "nix",
@@ -250,7 +252,6 @@ dependencies = [
  "serde",
  "serde_json",
  "signal-hook",
- "sysinfo",
 ]
 
 [[package]]

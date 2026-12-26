@@ -69,9 +69,11 @@ fn run(socket: &Path) -> Result<i32, Box<dyn Error>> {
 /// that client wait with no end.
 #[expect(unsafe_code, reason = "no value of this process has the files: they come from the client")]
 fn close_other_files() -> io::Result<()> {
-    let names: Vec<_> = fs::read_dir("/dev/fd")?.collect::<io::Result<_>>()?;
-    let numbers = names.iter().filter_map(|name| name.file_name().to_str()?.parse::<RawFd>().ok());
-    for number in numbers.filter(|number| *number > 2) {
+    let mut numbers = Vec::new();
+    for file in fs::read_dir("/dev/fd")? {
+        numbers.extend(file?.file_name().to_str().and_then(|name| name.parse::<RawFd>().ok()));
+    }
+    for number in numbers.into_iter().filter(|number| *number > 2) {
         // SAFETY: the process just started, and no value of it has an open file. The one of `read_dir` is closed, and
         // then this does nothing.
         unsafe { rustix::io::close(number) };
@@ -111,7 +113,9 @@ fn connect() -> Result<Option<UnixStream>, Box<dyn Error>> {
     let Place { socket, .. } = Place::of(&folder, &build_id(&program)?)?;
     match UnixStream::connect(&socket) {
         Ok(stream) => Ok(Some(stream)),
-        Err(error) if [ErrorKind::NotFound, ErrorKind::ConnectionRefused].contains(&error.kind()) => {
+        Err(error)
+            if [ErrorKind::NotFound, ErrorKind::ConnectionRefused].contains(&error.kind()) =>
+        {
             Ok(None)
         }
         Err(error) => {

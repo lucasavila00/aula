@@ -1,17 +1,17 @@
 //! What the code of a command can do outside its isolate: it has the environment of its client, and writes to it.
 
 use std::io::{self, ErrorKind};
-use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
 
-use aula_daemon_contract::{Answer, Run, Stream, write};
+use aula_daemon_contract::{Answer, Run, Stream};
 use aula_runtime::{Disk, Env, Files, FreeMemory, Host, Limits, MayFetch, StepResult};
 use rustix::fs::Mode;
 use rustix::process::umask;
 
+use crate::serve::{Writer, answer};
 use crate::{Daemon, machine};
 
 /// The host of one command.
@@ -19,13 +19,13 @@ pub struct Remote {
     env: Env,
     umask: u32,
     stdin: Option<String>,
-    client: UnixStream,
+    client: Writer,
     files: Arc<dyn Files>,
     tsc: PathBuf,
 }
 
 /// The host and the limits of the command `run` of `client`: all that the command has from its client is here.
-pub fn of(daemon: &Daemon, run: Run, client: UnixStream) -> io::Result<(Remote, Limits)> {
+pub fn of(daemon: &Daemon, run: Run, client: Writer) -> io::Result<(Remote, Limits)> {
     let env = Env {
         cwd: run.cwd,
         home: run.home,
@@ -50,7 +50,7 @@ impl Remote {
     /// Gives `text` to the client. An error is no error of the command: the client is gone, and the daemon stops the
     /// command.
     fn write(&mut self, to: Stream, text: &str) {
-        let _ = write(&mut self.client, &Answer::Out { to, text: text.to_owned() });
+        let _ = answer(&self.client, &Answer::Out { to, text: text.to_owned() });
     }
 }
 

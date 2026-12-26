@@ -29,8 +29,22 @@ has only its folders, the servers that it needs, and its limits, and it starts n
 the files of these folders from it.
 [The contract](../../docs/contracts/build-play.md#the-variable-aula_server) has the variable.
 
-`aula --commit` prints the hash of the commit that the program is made from. It is the only argument
-that this crate reads.
+### The arguments that this crate reads
+
+The JavaScript reads all the other ones.
+
+| Arguments | What they do |
+| --- | --- |
+| `aula --commit` | It prints the hash of the commit that the program is made from. |
+| `aula daemon run <socket>` | It is the daemon ([`aula-daemon`](../aula-daemon)): a process that stays open and runs the commands of its clients. Its stdin is the socket at the path `<socket>`, on which it listens. |
+| `aula daemon status` | It shows the daemon of this build of the program. |
+| `aula daemon stop` | It ends that daemon. |
+
+### The time zone and the language
+
+The code of a video sees the time zone UTC and the language `en-US` on each computer. V8 reads them from the
+environment of the process, so the program sets `TZ` and `LC_ALL` at its start. `ffmpeg` and `host.env` get the values
+of the person.
 
 ### Systems
 

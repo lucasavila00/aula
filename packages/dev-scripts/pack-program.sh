@@ -67,6 +67,8 @@ mv "$work/beff-$name-$version.tgz" "$archive"
 
 tar -xzf "$archive" -C "$work/unpacked"
 package="$work/unpacked/package"
+# The commands of one build share a process by the build id of their program (crates/aula-daemon-contract).
+cargo run --quiet --locked -p aula-daemon-contract --example build-id -- "$package/aula"
 licenses="$package/licenses"
 for file in npm-packages-LICENSES.txt typescript-{LICENSE,NOTICE}.txt rust-program-LICENSES.txt rust-std-COPYRIGHT.html \
   third-party-licenses-*.md third-party-licenses/{skia-pathops-NOTICE,rust-crates-LICENSES}-*.txt; do

@@ -24,7 +24,7 @@ mod linux {
 
     /// Whether the client of `stream` sees the files that the daemon sees: it is in the same namespaces.
     pub fn same(stream: &UnixStream) -> bool {
-        let client = getsockopt(stream, &PeerCredentials).map_err(io::Error::from);
+        let client = getsockopt(stream, PeerCredentials).map_err(io::Error::from);
         // The id is 0 for a client that this process cannot see, and `/proc/0` is not there.
         equal(of("self"), client.and_then(|client| of(&client.pid().to_string())))
     }

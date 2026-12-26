@@ -77,13 +77,49 @@ struct State {
     /// Why the daemon ends. It then starts no command.
     leaving: Option<&'static str>,
     /// The clients of `Request::Stop`. The end of the daemon closes their connections.
-    stopping: Vec<UnixStream>,
+    stopping: Vec<Writer>,
 }
 
 struct Command {
     shown: Running,
     stop: RunStop,
-    client: UnixStream,
+    close: Close,
+}
+
+/// Where the answers go. The code of a command and its thread write to it.
+pub type Writer = Arc<Mutex<dyn Write + Send>>;
+
+/// Ends a connection from any thread. A read or a write that waits for the client then ends too.
+type Close = Arc<dyn Fn() + Send + Sync>;
+
+/// A client, on a socket or on two pipes.
+struct Client {
+    /// It gives the request. Its end says that the client is gone.
+    reader: Box<dyn Read + Send>,
+    writer: Writer,
+    close: Close,
+    /// Whether the client sees the files that the daemon sees.
+    same_system: bool,
+}
+
+impl Client {
+    fn of_socket(stream: UnixStream) -> io::Result<Self> {
+        let same_system = system::same(&stream);
+        let (reader, closes) = (stream.try_clone()?, stream.try_clone()?);
+        Ok(Self {
+            reader: Box::new(reader),
+            writer: Arc::new(Mutex::new(stream)),
+            // An error: the client is gone.
+            close: Arc::new(move || drop(closes.shutdown(Shutdown::Both))),
+            same_system,
+        })
+    }
+}
+
+/// Writes `answer` to a client.
+pub fn answer(writer: &Mutex<dyn Write + Send>, answer: &Answer) -> io::Result<()> {
+    let mut writer = writer.lock().unwrap_or_else(PoisonError::into_inner);
+    write(&mut &mut *writer, answer)
 }
 
 impl Daemon {
@@ -195,13 +231,13 @@ impl Shared {
     }
 
     /// Stops each command. `client` asked for it, and sees the end of the daemon.
-    fn stop_all(&self, client: UnixStream) {
+    fn stop_all(&self, client: Writer) {
         let mut state = self.state();
         state.stopping.push(client);
         for command in state.running.values() {
             command.stop.stop();
             // The command can wait for a client that does not read its output.
-            let _ = command.client.shutdown(Shutdown::Both);
+            (command.close)();
         }
     }
 }
@@ -211,6 +247,7 @@ fn accept(shared: &Arc<Shared>, listener: &UnixListener) {
     for client in listener.incoming() {
         let of_client = Arc::clone(shared);
         let started = client.and_then(|client| {
+            let client = Client::of_socket(client)?;
             let work = move || connection(&of_client, client);
             thread::Builder::new().stack_size(STACK).spawn(work)
         });
@@ -223,14 +260,14 @@ fn accept(shared: &Arc<Shared>, listener: &UnixListener) {
 }
 
 /// Does the request of one client. A connection that breaks needs no answer.
-fn connection(shared: &Shared, mut client: UnixStream) {
-    let done = match read::<Request>(&mut client) {
+fn connection(shared: &Shared, mut client: Client) {
+    let done = match read::<Request>(&mut client.reader) {
         Ok(Some(Request::Run(run))) => command(shared, client, run),
-        Ok(Some(Request::Status)) => write(&mut client, &Answer::Status(shared.status())),
+        Ok(Some(Request::Status)) => answer(&client.writer, &Answer::Status(shared.status())),
         Ok(Some(Request::Stop)) => {
             shared.close_door("stop");
-            let answered = write(&mut client, &Answer::Stopping);
-            shared.stop_all(client);
+            let answered = answer(&client.writer, &Answer::Stopping);
+            shared.stop_all(client.writer);
             answered
         }
         Ok(None) => Ok(()),
@@ -243,19 +280,19 @@ fn connection(shared: &Shared, mut client: UnixStream) {
 
 /// Runs the command `run` of `client`. A daemon that ends closes the connection with no answer, and the client connects
 /// again.
-fn command(shared: &Shared, mut client: UnixStream, run: Run) -> io::Result<()> {
-    if !system::same(&client) {
+fn command(shared: &Shared, client: Client, run: Run) -> io::Result<()> {
+    let Client { mut reader, writer, close, same_system } = client;
+    if !same_system {
         shared.log.line("refused: a client that does not see the files of the daemon");
-        return write(&mut client, &Answer::OtherSystem);
+        return answer(&writer, &Answer::OtherSystem);
     }
     if shared.replaced() {
         shared.close_door("the program file was replaced");
-        return write(&mut client, &Answer::OtherProgram);
+        return answer(&writer, &Answer::OtherProgram);
     }
     let stop = RunStop::default();
     let shown = Running { cwd: run.cwd.clone(), args: run.args.clone() };
-    let entry = Command { shown, stop: stop.clone(), client: client.try_clone()? };
-    let (for_output, mut for_watch) = (client.try_clone()?, client.try_clone()?);
+    let entry = Command { shown, stop: stop.clone(), close: Arc::clone(&close) };
     let number = {
         let mut state = shared.state();
         if state.leaving.is_some() {
@@ -268,28 +305,30 @@ fn command(shared: &Shared, mut client: UnixStream, run: Run) -> io::Result<()> 
     };
     let start = Instant::now();
     shared.log.line(&format!("run {number}: {}: aula {}", run.cwd, run.args.join(" ")));
-    let code = thread::scope(|scope| {
-        // The client sends no second message: the read ends when the connection closes.
-        scope.spawn(|| {
-            let _ = for_watch.read(&mut [0]);
-            stop.stop();
-        });
-        let code = match execute(shared, run, for_output, &stop) {
-            Ok(code) => Some(code),
-            Err(RunError::Stopped) => None,
-            Err(error) => {
-                let text = format!("{error}\n");
-                let _ = write(&mut client, &Answer::Out { to: Stream::Stderr, text });
-                Some(1)
-            }
-        };
-        if let Some(code) = code {
-            let _ = write(&mut client, &Answer::End { code });
-        }
-        // It ends the read of the thread above. The client still gets what is written.
-        let _ = client.shutdown(Shutdown::Both);
-        code
+    let watched = stop.clone();
+    // The client sends no second message: the read ends when the client is gone, or with `close`.
+    let watch = thread::Builder::new().spawn(move || {
+        let _ = reader.read(&mut [0]);
+        watched.stop();
     });
+    let ran = match watch {
+        Ok(_) => execute(shared, run, Arc::clone(&writer), &stop),
+        Err(error) => Err(RunError::Code(error.to_string())),
+    };
+    let code = match ran {
+        Ok(code) => Some(code),
+        Err(RunError::Stopped) => None,
+        Err(error) => {
+            let text = format!("{error}\n");
+            let _ = answer(&writer, &Answer::Out { to: Stream::Stderr, text });
+            Some(1)
+        }
+    };
+    if let Some(code) = code {
+        let _ = answer(&writer, &Answer::End { code });
+    }
+    // The client still gets what is written.
+    close();
     shared.log.line(&match code {
         Some(code) => {
             format!("run {number}: ended with {code} in {} ms", start.elapsed().as_millis())
@@ -309,7 +348,7 @@ fn command(shared: &Shared, mut client: UnixStream, run: Run) -> io::Result<()> 
 }
 
 /// The exit code of the command. A panic is an error of the command: the panic hook wrote its place to the log.
-fn execute(shared: &Shared, run: Run, client: UnixStream, stop: &RunStop) -> Result<i32, RunError> {
+fn execute(shared: &Shared, run: Run, client: Writer, stop: &RunStop) -> Result<i32, RunError> {
     let Daemon { modules, entry, step, place, .. } = &shared.daemon;
     let ran = catch_unwind(AssertUnwindSafe(|| {
         let args = run.args.clone();
