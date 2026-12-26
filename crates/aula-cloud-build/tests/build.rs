@@ -446,14 +446,17 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [silent, drawn] }
 async fn a_build_over_its_memory_ends() {
     let mut server = Server::start().await;
     server.keep_program();
-    let code =
-        "const all = []; for (;;) all.push(new Uint8Array(new SharedArrayBuffer(1e8)).fill(1));";
+    // It takes 4.5 GB and stays there: without an end, it could fill the computer before the next look.
+    let code = "const all = [];
+while (all.length < 45) all.push(new Uint8Array(new SharedArrayBuffer(1e8)).fill(1));
+for (;;);";
     server.files.insert("index.ts".into(), video(code));
     let start = Instant::now();
     let errors = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();
     let expected = Failure::failed("error: the run used more than its 4096 MB of memory");
     assert_eq!(errors, Failure { printed: true, ..expected });
-    assert!(start.elapsed() < BUILT);
+    // aula looks after 5 s and after 10 s.
+    assert!(start.elapsed() < Duration::from_secs(15));
 }
 
 #[tokio::test(flavor = "multi_thread")]

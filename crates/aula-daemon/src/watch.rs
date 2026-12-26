@@ -12,9 +12,6 @@ use std::time::{Duration, Instant};
 use nix::libc;
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 
-/// The time between two looks at the time and the memory.
-const LOOK: Duration = Duration::from_millis(50);
-
 /// The most that a process can use.
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
@@ -22,10 +19,14 @@ pub struct Limits {
     pub memory: u64,
     /// The most time.
     pub time: Duration,
+    /// The time between two looks. A run can be over a limit for this time before it is ended, and a program that lives for
+    /// less than this can be missed.
+    pub look: Duration,
 }
 
 /// Those of `--isolation sandbox`.
-pub const SANDBOX: Limits = Limits { memory: 4 << 30, time: Duration::from_secs(15 * 60) };
+pub const SANDBOX: Limits =
+    Limits { memory: 4 << 30, time: Duration::from_secs(15 * 60), look: Duration::from_secs(5) };
 
 /// Waits for the end of `child`, which started now. It kills the child when it goes over one of `limits`: the error for the
 /// person. After `ended` has a message or is closed, it only waits.
@@ -51,7 +52,7 @@ pub fn watch(mut child: Child, limits: Limits, ended: &Receiver<()>) -> io::Resu
 fn until_over(process: u32, limits: Limits, ended: &Receiver<()>) -> io::Result<Option<String>> {
     let start = Instant::now();
     let mut system = System::new();
-    while ended.recv_timeout(LOOK) == Err(RecvTimeoutError::Timeout) {
+    while ended.recv_timeout(limits.look) == Err(RecvTimeoutError::Timeout) {
         if start.elapsed() > limits.time {
             let minutes = limits.time.as_secs_f64() / 60.0;
             return Ok(Some(format!("error: the run took more than its {minutes} minutes")));
