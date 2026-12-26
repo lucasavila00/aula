@@ -26,7 +26,6 @@ import {
   drafts,
   history,
   home,
-  http,
   newProject,
   noProject,
   playlist,
@@ -185,5 +184,5 @@ export const VideoCardComment = {
 } satisfies Story;
 export const CodeMode = {
   name: "Code mode",
-  render: () => <PageStory component={Branch} name="Branch" props={{ ...codeMode, ...bag }} http={http} />,
+  render: () => <PageStory component={Branch} name="Branch" props={{ ...codeMode, ...bag }} />,
 } satisfies Story;

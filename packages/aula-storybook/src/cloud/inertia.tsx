@@ -1,7 +1,6 @@
 // Renders an Inertia page component with fixture props in Storybook, with no server: Inertia's
 // `App` provides `usePage` with the page, and the page component renders as it does in the app,
-// with a fake bag that visits, posts and copies nothing, and reads the git views from the fixture
-// repositories. The bag stays out of the page props that Inertia keeps in the history state.
+// with a fake bag that visits, posts and copies nothing. The bag stays out of the page props that Inertia keeps in the history state.
 import { Capabilities } from "@beff/diy";
 import { App, router } from "@inertiajs/react";
 import type { ComponentType } from "react";
@@ -9,7 +8,6 @@ import type { ComponentType } from "react";
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import { calendar } from "../../../aula-cloud-client/src/calendar.ts";
 import type { CloudAppCapability } from "../../../aula-cloud-client/src/capabilities.ts";
-import { storyHttp } from "./fixtures.ts";
 
 /** The time zone of the team of the stories, and "now": 22 December, 14:00 there. The pictures are the same on each
  * computer. */
@@ -28,18 +26,21 @@ export const storyCapabilities = Capabilities.create<CloudAppCapability>({
     visit: () => {},
     post: async () => {},
   },
-  http: storyHttp,
+  http: () => Promise.reject(new Error("The Storybook has no server.")),
   clipboard: { writeText: async () => {} },
   calendar: calendar(window, () => window.Date.parse(NOW), ZONE),
   // The toolbar of the Storybook sets the mode.
   appearance: { choice: () => "automatic", mode: () => "light", choose: () => {}, subscribe: () => () => {} },
 });
 
-/** An action that the server did: the page has what it gives already. */
-export const done: typeof storyCapabilities.inertia.post = async (_action, _body, options) => {
+type Post = typeof storyCapabilities.inertia.post;
+/** An action that the server did. `props` are those of the page that it gives. */
+export const doneWith =
+  (props: object): Post =>
+  async (_action, _body, options) => {
   options?.onSuccess?.({
     component: "",
-    props: { errors: {} },
+    props: { errors: {}, ...props },
     url: "/",
     version: null,
     rescuedProps: [],
@@ -47,9 +48,11 @@ export const done: typeof storyCapabilities.inertia.post = async (_action, _body
     rememberedState: {},
   });
 };
+/** An action that the server did: the page has what it gives already. */
+export const done = doneWith({});
 
 /** A page with the props `props`. The bag of the props (the args of a story have it) stays out of
- * the page data; the page gets `storyCapabilities`, with the repositories of `http`. */
+ * the page data; the page gets `storyCapabilities`, with `http` and `post`. */
 export function PageStory<P extends { readonly capabilities?: object | null | undefined }>({
   component: Component,
   name,
@@ -62,15 +65,16 @@ export function PageStory<P extends { readonly capabilities?: object | null | un
   readonly name: string;
   readonly props: P;
   readonly url?: string | null | undefined;
-  readonly http?: typeof storyHttp | null | undefined;
+  /** The network: by default, none. */
+  readonly http?: typeof storyCapabilities.http | null | undefined;
   /** What an action does: by default, nothing. */
-  readonly post?: typeof storyCapabilities.inertia.post | null | undefined;
+  readonly post?: Post | null | undefined;
 }) {
   const data = Object.fromEntries(Object.entries(props).filter(([key]) => key !== "capabilities"));
   const { inertia } = storyCapabilities;
   const bag = {
     ...storyCapabilities,
-    http: http ?? storyHttp,
+    http: http ?? storyCapabilities.http,
     inertia: post == null ? inertia : { ...inertia, post },
   };
   const Page = (pageProps: P) => <Component {...pageProps} capabilities={bag} />;

@@ -21,7 +21,6 @@ import {
   commitRetried,
   commitStopped,
   commitTooLong,
-  buildsHttp,
 } from "./builds.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
@@ -30,7 +29,7 @@ const meta = {
   component: Commit,
   parameters: { layout: "fullscreen" },
   args: { capabilities: storyCapabilities },
-  render: (args) => <PageStory component={Commit} name="Commit" props={args} http={buildsHttp} />,
+  render: (args) => <PageStory component={Commit} name="Commit" props={args} />,
 } satisfies Meta<typeof Commit>;
 
 export default meta;

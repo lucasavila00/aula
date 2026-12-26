@@ -31,7 +31,7 @@ pnpm build-storybook   # CI runs this
 - To add a story, add `src/<part>/<name>.stories.tsx`. The cloud pages and their fixture props are in `src/cloud/`.
 - Render the part with the app's own code, imported by relative path. Never copy app code into a story.
 - If the app paints a state with its timing, split the painting into a function, and call it from the app and from the story.
-- The cloud page stories render the Inertia pages with fixture props from `src/cloud/fixtures.ts`, and the Artifacts blocks read the fake `fetch` that answers from the fixture repository in that file.
+- The cloud page stories render the Inertia pages with fixture props from `src/cloud/fixtures.ts`. `src/cloud/repository.ts` makes the code of a page from the files of a story.
 - The builds of these pages are in `src/cloud/builds.ts`: one project, so a build has the same data in a list and on its own page. Their steps, errors and warnings are from real runs of the build runner (`src/cloud/recorded/`).
 - The draft and version stories read the props of pages of a live install from `src/cloud/real/` (`src/cloud/real.ts`). Keep a fixture of `fixtures.ts` only for a state that the live install does not have. To save the pages again, a signed-in person runs `packages/dev-scripts/cloud-fixtures.ts` (its header has the command), then looks at each file before the commit.
 - The Storybook build uses the shared React Compiler plugin (`aula-engine/web`) which compiles the React code of every package (ADR 35). Kumo stays as vendored.

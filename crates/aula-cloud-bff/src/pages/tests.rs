@@ -35,6 +35,7 @@ use crate::stores::database::Databases;
 use crate::web_app::WebApp;
 
 mod archived;
+mod code;
 mod faults;
 mod git;
 mod routes;
@@ -423,12 +424,20 @@ impl Install {
         lines.next_back().unwrap_or_else(|| panic!("{text}"))
     }
 
-    async fn api(&self, path: &str) -> Value {
-        let path = format!("/api/artifacts/namespaces/default/repos/finance{path}");
-        let (status, body) = self.get(&path).await;
-        let body: Value = serde_json::from_slice(&body).unwrap();
-        assert_eq!(body["success"], json!(status == StatusCode::OK), "{path}: {body}");
-        if status == StatusCode::OK { body["result"].clone() } else { body["errors"][0].clone() }
+    /// The commits of the ref `at` on the Code page, after the first `offset` ones.
+    async fn code_commits(&self, at: &str, offset: usize) -> Value {
+        let body = json!({ "link": "/projects/finance/tree", "at": at, "offset": offset });
+        let (status, mut page) = self.act("code/commits", body).await;
+        assert_eq!(status, StatusCode::OK, "{page}");
+        page["props"]["commits"].take()
+    }
+
+    /// The commit `commit` on the Code page.
+    async fn code_commit(&self, commit: &str) -> Value {
+        let body = json!({ "link": "/projects/finance/tree", "commit": commit });
+        let (status, mut page) = self.act("code/commit", body).await;
+        assert_eq!(status, StatusCode::OK, "{page}");
+        page["props"]["commit"].take()
     }
 }
 
@@ -691,22 +700,6 @@ async fn a_project_with_a_version_and_a_draft() {
         "file": "videos/index.ts",
     });
     assert_eq!(props["location"], location);
-    assert_eq!(install.api("/_sdk/refs").await["defaultBranch"], "main");
-    assert_eq!(install.api("/_sdk/paths?ref=main").await, json!(["videos/index.ts"]));
-    let log = install.api("/commits?ref=ana/more-bonds&limit=1").await;
-    assert_eq!((&log[0]["hash"], &log[0]["parents"]), (&json!(second), &json!([first])));
-    let tree = install.api(&format!("/tree/{}", log[0]["treeHash"].as_str().unwrap())).await;
-    assert_eq!((&tree[0]["type"], &tree[0]["mode"]), (&json!("tree"), &json!("40000")));
-    assert_eq!(install.api("/commits?limit=0").await["code"], 10100);
-    assert_eq!(install.api(&format!("/commit/{}", "0".repeat(40))).await["code"], 10200);
-    let api = "/api/artifacts/namespaces/default/repos/finance";
-    let raw = format!("{api}/raw/ana%2Fmore-bonds/videos/index.ts");
-    let answer = install.send(&raw, &[("cookie", "aula-session=ana")]).await;
-    assert_eq!(answer.headers()[header::CONTENT_TYPE], "text/plain;charset=utf-8");
-    assert_eq!(answer.headers()[header::CACHE_CONTROL], "private, no-store");
-    assert_eq!(to_bytes(answer.into_body(), 100).await.unwrap(), "second");
-    assert_eq!(install.get(&format!("{api}/log?ref=main")).await.0, StatusCode::NOT_FOUND);
-    assert_eq!(install.send(&raw, &[]).await.status(), StatusCode::UNAUTHORIZED);
 
     // The pictures.
     assert_eq!(install.stores("png").await, PICTURE);
@@ -790,7 +783,6 @@ async fn a_project_with_a_version_and_a_draft() {
     // The same as for a link id that does not exist.
     let gone = install.get(&video_link).await;
     assert_eq!((gone.0, &gone), (StatusCode::NOT_FOUND, &install.get("/v/none").await));
-    assert_eq!(install.get(&raw).await.0, StatusCode::NOT_FOUND);
 }
 
 /// The page of a draft says what the draft has in the place of the paragraph of each comment.
@@ -1959,9 +1951,8 @@ async fn the_addresses_of_a_project() {
     let answer = install.send("/projects/finance", &[]).await;
     assert_eq!(answer.headers()[header::LOCATION], "/login?next=%2Fprojects%2Ffinance");
     // The Code tab and the pictures work at each address.
-    let repository = install.api("").await;
-    assert_eq!(repository["name"], "money-course");
-    assert_eq!(repository["remote"], "http://app.test/git/money-course.git");
+    let (_, props) = install.page("/projects/money-course/tree").await;
+    assert_eq!(props["location"]["repo"], "money-course");
 
     // A page that was open before the change has the old address.
     let named = json!({ "address": "finance", "branch": "ana/bonds", "name": "Bonds" });
@@ -2294,16 +2285,16 @@ async fn a_page_names_the_person_who_pushed_published_or_closed() {
     let (_, props) = install.page(page).await;
     assert_eq!(json!([props["author"], props["closed"]]), json!([BRUNO, null]));
     let (_, props) = install.page("/projects/finance/commits/bruno/loans").await;
-    let log = install.api("/commits?ref=bruno/loans").await;
+    let log = install.code_commits("bruno/loans", 0).await;
     for (at, commit) in [&second, main.as_str()].into_iter().enumerate() {
         assert_eq!(
             json!([props["commits"][at]["hash"], props["commits"][at]["author"]]),
             json!([commit, BRUNO])
         );
-        assert_eq!(log[at]["author"], json!({ "name": BRUNO, "email": BRUNO }));
+        assert_eq!(log["items"][at]["author"], BRUNO);
         let (_, props) = install.page(&format!("/projects/finance/commit/{commit}")).await;
         assert_eq!(props["commit"]["author"], BRUNO);
-        assert_eq!(install.api(&format!("/commit/{commit}")).await["author"]["email"], BRUNO);
+        assert_eq!(install.code_commit(commit).await["commit"]["author"], BRUNO);
     }
     let (_, props) = install.page(&format!("/projects/finance/commit/{first}")).await;
     assert_eq!(props["commit"]["author"], ANA);

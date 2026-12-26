@@ -4,12 +4,12 @@
 //! Publish and Close can be refused because the page is old: the page of the draft then says why.
 
 use aula_cloud_contract::{
-    ArchiveProject, BranchPath, BuildPath, COMMIT_VIDEO, CloseComment, CloseDraft, CreateProject,
-    MoveBuildToTop, ProjectErrors, ProjectPath, PublishDraft, RenameDraft, RenameProject,
-    RestartBuild, RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility, ShowActivity,
-    ShowBuilds, ShowClosedComments, ShowCommits, ShowPeople, ShowProjects, ShowWarnings,
-    StartThread, StopBuild, TextErrors, ThreadChange, VideoQuery, WATCH, WriteComment,
-    WriteMessage, is_page,
+    ArchiveProject, BranchPath, BuildPath, COMMIT_VIDEO, CloseComment, CloseDraft, CodeProps,
+    CreateProject, MoveBuildToTop, ProjectErrors, ProjectPath, PublishDraft, RenameDraft,
+    RenameProject, RestartBuild, RetryBuild, SetCodeMode, SetLevel, SetShowArchived, SetVisibility,
+    ShowActivity, ShowBuilds, ShowClosedComments, ShowCodeCommit, ShowCodeCommits, ShowCommits,
+    ShowPeople, ShowProjects, ShowWarnings, StartThread, StopBuild, TextErrors, ThreadChange,
+    VideoQuery, WATCH, WriteComment, WriteMessage, is_page,
 };
 use aula_cloud_s2s_contract::{CommitId, NoBuild};
 use aula_cloud_store::activity::Actor;
@@ -21,6 +21,7 @@ use axum::http::{HeaderMap, StatusCode};
 use super::activity::activity_page;
 use super::builds::{at, build_page, builds_page, project_builds_page};
 use super::changes::version_at;
+use super::code::{self, Place};
 use super::drafts::{commits_page, draft_href, draft_page, whole};
 use super::listed::home_page;
 use super::people::people_page;
@@ -325,6 +326,43 @@ pub async fn show_commits(
     let path = BranchPath { address: project.address.to_string(), branch };
     let page = commits_page(&view, &path, shown).await?;
     Ok(page_at(&aula_cloud_contract::COMMITS, &path, &(), &page))
+}
+
+/// The Code page at `link`, with the next commits of a ref.
+pub async fn show_code_commits(
+    app: WebApp,
+    view: View,
+    request: Request,
+    body: ShowCodeCommits,
+) -> Result<Reply, Reply> {
+    let (place, request) = code_at(&app, request, &body.link)?;
+    let offset = whole(body.offset).ok_or_else(|| bad("offset is a count of commits"))?;
+    let project = view.project(&place.address).await?;
+    let commits = Some(code::commits(&view, &project, &body.at, offset).await?);
+    let page = CodeProps { commits, ..code::page(&view, place).await? };
+    Ok(page_here(&request, &page, HeaderMap::new()))
+}
+
+/// The Code page at `link`, with a commit.
+pub async fn show_code_commit(
+    app: WebApp,
+    view: View,
+    request: Request,
+    body: ShowCodeCommit,
+) -> Result<Reply, Reply> {
+    let (place, request) = code_at(&app, request, &body.link)?;
+    let project = view.project(&place.address).await?;
+    let commit = code::commit(&view, &project, &body.commit).await?;
+    let page = CodeProps { commit, ..code::page(&view, place).await? };
+    Ok(page_here(&request, &page, HeaderMap::new()))
+}
+
+/// The place of the Code page at `link`, and the request of that page.
+fn code_at(app: &WebApp, request: Request, link: &str) -> Result<(Place, Request), Reply> {
+    let link = page_of(app, link)?;
+    let url = app.server.settings.app_url.root.join(&link)?;
+    let place = Place::read(url.path()).ok_or_else(|| bad("link is a link of the code"))?;
+    Ok((place, Request { url, ..request }))
 }
 
 /// The page of a build, with another page of its warnings.

@@ -4,8 +4,9 @@ use std::io;
 use std::sync::Arc;
 
 use aula_cloud_s2s_contract::{
-    AnotherContract, Base, BranchOf, BuildHead, CONTRACT, Call, CloseDraft, Log, MakeRepository,
-    OneCommit, Paths, Publish, READ_FILE, ReadFile, RepositoryId, SquashedBy, Tree, VersionCommits,
+    AnotherContract, Base, BranchOf, BuildHead, CONTRACT, Call, ChangesOf, CloseDraft, Log,
+    MakeRepository, OneCommit, Paths, Publish, READ_FILE, ReadFile, RepositoryId, SquashedBy, Tree,
+    VersionCommits,
 };
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::people::PersonId;
@@ -57,8 +58,11 @@ pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
         .merge(on(|server, Tree { repository, id: tree }| async move {
             server.git.tree(&id(repository), &tree).await
         }))
-        .merge(on(|server, Paths { repository, tree, at }| async move {
-            server.git.paths(&id(repository), tree.as_deref(), &at).await
+        .merge(on(|server, Paths { repository, commit }| async move {
+            server.git.paths(&id(repository), &commit).await
+        }))
+        .merge(on(|server, ChangesOf { repository, base, head }| async move {
+            server.git.changes(&id(repository), base.as_ref(), &head).await
         }))
         .merge(on(|server, publish: Publish| async move { server.publish(publish).await }))
         .merge(on(|server, close: CloseDraft| async move {
@@ -100,7 +104,7 @@ where
 }
 
 async fn file(State(server): Server, Json(call): Json<ReadFile>) -> Response {
-    match server.git.file(&id(call.repository), &call.file).await {
+    match server.git.file(&id(call.repository), &call.id).await {
         Ok(Some(bytes)) => bytes.into_response(),
         Ok(None) => (StatusCode::NOT_FOUND, "there is no such file").into_response(),
         Err(failure) => failed(READ_FILE, &causes(&*failure)),

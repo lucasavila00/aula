@@ -1991,8 +1991,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("main")).toContainText("1 playlist · 2 videos");
     await expect(page.getByRole("heading", { name: "1. Connect Claude", exact: true })).toHaveCount(0);
     expect(loads).toBe(loaded);
-    // The reads of the git views need a session: a request with no session gets 401.
-    expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(401);
   });
 
   await step("a new person sees no Code tab, Builds tab or code diff until they turn on code mode", async () => {
@@ -3293,25 +3291,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     ).toBeVisible();
   });
 
-  await step("the Code tab shows the files and the commits in a browser with an ad blocker", async () => {
-    // EasyPrivacy has the rule `/log?ref=`, the URL of the library for the commits of a ref (#2477).
-    const blocked: string[] = [];
-    const tracker = /\/log\?ref=/;
-    await page.route(tracker, async (route) => {
-      blocked.push(route.request().url());
-      await route.abort("blockedbyclient");
-    });
+  await step("the Code tab shows the files and the commits", async () => {
     await page.goto(`${APP}/projects/finance`);
     await page.getByRole("tab", { name: "Code", exact: true }).click();
     await page.waitForURL((url) => url.pathname.startsWith("/projects/finance/tree"));
     await expect(page.getByRole("main").getByRole("link", { name: "aula.json", exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "Commits", exact: true }).click();
     await expect(page.getByRole("main").getByRole("link", { name: "two columns", exact: true }).first()).toBeVisible();
-    await page.unroute(tracker);
-    expect(blocked).toEqual([]);
-    // The route of the library is not a route of the app.
-    const log = await page.request.get(`${APP}/api/artifacts/namespaces/default/repos/finance/log?ref=main`);
-    expect(log.status()).toBe(404);
   });
 
   await step("an open comment on a draft stops Publish until a person closes it with a text", async () => {

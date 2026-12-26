@@ -8,11 +8,13 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+aula-cloud-contract.workspace = true
 aula-cloud-s2s-contract.workspace = true
 async-compression = { version = "0.4", features = ["tokio", "gzip"] }
 axum = { version = "0.8", default-features = false }
 futures-util = { version = "0.3", default-features = false }
 gix = { version = "0.91", default-features = false, features = ["parallel", "sha1"] }
+similar.workspace = true
 tempfile = "3"
 tokio = { version = "1", features = ["fs", "io-util", "process", "rt", "sync"] }
 tokio-util = { version = "0.7", features = ["io"] }

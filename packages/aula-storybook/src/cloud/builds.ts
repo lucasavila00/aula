@@ -12,6 +12,7 @@ import type {
   BuildRow,
   BuildsProps,
   ChapterChange,
+  CodeChanges,
   Changes,
   Check,
   Finding,
@@ -38,8 +39,9 @@ import {
   PROJECT_NAME,
   SECOND_COMMIT,
 } from "../happy-path/team.ts";
-import { LONG_ADDRESS, LONG_AUTHOR, LONG_BRANCH, storyHttpOf } from "./fixtures.ts";
-import { NOW } from "./inertia.tsx";
+import { LONG_ADDRESS, LONG_AUTHOR, LONG_BRANCH } from "./fixtures.ts";
+import { NOW, type storyCapabilities } from "./inertia.tsx";
+import { codeChangesOf, type Files } from "./repository.ts";
 import failedNarration from "./recorded/failed-narration.json" with { type: "json" };
 import failedPackages from "./recorded/failed-packages.json" with { type: "json" };
 import failedScenes from "./recorded/failed-scenes.json" with { type: "json" };
@@ -472,12 +474,10 @@ const darkPages: StoryDraft = {
     },
   ],
 };
-/** The drafts of the repository of the code diffs. */
-const OWN_DRAFTS = [firstVideos, equityVideo, bondPrice, rateLabel, newAula, pictures, fullName, darkPages];
-const DRAFTS: readonly StoryDraft[] = [...OWN_DRAFTS, insuredLine];
+const DRAFTS: readonly StoryDraft[] = [firstVideos, equityVideo, bondPrice, rateLabel, newAula, pictures, fullName, darkPages, insuredLine];
 
 /** The files of version 3 that a draft changes. */
-const FILES = {
+const FILES: Files = {
   [PACKAGE]: packageFile("0.53.0"),
   [RATE]: rateFile("      s.play(m.FadeIn(centralBank().scale(0.7)));"),
   [BANKS]: banksFile(FADE_BANKS),
@@ -487,34 +487,13 @@ const FILES = {
   [THEME]: themeFile("aula/george"),
 };
 /** The files of the repository after the commit `at` of a draft. */
-const filesAt = ({ commits }: StoryDraft, at: number): Record<string, string> =>
-  commits.slice(0, at + 1).reduce<Record<string, string>>((all, { files }) => ({ ...all, ...files }), FILES);
-/** The repository of the code diffs: version 3 on `main`, and the drafts. */
-export const buildsHttp = storyHttpOf({
-  [ADDRESS]: {
-    branch: "main",
-    commits: [
-      {
-        message: moneyDraft.name,
-        author: { name: ANA, email: ANA },
-        files: FILES,
-      },
-    ],
-    branches: Object.fromEntries(
-      OWN_DRAFTS.map((draft) => [
-        draft.branch,
-        {
-          from: 0,
-          commits: draft.commits.map(({ subject }, at) => ({
-            message: subject,
-            author: { name: draft.author, email: draft.author },
-            files: filesAt(draft, at),
-          })),
-        },
-      ]),
-    ),
-  },
-});
+const filesAt = ({ commits }: StoryDraft, at: number): Files =>
+  commits.slice(0, at + 1).reduce<Files>((all, { files }) => ({ ...all, ...files }), FILES);
+/** What the code of `commit` changes from version 3, or from its parent. */
+const codeOf = ({ draft, commit }: Place, from: "version" | "parent"): CodeChanges => {
+  const at = draft.commits.findIndex(({ hash }) => hash === commit.hash);
+  return codeChangesOf(from === "version" ? FILES : filesAt(draft, at - 1), filesAt(draft, at));
+};
 
 /** The time of a build as the server gives it: `relative_time` of `crates/aula-cloud-bff/src/pages/view.rs`. */
 const ago = (time: string): string => {
@@ -880,7 +859,8 @@ const attemptPage = ({ draft, commit }: Place, n: number): BuildProps => {
 /** The page of the newest build of a commit. */
 const buildPage = (at: Place): BuildProps => attemptPage(at, at.commit.runs.length);
 /** The page of a commit. */
-const commitPage = ({ draft, commit }: Place): CommitProps => {
+const commitPage = (at: Place): CommitProps => {
+  const { draft, commit } = at;
   const check = checkOf(commit);
   const isPassed = check?.state === "passed";
   const builds = rowsOf(draft, commit).map((build) => ({
@@ -908,6 +888,7 @@ const commitPage = ({ draft, commit }: Place): CommitProps => {
     },
     newest: newest == null || newest.hash === commit.hash ? null : { commit: newest.hash, subject: newest.subject },
     changes: isPassed ? changesOf(draft, commit.hash) : null,
+    codeChanges: codeOf(at, "parent"),
     base: baseOf(draft),
     info: isPassed ? INFO : null,
     retryable: commit.runs.every((run) => !isActive(run)),
@@ -927,7 +908,8 @@ const notPublishable = (check: Check | null | undefined): string | null | undefi
   return "the build of the draft failed: publish the draft when a new push fixes its errors";
 };
 /** The page of a draft when `commit` was its newest commit. */
-const draftPage = ({ draft, commit }: Place): BranchProps => {
+const draftPage = (at: Place): BranchProps => {
+  const { draft, commit } = at;
   const check = checkOf(commit);
   const isPassed = check?.state === "passed";
   const commits = [...draft.commits.filter((one) => one.time < commit.time), commit];
@@ -956,6 +938,7 @@ const draftPage = ({ draft, commit }: Place): BranchProps => {
     videos: [],
     current: shown == null ? null : { commit: shown.hash, n: 1, time: shown.time, videos: videosAt(shown.hash) },
     changes: isPassed ? changesOf(draft, commit.hash) : null,
+    codeChanges: codeOf(at, "version"),
     base: baseOf(draft),
     comments: [],
     threads: [],
@@ -1048,7 +1031,7 @@ const RUNS = [...DRAFTS.flatMap(({ commits }) => commits), atStart.commit, longL
 );
 /** The fake `http` of the page of `build`: its log. */
 export const logHttp =
-  ({ createdAt, errors, stoppedBy }: BuildProps["build"]): typeof buildsHttp =>
+  ({ createdAt, errors, stoppedBy }: BuildProps["build"]): typeof storyCapabilities.http =>
   async (input) => {
     const found = RUNS.find(({ run }) => run.at === createdAt);
     if (found == null) throw new Error(`no build started at ${createdAt}`);

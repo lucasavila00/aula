@@ -181,6 +181,7 @@ pub async fn draft_page(
     let open_threads = threads.iter().filter(|thread| thread.open).count();
     let takes_comment = takes(&project, Some(&draft)).writes();
     let not_publishable = not_publishable(&draft, ShownBuild::of(&builds), open_threads);
+    let code_changes = view.code_changes_from(&project, &base, head).await?;
     let (commits, mut listed_builds) =
         view.squashed_commits(&project, &versions, &squashed).await?;
     listed_builds.sort_by(|a, b| b.build.created_at.cmp(&a.build.created_at));
@@ -204,6 +205,7 @@ pub async fn draft_page(
         current: current_videos,
         changes,
         base,
+        code_changes,
         comments,
         threads,
         takes_comment,
@@ -398,6 +400,7 @@ pub async fn commit(
         .map(|draft| Squashed { commit: draft.head.to_string(), subject: draft.subject });
     let base = base_of(server, &project, &versions, &id).await?;
     let changes = server.changes(&project, &base, said.as_ref(), id.as_str(), |_| None).await?;
+    let code_changes = view.code_changes(&project, commit.parents.first().cloned(), &id).await?;
     let videos = passed.iter().flat_map(|passed| &passed.site.videos);
     let row = row_of(&commit, &versions, server.check(&builds).await?);
     let mut attempts = Vec::new();
@@ -424,6 +427,7 @@ pub async fn commit(
         },
         changes,
         base,
+        code_changes,
         info: passed.as_ref().map(|passed| info(&passed.site)),
         retryable: retryable(&project, &builds, is_head),
         address: project.address.to_string(),

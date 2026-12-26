@@ -23,12 +23,12 @@ mod ids;
 use std::fmt;
 
 pub use calls::{
-    Base, BranchOf, BuildHead, Call, CloseDraft, FileOf, Log, MakeRepository, NoBuild, OneCommit,
-    Paths, Publish, READ_FILE, ReadFile, SquashedBy, Tree, VersionCommits,
+    Base, BranchOf, BuildHead, Call, ChangesOf, CloseDraft, Log, MakeRepository, NoBuild,
+    OneCommit, Paths, Publish, READ_FILE, ReadFile, SquashedBy, Tree, VersionCommits,
 };
 pub use contract::contract;
 pub use exchange::{Exchange, Service, Step};
-pub use git::{Commit, Entry, EntryType, Signature, Squashed, Version};
+pub use git::{Commit, Entry, EntryType, Signature, Squashed, Version, text_of};
 pub use ids::{CommitId, RepositoryId, is_name};
 
 /// The header with the `contract()` of the server that asks.

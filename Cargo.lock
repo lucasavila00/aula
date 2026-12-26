@@ -475,11 +475,13 @@ name = "aula-git-server"
 version = "0.1.0"
 dependencies = [
  "async-compression",
+ "aula-cloud-contract",
  "aula-cloud-s2s-contract",
  "axum",
  "futures-util",
  "gix",
  "libtest-mimic",
+ "similar",
  "tempfile",
  "tokio",
  "tokio-util",
