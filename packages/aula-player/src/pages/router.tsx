@@ -8,7 +8,7 @@
 //   tells which one an id is (`useListPage` of library.tsx);
 // - `<root>/<video>/<path>` for each view of `VIEWS` (the engine, the one list of the views
 //   and their paths, which `aula build` reads too): the player at `<video>/`, the
-//   article at `<video>/article/`, the slides at `<video>/slides/`. Each route names its view in its static data. A view reads
+//   article at `<video>/article/`, the slides at `<video>/slides/`. The data of each route is the name of its view. A view reads
 //   the loaded video, as the player does (#1283): no route reads a file of its own.
 //
 // `<path>/index.html` is the same page: the router replaces it with `<path>/`. The URL has only the
@@ -41,32 +41,17 @@ import { Article, type ArticleShell } from "./article.tsx";
 import { Failed, NotFound, Root, type RootShell } from "./root.tsx";
 import { Slides, type SlidesViewShell } from "./slides.tsx";
 
-/** The data of a view, which its route loads before it shows: the view itself. What the view
- * shows (the article's text, #1283) comes from the loaded video in the side state. */
-export type ViewData = { view: "video" } | { view: "article" } | { view: "slides" };
-
 /** What the routes use: the root route and the views. */
 export type RoutesShell = RootShell | ArticleShell | SlidesViewShell;
 
 /** The routes of the site, with the shell of their components. */
 function routeTree(shell: Pick<Shell, RoutesShell>) {
-  /** What each view of `VIEWS` shows in the app: its component beside the player (none: the
-   * player is the view) and its data. */
-  const viewPages: {
-    [V in ViewName]: {
-      component?: (() => ReactNode) | null | undefined;
-      load(): Promise<Extract<ViewData, { view: V }>>;
-    };
-  } = {
-    video: { load: () => Promise.resolve({ view: "video" }) },
-    article: {
-      component: () => <Article shell={shell} />,
-      load: () => Promise.resolve({ view: "article" }),
-    },
-    slides: {
-      component: () => <Slides shell={shell} />,
-      load: () => Promise.resolve({ view: "slides" }),
-    },
+  /** The component of each view of `VIEWS` beside the player. The player is the view `video`, so it has none.
+   * What a view shows (the text of the article, #1283) comes from the loaded video in the side state. */
+  const components: Record<ViewName, (() => ReactNode) | null | undefined> = {
+    video: null,
+    article: () => <Article shell={shell} />,
+    slides: () => <Slides shell={shell} />,
   };
 
   const rootRoute = createRootRoute({
@@ -80,7 +65,7 @@ function routeTree(shell: Pick<Shell, RoutesShell>) {
   const listRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: "/",
-    loader: (): Promise<ViewData> => viewPages.video.load(),
+    loader: (): ViewName => "video",
   });
   const listFile = createRoute({
     getParentRoute: () => rootRoute,
@@ -93,13 +78,13 @@ function routeTree(shell: Pick<Shell, RoutesShell>) {
   /** The route of the view `view` of a video, at its path below the folder of the video, and the
    * route of its `index.html`, which goes to its folder. */
   const viewRoutes = (spec: (typeof VIEWS)[number]) => {
-    const view: ViewName = spec.name;
+    const component = components[spec.name];
     const folder = `/$video/${spec.path}` as const;
     const page = createRoute({
       getParentRoute: () => rootRoute,
       path: folder,
-      loader: (): Promise<ViewData> => viewPages[view].load(),
-      ...(viewPages[view].component == null ? {} : { component: viewPages[view].component }),
+      loader: (): ViewName => spec.name,
+      ...(component == null ? {} : { component }),
     });
     const file = createRoute({
       getParentRoute: () => rootRoute,

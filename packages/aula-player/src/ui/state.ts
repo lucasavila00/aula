@@ -190,14 +190,14 @@ export type ItemId =
 const isMenuRow = (id: string): id is MenuRowId => id in MENU_ROWS;
 
 /** The rows of the panel `panel`, in the order of the menu. */
-const rowsIn = (panel: "main" | "advanced"): MenuRowId[] =>
+export const rowsIn = (panel: "main" | "advanced"): MenuRowId[] =>
   Object.keys(MENU_ROWS)
     .filter(isMenuRow)
     .filter((row) => MENU_ROWS[row].panel === panel);
 
 /** The items of the submenu of the row `row`: the options of its groups, in order. */
 const optionItems = (row: keyof typeof MENU_OPTIONS): ItemId[] =>
-  MENU_OPTIONS[row].flatMap((group) => group.options.map((option) => option.id));
+  MENU_OPTIONS[row].flatMap((group) => group.map((option) => option.id));
 
 /** The items of each panel, in the order of the menu. The main panel has the rows that a viewer
  * uses; the Advanced submenu has the others (#1245). Info is last. */
@@ -806,74 +806,6 @@ function shortcut(state: UiState, key: Shortcut, at: number): Step {
   return { state: woken.state, effects: [...acted.effects, ...woken.effects] };
 }
 
-/** The events of the controls over the picture. */
-function controlsEvent(state: UiState, event: Extract<UiEvent, { type: ControlsEventType }>): Step {
-  switch (event.type) {
-    case "browser":
-      return same({
-        ...withControls(state, { input: event.touch ? "touch" : "mouse" }),
-        canFullscreen: event.fullscreen,
-      });
-    case "chosen":
-      return same({ ...state, chosen: true });
-    case "playing":
-      return same(withControls(state, { playing: event.playing }));
-    case "pointer down": {
-      const pointed = withControls(state, { input: event.input });
-      // A touch on a control keeps the controls for their time.
-      return event.input === "touch" && event.control ? wake(pointed, event.at) : same(pointed);
-    }
-    case "mouse move":
-      return wake(withControls(state, { input: "mouse" }), event.at);
-    case "mouse leave":
-      return same(withControls(sleep(state), { over: false }));
-    case "bar hover":
-      return same(withControls(state, { over: event.over }));
-    case "stage click":
-      return stageClick(state, event.at);
-    case "drag":
-      return same(withControls(state, { dragging: event.on }));
-    case "focus":
-      return same(withControls(state, { focused: event.visible }));
-    case "awake end":
-      return awakeEnd(state, event.at);
-    case "center play click":
-      return { state, effects: [{ kind: "toggle" }] };
-    case "jump click":
-      return { state, effects: [{ kind: "jump", seconds: event.seconds }] };
-    case "shortcut":
-      return shortcut(state, event.key, event.at);
-    case "tab click":
-      return same({ ...state, tab: event.tab });
-    case "article click":
-      return same({ ...state, article: event.article });
-    case "lock failed":
-      return toast(state, uiStrings(state.language).toast.turnDevice, TURN_MS);
-    default:
-      return event satisfies never;
-  }
-}
-
-/** The types of the events of the controls over the picture. */
-type ControlsEventType =
-  | "browser"
-  | "chosen"
-  | "playing"
-  | "pointer down"
-  | "mouse move"
-  | "mouse leave"
-  | "bar hover"
-  | "stage click"
-  | "drag"
-  | "focus"
-  | "awake end"
-  | "center play click"
-  | "jump click"
-  | "shortcut"
-  | "tab click"
-  | "article click"
-  | "lock failed";
-
 /** The name of the voice `id` in the menu and in the dialog of the voices: none before the app
  * has the catalog, which comes with the list of the videos. */
 export const shownName = (state: Pick<UiState, "catalog">, id: string): string =>
@@ -972,23 +904,45 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "toast expired":
       return same(state.toast?.id === event.id ? { ...state, toast: null } : state);
     case "browser":
+      return same({
+        ...withControls(state, { input: event.touch ? "touch" : "mouse" }),
+        canFullscreen: event.fullscreen,
+      });
     case "chosen":
+      return same({ ...state, chosen: true });
     case "playing":
-    case "pointer down":
+      return same(withControls(state, { playing: event.playing }));
+    case "pointer down": {
+      const pointed = withControls(state, { input: event.input });
+      // A touch on a control keeps the controls for their time.
+      return event.input === "touch" && event.control ? wake(pointed, event.at) : same(pointed);
+    }
     case "mouse move":
+      return wake(withControls(state, { input: "mouse" }), event.at);
     case "mouse leave":
+      return same(withControls(sleep(state), { over: false }));
     case "bar hover":
+      return same(withControls(state, { over: event.over }));
     case "stage click":
+      return stageClick(state, event.at);
     case "drag":
+      return same(withControls(state, { dragging: event.on }));
     case "focus":
+      return same(withControls(state, { focused: event.visible }));
     case "awake end":
+      return awakeEnd(state, event.at);
     case "center play click":
+      return { state, effects: [{ kind: "toggle" }] };
     case "jump click":
+      return { state, effects: [{ kind: "jump", seconds: event.seconds }] };
     case "shortcut":
+      return shortcut(state, event.key, event.at);
     case "tab click":
+      return same({ ...state, tab: event.tab });
     case "article click":
+      return same({ ...state, article: event.article });
     case "lock failed":
-      return controlsEvent(state, event);
+      return toast(state, uiStrings(state.language).toast.turnDevice, TURN_MS);
     default:
       // A new event that `reduce` does not handle is a type error here.
       return event satisfies never;

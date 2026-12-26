@@ -396,7 +396,6 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
         send({ type: "chose", name });
         void push(name);
       };
-      page.listing(true);
       void list();
     },
   };

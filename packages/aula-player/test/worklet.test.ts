@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 
-import { CROSS, FADE, type FromProcessor, type SentPiece, playerProcessor, type ToProcessor } from "../src/worklet.ts";
+import { CROSS, FADE, type FromProcessor, playerProcessor, type ToProcessor } from "../src/worklet.ts";
 import { videoRun } from "@beff/aula";
+import type { VideoPiece } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
 
 // The processor of the player's sound, in Node: the test calls `process()` with fake globals of
@@ -64,7 +65,7 @@ const samplesOf = (length: number, value: (i: number) => number): Float32Array<A
 /** Audio of generation `generation` at `speed`: the pieces, and the limit. */
 const audio = (
   generation: number,
-  pieces: SentPiece[],
+  pieces: VideoPiece[],
   limit: number,
   shift: number,
   drop: number[],
@@ -81,7 +82,7 @@ const audio = (
 });
 
 /** One chapter of `samples` samples of value 1 (the level of the output is the gain). */
-const level = (samples: number): SentPiece => ({ index: 0, start: 0, samples: new Float32Array(samples).fill(1) });
+const level = (samples: number): VideoPiece => ({ index: 0, start: 0, samples: new Float32Array(samples).fill(1) });
 
 /** A slow sine wave: sample `i` is `peak` times the sine of `i / period`. */
 const toneOf =
