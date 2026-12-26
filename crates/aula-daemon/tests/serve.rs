@@ -77,8 +77,14 @@ impl Served {
             program,
             step: LONG,
         };
-        let daemon =
-            Daemon { commands, build_id: "0123".to_owned(), typescript: "7.0.0", place, idle };
+        let daemon = Daemon {
+            commands,
+            build_id: "0123".to_owned(),
+            typescript: "7.0.0",
+            place,
+            idle,
+            give_back: || (),
+        };
         let (lines, log) = channel();
         let thread = thread::spawn(move || daemon.serve(listener, Lines(lines)));
         Self { folder, log, thread, panics }

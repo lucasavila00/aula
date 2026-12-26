@@ -22,13 +22,13 @@ When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build
 | `none` (the default) | The background process, which all commands share |
 | `process` | A process of its own, which ends with the command |
 
-The result is the same. The variable `AULA_ISOLATION` gives the level for each command that has no option:
+The result is the same:
 
 ```sh
-AULA_ISOLATION=process npx aula check 3
+npx aula check 3 --isolation process
 ```
 
-`install`, `narrate`, `--help` and `--version` run no code of a video. `--isolation` on them is an error, and `AULA_ISOLATION` changes nothing for them.
+`install`, `narrate`, `--help` and `--version` run no code of a video. `--isolation` on them is an error.
 
 ### The background process
 
@@ -46,10 +46,10 @@ The sandbox of an agent, or a container, can forbid the background process. The 
 ```text
 error: aula cannot use its background process here: <reason>
   aula keeps one process open for its commands, and talks to it through the socket <path>
-  fix: use --isolation process, or set AULA_ISOLATION=process. Each command then runs in a process of its own, and starts slower.
+  fix: add --isolation process to the command. It then runs in a process of its own, and starts slower.
 ```
 
-Set `AULA_ISOLATION=process` in the settings of the agent or of the CI job. An agent often starts a new shell for each command: an `export` in one command is then lost.
+In such a place, give `--isolation process` on each of these commands.
 
 ## Exit codes
 

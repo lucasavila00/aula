@@ -150,7 +150,7 @@ impl SharedDaemon {
         format!(
             "error: aula cannot use its background process here: {why}
   aula keeps one process open for its commands, and talks to it through the socket {socket}
-  fix: use --isolation process, or set AULA_ISOLATION=process. Each command then runs in a process of its own, and starts slower."
+  fix: add --isolation process to the command. It then runs in a process of its own, and starts slower."
         )
     }
 

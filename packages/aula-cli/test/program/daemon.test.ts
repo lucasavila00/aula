@@ -173,30 +173,25 @@ test("a stop ends a command with an error, and a command with no end stops no ot
 test("with --isolation process, no process and no socket stay", LIMITS, async () => {
   await using daemon = await daemonFolder();
   const cwd = await endless(daemon.at("endless"));
-  const env = { ...daemon.env, AULA_ISOLATION: "process" };
-  const running = await startAula(["check"], { cwd, env, text: "started\n" });
+  const args = ["check", "--isolation", "process"];
+  const running = await startAula(args, { cwd, env: daemon.env, text: "started\n" });
   // Only the command gets the signal. Its stdout and its stderr close when no process has them.
   running.child.kill("SIGKILL");
   await running.ended();
   expect(await fs.readdir(daemon.at("run"))).toEqual([]);
 });
 
-test("the option wins over the variable, and a wrong word is an error", LIMITS, async () => {
+test("a wrong --isolation is an error", LIMITS, async () => {
   await using daemon = await daemonFolder();
   const cwd = await daemon.repository("repository");
-  const run = async (args: readonly string[], AULA_ISOLATION: string) =>
-    said(await aula(args, { cwd, out: daemon.at("out"), input: "", env: { ...daemon.env, AULA_ISOLATION } }));
-  expect(await run(["check", "--isolation", "process"], "none")).toContain("exit 0\n");
-  expect(await fs.readdir(daemon.at("run"))).toEqual([]);
-  expect(await run(["check"], "no")).toBe("error: AULA_ISOLATION takes none or process, and it is no\nexit 1\n");
-  expect(await run(["check", "--isolation", "no"], "none")).toBe(
+  const run = async (args: readonly string[]) => said(await daemon.run(cwd, args));
+  expect(await run(["check", "--isolation", "no"])).toBe(
     "error: --isolation takes none or process, and it is no\nexit 1\n",
   );
-  expect(await run(["check", "--isolation"], "none")).toBe("error: --isolation takes none or process\nexit 1\n");
-  expect(await run(["--version", "--isolation", "process"], "none")).toBe(
+  expect(await run(["check", "--isolation"])).toBe("error: --isolation takes none or process\nexit 1\n");
+  expect(await run(["--version", "--isolation", "process"])).toBe(
     "error: --isolation is for the commands that run the code of a video\nexit 1\n",
   );
-  expect(await run(["--version"], "no")).toMatch(/^\d+\.\d+\.\d+\nexit 0\n$/);
 });
 
 test("a command that cannot use the daemon says how to run", LIMITS, async () => {
@@ -207,7 +202,7 @@ test("a command that cannot use the daemon says how to run", LIMITS, async () =>
   expect({ code, stderr }).toEqual({
     code: 1,
     stderr: expect.stringMatching(
-      /^error: aula cannot use its background process here: Permission denied .*\n {2}aula keeps .* through the socket .*\n {2}fix: use --isolation process, or set AULA_ISOLATION=process\. .*\n$/,
+      /^error: aula cannot use its background process here: Permission denied .*\n {2}aula keeps .* through the socket .*\n {2}fix: add --isolation process to the command\. .*\n$/,
     ),
   });
   expect((await daemon.run(cwd, ["check", "--isolation", "process"])).code).toBe(0);

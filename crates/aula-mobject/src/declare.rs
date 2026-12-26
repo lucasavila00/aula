@@ -177,6 +177,8 @@ pub struct Outbox {
     made: u32,
     clocks: Vec<Clock>,
     segments: Vec<Segment>,
+    /// The ids of the routes that the objects of the segments follow ([`Kind::Along`]).
+    routes: Vec<usize>,
 }
 
 impl std::fmt::Debug for Outbox {
@@ -245,8 +247,21 @@ impl Outbox {
         token
     }
 
+    /// An object follows `route`: its segment has the path that the route has now.
+    pub(crate) fn follow(&mut self, route: &Mob) {
+        self.routes.push(route.id());
+    }
+
+    /// Whether an animation declared since the last [`Outbox::take`] changes a route that an
+    /// object follows: the segment of that object is then wrong from the frame of the change, and
+    /// its animation must see each frame.
+    pub fn moves_a_route(&self) -> bool {
+        self.segments.iter().any(|s| self.routes.contains(&s.leaf.id()))
+    }
+
     /// Takes the clocks and the segments declared since the last call.
     pub fn take(&mut self) -> (Vec<Clock>, Vec<Segment>) {
+        self.routes.clear();
         (std::mem::take(&mut self.clocks), std::mem::take(&mut self.segments))
     }
 }

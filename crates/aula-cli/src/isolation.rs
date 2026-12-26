@@ -7,7 +7,6 @@ use std::error::Error;
 const COMMANDS: [&str; 7] = ["check", "timeline", "preview", "draw", "build", "export", "mix"];
 
 const OPTION: &str = "--isolation";
-const VARIABLE: &str = "AULA_ISOLATION";
 
 /// Where a command runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,8 +19,7 @@ pub enum RunsIn {
     ThisProcess,
 }
 
-/// Takes `--isolation <level>` out of `args`: where the command runs. Without the option, `AULA_ISOLATION` gives the
-/// level.
+/// Takes `--isolation <level>` out of `args`: where the command runs. Without the option, the level is `none`.
 pub fn take(
     args: &mut Vec<String>,
     variables: &BTreeMap<String, String>,
@@ -40,7 +38,7 @@ pub fn take(
         if at == args.len() {
             return Err(format!("error: {OPTION} takes none or process").into());
         }
-        given = Some(place(OPTION, &args.remove(at))?);
+        given = Some(place(&args.remove(at))?);
     }
     let help = args.iter().any(|arg| arg == "--help" || arg == "-h");
     if !runs_a_video || help {
@@ -50,18 +48,14 @@ pub fn take(
     if variables.contains_key("AULA_SERVER") {
         return Ok(RunsIn::OwnDaemon);
     }
-    match (given, variables.get(VARIABLE)) {
-        (Some(given), _) => Ok(given),
-        (None, Some(level)) => place(VARIABLE, level),
-        (None, None) => Ok(RunsIn::SharedDaemon),
-    }
+    Ok(given.unwrap_or(RunsIn::SharedDaemon))
 }
 
-/// The place of the level `level`, which is the value of `from`.
-fn place(from: &str, level: &str) -> Result<RunsIn, Box<dyn Error>> {
+/// The place of the level `level`.
+fn place(level: &str) -> Result<RunsIn, Box<dyn Error>> {
     match level {
         "none" => Ok(RunsIn::SharedDaemon),
         "process" => Ok(RunsIn::OwnDaemon),
-        _ => Err(format!("error: {from} takes none or process, and it is {level}").into()),
+        _ => Err(format!("error: {OPTION} takes none or process, and it is {level}").into()),
     }
 }

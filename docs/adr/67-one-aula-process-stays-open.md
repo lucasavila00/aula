@@ -13,7 +13,7 @@
 | What if it cannot start, or a command cannot reach it? | The command ends with an error that names `--isolation process`. It never chooses another way alone. |
 | What if it crashes? | Its commands end with an error and the last lines of its log. The next command starts a new one. A command never runs a second time. |
 
-`--isolation` gives the process of a command, and `AULA_ISOLATION` gives the default:
+`--isolation` gives the process of a command:
 
 | Level | The process |
 | --- | --- |
@@ -43,7 +43,7 @@ The limits of `ulimit` and the cgroup of a command do not reach the daemon.
 - More than half of the processor time of `aula check <chapter>` is the start of the engine and of the tools. An agent runs this command after each change.
 - One daemon for all projects can also give one limit for all their work. A daemon for each project cannot.
 - A value that the message does not have is missing in each level. So a test of one level is valid for the other.
-- A command that changes its way alone hides a slow start. The error says it one time, and the variable fixes it for all commands.
+- A command that changes its way alone hides a slow start. The error gives the option to add.
 
 ## Consequences
 

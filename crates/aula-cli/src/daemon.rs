@@ -60,10 +60,24 @@ fn run(socket: &Path) -> Result<i32, Box<dyn Error>> {
         typescript: TYPESCRIPT,
         place: Place::beside(socket),
         idle: IDLE,
+        give_back,
     };
     daemon.serve(listener, io::stderr())?;
     Ok(0)
 }
+
+/// Gives the free memory of the allocator back to the system. The allocator itself does it only while the program asks for
+/// memory.
+#[cfg(target_os = "linux")]
+#[expect(unsafe_code, reason = "a function of C")]
+fn give_back() {
+    // SAFETY: each thread can call it at each time. It frees no memory that is in use.
+    unsafe { libmimalloc_sys::mi_collect(true) };
+}
+
+/// The program for macOS has the allocator of the system.
+#[cfg(not(target_os = "linux"))]
+const fn give_back() {}
 
 /// Closes each open file but stdin, stdout and stderr. A pipe of the first client that stays open makes the caller of
 /// that client wait with no end.

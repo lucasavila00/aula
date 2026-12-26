@@ -37,7 +37,7 @@ The JavaScript reads all the other ones.
 | --- | --- |
 | `aula --commit` | It prints the hash of the commit that the program is made from. |
 | `aula --highlight` | It reads the argument of `host.highlight` as JSON on stdin, and prints its answer. The tests of `m.Code` that run in Node get their colours from it. |
-| `--isolation <none or process>` | On a command that runs the code of a video: the process that runs it (below). `AULA_ISOLATION` is the default. |
+| `--isolation <none or process>` | On a command that runs the code of a video: the process that runs it (below). The default is `none`. |
 | `aula daemon run <socket>` | It is the daemon ([`aula-daemon`](../aula-daemon)): a process that stays open and runs the commands of its clients. Its stdin is the socket at the path `<socket>`, on which it listens. |
 | `aula daemon run --once` | It is a daemon for one command. The messages are on its stdin and its stdout, and it ends with the command. |
 | `aula daemon status` | It shows the daemon of this build of the program. |

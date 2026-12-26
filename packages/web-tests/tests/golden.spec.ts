@@ -174,6 +174,9 @@ async function showFrame(page: Page, chapter: number, frame: number): Promise<vo
     await expect(main).not.toHaveAttribute("data-playback", "playing");
   };
   await expect(main).toHaveAttribute("data-working", "false", { timeout: 2 * 60_000 });
+  // The seek bar gets its length on the next animation frame. Until then its length is 0, and it
+  // turns each seek into a seek to second 0.
+  await expect(page.locator(".seek")).not.toHaveAttribute("max", "0");
   expect(await seekFrame(page, chapter, frame)).toBeGreaterThan(0);
   await done();
   await waitForPage(

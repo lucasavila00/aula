@@ -12,6 +12,7 @@ import {
   type PinnedFile,
   memoryStorage,
   type RunStorageCapability,
+  texClientOf,
 } from "aula-engine";
 import { texClient } from "aula-engine/mathjax";
 import { diskFiles, highlight } from "aula-engine/test";
@@ -31,7 +32,7 @@ const bag = {
     hosted: (file: PinnedFile) =>
       Promise.resolve({ _tag: "Left" as const, left: `no hosted file in this test (${file.name})` }),
   },
-  tex: texClient,
+  tex: (capabilities: Capabilities<RunStorageCapability>) => texClientOf(capabilities, texClient()),
   highlight,
 };
 await using _run = await videoRun(bag);

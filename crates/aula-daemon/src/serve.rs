@@ -36,6 +36,8 @@ pub struct Daemon {
     pub place: Place,
     /// The daemon ends when no command ran for this time.
     pub idle: Duration,
+    /// Gives the free memory of the process back to the system. The daemon calls it when no command runs.
+    pub give_back: fn(),
 }
 
 /// Which file is at a path: the number of its disk and its own number.
@@ -306,6 +308,7 @@ fn command(shared: &Shared, client: Client, run: Run) -> io::Result<()> {
     drop(state);
     if quiet {
         shared.kept.trim();
+        (shared.daemon.give_back)();
     }
     shared.changed.notify_all();
     Ok(())

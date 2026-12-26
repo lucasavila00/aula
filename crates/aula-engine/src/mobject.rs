@@ -419,18 +419,22 @@ impl MobjectRes {
     fn m(&self) -> &Mob {
         &self.0
     }
-    /// Manim's `throw_error_if_no_points`: a method that reads the own points of a node with
-    /// none (a group, a `DashedLine`'s own path) is an error, not the origin.
     fn points_of_its_own(&self, l: &str) -> Result<(), Diagnostic> {
-        if self.m().has_points() {
-            return Ok(());
-        }
-        Err(crate::convert::err_code(
-            format!("{l}: the {} has no points of its own", self.m().class_name()),
-            Some("call it on a part that has points, such as mob.submobjects[0]"),
-            "mobject-no-points",
-        ))
+        points_of_its_own(self.m(), l)
     }
+}
+
+/// Manim's `throw_error_if_no_points`: a call that reads the own points of a node with none (a
+/// group, a `DashedLine`'s own path) is an error, not the origin.
+pub(crate) fn points_of_its_own(m: &Mob, l: &str) -> Result<(), Diagnostic> {
+    if m.has_points() {
+        return Ok(());
+    }
+    Err(crate::convert::err_code(
+        format!("{l}: the {} has no points of its own", m.class_name()),
+        Some("call it on a part that has points, such as mob.submobjects[0]"),
+        "mobject-no-points",
+    ))
 }
 
 impl GuestMobject for MobjectRes {
