@@ -8,7 +8,7 @@
 //!
 //! - the default (`optimized`) does the inverse DFT of the inverse STFT with an FFT;
 //! - the parity build ([`Engine::set_parity`]) does it as the ONNX graph does: a matrix product.
-//!   Its audio is the bytes of ONNX Runtime Web (packages/tts-tests/scripts/compare.ts checks it).
+//!   Only the tests use it: its encoder gives the bytes of ONNX Runtime.
 //!
 //! Both give the same durations; the audio of the two builds is within 1e-5 of the peak (SNR above
 //! 100 dB) on the random weights of the tests.

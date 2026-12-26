@@ -1,32 +1,19 @@
 // The cut of each sentence of a voice of aula is at the sound that its audio has (ADR 59). In each language,
 // the predicted time of a sentence is near the time of its audio. The cut keeps the quiet sound around the
-// sentence (#1075): soft onsets (/h/, /f/, /s/, /ʃ/, a vowel) and the decay of the last sound. The test speaks
-// sentences with soft onsets and soft ends, and makes the raw audio of each one with the same model: every 10
-// ms frame of the raw audio above -60 dBFS is inside the kept samples, and these samples are not changed. The
-// same sentence gives the same samples and word times in a new narrator. A wait for the first word of a later
+// sentence (#1075): soft onsets (/h/, /f/, /s/, /ʃ/, a vowel) and the decay of the last sound. The aula program speaks
+// sentences with soft onsets and soft ends, and the voice of a page gives all the audio of the model for each one:
+// every 10 ms frame of it above -60 dBFS is in the speech. A wait for the first word of a later
 // sentence (#1084) comes before the margin of that sentence, so the silence never splits a soft onset from its
-// word. The voice has no equalizer here: the equalizer is after the cut, and it changes each sample.
+// word. The voice of the page has no equalizer here: the equalizer is after the cut, and it changes each sample.
 //
 // Each move of the method starts 0.1 s before the viewer hears the first word of its `say`. The test narrates and
 // draws a chapter, and finds the sound of each word by its level in the audio of the chapter: it does not
 // use the word times of the engine.
 //
-// It gets the models as the CLI does (assets.ts: the asset cache, downloaded on first use). It
-// runs the models. `pnpm test` runs it with the narration tests.
+// `pnpm test` runs it with the narration tests.
 
-import { createHash } from "node:crypto";
-
-import type { Capabilities } from "@beff/diy";
-import {
-  getEngine,
-  type AssetsCapability,
-  Lazy,
-  memoryStorage,
-  narrationScript,
-  type RunStorage,
-  type ScriptCue,
-  stackFrames,
-} from "aula-engine";
+import { getEngine, fault, Lazy, narrationScript, type ScriptCue, stackFrames } from "aula-engine";
+import { BrowserVoice } from "aula-engine/browser-voice";
 import {
   AulaChapter,
   AulaThumbnail,
@@ -42,8 +29,9 @@ import {
 import { paragraph } from "@beff/aula-method";
 import { expect, test } from "vitest";
 
-import { cueSpeech, liveNarrator, narratedChapter } from "aula-voice";
-import { sharedStorage, type VoiceBag, voiceBag, withoutEqualizer } from "../assets.ts";
+import { cueSpeech, narratedChapter } from "aula-voice";
+import { sharedStorage, voiceBag, withoutEqualizer } from "../assets.ts";
+import { programSpeech, savedSentences } from "./program-voice.ts";
 import { lazy, resolvedVideo, spokenSamples } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -63,12 +51,12 @@ const RATE = 24_000;
 const FRAME = RATE / 100;
 /** -60 dBFS: the level of the quiet sound that must stay. */
 const QUIET = 10 ** (-60 / 20);
-/** The seconds that the engine keeps before the sound of a sentence (`LEAD_MARGIN` of
+/** The samples that the engine keeps before and after the sound of a sentence (`LEAD_MARGIN` and `TRAIL_MARGIN` of
  * crates/aula-script/src/pace.rs). */
-const LEAD_MARGIN = 0.15;
-
-/** The SHA-256 of the samples of `x`. */
-const hash = (x: Float32Array): string => createHash("sha256").update(new Uint8Array(x.buffer)).digest("hex");
+const LEAD = 0.15 * RATE;
+const TRAIL = 0.2 * RATE;
+/** Samples of a frame of the model. */
+const HOP = 300;
 
 /** The first and the last sample of the 10 ms frames of `raw` above -60 dBFS RMS. */
 function quietSpan(raw: Float32Array): { start: number; end: number } {
@@ -85,135 +73,87 @@ function quietSpan(raw: Float32Array): { start: number; end: number } {
   return { start, end };
 }
 
-/** The place of `inner` in `whole`: the lag where they are the same samples, or -1. */
-function placeOf(inner: Float32Array, whole: Float32Array): number {
-  for (let lag = 0; lag + inner.length <= whole.length; lag++) {
-    if (inner.every((value, i) => value === whole[lag + i])) return lag;
-  }
-  return -1;
-}
-
-/** The bag of the live voice with no equalizer (`withoutEqualizer`). */
-function plainVoice(runStorage: RunStorage): VoiceBag {
-  const bag = voiceBag(runStorage);
-  const hosted: typeof bag.assets.hosted = async (file) => {
-    const got = await bag.assets.hosted(file);
-    if (got._tag === "Left" || !file.name.endsWith(".avw")) return got;
-    return { ...got, right: withoutEqualizer(got.right) };
-  };
-  return { ...bag, assets: { ...bag.assets, hosted } };
-}
-
-/** The weight file of the live voice of `language`. */
-async function weightsOf(
-  capabilities: Capabilities<AssetsCapability>,
-  language: NarrationLanguage,
-): Promise<Uint8Array> {
+/** The voice of a page for `language`, with no equalizer (`withoutEqualizer`). */
+async function plainVoice(language: NarrationLanguage): Promise<BrowserVoice> {
+  const bag = voiceBag(sharedStorage);
   const file = getEngine(tested).site.voiceFiles(language)[0];
   if (file == null) throw new Error(`the live voice of ${language} has no weight file`);
-  const weights = await capabilities.assets.hosted(file);
+  const weights = await bag.assets.hosted(file);
   if (weights._tag === "Left") throw new Error(weights.left);
-  return weights.right;
+  return BrowserVoice.load(bag, withoutEqualizer(weights.right));
 }
 
-/** The raw audio of one sentence of the live voice of `language`: the model calls for
- * the token batches of the sentence (with the pad token at both ends, one after the other), then a second of
- * silence: the speech has silence where the audio is shorter. */
-async function rawSound(
-  capabilities: Capabilities<AssetsCapability>,
-  language: NarrationLanguage,
-): Promise<(text: string) => Float32Array> {
-  const { tts } = getEngine(tested);
-  const model = tts.TtsModel.load(await weightsOf(capabilities, language));
-  return (text) => {
-    const calls = tts
-      .tokenBatches(text, language, [])
-      .map(({ ids }) => model.speak(Uint32Array.from([0, ...ids, 0]), {}).audio);
-    const out = new Float32Array(calls.reduce((sum, call) => sum + call.length, RATE));
-    let at = 0;
-    for (const call of calls) {
-      out.set(call, at);
-      at += call.length;
-    }
-    return out;
+/** A cue of one paragraph that says `sentences`, with a second between them. */
+function cueOf(sentences: readonly string[]): ScriptCue {
+  const words = sentences.map((sentence) => sentence.split(" "));
+  const starts = words.map((_, i) => words.slice(0, i).flat().length);
+  return {
+    text: sentences.join(" "),
+    words: words.flat(),
+    plain: words.flat(),
+    sentences: Uint32Array.from(starts),
+    sentencePause: 1,
+    kind: "paragraph",
+    pause: 0,
   };
 }
 
 test.for(["en", "pt-BR", "es"] as const)(
   "%s: the predicted time is near the time of the audio, and the cut keeps the quiet sound around each sentence",
-  { timeout: 600_000 },
+  { tags: ["program"], timeout: 600_000 },
   async (language) => {
     await using _run = await videoRun(await pageEngine());
-    await using ownStorage = memoryStorage();
-    const bag = plainVoice(ownStorage);
-    const narrator = liveNarrator(bag, language);
-    const audioOf = await rawSound(bag, language);
-    for (const plain of SENTENCES[language]) {
+    const { tts } = getEngine(tested);
+    const speak = await programSpeech(
+      tested,
+      language,
+      SENTENCES[language].map((plain) => cueOf([plain])),
+    );
+    const saved = await savedSentences(language, SENTENCES[language]);
+    const voice = await plainVoice(language);
+    for (const [i, plain] of SENTENCES[language].entries()) {
       const sentence = { words: plain.split(" "), plain };
-      const speech = await narrator.speak(sentence);
-      const time = await narrator.predict(sentence);
+      const speech = await speak(sentence);
+      const { samples, sound, tokens, frames } = saved[i] ?? fault(`no saved sentence for ${plain}`, "build it");
+      expect(speech.samples).toHaveLength(samples);
+      const time = tts.placeTime(sentence, language, Uint32Array.from(frames));
       if (time.tag !== "time") throw new Error(`no time of ${plain}`);
       // The voice does not end a sentence exactly where its lengths say: the largest difference that we measured in
       // 67 sentences of the three languages is 0.17 s. A word inside a sentence has the same place in the audio in
       // both, but its time counts from the start of the sound: the measured start and the predicted one differ by at
       // most 0.05 s in these sentences.
-      expect(Math.abs(speech.samples.length - time.val.samples) / RATE).toBeLessThanOrEqual(0.2);
+      expect(Math.abs(samples - time.val.samples) / RATE).toBeLessThanOrEqual(0.2);
       expect(speech.words).toHaveLength(time.val.words.length);
-      for (const [i, word] of speech.words.entries())
-        expect(Math.abs(word - (time.val.words[i] ?? 0)) / RATE).toBeLessThanOrEqual(0.06);
-      // The kept samples are those of the raw audio, but for the fades: their outer 10 ms.
-      const audio = audioOf(plain);
-      const quiet = quietSpan(audio);
-      const at = placeOf(speech.samples.slice(FRAME, speech.samples.length - FRAME), audio);
-      expect(at).toBeGreaterThanOrEqual(0);
-      // Every frame above -60 dBFS is inside them.
-      expect(quiet.start).toBeGreaterThanOrEqual(at);
-      expect(quiet.end).toBeLessThanOrEqual(at + speech.samples.length - 2 * FRAME);
+      for (const [word, at] of speech.words.entries())
+        expect(Math.abs(at - (time.val.words[word] ?? 0)) / RATE).toBeLessThanOrEqual(0.06);
+      // All the audio of the model: a sound from its first sample to its last one has all of it between the margins.
+      const length = frames.reduce((sum, count) => sum + count, 0) * HOP;
+      const whole = voice.speak(Uint32Array.from([0, length, ...tokens, ...frames]));
+      const quiet = quietSpan(whole.slice(LEAD, LEAD + length));
+      // Every frame above -60 dBFS is in the speech, and not in the outer 10 ms of its margins, which fade.
+      expect(quiet.start).toBeGreaterThanOrEqual(sound[0] - LEAD + FRAME);
+      expect(quiet.end).toBeLessThanOrEqual(sound[1] + TRAIL - FRAME);
     }
   },
 );
 
-test("a sentence gives the same speech in a new narrator", { timeout: 600_000 }, async () => {
-  await using _run = await videoRun(await pageEngine());
-  await using ownStorage = memoryStorage();
-  const narrator = liveNarrator(plainVoice(ownStorage), "en");
-  // The new narrator has the values of another run.
-  const sentence = { words: ["Shapes", "move."], plain: "Shapes move." };
-  const speech = await narrator.speak(sentence);
-  await using other = memoryStorage();
-  const again = await liveNarrator(plainVoice(other), "en").speak(sentence);
-  expect(hash(again.samples)).toBe(hash(speech.samples));
-  expect(again.words).toEqual(speech.words);
-});
-
 test(
   "a wait at the first word of a later sentence comes before the margin of that sentence",
-  { timeout: 600_000 },
+  { tags: ["program"], timeout: 600_000 },
   async () => {
     await using _run = await videoRun(await pageEngine());
-    await using ownStorage = memoryStorage();
-    const narrator = liveNarrator(plainVoice(ownStorage), "en");
-    const lead = Math.round(LEAD_MARGIN * RATE);
     // Two sentences with soft onsets: the wait placement is the same for every sentence.
-    for (const second of SENTENCES.en.slice(0, 2)) {
-      const words = ["It", "runs.", ...second.split(" ")];
-      const cue: ScriptCue = {
-        text: words.join(" "),
-        words,
-        plain: words,
-        sentences: Uint32Array.of(0, 2),
-        sentencePause: 1,
-        kind: "paragraph",
-        pause: 0,
-      };
-      const speech = await cueSpeech(tested, cue, (sentence) => narrator.speak(sentence));
+    const cues = SENTENCES.en.slice(0, 2).map((second) => cueOf(["It runs.", second]));
+    const speak = await programSpeech(tested, "en", cues);
+    for (const cue of cues) {
+      const speech = await cueSpeech(tested, cue, speak);
       const narrated = narratedChapter(tested, [cue], [speech]);
       const { narration } = narrated;
       const samples = spokenSamples(narrated);
       const start = narration.cues[0]?.sentences[1];
       if (start?.word !== 2) throw new Error("no start of the second sentence");
       // The first word of the second sentence is after the margin.
-      expect(narration.cues[0]?.words[2]?.startFrame).toBe(start.startFrame + lead);
+      expect(narration.cues[0]?.words[2]?.startFrame).toBe(start.startFrame + LEAD);
       // One second of wait there, as the engine puts it for a move.
       const wait = { sample: start.startFrame, samples: RATE };
       // The chapter with the wait: silence at its sample, as the engine places the pieces of the
@@ -222,7 +162,7 @@ test(
       heard.set(samples.subarray(0, wait.sample));
       heard.set(samples.subarray(wait.sample), wait.sample + wait.samples);
       // Before the wait: the pause, with no sound above -60 dBFS.
-      expect(quietSpan(heard.slice(wait.sample - lead, wait.sample)).start).toBe(-1);
+      expect(quietSpan(heard.slice(wait.sample - LEAD, wait.sample)).start).toBe(-1);
       // After the wait: all the sound of the second sentence, with its soft onset.
       expect(quietSpan(heard.slice(wait.sample + wait.samples)).start).toBeGreaterThan(0);
     }
@@ -280,7 +220,7 @@ function soundAfter(samples: Float32Array, from: number): number {
 
 test.for(["en", "pt-BR", "es"] as const)(
   "%s: a move starts 0.1 s before the viewer hears its word",
-  { timeout: 600_000 },
+  { tags: ["program"], timeout: 600_000 },
   async (language) => {
     await using _run = await videoRun(await pageEngine());
     await using _lazies = Lazy.scope();
@@ -317,9 +257,9 @@ test.for(["en", "pt-BR", "es"] as const)(
     const text = readChapter(project, 1, { host }).value;
     if (text == null) throw new Error("the chapter did not read");
     const cues = narrationScript(tested, project, [text])[1] ?? [];
-    const narrator = liveNarrator(voiceBag(sharedStorage), language);
+    const speak = await programSpeech(tested, language, cues);
     const speeches = [];
-    for (const cue of cues) speeches.push(await cueSpeech(tested, cue, (sentence) => narrator.speak(sentence)));
+    for (const cue of cues) speeches.push(await cueSpeech(tested, cue, speak));
     const narrated = narratedChapter(tested, cues, speeches);
     const drawn = renderChapter(project, 1, { host, narration: narrated.narration }).value;
     if (drawn == null) throw new Error("the chapter did not draw");

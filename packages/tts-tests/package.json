@@ -1,20 +1,15 @@
 {
   "name": "tts-tests",
   "private": true,
-  "description": "Tests of the narrator engine (crates/aula-voice-tts, the tts export of the aula component): adversarial inputs, golden hashes, the native voice of the aula program against that of a page, parity with ONNX Runtime's arithmetic, the test of the release's weight file against the stored output of ONNX Runtime Web (test/release.test.ts), and the scripts that compare it with ONNX Runtime Web on the model files.",
+  "description": "The test of the voice of the aula program against that of a page, and the script that writes the output of ONNX Runtime Web for the Rust test of the weight files (crates/aula-site/tests/voice_releases.rs).",
   "type": "module",
   "scripts": {
-    "prepare": "beff -p beff.json",
-    "build:parsers": "beff -p beff.json",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
-    "@beff/client": "^1.0.1",
-    "aula-engine": "workspace:*",
-    "aula-voice": "workspace:*"
+    "aula-engine": "workspace:*"
   },
   "devDependencies": {
-    "@beff/aula": "workspace:*",
     "onnxruntime-web": "^1.31.1"
   }
 }
