@@ -1,7 +1,7 @@
 // What a host gives to the commands of aula (`run`, run.ts), next to the globals of a bare V8 context
 // that scripts/build-bare.ts lists. This type is the contract with the host.
 
-import type { Diagnostic, NarrationLanguage, NativeG2p } from "aula-engine";
+import type { Diagnostic, Highlight, NarrationLanguage, NativeG2p } from "aula-engine";
 import type { Bundle } from "aula-project";
 import type { TypesBundle, TypesInput } from "aula-engine/site";
 import type { Site } from "aula-project/program";
@@ -89,6 +89,8 @@ export interface Host {
   readonly site: Site;
   /** Bundles a repository while the code goes on. It reads the files of `fs`. */
   readonly bundle: Bundle;
+  /** The highlighter of `m.Code`. The process compiles each grammar one time, for all its isolates. */
+  readonly highlight: Highlight;
   /** Runs ffmpeg while the code goes on. A host that starts no program rejects. */
   readonly ffmpeg: Ffmpeg;
   /** Sends one request, after redirects, and gives the answer with its whole body. A server that cannot be

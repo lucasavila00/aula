@@ -1,7 +1,5 @@
-//! Tests of the whole engine with random weights (no model files, so they run in CI). The random
-//! weight files and the input of the golden hashes are those of packages/tts-tests (src/fixtures.ts and
-//! test/adversarial.test.ts), so the golden hashes here are the hashes of the WebAssembly build
-//! there: the portable kernels and the WebAssembly build give the same bytes.
+//! Tests of the whole engine with random weights (no model files). The golden hashes are those of the portable kernels,
+//! which give the bytes of WebAssembly.
 
 use aula_kernels::portable;
 
@@ -9,7 +7,8 @@ use crate::weights::synthetic_weight_file;
 use crate::{Engine, Options};
 
 const IDS: [u32; 9] = [1, 20, 31, 44, 52, 60, 3, 18, 2];
-/// The hashes of src/narrator.ts (the optimized build): durations, then audio.
+/// The hashes of the optimized build: durations, then audio. When a change of the engine is meant to change them, first
+/// check the audio against ONNX Runtime (crates/aula-site/tests/voice_releases.rs).
 const GOLDEN: (&str, &str) = (
     "53f8cd5b50011bedb4a756b2d01cd886a16d8a0abf55dc57b0ba8dfd5c3b872c",
     "ecb3a58b15879d09a2ae060dd4e2e7e753d8882e2abbb0b3970ef5a31dbf2bd4",
@@ -22,7 +21,6 @@ const EQ: &str = r#"{"gain": 1.4, "filters": [{"type": "highpass", "hz": 80, "q"
 /// The hash of the audio of [`GOLDEN`] with [`EQ`].
 const GOLDEN_EQ: &str = "f0f8ec1295d6fc132d6878d13413f6b4f026950ae375b1b16c6a6fbc546a2e35";
 
-/// `randomWeights` of src/fixtures.ts: the same bytes for the tensors (the header may differ).
 fn random_weights(edit: impl Fn(&mut String, &mut Vec<usize>)) -> Vec<u8> {
     synthetic_weight_file(edit)
 }
@@ -106,6 +104,24 @@ fn golden_hashes() {
     let out = portable(|| engine().speak(&IDS, &Options::default())).unwrap();
     assert_eq!(sha256(out.durations.iter().copied()), GOLDEN.0, "durations");
     assert_eq!(sha256(out.audio.iter().map(|x| x.to_bits())), GOLDEN.1, "audio");
+}
+
+/// The output of the encoder for calls of 1 to 70 tokens. A copy of the arithmetic of ONNX Runtime 1.31.1 gave this
+/// hash.
+#[test]
+fn the_encoder_gives_the_bytes_of_onnx_runtime() {
+    let mut e = engine();
+    e.set_parity(true);
+    let encoded = portable(|| {
+        [1, 2, 5, 17, 37, 70].map(|length| {
+            let ids: Vec<u32> = (0..length).map(|i| (i * 37 + length) % 178).collect();
+            e.encode(&ids, &Options::default()).unwrap().encoder
+        })
+    });
+    assert_eq!(
+        sha256(encoded.concat().iter().map(|x| x.to_bits())),
+        "9172558393633ae2a51a72d3e82bb1e74e0133bcbfcc5bf09e1b623a9e6dddcc"
+    );
 }
 
 /// The bytes that WebAssembly gives too. Without an equalizer (no key, or `null`) no sample changes.

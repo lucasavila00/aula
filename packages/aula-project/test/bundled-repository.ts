@@ -10,6 +10,7 @@ import type { Capabilities } from "@beff/diy";
 import { resolveChapters, videoRun, type ResolvedVideo } from "@beff/aula";
 import {
   type AssetsCapability,
+  type HighlightCapability,
   getCatalogMemoized,
   type Host,
   type MediaSource,
@@ -28,7 +29,9 @@ import { nodeBundle } from "./node-bundle.ts";
 
 const ROOT = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 
-type LoadCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>;
+type LoadCapabilities = Capabilities<
+  AssetsCapability | FsCapability | HighlightCapability | RunStorageCapability | TexCapability
+>;
 
 /** The project `videoId` (or the first video) of the repository `folder` (`loadFixtures`), and the host
  * of its files. */

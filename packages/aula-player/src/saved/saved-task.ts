@@ -4,7 +4,6 @@
 import type { Capabilities } from "@beff/diy";
 import type { SavedSite } from "aula-engine/contract";
 
-import { slideChapter } from "../render/render-task.ts";
 import { voiceAt } from "../voice/protocol.ts";
 import { type PaintIo, videosHost } from "./host.ts";
 import type { ToVideos } from "./protocol.ts";
@@ -30,9 +29,6 @@ export function open(capabilities: Capabilities<PaintIo>, start: VideosStart): P
     hosted,
     post: (message, transfer) => {
       port.postMessage(message, transfer);
-    },
-    slides: (chapter) => {
-      slideChapter(capabilities, chapter);
     },
   });
   port.addEventListener("message", (event: MessageEvent<ToVideos>) => {

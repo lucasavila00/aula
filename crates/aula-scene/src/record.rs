@@ -20,9 +20,8 @@
 //! frames (#861).
 //!
 //! Layers keep the engine's drawing order. Text is already glyph outlines, so there are no text
-//! layers or fonts. A picture ([`aula_mobject::Kind::Image`]) is a picture layer with the bytes of
-//! its file; its position, rotation, scale and opacity are keys from the four corners of its
-//! path.
+//! layers or fonts. A picture ([`aula_mobject::Kind::Image`]) is a rectangle with the bytes of its
+//! file: its layer has the segments of a shape, and the painter places the picture on the corners.
 //!
 //! **Times.** Each recorded frame has its time on the output frame grid. Outside a move, it is
 //! a whole frame. A move runs once and records each of its parts on a tape that is never
@@ -75,7 +74,7 @@ use aula_stage::camera::Key;
 use aula_stage::{FrameSink, Place};
 
 use crate::keys::Keying;
-use crate::scene::{Content, Layer};
+use crate::scene::Layer;
 
 pub(crate) type Pt = [f64; 2];
 
@@ -355,7 +354,7 @@ impl Line {
 
     /// The place of `look` on the line, if its points are on it.
     fn place(&self, look: &Look) -> Option<f64> {
-        if look.image.is_some() || !crate::keys::same_structure(&self.first, look) {
+        if !crate::keys::same_structure(&self.first, look) {
             return None;
         }
         if self.first.paths == look.paths {
@@ -1390,27 +1389,22 @@ impl Recording {
         let pool = self.outlines.bytes();
         let layer = (stop > start).then(|| {
             let span = &self.spans[s];
-            let content = match &span.first().image {
+            let picture = match &span.first().image {
                 Some(file) => {
                     let at = self.files.iter().position(|f| **f == **file).unwrap_or_else(|| {
                         self.files.push(file.clone());
                         self.files.len() - 1
                     });
-                    Content::Picture(crate::scene::picture_layer(
-                        &mut self.keying,
-                        !self.full,
-                        at as u32,
-                        span,
-                        &self.times,
-                    ))
+                    Some(at as u32)
                 }
-                None => Content::Shape(crate::scene::shape_layer(
-                    (&mut self.keying, &mut self.outlines),
-                    crate::scene::How { prune: !self.full, every: self.every },
-                    span,
-                    &self.times,
-                )),
+                None => None,
             };
+            let content = crate::scene::content(
+                (&mut self.keying, &mut self.outlines),
+                crate::scene::How { prune: !self.full, every: self.every },
+                (span, picture),
+                &self.times,
+            );
             Box::new(Layer {
                 start: start as u32,
                 stop: stop as u32,

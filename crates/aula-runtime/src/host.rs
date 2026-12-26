@@ -18,7 +18,7 @@ use crate::modules::import_module;
 use crate::run::{State, string};
 use crate::types::questions;
 use crate::web::{IN_HEAP, bytes, method, number, throw_type};
-use crate::{Env, bundle, draw, isolates, outside, site, voice, wasm};
+use crate::{Env, bundle, draw, highlight, isolates, outside, site, voice, wasm};
 
 pub type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
 pub type Args<'s> = v8::FunctionCallbackArguments<'s>;
@@ -28,8 +28,16 @@ pub type Return<'s> = v8::ReturnValue<'s>;
 #[derive(Serialize)]
 #[serde(tag = "_tag")]
 pub enum Either<L, R> {
-    Left { left: L },
-    Right { right: R },
+    /// The error that the caller handles.
+    Left {
+        /// The error.
+        left: L,
+    },
+    /// The answer.
+    Right {
+        /// The answer.
+        right: R,
+    },
 }
 
 impl<L, R> From<Result<R, L>> for Either<L, R> {
@@ -63,6 +71,7 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     set(scope, host, "draw", draw.into());
     method(scope, host, "bundle", bundle_repository);
     method(scope, host, "ffmpeg", ffmpeg);
+    method(scope, host, "highlight", highlight_code);
     let site = site::object(scope);
     set(scope, host, "site", site.into());
 
@@ -264,14 +273,15 @@ fn install(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let (Some(folder), Some(version)) = (text(scope, &args, 0), text(scope, &args, 1)) else {
         return;
     };
-    let done = State::of(scope).host.install(&folder, &version, args.get(2).is_true());
+    let done =
+        State::of(scope).waits(|host| host.install(&folder, &version, args.get(2).is_true()));
     if let Some(done) = give(scope, done, "install") {
         site::answer(scope, given, &done);
     }
 }
 
 fn stdin(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
-    let read = State::of(scope).host.stdin();
+    let read = State::of(scope).waits(|host| host.stdin());
     if let Some(text) = give(scope, read, "read stdin") {
         given.set(string(scope, &text).into());
     }
@@ -480,6 +490,13 @@ fn bundle_repository(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>
         let bundle = Either::from(bundle::bundle(files, &input, cores)?);
         serde_json::to_string(&bundle).map(Done::Json).map_err(|error| error.to_string().into())
     });
+}
+
+/// `highlight(code)`: the lines with their colours, or the error of a language with no grammar.
+fn highlight_code(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+    if let Some(code) = json(scope, &args, "highlight") {
+        site::answer(scope, given, &highlight::highlight(&code));
+    }
 }
 
 /// The value of the promise of a job that ran ffmpeg.

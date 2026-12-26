@@ -13,18 +13,6 @@ When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build
 
 `check`, `timeline` and `preview` make no sound. They time the moves on aula-voice's predicted clock, whatever the voice. `export` and the page of a site narrate with the real voice, so a timing finding near a limit can move a little.
 
-## What to use for each check
-
-| To check | Use |
-| --- | --- |
-| Errors, open moves, timing warnings | `aula check` |
-| The text, the moves in order, each finding at its item | `aula timeline` |
-| The pictures | `aula preview` |
-| One icon or one component alone, before a chapter uses it | `aula draw` |
-| The narration and the whole video, with sound | the person, on the page of `aula build` or in the MP4 of `aula export` |
-
-Do not use `export` for your own checks. It is the slowest command, and it shows nothing new.
-
 ## Exit codes
 
 - Exit code 1: an error, or a command that cannot run.
@@ -195,6 +183,12 @@ double-the-side.ts
 - A fix prints as `fix:` below the first finding that has it. A later finding with the same fix does not print it again.
 - A video prints at most 5 lines of each code, then one line with a count such as `… 12 more layout-frame: aula check --video <id> --json gives all`. `--json` has no cap.
 - Fix the first error first. A later error can come from it.
+- A chapter whose code runs for 60 s ends the command. Only this text prints, with no place, and the exit code is 1:
+
+```text
+error: a chapter ran for 60 s and did not end
+  fix: look for a loop with no end in the code of the chapter
+```
 
 ### The types
 

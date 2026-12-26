@@ -26,6 +26,7 @@ import {
   readScene,
   type SceneSampler,
   type AssetsCapability,
+  type HighlightCapability,
   type RunStorageCapability,
   type TexCapability,
   getSamplerMemoized,
@@ -42,7 +43,9 @@ import { pageEngine } from "aula-engine/test";
 const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+const capabilities = Capabilities.create<
+  AssetsCapability | FsCapability | HighlightCapability | RunStorageCapability | TexCapability
+>({
   ...tested,
   fs: { ...fs, existsSync, readFileSync, realpathSync, statSync },
 });

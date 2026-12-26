@@ -16,6 +16,7 @@ import {
   type CommandName,
   type EngineFilesCapability,
   fault,
+  type HighlightCapability,
   memoryStorage,
   type NativeG2pCapability,
   once,
@@ -80,6 +81,7 @@ type HostCapability =
   | EnvCapability
   | FfmpegCapability
   | FsCapability
+  | HighlightCapability
   | HostedFilesCapability
   | HttpCapability
   | IsolatesCapability
@@ -169,6 +171,7 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
     hostedFiles: (files) => hostedFiles(capabilities, cache, files),
     http,
     ffmpeg: host.ffmpeg,
+    highlight: host.highlight,
     site: host.site,
     stdin: host.stdin,
     stopping: host.stopping,

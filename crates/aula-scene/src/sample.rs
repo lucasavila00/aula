@@ -306,9 +306,6 @@ impl Sampler {
             let layer = scene.layer(i);
             events.push((layer.start, 1));
             events.push((layer.stop, -1));
-            if layer.flags & PICTURE != 0 {
-                continue;
-            }
             let most = (layer.first..layer.first + layer.segments)
                 .map(|k| geometry_words(&scene, &scene.segment(k)))
                 .max()
@@ -506,7 +503,7 @@ impl Sampler {
             let view = if layer.flags & (CHROME | NOTICE) != 0 { IDENTITY } else { camera };
             let seg = segment_at(&scene, &layer, t);
             if layer.flags & PICTURE != 0 {
-                picture(&scene, &layer, &seg, t, view, out.commands);
+                picture(&scene, &layer, &seg, t, view, &mut out);
             } else {
                 shape(&scene, &layer, &seg, t, view, &mut out);
             }
@@ -613,19 +610,40 @@ fn push_transform_at(commands: &mut [u32], at: usize, m: Affine) {
     }
 }
 
-/// The transform (its pixels to the frame's) and the opacity of picture layer `layer` at time
-/// `t`, in segment `seg`, under the camera `view`; none when it does not show.
-fn picture_at(scene: &SceneView, seg: &SegmentRef, t: f64, view: Affine) -> Option<(Affine, f64)> {
-    let (_, tracks) = scene.tracks(seg.data);
-    let [opacity] = numbers::<1>(scene, tracks[slot::OPACITY], t);
-    if opacity <= 0.0 {
+/// The transform (its pixels to the pixels of the frame, with no camera) and the opacity of
+/// picture layer `layer` at time `t`, in segment `seg`; none when it does not show. The picture is
+/// on the corners of its rectangle at `t`: the first three vertices of the first path of the
+/// outline are its top right, its top left and its bottom left corner.
+fn picture_at(
+    scene: &SceneView,
+    layer: &LayerRef,
+    seg: &SegmentRef,
+    t: f64,
+    out: &mut Out,
+) -> Option<(Affine, f64)> {
+    let drawn = drawn(scene, seg, t, out)?;
+    let opacity = drawn.paint[3];
+    if opacity < SHOWN {
         return None;
     }
-    let [x, y] = numbers::<2>(scene, tracks[slot::POSITION], t);
-    let [sx, sy] = numbers::<2>(scene, tracks[slot::SCALE], t);
-    let [degrees] = numbers::<1>(scene, tracks[slot::ROTATION], t);
-    let (sin, cos) = degrees.to_radians().sin_cos();
-    Some((compose(view, [cos * sx, sin * sx, -sin * sy, cos * sy, x, y]), opacity))
+    let ([id, at], m) = (drawn.path, drawn.place);
+    // The words of the outline: the number of paths, then the points and the closed flag of the
+    // first path, then its points. The vertices are three points apart.
+    let corner = |k: u32| {
+        let word = |i: u32| {
+            let w = at + 3 + 6 * k + i;
+            let bits = if id == 0 { out.geometry[w as usize] } else { scene.word(w) };
+            f64::from(f32::from_bits(bits))
+        };
+        let (x, y) = (word(0), word(1));
+        [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]
+    };
+    let (top_right, top_left, bottom_left) = (corner(0), corner(1), corner(2));
+    let size = scene.picture(layer.extra as usize);
+    let (w, h) = (f64::from(size.width), f64::from(size.height));
+    let across = [(top_right[0] - top_left[0]) / w, (top_right[1] - top_left[1]) / w];
+    let down = [(bottom_left[0] - top_left[0]) / h, (bottom_left[1] - top_left[1]) / h];
+    Some(([across[0], across[1], down[0], down[1], top_left[0], top_left[1]], opacity.min(1.0)))
 }
 
 fn picture(
@@ -634,13 +652,13 @@ fn picture(
     seg: &SegmentRef,
     t: f64,
     view: Affine,
-    commands: &mut Vec<u32>,
+    out: &mut Out,
 ) {
-    let Some((m, opacity)) = picture_at(scene, seg, t, view) else { return };
-    commands.push(op::PICTURE);
-    commands.push(layer.extra);
-    push_transform(commands, m);
-    commands.push((opacity as f32).to_bits());
+    let Some((m, opacity)) = picture_at(scene, layer, seg, t, out) else { return };
+    out.commands.push(op::PICTURE);
+    out.commands.push(layer.extra);
+    push_transform(out.commands, compose(view, m));
+    out.commands.push((opacity as f32).to_bits());
 }
 
 /// The largest scale of each picture of `scene` on the frames where it shows: for picture `i`,
@@ -651,6 +669,8 @@ fn picture(
 /// whole frame, as [`Sampler::frame`] does.
 pub fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
     let mut reach = vec![[0.0f64; 2]; scene.pictures()];
+    let mut clocks = vec![(0, 0.0); scene.clocks()];
+    let (mut commands, mut geometry) = (Vec::new(), Vec::new());
     for i in 0..scene.layers() {
         let layer = scene.layer(i);
         let Some(most) = reach.get_mut(layer.extra as usize).filter(|_| layer.flags & PICTURE != 0)
@@ -662,7 +682,14 @@ pub fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
             let view =
                 if layer.flags & (CHROME | NOTICE) != 0 { IDENTITY } else { camera_at(scene, t) };
             let seg = segment_at(scene, &layer, t);
-            if let Some((m, _)) = picture_at(scene, &seg, t, view) {
+            geometry.clear();
+            let mut out = Out {
+                commands: &mut commands,
+                geometry: &mut geometry,
+                clocks: Clocks { values: &mut clocks, stamp: k + 1 },
+            };
+            if let Some((m, _)) = picture_at(scene, &layer, &seg, t, &mut out) {
+                let m = compose(view, m);
                 most[0] = most[0].max(m[0].hypot(m[1]));
                 most[1] = most[1].max(m[2].hypot(m[3]));
             }
@@ -721,6 +748,14 @@ fn pool(scene: &SceneView, id: u32) -> [u32; 2] {
     [id + 1, scene.outline(id)]
 }
 
+/// What a segment draws at one time: the path of its outline (its id and its word, as in a
+/// command), the transform that places it, and its paint.
+struct Drawn {
+    path: [u32; 2],
+    place: Affine,
+    paint: Paint,
+}
+
 fn shape(
     scene: &SceneView,
     layer: &LayerRef,
@@ -729,15 +764,26 @@ fn shape(
     view: Affine,
     out: &mut Out,
 ) {
+    if let Some(Drawn { path, place, paint }) = drawn(scene, seg, t, out) {
+        draw(layer, path, compose(view, place), &paint, out.commands);
+    }
+}
+
+/// The transform that moves by `at`.
+fn moved(at: [f64; 2]) -> Affine {
+    [1.0, 0.0, 0.0, 1.0, at[0], at[1]]
+}
+
+/// What segment `seg` draws at time `t`, with no camera; none when it draws nothing.
+fn drawn(scene: &SceneView, seg: &SegmentRef, t: f64, out: &mut Out) -> Option<Drawn> {
     let (d, f) = (seg.data, |k: u32| f64::from(scene.float(seg.data + k)));
     // The paint at the start, and the paint at the end of an animation.
     let at = d + kind::paint_at(seg.kind).unwrap_or(0);
     let (start, last) = (|| paint(scene, at), || paint(scene, at + 9));
+    let of_pool =
+        |id: u32, place: Affine, paint: Paint| Some(Drawn { path: pool(scene, id), place, paint });
     match seg.kind {
-        kind::HOLD => {
-            let m = compose(view, [1.0, 0.0, 0.0, 1.0, f(1), f(2)]);
-            draw(layer, pool(scene, scene.word(d)), m, &start(), out.commands);
-        }
+        kind::HOLD => of_pool(scene.word(d), moved([f(1), f(2)]), start()),
         kind::TRANSFORM => {
             let u = progress(scene, seg, t, &mut out.clocks);
             let end = |k: u32| lerp(f(3 + k), f(8 + k), u);
@@ -757,8 +803,7 @@ fn shape(
                 centre[1] - sin * centre[0] - cos * centre[1],
             ];
             let place = [scale[0], 0.0, 0.0, scale[1], position[0], position[1]];
-            let m = compose(view, compose(turn, place));
-            draw(layer, pool(scene, scene.word(d)), m, &p, out.commands);
+            of_pool(scene.word(d), compose(turn, place), p)
         }
         kind::MORPH => {
             let u = progress(scene, seg, t, &mut out.clocks);
@@ -768,9 +813,7 @@ fn shape(
             let ((ia, at_a), (ib, at_b)) = (end(0), end(1));
             if u == 0.0 || u >= 1.0 {
                 let (id, at) = if u == 0.0 { (ia, at_a) } else { (ib, at_b) };
-                let m = compose(view, [1.0, 0.0, 0.0, 1.0, at[0], at[1]]);
-                draw(layer, pool(scene, id), m, &p, out.commands);
-                return;
+                return of_pool(id, moved(at), p);
             }
             let arc = f(6);
             let (wa, wb) = (scene.outline(ia), scene.outline(ib));
@@ -782,11 +825,8 @@ fn shape(
                 }
             });
             match path {
-                Some(path) => draw(layer, path, view, &p, out.commands),
-                None => {
-                    let m = compose(view, [1.0, 0.0, 0.0, 1.0, at_a[0], at_a[1]]);
-                    draw(layer, pool(scene, ia), m, &p, out.commands);
-                }
+                Some(path) => Some(Drawn { path, place: IDENTITY, paint: p }),
+                None => of_pool(ia, moved(at_a), p),
             }
         }
         kind::PARTIAL => {
@@ -796,55 +836,49 @@ fn shape(
                 window::UNCREATE => Window::Uncreate,
                 _ => Window::Flash(f(4)),
             };
-            let placed = (scene.word(d), [f(1), f(2)]);
-            part(scene, layer, placed, window.at(u), view, &start(), out);
+            let (path, place) =
+                part(scene, (scene.word(d), [f(1), f(2)]), window.at(u), out.geometry)?;
+            Some(Drawn { path, place, paint: start() })
         }
         kind::BORDER_FILL => {
             let u = progress(scene, seg, t, &mut out.clocks);
             let placed = (scene.word(d), [f(1), f(2)]);
             let (border, fill) = (start(), last());
             if u < 0.5 {
-                part(scene, layer, placed, (0.0, 2.0 * u), view, &border, out);
-            } else {
-                let p: Paint = std::array::from_fn(|k| lerp(border[k], fill[k], 2.0 * u - 1.0));
-                let m = compose(view, [1.0, 0.0, 0.0, 1.0, f(1), f(2)]);
-                draw(layer, pool(scene, scene.word(d)), m, &p, out.commands);
+                let (path, place) = part(scene, placed, (0.0, 2.0 * u), out.geometry)?;
+                return Some(Drawn { path, place, paint: border });
             }
+            let p: Paint = std::array::from_fn(|k| lerp(border[k], fill[k], 2.0 * u - 1.0));
+            of_pool(placed.0, moved(placed.1), p)
         }
         kind::ALONG => {
             let u = progress(scene, seg, t, &mut out.clocks);
             let route = Curves::of(scene, scene.outline(scene.word(d + 3)), [f(4), f(5)]);
             let at = point_at_share(route.map(|(_, c)| c), u).unwrap_or([f(4), f(5)]);
             let place = [f(1) + at[0] - f(6), f(2) + at[1] - f(7)];
-            let m = compose(view, [1.0, 0.0, 0.0, 1.0, place[0], place[1]]);
-            draw(layer, pool(scene, scene.word(d)), m, &start(), out.commands);
+            of_pool(scene.word(d), moved(place), start())
         }
-        _ => raw(scene, layer, d, t, view, out),
+        _ => raw(scene, d, t, out),
     }
 }
 
-/// Draws the part `(from, to)` of outline `id` of the scene, whose first point is at `at`, counted
-/// by curve ([`aula_mobject::path::part_range`]): the whole outline, or nothing.
+/// The part `(from, to)` of outline `id` of the scene, whose first point is at `at`, counted by
+/// curve ([`aula_mobject::path::part_range`]), and the transform that places it: the whole
+/// outline, a path in `geometry` (id 0), or nothing.
 fn part(
     scene: &SceneView,
-    layer: &LayerRef,
     (id, at): (u32, [f64; 2]),
     (from, to): (f64, f64),
-    view: Affine,
-    p: &Paint,
-    out: &mut Out,
-) {
+    g: &mut Vec<u32>,
+) -> Option<([u32; 2], Affine)> {
     let w = scene.outline(id);
     let total = Curves::of(scene, w, at).count();
-    let Some(range) = part_range(total, from, to) else { return };
+    let range = part_range(total, from, to)?;
     if range.0 <= 0.0 && range.1 >= total as f64 {
-        let m = compose(view, [1.0, 0.0, 0.0, 1.0, at[0], at[1]]);
-        draw(layer, pool(scene, id), m, p, out.commands);
-        return;
+        return Some((pool(scene, id), moved(at)));
     }
     // The pieces, each path open: the number of paths, then for each path its number of points,
     // 0 (open) and its points.
-    let g = &mut *out.geometry;
     let start = g.len();
     g.push(0);
     let mut path: Option<(u32, usize)> = None;
@@ -867,7 +901,7 @@ fn part(
         g[head] += 3;
         piece[1..].iter().for_each(|&q| point(q, g));
     }
-    draw(layer, [0, start as u32], view, p, out.commands);
+    Some(([0, start as u32], IDENTITY))
 }
 
 /// The curves of the outline at word `w` of the scene, with its first point at `at` (pixels): each
@@ -929,8 +963,8 @@ impl Iterator for Curves<'_> {
     }
 }
 
-/// The commands of a `raw` segment whose data starts at word `data`.
-fn raw(scene: &SceneView, layer: &LayerRef, data: u32, t: f64, view: Affine, out: &mut Out) {
+/// What a `raw` segment whose data starts at word `data` draws.
+fn raw(scene: &SceneView, data: u32, t: f64, out: &mut Out) -> Option<Drawn> {
     let (flags, tracks) = scene.tracks(data);
     let mut p: Paint = [0.0; 9];
     if flags & FILL != 0 {
@@ -949,13 +983,13 @@ fn raw(scene: &SceneView, layer: &LayerRef, data: u32, t: f64, view: Affine, out
         }
     }
     if p[3] <= 0.0 && p[7] <= 0.0 {
-        return;
+        return None;
     }
     let [x, y] = numbers::<2>(scene, tracks[slot::POSITION], t);
     let [sx, sy] = numbers::<2>(scene, tracks[slot::SCALE], t);
     let (path, at) = outline(scene, tracks, t, out.geometry);
-    let m = compose(view, [sx, 0.0, 0.0, sy, x + sx * at[0], y + sy * at[1]]);
-    draw(layer, path, m, &p, out.commands);
+    let place = [sx, 0.0, 0.0, sy, x + sx * at[0], y + sy * at[1]];
+    Some(Drawn { path, place, paint: p })
 }
 
 /// The value `k + w` of a `morph` track at time `t`.
@@ -1009,7 +1043,7 @@ fn outline(
 
 /// The outline between the outlines at words `a` and `b` of the scene (each with the place of
 /// its first point), point by point with `f`, in `geometry`: none when the two have not the
-/// same paths and points.
+/// same paths and points. A path is closed when it is closed in both.
 fn between(
     scene: &SceneView,
     (a, at_a): (u32, [f64; 2]),
@@ -1025,8 +1059,7 @@ fn between(
             if !same {
                 break;
             }
-            same = scene.word(a + i) == scene.word(b + i)
-                && scene.word(a + i + 1) == scene.word(b + i + 1);
+            same = scene.word(a + i) == scene.word(b + i);
             i += 2 + 2 * scene.word(a + i);
         }
         same
@@ -1043,7 +1076,7 @@ fn between(
     };
     for _ in 0..paths {
         let points = scene.word(a + i);
-        geometry.extend([points, scene.word(a + i + 1)]);
+        geometry.extend([points, scene.word(a + i + 1) & scene.word(b + i + 1)]);
         i += 2;
         for k in 0..points {
             let q = f(point(a + i + 2 * k, at_a), point(b + i + 2 * k, at_b));

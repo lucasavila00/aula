@@ -1391,10 +1391,8 @@ fn chapter_fingerprint(chapter: &SnapshotChapter) -> String {
 /// The words of a paint in the data of a segment.
 const PAINT_WORDS: u32 = (size_of::<aula_scene::scene::Paint>() / size_of::<f32>()) as u32;
 
-/// The words of a value of each track of a `raw` segment ([`binary::slot`]): of a shape, and of a
-/// picture.
-const SHAPE_VALUES: [u32; binary::TRACKS] = [3, 2, 2, 3, 1, 3, 1, 1, 2];
-const PICTURE_VALUES: [u32; binary::TRACKS] = [0, 2, 2, 1, 1, 0, 0, 0, 0];
+/// The words of a value of each track of a `raw` segment ([`binary::slot`]).
+const VALUES: [u32; binary::TRACKS] = [3, 2, 2, 3, 1, 3, 1, 1, 2];
 
 /// Adds the picture of a scene to `hash`, without the times that come from the narration. A `raw`
 /// segment has one key for each frame that changes it, so only the last value of each of its tracks
@@ -1420,7 +1418,6 @@ fn hash_picture_scene(hash: &mut Sha256, scene: &[u8]) {
         hash_u32(hash, layer.flags);
         hash_u32(hash, layer.extra);
         hash_u32(hash, layer.segments);
-        let values = if layer.flags & binary::PICTURE == 0 { SHAPE_VALUES } else { PICTURE_VALUES };
         for at in 0..layer.segments {
             let segment = view.segment(layer.first + at);
             hash_u32(hash, segment.kind);
@@ -1437,7 +1434,7 @@ fn hash_picture_scene(hash: &mut Sha256, scene: &[u8]) {
             }
             let (flags, tracks) = view.tracks(segment.data);
             hash_u32(hash, flags);
-            for (track, count) in tracks.iter().zip(values) {
+            for (track, count) in tracks.iter().zip(VALUES) {
                 hash_bool(hash, track.count > 0);
                 if track.count > 0 {
                     words(hash, view.key(track.first + track.count - 1).value, count);

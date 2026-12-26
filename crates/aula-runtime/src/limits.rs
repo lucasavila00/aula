@@ -5,7 +5,7 @@
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -29,6 +29,8 @@ pub struct Own {
     /// The number of the run in its process.
     pub run: u64,
     pub limits: Limits,
+    /// The most time of one step.
+    step: Duration,
     /// The time and the error of the end of a run that has a time limit.
     deadline: Option<(Instant, RunError)>,
     /// The limit that the code went over.
@@ -42,8 +44,8 @@ pub struct Own {
 }
 
 impl Own {
-    /// Those of the code of the run `run`, which starts now and which `run_stop` ends.
-    pub fn new(run: u64, limits: Limits, run_stop: RunStop) -> Self {
+    /// Those of the code of the run `run`, which starts now and which `run_stop` ends. A step has the time `step`.
+    pub fn new(run: u64, limits: Limits, step: Duration, run_stop: RunStop) -> Self {
         let deadline = match limits {
             Limits::Machine { .. } => None,
             Limits::Run { time, .. } => Some((Instant::now() + time, RunError::Time(time))),
@@ -51,6 +53,7 @@ impl Own {
         Self {
             run,
             limits,
+            step,
             deadline,
             over: Arc::default(),
             held: Arc::default(),
@@ -94,9 +97,64 @@ impl Own {
     }
 }
 
+/// The time that an isolate used for its step.
+///
+/// | Isolate | A step |
+/// | --- | --- |
+/// | The first one of a run | What its code does from one wait for other work to the next one |
+/// | Each other one | All that it does while it holds one place |
+#[derive(Default)]
+pub struct StepClock(Mutex<Option<Used>>);
+
+/// The time of a step.
+struct Used {
+    /// The time before the last pause.
+    before: Duration,
+    /// The time of the start, or of the end of the last pause. `None`: the clock is in a pause.
+    since: Option<Instant>,
+}
+
+impl StepClock {
+    fn used(&self) -> MutexGuard<'_, Option<Used>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// A step starts.
+    pub fn start(&self) {
+        *self.used() = Some(Used { before: Duration::ZERO, since: Some(Instant::now()) });
+    }
+
+    /// The step ended.
+    pub fn stop(&self) {
+        *self.used() = None;
+    }
+
+    /// The step waits for a job, for a person or for another program: its code does nothing then.
+    pub fn pause(&self) {
+        if let Some(Used { before, since }) = &mut *self.used() {
+            *before += since.take().map_or(Duration::ZERO, |since| since.elapsed());
+        }
+    }
+
+    /// The wait is over.
+    pub fn go_on(&self) {
+        if let Some(Used { since, .. }) = &mut *self.used() {
+            since.get_or_insert_with(Instant::now);
+        }
+    }
+
+    /// Whether the step used more than `most`.
+    fn over(&self, most: Duration) -> bool {
+        self.used().as_ref().is_some_and(|Used { before, since }| {
+            *before + since.map_or(Duration::ZERO, |since| since.elapsed()) > most
+        })
+    }
+}
+
 /// What the thread and the callbacks of V8 share.
 struct Shared {
     own: Own,
+    step: Arc<StepClock>,
     memories: Memories,
     /// The bytes of this isolate in `Own::held`.
     held: AtomicUsize,
@@ -136,10 +194,16 @@ pub struct Watch {
 }
 
 impl Watch {
-    /// Starts to watch `isolate`, which has the address `address`.
-    pub fn start(isolate: &mut v8::Isolate, address: usize, own: &Own) -> Self {
+    /// Starts to watch `isolate`, which has the address `address` and the clock `step`.
+    pub fn start(
+        isolate: &mut v8::Isolate,
+        address: usize,
+        own: &Own,
+        step: Arc<StepClock>,
+    ) -> Self {
         let shared = Arc::new(Shared {
             own: own.clone(),
+            step,
             memories: Memories::default(),
             held: AtomicUsize::new(0),
             isolate: isolate.thread_safe_handle(),
@@ -153,6 +217,9 @@ impl Watch {
         let thread = std::thread::spawn(move || {
             let mut woken = false;
             while stopped.recv_timeout(LOOK) == Err(RecvTimeoutError::Timeout) {
+                if watched.step.over(watched.own.step) {
+                    watched.end(RunError::Step(watched.own.step));
+                }
                 // Again until the run is over: code that a callback calls after the first end runs.
                 if watched.own.ended() {
                     watched.isolate.terminate_execution();

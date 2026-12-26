@@ -19,6 +19,7 @@ import {
   AulaThumbnail,
   videoRun,
 } from "../src/index.ts";
+import { sceneOf } from "./scene.ts";
 import { resolvedVideo, lazy } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -191,4 +192,19 @@ describe("aula check", () => {
     await using _run = await videoRun(await pageEngine());
     expect(() => m.Image(fileAsset("pictures/photo.png"))).toThrow("called outside a chapter");
   });
+});
+
+test("the scene stores no frame of a picture that fades, moves, turns, grows and flips", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const { kinds, error } = await sceneOf((s) => {
+    const logo = m.Image(fileAsset("pictures/logo.svg"));
+    s.play(m.FadeIn(logo));
+    s.play(logo.animate.shift([2, 1]).rotate(1));
+    s.play(m.Rotate(logo, 2));
+    s.play(logo.animate.scale(2));
+    s.play(logo.animate.flip());
+    s.play(m.FadeOut(logo, { shift: [1, 0] }));
+  }, host);
+  expect(kinds.toSorted()).toEqual(["HOLD", "MORPH", "TRANSFORM"]);
+  expect(error).toBeLessThan(0.012);
 });

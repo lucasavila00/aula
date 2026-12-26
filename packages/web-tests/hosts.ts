@@ -14,7 +14,7 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 import { texClient } from "aula-engine/mathjax";
-import { diskFiles } from "aula-engine/test";
+import { diskFiles, highlight } from "aula-engine/test";
 import { videoRun } from "../aula/src/run-engine.ts";
 
 /** Where a site with copies serves `file`, from the site root: `aula-cdn/<key>`. */
@@ -32,6 +32,7 @@ const bag = {
       Promise.resolve({ _tag: "Left" as const, left: `no hosted file in this test (${file.name})` }),
   },
   tex: texClient,
+  highlight,
 };
 await using _run = await videoRun(bag);
 

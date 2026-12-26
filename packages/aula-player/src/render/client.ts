@@ -5,15 +5,14 @@
 // While a task says that textures of the pictures wait to be made, the client asks for one
 // "texture" task at a time: the frames go between them.
 //
-// The stills of an article, a thumbnail and a slide frame are calls of the same worker.
+// A slide frame is a call of the same worker.
 
 import type { Capabilities } from "@beff/diy";
-import type { RunStorageCapability, SceneFile } from "aula-engine";
+import type { RunStorageCapability } from "aula-engine";
 
-import type { PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
+import type { PageAssetsCapability, ThreadCapability } from "../capabilities.ts";
 import { getPaintWorkerMemoized } from "../workers/page-workers.ts";
-import { transferables } from "../workers/transfer.ts";
-import type { Rendered, RenderScene, TextureMade, ToRender, ToSlide } from "./protocol.ts";
+import type { Rendered, TextureMade, ToRender, ToSlide } from "./protocol.ts";
 
 /** What the paint worker of the page uses. */
 type PaintCapabilities = Capabilities<PageAssetsCapability | RunStorageCapability | ThreadCapability>;
@@ -22,8 +21,6 @@ type PaintCapabilities = Capabilities<PageAssetsCapability | RunStorageCapabilit
 export interface RenderLike {
   /** Gives `message` to the render task. Its buffers, canvas and bitmaps move. */
   post(message: ToRender): void;
-  /** Gives the bytes of a scene to the render worker at once, before its `add` (protocol.ts). */
-  scene(scene: RenderScene): void;
   /** Calls `listener` after each task of the render task: with the texture that it made (none
    * for a task that makes none), and whether textures wait to be made. */
   listen(listener: (made: TextureMade | null | undefined, more: boolean) => void): void;
@@ -71,11 +68,8 @@ function screenDelay() {
   };
 }
 
-/** The render task on `run` (a call of the paint worker), and its scene port on `send`. */
-export function renderClient(
-  run: (message: ToRender) => Promise<Rendered>,
-  send: (scene: RenderScene) => void,
-): RenderLike {
+/** The render task on `run`, a call of the paint worker. */
+export function renderClient(run: (message: ToRender) => Promise<Rendered>): RenderLike {
   /** A frame paints now. */
   let painting = false;
   /** The last frame that the page asked for while a frame painted. */
@@ -121,7 +115,6 @@ export function renderClient(
       if (painting) next = frame;
       else void show(frame);
     },
-    scene: send,
     listen(found) {
       listener = found;
     },
@@ -129,29 +122,11 @@ export function renderClient(
   };
 }
 
-/** The render task of the paint worker. The scene bytes of the player go on a port of their own
- * (protocol.ts `RenderScene`): the first call gives the worker its end. */
-export function pageRenderer(
-  capabilities: Capabilities<PageAssetsCapability | PageCapability | RunStorageCapability | ThreadCapability>,
-): RenderLike {
+/** The render task of the paint worker. */
+export function pageRenderer(capabilities: PaintCapabilities): RenderLike {
   const worker = getPaintWorkerMemoized(capabilities);
-  const scenes = capabilities.page.channel();
-  void worker.call("scenePort", { port: scenes.port2 });
-  return renderClient(
-    (message) => worker.call("take", message),
-    (scene) => {
-      scenes.port1.postMessage(scene, transferables(scene));
-    },
-  );
+  return renderClient((message) => worker.call("take", message));
 }
-
-/** The PNG of each frame of `frames` of `scene`: the stills of an article (#1265). */
-export const paintStills = (capabilities: PaintCapabilities, scene: SceneFile, frames: number[]): Promise<Blob[]> =>
-  getPaintWorkerMemoized(capabilities).call("stills", { scene, frames });
-
-/** The bitmap of the thumbnail scene `scene` (ADR 16): it moves to the page. */
-export const paintThumbnail = (capabilities: PaintCapabilities, scene: SceneFile): Promise<ImageBitmap> =>
-  getPaintWorkerMemoized(capabilities).call("thumbnail", { scene });
 
 /** Gives `message` to the slide task (#1262): it paints one slide frame live
  * on the slides page's canvas, with the sampler module of the render task. */

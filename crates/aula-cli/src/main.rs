@@ -25,8 +25,12 @@
 //! the files of these folders from it.
 //! [The contract](../../docs/contracts/build-play.md#the-variable-aula_server) has the variable.
 //!
-//! `aula --commit` prints the hash of the commit that the program is made from. It is the only argument
-//! that this crate reads.
+//! This crate reads two arguments, and gives all the others to the JavaScript:
+//!
+//! | Command | What it does |
+//! | --- | --- |
+//! | `aula --commit` | Prints the hash of the commit that the program is made from |
+//! | `aula --highlight` | Reads the argument of `host.highlight` as JSON on stdin, and prints its answer. The tests of `m.Code` that run in Node get their colours from it. |
 //!
 //! ## Systems
 //!
@@ -50,11 +54,14 @@
 //! The program for macOS has no bytecode: Linux builds it, and cannot start its V8. It compiles the JavaScript at each
 //! start.
 //!
+//! Each isolate loads the JavaScript. The text has only ASCII characters (`packages/aula-cli/scripts/build-bare.ts`), so
+//! V8 reads it in the memory of the program, with no copy for each isolate.
+//!
 //! V8 compiles the WebAssembly of the engine one time at each start, for all the isolates of the command.
 //!
 //! ## Limits
 //!
-//! `AULA_SERVER` gives the limits of a build on a server. A person runs their own code, so a command has no time limit. The JavaScript heap has the limit that
+//! `AULA_SERVER` gives the limits of a build on a server. A person runs their own code, so a command has no time limit. The code of a chapter that runs for 60 s with no end stops the command. The JavaScript heap has the limit that
 //! Node has on the same machine (4 GB with 16 GB of memory or more). The array buffers and the
 //! WebAssembly memories have no limit, as in Node.
 //!
@@ -82,9 +89,12 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 use std::{env, process, thread};
 
-use aula_runtime::{Disk, Env, Files, Host, Kept, Limits, MayFetch, Program, RunStop, StepResult};
+use aula_runtime::{
+    Disk, Env, Files, FreeMemory, Host, Kept, Limits, MayFetch, Program, RunStop, StepResult,
+};
 use rustix::process::{getpriority_process, setpriority_process};
 use signal_hook::consts::SIGTERM;
 use signal_hook::flag;
@@ -95,6 +105,9 @@ use server::Server;
 
 /// The priority of the program (nice): the desktop and the other programs stay responsive.
 const LOW_PRIORITY: i32 = 10;
+
+/// The most time of a step of the code. A step takes some seconds: one that takes a minute has a loop with no end.
+const STEP: Duration = Duration::from_secs(60);
 
 /// The terminal and the environment of the person, or of the server that builds.
 struct Terminal {
@@ -109,9 +122,8 @@ impl Host for Terminal {
     fn env(&self) -> Env {
         self.env.clone()
     }
-    fn free_memory(&self) -> u64 {
-        let free = memory().available_memory();
-        self.server.as_ref().map_or(free, |server| free.min(server.memory as u64))
+    fn free_memory(&self) -> FreeMemory {
+        Arc::new(|| memory().available_memory())
     }
     fn stdout(&mut self, text: &str) -> io::Result<()> {
         write(io::stdout().lock(), text)
@@ -214,6 +226,11 @@ fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
         println!("{}", env!("AULA_COMMIT"));
         return Ok(0);
     }
+    if args == ["--highlight"] {
+        let source = serde_json::from_reader(io::stdin().lock())?;
+        println!("{}", serde_json::to_string(&aula_runtime::highlight(&source))?);
+        return Ok(0);
+    }
     if getpriority_process(None)? < LOW_PRIORITY {
         setpriority_process(None, LOW_PRIORITY)?;
     }
@@ -233,6 +250,7 @@ fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
         modules: &release::modules()?,
         entry: ENTRY,
         limits,
+        step: STEP,
         kept,
         stop: RunStop::default(),
     };

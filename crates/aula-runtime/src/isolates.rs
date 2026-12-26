@@ -12,20 +12,22 @@ use std::io::{self, ErrorKind};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::process::Command;
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Instant;
 
 use crate::gate::Place;
 use crate::host::{Args, Failure, Return, Scope, set};
-use crate::jobs::{self, Threads, Waiting, text_of_panic};
+use crate::jobs::{self, RESERVE, Threads, Waiting, text_of_panic};
 use crate::kept::Kept;
 use crate::limits::Own;
 use crate::modules::Modules;
 use crate::run::{Printed, Start, State, call, ended, in_isolate, string, text_of};
 use crate::web::throw_type;
-use crate::{Env, Files, Host, MayFetch, Module, Program, RunError, StepResult, host, platform};
+use crate::{
+    Env, Files, FreeMemory, Host, MayFetch, Module, Program, RunError, StepResult, host, platform,
+};
 
 /// The memory that an isolate can use, in bytes: about 200 MB for the chapters of a video with large pictures.
 const ISOLATE_MEMORY: u64 = 384 << 20;
@@ -55,6 +57,9 @@ struct Source {
     files: Arc<dyn Files>,
     own: Own,
     kept: Arc<Kept>,
+    free: FreeMemory,
+    /// The number of isolates that the run has now.
+    count: Mutex<usize>,
 }
 
 /// The other isolates of a run. The drop ends their code, and waits for their threads.
@@ -79,6 +84,8 @@ impl Isolates {
                 files: host.files(),
                 own: own.of_others(),
                 kept: Arc::clone(&program.kept),
+                free: host.free_memory(),
+                count: Mutex::default(),
             }),
             starts: Vec::new(),
             free: None,
@@ -164,12 +171,33 @@ impl Source {
     fn place(&self) -> Option<Place<'_>> {
         self.kept.steps.enter(self.own.run, || self.own.ended())
     }
+
+    fn count(&self) -> MutexGuard<'_, usize> {
+        self.count.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether one more isolate can start now, when the run has `count`: the memory is free. The first one always starts.
+    fn room(&self, count: usize) -> bool {
+        count == 0 || self.own.limits.free_of((self.free)()) >= RESERVE + ISOLATE_MEMORY
+    }
+
+    /// Counts one more isolate, when there is room for it.
+    fn one_more(&self) -> bool {
+        let mut count = self.count();
+        let room = self.room(*count);
+        *count += usize::from(room);
+        room
+    }
 }
 
 fn grow(scope: Scope<'_, '_, '_>) {
     let State { address, isolates, .. } = State::of(scope);
     let Some(Isolates { source, threads, free, .. }) = isolates else { return };
     let address = *address;
+    let count = *source.count();
+    if !source.room(count) {
+        return;
+    }
     threads.grow(free.unwrap_or(0), |waiting| {
         let source = Arc::clone(source);
         let work = move || work(address, &source, &waiting);
@@ -180,12 +208,18 @@ fn grow(scope: Scope<'_, '_, '_>) {
 }
 
 /// One thread: does the tasks of `waiting` in an isolate until the run ends. After an error, and when the function says
-/// so, the next task gets a new isolate.
+/// so, the next task gets a new isolate. With no memory for its isolate, the thread ends, and the isolates that the run
+/// has do its task.
 fn work(run: usize, source: &Source, waiting: &Waiting<Task>) {
     let mut first = None;
     while let Some(task) = first.take().or_else(|| jobs::next(waiting)) {
         // An isolate starts in a place too.
         let Some(place) = source.place() else { return };
+        // After the wait for the place: other runs can have the memory now.
+        if !source.one_more() {
+            let (id, task) = task;
+            return platform::post_call(run, move |scope| again(scope, id, task));
+        }
         // The task that has no answer yet.
         let open = Cell::new(Some(task.0));
         let answer = |result: Result<Answer, Failure>| {
@@ -194,7 +228,9 @@ fn work(run: usize, source: &Source, waiting: &Waiting<Task>) {
             }
         };
         let serve = || serve(source, waiting, place, task, &open, &answer);
-        let error = match catch_unwind(AssertUnwindSafe(serve)) {
+        let served = catch_unwind(AssertUnwindSafe(serve));
+        *source.count() -= 1;
+        let error = match served {
             Ok(Ok(next)) => {
                 first = next;
                 continue;
@@ -227,6 +263,8 @@ fn serve<'a>(
         kept: Arc::clone(&source.kept),
     };
     in_isolate(&source.own, start, |scope| {
+        let clock = Arc::clone(&State::of(scope).step);
+        clock.start();
         let first = Arc::clone(&task.1.start);
         let value = read(scope, &first)?;
         let host = host::object(scope).into();
@@ -250,6 +288,7 @@ fn serve<'a>(
                 return Err(tc.exception().map_or_else(String::new, |error| text_of(tc, error)));
             };
             let printed = std::mem::take(&mut State::of(tc).printed);
+            clock.stop();
             answer(Ok(Answer { value, printed }));
             drop(place);
             if last {
@@ -264,6 +303,7 @@ fn serve<'a>(
                 Some(place) => place,
                 None => return Ok(None),
             };
+            clock.start();
         }
     })
 }
@@ -274,6 +314,13 @@ fn read<'s>(
     copied: &[u8],
 ) -> Result<v8::Local<'s, v8::Value>, String> {
     value_of(scope, copied).ok_or_else(|| "a value of another isolate does not read".to_owned())
+}
+
+/// Gives the task `id` to the threads again.
+fn again(scope: Scope<'_, '_, '_>, id: u32, task: Task) {
+    if let Some(isolates) = &mut State::of(scope).isolates {
+        isolates.threads.again(id, task);
+    }
 }
 
 /// Gives the `result` of the task `id` to its promise.
@@ -324,8 +371,8 @@ impl Host for Worker {
     fn env(&self) -> Env {
         self.env.clone()
     }
-    fn free_memory(&self) -> u64 {
-        0
+    fn free_memory(&self) -> FreeMemory {
+        Arc::new(|| 0)
     }
     fn stdout(&mut self, _: &str) -> io::Result<()> {
         refused()

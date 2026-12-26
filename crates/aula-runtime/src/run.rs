@@ -10,7 +10,7 @@ use crate::host::Failure;
 use crate::isolates::Isolates;
 use crate::jobs::Jobs;
 use crate::kept::Kept;
-use crate::limits::{Own, Watch};
+use crate::limits::{Own, StepClock, Watch};
 use crate::modules::{self, Modules};
 use crate::outside::Outside;
 use crate::platform::Arrival;
@@ -35,6 +35,7 @@ pub struct State {
     /// The address of the isolate.
     pub address: usize,
     pub own: Own,
+    pub step: Arc<StepClock>,
     /// The check of the types of the videos, from `types.start` on.
     pub types: Option<Questions>,
     pub host: Box<dyn Host>,
@@ -64,11 +65,16 @@ impl State {
 
     /// The memory that the run can use now, in bytes: a run with a memory limit has no more than that limit.
     pub fn free_memory(&self) -> u64 {
-        let free = self.host.free_memory();
-        match self.own.limits {
-            Limits::Machine { .. } => free,
-            Limits::Run { memory, .. } => free.min(memory as u64),
-        }
+        self.own.limits.free_of((self.host.free_memory())())
+    }
+
+    /// Calls a function of the host that can wait for a person or for another program. The time does not count for the
+    /// step.
+    pub fn waits<T>(&mut self, call: impl FnOnce(&mut dyn Host) -> T) -> T {
+        self.step.pause();
+        let value = call(&mut *self.host);
+        self.step.go_on();
+        value
     }
 
     /// Writes `text` to the output, or to the messages with `message`.
@@ -77,7 +83,8 @@ impl State {
             self.printed.push(Printed { message, text: text.to_owned() });
             return Ok(());
         }
-        let written = if message { self.host.stderr(text) } else { self.host.stdout(text) };
+        let written =
+            self.waits(|host| if message { host.stderr(text) } else { host.stdout(text) });
         written.map_err(|error| Failure::of_file(&error, "write"))
     }
 }
@@ -115,6 +122,7 @@ pub fn in_isolate<T>(
     platform::start();
     let watch;
     let address;
+    let step = Arc::<StepClock>::default();
     let made = {
         let params = v8::CreateParams::default().allow_atomics_wait(false);
         let params = match own.limits {
@@ -123,7 +131,7 @@ pub fn in_isolate<T>(
         };
         let isolate = &mut v8::Isolate::new(params);
         address = address_of(isolate);
-        watch = Watch::start(isolate, address, own);
+        watch = Watch::start(isolate, address, own, Arc::clone(&step));
         isolate.set_microtasks_policy(v8::MicrotasksPolicy::Explicit);
         isolate.set_host_import_module_dynamically_callback(modules::import_dynamically);
         isolate.set_host_initialize_import_meta_object_callback(modules::fill_import_meta);
@@ -134,6 +142,7 @@ pub fn in_isolate<T>(
             start,
             address,
             own: own.clone(),
+            step,
             types: None,
             files: host.files(),
             jobs: Jobs::new(host.env().cores, own.run, Arc::clone(&kept)),
@@ -171,7 +180,7 @@ pub fn in_isolate<T>(
 
 pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Result<i32, RunError> {
     let start = Instant::now();
-    let own = Own::new(program.kept.new_run(), program.limits, program.stop.clone());
+    let own = Own::new(program.kept.new_run(), program.limits, program.step, program.stop.clone());
     let first = Start {
         start,
         modules: Modules::new(program.modules),
@@ -180,6 +189,7 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
         host,
     };
     in_isolate(&own, first, |scope| {
+        State::of(scope).step.start();
         v8::tc_scope!(let tc, scope);
         let args: Vec<v8::Local<'_, v8::Value>> =
             args.iter().map(|arg| string(tc, arg).into()).collect();
@@ -260,8 +270,9 @@ fn settle<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     promise: v8::Local<'s, v8::Promise>,
 ) -> Result<v8::Local<'s, v8::Value>, String> {
-    let State { address, own, .. } = State::of(scope);
-    let (address, own) = (*address, own.clone());
+    let State { address, own, step, .. } = State::of(scope);
+    let (address, own, step) = (*address, own.clone(), Arc::clone(step));
+    let first = State::of(scope).isolates.is_some();
     loop {
         scope.perform_microtask_checkpoint();
         if let Some(types) = &mut State::of(scope).types {
@@ -287,7 +298,8 @@ fn settle<'s>(
         }
         // Asked before the look at the tasks: work that ends between the two is a task.
         let State { jobs, isolates, outside, types, .. } = State::of(scope);
-        let working = jobs.any()
+        let job = jobs.any();
+        let working = job
             || isolates.as_ref().is_some_and(Isolates::any)
             || outside.any()
             || types.as_ref().is_some_and(Questions::any);
@@ -298,7 +310,17 @@ fn settle<'s>(
             None if working => own.deadline(),
             None => Some(Instant::now()),
         };
+        if first {
+            step.stop();
+        } else if job {
+            step.pause();
+        }
         let arrived = platform::wait(address, until);
+        if first {
+            step.start();
+        } else {
+            step.go_on();
+        }
         if !arrived.is_empty() {
             for work in arrived {
                 match work {

@@ -58,6 +58,7 @@ export type {
   LexiconEntry,
   LoadedFont,
   Narration,
+  HighlightedCode,
   NarrationCue,
   NarrationSentence,
   NarrationWord,
@@ -138,6 +139,9 @@ export type {
   EngineFiles,
   EngineFilesCapability,
   FileUrl,
+  Highlight,
+  HighlightCapability,
+  SourceCode,
   NativeG2p,
   NativeG2pCapability,
 } from "./files.ts";
@@ -190,7 +194,7 @@ export type { ChapterResult, Host, MediaSource, StackFrame } from "./run.ts";
 export { OP, SamplerModule, SceneSampler, getSamplerMemoized } from "./sampler.ts";
 export type { LoadRequest, SavedVideo, SpokenSentence, VideoPiece } from "./saved-video.ts";
 export type { FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";
-export { copyScene, readScene } from "./scene.ts";
+export { readScene } from "./scene.ts";
 export type { SceneData } from "./scene.ts";
 export type {
   LineWeight,

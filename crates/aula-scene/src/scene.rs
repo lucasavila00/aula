@@ -7,9 +7,9 @@
 //! - the camera keys (each eases to the next with the ease of its key), which move each layer
 //!   that is not chrome;
 //! - the layers, from bottom to top. A layer is one leaf on screen: it shows from its frame
-//!   `start` to the frame before `stop`. A shape layer has its segments in time order
-//!   ([`Segment`]); a picture layer places a picture of the scene with its position, rotation,
-//!   scale and opacity;
+//!   `start` to the frame before `stop`. A layer has its segments in time order ([`Segment`]). A
+//!   picture layer has the segments of the rectangle of the picture: the picture is on its
+//!   corners, with the opacity of its fill;
 //! - the outline pool ([`Scene::outlines`]): each outline of the chapter one time;
 //! - the clocks ([`Clock`]) and the tables of the rates that are not built in;
 //! - the pictures: the size and the hash of each file (PNG, JPEG, WebP, GIF or SVG), one time
@@ -21,8 +21,9 @@
 //!
 //! - `hold`: one outline and one paint;
 //! - `transform`: one outline, its place (position, scale, turn) and its paint at the two ends;
-//! - `morph`: two outlines with the same structure and the paint at the two ends: each point
-//!   goes on a line (or on an arc) from one to the other;
+//! - `morph`: two outlines with the same paths and points, and the paint at the two ends: each
+//!   point goes on a line (or on an arc) from one to the other. Between the two, a path is closed
+//!   when it is closed in both;
 //! - `partial`: one outline, a window on its curves (`Create`, `Uncreate`, `Write`,
 //!   `ShowPassingFlash`) and one paint: the sampler draws the part of the outline in the window;
 //! - `border-fill`: one outline, the paint of its border and the paint at the end
@@ -59,7 +60,7 @@ use sha2::{Digest, Sha256};
 
 use crate::keys::{
     COLOR_ERROR, Encoding, Keying, OPACITY_ERROR, POINT_ERROR, Row, SCALE_ERROR,
-    Timing as KeyTiming, fit, picture_place, r2, r3, r4,
+    Timing as KeyTiming, fit, r2, r3, r4,
 };
 use crate::record::{Bez, Change, Decl, Look, Recording, Span, bez_paths, cap, join, px};
 
@@ -198,8 +199,9 @@ pub enum Kind {
         /// Its progress.
         timing: Timing,
     },
-    /// Two outlines with the same structure: each point goes from its place in the first one to
-    /// its place in the second one, on a line, or on an arc of `arc` radians (in pixels).
+    /// Two outlines with the same paths and points: each point goes from its place in the first
+    /// one to its place in the second one, on a line, or on an arc of `arc` radians (in pixels). A
+    /// path that is open in one of them is open between them.
     Morph {
         /// The outlines at `u` = 0 and at `u` = 1.
         ends: [Placed; 2],
@@ -269,8 +271,8 @@ pub struct RawShape {
     pub stroke: Option<StrokeTrack>,
 }
 
-/// The bytes of the keys of a layer: its raw segments and its picture tracks
-/// ([`crate::record::RECORDING_BYTES`]). The outlines are in the pool.
+/// The bytes of the keys of a layer: its raw segments ([`crate::record::RECORDING_BYTES`]). The
+/// outlines are in the pool.
 pub(crate) fn key_bytes(content: &Content) -> usize {
     fn track<T>(t: &Track<T>) -> usize {
         t.len() * size_of::<Key<T>>()
@@ -278,29 +280,24 @@ pub(crate) fn key_bytes(content: &Content) -> usize {
     fn paint(p: &PaintTrack) -> usize {
         track(&p.color) + track(&p.opacity)
     }
-    match content {
-        Content::Shape(shape) => shape
-            .segments
-            .iter()
-            .map(|s| match &s.kind {
-                Kind::Raw(r) => {
-                    r.outlines.len() * size_of::<Placed>()
-                        + track(&r.morph)
-                        + track(&r.position)
-                        + track(&r.scale)
-                        + r.fill.as_ref().map_or(0, paint)
-                        + r.stroke.as_ref().map_or(0, |s| paint(&s.paint) + track(&s.width))
-                }
-                _ => size_of::<Segment>(),
-            })
-            .sum(),
-        Content::Picture(p) => {
-            track(&p.opacity) + track(&p.position) + track(&p.rotation) + track(&p.scale)
-        }
-    }
+    content
+        .segments()
+        .iter()
+        .map(|s| match &s.kind {
+            Kind::Raw(r) => {
+                r.outlines.len() * size_of::<Placed>()
+                    + track(&r.morph)
+                    + track(&r.position)
+                    + track(&r.scale)
+                    + r.fill.as_ref().map_or(0, paint)
+                    + r.stroke.as_ref().map_or(0, |s| paint(&s.paint) + track(&s.width))
+            }
+            _ => size_of::<Segment>(),
+        })
+        .sum()
 }
 
-/// A segment of a shape layer: it draws the layer after its time `from`.
+/// A segment of a layer: it draws the layer after its time `from`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Segment {
     /// The time in output frames after which it draws the layer (the first segment of a layer
@@ -321,20 +318,15 @@ pub struct Shape {
     pub join: Join,
 }
 
-/// A picture layer: picture `picture` of the scene, drawn from (0, 0) to its size in pixels, then
-/// placed by `translate(position) · rotate(rotation) · scale(scale)`.
+/// A picture layer: picture `picture` of the scene on a rectangle, which moves as a shape does.
+/// The first three vertices of the first path of the outline are the top right, the top left and
+/// the bottom left corner of the picture. The opacity of the fill is the opacity of the picture.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PictureLayer {
     /// The place of the picture in [`Scene::pictures`].
     pub picture: u32,
-    /// 0 to 1.
-    pub opacity: Track<f32>,
-    /// The top left corner, in pixels.
-    pub position: Track<[f32; 2]>,
-    /// Degrees, clockwise on the screen.
-    pub rotation: Track<f32>,
-    /// The scale on each axis (negative for a flip).
-    pub scale: Track<[f32; 2]>,
+    /// The segments of the rectangle, in time order: no `partial` and no `border-fill`.
+    pub segments: Vec<Segment>,
 }
 
 /// What a layer draws.
@@ -344,6 +336,16 @@ pub enum Content {
     Shape(Shape),
     /// A picture.
     Picture(PictureLayer),
+}
+
+impl Content {
+    /// The segments of the layer, in time order.
+    pub fn segments(&self) -> &[Segment] {
+        match self {
+            Content::Shape(shape) => &shape.segments,
+            Content::Picture(picture) => &picture.segments,
+        }
+    }
 }
 
 /// One layer: what it draws, and when.
@@ -576,8 +578,7 @@ fn style_paint(s: &aula_mobject::Style) -> Paint {
     )
 }
 
-/// The look of a leaf with paths `paths` and style `s` (no picture), as [`crate::record::look`]
-/// makes it.
+/// The look of a leaf with paths `paths` and style `s`, as [`crate::record::look`] makes it.
 fn look_of_style(paths: Vec<Bez>, s: &aula_mobject::Style) -> Look {
     let fill = s.fill_opacity > 0.0;
     let stroke = s.stroke_width > 0.0 && s.stroke_opacity > 0.0;
@@ -624,7 +625,7 @@ impl Recording {
     pub(crate) fn segment_of(&mut self, seg: &DeclaredSegment) -> (Kind, Look) {
         let timing = Timing { clock: seg.clock, a: seg.a, b: seg.b, rate: self.rate_id(&seg.rate) };
         let before = self.outlines.bytes();
-        let made = match &seg.kind {
+        let (kind, mut look) = match &seg.kind {
             Declared::Morph { start, end, from, to, arc } => {
                 let (mut a, mut b) = (Vec::new(), Vec::new());
                 bez_paths(&start.subpaths, &mut self.pool, &mut a);
@@ -723,7 +724,8 @@ impl Recording {
             }
         };
         self.bytes += self.outlines.bytes().saturating_sub(before);
-        made
+        look.image = seg.leaf.image_file();
+        (kind, look)
     }
 
     /// Gives the vectors of `paths` back to the pool of looks.
@@ -779,22 +781,16 @@ impl Recording {
             if stop <= start {
                 continue;
             }
-            let content = match &span.first().image {
-                Some(file) => {
-                    let k = files.iter().position(|f| **f == **file).unwrap_or_else(|| {
-                        files.push(file.clone());
-                        files.len() - 1
-                    });
-                    let at = place(k, &files, &mut placed);
-                    Content::Picture(picture_layer(&mut keying, prune, at, span, &self.times))
-                }
-                None => Content::Shape(shape_layer(
-                    (&mut keying, pool.to_mut()),
-                    How { prune, every: self.every },
-                    span,
-                    &self.times,
-                )),
-            };
+            let picture = span.first().image.as_ref().map(|file| {
+                let k = files.iter().position(|f| **f == **file).unwrap_or_else(|| {
+                    files.push(file.clone());
+                    files.len() - 1
+                });
+                place(k, &files, &mut placed)
+            });
+            let how = How { prune, every: self.every };
+            let to = (&mut keying, pool.to_mut());
+            let content = content(to, how, (span, picture), &self.times);
             let layer = Layer { start: start as u32, stop: stop as u32, chrome, notice, content };
             layers.push((Cow::Owned(layer), span.leaf, chrome, notice));
         }
@@ -1167,13 +1163,14 @@ fn raw_shape(
     RawShape { outlines, morph, position, scale, fill, stroke }
 }
 
-/// The shape layer of `span`: its segments, from its observed looks and its declared animations.
-pub(crate) fn shape_layer(
+/// What the layer of `span` draws: its segments, from its observed looks and its declared
+/// animations, for a shape or for the rectangle of picture `picture`.
+pub(crate) fn content(
     (keying, pool): (&mut Keying, &mut Outlines),
     how: How,
-    span: &Span,
+    (span, picture): (&Span, Option<u32>),
     times: &[f64],
-) -> Shape {
+) -> Content {
     let mut segments: Vec<Segment> = Vec::new();
     let changes = &span.changes;
     // The first change of the next stretch of observed looks, and the time after which it draws.
@@ -1196,63 +1193,10 @@ pub(crate) fn shape_layer(
         from = times[*until];
     }
     stretch(&mut segments, usize::MAX, &mut c, from);
-    let ends = span.first().ends;
-    Shape { segments, cap: ends[0], join: ends[1] }
-}
-
-/// The picture layer of `span` (picture `picture`): its transform follows the corners of the
-/// picture's path.
-pub(crate) fn picture_layer(
-    keying: &mut Keying,
-    prune: bool,
-    picture: u32,
-    span: &Span,
-    times: &[f64],
-) -> PictureLayer {
-    let file = span.first().image.as_ref().expect("a picture span");
-    let size = [f64::from(file.width), f64::from(file.height)];
-    let mut rows: Vec<Row> = Vec::new();
-    let mut places: Vec<([f64; 2], f64, [f64; 2], f64)> = Vec::new();
-    let mut scratch = Vec::new();
-    for change in &span.changes {
-        let paths = span.paths(change, &mut scratch);
-        let after = places.last().map_or(0.0, |p| p.1);
-        let (fill, stroke) = span.paint(change);
-        let place = picture_place(paths, fill[3], size, after)
-            .or_else(|| places.last().copied())
-            .unwrap_or(([0.0, 0.0], 0.0, [0.0, 0.0], 0.0));
-        let place = (place.0, place.1, place.2, if paths.is_empty() { 0.0 } else { place.3 });
-        rows.push(Row {
-            frame: change.frame as usize,
-            before: change.before.map(|b| b as usize),
-            joined: !places.is_empty(),
-            moved: [1.0, 1.0, 0.0, 0.0],
-            fill,
-            stroke,
-        });
-        places.push(place);
-    }
-    let timing = KeyTiming { times, rows: &rows, exact: false };
-    let error = |e: f64| prune.then_some(e);
-    let mut numbers = |get: &dyn Fn(&([f64; 2], f64, [f64; 2], f64)) -> [f64; 2],
-                       e: f64,
-                       unit: f64| {
-        let mut samples: Vec<(usize, [f32; 2])> = Vec::new();
-        for (row, place) in rows.iter().zip(&places) {
-            sample(&mut samples, row.frame, get(place).map(|x| (x / unit) as f32));
-        }
-        let count = |x: &[f32; 2], out: &mut Vec<f64>| out.extend(x.map(|x| f64::from(x) * unit));
-        track(keying, &samples, &timing, error(e).map(|e| (e, &count as &dyn Fn(&_, &mut _))))
-    };
-    let one = |t: Track<[f32; 2]>| -> Track<f32> {
-        t.into_iter().map(|k| Key { time: k.time, hold: k.hold, value: k.value[0] }).collect()
-    };
-    PictureLayer {
-        picture,
-        opacity: one(numbers(&|p| [r2(p.3 * 100.0), 0.0], OPACITY_ERROR, 100.0)),
-        position: numbers(&|p| [r3(p.0[0]), r3(p.0[1])], POINT_ERROR, 1.0),
-        rotation: one(numbers(&|p| [r4(p.1), 0.0], SCALE_ERROR, 1.0)),
-        scale: numbers(&|p| [r4(p.2[0] * 100.0), r4(p.2[1] * 100.0)], SCALE_ERROR, 100.0),
+    let [cap, join] = span.first().ends;
+    match picture {
+        Some(picture) => Content::Picture(PictureLayer { picture, segments }),
+        None => Content::Shape(Shape { segments, cap, join }),
     }
 }
 
@@ -1522,7 +1466,10 @@ mod tests {
         );
         let Content::Picture(p) = &s.layers[0].content else { panic!("a picture layer") };
         assert_eq!(p.picture, 0);
-        assert_eq!(p.position.len(), 3);
+        let [Segment { kind: Kind::Raw(raw), .. }] = &p.segments[..] else {
+            panic!("not one raw segment: {:?}", p.segments)
+        };
+        assert_eq!((raw.outlines.len(), raw.position.len()), (1, 3));
     }
 
     #[test]

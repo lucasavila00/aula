@@ -5,7 +5,7 @@ description: Find and save the sources for a narrated explainer video in aula - 
 
 # Research a video with aula
 
-This skill finds the sources for one video and saves them as files. It writes no script. When there is a project skill, read it first. [METHOD.md](../../METHOD.md) (`node_modules/@beff/aula-method/METHOD.md` in a project) has the other assets of a video and their checks.
+This skill finds the sources for one video and saves them as files. It writes no script. When there is a project skill, read it first. [METHOD.md](../../METHOD.md) (`node_modules/@beff/aula-method/METHOD.md` in a project) has the other steps of the work and their checks.
 
 **Input**: a subject. Optional: the questions that the video must answer, and the sources that the person already has.
 

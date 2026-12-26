@@ -29,8 +29,12 @@ has only its folders, the servers that it needs, and its limits, and it starts n
 the files of these folders from it.
 [The contract](../../docs/contracts/build-play.md#the-variable-aula_server) has the variable.
 
-`aula --commit` prints the hash of the commit that the program is made from. It is the only argument
-that this crate reads.
+This crate reads two arguments, and gives all the others to the JavaScript:
+
+| Command | What it does |
+| --- | --- |
+| `aula --commit` | Prints the hash of the commit that the program is made from |
+| `aula --highlight` | Reads the argument of `host.highlight` as JSON on stdin, and prints its answer. The tests of `m.Code` that run in Node get their colours from it. |
 
 ### Systems
 
@@ -54,11 +58,14 @@ text: each command then fails with an error, and the build of the program is wro
 The program for macOS has no bytecode: Linux builds it, and cannot start its V8. It compiles the JavaScript at each
 start.
 
+Each isolate loads the JavaScript. The text has only ASCII characters (`packages/aula-cli/scripts/build-bare.ts`), so
+V8 reads it in the memory of the program, with no copy for each isolate.
+
 V8 compiles the WebAssembly of the engine one time at each start, for all the isolates of the command.
 
 ### Limits
 
-`AULA_SERVER` gives the limits of a build on a server. A person runs their own code, so a command has no time limit. The JavaScript heap has the limit that
+`AULA_SERVER` gives the limits of a build on a server. A person runs their own code, so a command has no time limit. The code of a chapter that runs for 60 s with no end stops the command. The JavaScript heap has the limit that
 Node has on the same machine (4 GB with 16 GB of memory or more). The array buffers and the
 WebAssembly memories have no limit, as in Node.
 

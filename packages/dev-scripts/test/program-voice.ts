@@ -1,0 +1,69 @@
+// The speech of a test: the aula program (packages/aula-cli/test/program/run.ts) makes it, as it does for a person.
+import * as fs from "node:fs/promises";
+
+import type { Capabilities } from "@beff/diy";
+import { getEngine, type NarrationLanguage, type RunStorageCapability } from "aula-engine";
+import type { SavedSite, SpeechSentence, VideoTimes } from "aula-engine/contract";
+import { cueSentences, type CueText, type Narrator } from "aula-voice";
+
+import { aula, newCache, NO_PROGRAMS, temporary, writeFiles } from "../../aula-cli/test/program/run.ts";
+
+/** The speech of the sentences of `cues` by the default voice of `language`, which `aula narrate` makes. */
+export async function programSpeech(
+  capabilities: Capabilities<RunStorageCapability>,
+  language: NarrationLanguage,
+  cues: readonly CueText[],
+): Promise<Narrator["speak"]> {
+  await using temp = await temporary();
+  const { site, tts } = getEngine(capabilities);
+  const voice = site.defaultVoice(language);
+  const sentences = cues.flatMap((cue) => cueSentences(capabilities, cue));
+  const missing = tts.siteSpeech(language, [["video", [voice]]], [["video", sentences]]);
+  await fs.writeFile(temp.at("missing.json"), JSON.stringify(missing));
+  // The program speaks this voice itself: it calls no server.
+  const args = ["narrate", temp.at("missing.json"), temp.at("out"), "--narrator-url", "http://127.0.0.1:9"];
+  const env = { ...NO_PROGRAMS, AULA_CACHE: await newCache(temp.at("cache")) };
+  const { code, files, stderr } = await aula(args, { cwd: temp.at(), out: temp.at("out"), input: "", env });
+  if (code !== 0) throw new Error(stderr);
+  return (sentence) => {
+    const bytes = files.get(tts.speechHash(voice, language, sentence));
+    if (bytes == null) throw new Error(`no speech of ${sentence.plain}`);
+    return Promise.resolve(tts.readSpeech(bytes));
+  };
+}
+
+/** The files of a repository of one chapter in `language`, which says `texts`. */
+const repository = (language: NarrationLanguage, texts: readonly string[]): Record<string, string> => ({
+  "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language }),
+  "theme.ts": "export default {};",
+  "index.ts": `import { AulaVideo, say } from "@beff/aula";
+export default AulaVideo({ id: "video", music: false, title: say\`One\`, storyboard: "",
+  thumbnail: () => import("./thumbnail.ts"), chapters: [() => import("./chapter.ts")] });`,
+  "thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";
+export default AulaThumbnail(() => m.Square());`,
+  "chapter.ts": `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
+export default AulaChapter({ id: "chapter", heading: say\`One\`, metaphor: "a square", camera: "off",
+  timeline: () => [paragraph(), ${texts.map((text) => `say\`${text}\``).join(", ")},
+    show\`a square\`\`50%\`((s) => { s.play(m.FadeIn(m.Square())); })] });`,
+});
+
+/** The sentences `texts` as `aula build` measures and saves them for the voice of a page. */
+export async function savedSentences(language: NarrationLanguage, texts: readonly string[]): Promise<SpeechSentence[]> {
+  await using temp = await temporary();
+  await writeFiles(temp.at("repository"), repository(language, texts));
+  const env = { ...NO_PROGRAMS, AULA_CACHE: await newCache(temp.at("cache")) };
+  const options = { cwd: temp.at("repository"), out: temp.at("out"), input: "", env };
+  const { code, files, stderr } = await aula(["build", temp.at("out", "site")], options);
+  if (code !== 0) throw new Error(stderr);
+  const page = /<script id="aula-page" type="application\/json">(.*?)<\/script>/su.exec(
+    String(files.get("site/index.html")),
+  );
+  const start: { host: { saved: SavedSite } } = JSON.parse(page?.[1] ?? "");
+  const [times] = Object.values(start.host.saved.videos["video"]?.times ?? {});
+  const { chapters }: VideoTimes = JSON.parse(String(files.get(`site/aula-mix/${times ?? ""}`)));
+  const sentences = chapters.flatMap(({ sound }) =>
+    sound.kind === "spoken" ? sound.cues.flatMap((cue) => cue.sentences) : [],
+  );
+  // The first one is the heading.
+  return sentences.slice(-texts.length);
+}

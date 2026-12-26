@@ -1,6 +1,6 @@
 // What the player shows of the watched video: the state that the paint worker posts after each change (host.ts).
 
-import type { CaptionBlock, SceneFile, TimedVideo, VideoChapter, VideoPiece } from "aula-engine";
+import type { CaptionBlock, TimedVideo, VideoChapter, VideoPiece } from "aula-engine";
 import type { NarrationLanguage, Theme } from "@beff/aula";
 
 import type { Span } from "../ready.ts";
@@ -26,8 +26,8 @@ export interface Place {
 
 /** A chapter whose scene is loaded. */
 export interface LoadedChapter {
-  /** The scene, which the sampler reads (aula-engine), with its pictures. */
-  scene: SceneFile;
+  /** The number of its scene, which stays in the paint worker: another scene has another number. */
+  scene: number;
   /** The size of the frame of the scene in pixels: the page has no sampler, and takes the aspect
    * ratio of its picture from this. */
   width: number;

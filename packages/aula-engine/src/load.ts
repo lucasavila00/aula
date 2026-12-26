@@ -51,8 +51,8 @@ interface CoreMemory {
   readonly buffer: ArrayBuffer;
 }
 
-/** The engine component: its functions (`engine`), the narrator's inference engine (`tts`,
- * crates/aula-voice-tts), the music bed (`music`, crates/aula-stage/src/music.rs) and
+/** The engine component: its functions (`engine`), the text and the times of the speech (`tts`,
+ * crates/aula-engine/src/speech.rs), the music bed (`music`, crates/aula-stage/src/music.rs) and
  * the paths of a site (`site`, the crate of the site paths). Each client is a new instance: two clients share no state. */
 export interface EngineClient {
   readonly engine: Omit<typeof EngineExports, keyof EngineClient["report"]>;

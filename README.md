@@ -8,7 +8,7 @@ Narrated explainer videos, made by your AI agent.
   <a href="https://lucasavila00.github.io/aula/en/from-request-to-video/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/player-dark.webp">
-      <img src="docs/player-light.webp" alt="The video From Request to Video in the aula player. A person and an agent stand before the four assets of a video: the sources, the script, the storyboard and the animation. Under them are the captions, and at the right is the list of the chapters.">
+      <img src="docs/player-light.webp" alt="The video From Request to Video in the aula player. A person and an agent stand before the sources, the script, the storyboard and the animation of a video. Under them are the captions, and at the right is the list of the chapters.">
     </picture>
   </a>
 </p>
@@ -44,7 +44,7 @@ The agent that makes a video reads `@beff/aula-method`. npm ships it at the vers
 | File | Contents |
 | --- | --- |
 | [The skills](./packages/aula-method/skills/) | `aula-video-research` finds the sources of a video. `aula-video` makes or changes a video. |
-| [METHOD.md](./packages/aula-method/METHOD.md) | The assets of a video and the check of each one, the commands and the setup. |
+| [METHOD.md](./packages/aula-method/METHOD.md) | The steps of the work and the check of each one, the commands and the setup. |
 | [RULES.md](./packages/aula-method/RULES.md) | The rules for scripts, storyboards and pictures. |
 | [REVIEW.md](./packages/aula-method/REVIEW.md) | The review rubric: what blocks and what is polish. |
 | [reference/](./packages/aula-method/reference/) | Chapters, the API, kits, the commands, narration, the web app and a site. |

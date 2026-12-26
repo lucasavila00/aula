@@ -9,9 +9,9 @@ use aula_mobject::{Color, Mob, motion};
 use crate::bindings::aula::engine::host;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
-    Animation, ArrowOptions, CapStyle, CodeBackground, CodeSettings, CodeStyle, FaceStyle,
-    FontDefaults, Glyph, GridOptions, GuestMobject, GuestTracker, JointType, LoadedFont, Mobject,
-    MobjectBorrow, NumberLineSettings, NumberSettings, ShapedText, StyleOptions, TextRole,
+    Animation, ArrowOptions, CapStyle, CodeBackground, CodeSettings, FaceStyle, FontDefaults,
+    Glyph, GridOptions, GuestMobject, GuestTracker, HighlightedCode, JointType, LoadedFont,
+    Mobject, MobjectBorrow, NumberLineSettings, NumberSettings, ShapedText, StyleOptions, TextRole,
     TextSettings, TextSlant,
 };
 use crate::point;
@@ -205,59 +205,42 @@ pub(crate) fn image(
     })))
 }
 
-/// Highlighted source code (`m.Code`). A language with no grammar is an error; no language is
-/// plain text.
-pub(crate) fn code(code: String, o: CodeSettings) -> Result<Handle, Diagnostic> {
-    use aula_highlight::Style;
+/// Source code (`m.Code`) that the highlighter of the `aula` program coloured.
+pub(crate) fn code(code: HighlightedCode, o: CodeSettings) -> Result<Handle, Diagnostic> {
     use aula_mobject::code::{Background, CodeOptions as Options, Panel};
     let l = "Code";
-    let style = match o.formatter_style {
-        CodeStyle::Dark => Style::Dark,
-        CodeStyle::Light => Style::Light,
-    };
-    let rgb = |[r, g, b]: [u8; 3]| Color::hex(&format!("#{r:02X}{g:02X}{b:02X}"));
-    let pick = |param: &str, c: &Option<String>, default: [u8; 3]| match c {
-        Some(c) => color(l, param, c),
-        None => Ok(rgb(default)),
-    };
     let options = Options {
         face: face_style(l, o.face)?,
         font_size: num(l, "paragraphConfig.fontSize", o.font_size)?,
         line_spacing: num(l, "paragraphConfig.lineSpacing", o.line_spacing)?,
         line_numbers_from: o.line_numbers_from,
-        line_numbers: o.add_line_numbers.then(|| rgb(style.gutter())),
+        line_numbers: o
+            .add_line_numbers
+            .then(|| color(l, "the line numbers", &code.numbers))
+            .transpose()?,
         background: match o.background {
             CodeBackground::Rectangle => Background::Rectangle,
             CodeBackground::Window => Background::Window,
         },
         panel: Panel {
             buff: num(l, "backgroundConfig.buff", o.buff)?,
-            fill: pick("backgroundConfig.fillColor", &o.fill_color, style.panel())?,
+            fill: color(l, "backgroundConfig.fillColor", &o.fill_color.unwrap_or(code.panel))?,
             fill_opacity: num(l, "backgroundConfig.fillOpacity", o.fill_opacity)?,
-            stroke: pick("backgroundConfig.strokeColor", &o.stroke_color, style.border())?,
+            stroke: color(
+                l,
+                "backgroundConfig.strokeColor",
+                &o.stroke_color.unwrap_or(code.border),
+            )?,
             stroke_width: num(l, "backgroundConfig.strokeWidth", o.stroke_width)?,
             corner_radius: num(l, "backgroundConfig.cornerRadius", o.corner_radius)?,
         },
     };
-    let language = match o.language.as_deref() {
-        None => None,
-        Some(name) => Some(aula_highlight::language(name).ok_or_else(|| {
-            let hint = format!(
-                "give the name or a file extension of one of these grammars, or no language for plain text: {}",
-                aula_highlight::languages().join(", ")
-            );
-            crate::convert::err_code(
-                format!("{l}: aula has no grammar for the language {name:?}"),
-                Some(hint.as_str()),
-                "code-no-grammar",
-            )
-        })?),
-    };
-    let text = aula_mobject::code::expand_tabs(&code, o.tab_width as usize);
-    let lines: Vec<Vec<(String, Color)>> = aula_highlight::highlight(&text, language, style)
+    let run = |(text, c): (String, String)| Ok((text, color(l, "the code", &c)?));
+    let lines: Vec<Vec<(String, Color)>> = code
+        .lines
         .into_iter()
-        .map(|runs| runs.into_iter().map(|(t, c)| (t, rgb(c))).collect())
-        .collect();
+        .map(|runs| runs.into_iter().map(run).collect())
+        .collect::<Result<_, Diagnostic>>()?;
     aula_mobject::code::code(&lines, &options).map(wrap).map_err(font_error)
 }
 
@@ -381,9 +364,7 @@ pub fn constants() -> serde_json::Value {
             "position": slot::POSITION,
             "scale": slot::SCALE,
             "fillColor": slot::FILL_COLOR,
-            "rotation": slot::ROTATION,
             "fillOpacity": slot::FILL_OPACITY,
-            "opacity": slot::OPACITY,
             "strokeColor": slot::STROKE_COLOR,
             "strokeOpacity": slot::STROKE_OPACITY,
             "strokeWidth": slot::STROKE_WIDTH,

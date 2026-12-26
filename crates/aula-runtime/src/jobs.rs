@@ -20,7 +20,7 @@ use crate::web::{bytes, floats};
 const JOB_MEMORY: u64 = 256 << 20;
 
 /// The memory that stays free for the other programs, in bytes.
-const RESERVE: u64 = 1 << 30;
+pub const RESERVE: u64 = 1 << 30;
 
 /// The value of the promise of a job.
 #[derive(Debug)]
@@ -87,6 +87,13 @@ impl<W> Threads<W> {
         }
     }
 
+    /// Gives the piece `id` to the threads again: the one that took it did not do it.
+    pub fn again(&mut self, id: u32, work: W) {
+        if let Some(queue) = &self.queue {
+            let _ = queue.send((id, work));
+        }
+    }
+
     /// The promise of the piece `id`, which ended.
     pub fn take(&mut self, id: u32) -> Option<v8::Global<v8::PromiseResolver>> {
         self.promises.remove(&id)
@@ -100,6 +107,7 @@ impl<W> Threads<W> {
 
     /// Starts a thread with `start` for each piece with none, up to `most`.
     pub fn grow(&mut self, free: u64, start: impl Fn(Waiting<W>) -> JoinHandle<()>) {
+        self.threads.retain(|thread| !thread.is_finished());
         let most = self.most(free).min(self.promises.len() as u64);
         while (self.threads.len() as u64) < most {
             self.threads.push(start(Arc::clone(&self.waiting)));

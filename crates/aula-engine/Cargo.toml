@@ -1,6 +1,6 @@
 [package]
 name = "aula-engine"
-description = "The aula engine as a WebAssembly component (WIT in wit/engine.wit): shapes, animations, the narration clock, the scene, the text rules and the narrator's inference engine."
+description = "The aula engine as a WebAssembly component (WIT in wit/engine.wit): shapes, animations, the narration clock, the scene, the text rules, and the text and the times of the speech."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,7 +15,6 @@ aula-caption.workspace = true
 aula-mobject.workspace = true
 aula-stage.workspace = true
 aula-voice-g2p.workspace = true
-aula-highlight.workspace = true
 aula-diagnostic.workspace = true
 aula-media.workspace = true
 aula-scene = { workspace = true, features = ["svg"] }
@@ -32,7 +31,6 @@ glob-match = "0.2.1"
 
 [dev-dependencies]
 aula-mobject = { path = "../aula-mobject", features = ["test-support"] }
-aula-voice-tts = { path = "../aula-voice-tts", features = ["test-support"] }
 
 [lints]
 workspace = true

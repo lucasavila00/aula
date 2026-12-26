@@ -5,6 +5,7 @@ import { m, videoRun } from "../src/index.ts";
 import { renderScene } from "../src/chapter-run.ts";
 import { OP, OP_WORDS, getSamplerMemoized, type FrameCommands, type SceneSampler, memoryStorage } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
+import { outlinePoints } from "./scene.ts";
 
 /** The root bag of a test. */
 const tested = await pageEngine();
@@ -16,19 +17,6 @@ interface Fill {
   transform: number[];
   /** The bounds of the fill in the frame's pixels, when its outline is in this frame (id 0). */
   bounds?: { lo: [number, number]; hi: [number, number] } | undefined | null;
-}
-
-/** The points of the outline at word `at` of `words`/`floats`. */
-function outlinePoints(words: Uint32Array, floats: Float32Array, at: number): [number, number][] {
-  const out: [number, number][] = [];
-  let i = at + 1;
-  for (let p = 0; p < (words[at] ?? 0); p++) {
-    const points = words[i] ?? 0;
-    i += 2;
-    for (let k = 0; k < points; k++) out.push([floats[i + 2 * k] ?? 0, floats[i + 2 * k + 1] ?? 0]);
-    i += 2 * points;
-  }
-  return out;
 }
 
 /** Whether `fill` is the red of the test picture. */

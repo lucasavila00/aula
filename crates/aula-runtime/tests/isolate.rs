@@ -80,8 +80,13 @@ fn a_module_runs_from_its_compiled_code_and_v8_refuses_the_code_of_another_text(
     };
     let main = "export const run = (_, host) => { host.stdout(new Error().stack); return 0; }";
     let code = compile(main).expect("the text is right");
-    let stack = run(main, code.clone()).expect("V8 takes the code");
+    let stack = run(main, code).expect("V8 takes the code");
     assert!(stack.contains("file:///main.js:1:"), "{stack}");
+    // V8 reads a text of ASCII in place, and copies this one.
+    let accents = "export const run = (_, host) => { host.stdout('é → 🎬'); return 0; }";
+    let code = compile(accents).expect("the text is right");
+    assert_eq!(run(accents, code).as_deref(), Ok("é → 🎬"));
+    let code = compile(main).expect("the text is right");
     let other = "export const run = (_, host) => { host.stdout('other'); return 0; }";
     assert_eq!(message(run(other, code)), "Error: V8 refuses the compiled code of file:///main.js");
 }

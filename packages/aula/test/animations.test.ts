@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 
 import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
 import { estimateNarration, narrationScript } from "aula-engine";
+import { sceneOf } from "./scene.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -452,4 +453,16 @@ test("s.play's rateFunc and lagRatio replace the values of each animation", asyn
       "second 1.00",
     ]
   `);
+});
+
+test("the scene stores no frame of a Transform between an open and a closed shape", async () => {
+  await using _opened = await videoRun(await pageEngine());
+  const { kinds, error } = await sceneOf((s) => {
+    const line = m.Line([-3, 0], [3, 0]);
+    s.add(line);
+    s.play(m.Transform(line, m.Circle({ fillOpacity: 0.5 })));
+    s.play(m.ReplacementTransform(line, m.Arc({ angle: 2 })));
+  });
+  expect(kinds.toSorted()).toEqual(["HOLD", "MORPH"]);
+  expect(error).toBeLessThan(0.012);
 });
