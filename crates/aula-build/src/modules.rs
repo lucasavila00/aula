@@ -9,6 +9,7 @@ use v8::script_compiler::{CachedData, CompileOptions, NoCacheReason, Source, com
 
 use crate::Module;
 use crate::run::{State, string};
+use crate::types::questions::answered;
 
 /// The modules of a run.
 pub struct Modules {
@@ -129,7 +130,9 @@ fn compile(
         }
         (text, None, source.cloned())
     };
-    State::of(scope).gate.loads(url);
+    if let Some(types) = &mut State::of(scope).types {
+        types.loads(url);
+    }
     let module = match code {
         Some(code) => load_code(scope, url, text, &code)?,
         None => compile_text(scope, url, text, CompileOptions::NoCompileOptions)?,
@@ -157,9 +160,7 @@ fn evaluate<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     url: &str,
 ) -> Option<(v8::Local<'s, v8::Module>, v8::Local<'s, v8::Promise>)> {
-    let State { modules, gate, .. } = State::of(scope);
-    gate.ask_loading();
-    let module = modules.loaded.get(url)?.module.clone();
+    let module = State::of(scope).modules.loaded.get(url)?.module.clone();
     let module = v8::Local::new(scope, module);
     let end = module.evaluate(scope)?;
     Some((module, end.try_into().ok()?))
@@ -218,8 +219,8 @@ fn url_of_module(isolate: &mut v8::Isolate, module: v8::Local<'_, v8::Module>) -
 }
 
 /// A promise of the exports of the module `url`. The load is a microtask: a module can import
-/// itself while it runs, and V8 permits no load of a module that runs. The run of the module is another microtask:
-/// modules that code imports together all load before one of them runs, so the guard checks them together.
+/// itself while it runs, and V8 permits no load of a module that runs. The module runs when its types are correct: a later
+/// microtask, so modules that code imports together all load before one of them runs, and are one question.
 fn load_later<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     url: v8::Local<'s, v8::String>,
@@ -227,7 +228,10 @@ fn load_later<'s>(
     source: v8::Local<'s, v8::Value>,
 ) -> Option<v8::Local<'s, v8::Promise>> {
     let what = v8::Array::new_with_elements(scope, &[url.into(), referrer, source]);
-    then(scope, load_now, what.into())
+    let start = v8::PromiseResolver::new(scope)?;
+    let nothing = v8::undefined(scope).into();
+    start.resolve(scope, nothing)?;
+    then(scope, start.get_promise(scope), load_now, what.into())
 }
 
 /// The microtask of `load_later`.
@@ -249,22 +253,21 @@ fn load_now(
         return;
     }
     let url = string(scope, &url);
-    if let Some(ran) = then(scope, run_now, url.into()) {
+    let ran = answered(scope).and_then(|types| then(scope, types, run_now, url.into()));
+    if let Some(ran) = ran {
         given.set(ran.into());
     }
 }
 
-/// The promise of `call`, a microtask that gets `data`.
+/// The promise of `call`, the microtask after `before`, which gets `data`.
 fn then<'s>(
     scope: &mut v8::PinScope<'s, '_>,
+    before: v8::Local<'s, v8::Promise>,
     call: impl v8::MapFnTo<v8::FunctionCallback>,
     data: v8::Local<'s, v8::Value>,
 ) -> Option<v8::Local<'s, v8::Promise>> {
     let call = v8::Function::builder(call).data(data).build(scope)?;
-    let start = v8::PromiseResolver::new(scope)?;
-    let nothing = v8::undefined(scope).into();
-    start.resolve(scope, nothing)?;
-    start.get_promise(scope).then(scope, call)
+    before.then(scope, call)
 }
 
 /// The microtask that runs the module that `load_now` loaded.

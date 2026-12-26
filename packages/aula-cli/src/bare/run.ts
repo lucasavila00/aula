@@ -46,7 +46,7 @@ import { type ChapterAnswer, type ChapterCall, type ChapterStart, serveChapters 
 import { getCloud } from "../cloud.ts";
 import { cliVersion } from "../package.ts";
 import { printInstall, runCommand, runLine, startCommand, withErrors } from "../program.ts";
-import { CLEAR_LINE, runLog, type RunLog } from "../run-log.ts";
+import { runLog, type RunLog } from "../run-log.ts";
 import { repositoryOf } from "../run.ts";
 import { engineFiles } from "./engine-files.ts";
 import { hostHttp } from "./host-http.ts";
@@ -108,13 +108,10 @@ async function stopped(ended: Promise<void>): Promise<never> {
 }
 
 /** The output of a run, for its reader. */
-function outputOf({ env, found, stdout, stderr }: Host): RunLog {
+function outputOf({ env, stdout, stderr }: Host): RunLog {
   // `AULA_SERVER`: docs/contracts/build-play.md.
   const reader = env.variables["AULA_SERVER"] != null ? "server" : env.terminal ? "terminal" : "none";
-  // The command starts again to show its type errors: its first start showed the progress.
-  const again = found != null;
-  if (again && reader === "terminal") stderr(CLEAR_LINE);
-  return runLog(stdout, stderr, again ? "none" : reader, () => performance.now());
+  return runLog(stdout, stderr, reader, () => performance.now());
 }
 
 /** The bag of an isolate on `host`. */
@@ -166,7 +163,6 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
     typeCheck: {
       start: (input) => host.types.start({ ...input, types: TYPES, provided: Object.keys(provided) }),
       bundled: (bundle) => host.types.bundled(bundle),
-      found: host.found,
     },
     clock: {
       now: () => performance.now(),

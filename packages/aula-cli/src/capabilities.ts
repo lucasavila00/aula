@@ -12,17 +12,14 @@ import type { LoadModule } from "aula-project/program";
 
 import type { ChapterAnswer, ChapterCall, ChapterStart } from "./chapter-isolates.ts";
 
-/** The check of the types of a run (ADR 51), which goes on next to the run, on another thread. */
+/** The check of the types of a run (ADR 51), on another thread. */
 interface TypeCheck {
-  /** Starts it, before the bundle. */
-  readonly start: (input: Pick<TypesInput, "root" | "folder" | "entry" | "text">) => void;
-  /** Checks the entry and each file that it imports, when the bundle is made, and then each lazy part when it loads.
-   * From here on, the output of the run waits in memory, and each other effect of the run waits, until the types of all
-   * that loaded are correct. With a type error the run ends here, at any place of its code, and the command starts again
-   * with the errors in `found`. */
-  readonly bundled: (bundle: TypesBundle) => void;
-  /** The type errors that a check found, when the command starts again. */
-  readonly found: readonly Diagnostic[] | null | undefined;
+  /** Starts it, before the bundle: a promise of the type errors, which has no value while the types are correct. */
+  readonly start: (input: Pick<TypesInput, "root" | "folder" | "entry" | "text">) => Promise<readonly Diagnostic[]>;
+  /** Checks the entry and each file that it imports, when the bundle is made: a promise that has its value when their types
+   * are correct. From then on, the `import()` of each lazy part checks the part, and then runs its code. After a type
+   * error, neither of the two goes on: the command ends with the errors of `start`. */
+  readonly bundled: (bundle: TypesBundle) => Promise<void>;
 }
 export type TypeCheckCapability = Capability<"typeCheck", TypeCheck>;
 

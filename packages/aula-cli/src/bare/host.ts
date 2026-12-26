@@ -33,8 +33,6 @@ export interface HostFs {
   readonly rename: (from: string, to: string) => void;
   /** The path with no link in it. */
   readonly realpath: (path: string) => string;
-  /** Makes the new temporary folder `path`. The end of the run removes it. */
-  readonly mkdtemp: (path: string) => void;
   /** Writes a small file whole, and its folder: another process sees all of it or the file before. */
   readonly keep: (path: string, bytes: Uint8Array) => void;
 }
@@ -64,16 +62,14 @@ export interface Host {
   readonly fs: HostFs;
   /** The check of the types of the videos (ADR 51): a run has one. */
   readonly types: {
-    /** Starts it for a repository, before its bundle. */
-    readonly start: (input: TypesInput) => void;
-    /** Asks for the errors of the entry, when the bundle is made. Then `importModule` asks for those of each lazy part
-     * that it loads. While a question has no answer, no effect of the run is outside: `stdout`, `stderr` and `fs.keep`
-     * wait in memory, and each other call that changes something waits (not one in a folder of `fs.mkdtemp`). With a
-     * type error, the host ends the code of the run at any place, drops its output, and calls `run` again with the errors
-     * in `found`. A run that ends before this call needs no check. */
-    readonly bundled: (bundle: TypesBundle) => void;
+    /** Starts it for a repository, before its bundle: a promise of the type errors, which has no value while the types are
+     * correct. */
+    readonly start: (input: TypesInput) => Promise<readonly Diagnostic[]>;
+    /** Asks for the errors of the entry, when the bundle is made: a promise that has its value when its types are correct.
+     * From then on, an `import()` of a lazy part, and an `importModule`, asks for those of the part, and runs its code
+     * when they are correct. After a type error, neither of the two goes on. */
+    readonly bundled: (bundle: TypesBundle) => Promise<void>;
   };
-  readonly found: readonly Diagnostic[] | null | undefined;
   /** Installs aula at `version` in `folder` (`aula install`): the lines to print, and an error for each
    * step that failed. With `dryRun`, it changes nothing and gives what it would do. A host that does not
    * install throws. */
