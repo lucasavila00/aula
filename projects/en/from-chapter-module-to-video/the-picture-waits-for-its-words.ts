@@ -1,8 +1,8 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
-import { GREY, INK, code, comeOut, goAround, panel, time, voice } from "example-kit/request-video";
+import { GREY, INK, code, comeOut, goAround, panel, time } from "example-kit/request-video";
 
-import { EXAMPLE, moveTime, silence, speech } from "./assets.ts";
+import { EXAMPLE, NEXT_STARTS, moveTime, silence, speech } from "./assets.ts";
 
 const CH = "../../packages/aula-method/reference/chapters.md";
 const NARR = "../../packages/aula-method/reference/narration.md";
@@ -33,7 +33,8 @@ export default AulaChapter({
     const stays = m.Line([middle + 0.05, above], [right, above]).setStroke(GREY, { width: 6 });
     const rest = said.voice.submobjects.filter((bar) => bar.getCenter()[0] > middle);
     const quiet = silence(complete - right - 0.3).moveTo([(right + complete) / 2, y]);
-    const next = voice(4.6, 0.8, true).moveTo([complete + 2.3, y]);
+    const next = speech(4.6, 0.8, NEXT_STARTS);
+    next.shift([complete + 2.3, y - next.voice.getCenter()[1]]);
 
     return [
       paragraph`a move starts at the first word of its sentence.`({ sources: [CH] }),
