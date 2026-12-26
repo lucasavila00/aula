@@ -28,7 +28,7 @@ The thumbnail of a video and each of its chapters are separate parts. An error i
 
 All the isolates of a run share the text of each module. So a file that changes while a command runs gives all its chapters the same text.
 
-There is no cache between runs. The read and the conversion of the 22 files of one chapter take 3 ms, and a cache made no difference that we could measure.
+There is no cache between runs. The read and the conversion of the 60 modules that a check of one chapter loads take 5 ms, and a cache made no difference that we could measure.
 
 ## Consequences
 
