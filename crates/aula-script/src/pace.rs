@@ -1,7 +1,7 @@
 //! The pace of the narration (#1009, #1075), the same for each voice. A voice gives the audio of one
 //! sentence, and [`sound_by_level`] finds where its sound is. [`cut_sentence`] makes the speech of the
-//! sentence from the two: it keeps [`LEAD_MARGIN`] before the first sound and [`TRAIL_MARGIN`] after the last, and fades the outer
-//! 10 ms of each margin. The speech of a sentence has no pause: a store keeps it as it is
+//! sentence from the two: it keeps [`LEAD_MARGIN`] before the first sound and [`TRAIL_MARGIN`] after the
+//! last, and fades the outer 10 ms of each margin. The speech of a sentence has no pause: a store keeps it as it is
 //! ([ADR 59](../../docs/adr/59-speech-is-one-sentence.md)).
 //!
 //! [`join_sentences`] puts the sentences of a cue one after the other, with the pause of the cue from the

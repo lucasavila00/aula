@@ -35,7 +35,7 @@ What a person watches has its times from the audio. What only checks a video has
 
 A voice of aula decides the length of each token before it makes the audio, but the sound does not start and end exactly where the lengths say. In 67 sentences, the start of the sound differs by at most 0.05 s, and the length of a sentence by at most 0.17 s. So a finding can say 2 s where the video has 2.1 s. Each clock always gives the same result for the same source: `aula check` and `aula build` have the same findings.
 
-In the audio, the first word of a sentence starts where the sound starts. A word inside a sentence has no silence before it, so its level does not show its start. It has its predicted place after the first word.
+In the audio, the first word of a sentence starts where the sound starts. A word inside a sentence has no silence before it, so its level does not show its start. It has its predicted place in the audio. It does not move with the start of the sentence: in 451 new sentences, the error of that start had no relation to the error of the words after it.
 
 No code compares the two clocks or uses one for the other. The cache keeps them apart: `aula-speech/` has the speech with its times, and `aula-times/` has the predicted times.
 

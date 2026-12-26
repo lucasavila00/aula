@@ -1,13 +1,13 @@
-//! The speech of one sentence ([ADR 59](../../../docs/adr/59-speech-is-one-sentence.md)). For aula-voice it
-//! is one engine call: the G2P of the language and the project lexicon give the phonemes of the sentence,
-//! the token table gives their ids (`aula_voice_tts::tokens`), and one call of the model gives the audio and
-//! the frames of each token. A sentence that is too long for one call is an error. The frames give each
-//! phoneme its samples, and the sounds of each word read alone are aligned to them
-//! (`aula_voice_tts::align_words`). A word starts at a sample: the frames of its first sound times the hop
-//! of the model. A sound has the frames of its own token, of the stress marks before it and of the tilde after it
-//! ([`sounds`]). The sound of the sentence is found in the audio by its level, the words move with its start
-//! ([`speak`]), and `aula_script::pace` cuts the audio to that sound and its margins. The equalizer of the voice
-//! (`aula_voice_tts::Engine::equalize`) is the last step.
+//! The speech of one sentence ([ADR 59](../../../docs/adr/59-speech-is-one-sentence.md)). For aula-voice it is
+//! one engine call: the G2P of the language and the project lexicon give the phonemes of the sentence, the
+//! token table gives their ids (`aula_voice_tts::tokens`), and one call of the model gives the audio and the
+//! frames of each token. A sentence that is too long for one call is an error. The frames give each phoneme its
+//! samples, and the sounds of each word read alone are aligned to them (`aula_voice_tts::align_words`). A word
+//! starts at a sample: the frames of its first sound times the hop of the model. A sound has the frames of its
+//! own token, of the stress marks before it and of the tilde after it ([`sounds`]). The sound of the sentence
+//! is found in the audio by its level: its first word starts there, and each other word has its predicted place
+//! in the audio ([`speak`]). `aula_script::pace` cuts the audio to that sound and its margins. The equalizer of
+//! the voice (`aula_voice_tts::Engine::equalize`) is the last step.
 //!
 //! The predicted clock (`time`) comes from the lengths of the tokens alone, with no audio. It is near the clock of
 //! the speech, and not equal to it. The checks use it, and never the clock of the speech.
@@ -207,7 +207,8 @@ fn sounds(known: &[char], durations: &[u32], hop: i64) -> Vec<Phone> {
 
 /// The predicted sound of the speech whose sounds are `spoken`, and the sample where each of `words` starts in it. The
 /// sound is what a person hears, as the lengths of the tokens give it: from [`EDGE_FRAMES`] after the start of the
-/// first token to [`EDGE_FRAMES`] after the end of the last one, at `hop` samples a frame. The words are the sounds of each word read alone, aligned to the spoken sounds.
+/// first token to [`EDGE_FRAMES`] after the end of the last one, at `hop` samples a frame. The words are the sounds of
+/// each word read alone, aligned to the spoken sounds.
 fn sound_and_words(
     reader: &mut dyn Reader,
     words: &[String],
@@ -254,7 +255,8 @@ struct Measured {
 
 /// The audio of `sentence` with `voice`. Its sound is found by its level. The first word starts at the start of
 /// that sound. A word inside the sentence has no silence before it, so a level does not find it: it keeps its
-/// predicted time, moved by the measured start of the sentence less the predicted one.
+/// predicted place in the audio. It does not move with the start of the sentence: on 451 new sentences, the error of
+/// that start says nothing about the error of the words after it.
 fn measured(
     voice: &mut dyn Voice,
     reader: &mut dyn Reader,
@@ -269,8 +271,11 @@ fn measured(
     let spoken = sounds(&read.known, &frames, voice.hop());
     let (predicted, words) = sound_and_words(reader, &sentence.words, &spoken, voice.hop())?;
     let sound = heard(&audio, &sentence.plain)?;
-    let moved = sound.start - predicted.start;
-    let words: Vec<i64> = words.iter().map(|word| word + moved).collect();
+    // The first word is the one that starts before the predicted sound: the edge of the sentence is in it.
+    let words: Vec<i64> = words
+        .into_iter()
+        .map(|word| if word < predicted.start { sound.start } else { word })
+        .collect();
     Ok(Ok(Measured { audio, sound, clock: sound.clock(&words, RATE), tokens, frames }))
 }
 
@@ -388,8 +393,8 @@ mod tests {
 
     /// The level of a sound of [`Tones`].
     const LOUD: f32 = 0.5;
-    /// 100 ms: a multiple of the 10 ms of the level scan.
-    const LATE: usize = 2400;
+    /// 50 ms: a multiple of the 10 ms of the level scan.
+    const LATE: usize = 1200;
 
     impl Voice for Tones {
         fn hop(&self) -> i64 {
@@ -427,7 +432,7 @@ mod tests {
     }
 
     #[test]
-    fn the_words_of_the_speech_move_with_the_start_of_its_sound() {
+    fn the_first_word_starts_at_the_sound_and_the_others_at_their_predicted_places() {
         let sentence = sentence("Hi you.");
         let mut voice = Tones { frames: 2, calls: 0 };
         let speech = speak(&mut voice, &mut Letters, &sentence).unwrap().unwrap();
@@ -435,11 +440,12 @@ mod tests {
         assert_eq!(spoken, 2);
         // The equalizer is after the cut: the level of the sound is that of the voice.
         assert_eq!(speech.samples.iter().copied().fold(0.0, f32::max), LOUD / 256.0);
-        // "Hi" starts at the sound, after the lead margin. "you" is three tokens of two frames after it, less the
-        // frames that the predicted clock counts before the first sound: it moves with the start of the sentence.
+        // "Hi" starts at the sound, after the lead margin. "you" is three tokens of two frames after the first token.
+        // The predicted sound starts two frames after the start of that token, and the audio starts it one frame
+        // after: "you" has the same place in the audio in both.
         let (lead, trail) = (3600, 4800);
-        let words = vec![lead, lead + (3 * 2 - EDGE_FRAMES) * 1200];
-        assert_eq!((&speech.words, &clock.words), (&words, &words));
+        assert_eq!(clock.words, vec![lead, lead + (3 * 2 - EDGE_FRAMES) * 1200]);
+        assert_eq!(speech.words, vec![lead, lead + 3 * 2 * 1200 - LATE as i64]);
         assert_eq!(speech.samples[lead as usize], LOUD / 256.0);
         // The sound is six tokens, measured. The predicted one has the same length here: its two edges are equal.
         assert_eq!(speech.samples.len() as i64, lead + 6 * 2 * 1200 + trail);

@@ -1,11 +1,11 @@
 // The cut of each sentence of a voice of aula is at the sound that its audio has (ADR 59). In each language,
-// the predicted time of a sentence is near the time of its audio. The cut keeps the quiet sound around the sentence (#1075): soft onsets (/h/, /f/, /s/, /ʃ/, a vowel)
-// and the decay of the last sound. The test speaks sentences with soft onsets and soft ends, and makes the raw
-// audio of each one with the same model: every 10 ms frame of the raw audio above -60 dBFS is inside the kept
-// samples, and these samples are not changed. The same sentence gives the same samples and word times in a new
-// narrator. A wait for the first word of a later sentence (#1084) comes before the margin of that sentence, so
-// the silence never splits a soft onset from its word. The voice has no equalizer here: the equalizer is after
-// the cut, and it changes each sample.
+// the predicted time of a sentence is near the time of its audio. The cut keeps the quiet sound around the
+// sentence (#1075): soft onsets (/h/, /f/, /s/, /ʃ/, a vowel) and the decay of the last sound. The test speaks
+// sentences with soft onsets and soft ends, and makes the raw audio of each one with the same model: every 10
+// ms frame of the raw audio above -60 dBFS is inside the kept samples, and these samples are not changed. The
+// same sentence gives the same samples and word times in a new narrator. A wait for the first word of a later
+// sentence (#1084) comes before the margin of that sentence, so the silence never splits a soft onset from its
+// word. The voice has no equalizer here: the equalizer is after the cut, and it changes each sample.
 //
 // Each move of the method starts 0.1 s before the viewer hears the first word of its `say`. The test narrates and
 // draws a chapter, and finds the sound of each word by its level in the audio of the chapter: it does not
@@ -18,6 +18,7 @@ import { createHash } from "node:crypto";
 
 import type { Capabilities } from "@beff/diy";
 import {
+  BrowserVoice,
   getEngine,
   type AssetsCapability,
   Lazy,
@@ -104,6 +105,15 @@ function plainVoice(runStorage: RunStorage): VoiceBag {
   return { ...bag, assets: { ...bag.assets, hosted } };
 }
 
+/** The weight file of the live voice of `language`. */
+async function weightsOf(capabilities: Capabilities<AssetsCapability>, language: NarrationLanguage): Promise<Uint8Array> {
+  const file = getEngine(tested).site.voiceFiles(language)[0];
+  if (file == null) throw new Error(`the live voice of ${language} has no weight file`);
+  const weights = await capabilities.assets.hosted(file);
+  if (weights._tag === "Left") throw new Error(weights.left);
+  return weights.right;
+}
+
 /** The raw audio of one sentence of the live voice of `language`: the model calls for
  * the token batches of the sentence (with the pad token at both ends, one after the other), then a second of
  * silence: the speech has silence where the audio is shorter. */
@@ -111,12 +121,8 @@ async function rawSound(
   capabilities: Capabilities<AssetsCapability>,
   language: NarrationLanguage,
 ): Promise<(text: string) => Float32Array> {
-  const { site, tts } = getEngine(tested);
-  const file = site.voiceFiles(language)[0];
-  if (file == null) throw new Error(`the live voice of ${language} has no weight file`);
-  const weights = await capabilities.assets.hosted(file);
-  if (weights._tag === "Left") throw new Error(weights.left);
-  const model = tts.TtsModel.load(weights.right);
+  const { tts } = getEngine(tested);
+  const model = tts.TtsModel.load(await weightsOf(capabilities, language));
   return (text) => {
     const calls = tts
       .tokenBatches(text, language, [])
@@ -140,6 +146,7 @@ test.for(["en", "pt-BR", "es"] as const)(
     const bag = plainVoice(ownStorage);
     const narrator = liveNarrator(bag, language);
     const audioOf = await rawSound(bag, language);
+    const browser = await BrowserVoice.load(bag, await weightsOf(bag, language));
     for (const plain of SENTENCES[language]) {
       const sentence = { words: plain.split(" "), plain };
       const speech = await narrator.speak(sentence);
@@ -147,11 +154,18 @@ test.for(["en", "pt-BR", "es"] as const)(
       // What the build saves for the browser is the clock of the speech.
       const measured = await narrator.measure(sentence);
       expect([measured.speech.samples, ...measured.words]).toEqual([speech.samples.length, ...speech.words]);
+      // The browser speaks it to the same samples: a move that the build placed on a word is on this word.
+      const { sound, tokens, frames } = measured.speech;
+      expect(hash(browser.speak(Uint32Array.from([...sound, ...tokens, ...frames])))).toBe(hash(speech.samples));
       if (time.tag !== "time") throw new Error(`no time of ${plain}`);
       // The voice does not end a sentence exactly where its lengths say: the largest difference that we measured in
-      // 67 sentences of the three languages is 0.17 s. In a sentence, each word is as far from the first one in both.
+      // 67 sentences of the three languages is 0.17 s. A word inside a sentence has the same place in the audio in
+      // both, but its time counts from the start of the sound: the measured start and the predicted one differ by at
+      // most 0.05 s in these sentences.
       expect(Math.abs(speech.samples.length - time.val.samples) / RATE).toBeLessThanOrEqual(0.2);
-      expect([...speech.words]).toEqual([...time.val.words]);
+      expect(speech.words).toHaveLength(time.val.words.length);
+      for (const [i, word] of speech.words.entries())
+        expect(Math.abs(word - (time.val.words[i] ?? 0)) / RATE).toBeLessThanOrEqual(0.06);
       // The kept samples are those of the raw audio, but for the fades: their outer 10 ms.
       const audio = audioOf(plain);
       const quiet = quietSpan(audio);
