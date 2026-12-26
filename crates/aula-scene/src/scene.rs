@@ -21,8 +21,9 @@
 //!
 //! - `hold`: one outline and one paint;
 //! - `transform`: one outline, its place (position, scale, turn) and its paint at the two ends;
-//! - `morph`: two outlines with the same structure and the paint at the two ends: each point
-//!   goes on a line (or on an arc) from one to the other;
+//! - `morph`: two outlines with the same paths and points, and the paint at the two ends: each
+//!   point goes on a line (or on an arc) from one to the other. Between the two, a path is closed
+//!   when it is closed in both;
 //! - `partial`: one outline, a window on its curves (`Create`, `Uncreate`, `Write`,
 //!   `ShowPassingFlash`) and one paint: the sampler draws the part of the outline in the window;
 //! - `border-fill`: one outline, the paint of its border and the paint at the end
@@ -198,8 +199,9 @@ pub enum Kind {
         /// Its progress.
         timing: Timing,
     },
-    /// Two outlines with the same structure: each point goes from its place in the first one to
-    /// its place in the second one, on a line, or on an arc of `arc` radians (in pixels).
+    /// Two outlines with the same paths and points: each point goes from its place in the first
+    /// one to its place in the second one, on a line, or on an arc of `arc` radians (in pixels). A
+    /// path that is open in one of them is open between them.
     Morph {
         /// The outlines at `u` = 0 and at `u` = 1.
         ends: [Placed; 2],

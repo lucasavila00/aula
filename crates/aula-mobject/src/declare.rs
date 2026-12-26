@@ -53,7 +53,8 @@ pub struct Clock {
 pub enum Kind {
     /// Each point goes from its place in `start` to its place in `end`: on a straight line
     /// (`arc` 0) or on an arc of `arc` radians ([`crate::anim::along_arc`]); the style goes on a
-    /// line from `from` to `to`. The two paths have the same structure.
+    /// line from `from` to `to`. The two paths have the same subpaths and curves. Between its two
+    /// ends, a subpath is closed when it is closed in both.
     Morph {
         /// The path at `u` = 0.
         start: Path,
@@ -283,8 +284,12 @@ pub(crate) fn same_form(leaf: &Mob, a: &Path, b: &Path) -> bool {
         && a.subpaths
             .iter()
             .zip(&b.subpaths)
-            .all(|(x, y)| x.curves.len() == y.curves.len() && x.closed == y.closed)
-        && folds(a).eq(folds(b))
+            .zip(folds(a).zip(folds(b)))
+            // A closed subpath that folds has the points of the same subpath open.
+            .all(|((x, y), (fold_x, fold_y))| {
+                x.curves.len() == y.curves.len()
+                    && if x.closed == y.closed { fold_x == fold_y } else { fold_x || fold_y }
+            })
 }
 
 /// Whether the recorder can draw a part of `leaf` from its path: it is not a point cloud or a

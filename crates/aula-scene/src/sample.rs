@@ -1043,7 +1043,7 @@ fn outline(
 
 /// The outline between the outlines at words `a` and `b` of the scene (each with the place of
 /// its first point), point by point with `f`, in `geometry`: none when the two have not the
-/// same paths and points.
+/// same paths and points. A path is closed when it is closed in both.
 fn between(
     scene: &SceneView,
     (a, at_a): (u32, [f64; 2]),
@@ -1059,8 +1059,7 @@ fn between(
             if !same {
                 break;
             }
-            same = scene.word(a + i) == scene.word(b + i)
-                && scene.word(a + i + 1) == scene.word(b + i + 1);
+            same = scene.word(a + i) == scene.word(b + i);
             i += 2 + 2 * scene.word(a + i);
         }
         same
@@ -1077,7 +1076,7 @@ fn between(
     };
     for _ in 0..paths {
         let points = scene.word(a + i);
-        geometry.extend([points, scene.word(a + i + 1)]);
+        geometry.extend([points, scene.word(a + i + 1) & scene.word(b + i + 1)]);
         i += 2;
         for k in 0..points {
             let q = f(point(a + i + 2 * k, at_a), point(b + i + 2 * k, at_b));
