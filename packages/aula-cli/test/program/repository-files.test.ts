@@ -79,14 +79,15 @@ export default AulaThumbnail(() => m.Image(photo));
     });
     expect(said(above)).toBe(checked.replaceAll(/^(?=\S+\.ts$)/gm, "repository/"));
 
-    // An import for the types only: the bundler does not see it.
+    // An import for the types only: the bundler does not see it. TypeScript does not get the file: with its type,
+    // `size` has an error.
     await written.write({
       "index.ts": `import type { Size } from "../sizes.ts";
 export const size: Size = 1;
 export const other: import("../../gone.ts").Other = 1;
 ${VIDEO}`,
       "chapter.ts": chapter("", "m.Square()"),
-      "../sizes.ts": "export type Size = number;\nexport const text: string = 1;\n",
+      "../sizes.ts": "export type Size = string;\nexport const text: string = 1;\n",
     });
     const types = said(await written.run(["check"]));
     expect(types).toMatchInlineSnapshot(`

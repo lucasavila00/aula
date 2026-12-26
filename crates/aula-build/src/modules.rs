@@ -36,13 +36,6 @@ impl Modules {
     }
 }
 
-impl Modules {
-    /// The module `name` of the caller, which this run did not load.
-    pub fn given(&self, name: &str) -> Option<&Module> {
-        self.given.get(&url_of(name))
-    }
-}
-
 /// The URL of the module `name` of the caller.
 pub fn url_of(name: &str) -> String {
     let path = Path::new("/").join(name);
@@ -136,6 +129,7 @@ fn compile(
         }
         (text, None, source.cloned())
     };
+    State::of(scope).gate.loads(url);
     let module = match code {
         Some(code) => load_code(scope, url, text, &code)?,
         None => compile_text(scope, url, text, CompileOptions::NoCompileOptions)?,
@@ -153,9 +147,31 @@ fn compile(
 pub fn load<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     url: &str,
+) -> Option<(v8::Local<'s, v8::Module>, v8::Local<'s, v8::Promise>)> {
+    link(scope, url, None, None)?;
+    evaluate(scope, url)
+}
+
+/// Runs the module `url`, which `link` loaded.
+fn evaluate<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    url: &str,
+) -> Option<(v8::Local<'s, v8::Module>, v8::Local<'s, v8::Promise>)> {
+    let State { modules, gate, .. } = State::of(scope);
+    gate.ask_loading();
+    let module = modules.loaded.get(url)?.module.clone();
+    let module = v8::Local::new(scope, module);
+    let end = module.evaluate(scope)?;
+    Some((module, end.try_into().ok()?))
+}
+
+/// Loads the module `url` with its imports. It runs no code of them.
+fn link(
+    scope: &mut v8::PinScope<'_, '_>,
+    url: &str,
     referrer: Option<&str>,
     source: Option<&v8::Global<v8::Function>>,
-) -> Option<(v8::Local<'s, v8::Module>, v8::Local<'s, v8::Promise>)> {
+) -> Option<()> {
     let first = compile(scope, url, referrer, source)?;
     let module = v8::Local::new(scope, &first.module);
     // All the imports load before V8 links them: V8 permits no other load while it links.
@@ -177,8 +193,7 @@ pub fn load<'s>(
         }
     }
     module.instantiate_module(scope, find_import)?;
-    let end = module.evaluate(scope)?;
-    Some((module, end.try_into().ok()?))
+    Some(())
 }
 
 fn find_import<'s>(
@@ -203,7 +218,8 @@ fn url_of_module(isolate: &mut v8::Isolate, module: v8::Local<'_, v8::Module>) -
 }
 
 /// A promise of the exports of the module `url`. The load is a microtask: a module can import
-/// itself while it runs, and V8 permits no load of a module that runs.
+/// itself while it runs, and V8 permits no load of a module that runs. The run of the module is another microtask:
+/// modules that code imports together all load before one of them runs, so the guard checks them together.
 fn load_later<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     url: v8::Local<'s, v8::String>,
@@ -211,11 +227,7 @@ fn load_later<'s>(
     source: v8::Local<'s, v8::Value>,
 ) -> Option<v8::Local<'s, v8::Promise>> {
     let what = v8::Array::new_with_elements(scope, &[url.into(), referrer, source]);
-    let load = v8::Function::builder(load_now).data(what.into()).build(scope)?;
-    let start = v8::PromiseResolver::new(scope)?;
-    let nothing = v8::undefined(scope).into();
-    start.resolve(scope, nothing)?;
-    start.get_promise(scope).then(scope, load)
+    then(scope, load_now, what.into())
 }
 
 /// The microtask of `load_later`.
@@ -233,9 +245,36 @@ fn load_now(
     let source = source
         .and_then(|source| v8::Local::<v8::Function>::try_from(source).ok())
         .map(|source| v8::Global::new(scope, source));
-    let Some((module, end)) = load(scope, &url, referrer.as_deref(), source.as_ref()) else {
+    if link(scope, &url, referrer.as_deref(), source.as_ref()).is_none() {
         return;
-    };
+    }
+    let url = string(scope, &url);
+    if let Some(ran) = then(scope, run_now, url.into()) {
+        given.set(ran.into());
+    }
+}
+
+/// The promise of `call`, a microtask that gets `data`.
+fn then<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    call: impl v8::MapFnTo<v8::FunctionCallback>,
+    data: v8::Local<'s, v8::Value>,
+) -> Option<v8::Local<'s, v8::Promise>> {
+    let call = v8::Function::builder(call).data(data).build(scope)?;
+    let start = v8::PromiseResolver::new(scope)?;
+    let nothing = v8::undefined(scope).into();
+    start.resolve(scope, nothing)?;
+    start.get_promise(scope).then(scope, call)
+}
+
+/// The microtask that runs the module that `load_now` loaded.
+fn run_now(
+    scope: &mut v8::PinScope<'_, '_>,
+    args: v8::FunctionCallbackArguments<'_>,
+    mut given: v8::ReturnValue<'_>,
+) {
+    let url = args.data().to_rust_string_lossy(scope);
+    let Some((module, end)) = evaluate(scope, &url) else { return };
     let give = v8::Function::builder(
         |_: &mut v8::PinScope<'_, '_>,
          args: v8::FunctionCallbackArguments<'_>,

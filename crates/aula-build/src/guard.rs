@@ -1,49 +1,80 @@
-//! The guard of a run: a module that looks at the same input as the run, in its own isolate on its own
-//! thread, while the code of the run goes on. The run shows and saves nothing before the guard passes.
+//! The guard of a run: the check of the types of the videos (`types`), on its own thread, while the code of the
+//! videos runs. The run shows and saves nothing before the guard passes.
 
+use std::collections::HashMap;
 use std::ffi::c_void;
-use std::io::{self, ErrorKind};
+use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::ptr;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread::{self, JoinHandle};
+use std::time::Instant;
 
-use aula_install::StepResult;
+use aula_diagnostic::Diagnostic;
+use aula_site::bundle::{TypesBundle, TypesInput};
 
 use crate::files::Files;
-use crate::host::{Args, Failure, Return, Scope, settled, text};
+use crate::host::{Args, Failure, Return, Scope, json, settled, text};
 use crate::jobs::text_of_panic;
-use crate::run::{State, string};
-use crate::{Env, Host, MayFetch, RunError, platform, run};
+use crate::limits::Own;
+use crate::run::State;
+use crate::types::{self, Ask, Tsc};
+use crate::{Host, RunError, platform};
 
-/// The stack of the thread: more than V8 uses of it (1 MB).
-const STACK: usize = 4 << 20;
-
-/// How a guard ended.
-pub enum Outcome {
+/// The answer of the guard to a question.
+enum Outcome {
     /// It found nothing.
     Passed,
-    /// What it found.
+    /// The type errors, as JSON.
     Found(String),
     /// It gave no result.
     Failed(RunError),
 }
 
-/// The messages of the run to its guard: `None` after the guard took them.
-pub type Answers = Arc<Mutex<Option<Receiver<String>>>>;
-
 /// A guard that runs.
 struct Guard {
-    /// Ends its code.
-    stop: Arc<AtomicBool>,
-    /// The way to it. `None`: it has the answer of the run, so its outcome counts.
-    answer: Option<Sender<String>>,
-    outcome: Receiver<Outcome>,
+    tsc: Tsc,
+    /// The way to it. It ends when this closes.
+    asks: Sender<Ask>,
+    outcomes: Receiver<Outcome>,
     thread: JoinHandle<()>,
+    /// The module of each lazy part, by the URL of its file. `None`: the bundle is not made, so the run needs no guard
+    /// yet.
+    parts: Option<HashMap<String, String>>,
+    /// The lazy parts that load now. The guard gets them together, before their code runs.
+    loading: Vec<String>,
+    /// The questions with no answer.
+    waiting: usize,
+}
+
+impl Guard {
+    /// Whether the effects of the run wait.
+    fn holds(&self) -> bool {
+        self.waiting > 0 || !self.loading.is_empty()
+    }
+
+    fn ask(&mut self, ask: Ask) {
+        self.waiting += 1;
+        // A guard that ended gives no answer: `Gate::wait` sees it.
+        let _ = self.asks.send(ask);
+    }
+
+    /// Asks for the types of the lazy parts that load.
+    fn ask_loading(&mut self) {
+        if !self.loading.is_empty() {
+            let modules = std::mem::take(&mut self.loading);
+            self.ask(Ask::Load(modules));
+        }
+    }
+
+    fn end(self) {
+        drop(self.asks);
+        self.tsc.end();
+        let _ = self.thread.join();
+    }
 }
 
 /// What a run does when its guard passes.
@@ -75,28 +106,43 @@ impl Gate {
 
     /// Whether the effects of the run wait.
     fn holds(&self) -> bool {
-        self.other
-            || self.refused.is_some()
-            || self.guard.as_ref().is_some_and(|guard| guard.answer.is_none())
+        self.other || self.refused.is_some() || self.guard.as_ref().is_some_and(Guard::holds)
     }
 
     fn take(&mut self, outcome: Outcome) {
-        if let Some(guard) = self.guard.take() {
-            let _ = guard.thread.join();
+        if matches!(outcome, Outcome::Passed) {
+            if let Some(guard) = &mut self.guard {
+                guard.waiting -= 1;
+            }
+            return;
         }
-        if !matches!(outcome, Outcome::Passed) {
-            self.refused = Some(outcome);
+        self.refused = Some(outcome);
+        if let Some(guard) = self.guard.take() {
+            guard.end();
         }
     }
 
     /// Does what waited, in its order, if nothing holds it now.
     fn flush(&mut self, host: &mut dyn Host, files: &dyn Files) -> Result<(), Failure> {
-        if let Some(guard) = self.guard.as_ref().filter(|guard| guard.answer.is_none())
-            && let Ok(outcome) = guard.outcome.try_recv()
-        {
+        while let Some(Ok(outcome)) = self.guard.as_ref().map(|guard| guard.outcomes.try_recv()) {
             self.take(outcome);
         }
         if self.holds() { Ok(()) } else { self.release(host, files) }
+    }
+
+    /// Asks the guard for the types of the module of the file `url`, which loads now, when it is a lazy part.
+    pub fn loads(&mut self, url: &str) {
+        let Some(guard) = &mut self.guard else { return };
+        if let Some(module) = guard.parts.as_mut().and_then(|parts| parts.remove(url)) {
+            guard.loading.push(module);
+        }
+    }
+
+    /// Gives the guard the lazy parts that load, before their code runs.
+    pub fn ask_loading(&mut self) {
+        if let Some(guard) = &mut self.guard {
+            guard.ask_loading();
+        }
     }
 
     /// What waits, for the run.
@@ -118,32 +164,36 @@ impl Gate {
         Ok(())
     }
 
-    /// Waits for the end of the guard. False when it did not pass: the code must end.
-    fn wait(&mut self) -> bool {
-        if self.holds()
-            && let Some(guard) = &self.guard
-        {
-            let outcome = guard.outcome.recv().unwrap_or_else(|_| no_outcome());
-            self.take(outcome);
+    /// Waits for the answers of the guard, until the end of the time of `own`. False when it did not pass: the code must
+    /// end.
+    fn wait(&mut self, own: &Own) -> bool {
+        self.ask_loading();
+        while let Some(guard) = self.guard.as_ref().filter(|guard| guard.waiting > 0) {
+            let answer = match own.deadline() {
+                Some(end) => {
+                    guard.outcomes.recv_timeout(end.saturating_duration_since(Instant::now()))
+                }
+                None => guard.outcomes.recv().map_err(RecvTimeoutError::from),
+            };
+            let late = || own.over().filter(|_| own.ended());
+            self.take(answer.unwrap_or_else(|_| late().map_or_else(no_outcome, Outcome::Failed)));
         }
         self.refused.is_none()
     }
 
-    /// The end of the run, which gave `made`: does what waited when the guard passes, and removes the
+    /// The end of the run in the limits of `own`, which gave `made`: does what waited when the guard passes, and removes the
     /// temporary folders. `Err` has what the guard found: the run has no result.
     pub fn end(
         mut self,
         made: Result<i32, RunError>,
+        own: &Own,
         host: &mut dyn Host,
         files: &dyn Files,
     ) -> Result<Result<i32, RunError>, String> {
-        if let Some(guard) = self.guard.take_if(|guard| guard.answer.is_some()) {
-            // The run ended before it needed the guard.
-            guard.stop.store(true, Ordering::Relaxed);
-            drop(guard.answer);
-            let _ = guard.thread.join();
+        self.wait(own);
+        if let Some(guard) = self.guard.take() {
+            guard.end();
         }
-        self.wait();
         for folder in &self.temporary {
             // A folder that the code removed or moved is not there. One that stays is in the way of nothing.
             if files.stat(folder, false).is_ok() {
@@ -228,7 +278,8 @@ pub fn pass(scope: Scope<'_, '_, '_>) -> Option<()> {
         let why = "only the first isolate of a run does this".to_owned();
         return settled(scope, Err(why.into()));
     }
-    if !State::of(scope).gate.wait() {
+    let State { gate, own, .. } = State::of(scope);
+    if !gate.wait(own) {
         scope.terminate_execution();
         return None;
     }
@@ -283,17 +334,15 @@ pub fn keep(state: &mut State, path: PathBuf, bytes: Vec<u8>) -> Result<(), Fail
     write_whole(&*state.files, &path, &bytes)
 }
 
-/// `guard(module, input)`: starts the function `guard(input, host)` of `module`, a module of the program.
+/// `types.start(input)`: starts the check of the types of a repository, before its bundle.
 pub fn start(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    let (Some(module), Some(input)) = (text(scope, &args, 0), text(scope, &args, 1)) else {
-        return;
-    };
+    let Some(input) = json::<TypesInput>(scope, &args, "types.start") else { return };
     let isolate = scope.thread_safe_handle();
     let state = State::of(scope);
     let started = if state.found.is_some() || state.gate.guard.is_some() {
-        Err("a run has one guard".to_owned().into())
+        Err("a run checks its types one time".to_owned().into())
     } else {
-        new_guard(state, isolate, module, input)
+        new_guard(state, isolate, input)
     };
     if let Some(guard) = settled(scope, started) {
         State::of(scope).gate.guard = Some(guard);
@@ -303,107 +352,61 @@ pub fn start(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
 fn new_guard(
     state: &State,
     isolate: v8::IsolateHandle,
-    name: String,
-    input: String,
+    input: TypesInput,
 ) -> Result<Guard, Failure> {
-    let module = state.modules.given(&name).cloned();
-    let module = module.ok_or_else(|| format!("the program has no module {name}"))?;
-    let own = state.own.apart();
-    let stop = Arc::clone(&own.stop);
+    let tsc = state.host.tsc().map_err(|error| Failure::of_file(&error, "start tsc"))?;
+    let (tsc, mut check) = types::start(Arc::clone(&state.files), &tsc, input)?;
     let (stop_run, address) = (Arc::clone(&state.own.stop), state.address);
-    let host = Reader { env: state.host.env(), files: Arc::clone(&state.files) };
-    let (answer, answers) = channel();
-    let answers: Answers = Arc::new(Mutex::new(Some(answers)));
-    let (gives, outcome) = channel();
+    let (asks, asked) = channel();
+    let (gives, outcomes) = channel();
     let work = move || {
-        let own_answers = Arc::clone(&answers);
-        let look = || run::guard(&own, &name, module, &input, Box::new(host), own_answers);
-        let result = catch_unwind(AssertUnwindSafe(look)).unwrap_or_else(|panic| {
-            Err(RunError::Code(format!("a defect of aula: {}", text_of_panic(&*panic))))
-        });
-        let outcome = match result {
-            Ok(None) => Outcome::Passed,
-            Ok(Some(found)) => Outcome::Found(found),
-            Err(error) => Outcome::Failed(error),
-        };
-        // Until the answer of the run, the run can end with no need of the guard.
-        let unread = answers.lock().unwrap_or_else(PoisonError::into_inner).take();
-        if unread.is_some_and(|answers| answers.recv().is_err()) {
-            return;
+        // An error of it is that of the first question, which does it again.
+        let _ = guarded(|| check.open().map(|()| Vec::new()));
+        while let Ok(ask) = asked.recv() {
+            let outcome = guarded(|| check.errors(ask));
+            let passed = matches!(outcome, Outcome::Passed);
+            let _ = gives.send(outcome);
+            if passed {
+                // The code of the run can go on for long with no call of the host.
+                isolate.request_interrupt(flush_now, ptr::null_mut());
+            } else {
+                stop_run.store(true, Ordering::Relaxed);
+            }
+            // Or the run waits for something else, and no code runs.
+            platform::post_call(address, |scope| State::of(scope).flush_between());
+            if !passed {
+                return;
+            }
         }
-        let passed = matches!(outcome, Outcome::Passed);
-        let _ = gives.send(outcome);
-        if passed {
-            // The code of the run can go on for long with no call of the host.
-            isolate.request_interrupt(flush_now, ptr::null_mut());
-        } else {
-            stop_run.store(true, Ordering::Relaxed);
-        }
-        // Or the run waits for something else, and no code runs.
-        platform::post_call(address, |scope| State::of(scope).flush_between());
     };
-    let thread = thread::Builder::new().stack_size(STACK).spawn(work);
+    let thread = thread::Builder::new().spawn(work);
     let thread = thread.map_err(|error| Failure::from(error.to_string()))?;
-    Ok(Guard { stop, answer: Some(answer), outcome, thread })
+    Ok(Guard { tsc, asks, outcomes, thread, parts: None, loading: Vec::new(), waiting: 0 })
 }
 
-/// `answerGuard(text)`: gives `text` to the guard, which waits for it. From here on, the effects of the
+/// The outcome of `check`.
+fn guarded(check: impl FnOnce() -> Result<Vec<Diagnostic>, String>) -> Outcome {
+    let checked = catch_unwind(AssertUnwindSafe(check))
+        .unwrap_or_else(|panic| Err(format!("a defect of aula: {}", text_of_panic(&*panic))));
+    match checked {
+        Ok(errors) if errors.is_empty() => Outcome::Passed,
+        Ok(errors) => serde_json::to_string(&errors).map_or_else(
+            |error| Outcome::Failed(RunError::Code(error.to_string())),
+            Outcome::Found,
+        ),
+        Err(error) => Outcome::Failed(RunError::Code(error)),
+    }
+}
+
+/// `types.bundled(bundle)`: asks for the errors of the entry, when the bundle is made. From here on, the effects of the
 /// run wait for the guard.
-pub fn answer(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
-    let Some(text) = text(scope, &args, 0) else { return };
+pub fn bundled(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
+    let Some(mut bundle) = json::<TypesBundle>(scope, &args, "types.bundled") else { return };
+    let parts = std::mem::take(&mut bundle.parts).into_iter().collect();
     let guard = State::of(scope).gate.guard.as_mut();
-    let sent = guard.and_then(|guard| guard.answer.take()).map(|answer| answer.send(text));
-    let sent = sent.ok_or_else(|| "no guard waits for an answer".to_owned().into());
-    settled(scope, sent);
-}
-
-/// `answer()` of the host of a guard: waits for the text of `answerGuard`.
-pub fn wait_for_answer(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
-    let answers = State::of(scope).answers.as_ref();
-    let answers = answers.and_then(|one| one.lock().unwrap_or_else(PoisonError::into_inner).take());
-    let answer = answers.and_then(|answers| answers.recv().ok());
-    let answer = answer.ok_or_else(|| "the run gives no answer".to_owned().into());
-    if let Some(answer) = settled(scope, answer) {
-        given.set(string(scope, &answer).into());
-    }
-}
-
-/// The host of a guard: it reads the files, and does nothing else.
-struct Reader {
-    env: Env,
-    files: Arc<dyn Files>,
-}
-
-fn refused<T>() -> io::Result<T> {
-    Err(io::Error::new(ErrorKind::PermissionDenied, "a guard only reads files"))
-}
-
-impl Host for Reader {
-    fn env(&self) -> Env {
-        self.env.clone()
-    }
-    fn free_memory(&self) -> u64 {
-        0
-    }
-    fn stdout(&mut self, _: &str) -> io::Result<()> {
-        refused()
-    }
-    fn stderr(&mut self, _: &str) -> io::Result<()> {
-        refused()
-    }
-    fn install(&mut self, _: &str, _: &str, _: bool) -> io::Result<StepResult> {
-        refused()
-    }
-    fn stopping(&mut self) -> io::Result<bool> {
-        refused()
-    }
-    fn files(&self) -> Arc<dyn Files> {
-        Arc::clone(&self.files)
-    }
-    fn may_fetch(&self) -> MayFetch {
-        Arc::new(|_| false)
-    }
-    fn ffmpeg(&self) -> io::Result<Command> {
-        refused()
-    }
+    let asked = guard.map(|guard| {
+        guard.parts = Some(parts);
+        guard.ask(Ask::Bundled(bundle));
+    });
+    settled(scope, asked.ok_or_else(|| "no check of the types started".to_owned().into()));
 }

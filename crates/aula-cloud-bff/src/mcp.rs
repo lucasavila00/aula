@@ -39,7 +39,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::answer::Failure;
-use crate::comments::{CommentText, Named, NewComment, fixed_list, paragraph, voice_of};
+use crate::comments::{CommentText, Named, NewComment, paragraph, voice_of};
 use crate::git::remote;
 use crate::pages::changes::{base_of, commit_of};
 use crate::pages::video::VideoAt;
@@ -447,8 +447,7 @@ impl Tools {
             let latest = versions.first().map_or_else(
                 || "no version yet".to_owned(),
                 |latest| {
-                    let (number, by) = (latest.number, latest.published_by.as_deref());
-                    let by = by.unwrap_or_default();
+                    let (number, by) = (latest.number, &latest.published_by);
                     format!("version {number}, \"{}\", published by {by}", latest.title)
                 },
             );
@@ -735,16 +734,10 @@ impl Tools {
             Ok(project) => project,
             Err(reason) => return refused(&reason),
         };
-        let draft = self.server.store.draft(&project.id, branch).await?;
-        if let Some(why) = fixed_list(draft.as_ref()) {
-            return refused(why);
-        }
-        if let Err(id) = self.server.set_fixes(&project, branch, comments).await? {
-            return refused(&format!(
-                "the project has no comment {id}: give the ids that comments gives. The list did not change"
-            ));
-        }
-        let draft = draft.ok_or("there is no such draft")?;
+        let draft = match self.server.set_fixes(&project, branch, comments).await? {
+            Ok(draft) => draft,
+            Err(why) => return refused(&why),
+        };
         let count = plural(comments.len(), "comment", "comments");
         let mut lines = vec![format!("The draft {branch} fixes {count}.")];
         let said = self.server.said(&project.id, draft.head.as_str()).await?;

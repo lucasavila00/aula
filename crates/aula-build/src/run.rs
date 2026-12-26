@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use v8::script_compiler::CompileOptions;
 
-use crate::guard::{Answers, Gate};
+use crate::guard::Gate;
 use crate::isolates::Isolates;
 use crate::jobs::Jobs;
 use crate::limits::{Own, Watch};
@@ -14,7 +14,7 @@ use crate::modules::{self, Modules};
 use crate::outside::Outside;
 use crate::platform::Arrival;
 use crate::wasm::Compiled;
-use crate::{Files, Host, Limits, Module, Program, RunError, host, platform, web};
+use crate::{Files, Host, Limits, Program, RunError, host, platform, web};
 
 /// A `setTimeout` that waits: its function and the arguments of the call.
 pub struct Timer {
@@ -31,12 +31,10 @@ pub struct State {
     pub gate: Gate,
     /// What the guard of the first run of the same code found.
     pub found: Option<String>,
-    /// In the isolate of a guard: the way of the answer of the run.
-    pub answers: Option<Answers>,
     pub host: Box<dyn Host>,
     pub files: Arc<dyn Files>,
     pub jobs: Jobs,
-    /// The other isolates of the run. `None` in one of them, and in a guard: it starts no isolate.
+    /// The other isolates of the run. `None` in one of them: it starts no isolate.
     pub isolates: Option<Isolates>,
     pub compiled: Compiled,
     pub outside: Outside,
@@ -86,7 +84,6 @@ pub struct Start {
     pub modules: Modules,
     pub gate: Gate,
     pub found: Option<String>,
-    pub answers: Option<Answers>,
     pub isolates: Option<Isolates>,
     pub compiled: Compiled,
 }
@@ -114,14 +111,13 @@ pub fn in_isolate<T>(
         isolate.set_host_initialize_import_meta_object_callback(modules::fill_import_meta);
         isolate.set_promise_reject_callback(keep_rejection);
         isolate.add_message_listener(keep_uncaught);
-        let Start { start, host, modules, gate, found, answers, isolates, compiled } = start;
+        let Start { start, host, modules, gate, found, isolates, compiled } = start;
         isolate.set_slot(State {
             start,
             address,
             own: own.clone(),
             gate,
             found,
-            answers,
             files: host.files(),
             jobs: Jobs::new(host.env().cores),
             isolates,
@@ -160,7 +156,6 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
             modules: Modules::new(program.modules),
             gate: Gate::default(),
             found,
-            answers: None,
             isolates: Some(Isolates::new(program, &*host, start, &own, &compiled)),
             compiled: compiled.clone(),
             host,
@@ -176,41 +171,12 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
                 .map(|code| code.value())
                 .map_err(|_| format!("run of {} gave no exit code", program.entry))
         });
-        match ended.gate.end(ended.made, &mut *ended.host, &*ended.files) {
+        match ended.gate.end(ended.made, &own, &mut *ended.host, &*ended.files) {
             Ok(made) => return made,
             // The code ended at any place, so what it left is not used again.
             Err(what) => (found, host, own) = (Some(what), ended.host, own.apart()),
         }
     }
-}
-
-/// Calls the function `guard(input, host)` of `module`, whose name is `name`: what it found.
-pub fn guard(
-    own: &Own,
-    name: &str,
-    module: Module,
-    input: &str,
-    host: Box<dyn Host>,
-    answers: Answers,
-) -> Result<Option<String>, RunError> {
-    let start = Start {
-        start: Instant::now(),
-        host,
-        modules: Modules::new(&[(name.to_owned(), module)].into()),
-        gate: Gate::default(),
-        found: None,
-        answers: Some(answers),
-        isolates: None,
-        compiled: Compiled::default(),
-    };
-    in_isolate(own, start, |scope| {
-        v8::tc_scope!(let tc, scope);
-        let input = string(tc, input).into();
-        let host = host::of_guard(tc).into();
-        let found = call(tc, name, "guard", [input, host])?;
-        Ok(found.is_string().then(|| found.to_rust_string_lossy(tc)))
-    })
-    .made
 }
 
 /// Compiles a module with the text `text`, and each function in it.
@@ -246,7 +212,7 @@ pub fn call<'s>(
     args: [v8::Local<'s, v8::Value>; 2],
 ) -> Result<v8::Local<'s, v8::Value>, String> {
     v8::tc_scope!(let tc, scope);
-    let Some((module, loaded)) = modules::load(tc, &modules::url_of(entry), None, None) else {
+    let Some((module, loaded)) = modules::load(tc, &modules::url_of(entry)) else {
         return Err(thrown!(tc));
     };
     settle(tc, loaded)?;
@@ -285,6 +251,7 @@ fn settle<'s>(
     let (address, own) = (*address, own.clone());
     loop {
         scope.perform_microtask_checkpoint();
+        State::of(scope).gate.ask_loading();
         if own.ended() {
             return Err(String::new());
         }

@@ -403,17 +403,34 @@ impl End {
     }
 }
 
-/// Waits until the resident memory of the process `id` is more than `most` bytes.
-async fn over(id: u32, most: u64) {
+/// Waits until the resident memory of all the processes of the group `leader` together is more than `most` bytes.
+async fn over(leader: u32, most: u64) {
     loop {
-        let status = fs::read_to_string(format!("/proc/{id}/status")).unwrap_or_default();
-        let line = status.lines().find_map(|line| line.strip_prefix("VmRSS:"));
-        let kilobytes = line.and_then(|line| line.trim().strip_suffix(" kB")?.parse::<u64>().ok());
-        if kilobytes.is_some_and(|kilobytes| kilobytes * 1024 > most) {
+        let kilobytes: u64 = processes(leader).filter_map(resident).sum();
+        if kilobytes * 1024 > most {
             return;
         }
         sleep(LOOK).await;
     }
+}
+
+/// The processes of the group `leader`: the program, and each one that it started.
+fn processes(leader: u32) -> impl Iterator<Item = u32> {
+    let ids = fs::read_dir("/proc").into_iter().flatten().flatten();
+    let ids = ids.filter_map(|entry| entry.file_name().to_str()?.parse::<u32>().ok());
+    ids.filter(move |id| {
+        // `<id> (<name>) <state> <parent> <group> …`: a name can have each character.
+        let stat = fs::read_to_string(format!("/proc/{id}/stat")).unwrap_or_default();
+        let group = stat.rsplit_once(')').and_then(|(_, rest)| rest.split_whitespace().nth(2));
+        group.is_some_and(|group| group.parse() == Ok(leader))
+    })
+}
+
+/// The resident memory of the process `id` in kilobytes.
+fn resident(id: u32) -> Option<u64> {
+    let status = fs::read_to_string(format!("/proc/{id}/status")).ok()?;
+    let line = status.lines().find_map(|line| line.strip_prefix("VmRSS:"))?;
+    line.trim().strip_suffix(" kB")?.parse().ok()
 }
 
 #[cfg(test)]

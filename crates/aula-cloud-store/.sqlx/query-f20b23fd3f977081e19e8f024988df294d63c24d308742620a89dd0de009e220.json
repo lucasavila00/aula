@@ -1,0 +1,95 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT number, \"commit\" AS \"commit: aula_cloud_store::records::CommitColumn\", draft, source AS \"source: aula_cloud_store::records::CommitColumn\", title,\n                 (SELECT email FROM people WHERE people.id = published_by) AS \"published_by!\",\n                 published_at\n               FROM versions WHERE project = $1 ORDER BY number DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "number",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "versions",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "commit: aula_cloud_store::records::CommitColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "versions",
+            "name": "commit"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "draft",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "versions",
+            "name": "draft"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "source: aula_cloud_store::records::CommitColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "versions",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "versions",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "published_by!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "published_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "versions",
+            "name": "published_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "f20b23fd3f977081e19e8f024988df294d63c24d308742620a89dd0de009e220"
+}

@@ -138,19 +138,25 @@ pub async fn base_of(
     commit: &CommitId,
 ) -> Result<Base, Failure> {
     if let Some(version) = version_at(versions, commit) {
-        let before = versions.iter().find(|one| one.number == version.number - 1);
-        return Ok(before.map_or(Base::First, |before| Base::Version {
-            number: before.number,
-            commit: before.commit.to_string(),
-        }));
+        return Ok(base_of_version(versions, version));
     }
-    Ok(match server.git.base(&project.id, commit).await? {
-        Some(base) => {
-            Base::Version { number: i64::try_from(base.number)?, commit: base.commit.to_string() }
-        }
+    let base = server.git.base(&project.id, commit).await?;
+    let base = base.and_then(|base| versions.iter().find(|version| version.commit == base));
+    Ok(match base {
+        Some(base) => as_base(base),
         None if versions.is_empty() => Base::First,
         None => Base::None,
     })
+}
+
+/// What the changes of `version` are from: the version before it. `versions` are those of the project.
+pub fn base_of_version(versions: &[VersionRow], version: &VersionRow) -> Base {
+    let before = versions.iter().find(|one| one.number == version.number - 1);
+    before.map_or(Base::First, as_base)
+}
+
+fn as_base(version: &VersionRow) -> Base {
+    Base::Version { number: version.number, commit: version.commit.to_string() }
 }
 
 /// The version that `commit` is: its commit of `main`, or the commit of the draft that it published.

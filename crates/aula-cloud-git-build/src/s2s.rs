@@ -4,8 +4,8 @@ use std::io;
 use std::sync::Arc;
 
 use aula_cloud_s2s_contract::{
-    AnotherContract, Base, BranchWith, BuildHead, CONTRACT, Call, CloseDraft, Log, MakeRepository,
-    OneCommit, Paths, Publish, READ_FILE, ReadFile, RepositoryId, SquashedBy, Tree, Versions,
+    AnotherContract, Base, BranchOf, BuildHead, CONTRACT, Call, CloseDraft, Log, MakeRepository,
+    OneCommit, Paths, Publish, READ_FILE, ReadFile, RepositoryId, SquashedBy, Tree, VersionCommits,
 };
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::people::PersonId;
@@ -36,9 +36,6 @@ pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
         .merge(on(|server, MakeRepository { repository }| async move {
             server.git.create(&id(repository)).await
         }))
-        .merge(on(|server, Versions { repository }| async move {
-            server.git.versions(&id(repository)).await
-        }))
         .merge(on(|server, Log { repository, at, offset, limit }| async move {
             server.git.log(&id(repository), &at, offset, limit.unwrap_or(usize::MAX)).await
         }))
@@ -51,8 +48,11 @@ pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
         .merge(on(|server, SquashedBy { repository, commit }| async move {
             server.git.squashed(&id(repository), &commit).await
         }))
-        .merge(on(|server, BranchWith { repository, commit }| async move {
-            server.git.branch_with(&id(repository), &commit).await
+        .merge(on(|server, VersionCommits { repository, commit }| async move {
+            server.git.version_commits(&id(repository), &commit).await
+        }))
+        .merge(on(|server, BranchOf { repository, commit }| async move {
+            server.git.branch_of(&id(repository), &commit).await
         }))
         .merge(on(|server, Tree { repository, id: tree }| async move {
             server.git.tree(&id(repository), &tree).await

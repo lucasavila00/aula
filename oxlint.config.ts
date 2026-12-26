@@ -563,6 +563,7 @@ export default defineConfig({
         "packages/aula-cli/test/proxy.test.ts",
         "packages/aula-cli/src/bare/run.ts",
         "packages/aula-cli/scripts/build-bare.ts",
+        "packages/aula-cli/scripts/typescript.ts",
         "packages/aula-cli/test/program.ts",
         "packages/aula-cli/test/program/*.ts",
         "packages/tts-tests/test/release.test.ts",

@@ -166,7 +166,8 @@ test(
     expect(quiet.size).toBe(4);
     const chapter = path.join(cwd, "a-cup-shrinks.ts");
     const text = await fs.readFile(chapter, "utf8");
-    await fs.writeFile(chapter, text.replace("A cup appears and waits.", "A mug appears and waits."));
+    // The new sentence is longer: a scene has only frames, so with the same number of frames it stays the same file.
+    await fs.writeFile(chapter, text.replace("A cup appears and waits.", "A big white cup appears and waits."));
     const next = await made.build("--prebuilt");
     // The build used the silent sentences, and spoke one more.
     for (const [name, bytes] of quiet) expect(await fs.readFile(path.join(kept, name))).toEqual(bytes);

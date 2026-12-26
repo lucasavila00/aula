@@ -9,7 +9,7 @@ use aula_cloud_s2s_contract::{Commit, CommitId, Entry, EntryType, FileOf, Squash
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::time_of;
-use aula_git_server::{Error, Publish, Refs, Repositories, Repository};
+use aula_git_server::{Error, Publish, Published, Refs, Repositories, Repository};
 use chrono::{DateTime, Utc};
 
 /// Reads the disk or runs git. The other requests go on.
@@ -28,6 +28,7 @@ pub(crate) struct DraftHead {
     pub subject: String,
     /// The checked email of its person.
     pub person: String,
+    /// The time of the commit: git keeps no time of a push.
     pub time: DateTime<Utc>,
     /// When a person closed the draft at this head.
     pub closed: Option<DateTime<Utc>>,
@@ -114,15 +115,15 @@ impl ProjectGit {
         self.read(project, |git| git.versions(&git.refs()?))
     }
 
-    /// The newest version in the history of `commit`.
+    /// The commit of `main` of the newest version in the history of `commit`.
     pub(crate) async fn base(
         &self,
         project: &ProjectId,
         commit: &CommitId,
-    ) -> Result<Option<Version>, Failure> {
+    ) -> Result<Option<CommitId>, Failure> {
         self.read(project, |git| {
             let versions = git.versions(&git.refs()?)?;
-            Ok(git.base(commit, &versions)?.cloned())
+            Ok(git.base(commit, &versions)?.map(|version| version.commit.clone()))
         })
     }
 
@@ -135,13 +136,36 @@ impl ProjectGit {
         self.read(project, |git| git.squashed(commit, &git.versions(&git.refs()?)?))
     }
 
-    /// The first branch whose history has `commit`.
-    pub(crate) async fn branch_with(
+    /// The commits that the version with the commit `commit` of `main` squashed, oldest first. Empty when the commit is
+    /// no version.
+    pub(crate) async fn version_commits(
+        &self,
+        project: &ProjectId,
+        commit: &CommitId,
+    ) -> Result<Vec<Squashed>, Failure> {
+        let versions = self.versions(project).await?;
+        let version = versions.into_iter().find(|version| version.commit == *commit);
+        Ok(version.map(|version| version.squashed).unwrap_or_default())
+    }
+
+    /// The branch of a commit: `main` for a version, the draft of the version that squashed the commit, or else the
+    /// first branch whose history has it. `None`: no branch has it.
+    pub(crate) async fn branch_of(
         &self,
         project: &ProjectId,
         commit: &CommitId,
     ) -> Result<Option<String>, Failure> {
-        self.read(project, |git| git.branch_with(commit))
+        self.read(project, |git| {
+            let versions = git.versions(&git.refs()?)?;
+            if versions.iter().any(|version| version.commit == *commit) {
+                return Ok(Some("main".to_owned()));
+            }
+            let has = |version: &&Version| version.squashed.iter().any(|one| one.commit == *commit);
+            match versions.iter().find(has) {
+                Some(version) => Ok(Some(version.draft.clone())),
+                None => git.branch_with(commit),
+            }
+        })
     }
 
     /// The entries of the folder `id`. The id of a commit gives its root folder.
@@ -188,35 +212,32 @@ impl ProjectGit {
         Ok(reading(|| self.0.create(project.repository()))?)
     }
 
-    /// Publishes the head of a draft: the new version, or why git refuses it.
+    /// Publishes the head of a draft: the new commit of `main`, or why git refuses it.
     pub async fn publish(
         &self,
         project: &ProjectId,
         publish: &Publish<'_>,
-    ) -> Result<Result<Version, String>, Failure> {
-        let published = match reading(|| self.0.publish(project.repository(), publish)) {
-            Ok(published) => published,
-            Err(Error::Refused(why)) => return Ok(Err(why)),
-            Err(Error::Failed(error)) => return Err(error.into()),
-        };
-        let mut versions = self.versions(project).await?.into_iter();
-        let version = versions.find(|version| version.commit == published.commit);
-        Ok(Ok(version.ok_or("the new version is not in main")?))
+    ) -> Result<Result<Published, String>, Failure> {
+        refused(reading(|| self.0.publish(project.repository(), publish)))
     }
 
-    /// Closes a draft at its head `commit`: the time of the close, or why git refuses it. A draft that is closed
-    /// already keeps its time.
+    /// Closes a draft at its head `commit`, or says why git refuses it. A draft that is closed already keeps its time.
     pub(crate) async fn close(
         &self,
         project: &ProjectId,
         branch: &str,
         commit: &CommitId,
-    ) -> Result<Result<DateTime<Utc>, String>, Failure> {
-        match reading(|| self.0.close(project.repository(), branch, commit)) {
-            Ok(time) => Ok(Ok(time_of(time))),
-            Err(Error::Refused(why)) => Ok(Err(why)),
-            Err(Error::Failed(error)) => Err(error.into()),
-        }
+    ) -> Result<Result<(), String>, Failure> {
+        refused(reading(|| self.0.close(project.repository(), branch, commit).map(|_| ())))
+    }
+}
+
+/// Splits why git refuses a change from an error.
+fn refused<T>(done: Result<T, Error>) -> Result<Result<T, String>, Failure> {
+    match done {
+        Ok(done) => Ok(Ok(done)),
+        Err(Error::Refused(why)) => Ok(Err(why)),
+        Err(Error::Failed(error)) => Err(error.into()),
     }
 }
 

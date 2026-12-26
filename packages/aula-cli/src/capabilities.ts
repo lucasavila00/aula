@@ -6,39 +6,21 @@
 import type { Capability } from "@beff/diy";
 
 import type { Diagnostic, HostedFile } from "aula-engine";
-import type { Clip, Pictures, Ran } from "aula-engine/site";
+import type { Clip, Pictures, Ran, TypesBundle, TypesInput } from "aula-engine/site";
 import type { ImportMap } from "aula-project";
 import type { LoadModule } from "aula-project/program";
 
 import type { ChapterAnswer, ChapterCall, ChapterStart } from "./chapter-isolates.ts";
 
-/** What the check of the types of a repository starts with (type-check.ts). */
-export interface TypeCheckInput {
-  /** The folder of the tree of the bundle. */
-  readonly root: string;
-  /** The folder of `aula.json`, from `root`. */
-  readonly folder: string;
-  /** The name and the text of the entry module, which is no file. */
-  readonly entryName: string;
-  readonly entry: string;
-}
-
-/** What the check needs of the bundle, at its end. */
-export interface TypeCheckMore {
-  /** The errors of the modules that do not build. */
-  readonly broken: readonly Diagnostic[];
-  /** The names that the bundler found in the `import`s of each file, by its path from `root`. */
-  readonly imports: Readonly<Record<string, readonly string[]>>;
-}
-
 /** The check of the types of a run (ADR 51), which goes on next to the run, on another thread. */
 interface TypeCheck {
-  /** Starts it. */
-  readonly start: (input: TypeCheckInput) => void;
-  /** Gives it the end of the bundle. From here on, the output of the run waits in memory, and each other effect
-   * of the run waits, until the types are correct. With a type error the run ends here, at any place of its code, and
-   * the command starts again with the errors in `found`. */
-  readonly finish: (more: TypeCheckMore) => void;
+  /** Starts it, before the bundle. */
+  readonly start: (input: Pick<TypesInput, "root" | "folder" | "entry" | "text">) => void;
+  /** Checks the entry and each file that it imports, when the bundle is made, and then each lazy part when it loads.
+   * From here on, the output of the run waits in memory, and each other effect of the run waits, until the types of all
+   * that loaded are correct. With a type error the run ends here, at any place of its code, and the command starts again
+   * with the errors in `found`. */
+  readonly bundled: (bundle: TypesBundle) => void;
   /** The type errors that a check found, when the command starts again. */
   readonly found: readonly Diagnostic[] | null | undefined;
 }

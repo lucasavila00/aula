@@ -105,6 +105,15 @@ importers:
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39
+      '@typescript/typescript-darwin-arm64':
+        specifier: 7.1.2
+        version: 7.1.2
+      '@typescript/typescript-linux-arm64':
+        specifier: 7.1.2
+        version: 7.1.2
+      '@typescript/typescript-linux-x64':
+        specifier: 7.1.2
+        version: 7.1.2
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -126,9 +135,6 @@ importers:
       rolldown:
         specifier: ~1.3.2
         version: 1.3.4
-      typescript:
-        specifier: 6.0.3
-        version: 6.0.3
 
   packages/aula-cloud-client:
     dependencies:
@@ -488,6 +494,9 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
+      '@beff/aula-method':
+        specifier: workspace:*
+        version: link:../aula-method
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39
@@ -7653,8 +7662,7 @@ snapshots:
   '@typescript/typescript-darwin-arm64@7.0.2':
     optional: true
 
-  '@typescript/typescript-darwin-arm64@7.1.2':
-    optional: true
+  '@typescript/typescript-darwin-arm64@7.1.2': {}
 
   '@typescript/typescript-darwin-x64@7.0.2':
     optional: true
@@ -7677,8 +7685,7 @@ snapshots:
   '@typescript/typescript-linux-arm64@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-arm64@7.1.2':
-    optional: true
+  '@typescript/typescript-linux-arm64@7.1.2': {}
 
   '@typescript/typescript-linux-arm@7.0.2':
     optional: true
@@ -7719,8 +7726,7 @@ snapshots:
   '@typescript/typescript-linux-x64@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-x64@7.1.2':
-    optional: true
+  '@typescript/typescript-linux-x64@7.1.2': {}
 
   '@typescript/typescript-netbsd-arm64@7.0.2':
     optional: true

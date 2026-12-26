@@ -57,7 +57,7 @@ export function lockedPackages(lockfile: string, names: ReadonlyArray<string>): 
     if (block == null) throw new Error(`pnpm-lock.yaml has no snapshot of ${key}`);
     seen.add(key);
     for (const [, name = "", version = ""] of block.matchAll(/^ {6}(\S+): (\S+)$/gm)) {
-      // An alias gives the whole key (`typescript@6.0.3`); else the version follows the name.
+      // An alias gives the whole key (`<name>@<version>`); else the version follows the name.
       todo.push(/^\d/.test(version) ? `${unquote(name)}@${version}` : unquote(version));
     }
   }

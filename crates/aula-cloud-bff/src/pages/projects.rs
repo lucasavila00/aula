@@ -43,7 +43,7 @@ pub async fn videos(
     };
     let mut projects = Vec::new();
     for project in app.server.readable_projects(view.person.in_web_app()).await? {
-        let published = app.server.published(&project).await?;
+        let published = app.server.published(&project.id).await?;
         let said = app.server.said_of(published.as_ref().map(|published| &published.build)).await?;
         projects.push(ProjectRow {
             published: playlists_of(&app.server, &project, published.as_ref(), said.as_ref())
@@ -82,7 +82,7 @@ pub async fn videos_page(
 ) -> Result<ProjectProps, Reply> {
     let server = &view.server;
     let project = view.project(&path.address).await?;
-    let published = server.published(&project).await?;
+    let published = server.published(&project.id).await?;
     let said = server.said_of(published.as_ref().map(|published| &published.build)).await?;
     let Published { kind, playlists } =
         playlists_of(server, &project, published.as_ref(), said.as_ref()).await?;

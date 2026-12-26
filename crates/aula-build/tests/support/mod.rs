@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::io;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -38,6 +39,15 @@ pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
         },
         output,
     )
+}
+
+/// The native TypeScript of aula, from npm.
+fn tsc() -> PathBuf {
+    let os = if cfg!(target_os = "macos") { "darwin" } else { "linux" };
+    let cpu = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!(
+        "../../packages/aula-cli/node_modules/@typescript/typescript-{os}-{cpu}/lib/tsc"
+    ))
 }
 
 impl Host for TestHost {
@@ -77,6 +87,9 @@ impl Host for TestHost {
     }
     fn ffmpeg(&self) -> io::Result<Command> {
         self.ffmpeg.map(Command::new).ok_or_else(|| io::ErrorKind::PermissionDenied.into())
+    }
+    fn tsc(&self) -> io::Result<PathBuf> {
+        Ok(tsc())
     }
     fn may_fetch(&self) -> MayFetch {
         Arc::new(|url| !url.contains("refused"))

@@ -14,8 +14,9 @@
 //! Each request needs a sign-in. Nothing writes here.
 
 use aula_cloud_contract::{ARTIFACTS, FilePath};
-use aula_cloud_s2s_contract::{Commit, CommitId, Entry, EntryType, FileOf, Version};
+use aula_cloud_s2s_contract::{Commit, CommitId, Entry, EntryType, FileOf};
 use aula_cloud_store::projects::{Owner, Project, ProjectId, Unarchived};
+use aula_cloud_store::records::VersionRow;
 use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderName, HeaderValue, Method, StatusCode, header};
@@ -27,6 +28,7 @@ use url::form_urlencoded;
 use crate::answer::{Failure, text};
 use crate::git::remote;
 use crate::pages::WebApp;
+use crate::pages::drafts::person_of;
 use crate::server::Server;
 use crate::sign_in::Renewed;
 
@@ -171,7 +173,7 @@ async fn read(
                 return Err(bad(LIMIT));
             }
             let log = git.log(id, &at(), number("offset", 0, OFFSET)?, Some(limit)).await?;
-            let versions = git.versions(id).await?;
+            let versions = server.store.versions(id).await?;
             Data::Json(log.iter().map(|commit| commit_json(commit, &versions)).collect())
         }
         ["_sdk", "refs"] => {
@@ -192,7 +194,7 @@ async fn read(
         ["commit", commit] => {
             let commit = CommitId::parse(commit).ok_or_else(|| not_an_id(commit))?;
             let commit = git.commit(id, &commit).await?;
-            let versions = git.versions(id).await?;
+            let versions = server.store.versions(id).await?;
             Data::Json(commit_json(&commit.ok_or_else(|| missing("Commit"))?, &versions))
         }
         ["tree", tree] => {
@@ -218,9 +220,9 @@ fn not_an_id(id: &str) -> Refused {
     bad(format!("Invalid SHA-1 hash {id:?}"))
 }
 
-/// A commit. The author is the checked person (`Commit::person`), not the author that the commit names.
-fn commit_json(commit: &Commit, versions: &[Version]) -> Value {
-    let person = commit.person(versions);
+/// A commit. The author is the checked person (`person_of`), not the author that the commit names.
+fn commit_json(commit: &Commit, versions: &[VersionRow]) -> Value {
+    let person = person_of(commit, versions);
     let committer = &commit.committer;
     json!({
         "hash": commit.id.as_str(),

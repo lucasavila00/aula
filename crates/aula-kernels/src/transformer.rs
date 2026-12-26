@@ -170,35 +170,27 @@ pub fn rotary_table(rows: usize, frequencies: &[u32], table: &mut [f32]) {
 /// MLAS's softmax of one row, in place: exp(x - max), the sum in four lanes, (l0 + l2) + (l1 + l3),
 /// then the tail; times 1 / sum.
 fn softmax(row: &mut [f32]) {
-    let d = row.len();
-    let mut top = f32::NEG_INFINITY;
-    for &v in row.iter() {
-        if v > top {
-            top = v;
-        }
-    }
-    let shift = -top;
     let (chunks, rest) = row.as_chunks_mut::<4>();
-    for chunk in chunks {
-        let v = V4::load(chunk).add(V4::splat(shift));
-        chunk.copy_from_slice(&softmax_exp4(v).array());
+    let mut tops = V4::splat(f32::NEG_INFINITY);
+    for chunk in chunks.iter() {
+        tops = tops.max(V4::load(chunk));
     }
+    let shift = -tops
+        .array()
+        .iter()
+        .chain(rest.iter())
+        .fold(f32::NEG_INFINITY, |top, &v| if v > top { v } else { top });
+    let mut sums = V4::zero();
+    for chunk in chunks {
+        let v = softmax_exp4(V4::load(chunk).add(V4::splat(shift)));
+        sums = sums.add(v);
+        *chunk = v.array();
+    }
+    let lanes = sums.array();
+    let mut sum = (lanes[0] + lanes[2]) + (lanes[1] + lanes[3]);
     for v in rest {
         *v = softmax_exp(*v + shift);
-    }
-    let body = if d >= 4 { d / 4 * 4 } else { 0 };
-    let mut sum = 0.0f32;
-    if body > 0 {
-        let mut lanes = [0.0f32; 4];
-        for chunk in row[..body].as_chunks::<4>().0 {
-            for l in 0..4 {
-                lanes[l] += chunk[l];
-            }
-        }
-        sum = (lanes[0] + lanes[2]) + (lanes[1] + lanes[3]);
-    }
-    for &v in &row[body..] {
-        sum += v;
+        sum += *v;
     }
     let scale = 1.0 / sum;
     for v in row.iter_mut() {

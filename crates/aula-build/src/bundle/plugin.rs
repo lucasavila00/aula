@@ -9,11 +9,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_media::{extension, is_asset_file};
 use aula_site::PROVIDE;
-use oxc::ast::ast::{
-    CallExpression, ExportAllDeclaration, ExportFromDeclaration, Expression, ImportDeclaration,
-    ImportExpression, ImportOrExportKind, StringLiteral, TaggedTemplateExpression,
-};
-use oxc::ast_visit::{Visit, VisitMut, walk, walk_mut};
+use oxc::ast::ast::TaggedTemplateExpression;
+use oxc::ast_visit::{VisitMut, walk_mut};
 use oxc::span::SPAN;
 use rolldown::plugin::{
     HookLoadArgs, HookLoadOutput, HookLoadReturn, HookResolveIdArgs, HookResolveIdOutput,
@@ -25,34 +22,14 @@ use serde_json::json;
 
 use super::tree::{Named, Tree};
 use super::{ERROR, path_of};
-
-/// How a module imports another one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum How {
-    /// An `import` or `export … from` statement.
-    Import,
-    /// `import()`.
-    Lazy,
-    /// `require()`, in a package.
-    Require,
-}
-
-/// One import in the text of a module.
-#[derive(Clone, Debug)]
-struct Written {
-    specifier: String,
-    how: How,
-    line: u32,
-    col: u32,
-}
+use crate::imports::{How, Written, imports};
 
 /// What the plugin read.
 #[derive(Clone, Default)]
 pub struct Reads {
-    /// The imports in the text of each module that Rolldown loaded.
+    /// The imports in the text of each module that Rolldown loaded, but not those of types.
     modules: BTreeMap<String, Vec<Written>>,
-    /// What Rolldown asked for, by the module and the name in its import: the file, or none for a provided package. The
-    /// imports of types are in the text, and Rolldown does not ask for them.
+    /// What Rolldown asked for, by the module and the name in its import: the file, or none for a provided package.
     asked: HashMap<String, HashMap<String, Result<Option<String>, Diagnostic>>>,
     /// The errors of the files that cannot be read.
     unread: Vec<Diagnostic>,
@@ -74,7 +51,7 @@ impl Reads {
                 let written = self.modules.get(module).into_iter().flatten();
                 let mut places = written
                     .filter(|one| one.specifier == *specifier)
-                    .map(|one| Location::new(module, one.line, one.col))
+                    .map(|one| Location::new(module, one.at.0, one.at.1))
                     .peekable();
                 if places.peek().is_none() {
                     errors.push(problem);
@@ -93,7 +70,7 @@ impl Reads {
         self.modules.iter().map(move |(module, written)| {
             let imports = written.iter().filter_map(move |one| match self.of(module, one)? {
                 Ok(Some(file)) => {
-                    Some((one.how, file.as_str(), Location::new(module, one.line, one.col)))
+                    Some((one.how, file.as_str(), Location::new(module, one.at.0, one.at.1)))
                 }
                 _ => None,
             });
@@ -250,9 +227,9 @@ impl Plugin for TreePlugin {
     ) -> HookTransformAstReturn {
         if let Some(path) = path_of(args.id) {
             let source = args.ast.source().clone();
-            let mut imports = Imports { source: &source, found: Vec::new() };
-            imports.visit_program(args.ast.program());
-            lock(&self.reads).modules.insert(path.to_owned(), imports.found);
+            let mut found = imports(args.ast.program(), &source);
+            found.retain(|one| !matches!(one.how, How::Types | How::TypeName));
+            lock(&self.reads).modules.insert(path.to_owned(), found);
             #[expect(unsafe_code, reason = "the edit changes numbers, and nothing of the arena")]
             // SAFETY: `Tags` only writes spans, which have no reference to the arena.
             let program = unsafe { args.ast.program_cell_mut() };
@@ -271,58 +248,5 @@ impl<'a> VisitMut<'a> for Tags {
     fn visit_tagged_template_expression(&mut self, it: &mut TaggedTemplateExpression<'a>) {
         it.quasi.span = SPAN;
         walk_mut::walk_tagged_template_expression(self, it);
-    }
-}
-
-/// Finds the imports in a text.
-struct Imports<'t> {
-    source: &'t str,
-    found: Vec<Written>,
-}
-
-impl Imports<'_> {
-    fn add(&mut self, name: &StringLiteral<'_>, how: How) {
-        let before = &self.source[..name.span.start as usize];
-        let line = before.rfind('\n').map_or(0, |at| at + 1);
-        self.found.push(Written {
-            specifier: name.value.display().to_string(),
-            how,
-            line: before.matches('\n').count() as u32 + 1,
-            col: before[line..].encode_utf16().count() as u32 + 1,
-        });
-    }
-}
-
-impl<'a> Visit<'a> for Imports<'_> {
-    fn visit_import_declaration(&mut self, it: &ImportDeclaration<'a>) {
-        if it.import_kind != ImportOrExportKind::Type {
-            self.add(&it.source, How::Import);
-        }
-    }
-
-    fn visit_export_from_declaration(&mut self, it: &ExportFromDeclaration<'a>) {
-        if it.export_kind != ImportOrExportKind::Type {
-            self.add(&it.source, How::Import);
-        }
-    }
-
-    fn visit_export_all_declaration(&mut self, it: &ExportAllDeclaration<'a>) {
-        if it.export_kind != ImportOrExportKind::Type {
-            self.add(&it.source, How::Import);
-        }
-    }
-
-    fn visit_import_expression(&mut self, it: &ImportExpression<'a>) {
-        if let Expression::StringLiteral(name) = &it.source {
-            self.add(name, How::Lazy);
-        }
-        walk::walk_import_expression(self, it);
-    }
-
-    fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
-        if let Some(name) = it.common_js_require() {
-            self.add(name, How::Require);
-        }
-        walk::walk_call_expression(self, it);
     }
 }

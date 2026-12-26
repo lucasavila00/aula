@@ -23,15 +23,15 @@
 //! | `data` | `<repositoriesFolderName>/<id>.git` | The git repository of each project. |
 //! | `data` | `aula-cloud.lock` | An empty file. The server that runs has its lock: a second one does not start. |
 //! | `builds` | `files/<key>` | The speech of each sentence: `docs/contracts/stored-data.md`. |
-//! | `builds` | `programs/aula-<version>` | The aula program of each version that a repository pins. |
+//! | `builds` | `programs/aula-<version>/` | The aula program of each version that a repository pins, with its TypeScript. |
 //! | `builds` | `tmp/` | The files that are being written, and the work folder of each build. |
 //!
 //! # The code
 //!
-//! `s2s.rs` answers the frontend server. `project_git.rs` reads git, `pushes.rs` does what follows a push, and
-//! `drafts.rs` and `versions.rs` write the rows of a draft and of a publish. `queue.rs` runs the builds that wait: it
-//! reads the rows each second. `making.rs` makes one build, and `sites.rs` checks the kinds of its files, puts them in
-//! the bucket and writes its rows. The speech server is another program: `speechServerUrl` of the
+//! `s2s.rs` answers the frontend server. `project_git.rs` reads git. `follow` of `pushes.rs` does what follows a branch
+//! that moved, and `copy_from_git` of `drafts.rs` writes its rows: `versions.rs` has those of `main`. `queue.rs` runs the
+//! builds that wait: it reads the rows each second. `making.rs` makes one build, and `sites.rs` checks the kinds of its
+//! files, puts them in the bucket and writes its rows. The speech server is another program: `speechServerUrl` of the
 //! settings has its URL.
 //!
 //! # Change a query
@@ -71,6 +71,7 @@ mod starts;
 mod steps;
 mod versions;
 
+pub use drafts::By;
 use files::Files;
 pub use project_git::ProjectGit;
 pub use s2s::router;

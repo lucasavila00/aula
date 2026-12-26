@@ -132,6 +132,9 @@ pub const MAX_CALL_PHONEMES: usize = 250;
 
 const STRESS: &str = "ˈˌ";
 
+/// The tilde that makes the vowel before it nasal.
+const NASAL: char = '\u{303}';
+
 /// The token id of `phoneme`, if the table has it.
 pub fn id(phoneme: char) -> Option<u32> {
     VOCAB.iter().find(|(c, _)| *c == phoneme).map(|&(_, id)| id)
@@ -145,7 +148,17 @@ pub fn is_phoneme(c: char) -> bool {
 /// True for a phoneme that is a sound: a letter of the table that is not a stress mark. In
 /// context, a short word can lose its stress, so the alignment leaves the stress marks out. Spaces and marks are not sounds.
 pub fn is_sound(c: char) -> bool {
-    c.is_alphabetic() && !STRESS.contains(c) && id(c).is_some()
+    c.is_alphabetic() && !is_stress(c) && id(c).is_some()
+}
+
+/// True for a stress mark. Its token has the frames of the start of the sound after it.
+pub fn is_stress(c: char) -> bool {
+    STRESS.contains(c)
+}
+
+/// True for the tilde of a nasal vowel. Its token has the frames of the end of the sound before it.
+pub fn is_nasal(c: char) -> bool {
+    c == NASAL
 }
 
 /// The phonemes of `phonemes` that are in the table, as Kokoro's tokenizer keeps them, with one

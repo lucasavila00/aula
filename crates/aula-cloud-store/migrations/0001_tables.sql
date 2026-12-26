@@ -166,8 +166,7 @@ CREATE TABLE site_videos (
 );
 CREATE INDEX site_videos_project_picture ON site_videos (project, picture);
 
--- What the lists and the videos need of git: ../src/records.rs. Git is the original, and the server can make each row
--- again from it.
+-- The columns that repeat git are a copy: docs/adr/31-cloud-git-owns-the-work.md.
 
 -- One row for each draft. A push and a close change it.
 CREATE TABLE drafts (
@@ -177,9 +176,9 @@ CREATE TABLE drafts (
   -- The newest commit, and the first line of its message.
   head TEXT NOT NULL,
   subject TEXT NOT NULL,
-  -- The person of the head. NULL: nobody has the email of the commit now.
+  -- The person who pushed the head. NULL: the push lost its row, and nobody had the email of the commit.
   pushed_by TEXT REFERENCES people (id),
-  -- The time of the head: git keeps no time of a push.
+  -- The time of the push of the head, or of its commit when the push lost its row.
   pushed_at TIMESTAMPTZ NOT NULL,
   -- NULL: the draft is not closed. A push opens it again.
   closed_at TIMESTAMPTZ,
@@ -198,10 +197,8 @@ CREATE TABLE versions (
   -- The branch of the draft that it published, and the head of that draft.
   draft TEXT NOT NULL,
   source TEXT NOT NULL,
-  site TEXT NOT NULL REFERENCES sites (site),
   title TEXT NOT NULL,
-  -- NULL: nobody has the email of the publisher now.
-  published_by TEXT REFERENCES people (id),
+  published_by TEXT NOT NULL REFERENCES people (id),
   published_at TIMESTAMPTZ NOT NULL,
   PRIMARY KEY (project, number),
   UNIQUE (project, "commit"),

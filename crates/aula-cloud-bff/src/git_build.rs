@@ -8,9 +8,9 @@
 use std::time::Duration;
 
 use aula_cloud_s2s_contract::{
-    AnotherContract, Base, BranchWith, BuildHead, CONTRACT, Call, CloseDraft, Commit, CommitId,
+    AnotherContract, Base, BranchOf, BuildHead, CONTRACT, Call, CloseDraft, Commit, CommitId,
     EMAIL, Entry, FileOf, Log, MakeRepository, NoBuild, OneCommit, PERSON, Paths, Publish,
-    READ_FILE, ReadFile, Squashed, SquashedBy, Tree, Version, Versions,
+    READ_FILE, ReadFile, Squashed, SquashedBy, Tree, VersionCommits,
 };
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::ProjectId;
@@ -94,17 +94,12 @@ impl GitBuild {
         self.call(OneCommit { repository, commit: commit.clone() }).await
     }
 
-    /// The versions with their commits, newest first.
-    pub async fn versions(&self, project: &ProjectId) -> Result<Vec<Version>, Failure> {
-        self.call(Versions { repository: project.repository().clone() }).await
-    }
-
-    /// The newest version in the history of `commit`.
+    /// The commit of `main` of the newest version in the history of `commit`.
     pub async fn base(
         &self,
         project: &ProjectId,
         commit: &CommitId,
-    ) -> Result<Option<Version>, Failure> {
+    ) -> Result<Option<CommitId>, Failure> {
         let repository = project.repository().clone();
         self.call(Base { repository, commit: commit.clone() }).await
     }
@@ -119,14 +114,26 @@ impl GitBuild {
         self.call(SquashedBy { repository, commit: commit.clone() }).await
     }
 
-    /// The first branch whose history has `commit`.
-    pub async fn branch_with(
+    /// The commits that the version with the commit `commit` of `main` squashed, oldest first. Empty when the commit is
+    /// no version.
+    pub async fn version_commits(
+        &self,
+        project: &ProjectId,
+        commit: &CommitId,
+    ) -> Result<Vec<Squashed>, Failure> {
+        let repository = project.repository().clone();
+        self.call(VersionCommits { repository, commit: commit.clone() }).await
+    }
+
+    /// The branch of `commit`: `main` for a version, the draft of the version that squashed it, or else the first branch
+    /// whose history has it.
+    pub async fn branch_of(
         &self,
         project: &ProjectId,
         commit: &CommitId,
     ) -> Result<Option<String>, Failure> {
         let repository = project.repository().clone();
-        self.call(BranchWith { repository, commit: commit.clone() }).await
+        self.call(BranchOf { repository, commit: commit.clone() }).await
     }
 
     /// The entries of the folder `id`. The id of a commit gives its root folder.
@@ -181,7 +188,6 @@ impl GitBuild {
             draft: draft.to_owned(),
             commit,
             base,
-            person: person.id.key().to_owned(),
             email: person.email.clone(),
         })
         .await

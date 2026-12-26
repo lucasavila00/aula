@@ -55,6 +55,13 @@ pub fn aula() -> PathBuf {
     program
 }
 
+/// Puts `aula` in the folder `programs` of the programs, as an earlier build did.
+pub fn keep_program(programs: &Path) {
+    let kept = programs.join(format!("aula-{}", version()));
+    fs::create_dir(&kept).unwrap();
+    std::os::unix::fs::symlink(aula(), kept.join("aula")).unwrap();
+}
+
 /// The version of `aula`.
 pub fn version() -> String {
     let file = fs::read(root().join("packages/aula-cli/package.json")).unwrap();
@@ -151,7 +158,7 @@ pub fn tarball(files: &[(&str, &[u8])]) -> Vec<u8> {
         let mut header = Header::new_gnu();
         header.as_gnu_mut().unwrap().name[..path.len()].copy_from_slice(path.as_bytes());
         header.set_size(bytes.len() as u64);
-        header.set_mode(0o644);
+        header.set_mode(0o755);
         header.set_cksum();
         tar.append(&header, Cursor::new(bytes)).unwrap();
     }
@@ -190,8 +197,7 @@ impl Server {
 
     /// Puts the program in the folder of the programs, as an earlier build did.
     pub fn keep_program(&self) {
-        let kept = self.install.programs.join(format!("aula-{}", version()));
-        std::os::unix::fs::symlink(aula(), kept).unwrap();
+        keep_program(&self.install.programs);
     }
 
     /// Gives the program of `version` to the registry, in its package. `wrong` changes the archive after its
@@ -199,7 +205,15 @@ impl Server {
     pub fn publish_program(&self, version: &str, program: &[u8], wrong: bool) {
         let name = "@beff/aula-cli-linux-x64";
         let path = format!("{name}/-/aula-cli-linux-x64-{version}.tgz");
-        let mut archive = tarball(&[("package/aula", program)]);
+        let mut files = vec![("package/aula".to_owned(), program.to_owned())];
+        for file in fs::read_dir(aula().with_file_name("typescript")).unwrap() {
+            let path = file.unwrap().path();
+            let name = path.file_name().unwrap().to_str().unwrap();
+            files.push((format!("package/typescript/{name}"), fs::read(&path).unwrap()));
+        }
+        let files: Vec<(&str, &[u8])> =
+            files.iter().map(|(path, bytes)| (&**path, &**bytes)).collect();
+        let mut archive = tarball(&files);
         let dist = json!({
             "tarball": format!("https://registry.npmjs.org/{path}"),
             "integrity": Integrity::from(&archive).to_string(),

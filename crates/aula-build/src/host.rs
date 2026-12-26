@@ -42,16 +42,6 @@ impl<L, R> From<Result<R, L>> for Either<L, R> {
     }
 }
 
-/// Makes `host` of a guard.
-pub fn of_guard<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
-    let host = v8::Object::new(scope);
-    method(scope, host, "answer", guard::wait_for_answer);
-    method(scope, host, "outsideImports", site::outside_imports);
-    let fs = files(scope);
-    set(scope, host, "fs", fs.into());
-    host
-}
-
 /// Makes `host`.
 pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
     let host = v8::Object::new(scope);
@@ -82,10 +72,15 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, wasm, "keep", wasm::keep);
     set(scope, host, "wasm", wasm.into());
     if State::of(scope).isolates.is_some() {
-        method(scope, host, "guard", guard::start);
-        method(scope, host, "answerGuard", guard::answer);
+        let types = v8::Object::new(scope);
+        method(scope, types, "start", guard::start);
+        method(scope, types, "bundled", guard::bundled);
+        set(scope, host, "types", types.into());
         if let Some(found) = State::of(scope).found.clone() {
-            set(scope, host, "found", string(scope, &found).into());
+            let found = string(scope, &found);
+            if let Some(found) = v8::json::parse(scope, found) {
+                set(scope, host, "found", found);
+            }
         }
         let isolates = v8::Object::new(scope);
         method(scope, isolates, "add", isolates::add);
@@ -428,7 +423,11 @@ fn realpath(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
 }
 
 /// The first argument of the function `name`, as JSON gives it. `None`: V8 has the exception.
-fn json<T: DeserializeOwned>(scope: Scope<'_, '_, '_>, args: &Args<'_>, name: &str) -> Option<T> {
+pub fn json<T: DeserializeOwned>(
+    scope: Scope<'_, '_, '_>,
+    args: &Args<'_>,
+    name: &str,
+) -> Option<T> {
     from_json(scope, args.get(0), name)
 }
 

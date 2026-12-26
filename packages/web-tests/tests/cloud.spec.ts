@@ -1734,7 +1734,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // message of the title and the trailers.
     //
     // The database refuses the rows of the version after git took it. The person gets the error page, and not the
-    // error. Its link opens the draft, and Retry on the page of the version gives it its rows.
+    // error. Its link opens the draft, which is still open. Git refuses a second Publish, and the same call gives the
+    // version its rows.
     await local.run(
       `CREATE FUNCTION broken() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'broken'; END $$;
        CREATE TRIGGER broken BEFORE INSERT ON builds FOR EACH ROW EXECUTE FUNCTION broken()`,
@@ -1752,18 +1753,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await failed.getByRole("link", { name: "Go back", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "your first week", exact: true })).toBeVisible();
     await local.run("DROP FUNCTION broken CASCADE");
-    await page.goto(`${APP}/projects/onboarding/history/1`);
-    await page.getByRole("button", { name: "Retry", exact: true }).click();
-    // The page has this menu only when the version has its rows. The button Retry has another name while it works.
-    await expect(page.getByRole("button", { name: "More about version 1", exact: true })).toBeVisible();
-    await page.goto(draftPage);
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    await expect(page.getByText("Publish refused: the draft is published as version 1", { exact: true })).toBeVisible();
     await expect(page.getByRole("main")).toContainText(/Published as\s*version 1/);
+    await expect(page.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
     const onboardingMain = mainVersion(onboarding);
     expect(onboardingMain.parents).toEqual([]);
     expect(tree(onboarding, onboardingMain.commit)).toBe(tree(onboarding, firstWeek));
     await page.goto(`${APP}/projects/onboarding/history/1`);
     // Each name says what it is, also when the project, the draft and the video have one name.
     await expect(page.getByRole("heading", { level: 1, name: "Version 1", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "More about version 1", exact: true })).toBeVisible();
     await expect(page.locator(".aula-top-bar").getByRole("link", { name: "Project onboarding" })).toBeVisible();
     await expect(page.getByRole("main")).toContainText("from the draft your first week");
     await expect(page.getByText("The first version", { exact: true })).toBeVisible();

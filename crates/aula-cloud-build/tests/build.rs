@@ -236,8 +236,12 @@ async fn a_download_does_not_use_an_old_connection() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_program_that_is_open_for_writing_starts_when_it_is_closed() {
     let server = Server::start().await;
-    let program = server.install.programs.join(format!("aula-{}", version()));
+    let folder = server.install.programs.join(format!("aula-{}", version()));
+    let program = folder.join("aula");
+    fs::create_dir(&folder).unwrap();
     fs::copy(support::aula(), &program).unwrap();
+    let typescript = support::aula().with_file_name("typescript");
+    assert!(Command::new("cp").arg("-r").args([&typescript, &folder]).status().unwrap().success());
     // As a process that another thread starts while the server writes the program: it has the file open until its `exec`.
     let mut open = Some(fs::OpenOptions::new().append(true).open(&program).unwrap());
     let commit = server.commit(|_| ());
@@ -338,8 +342,8 @@ async fn each_error_of_the_check_has_its_fields() {
     // An error in the order of the narration stops the drawing of its video, so the scene is of another video.
     let index = r#"import { AulaPlaylist, AulaVideo, say } from "@beff/aula";
 const thumbnail = () => import("./thumbnail.ts");
-const silent = AulaVideo({ id: "silent", title: say`One`, music: false, thumbnail, chapters: [() => import("./chapter.ts")] });
-const drawn = AulaVideo({ id: "drawn", title: say`Two`, music: false, thumbnail, chapters: [() => import("./scene.ts")] });
+const silent = AulaVideo({ id: "silent", linkId: "c2lsZW50LXNpbGVudC1zaQ", title: say`One`, music: false, thumbnail, chapters: [() => import("./chapter.ts")] });
+const drawn = AulaVideo({ id: "drawn", linkId: "ZHJhd24tZHJhd24tZHJhdw", title: say`Two`, music: false, thumbnail, chapters: [() => import("./scene.ts")] });
 export default AulaPlaylist({ id: "all", title: "All", videos: [silent, drawn] });
 "#;
     server.files.insert("index.ts".into(), index.into());
@@ -402,19 +406,23 @@ async fn a_build_over_a_limit_ends() {
 async fn a_line_comes_while_the_code_runs() {
     let mut server = Server::start().await;
     server.keep_program();
-    // It prints, and then works for some seconds.
-    let code = "console.log(\"before\"); const end = Date.now() + 3000; while (Date.now() < end);";
+    // The first line waits for the check of the types. The code works longer than the check, and then prints again. The
+    // bundler removes a loop with no effect, so this one counts.
+    let code = "console.log(\"before\"); let count = 0; const end = Date.now() + 5000;
+while (Date.now() < end) count++;
+console.log(count); console.log(\"after\");";
     server.files.insert("index.ts".into(), video(code));
-    let mut before = None;
+    let (mut before, mut after) = (None, None);
     let commit = server.commit(|_| ());
-    let built = server.build_with(&commit, "work", |event| {
-        if event == Event::Line("before") {
-            before.get_or_insert_with(Instant::now);
-        }
+    let built = server.build_with(&commit, "work", |event| match event {
+        Event::Line("before") => _ = before.get_or_insert_with(Instant::now),
+        Event::Line("after") => _ = after.get_or_insert_with(Instant::now),
+        _ => {}
     });
     let built = built.await.result;
     assert!(built.is_ok(), "{built:?}");
-    assert!(before.unwrap().elapsed() > Duration::from_secs(2));
+    // The two lines come together when a line waits for the end of the code.
+    assert!(after.unwrap() - before.unwrap() > Duration::from_secs(1));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -444,7 +452,9 @@ for (const say of [console.log, console.error]) {
 async fn no_process_of_a_build_stays() {
     let server = Arc::new(Server::start().await);
     let commit = server.commit(|_| ());
-    let program = server.install.programs.join(format!("aula-{}", version()));
+    let kept = server.install.programs.join(format!("aula-{}", version()));
+    fs::create_dir(&kept).unwrap();
+    let program = kept.join("aula");
     // The program leaves a process behind that has its output open.
     let leaves = |end: &str| {
         let script = server.at("script");

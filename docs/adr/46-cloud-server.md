@@ -13,7 +13,7 @@ aula-cloud is two programs that a company runs on its own computers: the fronten
 | Volumes | None | `data` and `builds` |
 | Its port | 8787 | 8080 |
 
-A push of git and a build need a disk, and one process that has it. The pages, the videos and MCP need only Postgres and the bucket. So a deploy or a second copy of the frontend server stops no video and no page.
+A push of git and a build need a disk, and one process that has it. The lists and the published videos need only Postgres and the bucket. So a deploy or a second copy of the frontend server stops no video and no page.
 
 | Part | What it is |
 | --- | --- |
@@ -53,9 +53,10 @@ The two servers can start in any order. When the git + build server does not ans
 
 | Part | What happens |
 | --- | --- |
-| The videos, the lists, the comments, the sign-in, most tools of MCP | They work. |
+| The published videos, the lists of the web app (**History** too), the comments, the sign-in, most tools of MCP | They work. |
 | Retry, Stop, Restart and Move to top of a build | The row is written. The queue reads it when its server is there. |
-| A page or an action that needs git, for example the changes of a draft and Publish | "Try again after 30 seconds." |
+| A page or an action that needs git, for example the page of a draft, the page of a video of a draft, the page of a version and Publish | "Try again after 30 seconds." |
+| The tool `list` when an open draft has a build that passed, and the tool `show` for a video of a draft | "Try again after 30 seconds." They ask git for the version that the draft started from. No row has it, because another publish can change it. |
 | A push and a clone | Git shows "Try again after 30 seconds." |
 
 ## The files of the viewers
@@ -111,7 +112,7 @@ Postgres runs the writes of two requests at the same time. The code is made for 
 | --- | --- | --- |
 | 1 | A unique index, and one transaction | The transaction keeps nothing. The answer is 409, "try again". One place in the server makes it from the error of Postgres. |
 | 2 | One statement with its condition in `WHERE` | It changes no row: another change was first. |
-| 3 | `SELECT … FOR UPDATE` of one row, only where the first two cannot do it: a count for a limit, a refresh token, a message and a publish of one draft | It waits, then sees what the first one wrote. |
+| 3 | `SELECT … FOR UPDATE` of one row, only where the first two cannot do it: a count for a limit, a refresh token, and a message, a list of fixes and a publish of one draft | It waits, then sees what the first one wrote. |
 
 The server never does a change again by itself.
 

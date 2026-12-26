@@ -865,7 +865,7 @@ data! {
     }
 
     /// A draft of a project: its name, its id (the branch), its state, its check, and the person and the time of its
-    /// newest commit. `updated` is that time as relative text ("12 min ago").
+    /// newest push. `updated` is that time as relative text ("12 min ago").
     pub struct BranchRow {
         /// The name of the draft: what people read, and the title that Publish gives the version.
         pub name: String,
@@ -908,22 +908,20 @@ data! {
         /// The errors that [`BuildDetail`] has.
         pub errors: Vec<Finding>,
     }
-    /// The id and the subject of a commit: one that a version squashed, or the newest one of a draft.
+    /// The id and the subject of the newest commit of a draft.
     pub struct Squashed {
         pub commit: String,
         pub subject: String,
     }
     /// A published version: the number of the commit of main (1 is the first), its title, the draft and
-    /// the draft commit that was built and reviewed (`source`), who published it, the draft commits that it
-    /// squashed (oldest first), the time of the commit (ISO 8601), and the commit of main.
+    /// the draft commit that was built and reviewed (`source`), who published it, the time of the commit
+    /// (ISO 8601), and the commit of main.
     pub struct Version {
-        pub number: usize,
+        pub number: i64,
         pub title: String,
         pub draft: String,
         pub source: String,
-        pub base: Option<String>,
         pub published_by: String,
-        pub squashed: Vec<Squashed>,
         pub date: String,
         pub commit: String,
     }
@@ -1348,6 +1346,8 @@ data! {
         pub check: Option<Check>,
         /// The newest of the commits that the version squashed, newest first. Empty with code mode off.
         pub commits: Vec<CommitRow>,
+        /// The number of all the commits that the version squashed.
+        pub commit_count: usize,
         /// All the builds of the commit of the version, retries included, newest first.
         pub builds: Vec<ListedBuild>,
         /// Whether Retry is possible: the newest build of the commit is ended, or the commit has none and is the

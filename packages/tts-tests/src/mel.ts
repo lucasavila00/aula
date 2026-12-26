@@ -10,7 +10,8 @@ export const LOG_MEL_GATES = { mean: 0.1, p99: 0.25 } as const;
 /** The window and the hop of the log-mel spectrum, and its bands. */
 const MEL_WINDOW = 1024;
 const MEL_HOP = 300;
-const MEL_BANDS = 80;
+/** The mel bands of a frame. */
+export const MEL_BANDS = 80;
 const RATE = 24000;
 
 /** The mel of a frequency (HTK), and back. */
@@ -71,19 +72,25 @@ const MODEL_FILTERS = melFilters(MODEL_WINDOW);
 /** The power of a log magnitude, at the limit of the head. */
 const power = (log: number): number => Math.exp(2 * Math.min(log, 6));
 
-/** The log-mel levels (dB) of each frame of a `spectrum` of the model (`TtsOutput.spectrum`): the
- * power of the voice and of the noise in each bin, with no phase. */
-function levels(spectrum: ArrayLike<number>): Float64Array[] {
-  return Array.from({ length: spectrum.length / (3 * BINS) }, (_, t) =>
-    bands(
-      MODEL_FILTERS,
-      Float64Array.from({ length: BINS }, (_bin, k) => {
-        const at = t * 3 * BINS + k;
-        return power(spectrum[at] ?? 0) + power(spectrum[at + 2 * BINS] ?? 0);
-      }),
-    ),
-  );
+/** The log-mel levels (dB) of a `spectrum` of the model (`TtsOutput.spectrum`), MEL_BANDS values for
+ * each frame: the power of the voice and of the noise in each bin, with no phase. */
+export function levels(spectrum: ArrayLike<number>): Float32Array {
+  const out = new Float32Array((spectrum.length / (3 * BINS)) * MEL_BANDS);
+  for (let t = 0; t < out.length / MEL_BANDS; t++) {
+    const frame = Float64Array.from({ length: BINS }, (_bin, k) => {
+      const at = t * 3 * BINS + k;
+      return power(spectrum[at] ?? 0) + power(spectrum[at + 2 * BINS] ?? 0);
+    });
+    out.set(bands(MODEL_FILTERS, frame), t * MEL_BANDS);
+  }
+  return out;
 }
+
+/** The frames of `levels`. */
+const levelFrames = (values: Float32Array): Float64Array[] =>
+  Array.from({ length: values.length / MEL_BANDS }, (_, t) =>
+    Float64Array.from(values.subarray(t * MEL_BANDS, (t + 1) * MEL_BANDS)),
+  );
 
 /** The mean and the 99th percentile over the frames of a distance (dB). */
 interface Distance {
@@ -95,9 +102,9 @@ interface Distance {
 export const logMelDifference = (ours: ArrayLike<number>, reference: ArrayLike<number>): Distance =>
   distance(logMel(ours), logMel(reference));
 
-/** The distance of the levels of the spectrum `ours` of the model from those of `reference`. */
-export const levelDifference = (ours: ArrayLike<number>, reference: ArrayLike<number>): Distance =>
-  distance(levels(ours), levels(reference));
+/** The distance of `levels` from those of `reference`. */
+export const levelDifference = (ours: Float32Array, reference: Float32Array): Distance =>
+  distance(levelFrames(ours), levelFrames(reference));
 
 /** The mean difference (dB) over the mel bands of each frame, then its mean and its 99th
  * percentile over the frames. */

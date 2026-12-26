@@ -15,8 +15,8 @@ use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::{Action, Actor, OnVideo, platform, record};
 use aula_cloud_store::iso;
 use aula_cloud_store::people::PersonId;
-use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
-use aula_cloud_store::records::DraftRow;
+use aula_cloud_store::projects::{Project, ProjectId, Unarchived, lock};
+use aula_cloud_store::records::{DraftRow, draft};
 use aula_cloud_store::stored::{Said, SaidVideo};
 use aula_contract::{Snapshot, SnapshotVideo, Starts};
 use aula_site::snapshot::{Place, find_paragraph, paragraph_at, paragraph_instead, paragraphs};
@@ -274,17 +274,6 @@ pub fn paragraph<'a>(
                 None => choose("the narrator says no sentence at this time", &all),
             }
         }
-    }
-}
-
-/// Why the list of `draft` cannot change. `None` for `draft`: there is no such draft.
-pub const fn fixed_list(draft: Option<&DraftRow>) -> Option<&'static str> {
-    match draft {
-        None => Some("the project has no such draft"),
-        Some(DraftRow { version: Some(_), .. }) => {
-            Some("the draft is published: its list of comments does not change")
-        }
-        Some(_) => None,
     }
 }
 
@@ -671,30 +660,47 @@ impl Server {
         Ok(on_video(project, video, title, id))
     }
 
-    /// Gives the draft `branch` the list `ids`. The first id that is not a comment of the project stops it:
-    /// the list then does not change.
-    pub async fn set_fixes<'a>(
+    /// Gives the draft `branch` the list `ids`: the draft, or why not. The first id that is not a comment of the project
+    /// stops it: the list then does not change.
+    pub async fn set_fixes(
         &self,
         project: &Unarchived<Project>,
         branch: &str,
-        ids: &'a BTreeSet<String>,
-    ) -> Result<Result<(), &'a str>> {
+        ids: &BTreeSet<String>,
+    ) -> Result<Result<DraftRow, String>> {
+        let refused = |why: &str| Ok(Err(why.to_owned()));
         let project = &project.id;
         let mut change = self.store.database.begin().await?;
-        // Two lists at the same time would mix.
-        sqlx::query!("SELECT id FROM projects WHERE id = $1 FOR UPDATE", project.key())
-            .fetch_one(&mut *change)
-            .await?;
+        // Two lists at the same time would mix. A publish has the same lock. The draft is read after the lock: it can be
+        // published now.
+        let draft = match lock(&mut change, project).await? {
+            Some(_) => draft(&mut *change, project, branch).await?,
+            None => None,
+        };
+        let Some(draft) = draft else { return refused("the project has no such draft") };
+        match draft.state() {
+            DraftState::Open => {}
+            DraftState::Published => {
+                return refused("the draft is published: its list of comments does not change");
+            }
+            DraftState::Closed => {
+                return refused(
+                    "the draft is closed: its list of comments does not change. A push opens the draft again",
+                );
+            }
+        }
         sqlx::query!("DELETE FROM fixes WHERE project = $1 AND branch = $2", project.key(), branch)
             .execute(&mut *change)
             .await?;
         for id in ids {
             if !add_fix(&mut change, project, branch, id).await? {
-                return Ok(Err(id));
+                return Ok(Err(format!(
+                    "the project has no comment {id}: give the ids that comments gives. The list did not change"
+                )));
             }
         }
         change.commit().await?;
-        Ok(Ok(()))
+        Ok(Ok(draft))
     }
 }
 

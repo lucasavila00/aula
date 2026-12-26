@@ -64,6 +64,7 @@ test("the JS heap of an alwaysRedraw of 2 500 points is the same at 2 s and at 8
         ),
       ],
     }),
+    "en",
   );
   drawChapters(tested, project, 10, () => undefined);
   const [early, late] = [heap.get(1) ?? 0, heap.get(4) ?? 0];

@@ -23,8 +23,8 @@ mod ids;
 use std::fmt;
 
 pub use calls::{
-    Base, BranchWith, BuildHead, Call, CloseDraft, FileOf, Log, MakeRepository, NoBuild, OneCommit,
-    Paths, Publish, READ_FILE, ReadFile, SquashedBy, Tree, Versions,
+    Base, BranchOf, BuildHead, Call, CloseDraft, FileOf, Log, MakeRepository, NoBuild, OneCommit,
+    Paths, Publish, READ_FILE, ReadFile, SquashedBy, Tree, VersionCommits,
 };
 pub use contract::contract;
 pub use exchange::{Exchange, Service, Step};

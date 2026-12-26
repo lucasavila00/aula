@@ -9,6 +9,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::process::Command;
+use std::slice;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -211,9 +212,9 @@ impl Install {
         let person = "INSERT INTO people (id, subject, email) VALUES ('ana', 'ana', $1) ON CONFLICT DO NOTHING";
         sqlx::query(person).bind(ANA).execute(&server.store.database).await.unwrap();
         // The program of this checkout is in no release.
-        let kept = git_build.install.programs.join(format!("aula-{}", support::version()));
-        if !kept.exists() {
-            std::os::unix::fs::symlink(support::aula(), kept).unwrap();
+        let programs = &git_build.install.programs;
+        if !programs.join(format!("aula-{}", support::version())).exists() {
+            support::keep_program(programs);
         }
         let app = router(&server);
         let app = tokio::spawn(async move { axum::serve(listener, app).await });
@@ -372,8 +373,8 @@ impl Install {
 
     /// The commit of `main` in git.
     async fn main(&self) -> String {
-        let versions = self.server.git.versions(&self.finance().await).await.unwrap();
-        versions[0].commit.to_string()
+        let log = self.server.git.log(&self.finance().await, "main", 0, Some(1)).await.unwrap();
+        log[0].id.to_string()
     }
 
     /// The build `n` of a commit of the project.
@@ -594,7 +595,12 @@ async fn only_a_new_sentence_is_spoken() {
     let version = support::version();
     let (rest, last) = version.split_at(version.len() - 1);
     let next = format!("{rest}{}", if last == "9" { "8" } else { "9" });
-    let kept = install.git_build.install.programs.join(format!("aula-{next}"));
+    let folder = install.git_build.install.programs.join(format!("aula-{next}"));
+    fs::create_dir(&folder).unwrap();
+    // The files and not a link: the program knows the types of TypeScript by their real folder.
+    let typescript = support::aula().with_file_name("typescript");
+    assert!(Command::new("cp").arg("-r").args([&typescript, &folder]).status().unwrap().success());
+    let kept = folder.join("aula");
     let renamed = Command::new("sed")
         .env("LC_ALL", "C")
         .arg(format!("s/{}/{next}/g", version.replace('.', r"\.")))
@@ -708,7 +714,7 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     assert!(files.contains_key(&format!("aula-mix/{times}")));
     let times = install.server.store.bucket.text(&format!("files/{times}")).await.unwrap();
     let times: Value = serde_json::from_str(&times).unwrap();
-    // The times are those of the drawn chapters: near the prediction, and not the same.
+    // The times are those of the drawn chapters, and the prediction is exact.
     let seconds = |of: &Value| of.as_f64().unwrap();
     let predicted = seconds(&video["titleSeconds"]) + seconds(&video["chapters"][0]["seconds"]);
     let starts = &starts[GEORGE];
@@ -718,7 +724,7 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     let [chapter, said, end] =
         [&starts["chapters"][0], &starts["paragraphs"][0][0], &starts["end"]].map(seconds);
     assert!(0.0 < chapter && chapter < said && said < end, "{starts}");
-    assert!((0.001..1.0).contains(&(end - predicted).abs()), "{starts}, not {predicted}");
+    assert!((end - predicted).abs() < 1e-9, "{starts}, not {predicted}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1246,15 +1252,32 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     let draft = install.props(DRAFT).await;
     assert_eq!((&draft["name"], &draft["check"]["state"]), (&json!("One"), &json!("passed")));
 
-    // The same for a publish. The tool retry makes the build of main.
+    // The same for a publish.
     install.sql(BROKEN).await;
-    let failed = install.act("draft/publish", publish).await;
+    let failed = install.act("draft/publish", publish.clone()).await;
     assert_eq!(failed.0, StatusCode::INTERNAL_SERVER_ERROR);
     install.sql(REPAIRED).await;
     let main = install.main().await;
     assert_eq!((builds(&main).await, install.activity().await), (0, activity.clone()));
-    assert!(server.published(&*install.project().await).await.unwrap().is_none());
-    not_built(&install.props("/projects/finance/history/1").await);
+    assert!(server.published(&install.finance().await).await.unwrap().is_none());
+    // The version is on no page until it has its row.
+    let version = install.props("/projects/finance/history/1").await;
+    assert_eq!(version["message"], "finance has no version 1");
+    // Git refuses a second click, and the version gets its rows.
+    let (_, page) = install.act("draft/publish", publish).await;
+    let why = "Publish refused: the draft is published as version 1";
+    assert_eq!((&page["props"]["refused"], builds(&main).await), (&json!(why), 1));
+    let of_publish = row("ana", "web", "draftPublished");
+    assert_eq!(install.activity().await, [&activity[..], slice::from_ref(&of_publish)].concat());
+    assert!(server.published(&install.finance().await).await.unwrap().is_some());
+
+    // The tool retry completes the publish too.
+    install
+        .sql(
+            "DELETE FROM versions; DELETE FROM builds WHERE branch = 'main';
+             DELETE FROM activity WHERE action LIKE '%draftPublished%'",
+        )
+        .await;
     let retry = json!({ "build": format!("finance@{main}/1") });
     // The build of the draft is not there: its Retry comes first.
     install.sql("UPDATE builds SET state = 'stopped'").await;
@@ -1269,11 +1292,20 @@ async fn a_head_that_lost_its_build_gets_it_with_retry_or_at_the_start() {
     install.sql("UPDATE builds SET state = 'passed'").await;
     let (_, retried) = install.tool("retry", retry).await;
     assert_ne!(retried["isError"], true, "{retried}");
-    install.git_build.follow_git().await.unwrap();
-    assert_eq!(builds(&main).await, 1);
-    activity.push(row("ana", "mcp", "buildRetried"));
-    assert_eq!(install.activity().await, activity);
-    assert!(server.published(&*install.project().await).await.unwrap().is_some());
+    activity.push(of_publish);
+    assert_eq!((builds(&main).await, install.activity().await), (1, activity.clone()));
+    // A start with no change in git writes nothing: Postgres gives each row that it writes another `xmin`.
+    let written = async || {
+        let rows = "SELECT xmin::TEXT FROM drafts UNION ALL SELECT xmin::TEXT FROM versions";
+        let rows = sqlx::query_scalar::<_, String>(rows).fetch_all(&server.store.database);
+        (rows.await.unwrap(), builds(&commit).await, builds(&main).await)
+    };
+    let before = written().await;
+    for _ in 0..2 {
+        install.git_build.follow_git().await.unwrap();
+    }
+    assert_eq!((written().await, install.activity().await), (before, activity));
+    assert!(server.published(&install.finance().await).await.unwrap().is_some());
     assert_eq!(install.props("/projects/finance/history/1").await["check"]["state"], "passed");
 
     // With no click, the start makes the two builds. The persons are those of git.
@@ -1341,6 +1373,7 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     assert!(
         install.server.create_project(&address("copy"), "copy", Actor::web(&ana())).await.unwrap()
     );
+    install.fakes.files.insert("README.md".to_owned(), "A copy".to_owned());
     let copy = drafts(&install, "copy", "first", None).await;
     let (published, why) = publish(&install, copy).await;
     let why = why.as_str().unwrap();

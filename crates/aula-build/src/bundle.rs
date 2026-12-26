@@ -29,7 +29,8 @@ use rolldown_resolver::Resolver;
 
 use crate::Files;
 use crate::host::Failure;
-use plugin::{How, Reads, TreePlugin, lock};
+use crate::imports::How;
+use plugin::{Reads, TreePlugin, lock};
 use tree::Tree;
 
 /// The start of the name of a source in a source map, before its path.

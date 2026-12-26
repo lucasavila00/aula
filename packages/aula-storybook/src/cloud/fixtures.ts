@@ -1169,17 +1169,12 @@ export const codeLongNames: CodeProps = {
 };
 
 // The History tab and the page of a version.
-const version = (number: number, title: string, publishedBy: string, date: string, squashed: number): Version => ({
+const version = (number: number, title: string, publishedBy: string, date: string): Version => ({
   number,
   title,
   draft: `${publishedBy.split("@")[0] ?? "ana"}-version-${String(number)}-1219`,
   source: DEMO_FEATURE,
-  base: DEMO_MAIN,
   publishedBy,
-  squashed: Array.from({ length: squashed }, (_, at) => ({
-    commit: String(at).repeat(40).slice(0, 40),
-    subject: ["Narration: the example", "Timeline: the coin drops", "Fix a typo"][at % 3] ?? "",
-  })),
   date,
   commit: DEMO_MAIN,
 });
@@ -1189,10 +1184,10 @@ const versionRow = (one: Version, summary: string | null | undefined): VersionRo
   summary,
 });
 const typicalVersions: VersionRow[] = [
-  versionRow(version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2), scriptChanges.line),
-  versionRow(version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z", 1), otherChanges.line),
-  versionRow(version(2, "Add the inflation video", AUTHOR, "2026-12-12T10:00:00Z", 3), null),
-  versionRow(version(1, "The first videos", AUTHOR, "2026-12-10T10:00:00Z", 5), "The first version."),
+  versionRow(version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z"), scriptChanges.line),
+  versionRow(version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z"), otherChanges.line),
+  versionRow(version(2, "Add the inflation video", AUTHOR, "2026-12-12T10:00:00Z"), null),
+  versionRow(version(1, "The first videos", AUTHOR, "2026-12-10T10:00:00Z"), "The first version."),
 ];
 export const historyEmpty: HistoryProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
@@ -1211,10 +1206,11 @@ export const versionTypicalWriter: VersionProps = {
   info: INFO,
   ...page(inHistory("demo-videos")),
   address: "demo-videos",
-  version: version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2),
+  version: version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z"),
   draftName: "Add the doubling example",
   check: passed,
   commits: typicalCommits.slice(0, 2),
+  commitCount: 2,
   builds: [
     {
       ...buildRow("demo-videos", "main", DEMO_MAIN, 1, "passed", "2 min ago"),
@@ -1231,7 +1227,9 @@ export const versionTypicalWriter: VersionProps = {
 };
 export const versionWholeAndRemoved: VersionProps = {
   ...versionTypicalWriter,
-  version: version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z", 1),
+  version: version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z"),
+  commits: typicalCommits.slice(0, 1),
+  commitCount: 1,
   changes: otherChanges,
   base: { kind: "version", number: 2, commit: DEMO_MAIN },
 };
@@ -1650,15 +1648,14 @@ export const designVersion: VersionProps = {
     title: LIQUIDITY,
     draft: LIQUIDITY_BRANCH,
     source: LIQUIDITY_HEAD,
-    base: DEMO_MAIN,
     publishedBy: "ana@acme.com",
-    squashed: liquidityCommits,
     date: "2026-12-21T15:00:00Z",
     commit: DEMO_MAIN,
   },
   draftName: LIQUIDITY,
   check: passed,
   commits: liquidityRows,
+  commitCount: liquidityRows.length,
   builds: [{ ...liquidityBuild, branch: "main", commit: DEMO_MAIN, version: 3 }],
   retryable: true,
   current: liquidityVideos(DEMO_MAIN, 3, "2026-12-21T15:02:00Z"),

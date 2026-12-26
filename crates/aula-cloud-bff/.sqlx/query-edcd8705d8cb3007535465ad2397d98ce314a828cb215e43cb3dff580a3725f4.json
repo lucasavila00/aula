@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT v.aula, v.page, v.files -> $4 AS \"file: Json<StoredFile>\"\n               FROM builds b\n               JOIN versions n ON n.project = b.project AND n.\"commit\" = b.\"commit\"\n               JOIN site_videos v ON v.site = b.site\n               WHERE b.site = $1 AND b.project = $2 AND v.video = $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "aula",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "aula"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "page",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "page"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "file: Json<StoredFile>",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "edcd8705d8cb3007535465ad2397d98ce314a828cb215e43cb3dff580a3725f4"
+}

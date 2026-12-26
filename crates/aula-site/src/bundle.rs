@@ -91,6 +91,36 @@ pub struct ModuleImport {
     pub place: Location,
 }
 
+/// What the check of the types of a repository starts with, before its bundle.
+#[derive(Debug, Deserialize, TS)]
+pub struct TypesInput {
+    /// The absolute path of the root of the tree.
+    pub root: String,
+    /// The folder of `aula.json`: `""` for the root.
+    pub folder: String,
+    /// The path of the entry module, which is no file.
+    pub entry: String,
+    /// The text of the entry module.
+    pub text: String,
+    /// The packages that aula provides, and their dependencies: the absolute path of a `node_modules` folder with
+    /// the types of each one.
+    pub types: String,
+    /// The names of the packages that aula provides.
+    pub provided: Vec<String>,
+}
+
+/// What the check of the types needs of the bundle.
+#[derive(Debug, Deserialize, TS)]
+pub struct TypesBundle {
+    /// `broken` of the bundle.
+    #[ts(type = "Array<Diagnostic>")]
+    pub broken: Vec<Diagnostic>,
+    /// `found` of the bundle.
+    pub found: Vec<(String, Vec<String>)>,
+    /// The URL of the file of each lazy part, and its module.
+    pub parts: Vec<(String, String)>,
+}
+
 /// The code of an import that leaves the folder of `aula.json`.
 pub const OUTSIDE: &str = "import-outside";
 

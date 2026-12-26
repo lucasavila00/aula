@@ -63,10 +63,7 @@
     },
     "packages/aula-method": {
       // `aula check` loads the fixtures by their folder paths; no module imports them.
-      "entry": [
-        "test/fixture/index.ts",
-        "test/fixture/theme.ts",
-      ],
+      "entry": ["test/fixture/index.ts", "test/fixture/theme.ts"],
     },
     "packages/aula": {
       // The build scripts. Knip finds the public entries in the exports of package.json.
@@ -89,13 +86,14 @@
         "src/proxy.ts",
         // The commands of the aula program: scripts/build-bare.ts bundles these by their paths.
         "src/bare/{run,globals,node-url}.ts",
-        "src/type-check.ts",
         // The repositories that the tests of test/program/ give to the program by their paths.
         "test/fixtures/findings/{index,theme}.ts",
         "test/fixtures/large-morph/{index,repository-theme}.ts",
         // The site of the web tests' offline.spec.ts: `aula build` makes it by its folder path.
         "test/fixtures/offline-site/{index,repository-theme}.ts",
       ],
+      // scripts/typescript.ts copies the files of the package of a system.
+      "ignoreDependencies": ["@typescript/typescript-*"],
     },
   },
 }

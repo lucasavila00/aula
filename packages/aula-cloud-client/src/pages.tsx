@@ -2574,6 +2574,7 @@ export function Version({
   draftName,
   check,
   commits,
+  commitCount,
   builds,
   retryable,
   current,
@@ -2635,7 +2636,7 @@ export function Version({
             capabilities={capabilities}
             label="Version views"
             current={view}
-            tabs={viewTabs(bar.codeMode, version.squashed.length, [])}
+            tabs={viewTabs(bar.codeMode, commitCount, [])}
             onTab={setView}
           />
           {check != null && isActive(check) && (

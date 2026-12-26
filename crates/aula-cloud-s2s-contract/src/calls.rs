@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::contract::Contract;
-use crate::{Commit, CommitId, Entry, RepositoryId, Squashed, Version};
+use crate::{Commit, CommitId, Entry, RepositoryId, Squashed};
 
 /// A call: a `POST` with the JSON of this type. The answer is the JSON of `Answer`.
 pub trait Call: Serialize + DeserializeOwned + Send + 'static {
@@ -33,12 +33,12 @@ macro_rules! calls {
 
 calls! {
     MakeRepository: "/make-repository" => (),
-    Versions: "/versions" => Vec<Version>,
     Log: "/log" => Vec<Commit>,
     OneCommit: "/commit" => Option<Commit>,
-    Base: "/base" => Option<Version>,
+    Base: "/base" => Option<CommitId>,
     SquashedBy: "/squashed" => Vec<Squashed>,
-    BranchWith: "/branch-with" => Option<String>,
+    VersionCommits: "/version-commits" => Vec<Squashed>,
+    BranchOf: "/branch-of" => Option<String>,
     Tree: "/tree" => Option<Vec<Entry>>,
     Paths: "/paths" => Option<Vec<String>>,
     Publish: "/publish" => Result<(), String>,
@@ -49,13 +49,6 @@ calls! {
 /// Makes the repository of a new project, with no commit. A repository that is there does not change.
 #[derive(Serialize, Deserialize, TS)]
 pub struct MakeRepository {
-    /// The repository.
-    pub repository: RepositoryId,
-}
-
-/// The versions with their commits, newest first.
-#[derive(Serialize, Deserialize, TS)]
-pub struct Versions {
     /// The repository.
     pub repository: RepositoryId,
 }
@@ -82,7 +75,7 @@ pub struct OneCommit {
     pub commit: CommitId,
 }
 
-/// The newest version in the history of `commit`.
+/// The commit of `main` of the newest version in the history of `commit`.
 #[derive(Serialize, Deserialize, TS)]
 pub struct Base {
     /// The repository.
@@ -100,9 +93,20 @@ pub struct SquashedBy {
     pub commit: CommitId,
 }
 
-/// The first branch whose history has `commit`.
+/// The commits that the version with the commit `commit` of `main` squashed, oldest first. Empty when the commit is no
+/// version.
 #[derive(Serialize, Deserialize, TS)]
-pub struct BranchWith {
+pub struct VersionCommits {
+    /// The repository.
+    pub repository: RepositoryId,
+    /// The commit of `main`.
+    pub commit: CommitId,
+}
+
+/// The branch of `commit`: `main` for a version, the draft of the version that squashed it, or else the first branch
+/// whose history has it.
+#[derive(Serialize, Deserialize, TS)]
+pub struct BranchOf {
     /// The repository.
     pub repository: RepositoryId,
     /// The commit.
@@ -140,8 +144,6 @@ pub struct Publish {
     pub commit: CommitId,
     /// The commit of the version that the person saw as the published one. `None`: there was none.
     pub base: Option<CommitId>,
-    /// The id of the person.
-    pub person: String,
     /// The email of the person: git keeps it.
     pub email: String,
 }
@@ -179,7 +181,7 @@ pub struct BuildHead {
 pub enum NoBuild {
     /// The caller read an old list of the builds.
     Old(String),
-    /// The commit is of `main`, and the build of its draft must come first.
+    /// The commit is of `main`, and a version waits for its rows: for the build of its draft, or for its publisher.
     Draft(String),
 }
 
