@@ -13,6 +13,7 @@ import talk from "./kit-logo/talk/index.ts";
 import mGallery from "./m-gallery/index.ts";
 import lightTheme from "./light-theme/index.ts";
 import oneFrameStreak from "./one-frame-streak/index.ts";
+import pictureOverlap from "./picture-overlap/index.ts";
 import ruleOff from "./rule-off/index.ts";
 import startHere from "./playlist/start-here/index.ts";
 import nextSteps from "./playlist/next-steps/index.ts";
@@ -47,12 +48,13 @@ export default AulaLibrary({
     AulaPlaylist({
       id: "layouts",
       title: "Layouts and clips",
-      description: "Two columns, pictures, one-frame moves and the clips of embed items.",
+      description: "Two columns, pictures, pictures that overlap, one-frame moves and the clips of embed items.",
       videos: [
         twoColumns,
         twoColumnsShort,
         twoColumnsDraft,
         imageScene,
+        pictureOverlap,
         oneFrameStreak,
         counter,
         embedClip,
