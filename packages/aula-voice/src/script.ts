@@ -5,12 +5,7 @@
 // (`DrawnTimeline.cues`). No code here copies a sample.
 
 import type { Capabilities } from "@beff/diy";
-import {
-  chapterNarration,
-  type Narration,
-  type RunStorageCapability,
-  type ScriptCue,
-} from "aula-engine";
+import { chapterNarration, type Narration, type RunStorageCapability, type ScriptCue } from "aula-engine";
 
 import type { Speech, Timing } from "./cue.ts";
 

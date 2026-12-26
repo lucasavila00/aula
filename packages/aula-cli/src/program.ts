@@ -113,8 +113,7 @@ export async function runCommand(
   command: Command,
 ): Promise<number> {
   const { name } = command;
-  if (name !== "build" && name !== "mix")
-    throw new Error(`aula ${name} is not a command of JavaScript on a project`);
+  if (name !== "build" && name !== "mix") throw new Error(`aula ${name} is not a command of JavaScript on a project`);
   const opened = openProject(capabilities, repositoryOf(cwd, command), name);
   if (opened._tag === "Right") {
     // The hosted files of the command come from the aula-cloud install of its project, when its aula.json names one.

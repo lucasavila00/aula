@@ -3,7 +3,7 @@
 //! The blocks: the written words of each cue of a chapter, in blocks that end at the end of a
 //! sentence (the sentence rule of `aula_script::sentences`: "e.g." does not end one, "…" does),
 //! or before a word that would not fit on two lines. A block is one or two lines
-//! ([`first_line`]). The times are on the video timeline: a block from the start of its first
+//! (`first_line`). The times are on the video timeline: a block from the start of its first
 //! word to the start of the word after its last (the end of the cue for the last). An estimate
 //! has no word times: the speech of a cue is shared by its words.
 //!

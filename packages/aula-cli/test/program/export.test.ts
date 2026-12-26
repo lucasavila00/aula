@@ -189,7 +189,11 @@ test("each ffmpeg ends with the export", { tags: ["program"], timeout: 30_000 },
   await fs.mkdir(at("ids"));
   await fs.writeFile(at("bin/ffmpeg"), ENDLESS, { mode: 0o755 });
   const cwd = await repositoryIn(at("repository"), "short");
-  const env = { AULA_CACHE: await newCache(at("cache")), IDS: at("ids"), PATH: `${at("bin")}:${process.env["PATH"] ?? ""}` };
+  const env = {
+    AULA_CACHE: await newCache(at("cache")),
+    IDS: at("ids"),
+    PATH: `${at("bin")}:${process.env["PATH"] ?? ""}`,
+  };
   const { child, ended } = await startAula(["export", at("a.mp4")], { cwd, env, text: "0 notes" });
   // One for each chapter: they encode at the same time.
   await expect.poll(() => fs.readdir(at("ids")), { timeout: 10_000 }).toHaveLength(2);

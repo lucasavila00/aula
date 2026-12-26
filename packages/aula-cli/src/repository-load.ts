@@ -105,6 +105,7 @@ async function withRepository<T>(
       command,
       entry: declared.entryName,
       playlist: loaded.right.root !== "video",
+      only: null,
       one: false,
     },
     loaded.right.videos.map((video) => video.id),

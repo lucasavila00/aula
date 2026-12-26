@@ -4,14 +4,7 @@
 import type { CoreModule, Highlight } from "aula-engine";
 import type { Site } from "aula-project/program";
 
-import type {
-  Checks,
-  CommandProject,
-  Drawing,
-  HostedPath,
-  NativeVoice,
-  Project,
-} from "../capabilities.ts";
+import type { Checks, CommandProject, Drawing, HostedPath, NativeVoice, Project } from "../capabilities.ts";
 import type { Installed } from "../program.ts";
 
 /** What is at a path. */
