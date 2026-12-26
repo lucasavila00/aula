@@ -35,7 +35,6 @@ import type {
   ListedHomeProps,
   ListedPlaylistProps,
   ListedProjectProps,
-  ListedVideo,
   VideoParagraph,
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
@@ -62,6 +61,7 @@ const makeVideo = (name: string, title: string, chapters: number, description?: 
   title,
   description,
   chapters,
+  seconds: chapters * 24.5,
   link: "/v/3q2-7wAAECk0NTY3ODkxMg",
   still: still(title),
 });
@@ -1250,16 +1250,6 @@ export const watchLongNames: WatchProps = {
   next: { title: longTitle, link: "/v/3q2-7wAAECk0NTY3ODkxMw" },
 };
 /** The page of a listed project, for a person with no sign-in. */
-const listed = (videos: ProjectProps["playlists"][number]["videos"]): ListedVideo[] =>
-  videos.map((one) => ({
-    video: one.video,
-    title: one.title,
-    description: one.description,
-    chapters: one.chapters,
-    seconds: one.chapters * 24.5,
-    link: "/v/3q2-7wAAECk0NTY3ODkxMg",
-    still: one.still,
-  }));
 export const listedProject: ListedProjectProps = {
   bar: watchTypical.bar,
   head: { title: projectTypicalWriter.project.name, description: null },
@@ -1271,7 +1261,7 @@ export const listedProject: ListedProjectProps = {
       title,
       description: null,
       link,
-      videos: listed(videos),
+      videos,
     })),
   },
 };
@@ -1322,7 +1312,7 @@ export const listedPlaylist: ListedPlaylistProps = {
     title: "Getting started",
     description: "The first videos to watch: what the catalog is, and how a video gets there.",
   },
-  videos: listed(typicalVideos),
+  videos: typicalVideos,
 };
 /** The video of a project of one video: it has no playlist. */
 export const videoAlone: VideoProps = { ...videoTypical, playlist: null };

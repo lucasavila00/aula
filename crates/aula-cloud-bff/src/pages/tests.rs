@@ -621,6 +621,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["info"], info);
     let of_draft = (&props["commit"]["parent"], &props["newest"]);
     assert_eq!(of_draft, (&json!(first), &json!(null)));
+    assert_eq!(props["commit"]["video"], link);
     let (_, props) = install.page("/builds").await;
     assert_eq!((&props["builds"]["total"], &props["builds"]["size"]), (&json!(3), &json!(50)));
     let published = json!(["main", 1]);

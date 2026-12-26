@@ -674,12 +674,14 @@ data! {
         pub errors: Vec<Finding>,
     }
     /// A video of a build: its folder, the title, the description and the chapter count of its bundle, its
-    /// link, and the URL of its thumbnail.
+    /// length, its link, and the URL of its thumbnail.
     pub struct Video {
         pub video: String,
         pub title: String,
         pub description: Option<String>,
         pub chapters: i64,
+        /// Its length, with its title card and its first narrator.
+        pub seconds: f64,
         pub link: String,
         pub still: String,
     }
@@ -718,12 +720,6 @@ data! {
     /// What the site root of a build is: one video, one playlist or a library.
     #[derive(Copy, Deserialize, PartialEq)]
     pub enum SiteRoot { Video, Playlist, Library }
-    /// A video link in a list or a detail page of a build or a version.
-    pub struct VideoLink {
-        pub video: String,
-        pub title: String,
-        pub link: String,
-    }
     /// The state of a build (ADR 39): `queued` (it waits for a place to run) and `running` are not ended;
     /// `passed`, `failed`, `refused` and `stopped` are ended.
     #[derive(Copy, Debug, Deserialize, PartialEq)]
@@ -819,20 +815,11 @@ data! {
         pub errors: Vec<Finding>,
         /// The email of the person who stopped it. Null: no person did.
         pub stopped_by: Option<String>,
-        pub videos: Vec<BuiltVideo>,
+        pub videos: Vec<Video>,
         /// The link of its [`BuildLog`]: `BUILD_LOG`.
         pub log: String,
         /// The link of the whole log as plain text: `RAW_BUILD_LOG`.
         pub raw_log: String,
-    }
-    /// A video that a build made.
-    pub struct BuiltVideo {
-        pub video: String,
-        pub title: String,
-        pub link: String,
-        pub chapters: usize,
-        /// Its length, with its first narrator.
-        pub seconds: f64,
     }
     /// The newest build of a draft, for the page of an older one.
     pub struct NewestBuild {
@@ -1008,13 +995,14 @@ data! {
         /// Null when the commit has no build.
         pub check: Option<Check>,
     }
-    /// One commit, the links of its videos when its build passed, and its builds, newest first.
+    /// One commit, the link of its first video when its build passed, and its builds, newest first.
     pub struct CommitDetail {
         #[serde(flatten)]
         pub commit: CommitRow,
         /// The id of its first parent. Null: it is the first commit of the repository.
         pub parent: Option<String>,
-        pub videos: Vec<VideoLink>,
+        /// The link of its first video. Null: it has no build that passed.
+        pub video: Option<String>,
         pub builds: Vec<CommitBuild>,
     }
     /// A build on the page of its commit. Its row has the first error.
@@ -1750,7 +1738,7 @@ data! {
     pub struct ListedPlaylistProps {
         pub bar: TopBarData,
         pub head: PageHead,
-        pub videos: Vec<ListedVideo>,
+        pub videos: Vec<Video>,
     }
     /// A listed project: only what anyone can see.
     pub struct ListedProject {
@@ -1765,20 +1753,7 @@ data! {
         pub description: Option<String>,
         /// The page of the playlist. Null for a project of one video.
         pub link: Option<String>,
-        pub videos: Vec<ListedVideo>,
-    }
-    /// A published video of a listed project.
-    pub struct ListedVideo {
-        pub video: String,
-        pub title: String,
-        pub description: Option<String>,
-        pub chapters: i64,
-        /// Its length, with its title card and its first narrator.
-        pub seconds: f64,
-        /// `/v/<link id>`.
-        pub link: String,
-        /// The URL of its thumbnail.
-        pub still: String,
+        pub videos: Vec<Video>,
     }
     /// The playlist of a video.
     pub struct VideoPlaylist {

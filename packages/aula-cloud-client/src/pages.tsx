@@ -128,11 +128,11 @@ import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
 import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode, sendTakesComment } from "./player-messages.ts";
-import { PLAYLIST_STRINGS, PlaylistRows, ProjectBox, ProjectCounts, ProjectPanel } from "./project.tsx";
+import { PLAYLIST_STRINGS, PlaylistRows, ProjectBox, ProjectCounts, ProjectPanel, videoOfList } from "./project.tsx";
 import { SettingsSections } from "./project-settings.tsx";
 import { ReloadWhileBuilding } from "./reload-while-building.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
-import { ListedRows, listedVideo } from "./listed.tsx";
+import { ListedRows } from "./listed.tsx";
 import { PageHead } from "./page-head.tsx";
 import { Share } from "./share.tsx";
 import { VISIBILITY } from "./visibility.ts";
@@ -1408,7 +1408,6 @@ export function Commit({
   // The body of a commit of main is the trailers of its version: ids, for code mode. Its line `Aula:` is
   // in Info.
   const body = branch !== "main" ? commit.body : bar.codeMode ? commit.body.replace(/^Aula: .*\n?/m, "") : "";
-  const video = commit.check?.state === "passed" ? commit.videos[0] : null;
   const build = commit.builds[0];
   const { hash, parent } = commit;
   const files = codeUrl(address, { ref: hash });
@@ -1418,7 +1417,7 @@ export function Commit({
         title={commit.subject}
         actions={
           <>
-            {video != null && <OpenVideo capabilities={capabilities} href={video.link} />}
+            {commit.video != null && <OpenVideo capabilities={capabilities} href={commit.video} />}
             {bar.codeMode && (
               <LinkButton
                 variant="secondary"
@@ -2156,14 +2155,7 @@ export function Playlist({
         title={title}
         description={description}
         stacked
-        videos={videos.map((video) => ({
-          id: video.video,
-          title: video.title,
-          description: video.description,
-          chapters: video.chapters,
-          href: video.link,
-          still: video.still,
-        }))}
+        videos={videos.map((video) => videoOfList(video))}
         strings={{ ...PLAYLIST_STRINGS, play: "Play" }}
         actions={share != null && <Share title={title} share={share} large />}
         onPlay={(video) => visitHref(capabilities, video.href)}
@@ -2211,7 +2203,7 @@ export function ListedPlaylist({
         title={head.title}
         description={head.description}
         stacked
-        videos={videos.map(listedVideo)}
+        videos={videos.map((video) => videoOfList(video, true))}
         strings={{ ...PLAYLIST_STRINGS, play: "Play" }}
         onPlay={(video) => visitHref(capabilities, video.href)}
       />
