@@ -91,10 +91,12 @@ export interface NativeVoice {
 }
 export type NativeVoiceCapability = Capability<"nativeVoice", NativeVoice>;
 
-/** The environment variables, and the system's temporary folder (the work files of one command). */
+/** The environment variables, the system's temporary folder (the work files of one command), and the address of the
+ * server that builds (`cloud`). */
 interface EnvLike {
   variables: Readonly<Record<string, string | undefined | null>>;
   temp: string;
+  cloud: string | null | undefined;
 }
 export type EnvCapability = Capability<"env", EnvLike>;
 

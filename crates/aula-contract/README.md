@@ -22,6 +22,7 @@ uses the types of this crate, and its program writes them as TypeScript for the 
 | `PlayerMessage` | The player in a frame | The page of the host |
 | `PageMessage` | The page of the host | The player in a frame |
 | `AulaPlayer` | The npm package `@beff/aula-cli` | The host |
+| `aula_json::AulaJson` | The author of a repository | The CLI and the host |
 
 ## Change a record
 

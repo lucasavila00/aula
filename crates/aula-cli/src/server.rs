@@ -13,6 +13,8 @@ const VARIABLE: &str = "AULA_SERVER";
 /// The value of the variable, as JSON.
 #[derive(Deserialize)]
 pub struct Server {
+    /// The origin of the server. The hosted files come from it, and not from the `cloud` of `aula.json`.
+    pub cloud: String,
     /// The origins that the code can send a request to, for example `https://videos.example.com`.
     origins: Vec<String>,
     /// The most memory of the code in bytes: its JavaScript heap, array buffers and WebAssembly memories.

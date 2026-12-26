@@ -118,6 +118,12 @@ pub async fn install(
 /// The packages of the lock file, or the line that says why this server does not install them.
 fn tarballs(registry: &Url, repository: &Path) -> Result<Vec<Tarball>, String> {
     let wanted: Dependencies = json(repository, "package.json")?;
+    if repository.join("package-lock.json").symlink_metadata().is_err() {
+        return Err(
+            "the repository has no package-lock.json: run `npm install` and commit package-lock.json"
+                .into(),
+        );
+    }
     let mut lock: Lock = json(repository, "package-lock.json")?;
     let Some(root) = lock.packages.remove("") else {
         return Err(

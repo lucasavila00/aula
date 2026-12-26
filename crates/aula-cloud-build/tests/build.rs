@@ -46,6 +46,10 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let theme = r#"export default { narration: { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey", "aula/george"] } };"#;
     server.files.insert("theme.ts".into(), theme.into());
     server.publish_program(&version(), &fs::read(support::aula()).unwrap(), false);
+    // The server had another host name when a person wrote the commit.
+    let config = server.files["aula.json"].clone();
+    let old = support::repository(Some("https://old.example.com"))["aula.json"].clone();
+    server.files.insert("aula.json".into(), old);
     let commit = server.commit(|_| ());
     // Two builds at the same time get the program.
     let mut said = Vec::new();
@@ -92,6 +96,8 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let mut site = one.result.unwrap();
     assert_eq!(fs::read_dir(&server.install.programs).unwrap().count(), 1);
 
+    // The site is that of a repository with the address of the server.
+    server.files.insert("aula.json".into(), config);
     let hand = server.at("hand");
     write(&hand, &server.files);
     by_hand(&hand, &["build", "dist", "--for-server", "aula-build.json"], assets());
@@ -188,6 +194,25 @@ async fn a_package_that_is_not_as_npm_has_it_is_refused() {
     let mut server = Server::start().await;
     server.files.insert("package.json".into(), r#"{ "dependencies": { "b": "2" } }"#.into());
     assert!(server.errors().await.contains("package-lock.json does not have b 2 of package.json"));
+
+    let mut server = Server::start().await;
+    server.files.remove("package-lock.json");
+    assert_eq!(
+        server.errors().await,
+        "the repository has no package-lock.json: run `npm install` and commit package-lock.json"
+    );
+
+    // A wrong aula.json has its place and its fix.
+    let mut server = Server::start().await;
+    let config = server.files["aula.json"].clone();
+    server.files.insert("aula.json".into(), config.replace(r#""en""#, "\n\"fr\""));
+    let failure = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();
+    let [Finding { message, fix, rule, file, line, .. }] = &*failure.errors else {
+        panic!("{failure:?}")
+    };
+    assert_eq!(message, "language: unknown variant `fr`, expected one of `en`, `pt-BR`, `es`");
+    assert_eq!((rule.as_deref(), file.as_deref()), (Some("bad-aula-json"), Some("aula.json")));
+    assert_eq!((fix.is_some(), *line), (true, Some(2)));
 
     // Another language fails before the packages are looked at.
     let mut server = Server::start().await;
@@ -306,19 +331,13 @@ async fn the_code_of_a_video_reaches_only_its_build() {
         assert!(errors.contains(expected), "{errors}");
     }
 
-    // The voice files come only from the server that builds.
-    let mut server = Server::start().await;
-    server.keep_program();
-    server.files.extend(support::repository(Some(&elsewhere)));
-    let errors = server.errors().await;
-    assert!(errors.contains("this run may not fetch"), "{errors}");
     assert!(other.requests.lock().unwrap().is_empty());
 
     // The links of a commit.
+    let mut server = Server::start().await;
     let outside = server.at("outside");
     fs::create_dir(&outside).unwrap();
     fs::write(outside.join("aula.json"), "a secret").unwrap();
-    let mut server = Server::start().await;
     server.keep_program();
     server.files.remove("aula.json");
     let commit = server.commit(|folder| {

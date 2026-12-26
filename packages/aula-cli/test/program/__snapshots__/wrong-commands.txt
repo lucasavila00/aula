@@ -11,8 +11,8 @@ exit 1
 
 $ aula check --repository extra
 extra/aula.json
-  1 error[bad-aula-json]: extra/aula.json: (extra) extra property. Allowed: "cloud", "entry", "language", "theme", "warningsAreErrors", received: 1
-    fix: aula.json has the fields {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}; "language" is "en", "pt-BR" or "es"
+  1 error[bad-aula-json]: unknown field `extra`
+    fix: write {"entry": "./video.ts", "theme": "./theme.ts", "language": "en"}. "language" is one of "en", "pt-BR", "es". The optional fields are "warningsAreErrors": true and "cloud": "https://videos.example.com"
 exit 1
 
 $ aula check --repository not-entry

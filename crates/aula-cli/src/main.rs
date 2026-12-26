@@ -198,6 +198,7 @@ fn environment() -> io::Result<Env> {
         cores: u32::try_from(cores).unwrap_or(u32::MAX),
         terminal: io::stderr().is_terminal(),
         variables,
+        cloud: None,
     })
 }
 
@@ -210,8 +211,9 @@ fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
     if getpriority_process(None)? < LOW_PRIORITY {
         setpriority_process(None, LOW_PRIORITY)?;
     }
-    let env = environment()?;
+    let mut env = environment()?;
     let server = Server::of(&env)?;
+    env.cloud = server.as_ref().map(|server| server.cloud.clone());
     let files: Arc<dyn Files> = match &server {
         Some(_) => Arc::new(Release(server::folders(&env)?)),
         None => Arc::new(Release(Disk)),

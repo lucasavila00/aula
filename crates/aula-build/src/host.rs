@@ -119,7 +119,7 @@ pub fn set(
 }
 
 fn env<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
-    let Env { cwd, home, temp, terminal, variables, .. } = State::of(scope).host.env();
+    let Env { cwd, home, temp, terminal, variables, cloud, .. } = State::of(scope).host.env();
     let env = v8::Object::new(scope);
     for (name, value) in [("cwd", cwd), ("home", home), ("temp", temp)] {
         set(scope, env, name, string(scope, &value).into());
@@ -130,6 +130,9 @@ fn env<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object> {
         set(scope, all, &name, string(scope, &value).into());
     }
     set(scope, env, "variables", all.into());
+    if let Some(cloud) = cloud {
+        set(scope, env, "cloud", string(scope, &cloud).into());
+    }
     env
 }
 

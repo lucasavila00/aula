@@ -5,7 +5,7 @@ use std::io::{self, ErrorKind, Read as _};
 use std::path::Path;
 use std::time::Duration;
 
-use aula_contract::NarrationLanguage;
+use aula_contract::{Finding, NarrationLanguage, aula_json};
 use aula_diagnostic::plural;
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
@@ -79,10 +79,15 @@ pub fn text(repository: &Path, path: &str) -> io::Result<Option<String>> {
     Ok(Some(text))
 }
 
+/// The text of the file `path`, which the repository must have, or the line that says why there is none.
+fn needed(repository: &Path, path: &str) -> Result<String, String> {
+    let text = text(repository, path).map_err(|error| format!("{path}: {error}"))?;
+    text.ok_or_else(|| format!("the repository has no {path}"))
+}
+
 /// The JSON file `path` of the repository, or the line that says why there is none.
 pub fn json<T: DeserializeOwned>(repository: &Path, path: &str) -> Result<T, String> {
-    let text = text(repository, path).map_err(|error| format!("{path}: {error}"))?;
-    let text = text.ok_or_else(|| format!("the repository has no {path}"))?;
+    let text = needed(repository, path)?;
     serde_json::from_str(&text).map_err(|error| format!("{path}: {error}"))
 }
 
@@ -92,28 +97,30 @@ struct Cli {
     version: String,
 }
 
-/// The parts of aula.json that the server reads.
-#[derive(Deserialize)]
-struct Config {
-    cloud: Option<String>,
-    language: Option<String>,
-}
-
 /// Fails when the install, with the web app at `app` and the language `expected`, does not build the repository.
 pub fn check(app: &Url, expected: NarrationLanguage, repository: &Path) -> Result<(), Failure> {
-    let config: Config = json(repository, "aula.json").map_err(Failure::failed)?;
+    const FILE: &str = "aula.json";
+    let text = needed(repository, FILE).map_err(Failure::failed)?;
+    let config = aula_json::read(FILE, Some(&text)).map_err(|problem| {
+        Failure::check(vec![Finding {
+            message: problem.message,
+            fix: problem.hint,
+            rule: problem.code,
+            file: Some(FILE.to_owned()),
+            line: problem.location.map(|place| place.line),
+            ..Finding::default()
+        }])
+    })?;
     if config.cloud.is_none() {
         let app = app.origin().ascii_serialization();
         return Err(Failure::failed(format!("aula.json has no cloud: set \"cloud\": \"{app}\"")));
     }
-    let expected = expected.tag();
-    let problem = match config.language {
-        Some(language) if language == expected => return Ok(()),
-        Some(language) => format!("the repository is in {language}"),
-        None => "aula.json has no language".to_owned(),
-    };
+    if config.language == expected {
+        return Ok(());
+    }
+    let (language, expected) = (config.language.tag(), expected.tag());
     Err(Failure::failed(format!(
-        "{problem}: this install builds repositories in {expected}. Set \"language\": \"{expected}\" in aula.json"
+        "the repository is in {language}: this install builds repositories in {expected}. Set \"language\": \"{expected}\" in aula.json"
     )))
 }
 

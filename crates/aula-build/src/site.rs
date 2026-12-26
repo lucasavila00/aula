@@ -5,7 +5,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use aula_site::{aula_json, catalog, link_id, out, repository};
+use aula_contract::aula_json;
+use aula_site::{catalog, link_id, out, repository};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -62,7 +63,8 @@ fn aula_json(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     else {
         return;
     };
-    answer(scope, given, &Either::from(aula_json::read(&shown, text.as_deref())));
+    let read = aula_json::read(&shown, text.as_deref()).and_then(|fields| fields.known(&shown));
+    answer(scope, given, &Either::from(read));
 }
 
 /// `planRepository(input)`: the plan.

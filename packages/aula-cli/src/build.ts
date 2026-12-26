@@ -53,6 +53,7 @@ import type {
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/program";
 import { type CheckFinding, checkRepository, loadFindings, writeScene } from "./commands.ts";
+import { getCloud } from "./cloud.ts";
 import { listCues, type Listed, narrateSite } from "./cloud-narration.ts";
 import { browserSpeech, type SavedFiles, saveSite, soundFiles, type SpeechOf, type ThumbnailOf } from "./mix.ts";
 import { cliVersion, PACKAGE } from "./package.ts";
@@ -104,8 +105,6 @@ interface Site {
  * them. */
 type Resolved = Pick<LoadedRepository, "root" | "title" | "description" | "playlists"> & {
   projects: LocalVideo[];
-  /** The `cloud` of the repository's `aula.json`: the aula-cloud install of the hosted files. */
-  cloud: string | null | undefined;
   /** The `language` of the repository's `aula.json`. */
   language: NarrationLanguage;
 };
@@ -160,7 +159,9 @@ const thumbnailScene = (drawn: ReadonlyMap<string, SceneFile>, id: string): Scen
  * page for each video, the site list (`site-<hash>.json`), the bundle of each video and, with the
  * hosted files in the site (`copyCdn`), their copies. */
 async function siteFiles(
-  capabilities: Capabilities<FsCapability | HostedFilesCapability | RunStorageCapability | SiteCapability>,
+  capabilities: Capabilities<
+    EnvCapability | FsCapability | HostedFilesCapability | RunStorageCapability | SiteCapability
+  >,
   folder: string,
   resolved: Resolved,
   options: SiteBuildOptions,
@@ -216,7 +217,7 @@ async function siteFiles(
     {
       base: options.base,
       localAssets: options.copyCdn,
-      cloud: resolved.cloud,
+      cloud: await getCloud(capabilities),
       host: options.host,
       saved: options.saved && { files: options.saved.files, mix: options.saved.mix },
       live: options.live,
@@ -291,6 +292,7 @@ async function saveFiles(
 async function writeSite(
   capabilities: Capabilities<
     | AssetsCapability
+    | EnvCapability
     | RunStorageCapability
     | FsCapability
     | HostedFilesCapability

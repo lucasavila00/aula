@@ -25,7 +25,7 @@ The metadata of a build has the contract number (`CONTRACT`), and a host accepts
 
 ### The command
 
-After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. It must be the language of the install. A repository with no `language`, or with another one, is refused before its packages are installed. Each program writes a language as this file does: `en`, `pt-BR` or `es`. The host also reads the `cloud` URL. A repository without it is refused before `aula build`. Each prebuilt voice of a video must be a [cloud voice](voices.md#the-cloud-voices), and the initial voice must be a prebuilt voice. The pinned CLI interprets the rest of the repository.
+After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. It must be the language of the install. A repository with no `language`, or with another one, is refused before its packages are installed. Each program writes a language as this file does: `en`, `pt-BR` or `es`. The host also reads the `cloud` URL. A repository without it is refused before its packages are installed. The build does not use its value: the [address of the server](#the-variable-aula_server) takes its place, so an old commit builds after a change of the host name. The host reads `aula.json` with the reader of the CLI ([`AulaJson`](../../crates/aula-contract/src/aula_json.rs)), and ignores a field that it does not know. Each prebuilt voice of a video must be a [cloud voice](voices.md#the-cloud-voices), and the initial voice must be a prebuilt voice. The pinned CLI interprets the rest of the repository.
 
 The host runs this command in the repository.
 
@@ -80,12 +80,14 @@ A build fails when npm does not have the version, or when the archive has anothe
 
 A host that runs the program with no other sandbox sets the environment variable `AULA_SERVER`. Its value is a [`Server`](../../crates/aula-cli/src/server.rs), serde JSON.
 
+`cloud` is the origin of the server. The program gets each CDN file from it, and the site that it makes loads the CDN files from it. The `cloud` of `aula.json` does not count.
+
 The program then permits only this to the code of the repository:
 
 | What           | What the program permits                                                                                                             |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Files          | The current folder, the folder of `AULA_CACHE` (the CDN files) and the folder of `TMPDIR`. The host gives the real path of each one. |
-| Requests       | The `origins`.                                                                                                                       |
+| Requests       | The `origins`: `cloud`, and for `aula narrate` also the origin of `--narrator-url`.                                                  |
 | Other programs | None: no ffmpeg and no `aula install`. aula itself starts `tsc`, which gets each file from aula, by the same rule. |
 
 Between two steps of a build, the host keeps a file of the folder of `AULA_CACHE` only when the name of its folder is the SHA-256 of its bytes. It deletes each other file. So the CLI can keep its own files there, and the host knows none of their names.

@@ -71,7 +71,8 @@
 //!
 //! The wall is the V8 isolate of the program ([ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md)).
 //! The runner starts the program as a child process with an empty environment and the variable `AULA_SERVER`:
-//! the code reaches its folders and the origin of the server, and nothing else.
+//! the code reaches its folders and the origin of the server, and nothing else. The hosted files come from that origin,
+//! and not from the `cloud` of the commit.
 //!
 //! `aula build` and `aula mix` run the code of the videos. `aula mix` has the wall of `aula build`: the code cannot ask for
 //! speech.

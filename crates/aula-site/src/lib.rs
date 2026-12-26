@@ -5,8 +5,7 @@
 //! of the site (the page of each view of each video and of each playlist, the folder of each video
 //! bundle, the name of its manifest), and the hosted files that a site has and the place of each. It also has the one registry of the narration languages and
 //! of the voices (`catalog`), the text models (`text_models`) and the music stem library (`stems`):
-//! a site lists them, and each hosted file is pinned there. It reads and checks `aula.json`
-//! (`aula_json`) with that catalog, and writes its diagnostics. It checks the link ids of the videos (`link_id`). It diffs the snapshots
+//! a site lists them, and each hosted file is pinned there. It checks the link ids of the videos (`link_id`). It diffs the snapshots
 //! of two builds (`snapshot`), for aula-cloud. It has the jobs of the
 //! renderer of the `aula` program (`render`), and the bundle of a repository with the rules of its imports
 //! (`bundle`). TypeScript has the types of a site, of the jobs and of the bundle from this
@@ -24,7 +23,6 @@
 //! changes and a copy kept by its URL cannot be old. Each file of aula's host is a row of the
 //! manifest of `aula-cdn`, which has the origin of the host. No drawing code.
 
-pub mod aula_json;
 pub mod bundle;
 pub mod catalog;
 mod code;

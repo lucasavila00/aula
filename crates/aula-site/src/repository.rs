@@ -1,11 +1,29 @@
 //! What the bundle of a repository is made of, from the modules that its `aula.json` names.
 
-use aula_diagnostic::Diagnostic;
+use aula_diagnostic::{Diagnostic, Location};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::aula_json::{ModuleKind, missing_module, outside_module};
 use crate::paths::{relative, resolve};
+
+/// The module that an `aula.json` names: its entry module or its theme module.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ModuleKind {
+    /// The `entry` module.
+    Entry,
+    /// The `theme` module.
+    Theme,
+}
+
+impl ModuleKind {
+    /// `entry` or `theme`, as the messages name it.
+    fn name(self) -> &'static str {
+        match self {
+            ModuleKind::Entry => "entry",
+            ModuleKind::Theme => "theme",
+        }
+    }
+}
 
 /// What the repository of a folder declares.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
@@ -78,6 +96,28 @@ pub fn plan(input: &RepositoryInput) -> RepositoryPlan {
     let theme_path = relative(&tree_root, &theme);
     let entry_path = relative(&tree_root, &entry);
     RepositoryPlan { tree_root, entry_path, theme_path, entry_name, problem }
+}
+
+/// The `bad-entry` diagnostic of the module `written` that `aula.json` `shown` names as `kind`:
+/// it does not exist. `module` is the display path of the module.
+fn missing_module(shown: &str, kind: ModuleKind, written: &str, module: &str) -> Diagnostic {
+    let kind = kind.name();
+    Diagnostic::error(format!("{shown} declares {kind} \"{written}\", but {module} does not exist"))
+        .code("bad-entry")
+        .at(Location::new(shown, 1, 0))
+        .hint(format!("create the {kind} module, or fix the {kind} field of aula.json"))
+}
+
+/// The `bad-entry` diagnostic of the module `written` that `aula.json` `shown` names as `kind`:
+/// it is not in the folder of `aula.json`, or below it.
+fn outside_module(shown: &str, kind: ModuleKind, written: &str) -> Diagnostic {
+    let kind = kind.name();
+    Diagnostic::error(format!(
+        "{shown} declares {kind} \"{written}\", which is not in the folder of aula.json"
+    ))
+    .code("bad-entry")
+    .at(Location::new(shown, 1, 0))
+    .hint(format!("move the {kind} module into the folder of aula.json"))
 }
 
 #[cfg(test)]

@@ -64,6 +64,7 @@ impl Host for TestHost {
             cores: self.cores,
             terminal: true,
             variables: self.variables.clone(),
+            cloud: None,
         }
     }
     fn free_memory(&self) -> u64 {
