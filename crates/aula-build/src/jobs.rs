@@ -9,10 +9,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 
 use crate::ffmpeg::Stop;
-use crate::host::Failure;
+use crate::host::{Failure, set};
 use crate::platform;
 use crate::run::{State, string};
-use crate::web::bytes;
+use crate::web::{bytes, floats};
 
 /// The memory that a job can use, in bytes. A contact sheet of 16 pictures took about 80 MB; large
 /// pictures in the scene take more.
@@ -30,6 +30,8 @@ pub enum Done {
     Bytes(Vec<u8>),
     /// The value of a JSON text.
     Json(String),
+    /// The object of the JSON text `rest`, with a `Float32Array` as its `samples`.
+    Sound { samples: Vec<f32>, rest: String },
 }
 
 /// The way of the work to the threads: each piece with its id.
@@ -89,11 +91,15 @@ impl<W> Threads<W> {
         self.promises.remove(&id)
     }
 
-    /// Starts a thread with `start` for each piece with none, as far as the cores and the `free` memory hold it. One
-    /// thread always runs.
-    pub fn grow(&mut self, free: u64, start: impl Fn(Waiting<W>) -> JoinHandle<()>) {
+    /// The most threads that the cores and the `free` memory hold: one or more.
+    fn most(&self, free: u64) -> u64 {
         let hold = free.saturating_sub(RESERVE) / self.memory;
-        let most = self.cores.min(hold).max(1).min(self.promises.len() as u64);
+        self.cores.min(hold).max(1)
+    }
+
+    /// Starts a thread with `start` for each piece with none, up to `most`.
+    pub fn grow(&mut self, free: u64, start: impl Fn(Waiting<W>) -> JoinHandle<()>) {
+        let most = self.most(free).min(self.promises.len() as u64);
         while (self.threads.len() as u64) < most {
             self.threads.push(start(Arc::clone(&self.waiting)));
         }
@@ -125,6 +131,11 @@ impl Jobs {
     /// Whether a job has no result yet.
     pub fn any(&self) -> bool {
         self.threads.any()
+    }
+
+    /// The most jobs that run at the same time with the `free` memory.
+    pub fn at_once(&self, free: u64) -> u32 {
+        u32::try_from(self.threads.most(free)).unwrap_or(u32::MAX)
     }
 
     /// The threads for the jobs of the isolate with the address `isolate`.
@@ -172,28 +183,52 @@ pub fn start(
     let Some(promise) = v8::PromiseResolver::new(scope) else { return };
     given.set(promise.get_promise(scope).into());
     let promise = v8::Global::new(scope, promise);
-    let State { address, host, jobs, .. } = State::of(scope);
-    jobs.threads.add(promise, Box::new(job));
-    jobs.grow(*address, host.free_memory());
+    let state = State::of(scope);
+    let free = state.free_memory();
+    state.jobs.threads.add(promise, Box::new(job));
+    state.jobs.grow(state.address, free);
 }
 
 /// Gives the `result` of the job `id` to its promise.
 fn finish(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Done, Failure>) {
-    let State { address, host, jobs, .. } = State::of(scope);
-    let Some(promise) = jobs.threads.take(id) else { return };
-    jobs.grow(*address, host.free_memory());
+    let state = State::of(scope);
+    let free = state.free_memory();
+    let Some(promise) = state.jobs.threads.take(id) else { return };
+    state.jobs.grow(state.address, free);
     let promise = v8::Local::new(scope, promise);
     let value = match result {
         Ok(Done::Text(text)) => Ok(string(scope, &text).into()),
         Ok(Done::Bytes(file)) => bytes(scope, &file)
             .map(Into::into)
             .ok_or_else(|| "there is no memory for the result".to_owned().into()),
-        Ok(Done::Json(json)) => v8::json::parse(scope, string(scope, &json))
-            .ok_or_else(|| "the result is not JSON".to_owned().into()),
+        Ok(Done::Json(json)) => of_json(scope, &json),
+        Ok(Done::Sound { samples, rest }) => sound(scope, &samples, &rest),
         Err(failure) => Err(failure),
     };
     match value {
         Ok(value) => promise.resolve(scope, value),
         Err(failure) => promise.reject(scope, failure.error(scope)),
     };
+}
+
+fn of_json<'s>(
+    scope: &v8::PinScope<'s, '_>,
+    json: &str,
+) -> Result<v8::Local<'s, v8::Value>, Failure> {
+    let value = v8::json::parse(scope, string(scope, json));
+    value.ok_or_else(|| "the result is not JSON".to_owned().into())
+}
+
+/// The object of `Done::Sound`.
+fn sound<'s>(
+    scope: &v8::PinScope<'s, '_>,
+    samples: &[f32],
+    rest: &str,
+) -> Result<v8::Local<'s, v8::Value>, Failure> {
+    let samples = floats(scope, samples).ok_or("there is no memory for the result".to_owned())?;
+    let value = of_json(scope, rest)?;
+    if let Ok(object) = value.try_cast() {
+        set(scope, object, "samples", samples.into());
+    }
+    Ok(value)
 }

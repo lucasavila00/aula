@@ -141,6 +141,16 @@ pub fn bytes<'s>(
     Some(array)
 }
 
+/// A `Float32Array` that owns `floats`.
+pub fn floats<'s>(
+    scope: &v8::PinScope<'s, '_>,
+    floats: &[f32],
+) -> Option<v8::Local<'s, v8::Float32Array>> {
+    let raw: Vec<u8> = floats.iter().flat_map(|float| float.to_ne_bytes()).collect();
+    let bytes = bytes(scope, &raw)?;
+    v8::Float32Array::new(scope, bytes.buffer(scope)?, 0, floats.len())
+}
+
 /// `console.log(…)`: one line of the output.
 fn log(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     let line = line_of(scope, &args);

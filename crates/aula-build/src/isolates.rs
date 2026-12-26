@@ -24,9 +24,10 @@ use crate::jobs::{self, Threads, Waiting, text_of_panic};
 use crate::limits::Own;
 use crate::modules::Modules;
 use crate::run::{Printed, Start, State, call, ended, in_isolate, string, text_of};
+use crate::voice::Models;
 use crate::wasm::Compiled;
 use crate::web::throw_type;
-use crate::{Env, Files, Host, Limits, MayFetch, Module, Program, RunError, host, platform};
+use crate::{Env, Files, Host, MayFetch, Module, Program, RunError, host, platform};
 
 /// The memory that an isolate can use, in bytes: about 200 MB for the chapters of a video with large pictures.
 const ISOLATE_MEMORY: u64 = 384 << 20;
@@ -56,6 +57,7 @@ struct Source {
     files: Arc<dyn Files>,
     own: Own,
     compiled: Compiled,
+    models: Models,
 }
 
 /// The other isolates of a run. The drop ends their code, and waits for their threads.
@@ -74,6 +76,7 @@ impl Isolates {
         start: Instant,
         own: &Own,
         compiled: &Compiled,
+        models: &Models,
     ) -> Self {
         let env = host.env();
         Self {
@@ -86,6 +89,7 @@ impl Isolates {
                 files: host.files(),
                 own: own.of_others(),
                 compiled: compiled.clone(),
+                models: models.clone(),
             }),
             starts: Vec::new(),
             free: None,
@@ -152,16 +156,14 @@ pub fn run(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let Some(task) = copy(scope, args.get(1)) else { return };
     let Some(promise) = v8::PromiseResolver::new(scope) else { return };
     let kept = v8::Global::new(scope, promise);
-    let State { host, isolates, own, .. } = State::of(scope);
-    let Some(isolates) = isolates else { return };
+    let state = State::of(scope);
+    let free = state.free_memory();
+    let Some(isolates) = &mut state.isolates else { return };
     let Some(start) = start.and_then(|start| isolates.starts.get(start)).cloned() else {
         return throw_type(scope, "isolates.run: give a number of isolates.add");
     };
     // Before the first isolate: their memory is not free when the next one starts.
-    isolates.free.get_or_insert_with(|| match own.limits {
-        Limits::Machine { .. } => host.free_memory(),
-        Limits::Run { memory, .. } => host.free_memory().min(memory as u64),
-    });
+    isolates.free.get_or_insert(free);
     isolates.threads.add(kept, Task { start, task });
     given.set(promise.get_promise(scope).into());
     grow(scope);
@@ -223,6 +225,7 @@ fn serve(
         modules: Modules::new(&source.modules),
         isolates: None,
         compiled: source.compiled.clone(),
+        models: source.models.clone(),
     };
     in_isolate(&source.own, start, |scope| {
         let first = Arc::clone(&task.1.start);

@@ -2885,6 +2885,12 @@ impl Guest for Component {
     ) -> Result<(), Diagnostic> {
         text::load_g2p(crate::lexicon::FrontEnd::of(language.into()), &model)
     }
+    fn host_g2p(
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
+        symbols: Vec<String>,
+    ) -> Result<(), Diagnostic> {
+        text::host_g2p(language, &symbols)
+    }
     fn check_title(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         at: bindings::aula::engine::types::Location,

@@ -9,6 +9,7 @@
 use std::alloc::Allocator;
 
 use crate::exp::{softmax_exp, softmax_exp4};
+use crate::wide;
 use crate::{
     Arena, GemmScratch, STRIP as L, V4, fill_blocks, gelu, gemm, layer_norm_welford, packed_len,
     strides,
@@ -111,6 +112,21 @@ pub fn depthwise<const K: usize, A: Allocator>(
 ) {
     // Only ever resized with zeros: never written.
     let zero = &take(zeros, c)[..];
+    wide!(convolve::<K>(x: &[f32], rows: usize, c: usize, w: &[f32], b: &[f32], y: &mut [f32], zero: &[f32]));
+    convolve::<K>(x, rows, c, w, b, y, zero);
+}
+
+/// [`depthwise`], with `zero` of c zeros.
+#[inline(always)]
+fn convolve<const K: usize>(
+    x: &[f32],
+    rows: usize,
+    c: usize,
+    w: &[f32],
+    b: &[f32],
+    y: &mut [f32],
+    zero: &[f32],
+) {
     let (slice, _) = strides(rows, K);
     let half = K / 2;
     for o in 0..rows {
@@ -170,6 +186,7 @@ pub fn rotary_table(rows: usize, frequencies: &[u32], table: &mut [f32]) {
 /// MLAS's softmax of one row, in place: exp(x - max), the sum in four lanes, (l0 + l2) + (l1 + l3),
 /// then the tail; times 1 / sum.
 fn softmax(row: &mut [f32]) {
+    wide!(softmax_wide(row: &mut [f32]));
     let (chunks, rest) = row.as_chunks_mut::<4>();
     let mut tops = V4::splat(f32::NEG_INFINITY);
     for chunk in chunks.iter() {
@@ -193,6 +210,34 @@ fn softmax(row: &mut [f32]) {
         sum += *v;
     }
     let scale = 1.0 / sum;
+    for v in row.iter_mut() {
+        *v *= scale;
+    }
+}
+
+/// The softmax of one row, in place, in the wide form: the sum in 32 lanes.
+#[inline(always)]
+fn softmax_wide(row: &mut [f32]) {
+    const LANES: usize = 32;
+    let mut tops = [f32::NEG_INFINITY; LANES];
+    let (chunks, rest) = row.as_chunks::<LANES>();
+    for chunk in chunks {
+        for (top, &v) in tops.iter_mut().zip(chunk) {
+            *top = if v > *top { v } else { *top };
+        }
+    }
+    let top = tops.iter().chain(rest).fold(f32::NEG_INFINITY, |top, &v| top.max(v));
+    for v in row.iter_mut() {
+        *v = softmax_exp(*v - top);
+    }
+    let mut sums = [0.0f32; LANES];
+    let (chunks, rest) = row.as_chunks::<LANES>();
+    for chunk in chunks {
+        for (sum, v) in sums.iter_mut().zip(chunk) {
+            *sum += v;
+        }
+    }
+    let scale = 1.0 / sums.iter().chain(rest).sum::<f32>();
     for v in row.iter_mut() {
         *v *= scale;
     }
@@ -458,6 +503,19 @@ mod tests {
         }
         let s = t.elapsed().as_secs_f64() / 10.0;
         println!("linear {rows}x{k}x{n}: {:.1} GFLOP/s", 2.0 * (rows * k * n) as f64 / s / 1e9);
+        for (name, count, k, n) in [("scores", 64, 32, 1243), ("values", 64, 1243, 32)] {
+            let w = vec![0.1f32; packed_len(k, n)];
+            let mut y = vec![0.0f32; count * n];
+            let mut scratch = GemmScratch::new(n.div_ceil(L), 256);
+            let mut sizes = [0; 16];
+            let blocks = fill_blocks(k, 256, &mut sizes);
+            let t = Instant::now();
+            for _ in 0..100 {
+                gemm(&x, count, k, &w, n, &sizes[..blocks], None, false, &mut y, &mut scratch);
+            }
+            let s = t.elapsed().as_secs_f64() / 100.0;
+            println!("linear {name}: {:.1} GFLOP/s", 2.0 * (count * k * n) as f64 / s / 1e9);
+        }
         let mut g = x.clone();
         let t = Instant::now();
         gelu(&mut g);

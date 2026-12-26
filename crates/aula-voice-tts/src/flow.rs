@@ -3,7 +3,7 @@
 //! (flow matching) in [`STEPS`] steps of DPM-Solver++ (2M): one of the ways to say a text, not their average.
 //!
 //! The noise is a function of the tokens only ([`text_key`]), so the same tokens give the same audio on every
-//! run and on every target.
+//! run.
 
 use aula_kernels::transformer::{HEADS, StackWork, attend, depthwise, linear, rotary_table, take};
 use aula_kernels::{GemmScratch, STRIP, exp, gelu, layer_norm_welford as layer_norm};

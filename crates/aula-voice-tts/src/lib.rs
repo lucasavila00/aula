@@ -1,9 +1,10 @@
 //! The narrator's inference engine: the narrator's model, from a weight file and tokens to audio
 //! and the duration of each token.
 //!
-//! It is a separate crate because aula must give the same bytes on every run and on every target,
-//! WebAssembly and native, and a general inference runtime does not promise that. So this engine is
-//! plain safe Rust on one thread, with its own math, and it does no I/O.
+//! It is a separate crate because aula must give the same bytes on every run, and the same durations and nearly the same
+//! audio in WebAssembly (a page) and in native code (the `aula` program). A general inference runtime does not
+//! promise that. So this engine is plain Rust with its own math, and it does no I/O. A call runs on one thread.
+//! `Engine::another` gives an engine for another thread, with the same weights in memory.
 //!
 //! A model has two networks that start from noise (`src/flow.rs`): one gives the lengths of the tokens, and one the
 //! pitch, the voicing and the energy of the frames. The noise is a function of the tokens, so the same text always gives
@@ -32,6 +33,7 @@ pub use align::{Phone, Span, align_words};
 
 pub use config::G2p;
 pub use engine::{Encoding, Engine, Error, MAX_TOKENS, Options, SAMPLE_RATE, Speech};
+pub use model::HOP;
 pub use warp::warp;
 #[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]

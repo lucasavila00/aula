@@ -1,12 +1,14 @@
 //! The one dense matrix product. `aula-voice-tts` calls it for every linear layer, convolution, and
 //! attention score, and the neural G2P calls this same function. Do not add a second product.
 //!
-//! It sums each K block from zero, then C = S0, then C = Sj + C.
-//! Multiply and add stay separate `f32` operations, so every target gives the same bits.
+//! The portable form sums each K block from zero, then C = S0, then C = Sj + C. Multiply and add stay separate
+//! `f32` operations, so every target gives the same bits. The wide form ([`crate::cpu`]) has one rounding for a
+//! multiply and its add, and it does more rows and columns at a time.
 
 use std::alloc::{Allocator, Global};
 
 use crate::simd::V4;
+use crate::wide;
 
 /// MLAS's slice sizes of a non-packed SGEMM (sgemm.cpp and convolve.cpp, one thread):
 /// (StrideN, StrideK).
@@ -160,6 +162,18 @@ pub fn gemm<A: Allocator>(
     let x = &x[..rows * k];
     let y = &mut y[..rows * n];
     let w = &w[..packed_len(k, n)];
+    wide!(
+        wide_gemm(
+            x: &[f32],
+            rows: usize,
+            k: usize,
+            w: &[f32],
+            n: usize,
+            bias: Option<&[f32]>,
+            add: bool,
+            y: &mut [f32],
+        )
+    );
     let xa = &mut scratch.xa;
     let acc = &mut scratch.acc;
     let mut r0 = 0;
@@ -172,6 +186,121 @@ pub fn gemm<A: Allocator>(
             _ => block_group::<1>(x, r0, k, w, n, sizes, bias, add, y, xa, acc, strips),
         }
         r0 += count;
+    }
+}
+
+/// The steps of K that the wide form does at a time: the weights of one tile are then in the first cache of the CPU.
+const WIDE_K: usize = 256;
+/// The rows of a tile of the wide form: with two strips, its sums use 12 of the 16 registers of AVX2.
+const WIDE_ROWS: usize = 6;
+
+/// [`gemm`] in the wide form. The sums start from the bias and the old y.
+#[inline(always)]
+fn wide_gemm(
+    x: &[f32],
+    rows: usize,
+    k: usize,
+    w: &[f32],
+    n: usize,
+    bias: Option<&[f32]>,
+    add: bool,
+    y: &mut [f32],
+) {
+    for row in y.chunks_exact_mut(n) {
+        match (bias, add) {
+            (Some(bias), true) => row.iter_mut().zip(bias).for_each(|(y, b)| *y += b),
+            (Some(bias), false) => row.copy_from_slice(&bias[..n]),
+            (None, true) => {}
+            (None, false) => row.fill(0.0),
+        }
+    }
+    let strips = n.div_ceil(L);
+    let mut k0 = 0;
+    while k0 < k {
+        let size = WIDE_K.min(k - k0);
+        let block = |s: usize| &w[(s * k + k0) * L..(s * k + k0 + size) * L];
+        let mut s = 0;
+        while s + 2 <= strips {
+            wide_rows([block(s), block(s + 1)], x, rows, k, k0, n, s * L, y);
+            s += 2;
+        }
+        if s < strips {
+            wide_rows([block(s)], x, rows, k, k0, n, s * L, y);
+        }
+        k0 += size;
+    }
+}
+
+/// Adds the products of all rows with the block `w` of `STRIPS` strips to y, from the column `j0`.
+#[inline(always)]
+fn wide_rows<const STRIPS: usize>(
+    w: [&[f32]; STRIPS],
+    x: &[f32],
+    rows: usize,
+    k: usize,
+    k0: usize,
+    n: usize,
+    j0: usize,
+    y: &mut [f32],
+) {
+    let mut r = 0;
+    while r < rows {
+        let count = WIDE_ROWS.min(rows - r);
+        let x = &x[r * k + k0..];
+        let y = &mut y[r * n..(r + count) * n];
+        match count {
+            6 => wide_tile::<6, STRIPS>(w, x, k, n, j0, y),
+            5 => wide_tile::<5, STRIPS>(w, x, k, n, j0, y),
+            4 => wide_tile::<4, STRIPS>(w, x, k, n, j0, y),
+            3 => wide_tile::<3, STRIPS>(w, x, k, n, j0, y),
+            2 => wide_tile::<2, STRIPS>(w, x, k, n, j0, y),
+            _ => wide_tile::<1, STRIPS>(w, x, k, n, j0, y),
+        }
+        r += count;
+    }
+}
+
+/// `a` times `w`, and `sum`: with one rounding.
+#[inline(always)]
+fn fused(a: f32, w: [f32; L], sum: [f32; L]) -> [f32; L] {
+    let mut out = [0.0; L];
+    for l in 0..L {
+        out[l] = a.mul_add(w[l], sum[l]);
+    }
+    out
+}
+
+/// The tile of `ROWS` rows and `STRIPS` strips.
+#[inline(always)]
+fn wide_tile<const ROWS: usize, const STRIPS: usize>(
+    w: [&[f32]; STRIPS],
+    x: &[f32],
+    k: usize,
+    n: usize,
+    j0: usize,
+    y: &mut [f32],
+) {
+    let w = w.map(|w| w.as_chunks::<L>().0);
+    let size = w[0].len();
+    let w = w.map(|w| &w[..size]);
+    let x: [&[f32]; ROWS] = core::array::from_fn(|r| &x[r * k..][..size]);
+    let mut sums = [[[0.0f32; L]; STRIPS]; ROWS];
+    for i in 0..size {
+        // A copy: the compiler then keeps the sums in registers.
+        let mut now = sums;
+        let w: [[f32; L]; STRIPS] = w.map(|w| w[i]);
+        for r in 0..ROWS {
+            let a = x[r][i];
+            for s in 0..STRIPS {
+                now[r][s] = fused(a, w[s], now[r][s]);
+            }
+        }
+        sums = now;
+    }
+    for (sums, y) in sums.iter().zip(y.chunks_exact_mut(n)) {
+        for (y, sum) in y[j0..].iter_mut().zip(sums.as_flattened()) {
+            *y += sum;
+        }
     }
 }
 
@@ -256,6 +385,7 @@ fn store_lane(lo: &V4, hi: &V4, bias: Option<&[f32]>, add: bool, j0: usize, out:
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::portable;
 
     #[test]
     fn stride_rule() {
@@ -275,6 +405,10 @@ mod tests {
 
     #[test]
     fn gemm_sums_blocks_in_order() {
+        portable(sums_blocks_in_order);
+    }
+
+    fn sums_blocks_in_order() {
         // One row, k = 3 in blocks [2, 1]: (x0 w0 + x1 w1) then + x2 w2, then + bias.
         let x = [1e8f32, 1.0, -1e8];
         let w = pack(&[1.0f32, 1.0, 1.0], 3, 1);
@@ -290,6 +424,10 @@ mod tests {
     /// Bits of one product, locked on `88761998` before this move.
     #[test]
     fn gemm_output_bits_stay() {
+        portable(output_bits_stay);
+    }
+
+    fn output_bits_stay() {
         let x: Vec<f32> = (0..6).map(|i| (i as f32) * 0.5 - 1.0).collect();
         let raw: Vec<f32> = (0..12).map(|i| (i - 5) as f32 * 0.25).collect();
         let w = pack(&raw, 3, 4);
@@ -327,6 +465,28 @@ mod tests {
             let mut one = vec![0.0f32; n];
             gemm(&x[r * k..(r + 1) * k], 1, k, &w, n, &sizes, Some(&bias), true, &mut one, &mut s);
             assert_eq!(&all[r * n..(r + 1) * n], &one[..], "row {r}");
+        }
+    }
+
+    /// The wide form gives the sums of the portable one, for each number of rows and columns in a tile.
+    #[test]
+    fn the_wide_product_is_the_portable_one() {
+        let number = |i: usize| (i * 7919 % 1009) as f32 / 1009.0 - 0.5;
+        for (rows, k, n) in [(1, 3, 1), (5, 300, 17), (6, 256, 16), (13, 513, 31), (16, 40, 100)] {
+            let x: Vec<f32> = (0..rows * k).map(number).collect();
+            let w = pack(&(0..k * n).map(|i| number(i + 3)).collect::<Vec<_>>(), k, n);
+            let bias: Vec<f32> = (0..n).map(number).collect();
+            for (bias, add) in [(None, false), (None, true), (Some(&bias[..]), true)] {
+                let product = || {
+                    let mut y: Vec<f32> = (0..rows * n).map(number).collect();
+                    let mut s = scratch(n, 256);
+                    gemm(&x, rows, k, &w, n, &blocks(k, 256), bias, add, &mut y, &mut s);
+                    y
+                };
+                for (wide, exact) in product().into_iter().zip(portable(product)) {
+                    assert!((wide - exact).abs() < 1e-4, "{rows} {k} {n}: {wide}, {exact}");
+                }
+            }
         }
     }
 }

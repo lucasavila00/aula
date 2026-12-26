@@ -153,6 +153,6 @@ Open limits that we keep. Do not report them again. If one causes a real problem
 
 | Limit | Issue |
 | --- | --- |
-| aula-voice-tts runs on one thread (30× real time is enough). | #366 |
+| In a page, aula-voice-tts runs on one thread (30× real time is enough). | #366 |
 | aula does not stop chapter code that uses `Math.random()`, `Date` or outside state. | #414 |
 | Playwright's WebKit on Linux sometimes freezes during playback. Re-run the job. Remove this row when Playwright ships WebKit r2411. | #1565 |

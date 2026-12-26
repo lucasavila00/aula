@@ -2,6 +2,7 @@
 //! (`MlasComputeErf`), as in GELU. Exp and the softmax are in `exp.rs`.
 
 use crate::simd::V4;
+use crate::wide;
 
 const LOG2E: f32 = core::f64::consts::LOG2_E as f32;
 const SHIFT: f32 = 12_582_912.0;
@@ -104,14 +105,22 @@ fn erf4(x: V4) -> V4 {
 
 /// GELU as the graphs have it (Div, Erf, Add, Mul, Mul), in place.
 pub fn gelu(x: &mut [f32]) {
-    const ROOT2: f32 = 1.414_213_538_169_860_8_f64 as f32;
+    wide!(gelu_each(x: &mut [f32]));
     let (chunks, rest) = x.as_chunks_mut::<4>();
     for chunk in chunks {
         let v = V4::load(chunk);
         let y = v.mul(erf4(v.div(V4::splat(ROOT2))).add(V4::splat(1.0))).mul(V4::splat(0.5));
         chunk.copy_from_slice(&y.array());
     }
-    for v in rest {
+    gelu_each(rest);
+}
+
+const ROOT2: f32 = 1.414_213_538_169_860_8_f64 as f32;
+
+/// [`gelu`] of each value alone. The wide form has only this loop: the compiler does eight values at a time.
+#[inline(always)]
+fn gelu_each(x: &mut [f32]) {
+    for v in x {
         *v = (*v * (erf(*v / ROOT2) + 1.0)) * 0.5;
     }
 }

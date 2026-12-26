@@ -29,7 +29,7 @@ concurrency:
 # `engine` is skipped. No other job builds them: the setup of a job fails when they are not in the cache.
 # The aula program (`target/aula`) is built once for the run, in the job `program`. `rust`, `rust-cloud`,
 # `vitest`, `lint`, `web` and `cloud` wait for it and get it with .github/actions/program.
-# The narrator here is aula-voice on aula's engine (aula-voice-tts, WebAssembly), the one narrator of the
+# The narrator here is aula-voice (aula-voice-tts: native code in the program, WebAssembly in a page and in the tests), the one narrator of the
 # CLI.
 # Time limits: a run that takes more than 10 minutes fails (#966). Each job has `timeout-minutes`
 # of 10 or less, its setup included, and each long step has a smaller limit. A test that needs

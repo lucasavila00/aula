@@ -14,6 +14,7 @@ use crate::modules::{self, Modules};
 use crate::outside::Outside;
 use crate::platform::Arrival;
 use crate::types::questions::Questions;
+use crate::voice::Models;
 use crate::wasm::Compiled;
 use crate::{Files, Host, Limits, Program, RunError, host, platform, web};
 
@@ -45,6 +46,7 @@ pub struct State {
     /// What the code of another isolate wrote: the run takes it.
     pub printed: Vec<Printed>,
     pub compiled: Compiled,
+    pub models: Models,
     pub outside: Outside,
     pub modules: Modules,
     /// The waiting timers, by their time and their id.
@@ -59,6 +61,15 @@ pub struct State {
 impl State {
     pub fn of(isolate: &mut v8::Isolate) -> &mut Self {
         isolate.get_slot_mut().expect("the isolate of a run has its state")
+    }
+
+    /// The memory that the run can use now, in bytes: a run with a memory limit has no more than that limit.
+    pub fn free_memory(&self) -> u64 {
+        let free = self.host.free_memory();
+        match self.own.limits {
+            Limits::Machine { .. } => free,
+            Limits::Run { memory, .. } => free.min(memory as u64),
+        }
     }
 
     /// Writes `text` to the output, or to the messages with `message`.
@@ -94,6 +105,7 @@ pub struct Start {
     pub modules: Modules,
     pub isolates: Option<Isolates>,
     pub compiled: Compiled,
+    pub models: Models,
 }
 
 /// Calls `code` in a new isolate, on this thread.
@@ -119,7 +131,7 @@ pub fn in_isolate<T>(
         isolate.set_host_initialize_import_meta_object_callback(modules::fill_import_meta);
         isolate.set_promise_reject_callback(keep_rejection);
         isolate.add_message_listener(keep_uncaught);
-        let Start { start, host, modules, isolates, compiled } = start;
+        let Start { start, host, modules, isolates, compiled, models } = start;
         isolate.set_slot(State {
             start,
             address,
@@ -130,6 +142,7 @@ pub fn in_isolate<T>(
             isolates,
             printed: Vec::new(),
             compiled,
+            models,
             outside: Outside::new(address),
             host,
             modules,
@@ -157,11 +170,13 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
     let start = Instant::now();
     let own = Own::new(program.limits);
     let compiled = Compiled::default();
+    let models = Models::new(&own);
     let first = Start {
         start,
         modules: Modules::new(program.modules),
-        isolates: Some(Isolates::new(program, &*host, start, &own, &compiled)),
+        isolates: Some(Isolates::new(program, &*host, start, &own, &compiled, &models)),
         compiled,
+        models,
         host,
     };
     in_isolate(&own, first, |scope| {

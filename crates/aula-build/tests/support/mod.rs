@@ -27,6 +27,7 @@ pub struct TestHost {
     /// The program `tsc`: that of aula.
     pub tsc: PathBuf,
     pub ffmpeg: Option<&'static str>,
+    pub cores: u32,
 }
 
 /// A host whose code reaches `files`.
@@ -39,6 +40,7 @@ pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
             variables: [("NAME".to_owned(), "é".to_owned())].into(),
             tsc: tsc(),
             ffmpeg: None,
+            cores: 4,
         },
         output,
     )
@@ -59,7 +61,7 @@ impl Host for TestHost {
             cwd: "/work".to_owned(),
             home: "/home/a".to_owned(),
             temp: "/tmp".to_owned(),
-            cores: 4,
+            cores: self.cores,
             terminal: true,
             variables: self.variables.clone(),
         }

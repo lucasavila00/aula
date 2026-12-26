@@ -132,7 +132,15 @@ export { getCatalogMemoized, getLexiconMemoized, getWrittenLexiconMemoized } fro
 export type { LexiconOf } from "./run-engine.ts";
 export { getEngine, getEngineMemoized, engineClient, getEngineModulesMemoized, textEngine } from "./load.ts";
 export type { CoreModule, EngineClient } from "./load.ts";
-export type { Assets, AssetsCapability, EngineFiles, EngineFilesCapability, FileUrl } from "./files.ts";
+export type {
+  Assets,
+  AssetsCapability,
+  EngineFiles,
+  EngineFilesCapability,
+  FileUrl,
+  NativeG2p,
+  NativeG2pCapability,
+} from "./files.ts";
 export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
 export type {
   CueSpeech,
@@ -141,6 +149,8 @@ export type {
   SentenceTime,
   SpeechClock,
   TokenBatch,
+  VoiceAnswer,
+  VoiceCall,
 } from "./generated/interfaces/aula-engine-tts.js";
 export type { DownloadFailure, ViewName } from "./generated/interfaces/aula-engine-site.js";
 export type {
