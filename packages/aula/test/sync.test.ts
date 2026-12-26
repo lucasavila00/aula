@@ -381,7 +381,7 @@ test("an object that the make function of alwaysRedraw made is freed after its f
     ];
   });
   expect(run.diagnostics.map((d) => d.message)).toEqual([
-    "Mobject: the make function of alwaysRedraw made this object for one frame, and the engine freed it after that frame",
+    "Mobject: the make function of alwaysRedraw made this object for one step, and the engine freed it after that step",
   ]);
 });
 
