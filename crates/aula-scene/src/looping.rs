@@ -109,7 +109,7 @@ fn round(recording: Recording, steps: usize) -> Result<Round, Breach> {
 /// round: where it does not draw, it has a segment with no paint.
 fn in_parts(layer: &mut Layer, steps: f64) {
     let hidden = Kind::Hold { outline: Placed { outline: 0, at: [0.0; 2] }, paint: [0.0; 9] };
-    let (start, stop) = (f64::from(layer.start) / steps, f64::from(layer.stop) / steps);
+    let (start, stop) = (layer.start / steps, layer.stop / steps);
     let segments = layer.content.segments_mut();
     // Output frame `k` is the progress `(k + 1) / steps`.
     segments.iter_mut().for_each(|s| s.from = (s.from + 1.0) / steps);

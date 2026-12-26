@@ -42,15 +42,6 @@ impl Clock {
         frames as f64 / self.fps
     }
 
-    /// The time `seconds` in frames, not rounded: the picture of a moment between two frames. It is a
-    /// whole number when `seconds` is the time of a frame with its float error, so a shape that
-    /// starts on that frame shows.
-    pub fn moment(&self, seconds: f64) -> f64 {
-        let frames = seconds * self.fps;
-        let whole = frames.round();
-        if (frames - whole).abs() < 1e-6 { whole } else { frames }
-    }
-
     /// The frames of a clip of `seconds`: rounded up, so the file is not cut (a float error of a
     /// whole number of frames does not add one).
     pub fn cover(&self, seconds: f64) -> i64 {
@@ -79,13 +70,6 @@ mod tests {
     fn seconds_go_to_the_nearest_sample() {
         assert_eq!(Clock { rate: 24_000.0, fps: 60.0 }.samples(2.3), 55_200);
         assert_eq!(Clock { rate: 100.0, fps: 60.0 }.samples(0.125), 12);
-    }
-
-    #[test]
-    fn a_moment_is_exact_and_the_time_of_a_frame_is_that_frame() {
-        let c = Clock { rate: 24_000.0, fps: 60.0 };
-        assert!((0..100_000).all(|k| c.moment(c.frame_seconds(k)) == k as f64));
-        assert!((c.moment(1.5 / 60.0) - 1.5).abs() < 1e-9);
     }
 
     #[test]

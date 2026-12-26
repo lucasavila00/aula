@@ -235,7 +235,7 @@ test("the notice is on every frame (#1344): the title and chapter cards, a frame
       expect(notices.length > 0).toBe(present);
       expect(notices.every((layer) => (layer.flags & LAYER.CHROME) !== 0)).toBe(true);
       using sampler = module.load(scene);
-      const last = (sampler.info.frames - 1) / FPS;
+      const last = sampler.info.seconds - 1 / FPS;
       // The frame with the chrome, and the frame without it (the article stills): the notice
       // is in both, the docked heading only in the first — with no notice, neither is in the
       // second.
@@ -247,7 +247,7 @@ test("the notice is on every frame (#1344): the title and chapter cards, a frame
     // in both.
     const scene = drawnScene(project, 1);
     using sampler = module.load(scene);
-    const last = (sampler.info.frames - 1) / FPS;
+    const last = sampler.info.seconds - 1 / FPS;
     expect(dockedFills(sampler.slide(last, last, false, words, 0)) > 0).toBe(present);
     const mid = last / 2;
     expect(dockedFills(sampler.slide(mid, mid, false, words, 0)) > 0).toBe(present);

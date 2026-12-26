@@ -119,12 +119,12 @@ fn the_last_picture_fades_under_a_sheet_but_not_in_the_last_chapter() {
     let last = chapter_scene("breathe");
     let fades = chapter_with("breathe", false, 3);
     // The fade is in the time that the chapter has: it is not longer.
-    assert_eq!((last.frames, fades.frames), (600, 600));
+    assert_eq!((last.seconds, fades.seconds), (10.0, 10.0));
     assert_eq!(fades.layers.len(), last.layers.len() + 1);
     // The sheet is over the content and the docked heading, for the last 0.5 s. The camera does
     // not move it.
     let sheet = fades.layers.last().expect("the sheet");
-    assert_eq!((sheet.start, sheet.stop, sheet.chrome), (570, 600, true));
+    assert_eq!((sheet.start, sheet.stop, sheet.chrome), (9.5, 10.0, true));
     // The other layers do not change: the full picture is on the frame before the fade.
     assert_eq!(fades.layers[..last.layers.len()], last.layers[..]);
 }

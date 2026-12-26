@@ -157,7 +157,7 @@ impl Recording {
             let line = lines.entry(self.place_of[leaf]).or_default();
             line.objects += 1;
             layer_bytes(layer, &mut line.moves);
-            let flash = layer.stop - layer.start == 1;
+            let flash = layer.stop - layer.start == 1.0;
             for s in layer.content.segments_mut() {
                 let again = drawn_again(s, flash);
                 let mut shapes = 0;

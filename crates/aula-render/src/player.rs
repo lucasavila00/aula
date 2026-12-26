@@ -223,7 +223,7 @@ impl Player {
 
     /// Number of frames.
     pub fn frames(&self) -> usize {
-        self.sampler.scene().frames() as usize
+        (self.sampler.scene().seconds() * aula_stage::chapter::FPS).round() as usize
     }
 
     /// Renders frame `frame` and returns its RGBA pixels (opaque: the scene clears the frame).
@@ -505,6 +505,7 @@ mod tests {
     };
     use aula_scene::{Recorder, Recording};
     use aula_stage::FrameSink;
+    use aula_stage::chapter::FPS;
     use vello_cpu::kurbo::{BezPath, PathEl};
 
     use super::{Player, chords};
@@ -647,16 +648,16 @@ mod tests {
         let scene = Scene {
             width: 120,
             height: 40,
-            frames: 6,
+            seconds: 6.0 / FPS,
             background: [0.0; 3],
             camera: vec![],
             pictures: vec![],
             outlines: vec![rect],
-            clocks: vec![Clock { parent: TIME, a: 1.0 / 2.75, b: 0.5 / 2.75, rate: 0 }],
+            clocks: vec![Clock { parent: TIME, a: FPS / 2.75, b: 0.5 / 2.75, rate: 0 }],
             rates: vec![],
             layers: vec![Layer {
-                start: 0,
-                stop: 6,
+                start: 0.0,
+                stop: 6.0 / FPS,
                 chrome: false,
                 notice: false,
                 parent: None,
