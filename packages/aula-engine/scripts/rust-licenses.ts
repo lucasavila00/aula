@@ -122,10 +122,16 @@ const FAMILIES: ReadonlyArray<readonly [crates: RegExp, head: string]> = [
   [/^vsimd$/, "base64-simd"],
 ];
 
+/** The license files of the C libraries in the source of a crate, whose own license file is only that of the Rust code. */
+const C_LIBRARIES: ReadonlyMap<string, string> = new Map([
+  ["libmimalloc-sys", "c_src/mimalloc/v3/LICENSE"],
+  ["onig_sys", "oniguruma/COPYING"],
+]);
+
 const LICENSE_NAME = /^(licen[cs]e|copying|copyright|unlicense|notice)/i;
 
 /** The license files of a crate's source: the top-level files named like a license, the files of a
- * `LICENSES` folder, and the file of the `license-file` field. */
+ * `LICENSES` folder, the file of the `license-file` field, and that of its C library. */
 function licenseFiles(crate: Crate): string[] {
   const files = new Set<string>();
   for (const name of readdirSync(crate.dir)) {
@@ -139,6 +145,8 @@ function licenseFiles(crate: Crate): string[] {
     }
   }
   if (crate.licenseFile != null) files.add(join(crate.dir, crate.licenseFile));
+  const library = C_LIBRARIES.get(crate.name);
+  if (library != null) files.add(join(crate.dir, library));
   if (files.size === 0) {
     const held = join(HELD, `${crate.name}-${crate.version}`);
     for (const name of statSync(held, { throwIfNoEntry: false })?.isDirectory() === true ? readdirSync(held) : []) {

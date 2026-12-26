@@ -14,8 +14,10 @@ rustflags = ["-C", "target-feature=+simd128"]
 
 # The threads that V8 starts get the default stack of the C library: 128 KB with musl, which is little
 # for its compilers. musl takes the default from the program: 8 MB, as with glibc.
+# The linker also writes the build id, a hash of the program: the commands of one build share a daemon
+# (crates/aula-daemon-contract).
 [target.'cfg(target_env = "musl")']
-rustflags = ["-C", "link-arg=-Wl,-z,stack-size=8388608"]
+rustflags = ["-C", "link-arg=-Wl,-z,stack-size=8388608", "-C", "link-arg=-Wl,--build-id=sha1"]
 
 # V8 clears the instruction cache of an arm64 CPU with `__clear_cache` of the library of GCC.
 [target.aarch64-unknown-linux-musl]

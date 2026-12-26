@@ -13,6 +13,8 @@ A chapter and a kit import one namespace, `m`, from `@beff/aula`. `m.<ManimName>
 - There is no `setWidth`: set `mob.width = 3` or use `scaleToFitWidth`.
 - An animation plays one time. Make a new animation for each `s.play`.
 - Two animations of one play that change the same object: the later wins, and `aula check` warns. Chain the methods on one `.animate`.
+- An object that faded out but is still a part of a group comes back when the group moves. Take it out of the group: `group.remove(old).add(new)`.
+- `animate({ pathArc })` turns the object on its way when the same move changes its size. `m.MoveAlongPath` does not turn it.
 - The objects that the function of `alwaysRedraw` makes live for one frame. Do not keep them.
 - Shuffles, random colours and graph layouts use a fixed seed: each build is the same.
 

@@ -69,8 +69,8 @@ const WRONG: &[(&str, &str)] = &[("index.ts", "\nexport const side: number = \"a
 fn the_code_after_the_entry_runs_when_its_types_are_correct() {
     let body = "await checked(); host.stdout('ran'); return 0";
     let good = repository("good", &[("index.ts", "export const side: number = 1;\n")]);
-    assert_eq!(run(&good, body, Disk), (Ok(0), "ran".to_owned()));
-    let wrong = run(&repository("wrong", WRONG), body, Disk);
+    assert_eq!(run(&good, body, Disk::default()), (Ok(0), "ran".to_owned()));
+    let wrong = run(&repository("wrong", WRONG), body, Disk::default());
     assert_eq!(wrong, (Ok(1), "TS2322 index.ts:2".to_owned()));
 }
 
@@ -86,12 +86,12 @@ export const chapters: Chapter[] = [
     let two = ("two.ts", "import { side } from \"./kit.ts\";\nexport default side;\n");
     let files = [("index.ts", list), ("one.ts", "export default 1;\n"), two, kit];
     let folder = repository("lazy", &files);
-    let one = run(&folder, "await checked(); await load('one'); return 0", Disk);
+    let one = run(&folder, "await checked(); await load('one'); return 0", Disk::default());
     assert_eq!(one, (Ok(0), "one\n".to_owned()));
     // The error at the `import()` of the list is one of the part.
     let both = "await checked(); await load('one'); await load('two'); return 0";
     let found = "one\nTS2322 index.ts:4, TS2322 kit.ts:1";
-    assert_eq!(run(&folder, both, Disk), (Ok(1), found.to_owned()));
+    assert_eq!(run(&folder, both, Disk::default()), (Ok(1), found.to_owned()));
 
     // Parts that load together show their errors together.
     let wrong = "export const text: string = 1;\nexport default 1;\n";
@@ -99,7 +99,7 @@ export const chapters: Chapter[] = [
         repository("together", &[("index.ts", list), ("one.ts", wrong), ("two.ts", wrong)]);
     let body = "await checked(); await Promise.all(['one', 'two'].map(load)); return 0";
     let found = "TS2322 one.ts:1, TS2322 two.ts:1";
-    assert_eq!(run(&folder, body, Disk), (Ok(1), found.to_owned()));
+    assert_eq!(run(&folder, body, Disk::default()), (Ok(1), found.to_owned()));
 }
 
 #[test]
@@ -126,7 +126,8 @@ export const link: Link = 1;
 #[test]
 fn a_run_that_ends_first_stops_its_check() {
     let start = Instant::now();
-    let ran = run(&repository("stops", WRONG), "host.stdout('no bundle'); return 1", Disk);
+    let ran =
+        run(&repository("stops", WRONG), "host.stdout('no bundle'); return 1", Disk::default());
     assert_eq!(ran, (Ok(1), "no bundle".to_owned()));
     assert!(start.elapsed() < Duration::from_secs(10), "the check stopped");
 }
@@ -134,7 +135,7 @@ fn a_run_that_ends_first_stops_its_check() {
 #[test]
 fn the_limit_of_the_time_ends_a_run_that_waits_for_its_types() {
     let folder = repository("late", WRONG);
-    let (mut host, _) = support::host(Disk);
+    let (mut host, _) = support::host(Disk::default());
     // It gives no answer. This process never has it open to write: a process that starts then would make it busy.
     let (script, late) = (folder.join("script"), folder.join("tsc"));
     fs::write(&script, "#!/bin/sh\nexec sleep 300\n").expect("the script is written");

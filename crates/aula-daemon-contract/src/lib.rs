@@ -1,0 +1,128 @@
+//! What the `aula` command and the aula daemon must know of each other: their messages, the place of the socket, and the
+//! build id of a program.
+//!
+//! The daemon is one aula process that stays open in the background. The `aula` command is its client: it sends its
+//! arguments, writes the output that comes back, and ends with the exit code of the answer.
+//!
+//! ## The messages
+//!
+//! One connection is one request. A message is JSON after its length: 4 bytes, little endian (`write` and `read`).
+//!
+//! | The client sends | The daemon answers |
+//! | --- | --- |
+//! | `Request::Run` | `Answer::Out` for each text of the command, then `Answer::End` |
+//! | `Request::Run`, after the program file of the daemon was replaced | `Answer::OtherProgram`: the client connects again, and gets a new daemon |
+//! | `Request::Run`, when the client does not see the files of the daemon | `Answer::OtherSystem` |
+//! | `Request::Status` | `Answer::Status` |
+//! | `Request::Stop` | `Answer::Stopping`. The connection closes when the daemon ends. |
+//!
+//! No message stops one command. When the connection of a command closes, the daemon stops the command. So Ctrl+C, a kill
+//! and a closed terminal are one case. When the daemon ends, its connections close with no `End`.
+//!
+//! ## The place
+//!
+//! Each user has one folder for the sockets (`folder`). The name of a socket has the build id of its program
+//! (`build_id`, `Place::of`). So a client and its daemon are always the same build, and a message has no version.
+
+mod build;
+mod frame;
+mod place;
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+pub use build::build_id;
+pub use frame::{read, write};
+pub use place::{Place, folder};
+
+/// The first and only message of a client on a connection.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Request {
+    /// Run a command.
+    Run(Run),
+    /// Say what the daemon does: `aula daemon status`.
+    Status,
+    /// Stop the commands and end the daemon: `aula daemon stop`.
+    Stop,
+}
+
+/// A command, with all that a process of its own would have.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Run {
+    /// The arguments after `aula`.
+    pub args: Vec<String>,
+    /// The current folder, an absolute path.
+    pub cwd: String,
+    /// The home folder.
+    pub home: String,
+    /// The folder of the temporary files.
+    pub temp: String,
+    /// Whether the stderr of the client is a terminal.
+    pub terminal: bool,
+    /// The environment variables of the client.
+    pub variables: BTreeMap<String, String>,
+    /// The umask of the client: the rights that a new file does not get.
+    pub umask: u32,
+    /// The text on the stdin of the client. `None`: the command reads no stdin.
+    pub stdin: Option<String>,
+}
+
+/// A message of the daemon.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Answer {
+    /// A text that the command wrote. The client writes it at once.
+    Out {
+        /// Where the command wrote it.
+        to: Stream,
+        /// The text, with no added newline.
+        text: String,
+    },
+    /// The command ended. It is the last message.
+    End {
+        /// The exit code of the client.
+        code: i32,
+    },
+    /// The program file of the daemon was replaced. The daemon ran nothing, and it ends.
+    OtherProgram,
+    /// The client does not see the files that the daemon sees: it is in a sandbox or in a container. The daemon ran
+    /// nothing.
+    OtherSystem,
+    /// What the daemon does.
+    Status(Status),
+    /// The daemon stops its commands and ends.
+    Stopping,
+}
+
+/// An output of a command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Stream {
+    /// The result.
+    Stdout,
+    /// The messages.
+    Stderr,
+}
+
+/// What the daemon does.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Status {
+    /// The process id of the daemon.
+    pub pid: u32,
+    /// The build id of its program.
+    pub build_id: String,
+    /// The version of TypeScript of its program.
+    pub typescript: String,
+    /// The path of its log.
+    pub log: String,
+    /// The commands that run, in the order of their start.
+    pub running: Vec<Running>,
+}
+
+/// A command that runs.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Running {
+    /// Its current folder.
+    pub cwd: String,
+    /// Its arguments after `aula`.
+    pub args: Vec<String>,
+}

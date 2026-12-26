@@ -283,6 +283,140 @@ pub fn move_along_path(mob: &Mob, route: &Mob) -> Anim {
     }))
 }
 
+// --- MoveAlongPath ---------------------------------------------------------------------
+
+/// A member with points of the object of a [`MoveAlong`].
+struct Follower {
+    leaf: Mob,
+    /// The mark of the declaration of the leaf.
+    token: u32,
+    /// The count of the writes of the leaf when it was declared.
+    writes: u32,
+}
+
+struct MoveAlong {
+    mob: Mob,
+    route: Mob,
+    rate: Rate,
+    suspend: bool,
+    remover: bool,
+    /// The leaves that follow their declaration: none when the animation did not declare them, or
+    /// from the frame on which the object or the route is another one than at the start.
+    followers: Vec<Follower>,
+    /// The path of the route when the animation declared it, and the count of its writes.
+    declared_route: (Path, u32),
+    declared: bool,
+}
+
+impl MoveAlong {
+    /// Moves the centre of the object to its point of the route at linear progress `alpha`. The
+    /// object moves from where it is: an updater of it can turn it on the way.
+    fn place(&self, alpha: f64) {
+        self.mob.move_to(self.route.point_from_proportion(self.rate.at(alpha)));
+    }
+
+    /// Declares each leaf of the object on the clock that the animation begins on, if any.
+    fn declare(&mut self, stage: &mut Stage) {
+        let Some(clock) = stage.outbox.clock else { return };
+        let leaves = self.mob.family_with_points();
+        // A leaf that is more than one time in the family moves more than one time on each frame.
+        let once = leaves.iter().map(Mob::id).collect::<HashSet<usize>>().len() == leaves.len();
+        let drawn = |m: &Mob| {
+            let path = &m.node().path;
+            crate::declare::same_form(m, path, path)
+        };
+        self.declared = once && leaves.iter().all(drawn);
+        if !self.declared {
+            return;
+        }
+        let route = self.route.node().path.clone();
+        self.declared_route = (route.clone(), self.route.writes());
+        stage.outbox.follow(&self.route);
+        let centre = self.mob.get_center();
+        for leaf in leaves {
+            let kind = crate::declare::Kind::Along {
+                path: leaf.node().path.clone(),
+                style: leaf.style(),
+                route: route.clone(),
+                centre,
+            };
+            let writes = leaf.writes();
+            let token = stage.outbox.segment(&leaf, (clock, 1.0, 0.0), &self.rate, kind);
+            self.followers.push(Follower { leaf, token, writes });
+        }
+    }
+
+    /// Whether the object and the route are as the declaration says: only this animation wrote
+    /// the leaves, and the route has the path of the start.
+    fn as_declared(&self) -> bool {
+        let (route, writes) = &self.declared_route;
+        (self.route.writes() == *writes || self.route.node().path == *route)
+            && self
+                .followers
+                .iter()
+                .all(|f| f.leaf.owner() == f.token || f.leaf.writes() == f.writes)
+    }
+}
+
+impl Animation for MoveAlong {
+    fn begin(&mut self, stage: &mut Stage) {
+        if self.suspend {
+            self.mob.suspend_updating();
+        }
+        self.place(0.0);
+        self.declare(stage);
+    }
+    fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
+        if !self.as_declared() {
+            self.followers.clear();
+        }
+        self.place(alpha);
+        for f in &self.followers {
+            f.leaf.own(f.token);
+        }
+    }
+    fn finish(&mut self, stage: &mut Stage) {
+        self.interpolate(1.0, stage);
+        if self.suspend {
+            self.mob.resume_updating();
+        }
+        if self.remover {
+            stage.remove(&self.mob);
+        }
+    }
+    fn mobject(&self) -> Option<Mob> {
+        Some(self.mob.clone())
+    }
+    fn set_rate(&mut self, rate: Rate) {
+        self.rate = rate;
+    }
+    fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+    fn set_remover(&mut self) {
+        self.remover = true;
+    }
+    fn set_suspend_updating(&mut self, suspend: bool) {
+        self.suspend = suspend;
+    }
+    fn declared(&self) -> bool {
+        self.declared
+    }
+}
+
+/// Manim `MoveAlongPath(mob, route)`: the centre of `mob` goes along the path of `route`, by its
+/// length. The updaters of `mob` run ([`Animation::set_suspend_updating`]).
+pub fn move_along_path(mob: &Mob, route: &Mob) -> Anim {
+    Anim::new(Box::new(MoveAlong {
+        mob: mob.clone(),
+        route: route.clone(),
+        rate: Rate::Named(Named::Smooth),
+        suspend: false,
+        remover: false,
+        followers: vec![],
+        declared_route: (Path::default(), 0),
+        declared: false,
+    }))
+}
+
 // --- fades ---------------------------------------------------------------------------
 
 /// Manim `FadeTransform(a, b)`: `a` stretches onto `b` while fading out, and `b`
