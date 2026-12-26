@@ -5,11 +5,11 @@ use std::fs::{File, TryLockError};
 use std::io;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
-use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::thread;
+use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-/// The time between two looks for a free file. Only one process of the computer looks: the first one of the queue.
+/// The time between two looks for a file that another process gave back. Only one process of the computer looks: the first
+/// one of the queue. A file that this process gives back ends the wait at once.
 const LOOK: Duration = Duration::from_millis(5);
 
 /// The lock files of one kind of work. A program that this process starts does not get them.
@@ -23,6 +23,8 @@ pub struct Slots {
     files: Vec<File>,
     /// Which of `files` this process has now. The system gives the lock of a file again to a process that has it.
     mine: Mutex<Vec<bool>>,
+    /// This process gave a file back.
+    given: Condvar,
 }
 
 /// Opens the lock file `path`, and makes it when it is not there.
@@ -34,8 +36,8 @@ fn open(path: &Path) -> io::Result<File> {
 }
 
 impl Slots {
-    /// The files `<folder>/<kind>.next`, `<folder>/<kind>.queue`, and `<folder>/<kind>-<n>.lock` for each of `cores`. All processes that give
-    /// the same folder and kind share the places. Nobody removes the files.
+    /// The files `<folder>/<kind>.next`, `<folder>/<kind>.queue`, and `<folder>/<kind>-<n>.lock` for each of `cores`.
+    /// All processes that give the same folder and kind share the places. Nobody removes the files.
     ///
     /// # Errors
     ///
@@ -47,6 +49,7 @@ impl Slots {
             next: open(&folder.join(format!("{kind}.next")))?,
             queue: open(&folder.join(format!("{kind}.queue")))?,
             mine: Mutex::new(vec![false; files.len()]),
+            given: Condvar::new(),
             files,
         })
     }
@@ -60,19 +63,22 @@ impl Slots {
         self.next.lock()?;
         self.queue.lock()?;
         self.next.unlock()?;
+        let mut mine = self.mine();
         let slot = loop {
-            if let Some(slot) = self.try_take()? {
+            if let Some(slot) = self.try_take(&mut mine)? {
                 break slot;
             }
-            thread::sleep(LOOK);
+            // `give_back` changes `mine` in this wait: the next free file can be one of this process.
+            let waited = self.given.wait_timeout(mine, LOOK);
+            mine = waited.unwrap_or_else(PoisonError::into_inner).0;
         };
+        drop(mine);
         self.queue.unlock()?;
         Ok(slot)
     }
 
-    /// Takes a free file. It looks at `mine` in each call: the next free file can be one that this process gives back.
-    fn try_take(&self) -> io::Result<Option<usize>> {
-        let mut mine = self.mine();
+    /// Takes a free file.
+    fn try_take(&self, mine: &mut [bool]) -> io::Result<Option<usize>> {
         for (slot, file) in self.files.iter().enumerate() {
             if mine[slot] {
                 continue;
@@ -94,6 +100,8 @@ impl Slots {
         let mut mine = self.mine();
         self.files[slot].unlock()?;
         mine[slot] = false;
+        drop(mine);
+        self.given.notify_one();
         Ok(())
     }
 }
