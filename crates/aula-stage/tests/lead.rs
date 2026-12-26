@@ -79,7 +79,7 @@ fn draw_on(n: &Narration, lead: f64, card: f64, first: &str) -> Result<Drawn, Di
     let mut s = Chapter::new(n, 1, 2, BLACK, Options { lint: true }, None);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
     s.hold(&here!(), Some(card))?;
-    s.paragraph_with_lead(&here!(), vec![], lead)?;
+    s.paragraph_with_lead(&here!(), vec![], lead, None)?;
     s.say(&here!(), "A line ends there.")?;
     s.show(&here!(), "something appears", Some(first))?;
     s.hold(&here!(), None)?;

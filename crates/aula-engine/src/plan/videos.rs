@@ -261,6 +261,7 @@ mod run_targets_tests {
             paragraphs: vec![ParagraphText {
                 place: Some(Location { file: "chapter.ts".into(), line: 5, col: 3 }),
                 notes: vec![],
+                pause: None,
                 says: vec![],
                 moves: vec![],
                 embeds: vec![],
@@ -304,6 +305,7 @@ mod run_targets_tests {
         let paragraph = |line| ParagraphText {
             place: Some(Location { file: "chapter.ts".into(), line, col: 3 }),
             notes: vec![],
+            pause: None,
             says: vec![],
             moves: vec![],
             embeds: vec![],

@@ -250,6 +250,7 @@ fn chapter_with_moves(moves: Vec<Move>) -> CheckedChapter {
     let paragraph = crate::bindings::aula::engine::types::ParagraphText {
         place: Some(at("one.ts", 4, 3)),
         notes: vec![],
+        pause: None,
         says: vec![],
         moves,
         embeds: vec![],

@@ -249,12 +249,15 @@ pub struct Embed {
 pub const EMBED_TAIL: i64 = 15;
 
 /// One paragraph: one narration cue.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ParagraphText {
     /// Where its `paragraph` call is.
     pub place: Option<Place>,
     /// The notes of its `paragraph` item: each key with its values, in order.
     pub notes: Vec<(String, Vec<String>)>,
+    /// The seconds of silence after it (`paragraphPauseSeconds` of its `paragraph` item). None:
+    /// the pause between paragraphs of the theme.
+    pub pause: Option<f64>,
     /// The spoken lines.
     pub says: Vec<Say>,
     /// The moves.
@@ -301,7 +304,7 @@ impl ParagraphText {
 }
 
 /// The text of one chapter.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChapterText {
     /// Where its `chapter` call is.
     pub place: Option<Place>,

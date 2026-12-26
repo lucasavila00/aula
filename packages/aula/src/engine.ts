@@ -2880,6 +2880,24 @@ export function weightNumber(label: string, w: Weight): number {
   }
   return n;
 }
+
+/** The check of a pause: a number of seconds, 0 or more. `at` is its field, and `call` an Error
+ * made at the call that gives it. */
+export function checkPause(at: string, value: unknown, call: Error): void {
+  if (typeof value === "number" && Number.isFinite(value) && value >= 0) return;
+  throw new AulaError(
+    {
+      severity: "error",
+      code: "pause-invalid",
+      message: `${at} must be a number of seconds, 0 or more; it is ${typeof value === "number" ? String(value) : JSON.stringify(value)}`,
+      hint: "give a number such as 1.5, or leave it out for the value of the theme, of the playlist or the default",
+      stack: [],
+      related: [],
+    },
+    call,
+  );
+}
+
 /** The slant of the engine for a Pango slant name. */
 function slantOf(s: Slant): TextSlant {
   const name = s.toUpperCase();
@@ -3594,6 +3612,7 @@ export type TimelineItemData =
       readonly call: Error;
       readonly notes: Notes;
       readonly lead: number;
+      readonly pause: number | undefined | null;
     }
   | { readonly kind: "say"; readonly call: Error; readonly parts: readonly SayPart[] }
   | {
@@ -3863,6 +3882,11 @@ export interface ParagraphOptions {
    * the move, the word times and the narration stay the same. The default is 0: each move
    * starts on its first word. */
   lead?: number | null | undefined;
+  /** Seconds from the last sound of the paragraph to the first sound of the next paragraph of the
+   * chapter: 0 or more. The last picture of the paragraph stays still in it. The default is
+   * `theme.narration.paragraphPauseSeconds`. After the last paragraph of a chapter, the silence
+   * is at least 2 seconds. */
+  paragraphPauseSeconds?: number | null | undefined;
 }
 
 /** Starts a paragraph: one narration cue. `notes` is plain data that `aula timeline` prints
@@ -3871,7 +3895,11 @@ export interface ParagraphOptions {
  * sets it (`@beff/aula-method` gives 0.1 s). */
 export function paragraph(notes: Notes = {}, options: ParagraphOptions = {}): TimelineItem {
   const lead = options.lead ?? 0;
-  return item("paragraph", (call) => ({ kind: "paragraph", call, notes, lead }));
+  const pause = options.paragraphPauseSeconds;
+  return item("paragraph", (call) => {
+    if (pause != null) checkPause("paragraph: paragraphPauseSeconds", pause, call);
+    return { kind: "paragraph", call, notes, lead, pause };
+  });
 }
 
 /** The mark of a value that `pronounce` made. */
@@ -4418,7 +4446,7 @@ function write(
     if (r.kind === "paragraph") {
       if (paragraphs > 0) paragraphEnd?.(paragraphs - 1);
       paragraphs += 1;
-      handle.paragraph(at, noteList(r.notes), r.lead);
+      handle.paragraph(at, noteList(r.notes), r.lead, r.pause ?? undefined);
     } else if (r.kind === "say") {
       handle.say(at, [...r.parts]);
     } else if (r.kind === "embed") {

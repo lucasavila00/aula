@@ -2,7 +2,7 @@
  * method, `method`, the theme part of the rules of the method, and each rule of the method for
  * `aula check` (RULES.md tags each rule that a program checks with its code). A repository gives
  * `export default method` in its `theme.ts`. */
-import { paragraph as coreParagraph, tagText, type TimelineItem } from "@beff/aula";
+import { paragraph as coreParagraph, type ParagraphOptions, tagText, type TimelineItem } from "@beff/aula";
 export {
   captionOverlap,
   layoutArrow,
@@ -45,11 +45,16 @@ export interface ParagraphNotes {
  * J-cut). The change then feels like the cause of the word, not a reply to it. */
 const LEAD = 0.1;
 
-/** ``paragraph`mechanism`({ sources })``: a paragraph with its notes, a core paragraph
- * item. The text of the tag is the mechanism: one line, with no `${…}`. `aula timeline` prints the
- * notes, and the rules of the method (`rules`) check them. Each move of the paragraph starts
- * 0.1 seconds before the first word of its `say`. */
-export function paragraph(strings: TemplateStringsArray): (notes: Omit<ParagraphNotes, "mechanism">) => TimelineItem {
+/** What the call of a paragraph gives: its sources, and its own pause when it is not that of the
+ * theme. */
+export type ParagraphFields = Omit<ParagraphNotes, "mechanism"> & Pick<ParagraphOptions, "paragraphPauseSeconds">;
+
+/** ``paragraph`mechanism`({ sources, paragraphPauseSeconds? })``: a paragraph with its notes, a
+ * core paragraph item. The text of the tag is the mechanism: one line, with no `${…}`.
+ * `aula timeline` prints the notes, and the rules of the method (`rules`) check them. Each move of
+ * the paragraph starts 0.1 seconds before the first word of its `say`. */
+export function paragraph(strings: TemplateStringsArray): (fields: ParagraphFields) => TimelineItem {
   const mechanism = tagText("paragraph", strings);
-  return ({ sources }) => coreParagraph({ mechanism, sources }, { lead: LEAD });
+  return ({ sources, paragraphPauseSeconds }) =>
+    coreParagraph({ mechanism, sources }, { lead: LEAD, paragraphPauseSeconds });
 }

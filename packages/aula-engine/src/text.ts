@@ -51,8 +51,8 @@ export type NarrationScript = readonly (readonly Readonly<ScriptCue>[])[];
  * parts of its title and the narration of its theme. The spoken text of the title has the
  * readings of its `pronounce` words and of the lexicon of the theme, as each `say` of `texts`
  * has. The spoken text of each heading is the `headingSpoken` of its chapter text. The pause
- * after each paragraph is `paragraphPauseSeconds`, and each cue has `sentencePauseSeconds` as its
- * `sentencePause`. The CLI and the browser make the script with this call. A `pronounce` word of
+ * after each paragraph is its own `paragraphPauseSeconds`, or that of the theme, and each cue has
+ * `sentencePauseSeconds` as its `sentencePause`. The CLI and the browser make the script with this call. A `pronounce` word of
  * the title whose reading the narrator cannot read throws that error: no title part is spoken as
  * written or dropped. */
 export function narrationScript(

@@ -274,9 +274,15 @@ impl GuestChapter for ChapterRes {
         })
     }
 
-    fn paragraph(&self, at: Location, notes: Vec<Note>, lead: f64) -> Result<(), Diagnostic> {
+    fn paragraph(
+        &self,
+        at: Location,
+        notes: Vec<Note>,
+        lead: f64,
+        pause: Option<f64>,
+    ) -> Result<(), Diagnostic> {
         let notes = notes.into_iter().map(|n| (n.key, n.values)).collect();
-        self.step("paragraph", |c| c.paragraph_with_lead(&place(&at), notes, lead))
+        self.step("paragraph", |c| c.paragraph_with_lead(&place(&at), notes, lead, pause))
     }
 
     fn say(&self, at: Location, parts: Vec<SayPart>) -> Result<(), Diagnostic> {
