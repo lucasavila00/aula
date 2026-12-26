@@ -49,3 +49,48 @@ test("while a task says that textures wait, one texture task at a time goes, and
   expect(ran.map((m) => m.kind)).toEqual(["size", "size", "texture", "texture", "texture"]);
   expect(made).toEqual([1, 2, 3]);
 });
+
+test("the delay to the screen is the refreshes until a paint ends and one more; it follows the page in steps smaller than a frame", async () => {
+  await using _run = await videoRun(await pageEngine());
+  let done: (() => void) | null | undefined = null;
+  const client = renderClient(
+    () =>
+      new Promise<Rendered>((resolve) => {
+        done = () => resolve({ made: null, more: false });
+      }),
+    noScenes,
+  );
+  let time = 0;
+  /** Plays `count` pictures: each one is painted before the refresh `late` after its own, `interval`
+   * milliseconds apart. Gives the delays. */
+  const play = async (count: number, late: number, interval: number): Promise<number[]> => {
+    const delays: number[] = [];
+    for (let i = 0; i < count; i++) {
+      for (let k = 0; k < late; k++) {
+        time += interval;
+        delays.push(client.ahead(time));
+        if (k === 0) client.post({ kind: "show", index: 0, seconds: time, camera: time });
+      }
+      done?.();
+      for (let k = 0; k < 10; k++) await Promise.resolve();
+    }
+    return delays;
+  };
+  // The page loads: its first time between two frames is 0.5 s, and it does not count more than another one.
+  await play(1, 1, 10);
+  for (const delay of await play(1, 1, 500)) expect(delay).toBeLessThan(0.036);
+  expect((await play(5, 1, 1000 / 60)).at(-1)).toBeCloseTo(2 / 60);
+  expect((await play(20, 1, 10)).at(-1)).toBeCloseTo(0.02);
+  // One frame that is 1 s late does not move the picture by a frame.
+  expect((await play(1, 1, 1000)).at(-1)).toBeLessThan(0.022);
+  expect((await play(3, 1, 10)).at(-1)).toBeCloseTo(0.02);
+  // Paints of two refreshes, then a slower screen, then fast again: the picture never goes back.
+  const slow = await play(30, 2, 10);
+  expect(slow.at(-1)).toBeCloseTo(0.03);
+  const slower = await play(60, 1, 20);
+  expect(slower.at(-1)).toBeCloseTo(0.04);
+  const fast = await play(60, 1, 10);
+  expect(fast.at(-1)).toBeCloseTo(0.02);
+  const all = [...slow, ...slower, ...fast];
+  for (const [i, delay] of all.entries()) expect(delay - (all[i - 1] ?? delay)).toBeGreaterThan(-0.01);
+});

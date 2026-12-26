@@ -563,6 +563,11 @@ export class Page implements View {
     this.renderer?.post(message);
   }
 
+  /** At the animation frame of time `time`: the seconds until the picture of this frame is on the screen. */
+  ahead(time: number): number {
+    return this.renderer?.ahead(time) ?? 0;
+  }
+
   add(
     index: number,
     { scene, width, height }: Pick<BuiltChapter, "scene" | "width" | "height">,
