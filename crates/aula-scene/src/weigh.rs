@@ -11,7 +11,7 @@ use flate2::{Compression, write::GzEncoder};
 
 use crate::binary::layer_bytes;
 use crate::record::Recording;
-use crate::scene::{Content, Kind, Layer, Segment};
+use crate::scene::{Kind, Layer, Segment};
 
 /// The most bytes of the scene of a chapter after gzip: a viewer downloads it before the chapter
 /// plays.
@@ -170,8 +170,7 @@ impl Recording {
             let line = lines.entry(self.place_of[leaf]).or_default();
             line.objects += 1;
             layer_bytes(layer, &mut line.moves);
-            let Content::Shape(shape) = &layer.content else { continue };
-            for s in &shape.segments {
+            for s in layer.content.segments() {
                 let again = drawn_again(layer, s);
                 let mut frames = 0;
                 for id in outlines(s) {

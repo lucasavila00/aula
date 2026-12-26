@@ -233,9 +233,7 @@ interface GeneratedConstants {
     position: number;
     scale: number;
     fillColor: number;
-    rotation: number;
     fillOpacity: number;
-    opacity: number;
     strokeColor: number;
     strokeOpacity: number;
     strokeWidth: number;
@@ -314,9 +312,7 @@ function constantsSource(c: GeneratedConstants): string {
       ["POSITION", c.slots.position],
       ["SCALE", c.slots.scale],
       ["FILL_COLOR", c.slots.fillColor],
-      ["ROTATION", c.slots.rotation],
       ["FILL_OPACITY", c.slots.fillOpacity],
-      ["OPACITY", c.slots.opacity],
       ["STROKE_COLOR", c.slots.strokeColor],
       ["STROKE_OPACITY", c.slots.strokeOpacity],
       ["STROKE_WIDTH", c.slots.strokeWidth],
