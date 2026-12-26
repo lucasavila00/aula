@@ -184,9 +184,9 @@ export default AulaChapter({
       ),
       say`The money flowing in becomes`,
       show`the pipe narrows and the incoming dots thin out``25%`((s) => {
-        // The stream runs on the real clock: scale its dots before the first play of the move.
-        for (const d of inflow.submobjects) d.scale(0.6);
-        s.play(fund.animate.setStroke({ width: 5 }), inflow.rate.animate.setValue(0.35));
+        const thinner = kit.Stream([fund.getStart(), fund.getEnd()], kit.LIAB, { dots: 7, period: 4, radius: 0.042 });
+        s.play(fund.animate.setStroke({ width: 5 }), m.FadeOut(inflow), m.FadeIn(thinner));
+        inflow = thinner;
       }),
       say`harder or more expensive to raise and to keep.`,
       show`interest dots leave the cash slice back toward the pipe, bigger and more frequent; each one shaves the cash slice and the cushion by the same small amount``25%`(
@@ -228,14 +228,14 @@ export default AulaChapter({
           queue.shift(m.mul(m.RIGHT, 5));
           s.play(
             m.FadeOut(fund),
-            [inflow, interest].flatMap((flow) => [flow.rate.animate.setValue(0), flow.opacity.animate.setValue(0)]),
+            m.FadeOut(inflow),
+            m.FadeOut(interest),
             m.FadeOut(fundLabel),
             m.FadeOut(interestLine),
             m.FadeOut(intLabel),
             queue.animate.shift(m.mul(m.LEFT, 5)),
             m.FadeIn(due),
           );
-          s.remove(inflow, interest);
         },
       ),
       say`the cash slice runs out, even though`,

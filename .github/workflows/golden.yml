@@ -44,7 +44,7 @@ jobs:
           browsers: ${{ matrix.browser }}
       # Each baseline of this browser, made again. The test still compares the player with the
       # export's golden frames, so a run that fails here made no baseline to keep.
-      - run: pnpm --filter web-tests sites
+      - run: pnpm --filter web-tests sites $SELECT
         timeout-minutes: 4
       - run: pnpm --filter web-tests exec playwright test $SELECT golden.spec.ts --update-snapshots=all
         timeout-minutes: 4

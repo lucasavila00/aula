@@ -22,6 +22,7 @@ use std::rc::{Rc, Weak};
 
 use crate::color::Color;
 use crate::geometry::{P, Vec2Ext};
+use crate::looping::{self, LoopBody};
 use crate::path::Path;
 use crate::{DOWN, FRAME_HEIGHT, FRAME_WIDTH, LEFT, NOTICE_BAND, ORIGIN, RIGHT, UP};
 
@@ -176,6 +177,9 @@ pub enum Kind {
     /// A picture of a file (Manim `ImageMobject`): its own path is the rectangle that the
     /// picture fills, and its fill opacity is the picture's opacity.
     Image(Rc<ImageFile>),
+    /// A loop (`m.Loop`, [`crate::looping`]): its own path is the three points that place its
+    /// round, and its fill opacity and its stroke opacity are its opacity.
+    Loop(Rc<LoopBody>),
 }
 
 /// One node of the scene tree.
@@ -223,10 +227,32 @@ impl Node {
         &mut self.children
     }
 
+    /// The points whose box is the box of the node: its own points, or the corners of the box of a
+    /// loop.
+    fn each_corner(&self, mut f: impl FnMut(P)) {
+        match &self.kind {
+            Kind::Loop(body) => looping::corners(body, &self.path).into_iter().for_each(f),
+            _ => {
+                for p in self.path.points() {
+                    f(p);
+                }
+            }
+        }
+    }
+
     /// Sets the children: a change of the structure ([`structure`]).
     pub(crate) fn set_children(&mut self, children: Vec<Mob>) {
         *self.children_mut() = children;
     }
+}
+
+/// What an animation can change of a node ([`crate::looping::Saved`]).
+pub(crate) struct Content {
+    path: Path,
+    style: Style,
+    children: Vec<Mob>,
+    kind: Kind,
+    updating_suspended: bool,
 }
 
 /// One updater of a node: its optional key ([`Mob::remove_updater`]), its function and its
@@ -353,16 +379,14 @@ pub fn close_run() {
         let Some(node) = w.upgrade() else { continue };
         // Take the content out first: its drop can run host code.
         let content = match node.node.try_borrow_mut() {
-            Ok(mut n) => {
-                n.kind = Kind::Shape;
-                (
-                    std::mem::take(&mut n.path),
-                    std::mem::take(&mut n.children),
-                    std::mem::take(&mut n.updaters),
-                    n.target.take(),
-                    n.saved_state.take(),
-                )
-            }
+            Ok(mut n) => (
+                std::mem::replace(&mut n.kind, Kind::Shape),
+                std::mem::take(&mut n.path),
+                std::mem::take(&mut n.children),
+                std::mem::take(&mut n.updaters),
+                n.target.take(),
+                n.saved_state.take(),
+            ),
             Err(_) => continue,
         };
         drop(content);
@@ -453,6 +477,7 @@ impl Mob {
                 Kind::Axis => "NumberLine",
                 Kind::Points => "PMobject",
                 Kind::Image(_) => "ImageMobject",
+                Kind::Loop(_) => "Loop",
             },
             kind,
             updaters: Vec::new(),
@@ -596,13 +621,13 @@ impl Mob {
         let mut any = false;
         fn walk(m: &Mob, lo: &mut P, hi: &mut P, any: &mut bool) {
             let n = m.node();
-            for p in n.path.points() {
+            n.each_corner(|p| {
                 *any = true;
                 for k in 0..2 {
                     lo[k] = lo[k].min(p[k]);
                     hi[k] = hi[k].max(p[k]);
                 }
-            }
+            });
             for c in &n.children {
                 walk(c, lo, hi, any);
             }
@@ -618,13 +643,13 @@ impl Mob {
         let mut lo = [f64::INFINITY; 2];
         let mut hi = [f64::NEG_INFINITY; 2];
         let mut any = false;
-        for p in n.path.points() {
+        n.each_corner(|p| {
             any = true;
             for k in 0..2 {
                 lo[k] = lo[k].min(p[k]);
                 hi[k] = hi[k].max(p[k]);
             }
-        }
+        });
         any.then_some((lo, hi))
     }
 
@@ -719,10 +744,20 @@ impl Mob {
 
     // --- placing ----------------------------------------------------------------
 
-    /// Applies `f` to every point of the family.
+    /// Applies `f` to every point of the family. A loop takes only a move, a scale, a stretch and
+    /// a turn.
     pub fn apply_points(&self, f: impl Fn(P) -> P) -> Mob {
         for m in self.family() {
+            let body = m.loop_body();
+            let before = body.map(|body| looping::corners(&body, &m.node().path));
             m.node_mut().path.map(&f);
+            if let (Some(before), Some(body)) = (before, m.loop_body()) {
+                let after = looping::corners(&body, &m.node().path);
+                let near = |(p, q): (&P, &P)| f(*p).sub(*q).norm() < 1e-6;
+                if !before.iter().zip(&after).all(near) {
+                    looping::shape_changed();
+                }
+            }
         }
         self.clone()
     }
@@ -865,7 +900,7 @@ impl Mob {
 
     fn each_style(&self, f: impl Fn(&mut Style)) -> Mob {
         for m in self.family() {
-            f(&mut m.node_mut().style);
+            m.restyle_own(&f);
         }
         self.clone()
     }
@@ -875,8 +910,17 @@ impl Mob {
         if family {
             self.each_style(f)
         } else {
-            f(&mut self.node_mut().style);
+            self.restyle_own(&f);
             self.clone()
+        }
+    }
+
+    /// Changes the style of the node itself with `f`; of a loop, only the opacity.
+    fn restyle_own(&self, f: &impl Fn(&mut Style)) {
+        let mut n = self.node_mut();
+        match n.kind {
+            Kind::Loop(_) => looping::restyle(&mut n.style, f),
+            _ => f(&mut n.style),
         }
     }
 
@@ -899,6 +943,7 @@ impl Mob {
     pub fn pointwise_become_partial(&self, other: &Mob, a: f64, b: f64) -> Mob {
         let path = other.node().path.partial(a, b);
         self.node_mut().path = path;
+        looping::repointed(self);
         self.clone()
     }
 
@@ -1086,6 +1131,30 @@ impl Mob {
 
     // --- copies -------------------------------------------------------------
 
+    /// A copy of what an animation can change of the node.
+    pub(crate) fn content_now(&self) -> Content {
+        let n = self.node();
+        Content {
+            path: n.path.clone(),
+            style: n.style,
+            children: n.children.clone(),
+            kind: n.kind.clone(),
+            updating_suspended: n.updating_suspended,
+        }
+    }
+
+    /// Gives the node `content`.
+    pub(crate) fn set_content(&self, content: Content) {
+        let mut n = self.node_mut();
+        n.path = content.path;
+        n.style = content.style;
+        n.kind = content.kind;
+        n.updating_suspended = content.updating_suspended;
+        if n.children != content.children {
+            n.set_children(content.children);
+        }
+    }
+
     /// A deep copy: a new node tree with the same points, styles and kinds.
     pub fn copy(&self) -> Mob {
         let n = self.node();
@@ -1224,6 +1293,7 @@ impl Mob {
             take_looks(self, other);
             return self.clone();
         }
+        looping::takes(self, other);
         let c = other.copy();
         let mut src = c.node_mut();
         let mut n = self.node_mut();
@@ -1575,6 +1645,7 @@ impl Mob {
     /// Takes the style of `other`, and with `family`, the styles of its children paired evenly
     /// (Manim `match_style`).
     pub fn match_style(&self, other: &Mob, family: bool) -> Mob {
+        looping::takes(self, other);
         let style = other.style();
         self.node_mut().style = style;
         if !family {
@@ -1758,6 +1829,7 @@ fn same_shape(a: &Mob, b: &Mob) -> bool {
 /// Gives each node of the family of `a` the points, the style, the kind and the name of its node
 /// in the family of `b` (of the same shape).
 fn take_looks(a: &Mob, b: &Mob) {
+    looping::takes(a, b);
     {
         let from = b.node();
         let mut n = a.node_mut();

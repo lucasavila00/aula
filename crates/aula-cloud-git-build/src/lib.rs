@@ -9,8 +9,8 @@
 //! # Run it
 //!
 //! `aula-cloud-git-build <settings file>`, with the password of the database in `DATABASE_PASSWORD`, and the access key
-//! of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. `example/aula-cloud-git-build.jsonc` has each
-//! setting. It listens on the port 8080. It ships only as a Docker image: `pnpm build:cloud-images`.
+//! of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. `crates/aula-cloud-store/example/aula-cloud.jsonc`
+//! has each setting: the two servers read the same file. It listens on the port 8080. It ships only as a Docker image: `pnpm build:cloud-images`.
 //!
 //! # The two volumes
 //!
@@ -46,9 +46,8 @@
 use std::fs::{self, File, TryLockError};
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
-use aula_cloud_build::{Install, Limits};
+use aula_cloud_build::Install;
 use aula_cloud_store::{Failure, Store};
 use aula_git_server::Repositories;
 use reqwest::redirect::Policy;
@@ -107,11 +106,6 @@ pub struct GitBuild {
     pub _data_lock: File,
 }
 
-/// The most memory of a run of the aula program.
-const MEMORY: u64 = 4 << 30;
-/// The most time of a run of the aula program.
-const TIME: Duration = Duration::from_secs(15 * 60);
-
 impl GitBuild {
     /// The git and the builds of `settings`, with their folders. `queue::start` starts the builds.
     ///
@@ -136,7 +130,6 @@ impl GitBuild {
             programs,
             app: settings.app_url.root.clone(),
             language: settings.video_language,
-            limits: Limits { memory: MEMORY, time: TIME },
         };
         Ok(Arc::new(Self {
             settings,
@@ -155,7 +148,10 @@ impl GitBuild {
 }
 
 /// Shows the limits of the settings to the frontend server: it starts builds too, and shows the places of the queue.
-async fn write_limits(store: &Store, limits: settings::Limits) -> sqlx::Result<()> {
+async fn write_limits(
+    store: &Store,
+    limits: aula_cloud_store::settings::Limits,
+) -> sqlx::Result<()> {
     sqlx::query!(
         "UPDATE s2s SET builds_per_person_per_hour = $1, builds_at_once = $2",
         i64::from(limits.builds_per_person_per_hour.get()),
@@ -208,6 +204,7 @@ fn lock(data: &Path) -> Result<File, Failure> {
 mod tests {
     use std::process::Command;
     use std::thread::sleep;
+    use std::time::Duration;
     use std::time::Instant;
 
     use super::*;

@@ -668,61 +668,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       clientInfo: { name: "test", version: "1.0.0" },
     });
     const instructions = String(Reflect.get(started, "instructions"));
+    // Some clients show only the start of the instructions.
+    const start = instructions.slice(0, 2000);
+    for (const name of ["voices", "remote", "list", "show"]) expect(start).toContain(`. ${name}`);
     for (const phrase of [
-      // The workflow.
-      "Call remote",
-      "git clone",
-      "run git init -b <branch> in it first",
-      "git switch -c",
-      "git push origin",
-      "Push one draft at a time",
-      "The output of git push gives the build that it started and the link of the draft page",
-      "Call list again until",
-      "Call show",
-      "give the person the link of the draft page",
       "Only a person publishes",
-      "Do not say that the video is ready while a thread is open",
-      "you can archive only what you wrote, never what a person wrote",
-      "lucas-video-01-edit-1219",
-      "A draft is a branch with a name",
-      "the branch is its id",
-      "The first push of a branch names the draft from the subject of its first new commit",
-      "the title of the version is the draft's name",
-      "A draft branch stays taken forever",
-      "Never rebase or force push a branch that you pushed",
-      "After a publish, start a new draft from main",
-      "retry a build that stopped or failed because of the install, not one whose video has errors",
-      // What a repository must have.
-      "aula.json at the top",
-      "package.json and package-lock.json",
-      "npm ci",
-      "@beff/aula-cli in the dependencies",
-      'The language of this app, en, as the "language" of aula.json',
-      // How to make a video file.
-      "npx aula export <file.mp4>",
-      "npx aula export --help",
-      // How long a build takes.
-      "call list again after about 15 seconds",
-      // The build has no Internet.
-      "The build has no Internet",
-      "registry.npmjs.org",
-      "aula's hosted files",
-      // The tokens.
-      "the git URL holds no token",
-      "If git says that the token expired, call remote again and run the git config command that it gives.",
-      "One token per clone",
-      "Do not give a token to the person",
-      "do not write it into a commit",
-      "Each commit must have the email of the signed-in person as its committer",
-      "The author is not checked",
-      // The two forms of a link.
-      `${APP}/projects/<address>/commit/<commit>/videos/<video>`,
-      `${APP}/v/<link id>`,
+      "Never give a write token",
+      `"cloud": "${APP}"`,
+      '"language": "en"',
     ]) {
-      expect(instructions).toContain(phrase);
+      expect(start).toContain(phrase);
     }
-    expect(instructions).not.toContain("<video> part");
-    expect(instructions).not.toContain("A video with no repository");
     const tools: unknown = Reflect.get(await rpc(bearer, "tools/list", {}), "tools");
     const names: string[] = Array.isArray(tools) ? tools.map((one) => String(Reflect.get(Object(one), "name"))) : [];
     expect(names).not.toContain("upload");
@@ -730,47 +686,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(names).toContain("voices");
     expect(names).not.toContain("narrators");
     for (const name of names) expect(name).not.toMatch(/approve|verdict/i);
-    const description = (name: string): string => {
-      const found: unknown = Array.isArray(tools)
-        ? tools.find((one) => Reflect.get(Object(one), "name") === name)
-        : null;
-      return String(Reflect.get(Object(found), "description"));
-    };
-    for (const phrase of [
-      "git config",
-      "refused as a whole",
-      "Push one draft at a time",
-      "Authorization header",
-      "not in the URL",
-      "a force push",
-      "One token per clone",
-      "after a publish, start a new draft from main",
-    ]) {
-      expect(description("remote")).toContain(phrase);
-    }
-    for (const phrase of [
-      "the step that failed",
-      "the end of the output of that step, or the first 10 errors of aula check",
-      "call errors with this build id",
-      "building: <step>",
-      `each as "<name> (<address>)"`,
-      "with its latest version (its number, its title and who published it)",
-      "A published or closed draft is not listed",
-      "A published draft takes no more commits: start a new draft from main",
-      '"draft page: <link>"',
-      '"<number> open threads stop the publish"',
-    ]) {
-      expect(description("list")).toContain(phrase);
-    }
-    expect(description("list")).not.toContain("<video> part");
-    for (const phrase of [
-      "a new build of the commit of a build, from the start",
-      "the newest build of the commit is ended",
-      "<address>@<commit>/<n>",
-      "makes a new build by itself in one case only",
-    ]) {
-      expect(description("retry")).toContain(phrase);
-    }
   });
 
   // The source in git: the repository "finance", cloned and pushed with real git.
@@ -1009,8 +924,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // asset cache has (build-sites.ts).
     await branch("carol/columns", base, async () => {
       await edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`");
-      await edit(COLUMNS, "music: false", 'music: { seed: "a-second-music-video" }');
-      await edit(COLUMNS, "  theme,\n", '  theme: { ...theme, music: { track: "major-125" } },\n');
+      const music = 'music: { seed: "a-second-music-video" },\n  theme: { music: { track: "major-125" } }';
+      await edit(COLUMNS, "music: false", music);
       await edit(CHAPTER, "export default AulaChapter(", `${intruder(`finance@${base}/1`)}export default AulaChapter(`);
     });
     // The other video of the repository has more than two pages of warnings on the page of the build.

@@ -11,7 +11,7 @@ aula's CDN serves the large files that a player loads and that are not in npm: t
 | `<name>` | The name of the file, with no extension. | `major-125-pad-0` |
 | `<hash>` | The first 8 characters of the SHA-256 of the bytes of the file, in lowercase hexadecimal. | `4c1e09ab` |
 | `<ext>` | The extension of the file. | `wav` |
-| `<cloud>` | The origin of an aula-cloud install, given by the `cloud` field of `aula.json`. In a build on a server, it is the origin of [that server](build-play.md#the-variable-aula_server). | `https://videos.example.com` |
+| `<cloud>` | The origin of an aula-cloud install, given by the `cloud` field of `aula.json`. In a build on a server, it is the origin of [that server](build-play.md#the-sandbox). | `https://videos.example.com` |
 | `<site>` | The URL of the root of a site of `aula build`. It ends with `/`. | `https://example.com/course/` |
 
 ## File keys

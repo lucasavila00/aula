@@ -6,7 +6,9 @@ use std::rc::Rc;
 
 use crate::color::{Color, WHITE};
 use crate::defaults::{DEFAULT_ARROW_TIP_LENGTH, DEFAULT_STROKE_WIDTH, MED_SMALL_BUFF};
-use crate::geometry::{P, Vec2Ext, arc_geometry, kahan_norm, line_intersection};
+use crate::geometry::{
+    P, Vec2Ext, arc_geometry, js_max, js_min, js_number, js_sign, kahan_norm, line_intersection,
+};
 use crate::mobject::{ImageFile, Kind, Mob, Style};
 use crate::path::{Path, Subpath, path_length, straight};
 use crate::svg::svg_points;
@@ -333,6 +335,7 @@ impl Mob {
     /// ([`Kind::Arrow`]), or an axis for a number line ([`Kind::Axis`]): the tip is its first
     /// child. False for a node without its own path.
     pub fn add_tip(&self, tip_length: f64, tip_width: f64, at_start: bool) -> bool {
+        crate::looping::reshapes(self);
         let tuples = self.bezier_tuples();
         let (Some(first), Some(last)) = (tuples.first(), tuples.last()) else { return false };
         let (anchor, inward) = if at_start {
@@ -487,59 +490,9 @@ impl StyleArgs {
     }
 }
 
-/// JavaScript's `Math.min`: NaN if either is NaN.
-fn js_min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a < b {
-        a
-    } else {
-        b
-    }
-}
-
-/// JavaScript's `Math.max`: NaN if either is NaN.
-fn js_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a > b {
-        a
-    } else {
-        b
-    }
-}
-
-/// JavaScript's `Math.sign`, with NaN for NaN.
-fn js_sign(x: f64) -> f64 {
-    if x.is_nan() {
-        f64::NAN
-    } else if x > 0.0 {
-        1.0
-    } else if x < 0.0 {
-        -1.0
-    } else {
-        x
-    }
-}
-
 /// `x` limited to -1 .. 1, with NaN kept.
 fn clamp_unit(x: f64) -> f64 {
     js_max(-1.0, js_min(1.0, x))
-}
-
-/// A number as JavaScript prints it (for brace path data and messages).
-fn number_text(x: f64) -> String {
-    if x.is_nan() {
-        "NaN".into()
-    } else if x == f64::INFINITY {
-        "Infinity".into()
-    } else if x == f64::NEG_INFINITY {
-        "-Infinity".into()
-    } else if x == 0.0 {
-        "0".into()
-    } else {
-        format!("{x}")
-    }
 }
 
 fn dot_product(a: P, b: P) -> f64 {
@@ -622,8 +575,8 @@ pub fn arc_between_points(
         if r < half {
             return Err(format!(
                 "ArcBetweenPoints: the radius {} is smaller than half the distance between the points ({})",
-                number_text(r),
-                number_text(half)
+                js_number(r),
+                js_number(half)
             ));
         }
         let height = r - (r * r - half * half).sqrt();
@@ -933,7 +886,7 @@ pub fn brace(
     let left = turned.critical([-1.0, -1.0]);
     let target_width = turned.critical([1.0, -1.0])[0] - left[0];
     let linear = js_max(0.0, (target_width * sharpness - MIN_WIDTH) / 2.0);
-    let d = BRACE_PATH.replace("{0}", &number_text(linear)).replace("{1}", &number_text(-linear));
+    let d = BRACE_PATH.replace("{0}", &js_number(linear)).replace("{1}", &js_number(-linear));
     let points: Vec<P> = svg_points(&d)?.into_iter().flatten().map(|p| [p[0], -p[1]]).collect();
     let outline = polyline(&[[0.0, 0.0], [1.0, 0.0]]);
     if outline.set_points(&points).is_none() {

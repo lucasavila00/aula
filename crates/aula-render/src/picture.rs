@@ -236,6 +236,7 @@ mod tests {
                 stop: 10,
                 chrome: false,
                 notice: false,
+                parent: None,
                 content: Content::Picture(PictureLayer {
                     picture: 0,
                     segments: vec![Segment {
@@ -445,6 +446,7 @@ mod tests {
                 stop: 100,
                 chrome: false,
                 notice: false,
+                parent: None,
                 content: Content::Picture(PictureLayer {
                     picture: 0,
                     segments: vec![
@@ -483,6 +485,7 @@ mod tests {
                 stop: 100,
                 chrome: false,
                 notice: false,
+                parent: None,
                 content: Content::Picture(PictureLayer {
                     picture: 0,
                     segments: vec![transform(

@@ -1,12 +1,9 @@
-//! The settings of the frontend server: its settings file, and six variables of the environment.
+//! The settings of the frontend server: the settings file of the install, and six variables of the environment.
 
-use std::num::NonZeroU32;
 use std::path::Path;
 
-use aula_cloud_store::bucket::Place;
-use aula_cloud_store::settings::{Access, Origin, check_language, necessary, read};
+use aula_cloud_store::settings::{Access, File, Limits, Origin, necessary};
 use aula_contract::NarrationLanguage;
-use serde::Deserialize;
 use url::Url;
 
 use crate::answer::Failure;
@@ -14,38 +11,6 @@ use crate::answer::Failure;
 const SECRET: &str = "OIDC_CLIENT_SECRET";
 const SIGNING_SECRET: &str = "TOKEN_SIGNING_SECRET";
 const FORCED_ADMIN: &str = "FORCED_ADMIN_EMAIL";
-
-/// The settings file. The example of the image has each field.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct File {
-    app_url: Url,
-    oidc_issuer_url: String,
-    oidc_client_id: String,
-    video_language: NarrationLanguage,
-    database_url: Url,
-    s3: Place,
-    git_build_url: Url,
-    limits: Limits,
-    /// Only the tests give one.
-    #[serde(default = "cdn")]
-    cdn_url: Url,
-}
-
-/// The limits of the requests.
-#[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Limits {
-    /// The write tokens of git that the tool `remote` gives one person in one hour.
-    pub git_tokens_per_person_per_hour: NonZeroU32,
-    /// The MCP tool calls of one person in one hour.
-    pub mcp_tool_calls_per_person_per_hour: NonZeroU32,
-}
-
-/// The origin of aula's CDN.
-fn cdn() -> Url {
-    Url::parse(aula_cdn::HOSTED_ORIGIN).expect("a constant is a URL")
-}
 
 /// What the server reads of the install.
 pub struct Settings {
@@ -75,11 +40,10 @@ pub struct Settings {
 impl Settings {
     /// The settings of the file at `path`, and of the variables that `variable` gives.
     pub fn read(path: &Path, variable: impl Fn(&str) -> Option<String>) -> Result<Self, Failure> {
-        let file: File = read(path)?;
-        let app_url = Origin::of(&file.app_url)?;
-        check_language(path, file.video_language)?;
+        let file = File::read(path)?;
+        let hosted = || Url::parse(aula_cdn::HOSTED_ORIGIN).expect("a constant is a URL");
         Ok(Self {
-            app_url,
+            app_url: file.app_url,
             oidc_issuer_url: file.oidc_issuer_url,
             oidc_client_id: file.oidc_client_id,
             client_secret: necessary(&variable, SECRET)?,
@@ -89,7 +53,7 @@ impl Settings {
             access: Access::of(path, file.database_url, file.s3, &variable)?,
             git_build_url: file.git_build_url,
             limits: file.limits,
-            cdn_url: file.cdn_url,
+            cdn_url: file.cdn_url.unwrap_or_else(hosted),
         })
     }
 }
@@ -113,7 +77,8 @@ mod tests {
 
     #[test]
     fn the_six_variables_are_necessary() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("example/aula-cloud-bff.jsonc");
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../aula-cloud-store/example/aula-cloud.jsonc");
         let names = [
             SECRET,
             FORCED_ADMIN,

@@ -996,10 +996,7 @@ impl Tools {
         }
         write!(
             text,
-            "The clone command sets git user.name and user.email to the email of the signed-in person. Each commit must have this email as its committer: a push with another committer email is refused before it changes the repository, and the refusal gives the command to amend it. The author may be another person or the agent.\n\
-             Work on a draft (git switch -c <person>-<what>-<MMDD>, for example lucas-video-01-edit-1219) and push it. Push one draft at a time. A push to main is refused: when the video is ready, give the person the link of the draft page (git push and list give it), where they can publish it. Merge main into a draft, never rebase: a force push is refused.\n\
-             When the token expires: call remote again, then run git config {header} \"Authorization: Bearer <the new token>\".\n\
-             One token per clone: in a clone that already has a token, use git config (it replaces the token), not git -c (git then sends two tokens, and the app refuses the request).\n\
+            "Work on a draft (git switch -c <person>-<what>-<MMDD>, for example lucas-video-01-edit-1219) and push it.\n\
              In aula.json of the repository, set \"cloud\": \"{app}\": aula then downloads its files from this app."
         )?;
         Ok(Ok(text))

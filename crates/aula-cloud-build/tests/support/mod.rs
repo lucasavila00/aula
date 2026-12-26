@@ -9,7 +9,7 @@ use std::process::Command;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use aula_cloud_build::{Commit, Event, Install, Limits, Report, Site, Work, build};
+use aula_cloud_build::{Commit, Event, Install, Report, Site, Work, build};
 use aula_contract::NarrationLanguage;
 use axum::Router;
 use axum::extract::State;
@@ -187,7 +187,6 @@ impl Server {
             programs,
             app: url("/"),
             language: NarrationLanguage::En,
-            limits: Limits { memory: 2 << 30, time: BUILT },
         };
         let mut server = Self { temp, install, shared, files: repository(Some(&app)) };
         let program = json!({ "version": version() });

@@ -8,7 +8,8 @@
 //!   that is not chrome;
 //! - the layers, from bottom to top. A layer is one leaf on screen: it shows from its frame
 //!   `start` to the frame before `stop`. A layer has its segments in time order ([`Segment`]). A
-//!   picture layer has the segments of the rectangle of the picture: the picture is on its
+//!   loop layer draws nothing: it places the layers that are in it ([`LoopLayer`]). A picture
+//!   layer has the segments of the rectangle of the picture: the picture is on its
 //!   corners, with the opacity of its fill;
 //! - the outline pool ([`Scene::outlines`]): each outline of the chapter one time;
 //! - the clocks ([`Clock`]) and the tables of the rates that are not built in;
@@ -162,6 +163,10 @@ pub struct Timing {
 /// A rate of a scene that has this bit is the table of that number in [`Scene::rates`]; else it
 /// is a built-in rate ([`aula_mobject::rate::Named::id`]).
 pub const RATE_TABLE: u32 = 1 << 31;
+
+/// The rate of the clock of a loop: the value of the clock is the part after the point of
+/// `a × parent − b`, which has no limits. So it goes from 0 to 1 again and again.
+pub const RATE_LOOP: u32 = 1 << 30;
 
 /// The place of an outline of a `transform` segment at one end: the points of the frame are
 /// `turn(angle about centre) · (scale × point + position)`.
@@ -329,6 +334,20 @@ pub struct PictureLayer {
     pub segments: Vec<Segment>,
 }
 
+/// A loop layer (`m.Loop`): it draws nothing. The layers of its round name it
+/// ([`Layer::parent`]), and come after it. The first three vertices of its outline are the point
+/// (1, 0), the origin and the point (0, 1) of the frame ([`aula_mobject::looping`]) where the loop
+/// is now: they give the map of the round to its place. The opacity of the fill is the opacity of
+/// the loop. The time of a segment of a layer of its round is a part of a round (`from`, 0 to 1),
+/// and the value of `clock` is the part of the round that is done.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LoopLayer {
+    /// The clock of the loop, in [`Scene::clocks`]; its rate is [`RATE_LOOP`].
+    pub clock: u32,
+    /// The segments of the three points, in time order: no `partial` and no `border-fill`.
+    pub segments: Vec<Segment>,
+}
+
 /// What a layer draws.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Content {
@@ -336,6 +355,8 @@ pub enum Content {
     Shape(Shape),
     /// A picture.
     Picture(PictureLayer),
+    /// The place of a loop.
+    Loop(LoopLayer),
 }
 
 impl Content {
@@ -344,6 +365,16 @@ impl Content {
         match self {
             Content::Shape(shape) => &shape.segments,
             Content::Picture(picture) => &picture.segments,
+            Content::Loop(l) => &l.segments,
+        }
+    }
+
+    /// The segments of the layer, to change.
+    pub(crate) fn segments_mut(&mut self) -> &mut Vec<Segment> {
+        match self {
+            Content::Shape(shape) => &mut shape.segments,
+            Content::Picture(picture) => &mut picture.segments,
+            Content::Loop(l) => &mut l.segments,
         }
     }
 }
@@ -360,6 +391,9 @@ pub struct Layer {
     /// The notice of the video: chrome too, and every frame draws it, also without the chrome
     /// (#1344).
     pub notice: bool,
+    /// The loop layer that it is in, by its place in [`Scene::layers`]; none for a layer of the
+    /// frame. The two show on the same frames.
+    pub parent: Option<u32>,
     /// What it draws.
     pub content: Content,
 }
@@ -404,7 +438,8 @@ pub struct CameraKey {
 pub const TIME: u32 = u32::MAX;
 
 /// A clock: its value at a time is `rate(clamp(a × parent − b))`, where `parent` is the value of
-/// clock `parent`, or the time in output frames ([`TIME`]).
+/// clock `parent`, or the time in output frames ([`TIME`]). The clock of a loop has the rate
+/// [`RATE_LOOP`] and the parent [`TIME`], also in another loop: a round is real time.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Clock {
     /// The clock that it follows, or [`TIME`].
@@ -507,6 +542,17 @@ impl Outlines {
                 point(b.v[next], words);
             }
         }
+        let words = std::mem::take(words);
+        let outline = self.intern(&words);
+        self.scratch = words;
+        Placed { outline, at: [at[0] as f32, at[1] as f32] }
+    }
+
+    /// The outline of `words` in the pool.
+    pub(crate) fn intern(&mut self, words: &[u32]) -> u32 {
+        if self.starts.is_empty() {
+            self.starts.push(0);
+        }
         let hash = {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -517,17 +563,16 @@ impl Outlines {
         let same = self.index.get(&hash).and_then(|ids| {
             ids.iter().copied().find(|&id| {
                 let (a, b) = (starts[id as usize] as usize, starts[id as usize + 1] as usize);
-                all[a..b] == words[..]
+                all[a..b] == *words
             })
         });
-        let outline = same.unwrap_or_else(|| {
+        same.unwrap_or_else(|| {
             let id = self.starts.len() as u32 - 1;
             self.words.extend_from_slice(words);
             self.starts.push(self.words.len() as u32);
             self.index.entry(hash).or_default().push(id);
             id
-        });
-        Placed { outline, at: [at[0] as f32, at[1] as f32] }
+        })
     }
 
     /// The number of outlines.
@@ -612,13 +657,21 @@ impl Recording {
                 if let Some((_, id)) = self.custom.iter().find(|(g, _)| Rc::ptr_eq(f, g)) {
                     return *id;
                 }
-                let id = RATE_TABLE | self.tables.len() as u32;
-                self.tables.push(rate.table());
-                self.bytes += 4 * aula_mobject::rate::TABLE;
+                let id = self.table_id(&rate.table());
                 self.custom.push((f.clone(), id));
                 id
             }
         }
+    }
+
+    /// The number of the rate of `table`: two equal tables are one.
+    pub(crate) fn table_id(&mut self, table: &[f32]) -> u32 {
+        let at = self.tables.iter().position(|t| t == table).unwrap_or_else(|| {
+            self.tables.push(table.to_vec());
+            self.bytes += 4 * aula_mobject::rate::TABLE;
+            self.tables.len() - 1
+        });
+        RATE_TABLE | at as u32
     }
 
     /// The segment of a declared leaf, and its look at `u` = 0.
@@ -751,7 +804,7 @@ impl Recording {
                 pictures.len() as u32 - 1
             })
         };
-        let mut layers = Vec::new();
+        let mut layers: Layers<'_> = Vec::new();
         let mut keying = Keying::default();
         let mut pool = Cow::Borrowed(&self.outlines);
         let prune = !self.full;
@@ -770,9 +823,10 @@ impl Recording {
                         }
                         Cow::Owned(layer)
                     }
-                    Content::Shape(_) => Cow::Borrowed(&**layer),
+                    Content::Shape(_) | Content::Loop(_) => Cow::Borrowed(&**layer),
                 };
                 layers.push((layer, span.leaf, chrome, notice));
+                self.round_of(span, &mut layers, |k| place(k, &files, &mut placed));
                 continue;
             }
             let open = self.open.get(&span.leaf) == Some(&s);
@@ -790,11 +844,50 @@ impl Recording {
             });
             let how = How { prune, every: self.every };
             let to = (&mut keying, pool.to_mut());
-            let content = content(to, how, (span, picture), &self.times);
-            let layer = Layer { start: start as u32, stop: stop as u32, chrome, notice, content };
+            let content = content(to, how, (span, self.drawn(span, picture)), &self.times);
+            let (start, stop) = (start as u32, stop as u32);
+            let layer = Layer { start, stop, chrome, notice, parent: None, content };
             layers.push((Cow::Owned(layer), span.leaf, chrome, notice));
+            self.round_of(span, &mut layers, |k| place(k, &files, &mut placed));
         }
         (layers, pictures, pool)
+    }
+
+    /// What the layer of `span` draws: `picture`, a loop, or a shape.
+    pub(crate) fn drawn(&self, span: &Span, picture: Option<u32>) -> Drawn {
+        match (picture, span.run) {
+            (Some(picture), _) => Drawn::Picture(picture),
+            (None, Some(run)) => Drawn::Loop(self.runs[run].clock),
+            (None, None) => Drawn::Shape,
+        }
+    }
+
+    /// Adds the layers of the round of the loop of `span` after its own layer, the last one of
+    /// `layers`. `place` gives the place in the scene of a picture file of the recording.
+    fn round_of<'a>(
+        &'a self,
+        span: &Span,
+        layers: &mut Layers<'a>,
+        mut place: impl FnMut(usize) -> u32,
+    ) {
+        let Some(run) = span.run else { return };
+        let at = layers.len() as u32 - 1;
+        let (start, stop, chrome, notice) = {
+            let (layer, _, chrome, notice) = &layers[at as usize];
+            (layer.start, layer.stop, *chrome, *notice)
+        };
+        for layer in &self.runs[run].layers {
+            let mut layer = Layer {
+                start,
+                stop,
+                parent: Some(layer.parent.map_or(at, |p| at + 1 + p)),
+                ..layer.clone()
+            };
+            if let Content::Picture(p) = &mut layer.content {
+                p.picture = place(p.picture as usize);
+            }
+            layers.push((Cow::Owned(layer), span.leaf, chrome, notice));
+        }
     }
 
     /// The keys of the camera, in pixels.
@@ -819,6 +912,16 @@ impl Recording {
             .iter()
             .map(|c| match c.parent {
                 ClockParent::Clock(parent) => Clock { parent, a: c.a, b: c.b, rate: c.rate },
+                ClockParent::Loop { first, seconds, start_at } => {
+                    // The loop comes onto the screen at the end of the frame before.
+                    let start = match first.checked_sub(1) {
+                        Some(before) => self.times[before],
+                        None => self.times[first] - 1.0,
+                    };
+                    let frames = seconds * aula_stage::chapter::FPS;
+                    let b = start / frames - start_at;
+                    Clock { parent: TIME, a: 1.0 / frames, b, rate: RATE_LOOP }
+                }
                 ClockParent::Root { first, frames } => {
                     // Frame `first + k` shows the progress `(k + 1) / frames`, and the times of
                     // the frames of one play are on a line.
@@ -1163,12 +1266,22 @@ fn raw_shape(
     RawShape { outlines, morph, position, scale, fill, stroke }
 }
 
-/// What the layer of `span` draws: its segments, from its observed looks and its declared
-/// animations, for a shape or for the rectangle of picture `picture`.
+/// What a layer draws with its segments.
+#[derive(Clone, Copy)]
+pub(crate) enum Drawn {
+    Shape,
+    /// The picture of this number.
+    Picture(u32),
+    /// The place of a loop with this clock.
+    Loop(u32),
+}
+
+/// The content of the layer of `span`: its segments, from its observed looks and its declared
+/// animations.
 pub(crate) fn content(
     (keying, pool): (&mut Keying, &mut Outlines),
     how: How,
-    (span, picture): (&Span, Option<u32>),
+    (span, drawn): (&Span, Drawn),
     times: &[f64],
 ) -> Content {
     let mut segments: Vec<Segment> = Vec::new();
@@ -1194,9 +1307,10 @@ pub(crate) fn content(
     }
     stretch(&mut segments, usize::MAX, &mut c, from);
     let [cap, join] = span.first().ends;
-    match picture {
-        Some(picture) => Content::Picture(PictureLayer { picture, segments }),
-        None => Content::Shape(Shape { segments, cap, join }),
+    match drawn {
+        Drawn::Picture(picture) => Content::Picture(PictureLayer { picture, segments }),
+        Drawn::Loop(clock) => Content::Loop(LoopLayer { clock, segments }),
+        Drawn::Shape => Content::Shape(Shape { segments, cap, join }),
     }
 }
 
@@ -1220,7 +1334,7 @@ mod tests {
                 [Segment { kind: Kind::Raw(raw), .. }] => raw,
                 other => panic!("not one raw segment: {other:?}"),
             },
-            Content::Picture(_) => panic!("a picture layer"),
+            _ => panic!("not a shape layer"),
         }
     }
 
@@ -1277,7 +1391,7 @@ mod tests {
             .iter()
             .filter_map(|l| match &l.content {
                 Content::Shape(s) => Some(&s.segments),
-                Content::Picture(_) => None,
+                _ => None,
             })
             .flatten()
             .filter_map(|s| match &s.kind {

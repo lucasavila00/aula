@@ -474,14 +474,12 @@ export default AulaChapter({
           const oldRope = need(ropes, "_r1");
           s.play(
             m.FadeOut(feed),
-            flow.rate.animate.setValue(0),
-            flow.opacity.animate.setValue(0),
+            m.FadeOut(flow),
             m.FadeOut(amount),
             m.FadeOut(oldRope),
             sheet.to({ assets: START_ASSETS, liabilities: START_LIAB }),
             returning,
           );
-          s.remove(flow);
           s.remove(oldRope);
           ropes = makeRopes(sheet);
           // The rival boxes return without their names: this paragraph does not name them, and the

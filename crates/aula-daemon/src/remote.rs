@@ -13,7 +13,7 @@ use rustix::process::umask;
 
 use crate::commands::{Commands, Writer, answer};
 use crate::permissions::refused;
-use crate::{Permissions, SANDBOX, Server, machine};
+use crate::{Permissions, SANDBOX, machine};
 
 /// The host of one command.
 pub struct Remote {
@@ -30,14 +30,10 @@ pub struct Remote {
 /// The host of the command `run` of `client`, and the memory of its computer: all that the command has from its client is
 /// here.
 pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, u64)> {
-    let server = Server::of(&run.variables)?;
-    let cloud = server.as_ref().map(|server| server.cloud.clone()).or(run.cloud);
-    let permissions = if run.sandbox {
-        let origin = cloud.clone().unwrap_or_else(|| aula_cdn::HOSTED_ORIGIN.to_owned());
-        Some(Permissions { origins: vec![origin], memory: SANDBOX.memory })
-    } else {
-        server.map(Server::permissions)
-    };
+    let permissions = run.sandbox.then(|| {
+        let origin = run.cloud.clone().unwrap_or_else(|| aula_cdn::HOSTED_ORIGIN.to_owned());
+        Permissions { origins: vec![origin], memory: SANDBOX.memory }
+    });
     let env = Env {
         cwd: run.cwd,
         home: run.home,
@@ -45,7 +41,7 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
         cores: machine::cores()?,
         terminal: run.terminal,
         variables: run.variables,
-        cloud,
+        cloud: run.cloud,
     };
     let files: Arc<dyn Files> = match &permissions {
         Some(_) => Permissions::files(&env)?,

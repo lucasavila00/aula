@@ -19,6 +19,7 @@ use crate::bindings::exports::aula::engine::engine::{
 };
 use aula_contract as contract;
 use aula_diagnostic as d;
+use aula_mobject::geometry::js_number;
 use aula_scene::{SceneView, binary};
 
 mod json;
@@ -525,28 +526,6 @@ pub(crate) fn fixed(x: f64, digits: usize) -> String {
         format!("{sign}{digits_text}")
     } else {
         format!("{sign}{}.{}", &digits_text[..whole], &digits_text[whole..])
-    }
-}
-
-/// A number as JavaScript writes it (`String(x)`, `JSON.stringify`).
-pub(crate) fn js_number(x: f64) -> String {
-    if x.is_nan() {
-        return "NaN".into();
-    }
-    if x.is_infinite() {
-        return if x > 0.0 { "Infinity".into() } else { "-Infinity".into() };
-    }
-    if x == 0.0 {
-        return "0".into();
-    }
-    let a = x.abs();
-    if (1e-6..1e21).contains(&a) {
-        return format!("{x}");
-    }
-    let e = format!("{x:e}");
-    match e.split_once('e') {
-        Some((m, exp)) if !exp.starts_with('-') => format!("{m}e+{exp}"),
-        _ => e,
     }
 }
 
@@ -1417,6 +1396,11 @@ fn hash_picture_scene(hash: &mut Sha256, scene: &[u8]) {
         let layer = view.layer(index);
         hash_u32(hash, layer.flags);
         hash_u32(hash, layer.extra);
+        hash_u32(hash, layer.parent);
+        if layer.flags & binary::LOOP != 0 {
+            // The length of a round is a number of the video, not a time of the narration.
+            hash_f64(hash, view.clock(layer.extra).a);
+        }
         hash_u32(hash, layer.segments);
         for at in 0..layer.segments {
             let segment = view.segment(layer.first + at);

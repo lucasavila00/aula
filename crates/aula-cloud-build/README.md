@@ -67,15 +67,13 @@ The caller gives an empty folder for each build and removes it at the end. The C
 weights) are in it too: the program gets them from the server, at `<app>/aula-cdn/<key>`. The code of a
 video can write in this folder, so two builds never share it.
 
-### The wall
+### The sandbox
 
-The wall is the V8 isolate of the program ([ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md)).
-The runner starts the program as a child process with an empty environment and the variable `AULA_SERVER`:
-the code reaches its folders and the origin of the server, and nothing else. The hosted files come from that origin,
-and not from the `cloud` of the commit.
-
-`aula build` and `aula mix` run the code of the videos. `aula mix` has the wall of `aula build`: the code cannot ask for
-speech.
+`aula build` and `aula mix` run the code of the videos. The runner starts them as child processes with an empty
+environment, and with `--isolation sandbox --cloud <origin of the server>`. The code then reaches the folder of the
+repository, the asset cache of the build, the temporary folder of the command and that origin, and nothing else
+([ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md)). So the folders that these commands write are in the
+folder of the repository: `dist`, `aula-thumbnails` and `aula-mix`. The runner removes what a commit has there.
 
 The files that come back are data of other people. The runner refuses a site that has a link, because the
 server would read the file behind it. It refuses a file of `aula mix` whose name is not the SHA-256 of its bytes: the
@@ -83,18 +81,15 @@ server keeps these files for all its projects.
 
 ### The limits
 
-| Limit | What happens |
-| --- | --- |
-| `Limits::time` | The runner kills the program at this time. |
-| `Limits::memory` | The program ends the code at this size of its JavaScript and WebAssembly memory. The runner also looks at the resident memory of the process each 50 ms, and kills it above the same size. |
+The sandbox of aula ends a run over 4 GB of memory or 15 minutes. The runner has no limit of its own. The program can
+get more memory between two looks. So give the container of the server more memory than the builds that run at the
+same time can have: the system can stop the server when its container is full. There is no limit of the disk.
 
-A process can get more memory between two looks. So give the container of the server more memory than the
-builds that run at the same time can have: the system can stop the server when its container is full.
-There is no limit of the disk.
+`aula narrate` runs no code of a video, and it has no limit.
 
 ### The processes
 
-`git` and the aula program each lead a process group of their own. When a run ends for any reason (its end, a limit,
+`git` and the aula program each lead a process group of their own. When a run ends for any reason (its end,
 or a drop of the build by the caller), the runner kills the group, so no process of a build stays. Each file step runs
 in a thread of its own, and a drop does not wait for it: it ends by itself. The last one that uses the work folder
 removes it.

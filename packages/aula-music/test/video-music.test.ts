@@ -5,7 +5,7 @@ import { pickBed } from "../src/music.ts";
 import { expect, test } from "vitest";
 
 import { playlistChecks } from "../src/video-music.ts";
-import { resolvedVideo } from "./test-inputs.ts";
+import { resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 const tested = await pageEngine();
