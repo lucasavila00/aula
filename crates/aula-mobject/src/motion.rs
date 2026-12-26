@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use crate::anim::{Anim, Animation, Morph, Stage, align_children};
 use crate::color::Color;
-use crate::geometry::P;
+use crate::geometry::{P, js_max, js_min};
 use crate::mobject::Mob;
 use crate::path::Path;
 use crate::random::Random;
@@ -591,28 +591,6 @@ pub fn phase_flow_dt(virtual_time: f64, t: f64, last: f64) -> f64 {
 /// The point of `PhaseFlow`: `p + dt * v`.
 pub fn phase_flow_point(p: P, v: P, dt: f64) -> P {
     [p[0] + dt * v[0], p[1] + dt * v[1]]
-}
-
-/// The `min` of two numbers as JavaScript's `Math.min` gives it.
-fn js_min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a < b {
-        a
-    } else {
-        b
-    }
-}
-
-/// The `max` of two numbers as JavaScript's `Math.max` gives it.
-fn js_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a > b {
-        a
-    } else {
-        b
-    }
 }
 
 /// The colour of a vector field at `value`: `colors` spread evenly from `min` to `max`, mixed

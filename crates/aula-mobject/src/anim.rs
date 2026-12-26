@@ -32,7 +32,7 @@ use std::rc::Rc;
 
 use crate::color::Color;
 use crate::declare::{Kind as Declared, Outbox, Window, drawable, same_ends, same_form};
-use crate::geometry::{P, Vec2Ext};
+use crate::geometry::{P, Vec2Ext, js_min};
 use crate::mobject::{Mob, Style};
 use crate::path::Path;
 use crate::rate::{Named, Rate};
@@ -1781,17 +1781,6 @@ fn center_of_mass(m: &Mob) -> P {
     }
     let n = points.len() as f64;
     [sum[0] / n, sum[1] / n]
-}
-
-/// The `min` of two numbers as JavaScript's `Math.min` gives it.
-fn js_min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a < b {
-        a
-    } else {
-        b
-    }
 }
 
 /// Manim `SpiralIn`: the submobjects of `shapes` fly in along a spiral from `scale_factor`
