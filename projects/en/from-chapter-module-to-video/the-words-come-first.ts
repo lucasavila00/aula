@@ -19,12 +19,16 @@ export default AulaChapter({
     const ys = [2, 0.6, -0.8];
     const rows = ys.map((y) => words(3.4, 0.22).moveTo([0.1, y]));
     const better = words(3.4, 0.22).rotate(m.PI).moveTo([0.1, 0.6]);
+    const old = file.says[1] ?? file;
+    const inFile = old.copy().rotate(m.PI);
     const listener = person(2.6).moveTo([5.4, 0.5]);
     const sound = speaker(1.1).moveTo([3.3, 0.5]);
     const cross = mark(false, 0.6).moveTo([2.4, 0.6]);
     const tick = mark(true, 0.6).moveTo([2.4, 0.6]);
-    const later = mark(false, 0.6).moveTo([2.4, 0.6]);
-    const panels = ys.map((y, i) => panel(2.2, "finished", 0.9 + i * 1.3).moveTo([4.4, y]));
+    const panels = ys.map((y, i) => panel(2.2, "finished", 0.9 + i * 1.3).moveTo([4.2, y]));
+    const later = mark(false, 0.6).moveTo([5.8, 0.6]);
+    const done = mark(true, 0.6).moveTo([5.8, 0.6]);
+    const newPicture = panel(2.2, "finished", 5.4).moveTo([4.2, 0.6]);
 
     return [
       paragraph`aula reads the words and runs no move.`({ sources: [CLI, CH] }),
@@ -70,29 +74,34 @@ export default AulaChapter({
 
       paragraph`a mistake in the text is cheap before the pictures exist.`({ sources: [METHOD] }),
       say`A wrong sentence is easy to correct now, because only its words change.`,
-      show`the speaker fades out; a red cross comes up at the right of the second row, a new row from the file takes the place of that row, and the cross becomes a white tick``80%`(
+      show`the speaker fades out; a red cross comes up at the right of the second row, the second row in the file changes, a new row comes out of it and takes the place of the wrong one, and the cross becomes a white tick``80%`(
         (s) => {
           s.play(m.FadeOut(sound), { runTime: 0.4 });
           s.play(m.GrowFromCenter(cross), { runTime: 0.5 });
           s.play(m.Wait(0.4));
-          s.play(m.FadeOut(rows[1] ?? file, { shift: [0, -0.5] }), comeOut(better, file.says[1] ?? file), {
-            runTime: 1,
-          });
+          inFile.moveTo(old.getCenter());
+          s.play(m.FadeOut(old), m.FadeIn(inFile), { runTime: 0.4 });
+          s.play(m.FadeOut(rows[1] ?? file, { shift: [0, -0.5] }), comeOut(better, inFile), { runTime: 0.9 });
           s.play(m.FadeOut(cross), m.FadeIn(tick), { runTime: 0.5 });
         },
       ),
       say`Later, its picture may have to change too.`,
-      show`the person fades out; the three code tiles become bright, and a finished panel comes out of each row to its right; the cross comes back between the second row and its panel``80%`(
+      show`the person fades out; the three code tiles become bright, and a finished panel comes out of each row to its right; a red cross comes up beside the second panel, a new panel with the Moon at another place comes out of its code tile and takes its place, and the cross becomes a white tick``100%`(
         (s) => {
-          s.play(m.FadeOut(listener), m.FadeOut(tick), { runTime: 0.5 });
+          s.play(m.FadeOut(listener), m.FadeOut(tick), { runTime: 0.4 });
           s.play(
             ...file.shows.map((tile) => tile.animate.setOpacity(1)),
             ...panels.map((picture, i) => comeOut(picture, i === 1 ? better : (rows[i] ?? file))),
             {
-              runTime: 0.9,
+              runTime: 0.8,
             },
           );
-          s.play(m.GrowFromCenter(later), { runTime: 0.5 });
+          s.play(m.GrowFromCenter(later), { runTime: 0.4 });
+          s.play(m.Wait(0.3));
+          s.play(m.FadeOut(panels[1] ?? file, { shift: [0, -0.4] }), comeOut(newPicture, file.shows[1] ?? file), {
+            runTime: 0.9,
+          });
+          s.play(m.FadeOut(later), m.FadeIn(done), { runTime: 0.4 });
         },
       ),
     ];
