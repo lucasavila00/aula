@@ -6,7 +6,7 @@
 //! | Section | Record |
 //! | --- | --- |
 //! | header | 26 `u32`: the magic `AULS`, the width and height, the length (`f64`, two words), the background (3 `f32`), the counts of layers, ambient motion keys, pictures, words, segments, clocks, outlines, index words and rate tables, then the offset of each section |
-//! | layers | 36 bytes each: `start` and `stop` (`f64`), then 5 `u32`: the flags ([`CHROME`], [`NOTICE`], [`PICTURE`], [`LOOP`]), the cap and join (`cap + (join << 8)`), the picture or the clock of the loop, the first segment, the number of segments, and the loop layer that it is in ([`NO_LOOP`] for none) |
+//! | layers | 36 bytes each: `start` and `stop` (`f64`), then 5 `u32`: the flags ([`FIXED_IN_FRAME`], [`PICTURE`], [`LOOP`]), the cap and join (`cap + (join << 8)`), the picture or the clock of the loop, the first segment, the number of segments, and the loop layer that it is in ([`NO_LOOP`] for none) |
 //! | ambient motion | 8 `f64` each: the time, the position (x, y), the scale, the ease (`x1`, `y1`, `x2`, `y2`) |
 //! | pictures | 56 bytes each: the width and the height (`u32`), the SHA-256 of the file (32 bytes), and the largest scale across and down at which the picture shows ([`PictureRef::reach`], 2 `f64`). The file is not in the scene |
 //! | words | `u32` or `f32`: the outlines, the rate tables and the data of the segments |
@@ -63,13 +63,10 @@ const CLOCK: usize = 24;
 /// The parent of a clock that follows the time.
 pub const TIME: u32 = crate::scene::TIME;
 
-/// A layer flag: the chrome, which the ambient motion does not move.
-pub const CHROME: u32 = 1;
+/// A layer flag: a layer in screen space, which the ambient motion does not move.
+pub const FIXED_IN_FRAME: u32 = 1;
 /// A layer flag: a picture layer.
 pub const PICTURE: u32 = 2;
-/// A layer flag: the notice of the video, which every frame draws (also without the chrome,
-/// #1344). A notice layer has the [`CHROME`] flag too.
-pub const NOTICE: u32 = 16;
 /// A layer flag: a loop layer, which draws nothing and places the layers that are in it.
 pub const LOOP: u32 = 32;
 /// The loop layer of a layer that is in no loop.
@@ -327,8 +324,7 @@ pub(crate) fn bytes_of(
         let layer: &Layer = layer.borrow();
         let first = w.segment_count;
         let (flags, extra) = content(&mut w, &layer.content);
-        let chrome = if layer.chrome { CHROME } else { 0 };
-        let flags = flags | chrome | if layer.notice { NOTICE } else { 0 };
+        let flags = flags | if layer.fixed_in_frame { FIXED_IN_FRAME } else { 0 };
         let parent = layer.parent.unwrap_or(NO_LOOP);
         layers.extend(layer.start.to_le_bytes());
         layers.extend(layer.stop.to_le_bytes());
@@ -483,7 +479,7 @@ pub struct LayerRef {
     pub start: f64,
     /// It shows to just before this time.
     pub stop: f64,
-    /// [`CHROME`], [`NOTICE`], [`PICTURE`] and [`LOOP`].
+    /// [`FIXED_IN_FRAME`], [`PICTURE`] and [`LOOP`].
     pub flags: u32,
     /// The cap and the join of a shape (`cap | join << 8`), the picture of a picture layer, or the
     /// clock of a loop layer.

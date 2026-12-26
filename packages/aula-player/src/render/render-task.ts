@@ -497,7 +497,6 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
       slidePicture.sampler.slide(
         message.seconds,
         message.ambientSeconds,
-        message.chrome,
         message.textSeconds == null ? null : slideText?.sampler,
         message.textSeconds ?? 0,
       ),

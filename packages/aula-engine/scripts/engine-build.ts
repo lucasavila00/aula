@@ -237,7 +237,7 @@ interface GeneratedConstants {
     borderFill: number;
     along: number;
   };
-  layers: { chrome: number; picture: number; notice: number; loop: number };
+  layers: { fixedInFrame: number; picture: number; loop: number };
   videoPageMark: string;
   /** The constants that the file has with these names and values. */
   named: Record<string, unknown>;
@@ -306,9 +306,8 @@ function constantsSource(c: GeneratedConstants): string {
       ["ALONG", c.kinds.along],
     ]),
     objectText("LAYER", [
-      ["CHROME", c.layers.chrome],
+      ["FIXED_IN_FRAME", c.layers.fixedInFrame],
       ["PICTURE", c.layers.picture],
-      ["NOTICE", c.layers.notice],
       ["LOOP", c.layers.loop],
     ]),
     `export const VIDEO_PAGE_MARK = ${JSON.stringify(c.videoPageMark)};`,

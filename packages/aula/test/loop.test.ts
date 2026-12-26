@@ -625,8 +625,9 @@ test("aula check reads the texts, the regions and the arrows of a loop at the st
     options: {},
     create: () => ({
       play: ({ texts, regions, arrows }) => {
-        for (const t of texts) if (!t.chrome) seen.push(`${t.text} ${t.fontSize.toFixed(0)} ${t.opacity.toFixed(1)}`);
-        seen.push(`${String(regions.filter((r) => !r.chrome && !r.inArrow).length)} regions`);
+        for (const t of texts)
+          if (!t.fixedInFrame) seen.push(`${t.text} ${t.fontSize.toFixed(0)} ${t.opacity.toFixed(1)}`);
+        seen.push(`${String(regions.filter((r) => !r.fixedInFrame && !r.inArrow).length)} regions`);
         seen.push(`${String(arrows.length)} arrows`);
       },
     }),

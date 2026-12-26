@@ -133,7 +133,7 @@ The font files are in `theme.picture.fonts`: `{ family, file, weight?, style? }`
 | Role | Theme fields | Texts | Default |
 | --- | --- | --- | --- |
 | body | `bodyFont`, `bodyWeight` | Every text with no other role, the numbers, the text parts of `Tex`. | Nunito Sans 400 |
-| heading | `headingFont`, `headingWeight` | The cards and the docked heading; `role: "heading"`. | Nunito Sans 700 |
+| heading | `headingFont`, `headingWeight` | The cards; `role: "heading"`. | Nunito Sans 700 |
 | mono | `monoFont`, `monoWeight` | `m.Code`, `\texttt`, `font: "Monospace"`, `role: "mono"`. | JetBrains Mono 400 |
 
 - A text names a family in `font`. A weight or italic with no face is an error. `slant: m.OBLIQUE` is a faux italic. The built-in families have no italic face.
@@ -191,7 +191,7 @@ The function of `alwaysRedraw` and an updater run 240 times each second. The sce
 
 - Points have two dimensions. aula draws in 2D: there is no z, 3D or camera class.
 - A mobject has one fill colour and one stroke colour. There are no background strokes and no sheen. `Group` is a `VGroup`.
-- `s.fadeAll({ keep })` fades everything except the docked heading and `keep`. Its Manim length is 1 in a move, and 0.5 s outside.
+- `s.fadeAll({ keep })` fades every object in world space except `keep`. An object in screen space stays. Its Manim length is 1 in a move, and 0.5 s outside.
 - A subclass of `m.Animation` runs in JavaScript (make it with `new`). The engine runs the built-in animations and does not call their hooks.
 - `VDict` and `Graph` use `get(key)` for `[key]`. `printFamily` returns the text.
 - `Graph` layouts are computed by aula, not networkx: the positions differ from Manim. `"planar"` is an error.

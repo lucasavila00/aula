@@ -11,12 +11,10 @@
 //!   bytes at `error_ptr()` (`error_len()` of them, UTF-8) say why.
 //! - `frame(handle, seconds, ambient_seconds) -> words`: samples the picture at exactly `seconds` of the
 //!   chapter, with the ambient motion at its second `ambient_seconds`. The caller chooses the time: a player gives the
-//!   time of each refresh of its screen. A time after the end is the end.
-//!   `frame_without_chrome(handle, seconds, ambient_seconds)` samples
-//!   it without the chrome (the stills of an article, #1284). Its commands are `words` `u32` at
+//!   time of each refresh of its screen. A time after the end is the end. Its commands are `words` `u32` at
 //!   `commands_ptr(handle)`; the outlines between keys are `geometry_len(handle)` words at
 //!   `geometry_ptr(handle)`.
-//! - `slide(handle, text, text_seconds, seconds, ambient_seconds, chrome) -> words`: samples `handle` at `seconds`,
+//! - `slide(handle, text, text_seconds, seconds, ambient_seconds) -> words`: samples `handle` at `seconds`,
 //!   scaled into the frame's top part, with a solid band across its bottom third and the text scene
 //!   `text` at `text_seconds` in the band (a slide, #1262, #1311: the paragraph text with no
 //!   shadow in the same frame), or without text when `text` is `u32::MAX`. The commands are
@@ -295,16 +293,8 @@ pub extern "C" fn frame(handle: u32, seconds: f64, ambient_seconds: f64) -> u32 
     sampler(handle, |s| s.frame(seconds, ambient_seconds).commands.len() as u32)
 }
 
-/// Samples the scene `handle` at `seconds` without the chrome, with the ambient motion at its second
-/// `ambient_seconds`: the number of words of its commands. The stills of an article (#1284) show the
-/// picture of a paragraph alone.
-#[unsafe(no_mangle)]
-pub extern "C" fn frame_without_chrome(handle: u32, seconds: f64, ambient_seconds: f64) -> u32 {
-    sampler(handle, |s| s.frame_without_chrome(seconds, ambient_seconds).commands.len() as u32)
-}
-
-/// Samples the scene `handle` at `seconds`, with the ambient motion at its second `ambient_seconds` and the
-/// chrome when `chrome` is not 0: with a text scene `text`, its picture scaled into the top
+/// Samples the scene `handle` at `seconds`, with the ambient motion at its second
+/// `ambient_seconds`: with a text scene `text`, its picture scaled into the top
 /// part, a solid band across the bottom third and the text scene at `text_seconds` in the band (a
 /// slide, #1262, #1311) — or with no text when `text` is `u32::MAX`: the number of words of
 /// its commands, at `commands_ptr(handle)`.
@@ -315,16 +305,12 @@ pub extern "C" fn slide(
     text_seconds: f64,
     seconds: f64,
     ambient_seconds: f64,
-    chrome: u32,
 ) -> u32 {
     let text_frame =
         (text != u32::MAX).then(|| sampler(text, |s| s.owned_text_frame(text_seconds)));
     sampler(handle, |s| match &text_frame {
-        Some(text) => {
-            s.frame_with_text(seconds, ambient_seconds, chrome != 0, text).commands.len() as u32
-        }
-        None if chrome != 0 => s.frame(seconds, ambient_seconds).commands.len() as u32,
-        None => s.frame_without_chrome(seconds, ambient_seconds).commands.len() as u32,
+        Some(text) => s.frame_with_text(seconds, ambient_seconds, text).commands.len() as u32,
+        None => s.frame(seconds, ambient_seconds).commands.len() as u32,
     })
 }
 

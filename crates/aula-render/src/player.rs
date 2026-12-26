@@ -514,15 +514,15 @@ mod tests {
         Player::of(&recording.scene([0.0, 0.0, 0.0])).unwrap()
     }
 
-    /// 120 frames of a white bar (the chrome) and a red box (the content), with the ambient motion `keys`
-    /// (none: no ambient motion).
+    /// 120 frames of a white bar (in screen space) and a red box (the content), with the ambient
+    /// motion `keys` (none: no ambient motion).
     fn ambient_motion_scene(keys: &[aula_stage::ambient_motion::Key]) -> Player {
         let recording = Rc::new(RefCell::new(Recording::default()));
         let mut sink = Recorder(recording.clone());
         let bar = rectangle(3.0, 0.4).set_fill(Color::hex("#FFFFFF"), 1.0).shift([-5.0, 3.4]);
         let box_ = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
         let ids: Vec<usize> = bar.family().iter().map(|m| m.id()).collect();
-        sink.chrome(&ids);
+        sink.fixed_in_frame(&ids);
         for at in 0..120 {
             sink.frame(&[bar.clone(), box_.clone()], Some(f64::from(at)));
         }
@@ -658,8 +658,7 @@ mod tests {
             layers: vec![Layer {
                 start: 0.0,
                 stop: 6.0 / FPS,
-                chrome: false,
-                notice: false,
+                fixed_in_frame: false,
                 parent: None,
                 content: Content::Shape(Shape {
                     segments: vec![Segment {

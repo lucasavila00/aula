@@ -61,7 +61,7 @@ fn label(content: &str, size: f64) -> Mob {
 }
 
 /// Counts the frames. It takes the descriptions of the animations, so a fade has one step for each
-/// frame.
+/// screen space.
 struct Count(Rc<RefCell<usize>>);
 impl FrameSink for Count {
     fn declares(&self) -> bool {
@@ -486,15 +486,14 @@ fn coloured(content: &str, colour: Color) -> Mob {
 }
 
 #[test]
-fn the_chrome_is_marked() {
+fn an_object_on_the_frame_is_marked() {
     let (facts, _) = facts_after(&|s| {
-        let card = coloured("card", BLACK).move_to([0.0, 1.0]);
-        s.add(&card);
-        s.set_chrome(vec![card]);
+        let logo = coloured("logo", BLACK).move_to([0.0, 1.0]);
+        s.add_fixed_in_frame(&[logo]);
         s.play(&here!(), fade_in(&label("body", 21.0).move_to([0.0, -1.0]))).unwrap();
     });
-    assert!(text_fact(&facts, "card").object.chrome);
-    assert!(!text_fact(&facts, "body").object.chrome);
+    assert!(text_fact(&facts, "logo").object.fixed_in_frame);
+    assert!(!text_fact(&facts, "body").object.fixed_in_frame);
 }
 
 /// An axis of `Axes`: a number line from -2 to 2 with a tip and numbers, at `rotation`.
@@ -551,18 +550,18 @@ fn an_empty_paragraph_is_an_engine_error() {
     assert_eq!(layout(&s), ["this paragraph ends with no picture: its last frame is empty"]);
 }
 
-/// The hooks of the card: the times of the heading cue, and the chrome that `clear` leaves.
+/// The hook of the card gives the times of the heading cue, and `clear` leaves those in
+/// screen space.
 #[test]
-fn the_card_hooks_give_the_heading_cue_and_keep_the_chrome() {
+fn the_heading_cue_has_its_times_and_clear_keeps_the_frame() {
     assert_eq!(Chapter::text_pass(1, 2).heading_cue(), None);
     let options = Options { lint: true };
     let mut s = Chapter::new(&meta(), 1, 2, BLACK, options, None);
     // Cue 0 speaks from sample 2000 to 42000 at 24 kHz: frames 5 and 105 at 60 fps.
     assert_eq!(s.heading_cue(), Some((5.0 / 60.0, 105.0 / 60.0)));
-    let (card, other) = (label("A heading", 24.0), label("other", 21.0));
-    s.add(&card);
+    let (logo, other) = (label("A logo", 24.0), label("other", 21.0));
+    s.add_fixed_in_frame(&[logo]);
     s.add(&other);
-    s.set_chrome(vec![card.clone()]);
     assert_eq!(s.mobjects(), vec![other]);
     s.clear_stage();
     assert!(s.mobjects().is_empty());

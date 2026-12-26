@@ -167,8 +167,6 @@ export function rawRate(f: RateFunc): RawRate {
 }
 
 export const linear: RateFunc = builtin("linear");
-/** `smooth` over the first half, then 1: the parts that leave the chapter card (card.ts). */
-export const firstHalf: RateFunc = builtin("first-half");
 /** Slow at the start and the end (Manim `smooth`). */
 export function smooth(t: number, inflection = 10): number {
   return engine().rateAt("smooth", t, inflection);
@@ -2919,7 +2917,7 @@ export interface FaceOptions {
   font?: string | undefined | null;
   /** The role of the text: the font and the weight that it gets when it gives none. `"body"`
    * is the theme's `bodyFont` and `bodyWeight`, `"heading"` its `headingFont` and
-   * `headingWeight` (the cards and the docked heading use it), and `"mono"` its `monoFont` and
+   * `headingWeight` (the cards use it), and `"mono"` its `monoFont` and
    * `monoWeight` (as `m.Code`). In `m.theme` they are the house font, and JetBrains Mono for
    * `"mono"`. */
   role?: TextRole | null | undefined;
@@ -3660,7 +3658,7 @@ export interface Untimed {
 /** An ambient motion: how the picture of a chapter moves while the chapter plays. Each one is a
  * slow pulse with a fixed period, from rest at the start of the chapter. It depends only on the
  * time since the start of the chapter, not on its length, its moves or its holds. It moves the
- * content; the chrome (the card and the docked heading) does not move.
+ * content; an object in screen space (`s.addFixedInFrameMobjects`) does not move.
  *
  * - `"breathe"`: the content grows from 1.00 to 1.02 and back, in 48 seconds.
  * - `"drift"`: the content moves 0.11 units to the right, back, to the left and back, in 128
@@ -3680,7 +3678,7 @@ export interface AulaChapterFields {
   /** The one recurring picture that the chapter is built on. */
   metaphor: string;
   /** How the picture moves slowly while the chapter plays. Each chapter chooses one: `"off"` is a
-   * choice too. The ambient motion moves the content (not the chrome) slowly:
+   * choice too. The ambient motion moves the content (not an object in screen space) slowly:
    * - `"breathe"`: scale 1 → 1.02 → 1 in 48 s. One picture in the centre. The usual choice.
    * - `"drift"`: ±0.11 units side to side in 128 s. A wide picture, or one that reads left to right.
    * - `"off"`: no motion. Code, a table, or a chapter with its own continuous motion. */
@@ -4084,17 +4082,14 @@ export interface Heading {
   readonly chapter: number;
   /** The number of chapters, without the title card. */
   readonly count: number;
+  /** The language of the project: the language of the narration and of the words of the card. */
+  readonly language: NarrationLanguage;
   /** The complete theme of the video. */
   readonly theme: Theme;
   /** Seconds from the chapter start where the speech of the heading starts, on the frame grid. */
   readonly start: number;
   /** Seconds from the chapter start where the speech of the heading ends, on the frame grid. */
   readonly end: number;
-  /** Makes `mobjects` the chrome of the chapter: the card and the docked heading. `s.fadeAll`,
-   * `s.clear` and `s.getTopLevelMobjects()` leave the chrome, and the reading
-   * checks skip it. The overlap checks see it as ordinary text. The ambient motion does
-   * not move it. Each call replaces the list. */
-  chrome(...mobjects: Mobject[]): void;
 }
 
 /** The notice of a theme (`theme.picture.notice`): its text, or `false` for no notice. */
@@ -4108,7 +4103,7 @@ export function noticeText(notice: Notice): string | undefined | null {
   return notice === false ? undefined : notice;
 }
 
-/** The chapter card: it plays while the heading is spoken and leaves the docked heading. aula
+/** The chapter card: it plays while the heading is spoken, and its objects are ordinary objects. aula
  * calls it at the start of each chapter, and on the title card, when the chapter is drawn (not
  * when it is only read). The default is `m.card`; a kit, a playlist or a video gives its own in
  * `theme.picture.card`. */
@@ -4216,8 +4211,8 @@ export class Scene {
     const at = this.#place();
     this.#raw.wait(at, duration);
   }
-  /** The objects on the stage, without the docked heading, that no other object on the stage
-   * holds (Manim `get_top_level_mobjects`). */
+  /** The objects in world space on the stage that no other object on the stage holds, without those
+   * in screen space (Manim `get_top_level_mobjects`). */
   getTopLevelMobjects(): Mobject[] {
     const all = this.#raw.mobjects().map(wrapListed);
     const families = all.map((m) => m.getFamily());
@@ -4240,7 +4235,8 @@ export class Scene {
   replace(oldMobject: Mobject, newMobject: Mobject): void {
     this.#raw.replace(raw(oldMobject), raw(newMobject));
   }
-  /** Removes every object except the docked heading now, with no animation (Manim `clear`). */
+  /** Removes every object in world space now, with no animation (Manim `clear`). An object in
+   * screen space stays. */
   clear(): void {
     this.#raw.clear();
   }
@@ -4248,6 +4244,12 @@ export class Scene {
    * (Manim `add_foreground_mobjects`). */
   addForegroundMobjects(...items: Mobjects[]): void {
     this.#raw.addForeground(mobjects(items));
+  }
+  /** Adds the mobjects in screen space: they stay at their place on the screen, and the ambient motion does
+   * not move them (Manim `add_fixed_in_frame_mobjects`). Use it for a logo. Every other object is
+   * in world space. `fadeAll`, `clear` and the fade at the end of a chapter leave them. */
+  addFixedInFrameMobjects(...items: Mobjects[]): void {
+    this.#raw.addFixedInFrame(mobjects(items));
   }
   /** `addForegroundMobjects(mobject)` (Manim `add_foreground_mobject`). */
   addForegroundMobject(mobject: Mobject): void {
@@ -4262,8 +4264,8 @@ export class Scene {
   removeForegroundMobject(mobject: Mobject): void {
     this.removeForegroundMobjects(mobject);
   }
-  /** Fades everything except the docked heading and `keep` (a new canvas). In a move, the fade
-   * is one part of the move. */
+  /** Fades every object in world space except `keep` (a new canvas). An object in screen space stays.
+   * In a move, the fade is one part of the move. */
   fadeAll(opts: { keep?: Mobjects | null | undefined } = {}): void {
     const at = this.#place();
     const keep = mobjects([opts.keep ?? []]);
@@ -4455,8 +4457,7 @@ function paragraphFacts(
 
 /** Plays the card of the theme of `heading` for the heading cue of `handle` on its own scene, at
  * place `at`. Gives the scene: its warnings are the card's findings. The notice `notice` is on
- * the stage before the card, in the notice band, and is chrome with what the card names and the
- * notice besides: every frame draws it, also without the chrome. `renderChapter` gives the notice
+ * the stage before the card, in the notice band, in screen space. `renderChapter` gives the notice
  * of the run (`run-notice`); `checkChapter` gives the notice of the video. */
 function playCard(
   handle: RawChapter,
@@ -4476,19 +4477,12 @@ function playCard(
     text == null
       ? []
       : [
-          Text(text, { fontSize: picture.numberSize, color: picture.docked })
+          Text(text, { fontSize: picture.noticeSize, color: picture.noticeColor })
             .toEdge(LEFT, { buff: 0.35 })
             .setY(constants.NOTICE_BAND / 2 - FRAME_HEIGHT / 2),
         ];
-  const chrome = (...items: Mobject[]): void => {
-    handle.chrome(mobjects([...notice, ...items]));
-  };
-  if (notice.length > 0) {
-    scene.add(...notice);
-    handle.notice(mobjects(notice));
-    chrome();
-  }
-  heading.theme.picture.card(scene, { ...heading, start, end, chrome });
+  scene.addFixedInFrameMobjects(...notice);
+  heading.theme.picture.card(scene, { ...heading, language: slot.language, start, end });
   return scene;
 }
 

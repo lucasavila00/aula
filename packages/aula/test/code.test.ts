@@ -89,8 +89,8 @@ test("a language with no grammar is an error at the Code call", async () => {
       return [paragraph({}, {}), say`A listing.`, show`the listing``25%`((s) => s.add(listing))];
     },
   });
-  const theme = { background: "#000000", heading: m.WHITE, accent: m.YELLOW, docked: m.WHITE };
-  const sizes = { headingSize: 52, kickerSize: 20, dockedSize: 24, numberSize: 16 };
+  const theme = { background: "#000000", heading: m.WHITE, accent: m.YELLOW, noticeColor: m.WHITE };
+  const sizes = { headingSize: 52, kickerSize: 20, noticeSize: 16 };
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

@@ -252,17 +252,10 @@ export class SceneSampler implements Disposable {
    * `ambientSeconds`: `seconds` at 1×, `seconds / speed` in the player at a speed, so the ambient motion keeps its 1×
    * pace. A time after the end gives the end. */
   frame(seconds: number, ambientSeconds: number): FrameCommands {
-    return this.#sample(seconds, ambientSeconds, false);
+    return this.#sample(seconds, ambientSeconds);
   }
 
-  /** Like `frame`, without the chrome (the card and the docked heading): the stills of an
-   * article are the picture of a paragraph alone, so the web app paints them with
-   * this. The player keeps `frame`. The notice of a video with one shows. */
-  frameWithoutChrome(seconds: number, ambientSeconds: number): FrameCommands {
-    return this.#sample(seconds, ambientSeconds, true);
-  }
-
-  /** A slide: like `frame` (with the chrome when `chrome`) scaled into the
+  /** A slide: like `frame` scaled into the
    * frame's top part, a solid band across its bottom third, and the scene of
    * the texts `text` at `textSeconds` in the band — the paragraph text with no shadow in the same frame, at the ambient motion
    * taken farther from rest for the text ([`TEXT_DEPTH`] of the sampler: parallax). The text
@@ -271,14 +264,13 @@ export class SceneSampler implements Disposable {
   slide(
     seconds: number,
     ambientSeconds: number,
-    chrome: boolean,
     text: SceneSampler | null | undefined,
     textSeconds: number,
   ): FrameCommands {
     const e = this.#exports;
     const f = this.#frame;
     const handle = text == null ? 0xffffffff : text.#handle;
-    f.length = e.slide(this.#handle, handle, textSeconds, seconds, ambientSeconds, chrome ? 1 : 0);
+    f.length = e.slide(this.#handle, handle, textSeconds, seconds, ambientSeconds);
     const buffer = e.memory.buffer;
     if (f.words.buffer !== buffer) {
       f.words = new Uint32Array(buffer);
@@ -291,13 +283,11 @@ export class SceneSampler implements Disposable {
     return f;
   }
 
-  /** The commands of the picture at `seconds`, without the chrome when `withoutChrome`. */
-  #sample(seconds: number, ambientSeconds: number, withoutChrome: boolean): FrameCommands {
+  /** The commands of the picture at `seconds`. */
+  #sample(seconds: number, ambientSeconds: number): FrameCommands {
     const e = this.#exports;
     const f = this.#frame;
-    f.length = withoutChrome
-      ? e.frame_without_chrome(this.#handle, seconds, ambientSeconds)
-      : e.frame(this.#handle, seconds, ambientSeconds);
+    f.length = e.frame(this.#handle, seconds, ambientSeconds);
     const buffer = e.memory.buffer;
     if (f.words.buffer !== buffer) {
       f.words = new Uint32Array(buffer);

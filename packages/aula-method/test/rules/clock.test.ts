@@ -32,7 +32,7 @@ const tested = await pageEngine();
 
 const theme: m.ThemePart = {
   rules,
-  picture: { background: "#000000", heading: "#FFFFFF", accent: "#FFFF00", docked: "#888888" },
+  picture: { background: "#000000", heading: "#FFFFFF", accent: "#FFFF00", noticeColor: "#888888" },
 };
 
 /** A fake narration of `cues` at 1000 samples a second: each word takes 0.3 s. */

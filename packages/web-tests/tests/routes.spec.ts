@@ -244,8 +244,7 @@ test("a paragraph of the article shows its text first, its still below the text,
   expect(Math.abs((painted?.y ?? -1) - (still?.y ?? -2))).toBeLessThan(2);
   expect(Math.abs((painted?.height ?? -1) - (still?.height ?? -2))).toBeLessThan(2);
   expect((still?.y ?? 0) >= (after?.y ?? 0) + (after?.height ?? 0) - 1).toBe(true);
-  // The still is the picture of the paragraph only (#1284): no docked heading (the chapter
-  // title and its number, top left) in it. The gold dot is at the centre, so the top-left band
+  // The still is the picture of the paragraph only (#1284): nothing in the top left. The gold dot is at the centre, so the top-left band
   // is the background alone, and the centre still has the dot.
   const pixels = await img.evaluate((element) => {
     if (!(element instanceof HTMLImageElement)) return { band: -1, centre: -1 };

@@ -6,8 +6,9 @@
 
 | aula names | Reason |
 | --- | --- |
-| `card`, `chapterCard`, `dockedHeading`, `NUMBER_GAP`, `theme`, `mergeTheme` | The presentation of every video ("Replace the card" of `reference/kits.md`). |
-| `Scene.fadeAll` | Fades everything except the docked heading. |
+| `card`, `chapterCard`, `theme`, `mergeTheme` | The presentation of every video ("Replace the card" of `reference/kits.md`). |
+| `Scene.addFixedInFrameMobjects` | Manim has it in `ThreeDScene`. An object in screen space, such as a logo. |
+| `Scene.fadeAll` | Fades every object that is not in screen space. |
 | `Scene.warn`, `Scene.warnings` | The findings of a kit. |
 | `Mobject.left`, `Mobject.right`, `Mobject.top`, `Mobject.bottom`, `Mobject.bounds` | The edges as numbers. |
 | `FRAME_WIDTH`, `FRAME_HEIGHT` | Manim's `config.frame_width` and `config.frame_height`. |

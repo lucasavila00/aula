@@ -327,7 +327,7 @@ pub fn constants() -> serde_json::Value {
         DL, DOWN, DR, FRAME_HEIGHT, FRAME_WIDTH, LEFT, NOTICE_BAND, ORIGIN, PIXEL_WIDTH, RIGHT, UL,
         UP, UR,
     };
-    use aula_scene::binary::{CHROME, LOOP, NOTICE, PICTURE as LAYER_PICTURE, kind};
+    use aula_scene::binary::{FIXED_IN_FRAME, LOOP, PICTURE as LAYER_PICTURE, kind};
     use aula_scene::sample::op;
     use aula_site::View;
     use serde_json::json;
@@ -370,9 +370,8 @@ pub fn constants() -> serde_json::Value {
             "along": kind::ALONG,
         },
         "layers": {
-            "chrome": CHROME,
+            "fixedInFrame": FIXED_IN_FRAME,
             "picture": LAYER_PICTURE,
-            "notice": NOTICE,
             "loop": LOOP,
         },
         "videoPageMark": aula_site::VIDEO_PAGE_MARK,

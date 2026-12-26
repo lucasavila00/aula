@@ -31,7 +31,7 @@
 //! ([`Chapter::paragraph_with_lead`], 0 by default): each of its moves starts that much before
 //! the first word of its `say`, as an editor cuts the picture a little before the sound (a
 //! J-cut). A move never starts before the end of the move before it, or before the frame that
-//! the chapter reached (the card that docks, the chapter start): there it starts as early as
+//! the chapter reached (the card, the chapter start): there it starts as early as
 //! it can. Only the start moves: the length of the move, the word times and the narration stay
 //! the same, and the narration waits only for a move that ends after the first word of the
 //! next `say`. `Chapter::move_starts` gives the frame where each move started.
@@ -180,14 +180,11 @@ pub trait FrameSink {
     /// The move ends: the output times (in frames, not always whole) of its tape steps, the
     /// last `times.len()` steps.
     fn retime(&mut self, _times: &[f64]) {}
-    /// The leaves (by id) of the chrome: the card and the docked heading. The ambient motion of the
-    /// chapter does not move them. Each call adds to the leaves before.
-    fn chrome(&mut self, _leaves: &[usize]) {}
-    /// The leaves (by id) of the notice of the video: chrome too, and every frame draws them,
-    /// also without the chrome (#1344). Each call adds to the leaves before.
-    fn notice(&mut self, _leaves: &[usize]) {}
+    /// The leaves (by id) of the objects in screen space ([`Chapter::add_fixed_in_frame`]). The
+    /// ambient motion of the chapter does not move them. Each call adds to the leaves before.
+    fn fixed_in_frame(&mut self, _leaves: &[usize]) {}
     /// When the chapter ends: the keys of its ambient motion, which moves every leaf
-    /// that is not chrome ([`crate::ambient_motion::keys`]). No keys: no ambient motion.
+    /// that is not in screen space ([`crate::ambient_motion::keys`]). No keys: no ambient motion.
     fn ambient_motion(&mut self, _keys: &[crate::ambient_motion::Key]) {}
     /// The chapter line of the call that draws the next frames.
     fn call(&mut self, _place: &Place) {}
@@ -467,11 +464,8 @@ pub struct Chapter {
     /// Outside a move, the part of a frame from `frame` to the step that runs: -0.75 to 0.
     within: f64,
     pub(crate) lint: bool,
-    /// The chrome: the card and the docked heading ([`Chapter::set_chrome`]).
-    pub(crate) chrome: Vec<Mob>,
-    /// The notice of the video ([`Chapter::set_notice`]): in the chrome list too, and named
-    /// apart so that every frame draws it (#1344).
-    pub(crate) notice: Vec<Mob>,
+    /// The objects in screen space ([`Chapter::add_fixed_in_frame`]).
+    pub(crate) fixed_in_frame: Vec<Mob>,
     /// The chapter line of the current call (the item, the `play` or the hold).
     pub(crate) place: Place,
     /// The chapter line that first showed each object, by mobject id (the order pass).
@@ -522,7 +516,7 @@ pub struct Chapter {
     pace: Option<Pace>,
     /// The clips that played, in order.
     played: Vec<Played>,
-    /// A Manim `construct`: no narration, no chrome. [`Chapter::finish`] does not pad.
+    /// A Manim `construct`: no narration, no card. [`Chapter::finish`] does not pad.
     scene: bool,
     /// The ambient motion of the chapter (`off` until the header gives one).
     ambient_motion: &'static AmbientMotion,
@@ -560,8 +554,7 @@ impl Chapter {
             frame: 0,
             within: 0.0,
             lint: true,
-            chrome: vec![],
-            notice: vec![],
+            fixed_in_frame: vec![],
             place: Place::default(),
             first_shown: HashMap::new(),
             loops: HashMap::new(),
@@ -594,7 +587,7 @@ impl Chapter {
     }
 
     /// A Manim `construct`. `play` and `wait` run back to back from t = 0, at 60 frames a
-    /// second. There is no narration, no heading and no docked label. The background is
+    /// second. There is no narration, no card. The background is
     /// black. [`Chapter::finish`] does not pad and does not require a paragraph.
     pub fn scene(sink: Option<Box<dyn FrameSink>>) -> Chapter {
         let black = Color::hex("#000000");
@@ -715,7 +708,7 @@ impl Chapter {
 
     /// The chapter header: its heading (spoken first) and its metaphor. The runner calls it
     /// once, before the chapter body. The engine draws no card: in the render pass, the runner
-    /// draws it after this header, with [`Chapter::heading_cue`] and [`Chapter::set_chrome`].
+    /// draws it after this header, with [`Chapter::heading_cue`].
     pub fn header(&mut self, place: &Place, header: Header) {
         let heading = vec![SayPart::plain(header.heading)];
         self.header_parts(place, heading, header.metaphor, Some(header.ambient_motion));
@@ -1192,7 +1185,7 @@ impl Chapter {
 
     /// The slide check of the last paragraph written so far (#1262): the last frame of a
     /// paragraph is its slide, so when that paragraph ends with no object of the author on
-    /// the stage (the chrome does not count: it is not in a slide's frame), it is an error
+    /// the stage (an object in screen space, such as the notice, does not count), it is an error
     /// at its last move.
     fn slide_empty_check(&mut self) {
         if self.pass == Pass::Text || self.scene {
@@ -1212,10 +1205,10 @@ impl Chapter {
             .moves
             .last()
             .map_or_else(|| paragraph.place.clone().unwrap_or_default(), |m| m.place.clone());
-        let chrome: HashSet<usize> =
-            self.chrome.iter().flat_map(Mob::family).map(|m| m.id()).collect();
+        let fixed: HashSet<usize> =
+            self.fixed_in_frame.iter().flat_map(Mob::family).map(|m| m.id()).collect();
         let shown = self.stage.family().iter().any(|m| {
-            !chrome.contains(&m.id())
+            !fixed.contains(&m.id())
                 && (m.has_points() || m.is_image())
                 && m.drawn_fill_opacity().max(m.stroke_opacity()) > 0.001
         });
@@ -1290,7 +1283,7 @@ impl Chapter {
                 "write the seconds of the wait in Manim, as s.wait(0.5), or s.wait() for 1 second",
             ));
         }
-        self.renew_chrome();
+        self.renew_fixed_in_frame();
         match self.next_part(seconds.unwrap_or(PART_SECONDS), false) {
             Part::Of(tape) => self.tape_frames(tape),
             Part::Free => self.wait(seconds.unwrap_or(1.0)),
@@ -1346,17 +1339,18 @@ impl Chapter {
         self.stage.bring_to_back(ms);
     }
 
-    /// The objects on the stage, without the docked heading (Manim `Scene.mobjects`).
+    /// The objects in world space on the stage, without those in screen space (Manim
+    /// `Scene.mobjects`).
     pub fn mobjects(&self) -> Vec<Mob> {
-        let header: Vec<Mob> = self.chrome.iter().flat_map(Mob::family).collect();
-        self.stage.mobjects().iter().filter(|m| !header.contains(m)).cloned().collect()
+        let fixed: Vec<Mob> = self.fixed_in_frame.iter().flat_map(Mob::family).collect();
+        self.stage.mobjects().iter().filter(|m| !fixed.contains(m)).cloned().collect()
     }
 
-    /// Removes every object except the docked heading now, with no animation (Manim
+    /// Removes every object in world space now, with no animation (Manim
     /// `Scene.clear`).
     pub fn clear_stage(&mut self) {
-        let header: Vec<Mob> = self.chrome.iter().flat_map(Mob::family).collect();
-        self.stage.retain(|m| header.contains(m));
+        let fixed: Vec<Mob> = self.fixed_in_frame.iter().flat_map(Mob::family).collect();
+        self.stage.retain(|m| fixed.contains(m));
         self.stage.foreground.clear();
     }
 
@@ -1399,26 +1393,22 @@ impl Chapter {
             Part::Free => None,
             Part::Of(tape) => Some(tape),
         };
-        self.renew_chrome();
+        self.renew_fixed_in_frame();
         self.play_now(play, frames);
         self.within_limits(&place)
     }
 
-    /// Gives the sink the leaves of the chrome as they are now, before a call draws frames: a
-    /// card can make new leaves after it named its chrome (`become` in an updater), and the
-    /// limit of the shapes of a frame does not count the chrome. The leaves of the notice go
-    /// with them (#1344).
-    fn renew_chrome(&mut self) {
+    /// Gives the sink the leaves of the objects in screen space as they are now, before a call draws
+    /// frames: such an object can get new leaves after its call (`become` in an updater), and the
+    /// limit of the shapes of a frame does not count them.
+    fn renew_fixed_in_frame(&mut self) {
         if self.pass == Pass::Render
             && !self.lint
             && let Some(sink) = self.sink.as_mut()
         {
             let leaves: Vec<usize> =
-                self.chrome.iter().flat_map(Mob::family).map(|m| m.id()).collect();
-            sink.chrome(&leaves);
-            let leaves: Vec<usize> =
-                self.notice.iter().flat_map(Mob::family).map(|m| m.id()).collect();
-            sink.notice(&leaves);
+                self.fixed_in_frame.iter().flat_map(Mob::family).map(|m| m.id()).collect();
+            sink.fixed_in_frame(&leaves);
         }
     }
 
@@ -1597,24 +1587,24 @@ impl Chapter {
         self.moves
     }
 
-    /// New canvas now: fades everything except the header, in one part of the move (0.5 s
+    /// New canvas now: fades every object in world space, in one part of the move (0.5 s
     /// outside a move).
     pub fn clear(&mut self, place: &Place, keep: &[&Mob]) -> Result<(), Diagnostic> {
         let place = self.here(place);
         self.shared = None;
         let part = self.next_part(PART_SECONDS, false);
-        self.renew_chrome();
+        self.renew_fixed_in_frame();
         self.fade_canvas(keep, part);
         self.within_limits(&place)
     }
 
-    /// Fades everything except the header and `keep`.
+    /// Fades every object in world space except `keep`.
     fn fade_canvas(&mut self, keep: &[&Mob], part: Part) {
         if self.pass == Pass::Text {
             let kept: Vec<usize> = keep
                 .iter()
                 .copied()
-                .chain(self.chrome.iter())
+                .chain(self.fixed_in_frame.iter())
                 .flat_map(|m| m.family())
                 .map(|m| m.id())
                 .collect();
@@ -1622,7 +1612,7 @@ impl Chapter {
             return;
         }
         let mut kept: Vec<usize> = Vec::new();
-        for m in keep.iter().copied().chain(self.chrome.clone().iter()) {
+        for m in keep.iter().copied().chain(self.fixed_in_frame.clone().iter()) {
             kept.extend(m.family().iter().map(Mob::id));
         }
         let leaving: Vec<Mob> =
@@ -1646,33 +1636,18 @@ impl Chapter {
         Some((self.seconds(cue.speech_start_frame), self.seconds(cue.end_frame)))
     }
 
-    /// The hook of the docked heading: `mobs` become the chrome of the chapter (the card and
-    /// the docked heading). `clear`, `canvas` and `mobjects` leave the chrome, and the facts of
-    /// the stage mark it. Each call replaces the list.
-    pub fn set_chrome(&mut self, mobs: Vec<Mob>) {
-        if self.pass == Pass::Render
-            && !self.lint
-            && let Some(sink) = self.sink.as_mut()
-        {
-            let leaves: Vec<usize> = mobs.iter().flat_map(Mob::family).map(|m| m.id()).collect();
-            sink.chrome(&leaves);
+    /// Adds `mobs` to the stage, in screen space: they stay at their place on the screen, and the
+    /// ambient motion does not move them (Manim `ThreeDScene.add_fixed_in_frame_mobjects`). Every other
+    /// object is in world space. The notice of the video is in screen space. `clear`, `canvas` and
+    /// `mobjects` are for world space only, and the facts of the stage mark an object in screen space.
+    pub fn add_fixed_in_frame(&mut self, mobs: &[Mob]) {
+        for m in mobs {
+            self.stage.add(m);
+            if !self.fixed_in_frame.contains(m) {
+                self.fixed_in_frame.push(m.clone());
+            }
         }
-        self.chrome = mobs;
-    }
-
-    /// The hook of the notice of the video: `mobs` become the notice of the chapter. They are
-    /// in the chrome list too (the host puts them there), so `clear`, `canvas` and `mobjects`
-    /// leave them and the reading checks skip them; named apart, every frame of the scene
-    /// draws them, also without the chrome (#1344). Each call replaces the list.
-    pub fn set_notice(&mut self, mobs: Vec<Mob>) {
-        if self.pass == Pass::Render
-            && !self.lint
-            && let Some(sink) = self.sink.as_mut()
-        {
-            let leaves: Vec<usize> = mobs.iter().flat_map(Mob::family).map(|m| m.id()).collect();
-            sink.notice(&leaves);
-        }
-        self.notice = mobs;
+        self.renew_fixed_in_frame();
     }
 
     /// The ambient motion of the chapter.
@@ -1692,8 +1667,8 @@ impl Chapter {
         self.frame - self.fade_frames()
     }
 
-    /// Fades the picture to the background: a sheet of its colour comes in over everything but
-    /// the notice of the video. The sheet is chrome: the ambient motion does not move it.
+    /// Fades the picture to the background: a sheet of its colour comes in over world space. The
+    /// sheet is in screen space, below the other objects in screen space, which stay.
     fn fade_picture(&mut self) {
         if self.fade_frames() == 0 {
             return;
@@ -1709,12 +1684,13 @@ impl Chapter {
             .set_fill(self.background, 1.0)
             .set_stroke(self.background, 0.0, 0.0)
             .set_z_index(top, true);
-        self.stage.add(&sheet);
-        for notice in &self.notice {
-            self.stage.add(&notice.set_z_index(top, true));
+        let on_stage = self.stage.mobjects().to_vec();
+        let above: Vec<Mob> =
+            self.fixed_in_frame.iter().filter(|m| on_stage.contains(m)).cloned().collect();
+        self.add_fixed_in_frame(std::slice::from_ref(&sheet));
+        for m in above {
+            self.stage.add(&m.set_z_index(top, true));
         }
-        self.chrome.push(sheet.clone());
-        self.renew_chrome();
         self.play_now(vec![fade_in(&sheet)].run_time(LAST_FADE), None);
     }
 
@@ -1757,21 +1733,13 @@ impl Chapter {
                 self.wait_frames(full + self.delay - self.frame);
                 self.fade_picture();
                 self.pace = self.measure_pace();
+                self.renew_fixed_in_frame();
                 let keys =
                     crate::ambient_motion::keys(self.ambient_motion, self.frame, self.clock.fps);
                 if !self.lint
                     && !keys.is_empty()
                     && let Some(sink) = self.sink.as_mut()
                 {
-                    // The chrome as it is now: a card can make new leaves after it named its
-                    // chrome (`become` in an updater). The ambient motion is at rest while the card
-                    // plays, so only the leaves of its end matter.
-                    let chrome: Vec<usize> =
-                        self.chrome.iter().flat_map(Mob::family).map(|m| m.id()).collect();
-                    sink.chrome(&chrome);
-                    let notice: Vec<usize> =
-                        self.notice.iter().flat_map(Mob::family).map(|m| m.id()).collect();
-                    sink.notice(&notice);
                     sink.ambient_motion(&keys);
                 }
             }

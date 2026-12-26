@@ -17,21 +17,17 @@ pub(crate) fn drawn_timeline(chapter: &Chapter) -> DrawnTimeline {
     let title = chapter.position().0 == 0;
     let text = chapter.text();
     DrawnTimeline {
-        card_frame: card_frame(title, &timeline) as u32,
+        card_frame: card_frame(&timeline) as u32,
         stills: stills(title, text, &timeline, chapter.full_frames()),
         paragraphs: paragraphs(text, &timeline, chapter.full_frames()),
         ..timeline_record(timeline)
     }
 }
 
-/// The frame of the card: 60 % of the frames of the title card, or 60 % of the end of the
-/// heading cue of a chapter; at most the last frame.
-fn card_frame(title: bool, timeline: &ChapterTimeline) -> i64 {
-    let end = if title {
-        timeline.frames
-    } else {
-        timeline.narration.cues.first().map_or(0, |cue| timeline.clock.frame(cue.end_frame))
-    };
+/// The frame of the card: 60 % of the end of the cue of the heading, or of the title of the
+/// video, so the card is still there; at most the last frame.
+fn card_frame(timeline: &ChapterTimeline) -> i64 {
+    let end = timeline.narration.cues.first().map_or(0, |cue| timeline.clock.frame(cue.end_frame));
     ((0.6 * end as f64).floor() as i64).clamp(0, (timeline.frames - 1).max(0))
 }
 
@@ -47,7 +43,7 @@ fn stills(title: bool, text: &ChapterText, timeline: &ChapterTimeline, full: i64
             cue: 0,
             place: None,
             note: "title card".into(),
-            frame: (0.6 * frames as f64).floor() as u32,
+            frame: card_frame(timeline) as u32,
             embed: None,
         }];
     }
@@ -226,12 +222,11 @@ mod tests {
         assert_eq!(s.len(), 1);
         assert_eq!(
             (s[0].name.as_str(), s[0].cue, s[0].frame, s[0].note.as_str()),
-            ("title", 0, 60, "title card")
+            ("title", 0, 54, "title card")
         );
-        assert_eq!(card_frame(true, &tl), 60);
-        // A chapter's card is 60 % of the end of its heading cue, at most the last frame.
-        assert_eq!(card_frame(false, &tl), 54);
-        assert_eq!(card_frame(false, &timeline(10, vec![cue(0, 90)], vec![], vec![])), 9);
+        // 60 % of the end of the heading cue, at most the last frame.
+        assert_eq!(card_frame(&tl), 54);
+        assert_eq!(card_frame(&timeline(10, vec![cue(0, 90)], vec![], vec![])), 9);
     }
 
     #[test]

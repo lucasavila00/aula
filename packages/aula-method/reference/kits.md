@@ -69,7 +69,7 @@ The rules of the method, their default severity, their options and their values 
 | `layout-brief` | `warn` | `seenOpacity = 0.2` | — | A text leaves in the move that shows it. |
 | `layout-tiny` | `warn` | `minFontSize = 28`, `seenOpacity = 0.2` | — | A text is smaller than the minimum font size. |
 | `layout-glyph` | `error` | `seenOpacity = 0.2` | — | A character that no font of the video has. |
-| `layout-frame` | `warn` | `seenOpacity = 0.2` | — | Content is outside the safe area, or chrome is outside the frame. |
+| `layout-frame` | `warn` | `seenOpacity = 0.2` | — | Content is outside the safe area, or a text in screen space is outside the frame. |
 | `notice-overlap` | `warn` | `seenOpacity = 0.2` | — | Content is in the reserved notice band or nearer to it than the margin of the ambient motion. |
 | `caption-overlap` | `warn` | `seenOpacity = 0.2` | — | A text is in the bottom quarter of the frame, under the captions and the controls of a player. |
 | `picture-too-large` | `warn` | `maxSide = 8192` | — | A picture shows more pixels for a side in the 720p export than the limit. |
@@ -243,11 +243,11 @@ A kit gives the words of its domain in `narration.lexicon` of its part. Refer to
 
 ## Replace the card
 
-`m.card` draws the title card, the chapter cards and the docked heading. Give another card in `theme.picture.card`. The type `m.Card` and its `Heading` document the arguments.
+`m.card` draws the title card and the chapter cards. Give another card in `theme.picture.card`. The type `m.Card` and its `Heading` document the arguments.
 
-- Call `heading.chrome(...mobjects)` before the first play that shows them. The ambient motion does not move chrome, and `s.fadeAll` leaves it.
+- The objects of the card are ordinary objects: the card must fade them out. For an object that stays, such as a logo, call `s.addFixedInFrameMobjects(logo)`.
 - The card must end before the first word of the first paragraph. A later end makes the narration wait.
-- `m.chapterCard` and `m.dockedHeading` are the two pictures of the default card.
+- `m.chapterCard` is the picture of the default card.
 
 ## Checks
 

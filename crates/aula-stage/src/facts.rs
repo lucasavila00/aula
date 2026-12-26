@@ -93,8 +93,8 @@ pub struct Object {
     pub place: Place,
     /// Its bounds: of the family for a text, an arrow and a picture; of its own path for a region.
     pub bounds: Bounds,
-    /// True for the chrome: the chapter card, the docked heading and the notice.
-    pub chrome: bool,
+    /// True for an object in screen space ([`Chapter::add_fixed_in_frame`]), such as the notice.
+    pub fixed_in_frame: bool,
 }
 
 /// A text on the stage.
@@ -174,7 +174,7 @@ pub struct StageFacts {
     pub notice_band: Bounds,
     /// The caption band: the bottom quarter of the frame, where captions show.
     pub caption_band: Bounds,
-    /// Every text, the chrome too, in the order of the stage.
+    /// Every text, also in screen space, in the order of the stage.
     pub texts: Vec<TextFact>,
     /// Every painted region that is not a part of a text, in the order of the stage.
     pub regions: Vec<RegionFact>,
@@ -395,8 +395,8 @@ impl Chapter {
 
     fn measure(&self, on_stage: &Members) -> StageFacts {
         let members = &on_stage.all;
-        let chrome: HashSet<usize> =
-            self.chrome.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
+        let fixed: HashSet<usize> =
+            self.fixed_in_frame.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
         let object = |m: &Mob, bounds: Bounds| Object {
             id: m.id(),
             kind: m.class_name(),
@@ -406,7 +406,7 @@ impl Chapter {
                 .cloned()
                 .unwrap_or_else(|| self.place.clone()),
             bounds,
-            chrome: chrome.contains(&on_stage.shown(m).id()),
+            fixed_in_frame: fixed.contains(&on_stage.shown(m).id()),
         };
         let texts: Vec<&Mob> =
             members.iter().filter(|p| p.is_text() && Bounds::of(p).width() > EMPTY_TEXT).collect();

@@ -2,8 +2,8 @@
 //!
 //! A picture that does not move for more than a few seconds looks dead, so each chapter chooses
 //! an **ambient motion** (`AulaChapter({ ambientMotion })`). The ambient motion moves the content of the chapter
-//! with a scale about the centre of the frame, or a small shift. The chrome (the card
-//! and the docked heading) does not move.
+//! with a scale about the centre of the frame, or a small shift. An object in
+//! screen space ([`crate::Chapter::add_fixed_in_frame`]) does not move.
 //!
 //! Each ambient motion is a **slow periodic pulse** with a fixed period and a fixed amplitude:
 //!
@@ -28,9 +28,8 @@
 //!
 //! The checks of `aula check` do not look at the ambient motion. The content of every chapter, with each
 //! ambient motion (`off` too), must stay in the **safe area** ([`SAFE_AREA`]): the frame less a margin on
-//! each side, and clear of the chrome (the docked heading) by the same margin. The margin is the
-//! smallest one for which no ambient motion, at any frame, moves a point of the safe area out of the frame or
-//! onto the chrome. So the choice of an ambient motion never changes the result of `check`. The margin is a
+//! each side. The margin is the smallest one for which no ambient motion, at any frame, moves a point of the
+//! safe area out of the frame. So the choice of an ambient motion never changes the result of `check`. The margin is a
 //! constant: after a change to [`AMBIENT_MOTIONS`] that needs another margin, a test fails and gives it.
 
 use std::f64::consts::PI;
@@ -287,7 +286,7 @@ pub fn view_at(keys: &[Key], frame: f64) -> View {
 }
 
 /// The safe area of every chapter ([the module](self)): the frame less [`SafeArea::margin`] on
-/// each side, and clear of the chrome by the same margin.
+/// each side.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SafeArea {
     /// The margin on the left and on the right (x), and at the top and at the bottom (y), in
@@ -337,8 +336,7 @@ mod tests {
     /// The view moves a point `p` by `zoom × p + shift`. A point of the safe area has `|p| ≤ half −
     /// m`, so it moves by at most `|zoom| (half − m) + |shift|`. That is at most `m` when `m ≥
     /// (|zoom| × half + |shift|) / (1 + |zoom|)`. Then a point at `m` or more from the edge of the
-    /// frame stays in the frame, and a point at `m` or more from the chrome (which does not move)
-    /// stays off it.
+    /// frame stays in the frame.
     fn axis_margin(zoom: f64, shift: f64, half: f64) -> f64 {
         (zoom.abs() * half + shift.abs()) / (1.0 + zoom.abs())
     }
@@ -570,37 +568,6 @@ mod tests {
                     let [x, y] = apply(&v, corner);
                     let tol = 1e-9;
                     assert!(x.abs() <= fw + tol && y.abs() <= fh + tol, "{}: {v:?}", m.name);
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn no_ambient_motion_moves_the_safe_area_onto_the_chrome() {
-        let [mx, my] = SAFE_AREA.margin;
-        let [w, h] = SAFE_AREA.half();
-        // Chrome boxes (left, bottom, right, top): a docked heading in the top left, a long one,
-        // and a box in the middle of the frame.
-        let chrome = [[-6.76, 3.3, -2.0, 3.65], [-6.76, 3.3, 5.0, 3.65], [-1.0, -1.0, 1.0, 1.0]];
-        let views: Vec<View> = AMBIENT_MOTIONS.iter().flat_map(every_view).collect();
-        for [l, b, r, t] in chrome {
-            // The points of the safe area at the margin from the box: its border grown by the
-            // margin, cut to the safe area.
-            let mut border = vec![];
-            for k in 0..=100 {
-                let a = k as f64 / 100.0;
-                let x = (l - mx) + a * (r - l + 2.0 * mx);
-                let y = (b - my) + a * (t - b + 2.0 * my);
-                border.extend([[x, b - my], [x, t + my], [l - mx, y], [r + mx, y]]);
-            }
-            border.retain(|p: &[f64; 2]| p[0].abs() <= w && p[1].abs() <= h);
-            assert!(!border.is_empty());
-            for v in &views {
-                for p in &border {
-                    let [x, y] = apply(v, *p);
-                    let tol = 1e-9;
-                    let inside = x > l + tol && x < r - tol && y > b + tol && y < t - tol;
-                    assert!(!inside, "{v:?} moves {p:?} onto the chrome");
                 }
             }
         }

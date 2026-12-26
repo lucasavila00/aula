@@ -242,11 +242,10 @@ test("on the last slide of a video that is not the last (#1348): Next is disable
   expect(router.history.location.href).toBe("/site/intro/slides/");
 });
 
-test("a chapter slide is its card frame with the chrome, and its row in the Chapters list is the current one", async () => {
+test("a chapter slide is its card frame, and its row in the Chapters list is the current one", async () => {
   open = await loaded("c2", [], LOADED);
   await settled("c2");
   const shownNow = open.slid.shown.at(-1);
-  expect(shownNow?.chrome).toBe(true);
   expect(shownNow?.textSeconds).toBeNull();
   const rows = [...document.querySelectorAll(".slide-chapters .chapters button")].map((row) => [
     row.textContent,

@@ -190,7 +190,7 @@ test("paintStills paints a scene at each time on its canvas, a time that comes t
   expect(closed).toEqual([]);
 });
 
-test("a still has no docked heading: the title and its chapter number do not paint, and the picture of the paragraph does (#1284)", async () => {
+test("a still has no part of the card: the title and its chapter number do not paint, and the picture of the paragraph does (#1284)", async () => {
   await using _run = await videoRun(await pageEngine());
   const chapter = AulaChapter({
     id: "bank",
@@ -231,8 +231,8 @@ test("a still has no docked heading: the title and its chapter number do not pai
     made,
   );
   const text = await blobs[0]?.text();
-  // No docked heading (the title, in the docked colour) and no chapter number (in the accent).
-  expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.docked)}`);
+  // No title and no chapter number (in the accent).
+  expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.heading)}`);
   expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.accent)}`);
   // The picture of the paragraph paints: the red dot.
   expect(text).toContain("fill rgb(255 0 0)");
@@ -273,7 +273,7 @@ async function dotScene(notice: boolean): Promise<SceneFile> {
   return scene;
 }
 
-test("a still of a video with a notice paints the notice, in the docked colour, with the picture of the paragraph (#1344)", async () => {
+test("a still of a video with a notice paints the notice, in its colour, with the picture of the paragraph (#1344)", async () => {
   await using _run = await videoRun(await pageEngine());
   const scene = await dotScene(true);
   const { made } = surface();
@@ -285,9 +285,7 @@ test("a still of a video with a notice paints the notice, in the docked colour, 
     made,
   );
   const text = await blobs[0]?.text();
-  // Without the chrome, a still has no docked heading ("a still has no docked heading"
-  // above): the fills in the docked colour are the notice, which every frame draws.
-  expect(text).toContain(`fill ${cssRgb(m.theme.picture.docked)}`);
+  expect(text).toContain(`fill ${cssRgb(m.theme.picture.noticeColor)}`);
   expect(text).toContain("fill rgb(255 0 0)");
 });
 
@@ -303,7 +301,7 @@ test("a paragraph slide of a video with a notice paints the notice with its pict
   const last = info.seconds - 1 / FPS;
   paint(
     canvas.context,
-    pic.slide(last, last, false, words, 0),
+    pic.slide(last, last, words, 0),
     { info, paths: new Map(), textures: [] },
     fitOf(info.width, info.height, 1280, 720),
     {
@@ -316,11 +314,10 @@ test("a paragraph slide of a video with a notice paints the notice with its pict
     },
   );
   const text = await canvas.picture().then((blob) => blob.text());
-  // The notice, in the docked colour, is scaled with the picture in the top part: it paints
-  // before the solid band, as the picture does — and no docked heading paints with it (the
-  // slide above, of a video with no notice, has no fill in that colour at all).
-  expect(text).toContain(`fill ${cssRgb(m.theme.picture.docked)}`);
-  expect(text.indexOf(`fill ${cssRgb(m.theme.picture.docked)}`)).toBeLessThan(
+  // The notice is scaled with the picture in the top part: it paints before the solid band, as
+  // the picture does.
+  expect(text).toContain(`fill ${cssRgb(m.theme.picture.noticeColor)}`);
+  expect(text.indexOf(`fill ${cssRgb(m.theme.picture.noticeColor)}`)).toBeLessThan(
     text.indexOf(`fill ${cssRgb(m.theme.picture.background)}`),
   );
   expect(text.indexOf(`fill ${cssRgb(m.theme.picture.background)}`)).toBeLessThan(
@@ -328,7 +325,7 @@ test("a paragraph slide of a video with a notice paints the notice with its pict
   );
 });
 
-test("a slide paints its paragraph's text in a solid band in the same frame as its picture, with no chrome and no shadow (#1262, #1311)", async () => {
+test("a slide paints its paragraph's text in a solid band in the same frame as its picture, with no card and no shadow (#1262, #1311)", async () => {
   await using _run = await videoRun(await pageEngine());
   const chapter = AulaChapter({
     id: "bank",
@@ -368,7 +365,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   const last = info.seconds - 1 / FPS;
   paint(
     canvas.context,
-    pic.slide(last, last, false, words, 0),
+    pic.slide(last, last, words, 0),
     { info, paths: new Map(), textures: [] },
     fitOf(info.width, info.height, 1280, 720),
     {
@@ -391,8 +388,8 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   expect(text.indexOf(`fill ${cssRgb(m.theme.picture.background)}`)).toBeLessThan(
     text.indexOf("fill rgb(255 255 255)"),
   );
-  // No chrome: no docked heading (its colour) in the frame.
-  expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.docked)}`);
+  // No title in the frame.
+  expect(text).not.toContain(`fill ${cssRgb(m.theme.picture.heading)}`);
 });
 
 test("a still whose picture does not decode fails with the decode message, instead of a PNG without the picture (#1326)", async () => {

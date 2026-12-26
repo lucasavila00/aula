@@ -6,8 +6,8 @@ import { callableMobject, type Mobject as MobjectClass } from "./engine.ts";
 
 export type { Card, Heading, Notice } from "./engine.ts";
 export type { Color, Location } from "aula-engine";
-// The chapter card, the docked heading and the theme: the defaults of every project.
-export { card, chapterCard, dockedHeading, NUMBER_GAP } from "./card.ts";
+// The chapter card and the theme: the defaults of every project.
+export { card, chapterCard } from "./card.ts";
 export { mergeTheme, theme, type Theme, type ThemeGroup, type ThemePart } from "./theme.ts";
 export type {
   AddUpdaterOptions,

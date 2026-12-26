@@ -342,15 +342,9 @@ impl GuestChapter for ChapterRes {
         })
     }
 
-    fn chrome(&self, ms: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
+    fn add_fixed_in_frame(&self, ms: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
         let ms: Vec<Mob> = ms.iter().map(of).collect();
-        self.inner("chrome")?.set_chrome(ms);
-        Ok(())
-    }
-
-    fn notice(&self, ms: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
-        let ms: Vec<Mob> = ms.iter().map(of).collect();
-        self.inner("notice")?.set_notice(ms);
+        self.inner("addFixedInFrameMobjects")?.add_fixed_in_frame(&ms);
         Ok(())
     }
 

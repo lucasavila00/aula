@@ -275,7 +275,6 @@ test("a slide show before any canvas is given paints nothing instead of failing 
       key: "chapter-early",
       seconds: 0,
       ambientSeconds: 0,
-      chrome: false,
       textSeconds: null,
     }),
   ).resolves.toBeUndefined();
@@ -292,7 +291,6 @@ test("a slide whose picture does not decode fails the slide task with the decode
       key: "chapter-1",
       seconds: 0,
       ambientSeconds: 0,
-      chrome: false,
       textSeconds: null,
     }),
   ).rejects.toThrow(/^a picture of the video: PNG:/);

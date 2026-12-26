@@ -47,8 +47,8 @@
 //! spans is a linked list ([`Order`]).
 //!
 //! **The ambient motion** of a chapter ([`aula_stage::ambient_motion`]) moves the content over
-//! the chapter. The engine gives its keys ([`FrameSink::ambient_motion`]), and the leaves of the chrome
-//! ([`FrameSink::chrome`]), which the ambient motion does not move.
+//! the chapter. The engine gives its keys ([`FrameSink::ambient_motion`]), and the leaves of the
+//! objects in screen space ([`FrameSink::fixed_in_frame`]), which the ambient motion does not move.
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -66,7 +66,7 @@ use crate::scene::{Kind, Layer, RATE_TABLE, ShapeKey, Timing};
 
 pub(crate) type Pt = [f64; 2];
 
-/// The most shapes of the content (not the chrome) in one frame. A frame of 854 × 480 pixels
+/// The most shapes in world space (not of the objects in screen space) in one frame. A frame of 854 × 480 pixels
 /// cannot show more marks than this as separate shapes.
 pub const SHAPES: usize = 20_000;
 /// The most bytes that the recording of one chapter keeps. The engine is wasm32: 4 GB for the
@@ -366,13 +366,10 @@ pub struct Recording {
     pub(crate) walked: bool,
     /// The next frame reads every leaf: a play that declared ended ([`Recording::played`]).
     pub(crate) dirty: bool,
-    /// The leaves of the chrome (the card and the docked heading): the ambient motion does not move
-    /// them.
-    pub(crate) chrome: IdSet,
-    /// The leaves of the notice: chrome too, and every frame draws them (#1344).
-    pub(crate) notice: IdSet,
+    /// The leaves of the objects in screen space: the ambient motion does not move them.
+    pub(crate) fixed_in_frame: IdSet,
     /// The keys of the ambient motion ([`aula_stage::ambient_motion`]): with keys, the file
-    /// has an ambient motion layer, and it is the parent of each layer that is not chrome.
+    /// has an ambient motion layer, and it is the parent of each layer that is not in screen space.
     pub(crate) ambient_motion: Vec<Key>,
     pub(crate) pool: Pool,
     pub(crate) scratch: Scratch,
@@ -699,7 +696,7 @@ impl Recording {
         let shapes: usize = drawn
             .iter()
             .map(|d| d.0.id())
-            .filter(|id| !self.chrome.contains(id))
+            .filter(|id| !self.fixed_in_frame.contains(id))
             .map(|id| self.loops.get(&id).map_or(1, |&run| self.runs[run].layers.len()))
             .sum();
         if shapes > SHAPES {
@@ -1171,12 +1168,8 @@ impl FrameSink for Recorder {
         self.0.borrow_mut().retime(times);
     }
 
-    fn chrome(&mut self, leaves: &[usize]) {
-        self.0.borrow_mut().chrome.extend(leaves.iter().copied());
-    }
-
-    fn notice(&mut self, leaves: &[usize]) {
-        self.0.borrow_mut().notice.extend(leaves.iter().copied());
+    fn fixed_in_frame(&mut self, leaves: &[usize]) {
+        self.0.borrow_mut().fixed_in_frame.extend(leaves.iter().copied());
     }
 
     fn ambient_motion(&mut self, keys: &[Key]) {
@@ -1228,10 +1221,10 @@ mod tests {
         at_limit.frame(&dots(SHAPES));
         assert_eq!(at_limit.breach, None);
         assert_eq!(at_limit.spans.len(), SHAPES);
-        // The chrome (the docked heading) does not count.
-        let heading = dots(1);
-        at_limit.chrome.extend(heading.iter().map(Mob::id));
-        at_limit.frame(&[dots(SHAPES), heading].concat());
+        // An object in screen space does not count.
+        let logo = dots(1);
+        at_limit.fixed_in_frame.extend(logo.iter().map(Mob::id));
+        at_limit.frame(&[dots(SHAPES), logo].concat());
         assert_eq!(at_limit.breach, None);
 
         let mut over = Recording::default();

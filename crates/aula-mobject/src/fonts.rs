@@ -1,6 +1,6 @@
 //! The font resolver: the one place where a text gets its face. Every text that the engine
 //! shapes or measures (`m.Text` and the texts made of it, the text parts of `m.Tex`,
-//! `m.Code`, `m.DecimalNumber`, the cards and the docked heading) asks [`choose`] for its
+//! `m.Code`, `m.DecimalNumber`, the cards) asks [`choose`] for its
 //! face, in this order:
 //!
 //! 1. the family that the text names (`font`);
@@ -232,7 +232,7 @@ pub enum Role {
     /// Every text but the headings and code: the theme's `bodyFont`.
     #[default]
     Body,
-    /// The cards and the docked heading: the theme's `headingFont`.
+    /// The cards: the theme's `headingFont`.
     Heading,
     /// `m.Code` and the name `"Monospace"`: the theme's `monoFont`.
     Mono,

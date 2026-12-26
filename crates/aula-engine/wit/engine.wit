@@ -108,8 +108,8 @@ interface engine {
   record rect { low: point, high: point }
   /// A text on the stage (#1392). `id` is the same for the same object in every play of the
   /// chapter; `kind` is its Manim class (`Text`, `Paragraph`); `place` is the chapter line of the
-  /// call that first showed it; `box` is the box of its family; `chrome` is true for the card, the
-  /// docked heading and the notice. `text` is Manim's `Text.text` (no whitespace); `content`
+  /// call that first showed it; `box` is the box of its family; `fixed-in-frame` is true for
+  /// an object in screen space, such as the notice. `text` is Manim's `Text.text` (no whitespace); `content`
   /// is the text as written, with its whitespace (a finding quotes `content`: #1400); `lines` is one
   /// box for each line of a paragraph (and of `m.Code`), else the one box of the text;
   /// `font-size` is its size now; `opacity` is the largest drawn fill opacity of its letters;
@@ -117,16 +117,16 @@ interface engine {
   /// line, the contrast ratio (WCAG 2.2) of its drawn colour on its backdrop (the frame
   /// background with each filled object that covers the line and is drawn before it): none over
   /// a picture.
-  record text-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, text: string, content: string, lines: list<rect>, font-size: f64, opacity: f64, missing-glyphs: list<string>, contrast: list<option<f64>> }
+  record text-fact { id: u32, kind: string, place: location, box: rect, fixed-in-frame: bool, text: string, content: string, lines: list<rect>, font-size: f64, opacity: f64, missing-glyphs: list<string>, contrast: list<option<f64>> }
   /// A painted region that is not a part of a text: a closed outline, a fill or a picture. `box`
   /// is the box of its own path; `opacity` is the larger of its fill and stroke opacity;
   /// `in-arrow` is true for a part of an arrow (its tip).
-  record region-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, opacity: f64, in-arrow: bool }
+  record region-fact { id: u32, kind: string, place: location, box: rect, fixed-in-frame: bool, opacity: f64, in-arrow: bool }
   /// An arrow: the start and the end of its shaft, and its stroke opacity.
-  record arrow-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, start: point, end: point, opacity: f64 }
+  record arrow-fact { id: u32, kind: string, place: location, box: rect, fixed-in-frame: bool, start: point, end: point, opacity: f64 }
   /// A picture (`m.Image`): its file, and the pixels of each side in the 720p export with the
   /// most zoom of the ambient motion.
-  record picture-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, file: string, export-pixels: tuple<f64, f64> }
+  record picture-fact { id: u32, kind: string, place: location, box: rect, fixed-in-frame: bool, file: string, export-pixels: tuple<f64, f64> }
   /// The stage at the end of one animation of the order pass (#1392): what a rule reads. `place`
   /// is the chapter line of the call; `moves` the number of moves (`show` and `open`) so far;
   /// `margin` the margin of the ambient motion on each side, and `safe-area` the frame less it;
@@ -158,7 +158,7 @@ interface engine {
     ease-in-back, ease-out-back, ease-in-out-back,
     ease-in-elastic, ease-out-elastic, ease-in-out-elastic,
     ease-in-bounce, ease-out-bounce, ease-in-out-bounce,
-    smootherstep, smoothererstep, running-start, first-half,
+    smootherstep, smoothererstep, running-start,
   }
   /// A rate function: a built-in one, or JS function `custom` (called through `call-rate`).
   variant rate { named(rate-name), custom(u32) }
@@ -1297,7 +1297,7 @@ interface engine {
     /// takes no description of an animation and keeps each step of each shape (only the tests that
     /// compare the frames against it use it).
     render: static func(narration: narration, background: color, chapter: u32, count: u32, lint: bool, oracle: bool) -> result<chapter, diagnostic>;
-    /// A Manim construct: no narration, no heading, no docked label. The background is
+    /// A Manim construct: no narration, no card. The background is
     /// black. `play` and `wait` run from t = 0 at 60 frames a second. `trace` is the
     /// leaves of each frame.
     scene: static func() -> result<chapter, diagnostic>;
@@ -1329,9 +1329,9 @@ interface engine {
     /// A hold of `seconds` (none: 1): in a move, one part of `seconds` Manim seconds.
     wait: func(place: location, seconds: option<f64>) -> result<_, diagnostic>;
     fade-all: func(place: location, keep: list<borrow<mobject>>) -> result<_, diagnostic>;
-    /// The objects on the stage, without the docked heading (Manim `Scene.mobjects`).
+    /// The objects in world space on the stage (Manim `Scene.mobjects`).
     mobjects: func() -> result<list<mobject>, diagnostic>;
-    /// Removes every object except the docked heading, with no animation (Manim `clear`).
+    /// Removes every object in world space, with no animation (Manim `clear`).
     clear: func() -> result<_, diagnostic>;
     add-foreground: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
     remove-foreground: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
@@ -1342,14 +1342,10 @@ interface engine {
     /// speech of cue 0 (the heading, or the project title on the title card) starts and ends,
     /// on the frame grid.
     heading-cue: func() -> result<tuple<f64, f64>, diagnostic>;
-    /// The hook of the docked heading: the objects become the chrome (the card and the docked
-    /// heading). `fade-all`, `clear` and `mobjects` leave them, and the reading checks
-    /// skip them. Each call replaces the list.
-    chrome: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
-    /// The hook of the notice of the video: the objects become the notice. The host puts
-    /// them in the chrome list too; named apart, every frame draws them, also without the
-    /// chrome (#1344). Each call replaces the list.
-    notice: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
+    /// Adds the objects to the stage, in screen space: the ambient motion does not move them (Manim
+    /// `ThreeDScene.add_fixed_in_frame_mobjects`). `fade-all`, `clear` and `mobjects` are for the
+    /// objects in world space only.
+    add-fixed-in-frame: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
     /// Pads to the chapter end and runs the final checks.
     finish: func() -> result<_, diagnostic>;
     /// Ends the run: the engine drops this chapter (its recording, its stage and its moves)
@@ -1417,7 +1413,7 @@ interface engine {
   /// a segment that code drew.
   record scene-segment { %from: f64, kind: u32, data: u32, paint: list<f32>, keys: list<scene-key> }
   /// One layer of a scene, from the bottom: the seconds where it shows (`start` to before
-  /// `stop`), its flags (chrome 1, picture 2, notice 16), the cap and the join of a shape
+  /// `stop`), its flags (in screen space 1, picture 2, loop 32), the cap and the join of a shape
   /// (`cap | join << 8`) or the picture of a picture layer, and its segments in time order.
   record scene-layer { start: f64, stop: f64, %flags: u32, extra: u32, parent: option<u32>, segments: list<scene-segment> }
   /// The parts of a scene that its checks and tests read: its layers, its words (its outlines

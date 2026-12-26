@@ -44,15 +44,15 @@ pub struct Line {
     pub sentence_pause: f64,
 }
 
-/// The `m.card` of `@beff/aula` docks the heading 1.0 second after the heading cue ends
-/// (it holds 0.3 s, then docks in 0.7 s). The first word of the chapter must not come before
+/// The `m.card` of `@beff/aula` is gone 1.0 second after the heading cue ends (it holds 0.3 s,
+/// then fades out in 0.7 s). The first word of the chapter must not come before
 /// that: if it does, the narration waits for the card. So the pause after a heading, and after
 /// the title, is at least this.
-const CARD_DOCKED: f64 = 1.0;
-/// Seconds of silence after the title: the card docks, then the docked title holds 0.7 s.
-pub const TITLE_PAUSE: f64 = CARD_DOCKED + 0.7;
-/// Seconds of silence after a heading: the card docks, then 0.5 s before the first word.
-pub const HEADING_PAUSE: f64 = CARD_DOCKED + 0.5;
+const CARD_GONE: f64 = 1.0;
+/// Seconds of silence after the title: the card goes, then 0.7 s before the next chapter.
+pub const TITLE_PAUSE: f64 = CARD_GONE + 0.7;
+/// Seconds of silence after a heading: the card goes, then 0.5 s before the first word.
+pub const HEADING_PAUSE: f64 = CARD_GONE + 0.5;
 /// Seconds of silence at the end of a chapter, before the next chapter: the pause of the last
 /// cue of a chapter is at least this. It is at the end of the chapter, so a chapter starts at
 /// once when the viewer picks it.
