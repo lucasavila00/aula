@@ -1,7 +1,7 @@
 // The picture of all objects of the video, in each state and at the smallest size of the plan:
 //
-//   cd projects/en/from-request-to-video
-//   pnpm aula draw /tmp/objects.png --repository .. < asset-examples.ts
+//   cd projects/en
+//   pnpm aula draw /tmp/objects.png < ../../examples/example-kit/request-video/asset-examples.ts
 import { m } from "@beff/aula";
 
 import {
@@ -25,7 +25,7 @@ import {
   time,
   voice,
   words,
-} from "./assets.ts";
+} from "example-kit/request-video";
 
 const row = (y: number, ...items: m.Mobject[]) =>
   m
@@ -49,7 +49,14 @@ export default () =>
       storyboard(1.8),
       panel(1.8),
     ),
-    row(-0.25, code(0.8), speaker(0.8), m.VGroup(voice(2, 0.8, true), time(1.1)), voice(2, 0.8, false), sentence(28)),
+    row(
+      -0.25,
+      code(0.8),
+      speaker(0.8),
+      m.VGroup(voice(2, 0.8, true), time(1.1)),
+      voice(2, 0.8, false),
+      sentence("The Moon goes around the Earth.", 28),
+    ),
     row(
       -1.4,
       person(0.8),
@@ -64,5 +71,5 @@ export default () =>
       laptop(1.6),
       words(1.4),
     ),
-    steps().scale(0.75).moveTo([0, -3]),
+    steps(["Sources", "Plan", "Objects", "Script", "Animation"]).scale(0.75).moveTo([0, -3]),
   );
