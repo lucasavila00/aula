@@ -1,5 +1,5 @@
 // The functions of the site crate (crates/aula-site) that only a command uses, as the native code of the
-// aula program gives them (`host.site`, crates/aula-build/src/site.rs). The page does not use them, so
+// aula program gives them (`host.site`, crates/aula-runtime/src/site.rs). The page does not use them, so
 // they are not in the engine component. The types of their data are those of the crate.
 
 import type { Capability } from "@beff/diy";

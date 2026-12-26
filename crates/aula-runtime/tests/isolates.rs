@@ -8,7 +8,7 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use aula_build::{Folders, Limits, Program, RunError};
+use aula_runtime::{Folders, Limits, Program, RunError};
 use runs::{LIMITS, MEMORY, run_with, text_in};
 use support::{Output, host};
 

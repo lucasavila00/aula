@@ -12,7 +12,7 @@ const RULES = "../../packages/aula-method/src/rules/clock.ts";
 const CLI = "../../packages/aula-method/reference/cli.md";
 const REVIEW = "../../packages/aula-method/REVIEW.md";
 const RENDER = "../../crates/aula-render/src/lib.rs";
-const DRAW = "../../crates/aula-build/src/draw.rs";
+const DRAW = "../../crates/aula-runtime/src/draw.rs";
 const STILLS = "../../crates/aula-engine/src/plan/stills.rs";
 const PREVIEW = "../../crates/aula-engine/src/plan/preview.rs";
 

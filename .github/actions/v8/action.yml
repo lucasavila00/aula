@@ -1,8 +1,8 @@
 name: Get what the aula program links
 description: >
-  The prebuilt library of V8 for the target, which crates/aula-build links, from the Actions cache or
+  The prebuilt library of V8 for the target, which crates/aula-runtime links, from the Actions cache or
   from the release of rusty_v8, with its SHA-256 checked. The version is that of the `v8` crate in
-  crates/aula-build/Cargo.toml: change the version and the hashes together. Also what links the target: musl, or the linker for macOS.
+  crates/aula-runtime/Cargo.toml: change the version and the hashes together. Also what links the target: musl, or the linker for macOS.
 
 inputs:
   target:

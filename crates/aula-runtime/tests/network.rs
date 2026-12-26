@@ -13,7 +13,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 use std::{env, fs, process, thread};
 
-use aula_build::{Folders, Limits, Program, RunError};
+use aula_runtime::{Folders, Limits, Program, RunError};
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair};
@@ -247,7 +247,7 @@ fn got(url: &str, folder: &Path, variables: &[(&str, &str)]) -> (String, String)
 #[test]
 fn the_variable_of_node_gives_more_certificates() {
     let (port, authority) = serve_tls();
-    let folder = env::temp_dir().join(format!("aula-build-certificates-{}", process::id()));
+    let folder = env::temp_dir().join(format!("aula-runtime-certificates-{}", process::id()));
     fs::create_dir_all(&folder).expect("the temporary folder is open");
     let folder = folder.canonicalize().expect("the folder is there");
     let own = folder.join("own.pem");
@@ -329,7 +329,7 @@ fn serve_proxy() -> (String, Receiver<String>) {
 #[test]
 fn the_variables_of_node_give_a_proxy() {
     let (port, authority) = serve_tls();
-    let folder = env::temp_dir().join(format!("aula-build-proxy-{}", process::id()));
+    let folder = env::temp_dir().join(format!("aula-runtime-proxy-{}", process::id()));
     fs::create_dir_all(&folder).expect("the temporary folder is open");
     let folder = folder.canonicalize().expect("the folder is there");
     let own = folder.join("own.pem");

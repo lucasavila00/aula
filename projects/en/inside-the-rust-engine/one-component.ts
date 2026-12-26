@@ -10,8 +10,8 @@ const { ENGINE, GREY, INK, arrow, label } = kit.aula;
 
 const ENGINE_WIT = "../../crates/aula-engine/wit/engine.wit";
 const RENDER_CRATE = "../../crates/aula-render/src/lib.rs";
-const BUILD_HOST = "../../crates/aula-build/src/lib.rs";
-const DRAW = "../../crates/aula-build/src/draw.rs";
+const RUNTIME = "../../crates/aula-runtime/src/lib.rs";
+const DRAW = "../../crates/aula-runtime/src/draw.rs";
 const WASM = "../../crates/aula-engine/src/lib.rs";
 const AGENTS = "../../AGENTS.md";
 const ENGINE_BUILD = "../../packages/aula-engine/scripts/engine-build.ts";
@@ -189,7 +189,7 @@ export default AulaChapter({
 
       paragraph`the renderer is not a component: it is native Rust in the aula program, and it draws on all the cores.`(
         {
-          sources: [RENDER_CRATE, BUILD_HOST, DRAW],
+          sources: [RENDER_CRATE, RUNTIME, DRAW],
         },
       ),
       say`The renderer is a different crate, and it is not in the component. It is native code in the aula program,`,

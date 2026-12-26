@@ -144,7 +144,7 @@ jobs:
 
   # The Rust tests: `pnpm test rust` here, and `pnpm test rust-cloud` in the next job. The tests of the commands of the
   # program are in Vitest (the tag `program`). The golden frames need a scene of the engine and a binary of crates/.
-  # The two jobs run also for a change that only `vitest` sees: crates/aula-build and the crates of the cloud run the
+  # The two jobs run also for a change that only `vitest` sees: crates/aula-runtime and the crates of the cloud run the
   # JavaScript of aula.
   #
   # Each job that compiles Rust saves the compiled dependencies at its end on main, also when a later step fails or

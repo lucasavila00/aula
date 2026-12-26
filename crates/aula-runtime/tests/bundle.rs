@@ -7,7 +7,7 @@ mod support;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use aula_build::Folders;
+use aula_runtime::Folders;
 use runs::text_in;
 use serde_json::{Value, json};
 

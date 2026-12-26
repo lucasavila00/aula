@@ -20,7 +20,7 @@ So `aula check <chapter>` works while another agent writes another chapter. A co
 | Which options? | [One file](../../crates/aula-install/src/video-tsconfig.json), in the program. `aula install` writes the same file for the editor. aula does not read the `tsconfig.json` of a project. |
 | Which types of `@beff/aula`? | Those in the program: the same version as the code that runs. |
 | Which compiler? | The native TypeScript 7.1.2: the program `tsc`, in the npm package of the `aula` program. `aula` starts it as a child process, also on a server, and stops it at the end of the command. |
-| How do the two talk? | With the API of TypeScript (`tsc --api`), on the stdin and stdout of the child ([`types`](../../crates/aula-build/README.md#types)). |
+| How do the two talk? | With the API of TypeScript (`tsc --api`), on the stdin and stdout of the child ([`types`](../../crates/aula-runtime/README.md#types)). |
 | Which files does `tsc` read? | None of the project. It asks `aula` for each file and each folder, and `aula` answers from the same file layer as for the code of the videos ([ADR 45](45-files-of-the-cli-and-the-cloud.md)), by the rule of an import ([ADR 58](58-every-file-is-in-the-folder-of-aula-json.md)). |
 
 There is no flag, no setting and no cache.

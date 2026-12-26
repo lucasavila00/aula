@@ -5,11 +5,11 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use aula_build::{Disk, Files, Kind, error_text};
 use aula_install::{
     ApplyFailure, Effect, InstallStep, PathKind, Run, StepResult, install_packages, install_skills,
     run_error, run_exit, run_missing, step_result,
 };
+use aula_runtime::{Disk, Files, Kind, error_text};
 use nix::errno::Errno;
 
 /// Installs aula at `version` in `folder`: the lines and the errors of the steps. A step that fails does

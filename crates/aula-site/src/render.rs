@@ -1,6 +1,6 @@
 //! The jobs of the renderer of the `aula` program, as the commands give them, and how ffmpeg ended. The
-//! types are here and not in `aula-build`, which draws: `pnpm install` makes the TypeScript of this
-//! crate, and `aula-build` has V8.
+//! types are here and not in `aula-runtime`, which draws: `pnpm install` makes the TypeScript of this
+//! crate, and `aula-runtime` has V8.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

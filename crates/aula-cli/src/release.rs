@@ -5,7 +5,7 @@ use std::error::Error;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-use aula_build::{Files, Kind, Module};
+use aula_runtime::{Files, Kind, Module};
 use rustix::io::Errno;
 
 // `static FILES`: the path of each file in the package, and its bytes (build.rs).
