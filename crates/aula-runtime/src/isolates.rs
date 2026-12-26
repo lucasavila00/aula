@@ -17,8 +17,6 @@ use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::Instant;
 
-use aula_install::StepResult;
-
 use crate::gate::Place;
 use crate::host::{Args, Failure, Return, Scope, set};
 use crate::jobs::{self, Threads, Waiting, text_of_panic};
@@ -27,7 +25,7 @@ use crate::limits::Own;
 use crate::modules::Modules;
 use crate::run::{Printed, Start, State, call, ended, in_isolate, string, text_of};
 use crate::web::throw_type;
-use crate::{Env, Files, Host, MayFetch, Module, Program, RunError, host, platform};
+use crate::{Env, Files, Host, MayFetch, Module, Program, RunError, StepResult, host, platform};
 
 /// The memory that an isolate can use, in bytes: about 200 MB for the chapters of a video with large pictures.
 const ISOLATE_MEMORY: u64 = 384 << 20;

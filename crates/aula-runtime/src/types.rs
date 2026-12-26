@@ -19,15 +19,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use aula_diagnostic::{Diagnostic, Location};
-use aula_install::TSCONFIG;
 use aula_site::bundle::{TypesBundle, TypesInput, in_folder, outside_import};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::Files;
 use crate::host::Failure;
 use crate::imports::{How, Place, Written, imports_of};
+use crate::{Files, TSCONFIG};
 use client::Client;
 use reader::Reader;
 

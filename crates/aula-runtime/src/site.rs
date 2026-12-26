@@ -41,7 +41,7 @@ fn arguments<T: DeserializeOwned>(
 }
 
 /// Gives `value` to JavaScript.
-fn answer(scope: Scope<'_, '_, '_>, mut given: Return<'_>, value: &impl Serialize) {
+pub fn answer(scope: Scope<'_, '_, '_>, mut given: Return<'_>, value: &impl Serialize) {
     match serde_json::to_string(value) {
         Ok(json) => {
             let json = string(scope, &json);

@@ -10,8 +10,8 @@
 //! | `/dev/null/aula/…` | The files of the release, from the memory of the program. No disk can have a file at such a path. |
 //! | Each other path | The disk, or the folders of a build on a server |
 //!
-//! `aula install` starts the package manager and makes links, which JavaScript cannot do here: this crate
-//! does the plan of [`aula-install`](../aula-install).
+//! `aula install` starts the package manager and makes links, which JavaScript cannot do here: `src/install.rs`
+//! does its steps.
 //!
 //! It starts two other programs:
 //!
@@ -84,8 +84,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{env, process, thread};
 
-use aula_install::StepResult;
-use aula_runtime::{Disk, Env, Files, Host, Kept, Limits, MayFetch, Program, RunStop};
+use aula_runtime::{Disk, Env, Files, Host, Kept, Limits, MayFetch, Program, RunStop, StepResult};
 use rustix::process::{getpriority_process, setpriority_process};
 use signal_hook::consts::SIGTERM;
 use signal_hook::flag;

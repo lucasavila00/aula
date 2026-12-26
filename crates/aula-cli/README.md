@@ -14,8 +14,8 @@ files:
 | `/dev/null/aula/…` | The files of the release, from the memory of the program. No disk can have a file at such a path. |
 | Each other path | The disk, or the folders of a build on a server |
 
-`aula install` starts the package manager and makes links, which JavaScript cannot do here: this crate
-does the plan of [`aula-install`](../aula-install).
+`aula install` starts the package manager and makes links, which JavaScript cannot do here: `src/install.rs`
+does its steps.
 
 It starts two other programs:
 

@@ -17,7 +17,7 @@ So `aula check <chapter>` works while another agent writes another chapter. A co
 | Which commands? | `check`, `timeline`, `preview`, `export` and `build`. `aula mix` does not: a host runs it after `aula build` accepted the same files ([the mix step](../contracts/build-play.md#the-mix-step)). `CHECKS_TYPES` in [`repository-load.ts`](../../packages/aula-cli/src/repository-load.ts) is the list. |
 | Which errors? | Those of the TypeScript files of the author. A package in `node_modules` is not the author's. A link to a package in the project is. |
 | An error at the `import()` of a chapter? | It counts when the command loads that chapter. When the author makes the list of chapters in a variable first, the error is at the field `chapters` and names no chapter: it always counts. |
-| Which options? | [One file](../../crates/aula-install/src/video-tsconfig.json), in the program. `aula install` writes the same file for the editor. aula does not read the `tsconfig.json` of a project. |
+| Which options? | [One file](../../crates/aula-runtime/src/video-tsconfig.json), in the program. `aula install` writes the same file for the editor. aula does not read the `tsconfig.json` of a project. |
 | Which types of `@beff/aula`? | Those in the program: the same version as the code that runs. |
 | Which compiler? | The native TypeScript 7.1.2: the program `tsc`, in the npm package of the `aula` program. `aula` starts it as a child process, also on a server, and stops it at the end of the command. |
 | How do the two talk? | With the API of TypeScript (`tsc --api`), on the stdin and stdout of the child ([`types`](../../crates/aula-runtime/README.md#types)). |

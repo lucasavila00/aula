@@ -46,6 +46,8 @@ use ts_rs::TS;
 ///
 /// [ADR 27]: ../../docs/adr/27-cloud-reset-before-v1.md
 pub const CONTRACT: u64 = 1;
+/// The command that installs and updates aula in a repository.
+pub const INSTALL_COMMAND: &str = "npx -y @beff/aula-cli@latest install";
 /// The file of the host data, at the root of a site.
 pub const HOST_FILE: &str = "aula-host.json";
 /// The folder of the player in a site. A path in it is of the player, and no path of a video is in it.

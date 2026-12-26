@@ -10,8 +10,9 @@ use std::sync::Arc;
 use std::sync::mpsc::Sender;
 
 use aula_diagnostic::Diagnostic;
-use aula_install::StepResult;
-use aula_runtime::{Env, Files, Host, Kept, Limits, MayFetch, Module, Program, RunStop};
+use aula_runtime::{
+    Env, Files, Host, Kept, Limits, MayFetch, Module, Program, RunStop, StepResult,
+};
 
 /// The program of `modules`, whose entry is `main.js`. It keeps nothing from another run.
 pub fn program(modules: &BTreeMap<String, Module>, limits: Limits) -> Program<'_> {

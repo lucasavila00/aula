@@ -242,7 +242,8 @@ dependencies = [
 name = "aula-cli"
 version = "0.1.0"
 dependencies = [
- "aula-install",
+ "aula-contract",
+ "aula-diagnostic",
  "aula-runtime",
  "nix",
  "rustix 1.1.6",
@@ -419,7 +420,6 @@ dependencies = [
  "aula-contract",
  "aula-diagnostic",
  "aula-highlight",
- "aula-install",
  "aula-media",
  "aula-mobject",
  "aula-scene",
@@ -475,13 +475,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "aula-install"
-version = "0.1.0"
-dependencies = [
- "aula-diagnostic",
-]
-
-[[package]]
 name = "aula-kernels"
 version = "0.1.0"
 dependencies = [
@@ -520,7 +513,6 @@ version = "0.1.0"
 dependencies = [
  "aula-contract",
  "aula-diagnostic",
- "aula-install",
  "aula-media",
  "aula-mobject",
  "aula-render",
