@@ -91,11 +91,15 @@ impl<W> Threads<W> {
         self.promises.remove(&id)
     }
 
-    /// Starts a thread with `start` for each piece with none, as far as the cores and the `free` memory hold it. One
-    /// thread always runs.
-    pub fn grow(&mut self, free: u64, start: impl Fn(Waiting<W>) -> JoinHandle<()>) {
+    /// The most threads that the cores and the `free` memory hold: one or more.
+    fn most(&self, free: u64) -> u64 {
         let hold = free.saturating_sub(RESERVE) / self.memory;
-        let most = self.cores.min(hold).max(1).min(self.promises.len() as u64);
+        self.cores.min(hold).max(1)
+    }
+
+    /// Starts a thread with `start` for each piece with none, up to `most`.
+    pub fn grow(&mut self, free: u64, start: impl Fn(Waiting<W>) -> JoinHandle<()>) {
+        let most = self.most(free).min(self.promises.len() as u64);
         while (self.threads.len() as u64) < most {
             self.threads.push(start(Arc::clone(&self.waiting)));
         }
@@ -127,6 +131,11 @@ impl Jobs {
     /// Whether a job has no result yet.
     pub fn any(&self) -> bool {
         self.threads.any()
+    }
+
+    /// The most jobs that run at the same time with the `free` memory.
+    pub fn at_once(&self, free: u64) -> u32 {
+        u32::try_from(self.threads.most(free)).unwrap_or(u32::MAX)
     }
 
     /// The threads for the jobs of the isolate with the address `isolate`.
@@ -174,16 +183,18 @@ pub fn start(
     let Some(promise) = v8::PromiseResolver::new(scope) else { return };
     given.set(promise.get_promise(scope).into());
     let promise = v8::Global::new(scope, promise);
-    let State { address, host, jobs, .. } = State::of(scope);
-    jobs.threads.add(promise, Box::new(job));
-    jobs.grow(*address, host.free_memory());
+    let state = State::of(scope);
+    let free = state.free_memory();
+    state.jobs.threads.add(promise, Box::new(job));
+    state.jobs.grow(state.address, free);
 }
 
 /// Gives the `result` of the job `id` to its promise.
 fn finish(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Done, Failure>) {
-    let State { address, host, jobs, .. } = State::of(scope);
-    let Some(promise) = jobs.threads.take(id) else { return };
-    jobs.grow(*address, host.free_memory());
+    let state = State::of(scope);
+    let free = state.free_memory();
+    let Some(promise) = state.jobs.threads.take(id) else { return };
+    state.jobs.grow(state.address, free);
     let promise = v8::Local::new(scope, promise);
     let value = match result {
         Ok(Done::Text(text)) => Ok(string(scope, &text).into()),

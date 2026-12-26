@@ -73,9 +73,10 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, wasm, "keep", wasm::keep);
     set(scope, host, "wasm", wasm.into());
     let voice = v8::Object::new(scope);
-    let cores = State::of(scope).host.env().cores;
-    let cores = v8::Integer::new_from_unsigned(scope, cores);
-    set(scope, voice, "atOnce", cores.into());
+    let state = State::of(scope);
+    let at_once = state.jobs.at_once(state.free_memory());
+    let at_once = v8::Integer::new_from_unsigned(scope, at_once);
+    set(scope, voice, "atOnce", at_once.into());
     method(scope, voice, "speak", voice::speak);
     method(scope, voice, "durations", voice::durations);
     method(scope, voice, "loadG2p", voice::load_g2p);

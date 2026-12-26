@@ -83,7 +83,7 @@ export interface NativeCall {
 
 /** The voice model in native code. Calls run at the same time, as far as the cores hold them. */
 export interface NativeVoice {
-  /** The most calls that run at the same time: the cores of the computer. */
+  /** The most calls that run at the same time: what the cores and the memory hold. */
   readonly atOnce: number;
   /** The speech of a sentence (`VoiceAnswer` of the engine), with `frames` as an array. */
   readonly speak: (

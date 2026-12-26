@@ -115,7 +115,8 @@
 //! here, on threads: the functions give a promise, and the code goes on while they draw. They read and
 //! write the files of `fs`, and no other file.
 //!
-//! The number of threads follows `Env::cores` and `Host::free_memory`. When the run ends, a job stops
+//! The number of threads follows `Env::cores` and `Host::free_memory`, and the memory limit of a `Run` bounds it: a
+//! thread for each 256 MB, after 1 GB that stays free. When the run ends, a job stops
 //! at its next picture, and the jobs that wait do not start.
 //!
 //! ### `voice`
@@ -130,7 +131,7 @@
 //! | `voice.durations(call)` | A promise of the frames of each token, with no sound |
 //! | `voice.loadG2p(language, file)` | A promise of the symbols that the G2P writes |
 //! | `voice.readG2p(language, text)` | The phonemes. The engine asks for them in the middle of a call, so it is synchronous. |
-//! | `voice.atOnce` | The number of sentences that run at the same time: `Env::cores` |
+//! | `voice.atOnce` | The number of sentences that run at the same time: the threads of `draw` |
 //!
 //! All the isolates of a run share the weights. A voice has 42 MB of weights and a G2P has 11 MB. Each sentence that runs at
 //! the same time as others has a work space, which stays for the next one: about 56 MB for a sentence of 15 s, and 38 MB for

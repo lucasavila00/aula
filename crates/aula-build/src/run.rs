@@ -63,6 +63,15 @@ impl State {
         isolate.get_slot_mut().expect("the isolate of a run has its state")
     }
 
+    /// The memory that the run can use now, in bytes: a run with a memory limit has no more than that limit.
+    pub fn free_memory(&self) -> u64 {
+        let free = self.host.free_memory();
+        match self.own.limits {
+            Limits::Machine { .. } => free,
+            Limits::Run { memory, .. } => free.min(memory as u64),
+        }
+    }
+
     /// Writes `text` to the output, or to the messages with `message`.
     pub fn say(&mut self, text: &str, message: bool) -> Result<(), Failure> {
         if self.isolates.is_none() {
