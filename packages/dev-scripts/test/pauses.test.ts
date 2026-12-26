@@ -1,10 +1,10 @@
 // The pauses that the viewer hears (#1009): two paragraphs of two sentences each, spoken by
 // aula-voice with the default pauses, each speech at its place in the
 // engine's narration of the chapter (no music, no waits). The silences are measured in the audio: a 10 ms frame is sound when its RMS
-// level is above -50 dBFS. The level is low because the quiet end of a word is speech too: the last sound of a
-// sentence can fall below -40 dBFS up to 0.13 s before its end. Between the paragraphs the pause is 2.0 s, and between
-// the sentences of a paragraph 1.0 s, within 40 ms: the engine knows the end of a sentence from the lengths of its
-// tokens, and the sound does not end exactly there (the test hears 1.01, 2.04 and 0.99 s).
+// level is above -50 dBFS: the quiet end of a word is speech too, and the engine ends a sentence at that level.
+// Between the paragraphs the pause is 2.0 s, and between the sentences of a paragraph 1.0 s. The engine starts a
+// sentence at -40 dBFS, and a soft first sound is a little above -50 dBFS before that, so a pause can be some
+// frames of the scan shorter (the test hears 1.00, 1.99 and 0.98 s).
 //
 // It gets the models as the CLI does (assets.ts: the asset cache, downloaded on first use). It
 // runs the models. `pnpm test` runs it with the narration tests.
@@ -105,5 +105,5 @@ test("the pauses that the viewer hears are the set pauses", { timeout: 600_000 }
   const heard = silences(samples, sampleRate, 0.6);
   console.log(`pauses: the viewer hears ${heard.map((s) => s.toFixed(2)).join(", ")} s`);
   expect(heard).toHaveLength(3);
-  for (const [i, set] of [1, 2, 1].entries()) expect(Math.abs((heard[i] ?? 0) - set)).toBeLessThan(0.045);
+  for (const [i, set] of [1, 2, 1].entries()) expect(Math.abs((heard[i] ?? 0) - set)).toBeLessThan(0.035);
 });
