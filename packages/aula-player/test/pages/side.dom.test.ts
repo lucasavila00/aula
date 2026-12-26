@@ -157,15 +157,12 @@ test("the side column order (#1393): the link up to the playlist, the title, the
   expect(document.querySelector(".side .video-title")?.textContent).toBe("Intro");
   // The errors keep their place, after the title block, when one shows.
   open.page.clipUrls(() => Promise.resolve({ _tag: "Right", right: null }));
-  open.page.embed({
-    key: "a",
-    kind: "video",
-    path: "clips/a.mp4",
-    background: "#000000",
-    offset: 0,
-    playing: false,
-    speed: 1,
-  });
+  open.page.add(
+    1,
+    { scene: 1, width: 854, height: 480, background: "#000000" },
+    { outlines: new Int32Array(), blocks: [] },
+    [{ kind: "video", path: "clips/a.mp4" }],
+  );
   await vi.waitFor(() => {
     expect(document.querySelector<HTMLElement>(".side .error")?.hidden).toBe(false);
   });

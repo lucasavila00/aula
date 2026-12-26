@@ -22,7 +22,7 @@ import type { PlayerPage } from "./capabilities.ts";
 import type { RenderLike } from "./render/client.ts";
 import { type ShapedCaptions, THUMBNAIL, type ToRender } from "./render/protocol.ts";
 import type { WaitReason } from "./playback.ts";
-import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
+import type { CaptionPlace, ChapterClip, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { watchRatio } from "./device-size.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
 import type { PageModeSource } from "./page-mode.ts";
@@ -75,9 +75,8 @@ const errorText = (error: unknown): string => {
   return name !== "" && name !== "Error" ? `${name}: ${message}` : message;
 };
 
-/** The clip that shows now, and whether its failure has been shown. */
+/** A clip of a loaded chapter, and whether its failure has been shown. */
 interface ShownClip {
-  key: string;
   element: HTMLElement;
   media: HTMLMediaElement;
   path: string;
@@ -248,6 +247,8 @@ export class Page implements View {
 
   /** The clip of the `embed` item that shows now. */
   private clip: ShownClip | null | undefined = null;
+  /** The clips of each loaded chapter, in order. */
+  private clips = new Map<number, ShownClip[]>();
   /** The URL of the clip file at a path, null when there is no such file, or the read's Left
    * (`clipUrls` sets it). */
   private clipUrl: (path: string) => Promise<Either<unknown, string | null | undefined>> = () =>
@@ -528,12 +529,17 @@ export class Page implements View {
 
   add(
     index: number,
-    { scene, width, height }: Pick<LoadedChapter, "scene" | "width" | "height">,
+    { scene, width, height, background }: Pick<LoadedChapter, "scene" | "width" | "height" | "background">,
     captions: ShapedCaptions,
+    clips: readonly ChapterClip[],
   ): void {
     // The picture takes the aspect ratio of the scene.
     this.writes.style(this.main, "--aula-ratio", `${String(width)} / ${String(height)}`);
     this.load(index, scene, captions);
+    this.removeClips(index);
+    const made = clips.map((clip) => this.makeClip(index, clip, background));
+    this.clips.set(index, made);
+    this.stage.append(...made.map(({ element }) => element));
   }
 
   thumbnail(scene: number): void {
@@ -560,6 +566,7 @@ export class Page implements View {
   remove(index: number): void {
     if (!this.loaded.delete(index)) return;
     this.mark();
+    this.removeClips(index);
     this.post({ kind: "remove", index });
     if (this.shown === index) this.shown = null;
   }
@@ -609,87 +616,100 @@ export class Page implements View {
     this.fail(fill(this.strings.clip.failed, { path: clip.path, reason }));
   }
 
-  embed(clip: Clip | null | undefined): void {
-    if (!clip) {
-      this.clip?.element.remove();
-      this.clip = null;
-      return;
-    }
-    if (this.clip?.key !== clip.key) {
-      this.clip?.element.remove();
-      const element = this.document.createElement("div");
-      element.className = "embed absolute inset-0 z-[1]";
-      const media = this.document.createElement(clip.kind === "video" ? "video" : "audio");
-      media.preload = "auto";
-      media.volume = this.level;
-      if (media instanceof HTMLVideoElement) media.playsInline = true;
-      const state: ShownClip = { key: clip.key, element, media, path: clip.path, failed: false };
-      // A clip the browser cannot load or decode fails here (a missing file never gets a `src`, so
-      // it fails in the `clipUrl` handler below instead). Code 1 (`MEDIA_ERR_ABORTED`) is the fetch
-      // stopped at our own pause, seek, `src` change or removal — the only author of this element
-      // is this page — so it shows nothing; each other code is the clip's defect, shown once.
-      media.addEventListener("error", () => {
-        if (this.clip !== state) return;
-        const failure = media.error;
-        if (failure?.code === 1) return;
-        const reason =
-          failure == null
-            ? this.strings.clip.loadFailed
-            : failure.message !== ""
-              ? failure.message
-              : fill(this.strings.clip.browserError, { code: failure.code });
-        this.failClip(state, reason);
-      });
-      const pictures: HTMLElement[] = [];
-      if (clip.kind === "video") pictures.push(media);
-      else if (clip.image != null) {
-        const picture = this.document.createElement("img");
-        void this.clipUrl(clip.image).then((found) => {
-          if (this.clip !== state) return;
-          if (found._tag === "Left") {
-            this.failClip(state, errorText(found.left));
-            return;
-          }
-          if (found.right) picture.src = found.right;
-        });
-        pictures.push(picture);
-      }
-      for (const picture of pictures) {
-        picture.className = "block size-full object-contain";
-      }
-      if (pictures.length === 0) {
-        element.append(...pictures);
-      } else {
-        // The box of the picture in the stage (in full screen the stage is wider or higher than
-        // the picture), less the reserved notice band at its bottom edge: the notice shows under
-        // the clip.
-        const picture = "min(100cqh, 100cqw / (var(--aula-ratio)))";
-        const box = this.document.createElement("div");
-        box.style.cssText = `position:absolute;left:calc(50cqw - ${picture} * var(--aula-ratio) / 2);width:calc(${picture} * var(--aula-ratio));top:calc(50cqh - ${picture} / 2);height:calc(${picture} * ${String(1 - NOTICE_BAND / FRAME_HEIGHT)});background:${clip.background}`;
-        box.append(...pictures);
-        element.classList.add("[container-type:size]");
-        element.append(box);
-      }
-      if (clip.kind === "sound") element.append(media);
-      this.stage.append(element);
-      this.clip = state;
-      // The required clip file: no file at that path is the maker's defect, shown naming the path,
-      // never a silent poster. A failed read shows its
-      // reason the same way.
-      void this.clipUrl(clip.path).then((found) => {
-        if (this.clip !== state) return;
+  /** Makes the element of `clip` of chapter `index`, hidden: the browser loads its file now. */
+  private makeClip(index: number, clip: ChapterClip, background: string): ShownClip {
+    const element = this.document.createElement("div");
+    element.className = "embed absolute inset-0 z-[1]";
+    element.hidden = true;
+    const media = this.document.createElement(clip.kind === "video" ? "video" : "audio");
+    media.preload = "auto";
+    media.volume = this.level;
+    if (media instanceof HTMLVideoElement) media.playsInline = true;
+    const state: ShownClip = { element, media, path: clip.path, failed: false };
+    const gone = (): boolean => this.clips.get(index)?.includes(state) !== true;
+    // A clip the browser cannot load or decode fails here (a missing file never gets a `src`, so
+    // it fails in the `clipUrl` handler below instead). Code 1 (`MEDIA_ERR_ABORTED`) is the fetch
+    // stopped at our own pause, seek, `src` change or removal — the only author of this element
+    // is this page — so it shows nothing; each other code is the clip's defect, shown once.
+    media.addEventListener("error", () => {
+      if (gone()) return;
+      const failure = media.error;
+      if (failure?.code === 1) return;
+      const reason =
+        failure == null
+          ? this.strings.clip.loadFailed
+          : failure.message !== ""
+            ? failure.message
+            : fill(this.strings.clip.browserError, { code: failure.code });
+      this.failClip(state, reason);
+    });
+    const pictures: HTMLElement[] = [];
+    if (clip.kind === "video") pictures.push(media);
+    else if (clip.image != null) {
+      const picture = this.document.createElement("img");
+      void this.clipUrl(clip.image).then((found) => {
+        if (gone()) return;
         if (found._tag === "Left") {
           this.failClip(state, errorText(found.left));
           return;
         }
-        if (!found.right) {
-          this.failClip(state, "no file was found at that path");
-          return;
-        }
-        media.src = found.right;
+        if (found.right) picture.src = found.right;
       });
+      pictures.push(picture);
     }
-    const state = this.clip;
+    for (const picture of pictures) {
+      picture.className = "block size-full object-contain";
+    }
+    if (pictures.length > 0) {
+      // The box of the picture in the stage (in full screen the stage is wider or higher than
+      // the picture), less the reserved notice band at its bottom edge: the notice shows under
+      // the clip.
+      const picture = "min(100cqh, 100cqw / (var(--aula-ratio)))";
+      const box = this.document.createElement("div");
+      box.style.cssText = `position:absolute;left:calc(50cqw - ${picture} * var(--aula-ratio) / 2);width:calc(${picture} * var(--aula-ratio));top:calc(50cqh - ${picture} / 2);height:calc(${picture} * ${String(1 - NOTICE_BAND / FRAME_HEIGHT)});background:${background}`;
+      box.append(...pictures);
+      element.classList.add("[container-type:size]");
+      element.append(box);
+    }
+    if (clip.kind === "sound") element.append(media);
+    // The required clip file: no file at that path is the maker's defect, shown naming the path,
+    // never a silent poster. A failed read shows its
+    // reason the same way.
+    void this.clipUrl(clip.path).then((found) => {
+      if (gone()) return;
+      if (found._tag === "Left") {
+        this.failClip(state, errorText(found.left));
+        return;
+      }
+      if (!found.right) {
+        this.failClip(state, "no file was found at that path");
+        return;
+      }
+      media.src = found.right;
+    });
+    return state;
+  }
+
+  /** Removes the clips of chapter `index`. */
+  private removeClips(index: number): void {
+    for (const clip of this.clips.get(index) ?? []) {
+      clip.element.remove();
+      if (this.clip === clip) this.clip = null;
+    }
+    this.clips.delete(index);
+  }
+
+  embed(clip: Clip | null | undefined): void {
+    const state = clip == null ? null : this.clips.get(clip.chapter)?.[clip.place];
+    if (this.clip !== state) {
+      if (this.clip != null) {
+        this.clip.media.pause();
+        this.clip.element.hidden = true;
+      }
+      if (state != null) state.element.hidden = false;
+      this.clip = state;
+    }
+    if (clip == null || state == null) return;
     const { media } = state;
     if (media.readyState === 0) return;
     // The clip follows the speed of the player (#1151): the browser keeps the pitch of its sound.
@@ -717,7 +737,7 @@ export class Page implements View {
   }
 
   clear(): void {
-    this.clip = null;
+    for (const index of this.clips.keys()) this.removeClips(index);
     this.post({ kind: "clear" });
     this.loaded.clear();
     this.mark();
@@ -1028,7 +1048,7 @@ export class Page implements View {
   private loudness(value: number): void {
     this.level = value;
     this.output(value);
-    if (this.clip) this.clip.media.volume = value;
+    for (const clip of [...this.clips.values()].flat()) clip.media.volume = value;
   }
 
   /** Connects the controls to `player`. `output` sets the output volume of the sound: it gets the volume

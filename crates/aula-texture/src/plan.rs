@@ -1,7 +1,6 @@
 //! The plan of the textures of a scene, and the level of detail of one draw.
 
 use aula_scene::SceneView;
-use aula_scene::sample::picture_reach;
 
 use crate::MAX_SIDE;
 
@@ -20,11 +19,10 @@ pub struct Plan {
 /// scene: the largest size at which the picture shows in the chapter. A picture that never shows
 /// has none.
 pub fn plan(scene: &SceneView, scale: f64) -> Vec<Option<Plan>> {
-    picture_reach(scene)
-        .into_iter()
-        .enumerate()
-        .map(|(i, [across, down])| {
+    (0..scene.pictures())
+        .map(|i| {
             let p = scene.picture(i);
+            let [across, down] = p.reach;
             let needed = [f64::from(p.width) * across * scale, f64::from(p.height) * down * scale];
             if !(needed[0] > 0.0 && needed[1] > 0.0) {
                 return None;

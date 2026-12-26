@@ -949,12 +949,15 @@ mod tests {
         assert_eq!(s.pictures[0].file.bytes, [1, 2, 3]);
         // The scene has the name of the file, and not the file.
         let bytes = s.to_bytes();
-        let picture = crate::SceneView::new(&bytes).unwrap().picture(0);
+        let view = crate::SceneView::new(&bytes).unwrap();
+        let picture = view.picture(0);
         assert_eq!((picture.width, picture.height), (200, 100));
         assert_eq!(
             picture.name(),
             "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81"
         );
+        assert_eq!([picture.reach], *crate::sample::picture_reach(&view));
+        assert!(picture.reach[0] > 0.0 && picture.reach[1] > 0.0, "{:?}", picture.reach);
         let Content::Picture(p) = &s.layers[0].content else { panic!("a picture layer") };
         assert_eq!(p.picture, 0);
         // One outline, at two places.
