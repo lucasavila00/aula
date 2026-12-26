@@ -76,7 +76,7 @@
 //! of it is an error, and the runner makes a read of it from the move code an error
 //! ([`Chapter::closed`]). Outside a move, all updaters run together on the real clock.
 //!
-//! **The last picture of a chapter fades out.** The last [`LAST_FADE`] seconds of each chapter
+//! **The last picture of a chapter fades out.** The last 0.5 seconds of each chapter
 //! but the last one of the video are a fade to the background. A last move that ends in these
 //! seconds makes the narration wait, so the full picture always shows before the fade
 //! ([`Chapter::full_frames`]).
