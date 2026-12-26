@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use aula_mobject::color::WHITE;
 use aula_mobject::shapes::square;
-use aula_runtime::{Disk, Folders, Limits, Module, Program, RunError, compile};
+use aula_runtime::{Disk, Folders, Limits, Module, RunError, compile};
 use aula_scene::Recording;
 use runs::{LIMITS, MEMORY, run_with, run_with_ffmpeg, text_in};
 
@@ -76,9 +76,7 @@ fn a_module_runs_from_its_compiled_code_and_v8_refuses_the_code_of_another_text(
         let module = Module { text: text.into(), code: Some(code.into()) };
         let modules = BTreeMap::from([("main.js".to_owned(), module)]);
         let (host, output) = support::host(folders(&[]));
-        Program { modules: &modules, entry: "main.js", limits: LIMITS }
-            .run(&[], host)
-            .map(|_| output.stdout.take())
+        support::program(&modules, LIMITS).run(&[], host).map(|_| output.stdout.take())
     };
     let main = "export const run = (_, host) => { host.stdout(new Error().stack); return 0; }";
     let code = compile(main).expect("the text is right");

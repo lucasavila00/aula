@@ -28,7 +28,7 @@
 
 use std::collections::BTreeMap;
 
-use aula_contract::{ChangeSpan, ChangeState, Finding, LiteStart};
+use aula_contract::{BuildRoot, ChangeSpan, ChangeState, Finding, LiteStart};
 use aula_inertia::{Once, Props};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -78,6 +78,14 @@ pub fn code_key(from: Option<&str>, to: &str) -> String {
 /// The browser keeps `codeChanges` while the page loads again during a build.
 fn code_once(bar: &TopBarData, from: Option<&str>, to: &str) -> Option<Once> {
     bar.code_mode.then(|| Once { prop: "codeChanges", key: code_key(from, to) })
+}
+
+impl<T> Page<T> {
+    /// The same page of the list, with the items that `items` makes from its items.
+    pub fn map<U>(self, items: impl FnOnce(Vec<T>) -> Vec<U>) -> Page<U> {
+        let Self { items: old, total, start, size, previous_cursor, next_cursor } = self;
+        Page { items: items(old), total, start, size, previous_cursor, next_cursor }
+    }
 }
 
 impl Base {
@@ -720,12 +728,9 @@ data! {
     }
     /// What the site root of a build is, and its playlists with their videos, in the order of its site.
     pub struct Published {
-        pub kind: SiteRoot,
+        pub kind: BuildRoot,
         pub playlists: Vec<Playlist>,
     }
-    /// What the site root of a build is: one video, one playlist or a library.
-    #[derive(Copy, Deserialize, PartialEq)]
-    pub enum SiteRoot { Video, Playlist, Library }
     /// The state of a build (ADR 39): `queued` (it waits for a place to run) and `running` are not ended;
     /// `passed`, `failed`, `refused` and `stopped` are ended.
     #[derive(Copy, Debug, Deserialize, PartialEq)]
@@ -1321,7 +1326,7 @@ data! {
         pub project: ProjectHead,
         /// The URL of the MCP server of the app, which a person gives to the agent.
         pub connector: String,
-        pub kind: SiteRoot,
+        pub kind: BuildRoot,
         pub playlists: Vec<Playlist>,
         /// The open comments whose video is not in the published version, the oldest first.
         pub comments: Vec<Comment>,
@@ -1742,7 +1747,7 @@ data! {
     pub struct ListedProject {
         pub address: String,
         pub name: String,
-        pub kind: SiteRoot,
+        pub kind: BuildRoot,
         pub playlists: Vec<ListedPlaylist>,
     }
     /// A playlist of a listed project, with its published videos.

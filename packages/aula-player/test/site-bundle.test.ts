@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 
 import type { Listing, NarrationCatalog, SiteList, Video } from "aula-engine";
-import type { BundleManifest } from "aula-engine/site";
 
 import { siteFiles } from "../src/site-bundle.ts";
 import { FileError } from "aula-ui/crash";
@@ -37,7 +36,7 @@ const VIDEOS: Video[] = [
     description: "The text of a.",
     chapters: 2,
     bundle: "a/",
-    manifest: "aula-bundle-0a1b2c3d.json",
+    media: { "clips/demo.mp4": "media/clips/demo.mp4" },
   },
   {
     id: "b c",
@@ -45,7 +44,7 @@ const VIDEOS: Video[] = [
     description: null,
     chapters: 1,
     bundle: "b%20c/",
-    manifest: "aula-bundle-4e5f6a7b.json",
+    media: { "my photo.png": "media/my photo.png" },
   },
 ];
 
@@ -99,22 +98,6 @@ const withVideo = (video: Record<string, unknown>): Record<string, unknown> => (
   playlists: [{ id: "s", title: "S", description: null, videos: [video] }],
 });
 
-/** The manifest of the bundle of a video, whose clip `path` is the file `file`. */
-const manifestText = (path: string, file: string): string =>
-  JSON.stringify({
-    aula: "0.34.0",
-    id: "demo",
-    title: "Demo",
-    description: null,
-    language: "en",
-    narrator: "aula/george",
-    prebuiltVoices: ["aula/george"],
-    music: null,
-    chapters: 1,
-    media: { [path]: file },
-    files: [],
-  } satisfies BundleManifest);
-
 /** What the data of the page says of the saved files. */
 const SAVED = { videos: {}, mixFolder: "aula-mix/" };
 
@@ -124,9 +107,7 @@ function site(list: SiteList | string, only: string | null | undefined) {
   const text = new TextEncoder();
   const served: Record<string, string> = {
     [LIST_URL]: typeof list === "string" ? list : JSON.stringify(list),
-    "a/aula-bundle-0a1b2c3d.json": manifestText("clips/demo.mp4", "media/clips/demo.mp4"),
     "a/media/clips/demo.mp4": "mp4-bytes",
-    "b%20c/aula-bundle-4e5f6a7b.json": manifestText("my photo.png", "media/my photo.png"),
     "b%20c/media/my%20photo.png": "png-bytes",
   };
   const asked: string[] = [];
@@ -146,17 +127,17 @@ function site(list: SiteList | string, only: string | null | undefined) {
 
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 
-test("a file that a scene imports is the file that the manifest of the bundle names, downloaded one time", async () => {
+test("a file that a scene imports is the file that the list names, downloaded one time", async () => {
   const { files, asked } = site(SITE, null);
   const [one, two] = await Promise.all([files.media("a", "clips/demo.mp4"), files.media("a", "clips/demo.mp4")]);
   expect(one).toEqual({ _tag: "Right", right: bytes("mp4-bytes") });
   expect(two).toEqual(one);
-  expect(asked).toEqual([LIST_URL, "a/aula-bundle-0a1b2c3d.json", "a/media/clips/demo.mp4"]);
+  expect(asked).toEqual([LIST_URL, "a/media/clips/demo.mp4"]);
   expect(await files.media("b c", "my photo.png")).toEqual({ _tag: "Right", right: bytes("png-bytes") });
   // The error names the path of the author.
   const missing = await files.media("a", "clips/other.mp4");
   expect(missing._tag === "Left" ? String(missing.left) : missing).toBe(
-    "Error: the bundle of the video a has no file clips/other.mp4",
+    "Error: the video a has no file clips/other.mp4",
   );
   const other = await files.media("z", "clips/demo.mp4");
   expect(other._tag === "Left" ? String(other.left) : other).toBe("Error: the site has no video z");
@@ -212,9 +193,7 @@ test("a malformed list did not load, naming the parser's failure path", async ()
   const bodies = [
     // No count of chapters.
     [
-      shaped(
-        withVideo({ id: "a", title: "A", description: null, bundle: "a/", manifest: "aula-bundle-0a1b2c3d.json" }),
-      ),
+      shaped(withVideo({ id: "a", title: "A", description: null, bundle: "a/", media: {} })),
       "(playlists[0].videos[0].chapters) expected number, received: undefined",
     ],
     // A root that is not a library, a playlist or a video.

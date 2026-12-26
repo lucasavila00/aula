@@ -9,7 +9,7 @@ mod tree;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Once};
 
 use aula_diagnostic::{Diagnostic, Location};
 use aula_site::CodeOutput;
@@ -42,8 +42,18 @@ const NO_MAP: &str = r#"{"version":3,"sources":[],"names":[],"mappings":""}"#;
 /// The code of an error that has no code of its own.
 const ERROR: &str = "bundle-error";
 
-/// The most threads that load the modules.
+/// The most threads of the bundler: those that load the modules, and those of rayon.
 const THREADS: u32 = 4;
+
+/// Gives the thread pool of rayon, which Rolldown uses, `threads` threads: one time for the process. Its default is a
+/// thread for each hardware thread. Each one uses processor time to look for work, and a repository has little work.
+fn start_rayon(threads: usize) {
+    static START: Once = Once::new();
+    START.call_once(|| {
+        let made = rayon::ThreadPoolBuilder::new().num_threads(threads).build_global();
+        made.expect("only aula makes the thread pool of rayon");
+    });
+}
 
 /// The path in the tree of a module of Rolldown: `/<path>`. A module of Rolldown itself has none.
 fn path_of(id: &str) -> Option<&str> {
@@ -62,8 +72,10 @@ pub fn bundle(
     input: &BundleInput,
     cores: u32,
 ) -> Result<Result<RepositoryBundle, Vec<Diagnostic>>, Failure> {
+    let threads = cores.clamp(1, THREADS) as usize;
+    start_rayon(threads);
     let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(cores.clamp(1, THREADS) as usize)
+        .worker_threads(threads)
         .build()
         .map_err(|error| Failure::from(format!("the bundler does not start: {error}")))?;
     let tree = Arc::new(Tree::new(files, input));

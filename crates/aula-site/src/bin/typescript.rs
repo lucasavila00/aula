@@ -8,14 +8,12 @@ use aula_site::link_id::LinkedVideo;
 use aula_site::render::{Clip, Pictures, Ran};
 use aula_site::repository::{RepositoryInput, RepositoryPlan};
 use aula_site::{
-    BundleManifest, PageData, SiteFiles, SiteFilesOptions, SiteList, SiteRemoval, SiteSource,
-    SiteSourceVideo,
+    PageData, SiteFiles, SiteFilesOptions, SiteList, SiteRemoval, SiteSource, SiteSourceVideo,
 };
 use aula_typescript::File;
 
 fn main() {
     let mut file = File::default();
-    file.add::<BundleManifest>();
     file.add::<PageData>();
     file.add::<AulaJson>();
     file.add::<LinkedVideo>();

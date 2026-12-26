@@ -102,14 +102,7 @@ pub fn check(app: &Url, expected: NarrationLanguage, repository: &Path) -> Resul
     const FILE: &str = "aula.json";
     let text = needed(repository, FILE).map_err(Failure::failed)?;
     let config = aula_json::read(FILE, Some(&text)).map_err(|problem| {
-        Failure::check(vec![Finding {
-            message: problem.message,
-            fix: problem.hint,
-            rule: problem.code,
-            file: Some(FILE.to_owned()),
-            line: problem.location.map(|place| place.line),
-            ..Finding::default()
-        }])
+        Failure::check(vec![Finding { file: Some(FILE.to_owned()), ..problem.into() }])
     })?;
     if config.cloud.is_none() {
         let app = app.origin().ascii_serialization();

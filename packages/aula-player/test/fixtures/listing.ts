@@ -14,7 +14,7 @@ export const video = (
   description: null,
   chapters: 2,
   bundle: `${id}/`,
-  manifest: "aula-bundle-0a1b2c3d.json",
+  media: {},
   ...more,
 });
 

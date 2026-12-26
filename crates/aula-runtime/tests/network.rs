@@ -13,7 +13,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 use std::{env, fs, process, thread};
 
-use aula_runtime::{Folders, Limits, Program, RunError};
+use aula_runtime::{Folders, Limits, RunError};
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair};
@@ -239,8 +239,7 @@ fn got(url: &str, folder: &Path, variables: &[(&str, &str)]) -> (String, String)
     let variables = variables.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned()));
     host.variables.extend(variables);
     let modules = BTreeMap::from([("main.js".to_owned(), main.into())]);
-    let program = Program { modules: &modules, entry: "main.js", limits: LIMITS };
-    assert_eq!(program.run(&[], host), Ok(0));
+    assert_eq!(support::program(&modules, LIMITS).run(&[], host), Ok(0));
     (output.stdout.take(), output.stderr.take())
 }
 

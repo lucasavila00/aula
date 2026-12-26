@@ -9,13 +9,12 @@ use v8::script_compiler::CompileOptions;
 use crate::host::Failure;
 use crate::isolates::Isolates;
 use crate::jobs::Jobs;
+use crate::kept::Kept;
 use crate::limits::{Own, Watch};
 use crate::modules::{self, Modules};
 use crate::outside::Outside;
 use crate::platform::Arrival;
 use crate::types::questions::Questions;
-use crate::voice::Models;
-use crate::wasm::Compiled;
 use crate::{Files, Host, Limits, Program, RunError, host, platform, web};
 
 /// A `setTimeout` that waits: its function and the arguments of the call.
@@ -45,8 +44,8 @@ pub struct State {
     pub isolates: Option<Isolates>,
     /// What the code of another isolate wrote: the run takes it.
     pub printed: Vec<Printed>,
-    pub compiled: Compiled,
-    pub models: Models,
+    /// What the process keeps from one run to the next.
+    pub kept: Arc<Kept>,
     pub outside: Outside,
     pub modules: Modules,
     /// The waiting timers, by their time and their id.
@@ -104,8 +103,7 @@ pub struct Start {
     pub host: Box<dyn Host>,
     pub modules: Modules,
     pub isolates: Option<Isolates>,
-    pub compiled: Compiled,
-    pub models: Models,
+    pub kept: Arc<Kept>,
 }
 
 /// Calls `code` in a new isolate, on this thread.
@@ -115,7 +113,7 @@ pub fn in_isolate<T>(
     code: impl FnOnce(&mut v8::PinScope<'_, '_>) -> Result<T, String>,
 ) -> Result<T, RunError> {
     platform::start();
-    let _watch;
+    let watch;
     let address;
     let made = {
         let params = v8::CreateParams::default().allow_atomics_wait(false);
@@ -124,14 +122,14 @@ pub fn in_isolate<T>(
             Limits::Run { memory, .. } => params.heap_limits(0, memory),
         };
         let isolate = &mut v8::Isolate::new(params);
-        _watch = Watch::start(isolate, own);
         address = address_of(isolate);
+        watch = Watch::start(isolate, address, own);
         isolate.set_microtasks_policy(v8::MicrotasksPolicy::Explicit);
         isolate.set_host_import_module_dynamically_callback(modules::import_dynamically);
         isolate.set_host_initialize_import_meta_object_callback(modules::fill_import_meta);
         isolate.set_promise_reject_callback(keep_rejection);
         isolate.add_message_listener(keep_uncaught);
-        let Start { start, host, modules, isolates, compiled, models } = start;
+        let Start { start, host, modules, isolates, kept } = start;
         isolate.set_slot(State {
             start,
             address,
@@ -141,8 +139,7 @@ pub fn in_isolate<T>(
             jobs: Jobs::new(host.env().cores),
             isolates,
             printed: Vec::new(),
-            compiled,
-            models,
+            kept,
             outside: Outside::new(address),
             host,
             modules,
@@ -162,21 +159,24 @@ pub fn in_isolate<T>(
         drop(isolate.remove_slot::<State>());
         made
     };
+    // The watch gives work to this address.
+    drop(watch);
     platform::forget(address);
-    made.map_err(|error| own.over().unwrap_or(RunError::Code(error)))
+    made.map_err(|error| match own.over() {
+        Some(limit) => limit,
+        None if own.stopped() => RunError::Stopped,
+        None => RunError::Code(error),
+    })
 }
 
 pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Result<i32, RunError> {
     let start = Instant::now();
-    let own = Own::new(program.limits);
-    let compiled = Compiled::default();
-    let models = Models::new(&own);
+    let own = Own::new(program.limits, program.stop.clone());
     let first = Start {
         start,
         modules: Modules::new(program.modules),
-        isolates: Some(Isolates::new(program, &*host, start, &own, &compiled, &models)),
-        compiled,
-        models,
+        isolates: Some(Isolates::new(program, &*host, start, &own)),
+        kept: Arc::clone(&program.kept),
         host,
     };
     in_isolate(&own, first, |scope| {

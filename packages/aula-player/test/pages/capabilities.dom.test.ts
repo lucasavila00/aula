@@ -10,13 +10,14 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 
+import type { ViewName } from "aula-engine";
+
 import type { Shell } from "../../src/shell.ts";
 
 import { type ArticleShell, Article } from "../../src/pages/article.tsx";
 import { ListPage, type ListPageShell } from "../../src/pages/library.tsx";
 import { Side, type SideColumnShell } from "../../src/pages/side.tsx";
 import { Slides, type SlidesViewShell } from "../../src/pages/slides.tsx";
-import type { ViewData } from "../../src/pages/router.tsx";
 import { library, playlist, playlistListing, video } from "../fixtures/listing.ts";
 import { pageShell, shown } from "../fixtures/page.ts";
 
@@ -49,7 +50,7 @@ function loadedPage() {
 
 /** Renders `view` at `path` (from the root `/`), on a router whose one route is the view
  * `view` of a video; the React root renders into `document.body`. */
-async function renderAt(path: string, data: ViewData, view: () => ReactNode) {
+async function renderAt(path: string, data: ViewName, view: () => ReactNode) {
   const root = createRootRoute({ component: view });
   const page = createRoute({
     getParentRoute: () => root,
@@ -79,7 +80,7 @@ test("the side column renders with only side, slides, ui, strings and playback",
     strings: shell.strings,
     playback: shell.playback,
   };
-  using _ = await renderAt("/intro/video/", { view: "video" }, () => createElement(Side, { shell: only }));
+  using _ = await renderAt("/intro/video/", "video", () => createElement(Side, { shell: only }));
   expect(document.querySelector(".side .video-title")?.textContent).toBe("Intro");
 });
 
@@ -91,7 +92,7 @@ test("the article renders with only side, stills, splash and ui", async () => {
     splash: shell.splash,
     ui: shell.ui,
   };
-  using _ = await renderAt("/intro/article/", { view: "article" }, () => createElement(Article, { shell: only }));
+  using _ = await renderAt("/intro/article/", "article", () => createElement(Article, { shell: only }));
   expect(document.querySelector("article h1")?.textContent).toBe("Intro");
   expect(settled()).toBe(1);
 });
@@ -103,7 +104,7 @@ test("the slides render with only side, slides and strings", async () => {
     slides: shell.slides,
     strings: shell.strings,
   };
-  using _ = await renderAt("/intro/slides/", { view: "slides" }, () => createElement(Slides, { shell: only }));
+  using _ = await renderAt("/intro/slides/", "slides", () => createElement(Slides, { shell: only }));
   expect(document.querySelector("section.slides")?.getAttribute("aria-label")).toBe("Slides");
 });
 
@@ -116,7 +117,7 @@ test("the page of the list renders with only strings, playback, stills and splas
     splash: shell.splash,
   };
   const listing = library("Aula fixtures", [playlist("basics", "Basics", [video("first", "First")])]);
-  using _ = await renderAt("/basics/video/", { view: "video" }, () =>
+  using _ = await renderAt("/basics/video/", "video", () =>
     createElement(ListPage, { shell: only, listing, shown: { kind: "landing" } }),
   );
   expect(document.querySelector(".landing h1")?.textContent).toBe("Aula fixtures");

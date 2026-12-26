@@ -3,9 +3,9 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use aula_runtime::{Files, Limits, Module, Program, RunError};
+use aula_runtime::{Files, Limits, Module, RunError};
 
-use crate::support::{Output, host};
+use crate::support::{Output, host, program};
 
 pub const MEMORY: usize = 256 << 20;
 pub const LIMITS: Limits = Limits::Run { memory: MEMORY, time: Duration::from_secs(10) };
@@ -33,11 +33,10 @@ pub fn run_with_ffmpeg(
         .chain(&[("main.js", main)])
         .map(|(name, source)| ((*name).to_owned(), (*source).to_owned().into()))
         .collect();
-    let program = Program { modules: &modules, entry: "main.js", limits };
     let (mut host, output) = host(files);
     host.ffmpeg = ffmpeg;
     let args = ["first".to_owned(), "é".to_owned()];
-    program.run(&args, host).map(|code| (code, output))
+    program(&modules, limits).run(&args, host).map(|code| (code, output))
 }
 
 /// Runs `body` as the body of `run`, with the files `files`: the text that it returns.

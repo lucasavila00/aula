@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use aula_runtime::{Disk, Files, Folders, Limits, Program, RunError};
+use aula_runtime::{Disk, Files, Folders, Limits, RunError};
 use support::TestHost;
 
 /// What a run gives: its result, and its stdout.
@@ -60,7 +60,7 @@ fn run_on(host: TestHost, folder: &Path, body: &str, time: Duration) -> Result<i
     );
     let modules = BTreeMap::from([("main.js".to_owned(), main.into())]);
     let limits = Limits::Run { memory: 256 << 20, time };
-    Program { modules: &modules, entry: "main.js", limits }.run(&[], host)
+    support::program(&modules, limits).run(&[], host)
 }
 
 const WRONG: &[(&str, &str)] = &[("index.ts", "\nexport const side: number = \"a\";\n")];

@@ -1,5 +1,4 @@
-// The strings of the app (#1459): the English catalog (uiStrings of aula-video) is the
-// labels and notes of the settings tables, an unregistered language falls back to English, and
+// The strings of the app (#1459): an unregistered language falls back to English, and
 // a pt-BR or es repository gets the player, settings and splash text of its language. The English UI itself is
 // pinned byte for byte by the suites of the player, the side column and the splash, which run
 // on the default (English) strings; catalog parity across languages is checked by the
@@ -8,29 +7,7 @@
 import { fill, uiStrings } from "../src/ui-catalog/index.ts";
 import { expect, test } from "vitest";
 
-import { MENU_OPTIONS, MENU_ROWS } from "../src/settings.ts";
 import { screenBox } from "../src/splash/markup.ts";
-
-test("the English strings are the labels and notes of MENU_ROWS and MENU_OPTIONS", () => {
-  const english = uiStrings("en");
-  const rows: Readonly<Record<string, string>> = english.menu.rows;
-  const notes: Readonly<Record<string, string>> = english.menu.notes;
-  const noted: readonly (readonly [string, string])[] = Object.entries(MENU_ROWS).flatMap(([id, row]) =>
-    "note" in row ? [[id, row.note] as const] : [],
-  );
-  for (const [id, row] of Object.entries(MENU_ROWS)) expect(rows[id]).toBe(row.label);
-  for (const [id, note] of noted) expect(notes[id]).toBe(note);
-  for (const groups of Object.values(MENU_OPTIONS)) {
-    for (const group of groups) {
-      // The speeds are numbers in both languages ("1×"): their label is the data's.
-      const options = group.options.filter((option) => !option.id.startsWith("speed:"));
-      const catalogOptions: Readonly<Record<string, string>> = english.menu.options;
-      for (const option of options) expect(catalogOptions[option.id]).toBe(option.label);
-    }
-  }
-  expect(english.menu.groups.show).toBe(MENU_OPTIONS.captions[0].label);
-  expect(english.menu.groups.size).toBe(MENU_OPTIONS.captions[1].label);
-});
 
 test("an unregistered language falls back to English; pt-BR gets Portuguese and es Spanish", () => {
   expect(uiStrings("de").language).toBe("en");

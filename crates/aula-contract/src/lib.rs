@@ -33,6 +33,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 use std::io::{self, Read};
 
+use aula_diagnostic::Diagnostic;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
@@ -511,6 +512,14 @@ impl Finding {
     }
 }
 
+impl From<Diagnostic> for Finding {
+    fn from(problem: Diagnostic) -> Self {
+        let Diagnostic { message, code, hint, chapter, location, .. } = problem;
+        let (file, line) = location.map(|place| (place.file, place.line)).unzip();
+        Self { video: None, chapter_number: chapter, message, fix: hint, rule: code, file, line }
+    }
+}
+
 /// `<video>, chapter <n> (<file>:<line>) [<rule>]: <message>`, with the parts that it has, then the fix on a line of its
 /// own.
 impl fmt::Display for Finding {
@@ -535,7 +544,7 @@ impl fmt::Display for Finding {
 }
 
 /// What a site lists.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BuildSite {
     /// What the root of the site is.
     pub root: BuildRoot,
@@ -556,7 +565,7 @@ pub enum BuildRoot {
 }
 
 /// A playlist of a site.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BuildPlaylist {
     /// Its id.
     pub id: String,

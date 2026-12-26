@@ -10,7 +10,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use crate::platform::{self, Memories};
-use crate::{Limits, RunError};
+use crate::{Limits, RunError, RunStop};
 
 /// The time between two looks at the memory.
 const LOOK: Duration = Duration::from_millis(10);
@@ -35,16 +35,25 @@ pub struct Own {
     held: Arc<AtomicUsize>,
     /// Another thread sets it to end the code of the isolate.
     pub stop: Arc<AtomicBool>,
+    /// The caller of the run uses it to end the code of all its isolates.
+    run_stop: RunStop,
 }
 
 impl Own {
-    /// Those of the code of a run that starts now.
-    pub fn new(limits: Limits) -> Self {
+    /// Those of the code of a run that starts now, and that `run_stop` ends.
+    pub fn new(limits: Limits, run_stop: RunStop) -> Self {
         let deadline = match limits {
             Limits::Machine { .. } => None,
             Limits::Run { time, .. } => Some((Instant::now() + time, RunError::Time(time))),
         };
-        Self { limits, deadline, over: Arc::default(), held: Arc::default(), stop: Arc::default() }
+        Self {
+            limits,
+            deadline,
+            over: Arc::default(),
+            held: Arc::default(),
+            stop: Arc::default(),
+            run_stop,
+        }
     }
 
     /// Those of other isolates that do work of the run: a limit of one of them ends all.
@@ -57,7 +66,12 @@ impl Own {
         if let Some((_, error)) = self.deadline.as_ref().filter(|(end, _)| Instant::now() >= *end) {
             let _ = self.over.set(error.clone());
         }
-        self.over.get().is_some() || self.stop.load(Ordering::Relaxed)
+        self.over.get().is_some() || self.stopped() || self.stop.load(Ordering::Relaxed)
+    }
+
+    /// Whether the caller of the run stopped it.
+    pub fn stopped(&self) -> bool {
+        self.run_stop.stopped()
     }
 
     /// Counts the memory of native code that grew from `before` to `now` bytes. The isolates of the run share it.
@@ -119,8 +133,8 @@ pub struct Watch {
 }
 
 impl Watch {
-    /// Starts to watch `isolate`.
-    pub fn start(isolate: &mut v8::Isolate, own: &Own) -> Self {
+    /// Starts to watch `isolate`, which has the address `address`.
+    pub fn start(isolate: &mut v8::Isolate, address: usize, own: &Own) -> Self {
         let shared = Arc::new(Shared {
             own: own.clone(),
             memories: Memories::default(),
@@ -134,10 +148,16 @@ impl Watch {
         let (stop, stopped) = channel::<()>();
         let watched = Arc::clone(&shared);
         let thread = std::thread::spawn(move || {
+            let mut woken = false;
             while stopped.recv_timeout(LOOK) == Err(RecvTimeoutError::Timeout) {
                 // Again until the run is over: code that a callback calls after the first end runs.
                 if watched.own.ended() {
                     watched.isolate.terminate_execution();
+                    if !woken {
+                        // The thread of the isolate can wait for work that does not come: it looks at `ended` again.
+                        platform::post_call(address, |_| {});
+                        woken = true;
+                    }
                 } else if matches!(watched.own.limits, Limits::Run { .. })
                     && !watched.asked.swap(true, Ordering::AcqRel)
                 {

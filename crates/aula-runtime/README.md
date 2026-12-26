@@ -11,6 +11,7 @@ can do outside the isolate.
 
 ```rust
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 let modules = BTreeMap::from([(
@@ -21,6 +22,8 @@ let program = aula_runtime::Program {
     modules: &modules,
     entry: "main.js",
     limits: aula_runtime::Limits::Run { memory: 2 << 30, time: Duration::from_secs(60) },
+    kept: Arc::default(),
+    stop: aula_runtime::RunStop::default(),
 };
 let exit_code = program.run(&["check".to_owned()], my_host)?;
 ```
@@ -47,7 +50,7 @@ import finds only the modules of the caller: any other import is an error that n
 | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
 | `types` | Checks the types of the videos, on another thread |
 | `isolates` | Gives work to other isolates of the run |
-| `wasm` | Keeps a compiled WebAssembly module for all the isolates of the run |
+| `wasm` | Keeps a compiled WebAssembly module for all the isolates of the process |
 
 #### `fs`
 
@@ -134,7 +137,7 @@ thread for each sentence. The engine gives the tokens of a sentence and gets the
 | `voice.readG2p(language, text)` | The phonemes. The engine asks for them in the middle of a call, so it is synchronous. |
 | `voice.atOnce` | The number of sentences that run at the same time: the threads of `draw` |
 
-All the isolates of a run share the weights. A voice has 42 MB of weights and a G2P has 11 MB. Each sentence that runs at
+All the runs with the same `Kept` share the weights. A voice has 42 MB of weights and a G2P has 11 MB. Each sentence that runs at
 the same time as others has a work space, which stays for the next one: about 56 MB for a sentence of 15 s, and 38 MB for
 the G2P. When the run ends, the sentences that run end first, and those that wait do not start.
 
@@ -197,6 +200,13 @@ that has a defect. They are not a wall against code that attacks the runtime:
 
 So a server that builds code of other people runs each build in its own process, with a memory limit
 of the system, and kills the process at the deadline.
+
+### Several runs in one process
+
+| Part of `Program` | What it does |
+| --- | --- |
+| `kept` | The process keeps the compiled WebAssembly modules and the weights of `voice` in it. The next run does not make them again. Each run has new isolates, so no value of its code is there in the next run. |
+| `stop` | `RunStop::stop` ends the run from another thread, as a limit does: also the other isolates and the jobs. |
 
 ### Systems
 

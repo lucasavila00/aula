@@ -3,14 +3,14 @@
 
 use aula_cloud_contract::{
     ListedHomeProps, ListedPlaylist, ListedPlaylistProps, ListedProject, ListedProjectProps, Page,
-    PageHead, SiteRoot, TopBarData, TopBarUp,
+    PageHead, TopBarData, TopBarUp,
 };
 use aula_cloud_store::projects::Project;
+use aula_contract::BuildRoot;
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 
 use super::playlist::{playlist_href, playlists};
-use super::projects::kind_of;
 use super::video::watch_href;
 use super::view::{bar_of_stranger, project_href, video_of};
 use crate::answer::Failure;
@@ -30,16 +30,12 @@ pub async fn home_page(
     let shown = page(cursor, PROJECTS_OF_PAGE, listed.len(), |range| listed.drain(range).collect());
     let shown: Page<(Project, Site)> =
         shown.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
-    let mut items = Vec::new();
-    for (project, site) in &shown.items {
-        items.push(listed_project(project, Some(site)));
-    }
-    let Page { total, start, size, previous_cursor, next_cursor, .. } = shown;
     let head = PageHead {
         title: "aula-cloud".to_owned(),
         description: Some("Narrated videos that anyone can watch.".to_owned()),
     };
-    let projects = Page { items, total, start, size, previous_cursor, next_cursor };
+    let project = |(project, site): &(Project, Site)| listed_project(project, Some(site));
+    let projects = shown.map(|listed| listed.iter().map(project).collect());
     Ok(ListedHomeProps { bar: bar_of_stranger(server), head, projects })
 }
 
@@ -86,7 +82,7 @@ pub async fn playlist_page(
 fn listed_project(project: &Project, published: Option<&Site>) -> ListedProject {
     let (address, name) = (project.address.to_string(), project.name.clone());
     let Some(site) = published else {
-        let kind = SiteRoot::Playlist;
+        let kind = BuildRoot::Playlist;
         return ListedProject { address, name, kind, playlists: Vec::new() };
     };
     let has_pages = !playlists(&site.site).is_empty();
@@ -102,5 +98,5 @@ fn listed_project(project: &Project, published: Option<&Site>) -> ListedProject 
             videos: videos.collect(),
         });
     }
-    ListedProject { address, name, kind: kind_of(&site.site), playlists: listed }
+    ListedProject { address, name, kind: site.site.root, playlists: listed }
 }

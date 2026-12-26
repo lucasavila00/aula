@@ -237,7 +237,6 @@ test(
     const video = files.filter((file) => file.startsWith("one-frame-streak/"));
     expect(video.map((file) => file.replace(/-[0-9a-f]{8}\./, ".")).toSorted()).toEqual([
       "one-frame-streak/article/index.html",
-      "one-frame-streak/aula-bundle.json",
       "one-frame-streak/index.html",
       "one-frame-streak/media/tone.png",
       "one-frame-streak/media/tone.wav",
