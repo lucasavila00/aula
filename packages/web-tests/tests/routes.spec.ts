@@ -85,7 +85,7 @@ test("the article, the slides and the Markdown have the link up to the page of t
 
 /** Waits for the article of a cold load: the article shows nothing until the engine has started
  * and built the video (article.tsx), which takes several seconds (more on a loaded CI runner).
- * The splash ends when the article attaches, so its end is the article's readiness. */
+ * The splash ends when the pictures in the first view are painted, so its end is the article's readiness. */
 async function articleReady(page: Page): Promise<void> {
   await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
 }
