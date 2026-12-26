@@ -264,14 +264,15 @@ fn install(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let (Some(folder), Some(version)) = (text(scope, &args, 0), text(scope, &args, 1)) else {
         return;
     };
-    let done = State::of(scope).host.install(&folder, &version, args.get(2).is_true());
+    let done =
+        State::of(scope).waits(|host| host.install(&folder, &version, args.get(2).is_true()));
     if let Some(done) = give(scope, done, "install") {
         site::answer(scope, given, &done);
     }
 }
 
 fn stdin(scope: Scope<'_, '_, '_>, _: Args<'_>, mut given: Return<'_>) {
-    let read = State::of(scope).host.stdin();
+    let read = State::of(scope).waits(|host| host.stdin());
     if let Some(text) = give(scope, read, "read stdin") {
         given.set(string(scope, &text).into());
     }

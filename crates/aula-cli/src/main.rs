@@ -54,7 +54,7 @@
 //!
 //! ## Limits
 //!
-//! `AULA_SERVER` gives the limits of a build on a server. A person runs their own code, so a command has no time limit. A step of a chapter has 60 s. The JavaScript heap has the limit that
+//! `AULA_SERVER` gives the limits of a build on a server. A person runs their own code, so a command has no time limit. The code of a chapter that runs for 60 s with no end stops the command. The JavaScript heap has the limit that
 //! Node has on the same machine (4 GB with 16 GB of memory or more). The array buffers and the
 //! WebAssembly memories have no limit, as in Node.
 //!
@@ -99,7 +99,7 @@ use server::Server;
 /// The priority of the program (nice): the desktop and the other programs stay responsive.
 const LOW_PRIORITY: i32 = 10;
 
-/// The most time of a step of a chapter. A step takes some seconds: one that takes a minute has a loop with no end.
+/// The most time of a step of the code. A step takes some seconds: one that takes a minute has a loop with no end.
 const STEP: Duration = Duration::from_secs(60);
 
 /// The terminal and the environment of the person, or of the server that builds.

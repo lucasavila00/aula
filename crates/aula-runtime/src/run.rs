@@ -68,13 +68,23 @@ impl State {
         self.own.limits.free_of((self.host.free_memory())())
     }
 
+    /// Calls a function of the host that can wait for a person or for another program. The time does not count for the
+    /// step.
+    pub fn waits<T>(&mut self, call: impl FnOnce(&mut dyn Host) -> T) -> T {
+        self.step.pause();
+        let value = call(&mut *self.host);
+        self.step.go_on();
+        value
+    }
+
     /// Writes `text` to the output, or to the messages with `message`.
     pub fn say(&mut self, text: &str, message: bool) -> Result<(), Failure> {
         if self.isolates.is_none() {
             self.printed.push(Printed { message, text: text.to_owned() });
             return Ok(());
         }
-        let written = if message { self.host.stderr(text) } else { self.host.stdout(text) };
+        let written =
+            self.waits(|host| if message { host.stderr(text) } else { host.stdout(text) });
         written.map_err(|error| Failure::of_file(&error, "write"))
     }
 }
@@ -179,6 +189,7 @@ pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Resul
         host,
     };
     in_isolate(&own, first, |scope| {
+        State::of(scope).step.start();
         v8::tc_scope!(let tc, scope);
         let args: Vec<v8::Local<'_, v8::Value>> =
             args.iter().map(|arg| string(tc, arg).into()).collect();
@@ -261,6 +272,7 @@ fn settle<'s>(
 ) -> Result<v8::Local<'s, v8::Value>, String> {
     let State { address, own, step, .. } = State::of(scope);
     let (address, own, step) = (*address, own.clone(), Arc::clone(step));
+    let first = State::of(scope).isolates.is_some();
     loop {
         scope.perform_microtask_checkpoint();
         if let Some(types) = &mut State::of(scope).types {
@@ -298,11 +310,17 @@ fn settle<'s>(
             None if working => own.deadline(),
             None => Some(Instant::now()),
         };
-        if job {
+        if first {
+            step.stop();
+        } else if job {
             step.pause();
         }
         let arrived = platform::wait(address, until);
-        step.go_on();
+        if first {
+            step.start();
+        } else {
+            step.go_on();
+        }
         if !arrived.is_empty() {
             for work in arrived {
                 match work {

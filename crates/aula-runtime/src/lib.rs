@@ -188,9 +188,14 @@
 //! | `Machine` | A person who runs their own code | The JavaScript heap of each isolate has the limit of Node on that machine. The array buffers and the WebAssembly memories have none. | No limit |
 //! | `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories of all the isolates together, and the models of `voice` with their work spaces | `time`, since the start of the run |
 //!
-//! With each of the two, a step has the time `Program::step`: what one of the `isolates` does for one call, its start too.
-//! It ends a chapter whose code has a loop with no end. The time in which the step waits for native code (`draw`, `voice`)
-//! does not count. The code of `run` itself has no such limit.
+//! With each of the two, a step has the time `Program::step`. It ends a run whose code has a loop with no end.
+//!
+//! | Isolate | A step |
+//! | --- | --- |
+//! | The one of `run` | What the code does from one wait for other work to the next one |
+//! | Each of the `isolates` | All that it does for one call, its start too |
+//!
+//! The time in which a step waits for native code (`draw`, `voice`), for a person or for another program does not count.
 //!
 //! A run that goes over a limit in one of its isolates ends with an error, and the runtime continues. The limits are for code
 //! that has a defect. They are not a wall against code that attacks the runtime:
@@ -288,8 +293,8 @@ pub struct Program<'a> {
     pub entry: &'a str,
     /// The limits of a run.
     pub limits: Limits,
-    /// The most time of one step: what an isolate of `isolates` does for one call. The time in which the step waits for
-    /// native code, for example for a sentence, does not count.
+    /// The most time of one step: what the code of `run` does from one wait to the next one, or what an isolate of
+    /// `isolates` does for one call. The time in which a step waits, for example for a sentence, does not count.
     pub step: Duration,
     /// What the process keeps from one run to the next. Give each run the same value.
     pub kept: Arc<Kept>,
