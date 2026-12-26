@@ -154,6 +154,7 @@ impl Shared {
     /// Waits until the daemon leaves and no command runs: the reason. While no command runs, it looks for a reason.
     fn until_the_end(&self) -> &'static str {
         loop {
+            self.kept.end_unused(self.daemon.idle);
             let state = self.state();
             let quiet = state.running.is_empty();
             if let Some(why) = state.leaving.filter(|_| quiet) {

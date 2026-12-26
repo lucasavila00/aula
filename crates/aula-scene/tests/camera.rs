@@ -59,7 +59,7 @@ pub fn chapter_scene(camera: &str) -> Scene {
 /// after it named the chrome (as the default card does with `become`). It is chapter 1 of `count`,
 /// with the title card.
 fn chapter_with(camera: &str, late: bool, count: usize) -> Scene {
-    let recording = Rc::new(RefCell::new(Recording::new(true)));
+    let recording = Rc::new(RefCell::new(Recording::default()));
     let sink = Box::new(Recorder(recording.clone()));
     let mut s = Chapter::new(&narration(), 1, count, BLACK, Options { lint: false }, Some(sink));
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera });

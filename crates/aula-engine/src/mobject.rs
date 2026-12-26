@@ -277,7 +277,7 @@ pub(crate) fn tex(
                     "tex-bad-path",
                 )
             })?;
-            part.push(path);
+            part.push((aula_mobject::svg::letter_of(&g.d), path));
         }
         paths.push(part);
     }
@@ -327,9 +327,7 @@ pub fn constants() -> serde_json::Value {
         DL, DOWN, DR, FRAME_HEIGHT, FRAME_WIDTH, LEFT, NOTICE_BAND, ORIGIN, PIXEL_WIDTH, RIGHT, UL,
         UP, UR,
     };
-    use aula_scene::binary::{
-        CHROME, FILL, LOOP, NOTICE, PICTURE as LAYER_PICTURE, STROKE, kind, slot,
-    };
+    use aula_scene::binary::{CHROME, LOOP, NOTICE, PICTURE as LAYER_PICTURE, kind};
     use aula_scene::sample::op;
     use aula_site::View;
     use serde_json::json;
@@ -362,22 +360,11 @@ pub fn constants() -> serde_json::Value {
             "stroke": op::STROKE_WORDS,
             "picture": op::PICTURE_WORDS,
         },
-        "slots": {
-            "outline": slot::OUTLINE,
-            "position": slot::POSITION,
-            "scale": slot::SCALE,
-            "fillColor": slot::FILL_COLOR,
-            "fillOpacity": slot::FILL_OPACITY,
-            "strokeColor": slot::STROKE_COLOR,
-            "strokeOpacity": slot::STROKE_OPACITY,
-            "strokeWidth": slot::STROKE_WIDTH,
-            "morph": slot::MORPH,
-        },
         "kinds": {
             "hold": kind::HOLD,
             "transform": kind::TRANSFORM,
             "morph": kind::MORPH,
-            "raw": kind::RAW,
+            "keys": kind::KEYS,
             "partial": kind::PARTIAL,
             "borderFill": kind::BORDER_FILL,
             "along": kind::ALONG,
@@ -385,8 +372,6 @@ pub fn constants() -> serde_json::Value {
         "layers": {
             "chrome": CHROME,
             "picture": LAYER_PICTURE,
-            "fill": FILL,
-            "stroke": STROKE,
             "notice": NOTICE,
             "loop": LOOP,
         },

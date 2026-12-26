@@ -63,9 +63,9 @@
 //! frames ([`FrameSink::retime`]): the factor is never above 1, and a part that would stretch
 //! is an engine bug at the move.
 //!
-//! **A move has one clock.** The updaters run on the tape, after the animations of each frame,
-//! and they get no time. [`Chapter::time`] in a move is the start of the move plus the Manim
-//! seconds played.
+//! **A move has one clock.** The updaters run on the tape, after the animations of each step
+//! ([`STEPS`] for each frame), and they get no time. [`Chapter::time`] in a move is the start of
+//! the move plus the Manim seconds played.
 //!
 //! **The last picture of a chapter fades out.** The last 0.5 seconds of each chapter
 //! but the last one of the video are a fade to the background. A last move that ends in these
@@ -83,7 +83,8 @@ use std::collections::{HashMap, HashSet};
 
 use aula_diagnostic::Diagnostic;
 
-use aula_mobject::anim::{fade_in, fade_out};
+use aula_mobject::anim::{fade_in, fade_out, shared_curve};
+use aula_mobject::rate::Rate;
 use aula_mobject::shapes::rectangle;
 use aula_mobject::{Anim, Color, FRAME_HEIGHT, FRAME_WIDTH, Mob, Stage};
 
@@ -167,12 +168,17 @@ pub struct Header<'a> {
 /// Receives each drawn frame (the CLI rasterizes and encodes it). In lint mode there is no sink:
 /// animations jump to their end state and every check still runs.
 pub trait FrameSink {
-    /// Called once for each frame with the stage's top-level objects: at output frame `at`,
-    /// or on the tape of a move (`None`), whose time [`FrameSink::retime`] gives when the move
-    /// ends.
-    fn frame(&mut self, mobjects: &[Mob], at: Option<i64>);
-    /// The move ends: the output times (in frames, not always whole) of its tape frames, the
-    /// last `times.len()` frames.
+    /// Called once for each step with the stage's top-level objects: at the time `at` in output
+    /// frames, or on the tape of a move (`None`), whose time [`FrameSink::retime`] gives when the
+    /// move ends. A step is a frame, or a part of one ([`FrameSink::steps`]).
+    fn frame(&mut self, mobjects: &[Mob], at: Option<f64>);
+    /// The next `count` calls of [`FrameSink::frame`] are the steps of one play or one wait in
+    /// which code can change a shape: [`STEPS`] for each frame. `curve` is the speed curve of all
+    /// the animations of the play, when they have the same one and the same length.
+    /// [`FrameSink::played`] ends the steps.
+    fn steps(&mut self, _count: usize, _curve: Option<Rate>) {}
+    /// The move ends: the output times (in frames, not always whole) of its tape steps, the
+    /// last `times.len()` steps.
     fn retime(&mut self, _times: &[f64]) {}
     /// The leaves (by id) of the chrome: the card and the docked heading. The camera of the
     /// chapter does not move them. Each call adds to the leaves before.
@@ -204,8 +210,8 @@ pub trait FrameSink {
         _segments: Vec<aula_mobject::declare::Segment>,
     ) {
     }
-    /// The play whose animations declared ends: the last call of [`FrameSink::frame`] drew its
-    /// last frame.
+    /// The play whose animations declared, or whose steps were given ([`FrameSink::steps`]), ends:
+    /// the last call of [`FrameSink::frame`] drew its last step.
     fn played(&mut self) {}
 }
 
@@ -231,6 +237,11 @@ pub type ClipFile = Result<(EmbedKind, f64), String>;
 
 /// Frames per second of a chapter run and of its scene.
 pub const FPS: f64 = 60.0;
+
+/// The steps of each frame of a play or a wait in which code can change a shape (an updater,
+/// `always_redraw`, an animation of the host): the code runs 240 times each second. The sink keeps
+/// only the shapes that the movement needs, so a scene has no fixed rate.
+pub const STEPS: i64 = 4;
 
 /// How a chapter runs.
 pub struct Options {
@@ -301,6 +312,8 @@ struct Moving {
 struct TapePart {
     /// Its frames on the tape.
     tape: i64,
+    /// Its steps on the tape: its frames, or [`STEPS`] for each one.
+    steps: i64,
     /// Its Manim length in seconds: the run time of a play, the seconds of a wait, 1 for a
     /// fade. The split of the move uses it.
     manim: f64,
@@ -380,20 +393,20 @@ fn split(frames: i64, manims: &[f64], tapes: &[i64], least: i64) -> Vec<i64> {
     finals
 }
 
-/// The output times of the tape frames of a move that starts at output frame `start`, with
-/// `tapes[i]` tape frames and `finals[i]` final frames for part `i`. Tape frame `k` of a part
-/// shows it at `(k + 1) / tape`: its time is that share of the part's frames after the frame
-/// before the part, so the last one is on the last frame of the part. A part with more final
-/// frames than tape frames would stretch: its tape and final frames are the error.
-fn compress(start: i64, tapes: &[i64], finals: &[i64]) -> Result<Vec<f64>, (i64, i64)> {
-    let mut times = Vec::with_capacity(tapes.iter().sum::<i64>() as usize);
+/// The output times of the tape steps of a move that starts at output frame `start`, with
+/// `finals[i]` final frames for part `i`. Step `k` of the `n` steps of a part shows it at
+/// `(k + 1) / n`: its time is that share of the part's frames after the frame before the part, so
+/// the last one is on the last frame of the part. A part with more final frames than tape frames
+/// would stretch: its tape and final frames are the error.
+fn compress(start: i64, parts: &[TapePart], finals: &[i64]) -> Result<Vec<f64>, (i64, i64)> {
+    let mut times = Vec::with_capacity(parts.iter().map(|p| p.steps).sum::<i64>() as usize);
     let mut at = start;
-    for (&tape, &frames) in tapes.iter().zip(finals) {
-        if frames > tape {
-            return Err((tape, frames));
+    for (part, &frames) in parts.iter().zip(finals) {
+        if frames > part.tape {
+            return Err((part.tape, frames));
         }
-        for k in 0..tape {
-            times.push((at - 1) as f64 + ((k + 1) * frames) as f64 / tape as f64);
+        for k in 0..part.steps {
+            times.push((at - 1) as f64 + ((k + 1) * frames) as f64 / part.steps as f64);
         }
         at += frames;
     }
@@ -451,6 +464,8 @@ pub struct Chapter {
     pub(crate) chapter: usize,
     chapter_count: usize,
     frame: i64,
+    /// Outside a move, the part of a frame from `frame` to the step that runs: -0.75 to 0.
+    within: f64,
     pub(crate) lint: bool,
     /// The chrome: the card and the docked heading ([`Chapter::set_chrome`]).
     pub(crate) chrome: Vec<Mob>,
@@ -543,6 +558,7 @@ impl Chapter {
             chapter,
             chapter_count,
             frame: 0,
+            within: 0.0,
             lint: true,
             chrome: vec![],
             notice: vec![],
@@ -1099,7 +1115,7 @@ impl Chapter {
         let Some(moving) = self.moving.as_mut() else { return Part::Free };
         moving.manim += manim;
         let tape = if render { tape(moving.frames, manim, moving.manim, least) } else { 0 };
-        moving.parts.push(TapePart { tape, manim, play });
+        moving.parts.push(TapePart { tape, steps: tape, manim, play });
         Part::Of(tape)
     }
 
@@ -1114,7 +1130,7 @@ impl Chapter {
         let manims: Vec<f64> = moving.parts.iter().map(|p| p.manim).collect();
         let tapes: Vec<i64> = moving.parts.iter().map(|p| p.tape).collect();
         let finals = split(moving.frames, &manims, &tapes, least);
-        let times = compress(moving.start, &tapes, &finals).map_err(|(tape, frames)| {
+        let times = compress(moving.start, &moving.parts, &finals).map_err(|(tape, frames)| {
             Diagnostic::error(format!(
                 "a part of this move takes {frames} frames, more than its {tape} frames on the tape: an engine bug"
             ))
@@ -1154,7 +1170,7 @@ impl Chapter {
     /// the Manim seconds played.
     pub fn time(&self) -> f64 {
         let played = self.moving.as_ref().map_or(0.0, |m| m.seconds);
-        self.clock.frame_seconds(self.frame) + played
+        self.clock.frame_seconds(self.frame) + self.within / FPS + played
     }
 
     /// The chapter's length in seconds: the narration and its waits.
@@ -1216,21 +1232,42 @@ impl Chapter {
         }
     }
 
-    /// Draws one frame: frame `k` of `frames` of a play or a wait, on the `tape` of a move or at
-    /// the next output frame.
-    fn advance(&mut self, k: i64, frames: i64, tape: bool) {
+    /// Starts a play or a wait of `frames` frames: its steps, [`STEPS`] for each frame when code
+    /// can change a shape in it (`stepped`), else one. `curve` is that of its animations
+    /// ([`FrameSink::steps`]).
+    fn start_steps(&mut self, frames: i64, stepped: bool, tape: bool, curve: Option<Rate>) -> i64 {
+        if !stepped {
+            return frames;
+        }
+        let count = frames * STEPS;
+        if tape && let Some(part) = self.moving.as_mut().and_then(|m| m.parts.last_mut()) {
+            part.steps = count;
+        }
+        if let Some(sink) = self.sink.as_mut() {
+            sink.steps(count as usize, curve);
+        }
+        count
+    }
+
+    /// Draws one step: step `k` of `count` of a play or a wait of `frames` frames, on the `tape`
+    /// of a move or after the last output frame.
+    fn advance(&mut self, k: i64, count: i64, frames: i64, tape: bool) {
         let drawing = !self.lint && self.sink.is_some();
         let Some(moving) = self.moving.as_mut().filter(|_| tape) else {
+            let per_frame = count / frames;
+            self.within = (k % per_frame + 1) as f64 / per_frame as f64 - 1.0;
             self.stage.update();
             if drawing && let Some(sink) = self.sink.as_mut() {
-                sink.frame(self.stage.mobjects(), Some(self.frame));
-                self.frames_drawn += 1;
+                sink.frame(self.stage.mobjects(), Some(self.frame as f64 + self.within));
             }
-            self.frame += 1;
+            if self.within == 0.0 {
+                self.frames_drawn += usize::from(drawing);
+                self.frame += 1;
+            }
             return;
         };
         let manim = moving.parts.last().map_or(0.0, |p| p.manim);
-        moving.seconds += manim * ((k + 1) as f64 / frames as f64 - k as f64 / frames as f64);
+        moving.seconds += manim * ((k + 1) as f64 / count as f64 - k as f64 / count as f64);
         self.stage.update();
         if drawing && let Some(sink) = self.sink.as_mut() {
             sink.frame(self.stage.mobjects(), None);
@@ -1270,21 +1307,27 @@ impl Chapter {
     /// Holds the picture for `frames` frames (none when 0 or less). Only the render pass has
     /// a clock.
     fn wait_frames(&mut self, frames: i64) {
-        if self.pass != Pass::Render {
-            return;
-        }
-        for k in 0..frames {
-            self.advance(k, frames, false);
-        }
+        self.hold_frames(frames, false);
     }
 
     /// Holds the picture for `frames` frames of the tape of a move.
     fn tape_frames(&mut self, frames: i64) {
-        if self.pass != Pass::Render {
+        self.hold_frames(frames, true);
+    }
+
+    /// Holds the picture for `frames` frames. The updaters run on each step.
+    fn hold_frames(&mut self, frames: i64, tape: bool) {
+        if self.pass != Pass::Render || frames <= 0 {
             return;
         }
-        for k in 0..frames {
-            self.advance(k, frames, true);
+        let drawing = !self.lint && self.sink.is_some();
+        let stepped = drawing && aula_mobject::mobject::updaters_alive() > 0;
+        let count = self.start_steps(frames, stepped, tape, None);
+        for k in 0..count {
+            self.advance(k, count, frames, tape);
+        }
+        if stepped && let Some(sink) = self.sink.as_mut() {
+            sink.played();
         }
     }
 
@@ -1473,25 +1516,33 @@ impl Chapter {
                 && aula_mobject::mobject::updaters_alive() == 0
                 && !self.stage.outbox.moves_a_route()
                 && shared_object(&anims).is_none());
+        let together = lengths.iter().all(|&length| length == frames);
+        let curve = if step && together { shared_curve(&anims) } else { None };
+        let count = self.start_steps(frames, step, part.is_some(), curve);
+        let per_frame = count / frames;
+        self.stage.outbox.in_steps(per_frame as usize);
         self.send_declared();
-        for k in 0..frames {
+        for k in 0..count {
             if step {
                 for (a, &length) in anims.iter_mut().zip(&lengths) {
+                    let length = length * per_frame;
                     if k < length {
                         a.0.interpolate((k + 1) as f64 / length as f64, &mut self.stage);
                     }
                 }
                 self.send_declared();
             }
-            if k + 1 == frames {
+            if k + 1 == count {
                 for a in &mut anims {
                     a.0.finish(&mut self.stage);
                 }
                 self.send_declared();
             }
-            self.advance(k, frames, part.is_some());
+            self.advance(k, count, frames, part.is_some());
         }
-        if declaring && let Some(sink) = self.sink.as_mut() {
+        if (declaring || step)
+            && let Some(sink) = self.sink.as_mut()
+        {
             sink.played();
         }
         self.stage.outbox.record(false);
@@ -1757,7 +1808,12 @@ fn latex_in(text: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{compress, latex_in, split, tape};
+    use super::{TapePart, compress, latex_in, split, tape};
+
+    /// Parts with these frames on the tape, one step for each.
+    fn on_tape(tapes: &[i64]) -> Vec<TapePart> {
+        tapes.iter().map(|&tape| TapePart { tape, steps: tape, manim: 1.0, play: true }).collect()
+    }
 
     /// The tapes and the final frames of a move of `frames` frames with these Manim lengths, at
     /// 8 frames a part at least.
@@ -1792,7 +1848,7 @@ mod tests {
                         assert!(f <= t, "{frames} frames, {manims:?}: part {i} has {f} > {t}");
                         assert!(*f >= 8, "{frames} frames, {manims:?}: part {i} has {f} < 8");
                     }
-                    assert!(compress(0, &tapes, &finals).is_ok());
+                    assert!(compress(0, &on_tape(&tapes), &finals).is_ok());
                 }
             }
         }
@@ -1812,8 +1868,8 @@ mod tests {
     #[test]
     fn a_part_longer_than_its_tape_is_an_error() {
         // The factor of each part is its final frames over its tape frames: never above 1.
-        assert_eq!(compress(10, &[8, 4], &[8, 5]), Err((4, 5)));
-        let times = compress(10, &[4, 2], &[2, 2]).unwrap();
+        assert_eq!(compress(10, &on_tape(&[8, 4]), &[8, 5]), Err((4, 5)));
+        let times = compress(10, &on_tape(&[4, 2]), &[2, 2]).unwrap();
         assert_eq!(times, [9.5, 10.0, 10.5, 11.0, 12.0, 13.0]);
     }
 

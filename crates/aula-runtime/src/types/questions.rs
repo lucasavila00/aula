@@ -4,23 +4,28 @@
 use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
-use std::sync::mpsc::{Sender, channel};
-use std::thread::{self, JoinHandle};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::thread;
 
 use aula_diagnostic::Diagnostic;
 use aula_site::bundle::{TypesBundle, TypesInput};
 
-use super::{Ask, Tsc};
+use super::client::{Open, Tsc};
+use super::{Ask, Check};
 use crate::host::{Args, Failure, Return, Scope, json, settled};
 use crate::jobs::text_of_panic;
+use crate::kept::Kept;
+use crate::limits::Own;
 use crate::platform;
 use crate::run::{State, string};
 
-/// The check of a run. The drop ends it.
+/// The check of a run.
 pub struct Questions {
-    tsc: Tsc,
-    /// The way to the thread, and the thread. It ends when the way closes.
-    thread: Option<(Sender<Ask>, JoinHandle<()>)>,
+    kept: Arc<Kept>,
+    own: Own,
+    tsc: Arc<Tsc>,
+    /// The way to the thread. The thread ends when it closes, after the answer that it waits for.
+    asks: Sender<Ask>,
     /// The promise of the type errors.
     errors: v8::Global<v8::PromiseResolver>,
     /// The module of each lazy part that did not load, by the URL of its file.
@@ -37,10 +42,9 @@ pub struct Questions {
 
 impl Drop for Questions {
     fn drop(&mut self) {
-        if let Some((asks, thread)) = self.thread.take() {
-            drop(asks);
-            self.tsc.end();
-            let _ = thread.join();
+        // A `tsc` with no answer does not hold the next runs, when a person stops the run that waits for it.
+        if self.own.stopped() && self.any() {
+            self.kept.open.end(&self.tsc);
         }
     }
 }
@@ -53,10 +57,8 @@ impl Questions {
 
     fn ask(&mut self, ask: Ask) {
         self.open += 1;
-        if let Some((asks, _)) = &self.thread {
-            // Only a check that ended has no thread for it.
-            let _ = asks.send(ask);
-        }
+        // Only a check that failed has no thread for it.
+        let _ = self.asks.send(ask);
     }
 
     /// The file `url` loads: when it is a lazy part, the next question has it.
@@ -111,22 +113,18 @@ fn started(
     errors: v8::Global<v8::PromiseResolver>,
 ) -> Result<Questions, Failure> {
     let tsc = state.host.tsc().map_err(|error| Failure::of_file(&error, "start tsc"))?;
-    let (tsc, mut check) = super::start(Arc::clone(&state.files), &tsc, input)?;
-    let address = state.address;
+    let kept = Arc::clone(&state.kept);
+    let check = super::start(&kept.open, Arc::clone(&state.files), &tsc, input)?;
+    let (tsc, address) = (check.tsc(), state.address);
     let (asks, asked) = channel();
-    let work = move || {
-        // An error of it is that of the first question, which does it again.
-        let _ = caught(|| check.open().map(|()| Vec::new()));
-        while let Ok(ask) = asked.recv() {
-            let answer = caught(|| check.errors(ask));
-            platform::post_call(address, move |scope| take(scope, answer));
-        }
-    };
-    let thread = thread::Builder::new().spawn(work);
-    let thread = thread.map_err(|error| Failure::from(error.to_string()))?;
+    let of_check = Arc::clone(&kept);
+    let work = move || answers(check, &asked, address, &of_check.open);
+    thread::Builder::new().spawn(work).map_err(|error| Failure::from(error.to_string()))?;
     Ok(Questions {
+        kept,
+        own: state.own.clone(),
         tsc,
-        thread: Some((asks, thread)),
+        asks,
         errors,
         parts: HashMap::new(),
         loading: Vec::new(),
@@ -136,10 +134,29 @@ fn started(
     })
 }
 
+/// Answers each question of `asked` to the isolate at `address`, until the run ends. A `tsc` that failed is not in `open` when
+/// the run gets the error.
+fn answers(mut check: Check, asked: &Receiver<Ask>, address: usize, open: &Open) {
+    let tsc = check.tsc();
+    let opened = caught(|| check.open());
+    while let Ok(ask) = asked.recv() {
+        let answer = opened.clone().and_then(|()| caught(|| check.errors(ask)));
+        let failed = answer.is_err();
+        if failed {
+            open.end(&tsc);
+        }
+        platform::post_call(address, move |scope| take(scope, answer));
+        if failed {
+            return;
+        }
+    }
+    if opened.and_then(|()| caught(|| check.close())).is_err() {
+        open.end(&tsc);
+    }
+}
+
 /// The result of `check`, also when it has a defect.
-fn caught(
-    check: impl FnOnce() -> Result<Vec<Diagnostic>, String>,
-) -> Result<Vec<Diagnostic>, String> {
+fn caught<T>(check: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
     catch_unwind(AssertUnwindSafe(check))
         .unwrap_or_else(|panic| Err(format!("a defect of aula: {}", text_of_panic(&*panic))))
 }

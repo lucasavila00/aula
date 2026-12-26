@@ -5,12 +5,11 @@
 //!
 //! | Section | Record |
 //! | --- | --- |
-//! | header | 27 `u32`: the magic `AULS`, the width, height and frames, the background (3 `f32`), the counts of layers, camera keys, pictures, keys, words, segments, clocks, outlines, index words and rate tables, then the offset of each section |
+//! | header | 25 `u32`: the magic `AULS`, the width, height and frames, the background (3 `f32`), the counts of layers, camera keys, pictures, words, segments, clocks, outlines, index words and rate tables, then the offset of each section |
 //! | layers | 7 `u32` each: `start`, `stop`, the flags ([`CHROME`], [`NOTICE`], [`PICTURE`], [`LOOP`]), the cap and join (`cap + (join << 8)`), the picture or the clock of the loop, the first segment, the number of segments, and the loop layer that it is in ([`NO_LOOP`] for none) |
 //! | camera | 8 `f64` each: the frame, the position (x, y), the scale, the ease (`x1`, `y1`, `x2`, `y2`) |
 //! | pictures | 10 `u32` each: the width, the height, and the SHA-256 of the file (32 bytes). The file is not in the scene |
-//! | keys | 16 bytes each: the time (`f64`), the word where the value starts, and 1 for a hold |
-//! | words | `u32` or `f32`: the outlines, the rate tables, the data of the segments and the values of the keys |
+//! | words | `u32` or `f32`: the outlines, the rate tables and the data of the segments |
 //! | segments | 40 bytes each: `from` (`f64`), the kind ([`kind`]), the word where its data starts, the clock, the rate, `a` and `b` (`f64`) |
 //! | clocks | 24 bytes each: the parent ([`TIME`] for the time), the rate ([`crate::scene::RATE_LOOP`] for the clock of a loop), `a` and `b` (`f64`) |
 //! | outlines | `u32`: the word where each outline starts, then the end of the last |
@@ -33,30 +32,26 @@
 //! | [`kind::PARTIAL`] | the placed outline, the window ([`window`]) and its width (`f32`), the paint |
 //! | [`kind::BORDER_FILL`] | the placed outline, the paint of the border, the paint at the end |
 //! | [`kind::ALONG`] | the placed outline, the placed route, the centre (x, y), the paint |
-//! | [`kind::RAW`] | the flags ([`FILL`], [`STROKE`]), then 9 tracks ([`slot`]) as (first key, key count) |
+//! | [`kind::KEYS`] | the number of keys, then for each key (15 words) its progress (`f64`, two words), 1 for a step, the placed outline and the paint |
 //!
-//! A value of a track of numbers is its `f32` numbers. A value of the `outline` track is a
-//! placed outline; a value of the `morph` track is two words: the outline `k` (`u32`) and the
-//! share `w` (`f32`) of the way to outline `k + 1` ([`crate::scene::Morph`]). The segments of a
-//! picture layer are those of the rectangle of the picture ([`crate::scene::PictureLayer`]), and
+//! The segments of a picture layer are those of the rectangle of the picture
+//! ([`crate::scene::PictureLayer`]), and
 //! those of a loop layer place the layers that are in it ([`crate::scene::LoopLayer`]). In a layer
 //! of a loop, `from` is a part of a round.
 
 use crate::scene::{
-    CameraKey, Clock, Content, Kind, Layer, Morph, Paint, Picture, Place, Placed, RawShape, Scene,
-    Segment, Track,
+    CameraKey, Clock, Content, Kind, Layer, Paint, Picture, Place, Placed, Scene, Segment, Timing,
 };
 use aula_mobject::declare::Window;
 
 const MAGIC: u32 = u32::from_le_bytes(*b"AULS");
-const HEADER_WORDS: usize = 27;
+const HEADER_WORDS: usize = 25;
 const HEADER: usize = HEADER_WORDS * 4;
 const LAYER: usize = 7 * 4;
-/// The tracks of a `raw` segment.
-pub const TRACKS: usize = 9;
 const CAMERA: usize = 8 * 8;
 const PICTURE_SIZE: usize = 2 * 4 + 32;
-const KEY: usize = 16;
+/// The words of a key of a `keys` segment.
+const KEY: u32 = 15;
 const SEGMENT: usize = 40;
 const CLOCK: usize = 24;
 /// The frames of a block of the index.
@@ -75,11 +70,6 @@ pub const NOTICE: u32 = 16;
 pub const LOOP: u32 = 32;
 /// The loop layer of a layer that is in no loop.
 pub const NO_LOOP: u32 = u32::MAX;
-/// A flag of a `raw` segment: it has a fill.
-pub const FILL: u32 = 4;
-/// A flag of a `raw` segment: it has a stroke.
-pub const STROKE: u32 = 8;
-
 /// The kinds of the segments.
 pub mod kind {
     /// One placed outline and one paint.
@@ -88,8 +78,8 @@ pub mod kind {
     pub const TRANSFORM: u32 = 1;
     /// Two outlines with the same paths and points.
     pub const MORPH: u32 = 2;
-    /// The observed looks, as tracks.
-    pub const RAW: u32 = 3;
+    /// The key shapes of a leaf that code changes.
+    pub const KEYS: u32 = 3;
     /// A part of one outline.
     pub const PARTIAL: u32 = 4;
     /// A border, then the fill.
@@ -99,12 +89,12 @@ pub mod kind {
 
     /// The word of the paint at the start in the data of a segment of kind `kind` (of a
     /// `BORDER_FILL` segment, the paint of the border); an animation has the paint at its end
-    /// after it. None for `RAW`, whose paint is in its tracks.
+    /// after it. Of a `KEYS` segment, the paint of its first key.
     pub const fn paint_at(kind: u32) -> Option<u32> {
         match kind {
             HOLD | BORDER_FILL => Some(3),
             TRANSFORM => Some(13),
-            MORPH => Some(7),
+            MORPH | KEYS => Some(7),
             PARTIAL => Some(5),
             ALONG => Some(8),
             _ => None,
@@ -122,41 +112,17 @@ pub mod window {
     pub const FLASH: u32 = 2;
 }
 
-/// The tracks of a `raw` segment, by their place in its data.
-pub mod slot {
-    /// The outlines of a shape: placed outlines, each one time (time 0, a hold).
-    pub const OUTLINE: usize = 0;
-    /// The position of a shape.
-    pub const POSITION: usize = 1;
-    /// The scale of a shape.
-    pub const SCALE: usize = 2;
-    /// The fill colour of a shape.
-    pub const FILL_COLOR: usize = 3;
-    /// The fill opacity of a shape; the opacity of a picture.
-    pub const FILL_OPACITY: usize = 4;
-    /// The stroke colour of a shape.
-    pub const STROKE_COLOR: usize = 5;
-    /// The stroke opacity of a shape.
-    pub const STROKE_OPACITY: usize = 6;
-    /// The stroke width of a shape.
-    pub const STROKE_WIDTH: usize = 7;
-    /// The outline that a shape draws: `k + w` ([`crate::scene::Morph`]).
-    pub const MORPH: usize = 8;
-}
-
 fn align(n: usize) -> usize {
     n.div_ceil(8) * 8
 }
 
-/// The writer of the sections of keys, words and segments. The section of words starts with the
+/// The writer of the sections of words and segments. The section of words starts with the
 /// words of the outline pool (`base` of them), which the writer does not copy: `words` follows
 /// them.
 #[derive(Default)]
 struct Writer {
-    keys: Vec<u8>,
     base: u32,
     words: Vec<u32>,
-    count: u32,
     segments: Vec<u8>,
     segment_count: u32,
 }
@@ -167,30 +133,9 @@ impl Writer {
         self.base + self.words.len() as u32
     }
 
-    /// Writes the keys of `track`, each value with `value`; the track as (first key, count).
-    fn track<T>(&mut self, track: &Track<T>, value: impl Fn(&T, &mut Vec<u32>)) -> [u32; 2] {
-        let first = self.count;
-        for key in track {
-            self.keys.extend(key.time.to_le_bytes());
-            self.keys.extend(self.at().to_le_bytes());
-            self.keys.extend(u32::from(key.hold).to_le_bytes());
-            value(&key.value, &mut self.words);
-            self.count += 1;
-        }
-        [first, track.len() as u32]
-    }
-
-    /// Writes the data of a `raw` segment: its flags and its tracks.
-    fn raw(&mut self, flags: u32, tracks: [[u32; 2]; TRACKS]) -> u32 {
-        let at = self.at();
-        self.words.push(flags);
-        self.words.extend(tracks.iter().flatten());
-        at
-    }
-
     /// Writes a segment record.
-    fn segment(&mut self, from: f64, kind: u32, data: u32, timing: Option<crate::scene::Timing>) {
-        let t = timing.unwrap_or(crate::scene::Timing { clock: 0, a: 0.0, b: 0.0, rate: 0 });
+    fn segment(&mut self, from: f64, kind: u32, data: u32, timing: Option<Timing>) {
+        let t = timing.unwrap_or(Timing { clock: 0, a: 0.0, b: 0.0, rate: 0 });
         self.segments.extend(from.to_le_bytes());
         for x in [kind, data, t.clock, t.rate] {
             self.segments.extend(x.to_le_bytes());
@@ -199,10 +144,6 @@ impl Writer {
         self.segments.extend(t.b.to_le_bytes());
         self.segment_count += 1;
     }
-}
-
-fn morph(m: &Morph, out: &mut Vec<u32>) {
-    out.extend([m.k, m.w.to_bits()]);
 }
 
 fn floats<const N: usize>(x: &[f32; N], out: &mut Vec<u32>) {
@@ -273,42 +214,8 @@ impl Scene {
             clocks: &self.clocks,
             rates: &self.rates,
         };
-        bytes_of(
-            &head,
-            &self.camera,
-            self.layers.iter().map(|layer| (layer, layer.chrome, layer.notice)),
-            &pools,
-            &self.pictures,
-        )
+        bytes_of(&head, &self.camera, self.layers.iter(), &pools, &self.pictures)
     }
-}
-
-/// The tracks of a raw shape: its flags and its tracks.
-fn raw_tracks(w: &mut Writer, s: &RawShape) -> (u32, [[u32; 2]; TRACKS]) {
-    let mut tracks = [[0u32; 2]; TRACKS];
-    tracks[slot::OUTLINE] = w.track(
-        &s.outlines
-            .iter()
-            .map(|p| crate::scene::Key { time: 0.0, hold: true, value: *p })
-            .collect(),
-        placed,
-    );
-    tracks[slot::MORPH] = w.track(&s.morph, morph);
-    tracks[slot::POSITION] = w.track(&s.position, floats);
-    tracks[slot::SCALE] = w.track(&s.scale, floats);
-    let mut flags = 0;
-    if let Some(fill) = &s.fill {
-        flags |= FILL;
-        tracks[slot::FILL_COLOR] = w.track(&fill.color, floats);
-        tracks[slot::FILL_OPACITY] = w.track(&fill.opacity, float);
-    }
-    if let Some(stroke) = &s.stroke {
-        flags |= STROKE;
-        tracks[slot::STROKE_COLOR] = w.track(&stroke.paint.color, floats);
-        tracks[slot::STROKE_OPACITY] = w.track(&stroke.paint.opacity, float);
-        tracks[slot::STROKE_WIDTH] = w.track(&stroke.width, float);
-    }
-    (flags, tracks)
 }
 
 /// Writes segment `s` of a shape layer.
@@ -357,20 +264,24 @@ fn segment(w: &mut Writer, s: &Segment) {
             floats(paint, &mut w.words);
             w.segment(s.from, kind::ALONG, at, Some(*timing));
         }
-        Kind::Raw(raw) => {
-            let (flags, tracks) = raw_tracks(w, raw);
-            let at = w.raw(flags, tracks);
-            w.segment(s.from, kind::RAW, at, None);
+        Kind::Keys { keys, timing } => {
+            w.words.push(keys.len() as u32);
+            for key in keys {
+                let at = key.at.to_bits();
+                w.words.extend([at as u32, (at >> 32) as u32, u32::from(key.step)]);
+                placed(&key.outline, &mut w.words);
+                floats(&key.paint, &mut w.words);
+            }
+            w.segment(s.from, kind::KEYS, at, Some(*timing));
         }
     }
 }
 
-/// Appends the segments, the data and the keys of `layer` to `out`, with no outline and no index.
+/// Appends the segments and the data of `layer` to `out`, with no outline and no index.
 pub(crate) fn layer_bytes(layer: &Layer, out: &mut Vec<u8>) {
     let mut w = Writer::default();
     content(&mut w, &layer.content);
     out.extend(&w.segments);
-    out.extend(&w.keys);
     out.extend(w.words.iter().flat_map(|x| x.to_le_bytes()));
 }
 
@@ -386,12 +297,11 @@ fn content(w: &mut Writer, content: &Content) -> (u32, u32) {
     }
 }
 
-/// The buffer of a scene with `head`, `camera`, the layers (each with its chrome and notice
-/// flags), the `pools` and the `pictures` ([the module](self)).
-pub(crate) fn bytes_of<'a>(
+/// The buffer of a scene with `head`, `camera`, the layers, the `pools` and the `pictures` ([the module](self)).
+pub(crate) fn bytes_of(
     head: &Head,
     camera_keys: &[CameraKey],
-    all: impl Iterator<Item = (&'a Layer, bool, bool)>,
+    all: impl Iterator<Item = impl std::borrow::Borrow<Layer>>,
     pools: &Pools,
     pictures_of: &[Picture],
 ) -> Vec<u8> {
@@ -406,10 +316,12 @@ pub(crate) fn bytes_of<'a>(
     // The layers of each node of the tree over the blocks of frames ([`SceneView::nodes`]).
     let leaves = head.frames.div_ceil(BLOCK).max(1).next_power_of_two() as usize;
     let mut in_node: Vec<Vec<u32>> = vec![Vec::new(); 2 * leaves];
-    for (layer, chrome, notice) in all {
+    for layer in all {
+        let layer: &Layer = layer.borrow();
         let first = w.segment_count;
         let (flags, extra) = content(&mut w, &layer.content);
-        let flags = flags | if chrome { CHROME } else { 0 } | if notice { NOTICE } else { 0 };
+        let chrome = if layer.chrome { CHROME } else { 0 };
+        let flags = flags | chrome | if layer.notice { NOTICE } else { 0 };
         let parent = layer.parent.unwrap_or(NO_LOOP);
         for x in [layer.start, layer.stop, flags, extra, first, w.segment_count - first, parent] {
             layers.extend(x.to_le_bytes());
@@ -465,11 +377,10 @@ pub(crate) fn bytes_of<'a>(
     }
     // Each section is written once, into the output: the words are not copied into bytes first.
     let words = [Piece::Words(pools.outline_words), Piece::Words(&w.words)];
-    let sections: [&[Piece<'_>]; 10] = [
+    let sections: [&[Piece<'_>]; 9] = [
         &[Piece::Bytes(&layers)],
         &[Piece::Bytes(&camera)],
         &[Piece::Bytes(&pictures)],
-        &[Piece::Bytes(&w.keys)],
         &words,
         &[Piece::Bytes(&w.segments)],
         &[Piece::Bytes(&clocks)],
@@ -477,7 +388,7 @@ pub(crate) fn bytes_of<'a>(
         &[Piece::Words(&index)],
         &[Piece::Bytes(&rates)],
     ];
-    let mut offsets = [0u32; 10];
+    let mut offsets = [0u32; 9];
     let mut at = HEADER;
     for (k, section) in sections.iter().enumerate() {
         at = align(at);
@@ -495,7 +406,6 @@ pub(crate) fn bytes_of<'a>(
         count,
         camera_keys.len() as u32,
         pictures_of.len() as u32,
-        w.count,
         w.at(),
         w.segment_count,
         pools.clocks.len() as u32,
@@ -542,24 +452,17 @@ impl Piece<'_> {
     }
 }
 
-/// A track of a layer: its first key and its number of keys.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TrackRef {
-    /// The index of the first key.
-    pub first: u32,
-    /// The number of keys; 0 for no track.
-    pub count: u32,
-}
-
-/// A key of a track, read in place.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// A key of a `keys` segment, read in place.
+#[derive(Clone, Copy, Debug)]
 pub struct KeyRef {
-    /// The time in output frames.
-    pub time: f64,
-    /// The word where its value starts.
-    pub value: u32,
-    /// The value holds until the next key.
-    pub hold: bool,
+    /// The progress of the segment.
+    pub at: f64,
+    /// The shape changes in one step after it.
+    pub step: bool,
+    /// The word of its placed outline.
+    pub outline: u32,
+    /// The word of its paint.
+    pub paint: u32,
 }
 
 /// A layer, read in place.
@@ -655,16 +558,15 @@ fn f64_at(bytes: &[u8], at: usize) -> f64 {
 
 /// The places in the header of the offsets of the sections.
 mod at {
-    pub(super) const LAYERS: usize = 17;
-    pub(super) const CAMERA: usize = 18;
-    pub(super) const PICTURES: usize = 19;
-    pub(super) const KEYS: usize = 20;
-    pub(super) const WORDS: usize = 21;
-    pub(super) const SEGMENTS: usize = 22;
-    pub(super) const CLOCKS: usize = 23;
-    pub(super) const OUTLINES: usize = 24;
-    pub(super) const INDEX: usize = 25;
-    pub(super) const RATES: usize = 26;
+    pub(super) const LAYERS: usize = 16;
+    pub(super) const CAMERA: usize = 17;
+    pub(super) const PICTURES: usize = 18;
+    pub(super) const WORDS: usize = 19;
+    pub(super) const SEGMENTS: usize = 20;
+    pub(super) const CLOCKS: usize = 21;
+    pub(super) const OUTLINES: usize = 22;
+    pub(super) const INDEX: usize = 23;
+    pub(super) const RATES: usize = 24;
 }
 
 impl<'a> SceneView<'a> {
@@ -685,13 +587,12 @@ impl<'a> SceneView<'a> {
             n(7) * LAYER,
             n(8) * CAMERA,
             n(9) * PICTURE_SIZE,
-            n(10) * KEY,
-            n(11) * 4,
-            n(12) * SEGMENT,
-            n(13) * CLOCK,
-            (n(14) + 1) * 4,
+            n(10) * 4,
+            n(11) * SEGMENT,
+            n(12) * CLOCK,
+            (n(13) + 1) * 4,
+            n(14) * 4,
             n(15) * 4,
-            n(16) * 4,
         ];
         for (k, size) in sizes.iter().enumerate() {
             let at = head[at::LAYERS + k] as usize;
@@ -739,17 +640,17 @@ impl<'a> SceneView<'a> {
 
     /// The number of words.
     pub fn words(&self) -> usize {
-        self.head[11] as usize
+        self.head[10] as usize
     }
 
     /// The number of outlines.
     pub fn outlines(&self) -> u32 {
-        self.head[14]
+        self.head[13]
     }
 
     /// The number of clocks.
     pub fn clocks(&self) -> usize {
-        self.head[13] as usize
+        self.head[12] as usize
     }
 
     /// Layer `i`, from the bottom.
@@ -849,18 +750,8 @@ impl<'a> SceneView<'a> {
         }
     }
 
-    /// Key `i` of the scene.
-    pub fn key(&self, i: u32) -> KeyRef {
-        let at = self.head[at::KEYS] as usize + i as usize * KEY;
-        KeyRef {
-            time: f64_at(self.bytes, at),
-            value: u32_at(self.bytes, at + 8),
-            hold: u32_at(self.bytes, at + 12) != 0,
-        }
-    }
-
-    /// The bytes of the words section: the outlines, the data of the segments and the values of
-    /// the keys, `u32` little-endian.
+    /// The bytes of the words section: the outlines, the rate tables and the data of the
+    /// segments, `u32` little-endian.
     pub fn words_bytes(&self) -> &'a [u8] {
         let at = self.head[at::WORDS] as usize;
         &self.bytes[at..at + 4 * self.words()]
@@ -876,14 +767,15 @@ impl<'a> SceneView<'a> {
         f32::from_bits(self.word(i))
     }
 
-    /// The tracks of the `raw` segment whose data starts at word `data`: its flags, and its
-    /// tracks by [`slot`].
-    pub fn tracks(&self, data: u32) -> (u32, [TrackRef; TRACKS]) {
-        let tracks = std::array::from_fn(|k| TrackRef {
-            first: self.word(data + 1 + 2 * k as u32),
-            count: self.word(data + 2 + 2 * k as u32),
-        });
-        (self.word(data), tracks)
+    /// Key `k` of the `keys` segment whose data starts at word `data`.
+    pub fn key(&self, data: u32, k: u32) -> KeyRef {
+        let first = data + 1 + KEY * k;
+        KeyRef {
+            at: f64_at(self.bytes, self.head[at::WORDS] as usize + 4 * first as usize),
+            step: self.word(first + 2) != 0,
+            outline: first + 3,
+            paint: first + 6,
+        }
     }
 
     /// The number of words of the outline that starts at word `at`.

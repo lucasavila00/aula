@@ -111,6 +111,9 @@ impl Animation for Rotation {
     fn mobject(&self) -> Option<Mob> {
         Some(self.mob.clone())
     }
+    fn curve(&self) -> Option<Rate> {
+        Some(self.rate.clone())
+    }
     fn set_rate(&mut self, rate: Rate) {
         self.rate = rate;
     }
@@ -253,6 +256,9 @@ impl Animation for MoveAlong {
     }
     fn mobject(&self) -> Option<Mob> {
         Some(self.mob.clone())
+    }
+    fn curve(&self) -> Option<Rate> {
+        Some(self.rate.clone())
     }
     fn set_rate(&mut self, rate: Rate) {
         self.rate = rate;
@@ -428,6 +434,9 @@ impl Animation for Track {
     }
     fn formula(&self) -> bool {
         false
+    }
+    fn curve(&self) -> Option<Rate> {
+        Some(self.rate.clone())
     }
     fn set_rate(&mut self, rate: Rate) {
         self.rate = rate;

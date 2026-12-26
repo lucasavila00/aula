@@ -163,6 +163,13 @@ impl Animation for BorderThenFill {
     fn default_run_time(&self) -> f64 {
         self.run_time
     }
+    fn curve(&self) -> Option<Rate> {
+        // Manim `Unwrite` runs the rate backwards: another curve.
+        if self.erase {
+            return None;
+        }
+        crate::anim::one_curve(&self.rate, self.members.len(), self.lag_ratio)
+    }
     fn declared(&self) -> bool {
         self.declared
     }
@@ -358,6 +365,9 @@ impl Animation for PassingFlash {
         self.rate = rate;
     }
     fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+    fn curve(&self) -> Option<Rate> {
+        Some(self.rate.clone())
+    }
     fn declared(&self) -> bool {
         self.declared
     }

@@ -19,15 +19,15 @@ So `aula check <chapter>` works while another agent writes another chapter. A co
 | An error at the `import()` of a chapter? | It counts when the command loads that chapter. When the author makes the list of chapters in a variable first, the error is at the field `chapters` and names no chapter: it always counts. |
 | Which options? | [One file](../../crates/aula-runtime/src/video-tsconfig.json), in the program. `aula install` writes the same file for the editor. aula does not read the `tsconfig.json` of a project. |
 | Which types of `@beff/aula`? | Those in the program: the same version as the code that runs. |
-| Which compiler? | The native TypeScript 7.1.2: the program `tsc`, in the npm package of the `aula` program. `aula` starts it as a child process, also on a server, and stops it at the end of the command. |
+| Which compiler? | The native TypeScript 7.1.2: the program `tsc`, in the npm package of the `aula` program. `aula` starts it as a child process, also on a server. The background process keeps one open for each project ([ADR 67](67-one-aula-process-stays-open.md)). |
 | How do the two talk? | With the API of TypeScript (`tsc --api`), on the stdin and stdout of the child ([`types`](../../crates/aula-runtime/README.md#types)). |
 | Which files does `tsc` read? | None of the project. It asks `aula` for each file and each folder, and `aula` answers from the same file layer as for the code of the videos ([ADR 45](45-files-of-the-cli-and-the-cloud.md)), by the rule of an import ([ADR 58](58-every-file-is-in-the-folder-of-aula-json.md)). |
 
-There is no flag, no setting and no cache.
+There is no flag, no setting and no cache: each command makes its own program in `tsc`, and `tsc` asks for each file again. So a command sees each change of a file, a link or a package.
 
 The order of a command:
 
-1. aula makes the bundle, which runs no code of the author. At the same time, `tsc` starts and reads the project.
+1. aula makes the bundle, which runs no code of the author. At the same time, `tsc` reads the project.
 2. aula checks the entry, and then runs its code.
 3. An `import()` of a chapter waits for the check of the chapter: some thousandths of a second. The chapters that load together are one question. Then their code runs.
 

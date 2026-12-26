@@ -500,7 +500,7 @@ mod tests {
     use aula_mobject::Color;
     use aula_mobject::shapes::{arc, rectangle};
     use aula_scene::scene::{
-        Content, Key, Kind, Layer, Morph, PaintTrack, Placed, RawShape, Scene, Segment, Shape,
+        Clock, Content, Kind, Layer, Placed, Scene, Segment, Shape, ShapeKey, TIME, Timing,
     };
     use aula_scene::{Recorder, Recording};
     use aula_stage::FrameSink;
@@ -522,7 +522,7 @@ mod tests {
         let ids: Vec<usize> = bar.family().iter().map(|m| m.id()).collect();
         sink.chrome(&ids);
         for at in 0..120 {
-            sink.frame(&[bar.clone(), box_.clone()], Some(at));
+            sink.frame(&[bar.clone(), box_.clone()], Some(f64::from(at)));
         }
         if !keys.is_empty() {
             sink.camera(keys);
@@ -615,14 +615,16 @@ mod tests {
         assert!(first[0] != first[15], "the frames change");
     }
 
-    /// Keys at times that are not whole frames (#403): on 120×40 pixels, a white 10×20 rectangle
-    /// moves from x 0 at frame 0.5 to x 55 at frame 3.25, and fades in from 0 at frame 0.5 to 1
-    /// at frame 2.5. Each one holds after its last key.
+    /// A play whose ends are not whole frames (#403): on 120×40 pixels, a white 10×20 rectangle
+    /// moves from x 0 at frame 0.5 to x 55 at frame 3.25, and fades in. It holds after its last key.
     #[test]
     fn keys_between_whole_frames_play_at_their_times() {
-        fn key<T>(time: f64, hold: bool, value: T) -> Key<T> {
-            Key { time, hold, value }
-        }
+        let key = |at: f64, x: f32, opacity: f32| ShapeKey {
+            at,
+            step: false,
+            outline: Placed { outline: 0, at: [x, 0.0] },
+            paint: [1.0, 1.0, 1.0, opacity, 0.0, 0.0, 0.0, 0.0, 0.0],
+        };
         let rect = vec![aula_scene::scene::Path {
             closed: true,
             points: vec![
@@ -649,7 +651,7 @@ mod tests {
             camera: vec![],
             pictures: vec![],
             outlines: vec![rect],
-            clocks: vec![],
+            clocks: vec![Clock { parent: TIME, a: 1.0 / 2.75, b: 0.5 / 2.75, rate: 0 }],
             rates: vec![],
             layers: vec![Layer {
                 start: 0,
@@ -660,20 +662,10 @@ mod tests {
                 content: Content::Shape(Shape {
                     segments: vec![Segment {
                         from: f64::NEG_INFINITY,
-                        kind: Kind::Raw(Box::new(RawShape {
-                            outlines: vec![Placed { outline: 0, at: [0.0, 0.0] }],
-                            morph: vec![key(0.0, true, Morph { k: 0, w: 0.0 })],
-                            position: vec![
-                                key(0.5, false, [0.0, 0.0]),
-                                key(3.25, true, [55.0, 0.0]),
-                            ],
-                            scale: vec![key(0.0, true, [1.0, 1.0])],
-                            fill: Some(PaintTrack {
-                                color: vec![key(0.0, true, [1.0, 1.0, 1.0])],
-                                opacity: vec![key(0.5, false, 0.0), key(2.5, true, 1.0)],
-                            }),
-                            stroke: None,
-                        })),
+                        kind: Kind::Keys {
+                            keys: vec![key(0.0, 0.0, 0.0), key(1.0, 55.0, 1.0)],
+                            timing: Timing { clock: 0, a: 1.0, b: 0.0, rate: 0 },
+                        },
                     }],
                     cap: 1,
                     join: 1,
@@ -691,9 +683,9 @@ mod tests {
                     moment += grey(x, y) * (x as f64 + 0.5);
                 }
             }
-            let t = |end: f64| ((f64::from(frame) - 0.5) / (end - 0.5)).clamp(0.0, 1.0);
+            let done = ((f64::from(frame) - 0.5) / 2.75).clamp(0.0, 1.0);
             let (x, opacity) = (moment / sum, sum / 200.0);
-            let (ex, eo) = (5.0 + 55.0 * t(3.25), t(2.5));
+            let (ex, eo) = (5.0 + 55.0 * done, done);
             assert!((x - ex).abs() < 0.1, "frame {frame}: the rectangle is at {x}, not {ex}");
             assert!((opacity - eo).abs() < 0.02, "frame {frame}: opacity {opacity}, not {eo}");
         }
