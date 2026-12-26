@@ -1,6 +1,6 @@
 import { AulaChapter, m, say, show } from "@beff/aula";
 import { paragraph } from "@beff/aula-method";
-import { GREY, comeOut, goAround, goInto, laptop, moon, robot, sentence } from "example-kit/request-video";
+import { GREY, comeOut, earth, goAround, goInto, laptop, moon, robot, sentence } from "example-kit/request-video";
 
 import { EXAMPLE, chapterFile, codePanel, forward } from "./assets.ts";
 
@@ -38,8 +38,12 @@ export default AulaChapter({
     const dashes = file.says[0].copy();
     const tile = file.shows[0].copy();
     const lines = codePanel(CODE, 28).moveTo([0.05, 0.9]);
-    const arc = m.Arc({ radius: 0.85, startAngle: -1.2, angle: 2.4 }).moveTo([6.1, 0.9]).setStroke(GREY, { width: 3 });
-    const small = moon(0.6).moveTo(arc.pointFromProportion(0));
+    // The line with MoveAlongPath, and what it does: the Moon goes around a small Earth.
+    const call = lines.codeLines.submobjects[3] ?? lines;
+    const around: m.Point = [5.9, call.getCenter()[1]];
+    const orbit = m.Circle({ radius: 0.68 }).moveTo(around).setStroke(GREY, { width: 3 });
+    const middle = earth(0.6).moveTo(around);
+    const small = moon(0.44).moveTo([around[0] - 0.68, around[1]]);
 
     return [
       paragraph`one text file is one chapter of a video.`({ sources: [CH, METHOD] }),
@@ -97,20 +101,20 @@ export default AulaChapter({
         s.play(tile.animate.scale(2.4).moveTo([-1.4, 0.2]));
       }),
       say`This instruction moves the Moon along its path.`,
-      show`the sentence and the tile become the code panel with the real lines of the file; a small Moon comes out of the line with MoveAlongPath and moves along an arc at the right of the panel``80%`(
+      show`the sentence and the tile become the code panel with the real lines of the file; a small Moon comes out at the right edge of the panel, beside the line with MoveAlongPath, and goes slowly halfway around a small Earth``100%`(
         (s) => {
           s.play(m.FadeOut(line), goInto(tile, lines.getCenter()), file.animate.scale(0.5).moveTo([-5.8, 0.9]), {
-            runTime: 0.8,
+            runTime: 0.7,
           });
-          s.play(m.FadeIn(lines), { runTime: 0.6 });
-          s.play(m.FadeIn(arc), comeOut(small, lines.codeLines.submobjects[3] ?? lines), { runTime: 0.7 });
-          s.play(m.MoveAlongPath(small, arc), { runTime: 1.3 });
+          s.play(m.FadeIn(lines), { runTime: 0.4 });
+          s.play(m.FadeIn(orbit), m.FadeIn(middle), comeOut(small, [lines.right(), around[1]]), { runTime: 0.5 });
+          s.play(goAround({ moon: small, orbit }, m.PI, m.PI), { runTime: 2.4 });
         },
       ),
       say`The order in the file is the order in the video.`,
-      show`the code panel and the Moon go back into the file; its rows and tiles leave it one after the other, from top to bottom, and stand in one line from left to right``90%`(
+      show`the code panel and the Moon go back into the file, and the Earth fades out; its rows and tiles leave it one after the other, from top to bottom, and stand in one line from left to right``90%`(
         (s) => {
-          s.play(goInto(lines, file), goInto(small, file), m.FadeOut(arc), { runTime: 0.6 });
+          s.play(goInto(lines, file), goInto(small, file), m.FadeOut(orbit), m.FadeOut(middle), { runTime: 0.6 });
           s.play(file.animate.moveTo([-5.2, 1.2]), { runTime: 0.4 });
           const items = file.says.flatMap((row, i) => [row, file.shows[i]]).filter((item) => item != null);
           const widths = [1.9, 0.7, 1.9, 0.7, 1.9, 0.7];
