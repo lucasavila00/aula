@@ -14,8 +14,8 @@ use crate::bindings::aula::engine::types::{Diagnostic, Location, Severity};
 use crate::bindings::exports::aula::engine::engine::{
     ChapterCheck, ChapterFindings, ChapterSource, CheckEnd, CheckLines, CheckOptions,
     CheckedChapter, CheckedItem, CheckedVideo, CueKind, DrawnTimeline, GuestCheckRun, ItemKind,
-    OrderChecked, Pace, PaceStretch, ScriptCue, SnapshotChapter, SnapshotVideo, TimelineEntry,
-    UnclearKind, UnclearWord, VideoLength, WordNote,
+    Pace, PaceStretch, ScriptCue, SnapshotChapter, SnapshotVideo, TimelineEntry, UnclearKind,
+    UnclearWord, VideoLength, WordNote,
 };
 use aula_contract as contract;
 use aula_diagnostic as d;
@@ -79,7 +79,16 @@ fn count(list: &[Diagnostic]) -> (u32, u32) {
     (errors, list.len() as u32 - errors)
 }
 
-/// The findings of a check with no model (see `order-check` in the WIT).
+/// What `order_check` gives.
+pub(crate) struct OrderChecked {
+    pub(crate) findings: Vec<Diagnostic>,
+    pub(crate) errors: u32,
+    pub(crate) warnings: u32,
+    pub(crate) open_moves: u32,
+}
+
+/// The findings of a check with no model (`aula preview`, whose drawing of a chapter is its `timing`) and their counts:
+/// `video`, the title card, then each chapter of `chapters`, each joined as `video_check` joins it.
 pub(crate) fn order_check(
     video: Vec<Diagnostic>,
     title_card: ChapterFindings,
@@ -126,34 +135,6 @@ pub(crate) fn check_file(used: &str, path: &str, size: Option<u64>) -> Result<()
         }
         None => Ok(()),
     }
-}
-
-/// The location of a script cue's `place` (`file:line`), when it has one.
-fn cue_location(place: Option<&str>) -> Option<d::Location> {
-    let (file, line) = place?.rsplit_once(':')?;
-    if file.is_empty() {
-        return None;
-    }
-    let line = if line.is_empty() { 0 } else { line.parse().ok()? };
-    Some(d::Location::new(file, line, 0))
-}
-
-/// The error `cue-no-spoken` of `cue` of chapter `chapter` (see the WIT).
-pub(crate) fn cue_no_spoken(cue: &ScriptCue, chapter: u32) -> Diagnostic {
-    let kind = match cue.kind {
-        CueKind::Title => "title",
-        CueKind::Heading => "heading",
-        CueKind::Paragraph => "paragraph",
-    };
-    crate::convert::diagnostic(
-        &d::Diagnostic::error(format!(
-            "cannot narrate {kind} in chapter {chapter}: {} has no spoken words",
-            quoted(&cue.text)
-        ))
-        .code("cue-no-spoken")
-        .at_opt(cue_location(cue.place.as_deref()))
-        .hint(format!("give the {kind} words that the narrator can say")),
-    )
 }
 
 // --- the model ------------------------------------------------------------------------------

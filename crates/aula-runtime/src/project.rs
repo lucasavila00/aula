@@ -140,6 +140,7 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>, whole: bool) -> v8::Local<'s
     method(scope, project, "mediaSize", media_size);
     method(scope, project, "readMedia", read_media);
     if whole {
+        method(scope, project, "declared", declared_project);
         method(scope, project, "graph", graph);
         method(scope, project, "file", file);
         if State::of(scope).isolates.is_some() {
@@ -164,6 +165,13 @@ fn open_project(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let Some(opened) = settled(scope, opened) else { return };
     let declared = opened.as_ref().map(|project| &project.declared);
     answer(scope, given, &Either::from(declared));
+}
+
+/// `project.declared()`: what the `aula.json` of the open project declares.
+fn declared_project(scope: Scope<'_, '_, '_>, _: Args<'_>, given: Return<'_>) {
+    if let Some(project) = opened(scope) {
+        answer(scope, given, &project.declared);
+    }
 }
 
 /// `project.use(videos)`: gives the check of the types the videos, when the entry ran. From then on, the code waits for the

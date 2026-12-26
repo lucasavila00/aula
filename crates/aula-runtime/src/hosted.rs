@@ -4,11 +4,13 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::pin::Pin;
 use std::sync::Arc;
+use std::sync::mpsc::{Receiver, channel};
 
 use aula_diagnostic::Diagnostic;
 use aula_site::{HostedFile, catalog, download_failure};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tokio::sync::OnceCell;
 
@@ -42,12 +44,12 @@ pub struct Hosted {
 pub type Got = Result<(), Failed>;
 
 /// Why there is no file.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug)]
 pub struct Failed {
-    url: String,
+    pub url: String,
     /// The HTTP status, when it is the reason.
-    status: Option<u16>,
-    reason: String,
+    pub status: Option<u16>,
+    pub reason: String,
 }
 
 impl Failed {
@@ -118,15 +120,13 @@ fn short(failure: Failure) -> String {
     failure.code.unwrap_or(failure.message)
 }
 
-/// Gives a promise to `given`, and calls `then` with it when each of `wanted` is at its place. With an error, it is that of
-/// the first file with one, and the next files are not asked for.
-pub fn get(
-    scope: Scope<'_, '_, '_>,
-    given: Return<'_>,
+/// What gets each of `wanted` that is not at its place, while the run goes on. `None`: all are there. With an error, it is
+/// that of the first file with one, and the next files are not asked for.
+fn downloads(
+    state: &mut State,
     wanted: Vec<HostedFile>,
-    then: impl FnOnce(&mut v8::PinScope<'_, '_>, Promise, Got) + Send + 'static,
-) {
-    let State { host, files, hosted, outside, .. } = State::of(scope);
+) -> Option<impl FnOnce(Going) -> Pin<Box<dyn Future<Output = Got> + Send>> + Send + 'static> {
+    let State { host, files, hosted, outside, .. } = state;
     let missing: Vec<_> = wanted
         .into_iter()
         .filter_map(|file| {
@@ -134,12 +134,7 @@ pub fn get(
             Missing::new(&*hosted.files, file, path)
         })
         .collect();
-    let Some(first) = missing.first() else {
-        if let Some(promise) = jobs::promise(scope, given) {
-            then(scope, promise, Ok(()));
-        }
-        return;
-    };
+    let first = missing.first()?;
     let client = outside.client(&mut **host, &**files).map_err(|failure| Failed {
         url: first.file.url.clone(),
         status: None,
@@ -153,14 +148,46 @@ pub fn get(
         })
         .collect();
     let files = Arc::clone(&hosted.files);
-    let work = move |going: Going| async move {
-        let client = client?;
-        for (one, download) in missing {
-            download.get_or_init(|| one.download(&client, &*files, &going)).await.clone()?;
+    Some(|going: Going| -> Pin<Box<dyn Future<Output = Got> + Send>> {
+        Box::pin(async move {
+            let client = client?;
+            for (one, download) in missing {
+                download.get_or_init(|| one.download(&client, &*files, &going)).await.clone()?;
+            }
+            Ok(())
+        })
+    })
+}
+
+/// Gives a promise to `given`, and calls `then` with it when each of `wanted` is at its place.
+pub fn get(
+    scope: Scope<'_, '_, '_>,
+    given: Return<'_>,
+    wanted: Vec<HostedFile>,
+    then: impl FnOnce(&mut v8::PinScope<'_, '_>, Promise, Got) + Send + 'static,
+) {
+    match downloads(State::of(scope), wanted) {
+        Some(work) => outside::wait(scope, given, work, then),
+        None => {
+            if let Some(promise) = jobs::promise(scope, given) {
+                then(scope, promise, Ok(()));
+            }
         }
-        Ok(())
-    };
-    outside::wait(scope, given, work, then);
+    }
+}
+
+/// Starts to get `file`, for another thread. The sender goes with no value when the run ends.
+pub fn begin(state: &mut State, file: HostedFile) -> Result<Receiver<Got>, Failure> {
+    let (send, got) = channel();
+    match downloads(state, vec![file]) {
+        Some(work) => state.outside.spawn(work, move |made| {
+            let _ = send.send(made);
+        })?,
+        None => {
+            let _ = send.send(Ok(()));
+        }
+    }
+    Ok(got)
 }
 
 /// The argument of `host.hosted`.

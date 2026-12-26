@@ -13,7 +13,7 @@ import type { CommandProjectCapability, DrawCapability, EnvCapability, FfmpegCap
 import type { SiteCapability, FsCapability } from "aula-project/program";
 import type { ChapterWork } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
-import type { ChapterPrint } from "./chapter-isolates.ts";
+import type { ChapterPrint } from "./chapter-steps.ts";
 import * as commands from "./commands.ts";
 
 /** The repository of a command (absolute): the current folder `cwd`, or the folder of `--repository`. */

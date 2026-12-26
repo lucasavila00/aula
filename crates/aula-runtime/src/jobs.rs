@@ -4,7 +4,7 @@
 use std::any::Any;
 use std::collections::HashMap;
 use std::mem;
-use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
@@ -96,13 +96,6 @@ impl<W> Threads<W> {
         }
     }
 
-    /// Gives the piece `id` to the threads again: the one that took it did not do it.
-    pub fn again(&mut self, id: u32, work: W) {
-        if let Some(queue) = &self.queue {
-            let _ = queue.send((id, work));
-        }
-    }
-
     /// The promise of the piece `id`, which ended.
     pub fn take(&mut self, id: u32) -> Option<Promise> {
         self.promises.remove(&id)
@@ -129,11 +122,6 @@ impl<W> Threads<W> {
         for thread in self.threads.drain(..) {
             let _ = thread.join();
         }
-    }
-    /// Gives no more work to the threads, and does not wait for them.
-    pub fn leave(&mut self) {
-        self.queue = None;
-        self.threads.clear();
     }
 }
 
@@ -238,6 +226,38 @@ pub fn split<T: Send + 'static, P: FnOnce() -> T + Send + 'static>(
         })
     };
     pieces.into_iter().enumerate().map(job).collect()
+}
+
+/// What each of `pieces` gave, in their order, for a thread with no isolate: the pieces run on threads, each in a place of
+/// the run `run`. `None`: the run ended.
+pub fn at_once<T: Send>(
+    kept: &Kept,
+    run: u64,
+    ended: impl Fn() -> bool + Sync,
+    pieces: Vec<impl FnOnce() -> T + Send>,
+) -> Option<Vec<T>> {
+    let count = pieces.len();
+    let waiting = Mutex::new(pieces.into_iter().enumerate());
+    let work = || {
+        let mut made = Vec::new();
+        loop {
+            let next = waiting.lock().unwrap_or_else(PoisonError::into_inner).next();
+            let Some((i, piece)) = next else { return Some(made) };
+            let _place = kept.jobs.enter(run, &ended)?;
+            made.push((i, piece()));
+        }
+    };
+    let made: Option<Vec<_>> = thread::scope(|scope| {
+        let threads = count.min(kept.jobs.places());
+        let threads: Vec<_> = (0..threads).map(|_| scope.spawn(work)).collect();
+        // A piece that panics is a defect: the panic goes on.
+        let made =
+            threads.into_iter().map(|one| one.join().unwrap_or_else(|panic| resume_unwind(panic)));
+        made.collect()
+    });
+    let mut made: Vec<_> = made?.into_iter().flatten().collect();
+    made.sort_by_key(|(i, _)| *i);
+    Some(made.into_iter().map(|(_, one)| one).collect())
 }
 
 /// Makes a promise and gives it to `given`.

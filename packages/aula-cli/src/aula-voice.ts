@@ -1,5 +1,5 @@
 // The narrators of the CLI: the live voice of each language, which the program runs in native code (`nativeVoice`). The program
-// keeps the files of the voices, their speech and the predicted times in the asset cache, from run to run.
+// keeps the files of the voices, and their speech in the asset cache, from run to run.
 
 import type { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
@@ -33,8 +33,6 @@ export function keptNarrators(
       },
       measure: async (sentences, pause) =>
         valueOf(await capabilities.nativeVoice.measure(callOf(language), sentences, pause)),
-      predict: async (sentences, pause) =>
-        valueOf(await capabilities.nativeVoice.predict(callOf(language), sentences, pause)),
     }),
     files: (language) => capabilities.nativeVoice.files(callOf(language)),
   };

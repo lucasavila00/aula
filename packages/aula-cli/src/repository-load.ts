@@ -86,15 +86,6 @@ export interface BuiltRepository {
    * load. Throws the errors of its chapter modules. */
   project(id: string): Promise<Either<Diagnostic[], LocalVideo>>;
   host: Host;
-  /** What another isolate loads the same videos from. */
-  copy: RepositoryCopy;
-}
-
-/** The videos of an open repository as data, for another isolate (`loadCopy`). */
-export interface RepositoryCopy {
-  declared: DeclaredRepository;
-  /** Whether each theme keeps its `rules`. */
-  rules: boolean;
 }
 
 /** The host of the open project `declared`. */
@@ -103,14 +94,16 @@ const hostOf = (
   { folder }: DeclaredRepository,
 ): Host => projectHost(capabilities, (file) => capabilities.fs.existsSync(path.resolve(folder, file)));
 
-/** The videos of `copy`, in another isolate than the one that opened the repository, with their host. The first isolate
- * reported each error of this load. */
-export async function loadCopy(
-  capabilities: Capabilities<AssetsCapability | FsCapability | ProjectCapability | RunStorageCapability>,
-  copy: RepositoryCopy,
+/** The videos of the open project with the rules of their themes, and their host, in another isolate than the one that opened
+ * it. The first isolate reported each error of this load. */
+export async function loadOpenProject(
+  capabilities: Capabilities<
+    AssetsCapability | CommandProjectCapability | FsCapability | ProjectCapability | RunStorageCapability
+  >,
 ): Promise<{ videos: readonly LazyVideo[]; host: Host }> {
-  const host = hostOf(capabilities, copy.declared);
-  const loaded = await loadBuiltVideos(capabilities, copy.declared, host, capabilities.project.load, copy.rules);
+  const declared = capabilities.commandProject.declared();
+  const host = hostOf(capabilities, declared);
+  const loaded = await loadBuiltVideos(capabilities, declared, host, capabilities.project.load, true);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
   return { videos: loaded.right.videos, host };
 }
@@ -183,10 +176,6 @@ export async function withRepository<T>(
     places,
     project,
     host,
-    copy: {
-      declared,
-      rules: options.rules,
-    },
   });
 }
 

@@ -4,6 +4,8 @@
 mod project;
 #[path = "support/runs.rs"]
 mod runs;
+#[path = "support/steps.rs"]
+mod steps;
 mod support;
 
 use std::collections::BTreeMap;
@@ -15,6 +17,7 @@ use std::{fs, io, thread};
 
 use aula_runtime::{Files, Folders, Kept, Kind, Module, Program, RunError};
 use runs::{run_with, text_in};
+use steps::STEPS;
 use support::{Output, host, program};
 
 fn folders(roots: &[&Path]) -> Folders {
@@ -25,10 +28,10 @@ fn folders(roots: &[&Path]) -> Folders {
 /// gives a call to an isolate.
 fn run(serve: &str, run: &str) -> Result<(i32, Output), RunError> {
     let main = format!(
-        "export async function serve(start, host) {{ {serve} }}
+        "{STEPS}
+         export async function serve(host) {{ {serve} }}
          export async function run(command, host) {{
-             const start = host.isolates.add({{ base: 100 }});
-             const go = (value) => host.isolates.run(start, value);
+             const go = goes(host);
              {run}
              return 0;
          }}"
@@ -41,20 +44,20 @@ fn output(serve: &str, body: &str) -> String {
     run(serve, body).expect("the run ends").1.stdout.take()
 }
 
-/// Each result is that of its call, with a copy of its value and the output of that call.
+/// Each result is that of its call, with the bytes of its value and the output of that call.
 #[test]
 fn isolates_do_the_calls_of_a_run() {
     let serve = "
         console.log('loaded');
-        return async ({ i, bytes }) => {
+        return serves(async (i) => {
             console.log(`call ${i}`);
             await new Promise((done) => setTimeout(done, 5));
-            return { value: { sum: start.base + i, bytes, none: undefined } };
-        };";
+            return { value: { i, bytes: new Uint8Array([i]), none: undefined } };
+        });";
     let run = "
-        const calls = Array.from({ length: 20 }, (_, i) => go({ i, bytes: new Uint8Array([i]) }));
+        const calls = Array.from({ length: 20 }, (_, i) => go(i));
         for (const [i, { value, printed }] of (await Promise.all(calls)).entries()) {
-            if (value.sum !== 100 + i || value.bytes[0] !== i || !('none' in value)) throw new Error(`call ${i}`);
+            if (value.i !== i || value.bytes[0] !== i || !('none' in value)) throw new Error(`call ${i}`);
             if (JSON.stringify(printed) !== `[{\"message\":false,\"text\":\"call ${i}\\\\n\"}]`) throw new Error(JSON.stringify(printed));
         }
         host.stdout('done');";
@@ -66,11 +69,11 @@ fn isolates_do_the_calls_of_a_run() {
 fn an_isolate_that_ended_gets_a_new_one() {
     let serve = "
         let calls = 0;
-        return (what) => {
+        return serves((what) => {
             calls += 1;
             if (what === 'throw') throw new Error('no');
             return { value: calls, last: what === 'last' };
-        };";
+        });";
     let run = "
         const all = [];
         for (const what of ['a', 'b', 'throw', 'a', 'last', 'a'])
@@ -85,8 +88,8 @@ fn an_isolate_that_does_not_start_is_an_error_of_the_call() {
     let error = "await go(1).catch((error) => host.stdout(error.message.split('\\n')[0]));";
     assert_eq!(output("throw new Error('no start')", error), "Error: no start");
     assert_eq!(output("return 1", error), "serve of main.js gave no function");
-    let none = "return host.isolates.run(host.isolates.add(1), 1).catch((error) => error.message)";
-    let none = text_in(none, folders(&[]));
+    let none = format!("{STEPS} return goes(host)(1).catch((error) => error.message)");
+    let none = text_in(&none, folders(&[]));
     assert_eq!(none.as_deref(), Ok("the program exports no function serve"));
 }
 
@@ -116,9 +119,10 @@ fn an_isolate_has_no_more_than_the_run() {
     fs::create_dir_all(&folder).expect("a folder");
     fs::write(folder.join("a.txt"), "in").expect("a file");
     let main = format!(
-        "const text = (error) => `${{error.code ?? ''}} ${{error.cause?.message ?? error.message}}`.trim();
+        "{STEPS}
+         const text = (error) => `${{error.code ?? ''}} ${{error.cause?.message ?? error.message}}`.trim();
          const tried = async (f) => {{ try {{ return String(await f()); }} catch (error) {{ return text(error); }} }};
-         export const serve = (_, host) => async () => ({{ value: [
+         export const serve = (host) => async () => ({{ value: [
              await tried(() => new TextDecoder().decode(host.fs.readFile('{0}/a.txt'))),
              await tried(() => host.fs.readFile('/etc/passwd')),
              await tried(() => host.ffmpeg([])),
@@ -126,11 +130,11 @@ fn an_isolate_has_no_more_than_the_run() {
              await tried(() => host.fetch('https://example.com/', {{ method: 'GET', headers: {{}} }})),
              await tried(() => host.fs.writeFile('{0}/a.txt', new Uint8Array(1))),
              await tried(() => host.fs.mkdir('{0}/new')),
-             'isolates' in host || 'open' in host.project,
+             'chapters' in host || 'open' in host.project,
              Object.getOwnPropertyNames(globalThis).includes('host'),
          ] }});
          export async function run(command, host) {{
-             const {{ value }} = await host.isolates.run(host.isolates.add(null), null);
+             const {{ value }} = await goes(host)(null);
              host.stdout(value.join('|'));
              return 0;
          }}",
@@ -154,15 +158,17 @@ fn an_isolate_has_no_more_than_the_run() {
 /// The sentences that run at the same time follow the cores and the free memory. Another isolate runs one.
 #[test]
 fn the_voice_has_the_threads_that_the_memory_holds() {
-    let main = "
-        export const serve = (_, host) => () => ({ value: host.voice.atOnce });
-        export async function run(command, host) {
-            const { value } = await host.isolates.run(host.isolates.add(null), null);
+    let main = format!(
+        "{STEPS}
+        export const serve = (host) => () => ({{ value: host.voice.atOnce }});
+        export async function run(command, host) {{
+            const {{ value }} = await goes(host)(null);
             host.stdout([host.voice.atOnce, value].join());
             return 0;
-        }";
+        }}"
+    );
     let at_once = |cores: u32, free: u64| {
-        let modules = [("main.js".to_owned(), main.to_owned().into())].into();
+        let modules = [("main.js".to_owned(), main.clone().into())].into();
         let (mut host, output) = host(folders(&[]));
         host.cores = cores;
         host.free = Arc::new(move || free);
@@ -224,9 +230,10 @@ const STEP: Duration = Duration::from_millis(500);
 /// The modules of a run that gives `task`, a function, one call.
 fn one_step(task: &str) -> BTreeMap<String, Module> {
     let main = format!(
-        "export const serve = (_, host) => {task};
+        "{STEPS}
+         export const serve = (host) => {task};
          export async function run(command, host) {{
-             const {{ value }} = await host.isolates.run(host.isolates.add(null), null);
+             const {{ value }} = await goes(host)(null);
              return value;
          }}"
     );
@@ -285,19 +292,20 @@ fn a_step_that_waits_for_a_job_is_not_a_loop() {
 /// all the calls.
 #[test]
 fn with_little_free_memory_one_isolate_does_all_the_calls() {
-    let main = "
+    let main = format!(
+        "{STEPS}
         let calls = 0;
-        export const serve = () => async () => {
+        export const serve = () => async () => {{
             await new Promise((done) => setTimeout(done, 5));
-            return { value: ++calls };
-        };
-        export async function run(command, host) {
-            const start = host.isolates.add(null);
-            const all = await Promise.all([1, 2, 3, 4].map(() => host.isolates.run(start, null)));
-            host.stdout(all.map(({ value }) => value).sort().join());
+            return {{ value: ++calls }};
+        }};
+        export async function run(command, host) {{
+            const all = await Promise.all([1, 2, 3, 4].map(goes(host)));
+            host.stdout(all.map(({{ value }}) => value).sort().join());
             return 0;
-        }";
-    let modules = [("main.js".to_owned(), main.to_owned().into())].into();
+        }}"
+    );
+    let modules = [("main.js".to_owned(), main.into())].into();
     let (mut host, output) = host(folders(&[]));
     let run = thread::current().id();
     host.free = Arc::new(move || if thread::current().id() == run { 5 << 32 } else { 0 });

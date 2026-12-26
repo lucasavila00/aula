@@ -1,5 +1,7 @@
 //! Several runs in one process: what the next run finds, and how another thread stops a run.
 
+#[path = "support/steps.rs"]
+mod steps;
 mod support;
 
 use std::fs;
@@ -10,6 +12,7 @@ use std::thread;
 use std::time::Duration;
 
 use aula_runtime::{Disk, Folders, Kept, Program, RunError, RunStop};
+use steps::STEPS;
 use support::{host, program};
 
 fn no_files() -> Folders {
@@ -87,7 +90,8 @@ fn stops(what: &str, main: &str) {
 fn another_thread_stops_a_run_that_does_not_end() {
     let run = |body: &str| {
         format!(
-            "export const serve = () => () => {{ for (;;); }};
+            "{STEPS}
+             export const serve = () => () => {{ for (;;); }};
              export async function run(command, host) {{ {body} }}"
         )
     };
@@ -95,7 +99,7 @@ fn another_thread_stops_a_run_that_does_not_end() {
     let timer = "host.stdout('started'); await new Promise((done) => setTimeout(done, 3.6e6));";
     stops("a timer", &run(timer));
     let isolate = "
-        const call = host.isolates.run(host.isolates.add(null), null);
+        const call = goes(host)(null);
         host.stdout('started');
         await call.catch(() => new Promise(() => {}));";
     stops("a loop in another isolate", &run(isolate));
@@ -107,10 +111,10 @@ fn another_thread_stops_a_run_that_does_not_end() {
 fn a_step_that_does_not_end_does_not_stop_another_run() {
     let main = |serve: &str, run: &str| {
         let main = format!(
-            "export const serve = () => (value) => {{ {serve} }};
+            "{STEPS}
+             export const serve = () => serves((value) => {{ {serve} }});
              export async function run(command, host) {{
-                 const start = host.isolates.add(null);
-                 const go = (value) => host.isolates.run(start, value);
+                 const go = goes(host);
                  {run}
              }}"
         );

@@ -80,17 +80,18 @@ export function videoText(video: NarratedVideo, chapters: readonly ChapterText[]
   };
 }
 
+/** The cues of a chapter of a script of the program, in the form of the engine. */
+export const engineCues = (cues: Script["cues"][number]): ScriptCue[] =>
+  cues.map(({ place, words, plain, sentences, ...cue }) => ({
+    ...cue,
+    ...(place == null ? {} : { place }),
+    words: [...words],
+    plain: [...plain],
+    sentences: Uint32Array.from(sentences),
+  }));
+
 /** The cues of a script of the program, in the form of the engine. */
-export const scriptCues = ({ cues }: Pick<Script, "cues">): ScriptCue[][] =>
-  cues.map((chapter) =>
-    chapter.map(({ place, words, plain, sentences, ...cue }) => ({
-      ...cue,
-      ...(place == null ? {} : { place }),
-      words: [...words],
-      plain: [...plain],
-      sentences: Uint32Array.from(sentences),
-    })),
-  );
+export const scriptCues = ({ cues }: Pick<Script, "cues">): ScriptCue[][] => cues.map(engineCues);
 
 /** The narration of a chapter from its script `cues` and the speech of each cue (`spoken[i]`
  * speaks the `words` of `cues[i]`, and has the start of each of them), at `sampleRate`. The

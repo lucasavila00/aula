@@ -1,27 +1,24 @@
-// The work on one chapter of a video. Each step takes data and gives data, and needs no other chapter: an isolate of its
-// own can do it (`chapter-isolates.ts` of aula-cli), and the steps of the chapters run at the same time. What counts over
-// chapters (their order, the narration script, the findings of the video) is in check.ts and video-timeline.ts.
+// The steps of the work on one chapter of a video. A step takes data and gives data, and needs no other chapter. The
+// program (crates/aula-runtime/src/chapters.rs) starts them, each in an isolate of the run.
 
 import { checkChapter, readChapter, renderChapter, type ResolvedVideo } from "@beff/aula";
+import type { Capabilities } from "@beff/diy";
 import {
-  type ChapterText,
+  type ChapterDrawing,
+  type ChapterRead,
+  type ChapterStep,
   type Diagnostic,
   type DrawnTimeline,
-  type Either,
+  engineCues,
+  getEngine,
   type Host,
   type MediaSource,
-  type Narration,
   type Pace,
+  type RunStorageCapability,
   type SceneFile,
-  settled,
   takesFile,
 } from "aula-engine";
-
-/** What the read of a chapter gives: its text, or none when it did not load, and the findings. */
-interface ChapterRead {
-  text: ChapterText | null | undefined;
-  diagnostics: Diagnostic[];
-}
+import { timeChapter } from "aula-voice";
 
 /** One chapter drawn on its narration. After an error it has only the findings. */
 export interface ChapterDraw {
@@ -32,28 +29,6 @@ export interface ChapterDraw {
   scene?: SceneFile | null | undefined;
   /** The bytes of the pictures and the clips that it shows, when the caller asks for them. */
   files?: Uint8Array[] | null | undefined;
-}
-
-/** What `draw` gives next to the timeline: nothing, the scene, or the scene and the files that it shows. */
-type DrawKeeps = "timeline" | "scene" | "files";
-
-/** The steps of the work on a chapter. A video is its id, and a chapter its index: 0 is the title card. */
-export interface ChapterWork {
-  /** Reads the text of the chapter. */
-  read(video: string, chapter: number): Promise<ChapterRead>;
-  /** Runs the moves in order with no clock (`checkChapter`), on the text of `read`: the findings. */
-  order(video: string, chapter: number, text: ChapterText | null | undefined): Promise<Diagnostic[]>;
-  /** Draws the chapter on its narration. */
-  draw(video: string, chapter: number, narration: Narration, keeps: DrawKeeps): Promise<ChapterDraw>;
-}
-
-/** The results of `running`, in their order. An error is the first one in that order, and not the first in time. */
-export async function inChapterOrder<T>(running: readonly Promise<T>[]): Promise<T[]> {
-  const ended = await Promise.all(running.map(settled));
-  return ended.map((one: Either<unknown, T>) => {
-    if (one._tag === "Left") throw one.left;
-    return one.right;
-  });
 }
 
 /** True for a file that a chapter shows: a picture or a clip, not a font. */
@@ -73,30 +48,41 @@ function recordingHost(host: Host, files: Map<string, MediaSource>): Host {
   };
 }
 
-/** The work on the chapters of the videos that `projectOf` gives by their ids, done here. */
-export function chapterWork(projectOf: (video: string) => ResolvedVideo, host: Host): ChapterWork {
+/** Draws `chapter` of `project` on its narration. */
+function drawn(
+  capabilities: Capabilities<RunStorageCapability>,
+  project: ResolvedVideo,
+  chapter: number,
+  { cues, times, keeps }: ChapterDrawing,
+  host: Host,
+): ChapterDraw {
+  const media = new Map<string, MediaSource>();
+  const { sampleRate } = getEngine(capabilities).catalog;
+  const run = renderChapter(project, chapter, {
+    host: keeps === "files" ? recordingHost(host, media) : host,
+    narration: timeChapter(capabilities, engineCues(cues), times, sampleRate),
+  });
+  const value = run.ok ? run.value : null;
+  if (value == null) return { diagnostics: run.diagnostics };
+  const { timeline, pace, scene } = value;
   return {
-    read: async (video, chapter) => {
-      const { value, diagnostics } = readChapter(projectOf(video), chapter, { host });
-      return { text: value, diagnostics };
-    },
-    order: async (video, chapter, text) => checkChapter(projectOf(video), chapter, { host, text }).diagnostics,
-    draw: async (video, chapter, narration, keeps) => {
-      const media = new Map<string, MediaSource>();
-      const run = renderChapter(projectOf(video), chapter, {
-        host: keeps === "files" ? recordingHost(host, media) : host,
-        narration,
-      });
-      const value = run.ok ? run.value : null;
-      if (value == null) return { diagnostics: run.diagnostics };
-      const { timeline, pace, scene } = value;
-      return {
-        diagnostics: run.diagnostics,
-        timeline,
-        pace,
-        ...(keeps === "timeline" ? {} : { scene: { bytes: scene.bytes, pictures: scene.pictures } }),
-        ...(keeps === "files" ? { files: [...media.values()].map((source) => new Uint8Array(source.read())) } : {}),
-      };
-    },
+    diagnostics: run.diagnostics,
+    timeline,
+    pace,
+    ...(keeps === "timeline" ? {} : { scene: { bytes: scene.bytes, pictures: scene.pictures } }),
+    ...(keeps === "files" ? { files: [...media.values()].map((source) => new Uint8Array(source.read())) } : {}),
   };
+}
+
+/** Does `step` on its chapter of `project`, whose other chapters need no load. */
+export function chapterStep(
+  capabilities: Capabilities<RunStorageCapability>,
+  project: ResolvedVideo,
+  step: ChapterStep,
+  host: Host,
+): ChapterRead | Diagnostic[] | ChapterDraw {
+  if (step.step === "draw") return drawn(capabilities, project, step.chapter, step, host);
+  if (step.step === "order") return checkChapter(project, step.chapter, { host, text: step.text }).diagnostics;
+  const { value, diagnostics } = readChapter(project, step.chapter, { host });
+  return { text: value, diagnostics };
 }

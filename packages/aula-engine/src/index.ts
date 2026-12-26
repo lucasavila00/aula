@@ -39,7 +39,6 @@ export type {
   CheckEnd,
   CheckLines,
   CheckedChapter,
-  OrderChecked,
   ModuleGraph,
   LoadedVideo,
   CheckedVideo,
@@ -132,7 +131,19 @@ export type { CoreModule, EngineClient } from "./load.ts";
 export type { Assets, AssetsCapability, FileUrl, Highlight, HighlightCapability, SourceCode } from "./files.ts";
 export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
 export type { CueSpeech, Sentence, SentenceSpeech } from "./generated/interfaces/aula-engine-tts.js";
-export type { CueTime, MeasuredCue, Script, VideoText } from "./generated/narration.ts";
+export type {
+  ChapterCheck,
+  ChapterDrawing,
+  ChapterDraws,
+  ChapterRead,
+  ChapterStep,
+  CheckedChapters,
+  CueTime,
+  DrawKeeps,
+  MeasuredCue,
+  Script,
+  VideoText,
+} from "./generated/narration.ts";
 export type { ViewName } from "./generated/interfaces/aula-engine-site.js";
 export type {
   BedDucks,
@@ -217,6 +228,7 @@ export { getTexMemoized, texClientOf } from "./tex.ts";
 export type { TexCapability, TexClient } from "./tex.ts";
 export {
   chapterNarration,
+  engineCues,
   estimateNarration,
   paragraphFrames,
   scriptCues,

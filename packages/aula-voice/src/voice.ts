@@ -2,13 +2,12 @@
 // `voice-download`.
 
 import type { NarrationLanguage, ResolvedVideo } from "@beff/aula";
-import { definedAt, type Host, error, isError, type NarrationScript, Problems, type VideoText } from "aula-engine";
+import { definedAt, type Host, isError, type NarrationScript, Problems, type VideoText } from "aula-engine";
 import type { Capabilities } from "@beff/diy";
 import type { Narrator, NarratorCapability } from "./narrator.ts";
 
 /** The narrator of `project` (`capabilities.narrator`), after its files are in the models folder. A file that
- * cannot be had is `voice-download` at the project's AulaVideo call, with the URL and the HTTP
- * status. */
+ * cannot be had is `voice-download` at the project's AulaVideo call. */
 export async function projectNarrator(
   capabilities: Capabilities<NarratorCapability>,
   project: ResolvedVideo,
@@ -16,19 +15,9 @@ export async function projectNarrator(
 ): Promise<Narrator> {
   const files = await capabilities.narrator.files(project.language);
   if (files._tag === "Left") {
-    const { url, status, reason } = files.left;
-    const frame = definedAt(project, host);
-    const named = host.name(frame.file);
-    throw new Problems([
-      error(`cannot download the voice of ${project.language}: ${url}: ${reason}`, {
-        code: "voice-download",
-        ...(named == null ? {} : { location: { file: named, line: frame.line, col: frame.col } }),
-        hint:
-          status == null
-            ? "run the command again; if it fails again, report it"
-            : "check the network, and run the command again",
-      }),
-    ]);
+    const { file, line, col } = definedAt(project, host);
+    const named = host.name(file);
+    throw new Problems([named == null ? files.left : { ...files.left, location: { file: named, line, col } }]);
   }
   return capabilities.narrator.of(project.language);
 }

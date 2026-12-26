@@ -8,7 +8,7 @@ use ts_rs::TS;
 use crate::speech::{RATE, SentenceTime, SpokenSpeech};
 
 /// The predicted clock of a cue, near the clock of its speech.
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct CueTime {
     /// The samples of the cue.
     pub samples: u32,
@@ -16,8 +16,8 @@ pub struct CueTime {
     pub words: Vec<u32>,
     /// The sample where the samples of each sentence start.
     pub sentences: Vec<u32>,
-    /// The number of words that the narrator speaks: a number is its words.
-    pub spoken: u32,
+    /// The number of words that the narrator speaks: a number is its words. `None`: that of the words.
+    pub spoken: Option<u32>,
 }
 
 /// The speech of a cue with no samples, measured in its audio.
@@ -88,6 +88,6 @@ pub fn time(times: Vec<SentenceTime>, pause: f64) -> Option<CueTime> {
         samples: clock.samples as u32,
         words: places(clock.words),
         sentences: places(clock.sentences),
-        spoken: all,
+        spoken: Some(all),
     })
 }

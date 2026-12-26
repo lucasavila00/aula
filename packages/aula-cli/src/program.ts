@@ -24,17 +24,17 @@ import type { NarratorCapability } from "aula-voice";
 import type { Command } from "aula-engine/command";
 
 import type {
+  ChaptersCapability,
   DrawCapability,
   EnvCapability,
   FfmpegCapability,
   HostedCapability,
-  IsolatesCapability,
   NativeVoiceCapability,
   CommandProjectCapability,
   ProjectCapability,
   StoppingCapability,
 } from "./capabilities.ts";
-import { chapterIsolates } from "./chapter-isolates.ts";
+import { chapterWork } from "./chapter-steps.ts";
 import { keepCloud } from "./cloud.ts";
 import { checkRepository } from "./commands.ts";
 import { runJson } from "./problems.ts";
@@ -45,13 +45,13 @@ import { openProject, selectVideo, withRepository } from "./repository-load.ts";
 /** What the commands of `runCommand` use. */
 type CommandCapability =
   | AssetsCapability
+  | ChaptersCapability
   | ClockCapability
   | DrawCapability
   | EnvCapability
   | FfmpegCapability
   | FsCapability
   | HostedCapability
-  | IsolatesCapability
   | LogCapability
   | NarratorCapability
   | NativeVoiceCapability
@@ -183,7 +183,7 @@ export async function runCommand(
       const targets = name === "preview" ? command.positional.slice(1) : command.positional;
       const only = name === "export" ? null : targetChapters(capabilities, picked, targets, name === "preview");
       const video = await resolveChapters(picked, only);
-      using work = chapterIsolates(capabilities, built, only);
+      using work = chapterWork(capabilities, built.ids);
       const ok = await run(capabilities, cwd, name, command, video, built.host, work);
       return { _tag: "Right", right: ok };
     },
