@@ -8,10 +8,11 @@ use std::process::Command;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
+use std::time::Duration;
 
 use aula_diagnostic::Diagnostic;
 use aula_runtime::{
-    Env, Files, Host, Kept, Limits, MayFetch, Module, Program, RunStop, StepResult,
+    Env, Files, FreeMemory, Host, Kept, Limits, MayFetch, Module, Program, RunStop, StepResult,
 };
 
 /// The program of `modules`, whose entry is `main.js`. It keeps nothing from another run.
@@ -20,6 +21,7 @@ pub fn program(modules: &BTreeMap<String, Module>, limits: Limits) -> Program<'_
         modules,
         entry: "main.js",
         limits,
+        step: Duration::from_secs(60),
         kept: Arc::new(Kept::new(4)),
         stop: RunStop::default(),
     }
@@ -41,6 +43,7 @@ pub struct TestHost {
     pub tsc: PathBuf,
     pub ffmpeg: Option<&'static str>,
     pub cores: u32,
+    pub free: FreeMemory,
     /// Gets a message when the code writes to stdout.
     pub wrote: Option<Sender<()>>,
 }
@@ -56,6 +59,7 @@ pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
             tsc: tsc(),
             ffmpeg: None,
             cores: 4,
+            free: Arc::new(|| 5 << 32),
             wrote: None,
         },
         output,
@@ -83,8 +87,8 @@ impl Host for TestHost {
             cloud: None,
         }
     }
-    fn free_memory(&self) -> u64 {
-        5 << 32
+    fn free_memory(&self) -> FreeMemory {
+        Arc::clone(&self.free)
     }
     fn stdout(&mut self, text: &str) -> io::Result<()> {
         self.output.stdout.borrow_mut().push_str(text);

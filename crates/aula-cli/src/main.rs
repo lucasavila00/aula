@@ -54,7 +54,7 @@
 //!
 //! ## Limits
 //!
-//! `AULA_SERVER` gives the limits of a build on a server. A person runs their own code, so a command has no time limit. The JavaScript heap has the limit that
+//! `AULA_SERVER` gives the limits of a build on a server. A person runs their own code, so a command has no time limit. A step of a chapter has 60 s. The JavaScript heap has the limit that
 //! Node has on the same machine (4 GB with 16 GB of memory or more). The array buffers and the
 //! WebAssembly memories have no limit, as in Node.
 //!
@@ -82,9 +82,12 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 use std::{env, process, thread};
 
-use aula_runtime::{Disk, Env, Files, Host, Kept, Limits, MayFetch, Program, RunStop, StepResult};
+use aula_runtime::{
+    Disk, Env, Files, FreeMemory, Host, Kept, Limits, MayFetch, Program, RunStop, StepResult,
+};
 use rustix::process::{getpriority_process, setpriority_process};
 use signal_hook::consts::SIGTERM;
 use signal_hook::flag;
@@ -95,6 +98,9 @@ use server::Server;
 
 /// The priority of the program (nice): the desktop and the other programs stay responsive.
 const LOW_PRIORITY: i32 = 10;
+
+/// The most time of a step of a chapter. A step takes some seconds: one that takes a minute has a loop with no end.
+const STEP: Duration = Duration::from_secs(60);
 
 /// The terminal and the environment of the person, or of the server that builds.
 struct Terminal {
@@ -109,9 +115,8 @@ impl Host for Terminal {
     fn env(&self) -> Env {
         self.env.clone()
     }
-    fn free_memory(&self) -> u64 {
-        let free = memory().available_memory();
-        self.server.as_ref().map_or(free, |server| free.min(server.memory as u64))
+    fn free_memory(&self) -> FreeMemory {
+        Arc::new(|| memory().available_memory())
     }
     fn stdout(&mut self, text: &str) -> io::Result<()> {
         write(io::stdout().lock(), text)
@@ -233,6 +238,7 @@ fn aula(args: &[String]) -> Result<i32, Box<dyn std::error::Error>> {
         modules: &release::modules()?,
         entry: ENTRY,
         limits,
+        step: STEP,
         kept,
         stop: RunStop::default(),
     };
