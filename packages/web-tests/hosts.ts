@@ -32,7 +32,7 @@ const bag = {
     hosted: (file: PinnedFile) =>
       Promise.resolve({ _tag: "Left" as const, left: `no hosted file in this test (${file.name})` }),
   },
-  tex: (capabilities) => texClientOf(capabilities, texClient()),
+  tex: (capabilities: Capabilities<RunStorageCapability>) => texClientOf(capabilities, texClient()),
   highlight,
 };
 await using _run = await videoRun(bag);

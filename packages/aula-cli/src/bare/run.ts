@@ -176,7 +176,7 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
     site: host.site,
     stdin: host.stdin,
     stopping: host.stopping,
-    tex: (capabilities) => texClientOf(capabilities, require("aula-engine/mathjax").texClient()),
+    tex: () => texClientOf(capabilities, require("aula-engine/mathjax").texClient()),
     bundle: host.bundle,
     repositoryModules: {
       folder: temp,
