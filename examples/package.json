@@ -1,10 +1,11 @@
 {
   "name": "example-kit",
   "private": true,
-  "type": "module",
   "description": "The example kit: components, a palette and a theme that the fixtures and the videos import as a package.",
+  "type": "module",
   "exports": {
-    ".": "./example-kit/index.ts"
+    ".": "./example-kit/index.ts",
+    "./request-video": "./example-kit/request-video/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
