@@ -2,17 +2,7 @@
 // function from a point to a vector. StreamLines traces agents that move with the field, and
 // its flow animation runs on an updater, as in Manim.
 import { engine, register, seededRandom } from "./run-engine.ts";
-import {
-  type Animation,
-  type AnimationOptions,
-  Mobject,
-  polyline,
-  add,
-  mul,
-  norm,
-  raw,
-  YELLOW,
-} from "./engine.ts";
+import { type Animation, type AnimationOptions, Mobject, polyline, add, mul, norm, raw, YELLOW } from "./engine.ts";
 import { type Color, type Point, type Mobject as RawMobject } from "aula-engine";
 import { AnimationGroup, Create } from "./animations.ts";
 import { BLUE_E, GREEN, RED } from "./generated/colors-palette.ts";
