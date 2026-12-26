@@ -1,5 +1,5 @@
-// MathJax (TeX input, SVG output, the lite DOM) for m.MathTex and m.Tex. A chunk of its
-// own, which a run loads when it opens (tex.ts). It imports no module of aula, only types: the caller
+// MathJax (TeX input, SVG output, the lite DOM) for m.MathTex and m.Tex. A module of
+// its own, which a run loads at its first formula (tex.ts). It imports no module of aula, only types: the caller
 // gives the engine.
 // Each `texClient()` has its own MathJax document and its own caches: the module has no state.
 //
