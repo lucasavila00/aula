@@ -63,7 +63,8 @@ fn no_music(message: String) -> Failed {
 
 /// The end of an ffmpeg that is on the PATH.
 fn started(ran: Option<Ran>) -> Result<Ran, Failed> {
-    let missing = || Diagnostic::error("ffmpeg is not on the PATH").hint("install ffmpeg");
+    let missing =
+        || Diagnostic::error("ffmpeg is not on the PATH").code("api-error").hint("install ffmpeg");
     ran.ok_or_else(|| missing().into())
 }
 
