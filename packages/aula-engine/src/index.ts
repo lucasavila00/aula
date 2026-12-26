@@ -169,7 +169,6 @@ export type {
   SiteList,
   SiteListPlaylist,
   SiteListVideo,
-  SiteRoot,
   Voice,
 } from "./generated/site.ts";
 export { faviconHref, faviconLink, inlineMark } from "./mark.ts";

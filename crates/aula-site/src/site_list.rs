@@ -3,13 +3,13 @@
 //! the player come from them (`src/bin/typescript.rs`). The engine gives the same catalog as JSON
 //! (`catalog` of the WIT interface `site`).
 
-use aula_contract::PinnedFile;
+use aula_contract::{BuildRoot, PinnedFile};
 use aula_stage::music::{Ducks, Mix};
 use serde::Serialize;
 use ts_rs::TS;
 
 use crate::catalog::{self, Gender, NarrationLanguage, pinned_file};
-use crate::{HostedFile, SiteRoot, stems, text_models};
+use crate::{HostedFile, stems, text_models};
 
 /// A video in the site list.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -49,7 +49,7 @@ pub struct SiteListPlaylist {
 #[serde(rename_all = "camelCase")]
 pub struct SiteList {
     /// What the repository exports.
-    pub root: SiteRoot,
+    pub root: BuildRoot,
     /// The title of the repository.
     pub title: String,
     /// The description of the repository, when it has one.

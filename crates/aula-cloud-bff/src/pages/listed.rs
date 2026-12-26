@@ -3,14 +3,14 @@
 
 use aula_cloud_contract::{
     ListedHomeProps, ListedPlaylist, ListedPlaylistProps, ListedProject, ListedProjectProps, Page,
-    PageHead, SiteRoot, TopBarData, TopBarUp,
+    PageHead, TopBarData, TopBarUp,
 };
 use aula_cloud_store::projects::Project;
+use aula_contract::BuildRoot;
 use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 
 use super::playlist::{playlist_href, playlists};
-use super::projects::kind_of;
 use super::video::watch_href;
 use super::view::{bar_of_stranger, project_href, video_of};
 use crate::answer::Failure;
@@ -86,7 +86,7 @@ pub async fn playlist_page(
 fn listed_project(project: &Project, published: Option<&Site>) -> ListedProject {
     let (address, name) = (project.address.to_string(), project.name.clone());
     let Some(site) = published else {
-        let kind = SiteRoot::Playlist;
+        let kind = BuildRoot::Playlist;
         return ListedProject { address, name, kind, playlists: Vec::new() };
     };
     let has_pages = !playlists(&site.site).is_empty();
@@ -102,5 +102,5 @@ fn listed_project(project: &Project, published: Option<&Site>) -> ListedProject 
             videos: videos.collect(),
         });
     }
-    ListedProject { address, name, kind: kind_of(&site.site), playlists: listed }
+    ListedProject { address, name, kind: site.site.root, playlists: listed }
 }

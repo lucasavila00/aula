@@ -7,7 +7,9 @@
 //! (`{{aula:data}}`, the JSON of the page's data element). The page carries the text of each
 //! language, and shows the text of its `lang`: no host gives a string. Another slot is an error.
 
-use aula_contract::{MIX_FOLDER, PinnedFile, SavedSite, SiteMix};
+use aula_contract::{
+    BuildPlaylist, BuildRoot, BuildSite, MIX_FOLDER, PinnedFile, SavedSite, SiteMix,
+};
 use aula_diagnostic::Diagnostic;
 use aula_stage::markdown;
 use serde::{Deserialize, Serialize};
@@ -65,18 +67,6 @@ pub struct SiteFile {
     pub content_type: String,
     /// Its content.
     pub content: SiteContent,
-}
-
-/// What the entry module of a repository exports.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "lowercase")]
-pub enum SiteRoot {
-    /// A library: the landing page lists its playlists.
-    Library,
-    /// One playlist: its page is the root page.
-    Playlist,
-    /// One video: its player is the root page.
-    Video,
 }
 
 /// A video of a site, with what its pages say and what it loads.
@@ -159,7 +149,7 @@ pub struct SiteSourcePlaylist {
 #[serde(rename_all = "camelCase")]
 pub struct SiteSource {
     /// What the repository exports.
-    pub root: SiteRoot,
+    pub root: BuildRoot,
     /// The title of the repository.
     pub title: String,
     /// The description of the repository, when it has one.
@@ -257,27 +247,11 @@ pub struct BuiltVideo {
     pub page: Option<String>,
 }
 
-/// A playlist of a site, as the metadata file of `aula build --for-server` gives it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
-pub struct BuiltPlaylist {
-    /// Its id.
-    pub id: String,
-    /// Its title.
-    pub title: String,
-    /// What it is about.
-    pub description: Option<String>,
-    /// The ids of its videos, in order.
-    pub videos: Vec<String>,
-}
-
-/// What a site is: what its root is, each playlist with the ids of its videos, and each video in the
-/// order of the site.
+/// What a site is: what it lists, and each video in the order of the site.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct SiteBuilt {
-    /// What the site root is.
-    pub root: SiteRoot,
-    /// Each playlist, in order.
-    pub playlists: Vec<BuiltPlaylist>,
+    /// What it lists.
+    pub site: BuildSite,
     /// Each video.
     pub videos: Vec<BuiltVideo>,
 }
@@ -754,7 +728,7 @@ pub fn site_files(
     }
     let playlists = listed_playlists(source, projects, &manifests);
     let page_playlists: &[SiteListPlaylist] =
-        if source.root == SiteRoot::Library { &playlists } else { &[] };
+        if source.root == BuildRoot::Library { &playlists } else { &[] };
     let ids: Vec<String> = videos.iter().map(|video| video.id.clone()).collect();
     let paths = site_paths(
         &ids,
@@ -803,7 +777,7 @@ pub fn site_files(
     let base = options.base.as_deref();
     let mut pages = Vec::new();
     if options.host == SiteHost::Static {
-        let root_video = videos.first().filter(|_| source.root == SiteRoot::Video);
+        let root_video = videos.first().filter(|_| source.root == BuildRoot::Video);
         pages.push(HtmlPage {
             path: "index.html",
             title: &source.title,
@@ -844,7 +818,7 @@ pub fn site_files(
         for video in playlists.iter().flat_map(|playlist| &playlist.videos) {
             let folder = format!("{}/", video.id);
             let list = json(&SiteList {
-                root: SiteRoot::Video,
+                root: BuildRoot::Video,
                 title: video.title.clone(),
                 description: video.description.clone(),
                 playlists: vec![SiteListPlaylist {
@@ -906,16 +880,18 @@ pub fn site_files(
         files.push(file(one.path, SiteContent::Text(html)));
     }
     let built = SiteBuilt {
-        root: source.root,
-        playlists: playlists
-            .iter()
-            .map(|playlist| BuiltPlaylist {
-                id: playlist.id.clone(),
-                title: playlist.title.clone(),
-                description: playlist.description.clone(),
-                videos: playlist.videos.iter().map(|video| video.id.clone()).collect(),
-            })
-            .collect(),
+        site: BuildSite {
+            root: source.root,
+            playlists: playlists
+                .iter()
+                .map(|playlist| BuildPlaylist {
+                    id: playlist.id.clone(),
+                    title: playlist.title.clone(),
+                    description: playlist.description.clone(),
+                    videos: playlist.videos.iter().map(|video| video.id.clone()).collect(),
+                })
+                .collect(),
+        },
         videos: videos
             .iter()
             .map(|video| BuiltVideo {
@@ -1074,7 +1050,7 @@ fn llms_sections(source: &SiteSource, projects: &[SiteSourceVideo]) -> Vec<markd
             .collect();
         (playlist.title.clone(), videos)
     });
-    if source.root == SiteRoot::Library {
+    if source.root == BuildRoot::Library {
         playlists
             .map(|(heading, videos)| markdown::LlmsSection { heading: Some(heading), videos })
             .collect()
@@ -1167,7 +1143,7 @@ mod tests {
 
     fn source() -> SiteSource {
         SiteSource {
-            root: SiteRoot::Playlist,
+            root: BuildRoot::Playlist,
             title: "Course".into(),
             description: None,
             language: NarrationLanguage::En,
@@ -1283,7 +1259,7 @@ mod tests {
         let videos = [video("start-here", true), video("next", false)];
         let options =
             SiteFilesOptions { host: SiteHost::Cloud("aula-host.json".into()), ..hosted() };
-        let library = SiteSource { root: SiteRoot::Library, ..source() };
+        let library = SiteSource { root: BuildRoot::Library, ..source() };
         let site = site_files(&videos, &library, PAGE, &page_files(), &options).unwrap();
         // The host writes the pages.
         assert!(!site.files.iter().any(|file| file.path.ends_with(".html")));
@@ -1305,10 +1281,10 @@ mod tests {
                 assert!(!text.contains("Course"), "{text}");
             }
         }
-        assert_eq!(built.root, SiteRoot::Library);
+        assert_eq!(built.site.root, BuildRoot::Library);
         assert_eq!(
-            built.playlists,
-            vec![BuiltPlaylist {
+            built.site.playlists,
+            vec![BuildPlaylist {
                 id: "course".into(),
                 title: "Course".into(),
                 description: None,
