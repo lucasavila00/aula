@@ -31,7 +31,7 @@ test("the card fades out before the first word, and a logo in screen space stays
     id: "one",
     heading: say`A buffer for each column set`,
     metaphor: "a sheet",
-    camera: "breathe",
+    ambientMotion: "breathe",
     timeline: () => [
       paragraph({}, {}),
       say`A line ends there, and it then restarts.`,

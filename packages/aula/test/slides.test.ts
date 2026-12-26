@@ -15,7 +15,7 @@ async function project() {
     id: "bank",
     heading: say`A bank`,
     metaphor: "two columns",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => {
       const dot = m.Dot(m.ORIGIN, { radius: 0.4 });
       return [

@@ -9,7 +9,7 @@ export default AulaChapter({
   id: "the-voice-is-the-clock",
   heading: say`The voice is the clock`,
   metaphor: "the voice as a row of green bars from left to right, with a white line that runs over it as the time.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const moves = theVoiceIsTheClock();
     return [

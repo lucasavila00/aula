@@ -97,7 +97,7 @@ const broken = (id: string) =>
     id,
     heading: say`Broken`,
     metaphor: "a draft",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => {
       throw new ReferenceError("halfEditedSymbol is not defined");
     },
@@ -110,7 +110,7 @@ describe("localProject", () => {
       id: "good",
       heading: say`Good`,
       metaphor: "a square",
-      camera: "off",
+      ambientMotion: "off",
       timeline: () => [
         paragraph({}, {}),
         say`A square appears.`,

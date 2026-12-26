@@ -61,7 +61,7 @@ fn written(
     first: &str,
     body: &dyn Fn(&mut Chapter) -> Result<(), Diagnostic>,
 ) -> Result<(), Diagnostic> {
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), first).unwrap();
     body(s)?;
@@ -175,7 +175,7 @@ fn a_file_problem_is_an_error_at_the_embed_and_the_chapter_goes_on() {
 #[test]
 fn an_embed_after_the_last_say_waits_at_the_end_of_the_speech() {
     let mut s = Chapter::new(&narration(), 1, 2, BLACK, Options { lint: true }, None);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
     s.say(&here!(), "It then restarts.").unwrap();

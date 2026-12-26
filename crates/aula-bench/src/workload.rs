@@ -137,7 +137,11 @@ fn run(paragraphs: usize, stretch: f64, sink: Box<dyn FrameSink>) {
     );
     s.header(
         &here!(),
-        Header { heading: "A request reaches the server.", metaphor: "a letter", camera: "off" },
+        Header {
+            heading: "A request reaches the server.",
+            metaphor: "a letter",
+            ambient_motion: "off",
+        },
     );
     for _ in 0..paragraphs {
         paragraph(&mut s);
@@ -192,7 +196,11 @@ pub fn redraw(draw: Option<Draw>) -> usize {
     let mut s = Chapter::new(&narration(1, 1.0), 1, 2, BLACK, Options { lint: false }, Some(sink));
     s.header(
         &here!(),
-        Header { heading: "A request reaches the server.", metaphor: "a letter", camera: "off" },
+        Header {
+            heading: "A request reaches the server.",
+            metaphor: "a letter",
+            ambient_motion: "off",
+        },
     );
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), SENTENCES[0]).unwrap();

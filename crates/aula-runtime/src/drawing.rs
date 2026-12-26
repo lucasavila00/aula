@@ -5,10 +5,10 @@ use std::path::Path;
 
 use aula_command::Command;
 use aula_diagnostic::{Diagnostic, report};
-use aula_render::Player;
 use aula_site::paths::resolve;
 use serde::Serialize;
 
+use crate::draw::Scene;
 use crate::host::{self, Failure, from_json, set, write_whole};
 use crate::project;
 use crate::run::{State, call, load, string};
@@ -104,11 +104,8 @@ fn draw(
     host::add_own(scope, host);
     let made = call(scope, exports, "drawing", &[input, host.into()])?;
     let scene = scene_of(scope, made).ok_or("drawing gives a scene or its problems")?;
-    Ok(scene.and_then(|(bytes, pictures)| first_frame(bytes, &pictures).map_err(failed)))
+    Ok(scene.and_then(|scene| scene.first_frame().map_err(failed)))
 }
-
-/// The file of a scene, and its pictures by their names.
-type Scene = (Vec<u8>, Vec<(String, Vec<u8>)>);
 
 /// The `Either` of the diagnostics and a `SceneFile` (`aula-engine`).
 fn scene_of(
@@ -132,16 +129,5 @@ fn scene_of(
             Some((name.to_rust_string_lossy(scope), contents(bytes)?))
         })
         .collect();
-    Some(Ok((contents(bytes)?, pictures?)))
-}
-
-/// The PNG file of the first frame of a scene.
-fn first_frame(scene: Vec<u8>, pictures: &[(String, Vec<u8>)]) -> Result<Vec<u8>, Failure> {
-    let mut player = Player::load(scene, |name| {
-        let found = pictures.iter().find(|(picture, _)| picture == name);
-        found
-            .map(|(_, bytes)| bytes.clone())
-            .ok_or_else(|| Failure::from(format!("the scene has no picture {name}")))
-    })?;
-    Ok(player.png(0))
+    Some(Ok(Scene { bytes: contents(bytes)?, pictures: pictures? }))
 }

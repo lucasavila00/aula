@@ -6,6 +6,6 @@ export default AulaChapter({
   id: "picture-as-clip",
   heading: say`Picture as a clip`,
   metaphor: "a sheet",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [paragraph({}, {}), say`Words.`, embed`a picture`(shot)],
 });

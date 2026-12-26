@@ -1,5 +1,5 @@
-//! The camera modes in the scene: `off` gives the scene of a chapter with no camera, and a mode
-//! moves world space (not screen space) with the camera keys. The last picture of a chapter fades
+//! The ambient motions in the scene: `off` gives the scene of a chapter with no ambient motion, and each other one
+//! moves world space (not screen space) with the ambient motion keys. The last picture of a chapter fades
 //! out, but not that of the last chapter.
 
 use std::cell::RefCell;
@@ -49,20 +49,20 @@ fn narration() -> Narration {
     }
 }
 
-/// The scene of the chapter, with the camera mode `camera`: a logo in screen space (a bar), a
+/// The scene of the chapter, with the ambient motion `ambient_motion`: a logo in screen space (a bar), a
 /// box and a label (a smaller bar) that fade in, and a move that shifts the box.
-pub fn chapter_scene(camera: &str) -> Scene {
-    chapter_with(camera, false, 2)
+pub fn chapter_scene(ambient_motion: &str) -> Scene {
+    chapter_with(ambient_motion, false, 2)
 }
 
 /// [`chapter_file`]; with `late`, the logo is a group that gets a member after it is in
 /// screen space. It is chapter 1 of `count`,
 /// with the title card.
-fn chapter_with(camera: &str, late: bool, count: usize) -> Scene {
+fn chapter_with(ambient_motion: &str, late: bool, count: usize) -> Scene {
     let recording = Rc::new(RefCell::new(Recording::default()));
     let sink = Box::new(Recorder(recording.clone()));
     let mut s = Chapter::new(&narration(), 1, count, BLACK, Options { lint: false }, Some(sink));
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", ambient_motion });
     let logo = rectangle(3.0, 0.4).set_fill(WHITE, 1.0).shift([-5.0, 3.4]);
     let logo = if late { aula_mobject::Mob::group([logo]) } else { logo };
     s.add_fixed_in_frame(std::slice::from_ref(&logo));
@@ -90,16 +90,16 @@ fn chapter_with(camera: &str, late: bool, count: usize) -> Scene {
 }
 
 #[test]
-fn off_gives_the_scene_of_a_chapter_with_no_camera() {
+fn off_gives_the_scene_of_a_chapter_with_no_ambient_motion() {
     let off = chapter_scene("off");
-    assert!(off.camera.is_empty());
+    assert!(off.ambient_motion.is_empty());
     let moving = chapter_scene("breathe");
-    assert!(moving.camera.len() > 1);
-    assert_eq!(off.layers, moving.layers, "the camera changes no layer");
+    assert!(moving.ambient_motion.len() > 1);
+    assert_eq!(off.layers, moving.layers, "the ambient motion changes no layer");
 }
 
 #[test]
-fn a_mode_moves_the_world_and_not_the_frame() {
+fn an_ambient_motion_moves_world_space_and_not_screen_space() {
     let scene = chapter_scene("breathe");
     let fixed: Vec<bool> = scene.layers.iter().map(|l| l.fixed_in_frame).collect();
     // The logo, the box and the label: only the logo is in screen space.
@@ -108,23 +108,29 @@ fn a_mode_moves_the_world_and_not_the_frame() {
 }
 
 #[test]
-fn a_member_that_an_object_on_the_frame_gets_late_does_not_move() {
+fn a_member_that_an_object_in_screen_space_gets_late_does_not_move() {
     let scene = chapter_with("breathe", true, 2);
     // The two bars of the logo, the box and the label.
     assert_eq!(scene.layers.iter().filter(|l| l.fixed_in_frame).count(), 2);
 }
 
 #[test]
-fn the_last_picture_fades_under_a_sheet_but_not_in_the_last_chapter() {
+fn the_last_picture_fades_under_a_sheet_below_the_logo_but_not_in_the_last_chapter() {
     let last = chapter_scene("breathe");
     let fades = chapter_with("breathe", false, 3);
     // The fade is in the time that the chapter has: it is not longer.
     assert_eq!((last.seconds, fades.seconds), (10.0, 10.0));
-    assert_eq!(fades.layers.len(), last.layers.len() + 1);
-    // The sheet is over the content and the docked heading, for the last 0.5 s. The camera does
-    // not move it.
-    let sheet = fades.layers.last().expect("the sheet");
-    assert_eq!((sheet.start, sheet.stop, sheet.fixed_in_frame), (9.5, 10.0, true));
-    // The other layers do not change: the full picture is on the frame before the fade.
-    assert_eq!(fades.layers[..last.layers.len()], last.layers[..]);
+    // The sheet covers world space for the last 0.5 s. It is in screen space, below the logo: the
+    // logo then has a second layer, above the sheet.
+    let late: Vec<_> = fades.layers.iter().filter(|l| l.start == 9.5).collect();
+    let [sheet, logo] = late[..] else { panic!("the sheet and the logo, not {late:?}") };
+    for layer in [sheet, logo] {
+        assert_eq!((layer.stop, layer.fixed_in_frame), (10.0, true));
+    }
+    assert_eq!(fades.layers[fades.layers.len() - 2..], [sheet.clone(), logo.clone()]);
+    // World space does not change: the full picture is there before the fade.
+    let world = |scene: &Scene| -> Vec<_> {
+        scene.layers.iter().filter(|l| !l.fixed_in_frame).cloned().collect()
+    };
+    assert_eq!(world(&fades), world(&last));
 }

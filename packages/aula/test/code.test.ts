@@ -82,7 +82,7 @@ test("a language with no grammar is an error at the Code call", async () => {
     id: "code",
     heading: say`Code`,
     metaphor: "a listing",
-    camera: "off",
+    ambientMotion: "off",
     timeline: () => {
       call = new Error("the line before the Code call");
       const listing = m.Code({ codeString: "PRINT 1", language: "klingon" });

@@ -15,7 +15,7 @@ export default AulaChapter({
   heading: say`Sources come first`,
   metaphor:
     "the page: facts come out of it as passages, and a thread joins each sentence to the page that it comes from.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const moves = sourcesComeFirst(PASSAGE);
     return [

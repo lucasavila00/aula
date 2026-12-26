@@ -62,7 +62,7 @@ A tiny example project for tests: one balance sheet, a few seconds of video. Col
 
 ## a-bank-in-two-columns
 Metaphor: the bank as a two-column balance sheet.
-Camera: drift
+Ambient motion: drift
 A bank in two columns (12.2 s, starts at 2.8 s)  two-columns/a-bank-in-two-columns.ts
    22    2.9s paragraph
    23    3.1s   say  A bank owns loans. On the other side,
@@ -101,7 +101,7 @@ export default AulaChapter({
   id: "one",
   heading: say\`One\`,
   metaphor: "a square",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [paragraph({}, {}), say\`A square appears.\`],
 });
 `;

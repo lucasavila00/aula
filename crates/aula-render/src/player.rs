@@ -33,7 +33,7 @@ const CHORD: f64 = 0.1;
 const ARC: f64 = 0.025;
 
 /// The steps of the scale of a kept path: 64 in each doubling. A path keeps its chords while the
-/// scale of its transform stays in one step (the camera changes it a little on each frame).
+/// scale of its transform stays in one step (the ambient motion changes it a little on each frame).
 const STEPS: f64 = 64.0;
 
 /// Pixels per unit of `transform`.
@@ -281,7 +281,7 @@ impl Player {
     }
 
     /// Renders frame `frame` as a review still: the picture of [`Player::png`], with (when
-    /// `guides`) the safe area ([`aula_stage::camera::SAFE_AREA`]) drawn over it as a thin
+    /// `guides`) the safe area ([`aula_stage::ambient_motion::SAFE_AREA`]) drawn over it as a thin
     /// dashed line, with its bottom edge at the top of the notice band, always reserved, and the
     /// top of the caption band as a second amber dashed line. Without `guides` it is the frame as
     /// the player and the export show it.
@@ -318,7 +318,7 @@ const CAPTION_GUIDE: [f32; 4] = [1.0, 0.72, 0.2, 0.85];
 /// ([`aula_mobject::CAPTION_BAND`], y −2) as a second dashed horizontal line, from the left edge
 /// to the right edge of the safe-area guide, in amber.
 fn guide(context: &mut RenderContext, w: f64, h: f64) {
-    let [hx, hy] = aula_stage::camera::SAFE_AREA.half();
+    let [hx, hy] = aula_stage::ambient_motion::SAFE_AREA.half();
     let per_unit = w / aula_mobject::FRAME_WIDTH;
     let (left, right) = (w / 2.0 - hx * per_unit, w / 2.0 + hx * per_unit);
     let (top, bottom) =
@@ -514,9 +514,9 @@ mod tests {
         Player::of(&recording.scene([0.0, 0.0, 0.0])).unwrap()
     }
 
-    /// 120 frames of a white bar (in screen space) and a red box (the content), with the camera `keys`
-    /// (none: no camera).
-    fn camera_scene(keys: &[aula_stage::camera::Key]) -> Player {
+    /// 120 frames of a white bar (in screen space) and a red box (the content), with the ambient
+    /// motion `keys` (none: no ambient motion).
+    fn ambient_motion_scene(keys: &[aula_stage::ambient_motion::Key]) -> Player {
         let recording = Rc::new(RefCell::new(Recording::default()));
         let mut sink = Recorder(recording.clone());
         let bar = rectangle(3.0, 0.4).set_fill(Color::hex("#FFFFFF"), 1.0).shift([-5.0, 3.4]);
@@ -527,7 +527,7 @@ mod tests {
             sink.frame(&[bar.clone(), box_.clone()], Some(f64::from(at)));
         }
         if !keys.is_empty() {
-            sink.camera(keys);
+            sink.ambient_motion(keys);
         }
         load(&recording.borrow())
     }
@@ -554,7 +554,7 @@ mod tests {
     /// (#1308) is the frame itself, pixel for pixel.
     #[test]
     fn a_review_still_draws_the_edge_of_the_safe_area() {
-        let mut player = camera_scene(&[]);
+        let mut player = ambient_motion_scene(&[]);
         let png =
             |bytes: Vec<u8>| vello_cpu::Pixmap::from_png(std::io::Cursor::new(bytes)).unwrap();
         let frame = png(player.png(10));
@@ -565,7 +565,7 @@ mod tests {
         let at = |p: &vello_cpu::Pixmap, x: usize, y: usize| {
             p.data_as_u8_slice()[(y * w + x) * 4..(y * w + x) * 4 + 3].to_vec()
         };
-        let [hx, hy] = aula_stage::camera::SAFE_AREA.half();
+        let [hx, hy] = aula_stage::ambient_motion::SAFE_AREA.half();
         let per_unit = w as f64 / aula_mobject::FRAME_WIDTH;
         let left = (w as f64 / 2.0 - hx * per_unit).floor() as usize;
         let top = (h as f64 / 2.0 - hy * per_unit).floor() as usize;
@@ -650,7 +650,7 @@ mod tests {
             height: 40,
             seconds: 6.0 / FPS,
             background: [0.0; 3],
-            camera: vec![],
+            ambient_motion: vec![],
             pictures: vec![],
             outlines: vec![rect],
             clocks: vec![Clock { parent: TIME, a: FPS / 2.75, b: 0.5 / 2.75, rate: 0 }],
@@ -694,7 +694,7 @@ mod tests {
 
     #[test]
     fn a_video_frame_is_the_frame_scaled_to_its_height() {
-        let mut player = camera_scene(&[]);
+        let mut player = ambient_motion_scene(&[]);
         let rgba = player.rgba(10, 1280, 720, None).to_vec();
         assert_eq!(rgba.len(), 1280 * 720 * 4);
         let at = |x: usize, y: usize| &rgba[(y * 1280 + x) * 4..(y * 1280 + x) * 4 + 3];
@@ -704,7 +704,7 @@ mod tests {
 
     #[test]
     fn an_overlay_is_drawn_over_the_frame_at_the_scale_of_the_frame() {
-        let mut player = camera_scene(&[]);
+        let mut player = ambient_motion_scene(&[]);
         let bits = |xs: &[f32]| xs.iter().map(|x| x.to_bits()).collect::<Vec<u32>>();
         // A square of the scene from (10, 400) to (30, 420): one path of a start and one line as
         // a cubic per side, closed; white at half opacity.

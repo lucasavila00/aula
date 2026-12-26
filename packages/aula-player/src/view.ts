@@ -12,7 +12,7 @@
 
 import { createStore, type Store } from "@tanstack/store";
 
-import { type Either, FRAME_HEIGHT, type Listing, NOTICE_BAND } from "aula-engine";
+import { type Either, FRAME_HEIGHT, type Listing, NOTICE_BAND, type VideoClip } from "aula-engine";
 
 import type { NarrationCatalog, NarrationLanguage } from "@beff/aula";
 import { readyEnd, type Span } from "./ready.ts";
@@ -22,7 +22,7 @@ import type { PlayerPage } from "./capabilities.ts";
 import type { RenderLike } from "./render/client.ts";
 import { type ShapedCaptions, THUMBNAIL, type ToRender } from "./render/protocol.ts";
 import type { WaitReason } from "./playback.ts";
-import type { CaptionPlace, ChapterClip, Clip, Moment, Player, Transcribed, View } from "./player.ts";
+import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { watchRatio } from "./device-size.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
 import type { PageModeSource } from "./page-mode.ts";
@@ -93,12 +93,12 @@ export function waitText(wait: WaitReason, { waits }: UiStrings): string {
 }
 
 /** The state of video second `at` in words, for the tooltip of the seek bar: "Ready" in a ready
- * part, what loads in the part that loads now, else "Not made yet". */
+ * part, what loads in the part that loads now, else "Not ready yet". */
 export function placeState(moment: Pick<Moment, "ready" | "making">, at: number, strings: UiStrings): string {
   if (readyEnd(moment.ready, at) > at) return strings.place.ready;
   const { making } = moment;
   if (making && making.start <= at && at < making.end) return waitText(making.wait, strings);
-  return strings.place.notMadeYet;
+  return strings.place.notReadyYet;
 }
 
 /** The name of chapter `index` in the marks of the canvas. */
@@ -243,7 +243,7 @@ export class Page implements View {
   /** The chapter and the second shown last. */
   private shown: number | null | undefined = null;
   private seconds = -1;
-  private camera = -1;
+  private ambientSeconds = -1;
 
   /** The clip of the `embed` item that shows now. */
   private clip: ShownClip | null | undefined = null;
@@ -531,7 +531,7 @@ export class Page implements View {
     index: number,
     { scene, width, height, background }: Pick<LoadedChapter, "scene" | "width" | "height" | "background">,
     captions: ShapedCaptions,
-    clips: readonly ChapterClip[],
+    clips: readonly VideoClip[],
   ): void {
     // The picture takes the aspect ratio of the scene.
     this.writes.style(this.main, "--aula-ratio", `${String(width)} / ${String(height)}`);
@@ -571,13 +571,13 @@ export class Page implements View {
     if (this.shown === index) this.shown = null;
   }
 
-  show(index: number | null | undefined, seconds: number, camera: number): void {
+  show(index: number | null | undefined, seconds: number, ambientSeconds: number): void {
     if (this.box.hidden) return;
     const shown = index != null && this.loaded.has(index) ? index : null;
-    // The paint worker paints the scene at exactly this second, with the camera at its second
-    // (#1247): the camera is drawn as at 1×.
+    // The paint worker paints the scene at exactly this second, with the ambient motion at its second
+    // (#1247): the ambient motion is drawn as at 1×.
     const at = shown == null ? 0 : seconds;
-    const view = shown == null ? 0 : camera;
+    const view = shown == null ? 0 : ambientSeconds;
     if (shown !== this.shown) {
       this.canvas.hidden = shown == null;
       if (shown == null) delete this.canvas.dataset["index"];
@@ -587,11 +587,11 @@ export class Page implements View {
     }
     // A picture that the worker did not take is asked again at the next animation frame.
     if (
-      (at !== this.seconds || view !== this.camera) &&
-      this.renderer?.show({ kind: "show", index: shown, seconds: at, camera: view }) !== false
+      (at !== this.seconds || view !== this.ambientSeconds) &&
+      this.renderer?.show({ kind: "show", index: shown, seconds: at, ambientSeconds: view }) !== false
     ) {
       this.seconds = at;
-      this.camera = view;
+      this.ambientSeconds = view;
     }
     if (shown != null) this.onSettled();
   }
@@ -617,7 +617,7 @@ export class Page implements View {
   }
 
   /** Makes the element of `clip` of chapter `index`, hidden: the browser loads its file now. */
-  private makeClip(index: number, clip: ChapterClip, background: string): ShownClip {
+  private makeClip(index: number, clip: VideoClip, background: string): ShownClip {
     const element = this.document.createElement("div");
     element.className = "embed absolute inset-0 z-[1]";
     element.hidden = true;

@@ -5,7 +5,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use aula_site::render::{Clip, Pictures, Ran};
+use aula_site::render::{Clip, Ran};
 use nix::errno::Errno;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -71,7 +71,6 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     set(scope, host, "fs", fs.into());
 
     let draw = v8::Object::new(scope);
-    method(scope, draw, "pictures", pictures);
     method(scope, draw, "firstFrame", first_frame);
     method(scope, draw, "clip", clip);
     set(scope, host, "draw", draw.into());
@@ -95,7 +94,6 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
         method(scope, voice, "speak", voice::speak);
         method(scope, voice, "measure", voice::measure);
         let chapters = v8::Object::new(scope);
-        method(scope, chapters, "check", chapters::check);
         method(scope, chapters, "draw", chapters::draw);
         set(scope, host, "chapters", chapters.into());
         let checks = check::object(scope);
@@ -404,14 +402,22 @@ fn rm(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     if may_change(scope).is_none() {
         return;
     }
-    match with_path(scope, &args, "lstat", |files, path| look(files, path, false)) {
-        Some(Some((Kind::Folder, _))) => {
-            with_path(scope, &args, "rmdir", |files, path| files.remove_folder(path));
+    if let Some(path) = text(scope, &args, 0) {
+        let removed = remove(&*State::of(scope).files, Path::new(&path));
+        settled(scope, removed);
+    }
+}
+
+/// Removes what is at `path`: a path where nothing is stays so. A link goes, and not its target.
+pub fn remove(files: &dyn Files, path: &Path) -> Result<(), Failure> {
+    let failed =
+        |error: &io::Error, call| Failure::of_file(error, &format!("{call} '{}'", path.display()));
+    match look(files, path, false).map_err(|error| failed(&error, "lstat"))? {
+        Some((Kind::Folder, _)) => {
+            files.remove_folder(path).map_err(|error| failed(&error, "rmdir"))
         }
-        Some(Some(_)) => {
-            with_path(scope, &args, "unlink", |files, path| files.remove_file(path));
-        }
-        Some(None) | None => {}
+        Some(_) => files.remove_file(path).map_err(|error| failed(&error, "unlink")),
+        None => Ok(()),
     }
 }
 
@@ -444,16 +450,6 @@ pub fn from_json<T: DeserializeOwned>(
     serde_json::from_str(&value.to_rust_string_lossy(scope))
         .inspect_err(|error| throw_type(scope, &format!("{name}: {error}")))
         .ok()
-}
-
-/// `draw.pictures(job)`: a promise of the path of the contact sheet.
-fn pictures(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some(job) = json::<Pictures>(scope, &args, "draw.pictures") else { return };
-    if may_change(scope).is_none() {
-        return;
-    }
-    let files = Arc::clone(&State::of(scope).files);
-    jobs::start(scope, given, move |stop| draw::pictures(&*files, &job, stop).map(Done::Text));
 }
 
 /// `draw.firstFrame(scene)`: a promise of the PNG file.

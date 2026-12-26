@@ -2,17 +2,20 @@
 
 use std::collections::HashMap;
 use std::future::Future;
+use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use rustls::RootCertStore;
 use tokio::runtime::{self, Runtime};
 
 use crate::host::{Args, Failure, Return, Scope, may_change, set, settled, text};
+use crate::isolates::{Form, Stepped, stepped};
 use crate::jobs::{self, Promise};
+use crate::limits::{LOOK, Own};
 use crate::network::{self, Client, Response, certificates};
 use crate::platform;
 use crate::proxy::Proxies;
-use crate::run::{State, string};
+use crate::run::{State, string, text_of};
 use crate::web::{IN_HEAP, bytes, number, throw_type};
 use crate::{Files, Host};
 
@@ -61,7 +64,6 @@ impl RunThread {
     ) {
         self.call(move |scope| {
             let outside = &mut State::of(scope).outside;
-            outside.listeners.remove(&id);
             if let Some(promise) = outside.promises.remove(&id) {
                 then(scope, promise, made);
             }
@@ -77,8 +79,10 @@ pub struct Outside {
     last: u32,
     /// The promises that wait for something outside, by their id.
     promises: HashMap<u32, Promise>,
-    /// The functions of `on_thread`, by the id of the promise.
-    listeners: HashMap<u32, v8::Global<v8::Function>>,
+    /// The functions of `keep_function`, by their id.
+    functions: HashMap<u32, v8::Global<v8::Function>>,
+    /// The threads that wait for a step of JavaScript (`First::step`), by its id.
+    steps: HashMap<u32, Sender<Result<Stepped, String>>>,
 }
 
 impl Outside {
@@ -89,13 +93,14 @@ impl Outside {
             client: None,
             last: 0,
             promises: HashMap::new(),
-            listeners: HashMap::new(),
+            functions: HashMap::new(),
+            steps: HashMap::new(),
         }
     }
 
-    /// Whether something can still give an event.
+    /// Whether something can still give an event. A thread that waits for a step of JavaScript gives none.
     pub fn any(&self) -> bool {
-        !self.promises.is_empty()
+        self.promises.len() > self.steps.len()
     }
 
     /// The thread of the requests.
@@ -172,47 +177,143 @@ fn keep(scope: Scope<'_, '_, '_>, given: Return<'_>) -> Option<(u32, RunThread)>
     Some((outside.keep(promise), outside.thread.clone()))
 }
 
-/// The way of the lines of a work to the function of JavaScript that gets them.
-pub struct Listener {
-    /// The id of the promise of the work.
-    id: u32,
-    thread: RunThread,
+/// Keeps a function until the end of the run: its id, for `First`.
+pub fn keep_function(
+    scope: &mut v8::PinScope<'_, '_>,
+    function: v8::Local<'_, v8::Function>,
+) -> u32 {
+    let function = v8::Global::new(scope, function);
+    let outside = &mut State::of(scope).outside;
+    outside.last += 1;
+    outside.functions.insert(outside.last, function);
+    outside.last
 }
 
-impl Listener {
-    /// Calls the function with `line`.
-    pub fn say(&self, line: String) {
-        let id = self.id;
-        self.thread.call(move |scope| {
-            let function = State::of(scope).outside.listeners.get(&id).cloned();
-            let Some(function) = function else { return };
-            let function = v8::Local::new(scope, function);
-            let (nothing, line) = (v8::undefined(scope).into(), string(scope, &line).into());
-            // An error of it is one that no code caught.
-            function.call(scope, nothing, &[line]);
-        });
+/// The kept function `id`.
+pub fn function<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    id: u32,
+) -> Option<v8::Local<'s, v8::Function>> {
+    let function = State::of(scope).outside.functions.get(&id)?.clone();
+    Some(v8::Local::new(scope, function))
+}
+
+/// The first isolate, for a thread that works for its run.
+#[derive(Clone)]
+pub struct First {
+    thread: RunThread,
+    own: Own,
+}
+
+impl First {
+    /// Does `work` in the isolate, later.
+    pub fn tell(&self, work: impl FnOnce(&mut v8::PinScope<'_, '_>) + Send + 'static) {
+        self.thread.call(work);
+    }
+
+    /// Does `work` in the isolate, and waits for what it sends. `None`: the run ended.
+    fn waits<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&mut v8::PinScope<'_, '_>, Sender<T>) + Send + 'static,
+    ) -> Option<T> {
+        let (send, got) = channel();
+        self.tell(move |scope| work(scope, send));
+        loop {
+            match got.recv_timeout(LOOK) {
+                Ok(made) => return Some(made),
+                Err(RecvTimeoutError::Timeout) if !self.own.ended() => {}
+                Err(_) => return None,
+            }
+        }
+    }
+
+    /// Does `work` in the isolate: what it gives. `None`: the run ended.
+    pub fn ask<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&mut v8::PinScope<'_, '_>) -> T + Send + 'static,
+    ) -> Option<T> {
+        self.waits(move |scope, send| {
+            let _ = send.send(work(scope));
+        })
+    }
+
+    /// Calls the kept function `steps` with `step`, a JSON text: what its promise gives, or the text of its error.
+    pub fn step(&self, steps: u32, step: String) -> Result<Stepped, String> {
+        let made = self.waits(move |scope, send| begin_step(scope, steps, &step, send));
+        made.unwrap_or_else(|| Err("the run ended".to_owned()))
     }
 }
 
-/// Does `work` on a thread of its own, and gives a promise of it to `given`. `then` settles the promise with what the work
-/// gave. The work ends by itself when the run ends. `listens` is a function that gets the lines of the work, or no function.
-pub fn on_thread<T: Send + 'static>(
-    scope: Scope<'_, '_, '_>,
-    given: Return<'_>,
-    listens: v8::Local<'_, v8::Value>,
-    work: impl FnOnce(Option<Listener>) -> T + Send + 'static,
-    then: impl FnOnce(&mut v8::PinScope<'_, '_>, Promise, T) + Send + 'static,
+/// Starts a step of JavaScript. `send` gets its end.
+fn begin_step(
+    scope: &mut v8::PinScope<'_, '_>,
+    steps: u32,
+    step: &str,
+    send: Sender<Result<Stepped, String>>,
 ) {
-    let Some((id, thread)) = keep(scope, given) else { return };
-    let listener = v8::Local::<v8::Function>::try_from(listens).ok().map(|function| {
-        let function = v8::Global::new(scope, function);
-        State::of(scope).outside.listeners.insert(id, function);
-        Listener { id, thread: thread.clone() }
-    });
-    std::thread::spawn(move || {
-        let made = work(listener);
-        thread.settle(id, made, then);
-    });
+    let outside = &mut State::of(scope).outside;
+    outside.last += 1;
+    let id = outside.last;
+    outside.steps.insert(id, send);
+    let started = start_step(scope, steps, step, id);
+    if let Err(error) = started {
+        end_step(scope, id, Err(error));
+    }
+}
+
+fn start_step(
+    scope: &mut v8::PinScope<'_, '_>,
+    steps: u32,
+    step: &str,
+    id: u32,
+) -> Result<(), String> {
+    v8::tc_scope!(let tc, scope);
+    let function = function(tc, steps).ok_or("the steps of a run are kept")?;
+    let step = v8::json::parse(tc, string(tc, step)).ok_or("a step is JSON")?;
+    let nothing = v8::undefined(tc).into();
+    let Some(made) = function.call(tc, nothing, &[step]) else {
+        return Err(tc.exception().map_or_else(String::new, |error| text_of(tc, error)));
+    };
+    let made = v8::Local::<v8::Promise>::try_from(made).map_err(|_| "a step gives a promise")?;
+    let id = v8::Integer::new_from_unsigned(tc, id).into();
+    let done = v8::Function::builder(step_done).data(id).build(tc);
+    let failed = v8::Function::builder(step_failed).data(id).build(tc);
+    let both = done.zip(failed).and_then(|(done, failed)| made.then2(tc, done, failed));
+    both.map(|_| ()).ok_or_else(|| "a step does not start".to_owned())
+}
+
+fn end_step(scope: &mut v8::PinScope<'_, '_>, id: u32, made: Result<Stepped, String>) {
+    if let Some(send) = State::of(scope).outside.steps.remove(&id) {
+        let _ = send.send(made);
+    }
+}
+
+fn step_done(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
+    let id = args.data().uint32_value(scope).unwrap_or_default();
+    let made = stepped(scope, args.get(0), Form::Json);
+    end_step(scope, id, made);
+}
+
+fn step_failed(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
+    let id = args.data().uint32_value(scope).unwrap_or_default();
+    let error = text_of(scope, args.get(0));
+    end_step(scope, id, Err(error));
+}
+
+/// Does `work` on a thread of its own: a promise that `then` settles with what the work gave. The work ends by itself when
+/// the run ends.
+pub fn on_thread<'s, T: Send + 'static>(
+    scope: &mut v8::PinScope<'s, '_>,
+    work: impl FnOnce(First) -> T + Send + 'static,
+    then: impl FnOnce(&mut v8::PinScope<'_, '_>, Promise, T) + Send + 'static,
+) -> Option<v8::Local<'s, v8::Promise>> {
+    let promise = v8::PromiseResolver::new(scope)?;
+    let kept = v8::Global::new(scope, promise);
+    let State { outside, own, .. } = State::of(scope);
+    let (id, thread) = (outside.keep(kept), outside.thread.clone());
+    let first = First { thread: thread.clone(), own: own.clone() };
+    std::thread::spawn(move || thread.settle(id, work(first), then));
+    Some(promise.get_promise(scope))
 }
 
 /// Starts `work` with the client of the run. The run does not wait for it. Without a client, it does nothing.

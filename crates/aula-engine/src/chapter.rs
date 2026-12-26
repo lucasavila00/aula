@@ -204,11 +204,11 @@ impl GuestChapter for ChapterRes {
         at: Location,
         heading: Vec<SayPart>,
         metaphor: String,
-        camera: Option<String>,
+        ambient_motion: Option<String>,
     ) -> Result<(), Diagnostic> {
         let heading = heading.into_iter().map(say_part).collect();
         self.step("header", |s| {
-            s.header_parts(&place(&at), heading, &metaphor, camera.as_deref());
+            s.header_parts(&place(&at), heading, &metaphor, ambient_motion.as_deref());
             Ok(())
         })
     }

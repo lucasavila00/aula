@@ -11,7 +11,7 @@ export default AulaChapter({
   id: "the-words-come-first",
   heading: say`The words come first`,
   metaphor: "the chapter file with dim code tiles: a white frame reads only the rows of words.",
-  camera: "breathe",
+  ambientMotion: "breathe",
   timeline: () => {
     const file = chapterFile(4.8).moveTo([0, 0.5]);
     const frame = reader(2.9, 0.44).moveTo([-5.3, file.says[0].getCenter()[1]]);

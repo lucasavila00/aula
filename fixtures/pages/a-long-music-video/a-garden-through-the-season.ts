@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "a-garden-through-the-season",
   heading: say`A garden through the season`,
   metaphor: "a garden growing through the turning season.",
-  camera: "drift",
+  ambientMotion: "drift",
   timeline: () => {
     const squares = [-3, -1.8, -0.6, 0.6, 1.8, 3].map((x, i) =>
       m

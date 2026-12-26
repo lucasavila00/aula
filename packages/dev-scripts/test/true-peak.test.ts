@@ -25,7 +25,7 @@ import { loadMusicBed, musicStems, pickBed } from "aula-music";
 import { cueSpeech, narratedChapter, type Speech } from "aula-voice";
 import { expect, test } from "vitest";
 
-import { exportAudio } from "../../aula-video/src/export.ts";
+import { exportAudio } from "../../aula-cli/src/export-audio.ts";
 import { loudness, truePeak } from "./loudness.ts";
 import { programSpeech } from "./program-voice.ts";
 
@@ -47,7 +47,7 @@ test(
       id: "sound-of-the-language",
       heading: say`O som da língua`,
       metaphor: "a voz que lê cada palavra na sua língua.",
-      camera: "off",
+      ambientMotion: "off",
       timeline: () => [
         paragraph(),
         say`A narração lê cada palavra com a voz da sua língua.`,

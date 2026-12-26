@@ -225,7 +225,7 @@ export default AulaChapter({
   id: "the-circle",
   heading: say\`The circle\`,
   metaphor: "a circle",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [
     paragraph(),
     say\`A circle appears.\`,

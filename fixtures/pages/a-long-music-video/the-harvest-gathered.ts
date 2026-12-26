@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "the-harvest-gathered",
   heading: say`The harvest gathered`,
   metaphor: "the harvest gathered in as the last chapter runs long.",
-  camera: "breathe",
+  ambientMotion: "breathe",
   timeline: () => {
     const squares = [-3, -1.8, -0.6, 0.6, 1.8, 3].map((x, i) =>
       m

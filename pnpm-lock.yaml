@@ -123,9 +123,6 @@ importers:
       aula-project:
         specifier: workspace:*
         version: link:../aula-project
-      aula-video:
-        specifier: workspace:*
-        version: link:../aula-video
       aula-voice:
         specifier: workspace:*
         version: link:../aula-voice
@@ -350,9 +347,6 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
-      aula-video:
-        specifier: workspace:*
-        version: link:../aula-video
       aula-voice:
         specifier: workspace:*
         version: link:../aula-voice
@@ -443,24 +437,6 @@ importers:
         specifier: ^4.3.5
         version: 4.3.5
 
-  packages/aula-video:
-    dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../aula
-      '@beff/diy':
-        specifier: ^0.0.39
-        version: 0.0.39
-      aula-engine:
-        specifier: workspace:*
-        version: link:../aula-engine
-      aula-music:
-        specifier: workspace:*
-        version: link:../aula-music
-      aula-voice:
-        specifier: workspace:*
-        version: link:../aula-voice
-
   packages/aula-voice:
     dependencies:
       '@beff/aula':
@@ -493,12 +469,12 @@ importers:
       aula-music:
         specifier: workspace:*
         version: link:../aula-music
+      aula-project:
+        specifier: workspace:*
+        version: link:../aula-project
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
-      aula-video:
-        specifier: workspace:*
-        version: link:../aula-video
       aula-voice:
         specifier: workspace:*
         version: link:../aula-voice

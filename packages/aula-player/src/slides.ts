@@ -264,7 +264,7 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
         kind: "show",
         key: meta.key,
         seconds,
-        camera: seconds,
+        ambientSeconds: seconds,
         textSeconds,
       } satisfies ToSlide);
       shown = { slide: dest, seconds, key: meta.key, textSeconds };

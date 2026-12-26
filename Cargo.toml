@@ -1,5 +1,5 @@
 # The Rust engine of aula: one workspace, one crate per responsibility.
-# Crates: aula-mobject (shapes, text, animations), aula-stage (narration clock, camera,
+# Crates: aula-mobject (shapes, text, animations), aula-stage (narration clock, ambientMotion,
 # audits), aula-script (script and storyboard check), aula-diagnostic (the one error format), aula-scene (a chapter run -> the scene, and frame k ->
 # draw commands), aula-sampler (the sampler as a small core wasm module for the web app),
 # aula-render (the renderer: the frames of a scene with vello_cpu, contact sheets),

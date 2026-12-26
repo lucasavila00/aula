@@ -6,21 +6,26 @@
 import type { Capability } from "@beff/diy";
 
 import type {
-  ChapterCheck,
+  BuildCheck,
   ChapterDraws,
-  CheckedChapters,
+  CheckEnd,
+  CheckFinding,
   Diagnostic,
   Either,
+  LoadedVideo,
   MeasuredCue,
-  ModuleGraph,
   NarrationLanguage,
+  PlacedVideo,
+  ProjectChecked,
   Script,
   Sentence,
+  VideoRun,
   VideoText,
 } from "aula-engine";
-import type { Clip, DeclaredRepository, Pictures, Ran, TypesVideos } from "aula-engine/site";
+import type { Clip, DeclaredRepository, Ran, TypesVideos } from "aula-engine/site";
 import type { CommandName } from "aula-engine/command";
-import type { ChapterDraw } from "aula-video";
+import type { ChapterDraw } from "./chapter-work.ts";
+import type { Steps } from "./steps.ts";
 
 /** The project of a run, for its commands: the folder with its `aula.json`, its modules (ADR 16) and the check of its types (ADR 51). The
  * native code has it, one for all the isolates of the run. A path is from the root of the tree, which has the folder. */
@@ -36,8 +41,9 @@ export interface CommandProject {
   /** Gives the check of the types the videos, after the code of the entry ran: it does not check a video that the command
    * does not use. */
   readonly use: (videos: TypesVideos) => void;
-  /** The modules that the run loaded. */
-  readonly graph: () => ModuleGraph;
+  /** The error `chapter-static-import` of each chapter of `videos` that loads with the entry, or with a lazy part that is not
+   * a chapter (a thumbnail): those of each video, in the order of `videos`. */
+  readonly staticChapters: (videos: readonly PlacedVideo[]) => readonly (readonly Diagnostic[])[];
   /** The path on the disk of a picture or a clip, by its name in the messages. */
   readonly file: (name: string) => string;
 }
@@ -63,37 +69,49 @@ export interface Project {
 }
 export type ProjectCapability = Capability<"project", Project>;
 
-/** What a work on chapters gave. */
-export interface ChaptersAnswer<T> {
+/** What a work of the program with the code of the project gave. */
+export interface Answer<T> {
   readonly value: Either<Diagnostic[], T>;
-  /** The drawings, each what a step gave (`chapterStep` of aula-video). */
-  readonly drawn: readonly Either<Diagnostic[], ChapterDraw>[];
   /** What the code of the chapters wrote, to stdout or to stderr (`message`), in the order of the steps and of the
    * chapters. */
   readonly printed: readonly { readonly message: boolean; readonly text: string }[];
 }
 
-/** The work on the chapters of a video. The program does it: the steps of the chapters (`chapterStep` of aula-video) in
- * other isolates of the run, at the same time as far as the cores and the memory hold them, and the times of the
- * narration. */
+/** What a work on chapters gave. */
+interface ChaptersAnswer<T> extends Answer<T> {
+  /** The drawings, each what a step gave (`chapterStep`). */
+  readonly drawn: readonly Either<Diagnostic[], ChapterDraw>[];
+}
+
+/** The work on the chapters of a video. The program does it: the steps of the chapters (`chapterStep`) in
+ * other isolates of the run, at the same time as far as the cores and the memory hold them. */
 export interface Chapters {
-  /** Reads chapters, and runs them in order with no clock. With no error, it then draws them on the predicted times of
-   * their narration (#1362, #1384: the duration predictor of the live voice alone, with no sound). `working` gets a line
-   * for each part that ended. */
-  readonly check: (
-    call: ChapterCheck,
-    working: ((line: string) => void) | null | undefined,
-  ) => Promise<ChaptersAnswer<CheckedChapters>>;
   /** Draws chapters on a narration that the caller has. */
   readonly draw: (call: ChapterDraws) => Promise<ChaptersAnswer<unknown>>;
 }
 export type ChaptersCapability = Capability<"chapters", Chapters>;
 
+/** The check of the open project. The program does it (crates/aula-check and crates/aula-runtime/src/checking.rs). `aula
+ * check`, `aula timeline` and `aula preview` are not here: they do not use JavaScript for their work. */
+export interface Checks {
+  /** The ids of the videos of a command, from the ids `videos` of the project. A Left is a wrong `--video`. */
+  readonly runVideos: (run: VideoRun, videos: readonly string[]) => Either<Diagnostic, readonly string[]>;
+  /** The check of `aula build`. `steps` does the steps that run the code of the project. `line` gets each line of the
+   * progress, or with `working` a line that says only that the check goes on. */
+  readonly project: (
+    build: BuildCheck,
+    steps: Steps,
+    line: (line: string, working: boolean) => void,
+  ) => Promise<Answer<ProjectChecked>>;
+  /** The check of `aula export`: each open move is an error. `loaded` is the video `id` (`loadedData`). */
+  readonly export: (id: string, loaded: LoadedVideo) => Promise<Answer<CheckEnd>>;
+  /** The findings of a project that does not load, as the metadata file of a build has them. */
+  readonly findings: (problems: readonly Diagnostic[]) => readonly CheckFinding[];
+}
+export type ChecksCapability = Capability<"checks", Checks>;
+
 /** Draws frames of a scene to pictures. */
 export interface Drawing {
-  /** Writes the pictures of the page of `job`: each tile as `<out>/<folder>/<name>.png`, and the contact
-   * sheet `<out>/<folder>/<file>` that tiles them. Gives the path of the sheet. */
-  readonly pictures: (job: Pictures) => Promise<string>;
   /** The PNG file of the first frame of the scene file `scene`: a thumbnail. */
   readonly firstFrame: (scene: string) => Promise<Uint8Array>;
   /** Draws the frames of `job` and gives them to ffmpeg, which encodes them to the file `job.out`. Gives

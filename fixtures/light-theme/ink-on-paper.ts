@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "ink-on-paper",
   heading: say`Ink on paper`,
   metaphor: "dark ink on a light page.",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => {
     const word = m.Text("Ink", { fontSize: 72 }).shift([0, 1.5]);
     const formula = m.MathTex("a^2 + b^2 = c^2");

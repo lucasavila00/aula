@@ -5,7 +5,7 @@ export default AulaChapter({
   id: "a-number-counts",
   heading: say`A number counts`,
   metaphor: "a counter",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => {
     const count = m.DecimalNumber(1, { numDecimalPlaces: 0, fontSize: 96 }).moveTo([-2, 0]);
     const tracker = m.ValueTracker(10);

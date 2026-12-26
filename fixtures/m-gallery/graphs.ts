@@ -42,7 +42,7 @@ export default AulaChapter({
   id: "graphs",
   heading: say`Graphs`,
   metaphor: "one small tree in nine layouts.",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => {
     const grid = m
       .VGroup(...layouts.map(drawn))

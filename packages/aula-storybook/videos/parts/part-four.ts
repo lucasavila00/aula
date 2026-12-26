@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "part-four",
   heading: say`Part four`,
   metaphor: "a dot.",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => [
     paragraph(),
     say`The stories do not play this video.`,

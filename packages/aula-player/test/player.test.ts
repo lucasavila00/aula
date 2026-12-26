@@ -23,6 +23,7 @@ import {
   memoryStorage,
   type RunStorageCapability,
   type SceneFile,
+  type VideoClip,
 } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
 
@@ -34,7 +35,7 @@ import type {
   PageCapability,
   ThreadCapability,
 } from "../src/capabilities.ts";
-import { type ChapterClip, type Clip, createPlayer, type View } from "../src/player.ts";
+import { type Clip, createPlayer, type View } from "../src/player.ts";
 import { renderClient } from "../src/render/client.ts";
 import { type ContextLike, fitOf, paint, type PathLike } from "../src/render/paint.ts";
 import { THUMBNAIL, type ToRender } from "../src/render/protocol.ts";
@@ -130,7 +131,7 @@ interface Told {
 /** What a test puts in the place of a part of the player: the time that the viewer hears, and the painter. */
 interface Parts {
   heard: (time: number) => number;
-  show: (seconds: number, camera: number) => void;
+  show: (seconds: number, ambientSeconds: number) => void;
 }
 
 /** Fake videos, a fake audio clock and a view that records what it shows. */
@@ -228,11 +229,11 @@ function setup(real?: Parts | null | undefined) {
     if (told?.bitmaps !== false) prepare();
   };
   const shown: (number | null | undefined)[] = [];
-  /** The time and the camera time of each `show`, in 1/60 seconds. */
+  /** The time and the ambient motion time of each `show`, in 1/60 seconds. */
   const frames: number[] = [];
-  const cameras: number[] = [];
+  const ambientTimes: number[] = [];
   const clips: (Clip | null | undefined)[] = [];
-  const loadedClips: (readonly ChapterClip[])[] = [];
+  const loadedClips: (readonly VideoClip[])[] = [];
   const loads: number[] = [];
   /** The messages of the chapters, as the paint worker gets them. */
   const added: Extract<ToRender, { kind: "add" }>[] = [];
@@ -398,12 +399,12 @@ function setup(real?: Parts | null | undefined) {
     embed: (clip) => {
       clips.push(clip);
     },
-    show: (index, seconds, camera) => {
+    show: (index, seconds, ambientSeconds) => {
       shown.push(index);
       // In 1/60 seconds.
       frames.push(seconds * 60);
-      cameras.push(camera * 60);
-      if (index === 0) real?.show(seconds, camera);
+      ambientTimes.push(ambientSeconds * 60);
+      if (index === 0) real?.show(seconds, ambientSeconds);
     },
     clear: () => undefined,
     chapters: (chapters, duration) => {
@@ -443,7 +444,7 @@ function setup(real?: Parts | null | undefined) {
     out,
     shown,
     frames,
-    cameras,
+    ambientTimes,
     audio,
     loads,
     added,
@@ -510,7 +511,9 @@ async function arrowScene(): Promise<SceneFile> {
       title: say`Move`,
       theme: { picture: { card: arrowMove } },
       chapters: [
-        lazy(AulaChapter({ id: "move", heading: say`Move`, metaphor: "a move", camera: "off", timeline: quiet })),
+        lazy(
+          AulaChapter({ id: "move", heading: say`Move`, metaphor: "a move", ambientMotion: "off", timeline: quiet }),
+        ),
       ],
     }),
   );
@@ -627,14 +630,14 @@ describe("the player", () => {
       const tips: number[] = [];
       const client = renderClient((message) => {
         if (message.kind !== "show") throw new Error("only pictures");
-        paint(canvas.context, sampler.frame(message.seconds, message.camera), loaded, fit, tools);
+        paint(canvas.context, sampler.frame(message.seconds, message.ambientSeconds), loaded, fit, tools);
         tips.push(canvas.tip());
         return Promise.resolve(null);
       });
       const { at, audio: sound } = blockAudio();
       const { player, publish, audio } = setup({
         heard: (time) => sound.heard(time),
-        show: (seconds, camera) => client.show({ kind: "show", index: 0, seconds, camera }),
+        show: (seconds, ambientSeconds) => client.show({ kind: "show", index: 0, seconds, ambientSeconds }),
       });
       player.choose("a", true);
       publish([4], [done(4)]);
@@ -685,33 +688,33 @@ describe("the player", () => {
     expect(transcripts.at(-1)?.slice(3)).toEqual(["# S1 @5", "5-6.5 B one @5,6", "7-9 B two @7,8"]);
   });
 
-  test("at 2× the camera keeps its 1× pace: its time is the time of the audio, the same after a pause and a seek as at a fresh start", async () => {
+  test("at 2× the ambient motion keeps its 1× pace: its time is the time of the audio, the same after a pause and a seek as at a fresh start", async () => {
     await using _run = await videoRun(await pageEngine());
-    const { player, publish, audio, frames, cameras } = setup();
+    const { player, publish, audio, frames, ambientTimes } = setup();
     player.speed(2);
     player.choose("a", true);
     publish([8], [done(8)], { speed: 2 });
     audio.advance(1);
     player.tick(0, 0);
-    // 1 s of audio is 2 video seconds: 120/60 s of the chapter, and the camera of 60/60 s.
+    // 1 s of audio is 2 video seconds: 120/60 s of the chapter, and the ambient motion of 60/60 s.
     expect(frames.at(-1)).toBeCloseTo(120, 6);
-    expect(cameras.at(-1)).toBeCloseTo(60, 6);
+    expect(ambientTimes.at(-1)).toBeCloseTo(60, 6);
     // The fake clock has 1000 samples a second: steps of 3/60 s are whole samples.
     for (let i = 0; i < 5; i++) {
-      const before = cameras.at(-1) ?? NaN;
+      const before = ambientTimes.at(-1) ?? NaN;
       audio.advance(3 / 60);
       player.tick(0, 0);
-      expect((cameras.at(-1) ?? NaN) - before).toBeCloseTo(3, 6);
+      expect((ambientTimes.at(-1) ?? NaN) - before).toBeCloseTo(3, 6);
     }
-    // A pause stops the position, so it stops the camera.
+    // A pause stops the position, so it stops the ambient motion.
     player.pause();
     player.tick(0, 0);
-    const paused = cameras.at(-1) ?? NaN;
+    const paused = ambientTimes.at(-1) ?? NaN;
     audio.advance(1);
     player.tick(0, 0);
-    expect(cameras.at(-1)).toBe(paused);
+    expect(ambientTimes.at(-1)).toBe(paused);
     expect(paused).toBeCloseTo((frames.at(-1) ?? NaN) / 2, 6);
-    // A seek to video second 3: the camera of a fresh start there.
+    // A seek to video second 3: the ambient motion of a fresh start there.
     player.seek(3);
     player.tick(0, 0);
     const fresh = setup();
@@ -720,8 +723,8 @@ describe("the player", () => {
     fresh.publish([8], [done(8)], { speed: 2 });
     fresh.player.seek(3);
     fresh.player.tick(0, 0);
-    expect(cameras.at(-1)).toBeCloseTo(90, 6);
-    expect(fresh.cameras.at(-1)).toBe(cameras.at(-1));
+    expect(ambientTimes.at(-1)).toBeCloseTo(90, 6);
+    expect(fresh.ambientTimes.at(-1)).toBe(ambientTimes.at(-1));
   });
 
   test("a change of the speed waits at the position until the state has it, then plays on from the same place", async () => {

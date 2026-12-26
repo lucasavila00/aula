@@ -19,6 +19,7 @@ aula-narration.workspace = true
 aula-render.workspace = true
 aula-script.workspace = true
 aula-site.workspace = true
+aula-stage.workspace = true
 aula-voice-g2p.workspace = true
 aula-voice-tts.workspace = true
 cap-std = "4"

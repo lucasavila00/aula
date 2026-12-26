@@ -23,14 +23,14 @@ async function findings(
   options: {
     picture?: m.ThemePart["picture"] | null | undefined;
     rules?: m.ThemePart["rules"] | null | undefined;
-    camera?: "off" | "breathe" | "drift" | null | undefined;
+    ambientMotion?: "off" | "breathe" | "drift" | null | undefined;
   },
 ): Promise<string[]> {
   const chapter = AulaChapter({
     id: "layout",
     heading: say`Layout`,
     metaphor: "a sheet",
-    camera: options.camera ?? "off",
+    ambientMotion: options.ambientMotion ?? "off",
     timeline: () => [paragraph({}, {}), say`A line ends there.`, show`the objects fade in``25%`(move)],
   });
   const project = await resolvedVideo(
@@ -280,7 +280,7 @@ test("two animations of one play that change one object; two members of one grou
 });
 
 /** The edge of the safe area on the right, to 0.01 units: the frame less the margin of the
- * camera modes. */
+ * ambient motion. */
 const safeRight = m.FRAME_WIDTH / 2 - 0.14;
 
 /** A label whose right edge is `past` units past the right edge of the safe area, at height `y`. */
@@ -289,18 +289,18 @@ function atEdge(past: number, y: number): m.Mobject {
   return t.moveTo([safeRight + past - t.width / 2, y]);
 }
 
-test("content out of the safe area is a finding in every camera mode, and the mode does not change the findings (#775)", async () => {
+test("content out of the safe area is a finding with every ambient motion, which does not change the findings (#775)", async () => {
   await using _run = await videoRun(await pageEngine());
-  for (const camera of ["breathe", "drift", "off"] as const) {
-    expect(await shown(() => [atEdge(0.02, 0)], { camera })).toEqual([
+  for (const ambientMotion of ["breathe", "drift", "off"] as const) {
+    expect(await shown(() => [atEdge(0.02, 0)], { ambientMotion })).toEqual([
       'warning layout-frame: out of the safe area: "edge" (x 6.16 to 6.99, y -0.17 to 0.17); move it 0.02 left',
     ]);
-    expect(await shown(() => [atEdge(-0.02, 0)], { camera })).toEqual([]);
+    expect(await shown(() => [atEdge(-0.02, 0)], { ambientMotion })).toEqual([]);
     // A box past the edge, in the frame; a box out of the frame is not seen.
-    expect(await shown(() => [m.Square({ sideLength: 1 }).moveTo([safeRight - 0.4, 0])], { camera })).toEqual([
+    expect(await shown(() => [m.Square({ sideLength: 1 }).moveTo([safeRight - 0.4, 0])], { ambientMotion })).toEqual([
       "warning layout-frame: out of the safe area: a Square (x 6.07 to 7.07, y -0.50 to 0.50); move it 0.10 left",
     ]);
-    expect(await shown(() => [m.Square({ sideLength: 1 }).moveTo([9, 0])], { camera })).toEqual([]);
+    expect(await shown(() => [m.Square({ sideLength: 1 }).moveTo([9, 0])], { ambientMotion })).toEqual([]);
   }
 });
 

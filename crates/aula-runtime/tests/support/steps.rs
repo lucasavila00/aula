@@ -4,7 +4,7 @@
 /// `{ value, printed }`. `serves(task)` is what `serve` gives: `task` gets the value.
 pub const STEPS: &str = "
     const goes = (host) => (given) => host.chapters
-        .draw({ video: JSON.stringify(given), chapters: [{ cues: [], times: [], keeps: 'timeline' }] })
+        .draw({ video: JSON.stringify(given), chapters: [{ cues: [], times: [], keeps: 'scene' }] })
         .then(({ drawn: [value], printed }) => ({ value, printed }));
     const serves = (task) => ({ video }) => task(JSON.parse(video));
 ";

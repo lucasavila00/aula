@@ -4,7 +4,8 @@
 
 use aula_contract::ItemKind;
 use aula_diagnostic::{Diagnostic, Location, Severity};
-use aula_narration::script::Cue;
+use aula_narration::chapters::CheckedPasses;
+use aula_narration::script::{Cue, Script};
 use aula_narration::unclear::UnclearWord;
 use aula_script::storyboard::{self, TimelineEntry};
 use aula_stage::chapter::FPS;
@@ -16,6 +17,26 @@ use crate::types::{
     ChapterCheck, ChapterFindings, CheckOptions, CheckedChapter, CheckedItem, CheckedTimeline,
     CheckedVideo, ItemClip, Pace, VideoLength, WordNote,
 };
+
+impl ChapterFindings {
+    /// What the passes of the check of a chapter gave, before its timed run, and the text of the chapter.
+    ///
+    /// # Errors
+    ///
+    /// The text is not one of a chapter.
+    pub fn of(passes: CheckedPasses) -> serde_json::Result<(Self, Option<ChapterText>)> {
+        let CheckedPasses { text, read, rules, order, unspoken, .. } = passes;
+        let text = text.map(serde_json::from_value).transpose()?;
+        Ok((Self { read, rules, order, timing: vec![], unspoken }, text))
+    }
+}
+
+/// The findings of a video: `own`, those of its narrator, its fonts and its lexicon, and then those of `script`.
+#[must_use]
+pub fn video_findings(own: Vec<Diagnostic>, script: &Script) -> Vec<Diagnostic> {
+    let title = script.texts.first().into_iter().flatten();
+    own.into_iter().chain(script.lexicon.iter().chain(title).cloned()).collect()
+}
 
 /// The findings of the passes of one chapter in one list: the order pass (else the read), the
 /// rules of the text, the errors of the timed run, the cues with no spoken words, then the
@@ -54,9 +75,9 @@ fn chapter_findings(c: &CheckedChapter, open_moves_are_errors: bool) -> Vec<Diag
     out
 }
 
-/// The number of open moves of `chapters`.
-fn open_count(chapters: &[CheckedChapter]) -> u32 {
-    chapters.iter().filter_map(|c| c.text.as_ref()).map(|t| open_moves(t).count() as u32).sum()
+/// The number of open moves of chapters with these texts.
+fn open_count<'a>(texts: impl Iterator<Item = &'a ChapterText>) -> u32 {
+    texts.map(|text| open_moves(text).count() as u32).sum()
 }
 
 /// The errors and the warnings of `list`.
@@ -78,15 +99,16 @@ pub(crate) struct OrderChecked {
 pub(crate) fn order_check(
     video: Vec<Diagnostic>,
     title_card: ChapterFindings,
-    chapters: Vec<CheckedChapter>,
+    chapters: &[(ChapterFindings, Option<ChapterText>)],
 ) -> OrderChecked {
     let mut findings = video;
     findings.extend(joined(&title_card));
-    for c in &chapters {
-        findings.extend(chapter_findings(c, false));
+    for (one, _) in chapters {
+        findings.extend(joined(one));
     }
     let (errors, warnings) = count(&findings);
-    OrderChecked { findings, errors, warnings, open_moves: open_count(&chapters) }
+    let open_moves = open_count(chapters.iter().filter_map(|(_, text)| text.as_ref()));
+    OrderChecked { findings, errors, warnings, open_moves }
 }
 
 /// The index of the item of `items` that owns a finding at `at`: the last item of its file whose
@@ -293,7 +315,7 @@ pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVid
         voice: o.voice.clone(),
         errors: 0,
         warnings: 0,
-        open_moves: open_count(&chapters),
+        open_moves: open_count(chapters.iter().filter_map(|c| c.text.as_ref())),
         findings: own,
         notes: vec![],
         chapters: vec![],
@@ -317,7 +339,7 @@ pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVid
             heading: text.map_or(String::new(), |t| t.heading.clone()),
             file: text.and_then(|t| t.place.as_ref()).map_or(String::new(), |p| p.file.clone()),
             metaphor: text.map_or(String::new(), |t| t.metaphor.clone()),
-            camera: c.camera.clone(),
+            ambient_motion: c.ambient_motion.clone(),
             start: whole.as_ref().map(|v| v.chapters[i + 1].start.seconds),
             seconds: c.timeline.as_ref().map(chapter_seconds),
             findings: vec![],

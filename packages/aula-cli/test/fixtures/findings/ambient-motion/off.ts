@@ -1,10 +1,10 @@
 import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
-// @ts-expect-error a chapter of plain JavaScript can leave out `camera`
 export default AulaChapter({
-  id: "no-camera",
-  heading: say`No camera`,
-  metaphor: "a square with no camera",
+  id: "ambient-motion-off",
+  heading: say`Ambient motion off`,
+  metaphor: "a square for off",
+  ambientMotion: "off",
   timeline: () => [
     paragraph({}, {}),
     say`A square comes in.`,

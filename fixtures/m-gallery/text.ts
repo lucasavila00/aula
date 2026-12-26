@@ -4,7 +4,7 @@ export default AulaChapter({
   id: "text",
   heading: say`Text`,
   metaphor: "a styled line over two labelled shapes.",
-  camera: "off",
+  ambientMotion: "off",
   timeline: () => {
     const markup = m.MarkupText(
       'a <b>bold <i>and slanted</i></b> word, <span foreground="#58C4DD">blue <b>and bold</b></span>, and a <gradient from="#FF0000" to="#FFFF00">gradient</gradient>',

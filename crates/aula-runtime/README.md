@@ -30,7 +30,7 @@ let program = aula_runtime::Program {
     kept: Arc::new(aula_runtime::Kept::new(8)),
     stop: aula_runtime::RunStop::default(),
 };
-let exit_code = program.run(&Command::new(CommandName::Check), my_host)?;
+let exit_code = program.run(&Command::new(CommandName::Export), my_host)?;
 ```
 
 ### What the code can use
@@ -47,7 +47,8 @@ code of a project runs.
 `console` writes a text with its control characters escaped (`\u{1b}`): only a newline and a tab stay. The same is true for
 the message of an error and for the text of a diagnostic.
 
-`run` gets `host`, and no global has it:
+`aula check`, `aula timeline` and `aula preview` are native code. They do not call `run`: they ask the code only for steps on the project
+(see The steps). `run` does the other commands, and it gets `host`, which no global has:
 
 | Part | What it does |
 | --- | --- |
@@ -55,7 +56,7 @@ the message of an error and for the text of a diagnostic.
 | `fs` | The files that the caller gives |
 | `install(folder, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
 | `hosted({ sha256, cloud })` | Gets a hosted file of aula into the asset cache, and gives a promise of its path |
-| `draw` | Draws the frames of a scene to PNG files and videos, in native code |
+| `draw` | Draws the frames of a scene to a PNG file or a video, in native code |
 | `site` | The functions of `aula-site` that only a command uses: the plan of a repository and the files of a site |
 | `project` | Opens the project of the command: reads its `aula.json`, loads its modules and checks their types |
 | `highlight(code)` | Gives the lines of source code with their colours, for `m.Code`. The process compiles each grammar one time. |
@@ -76,7 +77,7 @@ An error has the `code` and the message that Node gives.
 #### The check of the types
 
 The code runs at the same time as the check of its types ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)). What it
-changes outside the isolates waits for the answer: `stdout`, `stderr`, `fetch`, `ffmpeg`, `draw.pictures` and each write
+changes outside the isolates waits for the answer: `stdout`, `stderr`, `fetch`, `ffmpeg`, the pictures of `aula preview` and each write
 of `fs`.
 
 | The code calls | What the check does |
@@ -128,7 +129,7 @@ commands have one engine.
 | `place(url, line, column)` | Gives the file, the line and the column of a place in the code of a module, or null for another URL |
 | `mediaSize(path)`, `readMedia(path)` | Give the size and the bytes of a picture, a clip or a font. The path is the one that its import gave. A file that no import loaded has no size. |
 | `file(name)` | Gives the path on the disk of a picture or a clip, for `ffmpeg` |
-| `graph()` | Gives the modules that the run loaded, and their `import` statements |
+| `staticChapters(videos)` | Gives the error of each chapter that loads with the entry, or with a lazy part that is not a chapter |
 
 An import finds a file as [ADR 16](../../docs/adr/16-lazy-entries.md) says, and it cannot leave the folder of `aula.json`
 ([ADR 58](../../docs/adr/58-every-file-is-in-the-folder-of-aula-json.md)). An error of an import, or of the text of
@@ -137,55 +138,52 @@ a file, is an `Error` with its `diagnostic`, which has the place in the file.
 The code of a drawing gets `project` with only `load`, `name`, `place`, `mediaSize` and `readMedia`, and next to it `wasm`
 and `highlight`.
 
-#### `chapters`
+#### The steps
 
 ```js
-export const serve = (host) => (step) => ({ value: { _tag: "Right", right: text(step.video, step.chapter) } });
-export const run = async (command, host) => {
-  const { value, drawn, printed } = await host.chapters.check(call, (line) => {});
-  …
-};
+export const serve = (host) => async (step) => ({ value: { _tag: "Right", right: valueOf(step) }, last: false });
 ```
 
-The native code does the work on the chapters of a video, on a thread for each call. `aula-narration` has the types
-(`chapters`).
+The program exports `serve(host)`. It gives a function that does one step: it takes data and gives data. This is all that
+the native code asks of the code of a project.
+
+| Steps | Types | Isolate |
+| --- | --- | --- |
+| `list`, `load`, `thumbnail`, `rules`: the videos of the project, what a check reads of them, the thumbnail of one, and the rules of their themes | `aula-check` (`steps`) | The first isolate of the run |
+| `read`, `order`, `draw`: one chapter | `aula-narration` (`chapters`) | The other isolates of the run |
+
+A step is JSON. Its answer has `value`, an `Either`: a `Left` has the diagnostics of an error. The value is JSON, or a copy
+as that of `structuredClone` for a drawing that JavaScript gets. `bytes` has the files of the value. After an error, and
+after a step that gives `last: true`, the next step of a chapter gets a new isolate.
+
+Each other isolate has its own thread, loads the same module as the run, and does one step at a time. The number of
+isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. Each isolate after the first one
+starts only when 1 GB and the memory of an isolate (384 MB) are free at that moment: other runs and programs use the same
+memory. The `host` of such an isolate reads the files of the run and changes none. Its output goes to the run with the
+result of the step. Each other change, a request and a program are an error. It has no `chapters` and no `checks`, and it
+cannot open a project. The end of the run ends each isolate.
+
+#### `chapters`
+
+The drawings of the chapters of a video, for `aula export`. The native code gets them from the other isolates, on a thread
+for each call.
 
 | The code calls | What it gets |
 | --- | --- |
-| `chapters.check(call, working)` | A promise of the check of chapters. The native code reads the chapters, makes the narration script, runs the chapters in order with no clock, predicts the times of the narration, and draws the chapters on them. After an error, it does not draw. `working` gets a line for each part that ended. |
 | `chapters.draw(call)` | A promise of the drawings of chapters on a narration that the caller has |
 
 `value` is an `Either`, `drawn` has the drawings, and `printed` has what the code of the chapters wrote.
 
-The code of a chapter runs in another isolate, on its own thread. The isolate loads the same module as the run, calls
-`serve(host)`, and then calls the function that `serve` gives, for one step at a time. A step is JSON. Its result has
-`value`: JSON, or a copy as that of `structuredClone` for a drawing. After an error, and after a step that gives
-`last: true`, the next step gets a new isolate.
-
-The number of isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. Each isolate after the first one starts only when 1 GB and the memory of an isolate
-(384 MB) are free at that moment: other runs and programs use the same memory. The `host` of
-an isolate reads the files of the run and changes none. Its output goes to the run with the result of the
-step. Each other change, a request and a program are an error. It has no `chapters` and no `checks`, and it cannot open a project. The end of the
-run ends each isolate.
-
 #### `checks`
 
-```js
-const model = host.checks.model(chapters, options);
-const { lines, ok } = host.checks.end({ label, videos: [{ outcome: "checked", model }], … });
-```
-
-The model of the check of a video, and what the commands print of it. `aula-check` has the types and the work.
+The parts of the check that the commands in JavaScript use. `aula-check` has the types and the work.
 
 | The code calls | What it gets |
 | --- | --- |
-| `checks.model(chapters, options)` | The model of a video, from what the chapters gave |
-| `checks.end(run)` | The lines of `aula check`, and whether it passed |
-| `checks.errorJson(name, findings)` | The JSON of an error that stops a command |
-| `checks.timelineText(model)`, `checks.timelineJson(model)` | What `aula timeline` prints |
-| `checks.wordNotes(script, scope, unclear)` | The notes of the words of a script |
-| `checks.previewEnd(checked, timing, written, thumbnail, notes)` | The last lines of `aula preview`, and whether it passed |
-| `checks.snapshot(aula, videos, bytes)` | The JSON of the snapshot of a build |
+| `checks.runVideos(run, ids)` | The ids of the videos of a command |
+| `checks.project(build, steps, line)` | A promise of the check of `aula build`. `steps` is the function of `serve`, and `line` gets each line of the progress. |
+| `checks.export(id, loaded)` | A promise of the check of `aula export` |
+| `checks.findings(problems)` | The findings of a project that does not load, as a build writes them |
 
 #### The version of aula
 
@@ -208,7 +206,7 @@ the run ends the downloads.
 #### `draw`
 
 The engine gives the scene of a chapter: its draw commands over time. `aula-render` draws its frames
-here, on threads: the functions give a promise, and the code goes on while they draw. They read and
+here, on threads: the functions of `draw` give a promise, and the code goes on while they draw. They read and
 write the files of `fs`, and no other file.
 
 The number of threads follows `Env::cores` and `Host::free_memory`: a
@@ -232,7 +230,7 @@ code is faster: it uses the wide instructions of the CPU and one thread for each
 | `voice.measure(call, sentences, pause)` | A promise of the times and the loudness of the speech of a cue, with no samples, and what the voice of the browser needs to speak it |
 | `voice.atOnce` | The number of sentences that run at the same time: the threads of `draw` |
 
-`speak`, `measure` and the times of `chapters.check` read a file of the asset cache when it is there, and write it when it is not: `aula-speech/`,
+`speak`, `measure` and the times of a check read a file of the asset cache when it is there, and write it when it is not: `aula-speech/`,
 `aula-measured/` and `aula-times/`. The sentences of a cue run at the same time,
 and so do the chapters of a script. Only the first isolate of a run has these functions.
 

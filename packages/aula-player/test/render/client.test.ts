@@ -39,7 +39,7 @@ test("a worker that needs more than one refresh for each picture gets every seco
       while (paints[0] != null && paints[0].ends <= refresh) paints.shift()?.done();
       for (let k = 0; k < 10; k++) await Promise.resolve();
       client.ahead(refresh * 8);
-      client.show({ kind: "show", index: 0, seconds: refresh, camera: refresh });
+      client.show({ kind: "show", index: 0, seconds: refresh, ambientSeconds: refresh });
     }
     return asked.slice(from + 1).map((at, i) => at - (asked[from + i] ?? 0));
   };
@@ -75,7 +75,7 @@ test("the delay to the screen is the refreshes until a paint ends and one more; 
       for (let k = 0; k < late; k++) {
         time += interval;
         delays.push(client.ahead(time));
-        if (k === 0) client.show({ kind: "show", index: 0, seconds: time, camera: time });
+        if (k === 0) client.show({ kind: "show", index: 0, seconds: time, ambientSeconds: time });
       }
       done?.();
       for (let k = 0; k < 10; k++) await Promise.resolve();
@@ -132,7 +132,7 @@ test("a browser that needs two refreshes to show each picture is never far behin
     }
     for (let k = 0; k < 10; k++) await Promise.resolve();
     client.ahead(refresh * 8);
-    client.show({ kind: "show", index: 0, seconds: refresh, camera: refresh });
+    client.show({ kind: "show", index: 0, seconds: refresh, ambientSeconds: refresh });
   }
   expect(most).toBeLessThan(10);
   const steps = asked.slice(1).map((at, i) => at - (asked[i] ?? 0));

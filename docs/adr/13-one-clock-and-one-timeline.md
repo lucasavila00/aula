@@ -16,7 +16,7 @@ The engine places the narration: it adds the waits of a chapter and it gives the
 
 5. **The play head stays in the player.** The position, the speed, a seek and the samples of the sound device are playback, not the timeline.
 
-6. **A scene is in seconds, and the sampler paints any time.** The run of a chapter puts each start and each length on a grid of 1/60 second. The file of the scene has only seconds: its length, the start and the stop of each shape, the start of each part of a shape, the keys of the camera and the start of each clock. A shape shows when `start <= time < stop`. The export, `aula preview` and `aula draw` ask for the time of a frame. The player asks for the time that the listener hears at each refresh of the screen, so the movement is as smooth as the screen permits: 60, 120 or 180 pictures in a second.
+6. **A scene is in seconds, and the sampler paints any time.** The run of a chapter puts each start and each length on a grid of 1/60 second. The file of the scene has only seconds: its length, the start and the stop of each shape, the start of each part of a shape, the keys of the ambient motion and the start of each clock. A shape shows when `start <= time < stop`. The export, `aula preview` and `aula draw` ask for the time of a frame. The player asks for the time that the listener hears at each refresh of the screen, so the movement is as smooth as the screen permits: 60, 120 or 180 pictures in a second.
 
 ## Consequences
 
