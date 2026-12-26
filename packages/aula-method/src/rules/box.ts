@@ -23,6 +23,12 @@ export function bx(b: Rect): Bx {
 /** The bottom edge of `b`. */
 export const bottom = (b: Bx): number => b.y - b.height / 2;
 
+/** The top edge of `b`. */
+export const top = (b: Bx): number => b.y + b.height / 2;
+
+/** `b` moved by `dx` and `dy`. */
+export const moved = (b: Bx, dx: number, dy: number): Bx => ({ ...b, x: b.x + dx, y: b.y + dy });
+
 /** `b` lies in the box of half-sizes `half` around the centre of the frame (edges inclusive). */
 export function within(b: Bx, half: readonly [number, number]): boolean {
   return Math.abs(b.x) + b.width / 2 <= half[0] && Math.abs(b.y) + b.height / 2 <= half[1];

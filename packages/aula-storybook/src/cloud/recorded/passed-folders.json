@@ -5,7 +5,7 @@
     {
       "chapterNumber": 1,
       "fix": "move it into the safe area: the frame less the margin of the camera modes on each side, and clear of the docked heading by the same margin (see Safe area in the Chapters page)",
-      "message": "out of the safe area: a Dot",
+      "message": "too near the heading \"01 / 05\": a Dot (x -1.59 to -1.37, y 3.07 to 3.29); move it 0.03 down",
       "rule": "layout-frame",
       "video": "bank-funding-and-solvency"
     },
@@ -210,7 +210,7 @@
     {
       "ms": 24541,
       "step": "aula build",
-      "text": "  229:13 warning[layout-frame]: out of the safe area: a Dot"
+      "text": "  229:13 warning[layout-frame]: too near the heading \"01 / 05\": a Dot (x -1.59 to -1.37, y 3.07 to 3.29); move it 0.03 down"
     },
     {
       "ms": 24541,
