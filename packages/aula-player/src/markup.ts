@@ -53,8 +53,8 @@ export function markup(strings: UiStrings): string {
           <button class="back10 ${CENTER_BUTTON} group-data-[center=start]/player:hidden" aria-label="${controls.back10}" disabled>
             ${iconHtml("back10", "size-7 fill-current")}
           </button>
-          <button class="center-play ${CENTER_BUTTON} size-16 group-data-[center=start]/player:size-20 group-data-[center=start]/player:bg-accent-fill group-data-[center=start]/player:hover:enabled:bg-[color-mix(in_srgb,var(--aula-accent-fill),black_15%)] group-data-[center=start]/player:after:absolute group-data-[center=start]/player:after:inset-0 group-data-[center=start]/player:after:content-['']" aria-label="${controls.play}" disabled>
-            ${iconHtml("play", "icon-play size-9 fill-current group-data-[center=start]/player:size-12 group-data-[playback=playing]/main:hidden group-data-[playback=starting]/main:hidden")}
+          <button class="center-play ${CENTER_BUTTON} size-16 medium:group-data-[center=start]/player:size-20 group-data-[center=start]/player:bg-accent-fill group-data-[center=start]/player:hover:enabled:bg-[color-mix(in_srgb,var(--aula-accent-fill),black_15%)] group-data-[center=start]/player:after:absolute group-data-[center=start]/player:after:inset-0 group-data-[center=start]/player:after:content-['']" aria-label="${controls.play}" disabled>
+            ${iconHtml("play", "icon-play size-9 fill-current medium:group-data-[center=start]/player:size-12 group-data-[playback=playing]/main:hidden group-data-[playback=starting]/main:hidden")}
             ${iconHtml("pause", "icon-pause hidden size-9 fill-current group-data-[playback=playing]/main:block group-data-[playback=starting]/main:block")}
           </button>
           <button class="forward10 ${CENTER_BUTTON} group-data-[center=start]/player:hidden" aria-label="${controls.forward10}" disabled>
