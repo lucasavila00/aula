@@ -44,6 +44,16 @@ pub fn logf(x: f32) -> f32 {
     y as f32
 }
 
+/// `f` of each of eight values. The compiler does not put the code of `array::map` in its caller, and then it does not do
+/// the values at once.
+#[inline(always)]
+pub fn eight(mut x: [f32; 8], f: impl Fn(f32) -> f32) -> [f32; 8] {
+    for value in &mut x {
+        *value = f(*value);
+    }
+    x
+}
+
 /// The most that `cosf8` takes: more than k × theta + phase of the last harmonic of the source.
 pub const COSF8_TOP: f32 = 700.0;
 
@@ -56,7 +66,7 @@ pub fn cosf8(x: [f32; 8]) -> [f32; 8] {
     const TO_INT: f64 = 1.5 / f64::EPSILON;
     const PIO2_1: f64 = 1.570_796_310_901_641_8;
     const PIO2_1T: f64 = 1.589_325_477_352_819_6e-8;
-    x.map(|x| {
+    eight(x, |x| {
         let x = x as f64;
         // The quarter turns: the low bits of `whole` are the integer.
         let whole = x * core::f64::consts::FRAC_2_PI + TO_INT;
@@ -80,7 +90,7 @@ pub fn cosf8(x: [f32; 8]) -> [f32; 8] {
 /// `libm::logf` of eight positive values that are not subnormal.
 #[inline(always)]
 pub fn logf8(x: [f32; 8]) -> [f32; 8] {
-    x.map(|x| {
+    eight(x, |x| {
         // x = 2^k × m, with m from sqrt(2) / 2 to sqrt(2).
         let bits = x.to_bits().wrapping_add(0x3F80_0000 - 0x3F35_04F3);
         let k = ((bits >> 23) as i32).wrapping_sub(0x7F) as f32;

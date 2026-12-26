@@ -9,6 +9,7 @@
 
 mod arena;
 mod biquad;
+mod cpu;
 mod decode;
 mod exp;
 mod gelu;
@@ -21,6 +22,7 @@ pub mod transformer;
 
 pub use arena::Arena;
 pub use biquad::{Biquad, Filter, Shape, decibels};
+pub use cpu::{is_wide, portable};
 pub use decode::{decode_f16_le, decode_f32_le, decode_i8};
 pub use exp::exp;
 pub use gelu::gelu;

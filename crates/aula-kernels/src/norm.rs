@@ -1,8 +1,16 @@
+use crate::wide;
+
 /// Layer norm of each row, in place. Welford's mean and M2 in `f32`.
 ///
 /// Epsilon is `1e-5`. Eight rows share the loop, and each row is still its own norm.
 /// `std = sqrt(M2 / c + eps)`, then `y = (x - mean) / std * w + b`.
 pub fn layer_norm_welford(x: &mut [f32], rows: usize, c: usize, w: &[f32], b: &[f32]) {
+    wide!(norm(x: &mut [f32], rows: usize, c: usize, w: &[f32], b: &[f32]));
+    norm(x, rows, c, w, b);
+}
+
+#[inline(always)]
+fn norm(x: &mut [f32], rows: usize, c: usize, w: &[f32], b: &[f32]) {
     const N: usize = 8;
     let eps = 1e-5_f64 as f32;
     for group in x[..rows * c].chunks_mut(N * c) {
