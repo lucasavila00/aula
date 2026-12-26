@@ -12,15 +12,18 @@ use std::time::Duration;
 
 use aula_diagnostic::Diagnostic;
 use aula_runtime::{
-    Env, Files, FreeMemory, Host, Kept, Limits, MayFetch, Module, Program, RunStop, StepResult,
+    Env, Files, FreeMemory, Host, Kept, MayFetch, Module, Program, RunStop, StepResult,
 };
 
+/// The memory of the computer of the tests: the heap of an isolate is soon full.
+const MEMORY: u64 = 256 << 20;
+
 /// The program of `modules`, whose entry is `main.js`. It keeps nothing from another run.
-pub fn program(modules: &BTreeMap<String, Module>, limits: Limits) -> Program<'_> {
+pub fn program(modules: &BTreeMap<String, Module>) -> Program<'_> {
     Program {
         modules,
         entry: "main.js",
-        limits,
+        memory: MEMORY,
         step: Duration::from_secs(10),
         kept: Arc::new(Kept::new(4)),
         stop: RunStop::default(),
@@ -124,6 +127,11 @@ impl Host for TestHost {
         Ok(self.tsc.clone())
     }
     fn may_fetch(&self) -> MayFetch {
-        Arc::new(|url| !url.contains("refused"))
+        Arc::new(|url| {
+            if url.contains("refused") {
+                return Err(format!("this run may not fetch {url}"));
+            }
+            Ok(())
+        })
     }
 }

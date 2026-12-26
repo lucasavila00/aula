@@ -1,4 +1,4 @@
-/** Layouts and small pieces: houseArrow, pill, card, box, chip, erased, Ladder. */
+/** Layouts and small pieces: houseArrow, pill, card, chip, erased, Ladder. */
 import { m } from "@beff/aula";
 
 import { LOSS, LOSS_FILL } from "./palette.ts";
@@ -37,16 +37,6 @@ export function card(width: number, height: number, color: m.Color, fill: number
     .RoundedRectangle({ width, height, cornerRadius: radius })
     .setStroke(color, { width: 2.0, opacity: 1.0 })
     .setFill(color, { opacity: fill });
-}
-
-/** A card with centred text in the ink: a bank, an instrument. Usual values: 5.4 x 1.3, size 28.
- * The text shrinks to fit `width - 0.4`. */
-export function box(text: string, color: m.Color, width: number, height: number, size: number): m.Mobject {
-  const frame = card(width, height, color, 0.08, 0.14);
-  const label = m.Text(text, { fontSize: size });
-  if (label.width > width - 0.4) label.scaleToFitWidth(width - 0.4);
-  label.moveTo(frame);
-  return m.VGroup(frame, label);
 }
 
 export interface ChipOptions {

@@ -155,9 +155,11 @@ describe("aula", () => {
     expect(commandList()).not.toContain("--repository");
   });
 
-  test("--isolation is in the help of the commands that run the code of a video", () => {
-    const listed = NAMES.filter((name) => commandHelp(name).includes("  --isolation <none|process>"));
+  test("--isolation and --cloud are in the help of the commands that take them", () => {
+    const listed = NAMES.filter((name) => commandHelp(name).includes("  --isolation <none|process|sandbox>"));
     expect(listed).toEqual(NAMES.filter((name) => name !== "install" && name !== "narrate"));
+    const cloud = NAMES.filter((name) => commandHelp(name).includes("  --cloud <origin>"));
+    expect(cloud).toEqual(NAMES.filter((name) => name !== "install"));
   });
 
   test("export --resolution and --fps take only their choices, as numbers", () => {

@@ -15,7 +15,7 @@ use crate::modules::{self, Modules};
 use crate::outside::Outside;
 use crate::platform::Arrival;
 use crate::types::questions::Questions;
-use crate::{Files, Host, Limits, Program, RunError, host, platform, web};
+use crate::{Files, Host, Program, RunError, host, platform, web};
 
 /// A `setTimeout` that waits: its function and the arguments of the call.
 pub struct Timer {
@@ -63,9 +63,9 @@ impl State {
         isolate.get_slot_mut().expect("the isolate of a run has its state")
     }
 
-    /// The memory that the run can use now, in bytes: a run with a memory limit has no more than that limit.
+    /// The free memory of the computer now, in bytes.
     pub fn free_memory(&self) -> u64 {
-        self.own.limits.free_of((self.host.free_memory())())
+        (self.host.free_memory())()
     }
 
     /// Calls a function of the host that can wait for a person or for another program. The time does not count for the
@@ -124,11 +124,9 @@ pub fn in_isolate<T>(
     let address;
     let step = Arc::<StepClock>::default();
     let made = {
-        let params = v8::CreateParams::default().allow_atomics_wait(false);
-        let params = match own.limits {
-            Limits::Machine { memory } => params.heap_limits_from_system_memory(memory, 0),
-            Limits::Run { memory, .. } => params.heap_limits(0, memory),
-        };
+        let params = v8::CreateParams::default()
+            .allow_atomics_wait(false)
+            .heap_limits_from_system_memory(own.memory, 0);
         let isolate = &mut v8::Isolate::new(params);
         address = address_of(isolate);
         watch = Watch::start(isolate, address, own, Arc::clone(&step));
@@ -180,7 +178,7 @@ pub fn in_isolate<T>(
 
 pub fn run(program: &Program<'_>, args: &[String], host: Box<dyn Host>) -> Result<i32, RunError> {
     let start = Instant::now();
-    let own = Own::new(program.kept.new_run(), program.limits, program.step, program.stop.clone());
+    let own = Own::new(program.kept.new_run(), program.memory, program.step, program.stop.clone());
     let first = Start {
         start,
         modules: Modules::new(program.modules),
@@ -306,8 +304,8 @@ fn settle<'s>(
         let working = working || scope.has_pending_background_tasks();
         let timer = State::of(scope).timers.keys().next().copied();
         let until = match timer {
-            Some((due, _)) => Some(own.deadline().map_or(due, |end| due.min(end))),
-            None if working => own.deadline(),
+            Some((due, _)) => Some(due),
+            None if working => None,
             None => Some(Instant::now()),
         };
         if first {

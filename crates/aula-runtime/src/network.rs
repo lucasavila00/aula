@@ -81,7 +81,7 @@ impl Client {
             .redirect(Policy::custom(move |attempt: Attempt<'_>| {
                 if attempt.previous().len() > REDIRECTS {
                     attempt.error("redirect count exceeded")
-                } else if let Err(refused) = permit(&permitted, attempt.url()) {
+                } else if let Err(refused) = permitted(attempt.url().as_str()) {
                     attempt.error(refused)
                 } else {
                     attempt.follow()
@@ -96,7 +96,7 @@ impl Client {
     pub async fn fetch(&self, request: Request) -> Result<Response, Failure> {
         let Request { url, method, headers, body } = request;
         let url = Url::parse(&url).map_err(|error| format!("{error}: {url}"))?;
-        permit(&self.may_fetch, &url)?;
+        (self.may_fetch)(url.as_str())?;
         let method = Method::from_bytes(method.as_bytes()).map_err(|error| error.to_string())?;
         let mut sent = HeaderMap::new();
         sent.insert(USER_AGENT, HeaderValue::from_static("aula"));
@@ -182,10 +182,6 @@ pub fn certificates(files: &dyn Files, path: &str) -> Result<RootCertStore, Stri
         roots.add(certificate).map_err(|error| error.to_string())?;
     }
     Ok(roots)
-}
-
-fn permit(may_fetch: &MayFetch, url: &Url) -> Result<(), String> {
-    if may_fetch(url.as_str()) { Ok(()) } else { Err(format!("this run may not fetch {url}")) }
 }
 
 /// The values of the header `name`, as `Headers.get` gives them.

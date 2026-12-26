@@ -402,13 +402,10 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [silent, drawn] }
 #[tokio::test(flavor = "multi_thread")]
 async fn a_build_over_a_limit_ends() {
     let forever = "for (;;);";
-    // The program does not count the second one: the runner does.
-    let heap = "const all = []; for (;;) all.push({ all: [1, 2, 3] });";
     let shared =
         "const all = []; for (;;) all.push(new Uint8Array(new SharedArrayBuffer(1e7)).fill(1));";
     for (code, memory, seconds, expected) in [
         (forever, 2 << 30, 3, "the run took more than its 3s"),
-        (heap, 700 << 20, 10, "the run used more than its 700 MB of memory"),
         (shared, 700 << 20, 10, "the run used more than its 700 MB of memory"),
     ] {
         let mut server = Server::start().await;

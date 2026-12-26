@@ -1,5 +1,4 @@
 import { AulaVideo, say } from "@beff/aula";
-import { theme } from "example-kit";
 
 // Un video de ejemplo en español latinoamericano: la raíz propia de este ejemplo declara
 // `"language": "es"` en su `aula.json`, y narra con la voz aula-voice de es. El idioma de
@@ -9,7 +8,6 @@ export default AulaVideo({
   id: "language-es",
   music: false,
   title: say`Un video en español latinoamericano`,
-  theme: { picture: theme.picture },
   storyboard: `Un ejemplo corto de la narración en español latinoamericano: la voz, los números, los montos y los nombres de archivos leídos como palabras. Dos capítulos, un minuto de voz.`,
   thumbnail: () => import("./thumbnail.ts"),
   chapters: [() => import("./sound-of-the-language.ts"), () => import("./numbers-on-screen.ts")],

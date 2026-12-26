@@ -299,7 +299,6 @@ fn word_shape(symbols: &[String]) -> Result<Regex, String> {
 
 /// The buffers of one inference, in one [`Arena`] with space for [`MAX_SLOTS`] slots.
 struct Work {
-    arena: Arena,
     stack: StackWork,
     /// The input of the model for each character.
     ids: Vec<usize, Arena>,
@@ -329,7 +328,6 @@ impl Work {
             x: fill(&arena, MAX_SLOTS * CHANNELS),
             hidden: fill(&arena, MAX_SLOTS * CHANNELS),
             scores: fill(&arena, MAX_SLOTS * columns),
-            arena,
         }
     }
 }
@@ -479,16 +477,6 @@ impl NeuralG2p {
         let Model { shape, symbols, .. } = &*self.model;
         let work = Work::new(shape.feedforward, symbols.len() + 1);
         NeuralG2p { model: Arc::clone(&self.model), work }
-    }
-
-    /// The bytes of the weights, which the G2Ps of [`NeuralG2p::another`] share.
-    pub fn weight_bytes(&self) -> usize {
-        self.model.tensors.iter().map(|t| t.len() * size_of::<f32>()).sum()
-    }
-
-    /// The bytes of the work space of this G2P.
-    pub fn work_bytes(&self) -> usize {
-        self.work.arena.capacity()
     }
 
     /// The symbols that the G2P writes: a space, a mark, a consonant, or a whole vowel with its

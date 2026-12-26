@@ -27,10 +27,10 @@ pub trait Runner {
 
 /// The two directions of a connection.
 pub struct Connection {
-    to: Box<dyn Write>,
-    from: Box<dyn Read>,
+    pub to: Box<dyn Write>,
+    pub from: Box<dyn Read>,
     /// The process that ends with this connection.
-    process: Option<Child>,
+    pub process: Option<Child>,
 }
 
 /// Why a command did not get to its end.
@@ -44,9 +44,13 @@ pub enum Failed {
     OtherSystem,
 }
 
-/// Runs `aula <args>` in `runner`, and prints its output: the exit code.
-pub fn run(args: Vec<String>, runner: &dyn Runner) -> Result<i32, Box<dyn Error>> {
-    let request = Request::Run(message(args, environment()?)?);
+/// Runs `aula <args>` in `runner`, and prints its output: the exit code. `cloud` is the origin of `--cloud`.
+pub fn run(
+    args: Vec<String>,
+    cloud: Option<String>,
+    runner: &dyn Runner,
+) -> Result<i32, Box<dyn Error>> {
+    let request = Request::Run(message(args, cloud, environment()?)?);
     let mut failed = Failed::NotStarted;
     // The second time: the first process was at its end, and ran nothing.
     for _ in 0..2 {
@@ -71,7 +75,7 @@ pub fn run(args: Vec<String>, runner: &dyn Runner) -> Result<i32, Box<dyn Error>
 }
 
 /// The command `aula <args>`, with all that it has from this process.
-fn message(args: Vec<String>, env: Env) -> io::Result<Run> {
+pub fn message(args: Vec<String>, cloud: Option<String>, env: Env) -> io::Result<Run> {
     let reads = args.first().is_some_and(|command| command == "draw");
     Ok(Run {
         args,
@@ -82,6 +86,8 @@ fn message(args: Vec<String>, env: Env) -> io::Result<Run> {
         variables: env.variables,
         umask: own_umask(),
         stdin: if reads { Some(read_stdin()?) } else { None },
+        sandbox: false,
+        cloud,
     })
 }
 
@@ -103,7 +109,7 @@ fn read_stdin() -> io::Result<String> {
 }
 
 /// Prints the output of the command until its end: its exit code.
-fn answers(from: &mut impl Read) -> Result<Result<i32, Failed>, Box<dyn Error>> {
+pub fn answers(from: &mut impl Read) -> Result<Result<i32, Failed>, Box<dyn Error>> {
     let mut started = false;
     loop {
         let answer = match read::<Answer>(from) {

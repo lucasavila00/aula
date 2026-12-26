@@ -1,5 +1,4 @@
-import { AulaVideo, m, say } from "@beff/aula";
-import { theme } from "example-kit";
+import { AulaVideo, say } from "@beff/aula";
 import monoRegular from "./fonts/NotoSansMono-Regular.ttf";
 import serifBold from "./fonts/NotoSerif-Bold.ttf";
 import serifItalic from "./fonts/NotoSerif-Italic.ttf";
@@ -9,7 +8,7 @@ export default AulaVideo({
   id: "video-fonts",
   music: false,
   title: say`Project Fonts`,
-  theme: m.mergeTheme(theme, {
+  theme: {
     picture: {
       headingFont: "Noto Serif",
       bodyFont: "Noto Serif",
@@ -21,7 +20,7 @@ export default AulaVideo({
         { family: "Noto Sans Mono", file: monoRegular },
       ],
     },
-  }),
+  },
   storyboard: `An example of project fonts: the files in \`fonts/\` (subsets of Noto Serif and Noto Sans Mono, SIL OFL, in \`fonts/OFL.txt\`) are two families. The theme gives Noto Serif to the body and the heading, and Noto Sans Mono to the mono role, so the cards, every text and the code use the project's fonts.`,
   thumbnail: () => import("./thumbnail.ts"),
   chapters: [() => import("./fonts-on-screen.ts"), () => import("./every-text.ts")],

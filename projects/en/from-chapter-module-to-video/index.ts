@@ -1,11 +1,9 @@
 import { AulaVideo, say } from "@beff/aula";
-import { theme } from "example-kit";
 
 export default AulaVideo({
   id: "from-chapter-module-to-video",
   music: { seed: "from-chapter-module-to-video" },
   title: say`From Chapter Module to Video`,
-  theme,
   storyboard: `What aula does with one chapter file: how its words get their times, how its code becomes a scene, and how a page plays it. It follows From Request to Video, and it uses the same small video about the Moon and the same objects. Every claim about aula comes from a file of this repository.
 
 One chapter file goes through all the chapters. It says "The Moon goes around the Earth.", and its code moves the Moon on its orbit.

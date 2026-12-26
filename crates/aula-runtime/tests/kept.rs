@@ -7,10 +7,8 @@ use std::sync::mpsc::channel;
 use std::thread;
 use std::time::Duration;
 
-use aula_runtime::{Folders, Kept, Limits, Program, RunError, RunStop};
+use aula_runtime::{Folders, Kept, Program, RunError, RunStop};
 use support::{host, program};
-
-const LIMITS: Limits = Limits::Machine { memory: 1 << 30 };
 
 fn no_files() -> Folders {
     Folders::open::<&str>([]).expect("no folder opens")
@@ -25,7 +23,7 @@ fn text(kept: &Arc<Kept>, body: &str) -> String {
     let main = format!("export async function run(args, host) {{ {body}; return 0; }}");
     let modules = [("main.js".to_owned(), main.into())].into();
     let (host, output) = host(no_files());
-    let program = Program { kept: Arc::clone(kept), ..program(&modules, LIMITS) };
+    let program = Program { kept: Arc::clone(kept), ..program(&modules) };
     assert_eq!(program.run(&[], host), Ok(0));
     output.stdout.take()
 }
@@ -60,7 +58,7 @@ fn stops(what: &str, main: &str) {
         let run = scope.spawn(|| {
             let (mut host, _) = host(no_files());
             host.wrote = Some(wrote);
-            Program { stop: stop.clone(), ..program(&modules, LIMITS) }.run(&[], host)
+            Program { stop: stop.clone(), ..program(&modules) }.run(&[], host)
         });
         written.recv_timeout(Duration::from_secs(5)).expect("the code writes");
         stop.stop();
@@ -116,10 +114,10 @@ fn a_step_that_does_not_end_does_not_stop_another_run() {
             let (mut host, _) = host(no_files());
             host.wrote = Some(wrote);
             let kept = Arc::clone(&kept);
-            Program { kept, stop: stop.clone(), ..program(&endless, LIMITS) }.run(&[], host)
+            Program { kept, stop: stop.clone(), ..program(&endless) }.run(&[], host)
         });
         written.recv_timeout(Duration::from_secs(5)).expect("the code writes");
-        let second = Program { kept: Arc::clone(&kept), ..program(&sum, LIMITS) };
+        let second = Program { kept: Arc::clone(&kept), ..program(&sum) };
         assert_eq!(second.run(&[], host(no_files()).0), Ok(10));
         stop.stop();
         assert_eq!(first.join().expect("no panic"), Err(RunError::Stopped));

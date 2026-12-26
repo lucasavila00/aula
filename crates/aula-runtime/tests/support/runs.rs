@@ -1,31 +1,26 @@
 //! The runs of the code of a test.
 
 use std::collections::BTreeMap;
-use std::time::Duration;
 
-use aula_runtime::{Files, Limits, Module, RunError};
+use aula_runtime::{Files, Module, Program, RunError, RunStop};
 
 use crate::support::{Output, host, program};
-
-pub const MEMORY: usize = 256 << 20;
-pub const LIMITS: Limits = Limits::Run { memory: MEMORY, time: Duration::from_secs(10) };
 
 /// Runs the modules `main.js`, with the source `main`, and `more`: the exit code and the output.
 pub fn run_with(
     main: &str,
     more: &[(&str, &str)],
-    limits: Limits,
     files: impl Files + 'static,
 ) -> Result<(i32, Output), RunError> {
-    run_with_ffmpeg(None, main, more, limits, files)
+    run_until(RunStop::default(), None, main, more, files)
 }
 
-/// As `run_with`. `ffmpeg` is the program that is ffmpeg.
-pub fn run_with_ffmpeg(
+/// As `run_with`, until `stop`. `ffmpeg` is the program that is ffmpeg.
+pub fn run_until(
+    stop: RunStop,
     ffmpeg: Option<&'static str>,
     main: &str,
     more: &[(&str, &str)],
-    limits: Limits,
     files: impl Files + 'static,
 ) -> Result<(i32, Output), RunError> {
     let modules: BTreeMap<String, Module> = more
@@ -36,7 +31,7 @@ pub fn run_with_ffmpeg(
     let (mut host, output) = host(files);
     host.ffmpeg = ffmpeg;
     let args = ["first".to_owned(), "é".to_owned()];
-    program(&modules, limits).run(&args, host).map(|code| (code, output))
+    Program { stop, ..program(&modules) }.run(&args, host).map(|code| (code, output))
 }
 
 /// Runs `body` as the body of `run`, with the files `files`: the text that it returns.
@@ -47,5 +42,5 @@ pub fn text_in(body: &str, files: impl Files + 'static) -> Result<String, RunErr
             return 0;
         }}"
     );
-    run_with(&main, &[], LIMITS, files).map(|(_, output)| output.stdout.take())
+    run_with(&main, &[], files).map(|(_, output)| output.stdout.take())
 }

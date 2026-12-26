@@ -14,6 +14,8 @@ fn run() -> Request {
         variables: [("NAME".to_owned(), "é\n".to_owned())].into(),
         umask: 0o022,
         stdin: Some("export default 1;".to_owned()),
+        sandbox: false,
+        cloud: None,
     })
 }
 

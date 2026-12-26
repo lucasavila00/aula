@@ -1,12 +1,10 @@
 import { AulaVideo, say } from "@beff/aula";
-import { theme } from "example-kit";
 
 export default AulaVideo({
   id: "from-request-to-video",
   music: { seed: "from-request-to-video-es-419" },
   title: say`De la petición al video`,
   // Los colores del kit. Su léxico es para la narración en inglés.
-  theme: { picture: theme.picture },
   storyboard: `Cómo una petición con palabras sencillas se convierte en un video narrado: la persona, el agente, los cinco pasos con sus revisiones, la voz como reloj, y el momento de ver el video. El espectador oye hablar de aula por primera vez. Cada afirmación sobre aula viene de un archivo de este repositorio.
 
 Un video pequeño pasa por todos los pasos: una persona pide un video sobre la Luna. Sus datos vienen de una página de la NASA en español (notes/from-request-to-video/nasa-fases-de-la-luna.md): la Luna gira alrededor de la Tierra, y el Sol siempre ilumina una mitad de ella.

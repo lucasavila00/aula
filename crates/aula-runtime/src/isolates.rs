@@ -178,7 +178,7 @@ impl Source {
 
     /// Whether one more isolate can start now, when the run has `count`: the memory is free. The first one always starts.
     fn room(&self, count: usize) -> bool {
-        count == 0 || self.own.limits.free_of((self.free)()) >= RESERVE + ISOLATE_MEMORY
+        count == 0 || (self.free)() >= RESERVE + ISOLATE_MEMORY
     }
 
     /// Counts one more isolate, when there is room for it.
@@ -393,7 +393,7 @@ impl Host for Worker {
         Arc::clone(&self.files)
     }
     fn may_fetch(&self) -> MayFetch {
-        Arc::new(|_| false)
+        Arc::new(|_| Err("only the first isolate of a run does this".to_owned()))
     }
     fn ffmpeg(&self) -> io::Result<Command> {
         refused()
