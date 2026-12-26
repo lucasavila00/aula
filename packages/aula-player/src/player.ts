@@ -358,24 +358,17 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   /** The speed of the player (`speed`). */
   let speed = 1;
 
-  /** The last segment before audio time `time`. */
-  const segmentAt = (time: number): Segment | null | undefined => {
-    let at = segments.length - 1;
-    while (at >= 0 && !((segments[at]?.time ?? 0) <= time)) at -= 1;
-    return segments[at];
-  };
-
   /** The position of the sound at audio time `time`: from the last segment before it. Before the
    * first segment of the last command (on its way to the worklet), the position of the state. */
   const played = (time: number): number => {
     const at = state.kind === "idle" ? 0 : state.at;
-    const segment = segmentAt(time);
+    const segment = segments.findLast((s) => s.time <= time);
     if (!segment) return at;
     return segment.at + (segment.moving ? (time - segment.time) * segment.speed : 0);
   };
 
   /** The speed of the clock at audio time `time`: of the last segment before it. */
-  const pace = (time: number): number => segmentAt(time)?.speed ?? speed;
+  const pace = (time: number): number => segments.findLast((s) => s.time <= time)?.speed ?? speed;
 
   /** The position now, in video seconds. */
   const position = (): number => positionOf(state, played(capabilities.audio.now()));

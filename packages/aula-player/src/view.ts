@@ -212,16 +212,6 @@ export class Page implements View {
   private captionNow: CaptionPlace | null | undefined = null;
   /** The caption that the paint worker draws now: the key of its message. */
   private drawnCaption = "";
-  /** The text of the time, and the one of the seek bar for a screen reader, with the times that they are of. */
-  private told: { second: number; duration: number; until: number | null | undefined; time: string; seek: string } = {
-    second: -1,
-    duration: -1,
-    until: null,
-    time: "",
-    seek: "",
-  };
-  /** The place of the played part of the seek bar and of its head that the page wrote last. */
-  private bar = { shown: -1, head: -1 };
   /** The writes of the DOM that change something: on each animation frame the page writes the DOM
    * only through it. */
   private readonly writes = new Writes();
@@ -908,25 +898,13 @@ export class Page implements View {
     this.writes.attribute(this.box, "data-loading", wait ? "true" : null);
   }
 
-  /** Makes `told` again when a time in it has another second: a text at each animation frame is work for the garbage
-   * collection. */
-  private tell(now: number, duration: number, ready: number): void {
-    const second = Math.floor(now);
-    const until = ready > now ? Math.floor(ready) : null;
-    const { told } = this;
-    if (told.second === second && told.duration === duration && told.until === until) return;
-    const time = `${clock(now)} / ${clock(duration)}`;
-    this.told = { second, duration, until, time, seek: seekText(now, duration, ready, this.strings) };
-  }
-
   /** The controls at one animation frame, only from `moment`. While `moment.loading`, the page
    * shows what the player waits for (playback.ts). */
   render(moment: Moment): void {
     const { now, duration, playback } = moment;
     this.indicate(moment);
     this.writes.attribute(this.seekBar, "max", String(duration));
-    this.tell(now, duration, moment.readyEnd);
-    const { time, seek } = this.told;
+    const time = `${clock(now)} / ${clock(duration)}`;
     // The value of the seek bar is for a screen reader: it changes at most once a second while the
     // video plays (with the time text), and at once on a jump or a change of the playback state.
     const jump = Math.abs(now - this.last.now) > 0.25;
@@ -934,7 +912,7 @@ export class Page implements View {
     if (!dragging && (time !== this.last.time || jump || playback !== this.last.playback || playback !== "playing"))
       this.writes.value(this.seekBar, String(now));
     this.last = { now, playback, time };
-    this.writes.attribute(this.seekBar, "aria-valuetext", seek);
+    this.writes.attribute(this.seekBar, "aria-valuetext", seekText(now, duration, moment.readyEnd, this.strings));
     if (!dragging && !this.touching) this.paintBar(duration > 0 ? now / duration : 0);
     this.moment = moment;
     this.paintReady(moment);
@@ -968,13 +946,10 @@ export class Page implements View {
     this.share = Math.min(Math.max(share, 0), 1);
     const { width, pixels } = this.track;
     const shown = pixels > 0 ? barStep(this.share, pixels) / pixels : this.share;
+    this.writes.style(this.played, "transform", `scaleX(${String(shown)})`);
     // The head stays on the bar, as the thumb of a range input does: its left edge goes from 0 to
     // the width less its own width.
-    const head = shown * Math.max(0, width - this.track.head);
-    if (shown === this.bar.shown && head === this.bar.head) return;
-    this.bar = { shown, head };
-    this.writes.style(this.played, "transform", `scaleX(${String(shown)})`);
-    this.writes.style(this.head, "transform", `translateX(${String(head)}px)`);
+    this.writes.style(this.head, "transform", `translateX(${String(shown * Math.max(0, width - this.track.head))}px)`);
   }
 
   /** Shows the ready parts of `moment` on the seek bar (only when the list or the length changes),

@@ -39,6 +39,5 @@ function joined(parts: readonly Span[]): Span[] {
 /** Where the ready part from video second `from` ends: the end of the ready part that has it, or
  * `from` when it is not in a ready part. */
 export function readyEnd(parts: readonly Span[], from: number): number {
-  for (const { start, end } of parts) if (start <= from && from < end) return end;
-  return from;
+  return parts.find((part) => part.start <= from && from < part.end)?.end ?? from;
 }

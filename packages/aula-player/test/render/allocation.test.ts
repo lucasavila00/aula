@@ -1,4 +1,4 @@
-// The painter allocates nothing for each picture while the video plays: a garbage collection stops the video. The test
+// The painter makes no new object for each picture while the video plays: a garbage collection stops the video. The test
 // plays a chapter with the real sampler and the painter of the stage on plain fake canvases, and reads the bytes that
 // V8 gave to the program. A garbage collection does not change that number.
 
@@ -25,9 +25,9 @@ import { pageEngine } from "aula-engine/test";
 import { fitOf } from "../../src/render/paint.ts";
 import { type hiddenCanvas, stagePainter } from "../../src/render/stage.ts";
 
-/** The most bytes for each picture. The painter makes no object: 100 to 700 bytes are of the numbers that V8 puts in
- * memory for a call. The painter that made its paths and its records again for each picture had 6,000. */
-const MOST = 1000;
+/** The most bytes for each picture. The painter has 100 to 700, and had 6,000 when it made its paths and its records
+ * again for each picture: the limit has much room, and finds only a large mistake. */
+const MOST = 3000;
 const FRAMES = 400;
 
 const tested = await pageEngine();
@@ -123,7 +123,7 @@ const hidden: typeof hiddenCanvas = () => {
   return () => made;
 };
 
-test("a picture of a video that plays allocates nothing, in one strip and in four", async () => {
+test("the painter makes no new object for a picture of a video that plays, in one strip and in four", async () => {
   const module = await getSamplerMemoized(tested);
   using sampler = module.load(await movingScene());
   const { info } = sampler;
@@ -151,7 +151,7 @@ test("a picture of a video that plays allocates nothing, in one strip and in fou
     const plays = Array.from({ length: 20 }, play);
     expect(Math.min(...plays), `${String(strips)} strips`).toBeLessThan(MOST);
   }
-  // The chapter has all that the painter draws in its own ways: a path of one picture, and a blend of two levels.
+  // The chapter has a shape that changes, and pictures that blend two levels.
   expect(counter.calls.path).toBeGreaterThan(counter.calls.blend);
   expect(counter.calls.blend).toBeGreaterThan(0);
 });

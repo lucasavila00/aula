@@ -12,10 +12,10 @@ export function clock(seconds: number): string {
 
 /** The chapter playing at video second `t`. */
 export function chapterAt(chapters: readonly TimelineChapter[], t: number): number {
-  // A loop, with no function for each call: the player asks some times for each picture.
-  let at = chapters.length - 1;
-  while (at > 0 && !((chapters[at]?.start ?? 0) <= t)) at -= 1;
-  return Math.max(at, 0);
+  return Math.max(
+    0,
+    chapters.findLastIndex((chapter) => chapter.start <= t),
+  );
 }
 
 /** The place of video second `t` on `chapters`: its chapter and the seconds from its start. */

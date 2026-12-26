@@ -8,8 +8,8 @@
 // Path2D. The colours of the commands are kept as CSS strings, so a frame of a scene that played before makes no new
 // string.
 //
-// The painter allocates nothing for a frame like one that it painted before, because a garbage collection stops the
-// video: it keeps its records of the pictures (`Placed`), and writes the next frame in them.
+// The painter makes no new object for each frame, because a garbage collection stops the video: it keeps its records of
+// the pictures (`Placed`), and writes the next frame in them.
 //
 // A picture is a texture with a mip chain (crates/aula-texture, #896), which the render worker
 // made before playback. The painter takes the level of the draw from the same Rust code as the
