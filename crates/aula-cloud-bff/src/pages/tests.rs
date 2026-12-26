@@ -287,21 +287,6 @@ impl Install {
             "warnings": [],
             "steps": [{ "step": "aula check", "ms": 12.5 }],
         });
-        sqlx::query(
-            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, site, pushed_by, platform, created_at, ended_at, result)
-               VALUES ($1, $2, $3, $4, $8, 1, 'passed', $5, 'ana', 'mcp', $6::TIMESTAMPTZ, $6::TIMESTAMPTZ, $7)"#,
-        )
-        .bind(&id)
-        .bind(project.key())
-        .bind(branch)
-        .bind(commit)
-        .bind(site)
-        .bind(at)
-        .bind(&result)
-        .bind(subject)
-        .execute(&self.server.store.database)
-        .await
-        .unwrap();
         let playlists = json!({ "root": "playlist", "playlists": [
             { "id": "money", "title": "Money", "description": "On money.", "videos": ["bonds"] },
             { "id": "empty", "title": "Empty", "description": null, "videos": [] },
@@ -327,6 +312,21 @@ impl Install {
         .bind(PICTURE)
         .bind(json!({ "id": "bonds", "title": "Bonds", "head": "h", "titleSeconds": 2.5, "chapters": chapters }))
         .bind(&starts)
+        .execute(&self.server.store.database)
+        .await
+        .unwrap();
+        sqlx::query(
+            r#"INSERT INTO builds (id, project, branch, "commit", subject, n, state, site, pushed_by, platform, created_at, ended_at, result)
+               VALUES ($1, $2, $3, $4, $8, 1, 'passed', $5, 'ana', 'mcp', $6::TIMESTAMPTZ, $6::TIMESTAMPTZ, $7)"#,
+        )
+        .bind(&id)
+        .bind(project.key())
+        .bind(branch)
+        .bind(commit)
+        .bind(site)
+        .bind(at)
+        .bind(&result)
+        .bind(subject)
         .execute(&self.server.store.database)
         .await
         .unwrap();
@@ -888,7 +888,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_paragraph_of_another() {
     };
     // How many rows of the activity have a comment, and the text of the newest row.
     let activity = async || {
-        let sql = "SELECT COUNT(*) FROM activity WHERE action LIKE '%\"kind\":\"comment%'";
+        let sql = "SELECT COUNT(*) FROM activity WHERE action ->> 'kind' LIKE 'comment%'";
         let count: i64 =
             sqlx::query_scalar(sql).fetch_one(&install.server.store.database).await.unwrap();
         let (_, props) = install.page("/activity").await;
@@ -1052,13 +1052,13 @@ async fn a_draft_fixes_a_comment_and_removes_the_paragraph_of_another() {
 
     // A server that stops after git moved main: the next start gives main its version and its build, and closes
     // the comment.
+    install.sql("UPDATE comments SET closed_at = NULL, closed_in = NULL").await;
     install
         .sql(
             r#"DELETE FROM versions WHERE number = (SELECT max(number) FROM versions);
                DELETE FROM builds WHERE branch = 'main' AND "commit" NOT IN (SELECT "commit" FROM versions)"#,
         )
         .await;
-    install.sql("UPDATE comments SET closed_at = NULL, closed_in = NULL").await;
     install.git_build.follow_git().await.unwrap();
     let closed: Vec<(String, Option<String>)> =
         sqlx::query_as("SELECT id, closed_by FROM comments WHERE closed_in = $1")

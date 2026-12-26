@@ -68,7 +68,7 @@ async fn git_needs_a_token_of_the_repository() {
         assert_eq!(asks(server, path, &[token]).await.0, StatusCode::NOT_FOUND, "{path}");
     }
 
-    install.sql("UPDATE projects SET archived_at = now()").await;
+    install.sql("UPDATE projects SET archived_by = 'ana', archived_at = now()").await;
     refused(&asks(server, REFS, &[token]).await, "the repository finance is archived");
 }
 

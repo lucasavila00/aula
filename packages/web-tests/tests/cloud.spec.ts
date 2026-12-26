@@ -2631,7 +2631,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByRole("main")).toContainText("alice@example.com stopped this build");
       await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
       await page.goto(`${APP}/projects/finance/commit/${carol}`);
-      await local.run("DELETE FROM activity WHERE action::JSON ->> 'kind' = 'buildStopped'");
+      await local.run("DELETE FROM activity WHERE action ->> 'kind' = 'buildStopped'");
       await local.run(`DELETE FROM builds WHERE id = '${financeId}@${carol}/3'`);
       await expect(retryOfCommit).toBeEnabled();
     },
@@ -3935,7 +3935,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await local.run("INSERT INTO projects (id, name) VALUES ('limits-fill', 'limits-fill')");
       await local.run(`INSERT INTO builds (id, project, branch, "commit", subject, n, state, pushed_by, platform, created_at, queued_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(limit)})
-       SELECT 'limits-fill@' || i || '/1', 'limits-fill', 'main', 'fill' || i, '', 1, 'passed', '${alice}', 'mcp', '${now}', '${now}' FROM k`);
+       SELECT 'limits-fill@' || i || '/1', 'limits-fill', 'main', 'fill' || i, '', 1, 'failed', '${alice}', 'mcp', '${now}', '${now}' FROM k`);
       const reached = `Build limit reached: ${String(limit)} builds in one hour (buildsPerPersonPerHour) for ${email}.`;
       // A new push over the limit is refused. From the commit of portuguese: under the limit, its
       // build runs and fails at once.

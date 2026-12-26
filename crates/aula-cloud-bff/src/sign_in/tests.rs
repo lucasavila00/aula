@@ -115,7 +115,7 @@ async fn pass(server: &Server, seconds: i64) {
 
 /// The server asks again after an answer that is no yes and no no.
 async fn ask_again(server: &Server) {
-    sqlx::query("UPDATE sign_ins SET unknown_at = NULL")
+    sqlx::query("UPDATE sign_ins SET unknown_at = NULL, unknown_down = NULL")
         .execute(&server.store.database)
         .await
         .unwrap();
