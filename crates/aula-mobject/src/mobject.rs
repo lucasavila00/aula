@@ -213,6 +213,18 @@ pub struct Node {
     pub(crate) z_index: f64,
 }
 
+/// The corners of a box with no points: each point is outside it.
+const NO_CORNERS: [P; 2] = [[f64::INFINITY; 2], [f64::NEG_INFINITY; 2]];
+
+/// Grows the box of `corners` to have `p` in it.
+fn grow(corners: &mut [P; 2], p: P) {
+    let [lo, hi] = corners;
+    for k in 0..2 {
+        lo[k] = if p[k] < lo[k] { p[k] } else { lo[k] };
+        hi[k] = if p[k] > hi[k] { p[k] } else { hi[k] };
+    }
+}
+
 impl Node {
     /// The children, in drawing order.
     pub fn children(&self) -> &[Mob] {
@@ -229,15 +241,21 @@ impl Node {
         &mut self.children
     }
 
-    /// The points whose box is the box of the node: its own points, or the corners of the box of a
-    /// loop.
-    fn each_corner(&self, mut f: impl FnMut(P)) {
+    /// Grows `corners` (the least and the most of each coordinate) by the box of the node: its own points, or the
+    /// corners of the box of a loop. True when it has any.
+    fn grow(&self, corners: &mut [P; 2]) -> bool {
         match &self.kind {
-            Kind::Loop(body) => looping::corners(body, &self.path).into_iter().for_each(f),
+            Kind::Loop(body) => {
+                let of_loop = looping::corners(body, &self.path);
+                of_loop.iter().for_each(|p| grow(corners, *p));
+                !of_loop.is_empty()
+            }
             _ => {
-                for p in self.path.points() {
-                    f(p);
+                for s in &self.path.subpaths {
+                    grow(corners, s.start);
+                    s.curves.as_flattened().iter().for_each(|p| grow(corners, *p));
                 }
+                !self.path.is_empty()
             }
         }
     }
@@ -618,41 +636,20 @@ impl Mob {
 
     /// `(min, max)` corners over every point of the family, or `None` without points.
     pub fn bounds(&self) -> Option<(P, P)> {
-        let mut lo = [f64::INFINITY; 2];
-        let mut hi = [f64::NEG_INFINITY; 2];
-        let mut any = false;
-        fn walk(m: &Mob, lo: &mut P, hi: &mut P, any: &mut bool) {
+        fn walk(m: &Mob, corners: &mut [P; 2]) -> bool {
             let n = m.node();
-            n.each_corner(|p| {
-                *any = true;
-                for k in 0..2 {
-                    lo[k] = lo[k].min(p[k]);
-                    hi[k] = hi[k].max(p[k]);
-                }
-            });
-            for c in &n.children {
-                walk(c, lo, hi, any);
-            }
+            let own = n.grow(corners);
+            n.children.iter().fold(own, |any, c| walk(c, corners) | any)
         }
-        walk(self, &mut lo, &mut hi, &mut any);
-        any.then_some((lo, hi))
+        let mut corners = NO_CORNERS;
+        walk(self, &mut corners).then_some(corners.into())
     }
 
     /// `(min, max)` of this node's own path points, without children, or `None` when empty.
     /// Layout audits use this for a shape's stroke/fill box so a child label does not enlarge it.
     pub fn own_bounds(&self) -> Option<(P, P)> {
-        let n = self.node();
-        let mut lo = [f64::INFINITY; 2];
-        let mut hi = [f64::NEG_INFINITY; 2];
-        let mut any = false;
-        n.each_corner(|p| {
-            any = true;
-            for k in 0..2 {
-                lo[k] = lo[k].min(p[k]);
-                hi[k] = hi[k].max(p[k]);
-            }
-        });
-        any.then_some((lo, hi))
+        let mut corners = NO_CORNERS;
+        self.node().grow(&mut corners).then_some(corners.into())
     }
 
     /// Manim's `get_critical_point(direction)`: per axis the min, the max or the middle.
@@ -723,6 +720,12 @@ impl Mob {
         self.node().path.first_point().unwrap_or_default()
     }
 
+    /// The first and the last point of its own path, without an arrow's tip.
+    pub fn path_ends(&self) -> Option<(P, P)> {
+        let n = self.node();
+        n.path.first_point().zip(n.path.last_point())
+    }
+
     /// The last point: an arrow's tip point, else the last point of its own path.
     pub fn end(&self) -> P {
         let n = self.node();
@@ -749,19 +752,24 @@ impl Mob {
     /// Applies `f` to every point of the family. A loop takes only a move, a scale, a stretch and
     /// a turn.
     pub fn apply_points(&self, f: impl Fn(P) -> P) -> Mob {
-        for m in self.family() {
-            let body = m.loop_body();
-            let before = body.map(|body| looping::corners(&body, &m.node().path));
-            m.node_mut().path.map(&f);
-            if let (Some(before), Some(body)) = (before, m.loop_body()) {
-                let after = looping::corners(&body, &m.node().path);
-                let near = |(p, q): (&P, &P)| f(*p).sub(*q).norm() < 1e-6;
-                if !before.iter().zip(&after).all(near) {
-                    looping::shape_changed();
-                }
+        self.map_points(&f);
+        self.clone()
+    }
+
+    fn map_points(&self, f: &impl Fn(P) -> P) {
+        let body = self.loop_body();
+        let before = body.as_ref().map(|body| looping::corners(body, &self.node().path));
+        self.node_mut().path.map(f);
+        if let (Some(before), Some(body)) = (before, body) {
+            let after = looping::corners(&body, &self.node().path);
+            let near = |(p, q): (&P, &P)| f(*p).sub(*q).norm() < 1e-6;
+            if !before.iter().zip(&after).all(near) {
+                looping::shape_changed();
             }
         }
-        self.clone()
+        for c in &self.node().children {
+            c.map_points(f);
+        }
     }
 
     /// Moves by `v`.
@@ -1223,11 +1231,18 @@ impl Mob {
         for f in updaters {
             f(self);
         }
-        if recursive {
+        // An updater can change the list of the children, so the walk goes over a copy of it.
+        if recursive && self.node().children.iter().any(Mob::updates) {
             for c in self.children() {
                 c.update_of(true);
             }
         }
+    }
+
+    /// Whether [`Mob::update_of`] with `recursive` calls an updater.
+    fn updates(&self) -> bool {
+        let n = self.node();
+        !n.updating_suspended && (!n.updaters.is_empty() || n.children.iter().any(Mob::updates))
     }
 
     /// Pauses the updaters of the family (Manim `suspend_updating`).

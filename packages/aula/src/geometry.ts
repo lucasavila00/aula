@@ -419,12 +419,12 @@ export class TipableVMobjectMobject extends Mobject {
   /** The tip point of the end tip, else the end of the path. */
   override getEnd(): Point {
     if (this.hasTip() && this.#tip) return this.#tip.tipPoint;
-    return this.getPoints().at(-1) ?? super.getEnd();
+    return raw(this).pathEnds()?.[1] ?? super.getEnd();
   }
   /** The tip point of the start tip, else the start of the path. */
   override getStart(): Point {
     if (this.hasStartTip() && this.#startTip) return this.#startTip.tipPoint;
-    return this.getPoints()[0] ?? super.getStart();
+    return raw(this).pathEnds()?.[0] ?? super.getStart();
   }
   /** The distance from `getStart()` to `getEnd()`. */
   override getLength(): number {
@@ -924,6 +924,15 @@ export class ArrowMobject extends LineMobject {
     if (end instanceof ArrowTipMobject) this.addTip({ tip: end });
     if (start instanceof ArrowTipMobject) this.addTip({ tip: start, atStart: true });
     return this;
+  }
+  /** As for each mobject, with the `scale` of the arrow. */
+  override putStartAndEndOn(start: Point, end: Point): this {
+    const [s0, e0] = this.getStartAndEnd();
+    const [v0, v1] = [sub(e0, s0), sub(end, start)];
+    if (v0[0] === 0 && v0[1] === 0) return this.shift(sub(start, s0));
+    return this.scale(norm(v1) / norm(v0), { aboutPoint: s0 })
+      .rotate(angleOfVector(v1) - angleOfVector(v0), { aboutPoint: s0 })
+      .shift(sub(start, s0));
   }
   /** `min(tipLength, maxTipLengthToLengthRatio * length)` (Manim `get_default_tip_length`). */
   override getDefaultTipLength(): number {

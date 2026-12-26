@@ -535,10 +535,9 @@ fn path_from_points(points: &[P]) -> Mob {
     m
 }
 
-/// Manim `put_start_and_end_on`: scales, turns and moves the mobject so its start and end go to
-/// `start` and `end`.
-fn put_start_and_end_on(m: &Mob, start: P, end: P) -> Mob {
-    let (s0, e0) = (m.start(), m.end());
+/// Manim `put_start_and_end_on`: scales, turns and moves the mobject so its points `from` (its start and its end) go
+/// to `start` and `end`.
+pub fn put_ends_on(m: &Mob, (s0, e0): (P, P), (start, end): (P, P)) -> Mob {
     let (v0, v1) = (e0.sub(s0), end.sub(start));
     if v0[0] == 0.0 && v0[1] == 0.0 {
         return m.shift(start.sub(s0));
@@ -555,7 +554,7 @@ fn arc_with_angle(start: P, end: P, radius: f64, angle: f64, num_components: usi
         push_straight(&mut ps, [-1.0, 0.0], [1.0, 0.0]);
         let _ = m.set_points(&ps);
     }
-    (put_start_and_end_on(&m, start, end), angle)
+    (put_ends_on(&m, (m.start(), m.end()), (start, end)), angle)
 }
 
 /// Manim `ArcBetweenPoints`: an arc from `start` to `end` that turns by `angle`, or on the
