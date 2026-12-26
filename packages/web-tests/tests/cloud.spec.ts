@@ -924,8 +924,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // asset cache has (build-sites.ts).
     await branch("carol/columns", base, async () => {
       await edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Carol`");
-      await edit(COLUMNS, "music: false", 'music: { seed: "a-second-music-video" }');
-      await edit(COLUMNS, "  theme,\n", '  theme: { ...theme, music: { track: "major-125" } },\n');
+      const music = 'music: { seed: "a-second-music-video" },\n  theme: { music: { track: "major-125" } }';
+      await edit(COLUMNS, "music: false", music);
       await edit(CHAPTER, "export default AulaChapter(", `${intruder(`finance@${base}/1`)}export default AulaChapter(`);
     });
     // The other video of the repository has more than two pages of warnings on the page of the build.

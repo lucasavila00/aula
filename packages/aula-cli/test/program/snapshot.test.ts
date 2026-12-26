@@ -68,7 +68,8 @@ test(
     await using temp = await temporary();
     const cwd = temp.at("repository");
     await copiedFixture("image-scene", cwd, path.join(cwd, "shared/example-kit"));
-    await writeFiles(cwd, { "aula.json": aulaJson({}), "theme.ts": NO_THEME });
+    const theme = 'export { theme as default } from "./shared/example-kit/index.ts";\n';
+    await writeFiles(cwd, { "aula.json": aulaJson({}), "theme.ts": theme });
     /** The snapshot of the one video in the metadata file of a build now. */
     const snapshot = async (name: string): Promise<SnapshotVideo> => {
       const file = temp.at(`${name}.json`);
