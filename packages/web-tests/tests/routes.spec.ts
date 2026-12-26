@@ -430,11 +430,7 @@ test("the slides: Previous, the keys, Home and the progress dots move between sl
   await expect(page).toHaveURL(atPath("start-here/slides/"));
   await page.keyboard.press("ArrowLeft");
   await settled(page, "c1");
-  // Home and End keep their rule: they walk the slides with the focus out of a control.
-  await page.evaluate(() => {
-    const active = document.activeElement;
-    if (active instanceof HTMLElement) active.blur();
-  });
+  // Home and End walk the slides too.
   await page.keyboard.press("Home");
   await settled(page, "c0");
   await page.keyboard.press("End");
@@ -463,6 +459,52 @@ test("the slides: Previous, the keys, Home and the progress dots move between sl
   // (Next, the keys, the dots) added no entry.
   await page.goBack();
   await expect(page).toHaveURL(atPath("start-here/"));
+});
+
+test("the slides: the keys move them at once after a click or Enter on the tab, and the tabs keep their arrow keys (#3329)", async ({
+  page,
+}) => {
+  await page.goto("start-here/");
+  await expect(page.locator("main > .player")).toBeVisible();
+  const tab = (name: string): Locator => views(page).getByRole("tab", { name });
+  await tab("Slides").click();
+  await settled(page, "c0");
+  await expect(slides(page)).toBeFocused();
+  for (const [key, slide] of [
+    ["ArrowRight", "c1"],
+    ["ArrowLeft", "c0"],
+    ["End", "c1p1"],
+    ["Home", "c0"],
+  ] as const) {
+    await page.keyboard.press(key);
+    await settled(page, slide);
+  }
+  // No focus ring shows around the slides.
+  await expect(slides(page)).toHaveCSS("outline-style", "none");
+  // On a tab the arrow keys move between the tabs, and the slide stays. Enter on the tab gives the keys to the slides.
+  await tab("Video").click();
+  await expect(page.locator("main > .player")).toBeVisible();
+  await tab("Video").focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(tab("Slides")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(slides(page)).toBeFocused();
+  await settled(page, "c0");
+  await page.keyboard.press("ArrowRight");
+  await settled(page, "c1");
+  await tab("Slides").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tab("Markdown")).toBeFocused();
+  await expect(slides(page)).toHaveAttribute("data-slide", "c1");
+  // Home and End work with the focus on a button of the slides.
+  const next = slides(page).getByRole("button", { name: "Next slide" });
+  await next.focus();
+  await page.keyboard.press("Home");
+  await settled(page, "c0");
+  await expect(next).toBeFocused();
+  await page.keyboard.press("End");
+  await settled(page, "c1p1");
 });
 
 test("the slides on a phone: a swipe moves between slides, the buttons are 44 px, and at 360 px the canvas fits", async ({
