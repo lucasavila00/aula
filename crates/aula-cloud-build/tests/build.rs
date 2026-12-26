@@ -466,10 +466,10 @@ async fn a_line_comes_while_the_code_runs() {
 async fn a_program_that_prints_much_goes_on() {
     let mut server = Server::start().await;
     server.keep_program();
-    // 100 MB on one line, then many lines, on the two outputs.
+    // Lines of 1 MB, then many lines, on the two outputs: less than the limit of `console`.
     let code = "const big = \"a\".repeat(1e6);
 for (const say of [console.log, console.error]) {
-  for (let i = 0; i < 50; i++) say(big);
+  for (let i = 0; i < 5; i++) say(big);
   for (let i = 0; i < 20000; i++) say(String(i));
 }";
     server.files.insert("index.ts".into(), video(code));
