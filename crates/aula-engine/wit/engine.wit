@@ -1935,9 +1935,10 @@ interface engine {
   /// thumbnail). The page imports the entry to list the videos, so a chapter must load only
   /// when it plays.
   static-chapters: func(graph: bundle-graph, videos: list<bundle-video>) -> list<list<diagnostic>>;
-  /// The facts of the repository `info` for the rules of the theme: `graph` is its bundle, with paths
-  /// from the root of the tree; `videos` are its videos, with the names of their files; `files` are the
-  /// paths of its files, from the folder of `aula.json`.
+  /// The facts of the repository `info` for the rules of the theme: `graph` is its bundle and
+  /// `videos` are its videos, with paths from the root of the tree; `files` are the paths of its files,
+  /// from the folder of `aula.json`. A path in the facts is from the folder of `aula.json`, and a place
+  /// is from the working directory.
   repository-facts-of: func(graph: bundle-graph, videos: list<bundle-video>, info: repository-info, files: list<string>) -> repository-facts;
   /// The findings of the lazy parts of one video: `parts` of its bundle (`static-chapters`,
   /// paths from `tree-root`), the `module` diagnostic of its thumbnail module that did not

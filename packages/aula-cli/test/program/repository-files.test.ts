@@ -5,7 +5,7 @@ import * as fs from "node:fs/promises";
 import { expect, test } from "vitest";
 
 import { aula, NO_PROGRAMS, said } from "./run.ts";
-import { aulaJson, NO_THEME, videoModule, writtenRepository } from "./written.ts";
+import { aulaJson, CHAPTER, NO_THEME, videoModule, writtenRepository } from "./written.ts";
 
 const chapter = (head: string, object: string): string => `${head}
 import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
@@ -178,5 +178,82 @@ export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
     const files = [...built.files];
     expect(files.filter(([file]) => file === "one/index.html")).toHaveLength(1);
     expect(files.filter(([file, bytes]) => file.startsWith("aula-mix/") && bytes.toString() === SVG)).toHaveLength(1);
+  },
+);
+
+test(
+  "check gives the same findings from the repository, from the folder around it and from a folder next to it",
+  { tags: ["program"], timeout: 10_000 },
+  async () => {
+    await using written = await writtenRepository({
+      "aula.json": aulaJson({}),
+      "theme.ts": `import { fileNames, repositoryImport, repositoryLayout } from "@beff/aula-method";
+export default {
+  rules: { "file-names": fileNames, "repository-import": repositoryImport, "repository-layout": repositoryLayout },
+};
+`,
+      "index.ts": `import { AulaPlaylist } from "@beff/aula";
+import one from "./one/index.ts";
+import two from "./second/index.ts";
+export default AulaPlaylist({ id: "all", title: "All", videos: [one, two] });
+`,
+      "one/index.ts": VIDEO,
+      "one/chapter.ts": CHAPTER.replace("m.Square()", "m.Square({ sideLength: size })").replace(
+        /^/,
+        'import { size } from "../shared/size.ts";\n',
+      ),
+      "second/index.ts": videoModule("two", {
+        head: 'import { used } from "../one/sizeOfOne.ts";\nexport const kept = used;',
+        fields: "",
+        chapters: '() => import("./more/chapter.ts")',
+      }),
+      "second/more/chapter.ts": CHAPTER,
+      "one/sizeOfOne.ts": "export const used = 1;\n",
+      "shared/size.ts": 'export { size } from "../loose.ts";\n',
+      "loose.ts": "export const size = 2;\n",
+      "../next/a.txt": "",
+    });
+    const inside = said(await written.run(["check"]));
+    expect(inside).toMatchInlineSnapshot(`
+      "one/chapter.ts
+        12:9 warning[test-warning]: a warning of a move
+      one: 0 errors, 1 warning, 0 open moves, 0 notes
+      second/more/chapter.ts
+        11:9 warning[test-warning]: a warning of a move
+      two: 0 errors, 1 warning, 0 open moves, 0 notes
+      one/sizeOfOne.ts
+        1:1 warning[file-names]: the file name sizeOfOne.ts is not kebab-case (the pattern **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs})
+            fix: rename it to size-of-one.ts
+      second/index.ts
+        1:22 warning[repository-import]: video two: the module second/index.ts imports one/sizeOfOne.ts, outside second/ and shared/
+             fix: import only files of second/, shared/ and packages
+        4:16 warning[repository-layout]: video two: the video module second/index.ts is not two/index.ts
+             fix: move the video module to two/index.ts
+      shared/size.ts
+        1:22 warning[repository-import]: the shared module shared/size.ts imports loose.ts, which is not in shared/ or a package
+             fix: import only files of shared/ and packages from shared/
+        1:22 warning[repository-layout]: the module loose.ts is not in a video folder or shared/
+             fix: move it into shared/ or the folder of a video, or make it the entry or the theme
+      second/more/chapter.ts
+        2:16 warning[repository-layout]: video two: the chapter module second/more/chapter.ts is not directly in second/
+             fix: move the chapter module into second/
+      repository: 2 videos, 0 errors, 8 warnings, 0 open moves, 0 notes
+      next: aula timeline --video one
+      exit 0
+      "
+    `);
+    const from = async (folder: string, repository: string): Promise<string> =>
+      said(
+        await aula(["check", "--repository", repository], {
+          cwd: written.at(folder),
+          out: written.out,
+          input: "",
+          env: NO_PROGRAMS,
+        }),
+      );
+    // Only the places change: they are paths from the current folder.
+    const placed = (prefix: string): string => inside.replaceAll(/^(?=\S+\.ts$)/gm, prefix);
+    expect(await from(".", "repository")).toBe(placed("repository/"));
+    expect(await from("next", "../repository")).toBe(placed("../repository/"));
   },
 );
