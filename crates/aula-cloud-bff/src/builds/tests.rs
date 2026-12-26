@@ -975,7 +975,7 @@ while (Date.now() < end) count++;"#;
     let queue: Vec<_> = queue.map(|line| (&line["step"], &line["text"])).collect();
     assert_eq!(queue, [(&json!("queue"), &Value::Null)]);
     install.free().await;
-    let script = json!("<script>alert(1)</script>");
+    let script = json!(r"\u{1b}[31m<script>alert(1)</script>\u{1b}[0m");
     let shown = async {
         loop {
             let log = install.lines(&page, 0).await;
@@ -1031,7 +1031,8 @@ while (Date.now() < end) count++;"#;
     assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
     let text = String::from_utf8(text).unwrap();
     assert!(
-        text.contains("Z ## npm ci\n") && text.contains("Z <script>alert(1)</script>\n"),
+        text.contains("Z ## npm ci\n")
+            && text.contains("Z \\u{1b}[31m<script>alert(1)</script>\\u{1b}[0m\n"),
         "{text}"
     );
 

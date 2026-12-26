@@ -43,8 +43,8 @@
 //! The module of the program takes the global `WebAssembly` when it starts, for the engine. The global then goes, before the
 //! code of a project runs.
 //!
-//! `console` writes a text with no control characters: only a newline and a tab stay. The same is true for the message of an
-//! error and for the text of a diagnostic.
+//! `console` writes a text with its control characters escaped (`\u{1b}`): only a newline and a tab stay. The same is true for
+//! the message of an error and for the text of a diagnostic.
 //!
 //! `run` gets `host`, and no global has it:
 //!
