@@ -1,24 +1,9 @@
-// The options of each command from its arguments (`Command`, crates/aula-command), and `aula export`.
+// The options of each command from its arguments (`Command`, crates/aula-command).
 
-import type { LogCapability } from "aula-engine/capability";
 import path from "node:path";
 
-import type { Capabilities } from "@beff/diy";
-
-import type { ResolvedVideo } from "@beff/aula";
-import { wrongArgument, type AssetsCapability, getEngine, type Host, type RunStorageCapability } from "aula-engine";
+import { wrongArgument } from "aula-engine";
 import type { Command } from "aula-engine/command";
-import type {
-  ChaptersCapability,
-  ChecksCapability,
-  CommandProjectCapability,
-  DrawCapability,
-  EnvCapability,
-  FfmpegCapability,
-} from "./capabilities.ts";
-import type { SiteCapability, FsCapability } from "aula-project/program";
-import type { NarratorCapability } from "aula-voice";
-import * as commands from "./commands.ts";
 
 /** The repository of a command (absolute): the current folder `cwd`, or the folder of `--repository`. */
 export const repositoryOf = (cwd: string, { repository }: Command): string => path.resolve(cwd, repository ?? ".");
@@ -28,33 +13,6 @@ export function argumentAt({ positional }: Command, index: number): string {
   const value = positional[index];
   if (value == null) throw new Error(`no argument ${String(index)}: the parser checks the arguments`);
   return value;
-}
-
-/** Runs the `aula export` of `command` on `project`, which the CLI entry loaded; resolves true when it found no error. `cwd` is the
- * working directory of the command line: paths are relative to it. */
-export async function runExport(
-  capabilities: Capabilities<
-    | AssetsCapability
-    | ChaptersCapability
-    | ChecksCapability
-    | CommandProjectCapability
-    | DrawCapability
-    | EnvCapability
-    | FfmpegCapability
-    | FsCapability
-    | RunStorageCapability
-    | LogCapability
-    | NarratorCapability
-    | SiteCapability
-  >,
-  cwd: string,
-  command: Command,
-  project: ResolvedVideo,
-  files: Host,
-): Promise<boolean> {
-  const format = getEngine(capabilities).engine.exportFormat(command.resolution, command.fps);
-  const file = argumentAt(command, 0);
-  return await commands.exportVideo(capabilities, cwd, project, file, format, command.captions, files);
 }
 
 /** The options of `build`: the repository and the output folder (absolute), the base path (null: the

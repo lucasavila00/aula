@@ -2,8 +2,7 @@
 //! model of the voice. This file only converts types.
 
 use aula_contract::SpokenSentence;
-use aula_narration::{speech, stored};
-use aula_script::pace::{self, SentenceClock};
+use aula_narration::{cue, speech, stored};
 use aula_script::sentences;
 use aula_stage::Clock;
 use aula_stage::chapter::FPS;
@@ -18,15 +17,6 @@ use crate::{Component, run};
 
 /// Samples a second of the speech.
 const RATE: f64 = SAMPLE_RATE as f64;
-
-/// Samples as WIT has them.
-fn places(samples: Option<Vec<i64>>) -> Vec<u32> {
-    samples.into_iter().flatten().map(|at| at as u32).collect()
-}
-
-fn clock(samples: usize, words: &[u32]) -> SentenceClock {
-    SentenceClock { samples: samples as i64, words: words.iter().map(|&w| i64::from(w)).collect() }
-}
 
 fn spoken(Sentence { words, plain }: Sentence) -> SpokenSentence {
     SpokenSentence { plain, words }
@@ -58,18 +48,10 @@ impl Guest for Component {
         Ok(sentences.into_iter().map(|s| Sentence { words: s.words, plain: s.plain }).collect())
     }
     fn join_speech(sentences: Vec<SentenceSpeech>, pause: f64) -> CueSpeech {
-        let clocks: Vec<_> = sentences.iter().map(|s| clock(s.samples.len(), &s.words)).collect();
-        let sounds: Vec<_> = sentences.into_iter().map(|s| s.samples).collect();
-        let samples = pace::join_sentences(&sounds, pause, RATE);
+        let sentences = sentences.into_iter().map(own_speech).collect();
+        let cue::CueSpeech { samples, words, sentences } = cue::joined(sentences, pause);
         let seconds = Clock { rate: RATE, fps: FPS }.seconds(samples.len() as i64);
-        let clock = pace::pace_cue(&clocks, pause, RATE);
-        CueSpeech {
-            samples,
-            sample_rate: RATE,
-            seconds,
-            words: places(clock.words),
-            sentences: places(clock.sentences),
-        }
+        CueSpeech { samples, sample_rate: RATE, seconds, words, sentences }
     }
     fn warped_speech(
         audio: Vec<f32>,

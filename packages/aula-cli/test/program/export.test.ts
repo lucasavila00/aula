@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { aula, cachesWith, type Ran, repositoryIn, temporary } from "./run.ts";
+import { aula, cachesWith, type Ran, repositoryIn, startAula, temporary } from "./run.ts";
 
 const newCache = await cachesWith("en");
 
@@ -170,4 +170,35 @@ test.each([
   const done = await aula(args, { cwd, out, input: "", env: { PATH: temp.at("bin") } });
   expect([done.code, [...done.files.keys()]]).toEqual([1, []]);
   expect(done.stderr).toMatch(error);
+});
+
+/** An ffmpeg that writes its process id in the folder `$IDS`, and does not end. */
+const ENDLESS = `#!/bin/sh
+for arg; do [ "$arg" = -version ] && exit 0; done
+echo > "$IDS/$$"
+exec sleep 600
+`;
+
+/** Whether the process `id` runs. */
+const runs = (id: string): boolean => spawnSync("kill", ["-0", id]).status === 0;
+
+test("each ffmpeg ends with the export", { tags: ["program"], timeout: 30_000 }, async () => {
+  await using temp = await temporary();
+  const { at } = temp;
+  await fs.mkdir(at("bin"));
+  await fs.mkdir(at("ids"));
+  await fs.writeFile(at("bin/ffmpeg"), ENDLESS, { mode: 0o755 });
+  const cwd = await repositoryIn(at("repository"), "short");
+  const env = {
+    AULA_CACHE: await newCache(at("cache")),
+    IDS: at("ids"),
+    PATH: `${at("bin")}:${process.env["PATH"] ?? ""}`,
+  };
+  const { child, ended } = await startAula(["export", at("a.mp4")], { cwd, env, text: "0 notes" });
+  // One for each chapter: they encode at the same time.
+  await expect.poll(() => fs.readdir(at("ids")), { timeout: 10_000 }).toHaveLength(2);
+  const ids = await fs.readdir(at("ids"));
+  child.kill("SIGINT");
+  await ended();
+  await expect.poll(() => ids.filter(runs), { timeout: 5000 }).toEqual([]);
 });

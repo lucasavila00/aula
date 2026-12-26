@@ -26,7 +26,7 @@ pub fn new_kept() -> Arc<Kept> {
 
 /// The command of the tests.
 pub fn command() -> aula_command::Command {
-    aula_command::Command::new(CommandName::Export)
+    aula_command::Command::new(CommandName::Mix)
 }
 
 /// The program of `modules`, whose entry is `main.js`. It keeps nothing from another run.
@@ -57,8 +57,6 @@ pub struct TestHost {
     pub variables: BTreeMap<String, String>,
     /// The program `tsc`: that of aula.
     pub tsc: PathBuf,
-    /// The program that is ffmpeg.
-    pub ffmpeg: Option<&'static str>,
     pub cores: u32,
     pub free: FreeMemory,
     /// Gets a message when the code writes to stdout.
@@ -76,7 +74,6 @@ pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
             stdin: String::new(),
             variables: [("NAME".to_owned(), "é".to_owned())].into(),
             tsc: tsc(),
-            ffmpeg: None,
             cores: 4,
             free: Arc::new(|| 5 << 32),
             wrote: None,
@@ -137,14 +134,15 @@ impl Host for TestHost {
         Arc::clone(&self.files)
     }
     fn ffmpeg(&self) -> io::Result<Command> {
-        self.ffmpeg.map(Command::new).ok_or_else(|| io::ErrorKind::PermissionDenied.into())
+        Err(io::ErrorKind::PermissionDenied.into())
     }
     fn tsc(&self) -> io::Result<PathBuf> {
         Ok(self.tsc.clone())
     }
     fn may_fetch(&self) -> MayFetch {
         Arc::new(|url| {
-            if url.contains("refused") {
+            // The tests get no hosted file of aula.
+            if url.contains("refused") || url.contains("/aula-cdn/") {
                 return Err(format!("this run may not fetch {url}"));
             }
             Ok(())

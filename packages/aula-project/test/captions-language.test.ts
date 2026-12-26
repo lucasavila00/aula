@@ -20,7 +20,7 @@ import { expect, test } from "vitest";
 import { loadFixture } from "./loaded-fixture.ts";
 import { renderChapter, videoRun } from "@beff/aula";
 import { texts } from "aula-project";
-import { narrateScript } from "aula-voice";
+import { cueSpeech, narratedChapter } from "aula-voice";
 import { narrationScript, pageEngine } from "aula-engine/test";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -45,13 +45,14 @@ const speak = ({ words }: Sentence): SentenceSpeech => {
 /** The lines of each caption block of chapter 1 of the fixture `folder`. */
 async function chapterLines(folder: string): Promise<string[][]> {
   const { project, host } = await loadFixture(capabilities, path.join(ROOT, folder));
-  const narrated = await narrateScript(
-    capabilities,
-    (sentence) => Promise.resolve(speak(sentence)),
-    narrationScript(project.language, videoText(project, texts(project, host), host)),
-    () => undefined,
+  const script = narrationScript(project.language, videoText(project, texts(project, host), host));
+  const speeches = await Promise.all(
+    script.map((cues) =>
+      Promise.all(cues.map((cue) => cueSpeech(capabilities, cue, (one) => Promise.resolve(speak(one))))),
+    ),
   );
-  const drawn = narrated.map(({ narration }, index) => {
+  const drawn = script.map((cues, index) => {
+    const { narration } = narratedChapter(capabilities, cues, speeches[index] ?? []);
     const { value } = renderChapter(project, index, { host, narration });
     if (value == null) throw new Error(`chapter ${String(index)} did not draw`);
     return { tag: "drawn" as const, val: value.timeline };

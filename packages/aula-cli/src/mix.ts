@@ -104,7 +104,7 @@ interface VideoVoices {
 export type SiteVoices = (project: LocalVideo) => Promise<VideoVoices>;
 
 /** The bed of the music of a video, in the engine, or null for a video with no music. */
-export async function musicBed(
+async function musicBed(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   music: LocalVideo["music"],
 ): Promise<LoadedBed | null | undefined> {

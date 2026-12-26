@@ -4,13 +4,12 @@ import { resolve } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import { resolveChapters, videoRun } from "@beff/aula";
+import { videoRun } from "@beff/aula";
 import {
   type AssetsCapability,
   type HighlightCapability,
   type Diagnostic,
   diagnosticsOf,
-  type Either,
   getEngineMemoized,
   Problems,
   type RunStorageCapability,
@@ -23,11 +22,9 @@ import type { NarratorCapability } from "aula-voice";
 import type { Command } from "aula-engine/command";
 
 import type {
-  ChaptersCapability,
   ChecksCapability,
   DrawCapability,
   EnvCapability,
-  FfmpegCapability,
   HostedCapability,
   NativeVoiceCapability,
   CommandProjectCapability,
@@ -35,19 +32,17 @@ import type {
   StoppingCapability,
 } from "./capabilities.ts";
 import { keepCloud } from "./cloud.ts";
-import { argumentAt, buildOptions, repositoryOf, runExport } from "./run.ts";
+import { argumentAt, buildOptions, repositoryOf } from "./run.ts";
 import { noProjectHost } from "./video.ts";
-import { openProject, selectVideo, withRepository } from "./repository-load.ts";
+import { openProject } from "./repository-load.ts";
 
 /** What the commands of `runCommand` use. */
 type CommandCapability =
   | AssetsCapability
-  | ChaptersCapability
   | ChecksCapability
   | ClockCapability
   | DrawCapability
   | EnvCapability
-  | FfmpegCapability
   | FsCapability
   | HostedCapability
   | LogCapability
@@ -118,8 +113,7 @@ export async function runCommand(
   command: Command,
 ): Promise<number> {
   const { name } = command;
-  if (name !== "export" && name !== "build" && name !== "mix")
-    throw new Error(`aula ${name} is not a command of JavaScript on a project`);
+  if (name !== "build" && name !== "mix") throw new Error(`aula ${name} is not a command of JavaScript on a project`);
   const opened = openProject(capabilities, repositoryOf(cwd, command), name);
   if (opened._tag === "Right") {
     // The hosted files of the command come from the aula-cloud install of its project, when its aula.json names one.
@@ -132,31 +126,8 @@ export async function runCommand(
     return (await runBuild(capabilities, cwd, opened, buildOptions(cwd, command))) ? 0 : 1;
   }
   if (opened._tag === "Left") throw new Problems(opened.left);
-  const declared = opened.right;
-  if (name === "mix") {
-    const { mix } = await import("./mix.ts");
-    const place = (at: number): string => resolve(cwd, argumentAt(command, at));
-    await mix(capabilities, cwd, declared, place(0), place(1));
-    return 0;
-  }
-  // `aula export` is about one video: the video of the repository, or `--video <id>` of its playlist.
-  const found = await withRepository(
-    capabilities,
-    cwd,
-    declared,
-    {
-      rules: true,
-      command: name,
-      only: command.video,
-      one: true,
-    },
-    async (built): Promise<Either<Diagnostic[], boolean>> => {
-      // Its chapters load one time, here.
-      const video = await resolveChapters(selectVideo(built));
-      const ok = await runExport(capabilities, cwd, command, video, built.host);
-      return { _tag: "Right", right: ok };
-    },
-  );
-  if (found._tag === "Left") throw new Problems(found.left);
-  return found.right ? 0 : 1;
+  const { mix } = await import("./mix.ts");
+  const place = (at: number): string => resolve(cwd, argumentAt(command, at));
+  await mix(capabilities, cwd, opened.right, place(0), place(1));
+  return 0;
 }

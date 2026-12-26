@@ -3,8 +3,7 @@
 //! memory limit has no more memory than that limit.
 //!
 //! An isolate calls `serve(host)` of the same module as the run, which gives a function, and calls that function for each
-//! step. A step is JSON. Its answer is JSON too, with a list of files, or a copy of V8 (`structuredClone`) for a drawing that
-//! goes back to JavaScript.
+//! step. A step is JSON. Its answer is JSON too, with a list of files.
 
 use std::cell::Cell;
 use std::collections::{BTreeMap, VecDeque};
@@ -34,18 +33,10 @@ const ISOLATE_MEMORY: u64 = 384 << 20;
 /// The stack of a thread: more than V8 uses of it (1 MB).
 const STACK: usize = 4 << 20;
 
-/// The form of the answer of a step.
-#[derive(Clone, Copy)]
-pub enum Form {
-    Json,
-    /// A copy of V8: `value_of` reads it.
-    Copy,
-}
-
 /// What the function of the steps gives: the object `{ value, bytes, last }`.
 pub struct Stepped {
     pub value: Vec<u8>,
-    /// The files that go with a value of JSON: a scene, and the pictures and the clips that it shows.
+    /// The files that go with the value: a scene, and the pictures and the clips that it shows.
     pub bytes: Vec<Vec<u8>>,
     /// Whether the isolate can do no other step.
     pub last: bool,
@@ -55,16 +46,12 @@ pub struct Stepped {
 pub fn stepped(
     scope: &mut v8::PinScope<'_, '_>,
     made: v8::Local<'_, v8::Value>,
-    form: Form,
 ) -> Result<Stepped, String> {
     v8::tc_scope!(let tc, scope);
     let made = made.to_object(tc).ok_or("a step gave no object")?;
     let last = made.get(tc, string(tc, "last").into()).is_some_and(|last| last.is_true());
-    let value = made.get(tc, string(tc, "value").into()).and_then(|value| match form {
-        Form::Copy => copy(tc, value),
-        Form::Json => {
-            v8::json::stringify(tc, value).map(|text| text.to_rust_string_lossy(tc).into_bytes())
-        }
+    let value = made.get(tc, string(tc, "value").into()).and_then(|value| {
+        v8::json::stringify(tc, value).map(|text| text.to_rust_string_lossy(tc).into_bytes())
     });
     let Some(value) = value else {
         return Err(tc.exception().map_or_else(String::new, |error| text_of(tc, error)));
@@ -91,7 +78,6 @@ type Got = Result<Answer, String>;
 
 struct Task {
     step: String,
-    form: Form,
     answer: Sender<Got>,
 }
 
@@ -177,38 +163,6 @@ impl Drop for Isolates {
     }
 }
 
-/// The copies of V8 (`structuredClone`): a value that has none is an error.
-struct Copies;
-
-impl v8::ValueSerializerImpl for Copies {
-    fn throw_data_clone_error<'s>(
-        &self,
-        scope: &mut v8::PinScope<'s, '_>,
-        message: v8::Local<'s, v8::String>,
-    ) {
-        let error = v8::Exception::type_error(scope, message);
-        scope.throw_exception(error);
-    }
-}
-
-impl v8::ValueDeserializerImpl for Copies {}
-
-/// A copy of `value`. `None`: V8 has the exception.
-fn copy(scope: &v8::PinScope<'_, '_>, value: v8::Local<'_, v8::Value>) -> Option<Vec<u8>> {
-    let copy = v8::ValueSerializer::new(scope, Box::new(Copies));
-    v8::ValueSerializerHelper::write_header(&copy);
-    copy.write_value(scope.get_current_context(), value)?;
-    Some(copy.release())
-}
-
-/// The value of `copy`. `None`: V8 has the exception.
-pub fn value_of<'s>(scope: &v8::PinScope<'s, '_>, copy: &[u8]) -> Option<v8::Local<'s, v8::Value>> {
-    let context = scope.get_current_context();
-    let copy = v8::ValueDeserializer::new(scope, Box::new(Copies), copy);
-    v8::ValueDeserializerHelper::read_header(&copy, context)?;
-    copy.read_value(context)
-}
-
 impl Pool {
     fn work(&self) -> MutexGuard<'_, Work> {
         self.work.lock().unwrap_or_else(PoisonError::into_inner)
@@ -220,12 +174,12 @@ impl Pool {
     }
 
     /// Gives `step` to an isolate. `answer` waits for what comes.
-    pub fn begin(self: &Arc<Self>, step: String, form: Form) -> Receiver<Got> {
+    pub fn begin(self: &Arc<Self>, step: String) -> Receiver<Got> {
         let (answer, got) = channel();
         let mut work = self.work();
         if !work.ended {
             work.open += 1;
-            work.waiting.push_back(Task { step, form, answer });
+            work.waiting.push_back(Task { step, answer });
             self.grow(&mut work);
         }
         drop(work);
@@ -356,7 +310,7 @@ impl Pool {
                 v8::scope!(let scope, scope);
                 let step = v8::json::parse(scope, string(scope, &now.step));
                 let made = ended(scope, function, &[step.ok_or("a step is JSON")?])?;
-                let Stepped { value, bytes, last } = stepped(scope, made, now.form)?;
+                let Stepped { value, bytes, last } = stepped(scope, made)?;
                 let printed = std::mem::take(&mut State::of(scope).printed);
                 clock.stop();
                 open.take();

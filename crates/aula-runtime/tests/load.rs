@@ -54,7 +54,7 @@ impl Repository {
                 return 0;
             }}
             export async function serve(host) {{
-                return async () => ({{ value: await (async () => {{ {other} }})(), last: false }});
+                return serves(async () => ({{ value: await (async () => {{ {other} }})() }}));
             }}"#,
             folder = self.root.path().join(self.folder),
         );

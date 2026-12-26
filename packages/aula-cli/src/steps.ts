@@ -69,7 +69,7 @@ interface StepAnswer {
 export type Steps = (step: ChapterStep | ProjectStep) => Promise<StepAnswer>;
 
 /** The value of `one`. A Left is thrown. */
-export function valueOf<T>(one: Either<readonly Diagnostic[], T>): T {
+function valueOf<T>(one: Either<readonly Diagnostic[], T>): T {
   if (one._tag === "Left") throw new Problems([...one.left]);
   return one.right;
 }
@@ -88,7 +88,7 @@ const ownFindings = (project: ResolvedVideo, host: Host): Diagnostic[] => [
 ];
 
 /** What a check reads of `project` besides its chapters. `thumbnail` has the findings of its thumbnail. */
-export function loadedData(project: ResolvedVideo, host: Host, thumbnail: readonly Diagnostic[]): LoadedVideo {
+function loadedData(project: ResolvedVideo, host: Host, thumbnail: readonly Diagnostic[]): LoadedVideo {
   const { theme, music } = project;
   return {
     title: project.title,
@@ -105,6 +105,7 @@ export function loadedData(project: ResolvedVideo, host: Host, thumbnail: readon
       captions: theme.captions,
       music: music === false ? null : { track: music.track, seed: music.seed },
     },
+    background: theme.picture.background,
   };
 }
 

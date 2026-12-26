@@ -5,7 +5,7 @@ use aula_script::pace::{self, SentenceClock};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::speech::{RATE, SentenceTime, SpokenSpeech};
+use crate::speech::{RATE, SentenceSpeech, SentenceTime, SpokenSpeech};
 
 /// The predicted clock of a cue, near the clock of its speech.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -37,6 +37,17 @@ pub struct MeasuredCue {
     pub speech: Vec<SpeechSentence>,
 }
 
+/// The speech of a cue.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CueSpeech {
+    /// Its samples.
+    pub samples: Vec<f32>,
+    /// The sample where each word starts.
+    pub words: Vec<u32>,
+    /// The sample where the samples of each sentence start.
+    pub sentences: Vec<u32>,
+}
+
 /// The places of `clock`, as an answer has them.
 fn places(clock: Option<Vec<i64>>) -> Vec<u32> {
     clock.into_iter().flatten().map(|at| at as u32).collect()
@@ -44,6 +55,19 @@ fn places(clock: Option<Vec<i64>>) -> Vec<u32> {
 
 fn clock(samples: usize, words: &[u32]) -> SentenceClock {
     SentenceClock { samples: samples as i64, words: words.iter().map(|&w| i64::from(w)).collect() }
+}
+
+/// The speech of a cue from the speech of each of its sentences, with `pause` seconds between them.
+#[must_use]
+pub fn joined(sentences: Vec<SentenceSpeech>, pause: f64) -> CueSpeech {
+    let clocks: Vec<_> = sentences.iter().map(|s| clock(s.samples.len(), &s.words)).collect();
+    let sounds: Vec<_> = sentences.into_iter().map(|s| s.samples).collect();
+    let clock = pace::pace_cue(&clocks, pause, RATE);
+    CueSpeech {
+        samples: pace::join_sentences(&sounds, pause, RATE),
+        words: places(clock.words),
+        sentences: places(clock.sentences),
+    }
 }
 
 /// The measured cue of the speech of each of its sentences, with `pause` seconds between them.

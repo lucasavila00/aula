@@ -1,6 +1,7 @@
 //! Conversions between the engine's Rust types and the WIT records.
 
 use aula_diagnostic as d;
+use aula_narration::captions::{Block, CaptionedVideo};
 use aula_stage::narration as n;
 use aula_stage::text as t;
 use aula_stage::timeline as tl;
@@ -513,9 +514,7 @@ pub(crate) fn time(x: tl::Time) -> w::Time {
 
 /// The WIT form of a video timeline.
 pub(crate) fn video_record(
-    x: tl::Video,
-    captions: Vec<Vec<crate::caption::Block>>,
-    outlines: Vec<i32>,
+    CaptionedVideo { video: x, captions, outlines }: CaptionedVideo,
 ) -> w::TimedVideo {
     w::TimedVideo {
         sample_rate: x.clock.rate,
@@ -552,7 +551,7 @@ pub(crate) fn video_record(
 }
 
 /// The WIT form of a caption block.
-fn caption_record(b: crate::caption::Block) -> w::CaptionBlock {
+fn caption_record(b: Block) -> w::CaptionBlock {
     w::CaptionBlock {
         start: time(b.start),
         end: time(b.end),
@@ -565,20 +564,6 @@ fn caption_record(b: crate::caption::Block) -> w::CaptionBlock {
             .into_iter()
             .map(|(text, start)| w::CaptionWord { text, start: start.map(time) })
             .collect(),
-    }
-}
-
-/// The engine's form of a WIT caption block.
-pub(crate) fn caption_block(b: w::CaptionBlock) -> crate::caption::Block {
-    let at = |t: w::Time| tl::Time { sample: i64::from(t.sample), seconds: t.seconds };
-    crate::caption::Block {
-        start: at(b.start),
-        end: at(b.end),
-        from: b.from,
-        to: b.to,
-        lines: b.lines,
-        shape: b.shape,
-        words: b.words.into_iter().map(|w| (w.text, w.start.map(at))).collect(),
     }
 }
 

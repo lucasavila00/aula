@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 
 use aula_diagnostic::Diagnostic;
 use aula_site::{HostedFile, catalog, download_failure};
@@ -16,6 +16,7 @@ use tokio::sync::OnceCell;
 
 use crate::host::{Args, Either, Failure, Return, Scope, json, look, settled, write_whole};
 use crate::jobs::{self, Done, Promise};
+use crate::limits::LOOK;
 use crate::network::{Client, Request};
 use crate::outside::{self, Going, new_client, new_runtime};
 use crate::run::State;
@@ -188,6 +189,17 @@ pub fn begin(state: &mut State, file: HostedFile) -> Result<Receiver<Got>, Failu
         }
     }
     Ok(got)
+}
+
+/// Waits for what `begin` gives. `None`: the run ended.
+pub fn wait(got: &Receiver<Got>, ended: impl Fn() -> bool) -> Option<Got> {
+    loop {
+        match got.recv_timeout(LOOK) {
+            Ok(got) => return Some(got),
+            Err(RecvTimeoutError::Timeout) if !ended() => {}
+            Err(_) => return None,
+        }
+    }
 }
 
 /// The argument of `host.hosted`.

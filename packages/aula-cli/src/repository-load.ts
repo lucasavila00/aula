@@ -7,7 +7,7 @@ import path from "node:path";
 
 import type { LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
-import type { LazyVideo, NarrationLanguage } from "@beff/aula";
+import type { NarrationLanguage } from "@beff/aula";
 
 import { loadBuiltVideos, type LoadedRepository, loadProject, type LocalVideo } from "aula-project";
 import type { FsCapability } from "aula-project/program";
@@ -28,7 +28,7 @@ import type { ChecksCapability, CommandProjectCapability, ProjectCapability } fr
 import { projectHost } from "./video.ts";
 
 /** The commands that load the videos of a repository. */
-export type RepositoryCommand = "export" | "build" | "mix";
+export type RepositoryCommand = "build" | "mix";
 
 /** Opens the project in the folder `folder` for `command`: what its `aula.json` declares, or why the command cannot run. */
 export function openProject(
@@ -43,21 +43,8 @@ export function openProject(
   return opened;
 }
 
-/** What the videos of a repository load as: the options of a run that change the resolved videos. */
-export interface RepositoryLoadOptions {
-  /** Keep the `rules` of each theme (`aula export`); false for
-   * `aula build`, which checks nothing. */
-  rules: boolean;
-  /** The command of the run on the repository: `Checks.runVideos` picks its videos. */
-  command: RepositoryCommand;
-  /** The `--video <id>` of the run: one video of a playlist. */
-  only?: string | null | undefined;
-  /** True when the command needs one video. */
-  one?: boolean | null | undefined;
-}
-
 /** The videos of a repository as every command loads them. */
-export interface BuiltRepository {
+interface BuiltRepository {
   /** The working directory: the host names files from it. */
   repository: string;
   declared: DeclaredRepository;
@@ -89,8 +76,8 @@ export async function loadOpenProject(
 }
 
 /** Runs `task` on the videos of the open project `declared` and their host, with its files named from `repository` (the
- * working directory). Gives Left with the errors of the videos. */
-export async function withRepository<T>(
+ * working directory). It checks nothing: it keeps no rule of a theme. Gives Left with the errors of the videos. */
+async function withRepository<T>(
   capabilities: Capabilities<
     | AssetsCapability
     | ChecksCapability
@@ -102,12 +89,12 @@ export async function withRepository<T>(
   >,
   repository: string,
   declared: DeclaredRepository,
-  options: RepositoryLoadOptions,
+  command: RepositoryCommand,
   task: (built: BuiltRepository) => Promise<Either<Diagnostic[], T>>,
 ): Promise<Either<Diagnostic[], T>> {
   const host = hostOf(capabilities, declared);
   capabilities.log.progress?.("loading the videos");
-  const loaded = await loadBuiltVideos(capabilities, declared, host, capabilities.project.load, options.rules);
+  const loaded = await loadBuiltVideos(capabilities, declared, host, capabilities.project.load, false);
   if (loaded._tag === "Left") {
     // No video is known: the check of the types leaves out nothing.
     capabilities.commandProject.use({ used: [], unused: [] });
@@ -115,11 +102,11 @@ export async function withRepository<T>(
   }
   const picked = capabilities.checks.runVideos(
     {
-      command: options.command,
+      command,
       entry: declared.entryName,
       playlist: loaded.right.root !== "video",
-      only: options.only,
-      one: options.one ?? false,
+      only: null,
+      one: false,
     },
     loaded.right.videos.map((video) => video.id),
   );
@@ -149,16 +136,6 @@ export async function withRepository<T>(
     project,
     host,
   });
-}
-
-/** The one video of a run of an open repository, as `Checks.runVideos` picked it when the
- * repository loaded (`BuiltRepository.ids`). Its chapters are not loaded. */
-export function selectVideo(built: Pick<BuiltRepository, "loaded" | "ids">): LazyVideo {
-  const first = built.ids[0];
-  if (built.ids.length !== 1 || first == null) throw new Error("aula: the engine picked no one video");
-  const found = built.loaded.videos.find((video) => video.id === first);
-  if (found == null) throw new Error(`aula: no listed video ${first}`);
-  return found;
 }
 
 /** The videos of a repository and what it gives the site, after `resolveRepositoryProjects`. */
@@ -196,7 +173,7 @@ export async function resolveRepositoryProjects(
     capabilities,
     repository,
     declared,
-    { rules: false, command },
+    command,
     async (built): Promise<Either<Diagnostic[], BuiltRepository & { projects: LocalVideo[] }>> => {
       const loaded = await Promise.all(built.ids.map((id) => built.project(id)));
       const failed = loaded.flatMap((project) => (project._tag === "Left" ? project.left : []));

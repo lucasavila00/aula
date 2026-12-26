@@ -1,9 +1,9 @@
 //! The small words of each narration language, for the line break of a caption
-//! (`caption::break_lines`): the words that a line does not end after, and those that a line can
+//! (`captions`): the words that a line does not end after, and those that a line can
 //! start with. Each language has one list, with the same groups. A noun, an adjective and a verb
 //! that is not in the list are [`Class::Other`].
 
-use aula_narration::lexicon::FrontEnd;
+use crate::lexicon::FrontEnd;
 
 /// The group of a word for a line break.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

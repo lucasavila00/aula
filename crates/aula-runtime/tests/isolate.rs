@@ -2,6 +2,8 @@
 
 #[path = "support/runs.rs"]
 mod runs;
+#[path = "support/seen.rs"]
+mod seen;
 #[path = "support/stop.rs"]
 mod stop;
 mod support;
@@ -10,7 +12,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
-use std::process::Command;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use aula_mobject::color::WHITE;
@@ -18,6 +21,7 @@ use aula_mobject::shapes::square;
 use aula_runtime::{Disk, Folders, Module, RunError, compile};
 use aula_scene::Recording;
 use runs::{run_until, run_with, text_in};
+use seen::Seen;
 
 fn folders(roots: &[&Path]) -> Folders {
     Folders::open(roots).expect("the folders open")
@@ -178,7 +182,7 @@ fn a_stop_ends_each_code_and_the_host_continues() {
         let start = Instant::now();
         let main = format!("export async function run() {{ {body} }}");
         let stop = stop::stop_after(Duration::from_millis(300));
-        let ran = run_until(stop, None, &main, &[], folders(&[])).map(|(code, _)| code);
+        let ran = run_until(stop, &main, &[], folders(&[])).map(|(code, _)| code);
         assert_eq!(ran, Err(RunError::Stopped), "{what}");
         assert!(start.elapsed() < Duration::from_secs(5), "{what}");
         the_host_continues();
@@ -459,72 +463,27 @@ fn a_job_reaches_no_file_outside_the_folders() {
 fn the_jobs_stop_when_the_run_ends() {
     let folder = folder("draw-end");
     write_scene(&folder.join("in/scene"));
-    fs::create_dir(folder.join("in/drawn")).expect("the folder is made");
     let jobs = format!(
         "{}
-        for (let n = 0; n < 2000; n++) void clip(`cat > '${{inside}}/drawn/${{n}}'`);",
-        ffmpeg_in(&folder)
+        for (let n = 0; n < 20000; n++) void host.draw.firstFrame(inside + '/scene');",
+        inside_of(&folder)
     );
-    let drawn = || fs::read_dir(folder.join("in/drawn")).map_or(0, Iterator::count);
     for (end, limit, code) in
         [("return 0;", 5000, Ok(0)), ("await new Promise(() => {});", 300, Err(RunError::Stopped))]
     {
         let main = format!("export async function run(command, host) {{ {jobs} {end} }}");
         let stop = stop::stop_after(Duration::from_millis(limit));
-        let ran = run_until(stop, Some("sh"), &main, &[], Disk::default()).map(|(code, _)| code);
+        let drawn = Arc::new(AtomicUsize::new(0));
+        let count = Arc::clone(&drawn);
+        let read = move |_: &Path| {
+            count.fetch_add(1, Ordering::Relaxed);
+        };
+        let files = Seen { files: Disk::default(), read };
+        let ran = run_until(stop, &main, &[], files).map(|(code, _)| code);
         assert_eq!(ran, code);
-        let count = drawn();
-        assert!(count < 2000, "{count} jobs ran");
+        let count = drawn.load(Ordering::Relaxed);
+        assert!(count < 20000, "{count} jobs ran");
         std::thread::sleep(Duration::from_millis(100));
-        assert_eq!(drawn(), count, "no job runs after the run");
-    }
-}
-
-/// JavaScript: `sh(script)` runs a script of the shell, which is ffmpeg in these tests, and `clip(script)`
-/// gives it 3 frames of the scene `in/scene` of `folder`.
-fn ffmpeg_in(folder: &Path) -> String {
-    format!(
-        "{}
-        const sh = (script) => host.ffmpeg(['-c', script]);
-        const clip = (script, change) => host.draw.clip({{ scene: inside + '/scene', out: inside + '/new/a.mp4',
-            frames: [0, 0, 0], width: 40, height: 20, captions: [], ffmpeg: ['-c', script], ...change }});
-        const json = async (promise) => JSON.stringify(await promise);",
-        inside_of(folder)
-    )
-}
-
-#[test]
-fn ffmpeg_ends_when_the_run_ends() {
-    let folder = folder("ffmpeg-end");
-    write_scene(&folder.join("in/scene"));
-    let ffmpeg = ffmpeg_in(&folder);
-    // `sleep` does not read its input: the pipe of the frames is full.
-    for (name, end) in [
-        ("returns", "return 0;"),
-        ("throws", "throw new Error('no');"),
-        ("waits", "await new Promise(() => {});"),
-    ] {
-        let main = format!(
-            "export async function run(command, host) {{
-                {ffmpeg}
-                const many = {{ frames: Array(100000).fill(0) }};
-                const script = (n) => `echo $$ > '${{inside}}/{name}-${{n}}'; exec sleep 600`;
-                void sh(script(0));
-                void clip(script(1), many);
-                while (host.fs.readdir(inside).filter((one) => one.name.startsWith('{name}')).length < 2)
-                    await new Promise((done) => setTimeout(done, 5));
-                {end}
-            }}"
-        );
-        let start = Instant::now();
-        let stop = stop::stop_after(Duration::from_secs(2));
-        let ran = run_until(stop, Some("sh"), &main, &[], Disk::default()).map(|(code, _)| code);
-        assert_eq!(ran.is_ok(), name == "returns", "{ran:?}");
-        assert!(start.elapsed() < Duration::from_secs(8), "the run waits for ffmpeg");
-        for n in 0..2 {
-            let id = fs::read_to_string(folder.join(format!("in/{name}-{n}"))).expect("it started");
-            let sent = Command::new("kill").args(["-0", id.trim()]).output().expect("kill runs");
-            assert!(!sent.status.success(), "{name}: the process {n} is there after the run");
-        }
+        assert_eq!(drawn.load(Ordering::Relaxed), count, "no job runs after the run");
     }
 }

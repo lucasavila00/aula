@@ -1,7 +1,4 @@
-//! The plan of `aula export`, and the stills of a chapter: the steps and the ffmpeg arguments of the
-//! export, and the layout of the slide text. A plan is data: the shell does each step of it (it
-//! writes the files and starts ffmpeg).
+//! The stills of a chapter, and the layout of the slide text.
 
-pub(crate) mod export;
 pub(crate) mod slides;
 pub(crate) mod stills;

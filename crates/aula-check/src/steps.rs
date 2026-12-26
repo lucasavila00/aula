@@ -114,6 +114,8 @@ pub struct LoadedVideo {
     pub thumbnail: Vec<Diagnostic>,
     /// Its theme and its music.
     pub look: SnapshotLook,
+    /// The background of its pictures (`#RRGGBB`).
+    pub background: String,
 }
 
 /// The findings of the rules.

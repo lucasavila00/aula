@@ -2,7 +2,8 @@
 //! only converts types; the engine has all the logic.
 
 use aula_contract::VideoTimes;
-use aula_stage::mix::{self, ChapterMix, Part, Sound};
+use aula_site::stems;
+use aula_stage::mix::{ChapterMix, Sound};
 use aula_stage::music::{Bed, Chapter, Ducks, Mix};
 use aula_stage::sound;
 use aula_stage::timeline::{CuePlace, sounds};
@@ -10,7 +11,7 @@ use aula_stage::timeline::{CuePlace, sounds};
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::music::{
     BedMix, BedPick, ChapterMix as ChapterMixHandle, DrawnTimeline, Guest, GuestChapterMix,
-    GuestMusicBed, MixPart, MixedFile, MusicBed,
+    GuestMusicBed, MixedFile, MusicBed,
 };
 use crate::bindings::exports::aula::engine::site::PinnedFile;
 use crate::{Component, run};
@@ -30,38 +31,18 @@ impl Guest for Component {
     type ChapterMix = ChapterMixRes;
 
     fn pick_bed(track_id: String, seed: String) -> Result<BedPick, Diagnostic> {
-        let track = aula_site::stems::track(&track_id)
-            .ok_or_else(|| fail(format!("the music library has no track {track_id}")))?;
-        let takes: Vec<u32> = track.instruments.iter().map(|i| i.takes.len() as u32).collect();
-        let picks = aula_stage::music::pick(&seed, &takes);
-        let mut files = Vec::with_capacity(track.instruments.len());
-        let mut names = Vec::with_capacity(track.instruments.len());
-        for (instrument, pick) in track.instruments.iter().zip(picks) {
-            let file = instrument.takes.get(pick as usize).ok_or_else(|| {
-                fail(format!("the music library has no take of {} in {track_id}", instrument.name))
-            })?;
-            let file = aula_site::catalog::pinned_file(file);
-            files.push(PinnedFile {
-                host: file.host,
-                name: file.name,
-                bytes: file.bytes,
-                sha256: file.sha256,
-            });
-            names.push(format!("{}-{pick}", instrument.name));
-        }
-        Ok(BedPick { name: format!("{track_id}: {}", names.join(" ")), files })
+        let stems::Pick { name, files } = stems::pick(&track_id, &seed).map_err(fail)?;
+        let file = |file: aula_contract::PinnedFile| PinnedFile {
+            host: file.host,
+            name: file.name,
+            bytes: file.bytes,
+            sha256: file.sha256,
+        };
+        Ok(BedPick { name, files: files.into_iter().map(file).collect() })
     }
 
     fn stem_samples(wav: Vec<u8>, name: String) -> Result<Vec<i16>, Diagnostic> {
-        let loop_samples = aula_site::stems::stem_track(&name)
-            .and_then(|track| aula_stage::music::track(track.id))
-            .map(|track| track.loop_samples);
-        aula_media::stem_samples(&wav, &name, aula_stage::music::RATE as u32, loop_samples)
-            .map_err(fail)
-    }
-
-    fn wav_file(samples: Vec<f32>, rate: u32) -> Vec<u8> {
-        aula_media::float_wav(&samples, rate)
+        stems::samples(&wav, &name).map_err(fail)
     }
 
     fn sound_file(samples: Vec<f32>) -> Result<MixedFile, Diagnostic> {
@@ -80,12 +61,6 @@ impl Guest for Component {
             let times: VideoTimes = serde_json::from_str(&times).map_err(wrong)?;
             Ok(mixed_file(serde_json::to_vec(&times).map_err(wrong)?))
         })
-    }
-
-    fn join(parts: Vec<MixPart>) -> Vec<f32> {
-        let parts: Vec<Part> =
-            parts.iter().map(|p| Part { samples: &p.samples, length: p.length }).collect();
-        mix::join(&parts)
     }
 }
 

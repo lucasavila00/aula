@@ -12,13 +12,12 @@ pub fn run_with(
     more: &[(&str, &str)],
     files: impl Files + 'static,
 ) -> Result<(i32, Output), RunError> {
-    run_until(RunStop::default(), None, main, more, files)
+    run_until(RunStop::default(), main, more, files)
 }
 
-/// As `run_with`, until `stop`. `ffmpeg` is the program that is ffmpeg.
+/// As `run_with`, until `stop`.
 pub fn run_until(
     stop: RunStop,
-    ffmpeg: Option<&'static str>,
     main: &str,
     more: &[(&str, &str)],
     files: impl Files + 'static,
@@ -28,8 +27,7 @@ pub fn run_until(
         .chain(&[("main.js", main)])
         .map(|(name, source)| ((*name).to_owned(), (*source).to_owned().into()))
         .collect();
-    let (mut host, output) = host(files);
-    host.ffmpeg = ffmpeg;
+    let (host, output) = host(files);
     Program { stop, ..program(&modules) }.run(&command(), host).map(|code| (code, output))
 }
 

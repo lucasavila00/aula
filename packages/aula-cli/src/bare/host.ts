@@ -4,16 +4,7 @@
 import type { CoreModule, Highlight } from "aula-engine";
 import type { Site } from "aula-project/program";
 
-import type {
-  Chapters,
-  Checks,
-  CommandProject,
-  Drawing,
-  Ffmpeg,
-  HostedPath,
-  NativeVoice,
-  Project,
-} from "../capabilities.ts";
+import type { Checks, CommandProject, Drawing, HostedPath, NativeVoice, Project } from "../capabilities.ts";
 import type { Installed } from "../program.ts";
 
 /** What is at a path. */
@@ -83,8 +74,6 @@ export interface Host {
   readonly site: Site;
   /** The highlighter of `m.Code`. The process compiles each grammar one time, for all its isolates. */
   readonly highlight: Highlight;
-  /** Runs ffmpeg while the code goes on. A host that starts no program rejects. */
-  readonly ffmpeg: Ffmpeg;
   /** Sends one request, after redirects, and gives the answer with its whole body. A server that cannot be
    * reached and a body that stops rejects as `fetch` of Node does: a `TypeError` with the message
    * `fetch failed`, whose `cause` is an `Error` with the message and the `code` of the failure
@@ -103,10 +92,9 @@ export interface Host {
   /** The voice model and the neural G2P of aula in native code. The host reads each model file of `fs` one time, and all
    * the isolates of the run use the same weights. */
   readonly voice: NativeVoice;
-  /** The work on chapters. Each other isolate of the run is on its own thread. It calls `serve(host)` of the module of
-   * `run`, and then the function that it gives, for one step at a time. There, `host` has the files, and no server, no
-   * program, no `chapters` and no `checks`. */
-  readonly chapters: Chapters;
+  /** The check of the project. Its work on the chapters is in the other isolates of the run, each on its own thread. An
+   * isolate calls `serve(host)` of the module of `run`, and then the function that it gives, for one step at a time. There,
+   * `host` has the files, and no server and no `checks`. */
   readonly checks: Checks;
 }
 

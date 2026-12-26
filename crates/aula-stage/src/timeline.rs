@@ -2,6 +2,8 @@
 //! and each chapter is, in audio samples and in frames. The export, the player, the transcript,
 //! the SRT and the captions all read it, so no caller adds a wait or a chapter length.
 
+use serde::Deserialize;
+
 use crate::chapter::{Chapter, FPS};
 use crate::clock::Clock;
 use crate::narration::Narration;
@@ -9,7 +11,7 @@ use crate::text::EmbedKind;
 
 /// A piece of the speech of a cue: `samples` samples from sample `from` of the speech go at
 /// sample `at` of the chapter.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub struct Piece {
     /// The first sample of the piece in the speech.
     pub from: i64,
@@ -21,7 +23,7 @@ pub struct Piece {
 
 /// The place of the speech of one cue in its chapter: from sample `at`, `samples` long (its
 /// speech with the waits inside it), in pieces.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct CuePlace {
     /// The sample of the chapter where the speech starts.
     pub at: i64,
@@ -32,7 +34,7 @@ pub struct CuePlace {
 }
 
 /// A clip that plays in a chapter.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Clip {
     /// The path of the file, as the `embed` item has it.
     pub path: String,
@@ -52,8 +54,30 @@ pub struct Clip {
     pub seconds: f64,
 }
 
+/// A `drawn-timeline` of the WIT interface as JSON.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Drawn {
+    sample_rate: f64,
+    samples: i64,
+    frames: i64,
+    narration: Narration,
+    cues: Vec<CuePlace>,
+    clips: Vec<Clip>,
+    moves: Vec<i64>,
+}
+
+impl From<Drawn> for ChapterTimeline {
+    fn from(drawn: Drawn) -> Self {
+        let Drawn { sample_rate, samples, frames, narration, cues, clips, moves } = drawn;
+        let clock = Clock { rate: sample_rate, fps: FPS };
+        Self { clock, samples, frames, narration, cues, clips, moves }
+    }
+}
+
 /// The timeline of a drawn chapter.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize)]
+#[serde(from = "Drawn")]
 pub struct ChapterTimeline {
     /// The clock of the chapter: the rate of its narration and the fps of its scene.
     pub clock: Clock,

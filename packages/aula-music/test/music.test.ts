@@ -4,7 +4,7 @@ import { TRACKS, videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
 import type { Timing } from "aula-voice";
-import { type ChapterMixer, chapterMixer, joinChapters, loadMusicBed, pickBed, stemSamples } from "../src/music.ts";
+import { type ChapterMixer, chapterMixer, loadMusicBed, pickBed, stemSamples } from "../src/music.ts";
 import { timeChapter } from "aula-voice";
 import { getEngine, type DrawnTimeline, type Narration, type ScriptCue } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
@@ -262,15 +262,6 @@ test("the mix of a chapter is its music with each sound at its place", async () 
   expect([...out.subarray(0, RATE)]).toEqual(atGain(music.subarray(0, RATE)));
   expect([...out.subarray(RATE, 2 * RATE)]).toEqual(atGain(music.subarray(RATE, 2 * RATE), 0.25));
   expect([...out.subarray(2 * RATE)]).toEqual(atGain(music.subarray(2 * RATE)));
-});
-
-test("a video is its chapters one after the other, each tail on the next chapter", async () => {
-  await using _run = await videoRun(await pageEngine());
-  const out = joinChapters(tested, [
-    { samples: new Float32Array([1, 1, 1, 0.5]), length: 3 },
-    { samples: new Float32Array([0.25, 0.25]), length: 2 },
-  ]);
-  expect([...out]).toEqual([1, 1, 1, 0.75, 0.25]);
 });
 
 test("an error in the scope of a mixer frees its music in the engine", async () => {

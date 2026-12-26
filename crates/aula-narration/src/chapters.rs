@@ -38,7 +38,7 @@ pub enum StepWork {
 }
 
 /// The narration of a chapter, and what its drawing gives.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, Serialize, TS)]
 pub struct ChapterDrawing {
     /// The cues of the chapter.
     pub cues: Vec<Cue>,
@@ -49,12 +49,12 @@ pub struct ChapterDrawing {
 }
 
 /// What a drawing gives next to its timeline.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Copy, Debug, Serialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum DrawKeeps {
     /// Nothing.
     Timeline,
-    /// The scene.
+    /// The scene with its pictures, for a narration that has its sound.
     Scene,
     /// The scene, and the bytes of the pictures and the clips that it shows.
     Files,
@@ -71,15 +71,6 @@ pub struct ChapterRead {
     /// The findings.
     #[ts(type = "Array<Diagnostic>")]
     pub diagnostics: Vec<Diagnostic>,
-}
-
-/// The chapters of a video to draw on a narration that the caller has.
-#[derive(Clone, Debug, Deserialize, TS)]
-pub struct ChapterDraws {
-    /// The id of the video.
-    pub video: String,
-    /// The drawing of each chapter, the title card first.
-    pub chapters: Vec<ChapterDrawing>,
 }
 
 /// The chapters of a video to check: they are read and run in order with no clock, and then drawn on the predicted times of

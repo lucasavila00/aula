@@ -5,7 +5,7 @@ use std::path::Path;
 
 use aula_check::preview::preview_end;
 use aula_check::sheets::{PreviewDrawn, preview_sheets};
-use aula_check::steps::{LoadStep, ProjectChecked, ProjectStep, ThumbnailDrawn, ThumbnailStep};
+use aula_check::steps::{ProjectChecked, ProjectStep, ThumbnailDrawn, ThumbnailStep};
 use aula_check::targets::{preview_jobs, preview_targets};
 use aula_check::types::{CheckEnd, PreviewCheck};
 use aula_command::Command;
@@ -14,26 +14,13 @@ use aula_narration::chapters::{ChapterCheck, DrawKeeps};
 use aula_site::paths::resolve;
 use aula_stage::ChapterText;
 
-use super::{Checking, ended, numbers};
+use super::{Checking, numbers};
 use crate::chapters::{Checked, Failed, Steps, checked, of_json};
 use crate::draw::{Pictures, Scene, make_folder, pictures, write};
 use crate::host::{Failure, remove};
-use crate::jobs;
-use crate::run::State;
 
 fn is_error(problem: &Diagnostic) -> bool {
     matches!(problem.severity, Severity::Error)
-}
-
-fn failed(failure: Failure) -> Failed {
-    Failed::Isolate(failure.message)
-}
-
-/// The scene of a step whose bytes are `bytes`, with pictures that have the names `names`: none when the step gave no bytes.
-fn scene_of(bytes: Vec<Vec<u8>>, names: Vec<String>) -> Option<Scene> {
-    let mut bytes = bytes.into_iter();
-    let scene = bytes.next()?;
-    Some(Scene { bytes: scene, pictures: names.into_iter().zip(bytes).collect() })
 }
 
 /// The end of the command: `lines`, and whether it found no error.
@@ -49,22 +36,16 @@ fn stopped(problems: Vec<Diagnostic>) -> ProjectChecked {
 }
 
 impl Checking {
-    /// Waits for the types: a command changes no file before they are correct.
-    fn may_change(&self) -> Result<(), Failed> {
-        let passes = self.first.ask(|scope| State::of(scope).all_types_pass());
-        if passes == Some(true) { Ok(()) } else { Err(ended()) }
-    }
-
     /// Writes the thumbnail of the video `id` into `<out>/thumbnail.png`: its path, or its problems.
     fn thumbnail(&self, id: &str, out: &str) -> Result<Result<String, Vec<Diagnostic>>, Failed> {
         let step = ProjectStep::Thumbnail(ThumbnailStep { video: id });
         let (ThumbnailDrawn { diagnostics, pictures }, bytes, _) = self.step(&step)?;
-        let Some(scene) = scene_of(bytes, pictures) else { return Ok(Err(diagnostics)) };
+        let Some(scene) = Scene::of(bytes, pictures) else { return Ok(Err(diagnostics)) };
         self.may_change()?;
         let files = &*self.files;
-        make_folder(files, Path::new(out)).map_err(failed)?;
-        let picture = scene.first_frame().map_err(failed)?;
-        write(files, &Path::new(out).join("thumbnail.png"), &picture).map(Ok).map_err(failed)
+        make_folder(files, Path::new(out))?;
+        let picture = scene.first_frame()?;
+        Ok(Ok(write(files, &Path::new(out).join("thumbnail.png"), &picture)?))
     }
 
     /// `aula preview`: checks the chapters (all, or the given ones) and draws them on the predicted times of their narration
@@ -85,14 +66,7 @@ impl Checking {
                 Err(problems) => stopped(problems),
             });
         }
-        let load = LoadStep {
-            videos: vec![id.clone()],
-            chapters: targets.chapters.clone(),
-            thumbnails: false,
-        };
-        let loaded = self.load(load)?.0.into_iter().next();
-        let loaded = loaded.ok_or_else(|| Failed::Isolate("no video loaded".to_owned()))?;
-        let (loaded, _) = loaded.map_err(Failed::Problems)?;
+        let loaded = self.load_one(id, targets.chapters.clone())?;
         let names = loaded.names;
         let count = names.len() as u32;
         let chapters = targets.chapters.unwrap_or_else(|| (0..count).collect());
@@ -115,7 +89,7 @@ impl Checking {
         for (chapter, (value, bytes)) in chapters.into_iter().zip(drawn) {
             let PreviewDrawn { diagnostics, timeline, pictures } = of_json(&value)?;
             timing.insert(chapter, diagnostics);
-            if let Some(drawn) = timeline.zip(scene_of(bytes, pictures)) {
+            if let Some(drawn) = timeline.zip(Scene::of(bytes, pictures)) {
                 scenes.insert(chapter, drawn);
             }
         }
@@ -139,7 +113,7 @@ impl Checking {
             let mut pages = Vec::new();
             for job in &jobs {
                 let folder = resolve(&out, &job.folder);
-                remove(&*self.files, Path::new(&folder)).map_err(failed)?;
+                remove(&*self.files, Path::new(&folder))?;
                 let Some((timeline, scene)) = scenes.get(&job.chapter) else { continue };
                 let sheets = preview_sheets(timeline, job.cue);
                 pages.extend(sheets.into_iter().map(|page| (scene, folder.clone(), page)));
@@ -149,7 +123,8 @@ impl Checking {
             let draws = pages.into_iter().map(|(scene, out, page)| {
                 move || {
                     let job = Pictures { scene, out: &out, page, guides };
-                    pictures(&*self.files, job, |name| self.project.file(name), || self.goes_on())
+                    let file_of = |name: &str| self.project.file(name);
+                    Ok(pictures(&*self.files, job, file_of, || self.goes_on())?)
                 }
             });
             written = self.at_once(draws.collect())?;
@@ -169,19 +144,5 @@ impl Checking {
     /// An error when the run ended.
     fn goes_on(&self) -> Result<(), Failure> {
         if self.own.ended() { Err("the run ended".to_owned().into()) } else { Ok(()) }
-    }
-
-    /// Does `draws` at the same time, as far as the cores and the free memory hold them: what each one gave, in their order.
-    fn at_once<T: Send>(
-        &self,
-        draws: Vec<impl FnOnce() -> Result<T, Failure> + Send>,
-    ) -> Result<Vec<T>, Failed> {
-        let most = self.first.ask(|scope| {
-            let state = State::of(scope);
-            state.jobs.at_once(state.free_memory())
-        });
-        let most = most.ok_or_else(ended)? as usize;
-        let made = jobs::at_once(&self.kept, self.own.run, most, || self.own.ended(), draws);
-        made.ok_or_else(ended)?.into_iter().collect::<Result<_, _>>().map_err(failed)
     }
 }

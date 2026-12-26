@@ -27,7 +27,7 @@
 //!     kept: Arc::new(aula_runtime::Kept::new(8)),
 //!     stop: aula_runtime::RunStop::default(),
 //! };
-//! let exit_code = program.run(&Command::new(CommandName::Export), my_host)?;
+//! let exit_code = program.run(&Command::new(CommandName::Build), my_host)?;
 //! # Ok(())
 //! # }
 //! ```
@@ -46,7 +46,7 @@
 //! `console` writes a text with its control characters escaped (`\u{1b}`): only a newline and a tab stay. The same is true for
 //! the message of an error and for the text of a diagnostic.
 //!
-//! `aula check`, `aula timeline` and `aula preview` are native code. They do not call `run`: they ask the code only for steps on the project
+//! `aula check`, `aula timeline`, `aula preview` and `aula export` are native code. They do not call `run`: they ask the code only for steps on the project
 //! (see The steps). `run` does the other commands, and it gets `host`, which no global has:
 //!
 //! | Part | What it does |
@@ -55,11 +55,10 @@
 //! | `fs` | The files that the caller gives |
 //! | `install(folder, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
 //! | `hosted({ sha256, cloud })` | Gets a hosted file of aula into the asset cache, and gives a promise of its path |
-//! | `draw` | Draws the frames of a scene to a PNG file or a video, in native code |
+//! | `draw` | Draws the first frame of a scene to a PNG file, in native code |
 //! | `site` | The functions of `aula-site` that only a command uses: the plan of a repository and the files of a site |
 //! | `project` | Opens the project of the command: reads its `aula.json`, loads its modules and checks their types |
 //! | `highlight(code)` | Gives the lines of source code with their colours, for `m.Code`. The process compiles each grammar one time. |
-//! | `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
 //! | `fetch(url, { method, headers, body })` | Sends a request to a URL that the caller permits |
 //! | `isolates` | Gives work to other isolates of the run |
 //! | `wasm(url)` | Gives the compiled WebAssembly module of a file of aula. The process compiles each file one time. |
@@ -76,8 +75,8 @@
 //! ### The check of the types
 //!
 //! The code runs at the same time as the check of its types ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)). What it
-//! changes outside the isolates waits for the answer: `stdout`, `stderr`, `fetch`, `ffmpeg`, the pictures of `aula preview` and each write
-//! of `fs`.
+//! changes outside the isolates waits for the answer: `stdout`, `stderr`, `fetch`, each write of `fs`, the pictures
+//! of `aula preview`, and the ffmpeg and the files of `aula export`.
 //!
 //! | The code calls | What the check does |
 //! | --- | --- |
@@ -127,7 +126,7 @@
 //! | `name(path)` | Gives the name of a file in the messages: its path from the current folder |
 //! | `place(url, line, column)` | Gives the file, the line and the column of a place in the code of a module, or null for another URL |
 //! | `mediaSize(path)`, `readMedia(path)` | Give the size and the bytes of a picture, a clip or a font. The path is the one that its import gave. A file that no import loaded has no size. |
-//! | `file(name)` | Gives the path on the disk of a picture or a clip, for `ffmpeg` |
+//! | `file(name)` | Gives the path on the disk of a picture or a clip |
 //! | `staticChapters(videos)` | Gives the error of each chapter that loads with the entry, or with a lazy part that is not a chapter |
 //!
 //! An import finds a file as [ADR 16](../../docs/adr/16-lazy-entries.md) says, and it cannot leave the folder of `aula.json`
@@ -151,37 +150,25 @@
 //! | `list`, `load`, `thumbnail`, `rules`: the videos of the project, what a check reads of them, the thumbnail of one, and the rules of their themes | `aula-check` (`steps`) | The first isolate of the run |
 //! | `read`, `order`, `draw`: one chapter | `aula-narration` (`chapters`) | The other isolates of the run |
 //!
-//! A step is JSON. Its answer has `value`, an `Either`: a `Left` has the diagnostics of an error. The value is JSON, or a copy
-//! as that of `structuredClone` for a drawing that JavaScript gets. `bytes` has the files of the value. After an error, and
+//! A step is JSON. Its answer has `value`, an `Either`: a `Left` has the diagnostics of an error. The value is JSON.
+//! `bytes` has the files of the value. After an error, and
 //! after a step that gives `last: true`, the next step of a chapter gets a new isolate.
 //!
 //! Each other isolate has its own thread, loads the same module as the run, and does one step at a time. The number of
 //! isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. Each isolate after the first one
 //! starts only when 1 GB and the memory of an isolate (384 MB) are free at that moment: other runs and programs use the same
 //! memory. The `host` of such an isolate reads the files of the run and changes none. Its output goes to the run with the
-//! result of the step. Each other change, a request and a program are an error. It has no `chapters` and no `checks`, and it
-//! cannot open a project. The end of the run ends each isolate.
-//!
-//! ### `chapters`
-//!
-//! The drawings of the chapters of a video, for `aula export`. The native code gets them from the other isolates, on a thread
-//! for each call.
-//!
-//! | The code calls | What it gets |
-//! | --- | --- |
-//! | `chapters.draw(call)` | A promise of the drawings of chapters on a narration that the caller has |
-//!
-//! `value` is an `Either`, `drawn` has the drawings, and `printed` has what the code of the chapters wrote.
+//! result of the step. Each other change and each request is an error. It has no `checks`, and it cannot open a project. The end of the run ends each isolate.
 //!
 //! ### `checks`
 //!
-//! The parts of the check that the commands in JavaScript use. `aula-check` has the types and the work.
+//! The parts of the check that the commands in JavaScript use. `aula-check` has the types and the work. A check runs on a thread
+//! of its own. `value` is an `Either`, and `printed` has what the code of the chapters wrote.
 //!
 //! | The code calls | What it gets |
 //! | --- | --- |
 //! | `checks.runVideos(run, ids)` | The ids of the videos of a command |
 //! | `checks.project(build, steps, line)` | A promise of the check of `aula build`. `steps` is the function of `serve`, and `line` gets each line of the progress. |
-//! | `checks.export(id, loaded)` | A promise of the check of `aula export` |
 //! | `checks.findings(problems)` | The findings of a project that does not load, as a build writes them |
 //!
 //! ### The version of aula
@@ -205,8 +192,8 @@
 //! ### `draw`
 //!
 //! The engine gives the scene of a chapter: its draw commands over time. `aula-render` draws its frames
-//! here, on threads: the functions of `draw` give a promise, and the code goes on while they draw. They read and
-//! write the files of `fs`, and no other file.
+//! here, on threads: `draw.firstFrame(scene)` gives a promise of a PNG file, and the code goes on while it draws. It reads the
+//! files of `fs`, and no other file.
 //!
 //! The number of threads follows `Env::cores` and `Host::free_memory`: a
 //! thread for each 256 MB, after 1 GB that stays free. When the run ends, a job stops
@@ -239,8 +226,8 @@
 //!
 //! ### `ffmpeg`
 //!
-//! A run starts ffmpeg for `ffmpeg(args)` and for the videos of `draw`. The
-//! caller gives it with `Host::ffmpeg`, or refuses it. It is a job, as the drawing is: the code goes on.
+//! `aula export` starts ffmpeg, with a list of arguments and no shell: one for the video of each chapter, and one that writes
+//! the MP4 file. The code cannot start it. The caller gives it with `Host::ffmpeg`, or refuses it.
 //! When the run ends, for an error or a limit too, each ffmpeg is killed. A signal that kills the caller
 //! ends no run: Ctrl-C in a terminal goes to ffmpeg too, and any other signal does not.
 //!
@@ -489,7 +476,7 @@ pub trait Host {
     /// The URLs that the code can send a request to.
     fn may_fetch(&self) -> MayFetch;
     /// The command that starts ffmpeg, with no argument: `Command::new("ffmpeg")` for the one on the
-    /// PATH. The code gives the arguments, and with them ffmpeg reads and writes each file that this
+    /// PATH. `aula export` gives the arguments, and with them ffmpeg reads and writes each file that this
     /// process can. So a server that builds code of other people gives an error.
     ///
     /// # Errors

@@ -1,7 +1,7 @@
 // The true peak of the mixed audio of a video (#824), for aula/dora-pt, the voice of aula with the highest
 // peaks. The aula program speaks one chapter in Portuguese. The engine draws it for its waits and mixes it
 // with the bed of one seed in one track of the library (#1379): the peak is that of the voice, and the same in
-// each track (`exportAudio`, the audio that `aula export` encodes and that the web app plays). The true peak
+// each track (`chapterMixer`, the mixer of the audio that `aula export` encodes and that the web app plays). The true peak
 // (ITU-R BS.1770, 4× oversampling, loudness.ts) is -1 dBTP or lower.
 // It gets the stems as the CLI does (assets.ts: the asset cache, downloaded on first use). `pnpm test` runs it with
 // the narration tests.
@@ -21,11 +21,10 @@ import {
 import { EN, lazy, resolvedVideo } from "@beff/aula/test";
 import { getEngine, Lazy, stackFrames, videoText } from "aula-engine";
 import { narrationScript, pageEngine } from "aula-engine/test";
-import { loadMusicBed, musicStems, pickBed } from "aula-music";
+import { chapterMixer, loadMusicBed, musicStems, pickBed } from "aula-music";
 import { cueSpeech, narratedChapter, type Speech } from "aula-voice";
 import { expect, test } from "vitest";
 
-import { exportAudio } from "../../aula-cli/src/export-audio.ts";
 import { loudness, truePeak } from "./loudness.ts";
 import { programSpeech } from "./program-voice.ts";
 
@@ -87,7 +86,11 @@ test(
     if (drawn == null) throw new Error("the chapter did not draw");
     const stems = await musicStems(tested, pickBed(tested, TRACK, SEED).files);
     const bed = loadMusicBed(tested, TRACK, stems, getEngine(tested).catalog.mix);
-    const { samples, sampleRate } = exportAudio(tested, bed, [{ timeline: drawn.timeline, speeches }]);
+    const { timeline } = drawn;
+    const { sampleRate } = timeline;
+    const spoken = speeches.map((one) => one.samples);
+    using mixer = chapterMixer(tested, bed, timeline, spoken, 0, 1);
+    const samples = mixer.mix(spoken);
     const peak = truePeak(samples);
     console.log(
       `true-peak: ${LANGUAGE}: ${TRACK}: ${(samples.length / sampleRate).toFixed(1)} s, ` +

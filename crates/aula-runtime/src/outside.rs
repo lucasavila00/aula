@@ -9,7 +9,7 @@ use rustls::RootCertStore;
 use tokio::runtime::{self, Runtime};
 
 use crate::host::{Args, Failure, Return, Scope, may_change, set, settled, text};
-use crate::isolates::{Form, Stepped, stepped};
+use crate::isolates::{Stepped, stepped};
 use crate::jobs::{self, Promise};
 use crate::limits::{LOOK, Own};
 use crate::network::{self, Client, Response, certificates};
@@ -290,7 +290,7 @@ fn end_step(scope: &mut v8::PinScope<'_, '_>, id: u32, made: Result<Stepped, Str
 
 fn step_done(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
     let id = args.data().uint32_value(scope).unwrap_or_default();
-    let made = stepped(scope, args.get(0), Form::Json);
+    let made = stepped(scope, args.get(0));
     end_step(scope, id, made);
 }
 
