@@ -31,17 +31,17 @@ pub(crate) fn preview_plan(timeline: DrawnTimeline, paragraph: Option<u32>) -> V
     [sheets("stills", 3, 3, stills), sheets("motion", 4, 4, motion)].concat()
 }
 
-/// The sheets of folder `folder`: each `cols × rows` tiles, in order, make one sheet. A folder
-/// with no tiles has no sheet.
-fn sheets(folder: &str, cols: u32, rows: u32, tiles: Vec<Tile>) -> Vec<Sheet> {
+/// The sheets of folder `folder`: each `max_cols × max_rows` tiles, in order, make one sheet, with
+/// only the columns and rows that its tiles fill. A folder with no tiles has no sheet.
+fn sheets(folder: &str, max_cols: u32, max_rows: u32, tiles: Vec<Tile>) -> Vec<Sheet> {
     tiles
-        .chunks((cols * rows) as usize)
+        .chunks((max_cols * max_rows) as usize)
         .enumerate()
         .map(|(page, tiles)| Sheet {
             folder: folder.into(),
             file: format!("sheet-{page:02}.png"),
-            cols,
-            rows,
+            cols: max_cols.min(tiles.len() as u32),
+            rows: (tiles.len() as u32).div_ceil(max_cols),
             tiles: tiles.to_vec(),
         })
         .collect()
@@ -218,20 +218,20 @@ mod tests {
     }
 
     #[test]
-    fn each_cols_by_rows_tiles_of_a_folder_make_one_sheet_in_order() {
+    fn the_tiles_of_a_folder_fill_its_sheets_in_order() {
         let pages =
             [sheets("stills", 3, 3, tiles("L", 10)), sheets("motion", 4, 4, tiles("t", 16))]
                 .concat();
         let got: Vec<_> = pages
             .iter()
-            .map(|p| (p.folder.as_str(), p.file.as_str(), p.tiles.len(), p.cols))
+            .map(|p| (p.folder.as_str(), p.file.as_str(), p.tiles.len(), p.cols, p.rows))
             .collect();
         assert_eq!(
             got,
             [
-                ("stills", "sheet-00.png", 9, 3),
-                ("stills", "sheet-01.png", 1, 3),
-                ("motion", "sheet-00.png", 16, 4)
+                ("stills", "sheet-00.png", 9, 3, 3),
+                ("stills", "sheet-01.png", 1, 1, 1),
+                ("motion", "sheet-00.png", 16, 4, 4)
             ]
         );
         let names: Vec<_> =

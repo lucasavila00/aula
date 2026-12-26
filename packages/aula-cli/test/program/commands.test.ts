@@ -63,6 +63,18 @@ test("preview writes the pictures of each chapter", { tags: ["program"], timeout
       ...["sheet-00.png", "title.png"].map((name) => `title/stills/${name}`),
     ].toSorted(),
   );
+  // A sheet has only the columns and rows that its pictures fill.
+  const size = (file: string) => {
+    const { width, height } = decodePng(drawn.files.get(file) ?? Buffer.of());
+    return [width / 854, height / 480];
+  };
+  expect({
+    oneStill: size("title/stills/sheet-00.png"),
+    sixTimes: size("title/motion/sheet-00.png"),
+    threeStills: size(`${chapter}/stills/sheet-00.png`),
+    sixteenTimes: size(`${chapter}/motion/sheet-00.png`),
+    nineTimes: size(`${chapter}/motion/sheet-01.png`),
+  }).toEqual({ oneStill: [1, 1], sixTimes: [4, 2], threeStills: [3, 1], sixteenTimes: [4, 4], nineTimes: [4, 3] });
 
   const thumbnail = await good.run(["preview", good.out, "thumbnail"], "");
   expect({ ...thumbnail, files: [...thumbnail.files.keys()] }).toEqual({
