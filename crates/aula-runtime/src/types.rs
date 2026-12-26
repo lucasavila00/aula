@@ -8,8 +8,11 @@
 //!
 //! TypeScript reads the other files too, for the types of an `import()`. An error at the `import()` of a module that
 //! no code loaded waits until a code loads it.
+//!
+//! The `tsc` of a project stays open, and all runs of the project use it (`Open`). Each run makes its own program in it,
+//! and reads each file again for that. So a run sees each change of a file, a link or a package.
 
-mod client;
+pub mod client;
 pub mod questions;
 mod reader;
 
@@ -27,10 +30,8 @@ use serde_json::{Value, json};
 use crate::host::Failure;
 use crate::imports::{How, Place, Written, imports_of};
 use crate::{Files, TSCONFIG};
-use client::Client;
+use client::{Open, Tsc};
 use reader::Reader;
-
-use client::Tsc;
 
 /// The codes of TypeScript for an import with no file, and for one with no types.
 const NO_MODULE: u32 = 2307;
@@ -111,6 +112,8 @@ struct Types {
 struct Project {
     snapshot: Value,
     handle: Value,
+    /// What finds the packages of aula.
+    resolver: Value,
     /// The absolute paths of its files.
     files: HashSet<String>,
 }
@@ -136,7 +139,8 @@ pub enum Ask {
 
 /// The check of a repository.
 pub struct Check {
-    client: Client,
+    tsc: Arc<Tsc>,
+    reader: Reader,
     input: TypesInput,
     /// `root` with no link in it.
     root: PathBuf,
@@ -150,12 +154,13 @@ pub struct Check {
     found: HashMap<String, HashSet<String>>,
 }
 
-/// Starts `tsc`, the program of `Host::tsc`, for the repository `input`.
+/// The check of the repository `input`, with its `tsc` in `open`, or a new one of the program `tsc` (`Host::tsc`).
 pub fn start(
+    open: &Open,
     files: Arc<dyn Files>,
     tsc: &Path,
     input: TypesInput,
-) -> Result<(Tsc, Check), Failure> {
+) -> Result<Check, Failure> {
     let failed = |what: &str| {
         let what = what.to_owned();
         move |error| Failure::of_file(&error, &what)
@@ -166,11 +171,11 @@ pub fn start(
         .chain(input.stdin.as_ref().map(|(path, text)| (path, text)))
         .map(|(path, text)| (root.join(path), text.clone()))
         .collect();
-    let reader = Reader::new(files, language, written, root.join(&input.folder));
-    let (tsc, client) =
-        Tsc::start(tsc, &root, reader).map_err(failed("start the TypeScript of aula"))?;
-    let check = Check {
-        client,
+    let folder = root.join(&input.folder);
+    let tsc = open.of(&folder, tsc, &root).map_err(failed("start the TypeScript of aula"))?;
+    Ok(Check {
+        tsc,
+        reader: Reader::new(files, language, written, folder),
         input,
         root,
         project: None,
@@ -178,21 +183,25 @@ pub fn start(
         later: HashMap::new(),
         broken: Vec::new(),
         found: HashMap::new(),
-    };
-    Ok((tsc, check))
+    })
 }
 
 impl Check {
+    /// The `tsc` of the project.
+    pub fn tsc(&self) -> Arc<Tsc> {
+        Arc::clone(&self.tsc)
+    }
+
     /// Reads the project, before the first question.
     pub fn open(&mut self) -> Result<(), String> {
-        let Self { client, input, root, .. } = self;
-        let _: Value = client.ask("initialize", &Value::Null)?;
+        let Self { tsc, reader, input, root, .. } = self;
         let mut config: Value =
             serde_json::from_str(TSCONFIG).map_err(|error| error.to_string())?;
         let entry = root.join(&input.entry);
         // With no list, TypeScript looks for the files of the folder.
         config["files"] = json!([entry]);
-        let parsed: Value = client.ask(
+        let parsed: Value = tsc.ask(
+            reader,
             "parseJsonConfigFileContent",
             &json!({ "json": config, "configDirectory": root }),
         )?;
@@ -200,21 +209,23 @@ impl Check {
         let mut provided = Vec::new();
         for name in &input.provided {
             let folder = Path::new(&input.types).join(name);
-            let text = client.reader.text(&folder.join("package.json"));
+            let text = reader.text(&folder.join("package.json"));
             let text = text.ok_or_else(|| format!("aula has no types of {name}"))?;
             let manifest: Manifest = serde_json::from_str(&text)
                 .map_err(|error| format!("the package.json of {name}: {error}"))?;
             let types = folder.join(manifest.exports.main.types.trim_start_matches("./"));
             provided.push(json!({ "moduleName": name, "result": { "resolvedFileName": types } }));
         }
-        let resolver: Value = client.ask(
+        let resolver: Value = tsc.ask(
+            reader,
             "createModuleResolver",
             &json!({
                 "compilerOptions": options,
                 "moduleResolutions": { "fallback": "resolve", "entries": provided },
             }),
         )?;
-        let made: Value = client.ask(
+        let made: Value = tsc.ask(
+            reader,
             "createSnapshot",
             &json!({ "createPrograms": [{
                 "rootFiles": [entry],
@@ -223,17 +234,27 @@ impl Check {
             }] }),
         )?;
         let (snapshot, handle) = (made["snapshot"].clone(), made["projects"][0]["handle"].clone());
-        let files = client
-            .ask("getSourceFileNames", &json!({ "snapshot": snapshot, "project": handle }))?;
-        self.project = Some(Project { snapshot, handle, files });
+        let files = tsc.ask(
+            reader,
+            "getSourceFileNames",
+            &json!({ "snapshot": snapshot, "project": handle }),
+        )?;
+        self.project = Some(Project { snapshot, handle, resolver, files });
+        Ok(())
+    }
+
+    /// Frees the program in `tsc`, at the end of the run.
+    pub fn close(mut self) -> Result<(), String> {
+        let Some(Project { snapshot, resolver, .. }) = self.project.take() else { return Ok(()) };
+        let Self { tsc, reader, .. } = &mut self;
+        let _: Value = tsc.ask(reader, "release", &json!({ "snapshot": snapshot }))?;
+        let _: Value =
+            tsc.ask(reader, "releaseModuleResolver", &json!({ "resolver": resolver }))?;
         Ok(())
     }
 
     /// The errors of what `ask` asks for. None when the types are correct.
     pub fn errors(&mut self, ask: Ask) -> Result<Vec<Diagnostic>, String> {
-        if self.project.is_none() {
-            self.open()?;
-        }
         let modules = match ask {
             Ask::Bundled(TypesBundle { broken, found, .. }) => {
                 self.broken = broken;
@@ -272,7 +293,7 @@ impl Check {
             more["snapshot"] = snapshot.clone();
             more["project"] = handle.clone();
         }
-        self.client.ask(method, &more)
+        self.tsc.ask(&mut self.reader, method, &more)
     }
 
     /// The files of the author among `paths` and the files that they import with a statement, without those that
@@ -294,7 +315,7 @@ impl Check {
             if about.is_from_external_library || !written && !in_folder(&self.input.folder, &name) {
                 continue;
             }
-            let text = self.client.reader.text(Path::new(&path)).unwrap_or_default();
+            let text = self.reader.text(Path::new(&path)).unwrap_or_default();
             let imports = imports_of(&text);
             let mut lazy = Vec::new();
             for one in &imports {

@@ -3,17 +3,21 @@
 use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::Duration;
 
 use crate::gate::Gate;
+use crate::types::client::Open;
 use crate::voice::Models;
 use crate::wasm::Compiled;
 
 /// What a process keeps from one run to the next: the compiled WebAssembly modules, and the weights of the voices and of
-/// the G2Ps. They are files of aula. Nothing in it is a value that the code of a run made. The runs that go on at the same
-/// time share the cores with it.
+/// the G2Ps. They are files of aula. It also keeps the `tsc` of each project open. Nothing in it is a value that the code
+/// of a run made. The runs that go on at the same time share the cores with it.
 pub struct Kept {
     pub(crate) compiled: Compiled,
     pub(crate) models: Models,
+    /// The `tsc` of each project.
+    pub(crate) open: Open,
     /// The places of the work in the other isolates of the runs: the steps of the chapters.
     pub(crate) steps: Gate,
     /// The places of the jobs in native code. They are not those of `steps`: a step has its place while it waits for a
@@ -30,6 +34,7 @@ impl Kept {
         Self {
             compiled: Compiled::default(),
             models: Models::default(),
+            open: Open::default(),
             steps: Gate::new(places),
             jobs: Gate::new(places),
             last_run: AtomicU64::new(0),
@@ -39,6 +44,11 @@ impl Kept {
     /// Frees the work spaces of the models. The next sentence makes one again. Call it when no run goes on.
     pub fn trim(&self) {
         self.models.trim();
+    }
+
+    /// Ends the `tsc` of each project with no run for `unused`.
+    pub fn end_unused(&self, unused: Duration) {
+        self.open.end_unused(unused);
     }
 
     /// The number of a new run.

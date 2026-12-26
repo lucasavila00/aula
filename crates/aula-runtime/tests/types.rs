@@ -6,12 +6,14 @@ mod support;
 
 use std::collections::BTreeMap;
 use std::fs::{self, Permissions};
-use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Arc;
+use std::thread;
 use std::time::{Duration, Instant};
 
-use aula_runtime::{Disk, Files, Folders, Program, RunError, RunStop};
+use aula_runtime::{Disk, Files, Folders, Kept, Program, RunError, RunStop};
 use support::TestHost;
 
 /// What a run gives: its result, and its stdout.
@@ -38,7 +40,24 @@ fn run(folder: &Path, body: &str, files: impl Files + 'static) -> Ran {
 
 /// As `run`, on `host` and with a limit of the time.
 fn run_on(host: TestHost, folder: &Path, body: &str, stop: RunStop) -> Result<i32, RunError> {
+    run_in(&support::new_kept(), host, folder, body, None, stop)
+}
+
+/// As `run_on`, in a process that keeps `kept`. `drawing` is the module `drawing.ts`, which is no file: the entry
+/// imports it.
+fn run_in(
+    kept: &Arc<Kept>,
+    host: TestHost,
+    folder: &Path,
+    body: &str,
+    drawing: Option<&str>,
+    stop: RunStop,
+) -> Result<i32, RunError> {
     let root = folder.join("videos");
+    let import = if drawing.is_some() { "import \"./drawing.ts\";\n" } else { "" };
+    let entry =
+        format!("{import}import * as videos from \"./index.ts\";\nexport default videos;\n");
+    let stdin = drawing.map_or("undefined".to_owned(), |text| format!("['drawing.ts', {text:?}]"));
     let main = format!(
         "export async function run(args, host) {{
             const part = (name) => [`file:///made/${{name}}.js`, `${{name}}.ts`];
@@ -47,7 +66,8 @@ fn run_on(host: TestHost, folder: &Path, body: &str, stop: RunStop) -> Result<i3
                 root: {root:?},
                 folder: '',
                 entry: 'entry.ts',
-                text: 'import * as videos from \"./index.ts\";\\nexport default videos;\\n',
+                text: {entry:?},
+                stdin: {stdin},
                 types: '/none',
                 provided: [],
             }});
@@ -61,7 +81,8 @@ fn run_on(host: TestHost, folder: &Path, body: &str, stop: RunStop) -> Result<i3
         }}"
     );
     let modules = BTreeMap::from([("main.js".to_owned(), main.into())]);
-    Program { stop, ..support::program(&modules) }.run(&[], host)
+    let kept = Arc::clone(kept);
+    Program { stop, kept, ..support::program(&modules) }.run(&[], host)
 }
 
 const WRONG: &[(&str, &str)] = &[("index.ts", "\nexport const side: number = \"a\";\n")];
@@ -149,4 +170,166 @@ fn a_stop_ends_a_run_that_waits_for_its_types() {
     let ran = run_on(host, &folder, "await checked(); return 0", stop);
     assert_eq!(ran, Err(RunError::Stopped));
     assert!(start.elapsed() < Duration::from_secs(10), "the run ended");
+}
+
+const LAZY: &str = "import { side } from \"./kit.ts\";
+export const twice: number = side * 2;
+export const chapter: () => Promise<{ default: number }> = () => import(\"./one.ts\");
+";
+const GOOD: [(&str, &str); 3] =
+    [("index.ts", LAZY), ("kit.ts", "export const side = 1;\n"), ("one.ts", "export default 1;\n")];
+const WRONG_KIT: &str = "export const side = \"a\";\n";
+const IN_INDEX: &str = "TS2362 index.ts:2";
+
+/// A project that is checked again and again, in one process.
+struct Again {
+    folder: PathBuf,
+    kept: Arc<Kept>,
+}
+
+impl Again {
+    fn new(name: &str) -> Self {
+        Self { folder: repository(name, &GOOD), kept: support::new_kept() }
+    }
+
+    fn at(&self, file: &str) -> PathBuf {
+        self.folder.join("videos").join(file)
+    }
+
+    fn write(&self, file: &str, text: &str) {
+        fs::create_dir_all(self.at(file).parent().expect("a folder")).expect("the folder is made");
+        fs::write(self.at(file), text).expect("the file is written");
+    }
+
+    fn check(&self, kept: &Arc<Kept>, drawing: Option<&str>, stop: RunStop) -> Ran {
+        let (host, output) = support::host(Disk::default());
+        let body = "await checked(); await load('one'); return 0";
+        let ran = run_in(kept, host, &self.folder, body, drawing, stop);
+        (ran, output.stdout.take())
+    }
+
+    /// What a run prints: that the chapter loaded, or its errors. A new process must print the same.
+    fn prints(&self, drawing: Option<&str>) -> String {
+        let ran = self.check(&self.kept, drawing, RunStop::default());
+        let new = self.check(&support::new_kept(), drawing, RunStop::default());
+        assert_eq!(ran, new);
+        ran.1
+    }
+
+    /// Each process of `tsc` of the project: its command line has the folder, which only this test uses.
+    fn open(&self) -> Vec<String> {
+        let folder = self.folder.to_str().expect("a path in UTF-8");
+        let found = Command::new("pgrep").args(["-f", folder]).output().expect("pgrep starts");
+        let found = String::from_utf8(found.stdout).expect("numbers");
+        found.lines().map(str::to_owned).collect()
+    }
+
+    /// Runs one time, and gives the process of `tsc` that stays open.
+    fn tsc(&self) -> String {
+        let ran = self.check(&self.kept, None, RunStop::default());
+        assert_eq!(ran, (Ok(0), "one\n".to_owned()));
+        let open = self.open();
+        assert_eq!(open.len(), 1, "one tsc is open");
+        open[0].clone()
+    }
+}
+
+fn signal(signal: &str, process: &str) {
+    let sent = Command::new("kill").args([signal, process]).status().expect("kill starts");
+    assert!(sent.success());
+}
+
+#[test]
+fn a_run_sees_each_change_in_the_tsc_that_is_open() {
+    let project = Again::new("again");
+    let tsc = project.tsc();
+    // The file with the error is not the one that changed.
+    project.write("kit.ts", WRONG_KIT);
+    assert_eq!(project.prints(None), IN_INDEX);
+    fs::remove_file(project.at("kit.ts")).expect("the file goes");
+    assert_eq!(project.prints(None), "TS2307 index.ts:1");
+    project.write("kit.ts", GOOD[1].1);
+    assert_eq!(project.prints(None), "one\n");
+    // A chapter gets a new file, with an error.
+    project.write("one.ts", "import { more } from \"./more.ts\";\nexport default more;\n");
+    project.write("more.ts", "export const more: number = \"a\";\n");
+    assert_eq!(project.prints(None), "TS2322 more.ts:1");
+    project.write("one.ts", GOOD[2].1);
+
+    // A package is a link: to another package, and with other files.
+    project.write("index.ts", &LAZY.replace("./kit.ts", "kit"));
+    for (name, side) in [("numbers", "number"), ("texts", "string")] {
+        let folder = format!("node_modules/{name}");
+        project.write(&format!("{folder}/package.json"), "{ \"types\": \"./a.d.ts\" }");
+        project
+            .write(&format!("{folder}/a.d.ts"), &format!("export declare const side: {side};\n"));
+        project.write(&format!("{folder}/b.d.ts"), "export declare const side: string;\n");
+    }
+    assert_eq!(project.prints(None), "TS2307 index.ts:1");
+    let link = project.at("node_modules/kit");
+    symlink("numbers", &link).expect("the link is made");
+    assert_eq!(project.prints(None), "one\n");
+    fs::remove_file(&link).expect("the link goes");
+    symlink("texts", &link).expect("the link is made");
+    assert_eq!(project.prints(None), IN_INDEX);
+    project.write("node_modules/texts/a.d.ts", "export declare const side: number;\n");
+    assert_eq!(project.prints(None), "one\n");
+    project.write("node_modules/texts/package.json", "{ \"types\": \"./b.d.ts\" }");
+    assert_eq!(project.prints(None), IN_INDEX);
+    project.write("index.ts", LAZY);
+
+    // The code of `aula draw` is no file.
+    let drawing = "import { side } from \"./kit.ts\";\nexport const twice: number = side * 2;\n";
+    assert_eq!(project.prints(Some(drawing)), "one\n");
+    let wrong = drawing.replace("number", "string");
+    assert_eq!(project.prints(Some(&wrong)), "TS2322 drawing.ts:2");
+    assert_eq!(project.prints(Some(drawing)), "one\n");
+    assert!(project.open().contains(&tsc), "it is the same tsc");
+}
+
+#[test]
+fn the_runs_at_the_same_time_use_one_tsc() {
+    let project = Again::new("one-tsc");
+    let tsc = project.tsc();
+    for _ in 0..3 {
+        thread::scope(|scope| {
+            for at in 0..4 {
+                let project = &project;
+                // Each one draws another code: an odd one has an error.
+                let kind = if at % 2 == 0 { "number" } else { "string" };
+                let expected = if at % 2 == 0 { "one\n" } else { "TS2322 drawing.ts:1" };
+                scope.spawn(move || {
+                    let drawing = format!("export const twice{at}: {kind} = {at};\n");
+                    let ran = project.check(&project.kept, Some(&drawing), RunStop::default());
+                    assert_eq!(ran.1, expected);
+                });
+            }
+        });
+        assert_eq!(project.open(), [tsc.as_str()]);
+    }
+}
+
+#[test]
+fn a_tsc_that_was_killed_is_the_error_of_one_run() {
+    let project = Again::new("killed");
+    let tsc = project.tsc();
+    signal("-9", &tsc);
+    let start = Instant::now();
+    let (ran, _) = project.check(&project.kept, None, RunStop::default());
+    let Err(RunError::Code(error)) = ran else { panic!("{ran:?}") };
+    assert!(error.contains("the check of the types failed"), "{error}");
+    assert_ne!(project.tsc(), tsc);
+    assert!(start.elapsed() < Duration::from_secs(5), "no run waited");
+}
+
+#[test]
+fn a_stop_ends_a_tsc_that_does_not_answer() {
+    let project = Again::new("frozen");
+    let tsc = project.tsc();
+    signal("-STOP", &tsc);
+    let start = Instant::now();
+    let stop = stop::stop_after(Duration::from_millis(300));
+    assert_eq!(project.check(&project.kept, None, stop).0, Err(RunError::Stopped));
+    assert_ne!(project.tsc(), tsc);
+    assert!(start.elapsed() < Duration::from_secs(5), "no run waited");
 }
