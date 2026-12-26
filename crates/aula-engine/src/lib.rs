@@ -2346,6 +2346,14 @@ impl Guest for Component {
         let (angle, about) = (num("Rotate", "angle", angle)?, pt("Rotate", "aboutPoint", about)?);
         Ok(AnimationRes::handle(aula_mobject::motion::rotate(&mobject::of(&m), angle, about)))
     }
+    fn move_along_path(
+        m: mobject::Borrow<'_>,
+        path: mobject::Borrow<'_>,
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let route = mobject::of(&path);
+        mobject::points_of_its_own(&route, "MoveAlongPath")?;
+        Ok(AnimationRes::handle(aula_mobject::motion::move_along_path(&mobject::of(&m), &route)))
+    }
     fn driven(
         m: Option<mobject::Borrow<'_>>,
         begin: u32,
