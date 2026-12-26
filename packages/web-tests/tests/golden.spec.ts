@@ -216,6 +216,24 @@ async function waitForPictures(page: Page, golden: Golden): Promise<void> {
   await expect.poll(ready, { timeout: 60_000 }).toBeGreaterThanOrEqual(golden.pictures ?? 0);
 }
 
+/** Waits until the browser has the last picture of the paint worker. The answer of the worker says that it painted. WebKit
+ * gives the picture to the page at the next animation frame of the worker, which is late when the worker has other work:
+ * until then, the canvas shows the picture before. The second frame comes after the picture of the first one. */
+async function waitForScreen(page: Page): Promise<void> {
+  const worker = page.workers().find((one) => one.url().includes("paint-worker"));
+  if (worker == null) throw new Error("the page has no paint worker");
+  await worker.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            done();
+          });
+        });
+      }),
+  );
+}
+
 // One page for each example: it opens the video one time, and each frame of
 // the example is a seek on that page. The frame does not depend on what the page showed before.
 for (const [example, frames] of EXAMPLES) {
@@ -247,6 +265,7 @@ for (const [example, frames] of EXAMPLES) {
         await showFrame(page, golden.chapter, golden.frame);
         const canvas = page.locator(".stage > canvas.frame");
         await waitForPictures(page, golden);
+        await waitForScreen(page);
         expect(await canvas.boundingBox()).toEqual({
           x: expect.any(Number),
           y: expect.any(Number),
@@ -303,6 +322,7 @@ for (const { name, golden: of, width, height, caption, shows } of IN_STRIPS) {
     await showFrame(page, golden.chapter, golden.frame);
     await waitForPictures(page, golden);
     await expect(page.locator("main .caption-text")).toHaveText(caption ? /\S/u : "");
+    await waitForScreen(page);
     const canvas = page.locator(".stage > canvas.frame");
     await expect(canvas).toHaveAttribute("width", String(width));
     await expect(canvas).toHaveAttribute("height", String(height));
