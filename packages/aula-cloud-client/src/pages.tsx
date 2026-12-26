@@ -2155,7 +2155,7 @@ export function Playlist({
         title={title}
         description={description}
         stacked
-        videos={videos.map((video) => videoOfList(video))}
+        videos={videos.map((video) => videoOfList(video, false))}
         strings={{ ...PLAYLIST_STRINGS, play: "Play" }}
         actions={share != null && <Share title={title} share={share} large />}
         onPlay={(video) => visitHref(capabilities, video.href)}

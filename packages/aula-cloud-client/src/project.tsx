@@ -30,7 +30,7 @@ export const PLAYLIST_STRINGS: PlaylistStrings = {
 /** A video, for the lists of aula-ui. Only a page for a person with no sign-in shows its length. */
 export const videoOfList = (
   { video, title, description, chapters, seconds, link, still }: Video,
-  showLength = false,
+  showLength: boolean,
 ): PlaylistPageVideo => ({
   id: video,
   title,
@@ -113,7 +113,7 @@ export function PlaylistRows({
         id: `${address}-${String(at)}`,
         title: kind === "video" ? name : one.title,
         href: one.link,
-        videos: one.videos.map((video) => videoOfList(video)),
+        videos: one.videos.map((video) => videoOfList(video, false)),
       }))}
       strings={PLAYLIST_STRINGS}
       showPlaylistTitles={kind !== "video"}
