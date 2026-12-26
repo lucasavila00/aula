@@ -27,6 +27,7 @@ import {
   still as paintStill,
   thumbnail as paintThumbnail,
 } from "../render/render-task.ts";
+import type { BitmapsCapability } from "../render/bitmaps.ts";
 import type { ScreenCapability } from "../render/screen-gate.ts";
 import type { Voice } from "../voice/protocol.ts";
 import { getTimesMemoized, readScene, type TimesFile } from "./files.ts";
@@ -41,6 +42,7 @@ type KeptFilesCapability = Capability<"kept", AssetStore>;
 /** The bag of the paint worker. */
 export type PaintIo =
   | AssetsCapability
+  | BitmapsCapability
   | ClockCapability
   | HttpCapability
   | KeptFilesCapability

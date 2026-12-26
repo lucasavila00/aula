@@ -7,7 +7,7 @@ import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
 import { memoryStorage } from "aula-engine";
 
-import { type BitmapsCapability, bitmapsAt, type MakeBitmaps } from "../render/bitmaps.ts";
+import { bitmapsAt, type MakeBitmaps } from "../render/bitmaps.ts";
 import * as render from "../render/render-task.ts";
 import { PAINT_TIMES } from "../render/protocol.ts";
 import type { PaintIo } from "../saved/host.ts";
@@ -35,7 +35,7 @@ const sampler = Promise.withResolvers<WebAssembly.Module>();
 /** The values of this worker: they live as long as the worker. */
 const runStorage = memoryStorage();
 
-const capabilities = Capabilities.create<PaintIo | BitmapsCapability>({
+const capabilities = Capabilities.create<PaintIo>({
   runStorage,
   bitmaps: { make: async (job) => (await bitmaps.promise)(job) },
   assets: {

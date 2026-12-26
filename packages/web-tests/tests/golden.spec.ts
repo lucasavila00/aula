@@ -34,9 +34,6 @@ interface Golden {
   chapter: number;
   frame: number;
   shows: string;
-  /** The picture files (`m.Image`) that the chapter has: the render worker makes their textures
-   * before it draws them. */
-  pictures?: number | null | undefined;
 }
 
 const GOLDEN = new URL("../../dev-scripts/test/fixtures/golden-frames/", import.meta.url);
@@ -205,15 +202,13 @@ async function openStage(page: Page, server: string, example: string, width: num
   await page.addStyleTag({ content: stageStyle(width, height) });
 }
 
-/** Waits until the render worker has the textures of the pictures of `golden`. */
+/** Waits until the paint worker has the bitmaps of the pictures of `golden`'s chapter, for the size of the player. */
 async function waitForPictures(page: Page, golden: Golden): Promise<void> {
   const canvas = page.locator(".stage > canvas.frame");
-  const ready = async (): Promise<number> => {
-    const marks = (await canvas.getAttribute("data-textures")) ?? "";
-    const mark = marks.split(" ").find((m) => m.startsWith(`${String(golden.chapter)}:`));
-    return Number(mark?.split(":")[1] ?? 0);
-  };
-  await expect.poll(ready, { timeout: 60_000 }).toBeGreaterThanOrEqual(golden.pictures ?? 0);
+  await expect(canvas).toHaveAttribute("data-prepared", new RegExp(`(^| )${String(golden.chapter)}:`, "u"), {
+    timeout: 60_000,
+  });
+  await expect(canvas).toHaveAttribute("data-textures-ready", "true", { timeout: 60_000 });
 }
 
 // One page for each example: it opens the video one time, and each frame of

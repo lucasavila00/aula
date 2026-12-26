@@ -156,6 +156,7 @@ export function fakePageBag(given: FakePage): PageCapabilities {
     thread: {
       start: () => paintWorker(given.render),
       paint: new URL("https://host.example/site/assets/paint-worker.js"),
+      bitmap: new URL("https://host.example/site/assets/bitmap-worker.js"),
       voice: null,
     },
     http: unused,

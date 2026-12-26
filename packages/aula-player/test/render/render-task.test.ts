@@ -1,6 +1,5 @@
-// The render task (render-task.ts) in Node, with plain fake capabilities: a picture
-// that does not decode must fail the texture task and the slide task with the decode message
-// (#1326), so the pool's error path shows it — not a frame or slide with the picture missing.
+// The render task (render-task.ts) in Node, with plain fake capabilities: when a chapter is prepared, and a slide whose
+// picture does not decode fails with the decode message (#1326), not with the picture missing.
 
 import { readFileSync } from "node:fs";
 
@@ -29,6 +28,9 @@ import { SAMPLER } from "aula-engine/capability";
 import { beforeAll, expect, test } from "vitest";
 import { lazy, resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
+import type { BitmapJob } from "../../src/render/bitmaps.ts";
+import type { ToRender } from "../../src/render/protocol.ts";
+import { unused } from "../fixtures/page-bag.ts";
 import { getScenesMemoized, slide, slideChapter, take } from "../../src/render/render-task.ts";
 
 /** The root bag of a test. */
@@ -49,7 +51,8 @@ const taskCapabilities = {
     pause: () => Promise.resolve(),
     after: () => ({ [Symbol.dispose]: () => undefined }),
   },
-  screen: { frame: () => undefined },
+  screen: { frame: (then: () => void) => then() },
+  bitmaps: { make: unused },
   assets: {
     ...tested.assets,
     wasm: (url: FileUrl) => {
@@ -75,6 +78,9 @@ const photoHost: Host = {
 /** The scene with the photo's bytes after its PNG signature zeroed, so the sampler's PNG
  * decoder faults when a task makes its texture. */
 let bad: SceneFile | undefined | null;
+/** The scene with the photo, and a scene with no picture. */
+let photo: SceneFile;
+let plain: SceneFile;
 
 beforeAll(async () => {
   await using _run = await videoRun(await pageEngine());
@@ -108,6 +114,13 @@ beforeAll(async () => {
   });
   const good = drawn.value?.scene;
   if (good == null) throw new Error("chapter 1 did not draw");
+  photo = good;
+  const card = renderChapter(project, 0, {
+    host: photoHost,
+    narration: estimateNarration(tested, project, [read.value], 1),
+  });
+  if (card.value?.scene == null) throw new Error("the title card did not draw");
+  plain = card.value.scene;
   bad = structuredClone(good);
   const picture = bad.pictures[0];
   if (picture == null) throw new Error("the scene has no picture");
@@ -129,19 +142,123 @@ function fakeCanvas(): OffscreenCanvas {
   return canvas as unknown as OffscreenCanvas;
 }
 
-test("the player's texture task fails with the decode message, and fails again instead of never retrying the picture (#1326)", async () => {
+/** A canvas that draws nothing. */
+function noPicture(): OffscreenCanvas {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake of the OffscreenCanvas subset that the task uses when it draws nothing
+  return { width: 0, height: 0, getContext: () => null } as unknown as OffscreenCanvas;
+}
+
+/** A paint worker of its own with a canvas of `width` × `height` pixels and the scenes `scenes`, by their numbers. The test
+ * is its bitmap worker. */
+async function paintWorker(scenes: Readonly<Record<number, SceneFile>>, width: number, height: number) {
+  /** The size of each job, in order. */
+  const jobs: string[] = [];
+  const answers: (() => void)[] = [];
+  /** The sizes of the bitmaps that are closed. */
+  const closed: string[] = [];
+  const capabilities = {
+    ...taskCapabilities,
+    runStorage: memoryStorage(),
+    assets: tested.assets,
+    bitmaps: {
+      make: (job: BitmapJob) => {
+        const size = `${String(job.width)}x${String(job.height)}`;
+        jobs.push(size);
+        return new Promise<ImageBitmap[]>((resolve) => {
+          answers.push(() => resolve([{ width: job.width, height: job.height, close: () => closed.push(size) }]));
+        });
+      },
+    },
+  };
+  for (const [id, scene] of Object.entries(scenes)) getScenesMemoized(capabilities).set(Number(id), scene);
+  /** What came to the page, in order. */
+  const told: string[] = [];
+  /** Gives a message to the worker, and writes `name` when its answer comes. */
+  const send = async (message: ToRender, name: string): Promise<void> => {
+    const taken = await take(capabilities, message);
+    void taken?.later.then((prepared) => told.push(prepared == null ? name : `${name} ${JSON.stringify(prepared)}`));
+    await settled();
+  };
+  await send({ kind: "canvas", canvas: noPicture(), width, height }, "canvas");
+  return {
+    jobs,
+    closed,
+    told,
+    send,
+    add: (index: number, id: number) => send({ kind: "add", index, id, captions: NO_CAPTIONS }, "add"),
+    /** The bitmap worker ends its job. */
+    answer: async () => {
+      answers.shift()?.();
+      await settled();
+    },
+  };
+}
+
+/** The end of the work that waits for nothing. */
+const settled = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+const NO_CAPTIONS = { outlines: new Int32Array(), blocks: [] };
+
+test("the answer of a chapter comes after its last bitmap, and at once for a chapter with no pictures", async () => {
   await using _run = await videoRun(await pageEngine());
-  if (bad == null) throw new Error("the bad scene was not made");
-  await take(taskCapabilities, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
+  const worker = await paintWorker({ 1: photo, 2: plain }, 1280, 720);
+  expect(worker.told).toEqual(["canvas"]);
+  await worker.add(0, 1);
+  expect(worker.jobs).toHaveLength(1);
+  // The next messages do not wait for the bitmaps.
+  await worker.add(1, 2);
+  expect(worker.told).toEqual(["canvas", 'add {"index":1,"id":2}']);
+  await worker.answer();
+  expect(worker.told).toEqual(["canvas", 'add {"index":1,"id":2}', 'add {"index":0,"id":1}']);
   // A scene that the videos dropped: nothing, and the state after it corrects the page.
-  const add = { kind: "add", index: 0, id: 1, captions: { outlines: new Int32Array(), blocks: [] } } as const;
-  expect(await take(taskCapabilities, add)).toEqual({ made: null, more: false });
-  getScenesMemoized(taskCapabilities).set(1, bad);
-  await take(taskCapabilities, add);
-  await expect(take(taskCapabilities, { kind: "texture" })).rejects.toThrow(/^picture 0: PNG:/);
-  // No `serves` of Infinity: the next texture task meets the same fault, not silence.
-  await expect(take(taskCapabilities, { kind: "texture" })).rejects.toThrow(/^picture 0: PNG:/);
-  await take(taskCapabilities, { kind: "clear" });
+  await worker.add(2, 9);
+  expect(worker.told).toHaveLength(3);
+});
+
+test("the next bitmaps are those of the chapter that shows, then of the chapters after it", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const worker = await paintWorker({ 1: photo, 2: photo, 3: photo, 4: photo }, 1280, 720);
+  for (const [index, id] of [1, 2, 3, 4].entries()) await worker.add(index, id);
+  await worker.send({ kind: "show", index: 2, seconds: 0, camera: 0 }, "show");
+  for (let i = 0; i < 4; i++) await worker.answer();
+  expect(worker.told.slice(1)).toEqual([
+    'add {"index":0,"id":1}',
+    'add {"index":2,"id":3}',
+    'add {"index":3,"id":4}',
+    'add {"index":1,"id":2}',
+  ]);
+});
+
+test("a chapter that is dropped gives no notice, and its bitmaps are closed", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const worker = await paintWorker({ 1: photo, 2: photo }, 1280, 720);
+  await worker.add(0, 1);
+  await worker.send({ kind: "remove", index: 0 }, "remove");
+  expect(worker.told).toEqual(["canvas", "add"]);
+  await worker.answer();
+  expect(worker.closed).toEqual(worker.jobs);
+  await worker.add(0, 2);
+  await worker.answer();
+  expect(worker.closed).toHaveLength(1);
+  await worker.send({ kind: "remove", index: 0 }, "remove");
+  expect(worker.closed).toEqual(worker.jobs);
+});
+
+test("a larger canvas keeps the old bitmaps until the new ones are there, and a smaller one asks for none", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const worker = await paintWorker({ 1: photo }, 640, 360);
+  await worker.add(0, 1);
+  await worker.answer();
+  await worker.send({ kind: "size", width: 1280, height: 720 }, "larger");
+  expect(worker.jobs).toHaveLength(2);
+  expect(worker.closed).toEqual([]);
+  expect(worker.told).not.toContain("larger");
+  await worker.answer();
+  expect(worker.closed).toEqual([worker.jobs[0]]);
+  expect(worker.told).toContain("larger");
+  await worker.send({ kind: "size", width: 320, height: 180 }, "smaller");
+  expect(worker.jobs).toHaveLength(2);
+  expect(worker.told).toContain("smaller");
 });
 
 // Before the slide decode test below gives one: this module's slide canvas is still none here.
@@ -178,7 +295,7 @@ test("a slide whose picture does not decode fails the slide task with the decode
       chrome: false,
       textSeconds: null,
     }),
-  ).rejects.toThrow(/^picture 0: PNG:/);
+  ).rejects.toThrow(/^a picture of the video: PNG:/);
 });
 
 test("the take task loads the sampler module one time, kept in the runStorage of their worker", async () => {

@@ -390,6 +390,6 @@ test("a still whose picture does not decode fails with the decode message, inste
   const goodBlobs = await paintStills(await getSamplerMemoized(tested), good, [last], STILL_SIZE, made);
   expect(await goodBlobs[0]?.text()).toContain("picture bitmap");
   await expect(paintStills(await getSamplerMemoized(tested), bad, [last], STILL_SIZE, made)).rejects.toThrow(
-    /^picture 0: PNG:/,
+    /^a picture of the video: PNG:/,
   );
 });

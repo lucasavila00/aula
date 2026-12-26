@@ -35,8 +35,8 @@ async function paints(page: Page): Promise<number> {
 }
 
 /** Waits until the canvas has the backing size of the stage and no texture waits to be made
- * (`data-textures-ready`, view.ts): after the window grows the stage, the render worker makes
- * textures again and paints between them, which takes longer than a screenshot, so a picture
+ * (`data-textures-ready`, view.ts): after the window grows the stage, the paint worker gets
+ * larger bitmaps and paints again with each one, which takes longer than a screenshot, so a picture
  * of the stage settles only then. */
 async function settled(page: Page): Promise<void> {
   await waitForPage(
@@ -235,7 +235,7 @@ test("a hidden player holds no wake lock and paints nothing, also when the windo
   const small = await presented(page, stage);
   await page.setViewportSize({ width: 1280, height: 720 });
   await frames(page);
-  const textures = await page.locator(".stage > canvas.frame").getAttribute("data-textures");
+  const prepared = await page.locator(".stage > canvas.frame").getAttribute("data-prepared");
   // The article, and a change of the size of the window while the player is hidden.
   await views(page).getByRole("tab", { name: "Article" }).click();
   await expect(main.locator("> .player")).toBeHidden();
@@ -255,7 +255,7 @@ test("a hidden player holds no wake lock and paints nothing, also when the windo
   // then assert that equality. The picture is known here, so no stable pair is needed — and
   // none is trusted: the blank surface repeats itself under contention, but it is not `small`.
   expect((await untilEquals(stage, small)).equals(small)).toBe(true);
-  await expect(page.locator(".stage > canvas.frame")).toHaveAttribute("data-textures", textures ?? "");
+  await expect(page.locator(".stage > canvas.frame")).toHaveAttribute("data-prepared", prepared ?? "");
 });
 
 /** A video with five chapters, each with several paragraphs. */

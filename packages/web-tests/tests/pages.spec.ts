@@ -1010,10 +1010,16 @@ test("one held load: the skeleton paints before any script, the voice downloads 
   await expect(other.locator(".stage > canvas[data-index]:not([hidden])")).toHaveCount(1, { timeout: 60_000 });
   await expect(splash).toHaveCount(0);
   await expect(other.locator(".video-title")).toHaveText("A Long Music Video");
-  // One worker paints and one speaks, each from the script of this build.
-  await expect.poll(() => scriptsOfWorkers.length, { timeout: 60_000 }).toBe(2);
-  expect(scriptsOfWorkers.toSorted()).toEqual([`/${playerChunk("paint-worker")}`, `/${playerChunk("voice-worker")}`]);
-  expect((await other.evaluate(() => window.workerUrls ?? [])).toSorted()).toEqual(["aula-paint", "aula-voice"]);
+  // One worker paints, one makes the bitmaps of the pictures and one speaks, each from the script of this build.
+  await expect.poll(() => scriptsOfWorkers.length, { timeout: 60_000 }).toBe(3);
+  expect(scriptsOfWorkers.toSorted()).toEqual(
+    ["bitmap-worker", "paint-worker", "voice-worker"].map((name) => `/${playerChunk(name)}`),
+  );
+  expect((await other.evaluate(() => window.workerUrls ?? [])).toSorted()).toEqual([
+    "aula-bitmaps",
+    "aula-paint",
+    "aula-voice",
+  ]);
   // The voice download happened once.
   expect(weights).toHaveLength(1);
   // The one site list request is at the name that the page gives (#1314).
