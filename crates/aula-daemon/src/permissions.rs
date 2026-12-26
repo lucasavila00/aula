@@ -1,9 +1,10 @@
 //! What a command can use when the person does not trust the code of the video (`--isolation sandbox`).
 
 use std::io::{self, ErrorKind};
+use std::path::Path;
 use std::sync::Arc;
 
-use aula_runtime::{Env, Files, Folders, FreeMemory, MayFetch};
+use aula_runtime::{Env, Files, Folders, FreeMemory, MayFetch, asset_cache};
 
 use crate::machine;
 
@@ -20,13 +21,10 @@ impl Permissions {
     ///
     /// # Errors
     ///
-    /// `AULA_CACHE` is not set, or a folder is not there.
+    /// A folder is not there.
     pub fn files(env: &Env) -> io::Result<Arc<dyn Files>> {
-        let cache = env.variables.get("AULA_CACHE");
-        let cache = cache.ok_or_else(|| {
-            io::Error::other("a command with --isolation sandbox needs AULA_CACHE")
-        })?;
-        Ok(Arc::new(Folders::open([&env.cwd, cache, &env.temp])?))
+        let cache = asset_cache(env);
+        Ok(Arc::new(Folders::open([Path::new(&env.cwd), &cache, Path::new(&env.temp)])?))
     }
 
     /// The addresses that the code reaches.

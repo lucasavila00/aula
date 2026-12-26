@@ -4,10 +4,9 @@
 // of each sentence is exact.
 import { getEngine, type NarrationLanguage } from "aula-engine";
 import { BrowserVoice } from "aula-engine/browser-voice";
-import { pageEngine } from "aula-engine/test";
+import { pageEngine, voiceWeights } from "aula-engine/test";
 import { expect, test } from "vitest";
 
-import { sharedStorage, voiceBag } from "../../dev-scripts/assets.ts";
 import { programSpeech, savedSentences } from "../../dev-scripts/test/program-voice.ts";
 import { GATES, medianFrameSnr, wholeSnr } from "../src/distance.ts";
 import { logMelDifference } from "../src/mel.ts";
@@ -26,16 +25,12 @@ test.for(["en", "pt-BR", "es"] as const)(
   { tags: ["program"], timeout: 30_000 },
   async (language) => {
     const tested = await pageEngine();
-    const { site, tts } = getEngine(tested);
+    const { tts } = getEngine(tested);
     const sentences = TEXTS[language].map((plain) => ({ words: plain.split(" "), plain }));
     const cues = sentences.map(({ words }) => ({ words, plain: words, sentences: Uint32Array.of(0) }));
     const speak = await programSpeech(tested, language, cues);
     const saved = await savedSentences(tested, language, TEXTS[language]);
-    const capabilities = voiceBag(sharedStorage);
-    const file = site.voiceFiles(language)[0];
-    const weights = file == null ? null : await capabilities.assets.hosted(file);
-    if (weights?._tag !== "Right") throw new Error(`no weight file of ${language}`);
-    const voice = await BrowserVoice.load(capabilities, weights.right);
+    const voice = await BrowserVoice.load(tested, await voiceWeights(language));
     for (const [index, { samples, sound, tokens, frames }] of saved.entries()) {
       const sentence = sentences[index];
       if (sentence == null) throw new Error("a saved sentence that the test did not write");

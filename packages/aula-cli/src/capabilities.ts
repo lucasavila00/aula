@@ -6,10 +6,10 @@
 import type { Capability } from "@beff/diy";
 
 import type {
+  CommandName,
   CueTime,
   Diagnostic,
   Either,
-  HostedFile,
   MeasuredCue,
   NarrationLanguage,
   Script,
@@ -19,6 +19,7 @@ import type {
 import type { Clip, Pictures, Ran, TypesBundle, TypesInput } from "aula-engine/site";
 import type { ImportMap } from "aula-project";
 import type { LoadModule } from "aula-project/program";
+import type { VoiceDownload } from "aula-voice";
 
 import type { ChapterAnswer, ChapterCall, ChapterStart } from "./chapter-isolates.ts";
 
@@ -74,36 +75,35 @@ export type DrawCapability = Capability<"draw", Drawing>;
 export type Ffmpeg = (args: readonly string[]) => Promise<Ran | null | undefined>;
 export type FfmpegCapability = Capability<"ffmpeg", Ffmpeg>;
 
-/** The bytes of hosted files of aula's hosts (`hosted` of the paths of a site), from the asset
- * cache: the first call downloads each missing file and checks its SHA-256. `aula build
- * --copy-cdn` copies them into the site. */
-export type HostedFilesCapability = Capability<"hostedFiles", (files: readonly HostedFile[]) => Promise<Uint8Array[]>>;
+/** The path of a hosted file of aula in the asset cache, from its SHA-256. A missing file comes from its host, or from the
+ * aula-cloud install `cloud`, and a run asks for it one time. A Left is why it cannot be had. */
+export type HostedPath = (call: {
+  sha256: string;
+  cloud: string | null | undefined;
+}) => Promise<Either<Diagnostic, string>>;
+export type HostedCapability = Capability<"hosted", HostedPath>;
 
-/** The G2P of a language. */
-export interface G2pCall {
+/** The error of a repository whose aula packages have another version than the program (ADR 15), or null. It also starts the
+ * notice of a later version of aula, which the program prints at the end of the run. */
+export type CheckVersion = (command: CommandName, repository: string) => Diagnostic | null | undefined;
+export type CheckVersionCapability = Capability<"checkVersion", CheckVersion>;
+
+/** The live voice of a language. Its files come from their hosts, or from the aula-cloud install `cloud`. */
+export interface VoiceCall {
   readonly language: NarrationLanguage;
-  /** The path of the model file of the G2P. */
-  readonly g2p: string;
-}
-
-/** The live voice of a language: the files that it reads and writes. */
-export interface VoiceCall extends G2pCall {
-  /** The path of the weight file of the voice. */
-  readonly voice: string;
-  /** The folder of the asset cache, which keeps the speech and the times from run to run. */
-  readonly cache: string;
-  /** The version of aula: each version reads only its own predicted times. */
-  readonly version: string;
+  readonly cloud: string | null | undefined;
 }
 
 /** The narration in native code: the G2P, the voice model and the places of the words. The sentences run at the same time,
- * as far as the cores hold them. A Left is why the text or the speech cannot be made. Only the first isolate of a run
+ * as far as the cores hold them. Each call first gets the model files that it needs. A Left is why the text or the speech cannot be made. Only the first isolate of a run
  * has it. */
 export interface NativeVoice {
   /** The most sentences that run at the same time: what the cores and the memory hold. */
   readonly atOnce: number;
+  /** Gets the weight file of the voice. A Left is why it cannot be had. */
+  readonly files: (call: VoiceCall) => Promise<Either<VoiceDownload, null | undefined>>;
   /** The narration script of a video from its written text, with the problems of the text. */
-  readonly script: (call: G2pCall, text: VideoText) => Promise<Either<Diagnostic, Script>>;
+  readonly script: (call: VoiceCall, text: VideoText) => Promise<Either<Diagnostic, Script>>;
   /** The speech of a sentence, in the asset cache after the first call. */
   readonly speak: (
     call: VoiceCall,
@@ -126,10 +126,10 @@ export interface NativeVoice {
 }
 export type NativeVoiceCapability = Capability<"nativeVoice", NativeVoice>;
 
-/** The environment variables, the system's temporary folder (the work files of one command), and the address of the
- * server that builds (`cloud`). */
+/** The version of aula, the system's temporary folder (the work files of one command), and the address of the server that
+ * builds (`cloud`). */
 interface EnvLike {
-  variables: Readonly<Record<string, string | undefined | null>>;
+  version: string;
   temp: string;
   cloud: string | null | undefined;
 }

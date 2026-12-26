@@ -111,7 +111,7 @@ fn a_full_heap_ends_all_the_isolates() {
     assert!(matches!(ran, Err(RunError::Memory(_))), "{ran:?}");
 }
 
-/// An isolate reads the files of the run and keeps files, and changes nothing else.
+/// An isolate reads the files of the run, and changes nothing.
 #[test]
 fn an_isolate_has_no_more_than_the_run() {
     let folder = std::env::temp_dir().join(format!("aula-isolates-{}", std::process::id()));
@@ -124,17 +124,16 @@ fn an_isolate_has_no_more_than_the_run() {
              await tried(() => new TextDecoder().decode(host.fs.readFile('{0}/a.txt'))),
              await tried(() => host.fs.readFile('/etc/passwd')),
              await tried(() => host.ffmpeg([])),
-             await tried(() => host.install('{0}', '1.0.0', false)),
+             await tried(() => host.install('{0}', false)),
              await tried(() => host.fetch('https://example.com/', {{ method: 'GET', headers: {{}} }})),
              await tried(() => host.fs.writeFile('{0}/a.txt', new Uint8Array(1))),
              await tried(() => host.fs.mkdir('{0}/new')),
-             await tried(() => host.fs.keep('{0}/kept.txt', new TextEncoder().encode('kept'))),
              'isolates' in host || 'types' in host,
              Object.getOwnPropertyNames(globalThis).includes('host'),
          ] }});
          export async function run(args, host) {{
              const {{ value }} = await host.isolates.run(host.isolates.add(null), null);
-             host.stdout([...value, new TextDecoder().decode(host.fs.readFile('{0}/kept.txt'))].join('|'));
+             host.stdout(value.join('|'));
              return 0;
          }}",
         folder.display()
@@ -151,7 +150,7 @@ fn an_isolate_has_no_more_than_the_run() {
     for part in [2, 4, 5, 6] {
         assert_eq!(parts[part], refused, "{output}");
     }
-    assert_eq!(parts[7..], ["undefined", "false", "false", "kept"], "{output}");
+    assert_eq!(parts[7..], ["false", "false"], "{output}");
 }
 
 /// The sentences that run at the same time follow the cores and the free memory. Another isolate runs one.

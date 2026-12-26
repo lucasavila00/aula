@@ -14,7 +14,6 @@ import {
   type Assets,
   type AssetsCapability,
   type CommandName,
-  type EngineFilesCapability,
   fault,
   type HighlightCapability,
   memoryStorage,
@@ -27,17 +26,17 @@ import {
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, Log, LogCapability } from "aula-engine/capability";
 import type { BundleCapability } from "aula-project";
-import type { SiteCapability } from "aula-project/program";
+import type { FsCapability, SiteCapability } from "aula-project/program";
 import type { NarratorCapability, Narrators } from "aula-voice";
-import { assetCache, type FsCapability, hostedBytes, hostedFiles } from "aula-voice/program";
 
 import { commandLine, type Args } from "../args.ts";
 import { keptNarrators } from "../aula-voice.ts";
 import type {
+  CheckVersionCapability,
   DrawCapability,
   EnvCapability,
   FfmpegCapability,
-  HostedFilesCapability,
+  HostedCapability,
   IsolatesCapability,
   NativeVoiceCapability,
   RepositoryModulesCapability,
@@ -47,11 +46,9 @@ import type {
 } from "../capabilities.ts";
 import { type ChapterAnswer, type ChapterCall, type ChapterStart, serveChapters } from "../chapter-isolates.ts";
 import { getCloud } from "../cloud.ts";
-import { cliVersion } from "../package.ts";
 import { printInstall, runCommand, runLine, startCommand, withErrors } from "../program.ts";
 import { type ProgressReader, runLog, type RunLog } from "../run-log.ts";
 import { repositoryOf } from "../run.ts";
-import { engineFiles } from "./engine-files.ts";
 import { hostHttp } from "./host-http.ts";
 import { hostFs } from "./host-fs.ts";
 import type { Host } from "./host.ts";
@@ -75,14 +72,14 @@ export type Provided = Readonly<Record<string, Readonly<Record<string, unknown>>
 /** The capabilities of a run on a host. */
 type HostCapability =
   | AssetsCapability
+  | CheckVersionCapability
   | ClockCapability
   | DrawCapability
-  | EngineFilesCapability
   | EnvCapability
   | FfmpegCapability
   | FsCapability
   | HighlightCapability
-  | HostedFilesCapability
+  | HostedCapability
   | HttpCapability
   | IsolatesCapability
   | LogCapability
@@ -111,12 +108,6 @@ const providedModule = (name: string, names: readonly string[]): string =>
 const randomName = (): string =>
   Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
-/** Rejects when `ended` resolves. */
-async function stopped(ended: Promise<void>): Promise<never> {
-  await ended;
-  throw new Error("the command ended");
-}
-
 /** Who reads the progress of `aula <args>`. A server runs `narrate`, `mix` and `build --for-server`
  * (docs/contracts/build-play.md). */
 function readerOf([command, ...given]: readonly string[], terminal: boolean): ProgressReader {
@@ -132,10 +123,9 @@ function outputOf({ stdout, stderr }: Host, reader: ProgressReader): RunLog {
 
 /** The bag of an isolate on `host`. */
 function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage): Capabilities<HostCapability> {
-  const { cloud, home, temp, variables } = host.env;
+  const { cloud, temp, version } = host.env;
   const fs = hostFs(host.fs, randomName);
   const http = hostHttp(host);
-  const cache = assetCache(variables, home);
   /** The files of aula's packages, and their compiled modules. */
   const own: Pick<Assets, "wasm"> = {
     wasm: async ({ href }) => {
@@ -151,21 +141,24 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
     const name = url.slice(PROVIDED.length);
     return providedModule(name, Object.keys(provided[name] ?? fault(`aula provides no ${name}`, "report it")));
   };
-  const getNarratorsMemoized = (): Narrators =>
-    once(capabilities, "narrators", () => keptNarrators(capabilities, cache));
+  const getNarratorsMemoized = (): Narrators => once(capabilities, "narrators", () => keptNarrators(capabilities));
 
   const capabilities: Capabilities<HostCapability> = Capabilities.create<HostCapability>({
     runStorage,
     fs,
-    engineFiles: engineFiles(host.fs),
     draw: host.draw,
     log,
     assets: {
       ...own,
-      hosted: async (file: PinnedFile) => hostedBytes(capabilities, cache, getCloud(capabilities), file),
+      hosted: async ({ sha256 }: PinnedFile) => {
+        const got = await host.hosted({ sha256, cloud: getCloud(capabilities) });
+        if (got._tag === "Left") return { _tag: "Left", left: got.left.message };
+        return { _tag: "Right", right: await fs.readFile(got.right) };
+      },
     },
     nativeVoice: host.voice,
-    hostedFiles: (files) => hostedFiles(capabilities, cache, files),
+    hosted: host.hosted,
+    checkVersion: host.checkVersion,
     http,
     ffmpeg: host.ffmpeg,
     highlight: host.highlight,
@@ -191,7 +184,7 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
         return { [Symbol.dispose]: () => clearTimeout(timeout) };
       },
     },
-    env: { variables, temp, cloud },
+    env: { version, temp, cloud },
     narrator: {
       of: (language) => getNarratorsMemoized().of(language),
       files: (language) => getNarratorsMemoized().files(language),
@@ -225,15 +218,11 @@ export async function run(args: readonly string[], host: Host, provided: Provide
   const start = async (command: CommandName, given: Args): Promise<number> => {
     // `install` puts the three aula packages at one version: it runs on any versions.
     if (command === "install") {
-      const version = await cliVersion(capabilities);
-      const installed = host.install(repositoryOf(cwd, given), version, given.flags.has("--dry-run"));
-      return printInstall(capabilities, installed);
+      return printInstall(capabilities, host.install(repositoryOf(cwd, given), given.flags.has("--dry-run")));
     }
-    return await startCommand(capabilities, cwd, command, given, {
-      output,
-      fetchLatest: (url, ended) => Promise.race([capabilities.http(url), stopped(ended)]),
-      run: (repositoryCommand) => runCommand(capabilities, cwd, repositoryCommand, given),
-    });
+    return await startCommand(capabilities, cwd, command, given, (repositoryCommand) =>
+      runCommand(capabilities, cwd, repositoryCommand, given),
+    );
   };
   return await withErrors(capabilities, cwd, () => runLine(capabilities, cwd, commandLine(args), start));
 }

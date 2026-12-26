@@ -27,7 +27,7 @@ test("¿ and ¡ stay with the first word of their sentence", async () => {
     return value;
   });
   const opened: string[] = [];
-  const script = await narrationScript("es", videoText(project, texts, stackHost(tested)));
+  const script = narrationScript("es", videoText(project, texts, stackHost(tested)));
   for (const cue of script.flat()) {
     for (const [index, word] of cue.words.entries()) {
       if (!/[¿¡]/u.test(word)) continue;

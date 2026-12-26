@@ -20,6 +20,8 @@ pub struct Commands {
     pub modules: BTreeMap<String, Module>,
     /// The name of the module that exports `run`.
     pub entry: &'static str,
+    /// The version of aula.
+    pub version: String,
     /// The files of the release, and for each other path those that it gets.
     pub files: Box<dyn Fn(Arc<dyn Files>) -> Arc<dyn Files> + Send + Sync>,
     /// The program file of this process. `tsc` is `typescript/tsc` next to it.
@@ -105,9 +107,9 @@ impl Commands {
         let args = run.args.clone();
         let (remote, memory) = remote::of(self, run, Arc::clone(client))
             .map_err(|error| RunError::Code(error.to_string()))?;
-        let Self { modules, entry, step, .. } = self;
+        let Self { modules, entry, version, step, .. } = self;
         let (kept, stop) = (Arc::clone(kept), stop.clone());
-        Program { modules, entry, memory, step: *step, kept, stop }.run(&args, remote)
+        Program { modules, entry, version, memory, step: *step, kept, stop }.run(&args, remote)
     }
 }
 

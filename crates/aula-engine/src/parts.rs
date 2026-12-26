@@ -45,13 +45,12 @@ pub(crate) fn repository_facts(
     files: Vec<String>,
 ) -> RepositoryFacts {
     let folder = resolve(&info.tree_root, &info.root);
+    // A path from the folder of `aula.json`: what a rule reads.
     let path = |module: &str| relative(&folder, &resolve(&info.tree_root, module));
-    // The name of a file of the tree, from the working directory.
+    // The name of a file of the tree, from the working directory: the place of a finding.
     let name = |module: &str| relative(&info.cwd, &resolve(&info.tree_root, module));
     let named =
         |place: &Location| Location { file: name(&place.file), line: place.line, col: place.col };
-    // The path of a file that its place names.
-    let from_name = |name: &str| relative(&folder, &resolve(&info.cwd, name));
     let start = |file: String| Location { file, line: 1, col: 1 };
     let own = || graph.imports.iter().filter(|m| !m.package_module);
     let modules: HashSet<&str> = own().map(|m| m.module.as_str()).collect();
@@ -101,17 +100,11 @@ pub(crate) fn repository_facts(
             .filter(|video| !video.file.split('/').any(|part| part == "node_modules"))
             .map(|video| RepositoryVideo {
                 id: video.id.clone(),
-                module: RepositoryModule {
-                    path: from_name(&video.file),
-                    place: video.place.clone(),
-                },
+                module: RepositoryModule { path: path(&video.file), place: named(&video.place) },
                 chapters: video
                     .chapters
                     .iter()
-                    .map(|place| RepositoryModule {
-                        path: from_name(&place.file),
-                        place: place.clone(),
-                    })
+                    .map(|place| RepositoryModule { path: path(&place.file), place: named(place) })
                     .collect(),
             })
             .collect(),

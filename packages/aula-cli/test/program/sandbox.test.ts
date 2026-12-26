@@ -7,6 +7,7 @@ import { expect, test } from "vitest";
 
 import { decodePng, diff } from "../png.ts";
 import { aula, NO_PROGRAMS, ROUNDING, repositoryIn, said, temporary } from "./run.ts";
+import { startServer } from "./server.ts";
 
 /** Each test starts the program some times. */
 const LIMITS = { tags: ["program"], timeout: 10_000 };
@@ -87,7 +88,12 @@ test("export needs ffmpeg, which the sandbox does not start", LIMITS, async () =
 
 test("the command reaches the address of --cloud, and not that of aula.json", LIMITS, async () => {
   await using made = await sandboxFolder();
-  const json = { entry: "./index.ts", theme: "./theme.ts", language: "en", cloud: "http://127.0.0.1:9" };
+  let requests = 0;
+  await using server = await startServer(async (_request, response) => {
+    requests += 1;
+    response.end();
+  });
+  const json = { entry: "./index.ts", theme: "./theme.ts", language: "en", cloud: server.url };
   await fs.writeFile(path.join(made.cwd, "aula.json"), JSON.stringify(json));
   const module = path.join(made.cwd, "index.ts");
   const text = await fs.readFile(module, "utf8");
@@ -106,6 +112,7 @@ test("the command reaches the address of --cloud, and not that of aula.json", LI
   expect(refused.code).toBe(1);
   expect(refused.stdout).toContain("sends requests only to https://");
   expect(refused.stdout).toContain("give --cloud <its origin>");
+  expect([requests, await fs.readdir(made.at("cache-1"))]).toEqual([0, []]);
   // The request goes: no server listens there.
   const sent = await check(2, "--cloud", "http://127.0.0.1:9");
   expect(sent.code).toBe(1);

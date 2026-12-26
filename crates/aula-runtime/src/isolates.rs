@@ -53,6 +53,7 @@ struct Source {
     start: Instant,
     modules: BTreeMap<String, Module>,
     entry: String,
+    version: Arc<str>,
     env: Env,
     files: Arc<dyn Files>,
     own: Own,
@@ -80,6 +81,7 @@ impl Isolates {
                 start,
                 modules: program.modules.clone(),
                 entry: program.entry.to_owned(),
+                version: program.version.into(),
                 env,
                 files: host.files(),
                 own: own.of_others(),
@@ -261,6 +263,7 @@ fn serve<'a>(
         modules: Modules::new(&source.modules),
         isolates: None,
         kept: Arc::clone(&source.kept),
+        version: Arc::clone(&source.version),
     };
     in_isolate(&source.own, start, |scope| {
         let clock = Arc::clone(&State::of(scope).step);

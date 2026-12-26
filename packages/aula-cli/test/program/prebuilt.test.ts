@@ -17,7 +17,9 @@ import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
-import { aula, liveFiles, newCache, NO_PROGRAMS, repositoryIn, ROOT, temporary } from "./run.ts";
+import { aula, liveFiles, cachesWith, NO_PROGRAMS, repositoryIn, ROOT, temporary } from "./run.ts";
+
+const newCache = await cachesWith("en");
 
 const MIX = "site/aula-mix/";
 

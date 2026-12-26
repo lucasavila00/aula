@@ -16,8 +16,7 @@ export async function drawChapters(
   for (let index = 1; index <= project.chapters.length; index++) {
     const { value: text } = readChapter(project, index, {});
     if (text == null) throw new Error(`chapter ${String(index)} did not read`);
-    const cues =
-      (await narrationScript(project.language, videoText(project, [text], stackHost(capabilities))))[1] ?? [];
+    const cues = narrationScript(project.language, videoText(project, [text], stackHost(capabilities)))[1] ?? [];
     const spoken = cues.map((cue) => ({
       samples: seconds * 1000,
       words: Uint32Array.from(cue.words, (_, i) => i * 200),

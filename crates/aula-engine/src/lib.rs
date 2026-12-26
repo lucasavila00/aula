@@ -1,5 +1,6 @@
 //! The aula engine as one WebAssembly component. It puts the Rust crates of aula behind one
-//! interface, which the CLI and the browser both load.
+//! interface, which the `aula` program loads. The page of a video loads only the sampler
+//! ([`aula-sampler`](../aula-sampler)) and the voice ([`aula-browser-voice`](../aula-browser-voice)).
 //!
 //! It is a separate crate because it is the boundary between Rust and TypeScript. The TypeScript
 //! layer gives the engine Manim's names, defaults and options. Here every argument is required and
@@ -12,7 +13,6 @@ mod chapter;
 mod check;
 mod command;
 mod convert;
-mod files;
 mod mobject;
 mod music;
 mod parts;
@@ -21,7 +21,6 @@ mod scene;
 mod site;
 mod text;
 mod tts;
-mod update;
 
 pub use mobject::constants;
 
@@ -2744,28 +2743,8 @@ impl Guest for Component {
     fn timeline_json(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
         check::timeline_json(v)
     }
-    fn update_notice(
-        command: bindings::exports::aula::engine::engine::CommandName,
-        file: String,
-        installed: String,
-    ) -> Result<Option<String>, Diagnostic> {
-        update::notice(command, &file, &installed)
-    }
-    fn update_due(file: String, now: f64) -> bool {
-        update::due(&file, now)
-    }
-    fn keep_latest(file: String, now: f64, latest: String) -> Result<(), Diagnostic> {
-        update::keep_latest(&file, now, &latest)
-    }
     fn narrates(command: bindings::exports::aula::engine::engine::CommandName) -> bool {
         command::narrates(command)
-    }
-    fn one_version(
-        cli: String,
-        aula: Option<String>,
-        method: Option<String>,
-    ) -> Option<Diagnostic> {
-        command::one_version(&cli, aula.as_deref(), method.as_deref())
     }
     fn package_path(path: String) -> Option<PackageParts> {
         command::package_path(&path)
