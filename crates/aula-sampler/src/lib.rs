@@ -1,6 +1,6 @@
 //! The sampler of aula's scene as a small core WebAssembly module, with no component model and
 //! no imports. The render worker of the web app loads it, gives it the bytes of each scene, and
-//! reads the draw commands of a frame from its memory. The export runs the same sampler as
+//! reads the draw commands of the picture at a time in seconds from its memory. The export runs the same sampler as
 //! native code (`aula-runtime`), so the web app and the export draw the same commands.
 //!
 //! The exports, in the order of use:
@@ -9,16 +9,16 @@
 //!   `load`, or the file of a picture for `texture`.
 //! - `load() -> handle`: the sampler of the staged scene. A negative handle is an error: the
 //!   bytes at `error_ptr()` (`error_len()` of them, UTF-8) say why.
-//! - `frame_at(handle, seconds) -> k`: the frame of the scene at `seconds` of the chapter
-//!   (`Clock`, nearest, ties to even), at most its last frame. The player gives seconds; only
-//!   this converts them.
-//! - `frame(handle, k) -> words`: samples frame `k`. `frame_without_chrome(handle, k)` samples
+//! - `frame(handle, seconds, camera) -> words`: samples the picture at exactly `seconds` of the
+//!   chapter, with the camera at its second `camera`. The caller chooses the time: a player gives the
+//!   time of each refresh of its screen. A time after the end is the end.
+//!   `frame_without_chrome(handle, seconds, camera)` samples
 //!   it without the chrome (the stills of an article, #1284). Its commands are `words` `u32` at
 //!   `commands_ptr(handle)`; the outlines between keys are `geometry_len(handle)` words at
 //!   `geometry_ptr(handle)`.
-//! - `slide(handle, text, text_frame, k, camera, chrome) -> words`: samples frame `k` of `handle`
-//!   scaled into the frame's top part, with a solid band across its bottom third and frame
-//!   `text_frame` of the text scene `text` in the band (a slide, #1262, #1311: the paragraph text with no
+//! - `slide(handle, text, text_seconds, seconds, camera, chrome) -> words`: samples `handle` at `seconds`,
+//!   scaled into the frame's top part, with a solid band across its bottom third and the text scene
+//!   `text` at `text_seconds` in the band (a slide, #1262, #1311: the paragraph text with no
 //!   shadow in the same frame), or without text when `text` is `u32::MAX`. The commands are
 //!   at `commands_ptr(handle)`.
 //! - `release(handle)`: frees the sampler.
@@ -90,8 +90,6 @@ use std::cell::RefCell;
 
 use aula_caption::{Colors, Commands, Size};
 use aula_scene::Sampler;
-use aula_stage::chapter::FPS;
-use aula_stage::clock::Clock;
 use aula_stage::music::{Ducks, Mix};
 use aula_stage::saved::{CLOCK, Piece, SavedVideo};
 use aula_stage::spoken::Sentence;
@@ -290,50 +288,41 @@ pub extern "C" fn picture_hash_ptr(handle: u32, i: u32) -> u32 {
     sampler(handle, |s| s.scene().picture(i as usize).hash.as_ptr() as usize as u32)
 }
 
-/// The frame of the scene `handle` at `seconds` of its chapter: the nearest one (`Clock`), from
-/// 0 to its last frame.
-#[unsafe(no_mangle)]
-pub extern "C" fn frame_at(handle: u32, seconds: f64) -> u32 {
-    // `Clock::frames` reads only the frame rate.
-    let k = Clock { rate: FPS, fps: FPS }.frames(seconds).max(0);
-    let last = sampler(handle, |s| s.scene().frames().saturating_sub(1));
-    u32::try_from(k).unwrap_or(u32::MAX).min(last)
-}
-
-/// Samples frame `k` of the scene `handle`, with the camera at output frame `camera` (issue
+/// Samples the scene `handle` at `seconds`, with the camera at its second `camera` (issue
 /// #1247): the number of words of its commands.
 #[unsafe(no_mangle)]
-pub extern "C" fn frame(handle: u32, k: u32, camera: f64) -> u32 {
-    sampler(handle, |s| s.frame(k, camera).commands.len() as u32)
+pub extern "C" fn frame(handle: u32, seconds: f64, camera: f64) -> u32 {
+    sampler(handle, |s| s.frame(seconds, camera).commands.len() as u32)
 }
 
-/// Samples frame `k` of the scene `handle` without the chrome, with the camera at output frame
+/// Samples the scene `handle` at `seconds` without the chrome, with the camera at its second
 /// `camera`: the number of words of its commands. The stills of an article (#1284) show the
 /// picture of a paragraph alone.
 #[unsafe(no_mangle)]
-pub extern "C" fn frame_without_chrome(handle: u32, k: u32, camera: f64) -> u32 {
-    sampler(handle, |s| s.frame_without_chrome(k, camera).commands.len() as u32)
+pub extern "C" fn frame_without_chrome(handle: u32, seconds: f64, camera: f64) -> u32 {
+    sampler(handle, |s| s.frame_without_chrome(seconds, camera).commands.len() as u32)
 }
 
-/// Samples frame `k` of the scene `handle`, with the camera at output frame `camera` and the
+/// Samples the scene `handle` at `seconds`, with the camera at its second `camera` and the
 /// chrome when `chrome` is not 0: with a text scene `text`, its picture scaled into the top
-/// part, a solid band across the bottom third and frame `text_frame` of the text scene in the band (a
+/// part, a solid band across the bottom third and the text scene at `text_seconds` in the band (a
 /// slide, #1262, #1311) — or with no text when `text` is `u32::MAX`: the number of words of
 /// its commands, at `commands_ptr(handle)`.
 #[unsafe(no_mangle)]
 pub extern "C" fn slide(
     handle: u32,
     text: u32,
-    text_frame: u32,
-    k: u32,
+    text_seconds: f64,
+    seconds: f64,
     camera: f64,
     chrome: u32,
 ) -> u32 {
-    let text_frame = (text != u32::MAX).then(|| sampler(text, |s| s.owned_text_frame(text_frame)));
+    let text_frame =
+        (text != u32::MAX).then(|| sampler(text, |s| s.owned_text_frame(text_seconds)));
     sampler(handle, |s| match &text_frame {
-        Some(text) => s.frame_with_text(k, camera, chrome != 0, text).commands.len() as u32,
-        None if chrome != 0 => s.frame(k, camera).commands.len() as u32,
-        None => s.frame_without_chrome(k, camera).commands.len() as u32,
+        Some(text) => s.frame_with_text(seconds, camera, chrome != 0, text).commands.len() as u32,
+        None if chrome != 0 => s.frame(seconds, camera).commands.len() as u32,
+        None => s.frame_without_chrome(seconds, camera).commands.len() as u32,
     })
 }
 
@@ -700,6 +689,8 @@ pub extern "C" fn saved_piece_ptr() -> u32 {
 
 #[cfg(test)]
 mod tests {
+    use aula_stage::chapter::FPS;
+
     use super::*;
 
     fn scene() -> Vec<u8> {
@@ -724,9 +715,9 @@ mod tests {
         });
         let handle = load();
         assert!(handle >= 0);
-        let words = frame(handle as u32, 1, 1.0);
+        let words = frame(handle as u32, 1.5 / FPS, 1.5 / FPS);
         let mut direct = Sampler::new(bytes).unwrap();
-        assert_eq!(direct.frame(1, 1.0).commands.len() as u32, words);
+        assert_eq!(direct.frame(1.5 / FPS, 1.5 / FPS).commands.len() as u32, words);
         let same = sampler(handle as u32, |s| s.last().commands == direct.last().commands);
         assert!(same);
         release(handle as u32);
@@ -734,20 +725,6 @@ mod tests {
         stage(scene().len() as u32);
         with(|s| s.staged.copy_from_slice(&scene()));
         assert_eq!(load(), handle);
-    }
-
-    #[test]
-    fn a_second_goes_to_the_nearest_frame_up_to_the_last() {
-        let bytes = scene();
-        stage(bytes.len() as u32);
-        with(|s| s.staged.copy_from_slice(&bytes));
-        let handle = load() as u32;
-        let frames: Vec<u32> = [-1.0, 0.0, 0.5 / FPS, 1.5 / FPS, 1.6 / FPS, 10.0]
-            .iter()
-            .map(|&t| frame_at(handle, t))
-            .collect();
-        assert_eq!(frames, [0, 0, 0, 2, 2, 2]);
-        release(handle);
     }
 
     #[test]

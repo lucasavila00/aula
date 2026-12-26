@@ -6,7 +6,7 @@ import { m, videoRun } from "@beff/aula";
 import { getEngine, OP, OP_WORDS, type FrameCommands, getSamplerMemoized } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideMoveShare } from "../src/slide-list.ts";
+import { SLIDE_MOVE_SECONDS, slideMoveTime, slideMoveShare } from "../src/slide-list.ts";
 import { slideTextScene } from "aula-project";
 import { pageEngine } from "aula-engine/test";
 
@@ -146,11 +146,11 @@ test("the move between slides (#1350): 90 % of the way at 0.6 s, a long soft tai
     last = share;
     lastSpeed = speed;
   }
-  // The frame of a move, both ways.
-  expect(slideMoveFrame(100, 200, 0)).toBe(100);
-  expect(slideMoveFrame(100, 200, 0.6)).toBe(190);
-  expect(slideMoveFrame(100, 200, 8)).toBe(200);
-  expect(slideMoveFrame(200, 100, 0.6)).toBe(110);
+  // The time of a move, both ways.
+  expect(slideMoveTime(100, 200, 0)).toBe(100);
+  expect(slideMoveTime(100, 200, 0.6)).toBeCloseTo(190, 0);
+  expect(slideMoveTime(100, 200, 8)).toBe(200);
+  expect(slideMoveTime(200, 100, 0.6)).toBeCloseTo(110, 0);
 });
 
 test("all the paragraph slides of a video have the same text size", async () => {

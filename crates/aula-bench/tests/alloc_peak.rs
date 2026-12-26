@@ -5,6 +5,7 @@
 //! here (call them from `main`), never in the parallel unit-test suite.
 
 use aula_bench::alloc::{Counting, measure};
+use aula_stage::chapter::FPS;
 
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;
@@ -23,10 +24,10 @@ fn the_sampler_does_not_allocate_after_the_first_frame() {
     let recording = aula_bench::workload::recorded(2, 1.0);
     let mut sampler = aula_scene::Sampler::new(recording.scene([0.0; 3]).to_bytes()).unwrap();
     let frames = recording.frames() as u32;
-    sampler.frame(0, 0.0);
+    sampler.frame(0.0, 0.0);
     let ((), used) = measure(|| {
         for k in 1..frames {
-            sampler.frame(k, f64::from(k));
+            sampler.frame(f64::from(k) / FPS, f64::from(k) / FPS);
         }
     });
     assert_eq!(used.count, 0, "{frames} frames allocated {} times", used.count);

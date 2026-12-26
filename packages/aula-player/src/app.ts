@@ -312,7 +312,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
   const tick = (time: number): void => {
     if (state.kind !== "open") return;
     capabilities.page.frame(tick);
-    const moment = player.tick(page.ahead(time));
+    const moment = player.tick(time, page.ahead(time));
     if (moment) page.render(moment);
   };
   capabilities.page.frame(tick);

@@ -49,6 +49,7 @@ const taskCapabilities = {
     pause: () => Promise.resolve(),
     after: () => ({ [Symbol.dispose]: () => undefined }),
   },
+  screen: { frame: () => undefined },
   assets: {
     ...tested.assets,
     wasm: (url: FileUrl) => {
@@ -155,12 +156,12 @@ test("a slide show before any canvas is given paints nothing instead of failing 
     slide(taskCapabilities, {
       kind: "show",
       key: "chapter-early",
-      frame: 0,
+      seconds: 0,
       camera: 0,
       chrome: false,
-      textFrame: null,
+      textSeconds: null,
     }),
-  ).resolves.toEqual({ frame: 0 });
+  ).resolves.toBeUndefined();
 });
 
 test("a slide whose picture does not decode fails the slide task with the decode message (#1326)", async () => {
@@ -169,7 +170,14 @@ test("a slide whose picture does not decode fails the slide task with the decode
   await slide(taskCapabilities, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
   slideChapter(taskCapabilities, { key: "chapter-1", scene: structuredClone(bad), texts: null });
   await expect(
-    slide(taskCapabilities, { kind: "show", key: "chapter-1", frame: 0, camera: 0, chrome: false, textFrame: null }),
+    slide(taskCapabilities, {
+      kind: "show",
+      key: "chapter-1",
+      seconds: 0,
+      camera: 0,
+      chrome: false,
+      textSeconds: null,
+    }),
   ).rejects.toThrow(/^picture 0: PNG:/);
 });
 

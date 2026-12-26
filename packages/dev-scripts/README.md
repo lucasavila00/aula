@@ -9,7 +9,7 @@ It is a separate package because it is tooling. It can import every package, and
 | Command                             | Measures                                                                                                                                                                                                        |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm bench [<folder>]`             | `aula check` and `aula preview` of one video. CI: `gh workflow run bench.yml [-f video=<folder>]`.                                                                                                              |
-| `pnpm bench:fps [<folder>...]`      | The build of the page and the paint times at the built frame rate (`FPS`). To try another rate, change `FPS` in `crates/aula-stage/src/chapter.rs` and `packages/aula-engine/src/run.ts`, and do not commit it. |
+| `pnpm bench:fps [<folder>...]`      | The build of the page, and the paint times on a screen of 60 Hz. |
 | `cargo run --release -p aula-bench` | The native Rust engine on a fixed workload: time and allocations.                                                                                                                                               |
 
 None of them keeps a history: compare the artifacts of two runs.

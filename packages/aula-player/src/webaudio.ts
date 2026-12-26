@@ -55,27 +55,54 @@ const givesOutputLatency = (userAgent: string): boolean => {
   return firefox == null || Number(firefox) >= 164;
 };
 
-/** The audio time of the sample that the speaker plays now, `clock()`: from the output timestamp of
+/** The audio time of the sample that the speaker plays at time `time` of the page: from the output timestamp of
  * `context`. Without one, its clock less the latency of the output. */
-function atSpeaker(context: AudioContext, clock: () => number): number {
+function atSpeaker(context: AudioContext, time: number): number {
   const stamp = "getOutputTimestamp" in context ? context.getOutputTimestamp() : null;
   if (stamp?.contextTime != null && stamp.performanceTime != null && stamp.performanceTime > 0)
-    return stamp.contextTime + (clock() - stamp.performanceTime) / 1000;
+    return stamp.contextTime + (time - stamp.performanceTime) / 1000;
   const latency = "outputLatency" in context ? context.outputLatency : 0;
   return context.currentTime - latency - context.baseLatency;
 }
 
-/** `webAudio(create, clock, worklet, userAgent)`: `clock` is the page's clock in milliseconds
- * (`performance.now`), the clock of `AudioContext.getOutputTimestamp`. `userAgent` is
- * `navigator.userAgent`. */
+/** The seconds in which the even clock goes to the measured one. */
+const SETTLE = 1;
+/** The most that this changes its speed: the viewer does not see 5% in a movement. */
+const LEAN = 0.05;
+/** A difference of more seconds is not noise: the clock stopped, or the sound has another output. */
+const JUMP = 0.1;
+
+/** The audio time at the speaker, on the even clock of the animation frames. The browser measures it from the blocks of
+ * the sound output, so two measures in a row differ from the real time by up to some milliseconds: on a screen of 120 Hz, a
+ * picture shows for 8. So this clock runs with the page, and goes to the measured time slowly. */
+function evenClock() {
+  let last = 0;
+  /** The audio time less the time of the page, in seconds. */
+  let offset: number | null | undefined = null;
+  /** The audio time at time `time` of the page (milliseconds), where `measured` is the measured one. */
+  return (time: number, measured: number): number => {
+    const page = time / 1000;
+    const error = offset == null ? Infinity : measured - page - offset;
+    const passed = Math.max(0, page - last);
+    last = page;
+    if (offset == null || Math.abs(error) > JUMP) offset = measured - page;
+    else {
+      const most = LEAN * passed;
+      offset += Math.min(Math.max(error * Math.min(passed / SETTLE, 1), -most), most);
+    }
+    return page + offset;
+  };
+}
+
+/** `webAudio(create, worklet, userAgent)`: `userAgent` is `navigator.userAgent`. */
 export function webAudio(
   create: (options: AudioContextOptions) => AudioContext,
-  clock: () => number,
   worklet: WorkletLike,
   userAgent: string,
 ): AudioLike {
   const outputLatency = givesOutputLatency(userAgent);
   let level = 1;
+  const even = evenClock();
   /** The last time that `heard` gave: the heard time does not go back. */
   let heard = 0;
   let made: { context: AudioContext; gain: GainNode } | null | undefined = null;
@@ -227,10 +254,10 @@ export function webAudio(
       if (state !== seen) change(state);
     },
     now: () => get().context.currentTime,
-    heard: () => {
+    heard: (time) => {
       const { context } = get();
       const now = context.currentTime;
-      const at = outputLatency ? atSpeaker(context, clock) : now - context.baseLatency;
+      const at = even(time, outputLatency ? atSpeaker(context, time) : now - context.baseLatency);
       // Never after the clock (a clock that stopped does not run on), never back, and never more
       // than one second behind (a wrong timestamp).
       heard = Math.min(now, Math.max(at, heard, now - 1));

@@ -49,10 +49,10 @@ async function daemonFolder() {
   };
 }
 
-/** A repository whose code never ends. It prints `started` first. */
+/** A repository with a chapter that never ends. It prints `started` first. */
 async function endless(folder: string): Promise<string> {
   await repositoryIn(folder, "good");
-  await fs.appendFile(path.join(folder, "index.ts"), '\nconsole.log("started");\nfor (;;) {}\n');
+  await fs.appendFile(path.join(folder, "a-bank-in-two-columns.ts"), '\nconsole.log("started");\nfor (;;) {}\n');
   return folder;
 }
 

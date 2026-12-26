@@ -27,6 +27,7 @@ import {
   still as paintStill,
   thumbnail as paintThumbnail,
 } from "../render/render-task.ts";
+import type { ScreenCapability } from "../render/screen-gate.ts";
 import type { Voice } from "../voice/protocol.ts";
 import { getTimesMemoized, readScene, type TimesFile } from "./files.ts";
 import { type VideoLoader, videoLoader } from "./loader.ts";
@@ -38,7 +39,13 @@ import { statePost } from "./state-post.ts";
 type KeptFilesCapability = Capability<"kept", AssetStore>;
 
 /** The bag of the paint worker. */
-export type PaintIo = AssetsCapability | ClockCapability | HttpCapability | KeptFilesCapability | RunStorageCapability;
+export type PaintIo =
+  | AssetsCapability
+  | ClockCapability
+  | HttpCapability
+  | KeptFilesCapability
+  | RunStorageCapability
+  | ScreenCapability;
 
 /** The start of a video. */
 const START: Time = { sample: 0, seconds: 0 };
@@ -258,10 +265,10 @@ export function videosHost(
 
   /** The slides of a chapter: the render task gets its scenes under `key`, and the page gets what it shows. */
   const slides = async ({ id, name, chapter, key }: Extract<ToVideos, { kind: "slides" }>): Promise<void> => {
-    const { scene, slideTexts, cardFrame, paragraphs } = await chapterOf(name, chapter);
+    const { scene, slideTexts, cardSeconds, paragraphs } = await chapterOf(name, chapter);
     const [picture, texts] = await Promise.all([read(scene), slideTexts == null ? null : read(slideTexts)]);
     slideChapter(capabilities, { key, scene: picture, texts });
-    post({ kind: "slided", id, slides: { key, cardFrame, paragraphs } }, []);
+    post({ kind: "slided", id, slides: { key, cardSeconds, paragraphs } }, []);
   };
 
   /** The still of a paragraph, for the article. */
@@ -271,7 +278,7 @@ export function videosHost(
       paragraphs[paragraph] ??
       fault(`chapter ${String(chapter + 1)} of ${name} has no paragraph ${String(paragraph + 1)}`, "report it");
     if (article?.name !== scene.scene.name) article = { name: scene.scene.name, scene: read(scene) };
-    const picture = await paintStill(capabilities, await article.scene, shows.still);
+    const picture = await paintStill(capabilities, await article.scene, shows.stillSeconds);
     post({ kind: "stilled", id, still: { picture, alt: shows.alt } }, []);
   };
 

@@ -2,7 +2,7 @@
 export { noAulaJson } from "./entry.ts";
 export type { RepositoryEntry } from "./entry.ts";
 export { partFindings, repositoryFacts } from "./parts.ts";
-export { slideTextFrame, slideTextScene } from "./slide-text.ts";
+export { slideTextSeconds, slideTextScene } from "./slide-text.ts";
 export { drawingScene, STDIN } from "./drawing.ts";
 export { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 export {

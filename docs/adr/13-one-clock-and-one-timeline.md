@@ -6,7 +6,7 @@ The engine places the narration: it adds the waits of a chapter and it gives the
 
 ## Decision
 
-1. **A time is an audio sample. A picture is a frame.** `Clock { rate, fps }` (`crates/aula-stage/src/clock.rs`) is the only code that multiplies or divides by the rate or the fps. It rounds to the nearest, with ties to even (`samples`, `frame`, `sample`, `frames`). The frames of a clip are rounded up (`cover`), so a file is not cut.
+1. **A time is an audio sample. A picture of a file is a frame.** `Clock { rate, fps }` (`crates/aula-stage/src/clock.rs`) is the only code that multiplies or divides by the rate or the fps. It rounds to the nearest, with ties to even (`samples`, `frame`, `sample`, `frames`). The frames of a clip are rounded up (`cover`), so a file is not cut.
 
 2. **The engine makes the timeline of a chapter and of a video.** `Chapter::timeline()` gives the length of a chapter with every wait, the narration on the clock of the picture, the place of each cue and of each clip. One WIT function, `video-timeline(chapters, fps, language)`, gives a `timed-video`: the start of each chapter on the frame grid, the frame of the scene for each video frame, and the cues, the clips and the captions in video time. A chapter that is not drawn goes in as its estimate.
 
@@ -15,6 +15,8 @@ The engine places the narration: it adds the waits of a chapter and it gives the
 4. **The pace of a cue is in the engine** (`crates/aula-script/src/pace.rs`). It cuts the sound of each sentence, with its margins and its fades: this is the speech that aula stores. Later it puts the sentences of a cue together with the pauses between them. No pause is in the stored speech ([ADR 59](59-speech-is-one-sentence.md)). The pause of a sentence and the pause of a cue have the same samples for the same seconds.
 
 5. **The play head stays in the player.** The position, the speed, a seek and the samples of the sound device are playback, not the timeline.
+
+6. **The sampler paints any time, in seconds.** `Clock::moment` changes the seconds to frames and does not round them. The export, `aula preview` and `aula draw` ask for the time of a frame. The player asks for the time that the listener hears at each refresh of the screen, so the movement is as smooth as the screen permits: 60, 120 or 180 pictures in a second.
 
 ## Consequences
 

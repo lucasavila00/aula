@@ -14,6 +14,7 @@ import {
   videoRun,
 } from "@beff/aula";
 import {
+  FPS,
   estimateNarration,
   fileAsset,
   type Host,
@@ -155,7 +156,7 @@ function cssRgb(hex: string): string {
   return `rgb(${[1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)).join(" ")})`;
 }
 
-test("paintStills paints each frame of a scene on its canvas, a frame two times one time, and a frame past the end as the last (#1265)", async () => {
+test("paintStills paints a scene at each time on its canvas, a time that comes two times one time, and a time past the end as the end (#1265)", async () => {
   await using _opened = await videoRun(await pageEngine());
   const run = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
@@ -211,7 +212,7 @@ test("a still has no docked heading: the title and its chapter number do not pai
   const blobs = await paintStills(
     await getSamplerMemoized(tested),
     scene,
-    [(await infoOf(scene)).frames - 1],
+    [((await infoOf(scene)).frames - 1) / FPS],
     STILL_SIZE,
     made,
   );
@@ -265,7 +266,7 @@ test("a still of a video with a notice paints the notice, in the docked colour, 
   const blobs = await paintStills(
     await getSamplerMemoized(tested),
     scene,
-    [(await infoOf(scene)).frames - 1],
+    [((await infoOf(scene)).frames - 1) / FPS],
     STILL_SIZE,
     made,
   );
@@ -285,7 +286,7 @@ test("a paragraph slide of a video with a notice paints the notice with its pict
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const { info } = pic;
-  const last = Math.max(info.frames - 1, 0);
+  const last = (info.frames - 1) / FPS;
   paint(
     canvas.context,
     pic.slide(last, last, false, words, 0),
@@ -350,7 +351,7 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const { info } = pic;
-  const last = Math.max(info.frames - 1, 0);
+  const last = (info.frames - 1) / FPS;
   paint(
     canvas.context,
     pic.slide(last, last, false, words, 0),
@@ -385,7 +386,7 @@ test("a still whose picture does not decode fails with the decode message, inste
   const { good, bad } = await photoScenes();
   const { made } = surface();
   // The good scene paints its picture (the fake bitmap), so the corruption is the cause.
-  const last = (await infoOf(good)).frames - 1;
+  const last = ((await infoOf(good)).frames - 1) / FPS;
   const goodBlobs = await paintStills(await getSamplerMemoized(tested), good, [last], STILL_SIZE, made);
   expect(await goodBlobs[0]?.text()).toContain("picture bitmap");
   await expect(paintStills(await getSamplerMemoized(tested), bad, [last], STILL_SIZE, made)).rejects.toThrow(

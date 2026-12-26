@@ -1,5 +1,5 @@
 // The stills of a chapter for its article (#1265), painted with the player's painter: the sampler
-// of `aula-engine` reads a frame of the scene and `paint.ts` draws it on a canvas of
+// of `aula-engine` reads the scene at a time in seconds and `paint.ts` draws it on a canvas of
 // 1280×720, the size of the exported video, with the textures of its pictures made first as the
 // render task makes them. A still is the picture of its paragraph alone (#1284): the sampler
 // gives it without the chrome, so no docked heading (the title and its chapter number) is in it.
@@ -37,13 +37,13 @@ export interface StillSurface<P extends PathLike, I, O> {
   close(image: I): void;
 }
 
-/** The picture of each frame of `frames` of `scene` at `size`, in order: a frame past the end is the last
- * frame, and a frame that is in `frames` two times is painted one time. The sampler and the
+/** The picture of `scene` at each time of `times` (seconds) at `size`, in order: a time past the end is the
+ * end, and a time that is in `times` two times is painted one time. The sampler and the
  * textures are freed after the last still. */
 export async function paintStills<P extends PathLike, I, O>(
   module: SamplerModule,
   scene: SceneFile,
-  frames: readonly number[],
+  times: readonly number[],
   size: StillSize,
   surface: StillSurface<P, I, O>,
 ): Promise<O[]> {
@@ -64,7 +64,6 @@ export async function paintStills<P extends PathLike, I, O>(
       }),
     );
     const painted: PaintedScene<P, I> = { info, paths: new Map(), textures };
-    const last = Math.max(info.frames - 1, 0);
     let scratch: Scratch<P, I> | null | undefined = null;
     const tools: Tools<P, I> = {
       newPath: () => surface.newPath(),
@@ -75,19 +74,17 @@ export async function paintStills<P extends PathLike, I, O>(
         return scratch;
       },
     };
-    const ats = frames.map((frame) => Math.min(Math.max(Math.round(frame), 0), last));
-    // One picture for each frame, also when two asks round to the same frame.
     const pictures = new Map(
-      [...new Set(ats)].map((at) => {
+      [...new Set(times)].map((at) => {
         const canvas = surface.makeCanvas(size.width, size.height);
-        // At 1× the camera frame is the frame itself, as in the live video at speed 1. Without
+        // At 1× the camera has the time of the picture, as in the live video at speed 1. Without
         // the chrome (#1284): no docked heading in a still.
         paint(canvas.context, sampler.frameWithoutChrome(at, at), painted, fit, tools);
         return [at, canvas.picture()] as const;
       }),
     );
     return await Promise.all(
-      ats.map((at) => pictures.get(at) ?? fault("a still of a frame that was not painted", "report it")),
+      times.map((at) => pictures.get(at) ?? fault("a still of a time that was not painted", "report it")),
     );
   } finally {
     sampler.release();

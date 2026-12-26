@@ -81,11 +81,7 @@ fn run_in(
             }};
             const shown = host.types.start({{ ...input, types: '/none' }}).then(show);
             const use = (used, unused) => host.types.use({{ used, unused }});
-            const work = async () => {{
-                const code = await (async () => {{ {body} }})();
-                await host.types.checked();
-                return code;
-            }};
+            const work = async () => {{ {body} }};
             const failed = (error) => {{
                 if (error.diagnostic == null) throw error;
                 return show([error.diagnostic]);
@@ -102,7 +98,7 @@ const WRONG: &[(&str, &str)] = &[("index.ts", "\nexport const side: number = \"a
 
 #[test]
 fn the_code_after_the_entry_runs_when_its_types_are_correct() {
-    let body = "await entry(); await host.types.checked(); host.stdout('ran'); return 0";
+    let body = "await entry(); host.stdout('ran'); return 0";
     let good = repository("good", &[("index.ts", "export const side: number = 1;\n")]);
     assert_eq!(run(&good, body, Disk::default()), (Ok(0), "ran".to_owned()));
     let wrong = run(&repository("wrong", WRONG), body, Disk::default());
@@ -173,22 +169,81 @@ fn a_run_that_ends_first_stops_its_check() {
     assert!(start.elapsed() < Duration::from_secs(10), "the check stopped");
 }
 
-#[test]
-fn a_stop_ends_a_run_that_waits_for_its_types() {
-    let folder = repository("late", WRONG);
-    let (mut host, _) = support::host(Disk::default());
-    // It gives no answer. This process never has it open to write: a process that starts then would make it busy.
+/// A `tsc` that gives no answer.
+fn silent(folder: &Path) -> PathBuf {
+    // This process never has it open to write: a process that starts then would make it busy.
     let (script, late) = (folder.join("script"), folder.join("tsc"));
     fs::write(&script, "#!/bin/sh\nexec sleep 300\n").expect("the script is written");
     fs::set_permissions(&script, Permissions::from_mode(0o755)).expect("the script can start");
     let copied = Command::new("cp").args([&script, &late]).status().expect("cp starts");
     assert!(copied.success());
-    host.tsc = late;
+    late
+}
+
+#[test]
+fn a_stop_ends_a_run_that_waits_for_its_types() {
+    let folder = repository("late", WRONG);
+    let (mut host, _) = support::host(Disk::default());
+    host.tsc = silent(&folder);
     let start = Instant::now();
     let stop = stop::stop_after(Duration::from_millis(500));
     let ran = run_on(host, &folder, "await entry(); return 0", stop);
     assert_eq!(ran, Err(RunError::Stopped));
     assert!(start.elapsed() < Duration::from_secs(10), "the run ended");
+}
+
+#[test]
+fn the_code_does_not_wait_for_the_types_and_its_effects_do() {
+    let read = Arc::default();
+    let files = [("index.ts", ""), ("one.ts", "export default 1;"), ("after.txt", "")]
+        .map(|(name, text)| (Path::new(PROJECT).join(name), text.to_owned()))
+        .into();
+    let folders = [PROJECT.into(), "/project".into()].into();
+    let memory = Memory { files, folders, read: Arc::clone(&read) };
+    let (mut host, output) = support::host(memory);
+    host.tsc = silent(&repository("no-answer", &[]));
+    let body = format!(
+        "await entry();
+        await host.importModule('tree:///one.ts', () => '');
+        host.fs.readFile('{PROJECT}/after.txt');
+        host.stdout('no');
+        return 0"
+    );
+    let stop = stop::stop_after(Duration::from_millis(500));
+    let ran = run_on(host, Path::new("/project"), &body, stop);
+    assert_eq!((ran, &**output.stdout.borrow()), (Err(RunError::Stopped), ""));
+    assert!(read.lock().expect("no panic").contains("after.txt"), "the code of the part ran");
+}
+
+#[test]
+fn the_text_of_the_entry_comes_when_the_types_of_the_command_pass() {
+    let index = "declare const console: { log(text: string): void };
+import \"./used.ts\";\nimport \"./other.ts\";\nconsole.log(\"entry\");\n";
+    let wrong = "export const side: number = \"a\";\n";
+    let files = |used| [("index.ts", index), ("used.ts", used), ("other.ts", wrong)];
+    let body = "await entry(); use(['used.ts'], ['other.ts']); host.stdout('end'); return 0";
+    let ran = run(&repository("text", &files("")), body, Disk::default());
+    assert_eq!(ran, (Ok(0), "entry\nend".to_owned()));
+    let ran = run(&repository("no-text", &files(wrong)), body, Disk::default());
+    assert_eq!(ran, (Ok(1), "TS2322 used.ts:1".to_owned()));
+}
+
+#[test]
+fn a_type_error_ends_code_that_does_not_end() {
+    let folder = repository("endless", &[("index.ts", ""), ("one.ts", "export default 1;\n")]);
+    fs::write(folder.join("videos/one.ts"), "export const side: number = \"a\";\nfor (;;) {}\n")
+        .expect("the file is written");
+    let written = folder.join("written.txt");
+    let body = format!(
+        "await entry();
+        const loads = load('one');
+        const write = () => host.fs.writeFile({written:?}, new Uint8Array(1));
+        await Promise.all([loads, Promise.resolve().then(write)]);
+        return 0"
+    );
+    let ran = run(&folder, &body, Disk::default());
+    assert_eq!(ran, (Ok(1), "TS2322 one.ts:1".to_owned()));
+    assert!(!written.exists(), "nothing is written");
 }
 
 const LAZY: &str = "import { side } from \"./kit.ts\";

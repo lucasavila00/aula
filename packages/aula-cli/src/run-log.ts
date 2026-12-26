@@ -22,19 +22,22 @@ const CLEAR_LINE = "\r\x1b[2K";
 /** The time with no line before `log.working` prints one, in milliseconds. */
 const QUIET_MS = 5000;
 
-/** The output of one run, on `stdout` and `stderr` (each writes a text). `now` is the time in milliseconds. */
-export function runLog(
-  stdout: (text: string) => void,
-  stderr: (text: string) => void,
-  reader: ProgressReader,
-  now: () => number,
-): RunLog {
+/** What writes a text of a run. `progress` writes to the terminal, and does not wait for the types of the videos. */
+interface Writers {
+  readonly stdout: (text: string) => void;
+  readonly stderr: (text: string) => void;
+  readonly progress: (text: string) => void;
+}
+
+/** The output of one run, on `writers`. `now` is the time in milliseconds. */
+export function runLog(writers: Writers, reader: ProgressReader, now: () => number): RunLog {
+  const { stdout, stderr } = writers;
   let printed = now();
   let showing = false;
   const clear = (): void => {
     if (!showing) return;
     showing = false;
-    stderr(CLEAR_LINE);
+    writers.progress(CLEAR_LINE);
   };
   const replace = (line: string | null | undefined): void => {
     if (line == null) {
@@ -42,7 +45,7 @@ export function runLog(
       return;
     }
     showing = true;
-    stderr(`${CLEAR_LINE}${line}`);
+    writers.progress(`${CLEAR_LINE}${line}`);
   };
   const print = (line: string | null | undefined): void => {
     if (line == null) return;
