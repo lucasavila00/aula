@@ -547,7 +547,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     if (current.loaded[index]?.scene !== chapter.scene) {
       const { outlines, chapters } = current.video;
       const blocks = (chapters[index]?.captions ?? []).map((block) => block.shape);
-      view.add(index, chapter, { outlines, blocks });
+      // The outlines are of the whole video, and the message of a chapter moves its buffers to the paint worker: each
+      // chapter gets a copy.
+      view.add(index, chapter, { outlines: outlines.slice(), blocks });
     }
     current.loaded[index] = chapter;
   };
