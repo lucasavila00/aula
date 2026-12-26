@@ -349,7 +349,7 @@ test("content in the reserved notice band, or nearer to it than the margin, is n
 });
 
 /** The move at the end of the finding `found`, as a shift; null when it gives none. */
-function printedMove(found: string): [number, number] | null {
+function printedMove(found: string): [number, number] | null | undefined {
   const move = /; move it (.*)$/.exec(found)?.[1];
   if (move == null) return null;
   const by = (word: string) => Number(new RegExp(`([\\d.]+) ${word}`).exec(move)?.[1] ?? 0);
@@ -362,7 +362,7 @@ const put = (o: m.Mobject, x: number, y: number): m.Mobject =>
   o.moveTo([x - (Math.sign(x) * o.width) / 2, y - (Math.sign(y) * o.height) / 2]);
 
 const note = () => label("note", 28);
-const dot = () => m.Dot();
+const dot = m.Dot;
 
 test.each<[what: string, words: string, move: RegExp, object: () => m.Mobject]>([
   ["past the right edge", "out of the safe area", /^[\d.]+ left$/, () => put(dot(), 7.0437, 1)],
@@ -412,11 +412,13 @@ test.each<[what: string, words: string, move: RegExp, object: () => m.Mobject]>(
   if (by == null) throw new Error("the finding gives no move");
   expect(await shown(() => [object().shift(by)])).toEqual([]);
   // Not farther than it must: 0.02 less in one direction leaves the finding.
-  for (const less of [
+  const oneLess: [number, number][] = [
     [by[0] - Math.sign(by[0]) * 0.02, by[1]],
     [by[0], by[1] - Math.sign(by[1]) * 0.02],
-  ] as const)
-    if (less[0] !== by[0] || less[1] !== by[1]) expect(await shown(() => [object().shift([...less])])).toHaveLength(1);
+  ];
+  const shorter = oneLess.filter((less) => less[0] !== by[0] || less[1] !== by[1]);
+  const left = await Promise.all(shorter.map(async (less) => (await shown(() => [object().shift(less)])).length));
+  expect(left).toEqual(shorter.map(() => 1));
 });
 
 test("content that is too large for the safe area gets no move", async () => {

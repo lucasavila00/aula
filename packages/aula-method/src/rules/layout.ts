@@ -132,7 +132,7 @@ function placements(stage: Stage, seenOpacity: number): Placement[] {
   const chrome = objects.filter((o) => o.chrome);
   const keepOff = chrome.map((o) => ({ name: named(o), box: grown(bx(o.box), stage.margin) }));
   /** What is wrong with content that has the box `b`: the kind of the finding and its first words. */
-  const problem = (b: Bx, text: boolean): { where: Placement["where"]; what: string } | null => {
+  const problem = (b: Bx, text: boolean): { where: Placement["where"]; what: string } | null | undefined => {
     if (bottom(b) < noticeEdge) return { where: "notice", what: "in the notice band" };
     const near = keepOff.find((c) => overlap(b, c.box));
     if (near != null) return { where: "frame", what: `too near the heading ${near.name}` };
