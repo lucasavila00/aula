@@ -201,6 +201,19 @@ test("a hand turns around its end, also while the clock gets smaller", async () 
   expect(half.width).toBeCloseTo(one(frames, 0.5, BLUE).width, 3);
 });
 
+test("the lines of a loop that is stretched keep their width", async () => {
+  await using _opened = await videoRun(await pageEngine());
+  const frames = await play((s) => {
+    const hand = m.Line(m.ORIGIN, [1, 0], { color: RED });
+    const loop = m.Loop(m.Rotating(hand, { aboutPoint: m.ORIGIN, runTime: 1 }));
+    s.add(m.Line([3, 0], [3, 1], { color: BLUE }), loop.stretch(3, 1, { aboutPoint: m.ORIGIN }));
+    s.wait(1);
+  });
+  const hand = one(frames, 0.25, RED);
+  expect(away(hand, [0, 1.5])).toBeLessThan(0.01);
+  expect(hand.width).toBeCloseTo(one(frames, 0.25, BLUE).width, 3);
+});
+
 test("a flow has one loop for each dot, and its box is the pipe", async () => {
   await using _opened = await videoRun(await pageEngine());
   let box: number[] = [];

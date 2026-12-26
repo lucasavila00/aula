@@ -853,8 +853,8 @@ fn in_round(scene: &SceneView, drawn: Drawn, round: &Round, geometry: &mut Vec<u
     let m = compose(round.place, place);
     let [a, b, c, d, ..] = round.place;
     let scale = (a * d - b * c).abs().sqrt();
-    let turned = (a * a + b * b - c * c - d * d).abs() < 1e-6 && (a * c + b * d).abs() < 1e-6;
-    if turned || paint[7] < SHOWN {
+    let similar = (a * a + b * b - c * c - d * d).abs() < 1e-6 && (a * c + b * d).abs() < 1e-6;
+    if similar || paint[7] < SHOWN {
         paint[8] /= scale.max(1e-9);
         return Drawn { path, place: m, paint };
     }
