@@ -1,18 +1,16 @@
 //! The limits of a process that runs code that the person does not trust. The process that started it looks from outside:
 //! so the limits hold in each case, also when the code runs in a function of V8 or when a native thread hangs.
 
+#[cfg(target_os = "linux")]
+use std::fs;
 use std::io;
 use std::process::Child;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
+#[cfg(target_os = "macos")]
+use nix::libc;
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
-
-/// The time between two looks at the time and the memory.
-const LOOK: Duration = Duration::from_millis(50);
-/// The time between two searches for the processes that the child started. A search reads each process of the computer, so
-/// it costs much more than a look.
-const SEARCH: Duration = Duration::from_secs(2);
 
 /// The most that a process can use.
 #[derive(Clone, Copy, Debug)]
@@ -21,10 +19,14 @@ pub struct Limits {
     pub memory: u64,
     /// The most time.
     pub time: Duration,
+    /// The time between two looks. A run can be over a limit for this time before it is ended, and a program that lives for
+    /// less than this can be missed.
+    pub look: Duration,
 }
 
 /// Those of `--isolation sandbox`.
-pub const SANDBOX: Limits = Limits { memory: 4 << 30, time: Duration::from_secs(15 * 60) };
+pub const SANDBOX: Limits =
+    Limits { memory: 4 << 30, time: Duration::from_secs(15 * 60), look: Duration::from_secs(5) };
 
 /// Waits for the end of `child`, which started now. It kills the child when it goes over one of `limits`: the error for the
 /// person. After `ended` has a message or is closed, it only waits.
@@ -34,62 +36,76 @@ pub const SANDBOX: Limits = Limits { memory: 4 << 30, time: Duration::from_secs(
 ///
 /// # Errors
 ///
-/// The system does not kill the child, or does not give its end.
+/// The system does not give the memory of the child: the child is then killed too, because nothing limits it. Or the
+/// system does not kill the child, or does not give its end.
 pub fn watch(mut child: Child, limits: Limits, ended: &Receiver<()>) -> io::Result<Option<String>> {
-    let start = Instant::now();
-    let mut run = Processes::new(Pid::from_u32(child.id()));
-    let over = loop {
-        if ended.recv_timeout(LOOK) != Err(RecvTimeoutError::Timeout) {
-            break None;
-        }
-        if start.elapsed() > limits.time {
-            let minutes = limits.time.as_secs_f64() / 60.0;
-            break Some(format!("error: the run took more than its {minutes} minutes"));
-        }
-        if run.resident() > limits.memory {
-            let megabytes = limits.memory >> 20;
-            break Some(format!("error: the run used more than its {megabytes} MB of memory"));
-        }
-    };
-    if over.is_some() {
+    let over = until_over(child.id(), limits, ended);
+    if !matches!(over, Ok(None)) {
         child.kill()?;
     }
     child.wait()?;
-    Ok(over)
+    over
 }
 
-/// A process and the processes that it started.
-struct Processes {
-    system: System,
-    parent: Pid,
-    /// The parent, and its children at the last search.
-    known: Vec<Pid>,
-    searched: Instant,
-}
-
-impl Processes {
-    fn new(parent: Pid) -> Self {
-        Self { system: System::new(), parent, known: vec![parent], searched: Instant::now() }
-    }
-
-    /// Their resident memory together, in bytes. A child that is younger than `SEARCH` can be absent.
-    fn resident(&mut self) -> u64 {
-        if self.searched.elapsed() > SEARCH {
-            self.search();
+/// Looks at `process` until it goes over one of `limits`: the error for the person. `None`: `ended` has a message or is
+/// closed.
+fn until_over(process: u32, limits: Limits, ended: &Receiver<()>) -> io::Result<Option<String>> {
+    let start = Instant::now();
+    let mut system = System::new();
+    while ended.recv_timeout(limits.look) == Err(RecvTimeoutError::Timeout) {
+        if start.elapsed() > limits.time {
+            let minutes = limits.time.as_secs_f64() / 60.0;
+            return Ok(Some(format!("error: the run took more than its {minutes} minutes")));
         }
-        let memory = ProcessRefreshKind::nothing().with_memory().without_tasks();
-        self.system.refresh_processes_specifics(ProcessesToUpdate::Some(&self.known), true, memory);
-        let known = self.known.iter().filter_map(|process| self.system.process(*process));
-        known.map(sysinfo::Process::memory).sum()
+        if resident(&mut system, process)? > limits.memory {
+            let megabytes = limits.memory >> 20;
+            return Ok(Some(format!("error: the run used more than its {megabytes} MB of memory")));
+        }
     }
+    Ok(None)
+}
 
-    fn search(&mut self) {
-        let parents = ProcessRefreshKind::nothing().without_tasks();
-        self.system.refresh_processes_specifics(ProcessesToUpdate::All, true, parents);
-        let all = self.system.processes().values();
-        let children =
-            all.filter(|one| one.parent() == Some(self.parent)).map(sysinfo::Process::pid);
-        self.known = [self.parent].into_iter().chain(children).collect();
-        self.searched = Instant::now();
+/// The resident memory of the process `parent` and of its children together, in bytes.
+fn resident(system: &mut System, parent: u32) -> io::Result<u64> {
+    let mut run = children(parent)?;
+    run.push(parent);
+    let run: Vec<Pid> = run.into_iter().map(Pid::from_u32).collect();
+    let memory = ProcessRefreshKind::nothing().with_memory().without_tasks();
+    system.refresh_processes_specifics(ProcessesToUpdate::Some(&run), true, memory);
+    let run = run.iter().filter_map(|process| system.process(*process));
+    Ok(run.map(sysinfo::Process::memory).sum())
+}
+
+/// The processes whose parent is `parent` now. It asks only for these: a search in all processes of the computer costs
+/// too much for each look.
+#[cfg(target_os = "linux")]
+fn children(parent: u32) -> io::Result<Vec<u32>> {
+    let first = parent.to_string();
+    let mut children = Vec::new();
+    for thread in fs::read_dir(format!("/proc/{parent}/task"))? {
+        let thread = thread?;
+        let ids = fs::read_to_string(thread.path().join("children"));
+        // Another thread can end after the list. The first one is there until the end of the process is read.
+        if ids.is_err() && *thread.file_name() != *first {
+            continue;
+        }
+        children.extend(ids?.split_whitespace().filter_map(|id| id.parse::<u32>().ok()));
     }
+    Ok(children)
+}
+
+#[cfg(target_os = "macos")]
+#[expect(unsafe_code, reason = "a function of the system that has no safe form")]
+fn children(parent: u32) -> io::Result<Vec<u32>> {
+    /// The daemon starts `tsc`, and no other program in the sandbox.
+    const MOST: usize = 1024;
+    let mut ids = [0_i32; MOST];
+    let parent = parent.try_into().map_err(io::Error::other)?;
+    let bytes = size_of_val(&ids).try_into().map_err(io::Error::other)?;
+    // SAFETY: the system writes at most `bytes` bytes, the size of `ids`.
+    let count = unsafe { libc::proc_listchildpids(parent, ids.as_mut_ptr().cast(), bytes) };
+    if count < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(ids.into_iter().filter_map(|id| u32::try_from(id).ok()).filter(|id| *id > 0).collect())
 }

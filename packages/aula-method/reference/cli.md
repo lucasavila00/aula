@@ -41,7 +41,7 @@ It is for a repository that you do not trust. The code gets this:
 | Addresses | The origin of `--cloud`. Without `--cloud`: aula's host of the voice files. |
 | Environment variables | None |
 | Other programs | None. `export` needs ffmpeg, so it ends with an error. |
-| Memory | 4 GB. The command ends when it uses more. |
+| Memory | 4 GB. aula looks every 5 seconds, and ends a command that uses more. |
 | Time | 15 minutes. Then the command ends. |
 
 - The packages of the repository must be in the current folder. A package that is a link to another folder (a pnpm workspace) is not found.
