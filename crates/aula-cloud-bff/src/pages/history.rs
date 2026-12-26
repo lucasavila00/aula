@@ -88,7 +88,7 @@ pub async fn history(
 pub async fn version(
     app: WebApp,
     view: View,
-    _: Request,
+    request: Request,
     path: VersionPath,
     (): (),
 ) -> Result<VersionProps, Reply> {
@@ -105,7 +105,7 @@ pub async fn version(
     let base = base_of_version(&versions, version);
     let said = app.server.said(&project.id, version.source.as_str()).await?;
     let changes = app.server.changes(&project, &base, said.as_ref(), commit, href).await?;
-    let code_changes = view.code_changes_from(&project, &base, &version.source).await?;
+    let code_changes = view.code_changes_from(&request, &project, &base, &version.source).await?;
     let squashed = app.server.git.version_commits(&project.id, &version.commit).await?;
     let (commits, _) = view.squashed_commits(&project, &versions, &squashed).await?;
     let is_newest = versions.first().is_some_and(|newest| newest.number == version.number);

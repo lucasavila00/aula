@@ -105,16 +105,17 @@ pub async fn drafts(
 pub async fn draft(
     _: WebApp,
     view: View,
-    _: Request,
+    request: Request,
     path: BranchPath,
     (): (),
 ) -> Result<BranchProps, Reply> {
-    draft_page(&view, &path, None).await
+    draft_page(&view, &request, &path, None).await
 }
 
 /// The page of a draft. `refused` says which action was refused and why.
 pub async fn draft_page(
     view: &View,
+    request: &Request,
     path: &BranchPath,
     refused: Option<String>,
 ) -> Result<BranchProps, Reply> {
@@ -181,7 +182,7 @@ pub async fn draft_page(
     let open_threads = threads.iter().filter(|thread| thread.open).count();
     let takes_comment = takes(&project, Some(&draft)).writes();
     let not_publishable = not_publishable(&draft, ShownBuild::of(&builds), open_threads);
-    let code_changes = view.code_changes_from(&project, &base, head).await?;
+    let code_changes = view.code_changes_from(request, &project, &base, head).await?;
     let (commits, mut listed_builds) =
         view.squashed_commits(&project, &versions, &squashed).await?;
     listed_builds.sort_by(|a, b| b.build.created_at.cmp(&a.build.created_at));
@@ -367,7 +368,7 @@ pub fn whole(number: f64) -> Option<usize> {
 pub async fn commit(
     app: WebApp,
     view: View,
-    _: Request,
+    request: Request,
     path: CommitPath,
     (): (),
 ) -> Result<CommitProps, Reply> {
@@ -400,7 +401,8 @@ pub async fn commit(
         .map(|draft| Squashed { commit: draft.head.to_string(), subject: draft.subject });
     let base = base_of(server, &project, &versions, &id).await?;
     let changes = server.changes(&project, &base, said.as_ref(), id.as_str(), |_| None).await?;
-    let code_changes = view.code_changes(&project, commit.parents.first().cloned(), &id).await?;
+    let code_changes =
+        view.code_changes(&request, &project, commit.parents.first().cloned(), &id).await?;
     let videos = passed.iter().flat_map(|passed| &passed.site.videos);
     let row = row_of(&commit, &versions, server.check(&builds).await?);
     let mut attempts = Vec::new();

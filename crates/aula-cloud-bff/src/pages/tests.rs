@@ -1,10 +1,11 @@
 //! The pages and the actions of an install, with no build.
 
 use std::fs;
+use std::future::ready;
 use std::num::NonZeroU32;
 use std::path::Path;
 use std::process::Command;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use aula_cloud_git_build::{By, GitBuild, take_link_ids};
@@ -17,7 +18,9 @@ use aula_cloud_store::settings::Access;
 use aula_contract::NarrationLanguage;
 use aula_git_server::Publish;
 use axum::body::{Body, to_bytes};
+use axum::extract;
 use axum::http::{Request, Response, StatusCode, header};
+use axum::middleware::map_request;
 use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
@@ -46,6 +49,8 @@ use strangers::PICTURE;
 pub struct Install {
     pub server: Arc<Server>,
     git_build: Arc<GitBuild>,
+    /// The path of each request to the git + build server.
+    calls: Arc<Mutex<Vec<String>>>,
     git_listens: JoinHandle<std::io::Result<()>>,
     folder: TempDir,
     _databases: Databases,
@@ -109,12 +114,26 @@ impl Install {
             git_settings(folder.path(), &fakes, 1, "054", 80, database.clone(), &bucket.0);
         of_git.app_url = origin("http://app.test");
         let git_build = GitBuild::open(of_git).await.unwrap();
-        let (url, git_listens) = listens(&git_build).await;
+        let calls = Arc::<Mutex<Vec<String>>>::default();
+        let log = calls.clone();
+        let writes = map_request(move |request: extract::Request| {
+            log.lock().unwrap().push(request.uri().path().to_owned());
+            ready(request)
+        });
+        let app = aula_cloud_git_build::router(&git_build).unwrap().layer(writes);
+        let (url, git_listens) = listens(app).await;
         let mut settings = settings(access(database, &bucket.0), url);
         change(&mut settings);
         let server = Server::open(settings, web_app(folder.path(), OF_AULA)).await.unwrap();
-        let install =
-            Self { server, git_build, git_listens, folder, _databases: databases, _bucket: bucket };
+        let install = Self {
+            server,
+            git_build,
+            git_listens,
+            calls,
+            folder,
+            _databases: databases,
+            _bucket: bucket,
+        };
         install.sign_in("ana").await;
         install
     }

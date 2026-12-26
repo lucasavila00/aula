@@ -55,6 +55,7 @@ const VIDEO_PAGE = "/v/3q2-7wAAECk0NTY3ODkxMg";
 const FIXTURES = new URL("../../aula-storybook/src/cloud/fixtures.ts", import.meta.url).href;
 const {
   branchChanges,
+  branchChangesCodeMode,
   codeCommits,
   codeFileWriter,
   codeTreeWriter,
@@ -66,6 +67,7 @@ const {
   videoTypical,
 }: {
   branchChanges: BranchProps;
+  branchChangesCodeMode: BranchProps;
   codeCommits: CodeProps;
   codeFileWriter: CodeProps;
   codeTreeWriter: CodeProps;
@@ -120,6 +122,8 @@ interface App {
 interface Shown {
   component: string;
   props: (query: URLSearchParams, body: unknown) => object;
+  /** The prop that the browser keeps while its key stays the same (`Props::once` of `crates/aula-inertia`). */
+  once?: (() => { prop: string; key: string }) | null | undefined;
   url?: string | null | undefined;
 }
 
@@ -161,11 +165,15 @@ async function appServer(
     void readText(request).then((sent) => {
       const body: unknown = sent === "" ? null : JSON.parse(sent);
       const props: Record<string, unknown> = { errors: {}, ...shown.props(url.searchParams, body) };
+      const once = shown.once?.();
+      const kept = request.headers["x-inertia-except-once-props"]?.toString().split(",") ?? [];
+      if (once != null && kept.includes(once.key)) delete props[once.prop];
       const page = {
         component: shown.component,
         props,
         url: shown.url ?? url.pathname + url.search,
         version: app.version,
+        ...(once == null ? {} : { onceProps: { [once.key]: { prop: once.prop } } }),
       };
       const visit = request.headers["x-inertia-version"];
       if (visit == null) {
@@ -272,6 +280,21 @@ for (const deploys of [true, false]) {
   });
 }
 
+/** The code changes of the head `head` of a draft: one file with its name. */
+const changesAt = (head: string): BranchProps["codeChanges"] => ({
+  files: [
+    {
+      path: `${head}.md`,
+      oldPath: null,
+      status: "added",
+      oldMode: null,
+      newMode: "100644",
+      diff: { kind: "text", additions: 1, deletions: 0, patch: "@@ -0,0 +1 @@\n+one\n", old: "", new: "one\n" },
+    },
+  ],
+  omitted: 0,
+});
+
 test("a reload in the background that fails changes nothing on the page, and the next one shows the new data", async ({
   page,
 }) => {
@@ -285,9 +308,19 @@ test("a reload in the background that fails changes nothing on the page, and the
     step: null,
     errors: [],
   };
+  let [polls, commit] = [0, branchChanges.commit];
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
-    { [path]: { component: "Branch", props: () => ({ ...branchChanges, check }) } },
+    {
+      [path]: {
+        component: "Branch",
+        props: () => {
+          polls += 1;
+          return { ...branchChangesCodeMode, check, commit, codeChanges: changesAt(commit) };
+        },
+        once: () => ({ prop: "codeChanges", key: `code:${commit}` }),
+      },
+    },
     () => true,
   );
   const errors: string[] = [];
@@ -295,6 +328,15 @@ test("a reload in the background that fails changes nothing on the page, and the
   await page.goto(new URL(path, server.url).href);
   const building = page.getByText("Building the newest push");
   await expect(building).toBeVisible();
+  // The answers with the same head have no code changes, and the page keeps its own. A new head brings its changes.
+  const diffOf = (head: string) => page.getByRole("main").getByText(`${head}.md`).first();
+  const before = polls;
+  await expect.poll(() => polls).toBeGreaterThan(before + 1);
+  await expect(diffOf(commit)).toBeVisible();
+  const old = commit;
+  commit = "f".repeat(40);
+  await expect(diffOf(commit)).toBeVisible();
+  await expect(diffOf(old)).toHaveCount(0);
   // The page reloads its data while the build runs. First the server fails, and then the network.
   let failures = 0;
   await page.route(

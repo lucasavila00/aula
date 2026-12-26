@@ -139,10 +139,9 @@ pub fn git_settings(
 }
 
 /// `git_build` listens at a free port: its URL.
-pub async fn listens(git_build: &Arc<GitBuild>) -> (Url, JoinHandle<std::io::Result<()>>) {
+pub async fn listens(app: axum::Router) -> (Url, JoinHandle<std::io::Result<()>>) {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let url = Url::parse(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
-    let app = aula_cloud_git_build::router(git_build).unwrap();
     (url, tokio::spawn(async move { axum::serve(listener, app).await }))
 }
 
@@ -191,7 +190,7 @@ impl Install {
         let app = &fakes.install.app;
         let git = git_settings(&folder, app, hourly, names, port, database.clone(), &bucket.0);
         let git_build = GitBuild::open(git).await.unwrap();
-        let (url, git) = listens(&git_build).await;
+        let (url, git) = listens(aula_cloud_git_build::router(&git_build).unwrap()).await;
         let settings = Settings {
             app_url: origin(&format!("http://127.0.0.1:{port}")),
             oidc_issuer_url: "http://issuer.test".to_owned(),

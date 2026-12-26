@@ -4,7 +4,7 @@
 use aula_cloud_contract::{
     BLOB, Base, CodeBranch, CodeChanges, CodeCommit, CodeCommitChanges, CodeCommits, CodeEntry,
     CodeEntryKind, CodeFile, CodeLocation, CodePath, CodeProps, CodeTree, ProjectPath, RAW_CODE,
-    TREE, TREE_ROOT,
+    TREE, TREE_ROOT, code_key,
 };
 use aula_cloud_s2s_contract::{Commit, CommitId, Entry, EntryType, text_of};
 use aula_cloud_store::projects::Project;
@@ -172,14 +172,17 @@ pub async fn commit(
 }
 
 impl View {
-    /// The changes of the code from `base` to `head`. `None` with code mode off: the page does not show them.
+    /// The changes of the code from `base` to `head`. `None` with code mode off, and when the browser has them: a page
+    /// that loads again during a build does not make them again.
     pub async fn code_changes(
         &self,
+        request: &Request,
         project: &Project,
         base: Option<CommitId>,
         head: &CommitId,
     ) -> Result<Option<CodeChanges>, Failure> {
-        if !self.person.code_mode {
+        let key = code_key(base.as_ref().map(CommitId::as_str), head.as_str());
+        if !self.person.code_mode || request.keeps(&key) {
             return Ok(None);
         }
         Ok(Some(self.server.git.changes(&project.id, base, head).await?))
@@ -188,16 +191,13 @@ impl View {
     /// The changes of the code from the version `base`. `None` also with no such version.
     pub async fn code_changes_from(
         &self,
+        request: &Request,
         project: &Project,
         base: &Base,
         head: &CommitId,
     ) -> Result<Option<CodeChanges>, Failure> {
-        match base {
-            Base::Version { commit, .. } => {
-                self.code_changes(project, CommitId::parse(commit), head).await
-            }
-            Base::First | Base::None => Ok(None),
-        }
+        let Some(base) = base.commit().and_then(CommitId::parse) else { return Ok(None) };
+        self.code_changes(request, project, Some(base), head).await
     }
 }
 
