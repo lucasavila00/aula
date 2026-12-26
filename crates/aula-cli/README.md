@@ -24,11 +24,6 @@ It starts two other programs:
 | `tsc`, the native TypeScript | The types of the videos ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)) | `typescript/tsc`, next to the `aula` program, with the types of the language |
 | `ffmpeg` | `aula export` | On `PATH` |
 
-With the variable `AULA_SERVER`, the program runs a build of a server, whose code other people wrote: it
-has only its folders, the servers that it needs, and its limits, and it starts no program but `tsc`, which gets
-the files of these folders from it.
-[The contract](../../docs/contracts/build-play.md#the-variable-aula_server) has the variable.
-
 ### The arguments that this crate reads
 
 The JavaScript reads all the other ones.
@@ -58,10 +53,11 @@ the command ([`aula-daemon`](../aula-daemon)):
 | Runner | When | The connection |
 | --- | --- | --- |
 | `SharedDaemon` | `--isolation none`, the default | A socket. The command starts the daemon when none runs (`src/daemon.rs`). |
-| `OwnDaemon` | `--isolation process`, and `AULA_SERVER` | The stdin and the stdout of `aula daemon run --once`, a child of the command. It makes no socket, because the sandbox of an agent can forbid them. |
+| `OwnDaemon` | `--isolation process` and `sandbox` | The stdin and the stdout of `aula daemon run --once`, a child of the command. It makes no socket, because the sandbox of an agent can forbid them. |
 
-`--isolation sandbox` uses `OwnDaemon` too. The command gets only the files and the addresses of `Permissions` (`aula-daemon`), and the command
-ends the daemon when it goes over its memory or its time (`src/sandbox.rs`).
+With `--isolation sandbox`, the code of the video gets only the files and the addresses of `Permissions`
+(`aula-daemon`), and no program but `tsc`, which gets its files from aula. The process of the command ends the daemon
+when it goes over its memory or its time (`src/sandbox.rs`). aula-cloud runs its builds in this way.
 
 ### The time zone and the language
 

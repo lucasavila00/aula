@@ -124,9 +124,9 @@ impl Served {
         self.run_with(0o022, &[command])
     }
 
-    /// Waits for a line of the log with the end `end`.
-    fn logs(&self, end: &str) {
-        while !self.log.recv_timeout(SOON).expect("the daemon runs").ends_with(end) {}
+    /// Waits for a line of the log that has `text`.
+    fn logs(&self, text: &str) {
+        while !self.log.recv_timeout(SOON).expect("the daemon runs").contains(text) {}
     }
 
     /// Asks the daemon to stop: the connection.
@@ -206,6 +206,7 @@ fn a_command_that_throws_does_not_end_the_others() {
     };
     assert!(text.starts_with("Error: no\n"), "{text}");
     assert_eq!(next(&mut throws), end(1));
+    daemon.logs("run 2: ended with 1 ");
     daemon.panics.store(true, Ordering::Relaxed);
     let mut panics = daemon.run("print");
     let Some(Answer::Out { to: Stream::Stderr, text }) = next(&mut panics) else {
@@ -218,6 +219,8 @@ fn a_command_that_throws_does_not_end_the_others() {
     );
     assert!(text.ends_with(&format!("\nthe log: {}\n", log.display())), "{text}");
     assert_eq!(next(&mut panics), end(1));
+    // A command gives its exit code before the daemon takes it out of the status.
+    daemon.logs("run 3: ended with 1 ");
     let answer = next(&mut daemon.ask(&Request::Status));
     let Some(Answer::Status(Status { pid, running, build_id, .. })) = answer else {
         panic!("no status");

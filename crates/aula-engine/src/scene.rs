@@ -2,7 +2,7 @@
 //! crates/aula-scene, for the checks and the tests of the JS side. It allocates: not for play.
 
 use aula_scene::SceneView;
-use aula_scene::binary::kind;
+use aula_scene::binary::{self, kind};
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
@@ -36,7 +36,9 @@ pub(crate) fn parts(bytes: &[u8]) -> Result<SceneParts, Diagnostic> {
         .map(|i| {
             let l = scene.layer(i);
             let segments = (l.first..l.first + l.segments).map(segment).collect();
-            SceneLayer { start: l.start, stop: l.stop, flags: l.flags, extra: l.extra, segments }
+            let parent = (l.parent != binary::NO_LOOP).then_some(l.parent);
+            let (start, stop) = (l.start, l.stop);
+            SceneLayer { start, stop, flags: l.flags, extra: l.extra, parent, segments }
         })
         .collect();
     let words =

@@ -16,7 +16,7 @@ import { estimateNarration } from "aula-engine";
 import ruleOff from "../index.ts";
 import chapter from "../one.ts";
 import repositoryTheme from "../../theme.ts";
-import { EN, lazy } from "../../test/test-inputs.ts";
+import { EN, lazy } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */

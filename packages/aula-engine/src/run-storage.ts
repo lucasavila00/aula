@@ -10,6 +10,8 @@
 
 import type { Capabilities, Capability } from "@beff/diy";
 
+import { closeValue } from "./lazy.ts";
+
 /** The values of one run, by key. Close it with `await using`. */
 export type RunStorage = AsyncDisposable & {
   // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the caller names the type of its key
@@ -30,15 +32,6 @@ export function once<T>(capabilities: Capabilities<RunStorageCapability>, key: s
 }
 
 const usedAfterClose = (key: string): Error => new Error(`run storage used after its close (${key})`);
-
-async function closeValue(value: unknown): Promise<void> {
-  if ((typeof value !== "object" && typeof value !== "function") || value == null) return;
-  const closable: Partial<AsyncDisposable & Disposable> = value;
-  const asyncDispose = closable[Symbol.asyncDispose];
-  const dispose = closable[Symbol.dispose];
-  if (typeof asyncDispose === "function") await asyncDispose.call(value);
-  else if (typeof dispose === "function") dispose.call(value);
-}
 
 /** A kept value, settled: a rejected promise closes nothing (its caller got the rejection). */
 async function settled(value: unknown): Promise<unknown> {

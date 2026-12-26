@@ -173,10 +173,6 @@ fn numbers_are_written_as_javascript_writes_them() {
     assert_eq!(fixed(9.95, 1), "9.9");
     assert_eq!(fixed(99.5, 0), "100");
     assert_eq!(fixed(-0.04, 1), "-0.0");
-    assert_eq!(js_number(3.0), "3");
-    assert_eq!(js_number(0.1 + 0.2), "0.30000000000000004");
-    assert_eq!(js_number(1e-7), "1e-7");
-    assert_eq!(js_number(1e21), "1e+21");
     assert_eq!(duration_text(12.44), "12.4 s");
     assert_eq!(duration_text(252.0), "4 min 12 s");
     assert_eq!(duration_text(119.6), "2 min 0 s");

@@ -24,7 +24,7 @@ import { chapterNarration, type Diagnostic, type ScriptCue, stackHost, videoText
 
 import { rules } from "../../src/rules/index.ts";
 import { fastChapter, heldPictureSpeech, longParagraph } from "../../src/rules/clock.ts";
-import { EN, lazy, resolvedVideo } from "../test-inputs.ts";
+import { EN, lazy, resolvedVideo } from "@beff/aula/test";
 import { narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */

@@ -3,7 +3,7 @@ import { checkChapter, AulaChapter, AulaThumbnail, AulaVideo, m, say, show, type
 
 import { paragraph } from "@beff/aula-method";
 import { accounting } from "../accounting.ts";
-import { lazy, resolvedVideo } from "../../test/test-inputs.ts";
+import { lazy, resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 /** The findings of the accounting rule of `check` on a one-paragraph chapter with these open

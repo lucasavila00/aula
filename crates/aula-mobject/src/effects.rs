@@ -8,7 +8,7 @@ use crate::anim::{
     Anim, Animation, Stage, create, fade_in, fade_out, sub_alpha, succession, uncreate,
 };
 use crate::color::Color;
-use crate::geometry::{P, Vec2Ext};
+use crate::geometry::{P, Vec2Ext, js_min};
 use crate::mobject::{Mob, Style};
 use crate::path::Path;
 use crate::rate::{Named, Rate, ease_in_out_cubic, smooth};
@@ -67,6 +67,7 @@ impl BorderThenFill {
 
 impl Animation for BorderThenFill {
     fn begin(&mut self, stage: &mut Stage) {
+        crate::looping::reshapes(&self.mob);
         if !self.erase {
             stage.add(&self.mob);
         }
@@ -302,6 +303,7 @@ pub(crate) struct PassingFlash {
 
 impl Animation for PassingFlash {
     fn begin(&mut self, stage: &mut Stage) {
+        crate::looping::reshapes(&self.group);
         stage.add(&self.group);
         let clock = stage.outbox.clock;
         self.declared = clock.is_some();
@@ -388,17 +390,6 @@ pub fn flash(
         rate: Rate::Named(Named::Smooth),
         declared: false,
     }))
-}
-
-/// The `min` of two numbers as JavaScript's `Math.min` gives it.
-fn js_min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a < b {
-        a
-    } else {
-        b
-    }
 }
 
 /// The direction in which `ManimBanner.expand` slides the shapes.
@@ -549,6 +540,9 @@ impl Animation for BannerExpand {
     fn mobject(&self) -> Option<Mob> {
         None
     }
+    fn formula(&self) -> bool {
+        false
+    }
     fn set_rate(&mut self, rate: Rate) {
         self.rate = rate;
     }
@@ -661,6 +655,9 @@ impl Animation for BannerSpiralIn {
     }
     fn mobject(&self) -> Option<Mob> {
         Some(self.shapes.clone())
+    }
+    fn formula(&self) -> bool {
+        false
     }
     fn set_rate(&mut self, rate: Rate) {
         self.rate = rate;

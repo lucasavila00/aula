@@ -27,7 +27,7 @@ import { expect, test } from "vitest";
 
 import { fitOf, paint, type ContextLike, type PathLike, type Scratch } from "../../src/render/paint.ts";
 import { paintStills, STILL_SIZE, type StillSurface } from "../../src/render/still.ts";
-import { lazy, resolvedVideo } from "../test-inputs.ts";
+import { lazy, resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */

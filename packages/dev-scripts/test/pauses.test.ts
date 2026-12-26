@@ -14,7 +14,8 @@ import { expect, test } from "vitest";
 
 import { narrateScript } from "aula-voice";
 import { programSpeech } from "./program-voice.ts";
-import { lazy, resolvedVideo, spokenSamples } from "./test-inputs.ts";
+import { lazy, resolvedVideo } from "@beff/aula/test";
+import { spokenSamples } from "./test-inputs.ts";
 import { narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -70,7 +71,6 @@ async function paragraphs() {
       title: say`Banks`,
       chapters: [lazy(chapter)],
     }),
-    "en",
   );
   const read = readChapter(project, 1, { host });
   if (read.value == null) throw new Error("the chapter did not read");

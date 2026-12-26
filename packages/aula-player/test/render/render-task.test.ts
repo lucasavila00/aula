@@ -27,7 +27,7 @@ import {
 } from "aula-engine";
 import { SAMPLER } from "aula-engine/capability";
 import { beforeAll, expect, test } from "vitest";
-import { lazy, resolvedVideo } from "../test-inputs.ts";
+import { lazy, resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 import { getScenesMemoized, slide, slideChapter, take } from "../../src/render/render-task.ts";
 

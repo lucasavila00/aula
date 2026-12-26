@@ -20,11 +20,6 @@
 //! | `tsc`, the native TypeScript | The types of the videos ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)) | `typescript/tsc`, next to the `aula` program, with the types of the language |
 //! | `ffmpeg` | `aula export` | On `PATH` |
 //!
-//! With the variable `AULA_SERVER`, the program runs a build of a server, whose code other people wrote: it
-//! has only its folders, the servers that it needs, and its limits, and it starts no program but `tsc`, which gets
-//! the files of these folders from it.
-//! [The contract](../../docs/contracts/build-play.md#the-variable-aula_server) has the variable.
-//!
 //! ## The arguments that this crate reads
 //!
 //! The JavaScript reads all the other ones.
@@ -54,10 +49,11 @@
 //! | Runner | When | The connection |
 //! | --- | --- | --- |
 //! | `SharedDaemon` | `--isolation none`, the default | A socket. The command starts the daemon when none runs (`src/daemon.rs`). |
-//! | `OwnDaemon` | `--isolation process`, and `AULA_SERVER` | The stdin and the stdout of `aula daemon run --once`, a child of the command. It makes no socket, because the sandbox of an agent can forbid them. |
+//! | `OwnDaemon` | `--isolation process` and `sandbox` | The stdin and the stdout of `aula daemon run --once`, a child of the command. It makes no socket, because the sandbox of an agent can forbid them. |
 //!
-//! `--isolation sandbox` uses `OwnDaemon` too. The command gets only the files and the addresses of `Permissions` (`aula-daemon`), and the command
-//! ends the daemon when it goes over its memory or its time (`src/sandbox.rs`).
+//! With `--isolation sandbox`, the code of the video gets only the files and the addresses of `Permissions`
+//! (`aula-daemon`), and no program but `tsc`, which gets its files from aula. The process of the command ends the daemon
+//! when it goes over its memory or its time (`src/sandbox.rs`). aula-cloud runs its builds in this way.
 //!
 //! ## The time zone and the language
 //!
@@ -131,7 +127,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use std::{env, process};
 
-use aula_daemon::{Permissions, Server, machine};
+use aula_daemon::machine;
 use aula_runtime::{
     Disk, Env, Files, FreeMemory, Host, Kept, MayFetch, Program, RunStop, StepResult,
 };
@@ -207,7 +203,6 @@ fn print(mut to: impl Write, text: &str) -> io::Result<()> {
 struct Terminal {
     env: Env,
     files: Arc<dyn Files>,
-    may_fetch: MayFetch,
     /// `SIGTERM` sets it. `None`: the command did not ask for it, so the signal kills the process.
     stopping: Option<Arc<AtomicBool>>,
 }
@@ -244,7 +239,7 @@ impl Host for Terminal {
         Arc::clone(&self.files)
     }
     fn may_fetch(&self) -> MayFetch {
-        Arc::clone(&self.may_fetch)
+        Arc::new(|_| Ok(()))
     }
     fn ffmpeg(&self) -> io::Result<Command> {
         Err(only_with_a_video())
@@ -263,13 +258,7 @@ fn here(args: &[String], cloud: Option<String>) -> Result<i32, Box<dyn Error>> {
     lower_priority()?;
     let mut env = environment()?;
     fix_time_zone_and_language();
-    let server = Server::of(&env.variables)?;
-    env.cloud = server.as_ref().map(|server| server.cloud.clone()).or(cloud);
-    let permissions = server.map(Server::permissions);
-    let files = match &permissions {
-        Some(_) => Permissions::files(&env)?,
-        None => Arc::new(Disk::default()),
-    };
+    env.cloud = cloud;
     let program = Program {
         modules: &release::modules()?,
         entry: ENTRY,
@@ -278,12 +267,8 @@ fn here(args: &[String], cloud: Option<String>) -> Result<i32, Box<dyn Error>> {
         kept: Arc::new(Kept::new(env.cores)),
         stop: RunStop::default(),
     };
-    let files = Arc::new(Release(files));
-    let may_fetch = match &permissions {
-        Some(permissions) => permissions.may_fetch(),
-        None => Arc::new(|_: &str| Ok(())),
-    };
-    Ok(program.run(args, Terminal { env, files, may_fetch, stopping: None })?)
+    let files = Arc::new(Release(Arc::new(Disk::default())));
+    Ok(program.run(args, Terminal { env, files, stopping: None })?)
 }
 
 /// Runs `aula <args>`: the exit code.
@@ -302,7 +287,7 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
     if args.first().is_some_and(|first| first == "daemon") {
         return daemon::command(&args[1..]);
     }
-    let Options { runs_in, cloud } = isolation::take(&mut args, &variables())?;
+    let Options { runs_in, cloud } = isolation::take(&mut args)?;
     match runs_in {
         RunsIn::SharedDaemon => client::run(args, cloud, &SharedDaemon::new()?),
         RunsIn::OwnDaemon => client::run(args, cloud, &OwnDaemon),

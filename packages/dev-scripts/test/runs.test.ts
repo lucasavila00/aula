@@ -35,7 +35,8 @@ import {
 import type { FsCapability } from "aula-voice/program";
 
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
-import { drawChapters, lazy, resolvedVideo } from "./test-inputs.ts";
+import { lazy, resolvedVideo } from "@beff/aula/test";
+import { drawChapters } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
 setFlagsFromString("--expose-gc");
@@ -75,7 +76,6 @@ test("the engine memory after 20 chapters is that after 2", { timeout: 10_000 },
         ),
       ),
     }),
-    "en",
   );
   const memory: number[] = [];
   await drawChapters(tested, project, 3, async () => {
@@ -117,7 +117,6 @@ test("an object of a run that ended is an error", async () => {
       title: say`Runs`,
       chapters: [lazy(chapter("first", say`First`)), lazy(chapter("second", say`Second`))],
     }),
-    "en",
   );
   expect(readChapter(project, 1, {}).ok).toBe(true);
   const second = readChapter(project, 2, {});
@@ -159,7 +158,6 @@ test("a run that an error stops also frees its objects", async () => {
       title: say`Runs`,
       chapters: [lazy(chapter("first", say`First`, true)), lazy(chapter("second", say`Second`, false))],
     }),
-    "en",
   );
   const first = readChapter(project, 1, {});
   expect(first.ok).toBe(false);

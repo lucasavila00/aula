@@ -126,7 +126,7 @@ A chapter starts when the text review gives no finding on it. Do not animate a p
 grep -rnE "^ *(export declare (function|const|class) )?FadeIn\b" node_modules/@beff/aula/dist --include="*.d.ts"
 ```
 
-The docs: [Timing on spoken words](reference/chapters.md#timing-on-spoken-words), [How long a move takes](reference/chapters.md#how-long-a-move-takes), [Run times](reference/api.md#run-times), [Safe area](reference/chapters.md#safe-area) and [Updaters in a move](reference/chapters.md#updaters-in-a-move) (for motion that goes on in a hold).
+The docs: [Timing on spoken words](reference/chapters.md#timing-on-spoken-words), [How long a move takes](reference/chapters.md#how-long-a-move-takes), [Run times](reference/api.md#run-times), [Safe area](reference/chapters.md#safe-area) and [Motion that repeats or follows](reference/chapters.md#motion-that-repeats-or-follows) (a wheel that turns, an arrow that follows, a number that counts).
 
 - Give each ``` show`note``25%` ``` its function: ``` show`note``25%`((s) => { … }) ```. As Manim's `construct()`, the function runs one time for each drawing.
 - The frame is `m.FRAME_WIDTH` by `m.FRAME_HEIGHT` (about 14.2 by 8 units), with the origin at the center. Keep the content in the safe area, below the docked heading (Pictures 11), and each text and the object of each move above the caption band (Pictures 12). Objects for the whole chapter go before the `return [` of `timeline`. An object that one move makes and a later move uses is a `let` before `return [`.

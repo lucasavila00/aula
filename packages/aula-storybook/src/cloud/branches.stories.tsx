@@ -27,7 +27,6 @@ type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = { args: branchesEmptyWriter };
 export const Typical: Story = { args: branchesTypicalWriter };
-export const Writer: Story = { args: branchesTypicalWriter };
 export const EveryState: Story = { args: branchesEveryState };
 export const LongNames: Story = { args: branchesLongNames };
 export const CodeModeOff: Story = { args: branchesCodeModeOff };

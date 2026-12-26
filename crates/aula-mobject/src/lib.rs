@@ -18,6 +18,7 @@ pub mod graph;
 pub mod graphing;
 pub mod implicit;
 pub mod limits;
+pub mod looping;
 pub mod markup;
 pub mod mobject;
 pub mod motion;

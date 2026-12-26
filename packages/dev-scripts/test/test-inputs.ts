@@ -1,40 +1,9 @@
-// The inputs of a test run (#1461): an English repository with no repository theme.
-import {
-  type AulaChapter,
-  type AulaVideo,
-  type Lazy,
-  type NarrationLanguage,
-  readChapter,
-  renderChapter,
-  resolveChapters,
-  resolveVideo,
-  type ResolvedVideo,
-  type VideoInputs,
-  videoRun,
-} from "@beff/aula";
+// How the tests of this package draw the chapters of a video, and read its speech.
+import { readChapter, renderChapter, type ResolvedVideo } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
 import { chapterNarration, type RunStorageCapability, stackHost, videoText } from "aula-engine";
 import type { NarratedChapter } from "aula-voice";
-import { narrationScript, pageEngine } from "aula-engine/test";
-
-/** The inputs of an English repository with no `aula.json` theme. */
-const EN: VideoInputs = {
-  repositoryTheme: {},
-  language: "en",
-  warningsAreErrors: false,
-};
-
-/** `video` alone, resolved for `EN` in `language` in an aula run, with its chapters. */
-export async function resolvedVideo(video: AulaVideo, language: NarrationLanguage): Promise<ResolvedVideo> {
-  await using _run = await videoRun(await pageEngine());
-  return await resolveChapters(resolveVideo(video, { ...EN, language }));
-}
-
-/** `chapter` as a lazy part, for a video that a test makes in code. */
-export const lazy =
-  (chapter: AulaChapter): Lazy<AulaChapter> =>
-  () =>
-    Promise.resolve({ default: chapter });
+import { narrationScript } from "aula-engine/test";
 
 /** Reads and draws each chapter of `project` with a narration that no narrator made: each cue takes
  * `seconds`, with a word each 0.2 s. `drawn` is called after each chapter. */

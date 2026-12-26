@@ -1,6 +1,6 @@
-// Packs @beff/aula, @beff/aula-cli and @beff/aula-method (or reuses AULA_TGZ / CLI_TGZ /
-// METHOD_TGZ), installs them in a temp project with the package of the program for this system
-// (PROGRAM_TGZ, from pack-program.sh), and checks:
+// Installs the tarballs of @beff/aula, @beff/aula-cli and @beff/aula-method (AULA_TGZ, CLI_TGZ and METHOD_TGZ) in a
+// temp project with the package of the program for this system (PROGRAM_TGZ). pack-check.sh makes them and runs it. It
+// checks:
 // - the packed @beff/aula (package.json and .d.ts) has no import of `aula-engine`, nor of
 //   `mathjax-full`
 // - each file of a `generated/` folder in the two tarballs is loaded by a shipped file, no source
@@ -38,21 +38,17 @@ function run(cmd: string, args: string[], cwd: string): string {
   return r.stdout ?? "";
 }
 
-const aulaTgz = process.env.AULA_TGZ ?? join(temp, "aula.tgz");
-const cliTgz = process.env.CLI_TGZ ?? join(temp, "aula-cli.tgz");
-const methodTgz = process.env.METHOD_TGZ ?? join(temp, "aula-method.tgz");
-const programTgz = process.env.PROGRAM_TGZ;
-if (programTgz == null) throw new Error("set PROGRAM_TGZ to the package of the program for this system");
-if (process.env.AULA_TGZ == null || process.env.CLI_TGZ == null) {
-  run("pnpm", ["--filter", "@beff/aula", "build"], ROOT);
-  run("pnpm", ["--filter", "@beff/aula-cli", "build"], ROOT);
-  run("pnpm", ["pack", "--out", aulaTgz], join(ROOT, "packages/aula"));
-  run("pnpm", ["pack", "--out", cliTgz], join(ROOT, "packages/aula-cli"));
+/** The tarball that the environment variable `name` gives (pack-check.sh sets each one). */
+function tarball(name: string): string {
+  const file = process.env[name];
+  if (file == null) throw new Error(`set ${name} to its tarball: pack-check.sh does it`);
+  return file;
 }
-if (process.env.METHOD_TGZ == null) {
-  run("pnpm", ["--filter", "@beff/aula-method", "build"], ROOT);
-  run("pnpm", ["pack", "--out", methodTgz], join(ROOT, "packages/aula-method"));
-}
+
+const aulaTgz = tarball("AULA_TGZ");
+const cliTgz = tarball("CLI_TGZ");
+const methodTgz = tarball("METHOD_TGZ");
+const programTgz = tarball("PROGRAM_TGZ");
 
 const extracted = join(temp, "packed");
 mkdirSync(extracted);

@@ -299,15 +299,17 @@ fn command(shared: &Shared, client: Client, run: Run) -> io::Result<()> {
     // The client still gets what is written.
     close();
     let ms = start.elapsed().as_millis();
+    let mut state = shared.state();
+    state.running.remove(&number);
+    state.quiet_since = Instant::now();
+    let quiet = state.running.is_empty();
+    // After this line, the status does not have the command. The lock is still held: the line comes before that of the end
+    // of the daemon.
     shared.log.line(&match &code {
         Ok(Some(code)) => format!("run {number}: ended with {code} in {ms} ms"),
         Ok(None) => format!("run {number}: stopped"),
         Err(error) => format!("run {number}: did not start: {error}"),
     });
-    let mut state = shared.state();
-    state.running.remove(&number);
-    state.quiet_since = Instant::now();
-    let quiet = state.running.is_empty();
     drop(state);
     if quiet {
         shared.kept.trim();

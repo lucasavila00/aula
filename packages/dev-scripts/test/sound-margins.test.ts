@@ -32,7 +32,8 @@ import { expect, test } from "vitest";
 import { cueSpeech, narratedChapter } from "aula-voice";
 import { sharedStorage, voiceBag, withoutEqualizer } from "../assets.ts";
 import { programSpeech, savedSentences } from "./program-voice.ts";
-import { lazy, resolvedVideo, spokenSamples } from "./test-inputs.ts";
+import { EN, lazy, resolvedVideo } from "@beff/aula/test";
+import { spokenSamples } from "./test-inputs.ts";
 import { narrationScript, pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -245,7 +246,7 @@ test.for(["en", "pt-BR", "es"] as const)(
         title: say`Banks`,
         chapters: [lazy(chapter)],
       }),
-      language,
+      { ...EN, language },
     );
     const host = {
       frames: (made: Error) => stackFrames(tested, made),

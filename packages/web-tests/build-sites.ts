@@ -1,6 +1,6 @@
 // `pnpm --filter web-tests sites`: builds the static sites of the web tests (sites.ts) with
 // `aula build`, all at the same time. The `test` script runs it before `playwright test`, and CI
-// runs it in its own step, with the selected projects in `SELECT` or the arguments: only the
+// runs it in its own step, with the selected projects in the arguments: only the
 // sites that their groups read are built. The servers of playwright.config.ts only serve the
 // folders. Each site is built with `--copy-cdn`: it serves the voice and
 // music files from its own `aula-cdn/`, which `aula build` fills from the asset cache with the
@@ -89,7 +89,7 @@ const build = async ([site, repository, args]: (typeof BUILDS)[number]): Promise
 };
 
 const started = performance.now();
-const groups = selectedGroups([...process.argv.slice(2), ...(process.env.SELECT?.split(/\s+/).filter(Boolean) ?? [])]);
+const groups = selectedGroups(process.argv.slice(2));
 const needed = groups == null ? null : new Set([...groups].flatMap((group) => SITE_OF_GROUP[group] ?? []));
 const builds = BUILDS.filter(([site]) => needed == null || needed.has(site));
 const results = await Promise.all(builds.map(build));

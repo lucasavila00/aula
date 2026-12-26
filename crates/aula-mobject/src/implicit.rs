@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use crate::geometry::{P, Vec2Ext};
+use crate::geometry::{P, Vec2Ext, js_max, js_min};
 
 /// The grid of Manim's `ImplicitFunction`: `side` cells on each side, its corner sample
 /// points in the order of [`implicit_curves`] (`i * (side + 1) + j`), and the centre of
@@ -26,24 +26,6 @@ pub fn implicit_function_grid(
     (x0, x1): (f64, f64),
     (y0, y1): (f64, f64),
 ) -> ImplicitFunctionGrid {
-    let js_min = |a: f64, b: f64| {
-        if a.is_nan() || b.is_nan() {
-            f64::NAN
-        } else if a < b {
-            a
-        } else {
-            b
-        }
-    };
-    let js_max = |a: f64, b: f64| {
-        if a.is_nan() || b.is_nan() {
-            f64::NAN
-        } else if a > b {
-            a
-        } else {
-            b
-        }
-    };
     let side = js_max(2.0, js_min(2f64.powf(min_depth), max_quads.sqrt().floor()));
     let side = if side.is_finite() && side > 0.0 { side as usize } else { 0 };
     let n = side as f64;

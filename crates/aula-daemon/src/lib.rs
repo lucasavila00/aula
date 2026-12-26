@@ -55,12 +55,10 @@ pub mod machine;
 mod permissions;
 mod remote;
 mod serve;
-mod server;
 mod system;
 mod watch;
 
 pub use commands::Commands;
 pub use permissions::Permissions;
 pub use serve::Daemon;
-pub use server::Server;
 pub use watch::{Limits, SANDBOX, watch};

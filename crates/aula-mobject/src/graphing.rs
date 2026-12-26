@@ -6,7 +6,7 @@ use std::f64::consts::TAU;
 
 use crate::ORIGIN;
 use crate::color::Color;
-use crate::geometry::{P, Vec2Ext};
+use crate::geometry::{P, Vec2Ext, js_max, js_min, js_round, js_sign};
 use crate::mobject::{Mob, Style};
 use crate::numbers::{Number, decimal_number};
 use crate::path::{Path, Subpath};
@@ -142,6 +142,7 @@ impl Mob {
     pub fn set_points_smoothly(&self, points: &[P]) -> Mob {
         self.node_mut().path =
             if points.is_empty() { Path::default() } else { Path::single(smooth_subpath(points)) };
+        crate::looping::repointed(self);
         self.clone()
     }
 
@@ -171,6 +172,7 @@ impl Mob {
         if let [p] = points {
             self.node_mut().path =
                 Path::single(Subpath { start: *p, curves: vec![], closed: true });
+            crate::looping::repointed(self);
             return Some(self.clone());
         }
         if !points.len().is_multiple_of(4) {
@@ -191,6 +193,7 @@ impl Mob {
             s.closed = s.end().sub(s.start).norm() < 1e-6;
         }
         self.node_mut().path = Path { subpaths };
+        crate::looping::repointed(self);
         Some(self.clone())
     }
 }
@@ -354,11 +357,6 @@ pub fn evenly_spaced(start: f64, stop: f64, count: f64) -> Vec<f64> {
     let denominator = (count - 1.0).max(1.0);
     let n = if count.is_finite() && count > 0.0 { count.trunc() as usize } else { 0 };
     (0..n).map(|i| start + ((stop - start) * i as f64) / denominator).collect()
-}
-
-/// JavaScript's `Math.round`: halves round towards positive infinity.
-fn js_round(x: f64) -> f64 {
-    (x + 0.5).floor()
 }
 
 /// The line through `start` and `end` up to `point`: the point of that line nearest to `point`
@@ -582,19 +580,6 @@ pub fn color_scale_graph(
     graph.set_stroke_parts(None, None, Some(0.0));
     for child in graph.children() {
         child.set_stroke_parts(None, None, Some(1.0));
-    }
-}
-
-/// JavaScript's `Math.sign`.
-fn js_sign(x: f64) -> f64 {
-    if x.is_nan() {
-        f64::NAN
-    } else if x > 0.0 {
-        1.0
-    } else if x < 0.0 {
-        -1.0
-    } else {
-        0.0
     }
 }
 
@@ -823,26 +808,6 @@ pub struct BarChartLayout {
     pub x_length: f64,
     /// The length of the y axis.
     pub y_length: f64,
-}
-
-fn js_min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a < b {
-        a
-    } else {
-        b
-    }
-}
-
-fn js_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a > b {
-        a
-    } else {
-        b
-    }
 }
 
 /// The ranges and lengths of a bar chart from its values and options (Manim `BarChart`).
