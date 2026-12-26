@@ -185,6 +185,14 @@ test(
       [32, 64, 96],
     ]);
 
+    // A formula draws: the plus sign is in the middle of the picture.
+    const formula = await draw([
+      'import { m } from "@beff/aula";',
+      'export default () => m.MathTex("+", { fontSize: 400, color: "#ff0000" });',
+    ]);
+    expect([formula.code, formula.stderr]).toEqual([0, ""]);
+    expect(pixel(formula.files.get("one.png"), 0.5, 0.5)).toEqual([255, 0, 0]);
+
     // Each error is at its line of the code.
     const errors: string[] = [];
     for (const code of [

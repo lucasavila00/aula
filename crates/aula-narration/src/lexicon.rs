@@ -3,7 +3,7 @@
 //! The narrator reads the words of the spoken step first (`aula_voice_g2p::spoken`, #1541): it
 //! writes numbers, amounts, units, dates, times, symbols and file names as words, for each
 //! language, so no digit gets to a G2P or a voice. This lexicon then keeps only pronunciations:
-//! for English, a word of [`WORDS`] (any case) or of [`CASED`] (this case only) gets the
+//! for English, a word of `WORDS` (any case) or of `CASED` (this case only) gets the
 //! inline form `[word](/phonemes/)`. The match is the whole word. A plural of a word that ends in
 //! a capital letter (`IDEs`) gets the phonemes of the word and `s`. The CLI and the
 //! browser read the same lexicon ([`Reader`]).
@@ -320,7 +320,7 @@ fn token(token: &str) -> String {
 
 /// A token with hyphens (`json-yaml`) whose second or later part is a word of the table:
 /// its parts as words, since the inline form can only be on the first word of a token. Other
-/// tokens go to [`token`] whole (`WASM-based`, `SHA-256`).
+/// tokens go to `token` whole (`WASM-based`, `SHA-256`).
 fn hyphens(t: &str) -> String {
     let parts: Vec<&str> = t.split('-').collect();
     let later = |p: &&str| entry(p.trim_end_matches(is_end_mark)).is_some();
@@ -398,7 +398,7 @@ pub(crate) fn written_words(text: &str) -> String {
 /// each written word, the words of its `{ say }` reading or the written word. It is the spoken
 /// step of the language of `front_end` over the whole cue (#1541), so a form of two written
 /// words (`R$ 20`) is read in one piece: the sign has no words, and the number has all of them.
-/// A word of [`WORDS`] or [`CASED`] stays as written, since such a voice cannot speak phonemes.
+/// A word of `WORDS` or `CASED` stays as written, since such a voice cannot speak phonemes.
 pub(crate) fn plain(words: &[String], front_end: FrontEnd) -> Vec<String> {
     let tokens: Vec<(usize, &str)> = words
         .iter()
@@ -476,11 +476,11 @@ pub struct LexiconEntry {
 
 /// The project lexicon (`theme.narration.lexicon`, issue #483): each written word of the
 /// project and its reading. The narrator speaks a word of it as a `pronounce` word: the
-/// chapter splits each `say` at its words ([`Project::split`]), so the written word keeps its
+/// chapter splits each `say` at its words (`Project::split`), so the written word keeps its
 /// word time. It comes before the tables of this file, which do not read a word in the
 /// inline form.
 ///
-/// The match is the match of [`token`]: the whole word, after opening marks and before
+/// The match is the match of `token`: the whole word, after opening marks and before
 /// closing marks, with or without a possessive `'s`. The case must be the same, but a key that
 /// starts with a lowercase letter also matches the word with a capital first letter (the start
 /// of a sentence).
@@ -665,7 +665,7 @@ fn reading(say: &str, reader: &mut Reader<'_>) -> Result<Reading, Diagnostic> {
 }
 
 /// The engine parts of the parts of a `say` (a `say` item, the title or a heading). The words of a
-/// reading become phonemes here ([`reading`]). So the spoken text has one inline form for
+/// reading become phonemes here (`reading`). So the spoken text has one inline form for
 /// the written word, and the word times keep the written word as one word. Plain text is split at
 /// the words of the project lexicon: each is a `pronounce` word. A reading that the front end cannot
 /// read is the error. With a `written` lexicon, each part is its written text.

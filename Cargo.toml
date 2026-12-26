@@ -16,6 +16,8 @@
 # aula-browser-voice (that engine as a small core wasm module for the live player),
 # aula-engine (the engine component), aula-runtime (the runtime of the aula commands: V8 and the native code),
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
+# aula-daemon-contract (the messages between the aula command and the background process), aula-daemon (that process: it
+# runs the commands of its clients),
 # aula-git-server (the git server of aula-cloud, a native library), aula-cloud-build (the build runner of
 # aula-cloud: the packages, the program and the limits of one build),
 # aula-inertia (the server half of Inertia for axum: the pages and the actions of a web app),
@@ -44,6 +46,8 @@ aula-cloud-git-build = { path = "crates/aula-cloud-git-build" }
 aula-cloud-s2s-contract = { path = "crates/aula-cloud-s2s-contract" }
 aula-cloud-store = { path = "crates/aula-cloud-store" }
 aula-contract = { path = "crates/aula-contract" }
+aula-daemon = { path = "crates/aula-daemon" }
+aula-daemon-contract = { path = "crates/aula-daemon-contract" }
 aula-mobject = { path = "crates/aula-mobject" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }
 aula-stage = { path = "crates/aula-stage" }

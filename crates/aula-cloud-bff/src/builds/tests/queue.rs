@@ -22,8 +22,9 @@ use crate::pages::tests::ana;
 
 /// The variable that gives `a_server_to_stop` its install.
 const INSTALL: &str = "AULA_CLOUD_TEST_INSTALL";
-/// The code of a video whose build runs for some minutes.
-const SLOW: &str = "const end = Date.now() + 200000; while (Date.now() < end);";
+/// The code of a video whose build runs for some minutes. The bundler removes a loop with no effect, so this one counts.
+const SLOW: &str =
+    "let count = 0; const end = Date.now() + 200000; while (Date.now() < end) count++;";
 
 /// A second process on the volumes of an install: its git + build server.
 struct Other(Child);

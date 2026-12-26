@@ -868,7 +868,8 @@ impl Install {
 async fn the_queue_has_the_builds_that_are_not_ended() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
-    let work = "const end = Date.now() + 3000;\nwhile (Date.now() < end);";
+    // The bundler removes a loop with no effect, so this one counts.
+    let work = "let count = 0;\nconst end = Date.now() + 3000;\nwhile (Date.now() < end) count++;";
     install.fakes.files.insert("index.ts".to_owned(), support::video(work));
     let mut commits = Vec::new();
     for at in 0..3 {
@@ -924,11 +925,12 @@ async fn the_queue_has_the_builds_that_are_not_ended() {
 async fn a_signed_in_person_reads_the_log_of_a_build_while_it_runs() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
-    // It prints, and works for some seconds.
+    // It prints, and works for some seconds. The bundler removes a loop with no effect, so this one counts.
     let code = r#"console.log("  12:3 warning[layout-tiny]: tiny text\n  14:1 error[layout-frame]: out of the frame");
 console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");
+let count = 0;
 const end = Date.now() + 4000;
-while (Date.now() < end);"#;
+while (Date.now() < end) count++;"#;
     install.fakes.files.insert("index.ts".to_owned(), support::video(code));
     install.occupy().await;
     let commit = install.push().await;

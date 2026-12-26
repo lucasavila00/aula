@@ -4,7 +4,7 @@
 //! frames of each token. A sentence that is too long for one call is an error. The frames give each phoneme its
 //! samples, and the sounds of each word read alone are aligned to them (`aula_voice_tts::align_words`). A word
 //! starts at a sample: the frames of its first sound times the hop of the model. A sound has the frames of its
-//! own token, of the stress marks before it and of the tilde after it ([`sounds`]). The sound of the sentence
+//! own token, of the stress marks before it and of the tilde after it (`sounds`). The sound of the sentence
 //! is found in the audio by its level: its first word starts there, and each other word has its predicted place
 //! in the audio ([`speak`]). `aula_script::pace` cuts the audio to that sound and its margins. The equalizer of
 //! the voice (`aula_voice_tts::Engine::equalize`) is the last step.

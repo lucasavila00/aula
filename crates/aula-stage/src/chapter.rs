@@ -1621,13 +1621,14 @@ impl Chapter {
             a.0.begin(&mut self.stage);
         }
         self.stage.outbox.run_on(None);
-        // A play whose animations declared all that they change, with no updater and no
-        // object of two animations, needs no step: the sink computes its frames.
+        // A play whose animations declared all that they change, with no updater, no object of two
+        // animations and no route that moves, needs no step: the sink computes its frames.
         let step = !skip
             && !(declaring
                 && anims.iter().all(|a| a.0.declared())
                 && aula_mobject::mobject::updaters_alive() == 0
                 && self.updaters.is_empty()
+                && !self.stage.outbox.moves_a_route()
                 && shared_object(&anims).is_none());
         self.send_declared();
         for k in 0..frames {

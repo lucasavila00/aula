@@ -98,7 +98,7 @@ pub struct UnclearWord {
 }
 
 /// The error of a G2P of `front_end` whose model writes the symbols `writes`: a reading cannot use one of them
-/// ([`FrontEnd::symbols`]).
+/// (`FrontEnd::symbols`).
 pub fn check_symbols(front_end: FrontEnd, writes: &[String]) -> Result<(), Diagnostic> {
     let symbols = front_end.symbols();
     let other: String = writes.iter().map(|s| symbols.other(s)).collect();
