@@ -21,11 +21,10 @@ use aula_install::StepResult;
 
 use crate::host::{Args, Failure, Return, Scope, set};
 use crate::jobs::{self, Threads, Waiting, text_of_panic};
+use crate::kept::Kept;
 use crate::limits::Own;
 use crate::modules::Modules;
 use crate::run::{Printed, Start, State, call, ended, in_isolate, string, text_of};
-use crate::voice::Models;
-use crate::wasm::Compiled;
 use crate::web::throw_type;
 use crate::{Env, Files, Host, MayFetch, Module, Program, RunError, host, platform};
 
@@ -56,8 +55,7 @@ struct Source {
     env: Env,
     files: Arc<dyn Files>,
     own: Own,
-    compiled: Compiled,
-    models: Models,
+    kept: Arc<Kept>,
 }
 
 /// The other isolates of a run. The drop ends their code, and waits for their threads.
@@ -70,14 +68,7 @@ pub struct Isolates {
 }
 
 impl Isolates {
-    pub fn new(
-        program: &Program<'_>,
-        host: &dyn Host,
-        start: Instant,
-        own: &Own,
-        compiled: &Compiled,
-        models: &Models,
-    ) -> Self {
+    pub fn new(program: &Program<'_>, host: &dyn Host, start: Instant, own: &Own) -> Self {
         let env = host.env();
         Self {
             threads: Threads::new(env.cores, ISOLATE_MEMORY),
@@ -88,8 +79,7 @@ impl Isolates {
                 env,
                 files: host.files(),
                 own: own.of_others(),
-                compiled: compiled.clone(),
-                models: models.clone(),
+                kept: Arc::clone(&program.kept),
             }),
             starts: Vec::new(),
             free: None,
@@ -224,8 +214,7 @@ fn serve(
         host: Box::new(Worker { env: source.env.clone(), files: Arc::clone(&source.files) }),
         modules: Modules::new(&source.modules),
         isolates: None,
-        compiled: source.compiled.clone(),
-        models: source.models.clone(),
+        kept: Arc::clone(&source.kept),
     };
     in_isolate(&source.own, start, |scope| {
         let first = Arc::clone(&task.1.start);
@@ -274,8 +263,8 @@ fn read<'s>(
 /// Gives the `result` of the task `id` to its promise.
 fn finish(scope: &mut v8::PinScope<'_, '_>, id: u32, result: Result<Answer, Failure>) {
     let State { isolates, own, .. } = State::of(scope);
-    // The run ends with its limit, and not with the error of the task.
-    if own.over().is_some() {
+    // The run ends with its limit or its stop, and not with the error of the task.
+    if own.ended() {
         return;
     }
     let Some(promise) = isolates.as_mut().and_then(|isolates| isolates.threads.take(id)) else {

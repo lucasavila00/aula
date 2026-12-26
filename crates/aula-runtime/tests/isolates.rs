@@ -8,9 +8,9 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use aula_runtime::{Folders, Limits, Program, RunError};
+use aula_runtime::{Folders, Limits, RunError};
 use runs::{LIMITS, MEMORY, run_with, text_in};
-use support::{Output, host};
+use support::{Output, host, program};
 
 fn folders(roots: &[&Path]) -> Folders {
     Folders::open(roots).expect("the folders open")
@@ -185,7 +185,7 @@ fn the_voice_has_the_threads_that_the_memory_holds() {
         let limits = Limits::Run { memory, time: Duration::from_secs(10) };
         let (mut host, output) = host(folders(&[]));
         host.cores = cores;
-        let ran = Program { modules: &modules, entry: "main.js", limits }.run(&[], host);
+        let ran = program(&modules, limits).run(&[], host);
         assert_eq!(ran, Ok(0));
         output.stdout.take()
     };

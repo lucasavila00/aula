@@ -1,4 +1,4 @@
-//! The host of the tests: its output is in memory.
+//! The program and the host of the tests: the output is in memory.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -7,10 +7,16 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::mpsc::Sender;
 
 use aula_diagnostic::Diagnostic;
 use aula_install::StepResult;
-use aula_runtime::{Env, Files, Host, MayFetch};
+use aula_runtime::{Env, Files, Host, Limits, MayFetch, Module, Program, RunStop};
+
+/// The program of `modules`, whose entry is `main.js`. It keeps nothing from another run.
+pub fn program(modules: &BTreeMap<String, Module>, limits: Limits) -> Program<'_> {
+    Program { modules, entry: "main.js", limits, kept: Arc::default(), stop: RunStop::default() }
+}
 
 /// What the code wrote.
 #[derive(Clone, Debug, Default)]
@@ -28,6 +34,8 @@ pub struct TestHost {
     pub tsc: PathBuf,
     pub ffmpeg: Option<&'static str>,
     pub cores: u32,
+    /// Gets a message when the code writes to stdout.
+    pub wrote: Option<Sender<()>>,
 }
 
 /// A host whose code reaches `files`.
@@ -41,6 +49,7 @@ pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
             tsc: tsc(),
             ffmpeg: None,
             cores: 4,
+            wrote: None,
         },
         output,
     )
@@ -72,6 +81,9 @@ impl Host for TestHost {
     }
     fn stdout(&mut self, text: &str) -> io::Result<()> {
         self.output.stdout.borrow_mut().push_str(text);
+        if let Some(wrote) = &self.wrote {
+            wrote.send(()).map_err(io::Error::other)?;
+        }
         Ok(())
     }
     fn stderr(&mut self, text: &str) -> io::Result<()> {
